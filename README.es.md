@@ -296,6 +296,10 @@ Te damos la bienvenida a la comunidad de EdgeEver, un punto de encuentro para de
 
 👉 [Unirse al grupo de Telegram de EdgeEver](https://t.me/+GvKYnL37feUwOTNl)
 
+## Proyectos relacionados
+
+- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Un lector de libros electrónicos del mismo autor que puede sincronizar automáticamente tus extractos de lectura con EdgeEver.
+
 ## Enlaces de interés
 
 - [LINUX DO](https://linux.do/) — Una comunidad para compartir tecnología y proyectos de código abierto.

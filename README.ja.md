@@ -296,6 +296,10 @@ EdgeEver コミュニティへようこそ。Vibe Coding や AI を探求する�
 
 👉 [EdgeEver の Telegram グループに参加](https://t.me/+GvKYnL37feUwOTNl)
 
+## 関連プロジェクト
+
+- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — 同じ作者による電子書籍リーダー。読書ハイライトや抜粋を EdgeEver へ自動同期できます。
+
 ## 関連リンク
 
 - [LINUX DO](https://linux.do/) — 技術交流とオープンソースプロジェクトの共有コミュニティ。

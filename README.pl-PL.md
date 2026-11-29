@@ -296,6 +296,10 @@ Zapraszamy do społeczności EdgeEver, skupiającej twórców i pasjonatów vibe
 
 👉 [Dołącz do grupy na Telegramie](https://t.me/+GvKYnL37feUwOTNl)
 
+## Powiązane projekty
+
+- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Czytnik e-booków tego samego autora, który automatycznie synchronizuje wybrane fragmenty książek z EdgeEver.
+
 ## Przyjazne linki
 
 - [LINUX DO](https://linux.do/) — Społeczność wymiany wiedzy technicznej i projektów open source.

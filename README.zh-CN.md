@@ -303,6 +303,10 @@ content_text      全文搜索、摘要与快速索引使用
   <img src="assets/wechat-group-qr.jpg" alt="微信联系人二维码" width="260" />
 </p>
 
+## 相关项目
+
+- [LeeeFReader](https://github.com/tianma-if/leeef-reader) —— 同作者开发的电子书阅读软件，支持将书摘自动同步到 EdgeEver。
+
 ## 友情链接
 
 - [LINUX DO](https://linux.do/) —— 技术交流与开源项目分享社区。
