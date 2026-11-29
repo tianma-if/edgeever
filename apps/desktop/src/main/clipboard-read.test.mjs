@@ -148,6 +148,7 @@ describe("native clipboard snapshot authorization", () => {
     const userActivation = { isActive: false };
     runInNewContext(source, {
       navigator: { userActivation },
+      process: { platform: "linux" },
       require: () => ({
         contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
         ipcRenderer: {

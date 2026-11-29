@@ -169,10 +169,14 @@ test("preload only invokes attachment opening during isolated user activation", 
   let bridge;
   const calls = [];
   const userActivation = { isActive: false };
-  runInNewContext(source, { navigator: { userActivation }, require: () => ({
-    contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-    ipcRenderer: { sendSync: () => undefined, invoke: (...args) => { calls.push(args); return Promise.resolve({ ok: true }); } },
-  }) });
+  runInNewContext(source, {
+    navigator: { userActivation },
+    process: { platform: "linux" },
+    require: () => ({
+      contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
+      ipcRenderer: { sendSync: () => undefined, invoke: (...args) => { calls.push(args); return Promise.resolve({ ok: true }); } },
+    }),
+  });
   expect(await bridge.openAttachment(input)).toEqual({ ok: false, code: "forbidden" });
   expect(calls).toEqual([]);
   userActivation.isActive = true;
