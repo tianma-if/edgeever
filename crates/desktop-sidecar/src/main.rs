@@ -38,7 +38,13 @@ fn enqueue_change(
                 // Keep the original remote base while replacing the document
                 // with the newest local snapshot. This avoids conflicts caused
                 // solely by multiple offline autosaves.
-                for key in ["expectedRevision", "expectedContentHash", "editSessionId", "tableBase", "tableAttempt"] {
+                for key in [
+                    "expectedRevision",
+                    "expectedContentHash",
+                    "editSessionId",
+                    "tableBase",
+                    "tableAttempt",
+                ] {
                     if let Some(value) = previous_object.get(key) {
                         merged_object.insert(key.to_owned(), value.clone());
                     } else if key == "tableBase" {

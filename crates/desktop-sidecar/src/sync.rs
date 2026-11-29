@@ -195,7 +195,10 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
                 .unwrap_or("");
             let mut payload: Value =
                 serde_json::from_str(&payload_json).unwrap_or_else(|_| json!({}));
-            if let Some(table_version) = payload.pointer("/tableAttempt/version").and_then(Value::as_i64) {
+            if let Some(table_version) = payload
+                .pointer("/tableAttempt/version")
+                .and_then(Value::as_i64)
+            {
                 if Some(table_version) != requested_version {
                     return Ok(json!({ "ok": true, "superseded": true, "memo": null }));
                 }
@@ -561,17 +564,35 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
     )
 }
 
-pub(crate) fn sync_outbox_remember_table(database: &Connection, params: &Value) -> Result<Value, String> {
-    let id = params.get("id").and_then(Value::as_i64).ok_or("Missing outbox id")?;
-    let version = params.get("version").and_then(Value::as_i64).ok_or("Missing outbox version")?;
-    let draft = params.get("draft").filter(|draft| draft.is_object()).ok_or("Missing table draft")?;
-    let updated = database.execute(
-        "UPDATE _edgeever_sidecar_outbox
+pub(crate) fn sync_outbox_remember_table(
+    database: &Connection,
+    params: &Value,
+) -> Result<Value, String> {
+    let id = params
+        .get("id")
+        .and_then(Value::as_i64)
+        .ok_or("Missing outbox id")?;
+    let version = params
+        .get("version")
+        .and_then(Value::as_i64)
+        .ok_or("Missing outbox version")?;
+    let draft = params
+        .get("draft")
+        .filter(|draft| draft.is_object())
+        .ok_or("Missing table draft")?;
+    let updated = database
+        .execute(
+            "UPDATE _edgeever_sidecar_outbox
          SET payload_json = json_set(payload_json, '$.tableAttempt', json(?1))
          WHERE id = ?2 AND version = ?3 AND kind = 'memo.update'
            AND json_type(payload_json, '$.tableAttempt') IS NULL",
-        rusqlite::params![json!({ "version": version, "draft": draft }).to_string(), id, version],
-    ).map_err(|error| error.to_string())?;
+            rusqlite::params![
+                json!({ "version": version, "draft": draft }).to_string(),
+                id,
+                version
+            ],
+        )
+        .map_err(|error| error.to_string())?;
     Ok(json!({ "remembered": updated == 1 }))
 }
 
