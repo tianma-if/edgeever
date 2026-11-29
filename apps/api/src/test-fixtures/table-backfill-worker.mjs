@@ -1,35 +1,7 @@
 import { runOnlineTableMigration, D1_MIGRATION_DAILY_ALLOWANCE } from "../table-storage-migration";
 import { SharedTableStore } from "../shared-table-store";
 
-export const meterD1 = (database) => {
-  const samples = [];
-  const capture = (result) => {
-    samples.push(result.meta);
-    return result;
-  };
-  const wrap = (raw) => ({
-    raw,
-    bind: (...values) => wrap(raw.bind(...values)),
-    all: async () => capture(await raw.all()),
-    run: async () => capture(await raw.run()),
-    first: async (column) => {
-      const row = capture(await raw.all()).results[0] ?? null;
-      return column === undefined ? row : row?.[column] ?? null;
-    },
-  });
-  return {
-    db: {
-      prepare: (sql) => wrap(database.prepare(sql)),
-      batch: async (statements) => (await database.batch(statements.map(({ raw }) => raw))).map(capture),
-    },
-    report: () => ({
-      readRows: samples.reduce((sum, meta) => sum + meta.rows_read, 0),
-      writeRows: samples.reduce((sum, meta) => sum + meta.rows_written, 0),
-      maxBytes: Math.max(0, ...samples.map((meta) => meta.size_after)),
-    }),
-    reset: () => samples.splice(0),
-  };
-};
+import { meterD1 } from "./metered-d1.mjs";
 
 // Use the native Worker binding for every prepare/bind/batch. On Linux ARM
 // the synchronous Miniflare host proxy can wake before its reply is on the port.

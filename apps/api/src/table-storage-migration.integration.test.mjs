@@ -1,4 +1,4 @@
-import { meterD1 } from "./test-fixtures/table-backfill-worker.mjs";
+import { fixtureDatabase, meterD1 } from "./test-fixtures/metered-d1.mjs";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { Hono } from "hono";
@@ -1398,22 +1398,32 @@ test("active D1 backfill scans sparse legacy memos once and stops after publishi
   } finally { await worker.dispose(); }
 }, 30_000);
 
-test("local D1 meters cumulative migration, saved-view pages, deltas and backups as rows and history grow", async () => {
+async function meteredD1Fixture(d1Databases) {
   const { createRequire } = await import("node:module");
-  const requireWrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url));
-  const wrangler = requireWrangler.resolve("edgeever-wrangler-cli");
+  const wrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url)).resolve("edgeever-wrangler-cli");
   const { unstable_splitSqlQuery } = await import(wrangler);
   const { Miniflare } = createRequire(wrangler)("miniflare");
-  const miniflare = new Miniflare({ modules: true, script: "export default {};", compatibilityDate: "2026-07-14",
-    d1Databases: { SMALL: "table-budget-small", LARGE: "table-budget-large" } });
+  const worker = new Miniflare({
+    modules: true, scriptPath: join(import.meta.dir, "test-fixtures/metered-d1.mjs"),
+    compatibilityDate: "2026-07-14", host: "127.0.0.1", d1Databases,
+  });
+  const migrations = globSync("migrations/*.sql").sort().map(file => unstable_splitSqlQuery(readFileSync(file, "utf8")));
+  return {
+    async open(binding) {
+      const raw = fixtureDatabase(worker, binding);
+      for (const statements of migrations) await raw.batch(statements.map(sql => raw.prepare(sql)));
+      return meterD1(raw);
+    },
+    dispose: () => worker.dispose(),
+  };
+}
+
+test("local D1 meters cumulative migration, saved-view pages, deltas and backups as rows and history grow", async () => {
+  const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);
   const results = [];
   try {
     for (const [binding, count] of [["SMALL", 250], ["LARGE", 500]]) {
-      const database = await miniflare.getD1Database(binding);
-      for (const file of globSync("migrations/*.sql").sort()) {
-        await database.batch(unstable_splitSqlQuery(readFileSync(file, "utf8")).map((sql) => database.prepare(sql)));
-      }
-      const { db, report, reset } = meterD1(database);
+      const { db, report, reset } = await fixture.open(binding);
       const schema = Array.from({ length: 10 }, (_, i) => ({ id: `f${i}`, name: `Field ${i}`, type: i === 0 ? "number" : "text" }));
       const view = { id: "numeric", name: "Numeric", match: "all", filters: [{ fieldId: "f0", operator: "gte", value: count / 4 }], sorts: [{ fieldId: "f0", direction: "asc" }] };
       const table = { schemaVersion: 2, fields: schema, views: [view], records: Array.from({ length: count }, (_, i) => ({
@@ -1515,29 +1525,17 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
     expect(results[1].deltaReads).toBe(results[0].deltaReads);
     expect(results[1].backupReads).toBeLessThan(results[0].backupReads * 2.5);
   } finally {
-    await miniflare.dispose();
+    await fixture.dispose();
   }
 }, 30_000);
 
 test("the default ZIP pipeline exports and atomically restores table histories larger than a D1 query result", async () => {
   console.time("Chunked backup fixture");
-  const { createRequire } = await import("node:module");
-  const requireWrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url));
-  const wrangler = requireWrangler.resolve("edgeever-wrangler-cli");
-  const { unstable_splitSqlQuery } = await import(wrangler);
-  const { Miniflare } = createRequire(wrangler)("miniflare");
-  const worker = new Miniflare({
-    modules: true, script: "export default {};", compatibilityDate: "2026-07-14",
-    d1Databases: { SOURCE: "backup-archive-source", TARGET: "backup-archive-target" },
-  });
+  const fixture = await meteredD1Fixture(["SOURCE", "TARGET"]);
   const databases = {};
   try {
     for (const binding of ["SOURCE", "TARGET"]) {
-      const raw = await worker.getD1Database(binding);
-      for (const file of globSync("migrations/*.sql").sort()) {
-        await raw.batch(unstable_splitSqlQuery(readFileSync(file, "utf8")).map((sql) => raw.prepare(sql)));
-      }
-      const metered = meterD1(raw);
+      const metered = await fixture.open(binding);
       const { db } = metered;
       const migrator = new SharedTableMigration(db);
       await migrator.start();
@@ -1717,22 +1715,14 @@ test("the default ZIP pipeline exports and atomically restores table histories l
     console.timeEnd("Chunked backup data verification");
     console.log("Chunked backup D1 measurements", JSON.stringify({ export: source.transport, import: target.transport, reads: exported.readRows, changePageReads, restoreReadRows: imported.readRows, restoreWriteRows: imported.writeRows, restorePeakBytes: imported.maxBytes }));
   } finally {
-    await worker.dispose();
+    await fixture.dispose();
   }
 }, 300_000);
 
 test("exporting retained single-row snapshots with a replacement ID at every revision scales with history length", async () => {
-  const { createRequire } = await import("node:module");
-  const wrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url)).resolve("edgeever-wrangler-cli");
-  const { unstable_splitSqlQuery } = await import(wrangler);
-  const { Miniflare } = createRequire(wrangler)("miniflare");
-  const worker = new Miniflare({ modules: true, script: "export default {};", compatibilityDate: "2026-07-14", d1Databases: ["DB"] });
+  const fixture = await meteredD1Fixture(["DB"]);
   try {
-    const raw = await worker.getD1Database("DB");
-    for (const file of globSync("migrations/*.sql").sort()) {
-      await raw.batch(unstable_splitSqlQuery(readFileSync(file, "utf8")).map(sql => raw.prepare(sql)));
-    }
-    const { db, reset, report } = meterD1(raw);
+    const { db, reset, report } = await fixture.open("DB");
     const row = revision => ({ id: `row-${revision}`, cells: { name: `value-${revision}` } });
     const { id } = await seedLegacyMemo(db, { ...tables[0], fields: [fields[0]], records: [row(1)] }, "churn");
     const migration = new SharedTableMigration(db);
@@ -1788,6 +1778,6 @@ test("exporting retained single-row snapshots with a replacement ID at every rev
       if (index) expect(cost.reads).toBeLessThan(costs[index - 1].reads * 2.3);
     }
   } finally {
-    await worker.dispose();
+    await fixture.dispose();
   }
 }, 180_000);
