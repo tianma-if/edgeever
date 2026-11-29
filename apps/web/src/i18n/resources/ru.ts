@@ -2,6 +2,10 @@ import { ru as shared } from "@edgeever/shared/i18n/ru";
 
 export const ru = {
   ...shared,
+  authorX: {
+    title: "Автор в X",
+    tooltip: "Подписаться на автора в X (@tianma_if)",
+  },
   wechatImportSetup: {
     onboardingHint: "Включите расширение EdgeEver, чтобы сохранять чаты прямо из меню пересылки в другие приложения в WeChat.",
     title: "Импорт из WeChat",

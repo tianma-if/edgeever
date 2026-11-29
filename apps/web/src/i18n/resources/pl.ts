@@ -2,6 +2,10 @@ import { pl as shared } from "@edgeever/shared/i18n/pl";
 
 export const pl = {
   ...shared,
+  authorX: {
+    title: "Obserwuj autora na X",
+    tooltip: "Obserwuj autora na X (@tianma_if)",
+  },
   wechatImportSetup: {
     onboardingHint: "Włącz rozszerzenie EdgeEver, aby zapisywać rozmowy bezpośrednio z menu przekazywania do innych aplikacji w WeChat.",
     title: "Importuj z WeChat",

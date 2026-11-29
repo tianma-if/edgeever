@@ -2,6 +2,10 @@ import { enUS as shared } from "@edgeever/shared/i18n/en-US";
 
 export const enUS = {
   ...shared,
+  authorX: {
+    title: "Follow the creator",
+    tooltip: "Follow the creator on X (@tianma_if)",
+  },
   wechatImportSetup: {
     onboardingHint: "Turn on the EdgeEver sharing extension to save chats directly from WeChat’s Forward to Other Apps menu.",
     title: "Import from WeChat",

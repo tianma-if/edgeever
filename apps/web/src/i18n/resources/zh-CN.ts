@@ -2,6 +2,10 @@ import { zhCN as shared } from "@edgeever/shared/i18n/zh-CN";
 
 export const zhCN = {
   ...shared,
+  authorX: {
+    title: "关注作者",
+    tooltip: "关注作者 (@tianma_if)",
+  },
   wechatImportSetup: {
     onboardingHint: "开启 EdgeEver 共享扩展后，就能在微信的「转发到其他应用」菜单中直接保存聊天记录。",
     title: "从微信导入",

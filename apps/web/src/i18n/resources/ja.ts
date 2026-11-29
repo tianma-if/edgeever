@@ -2,6 +2,10 @@ import { ja as shared } from "@edgeever/shared/i18n/ja";
 
 export const ja = {
   ...shared,
+  authorX: {
+    title: "開発者をフォロー",
+    tooltip: "X で開発者をフォロー (@tianma_if)",
+  },
   wechatImportSetup: {
     onboardingHint: "EdgeEver の共有機能拡張を有効にすると、WeChat の他のアプリへの転送メニューからチャットを直接保存できます。",
     title: "WeChat からインポート",

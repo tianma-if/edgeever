@@ -2,6 +2,10 @@ import { zhTW as shared } from "@edgeever/shared/i18n/zh-TW";
 
 export const zhTW = {
   ...shared,
+  authorX: {
+    title: "追蹤作者",
+    tooltip: "追蹤作者 (@tianma_if)",
+  },
   wechatImportSetup: {
     onboardingHint: "開啟 EdgeEver 分享延伸功能後，即可從微信的「轉發到其他應用程式」選單直接儲存聊天記錄。",
     title: "從微信匯入",
