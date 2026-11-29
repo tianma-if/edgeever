@@ -7,7 +7,7 @@ import { platformElementHidden, platformHtmlMarkdown, platformReadableCopy } fro
 const excluded = "html,head,script,style,template,iframe,object,embed,canvas,svg,video,audio,form,input,textarea,select,button,#edgeever-region-picker,#edgeever-clipper-toast";
 
 export const selectableRegion = (element: Element | null): element is HTMLElement => {
-  if (!element || element.matches(excluded) || element.closest("#edgeever-region-picker,#edgeever-clipper-toast") || platformElementHidden(element)) return false;
+  if (!element || element.matches(excluded) || element.closest("#edgeever-region-picker,#edgeever-clipper-toast") || platformElementHidden(element, true)) return false;
   const box = element.getBoundingClientRect();
   return box.width > 0 && box.height > 0 && !!(element.textContent?.trim() || element.matches("img") || element.querySelector("img"));
 };

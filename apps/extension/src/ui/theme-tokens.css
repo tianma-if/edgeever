@@ -17,8 +17,9 @@
   --notification-error-icon: #be123c;
 }
 
+/* Shadow-DOM surfaces (region picker, toast) follow the OS theme. Extension
+   pages keep the light palette above; their own styles are light-only. */
 @media (prefers-color-scheme: dark) {
-  :root,
   :host {
     --background: #17181a;
     --foreground: #e8e8e8;

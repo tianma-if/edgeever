@@ -55,3 +55,13 @@ test("region conversion includes aria-hidden selected text and still removes CSS
   const markdown=regionMarkdown(window.document.getElementById("chosen"),window.location.href);
   expect(markdown).toContain("正文"); expect(markdown).not.toContain("不应出现");
 });
+
+test("a region the user picks may live inside an aria-hidden wrapper", async () => {
+  const { selectableRegion, regionMarkdown } = await import("./src/region-selection");
+  const window=createWindow('<section><div id="hidden" aria-hidden="true">正文</div><div id="gone" style="display:none">不应出现</div></section>',"https://x.com/u/status/1");
+  for(const element of Array.from(window.document.querySelectorAll("div"))) element.getBoundingClientRect=()=>({width:120,height:40,left:0,top:0,right:120,bottom:40});
+  const hidden=window.document.getElementById("hidden");
+  expect(selectableRegion(hidden)).toBe(true);
+  expect(regionMarkdown(hidden,window.location.href)).toBe("正文");
+  expect(selectableRegion(window.document.getElementById("gone"))).toBe(false);
+});

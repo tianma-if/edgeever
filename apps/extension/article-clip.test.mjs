@@ -624,13 +624,21 @@ test('Jike Web mobile mentions already containing @ match the same public post t
  const r=readJike(d,jikeWebUrl);expect(r.ok).toBe(true);expect(r.clip.markdown).toContain('凌空小鱼儿');expect(r.clip.markdown).not.toContain('@@');
 });
 
-test("WeChat code paragraphs become fenced blocks and repeated title paragraphs are dropped",()=>{
-  const inline="font-family:Consolas, Menlo, Monaco, monospace;font-size:14px";
-  const doc=createDocument(`<html><body><h1 id="activity-name">标题在这里</h1><div id="js_content"><p><span>标题</span></p><p><span>在这里</span></p><p><span>正文开始。</span></p><p><span style="${inline}">func<span leaf=""> main()</span></span><span style="${inline}"><br></span><span style="${inline}">return 1</span></p><ul><li><section><span>第一项</span></section></li></ul><p><span>宽&nbsp;窄</span></p></div></body></html>`);
-  const result=readArticle(doc,urls.wechat,"公众号");
-  expect(result.ok).toBe(true);
-  expect(result.clip.markdown).toContain("```\nfunc main()\nreturn 1\n```");
-  expect(result.clip.markdown).not.toContain("## 标题");
-  expect(result.clip.markdown).toContain("-   第一项");
-  expect(result.clip.markdown).not.toContain("\u00a0");
+test("WeChat code paragraphs become fenced blocks and repeated title blocks are dropped",()=>{
+  const mono="font-family:Consolas, Menlo, Monaco, monospace;font-size:14px";
+  const convert=(content)=>readArticle(createDocument(`<html><body><h1 id="activity-name">标题在这里</h1><div id="js_content">${content}</div></body></html>`),urls.wechat,"公众号");
+  // Adjacent coloured tokens carry no space text node; a lone monospace line has no <br>.
+  const code=convert(`<p><span>标题</span></p><section><span>在这里</span></section><p><span style="${mono}">func</span><span style="${mono}">main</span><span style="${mono}">()</span><span style="${mono}"> {</span><br><span style="${mono}">\treturn 1</span></p><p><span style="${mono}">$ tailcat --help</span></p><ul><li><section><span>第一项</span></section></li></ul><p><span>宽&nbsp;窄</span></p>`);
+  expect(code.ok).toBe(true);
+  expect(code.clip.markdown).toContain("```\nfunc main() {\n\treturn 1\n```");
+  expect(code.clip.markdown).toContain("```\n$ tailcat --help\n```");
+  expect(code.clip.markdown).not.toContain("## 标题");
+  expect(code.clip.markdown).toContain("-   第一项");
+  expect(code.clip.markdown).not.toContain("\u00a0");
+  // An image-only or empty leading block is content, or noise, but never a title.
+  const picture=convert(`<p><img src="/cover.png"></p><p><span>标题</span></p><p><span>正文</span></p>`);
+  expect(picture.clip.markdown).toContain("cover.png");
+  expect(picture.clip.markdown).toContain("标题");
+  const blank=convert(`<p></p><p><span>标题在这里</span></p><p><span>正文</span></p>`);
+  expect(blank.clip.markdown).toBe("正文");
 });

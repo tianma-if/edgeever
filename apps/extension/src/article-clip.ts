@@ -26,29 +26,41 @@ const sspaiUpdateMarkdown = (body: Element, pageUrl: string): string[] => {
 /** Remove publisher chrome inside #js_content, on the detached copy only. */
 const cleanWechatContent = (body: Element, pageUrl: string, title: string) => {
   const normalizeTitle=(value: string)=>value.replace(/\s+/g,"");
-  const articleTitle=normalizeTitle(title);
-  // The title repeats as the leading paragraphs and may be split across several.
-  let leading="";
-  while(body.firstElementChild?.tagName === "P" && articleTitle.startsWith(leading+normalizeTitle(platformText(body.firstElementChild)))) {
-    leading+=normalizeTitle(platformText(body.firstElementChild));
-    body.firstElementChild.remove();
+  // The title repeats as the leading blocks; WeChat wraps them in <p> or <section>.
+  let remaining=normalizeTitle(title);
+  for(let node=body.firstElementChild; node && (node.tagName === "P" || node.tagName === "SECTION");) {
+    const text=normalizeTitle(platformText(node)), next=node.nextElementSibling;
+    // A picture-only block is content, not a title fragment.
+    if(node.querySelector("img")) break;
+    if(!text) { node.remove(); node=next; continue; }
+    if(!remaining.startsWith(text)) break;
+    remaining=remaining.slice(text.length);
+    node.remove();
+    node=next;
   }
-  // WeChat renders code as a paragraph of monospace spans separated by <br>.
+  // WeChat renders code as monospace spans separated by <br>, with no space text
+  // node between differently coloured tokens.
   const monospace=(node: Element, block: Element)=>{for(let current: Element | null=node; current && current !== block; current=current.parentElement) if(/monospace|Consolas/i.test((current as HTMLElement).style?.fontFamily || "")) return true;return false;};
   for(const block of Array.from(body.querySelectorAll("p"))) {
-    if(!block.querySelector("br")) continue;
     const carriers=Array.from(block.querySelectorAll("*")).filter(node=>!(node as Element).matches("br") && Array.from(node.childNodes).some(child=>child.nodeType === 3 && child.textContent?.trim()));
     if(!carriers.length || !carriers.every(node=>monospace(node, block))) continue;
     const lines:string[]=[];
+    let line="";
+    const append=(text: string)=>{
+      // Adjacent word tokens lost their separating space when WeChat split them.
+      if(/\w$/.test(line) && /^\w/.test(text)) line+=" ";
+      line+=text;
+    };
     const walk=(node: Node)=>{
       for(const child of Array.from(node.childNodes)) {
-        if(child.nodeType === 1 && (child as Element).tagName === "BR") lines.push("\n");
-        else if(child.nodeType === 3) lines.push(child.textContent || "");
+        if(child.nodeType === 1 && (child as Element).tagName === "BR") { lines.push(line); line=""; }
+        else if(child.nodeType === 3) append(child.textContent || "");
         else walk(child);
       }
     };
     walk(block);
-    const text=lines.join("").replace(/\u00a0/g," ").split("\n").map(line=>line.replace(/\s+$/,""));
+    lines.push(line);
+    const text=lines.map(value=>value.replace(/\u00a0/g," ").replace(/\s+$/,""));
     while(text[0] === "") text.shift(); while(text.at(-1) === "") text.pop();
     if(!text.length) continue;
     const pre=body.ownerDocument.createElement("pre"), code=body.ownerDocument.createElement("code");
