@@ -1,17 +1,26 @@
 {
-  "version": "2.34.1",
+  "version": "2.35.0",
   "changes": {
     "en-US": [
-      "Android notes and the editor load original images again, fixing blurry or distorted thumbnails. If you self-host, upgrade your server first to restore image clarity even on older Android clients.",
-      "Leeef Reader excerpt dates appear in smaller text, including older excerpts with the original date label."
+      "Multidimensional tables now support row-level sync and chunked ZIP backups on D1 and Docker. Self-hosted servers migrate existing tables in the background. After migration, use a server version that supports shared records if you need to roll back. See #900.",
+      "Pinned notes stay at the top of the note list in every sort order.",
+      "On macOS, EdgeEver explains how to enable WeChat sharing when EdgeEver is missing from the share menu.",
+      "iOS dark mode now uses neutral colors across the app and editor.",
+      "The Web login and settings pages now link to the creator’s X profile."
     ],
     "zh-CN": [
-      "Android 笔记正文和编辑器恢复加载原图，修复缩略图模糊或失真的问题。自托管用户请先升级服务端，旧版 Android 客户端也能恢复清晰显示。",
-      "Leeef Reader 书摘的日期使用更小的字号，旧版带「摘录于」前缀的书摘也会生效。"
+      "多维表格在 D1 和 Docker 上支持按记录同步和分块 ZIP 备份。自托管服务升级后会在后台迁移现有表格。迁移完成后若需回滚，请使用支持共享记录的服务版本。详见 #900。",
+      "置顶笔记在所有排序方式下都显示在笔记列表顶部。",
+      "在 macOS 上，如果微信分享菜单里找不到 EdgeEver，应用会提示如何启用分享扩展。",
+      "iOS 深色模式在应用和编辑器中统一使用中性色。",
+      "Web 登录和设置页面新增开发者的 X 主页链接。"
     ],
     "ja": [
-      "Android のノートとエディターで元の画像を読み込むように戻し、サムネイルのぼやけや乱れを解消しました。セルフホストの場合は、旧版の Android アプリでも画像が鮮明に表示されるよう、先にサーバーを更新してください。",
-      "Leeef Reader の抜粋の日付を小さく表示します。従来の日付ラベルが付いた抜粋にも適用されます。"
+      "D1 と Docker で多次元テーブルのレコード単位の同期と分割 ZIP バックアップに対応しました。セルフホスト版のアップグレード後、既存のテーブルはバックグラウンドで移行されます。移行後にロールバックする場合は、共有レコード対応のサーバーバージョンを使用してください。",
+      "どの並べ替え方法でも、ピン留めしたノートが一覧の先頭に表示されるようになりました。",
+      "macOS の WeChat の共有メニューに EdgeEver が表示されないとき、共有拡張機能の有効化手順を案内します。",
+      "iOS のダークモードで、アプリとエディターにニュートラルな配色を採用しました。",
+      "Web 版のログイン画面と設定画面に開発者の X プロフィールへのリンクを追加しました。"
     ]
   }
 }
