@@ -1,1 +1,20 @@
-export { de } from "@edgeever/shared/i18n/de";
+import { de as shared } from "@edgeever/shared/i18n/de";
+
+export const de = {
+  ...shared,
+  authorX: {
+    title: "Autor auf X folgen",
+    tooltip: "Autor auf X folgen (@tianma_if)",
+  },
+  wechatImportSetup: {
+    onboardingHint: "Aktiviere die Teilen-Erweiterung für EdgeEver, um Chats direkt aus WeChat über „An andere Apps weiterleiten“ zu speichern.",
+    title: "Aus WeChat importieren",
+    instructions: "Wähle in WeChat mehrere Nachrichten aus, leite sie zusammen weiter und wähle unter „An andere Apps weiterleiten“ EdgeEver aus.",
+    checking: "Die macOS-Teilen-Erweiterung wird geprüft …",
+    enabled: "Die Teilen-Erweiterung für EdgeEver ist aktiviert.",
+    settingsHint: "Suche in den Systemeinstellungen nach „Erweiterungen“ und aktiviere EdgeEver unter „Teilen“.",
+    unavailable: "In dieser EdgeEver-Installation fehlt die Teilen-Erweiterung.",
+    openSettings: "Systemeinstellungen öffnen",
+    openFailed: "Die Systemeinstellungen ließen sich nicht öffnen. Öffne sie manuell und folge den Schritten oben.",
+  },
+};

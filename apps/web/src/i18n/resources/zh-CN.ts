@@ -2,6 +2,21 @@ import { zhCN as shared } from "@edgeever/shared/i18n/zh-CN";
 
 export const zhCN = {
   ...shared,
+  authorX: {
+    title: "关注作者",
+    tooltip: "关注作者 (@tianma_if)",
+  },
+  wechatImportSetup: {
+    onboardingHint: "开启 EdgeEver 共享扩展后，就能在微信的「转发到其他应用」菜单中直接保存聊天记录。",
+    title: "从微信导入",
+    instructions: "在微信中多选消息并点击「合并转发」，然后在「转发到其他应用」中选择 EdgeEver。",
+    checking: "正在检查 macOS 共享扩展…",
+    enabled: "EdgeEver 共享扩展已开启。",
+    settingsHint: "在「系统设置」中搜索「扩展」，然后在「共享」中开启 EdgeEver。",
+    unavailable: "当前安装的 EdgeEver 缺少共享扩展。",
+    openSettings: "打开系统设置",
+    openFailed: "无法打开系统设置，请手动打开并按上方步骤操作。",
+  },
   structuredTable: {
     ...shared.structuredTable,
     views: {

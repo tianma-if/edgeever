@@ -34,6 +34,7 @@ const PublicSharePage = lazy(() => import("@/components/PublicSharePage").then((
 const PublicTableFormPage = lazy(() => import("@/components/PublicTableFormPage").then((module) => ({ default: module.PublicTableFormPage })));
 const NoteWindowApp = lazy(() => import("@/components/NoteWindowApp").then((module) => ({ default: module.NoteWindowApp })));
 const NotebookSiteManagementPage = lazy(() => import("@/components/NotebookSiteManagementPage").then((module) => ({ default: module.NotebookSiteManagementPage })));
+const WeChatImportSetupNotice = lazy(() => import("@/components/settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice })));
 
 const AuthLoadingScreen = ({ title = "EdgeEver", detail }: { title?: string; detail?: string }) => (
   <div className="flex h-[100dvh] items-center justify-center bg-slate-50 px-6 text-center text-slate-700">
@@ -361,6 +362,11 @@ export const App = () => {
         </Routes>
         <PwaUpdateNotice />
         <PwaIosPrompt />
+        {window.edgeeverDesktop?.claimWeChatShareSetup && (
+          <Suspense fallback={null}>
+            <WeChatImportSetupNotice />
+          </Suspense>
+        )}
       </PwaInstallProvider>
     </TooltipProvider>
   );

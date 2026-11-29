@@ -2,6 +2,21 @@ import { enUS as shared } from "@edgeever/shared/i18n/en-US";
 
 export const enUS = {
   ...shared,
+  authorX: {
+    title: "Follow the creator",
+    tooltip: "Follow the creator on X (@tianma_if)",
+  },
+  wechatImportSetup: {
+    onboardingHint: "Turn on the EdgeEver sharing extension to save chats directly from WeChat’s Forward to Other Apps menu.",
+    title: "Import from WeChat",
+    instructions: "In WeChat, select messages, choose Combine and Forward, then select EdgeEver under Forward to Other Apps.",
+    checking: "Checking the macOS sharing extension…",
+    enabled: "The EdgeEver sharing extension is enabled.",
+    settingsHint: "In System Settings, search for Extensions and turn on EdgeEver under Sharing.",
+    unavailable: "The sharing extension is missing from this copy of EdgeEver.",
+    openSettings: "Open System Settings",
+    openFailed: "Couldn’t open System Settings. Open it manually and follow the steps above.",
+  },
   structuredTable: {
     ...shared.structuredTable,
     views: {
