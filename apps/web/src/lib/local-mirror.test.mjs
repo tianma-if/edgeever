@@ -245,6 +245,26 @@ describe("local mirror", () => {
     expect(result.memos.map((memo) => memo.id)).toEqual([expected.id]);
   });
 
+  test("puts pinned notes first before paginating each active list sort", async () => {
+    const scope = createLocalDataScope("https://notes.example.org", "user-1");
+    const pinned = await createLocalMemo(scope, { notebookId: "nb-inbox", title: "Middle" });
+    await putLocalMemo(scope, { ...pinned, createdAt: "2020-01-01T00:00:00.000Z" });
+    const alpha = await createLocalMemo(scope, { notebookId: "nb-inbox", title: "Alpha" });
+    const zulu = await createLocalMemo(scope, { notebookId: "nb-inbox", title: "Zulu" });
+    await applyLocalMemoPin(scope, [pinned.id], true);
+
+    for (const sort of ["updated-desc", "created-desc", "title-asc", "title-desc"]) {
+      const first = await listLocalMemos(scope, { sort, limit: 1 });
+      expect(first.memos.map((memo) => memo.id)).toEqual([pinned.id]);
+      expect(first.nextCursor).toBe("1");
+      const rest = await listLocalMemos(scope, { sort, offset: Number(first.nextCursor) });
+      const restIds = rest.memos.map((memo) => memo.id);
+      if (sort === "title-asc") expect(restIds).toEqual([alpha.id, zulu.id]);
+      else if (sort === "title-desc") expect(restIds).toEqual([zulu.id, alpha.id]);
+      else expect(restIds.sort()).toEqual([alpha.id, zulu.id].sort());
+    }
+  });
+
   test("updates local content and preserves the memo identity", async () => {
     const scope = createLocalDataScope("https://demo.edgeever.org", "user-1");
     const memo = await createLocalMemo(scope, { notebookId: "nb-inbox" });

@@ -78,7 +78,10 @@ const compareDesktopText = (left: string, right: string, noCase = false) => {
   return left.length - right.length;
 };
 
-const compareDesktopTitleMemoSummaries = (left: MemoSummary, right: MemoSummary, sortMode: "title-asc" | "title-desc") => {
+const comparePinned = (left: MemoSummary, right: MemoSummary) => Number(right.isPinned) - Number(left.isPinned);
+
+const compareDesktopTitleMemoSummaries = (left: MemoSummary, right: MemoSummary, sortMode: "title-asc" | "title-desc", prioritizePinned: boolean) => {
+  if (prioritizePinned && left.isPinned !== right.isPinned) return comparePinned(left, right);
   const direction = sortMode === "title-desc" ? -1 : 1;
   const titleCompare = compareDesktopText(left.title ?? left.excerpt, right.title ?? right.excerpt, true);
   if (titleCompare !== 0) return titleCompare * direction;
@@ -86,19 +89,21 @@ const compareDesktopTitleMemoSummaries = (left: MemoSummary, right: MemoSummary,
   return compareDesktopText(right.id, left.id);
 };
 
-export const sortDesktopTitleMemoSummaries = (memos: MemoSummary[], sortMode: "title-asc" | "title-desc") =>
-  [...memos].sort((left, right) => compareDesktopTitleMemoSummaries(left, right, sortMode));
+export const sortDesktopTitleMemoSummaries = (memos: MemoSummary[], sortMode: "title-asc" | "title-desc", prioritizePinned = true) =>
+  [...memos].sort((left, right) => compareDesktopTitleMemoSummaries(left, right, sortMode, prioritizePinned));
 
 const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unknown[]) => {
   const sortMode = queryKey[5];
+  const prioritizePinned = queryKey[1] !== "trash";
   if ((sortMode === "title-asc" || sortMode === "title-desc") && isNativeDesktopRuntime()) {
-    return sortDesktopTitleMemoSummaries(memos, sortMode);
+    return sortDesktopTitleMemoSummaries(memos, sortMode, prioritizePinned);
   }
   const sorted = [...memos];
 
   if (sortMode === "title-asc" || sortMode === "title-desc") {
     const direction = sortMode === "title-desc" ? -1 : 1;
     return sorted.sort((left, right) => {
+      if (prioritizePinned && left.isPinned !== right.isPinned) return comparePinned(left, right);
       const leftTitle = left.title?.trim() || left.excerpt || DEFAULT_MEMO_TITLE;
       const rightTitle = right.title?.trim() || right.excerpt || DEFAULT_MEMO_TITLE;
       const titleCompare = leftTitle.localeCompare(rightTitle, "zh-CN");
@@ -108,16 +113,16 @@ const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unkno
   }
 
   if (sortMode === "created-desc") {
-    return sorted.sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt) || right.id.localeCompare(left.id));
+    return sorted.sort((left, right) =>
+      (prioritizePinned ? comparePinned(left, right) : 0)
+      || Date.parse(right.createdAt) - Date.parse(left.createdAt)
+      || right.id.localeCompare(left.id)
+    );
   }
 
-  return sorted.sort((left, right) => {
-    if (left.isPinned !== right.isPinned) {
-      return left.isPinned ? -1 : 1;
-    }
-
-    return Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id);
-  });
+  return sorted.sort((left, right) =>
+    comparePinned(left, right) || Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id)
+  );
 };
 
 const deduplicateMemoSummaries = (memos: MemoSummary[]) => {
@@ -163,7 +168,8 @@ const rewindDesktopTitleCursor = (
 
   // The offset marks a conservative source prefix. Cached tail notes beyond
   // it must not rewind it again on each subsequent title edit.
-  const prefix = sortDesktopTitleMemoSummaries(deduplicateMemoSummaries(before), sortMode).slice(0, offset);
+  const prioritizePinned = queryKey[1] !== "trash";
+  const prefix = sortDesktopTitleMemoSummaries(deduplicateMemoSummaries(before), sortMode, prioritizePinned).slice(0, offset);
   const boundary = prefix.at(-1);
   if (!boundary) return next;
   const seen = new Set<string>();
@@ -172,7 +178,7 @@ const rewindDesktopTitleCursor = (
     const memo = replacement(previous);
     if (!memo || seen.has(memo.id)) { removed++; continue; }
     seen.add(memo.id);
-    if (compareDesktopTitleMemoSummaries(memo, boundary, sortMode) > 0) removed++;
+    if (compareDesktopTitleMemoSummaries(memo, boundary, sortMode, prioritizePinned) > 0) removed++;
   }
   if (!removed) return next;
   return {
@@ -249,7 +255,8 @@ export const updateMemoSummaryInLists = (queryClient: QueryClient, summary: Memo
 
       const next = reflowMemoListPages(current, sortMemoSummariesForList(nextMemos, queryKey), totalCount);
       const titleChanged = (existingMemo.title ?? existingMemo.excerpt) !== (summary.title ?? summary.excerpt);
-      queryClient.setQueryData(queryKey, titleChanged || summary.updatedAt < existingMemo.updatedAt || !matchesStaticConstraints
+      const becameUnpinned = queryKey[1] !== "trash" && existingMemo.isPinned && !summary.isPinned;
+      queryClient.setQueryData(queryKey, titleChanged || becameUnpinned || summary.updatedAt < existingMemo.updatedAt || !matchesStaticConstraints
         ? rewindDesktopTitleCursor(next, flatMemos, queryKey, memo => memo.id === summary.id ? (matchesStaticConstraints ? summary : null) : memo)
         : next);
       continue;

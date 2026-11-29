@@ -379,6 +379,26 @@ const renamedTag = await request("tag.rename", { tag: "batch-tag", name: "rename
 assert.equal(renamedTag.updated, 2);
 assert.ok((await request("tag.list")).tags.some((tag) => tag.name === "renamed-batch-tag"));
 assert.equal((await request("memo.moveBatch", { memoIds: [batchFirst.id, batchSecond.id], notebookId: batchNotebook.id })).moved, 2);
+const olderMemo = {
+  ...remoteMemo("memo_e2e_older_pin", { notebookId: batchNotebook.id }),
+  title: "Batch retro",
+  createdAt: "2000-01-01T00:00:00.000Z",
+};
+await applyRemoteMemo(olderMemo);
+assert.equal((await request("memo.pinBatch", { memoIds: [olderMemo.id], isPinned: true })).updated, 1);
+for (const sort of ["updated-desc", "created-desc", "title-asc", "title-desc"]) {
+  const list = (params) => request("memo.list", { notebookId: batchNotebook.id, sort, ...params });
+  const first = await list({ limit: 1 });
+  assert.deepEqual(first.memos.map((memo) => memo.id), [olderMemo.id], sort);
+  assert.equal(first.nextCursor, "1");
+  const rest = await list({ offset: Number(first.nextCursor), limit: 2 });
+  assert.deepEqual(rest.memos.map((memo) => memo.id).sort(), [batchFirst.id, batchSecond.id].sort());
+  assert.equal(rest.nextCursor, null);
+}
+assert.equal((await request("memo.pinBatch", { memoIds: [olderMemo.id], isPinned: false })).updated, 1);
+assert.equal((await request("memo.list", { notebookId: batchNotebook.id, sort: "created-desc" })).memos.at(-1).id, olderMemo.id);
+assert.equal((await request("memo.deleteBatch", { memoIds: [olderMemo.id] })).deleted, 1);
+assert.equal((await request("memo.emptyTrash")).deleted, 1);
 assert.equal((await request("memo.pinBatch", { memoIds: [batchFirst.id, batchSecond.id], isPinned: true })).updated, 2);
 assert.equal((await request("memo.list", { notebookId: batchNotebook.id, filter: "pinned", limit: 20 })).totalCount, 2);
 assert.equal((await request("memo.deleteBatch", { memoIds: [batchFirst.id, batchSecond.id] })).deleted, 2);

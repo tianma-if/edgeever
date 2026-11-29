@@ -27,6 +27,21 @@ const queryData = (pages: MemoSummary[][], totalCount = pages.flat().length): Me
 });
 
 describe("memo list cache updates", () => {
+  test.each(["created-desc", "title-asc", "title-desc"])("keeps a pinned note ahead of unpinned notes after a cache update (%s)", (sort) => {
+    const queryClient = new QueryClient();
+    const queryKey = ["memos", "notebook", null, "", "all", sort] as const;
+    const pinned = memo({ id: "pinned", title: "Middle", isPinned: true, createdAt: "2020-01-01T00:00:00.000Z" });
+    queryClient.setQueryData(queryKey, queryData([[
+      pinned,
+      memo({ id: "alpha", title: "Alpha" }),
+      memo({ id: "zulu", title: "Zulu" }),
+    ]]));
+
+    updateMemoSummaryInLists(queryClient, { ...pinned, revision: 2 });
+
+    expect(queryClient.getQueryData<MemoListQueryData>(queryKey)?.pages[0]?.memos[0]?.id).toBe(pinned.id);
+  });
+
   test("keeps an edited note in an active full-text search until the server refetch resolves membership", () => {
     const queryClient = new QueryClient();
     const queryKey = ["memos", "notebook", null, "Apple", "all", "updated-desc"] as const;
@@ -131,11 +146,11 @@ describe("desktop title list cache ordering (#750)", () => {
     expect(order).toBeDefined();
     const database = new Database(":memory:");
     try {
-      database.exec("CREATE TABLE memos (id TEXT, title TEXT, excerpt TEXT, updated_at TEXT)");
-      const insert = database.prepare("INSERT INTO memos VALUES (?, ?, ?, ?)");
-      for (const item of memos) insert.run(item.id, item.title, item.excerpt, item.updatedAt);
+      database.exec("CREATE TABLE memos (id TEXT, title TEXT, excerpt TEXT, updated_at TEXT, is_pinned INTEGER)");
+      const insert = database.prepare("INSERT INTO memos VALUES (?, ?, ?, ?, ?)");
+      for (const item of memos) insert.run(item.id, item.title, item.excerpt, item.updatedAt, Number(item.isPinned));
       const byId = new Map(memos.map((item) => [item.id, item]));
-      return database.query<{ id: string }, []>(`SELECT m.id FROM memos m ORDER BY ${order}`).all()
+      return database.query<{ id: string }, []>(`SELECT m.id FROM memos m ORDER BY m.is_pinned DESC, ${order}`).all()
         .map((row) => byId.get(row.id)!);
     } finally {
       database.close();
@@ -244,23 +259,25 @@ describe("desktop title list cache ordering (#750)", () => {
       expect(sorted).toHaveLength(displayed.length);
     });
 
-    for (const mutation of ["rename", "remap", "older-timestamp"] as const) {
+    for (const mutation of ["rename", "remap", "older-timestamp", "unpin"] as const) {
       test(`does not skip a source note after a prefix ${mutation} sorts beyond the next-page cursor (${sort})`, () => {
         const queryClient = new QueryClient();
         const queryKey = ["memos", "notebook", "nb-inbox", "", "all", sort] as const;
         let source = Array.from({ length: 100 }, (_, index) => memo({
           id: `memo_${String(index).padStart(3, "0")}`,
           title: mutation === "rename" ? `标题 ${String(index).padStart(3, "0")}` : "Same",
+          isPinned: mutation === "unpin" && index === 0,
           ...(mutation === "older-timestamp" ? { updatedAt: "2030-01-01T00:00:00.000Z" } : {}),
         }));
         const first = desktopOrder(source, sort).slice(0, 50);
         const data = queryData([first], 100);
         data.pages[0]!.nextCursor = "50";
         queryClient.setQueryData(queryKey, data);
-        const selected = first[10]!;
+        const selected = first[mutation === "unpin" ? 0 : 10]!;
         const changed = mutation === "rename"
           ? { ...selected, title: sort === "title-asc" ? "龥 tail" : "A tail" }
           : mutation === "remap" ? { ...selected, id: "memo_000-a" }
+          : mutation === "unpin" ? { ...selected, isPinned: false }
           : { ...selected, updatedAt: "2026-11-02T00:00:00.000Z", revision: 2 };
         source = source.map(item => item.id === selected.id ? changed : item);
         if (mutation === "remap") remapMemoIdsInLists(queryClient, new Map([[selected.id, changed.id]]));

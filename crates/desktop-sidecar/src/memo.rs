@@ -514,6 +514,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         Some("untagged") => " AND json_array_length(m.tags_json) = 0",
         _ => "",
     };
+    let pinned_order = if trash { "" } else { "m.is_pinned DESC, " };
     let order = match params.get("sort").and_then(Value::as_str) {
         Some("created-desc") => "m.created_at DESC, m.id DESC",
         Some("title-asc") => {
@@ -523,7 +524,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
             "COALESCE(m.title, m.excerpt) COLLATE NOCASE DESC, m.updated_at DESC, m.id DESC"
         }
         _ if trash => "m.deleted_at DESC, m.id DESC",
-        _ => "m.is_pinned DESC, m.updated_at DESC, m.id DESC",
+        _ => "m.updated_at DESC, m.id DESC",
     };
     let limit = params
         .get("limit")
@@ -548,7 +549,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
                 c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown
            FROM memos m JOIN memo_contents c ON c.memo_id = m.id
           WHERE {where_clause}
-          ORDER BY {order} LIMIT ?6 OFFSET ?7");
+          ORDER BY {pinned_order}{order} LIMIT ?6 OFFSET ?7");
     let mut statement = database.prepare(&query).map_err(|e| e.to_string())?;
     let rows = statement
         .query_map(
