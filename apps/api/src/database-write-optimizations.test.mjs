@@ -378,6 +378,45 @@ describe("database write optimizations", () => {
     sqlite.close();
   });
 
+  test("resets note typography and body font fields on demo reset", async () => {
+    const { database, sqlite } = createDatabase();
+    sqlite.query(
+      `INSERT INTO users (
+         id, username, password_hash, display_name,
+         note_body_font, note_prose_font_size, note_prose_line_height,
+         note_prose_palette, note_prose_custom_css, note_prose_custom_colors
+       ) VALUES (
+         'user_demo_prose', 'admin', 'scrypt$placeholder', 'Demo',
+         'wenkai', 20, '2', 'violet', 'p { color: red; }', '{}'
+       )`,
+    ).run();
+    const env = {
+      storage: { db: database, resources: { put: async () => {}, delete: async () => {} } },
+      EDGE_EVER_ALLOW_UNAUTHENTICATED: "true",
+      EDGE_EVER_DEMO_MODE: "true",
+    };
+    const response = await fetchEdgeEverApp(
+      new Request("https://notes.example.com/api/v1/demo/reset", { method: "POST" }),
+      env,
+      executionContext,
+    );
+    expect(response.status).toBe(200);
+    const row = sqlite.query(
+      `SELECT note_body_font, note_prose_font_size, note_prose_line_height,
+              note_prose_palette, note_prose_custom_css, note_prose_custom_colors
+       FROM users WHERE id = 'user_demo_prose'`,
+    ).get();
+    expect(row).toEqual({
+      note_body_font: null,
+      note_prose_font_size: null,
+      note_prose_line_height: null,
+      note_prose_palette: null,
+      note_prose_custom_css: null,
+      note_prose_custom_colors: null,
+    });
+    sqlite.close();
+  });
+
   test("touches API tokens at most once per hour", async () => {
     const { database, sqlite } = createDatabase();
     const token = "edgeever_api_test_token";

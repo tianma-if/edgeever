@@ -6,24 +6,46 @@ import {
   type NoteProsePatch,
 } from "@edgeever/shared";
 import { api } from "@/lib/api";
-import { readLocalNoteProseMigration } from "@/lib/note-prose-local";
+import {
+  DEMO_NOTE_PROSE_CHANGED_EVENT,
+  EMPTY_ACCOUNT_NOTE_PROSE,
+  readDemoNoteProse,
+  readLocalNoteProseMigration,
+  writeDemoNoteProse,
+} from "@/lib/note-prose-local";
 
-const EMPTY_ACCOUNT: AccountNoteProse = {
-  fontSize: null,
-  lineHeight: null,
-  palette: null,
-  customCss: null,
-  customColors: null,
-};
-
-export const useNoteProse = () => {
-  const [account, setAccount] = useState<AccountNoteProse>(EMPTY_ACCOUNT);
-  const [ready, setReady] = useState(false);
+export const useNoteProse = (options?: { demoMode?: boolean }) => {
+  const demoMode = options?.demoMode ?? false;
+  const [account, setAccount] = useState<AccountNoteProse>(() =>
+    demoMode ? readDemoNoteProse() : EMPTY_ACCOUNT_NOTE_PROSE,
+  );
+  const [ready, setReady] = useState(demoMode);
   const revision = useRef(0);
 
   useEffect(() => {
     const request = ++revision.current;
+    if (demoMode) {
+      setAccount(readDemoNoteProse());
+      setReady(true);
+      const syncLocal = () => setAccount(readDemoNoteProse());
+      const onChanged = (event: Event) => {
+        const detail = (event as CustomEvent<AccountNoteProse | undefined>).detail;
+        if (detail && typeof detail === "object") {
+          setAccount(detail);
+          return;
+        }
+        syncLocal();
+      };
+      window.addEventListener(DEMO_NOTE_PROSE_CHANGED_EVENT, onChanged);
+      window.addEventListener("storage", syncLocal);
+      return () => {
+        window.removeEventListener(DEMO_NOTE_PROSE_CHANGED_EVENT, onChanged);
+        window.removeEventListener("storage", syncLocal);
+      };
+    }
+
     let cancelled = false;
+    setReady(false);
     void (async () => {
       try {
         const loaded = await api.getNoteProse();
@@ -32,7 +54,7 @@ export const useNoteProse = () => {
         const next = Object.keys(patch).length > 0 ? await api.updateNoteProse(patch) : loaded;
         if (!cancelled && request === revision.current) setAccount(next);
       } catch {
-        if (!cancelled && request === revision.current) setAccount(EMPTY_ACCOUNT);
+        if (!cancelled && request === revision.current) setAccount(EMPTY_ACCOUNT_NOTE_PROSE);
       } finally {
         if (!cancelled && request === revision.current) setReady(true);
       }
@@ -40,10 +62,15 @@ export const useNoteProse = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [demoMode]);
 
   const updateNoteProse = useCallback(async (patch: NoteProsePatch) => {
     const request = ++revision.current;
+    if (demoMode) {
+      const saved = writeDemoNoteProse(patch);
+      if (request === revision.current) setAccount(saved);
+      return;
+    }
     setAccount((current) => ({
       ...current,
       ...patch,
@@ -54,7 +81,7 @@ export const useNoteProse = () => {
     } catch {
       // Keep the optimistic value. The next successful load replaces it.
     }
-  }, []);
+  }, [demoMode]);
 
   return {
     noteProse: resolveNoteProse(account),

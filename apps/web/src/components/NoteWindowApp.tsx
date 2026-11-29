@@ -70,7 +70,7 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
     networkMode: "offlineFirst",
     enabled: Boolean(sessionQuery.data),
   });
-  const { noteProse } = useNoteProse();
+  const { noteProse } = useNoteProse({ demoMode: sessionQuery.data?.demoMode ?? false });
   const [shortcutSettings] = useState(readShortcutSettingsPreference);
   const [imageCompressionEnabled] = useState(readImageCompressionPreference);
   const [focusMode, setFocusMode] = useState(false);

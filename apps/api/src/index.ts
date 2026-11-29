@@ -384,7 +384,7 @@ registerPosterRenderRoutes(app);
 registerPluginDistributionRoutes(app);
 registerScheduledTaskRoutes(app);
 registerWorkspaceExtensionRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
-registerMemoShareRoutes(app);
+registerMemoShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerNotebookShareRoutes(app);
 registerTableFormRoutes(app);
 registerTemplateRoutes(app, {
@@ -1048,6 +1048,16 @@ const resetDemoData = async (
       db.prepare(`DELETE FROM notebooks`),
       db.prepare(`DELETE FROM api_tokens`),
       db.prepare(`DELETE FROM audit_events`),
+      db.prepare(
+        `UPDATE users
+         SET note_body_font = NULL,
+             note_prose_font_size = NULL,
+             note_prose_line_height = NULL,
+             note_prose_palette = NULL,
+             note_prose_custom_css = NULL,
+             note_prose_custom_colors = NULL,
+             updated_at = ?`
+      ).bind(now),
     ];
 
     if (options.resetCredentials && demoPasswordHash) {

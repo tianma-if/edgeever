@@ -108,6 +108,7 @@ export type PreferenceSectionKey = "general" | "reading" | "editing";
 
 interface PreferenceCardProps {
   section: PreferenceSectionKey;
+  demoMode?: boolean;
   imageCompressionEnabled: boolean;
   onImageCompressionChange: (enabled: boolean) => void;
   noteProse: ResolvedNoteProse;
@@ -116,6 +117,7 @@ interface PreferenceCardProps {
 
 export const PreferenceCard = ({
   section,
+  demoMode = false,
   imageCompressionEnabled,
   onImageCompressionChange,
   noteProse,
@@ -216,7 +218,7 @@ export const PreferenceCard = ({
     setEditorBodyFont(preference);
     writeEditorBodyFontPreference(preference);
     applyEditorBodyFontPreference(preference);
-    void syncPublishedNoteBodyFont();
+    if (!demoMode) void syncPublishedNoteBodyFont();
   };
 
   const updateUiFont = (preference: EditorBodyFontPreference) => {

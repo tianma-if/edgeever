@@ -123,6 +123,9 @@ import { paneEnterMotion } from "@/lib/motion";
 import { WorkspaceMotionProvider } from "./WorkspaceMotionProvider";
 import { useWorkspaceRoute } from "@/hooks/useWorkspaceRoute";
 import { useNoteProse } from "@/hooks/useNoteProse";
+import { clearDemoNoteProse } from "@/lib/note-prose-local";
+import { DEFAULT_NOTE_PROSE_STYLE_PREFERENCES, writeNoteProseStylePreference } from "@/lib/note-prose-style-preference";
+import { applyEditorBodyFontPreference, writeEditorBodyFontPreference } from "@/lib/editor-body-font";
 import { useWorkspacePreferences } from "@/hooks/useWorkspacePreferences";
 import { useWorkspaceSelection } from "@/hooks/useWorkspaceSelection";
 import { useMemoLinkNavigation } from "@/hooks/useMemoLinkNavigation";
@@ -501,6 +504,11 @@ export const WorkspaceApp = ({
       } catch {
         // Local storage can be unavailable in private or restricted browser contexts.
       }
+      clearDemoNoteProse();
+      writeNoteProseStylePreference(DEFAULT_NOTE_PROSE_STYLE_PREFERENCES);
+      const defaultBodyFont = { choice: "system" as const, customFamily: "" };
+      writeEditorBodyFontPreference(defaultBodyFont);
+      applyEditorBodyFontPreference(defaultBodyFont);
       setDemoResetConfirmationOpen(false);
       queryClient.removeQueries({ queryKey: ["memo"] });
       await Promise.all([
@@ -543,7 +551,7 @@ export const WorkspaceApp = ({
     setShortcutSettings,
     shortcutSettings,
   } = useWorkspacePreferences();
-  const { noteProse, updateNoteProse } = useNoteProse();
+  const { noteProse, updateNoteProse } = useNoteProse({ demoMode });
   const [rightView, setRightView] = useState<"editor" | "settings" | "plugins" | "assets" | "tags" | "templates" | "ai-prompts" | "execution-center" | "evernote-migration">(() =>
     isInitialSettingsRoute
       ? "settings"

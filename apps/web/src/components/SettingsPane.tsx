@@ -256,6 +256,7 @@ export const SettingsPane = ({
           <div className="grid gap-6">
             <PreferenceCard
               section={key}
+              demoMode={demoMode}
               imageCompressionEnabled={imageCompressionEnabled}
               onImageCompressionChange={onImageCompressionChange}
               noteProse={noteProse}

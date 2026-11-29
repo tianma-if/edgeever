@@ -2,10 +2,11 @@ import { hydrateSharedMemo } from "./table-memo-storage";
 import { accountNoteProseFromRow, collectMemoLinkIds, MemoShareUpdateSchema, NoteBodyFontUpdateSchema, NoteProseUpdateSchema, parsePublishedNoteBodyFont, publicNoteProseFromAccount, PublicShareUnlockSchema, resolveMemoContentDoc, sanitizeNoteProseCss, type AccountNoteProse, type ManagedMemoShare, type MemoShare, type NoteProseAccountRow, type PublicMemoShare, type TiptapDoc } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
-import type { AppContext, AppEnv } from "./api-context";
+import type { AppContext, AppEnv, Bindings } from "./api-context";
 import { audit } from "./audit";
 import { hashPassword, randomToken, verifyPassword } from "./auth-crypto";
 import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
+import { isDemoModeEnabled } from "./demo-mode";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, notFound } from "./http-errors";
 import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
@@ -303,7 +304,12 @@ export const registerPublicShareRoutes = (app: Hono<AppEnv>) => {
   });
 };
 
-export const registerMemoShareRoutes = (app: Hono<AppEnv>) => {
+export const registerMemoShareRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
   app.get("/api/v1/memo-shares", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
@@ -336,6 +342,9 @@ export const registerMemoShareRoutes = (app: Hono<AppEnv>) => {
   app.put("/api/v1/me/note-body-font", zValidator("json", NoteBodyFontUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Note body font is local-only in demo mode", 403);
+    }
     const actorId = c.get("auth").actorId;
     if (!actorId) return apiError(c, "note_body_font_unavailable", "This session cannot publish a note font", 403);
     const bodyFont = c.req.valid("json").bodyFont;
@@ -358,6 +367,9 @@ export const registerMemoShareRoutes = (app: Hono<AppEnv>) => {
   app.put("/api/v1/me/note-prose", zValidator("json", NoteProseUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Note typography settings are local-only in demo mode", 403);
+    }
     const actorId = c.get("auth").actorId;
     if (!actorId) return apiError(c, "note_prose_unavailable", "This session cannot update note prose settings", 403);
     const patch = c.req.valid("json");

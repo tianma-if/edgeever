@@ -294,6 +294,44 @@ describe("public memo shares", () => {
     sqlite.close();
   });
 
+  test("blocks persisting note typography and body font in demo mode", async () => {
+    const { sqlite, environment } = createDatabaseEnvironment();
+    sqlite.query("INSERT INTO users (id, username, password_hash) VALUES (?, ?, ?)")
+      .run("usr_demo", "admin", "hash");
+    const app = new Hono();
+    app.use("*", async (c, next) => {
+      c.set("auth", { kind: "user", actorType: "user", actorId: "usr_demo", username: "admin", displayName: null, scopes: [], workspaceId: "ws_member", role: "owner" });
+      await next();
+    });
+    registerMemoShareRoutes(app, { isDemoMode: () => true });
+
+    const proseResponse = await app.request("/api/v1/me/note-prose", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ fontSize: 20, palette: "violet" }),
+    }, environment);
+    expect(proseResponse.status).toBe(403);
+    expect((await proseResponse.json()).error.code).toBe("demo_mode_restricted");
+
+    const fontResponse = await app.request("/api/v1/me/note-body-font", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ bodyFont: "wenkai" }),
+    }, environment);
+    expect(fontResponse.status).toBe(403);
+    expect((await fontResponse.json()).error.code).toBe("demo_mode_restricted");
+
+    const row = sqlite.query(
+      "SELECT note_body_font, note_prose_font_size, note_prose_palette FROM users WHERE id = ?",
+    ).get("usr_demo");
+    expect(row).toEqual({
+      note_body_font: null,
+      note_prose_font_size: null,
+      note_prose_palette: null,
+    });
+    sqlite.close();
+  });
+
   test("serves shared PDF byte ranges with public-share cache controls", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     sqlite.query(
