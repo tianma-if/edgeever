@@ -1,3 +1,4 @@
+import { meterD1 } from "./test-fixtures/table-backfill-worker.mjs";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { Hono } from "hono";
@@ -1359,76 +1360,39 @@ test("the owner can estimate and advance migration while a budget pause preserve
   }
 });
 
-const meterD1 = (database) => {
-  const samples = [];
-  const capture = (result) => {
-    samples.push(result.meta);
-    return result;
-  };
-  const wrap = (raw) => ({
-    raw,
-    bind: (...values) => wrap(raw.bind(...values)),
-    all: async () => capture(await raw.all()),
-    run: async () => capture(await raw.run()),
-    first: async (column) => {
-      const row = capture(await raw.all()).results[0] ?? null;
-      return column === undefined ? row : row?.[column] ?? null;
-    },
-  });
-  return {
-    db: {
-      prepare: (sql) => wrap(database.prepare(sql)),
-      batch: async (statements) => (await database.batch(statements.map(({ raw }) => raw))).map(capture),
-    },
-    report: () => ({
-      readRows: samples.reduce((sum, meta) => sum + meta.rows_read, 0),
-      writeRows: samples.reduce((sum, meta) => sum + meta.rows_written, 0),
-      maxBytes: Math.max(0, ...samples.map((meta) => meta.size_after)),
-    }),
-    reset: () => samples.splice(0),
-  };
-};
-
 test("active D1 backfill scans sparse legacy memos once and stops after publishing", async () => {
-  const {runOnlineTableMigration, D1_MIGRATION_DAILY_ALLOWANCE} = await import("./table-storage-migration");
-  const {createRequire} = await import("node:module");
+  const { createRequire } = await import("node:module");
   const wrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url)).resolve("edgeever-wrangler-cli");
-  const {unstable_splitSqlQuery} = await import(wrangler);
-  const {Miniflare} = createRequire(wrangler)("miniflare");
-  const worker = new Miniflare({modules: true, script: "export default {};", compatibilityDate: "2026-07-14", d1Databases: ["SMALL", "LARGE"]});
+  const { unstable_splitSqlQuery } = await import(wrangler);
+  const { Miniflare } = createRequire(wrangler)("miniflare");
+  const { build } = await import("esbuild");
+  const bundle = await build({
+    entryPoints: [join(import.meta.dir, "test-fixtures/table-backfill-worker.mjs")],
+    bundle: true, write: false, platform: "browser", format: "esm", conditions: ["workerd", "worker", "browser"],
+  });
   const files = globSync("migrations/*.sql").sort();
+  const sql = file => unstable_splitSqlQuery(readFileSync(file, "utf8"));
+  const table = structuredClone(tables[0]);
+  table.records[0].cells.name = "before\0after";
+  const markdown = serializeTableDocument(table);
+  const worker = new Miniflare({
+    modules: true, script: bundle.outputFiles[0].text, compatibilityDate: "2026-07-14", d1Databases: ["SMALL", "LARGE"],
+    bindings: {MARKDOWN: markdown, BEFORE: files.filter(f => f < "migrations/0107").map(sql), AFTER: files.filter(f => f >= "migrations/0107").map(sql)},
+  });
   const reads = [];
   try {
-    for (const [binding, size] of [["SMALL", 100], ["LARGE", 400]]) {
-      const raw = await worker.getD1Database(binding);
-      const apply = file => raw.batch(unstable_splitSqlQuery(readFileSync(file, "utf8")).map(sql => raw.prepare(sql)));
-      for (const file of files.filter(file => file < "migrations/0107")) await apply(file);
-      await raw.batch([
-        raw.prepare(`WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<?)
-          INSERT INTO memos(id,workspace_id,notebook_id,title) SELECT printf('note_%06d',i),'ws_default','nb_inbox','Plain' FROM ids`).bind(size),
-        raw.prepare("INSERT INTO memo_contents(memo_id,content_json,content_markdown,content_hash) SELECT id,'{}','plain','fixture-hash' FROM memos WHERE id LIKE 'note_%'"),
-      ]);
-      const table = structuredClone(tables[0]);
-      table.records[0].cells.name = "before\0after";
-      await seedLegacyMemo(raw, table, "z-missed");
-      await raw.prepare("INSERT INTO ee_table_activation VALUES(1,'original',0,0)").run();
-      for (const file of files.filter(file => file >= "migrations/0107")) await apply(file);
-      const {db, reset, report} = meterD1(raw);
-      const tick = () => runOnlineTableMigration(db, 4, D1_MIGRATION_DAILY_ALLOWANCE);
-      let state = await tick();
-      for (let i=0; state.backfillPending && i<20; i++) state = await tick();
+    for (const size of ["small", "large"]) {
+      const response = await worker.dispatchFetch("http://fixture/" + size);
+      expect(response.status).toBe(200);
+      const {state, revision, records, backfill, idle} = await response.json();
       expect(state.backfillPending).toBeUndefined();
-      reads.push(report().readRows);
-      const result = await getMemoDetail(raw, workspace, "z-missed");
-      expect(result.sharedTableRevision).toBe(1);
-      expect(parseTableDocument(result.contentMarkdown).records).toEqual(parseTableDocument(serializeTableDocument(table)).records);
-      reset();
-      await tick();
-      await tick();
-      expect(report().readRows).toBeLessThanOrEqual(4);
-      expect(report().writeRows).toBe(0);
+      expect(revision).toBe(1);
+      expect(records).toEqual(parseTableDocument(markdown).records);
+      expect(idle.readRows).toBeLessThanOrEqual(4);
+      expect(idle.writeRows).toBe(0);
+      reads.push(backfill.readRows);
     }
-    // Three hundred additional notes add six 50-ID pages.
+    expect(reads[1] - reads[0]).toBeGreaterThanOrEqual(300);
     expect(reads[1] - reads[0]).toBeLessThan(300 * 4);
     console.log("D1 backfill reads (100 and 400 ordinary memos)", reads);
   } finally { await worker.dispose(); }
