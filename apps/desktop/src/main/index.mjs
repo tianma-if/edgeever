@@ -18,7 +18,13 @@ import { createResourceCacheWrites, createResourceProtocolHandler, createStagedR
 import { isSafeResourceId, resourceIdFromRequest } from "./resource-url.mjs";
 import { isSupportedAssociatedFile } from "./file-association.mjs";
 import { createWeChatShareController } from "./wechat-share-import.mjs";
-import { enableMacShareExtension } from "./share-extension-registration.mjs";
+import {
+  claimMacShareExtensionSetup,
+  hasMacShareExtension,
+  macShareExtensionSettingsUrl,
+  macShareExtensionStatus,
+  registerMacShareExtension,
+} from "./share-extension-registration.mjs";
 import { registerWindowsShareMenu, shareFilePathsFromCommandLine } from "./windows-share-menu.mjs";
 import { accountDataDirectory, accountScopeKey } from "./account-scope.mjs";
 import { rotateDiagnosticLog } from "./diagnostic-log.mjs";
@@ -2325,6 +2331,33 @@ const startApplication = async () => {
     await wechatShare().finish(importId, success === true);
   });
   ipcMain.handle("desktop:retry-wechat-import", (_event, importId) => wechatShare().retry(importId));
+  const macShareExtension = {
+    platform: process.platform,
+    packaged: app.isPackaged,
+    executablePath: process.execPath,
+    exists: existsSync,
+    execFile,
+  };
+  ipcMain.handle("desktop:wechat-share-extension-status", (event) => {
+    if (!isAppRendererSender(event)) return "unavailable";
+    return macShareExtensionStatus(macShareExtension);
+  });
+  ipcMain.handle("desktop:claim-wechat-share-setup", async (event) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return false;
+    const window = mainWindow;
+    if (!window.isFocused()) return false;
+    await macShareExtensionRegistration;
+    return claimMacShareExtensionSetup(macShareExtension, {
+      markerPath: join(app.getPath("userData"), "wechat-share-setup-shown"),
+      writeFile,
+      canShow: () => !window.isDestroyed() && window.isFocused(),
+    });
+  });
+  ipcMain.handle("desktop:open-wechat-share-settings", async (event) => {
+    if (!isAppRendererSender(event) || !hasMacShareExtension(macShareExtension)) return false;
+    await shell.openExternal(macShareExtensionSettingsUrl(process.getSystemVersion()));
+    return true;
+  });
   ipcMain.handle("desktop:remove-staged-resource", async (_event, id) => {
     if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
     const directory = stagedResourceDirectory();
@@ -2337,25 +2370,19 @@ const startApplication = async () => {
     ]);
   });
 
+  const macShareExtensionRegistration = registerMacShareExtension(macShareExtension).then((registered) => {
+    if (registered) void writeDiagnostic("share-extension.registered");
+  }).catch((error) => {
+    void writeDiagnostic("share-extension.register-failed", {
+      message: error instanceof Error ? error.message : String(error),
+    });
+  });
   await createWindow({ show: !startHidden });
   // Inspecting and ejecting mounted disk images invokes macOS command-line
   // tools and may take several seconds. Keep that maintenance off the
   // user-visible critical path so the first installed launch opens promptly.
   await ejectMountedMacInstallers();
   await confirmMacInstallation();
-  void enableMacShareExtension({
-    platform: process.platform,
-    packaged: app.isPackaged,
-    executablePath: process.execPath,
-    exists: existsSync,
-    execFile,
-  }).then((result) => {
-    if (result.enabled) void writeDiagnostic("share-extension.enabled");
-  }).catch((error) => {
-    void writeDiagnostic("share-extension.enable-failed", {
-      message: error instanceof Error ? error.message : String(error),
-    });
-  });
   void registerWindowsShareMenu({
     platform: process.platform,
     packaged: app.isPackaged,

@@ -170,6 +170,9 @@ interface EdgeEverDesktopBridge {
   readWeChatImportMedia?(importId: string, mediaId: string): Promise<{ filename: string; mimeType: string; bytes: Uint8Array }>;
   finishWeChatImport?(importId: string, success: boolean): Promise<void>;
   retryWeChatImport?(importId: string): Promise<boolean>;
+  wechatShareExtensionStatus?(): Promise<"enabled" | "check-settings" | "unavailable">;
+  claimWeChatShareSetup?(): Promise<boolean>;
+  openWeChatShareSettings?(): Promise<boolean>;
   listAcpAdapters?(): Promise<Array<{
     id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     label: string;
