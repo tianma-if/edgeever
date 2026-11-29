@@ -45,7 +45,7 @@ export const WeChatImportSetupNotice = () => {
   };
 
   return (
-    <aside aria-label={t("wechatImportSetup.title")} className="fixed right-4 top-4 z-50 w-[min(24rem,calc(100%_-_2rem))] rounded-lg border bg-card p-4 text-card-foreground shadow-lg">
+    <aside aria-label={t("wechatImportSetup.title")} className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-card px-4 py-2 text-card-foreground">
       <div className="flex items-start gap-3" role="status">
         <WeChatIcon className="mt-0.5 size-5 shrink-0" />
         <div>
@@ -53,15 +53,15 @@ export const WeChatImportSetupNotice = () => {
           <p className="mt-1 text-xs leading-5 text-muted-foreground">{t("wechatImportSetup.onboardingHint")}</p>
         </div>
       </div>
-      {settingsAction === "failed" && (
-        <p className="mt-2 text-xs leading-5 text-destructive" role="alert">{t("wechatImportSetup.settingsHint")}</p>
-      )}
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
+      <div className="ml-auto flex flex-wrap justify-end gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => setVisible(false)}>{t("common.close")}</Button>
         <Button type="button" size="sm" variant="solid" disabled={settingsAction === "opening"} onClick={handleOpenSettings}>
           {t(settingsAction === "opening" ? "common.processing" : "wechatImportSetup.openSettings")}
         </Button>
       </div>
+      {settingsAction === "failed" && (
+        <p className="w-full text-xs leading-5 text-destructive" role="alert">{t("wechatImportSetup.settingsHint")}</p>
+      )}
     </aside>
   );
 };

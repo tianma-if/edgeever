@@ -165,6 +165,7 @@ const SettingsPane = lazy(() => import("./SettingsPane").then((module) => ({ def
 const PluginMarketplacePane = lazy(() => import("./PluginMarketplacePane").then((module) => ({ default: module.PluginMarketplacePane })));
 const NotebookPane = lazy(() => import("./NotebookPane").then((module) => ({ default: module.NotebookPane })));
 const ThirdPartyImportDialog = lazy(() => import("./settings/ThirdPartyImportDialog").then((module) => ({ default: module.ThirdPartyImportDialog })));
+const WeChatImportSetupNotice = lazy(() => import("./settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice })));
 const EvernoteImportGuidePane = lazy(() =>
   import("./EvernoteImportGuidePane").then((module) => ({ default: module.EvernoteImportGuidePane }))
 );
@@ -3224,10 +3225,15 @@ export const WorkspaceApp = ({
           </div>
         </div>
       )}
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {window.edgeeverDesktop?.claimWeChatShareSetup && (
+          <Suspense fallback={null}>
+            <WeChatImportSetupNotice />
+          </Suspense>
+        )}
         <main
           className={cn(
-            "edgeever-workspace-grid grid h-[100dvh] min-h-0 grid-cols-[minmax(0,1fr)]",
+            "edgeever-workspace-grid grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)]",
             desktopFocusModeActive
               ? "edgeever-workspace-grid--focus"
               : rightView === "editor"
