@@ -64,7 +64,12 @@ type LegacySource = {
   content_markdown: string;
 };
 
-const dailyAllowanceSpent = (state: ProgressRow, allowance: DailyAllowance) =>
+const BACKFILL_RUN = "0108-nul-backfill";
+type BackfillRow = Pick<ProgressRow, "after_memo_id" | "pending_ids" | "after_position" | "scan_done" | "step" |
+  "budget_day" | "planned_reads" | "planned_writes"> & {source_hash: string | null};
+type BackfillSource = LegacySource & {content_hash: string; head_id: string | null; migration_run_id: string | null; shared_table_revision: number | null};
+
+const dailyAllowanceSpent = (state: Pick<ProgressRow, "budget_day" | "planned_reads" | "planned_writes">, allowance: DailyAllowance) =>
   state.budget_day === new Date().toISOString().slice(0, 10) &&
   (state.planned_reads >= allowance.readRows || state.planned_writes >= allowance.writeRows);
 
@@ -94,17 +99,25 @@ export class SharedTableMigration {
 
   async status() {
     const active = await this
-      .sql`SELECT tables_copied, rows_copied FROM ee_table_activation WHERE id = 1`.first<{
+      .sql`SELECT a.tables_copied,a.rows_copied,b.id AS backfill,b.after_position,
+        json_extract(b.pending_ids,'$[0]') AS table_id,b.budget_day,b.planned_reads,b.planned_writes
+        FROM ee_table_activation a LEFT JOIN ee_table_backfill b ON b.id=a.id WHERE a.id=1`.first<{
+      backfill: number | null;
       tables_copied: number;
       rows_copied: number;
-    }>();
+      table_id: string | null;
+      after_position: number | null;
+    } & Pick<BackfillRow, "budget_day" | "planned_reads" | "planned_writes">>();
     return active
       ? {
           phase: "active" as const,
           tablesCopied: active.tables_copied,
           rowsCopied: active.rows_copied,
-          tableId: null,
-          afterPosition: 0,
+          ...(active.backfill ? { backfillPending: true } : {}),
+          ...(active.backfill && dailyAllowanceSpent(active, D1_MIGRATION_DAILY_ALLOWANCE)
+            ? { paused: true, reason: "table_migration_budget_exhausted" } : {}),
+          tableId: active.table_id,
+          afterPosition: active.after_position ?? 0,
         }
       : progress(await this.state());
   }
@@ -342,6 +355,90 @@ export class SharedTableMigration {
     return this.commit(state, statements);
   }
 
+  private async scanBackfillPage(state: BackfillRow) {
+    const sql = this.sql;
+    if (state.scan_done) return [sql`DELETE FROM ee_table_backfill WHERE id=1`];
+    // Page all IDs so sparse candidates cannot cause repeated full scans.
+    const page = (await sql`SELECT c.memo_id, CASE WHEN c.shared_table_revision IS NULL AND h.table_id IS NULL
+      THEN instr(CAST(c.content_markdown AS BLOB),x'00')>0 AND instr(c.content_markdown,'edgeever-table-v1:')>0 ELSE 0 END AS candidate
+      FROM memo_contents c LEFT JOIN ee_table_heads h ON h.table_id=c.memo_id
+      WHERE c.memo_id>${state.after_memo_id} ORDER BY c.memo_id LIMIT ${MEMO_BATCH}`
+      .all<{memo_id: string; candidate: number}>()).results;
+    const pending = page.filter(row => row.candidate).map(row => row.memo_id);
+    return [sql`UPDATE ee_table_backfill SET after_memo_id=${page.at(-1)?.memo_id ?? state.after_memo_id},
+      pending_ids=${JSON.stringify(pending)},scan_done=${Number(page.length < MEMO_BATCH)} WHERE id=1`];
+  }
+
+  private readBackfillSource(id: string) {
+    return this.sql`SELECT m.id,m.workspace_id,c.content_hash,c.content_markdown,c.shared_table_revision,
+      h.table_id AS head_id,h.migration_run_id FROM memos m JOIN memo_contents c ON c.memo_id=m.id
+      LEFT JOIN ee_table_heads h ON h.table_id=m.id WHERE m.id=${id}`.first<BackfillSource>();
+  }
+
+  private async planBackfillBatch(state: BackfillRow, pending: string[], source: BackfillSource | null) {
+    const sql = this.sql;
+    const [id, ...remaining] = pending;
+    // A save, restore or deletion may win between reading the body and copying.
+    const statements = [sql`INSERT INTO ee_table_assertion SELECT 0 WHERE
+      (SELECT content_hash FROM memo_contents WHERE memo_id=${id}) IS NOT ${source?.content_hash ?? null}
+      OR (SELECT migration_run_id FROM ee_table_heads WHERE table_id=${id}) IS NOT ${source?.migration_run_id ?? null}`];
+    const staged = source?.migration_run_id === BACKFILL_RUN;
+    const document = source && source.shared_table_revision === null && (!source.head_id || staged) &&
+      source.content_markdown.includes("\0") ? parseTableDocument(source.content_markdown) : null;
+    const resume = staged && document && source.content_hash === state.source_hash;
+    if (staged && !resume)
+      statements.push(sql`DELETE FROM ee_table_heads WHERE table_id=${id} AND migration_run_id=${BACKFILL_RUN}`);
+    let position = 0;
+    let cost: DailyAllowance = { readRows: 16, writeRows: 4 };
+    if (source && document) {
+      const offset = resume ? state.after_position : 0;
+      const batch = this.store.stageLegacyBatch(source.workspace_id, id, document, offset, RECORD_BATCH, BACKFILL_RUN);
+      const complete = batch.end === document.records.length;
+      // A saved-view index may scan all shared rows. MAX(rowid) bounds the
+      // index build estimate with a single seek, independent of database size.
+      const buildsIndex = complete && getTableViews(document).some(view => view.sorts[0] && !view.sorts[0].legacy);
+      const maxRowId = buildsIndex ? await sql`SELECT coalesce(max(id),0) AS n FROM ee_table_records`.first<number>("n") : 0;
+      cost = estimateCopy(source, document, offset, batch.end - offset, maxRowId ?? 0);
+      statements.push(...batch.statements);
+      if (complete) {
+        statements.push(sql`UPDATE ee_table_heads SET migration_run_id=(SELECT run_id FROM ee_table_activation WHERE id=1)
+          WHERE table_id=${id} AND migration_run_id=${BACKFILL_RUN}`);
+      } else position = batch.end;
+    }
+    statements.push(sql`UPDATE ee_table_backfill SET after_position=${position},source_hash=${position && source ? source.content_hash : null},
+      pending_ids=${position ? state.pending_ids : JSON.stringify(remaining)} WHERE id=1`);
+    return { statements, cost };
+  }
+
+  async advanceBackfill() {
+    const sql = this.sql;
+    const checkpoint = () => sql`SELECT * FROM ee_table_backfill WHERE id=1`.first<BackfillRow>();
+    const state = await checkpoint();
+    if (!state) return this.status();
+    if (this.dailyAllowance && dailyAllowanceSpent(state, this.dailyAllowance))
+      throw new AppError("table_migration_budget_exhausted", "The daily backfill allowance is spent; the checkpoint resumes after UTC midnight", 409);
+    const pending: string[] = JSON.parse(state.pending_ids);
+    const id = pending[0];
+    const source = id ? await this.readBackfillSource(id) : null;
+    const {statements, cost} = id ? await this.planBackfillBatch(state, pending, source)
+      : {statements: await this.scanBackfillPage(state), cost: SCAN_BUDGET};
+    try {
+      await this.db.batch([
+        sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM ee_table_backfill WHERE id=1 AND step=${state.step})`,
+        ...statements,
+        sql`UPDATE ee_table_backfill SET step=step+1,
+          planned_reads=(CASE WHEN budget_day=date('now') THEN planned_reads ELSE 0 END)+${cost.readRows},
+          planned_writes=(CASE WHEN budget_day=date('now') THEN planned_writes ELSE 0 END)+${cost.writeRows},budget_day=date('now') WHERE id=1`,
+      ]);
+    } catch (error) {
+      if ((await checkpoint())?.step === state.step) {
+        const current = id ? await this.readBackfillSource(id) : null;
+        if (current?.content_hash === source?.content_hash && current?.migration_run_id === source?.migration_run_id) throw error;
+      }
+    }
+    return this.status();
+  }
+
   private async rollback(state: ProgressRow, requireBudget: (cost: TableMigrationBudget) => void) {
     requireBudget({ readRows: 16, writeRows: 1, extraBytes: 0 });
     const head = await this
@@ -402,13 +499,13 @@ export async function runOnlineTableMigration(db: DatabaseAdapter, steps = 4, da
   const migration = new SharedTableMigration(db, true, dailyAllowance);
   let state = await migration.status();
   if (state.phase === "legacy") state = await migration.start();
-  for (let i = 0; i < steps && state.phase !== "active"; i++) {
+  for (let i = 0; i < steps && (state.phase !== "active" || "backfillPending" in state); i++) {
     if (state.phase === "ready") {
       state = await migration.activate(true);
       if (state.phase === "active") break;
     }
     try {
-      state = await migration.advance();
+      state = state.phase === "active" ? await migration.advanceBackfill() : await migration.advance();
     } catch (error) {
       if (error instanceof AppError && error.code === "table_migration_budget_exhausted") {
         return { ...state, paused: true, reason: error.code };

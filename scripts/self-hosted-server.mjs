@@ -163,7 +163,7 @@ let migrationTimer;
 let migrationTick;
 const migrateTables = () => {
   migrationTick = runOnlineTableMigration(storage.db).then(
-    (state) => { if (!shuttingDown && state.phase !== "active") migrationTimer = setTimeout(migrateTables, 1000); },
+    (state) => { if (!shuttingDown && (state.phase !== "active" || state.backfillPending)) migrationTimer = setTimeout(migrateTables, 1000); },
     (error) => {
       console.error("[self-hosted] table migration paused; checkpoint retained", error);
       if (!shuttingDown) migrationTimer = setTimeout(migrateTables, 60_000);

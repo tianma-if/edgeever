@@ -802,7 +802,7 @@ export class SharedTableStore {
     snapshots: TableDocument[],
   ) {
     const previous = await this
-      .sql`SELECT * FROM ee_table_heads WHERE workspace_id = ${workspace} AND table_id = ${id}`.first<SharedHead>();
+      .sql`SELECT * FROM ee_table_heads WHERE workspace_id = ${workspace} AND table_id = ${id} AND migration_run_id = ${runId}`.first<SharedHead>();
     const statements: PreparedStatementAdapter[] = [];
     const revisions: number[] = [];
     let head = previous;

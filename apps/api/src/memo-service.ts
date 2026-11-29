@@ -1109,7 +1109,7 @@ const retryAtTableCutover = <Args extends unknown[], T>(write: (...args: Args) =
   async (...args: Args): Promise<T> => {
     try { return await write(...args); }
     catch (error) {
-      if (!isTableMigrationPausedError(error)) throw error;
+      if (!(error instanceof AppError && error.code === "table_migration_in_progress") && !isTableMigrationPausedError(error)) throw error;
       return write(...args);
     }
   };
@@ -1703,6 +1703,10 @@ export const updateMemoRecord = retryAtTableCutover(async (
       const latest = await db.prepare(`SELECT revision FROM memo_contents WHERE memo_id = ?`).bind(id).first<number>("revision");
       if (latest !== current.revision) return { error: "revision_conflict", message: "Memo was updated elsewhere. Reload before saving.", status: 409 };
     }
+    // The backfill can publish revision 1 after this save planned to insert it.
+    // Re-plan against that revision with the original memo preconditions.
+    if (activeTable?.revision === null && (await readActiveTableStorage(db, workspaceId, id))?.revision != null)
+      throw new AppError("table_migration_in_progress", "Shared records became active during this save", 409);
     throw error;
   }
 

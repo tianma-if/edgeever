@@ -94,7 +94,7 @@ async function seedLegacyMemo(db, document, id) {
   return { id, contentMarkdown, contentHash, revision: 0 };
 }
 
-async function seededInstallation() {
+async function seededInstallation(beforeMigration) {
   const directory = mkdtempSync(join(tmpdir(), "edgeever-table-migration-"));
   const path = join(directory, "data.sqlite");
   const open = () => {
@@ -113,7 +113,7 @@ async function seededInstallation() {
   );
   first.sqlite.close();
   const upgraded = open();
-  for (const file of files.filter((file) => file >= "migrations/0100"))
+  for (const file of files.filter((file) => file >= "migrations/0100" && (!beforeMigration || file < beforeMigration)))
     upgraded.sqlite.exec(readFileSync(file, "utf8"));
   return {
     ...upgraded,
@@ -285,6 +285,100 @@ test("ordinary marker mentions stay writable and table markers following a NUL s
     expect(migrated.sharedTableRevision).toBe(1);
     expect(parseTableDocument(migrated.contentMarkdown).records[0].cells.name).toBe("before\0after");
   } finally { sqlite.close(); installation.cleanup(); }
+});
+
+test("already-active 0106 databases backfill missed NUL tables across restart and concurrent saves", async () => {
+  const { runOnlineTableMigration } = await import("./table-storage-migration");
+  const installation = await seededInstallation("migrations/0107");
+  let connection = installation;
+  const table = structuredClone(tables[0]);
+  table.records[0].cells.name = "before\0after";
+  const ids = ["nul-a-untouched", "nul-b-edit", "nul-c-racing-save"];
+  const restoredIds = ["nul-d-json", "nul-e-zip"];
+  const tick = (steps = 1, allowance) => runOnlineTableMigration(connection.db, steps, allowance);
+  const detail = id => getMemoDetail(connection.db, workspace, id);
+  const copied = id => connection.sqlite.query("SELECT count(*) AS n FROM ee_table_records WHERE table_id=?").get(id).n;
+  const save = (db, id) => {
+    const next = structuredClone(table);
+    next.records[0].cells.name = "edited\0value";
+    return updateMemoRecord(db, workspace, id, {expectedRevision: 0, contentMarkdown: serializeTableDocument(next)}, actor, "test");
+  };
+  const waitForRows = async (id, target) => {
+    for (let i = 0; i < 40 && copied(id) < target; i++) await tick();
+    expect(copied(id)).toBe(target);
+  };
+  try {
+    for (const id of [...ids, ...restoredIds]) await seedLegacyMemo(connection.db, table, id);
+    connection.sqlite.query(`INSERT INTO memo_revisions(id,memo_id,revision,content_json,content_markdown,content_hash)
+      SELECT 'old-revision',memo_id,0,content_json,content_markdown,content_hash FROM memo_contents WHERE memo_id=?`).run(ids[0]);
+    const prose = await createMemoRecord(connection.db, workspace,
+      {notebookId: "nb_inbox", contentMarkdown: "text\0 <!-- intro --> edgeever-table-v1: -->"}, actor, "test");
+    // Reproduce the 0106 scan and activate its two matching baseline tables.
+    const matches = connection.sqlite.query("SELECT memo_id FROM memo_contents WHERE content_markdown GLOB '*<!--*edgeever-table-v1:*-->*' ORDER BY memo_id").all();
+    expect(matches.map(row => row.memo_id)).toEqual(installation.memos.map(memo => memo.id));
+    const store = new SharedTableStore(connection.db);
+    for (const [i, memo] of installation.memos.entries()) {
+      const batch = store.stageLegacyBatch(workspace, memo.id, tables[i], 0, records.length, "original-run");
+      await connection.db.batch(batch.statements);
+    }
+    connection.sqlite.exec("INSERT INTO ee_table_activation VALUES(1,'original-run',2,119)");
+    for (const file of globSync("migrations/*.sql").sort().filter(file => file >= "migrations/0107"))
+      connection.sqlite.exec(readFileSync(file, "utf8"));
+    expect((await detail(ids[0])).sharedTableRevision).toBeUndefined();
+    await waitForRows(ids[0], 25);
+    expect((await detail(ids[0])).sharedTableRevision).toBeUndefined();
+    expect(parseTableDocument((await detail(ids[0])).contentMarkdown).records).toHaveLength(117);
+    expect((await tick(2, {readRows: 1, writeRows: 1})).paused).toBe(true);
+    expect(copied(ids[0])).toBe(25);
+    connection.sqlite.exec("UPDATE ee_table_backfill SET budget_day='2000-01-01'");
+    await tick(1, {readRows: 1, writeRows: 1});
+    expect(copied(ids[0])).toBe(50);
+    connection.sqlite.close();
+    connection = installation.open();
+    await waitForRows(ids[1], 25);
+    const untouched = await detail(ids[0]);
+    expect(untouched.sharedTableRevision).toBe(1);
+    expect(untouched.revision).toBe(0);
+    expect(parseTableDocument(untouched.contentMarkdown).records).toEqual(parseTableDocument(serializeTableDocument(table)).records);
+    const db = connection.db;
+    // Let the ordinary save replace the private head after a copier read its source.
+    await runOnlineTableMigration({prepare: db.prepare.bind(db), batch: async statements => {
+      expect((await save(db, ids[1])).memo?.sharedTableRevision).toBe(1);
+      return db.batch(statements);
+    }}, 1);
+    await waitForRows(ids[2], 100);
+    let published = false;
+    const racing = {prepare: db.prepare.bind(db), batch: async statements => {
+      if (!published) { published = true; await tick(); }
+      return db.batch(statements);
+    }};
+    expect((await save(racing, ids[2])).memo?.sharedTableRevision).toBe(2);
+    const restoredTable = {...table, records: table.records.slice(-2)};
+    const restoredMarkdown = serializeTableDocument(restoredTable);
+    await waitForRows(restoredIds[0], 25);
+    const restoredMemo = {...await detail(restoredIds[0]), contentMarkdown: restoredMarkdown, contentJson: markdownToDoc(restoredMarkdown)};
+    await restoreJsonMemos(db, workspace, [{memo: restoredMemo, revisions: []}]);
+    const {ChunkedTableRestore} = await import("./backup-table-restore");
+    const archive = new ChunkedTableRestore(db, workspace, "backfill-restore");
+    await archive.start({memo: {...await detail(restoredIds[1]), sharedTableRevision: 1}, snapshots: 1});
+    await waitForRows(restoredIds[1], 25);
+    await archive.snapshot({ordinal: 0, revision: null, table: {header: {...table, records: []}, rowCount: 2}});
+    await archive.rows(0, restoredTable.records.map((record, i) => ({...record, position: i + 1})));
+    await archive.publish();
+    await tick(100);
+    for (const id of restoredIds) {
+      const restored = await detail(id);
+      expect(restored.sharedTableRevision).toBe(1);
+      expect(parseTableDocument(restored.contentMarkdown).records).toEqual(parseTableDocument(restoredMarkdown).records);
+    }
+    const history = await listMemoRevisions(db, workspace, ids[0], 10, getMemoDetail);
+    expect(history.map(row => row.id)).toEqual(["old-revision"]);
+    expect(history[0].contentMarkdown).toBe(serializeTableDocument(table));
+    for (const id of ids.slice(1)) expect(parseTableDocument((await detail(id)).contentMarkdown).records[0].cells.name).toBe("edited\0value");
+    expect((await detail(prose.id)).sharedTableRevision).toBeUndefined();
+    expect(connection.sqlite.query("SELECT * FROM ee_table_activation").get()).toEqual({id:1,run_id:"original-run",tables_copied:2,rows_copied:119});
+    expect(await tick()).toEqual({phase:"active",tablesCopied:2,rowsCopied:119,tableId:null,afterPosition:0});
+  } finally { connection.sqlite.close(); installation.cleanup(); }
 });
 
 test("claiming replay images respects the owner's space budget at commit time", async () => {
@@ -1294,6 +1388,51 @@ const meterD1 = (database) => {
     reset: () => samples.splice(0),
   };
 };
+
+test("active D1 backfill scans sparse legacy memos once and stops after publishing", async () => {
+  const {runOnlineTableMigration, D1_MIGRATION_DAILY_ALLOWANCE} = await import("./table-storage-migration");
+  const {createRequire} = await import("node:module");
+  const wrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url)).resolve("edgeever-wrangler-cli");
+  const {unstable_splitSqlQuery} = await import(wrangler);
+  const {Miniflare} = createRequire(wrangler)("miniflare");
+  const worker = new Miniflare({modules: true, script: "export default {};", compatibilityDate: "2026-07-14", d1Databases: ["SMALL", "LARGE"]});
+  const files = globSync("migrations/*.sql").sort();
+  const reads = [];
+  try {
+    for (const [binding, size] of [["SMALL", 100], ["LARGE", 400]]) {
+      const raw = await worker.getD1Database(binding);
+      const apply = file => raw.batch(unstable_splitSqlQuery(readFileSync(file, "utf8")).map(sql => raw.prepare(sql)));
+      for (const file of files.filter(file => file < "migrations/0107")) await apply(file);
+      await raw.batch([
+        raw.prepare(`WITH RECURSIVE ids(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM ids WHERE i<?)
+          INSERT INTO memos(id,workspace_id,notebook_id,title) SELECT printf('note_%06d',i),'ws_default','nb_inbox','Plain' FROM ids`).bind(size),
+        raw.prepare("INSERT INTO memo_contents(memo_id,content_json,content_markdown,content_hash) SELECT id,'{}','plain','fixture-hash' FROM memos WHERE id LIKE 'note_%'"),
+      ]);
+      const table = structuredClone(tables[0]);
+      table.records[0].cells.name = "before\0after";
+      await seedLegacyMemo(raw, table, "z-missed");
+      await raw.prepare("INSERT INTO ee_table_activation VALUES(1,'original',0,0)").run();
+      for (const file of files.filter(file => file >= "migrations/0107")) await apply(file);
+      const {db, reset, report} = meterD1(raw);
+      const tick = () => runOnlineTableMigration(db, 4, D1_MIGRATION_DAILY_ALLOWANCE);
+      let state = await tick();
+      for (let i=0; state.backfillPending && i<20; i++) state = await tick();
+      expect(state.backfillPending).toBeUndefined();
+      reads.push(report().readRows);
+      const result = await getMemoDetail(raw, workspace, "z-missed");
+      expect(result.sharedTableRevision).toBe(1);
+      expect(parseTableDocument(result.contentMarkdown).records).toEqual(parseTableDocument(serializeTableDocument(table)).records);
+      reset();
+      await tick();
+      await tick();
+      expect(report().readRows).toBeLessThanOrEqual(4);
+      expect(report().writeRows).toBe(0);
+    }
+    // Three hundred additional notes add six 50-ID pages.
+    expect(reads[1] - reads[0]).toBeLessThan(300 * 4);
+    console.log("D1 backfill reads (100 and 400 ordinary memos)", reads);
+  } finally { await worker.dispose(); }
+});
 
 test("local D1 meters cumulative migration, saved-view pages, deltas and backups as rows and history grow", async () => {
   const { createRequire } = await import("node:module");

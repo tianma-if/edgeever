@@ -45,7 +45,8 @@ const unavailable = () => new AppError("backup_table_storage_inactive", "Activat
 const targetToken = `json_array(m.workspace_id, m.notebook_id, m.title, m.tags_json, m.is_pinned, m.is_archived,
   m.is_deleted, m.updated_at, c.revision, c.content_hash, h.revision)`;
 const target = `FROM memos m
-  LEFT JOIN memo_contents c ON c.memo_id = m.id LEFT JOIN ee_table_heads h ON h.table_id = m.id AND h.workspace_id = m.workspace_id`;
+  LEFT JOIN memo_contents c ON c.memo_id = m.id LEFT JOIN ee_table_heads h ON h.table_id = m.id AND h.workspace_id = m.workspace_id
+    AND h.migration_run_id = (SELECT run_id FROM ee_table_activation WHERE id=1)`;
 const blankBody = { content_json: JSON.stringify(emptyDoc()), content_markdown: "", content_text: "" };
 const RESTORE_IDLE_MS = 24 * 60 * 60 * 1000;
 const splitBody = (doc: { contentJson: unknown; contentMarkdown: string; contentText: string }) => {
@@ -201,7 +202,7 @@ export class ChunkedTableRestore {
     if (!latest) throw invalid("The archive has no table snapshots.");
     const active = await sql`SELECT run_id FROM ee_table_activation WHERE id = 1`.first<{ run_id: string }>();
     if (!active) throw unavailable();
-    const previous = await sql`SELECT revision,schema_revision,indexes_json FROM ee_table_heads WHERE table_id = ${memoId} AND workspace_id = ${workspace}`
+    const previous = await sql`SELECT revision,schema_revision,indexes_json FROM ee_table_heads WHERE table_id = ${memoId} AND workspace_id = ${workspace} AND migration_run_id=${active.run_id}`
       .first<{ revision: number; schema_revision: number; indexes_json: string }>();
     const base = previous?.revision ?? 0;
     const schemaBase = previous?.schema_revision ?? 0;
