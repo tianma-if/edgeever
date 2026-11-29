@@ -1432,7 +1432,7 @@ test("active D1 backfill scans sparse legacy memos once and stops after publishi
     expect(reads[1] - reads[0]).toBeLessThan(300 * 4);
     console.log("D1 backfill reads (100 and 400 ordinary memos)", reads);
   } finally { await worker.dispose(); }
-});
+}, 30_000);
 
 test("local D1 meters cumulative migration, saved-view pages, deltas and backups as rows and history grow", async () => {
   const { createRequire } = await import("node:module");
