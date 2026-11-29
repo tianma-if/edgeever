@@ -15,9 +15,4 @@ INSERT INTO ee_table_backfill(id) SELECT id FROM ee_table_activation;
 
 -- An ordinary save or restore can initialize this memo while its rows are
 -- being copied. Yield only the unpublished rows, in the writer transaction.
-CREATE TRIGGER ee_table_backfill_yield BEFORE INSERT ON ee_table_heads
-WHEN NEW.migration_run_id IS NOT '0108-nul-backfill'
- AND EXISTS (SELECT 1 FROM ee_table_heads WHERE table_id=NEW.table_id AND migration_run_id='0108-nul-backfill')
-BEGIN
-  DELETE FROM ee_table_heads WHERE table_id=NEW.table_id AND migration_run_id='0108-nul-backfill';
-END;
+CREATE TRIGGER ee_table_backfill_yield BEFORE INSERT ON ee_table_heads WHEN NEW.migration_run_id IS NOT '0108-nul-backfill' AND EXISTS (SELECT 1 FROM ee_table_heads WHERE table_id=NEW.table_id AND migration_run_id='0108-nul-backfill') BEGIN DELETE FROM ee_table_heads WHERE table_id=NEW.table_id AND migration_run_id='0108-nul-backfill'; END;
