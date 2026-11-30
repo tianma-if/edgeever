@@ -15,9 +15,18 @@ const preserveExtraBlankLinesForPreview = (markdown: string) =>
     })
     .join("");
 
+const getPurifier = () => {
+  if (typeof DOMPurify.sanitize === "function") return DOMPurify;
+  const createPurifier = DOMPurify as unknown as (win: Window) => typeof DOMPurify;
+  if (typeof createPurifier === "function" && typeof globalThis.window !== "undefined") {
+    return createPurifier(globalThis.window);
+  }
+  return DOMPurify;
+};
+
 // Render stored content as HTML, never as an active document. In particular,
 // templates must not introduce SVG, CSS, frames, or privileged scheme links.
-export const safeMarkdownPreview = (markdown: string) => DOMPurify.sanitize(
+export const safeMarkdownPreview = (markdown: string) => getPurifier().sanitize(
   marked.parse(preserveExtraBlankLinesForPreview(markdown), { async: false, gfm: true }),
   {
     USE_PROFILES: { html: true },

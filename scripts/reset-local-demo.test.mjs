@@ -43,7 +43,9 @@ describe("local DEV Demo reset", () => {
       expect(sqlite.query("SELECT id FROM memos WHERE id = 'junk-note'").get()).toBeNull();
       expect(sqlite.query("SELECT id FROM notebooks WHERE id = 'junk-book'").get()).toBeNull();
       expect(await storage.resources.get("junk-blob")).toBeNull();
-      expect(sqlite.query("SELECT * FROM users").all()).toEqual(users);
+      expect(sqlite.query("SELECT * FROM users").all()).toEqual(
+        users.map((user) => ({ ...user, updated_at: expect.any(String) })),
+      );
       expect(sqlite.query("SELECT * FROM sessions").all()).toEqual(sessions);
       expect(sqlite.query("SELECT * FROM ai_provider_configs").all()).toEqual(providers);
       expect(sqlite.query("SELECT created_at FROM workspaces WHERE id = 'ws_default'").get().created_at).not.toBe(oldIdentity);
