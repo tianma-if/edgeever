@@ -38,6 +38,7 @@
 ## 巡检共用约定
 
 - 每轮读取本文件和 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md) 或 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)。常规写入按调用授权执行。关闭 Issue 或 PR、发布和部署须另行授权。
+- **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现（见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）；PR 的 `awaiting-merge-confirmation` 表示评审通过、等待维护者合并确认（见 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)）。
 - 状态默认存于 `git rev-parse --git-common-dir` 下的 `agent-patrol/<仓库目录>/`，可由调用方指定。状态不提交，交接沿用同一目录。
 - 扫描成功才推进时间，失败项保留待重试。写入超时先查结果，状态丢失从 GitHub 历史恢复。无实质变化时只简报当前状态。
 - 各任务加独占锁，原子写入状态。工作区写入共用状态目录中的 `workspace-write.lock`，遵守调用方的本地分支约束。遇已有改动、分叉、并发修改或推送冲突时转为只读。
