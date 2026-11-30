@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Ref, type RefOb
 import { createPortal } from "react-dom";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { buildOutlineTree, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
+import { buildOutlineRailBars, buildOutlineTree, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
 import { mapCollapsedOutlinePositions, readOutlineSnapshot, restoreOutlinePositions, writeOutlineSnapshot, type OutlineSnapshot } from "@/lib/editor-outline-state";
 import { cn } from "@/lib/utils";
 import { EDITOR_OUTLINE_WIDTH } from "@/lib/workspace-ui";
@@ -15,8 +15,8 @@ type EditorOutlineProps = {
   memoId: string;
   editingMemoIdRef: RefObject<string | null>;
   scrollContainer: HTMLDivElement | null;
-  // Non-scrolling slot at the editor pane's top-right. The collapsed button
-  // portals here so it stays put while the note scrolls.
+  // Non-scrolling slot at the editor pane's top-right. The collapsed rail and
+  // hover popover portal here so they stay put while the note scrolls.
   collapsedAnchor: HTMLElement | null;
   collapsed: boolean;
   shortcutLabel: string;
@@ -25,6 +25,10 @@ type EditorOutlineProps = {
 };
 
 const OUTLINE_INDENT = 12;
+const HOVER_OPEN_DELAY_MS = 120;
+const HOVER_CLOSE_DELAY_MS = 180;
+const COLLAPSE_HOVER_SUPPRESS_MS = 450;
+const RAIL_BAR_WIDTH_CLASSES = ["w-4", "w-3", "w-2"] as const;
 
 const stripLeadingEmoji = (str: string): string => {
   const leadingEmojiRegex = /^(?:(?:[\u0030-\u0039#*]\uFE0F?\u20E3|\p{Extended_Pictographic}|[\u2460-\u24FF\u2600-\u27BF\u2B00-\u2BFF])[\uFE00-\uFE0F\u200D]*\s*)+/u;
@@ -59,8 +63,131 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   const [items, setItems] = useState<OutlineItem[]>([]);
   const [activePos, setActivePos] = useState<number | null>(null);
   const [collapsedPositions, setCollapsedPositions] = useState<Set<number>>(() => new Set());
+  const [hoverPreviewOpen, setHoverPreviewOpen] = useState(false);
+  const [railFocused, setRailFocused] = useState(false);
+  const hoverPreviewOpenRef = useRef(false);
+  hoverPreviewOpenRef.current = hoverPreviewOpen;
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressHoverUntilRef = useRef(0);
+  const wasCollapsedRef = useRef(collapsed);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const previewNavRef = useRef<HTMLElement | null>(null);
   const scrollTrackingPausedUntilRef = useRef(0);
   const tree = useMemo(() => buildOutlineTree(items), [items]);
+  const railBars = useMemo(() => buildOutlineRailBars(tree, activePos), [tree, activePos]);
+
+  const clearHoverTimers = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const closeHoverPreview = useCallback(() => {
+    clearHoverTimers();
+    setHoverPreviewOpen(false);
+  }, [clearHoverTimers]);
+
+  const scheduleHoverOpen = useCallback((pointerType: string) => {
+    if (!collapsed || pointerType !== "mouse") return;
+    if (Date.now() < suppressHoverUntilRef.current) return;
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    if (hoverPreviewOpenRef.current || openTimerRef.current) return;
+    openTimerRef.current = setTimeout(() => {
+      openTimerRef.current = null;
+      setHoverPreviewOpen(true);
+    }, HOVER_OPEN_DELAY_MS);
+  }, [collapsed]);
+
+  const scheduleHoverClose = useCallback((pointerType: string) => {
+    if (pointerType !== "mouse") return;
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (!hoverPreviewOpenRef.current || closeTimerRef.current) return;
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setHoverPreviewOpen(false);
+    }, HOVER_CLOSE_DELAY_MS);
+  }, []);
+
+  useEffect(() => {
+    if (!wasCollapsedRef.current && collapsed) {
+      suppressHoverUntilRef.current = Date.now() + COLLAPSE_HOVER_SUPPRESS_MS;
+    }
+    wasCollapsedRef.current = collapsed;
+    clearHoverTimers();
+    setHoverPreviewOpen(false);
+    setRailFocused(false);
+  }, [collapsed, clearHoverTimers]);
+
+  useEffect(() => clearHoverTimers, [clearHoverTimers]);
+
+  useEffect(() => {
+    if (items.length === 0) {
+      closeHoverPreview();
+    }
+  }, [items.length, closeHoverPreview]);
+
+  useEffect(() => {
+    if (!hoverPreviewOpen) return;
+
+    const activeRow = previewNavRef.current?.querySelector<HTMLElement>('[aria-current="location"]');
+    activeRow?.scrollIntoView({ block: "nearest" });
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeHoverPreview();
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && popoverRef.current?.contains(target)) {
+        return;
+      }
+      closeHoverPreview();
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const target = event.target;
+      if (target instanceof Node && popoverRef.current?.contains(target)) {
+        if (closeTimerRef.current) {
+          clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        }
+        return;
+      }
+      scheduleHoverClose(event.pointerType);
+    };
+
+    const handleWindowLeave = () => {
+      scheduleHoverClose("mouse");
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.documentElement.addEventListener("mouseleave", handleWindowLeave);
+    window.addEventListener("blur", closeHoverPreview);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("pointermove", handlePointerMove);
+      document.documentElement.removeEventListener("mouseleave", handleWindowLeave);
+      window.removeEventListener("blur", closeHoverPreview);
+    };
+  }, [hoverPreviewOpen, closeHoverPreview, scheduleHoverClose]);
 
   const snapshotRef = useRef<OutlineSnapshot>({ items: [], collapsed: [] });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -314,75 +441,155 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
 
   const outlineToggleLabel = `${t(collapsed ? "editor.showOutline" : "editor.hideOutline")} (${shortcutLabel})`;
 
+  const handlePinOutline = () => {
+    closeHoverPreview();
+    onCollapsedChange(false);
+  };
+
+  const renderBulkFoldControls = () => (
+    parentPositions.length > 0 ? (
+      <div className="flex shrink-0 items-center gap-0.5">
+        {([
+          ["editor.collapseAllOutline", ChevronsDownUp, true],
+          ["editor.expandAllOutline", ChevronsUpDown, false],
+        ] as const).map(([label, Icon, collapseAll]) => (
+          <Tooltip key={label}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:opacity-40"
+                aria-label={t(label)}
+                disabled={collapseAll ? parentPositions.every((pos) => collapsedPositions.has(pos)) : collapsedPositions.size === 0}
+                onClick={() => changeCollapsedPositions(new Set(collapseAll ? parentPositions : []))}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{t(label)}</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+    ) : null
+  );
+
   const outline = (
     <TooltipProvider delayDuration={350} skipDelayDuration={100}>
-      <aside
-        className={cn(
-          "select-none overflow-x-hidden",
-          collapsed
-            ? "pointer-events-auto absolute inset-0 overflow-hidden"
-            : "sticky top-6 h-fit max-h-[calc(100vh-8rem)] shrink-0 overflow-y-auto pt-2 pb-16"
-        )}
-        style={!collapsed ? { width: EDITOR_OUTLINE_WIDTH } : undefined}
-        aria-label={t("editor.outline")}
-        data-editor-outline={collapsed ? "collapsed" : "expanded"}
-      >
-        <div className={cn("flex", collapsed ? "justify-center" : "mb-3 justify-between px-1")}>
-          <Tooltip>
+      {collapsed ? (
+        <aside
+          className="pointer-events-none relative flex h-full max-h-full select-none flex-col items-end"
+          aria-label={t("editor.outline")}
+          data-editor-outline="collapsed"
+          data-editor-outline-preview={hoverPreviewOpen ? "open" : "closed"}
+        >
+          <Tooltip open={railFocused && !hoverPreviewOpen}>
             <TooltipTrigger asChild>
               <button
                 type="button"
                 className={cn(
-                  "group flex items-center text-left text-xs font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
-                  collapsed ? "h-7 w-7 justify-center rounded-md hover:bg-slate-100" : "gap-1.5 rounded-sm"
+                  "group flex min-h-8 min-w-7 flex-col items-end justify-center gap-[7px] rounded-lg px-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
+                  hoverPreviewOpen ? "pointer-events-none invisible" : "pointer-events-auto"
                 )}
-                onClick={() => onCollapsedChange(!collapsed)}
-                aria-expanded={!collapsed}
+                onPointerEnter={(event) => scheduleHoverOpen(event.pointerType)}
+                onPointerLeave={(event) => {
+                  if (!hoverPreviewOpenRef.current) {
+                    scheduleHoverClose(event.pointerType);
+                  }
+                }}
+                onFocus={(event) => setRailFocused(event.currentTarget.matches(":focus-visible"))}
+                onBlur={() => setRailFocused(false)}
+                onClick={handlePinOutline}
+                aria-expanded={false}
                 aria-label={outlineToggleLabel}
+                data-editor-outline-rail=""
               >
-                {collapsed ? (
-                  <ListTree className="h-4 w-4 text-slate-400 group-hover:text-slate-600" aria-hidden="true" />
-                ) : (
-                  <>
-                    <span>{t("editor.outline")}</span>
-                    <ChevronDown className="h-3 w-3 text-slate-400 transition-transform duration-200 group-hover:text-slate-600" aria-hidden="true" />
-                  </>
-                )}
+                {railBars.map((bar) => (
+                  <span
+                    key={bar.key}
+                    aria-hidden="true"
+                    data-active={bar.active ? "true" : undefined}
+                    className={cn(
+                      "block h-[2px] rounded-full transition-colors duration-150",
+                      RAIL_BAR_WIDTH_CLASSES[bar.depth] ?? "w-2",
+                      bar.active
+                        ? "bg-slate-900"
+                        : "bg-slate-300/80 group-hover:bg-slate-400"
+                    )}
+                  />
+                ))}
               </button>
             </TooltipTrigger>
             <TooltipContent side="left">{outlineToggleLabel}</TooltipContent>
           </Tooltip>
-          {!collapsed && parentPositions.length > 0 && (
-            <div className="flex shrink-0 items-center gap-0.5">
-              {([
-                ["editor.collapseAllOutline", ChevronsDownUp, true],
-                ["editor.expandAllOutline", ChevronsUpDown, false],
-              ] as const).map(([label, Icon, collapseAll]) => (
-                <Tooltip key={label}>
+
+          {hoverPreviewOpen && (
+            <div
+              ref={popoverRef}
+              className="pointer-events-auto absolute right-0 top-0 flex max-h-full flex-col overflow-hidden rounded-xl border border-border bg-popover p-3 shadow-[0_8px_28px_rgba(0,0,0,0.14)] animate-in fade-in-0 zoom-in-95 duration-150 origin-top-right"
+              style={{ width: EDITOR_OUTLINE_WIDTH }}
+              data-editor-outline-popover=""
+              onPointerEnter={(event) => scheduleHoverOpen(event.pointerType)}
+              onPointerLeave={(event) => scheduleHoverClose(event.pointerType)}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                <Tooltip>
                   <TooltipTrigger asChild>
                     <button
                       type="button"
-                      className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:opacity-40"
-                      aria-label={t(label)}
-                      disabled={collapseAll ? parentPositions.every((pos) => collapsedPositions.has(pos)) : collapsedPositions.size === 0}
-                      onClick={() => changeCollapsedPositions(new Set(collapseAll ? parentPositions : []))}
+                      className="group flex items-center gap-1.5 rounded-sm text-left text-xs font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                      onClick={handlePinOutline}
+                      aria-expanded={false}
+                      aria-label={outlineToggleLabel}
                     >
-                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t("editor.outline")}</span>
+                      <Pin className="h-3 w-3 text-slate-400 transition-colors group-hover:text-slate-600" aria-hidden="true" />
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent>{t(label)}</TooltipContent>
+                  <TooltipContent side="left">{outlineToggleLabel}</TooltipContent>
                 </Tooltip>
-              ))}
+                {renderBulkFoldControls()}
+              </div>
+
+              <nav
+                ref={previewNavRef}
+                className="min-h-0 flex-1 overflow-y-auto pr-1"
+                aria-label={t("editor.outline")}
+              >
+                {renderItems(tree)}
+              </nav>
             </div>
           )}
-        </div>
+        </aside>
+      ) : (
+        <aside
+          className="sticky top-6 h-fit max-h-[calc(100vh-8rem)] shrink-0 select-none overflow-x-hidden overflow-y-auto pt-2 pb-16"
+          style={{ width: EDITOR_OUTLINE_WIDTH }}
+          aria-label={t("editor.outline")}
+          data-editor-outline="expanded"
+        >
+          <div className="mb-3 flex justify-between px-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="group flex items-center gap-1.5 rounded-sm text-left text-xs font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                  onClick={() => onCollapsedChange(true)}
+                  aria-expanded={true}
+                  aria-label={outlineToggleLabel}
+                >
+                  <span>{t("editor.outline")}</span>
+                  <ChevronDown className="h-3 w-3 text-slate-400 transition-transform duration-200 group-hover:text-slate-600" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="left">{outlineToggleLabel}</TooltipContent>
+            </Tooltip>
+            {renderBulkFoldControls()}
+          </div>
 
-        {!collapsed && (
           <nav ref={contentRef} className="pr-2" aria-label={t("editor.outline")}>
             {renderItems(tree)}
           </nav>
-        )}
-      </aside>
+        </aside>
+      )}
     </TooltipProvider>
   );
 

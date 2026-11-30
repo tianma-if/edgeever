@@ -130,13 +130,15 @@ describe("editor outline demo preference wiring", () => {
 });
 
 describe("collapsed outline entry", () => {
-  test("pins the collapsed button to the editor pane instead of the scrolling note", () => {
+  test("pins the collapsed mini-rail and hover preview to the editor pane instead of the scrolling note", () => {
     const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
     const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
 
     expect(editorSource).toContain('data-editor-outline-anchor="collapsed"');
     expect(editorSource).toContain("collapsedAnchor={collapsedOutlineAnchor}");
     expect(outlineSource).toContain("createPortal(outline, collapsedAnchor)");
+    expect(outlineSource).toContain("data-editor-outline-rail");
+    expect(outlineSource).toContain("data-editor-outline-popover");
     expect(outlineSource).not.toContain("absolute right-0 top-6");
   });
 });
