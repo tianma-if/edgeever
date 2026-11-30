@@ -1,26 +1,41 @@
 {
-  "version": "2.35.0",
+  "version": "2.36.0",
   "changes": {
     "en-US": [
-      "Multidimensional tables now support row-level sync and chunked ZIP backups on D1 and Docker. Self-hosted servers migrate existing tables in the background. After migration, use a server version that supports shared records if you need to roll back. See #900.",
-      "Pinned notes stay at the top of the note list in every sort order.",
-      "On macOS, EdgeEver explains how to enable WeChat sharing when EdgeEver is missing from the share menu.",
-      "iOS dark mode now uses neutral colors across the app and editor.",
-      "The Web login and settings pages now link to the creator’s X profile."
+      "Collapsed editor outlines now show a compact position indicator on the right. Hover over it to preview and jump to headings without shrinking the note body, or click to pin the outline open.",
+      "Rich-text editing now displays subtle H1–H6 level indicators next to headings without affecting public share pages, mobile preview, exports, or copied text.",
+      "Note template default titles now support date and title variables such as {{date}}, {{date:YYYY/MM/DD}}, {{time}}, {{weekday}}, and {{title}} across Web, desktop, Android, and iOS.",
+      "Note lists now support sorting by oldest updated and oldest created while keeping pinned notes at the top, across Web, desktop, Android, iOS, and the server.",
+      "Compact note lists now include a “Show description” toggle to hide snippets and tags and keep each row to a single line with title and date. Thanks to @JeffordCong (#927).",
+      "Clarified note list view labels (“Preview cards” and “Compact list”) and removed redundant navigation items from the list menu.",
+      "Fixed deleting a notebook while offline getting stuck in a processing state; offline deletions and open-note saves now apply locally right away and sync once reconnected.",
+      "Enabled Anthropic prompt caching across multi-step companion tool calls to reduce input token costs, and updated the prefilled default Anthropic model to claude-sonnet-5-5. Thanks to @kvlshah (#932).",
+      "MCP create_memo and update_memo tools now return Markdown-only bodies by default (matching get_memo) to avoid redundant payload formats in AI agent conversations.",
+      "Demo mode now keeps note typography preferences local to the visitor’s browser and restores defaults on demo reset."
     ],
     "zh-CN": [
-      "多维表格在 D1 和 Docker 上支持按记录同步和分块 ZIP 备份。自托管服务升级后会在后台迁移现有表格。迁移完成后若需回滚，请使用支持共享记录的服务版本。详见 #900。",
-      "置顶笔记在所有排序方式下都显示在笔记列表顶部。",
-      "在 macOS 上，如果微信分享菜单里找不到 EdgeEver，应用会提示如何启用分享扩展。",
-      "iOS 深色模式在应用和编辑器中统一使用中性色。",
-      "Web 登录和设置页面新增开发者的 X 主页链接。"
+      "编辑器大纲收起时在右侧显示迷你位置指示条，鼠标悬停即可弹出临时大纲浮层快速跳转章节而不挤压正文，仍支持点击固定展开。",
+      "富文本编辑模式下为正文中的 H1–H6 标题显示轻量级层级标识，不影响公开分享页、手机预览、导出或复制的文本。",
+      "笔记模板的默认标题现支持日期与标题变量（如 {{date}}、{{date:YYYY/MM/DD}}、{{time}}、{{weekday}}、{{title}} 等），使用模板新建笔记时自动替换，覆盖 Web、桌面端、Android 和 iOS。",
+      "笔记列表新增按“最早更新”和“最早创建”排序（从旧到新），保留置顶优先，覆盖 Web、桌面端、Android、iOS 和服务端。",
+      "紧凑列表视图新增“显示描述”开关，关闭后隐藏摘要与标签、仅单行显示标题与日期。感谢 @JeffordCong（#927）。",
+      "优化笔记列表视图选项文案（明确区分“摘要卡片”和“紧凑列表”）并精简列表菜单中的冗余导航项。",
+      "修复断网状态下删除笔记本时界面卡在“处理中”且无法保存或取消的问题，离线删除现可立即在本地生效并在联网后自动同步。",
+      "AI 助手使用 Anthropic 模型进行多步工具调用时启用 Prompt 缓存以降低输入成本，并将新增 Anthropic 服务商时的默认模型更新为 claude-sonnet-5-5。感谢 @kvlshah（#932）。",
+      "MCP 的 create_memo 和 update_memo 工具默认仅返回 Markdown 正文（与 get_memo 保持一致），减少 AI 代理对话中的冗余上下文。",
+      "Demo 模式的笔记排版设置改为仅保存在当前浏览器本地，并在 Demo 重置时恢复默认排版。"
     ],
     "ja": [
-      "D1 と Docker で多次元テーブルのレコード単位の同期と分割 ZIP バックアップに対応しました。セルフホスト版のアップグレード後、既存のテーブルはバックグラウンドで移行されます。移行後にロールバックする場合は、共有レコード対応のサーバーバージョンを使用してください。",
-      "どの並べ替え方法でも、ピン留めしたノートが一覧の先頭に表示されるようになりました。",
-      "macOS の WeChat の共有メニューに EdgeEver が表示されないとき、共有拡張機能の有効化手順を案内します。",
-      "iOS のダークモードで、アプリとエディターにニュートラルな配色を採用しました。",
-      "Web 版のログイン画面と設定画面に開発者の X プロフィールへのリンクを追加しました。"
+      "エディタの見出しアウトラインを折りたたんだ際、右側にミニインジケーターが表示されるようになりました。ホバーで本文幅を変えずに見出しを素早く移動でき、クリックで固定表示も可能です。",
+      "リッチテキスト編集モードで本文内の H1〜H6 見出しに控えめなレベル表示を追加しました。公開共有ページ、モバイルプレビュー、エクスポート、コピー時のテキストには影響しません。",
+      "ノートテンプレートのデフォルトタイトルで {{date}}、{{date:YYYY/MM/DD}}、{{time}}、{{weekday}}、{{title}} などの日付・タイトル変数が使えるようになりました（Web・デスクトップ・Android・iOS 対応）。",
+      "ノート一覧に「古い更新順」「古い作成順」の並び替えを追加しました。ピン留め優先を維持し、Web・デスクトップ・Android・iOS・サーバーに対応しています。",
+      "コンパクト一覧表示に「説明を表示」切り替えを追加し、オフにすると要約とタグを隠してタイトルと日付を1行表示できます。",
+      "ノート一覧の表示メニュー文言を分かりやすく整理し、不要なナビゲーション項目を削除しました。",
+      "オフライン状態でノートブックを削除すると処理中のまま固まる不具合を修正しました。ローカルに即時反映され、オンライン復帰後に自動同期されます。",
+      "AI アシスタントで Anthropic モデル使用時のマルチステップツール呼び出しにプロンプトキャッシュを有効化し、新規設定時のデフォルトモデルを claude-sonnet-5-5 に更新しました。",
+      "MCP の create_memo と update_memo がデフォルトで Markdown 本文のみを返すようになり（get_memo と同様）、AI エージェントのコンテキスト消費を削減しました。",
+      "デモモードの本文タイポグラフィ設定をブラウザローカルのみに保持し、デモリセット時に既定値へ戻すようにしました。"
     ]
   }
 }
