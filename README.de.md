@@ -200,9 +200,9 @@ Der Administrator der Instanz kann unter **Profil** -> **Benutzerkonten** Mitgli
 
 ### Speichererweiterung & Drittanbieter-Bilderhosting
 
-- **OSS-Objektspeicher**: Der Instanzinhaber kann S3-kompatiblen Objektspeicher unter **Einstellungen → Erweitert → OSS-Objektspeicher** konfigurieren. Ein Wechsel des Speichers migriert oder beeinträchtigt bestehende Anhänge nicht.
-- **PicGo-Integration der Desktop-App**: Die Desktop-App kann eingefügte Bilder an einen PicGo- oder PicList-Server auf diesem Computer oder auf einem anderen vertrauenswürdigen Rechner (z. B. einem NAS) übergeben. Dieser Server lädt sie auf GitHub, SM.MS, Upyun, Qiniu oder einen benutzerdefinierten Bildhoster hoch. Die Adresse muss lediglich auf `/upload` enden, sodass auch ein PicList hinter einem Reverse-Proxy funktioniert.
-- **CloudFlare ImgBed für Desktop und Web**: Bilder mit API-Token direkt auf dein selbst gehostetes [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) hochladen. Ordner unterstützen `{Y}/{m}/{d}` und `{memoId}`. Im Web sind HTTPS und CORS für den EdgeEver-Origin und den `Authorization`-Header erforderlich. Zugangsdaten bleiben im aktuellen Browser oder der Desktop-App; Bilder sind nicht in EdgeEver-Backups enthalten.
+- **OSS-Objektspeicher**: Binde S3-kompatiblen Objektspeicher an deine Instanz an, um den Speicherplatz für Anhänge flexibel zu erweitern.
+- **PicGo / PicList**: Die Desktop-App unterstützt das Hochladen von Bildern über einen lokalen oder entfernten PicGo- / PicList-Dienst zu Drittanbieter- oder selbst gehosteten Bildhostern.
+- **CloudFlare ImgBed**: Sowohl die Desktop- als auch die Web-App unterstützen den direkten Bilder-Upload zu einer selbst gehosteten [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed)-Instanz.
 
 ### Plugins und Themes
 

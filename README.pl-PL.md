@@ -201,9 +201,9 @@ Administrator może tworzyć i wyłączać konta oraz resetować ich hasła w **
 
 ### Rozszerzenia pamięci masowej i zewnętrzny hosting obrazów
 
-- **Magazyn obiektów OSS**: Właściciel instancji może skonfigurować magazyn zgodny z S3 w **Profil → Zaawansowane → Magazyn obiektów OSS**. Zmiana magazynu nie przenosi istniejących załączników ani ich nie modyfikuje.
-- **Integracja z PicGo na komputerze**: Aplikacja desktopowa może przekazać wstawiane obrazy do PicGo lub PicList na tym komputerze albo na innej zaufanej maszynie, na przykład NAS. Serwer wysyła je do GitHuba, SM.MS, Upyun, Qiniu lub własnego hostingu. Adres musi tylko kończyć się na `/upload`, więc działa też PicList za odwrotnym proxy.
-- **CloudFlare ImgBed na komputerze i w przeglądarce**: Przesyłaj obrazy bezpośrednio do własnego [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) z tokenem API. Foldery obsługują `{Y}/{m}/{d}` i `{memoId}`. W przeglądarce wymagane są HTTPS i CORS zezwalający na origin EdgeEver oraz nagłówek `Authorization`. Dane uwierzytelniające pozostają w bieżącej przeglądarce lub aplikacji komputerowej; obrazy nie są objęte kopiami zapasowymi EdgeEver.
+- **Magazyn obiektów OSS**: Podłącz do instancji magazyn obiektów zgodny z S3, aby elastycznie rozszerzyć przestrzeń na załączniki.
+- **PicGo / PicList**: Aplikacja desktopowa obsługuje przesyłanie obrazów przez lokalną lub zdalną usługę PicGo / PicList do zewnętrznych lub własnych hostingów obrazów.
+- **CloudFlare ImgBed**: Zarówno aplikacja desktopowa, jak i wersja webowa obsługują bezpośrednie przesyłanie obrazów do własnej instancji [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed).
 
 ### Wtyczki i motywy
 

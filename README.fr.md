@@ -201,9 +201,9 @@ L'administrateur de l'instance peut créer, désactiver ou réinitialiser les co
 
 ### Extension du stockage et hébergement d'images tiers
 
-- **Stockage d'objets OSS** : Le propriétaire de l'instance peut configurer un stockage d'objets compatible S3 dans **Paramètres → Avancé → Stockage d'objets OSS**. Changer de stockage ne migre ni n'altère les pièces jointes existantes.
-- **Intégration PicGo dans l'application de bureau** : L'application de bureau peut transmettre les images insérées à un serveur PicGo ou PicList local ou hébergé sur une autre machine de confiance (ex. un NAS). Ce serveur les téléverse ensuite vers GitHub, SM.MS, Upyun, Qiniu ou un hébergeur d'images personnalisé. L'adresse doit simplement se terminer par `/upload`, ce qui fonctionne également avec PicList derrière un reverse proxy.
-- **CloudFlare ImgBed sur ordinateur et web** : Téléversez directement les images vers votre [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) avec un jeton API. Les dossiers acceptent `{Y}/{m}/{d}` et `{memoId}`. Sur le web, HTTPS et CORS autorisant l’origine EdgeEver et l’en-tête `Authorization` sont nécessaires. Les identifiants restent dans le navigateur ou l’application de bureau ; les images sont exclues des sauvegardes EdgeEver.
+- **Stockage d'objets OSS** : Connectez un stockage d'objets compatible S3 à votre instance pour étendre en toute souplesse l'espace dédié aux pièces jointes.
+- **PicGo / PicList** : L'application de bureau permet de téléverser des images vers des hébergeurs tiers ou auto-hébergés via un service PicGo / PicList local ou distant.
+- **CloudFlare ImgBed** : Les applications de bureau et web prennent en charge le téléversement direct d'images vers une instance auto-hébergée de [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed).
 
 ### Plugins et thèmes
 

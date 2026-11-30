@@ -201,9 +201,9 @@ curl -fsSL https://edgeever.org/install.sh | bash
 
 ### ストレージ拡張とサードパーティ画像ホスティング
 
-- **OSS オブジェクトストレージ**：インスタンスのオーナーは **設定 → 詳細 → OSS オブジェクトストレージ** で S3 互換ストレージを設定できます。切り替えは既存添付を移さず、影響しません。
-- **デスクトップ版 PicGo 連携**：デスクトップ版は、このパソコンまたは信頼できる別のマシン（NAS など）の PicGo / PicList に挿入画像を渡し、GitHub、SM.MS、又拍雲、七牛雲や自前ホストへアップロードできます。アドレスは `/upload` で終われば良いので、リバースプロキシ配下の PicList も使えます。
-- **デスクトップ・Web 版 CloudFlare ImgBed**：API トークンで挿入画像を自前の [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) に直接アップロードできます。フォルダーは `{Y}/{m}/{d}` や `{memoId}` に対応します。Web 版では HTTPS と、EdgeEver のオリジンおよび `Authorization` ヘッダーを許可する CORS 設定が必要です。認証情報は現在のブラウザーまたはデスクトップアプリ内に保存されます。画像は EdgeEver のバックアップ対象外です。
+- **OSS オブジェクトストレージ**：インスタンスに S3 互換オブジェクトストレージを連携し、添付ファイルの保存容量を柔軟に拡張できます。
+- **PicGo / PicList**：デスクトップ版はローカルまたはリモートの PicGo / PicList サービスと連携し、サードパーティや自前の画像ホスティングへアップロードできます。
+- **CloudFlare ImgBed**：デスクトップ版・Web 版のどちらからでも、自前の [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) へ直接画像をアップロードできます。
 
 ### プラグインとカスタムテーマ
 
