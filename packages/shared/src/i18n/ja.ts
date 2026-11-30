@@ -2568,6 +2568,7 @@ export const ja = {
     viewTitle: "表示：{{label}}",
     previewList: "プレビューカード",
     compactList: "コンパクト一覧",
+    showDescription: "説明を表示",
     emptyTrashTitle: "ゴミ箱を空にします。この操作は取り消せません",
     emptyTrash: "空にする",
     more: "その他",

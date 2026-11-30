@@ -2579,6 +2579,7 @@ export const zhCN = {
     viewTitle: "视图：{{label}}",
     previewList: "摘要卡片",
     compactList: "紧凑列表",
+    showDescription: "显示描述",
     emptyTrashTitle: "清空回收站，不可恢复",
     emptyTrash: "清空",
     more: "更多",

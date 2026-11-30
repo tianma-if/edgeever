@@ -2560,6 +2560,7 @@ export const enUS = {
     viewTitle: "View: {{label}}",
     previewList: "Preview cards",
     compactList: "Compact list",
+    showDescription: "Show description",
     emptyTrashTitle: "Empty trash. This cannot be undone",
     emptyTrash: "Empty",
     more: "More",

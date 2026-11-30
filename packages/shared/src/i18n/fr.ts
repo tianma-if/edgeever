@@ -2765,6 +2765,7 @@ export const fr = {
     viewTitle: "Vue : {{label}}",
     previewList: "Cartes avec aperçu",
     compactList: "Liste compacte",
+    showDescription: "Afficher la description",
     emptyTrashTitle: "Vider la corbeille. Cette action est irréversible",
     emptyTrash: "Vider",
     more: "Plus",

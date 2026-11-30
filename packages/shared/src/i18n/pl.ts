@@ -2568,6 +2568,7 @@ export const pl = {
     viewTitle: "Widok: {{label}}",
     previewList: "Karty z podglądem",
     compactList: "Lista kompaktowa",
+    showDescription: "Pokaż opis",
     emptyTrashTitle: "Opróżnij kosz. Tej operacji nie można cofnąć",
     emptyTrash: "Opróżnij",
     more: "Więcej",
