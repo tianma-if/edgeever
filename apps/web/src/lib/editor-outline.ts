@@ -14,6 +14,37 @@ export type OutlineRailBar = {
   active: boolean;
 };
 
+export type OutlineHoverBounds = {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+};
+
+export type OutlineHoverPadding = {
+  top?: number;
+  right?: number;
+  bottom?: number;
+  left?: number;
+};
+
+export const isPointWithinHoverSafeZone = (
+  point: { x: number; y: number },
+  bounds: OutlineHoverBounds,
+  padding: OutlineHoverPadding = {},
+): boolean => {
+  const top = padding.top ?? 0;
+  const right = padding.right ?? 0;
+  const bottom = padding.bottom ?? 0;
+  const left = padding.left ?? 0;
+  return (
+    point.x >= bounds.left - left
+    && point.x <= bounds.right + right
+    && point.y >= bounds.top - top
+    && point.y <= bounds.bottom + bottom
+  );
+};
+
 export const MAX_OUTLINE_RAIL_BARS = 24;
 
 export const buildOutlineTree = (items: OutlineItem[]): OutlineTreeItem[] => {

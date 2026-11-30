@@ -78,10 +78,12 @@ test.describe("editor outline mini-rail and hover preview", () => {
         await page.screenshot({ path: `${screenshotDir}/light-rail.png` });
       }
 
-      // Hover the mini-rail: popover opens without shifting editor width.
+      // Hover near the right edge of the mini-rail trigger zone: popover opens without shifting editor width.
       const railBox = await rail.boundingBox();
       expect(railBox).not.toBeNull();
-      await page.mouse.move(railBox!.x + railBox!.width / 2, railBox!.y + railBox!.height / 2);
+      expect(railBox!.width).toBeGreaterThanOrEqual(48);
+      expect(railBox!.height).toBeGreaterThanOrEqual(160);
+      await page.mouse.move(railBox!.x + railBox!.width - 4, railBox!.y + railBox!.height / 2);
       await expect(popover).toBeVisible();
 
       const widthDuringHover = (await editor.boundingBox())?.width ?? 0;

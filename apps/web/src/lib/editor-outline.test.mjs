@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildOutlineRailBars, buildOutlineTree, MAX_OUTLINE_RAIL_BARS } from "./editor-outline";
+import { buildOutlineRailBars, buildOutlineTree, isPointWithinHoverSafeZone, MAX_OUTLINE_RAIL_BARS } from "./editor-outline";
 
 const heading = (level, pos, text) => ({ level, pos, text });
 
@@ -65,5 +65,24 @@ describe("editor outline mini-rail bars", () => {
 
   test("returns an empty array for an empty outline", () => {
     expect(buildOutlineRailBars([], null)).toEqual([]);
+  });
+});
+
+describe("editor outline hover safe zone", () => {
+  const bounds = { top: 100, right: 400, bottom: 320, left: 100 };
+
+  test("treats points inside the bounds and asymmetric right-edge bridge as safe", () => {
+    const padding = { top: 12, right: 24, bottom: 12, left: 12 };
+    expect(isPointWithinHoverSafeZone({ x: 250, y: 200 }, bounds, padding)).toBe(true);
+    expect(isPointWithinHoverSafeZone({ x: 420, y: 200 }, bounds, padding)).toBe(true);
+    expect(isPointWithinHoverSafeZone({ x: 90, y: 90 }, bounds, padding)).toBe(true);
+  });
+
+  test("rejects points outside the padded safe zone", () => {
+    const padding = { top: 12, right: 24, bottom: 12, left: 12 };
+    expect(isPointWithinHoverSafeZone({ x: 87, y: 200 }, bounds, padding)).toBe(false);
+    expect(isPointWithinHoverSafeZone({ x: 425, y: 200 }, bounds, padding)).toBe(false);
+    expect(isPointWithinHoverSafeZone({ x: 250, y: 87 }, bounds, padding)).toBe(false);
+    expect(isPointWithinHoverSafeZone({ x: 250, y: 333 }, bounds, padding)).toBe(false);
   });
 });

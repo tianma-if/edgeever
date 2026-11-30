@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { buildOutlineRailBars, buildOutlineTree, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
+import { buildOutlineRailBars, buildOutlineTree, isPointWithinHoverSafeZone, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
 import { mapCollapsedOutlinePositions, readOutlineSnapshot, restoreOutlinePositions, writeOutlineSnapshot, type OutlineSnapshot } from "@/lib/editor-outline-state";
 import { cn } from "@/lib/utils";
 import { EDITOR_OUTLINE_WIDTH } from "@/lib/workspace-ui";
@@ -25,9 +25,11 @@ type EditorOutlineProps = {
 };
 
 const OUTLINE_INDENT = 12;
-const HOVER_OPEN_DELAY_MS = 120;
-const HOVER_CLOSE_DELAY_MS = 180;
-const COLLAPSE_HOVER_SUPPRESS_MS = 450;
+const HOVER_OPEN_DELAY_MS = 40;
+const HOVER_CLOSE_DELAY_MS = 220;
+const POPOVER_EXIT_MS = 180;
+const COLLAPSE_HOVER_SUPPRESS_MS = 350;
+const POPOVER_SAFE_ZONE_PADDING = { top: 12, right: 24, bottom: 12, left: 12 } as const;
 const RAIL_BAR_WIDTH_CLASSES = ["w-4", "w-3", "w-2"] as const;
 
 const stripLeadingEmoji = (str: string): string => {
@@ -64,14 +66,23 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   const [activePos, setActivePos] = useState<number | null>(null);
   const [collapsedPositions, setCollapsedPositions] = useState<Set<number>>(() => new Set());
   const [hoverPreviewOpen, setHoverPreviewOpen] = useState(false);
+  const [popoverMounted, setPopoverMounted] = useState(false);
+  const [popoverVisible, setPopoverVisible] = useState(false);
   const [railFocused, setRailFocused] = useState(false);
   const hoverPreviewOpenRef = useRef(false);
   hoverPreviewOpenRef.current = hoverPreviewOpen;
+  const popoverMountedRef = useRef(false);
+  popoverMountedRef.current = popoverMounted;
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const enterFrameRef = useRef<number | null>(null);
+  const enterFrame2Ref = useRef<number | null>(null);
   const suppressHoverUntilRef = useRef(0);
+  const suppressExitReopenRef = useRef(false);
   const wasCollapsedRef = useRef(collapsed);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLButtonElement | null>(null);
   const previewNavRef = useRef<HTMLElement | null>(null);
   const scrollTrackingPausedUntilRef = useRef(0);
   const tree = useMemo(() => buildOutlineTree(items), [items]);
@@ -86,29 +97,82 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    if (unmountTimerRef.current) {
+      clearTimeout(unmountTimerRef.current);
+      unmountTimerRef.current = null;
+    }
+    if (enterFrameRef.current !== null) {
+      cancelAnimationFrame(enterFrameRef.current);
+      enterFrameRef.current = null;
+    }
+    if (enterFrame2Ref.current !== null) {
+      cancelAnimationFrame(enterFrame2Ref.current);
+      enterFrame2Ref.current = null;
+    }
   }, []);
 
-  const closeHoverPreview = useCallback(() => {
+  const openHoverPreview = useCallback(() => {
     clearHoverTimers();
+    suppressExitReopenRef.current = false;
+    setHoverPreviewOpen(true);
+    if (popoverMountedRef.current) {
+      setPopoverVisible(true);
+      return;
+    }
+    setPopoverMounted(true);
+    setPopoverVisible(false);
+    enterFrameRef.current = requestAnimationFrame(() => {
+      enterFrameRef.current = null;
+      enterFrame2Ref.current = requestAnimationFrame(() => {
+        enterFrame2Ref.current = null;
+        if (hoverPreviewOpenRef.current) {
+          setPopoverVisible(true);
+        }
+      });
+    });
+  }, [clearHoverTimers]);
+
+  const closeHoverPreview = useCallback((options?: { immediate?: boolean; suppressReopen?: boolean }) => {
+    clearHoverTimers();
+    suppressExitReopenRef.current = Boolean(options?.suppressReopen);
     setHoverPreviewOpen(false);
+    setPopoverVisible(false);
+    if (options?.immediate || !popoverMountedRef.current) {
+      suppressExitReopenRef.current = false;
+      setPopoverMounted(false);
+      return;
+    }
+    unmountTimerRef.current = setTimeout(() => {
+      unmountTimerRef.current = null;
+      suppressExitReopenRef.current = false;
+      if (!hoverPreviewOpenRef.current) {
+        setPopoverMounted(false);
+      }
+    }, POPOVER_EXIT_MS);
   }, [clearHoverTimers]);
 
   const scheduleHoverOpen = useCallback((pointerType: string) => {
-    if (!collapsed || pointerType !== "mouse") return;
+    if (!collapsed || pointerType === "touch") return;
     if (Date.now() < suppressHoverUntilRef.current) return;
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+    if (unmountTimerRef.current) {
+      if (suppressExitReopenRef.current) return;
+      // Catching the popover mid-exit should smoothly reverse it back open immediately.
+      openHoverPreview();
+      return;
+    }
     if (hoverPreviewOpenRef.current || openTimerRef.current) return;
     openTimerRef.current = setTimeout(() => {
       openTimerRef.current = null;
-      setHoverPreviewOpen(true);
+      openHoverPreview();
     }, HOVER_OPEN_DELAY_MS);
-  }, [collapsed]);
+  }, [collapsed, openHoverPreview]);
 
   const scheduleHoverClose = useCallback((pointerType: string) => {
-    if (pointerType !== "mouse") return;
+    if (pointerType === "touch") return;
     if (openTimerRef.current) {
       clearTimeout(openTimerRef.current);
       openTimerRef.current = null;
@@ -116,9 +180,9 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
     if (!hoverPreviewOpenRef.current || closeTimerRef.current) return;
     closeTimerRef.current = setTimeout(() => {
       closeTimerRef.current = null;
-      setHoverPreviewOpen(false);
+      closeHoverPreview();
     }, HOVER_CLOSE_DELAY_MS);
-  }, []);
+  }, [closeHoverPreview]);
 
   useEffect(() => {
     if (!wasCollapsedRef.current && collapsed) {
@@ -127,6 +191,8 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
     wasCollapsedRef.current = collapsed;
     clearHoverTimers();
     setHoverPreviewOpen(false);
+    setPopoverVisible(false);
+    setPopoverMounted(false);
     setRailFocused(false);
   }, [collapsed, clearHoverTimers]);
 
@@ -134,19 +200,30 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
 
   useEffect(() => {
     if (items.length === 0) {
-      closeHoverPreview();
+      closeHoverPreview({ immediate: true });
     }
   }, [items.length, closeHoverPreview]);
 
   useEffect(() => {
-    if (!hoverPreviewOpen) return;
+    if (!hoverPreviewOpen || !popoverMounted) return;
 
-    const activeRow = previewNavRef.current?.querySelector<HTMLElement>('[aria-current="location"]');
-    activeRow?.scrollIntoView({ block: "nearest" });
+    const nav = previewNavRef.current;
+    const activeRow = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (nav && activeRow) {
+      const navRect = nav.getBoundingClientRect();
+      const rowRect = activeRow.getBoundingClientRect();
+      if (rowRect.top < navRect.top || rowRect.bottom > navRect.bottom) {
+        nav.scrollTop += (rowRect.top - navRect.top) - (nav.clientHeight - rowRect.height) / 2;
+      }
+    }
+  }, [hoverPreviewOpen, popoverMounted]);
+
+  useEffect(() => {
+    if (!popoverMounted) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        closeHoverPreview();
+        closeHoverPreview({ suppressReopen: true });
       }
     };
 
@@ -155,19 +232,38 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       if (target instanceof Node && popoverRef.current?.contains(target)) {
         return;
       }
-      closeHoverPreview();
+      closeHoverPreview({ suppressReopen: true });
     };
 
     const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
+      if (event.pointerType === "touch") return;
       const target = event.target;
-      if (target instanceof Node && popoverRef.current?.contains(target)) {
+      const insidePopover = target instanceof Node && Boolean(popoverRef.current?.contains(target));
+      const insideTooltip = target instanceof Element && Boolean(target.closest("[data-radix-popper-content-wrapper]"));
+      const popoverRect = popoverRef.current?.getBoundingClientRect();
+      const insideSafeZone = popoverRect
+        ? isPointWithinHoverSafeZone(
+          { x: event.clientX, y: event.clientY },
+          popoverRect,
+          POPOVER_SAFE_ZONE_PADDING,
+        )
+        : false;
+      const railRect = railRef.current?.getBoundingClientRect();
+      const insideRail = railRect
+        ? isPointWithinHoverSafeZone({ x: event.clientX, y: event.clientY }, railRect)
+        : false;
+
+      if (insidePopover || insideTooltip || insideSafeZone || insideRail) {
         if (closeTimerRef.current) {
           clearTimeout(closeTimerRef.current);
           closeTimerRef.current = null;
         }
+        if (!hoverPreviewOpenRef.current && !suppressExitReopenRef.current && Date.now() >= suppressHoverUntilRef.current) {
+          openHoverPreview();
+        }
         return;
       }
+      suppressExitReopenRef.current = false;
       scheduleHoverClose(event.pointerType);
     };
 
@@ -175,19 +271,23 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       scheduleHoverClose("mouse");
     };
 
+    const handleWindowBlur = () => {
+      closeHoverPreview({ immediate: true });
+    };
+
     window.addEventListener("keydown", handleKeyDown);
     document.addEventListener("pointerdown", handlePointerDown, true);
     document.addEventListener("pointermove", handlePointerMove, { passive: true });
     document.documentElement.addEventListener("mouseleave", handleWindowLeave);
-    window.addEventListener("blur", closeHoverPreview);
+    window.addEventListener("blur", handleWindowBlur);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("pointermove", handlePointerMove);
       document.documentElement.removeEventListener("mouseleave", handleWindowLeave);
-      window.removeEventListener("blur", closeHoverPreview);
+      window.removeEventListener("blur", handleWindowBlur);
     };
-  }, [hoverPreviewOpen, closeHoverPreview, scheduleHoverClose]);
+  }, [popoverMounted, openHoverPreview, closeHoverPreview, scheduleHoverClose]);
 
   const snapshotRef = useRef<OutlineSnapshot>({ items: [], collapsed: [] });
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -336,16 +436,21 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       }
     }
 
-    if (domElement) {
-      domElement.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
     try {
       const maxPos = editor.state.doc.content.size;
       const targetPos = Math.min(item.pos + 1, maxPos);
-      editor.chain().focus().setTextSelection(targetPos).run();
+      editor.commands.setTextSelection(targetPos);
+      if (editor.view.dom instanceof HTMLElement) {
+        editor.view.dom.focus({ preventScroll: true });
+      }
     } catch {
       // ignore selection positioning error
+    }
+
+    if (domElement) {
+      const prefersReducedMotion = typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      domElement.scrollIntoView({ behavior: prefersReducedMotion ? "instant" : "smooth", block: "start" });
     }
   };
 
@@ -442,7 +547,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   const outlineToggleLabel = `${t(collapsed ? "editor.showOutline" : "editor.hideOutline")} (${shortcutLabel})`;
 
   const handlePinOutline = () => {
-    closeHoverPreview();
+    closeHoverPreview({ immediate: true });
     onCollapsedChange(false);
   };
 
@@ -476,7 +581,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
     <TooltipProvider delayDuration={350} skipDelayDuration={100}>
       {collapsed ? (
         <aside
-          className="pointer-events-none relative flex h-full max-h-full select-none flex-col items-end"
+          className="pointer-events-none relative flex h-full max-h-full select-none flex-col items-end before:min-h-0 before:flex-1 before:content-[''] after:min-h-0 after:flex-[2.5] after:content-['']"
           aria-label={t("editor.outline")}
           data-editor-outline="collapsed"
           data-editor-outline-preview={hoverPreviewOpen ? "open" : "closed"}
@@ -484,12 +589,16 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
           <Tooltip open={railFocused && !hoverPreviewOpen}>
             <TooltipTrigger asChild>
               <button
+                ref={railRef}
                 type="button"
                 className={cn(
-                  "group flex min-h-8 min-w-7 flex-col items-end justify-center gap-[7px] rounded-lg px-2 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
-                  hoverPreviewOpen ? "pointer-events-none invisible" : "pointer-events-auto"
+                  "group flex min-h-44 flex-col items-end justify-center gap-[8px] rounded-xl py-8 pl-5 pr-4 lg:pl-7 transition-[opacity,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 motion-reduce:transition-none",
+                  popoverVisible
+                    ? "pointer-events-none translate-x-1 opacity-0"
+                    : "pointer-events-auto translate-x-0 opacity-100"
                 )}
                 onPointerEnter={(event) => scheduleHoverOpen(event.pointerType)}
+                onPointerMove={(event) => scheduleHoverOpen(event.pointerType)}
                 onPointerLeave={(event) => {
                   if (!hoverPreviewOpenRef.current) {
                     scheduleHoverClose(event.pointerType);
@@ -499,6 +608,8 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
                 onBlur={() => setRailFocused(false)}
                 onClick={handlePinOutline}
                 aria-expanded={false}
+                aria-hidden={popoverVisible || undefined}
+                tabIndex={popoverVisible ? -1 : undefined}
                 aria-label={outlineToggleLabel}
                 data-editor-outline-rail=""
               >
@@ -508,11 +619,11 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
                     aria-hidden="true"
                     data-active={bar.active ? "true" : undefined}
                     className={cn(
-                      "block h-[2px] rounded-full transition-colors duration-150",
+                      "block h-[2px] rounded-full transition-[background-color,transform] duration-150",
                       RAIL_BAR_WIDTH_CLASSES[bar.depth] ?? "w-2",
                       bar.active
                         ? "bg-slate-900"
-                        : "bg-slate-300/80 group-hover:bg-slate-400"
+                        : "bg-slate-300/85 group-hover:bg-slate-400"
                     )}
                   />
                 ))}
@@ -521,41 +632,51 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
             <TooltipContent side="left">{outlineToggleLabel}</TooltipContent>
           </Tooltip>
 
-          {hoverPreviewOpen && (
-            <div
-              ref={popoverRef}
-              className="pointer-events-auto absolute right-0 top-0 flex max-h-full flex-col overflow-hidden rounded-xl border border-border bg-popover p-3 shadow-[0_8px_28px_rgba(0,0,0,0.14)] animate-in fade-in-0 zoom-in-95 duration-150 origin-top-right"
-              style={{ width: EDITOR_OUTLINE_WIDTH }}
-              data-editor-outline-popover=""
-              onPointerEnter={(event) => scheduleHoverOpen(event.pointerType)}
-              onPointerLeave={(event) => scheduleHoverClose(event.pointerType)}
-            >
-              <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="group flex items-center gap-1.5 rounded-sm text-left text-xs font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
-                      onClick={handlePinOutline}
-                      aria-expanded={false}
-                      aria-label={outlineToggleLabel}
-                    >
-                      <span>{t("editor.outline")}</span>
-                      <Pin className="h-3 w-3 text-slate-400 transition-colors group-hover:text-slate-600" aria-hidden="true" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">{outlineToggleLabel}</TooltipContent>
-                </Tooltip>
-                {renderBulkFoldControls()}
-              </div>
-
-              <nav
-                ref={previewNavRef}
-                className="min-h-0 flex-1 overflow-y-auto pr-1"
-                aria-label={t("editor.outline")}
+          {popoverMounted && (
+            <div className="pointer-events-none absolute inset-y-0 right-3 flex flex-col items-end before:min-h-0 before:flex-1 before:content-[''] after:min-h-0 after:flex-[2.5] after:content-['']">
+              <div
+                ref={popoverRef}
+                className={cn(
+                  "flex min-h-0 max-h-full flex-col overflow-hidden rounded-xl border border-border/90 bg-popover/95 p-3 shadow-[0_12px_36px_rgba(15,23,42,0.14),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-md",
+                  "origin-right transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform] motion-reduce:transition-none motion-reduce:transform-none",
+                  popoverVisible
+                    ? "pointer-events-auto translate-x-0 scale-100 opacity-100"
+                    : "pointer-events-none translate-x-2.5 scale-[0.97] opacity-0",
+                )}
+                style={{ width: EDITOR_OUTLINE_WIDTH }}
+                data-editor-outline-popover=""
+                data-state={popoverVisible ? "open" : "closed"}
+                onPointerEnter={(event) => scheduleHoverOpen(event.pointerType)}
+                onPointerMove={(event) => scheduleHoverOpen(event.pointerType)}
+                onPointerLeave={(event) => scheduleHoverClose(event.pointerType)}
               >
-                {renderItems(tree)}
-              </nav>
+                <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="group flex items-center gap-1.5 rounded-sm text-left text-xs font-bold uppercase tracking-wider text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                        onClick={handlePinOutline}
+                        aria-expanded={false}
+                        aria-label={outlineToggleLabel}
+                      >
+                        <span>{t("editor.outline")}</span>
+                        <Pin className="h-3 w-3 text-slate-400 transition-colors group-hover:text-slate-600" aria-hidden="true" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="left">{outlineToggleLabel}</TooltipContent>
+                  </Tooltip>
+                  {renderBulkFoldControls()}
+                </div>
+
+                <nav
+                  ref={previewNavRef}
+                  className="min-h-0 flex-1 overflow-y-auto pr-1"
+                  aria-label={t("editor.outline")}
+                >
+                  {renderItems(tree)}
+                </nav>
+              </div>
             </div>
           )}
         </aside>
