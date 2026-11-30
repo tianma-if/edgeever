@@ -158,7 +158,7 @@ export type InstanceRelease = {
 };
 
 export type MemoFilterMode = "all" | "tagged" | "untagged" | "pinned";
-export type MemoSortMode = "updated-desc" | "created-desc" | "title-asc" | "title-desc";
+export type MemoSortMode = "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
 
 export type ListNotebooksResponse = {
   notebooks: Notebook[];

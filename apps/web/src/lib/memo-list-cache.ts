@@ -120,6 +120,22 @@ const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unkno
     );
   }
 
+  if (sortMode === "created-asc") {
+    return sorted.sort((left, right) =>
+      (prioritizePinned ? comparePinned(left, right) : 0)
+      || Date.parse(left.createdAt) - Date.parse(right.createdAt)
+      || left.id.localeCompare(right.id)
+    );
+  }
+
+  if (sortMode === "updated-asc") {
+    return sorted.sort((left, right) =>
+      (prioritizePinned ? comparePinned(left, right) : 0)
+      || Date.parse(left.updatedAt) - Date.parse(right.updatedAt)
+      || left.id.localeCompare(right.id)
+    );
+  }
+
   return sorted.sort((left, right) =>
     comparePinned(left, right) || Date.parse(right.updatedAt) - Date.parse(left.updatedAt) || right.id.localeCompare(left.id)
   );

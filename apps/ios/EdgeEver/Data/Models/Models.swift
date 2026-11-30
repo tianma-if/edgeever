@@ -474,7 +474,9 @@ struct AiPromptsResponse: Codable, Sendable {
 
 enum MemoSortMode: String, CaseIterable, Sendable {
     case updatedDesc = "updated-desc"
+    case updatedAsc = "updated-asc"
     case createdDesc = "created-desc"
+    case createdAsc = "created-asc"
     case titleAsc = "title-asc"
     case titleDesc = "title-desc"
 }

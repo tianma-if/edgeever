@@ -131,7 +131,9 @@ final class LocalMirrorRepository: @unchecked Sendable {
                 orderBy = "deleted_at DESC, id DESC"
             } else {
                 switch params.sort {
+                case .updatedAsc: orderBy = "is_pinned DESC, updated_at ASC, id ASC"
                 case .createdDesc: orderBy = "is_pinned DESC, created_at DESC, id DESC"
+                case .createdAsc: orderBy = "is_pinned DESC, created_at ASC, id ASC"
                 case .titleAsc: orderBy = "is_pinned DESC, title COLLATE NOCASE ASC, updated_at DESC, id DESC"
                 case .titleDesc: orderBy = "is_pinned DESC, title COLLATE NOCASE DESC, updated_at DESC, id DESC"
                 case .updatedDesc: orderBy = "is_pinned DESC, updated_at DESC, id DESC"

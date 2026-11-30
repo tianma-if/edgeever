@@ -177,12 +177,21 @@ export const NOTEBOOK_DRAG_MIME = "application/x-edgeever-notebook";
 
 export const getMemoSortOptions = (t: TFunction): Array<{ value: MemoSortMode; label: string }> => [
   { value: "updated-desc", label: t("options.memoSort.updatedDesc") },
+  { value: "updated-asc", label: t("options.memoSort.updatedAsc") },
   { value: "created-desc", label: t("options.memoSort.createdDesc") },
+  { value: "created-asc", label: t("options.memoSort.createdAsc") },
   { value: "title-asc", label: t("options.memoSort.titleAsc") },
   { value: "title-desc", label: t("options.memoSort.titleDesc") },
 ];
 
-const MEMO_SORT_VALUES: MemoSortMode[] = ["updated-desc", "created-desc", "title-asc", "title-desc"];
+const MEMO_SORT_VALUES: MemoSortMode[] = [
+  "updated-desc",
+  "updated-asc",
+  "created-desc",
+  "created-asc",
+  "title-asc",
+  "title-desc",
+];
 const NOTEBOOK_SORT_VALUES: NotebookSortMode[] = ["custom", "name-asc", "memo-count-desc", "updated-desc"];
 
 export const getNotebookSortOptions = (t: TFunction): Array<{ value: NotebookSortMode; label: string }> => [
@@ -877,6 +886,14 @@ export const sortMemos = (memos: MemoSummary[], sortMode: MemoSortMode, prioriti
 
     if (sortMode === "created-desc") {
       return compareDateDesc(first.createdAt, second.createdAt);
+    }
+
+    if (sortMode === "created-asc") {
+      return compareDateDesc(second.createdAt, first.createdAt);
+    }
+
+    if (sortMode === "updated-asc") {
+      return compareDateDesc(second.updatedAt, first.updatedAt);
     }
 
     return compareDateDesc(first.updatedAt, second.updatedAt);

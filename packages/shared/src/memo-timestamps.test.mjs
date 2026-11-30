@@ -9,7 +9,12 @@ const timestamps = {
 describe("memo list timestamps", () => {
   test("uses creation time for creation sorting", () => {
     expect(getMemoListTimestampField("created-desc")).toBe("createdAt");
+    expect(getMemoListTimestampField("created-asc")).toBe("createdAt");
     expect(getMemoListTimestamp(timestamps, "created-desc")).toEqual({
+      field: "createdAt",
+      value: timestamps.createdAt,
+    });
+    expect(getMemoListTimestamp(timestamps, "created-asc")).toEqual({
       field: "createdAt",
       value: timestamps.createdAt,
     });
@@ -17,6 +22,10 @@ describe("memo list timestamps", () => {
 
   test("uses update time for update and title sorting", () => {
     expect(getMemoListTimestamp(timestamps, "updated-desc")).toEqual({
+      field: "updatedAt",
+      value: timestamps.updatedAt,
+    });
+    expect(getMemoListTimestamp(timestamps, "updated-asc")).toEqual({
       field: "updatedAt",
       value: timestamps.updatedAt,
     });

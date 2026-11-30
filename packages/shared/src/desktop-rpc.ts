@@ -70,7 +70,7 @@ export type DesktopMemoListParams = {
   q?: string;
   tag?: string;
   trash?: boolean;
-  sort?: "updated-desc" | "created-desc" | "title-asc" | "title-desc";
+  sort?: "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
   filter?: "all" | "pinned" | "tagged" | "untagged";
   limit?: number;
   offset?: number;

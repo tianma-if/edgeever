@@ -516,7 +516,9 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
     };
     let pinned_order = if trash { "" } else { "m.is_pinned DESC, " };
     let order = match params.get("sort").and_then(Value::as_str) {
+        Some("updated-asc") => "m.updated_at ASC, m.id ASC",
         Some("created-desc") => "m.created_at DESC, m.id DESC",
+        Some("created-asc") => "m.created_at ASC, m.id ASC",
         Some("title-asc") => {
             "COALESCE(m.title, m.excerpt) COLLATE NOCASE ASC, m.updated_at DESC, m.id DESC"
         }

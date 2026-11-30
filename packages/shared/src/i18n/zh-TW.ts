@@ -2518,7 +2518,9 @@ export const zhTW = {
     },
     memoSort: {
       updatedDesc: "最近更新",
+      updatedAsc: "最早更新",
       createdDesc: "建立時間",
+      createdAsc: "最早建立",
       titleAsc: "標題 A-Z",
       titleDesc: "標題 Z-A",
     },

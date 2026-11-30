@@ -177,6 +177,12 @@ export const sortMemoSummaries = (memos: MemoSummary[], sortMode: unknown) =>
     if (sortMode === "created-desc") {
       return right.createdAt.localeCompare(left.createdAt);
     }
+    if (sortMode === "created-asc") {
+      return left.createdAt.localeCompare(right.createdAt);
+    }
+    if (sortMode === "updated-asc") {
+      return left.updatedAt.localeCompare(right.updatedAt);
+    }
     return right.updatedAt.localeCompare(left.updatedAt);
   });
 

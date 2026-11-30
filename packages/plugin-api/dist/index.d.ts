@@ -199,7 +199,7 @@ export interface PluginNoteQuery {
     notebookId?: string;
     text?: string;
     tags?: string[];
-    sort?: "updated-desc" | "created-desc" | "title-asc" | "title-desc";
+    sort?: "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
     limit?: number;
     offset?: number;
 }

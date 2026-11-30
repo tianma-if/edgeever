@@ -2499,7 +2499,9 @@ export const enUS = {
     },
     memoSort: {
       updatedDesc: "Recently updated",
+      updatedAsc: "Oldest updated",
       createdDesc: "Created time",
+      createdAsc: "Oldest created",
       titleAsc: "Title A-Z",
       titleDesc: "Title Z-A",
     },

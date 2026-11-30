@@ -273,7 +273,7 @@ enum MemoListTimestampField {
     case updatedAt
 
     static func resolve(for sort: MemoSortMode) -> Self {
-        sort == .createdDesc ? .createdAt : .updatedAt
+        (sort == .createdDesc || sort == .createdAsc) ? .createdAt : .updatedAt
     }
 
     func value(from memo: MemoSummary) -> String {

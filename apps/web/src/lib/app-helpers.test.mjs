@@ -1146,7 +1146,9 @@ describe("translated option lists", () => {
   test("lists memo sort, notebook sort and memo filter options in order", () => {
     expect(getMemoSortOptions(translate)).toEqual([
       { value: "updated-desc", label: "t:options.memoSort.updatedDesc" },
+      { value: "updated-asc", label: "t:options.memoSort.updatedAsc" },
       { value: "created-desc", label: "t:options.memoSort.createdDesc" },
+      { value: "created-asc", label: "t:options.memoSort.createdAsc" },
       { value: "title-asc", label: "t:options.memoSort.titleAsc" },
       { value: "title-desc", label: "t:options.memoSort.titleDesc" },
     ]);
@@ -1416,10 +1418,14 @@ describe("memo sorting and filtering", () => {
   test("keeps pinned memos first and orders the rest by last update", () => {
     expect(ids(sortMemos(memos, "updated-desc"))).toEqual(["pinned", "a2", "b", "a"]);
     expect(ids(sortMemos(memos, "updated-desc", false))).toEqual(["a2", "b", "a", "pinned"]);
+    expect(ids(sortMemos(memos, "updated-asc"))).toEqual(["pinned", "a", "b", "a2"]);
+    expect(ids(sortMemos(memos, "updated-asc", false))).toEqual(["pinned", "a", "b", "a2"]);
   });
 
   test("orders by creation date", () => {
     expect(ids(sortMemos(memos, "created-desc", false))).toEqual(["a2", "a", "pinned", "b"]);
+    expect(ids(sortMemos(memos, "created-asc"))).toEqual(["pinned", "b", "a", "a2"]);
+    expect(ids(sortMemos(memos, "created-asc", false))).toEqual(["b", "pinned", "a", "a2"]);
   });
 
   test("orders by title case-insensitively with newest first among equal titles", () => {

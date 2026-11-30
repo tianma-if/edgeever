@@ -2518,7 +2518,9 @@ export const zhCN = {
     },
     memoSort: {
       updatedDesc: "最近更新",
+      updatedAsc: "最早更新",
       createdDesc: "创建时间",
+      createdAsc: "最早创建",
       titleAsc: "标题 A-Z",
       titleDesc: "标题 Z-A",
     },

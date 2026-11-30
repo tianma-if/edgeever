@@ -2704,7 +2704,9 @@ export const fr = {
     },
     memoSort: {
       updatedDesc: "Modifiées récemment",
+      updatedAsc: "Plus anciennes modifications",
       createdDesc: "Date de création",
+      createdAsc: "Plus anciennes d'abord",
       titleAsc: "Titre A-Z",
       titleDesc: "Titre Z-A"
     },

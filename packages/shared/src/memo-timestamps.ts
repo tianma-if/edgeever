@@ -3,7 +3,7 @@ import type { MemoSummary } from "./types";
 export type MemoListTimestampField = "createdAt" | "updatedAt";
 
 export const getMemoListTimestampField = (sortMode: string): MemoListTimestampField =>
-  sortMode === "created-desc" ? "createdAt" : "updatedAt";
+  sortMode === "created-desc" || sortMode === "created-asc" ? "createdAt" : "updatedAt";
 
 export const getMemoListTimestamp = (
   memo: Pick<MemoSummary, "createdAt" | "updatedAt">,
