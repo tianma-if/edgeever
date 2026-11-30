@@ -285,6 +285,12 @@ Beiträge aus der Community sind herzlich willkommen! Bitte beachte dabei folgen
 
 ---
 
+## Mehr als Notizen
+
+Über persönliche Notizen und Wissensmanagement hinaus lässt sich EdgeEver auch direkt als **Grundlage für KI-automatisierte Content-Erstellung** nutzen. Mit nativem MCP / ACP, vielseitigen Notizformaten (Dokumente, mehrdimensionale Tabellen, Diagramme, Infografiken, Poster) sowie kanalübergreifender Erfassung und Veröffentlichung können KI-Agenten einen durchgängigen Content-Workflow von der Materialsammlung über die automatische Generierung und menschliche Prüfung bis zur Ein-Klick-Veröffentlichung steuern (siehe [MCP-Leitfaden](docs/mcp-guide.md), auf Englisch).
+
+---
+
 ## Community und Feedback
 
 - **Issues & Vorschläge**: Bei Fehlern, Feature-Wünschen und Bereitstellungsfragen erstelle bitte ein Ticket auf [GitHub Issues](https://github.com/tianma-if/edgeever/issues), damit die Community durchsuchbare Lösungen aufbauen kann.

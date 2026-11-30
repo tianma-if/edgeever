@@ -286,6 +286,12 @@ Serdecznie zapraszamy społeczność do współtworzenia projektu! Przed przesł
 
 ---
 
+## Więcej niż notatki
+
+Poza rolą aplikacji do notatek i osobistej bazy wiedzy EdgeEver sprawdza się również jako **fundament do zautomatyzowanego tworzenia treści z AI**. Dzięki natywnemu MCP / ACP, wieloformatowym notatkom (dokumenty, tabele wielowymiarowe, diagramy, infografiki, plakaty) oraz wielokanałowemu zbieraniu i publikacji agenci AI mogą prowadzić pełny przepływ pracy: od gromadzenia materiałów i automatycznego generowania po redakcję człowieka i publikację jednym kliknięciem (zobacz [przewodnik MCP](docs/mcp-guide.md), po angielsku).
+
+---
+
 ## Społeczność i opinie
 
 - **Zgłaszanie uwag i propozycji**: Błędy, propozycje funkcji i pytania dotyczące wdrożenia zgłaszaj przez [GitHub Issues](https://github.com/tianma-if/edgeever/issues).

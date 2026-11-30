@@ -285,6 +285,12 @@ Community contributions are warmly welcome! Please keep the following guidelines
 
 ---
 
+## More Than Notes
+
+Beyond personal note-taking and knowledge management, EdgeEver also works directly as a **foundation for AI-automated content creation**. With native MCP / ACP, multi-format notes (documents, multi-dimensional tables, diagrams, infographics, posters), and omnichannel capture and publishing, AI agents can drive an end-to-end content workflow from material intake and automated generation to human review and one-click publishing (see the [MCP guide](docs/mcp-guide.md)).
+
+---
+
 ## Community and Feedback
 
 - **Issues & Suggestions**: For bugs, feature requests, and deployment questions, please submit to [GitHub Issues](https://github.com/tianma-if/edgeever/issues) to help the community build searchable solutions.

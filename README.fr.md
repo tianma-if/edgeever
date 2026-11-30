@@ -286,6 +286,12 @@ Les contributions de la communauté sont chaleureusement bienvenues ! Veuillez g
 
 ---
 
+## Bien plus que des notes
+
+Au-delà de la prise de notes et de la base de connaissances personnelle, EdgeEver peut aussi servir directement de **socle pour la création de contenu automatisée par IA**. Grâce au MCP / ACP natif, aux notes multiformats (documents, tableaux multidimensionnels, diagrammes, infographies, affiches) ainsi qu'à la capture et la diffusion multicanales, les agents IA peuvent piloter un flux complet allant de la collecte de sources et la génération automatique jusqu'à la relecture humaine et la publication en un clic (voir le [guide MCP](docs/mcp-guide.md), en anglais).
+
+---
+
 ## Communauté et retours
 
 - **Tickets & suggestions** : Pour signaler des bugs, proposer des fonctionnalités ou poser des questions sur le déploiement, veuillez ouvrir un ticket sur [GitHub Issues](https://github.com/tianma-if/edgeever/issues) afin d'enrichir la base de connaissances consultable par la communauté.

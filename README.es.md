@@ -286,6 +286,12 @@ content_text      Búsqueda de texto completo, generación de resúmenes e index
 
 ---
 
+## Más que notas
+
+Además de funcionar como aplicación de notas y base de conocimiento personal, EdgeEver también sirve directamente como **base para la creación de contenido automatizada con IA**. Con MCP / ACP nativos, notas multiformato (documentos, tablas multidimensionales, diagramas, infografías y pósteres) y captura y publicación omnicanal, los agentes de IA pueden impulsar un flujo completo desde la recopilación de material y la generación automática hasta la revisión humana y la publicación en un clic (consulta la [guía de MCP](docs/mcp-guide.md), en inglés).
+
+---
+
 ## Comunidad y comentarios
 
 - **Problemas y sugerencias**: Para informar de errores, solicitar funciones y resolver dudas sobre el despliegue, envíalos a [GitHub Issues](https://github.com/tianma-if/edgeever/issues) para ayudar a la comunidad a crear soluciones indexables y consultables.
