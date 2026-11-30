@@ -83,16 +83,11 @@ try {
   await expect.poll(cloudText, { timeout: 20_000 }).toBe("saved through external editing");
   await expect.poll(() => page.evaluate(id => window.edgeeverDesktop.readResource(id).then(file => new TextDecoder().decode(file.bytes)), resource.id)).toBe("saved through external editing");
   await expect(page.locator(".edgeever-file-viewer")).toContainText(`${Buffer.byteLength("saved through external editing")} B`);
-  await page.getByRole("button", { name: "Attachment writeback", exact: true }).click();
-  await expect(page.getByText("Synced to the original attachment", { exact: true })).toBeVisible();
-  await page.waitForFunction(() => {
-    const dialog = document.querySelector('[role="dialog"]');
-    return dialog && getComputedStyle(dialog).opacity === "1" && dialog.getAnimations().every(animation => animation.playState !== "running");
-  });
-  await page.screenshot({ path: join(evidence, "saved.png") });
-  await page.getByRole("button", { name: "Show local file", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Attachment writeback|Unsynced attachments/ })).toHaveCount(0);
+  const savedItem = await page.evaluate(() => window.edgeeverDesktop.attachmentWritebacks().then(items => items.find(item => item.status === "saved")));
+  assert.ok(savedItem, "saved writeback entry should be recorded");
+  await page.evaluate(id => window.edgeeverDesktop.revealAttachmentWriteback(id), savedItem.id);
   assert.deepEqual(await application.evaluate(() => globalThis.testRevealed), [localPath]);
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await openLink.click();
   await expect.poll(() => application.evaluate(() => globalThis.testOpened.length)).toBe(2);
   const reopened = await application.evaluate(() => globalThis.testOpened[1]);
@@ -113,20 +108,15 @@ try {
   await api(`/resources/${resource.id}/blob`, { method: "PUT", body: competing });
   await writeFile(localPath, "conflicting local changes");
   await expect.poll(() => page.evaluate(() => window.edgeeverDesktop.attachmentWritebacks().then(items => items.some(item => item.status === "conflict"))), { timeout: 20_000 }).toBe(true);
-  await page.getByRole("button", { name: /Unsynced attachments ·/ }).press("Enter");
-  await expect(page.getByText("The original attachment changed. Your local edits are kept; neither version was overwritten.")).toBeVisible();
-  await page.waitForFunction(() => {
-    const dialog = document.querySelector('[role="dialog"]');
-    return dialog && getComputedStyle(dialog).opacity === "1" && dialog.getAnimations().every(animation => animation.playState !== "running");
-  });
-  await page.screenshot({ path: join(evidence, "conflict.png") });
+  await expect(page.getByRole("button", { name: /Attachment writeback|Unsynced attachments/ })).toHaveCount(0);
   assert.equal(await cloudText(), "another device's edit"); assert.equal(await readFile(localPath, "utf8"), "conflicting local changes");
-  await page.getByRole("button", { name: "Retry writeback", exact: true }).click();
+  const conflictItem = await page.evaluate(() => window.edgeeverDesktop.attachmentWritebacks().then(items => items.find(item => item.status === "conflict")));
+  assert.ok(conflictItem, "conflict writeback entry should be recorded");
+  await page.evaluate(id => window.edgeeverDesktop.retryAttachmentWriteback(id), conflictItem.id);
   await expect.poll(() => page.evaluate(() => window.edgeeverDesktop.attachmentWritebacks().then(items => items.some(item => item.status === "conflict")))).toBe(true);
   assert.equal(await cloudText(), "another device's edit");
-  results.push("competing device causes a visible conflict; local edits survive and Retry never forces an overwrite");
+  results.push("competing device causes a conflict; floating UI stays absent, local edits survive and Retry never forces an overwrite");
 
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   const openCurrent = page.getByRole("link", { name: "Open externally", exact: true });
   await openCurrent.click();
   await expect.poll(() => application.evaluate(() => globalThis.testOpened.length)).toBe(1);
