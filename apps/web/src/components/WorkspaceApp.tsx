@@ -1300,6 +1300,7 @@ export const WorkspaceApp = ({
   });
 
   const deleteNotebookMutation = useMutation({
+    networkMode: "always",
     mutationFn: async (notebookId: string) => {
       const notebookIds = new Set(getNotebookDescendantIds(notebooks, notebookId));
       const openMemo = memoQuery.data?.memo;

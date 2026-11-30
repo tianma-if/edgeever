@@ -107,4 +107,103 @@ describe("desktop create-note wiring", () => {
     expect(editorSource).toContain("isCreatedMemoEditorFocused");
     expect(editorSource).toContain("currentEditor.isEditable");
   });
+
+  test("trashes a notebook tree and saves an open draft offline once without pausing for reconnect", async () => {
+    const deleteOptions = workspaceSource.match(/const deleteNotebookMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1];
+    const saveOptions = editorSource.match(/const saveMutation = useMutation\(\{([\s\S]*?)onMutate:/)?.[1];
+    const notebooksListOptions = notebookPaneSource.match(/const notebooksQuery = useQuery\(\{([\s\S]*?)\}\);/)?.[1];
+    const memosListOptions = workspaceSource.match(/const memosQuery = useInfiniteQuery\(\{([\s\S]*?)initialPageParam:/)?.[1];
+    const deleteNetworkMode = deleteOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
+    const saveNetworkMode = saveOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
+    const notebooksQueryMode = notebooksListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
+    const memosQueryMode = memosListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
+
+    expect(deleteNetworkMode).toBe("always");
+    expect(saveNetworkMode).toBe("always");
+
+    const client = new QueryClient();
+    const notebooksKey = ["notebooks"];
+    const memosKey = ["memos", "notebook"];
+    const trashKey = ["memos", "trash"];
+    const notebooks = [{ id: "nb-parent", parentId: null }, { id: "nb-child", parentId: "nb-parent" }];
+    const memos = [{ id: "memo-1", notebookId: "nb-child", isDeleted: false, content: "initial" }];
+    client.setQueryData(notebooksKey, { notebooks: [...notebooks] });
+    client.setQueryData(memosKey, { pages: [{ memos: [...memos] }] });
+
+    let saves = 0;
+    let trashes = 0;
+    let dialogOpen = true;
+
+    const saveMutation = new MutationObserver(client, {
+      networkMode: saveNetworkMode,
+      mutationFn: async () => {
+        saves += 1;
+        memos[0] = { ...memos[0], content: "offline draft" };
+      },
+    });
+    const deleteMutation = new MutationObserver(client, {
+      networkMode: deleteNetworkMode,
+      mutationFn: async () => {
+        await saveMutation.mutate();
+        trashes += 1;
+        notebooks.length = 0;
+        memos[0] = { ...memos[0], isDeleted: true };
+      },
+      onSuccess: async () => {
+        await Promise.all([
+          client.fetchQuery({
+            queryKey: notebooksKey,
+            networkMode: notebooksQueryMode,
+            queryFn: () => ({ notebooks: [...notebooks] }),
+          }),
+          client.fetchQuery({
+            queryKey: memosKey,
+            networkMode: memosQueryMode,
+            queryFn: () => ({ pages: [{ memos: memos.filter((item) => !item.isDeleted) }] }),
+          }),
+          client.fetchQuery({
+            queryKey: trashKey,
+            networkMode: memosQueryMode,
+            queryFn: () => ({ pages: [{ memos: memos.filter((item) => item.isDeleted) }] }),
+          }),
+        ]);
+      },
+    });
+
+    const wasOnline = onlineManager.isOnline();
+    const unsubscribeDelete = deleteMutation.subscribe(() => {});
+    const unsubscribeSave = saveMutation.subscribe(() => {});
+    client.mount();
+    try {
+      onlineManager.setOnline(false);
+      const pending = deleteMutation.mutate(undefined, {
+        onSuccess: () => {
+          dialogOpen = false;
+        },
+      });
+      await pending;
+      expect(dialogOpen).toBe(false);
+      expect(deleteMutation.getCurrentResult().isPending).toBe(false);
+      expect(deleteMutation.getCurrentResult().isPaused).toBe(false);
+      expect(saves).toBe(1);
+      expect(trashes).toBe(1);
+      expect(client.getQueryData(notebooksKey)?.notebooks).toEqual([]);
+      expect(client.getQueryData(memosKey)?.pages?.[0]?.memos).toEqual([]);
+      expect(client.getQueryData(trashKey)?.pages?.[0]?.memos).toEqual([
+        { id: "memo-1", notebookId: "nb-child", isDeleted: true, content: "offline draft" },
+      ]);
+
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+      expect(saves).toBe(1);
+      expect(trashes).toBe(1);
+    } finally {
+      unsubscribeDelete();
+      unsubscribeSave();
+      onlineManager.setOnline(true);
+      await client.resumePausedMutations();
+      client.unmount();
+      onlineManager.setOnline(wasOnline);
+    }
+  });
 });
