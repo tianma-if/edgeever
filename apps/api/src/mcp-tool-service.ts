@@ -502,6 +502,7 @@ export const callMcpTool = async (
     }
     case "create_memo": {
       assertScope(auth, "write:memos");
+      const includeAllFormats = includeAllMemoFormats(args.format);
       const notebookId = getRequiredString(args.notebookId, "notebookId");
       assertNotebookAccess(notebookAccess, "write", notebookId, "create a memo");
       const actor = getAuditActor(c);
@@ -517,7 +518,10 @@ export const callMcpTool = async (
         updatedAt: getOptionalString(args.updatedAt) ?? undefined,
       }, actor, actorLabel, bind ?? undefined));
 
-      return { memo, ...(resourceIds.length ? { resources: await listResourcesForMemo(c.env.storage.db, auth.workspaceId, memo.id) } : {}) };
+      return {
+        memo: includeAllFormats ? memo : projectMcpMemo(memo),
+        ...(resourceIds.length ? { resources: await listResourcesForMemo(c.env.storage.db, auth.workspaceId, memo.id) } : {}),
+      };
     }
     case "create_resource_upload_url": {
       assertScope(auth, "write:resources");
@@ -755,6 +759,7 @@ export const callMcpTool = async (
     }
     case "update_memo": {
       assertScope(auth, "write:memos");
+      const includeAllFormats = includeAllMemoFormats(args.format);
       const memoId = getRequiredString(args.memoId, "memoId");
       if (notebookAccess.restricted) {
         const existing = await getMemoDetail(c.env.storage.db, auth.workspaceId, memoId);
@@ -823,7 +828,7 @@ export const callMcpTool = async (
       }
 
       return {
-        memo: result.memo,
+        memo: includeAllFormats ? result.memo : projectMcpMemo(result.memo),
         ...(resourceIds.length ? { resources: await listResourcesForMemo(c.env.storage.db, auth.workspaceId, memoId) } : {}),
       };
     }

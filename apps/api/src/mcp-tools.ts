@@ -209,7 +209,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "create_memo",
-    description: "Create a prose Markdown memo in a notebook. To include local files, upload them first with create_resource_upload_url, put the returned Markdown in contentMarkdown and pass their resourceIds. For an editable poster/海报笔记, use create_poster_memo instead; never substitute poster-style prose.",
+    description: 'Create a prose Markdown memo in a notebook. Prose bodies are returned as Markdown only by default; use format="all" for legacy body fields. To include local files, upload them first with create_resource_upload_url, put the returned Markdown in contentMarkdown and pass their resourceIds. For an editable poster/海报笔记, use create_poster_memo instead; never substitute poster-style prose.',
     inputSchema: {
       type: "object",
       required: ["notebookId"],
@@ -221,6 +221,7 @@ const MCP_TOOL_DEFINITIONS = [
         tags: { type: "array", items: { type: "string" } },
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },
+        format: { type: "string", enum: ["all"], description: "Return Markdown, plain text, and editor JSON for prose." },
         resourceIds: {
           type: "array",
           maxItems: 20,
@@ -557,7 +558,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "update_memo",
-    description: "Update memo title, Markdown, tags, notebook, or pinned state, and bind pending uploads with resourceIds. To generate an editable poster/海报笔记, call create_poster_memo; to edit one, use get_poster then update_poster. Never manually encode poster source or replace a poster request with ordinary prose.",
+    description: 'Update memo title, Markdown, tags, notebook, or pinned state, and bind pending uploads with resourceIds. Prose bodies are returned as Markdown only by default; use format="all" for legacy body fields. To generate an editable poster/海报笔记, call create_poster_memo; to edit one, use get_poster then update_poster. Never manually encode poster source or replace a poster request with ordinary prose.',
     inputSchema: {
       type: "object",
       required: ["memoId"],
@@ -572,6 +573,7 @@ const MCP_TOOL_DEFINITIONS = [
         expectedRevision: { type: "integer", minimum: 0 },
         createdAt: { type: "string", format: "date-time" },
         updatedAt: { type: "string", format: "date-time" },
+        format: { type: "string", enum: ["all"], description: "Return Markdown, plain text, and editor JSON for prose." },
         resourceIds: {
           type: "array",
           maxItems: 20,

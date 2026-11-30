@@ -193,6 +193,80 @@ describe("MCP template and AI instruction management", () => {
     await expect(call("list_memos", { includeContent: true, format: "json" })).rejects.toMatchObject({ code: "invalid_params" });
   });
 
+  test("returns Markdown-only prose bodies from create_memo and update_memo by default with format=all opt-in", async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_write', 'ws_mcp', 'Writing')").run();
+    const call = (tool, args) => callMcpTool(context, auth, tool, args);
+
+    const created = await call("create_memo", {
+      notebookId: "nb_write",
+      title: "Draft",
+      contentMarkdown: "Initial **prose** body.",
+    });
+    expect(created.memo).not.toHaveProperty("contentJson");
+    expect(created.memo).not.toHaveProperty("contentText");
+    expect(created.memo).toEqual((await call("get_memo", { memoId: created.memo.id })).memo);
+
+    const createdLegacy = await call("create_memo", {
+      notebookId: "nb_write",
+      title: "Legacy Draft",
+      contentMarkdown: "Legacy **prose** body.",
+      format: "all",
+    });
+    expect(createdLegacy.memo).toMatchObject({
+      contentJson: expect.any(Object),
+      contentText: "Legacy prose body.",
+      contentMarkdown: "Legacy **prose** body.",
+    });
+
+    const countBeforeInvalidCreate = sqlite.query("SELECT count(*) AS total FROM memos").get().total;
+    await expect(call("create_memo", {
+      notebookId: "nb_write",
+      title: "Bad Format",
+      contentMarkdown: "Should not persist.",
+      format: "json",
+    })).rejects.toMatchObject({ code: "invalid_params" });
+    expect(sqlite.query("SELECT count(*) AS total FROM memos").get().total).toBe(countBeforeInvalidCreate);
+
+    const updated = await call("update_memo", {
+      memoId: created.memo.id,
+      contentMarkdown: "Updated **prose** body.",
+    });
+    expect(updated.memo).not.toHaveProperty("contentJson");
+    expect(updated.memo).not.toHaveProperty("contentText");
+    expect(updated.memo).toEqual((await call("get_memo", { memoId: created.memo.id })).memo);
+
+    const updatedLegacy = await call("update_memo", {
+      memoId: created.memo.id,
+      contentMarkdown: "Updated legacy **prose** body.",
+      format: "all",
+    });
+    expect(updatedLegacy.memo).toMatchObject({
+      contentJson: expect.any(Object),
+      contentText: "Updated legacy prose body.",
+      contentMarkdown: "Updated legacy **prose** body.",
+    });
+
+    const revisionBeforeInvalidUpdate = updatedLegacy.memo.revision;
+    await expect(call("update_memo", {
+      memoId: created.memo.id,
+      title: "Should Not Update",
+      format: "json",
+    })).rejects.toMatchObject({ code: "invalid_params" });
+    expect((await call("get_memo", { memoId: created.memo.id })).memo).toMatchObject({
+      title: "Draft",
+      revision: revisionBeforeInvalidUpdate,
+    });
+
+    const { memo: poster } = await call("create_poster_memo", {
+      notebookId: "nb_write",
+      title: "Poster",
+      heading: "Heading",
+    });
+    const updatedPoster = await call("update_memo", { memoId: poster.id, title: "Poster Renamed" });
+    expect(updatedPoster.memo).toMatchObject({ title: "Poster Renamed", contentJson: expect.any(Object) });
+  });
+
   test("Cloudflare recovers a wakeup interrupted after the job was committed", async () => {
     const { sqlite, auth, context } = createFixture(["write:memos", "write:resources"]);
     sqlite.query("INSERT INTO notebooks(id, workspace_id, name) VALUES ('nb_p', 'ws_mcp', 'Posters')").run();
