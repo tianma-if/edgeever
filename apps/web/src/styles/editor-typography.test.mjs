@@ -213,4 +213,25 @@ describe("editor typography contract", () => {
     }
   });
 
+  test("shows subtle H1-H6 level indicators only in the editable rich-text canvas and keeps numbered H2 intact", () => {
+    const globals = readStyle("./globals.css");
+    const publicShare = readStyle("../components/PublicSharePage.tsx");
+    const phonePreview = readStyle("../components/EditorPhonePreview.tsx");
+    const printAppearance = readStyle("../lib/note-print-appearance.ts");
+
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      const selector = level === 2
+        ? '.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before'
+        : `.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h${level}::before`;
+      expect(declarationsForSelector(globals, selector)).toContain(`content: "H${level}";`);
+    }
+
+    expect(globals).toContain('content: "H2 · SECTION " counter(note-prose-h2, decimal-leading-zero);');
+    expect(globals).toContain('content: "H2 · SUMMARY";');
+    expect(globals).toContain("@media print");
+    expect(publicShare).not.toContain("edgeever-note-rich-editor");
+    expect(phonePreview).not.toContain("edgeever-note-rich-editor");
+    expect(printAppearance).not.toContain("edgeever-note-rich-editor");
+  });
+
 });
