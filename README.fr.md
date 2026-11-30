@@ -100,6 +100,10 @@ Un espace de travail tout-en-un reliant la capture d'inspiration, la création a
 | **Écosystème de plugins et thèmes** | • **Marketplace officielle et synchronisation multi-appareils** : Installez des extensions en un clic depuis la marketplace officielle, des dépôts GitHub ou une URL de manifeste, avec synchronisation automatique entre vos espaces web et bureau<br>• **API de plugins complète (`@edgeever/plugin-api`)** : Accès programmatique aux notes, modèles, pièces jointes, sélections et blocs intégrés (Embeds) de l'éditeur, panneaux latéraux, commandes globales, IA intégrée et tâches planifiées sur ordinateur<br>• **Thèmes sans code et paramètres gérés par l'hôte** : Paquets de thèmes JSON déclaratifs sans exécution de script, formulaires de réglages rendus par l'hôte, stockage clé-valeur isolé et gestion chiffrée des secrets (Secrets) |
 | **Synchronisation et socle auto-hébergé** | • **Synchronisation instantanée multiplateforme et mode hors ligne** : Applications officielles pour Web, macOS, Windows, Linux, iOS et Android sans limite d'appareils ; écriture fluide hors connexion avec synchronisation incrémentale sur SQLite et import/export ZIP sans perte<br>• **Serverless zéro coût et auto-hébergement Docker** : Fonctionne à 100 % gratuitement sur Cloudflare (~150 000 notes courtes et ~50 000 images), ou déployez exactement le même code sur un VPS / NAS privé via Docker en un clic<br>• **Extension de stockage et hébergement d'images** : Stockage objet compatible S3 (OSS) par instance ; envoi direct via PicGo / PicList sur ordinateur et CloudFlare ImgBed sur le web et sur ordinateur<br>• **Sauvegarde automatique et sécurité entreprise** : Sauvegardes locales planifiées (multi-instantanés, chiffrement optionnel `.edgeever.enc` et copie WebDAV) ; isolation physique multi-comptes, protection anti-brute force, 2FA TOTP et gestion des sessions |
 
+## Bien plus que des notes
+
+Au-delà de la prise de notes et de la base de connaissances personnelle, EdgeEver peut aussi servir directement de **socle pour la création de contenu automatisée par IA**. Grâce au MCP / ACP natif, à un système de plugins ouvert (prenant en charge les tâches planifiées et les appels IA intégrés), aux notes multiformats (documents, tableaux multidimensionnels, diagrammes, infographies, affiches) ainsi qu'à la capture et la diffusion multicanales, vous pouvez utiliser des agents IA ou des plugins pour piloter un flux complet allant de la collecte de sources et la génération automatique jusqu'à la relecture humaine et la publication en un clic.
+
 ## Déploiement
 
 Cloudflare est l'option recommandée pour un déploiement serverless sans infrastructure à gérer. Docker est disponible pour les utilisateurs qui préfèrent un VPS, un NAS ou un serveur domestique.
@@ -283,12 +287,6 @@ Les contributions de la communauté sont chaleureusement bienvenues ! Veuillez g
 
 - Veuillez consulter le [Guide de contribution](CONTRIBUTING.md) avant de soumettre du code.
 - **Isolation de l'environnement de déploiement** : Si votre Fork GitHub sert également à déployer EdgeEver, conservez sa branche `main` propre et exclusivement dédiée au déploiement. Créez une branche distincte à partir de la branche officielle `upstream/main` pour vos fonctionnalités, correctifs et pull requests ; ne développez pas et n'exécutez pas Sync fork directement sur la branche `main` de déploiement.
-
----
-
-## Bien plus que des notes
-
-Au-delà de la prise de notes et de la base de connaissances personnelle, EdgeEver peut aussi servir directement de **socle pour la création de contenu automatisée par IA**. Grâce au MCP / ACP natif, aux notes multiformats (documents, tableaux multidimensionnels, diagrammes, infographies, affiches) ainsi qu'à la capture et la diffusion multicanales, les agents IA peuvent piloter un flux complet allant de la collecte de sources et la génération automatique jusqu'à la relecture humaine et la publication en un clic (voir le [guide MCP](docs/mcp-guide.md), en anglais).
 
 ---
 

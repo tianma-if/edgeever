@@ -99,6 +99,10 @@ Ein All-in-One-Arbeitsbereich, der Inspiration, tiefgründiges Erstellen und Wis
 | **Plugin- & Theme-Ökosystem** | • **Offizieller Marktplatz & Geräte-Sync**: Erweiterungen mit einem Klick aus dem offiziellen Marktplatz, GitHub-Repositories oder per Manifest-URL installieren und automatisch zwischen Web- und Desktop-Arbeitsbereich synchronisieren<br>• **Umfassende Plugin-API (`@edgeever/plugin-api`)**: Programmatischer Zugriff auf Notizen, Vorlagen, Anhänge, Editor-Auswahlen & benutzerdefinierte Embeds, Seitenleisten-Panels, globale Befehle, integrierte KI und geplante Desktop-Aufgaben<br>• **No-Code-Themes & Host-verwaltete Einstellungen**: Deklarative JSON-Theme-Pakete ohne Skriptausführung sowie vom Host gerenderte Einstellungsformulare, isolierter Key-Value-Speicher und verschlüsselte Secrets-Verwaltung |
 | **Multi-Geräte-Sync & Self-Hosting-Basis** | • **Plattformübergreifender Sofort-Sync & Offline-First**: Offizielle Apps für Web, macOS, Windows, Linux, iOS und Android ohne Gerätelimits; flüssiges Offline-Schreiben mit inkrementeller Synchronisierung auf SQLite-Basis sowie verlustfreiem ZIP-Import & -Export<br>• **Kostenloses Serverless & Docker-Self-Hosting**: 100 % kostenlos im Cloudflare-Free-Tarif (~150.000 kurze Notizen & ~50.000 Bilder) oder mit derselben Codebasis per 1-Klick-Docker-Deployment auf eigenem VPS / NAS<br>• **Speichererweiterung & Bildhosting**: S3-kompatibler Objektspeicher (OSS) pro Instanz; direkter Upload über PicGo / PicList am Desktop sowie CloudFlare ImgBed im Web und am Desktop<br>• **Automatisches Desktop-Backup & Enterprise-Sicherheit**: Zeitgesteuerte lokale Sicherungen (Mehrfach-Snapshots, optionale `.edgeever.enc`-Verschlüsselung und WebDAV-Sync); physische Multi-Account-Isolation, Brute-Force-Schutz, TOTP-2FA und Sitzungsverwaltung |
 
+## Mehr als Notizen
+
+Über persönliche Notizen und Wissensmanagement hinaus lässt sich EdgeEver auch direkt als **Grundlage für KI-automatisierte Content-Erstellung** nutzen. Mit nativem MCP / ACP, einem offenen Plugin-System (inklusive zeitgesteuerter Aufgaben und integrierter KI-Aufrufe), vielseitigen Notizformaten (Dokumente, mehrdimensionale Tabellen, Diagramme, Infografiken, Poster) sowie kanalübergreifender Erfassung und Veröffentlichung kannst du mit KI-Agenten oder Plugins einen durchgängigen Content-Workflow von der Materialsammlung über die automatische Generierung und menschliche Prüfung bis zur Ein-Klick-Veröffentlichung steuern.
+
 ## Bereitstellung
 
 Cloudflare ist die empfohlene Bereitstellungsmethode ohne eigenen Server. Docker steht für Nutzer bereit, die einen VPS, ein NAS oder einen Heimserver bevorzugen.
@@ -282,12 +286,6 @@ Beiträge aus der Community sind herzlich willkommen! Bitte beachte dabei folgen
 
 - Bitte lies den [Leitfaden für Beiträge](CONTRIBUTING.md), bevor du Code einreichst.
 - **Isolierung der Bereitstellung**: Wenn dein GitHub-Fork auch zur Bereitstellung von EdgeEver verwendet wird, halte dessen `main`-Branch sauber und ausschließlich für Bereitstellungen reserviert. Erstelle für Features/Fixes und Pull Requests einen eigenen Branch ausgehend vom offiziellen `upstream/main`; entwickle nicht direkt auf dem Bereitstellungs-`main` und führe dort kein „Sync fork“ aus.
-
----
-
-## Mehr als Notizen
-
-Über persönliche Notizen und Wissensmanagement hinaus lässt sich EdgeEver auch direkt als **Grundlage für KI-automatisierte Content-Erstellung** nutzen. Mit nativem MCP / ACP, vielseitigen Notizformaten (Dokumente, mehrdimensionale Tabellen, Diagramme, Infografiken, Poster) sowie kanalübergreifender Erfassung und Veröffentlichung können KI-Agenten einen durchgängigen Content-Workflow von der Materialsammlung über die automatische Generierung und menschliche Prüfung bis zur Ein-Klick-Veröffentlichung steuern (siehe [MCP-Leitfaden](docs/mcp-guide.md), auf Englisch).
 
 ---
 

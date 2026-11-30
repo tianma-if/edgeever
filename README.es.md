@@ -100,6 +100,10 @@ Un espacio de trabajo integral que conecta la captura de inspiración, la creaci
 | **Ecosistema de plugins y temas** | • **Marketplace oficial y sincronización multidispositivo**: Instala extensiones en un clic desde el marketplace oficial, repositorios de GitHub o una URL de manifiesto, sincronizando plugins y temas entre tus espacios web y de escritorio<br>• **API completa de plugins (`@edgeever/plugin-api`)**: Acceso programático a notas, plantillas, adjuntos, selecciones y bloques incrustados (Embeds) del editor, paneles laterales, comandos globales, IA integrada y tareas programadas en escritorio<br>• **Temas sin código y configuración gestionada por el host**: Paquetes de temas JSON declarativos sin ejecución de scripts, además de formularios de ajustes renderizados por el host, almacenamiento clave-valor aislado y gestión cifrada de secretos (Secrets) |
 | **Sincronización y base autoalojada** | • **Sincronización instantánea multiplataforma y prioridad sin conexión**: Aplicaciones oficiales para Web, macOS, Windows, Linux, iOS y Android sin límite de dispositivos; escritura fluida sin conexión con sincronización incremental sobre SQLite e importación/exportación ZIP sin pérdidas<br>• **Serverless de coste cero y autoalojamiento con Docker**: Ejecución 100% gratuita en Cloudflare (~150 000 notas cortas y ~50 000 imágenes), o despliegue de la misma base de código en un VPS / NAS privado con Docker en un clic<br>• **Ampliación de almacenamiento y alojamiento de imágenes**: Almacenamiento de objetos compatible con S3 (OSS) por instancia; subida directa mediante PicGo / PicList en escritorio y CloudFlare ImgBed en web y escritorio<br>• **Copia automática en escritorio y seguridad empresarial**: Copias locales programadas (múltiples instantáneas, cifrado opcional `.edgeever.enc` y réplica remota WebDAV); aislamiento físico multicuenta, protección contra fuerza bruta, 2FA TOTP y gestión de sesiones |
 
+## Más que notas
+
+Además de funcionar como aplicación de notas y base de conocimiento personal, EdgeEver también sirve directamente como **base para la creación de contenido automatizada con IA**. Con MCP / ACP nativos, un sistema abierto de plugins (con tareas programadas y llamadas de IA integradas), notas multiformato (documentos, tablas multidimensionales, diagramas, infografías y pósteres) y captura y publicación omnicanal, puedes usar agentes de IA o plugins para impulsar un flujo completo desde la recopilación de material y la generación automática hasta la revisión humana y la publicación en un clic.
+
 ## Despliegue
 
 Cloudflare es la opción recomendada para un despliegue sin servidor. Docker está disponible para usuarios que prefieran un VPS, NAS o servidor doméstico.
@@ -283,12 +287,6 @@ content_text      Búsqueda de texto completo, generación de resúmenes e index
 
 - Consulta la [Guía de contribución](CONTRIBUTING.md) antes de enviar código.
 - **Aislamiento del despliegue**: Si tu Fork de GitHub también se utiliza para desplegar EdgeEver, mantén su rama `main` limpia y dedicada exclusivamente al despliegue. Crea una rama independiente a partir de `upstream/main` oficial para funciones/correcciones y pull requests; no desarrolles ni ejecutes Sync fork directamente en la rama `main` de despliegue.
-
----
-
-## Más que notas
-
-Además de funcionar como aplicación de notas y base de conocimiento personal, EdgeEver también sirve directamente como **base para la creación de contenido automatizada con IA**. Con MCP / ACP nativos, notas multiformato (documentos, tablas multidimensionales, diagramas, infografías y pósteres) y captura y publicación omnicanal, los agentes de IA pueden impulsar un flujo completo desde la recopilación de material y la generación automática hasta la revisión humana y la publicación en un clic (consulta la [guía de MCP](docs/mcp-guide.md), en inglés).
 
 ---
 

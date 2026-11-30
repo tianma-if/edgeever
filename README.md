@@ -98,6 +98,10 @@ An all-in-one workspace connecting inspiration capture, deep creation, and knowl
 | **Plugin & Theme Ecosystem** | • **Official Marketplace & Cross-Device Sync**: Install extensions in one click from the official marketplace, GitHub repositories, or a Manifest URL, syncing installed plugins and themes across web and desktop workspaces<br>• **Full-Featured Plugin API (`@edgeever/plugin-api`)**: Programmatic access to notes, templates, attachments, editor selections & custom embeds, sidebar panels, global commands, built-in AI, and desktop scheduled tasks<br>• **Codeless Themes & Host-Managed Settings**: Declarative JSON theme packages with zero script execution, plus host-rendered plugin settings forms, isolated key-value storage, and encrypted secrets management |
 | **Multi-Device Sync & Self-Hosted Foundation** | • **Cross-Platform Instant Sync & Offline-First**: Official apps for Web, macOS, Windows, Linux, iOS, and Android with no device limits; smooth offline writing with incremental sync, backed by SQLite and lossless ZIP import & export<br>• **Zero-Cost Serverless & Docker Self-Hosting**: Run 100% free on Cloudflare (~150k short notes & ~50k images), or deploy the exact same codebase on a private VPS / NAS with Docker in one click<br>• **Storage Extension & Image Hosting**: S3-compatible object storage (OSS) per instance; direct uploads via PicGo / PicList on desktop and CloudFlare ImgBed on web and desktop<br>• **Desktop Auto-Backup & Enterprise Security**: Scheduled local backups (multi-snapshot retention, optional `.edgeever.enc` encryption, and WebDAV off-site sync); multi-account physical workspace isolation, brute-force rate limiting, TOTP 2FA, and session management |
 
+## More Than Notes
+
+Beyond personal note-taking and knowledge management, EdgeEver also works directly as a **foundation for AI-automated content creation**. With native MCP / ACP, an open plugin system (supporting scheduled tasks and built-in AI calls), multi-format notes (documents, multi-dimensional tables, diagrams, infographics, posters), and omnichannel capture and publishing, you can use AI agents or plugins to drive an end-to-end content workflow from material intake and automated generation to human review and one-click publishing.
+
 ## Deployment
 
 Cloudflare is the recommended zero-server deployment. Docker is available for users who prefer a VPS, NAS, or home server.
@@ -282,12 +286,6 @@ Community contributions are warmly welcome! Please keep the following guidelines
 
 - Please review the [Contribution Guide](CONTRIBUTING.md) before submitting code.
 - **Deployment Isolation**: If your GitHub Fork is also used to deploy EdgeEver, keep its `main` branch clean and deployment-only. Create a dedicated branch from official `upstream/main` for features/fixes and pull requests; do not develop on or run Sync fork directly on the deployment `main`.
-
----
-
-## More Than Notes
-
-Beyond personal note-taking and knowledge management, EdgeEver also works directly as a **foundation for AI-automated content creation**. With native MCP / ACP, multi-format notes (documents, multi-dimensional tables, diagrams, infographics, posters), and omnichannel capture and publishing, AI agents can drive an end-to-end content workflow from material intake and automated generation to human review and one-click publishing (see the [MCP guide](docs/mcp-guide.md)).
 
 ---
 

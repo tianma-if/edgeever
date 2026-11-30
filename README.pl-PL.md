@@ -98,6 +98,10 @@ Wszechstronny obszar roboczy łączący zbieranie inspiracji, głębokie tworzen
 | **Ekosystem wtyczek i motywów** | • **Oficjalny marketplace i synchronizacja między urządzeniami**: Instalacja rozszerzeń jednym kliknięciem z oficjalnego marketplace, repozytoriów GitHub lub adresu manifestu z automatyczną synchronizacją między przeglądarką a aplikacją desktopową<br>• **Pełne API wtyczek (`@edgeever/plugin-api`)**: Programowy dostęp do notatek, szablonów, załączników, zaznaczeń i bloków osadzonych (Embeds) edytora, paneli bocznych (Panels), poleceń globalnych, wbudowanego AI oraz zadań cyklicznych na desktopie<br>• **Motywy bez kodu i ustawienia zarządzane przez hosta**: Deklaratywne pakiety motywów JSON bez wykonywania skryptów, formularze ustawień renderowane przez aplikację, izolowany magazyn klucz-wartość i szyfrowane zarządzanie sekretami (Secrets) |
 | **Synchronizacja i fundament self-hosted** | • **Natychmiastowa synchronizacja wieloplatformowa i offline-first**: Oficjalne aplikacje na Web, macOS, Windows, Linux, iOS i Android bez limitu urządzeń; płynne pisanie offline z synchronizacją przyrostową, oparte na SQLite i bezstratnym imporcie/eksporcie ZIP<br>• **Bezserwerowe zero kosztów i self-hosting Docker**: 100% darmowego działania w planie Cloudflare Free (~150 tys. krótkich notatek i ~50 tys. obrazów) lub wdrożenie tej samej bazy kodu jednym kliknięciem na VPS / NAS przez Dockera<br>• **Rozszerzenia pamięci i hosting obrazów**: Magazyn obiektowy zgodny z S3 (OSS) na instancję; bezpośrednie wysyłanie przez PicGo / PicList na desktopie oraz CloudFlare ImgBed w przeglądarce i na desktopie<br>• **Automatyczne kopie zapasowe i bezpieczeństwo enterprise**: Zaplanowane lokalne kopie (wiele migawek, szyfrowanie `.edgeever.enc` i replikacja WebDAV); fizyczna izolacja wielu kont, ochrona przed brute-force, TOTP 2FA i zarządzanie sesjami |
 
+## Więcej niż notatki
+
+Poza rolą aplikacji do notatek i osobistej bazy wiedzy EdgeEver sprawdza się również jako **fundament do zautomatyzowanego tworzenia treści z AI**. Dzięki natywnemu MCP / ACP, otwartemu systemowi wtyczek (z obsługą zadań cyklicznych i wbudowanych wywołań AI), wieloformatowym notatkom (dokumenty, tabele wielowymiarowe, diagramy, infografiki, plakaty) oraz wielokanałowemu zbieraniu i publikacji możesz za pomocą agentów AI lub wtyczek prowadzić pełny przepływ pracy: od gromadzenia materiałów i automatycznego generowania po redakcję człowieka i publikację jednym kliknięciem.
+
 ## Wdrożenie
 
 Cloudflare to zalecana opcja bez własnego serwera. Docker jest dostępny dla osób korzystających z VPS, NAS lub serwera domowego. Szczegółowe przewodniki wdrożenia są obecnie dostępne po angielsku.
@@ -283,12 +287,6 @@ Serdecznie zapraszamy społeczność do współtworzenia projektu! Przed przesł
 
 - Przed wniesieniem zmian przeczytaj [poradnik współtworzenia](CONTRIBUTING.md).
 - **Izolacja wdrożenia i gałęzi**: Jeśli Twój GitHub Fork służy również do wdrożenia EdgeEver online, pozostaw jego gałąź `main` wyłącznie do wdrożeń. Do prac rozwojowych i pull requestów utwórz osobną gałąź od oficjalnego `upstream/main`; nie twórz zmian bezpośrednio na gałęzi `main` ani nie wykonuj na niej opcji Sync fork.
-
----
-
-## Więcej niż notatki
-
-Poza rolą aplikacji do notatek i osobistej bazy wiedzy EdgeEver sprawdza się również jako **fundament do zautomatyzowanego tworzenia treści z AI**. Dzięki natywnemu MCP / ACP, wieloformatowym notatkom (dokumenty, tabele wielowymiarowe, diagramy, infografiki, plakaty) oraz wielokanałowemu zbieraniu i publikacji agenci AI mogą prowadzić pełny przepływ pracy: od gromadzenia materiałów i automatycznego generowania po redakcję człowieka i publikację jednym kliknięciem (zobacz [przewodnik MCP](docs/mcp-guide.md), po angielsku).
 
 ---
 
