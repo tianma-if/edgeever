@@ -55,6 +55,7 @@ import { IconTooltip } from "./editor/EditorPaneChrome";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -92,6 +93,8 @@ import {
   getNotebookMoveOptions,
   resolveSelectionMoveTargetNotebookId,
   readMemoListDensityPreference,
+  readCompactMemoDescriptionPreference,
+  writeCompactMemoDescriptionPreference,
   writeMemoListDensityPreference,
 } from "@/lib/app-helpers";
 import {
@@ -515,6 +518,7 @@ export const MemoListPane = ({
     staleTime: 30_000,
   });
   const [listDensity, setListDensity] = useState<MemoListDensity>(() => readMemoListDensityPreference());
+  const [showCompactDescription, setShowCompactDescription] = useState(readCompactMemoDescriptionPreference);
   const [lastSelectedMemoId, setLastSelectedMemoId] = useState<string | null>(null);
   const [moveTargetNotebookId, setMoveTargetNotebookId] = useState("");
   const [memoIdCopyNotice, setMemoIdCopyNotice] = useState<{ status: "copied" | "error"; id: string } | null>(null);
@@ -554,7 +558,7 @@ export const MemoListPane = ({
   const memoListVirtualizer = useVirtualizer({
     count: memos.length,
     getScrollElement: () => listScrollElement,
-    estimateSize: () => estimateMemoListItemSize(listDensity, isDesktopList),
+    estimateSize: () => estimateMemoListItemSize(listDensity, isDesktopList, showCompactDescription),
     overscan: MEMO_LIST_VIRTUAL_OVERSCAN,
     gap: isDesktopList ? 0 : MEMO_LIST_MOBILE_ITEM_GAP_PX,
     getItemKey: (index) => memos[index]?.id ?? index,
@@ -733,7 +737,7 @@ export const MemoListPane = ({
 
   useEffect(() => {
     memoListVirtualizer.measure();
-  }, [isDesktopList, listDensity, memoListVirtualizer]);
+  }, [isDesktopList, listDensity, showCompactDescription, memoListVirtualizer]);
 
   useEffect(() => {
     if (!hasMoreMemos || isLoadingMoreMemos) {
@@ -982,6 +986,11 @@ export const MemoListPane = ({
   const handleFilterModeChange = (value: MemoFilterMode) => {
     onClearSelection();
     onFilterModeChange(value);
+  };
+
+  const handleCompactDescriptionChange = (show: boolean) => {
+    setShowCompactDescription(show);
+    writeCompactMemoDescriptionPreference(show);
   };
 
   const handleListDensityChange = (value: MemoListDensity) => {
@@ -1334,6 +1343,15 @@ export const MemoListPane = ({
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
+              {listDensity === "compact" && (
+                <DropdownMenuCheckboxItem
+                  className="text-xs"
+                  checked={showCompactDescription}
+                  onCheckedChange={handleCompactDescriptionChange}
+                >
+                  {t("memoList.showDescription")}
+                </DropdownMenuCheckboxItem>
+              )}
               <DropdownMenuItem
                 className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
                 disabled={!canSyncMemos || isSyncingMemos}
@@ -1493,6 +1511,7 @@ export const MemoListPane = ({
                       isTrashView={view === "trash"}
                       selectionMode={selectionMode}
                       listDensity={listDensity}
+                      showCompactDescription={showCompactDescription}
                       sortMode={view === "trash" ? "updated-desc" : sortMode}
                       multiSelectKeyDown={multiSelectKeyDown}
                       onOpen={() => onOpenMemo(memo.id)}
@@ -1767,6 +1786,8 @@ export const MemoListPane = ({
             canSelectMemos={canEnterSelectionMode}
             isSelectionMode={selectionMode}
             listDescription={listCountLabel}
+            showCompactDescription={showCompactDescription}
+            onCompactDescriptionChange={handleCompactDescriptionChange}
             listDensity={listDensity}
             listTitle={listTitle}
             sortMode={sortMode}

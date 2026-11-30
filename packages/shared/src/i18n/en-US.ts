@@ -2559,6 +2559,7 @@ export const enUS = {
     sortTitle: "Sort: {{label}}",
     previewList: "Preview list",
     compactList: "Compact list",
+    showDescription: "Show description",
     emptyTrashTitle: "Empty trash. This cannot be undone",
     emptyTrash: "Empty",
     more: "More",

@@ -18,6 +18,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { getMemoSortOptions, getNotebookMoveOptions } from "@/lib/app-helpers";
@@ -61,6 +62,8 @@ export const MobileListActionsSheet = ({
   isSelectionMode,
   listDescription,
   listDensity,
+  showCompactDescription,
+  onCompactDescriptionChange,
   listTitle,
   sortMode,
   view,
@@ -78,6 +81,8 @@ export const MobileListActionsSheet = ({
   isSelectionMode: boolean;
   listDescription: string;
   listDensity: MemoListDensity;
+  showCompactDescription: boolean;
+  onCompactDescriptionChange: (show: boolean) => void;
   listTitle: string;
   sortMode: MemoSortMode;
   view: string;
@@ -153,6 +158,12 @@ export const MobileListActionsSheet = ({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          {listDensity === "compact" && (
+            <label className="flex h-11 cursor-pointer items-center justify-between gap-3 px-3 text-sm font-medium text-slate-800">
+              {t("memoList.showDescription")}
+              <Switch checked={showCompactDescription} onCheckedChange={onCompactDescriptionChange} />
+            </label>
+          )}
 
           <div className="my-2 h-px bg-slate-100" />
           <div className="px-3 py-2 text-xs font-semibold text-slate-400">{t("mobileSheets.sortMode")}</div>

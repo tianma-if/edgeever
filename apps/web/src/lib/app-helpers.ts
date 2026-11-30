@@ -156,6 +156,7 @@ export const EDITOR_TOOLBAR_EXPANDED_STORAGE_KEY = "edgeever.editorToolbarExpand
 export const EDITOR_PHONE_PREVIEW_STORAGE_KEY = "edgeever.editor.phonePreviewOpen";
 export const EDITOR_PHONE_PREVIEW_FOLLOW_STORAGE_KEY = "edgeever.editor.phonePreviewFollow";
 export const MEMO_LIST_DENSITY_STORAGE_KEY = "edgeever.memoListDensity";
+const COMPACT_MEMO_DESCRIPTION_STORAGE_KEY = "edgeever.showCompactMemoDescription";
 export const MEMO_LIST_WIDTH_STORAGE_KEY = "edgeever.memoListWidth";
 export const MEMO_SORT_STORAGE_KEY = "edgeever.memoSort";
 export const NOTEBOOK_SORT_STORAGE_KEY = "edgeever.notebookSort";
@@ -494,6 +495,22 @@ export const writeMemoListDensityPreference = (density: MemoListDensity) => {
     window.localStorage.setItem(MEMO_LIST_DENSITY_STORAGE_KEY, density);
   } catch {
     // Local storage can be unavailable in private or restricted browser contexts.
+  }
+};
+
+export const readCompactMemoDescriptionPreference = () => {
+  try {
+    return window.localStorage.getItem(COMPACT_MEMO_DESCRIPTION_STORAGE_KEY) !== "false";
+  } catch {
+    return true;
+  }
+};
+
+export const writeCompactMemoDescriptionPreference = (show: boolean) => {
+  try {
+    window.localStorage.setItem(COMPACT_MEMO_DESCRIPTION_STORAGE_KEY, String(show));
+  } catch {
+    // The list can still apply the preference for the current session.
   }
 };
 

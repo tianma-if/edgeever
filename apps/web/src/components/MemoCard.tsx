@@ -47,6 +47,7 @@ export const MemoCard = ({
   isTrashView,
   selectionMode,
   listDensity,
+  showCompactDescription,
   sortMode,
   multiSelectKeyDown,
   onOpen,
@@ -67,6 +68,7 @@ export const MemoCard = ({
   isTrashView: boolean;
   selectionMode: boolean;
   listDensity: MemoListDensity;
+  showCompactDescription: boolean;
   sortMode: MemoSortMode;
   multiSelectKeyDown: boolean;
   onOpen: () => void;
@@ -343,7 +345,6 @@ export const MemoCard = ({
         : listTimestampLabel}
     </time>
   );
-  // Compact rows use two lines: title and date, then a one-line summary with tags.
   const CompactTypeIcon = diagramLabel
     ? DiagramIcon
     : tableLabel
@@ -374,15 +375,17 @@ export const MemoCard = ({
         <span className="min-w-0 flex-1 truncate">{memoTitle}</span>
         {listTime}
       </div>
-      <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-5 text-slate-500">
-        {/* The summary keeps at least half the line; long tags truncate instead. */}
-        <span className="min-w-[50%] flex-1 truncate">{compactSummary}</span>
-        {memo.tags.slice(0, 2).map((tag) => (
-          <span key={tag} className="min-w-0 max-w-[8rem] truncate tracking-tight text-slate-400">
-            #{tag}
-          </span>
-        ))}
-      </div>
+      {showCompactDescription && (
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-5 text-slate-500">
+          {/* The summary keeps at least half the line; long tags truncate instead. */}
+          <span className="min-w-[50%] flex-1 truncate">{compactSummary}</span>
+          {memo.tags.slice(0, 2).map((tag) => (
+            <span key={tag} className="min-w-0 max-w-[8rem] truncate tracking-tight text-slate-400">
+              #{tag}
+            </span>
+          ))}
+        </div>
+      )}
     </>
   );
 
@@ -402,7 +405,10 @@ export const MemoCard = ({
             : "active:bg-slate-50 lg:hover:bg-workspace-hover"
       )}
     >
-      <div className={cn("flex items-center", compact ? "min-h-[52px]" : "min-h-[132px]")} data-memo-density={listDensity}>
+      <div
+        className={cn("flex min-h-[132px] items-center", compact && "min-h-[52px]", compact && !showCompactDescription && "min-h-11 lg:min-h-8")}
+        data-memo-density={listDensity}
+      >
         {showSelectionControl && (
           <Tooltip><TooltipTrigger asChild><button
             className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2 lg:ml-3 lg:h-6 lg:w-6"
@@ -527,7 +533,8 @@ export const MemoCard = ({
               // Compact rows are too short for stacked buttons; float them over the date instead.
               compact
                 ? "absolute right-1.5 top-1.5 flex-row rounded-md bg-card p-0.5 shadow-sm ring-1 ring-slate-200/70"
-                : "mr-2 mt-3 flex-col"
+                : "mr-2 mt-3 flex-col",
+              compact && !showCompactDescription && "top-1/2 -translate-y-1/2 [&_button:focus-visible]:ring-offset-0"
             )}
           >
             <Tooltip><TooltipTrigger asChild><button

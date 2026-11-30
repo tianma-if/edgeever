@@ -2764,6 +2764,7 @@ export const es = {
     "sortTitle": "Orden: {{label}}",
     "previewList": "Lista con vista previa",
     "compactList": "Lista compacta",
+    "showDescription": "Mostrar descripción",
     "emptyTrashTitle": "Vaciar papelera. Esta acción no se puede deshacer",
     "emptyTrash": "Vaciar",
     "more": "Más",

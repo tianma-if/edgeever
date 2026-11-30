@@ -2578,6 +2578,7 @@ export const ru = {
     sortTitle: "Сортировка: {{label}}",
     previewList: "Список с превью",
     compactList: "Компактный список",
+    showDescription: "Показывать описание",
     emptyTrashTitle: "Очистить корзину. Это действие нельзя отменить",
     emptyTrash: "Очистить",
     more: "Ещё",

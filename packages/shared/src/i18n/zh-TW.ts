@@ -2578,6 +2578,7 @@ export const zhTW = {
     sortTitle: "排序：{{label}}",
     previewList: "預覽列表",
     compactList: "緊湊列表",
+    showDescription: "顯示描述",
     emptyTrashTitle: "清空回收站，不可恢復",
     emptyTrash: "清空",
     more: "更多",

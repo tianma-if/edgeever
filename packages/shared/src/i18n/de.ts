@@ -2764,6 +2764,7 @@ export const de = {
     "sortTitle": "Sortierung: {{label}}",
     "previewList": "Vorschauliste",
     "compactList": "Kompaktliste",
+    "showDescription": "Beschreibung anzeigen",
     "emptyTrashTitle": "Papierkorb leeren. Dies kann nicht rückgängig gemacht werden",
     "emptyTrash": "Leeren",
     "more": "Mehr",

@@ -2764,6 +2764,7 @@ export const fr = {
     sortTitle: "Tri : {{label}}",
     previewList: "Liste avec aperçu",
     compactList: "Liste compacte",
+    showDescription: "Afficher la description",
     emptyTrashTitle: "Vider la corbeille. Cette action est irréversible",
     emptyTrash: "Vider",
     more: "Plus",
