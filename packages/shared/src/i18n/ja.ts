@@ -2502,7 +2502,7 @@ export const ja = {
   },
   options: {
     memoDensity: {
-      preview: "プレビュー一覧",
+      preview: "プレビューカード",
       compact: "コンパクト一覧",
     },
     memoSort: {
@@ -2565,7 +2565,8 @@ export const ja = {
     listOptions: "一覧オプション",
     filterTitle: "絞り込み：{{label}}",
     sortTitle: "並び順：{{label}}",
-    previewList: "プレビュー一覧",
+    viewTitle: "表示：{{label}}",
+    previewList: "プレビューカード",
     compactList: "コンパクト一覧",
     emptyTrashTitle: "ゴミ箱を空にします。この操作は取り消せません",
     emptyTrash: "空にする",

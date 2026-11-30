@@ -2699,7 +2699,7 @@ export const de = {
   },
   "options": {
     "memoDensity": {
-      "preview": "Vorschauliste",
+      "preview": "Vorschaukarten",
       "compact": "Kompaktliste"
     },
     "memoSort": {
@@ -2762,7 +2762,8 @@ export const de = {
     "listOptions": "Listenoptionen",
     "filterTitle": "Filter: {{label}}",
     "sortTitle": "Sortierung: {{label}}",
-    "previewList": "Vorschauliste",
+    "viewTitle": "Ansicht: {{label}}",
+    "previewList": "Vorschaukarten",
     "compactList": "Kompaktliste",
     "emptyTrashTitle": "Papierkorb leeren. Dies kann nicht rückgängig gemacht werden",
     "emptyTrash": "Leeren",

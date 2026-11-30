@@ -2699,7 +2699,7 @@ export const es = {
   },
   "options": {
     "memoDensity": {
-      "preview": "Lista con vista previa",
+      "preview": "Tarjetas con vista previa",
       "compact": "Lista compacta"
     },
     "memoSort": {
@@ -2762,7 +2762,8 @@ export const es = {
     "listOptions": "Opciones de lista",
     "filterTitle": "Filtro: {{label}}",
     "sortTitle": "Orden: {{label}}",
-    "previewList": "Lista con vista previa",
+    "viewTitle": "Vista: {{label}}",
+    "previewList": "Tarjetas con vista previa",
     "compactList": "Lista compacta",
     "emptyTrashTitle": "Vaciar papelera. Esta acción no se puede deshacer",
     "emptyTrash": "Vaciar",

@@ -2494,7 +2494,7 @@ export const enUS = {
   },
   options: {
     memoDensity: {
-      preview: "Preview list",
+      preview: "Preview cards",
       compact: "Compact list",
     },
     memoSort: {
@@ -2557,7 +2557,8 @@ export const enUS = {
     listOptions: "List options",
     filterTitle: "Filter: {{label}}",
     sortTitle: "Sort: {{label}}",
-    previewList: "Preview list",
+    viewTitle: "View: {{label}}",
+    previewList: "Preview cards",
     compactList: "Compact list",
     emptyTrashTitle: "Empty trash. This cannot be undone",
     emptyTrash: "Empty",

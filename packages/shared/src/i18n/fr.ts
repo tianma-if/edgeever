@@ -2699,7 +2699,7 @@ export const fr = {
   },
   options: {
     memoDensity: {
-      preview: "Liste avec aperçu",
+      preview: "Cartes avec aperçu",
       compact: "Liste compacte"
     },
     memoSort: {
@@ -2762,7 +2762,8 @@ export const fr = {
     listOptions: "Options de liste",
     filterTitle: "Filtre : {{label}}",
     sortTitle: "Tri : {{label}}",
-    previewList: "Liste avec aperçu",
+    viewTitle: "Vue : {{label}}",
+    previewList: "Cartes avec aperçu",
     compactList: "Liste compacte",
     emptyTrashTitle: "Vider la corbeille. Cette action est irréversible",
     emptyTrash: "Vider",

@@ -2513,7 +2513,7 @@ export const zhTW = {
   },
   options: {
     memoDensity: {
-      preview: "預覽列表",
+      preview: "摘要卡片",
       compact: "緊湊列表",
     },
     memoSort: {
@@ -2576,7 +2576,8 @@ export const zhTW = {
     listOptions: "列表選項",
     filterTitle: "篩選：{{label}}",
     sortTitle: "排序：{{label}}",
-    previewList: "預覽列表",
+    viewTitle: "檢視：{{label}}",
+    previewList: "摘要卡片",
     compactList: "緊湊列表",
     emptyTrashTitle: "清空回收站，不可恢復",
     emptyTrash: "清空",

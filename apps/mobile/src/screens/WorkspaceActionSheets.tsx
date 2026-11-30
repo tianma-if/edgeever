@@ -134,7 +134,7 @@ export const NotesActionsModal = ({
           <SheetOptionRow
             active={memoListDensity === "preview"}
             icon={<FileText color={memoListDensity === "preview" ? "#10b981" : "#64748b"} size={18} />}
-            label="预览列表"
+            label="摘要卡片"
             onPress={() => onMemoListDensityChange("preview")}
           />
           <SheetOptionRow

@@ -612,6 +612,7 @@ export const MemoListPane = ({
   const hasListConstraint = searchActive || filterMode !== "all" || Boolean(selectedTag);
   const activeFilterLabel = filterOptions.find((option) => option.value === filterMode)?.label ?? t("options.memoFilter.all");
   const activeSortLabel = memoSortOptions.find((option) => option.value === sortMode)?.label ?? t("options.memoSort.updatedDesc");
+  const activeListDensityLabel = listDensity === "compact" ? t("memoList.compactList") : t("memoList.previewList");
   const syncMemosTitle = !canSyncMemos
     ? t("memoList.manualSyncOffline")
     : isSyncingMemos
@@ -1316,8 +1317,8 @@ export const MemoListPane = ({
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="text-xs">{listDensity === "compact" ? t("memoList.compactList") : t("memoList.previewList")}</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="w-40 border border-slate-200 bg-card py-1 shadow-md">
+                <DropdownMenuSubTrigger className="text-xs">{t("memoList.viewTitle", { label: activeListDensityLabel })}</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="min-w-44 border border-slate-200 bg-card py-1 shadow-md">
                   <DropdownMenuItem
                     className={cn("text-xs", listDensity === "preview" && "bg-slate-100 text-slate-900")}
                     onClick={() => handleListDensityChange("preview")}

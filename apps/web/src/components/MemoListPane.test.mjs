@@ -72,3 +72,11 @@ describe("desktop bulk move", () => {
     expect(memoListSource).not.toContain("setMoveTargetNotebookId(notebook.id)");
   });
 });
+
+describe("desktop list options menu", () => {
+  test("prefixes the list density trigger with the view label like filter and sort", () => {
+    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+
+    expect(source).toContain('t("memoList.viewTitle", { label: activeListDensityLabel })');
+  });
+});

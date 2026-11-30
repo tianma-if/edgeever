@@ -2502,7 +2502,7 @@ export const pl = {
   },
   options: {
     memoDensity: {
-      preview: "Lista z podglądem",
+      preview: "Karty z podglądem",
       compact: "Lista kompaktowa",
     },
     memoSort: {
@@ -2565,7 +2565,8 @@ export const pl = {
     listOptions: "Opcje listy",
     filterTitle: "Filtr: {{label}}",
     sortTitle: "Sortowanie: {{label}}",
-    previewList: "Lista z podglądem",
+    viewTitle: "Widok: {{label}}",
+    previewList: "Karty z podglądem",
     compactList: "Lista kompaktowa",
     emptyTrashTitle: "Opróżnij kosz. Tej operacji nie można cofnąć",
     emptyTrash: "Opróżnij",
