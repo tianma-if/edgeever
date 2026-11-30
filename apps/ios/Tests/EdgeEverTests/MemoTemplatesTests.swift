@@ -46,4 +46,21 @@ final class MemoTemplatesTests: XCTestCase {
         XCTAssertEqual(row.createSeed.contentMarkdown, "- Plan")
         XCTAssertEqual(row.createSeed.tagsText, "template, daily-journal")
     }
+
+    func testRenderedSeedReplacesTitleVariables() throws {
+        let template = SelectableMemoTemplate(MemoTemplate(
+            id: "tpl_vars",
+            name: "每日复盘",
+            description: nil,
+            title: "{{date}} {{date:YYYY/MM/DD}} {{time}} {{weekday}} {{title}} 第 {{周次}} 周 {{unknown}}",
+            contentMarkdown: "body",
+            tags: [],
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z"
+        ))
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
+        let now = Date(timeIntervalSince1970: 1_796_005_509) // 2026-11-30 10:25:09 +08:00
+        let seed = template.renderedSeed(now: now, locale: Locale(identifier: "zh_CN"), timeZone: shanghai)
+        XCTAssertEqual(seed.title, "2026-11-30 2026/11/30 10:25 周一 每日复盘 第 49 周 {{unknown}}")
+    }
 }

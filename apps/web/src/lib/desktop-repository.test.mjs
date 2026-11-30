@@ -475,6 +475,23 @@ describe("desktop repository templates", () => {
       expect(calls.filter((call) => call.method === "memo.create")).toHaveLength(1);
     });
   });
+
+  test("renders template title placeholders when creating a memo from a cached desktop template", async () => {
+    await withSidecar({
+      "template.list": () => ({
+        templates: [{
+          ...desktopTemplate("tpl-vars"),
+          name: "每日反思",
+          title: "{{date:YYYY/MM/DD}} {{title}} {{unknown}}",
+        }],
+      }),
+      "memo.create": (params) => ({ memo: { id: "memo-vars", ...params } }),
+    }, async ({ stubApi }) => {
+      stubApi({ listTemplates: async () => ({ templates: [] }) });
+      const { memo } = await createDesktopRepository().useTemplate("tpl-vars", "nb-1", "zh-CN", "Asia/Shanghai");
+      expect(memo.title).toMatch(/^\d{4}\/\d{2}\/\d{2} 每日反思 \{\{unknown\}\}$/);
+    });
+  });
 });
 
 describe("desktop repository resources", () => {

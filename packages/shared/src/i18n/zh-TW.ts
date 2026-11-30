@@ -3870,6 +3870,7 @@ export const zhTW = {
     descriptionPlaceholder: "簡要描述該模板的使用場景與用途",
     noteTitle: "生成筆記時的預設標題",
     noteTitlePlaceholder: "例如：【週報】未命名筆記（留空則跟隨模板名）",
+    titleVariablesHint: "支援變數：{{date}}、{{date:YYYY/MM/DD}}、{{time}}、{{weekday}}、{{title}}、{{周次}}",
     tags: "預設標籤",
     tagsPlaceholder: "例如：工作, 總結 (多個用逗號隔開)",
     content: "模板預設正文 (Markdown)",

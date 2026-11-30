@@ -4058,6 +4058,7 @@ export const fr = {
     descriptionPlaceholder: "Décrivez brièvement quand et comment utiliser ce modèle",
     noteTitle: "Titre de note par défaut",
     noteTitlePlaceholder: "par ex., [Hebdo] Note sans titre (laisser vide pour utiliser le nom du modèle)",
+    titleVariablesHint: "Variables prises en charge : {{date}}, {{date:YYYY/MM/DD}}, {{time}}, {{weekday}}, {{title}}, {{周次}}",
     tags: "Étiquettes prédéfinies",
     tagsPlaceholder: "par ex., travail, bilan (séparées par une virgule)",
     content: "Contenu Markdown du modèle",

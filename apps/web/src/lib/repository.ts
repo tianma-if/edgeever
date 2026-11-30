@@ -1,7 +1,7 @@
 import type { NotebookUpdateInput } from "@edgeever/shared";
 import { assertLocalMemoSnapshot } from "./local-memo-guard";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
-import { markdownToDoc, type MemoDetail, type MemoRevision, type MemoTemplate, type Notebook, type Resource, type ResourceListItem, type ResourceStorageSummary, type TagSummary, type TiptapDoc } from "@edgeever/shared";
+import { getBrowserTimeZone, markdownToDoc, renderTemplateTitle, type MemoDetail, type MemoRevision, type MemoTemplate, type Notebook, type Resource, type ResourceListItem, type ResourceStorageSummary, type TagSummary, type TiptapDoc } from "@edgeever/shared";
 import { api } from "@/lib/api";
 import {
   getLocalMemo,
@@ -66,7 +66,7 @@ export type EdgeEverRepository = {
   updateTemplate(templateId: string, input: { name?: string; description?: string | null; title?: string | null; contentMarkdown?: string; tags?: string[] }): Promise<{ template: MemoTemplate }>;
   deleteTemplate(templateId: string): Promise<{ ok: true }>;
   /** With `locale`, an unedited default template is used in that UI language. */
-  useTemplate(templateId: string, notebookId: string, locale?: string): Promise<{ memo: MemoDetail }>;
+  useTemplate(templateId: string, notebookId: string, locale?: string, timeZone?: string): Promise<{ memo: MemoDetail }>;
   uploadMemoResource(memoId: string, file: File): Promise<{ resource: Resource }>;
   readResource(resourceId: string): Promise<Blob>;
   updateResource(resourceId: string, file: File, expectedContentHash: string): Promise<{ resource: Resource }>;
@@ -319,26 +319,32 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return { ok: true as const };
   },
-  useTemplate: async (templateId, notebookId, locale) => {
+  useTemplate: async (templateId, notebookId, locale, timeZone) => {
+    const resolvedTimeZone = timeZone ?? getBrowserTimeZone();
     const stored = (await listLocalTemplates(scope)).templates.find((candidate) => candidate.id === templateId);
     const template = stored && locale ? localizeDefaultMemoTemplate(stored, locale) : stored;
     if (!template) {
       if (isOffline()) throw new Error("Template is not available offline");
-      const result = await api.useTemplate(templateId, notebookId, locale);
+      const result = await api.useTemplate(templateId, notebookId, locale, resolvedTimeZone);
       await putLocalMemo(scope, result.memo);
       return result;
     }
+    const renderedTitle = renderTemplateTitle(template.title, {
+      locale,
+      timeZone: resolvedTimeZone,
+      templateName: template.name,
+    });
     const { createLocalMemo } = await import("@/lib/local-mirror");
     const memo = await createLocalMemo(scope, {
       notebookId,
-      title: template.title ?? "",
+      title: renderedTitle,
       contentMarkdown: template.contentMarkdown,
       tags: template.tags,
     });
     await queueMemoCreate(scope, {
       temporaryId: memo.id,
       notebookId,
-      title: template.title ?? "",
+      title: renderedTitle,
       contentMarkdown: template.contentMarkdown,
       tags: template.tags,
       createdAt: memo.createdAt,

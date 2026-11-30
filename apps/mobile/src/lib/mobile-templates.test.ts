@@ -42,6 +42,28 @@ describe("mobile-templates", () => {
     });
   });
 
+  test("renders title placeholders when converting a template to a create seed", () => {
+    const selectableSaved = toMobileSelectableTemplate({
+      id: "tpl_vars",
+      name: "每日反思",
+      description: null,
+      title: "{{date:YYYY/MM/DD}} {{weekday}} {{title}} 第 {{周次}} 周 {{unknown}}",
+      contentJson: { type: "doc", content: [] },
+      contentMarkdown: "",
+      tags: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    });
+
+    expect(
+      mobileTemplateToCreateSeed(selectableSaved, {
+        now: new Date("2026-11-30T02:25:00.000Z"),
+        locale: "zh-CN",
+        timeZone: "Asia/Shanghai",
+      }).title,
+    ).toBe("2026/11/30 周一 每日反思 第 49 周 {{unknown}}");
+  });
+
   test("detects whether a seed has user content", () => {
     expect(createMemoSeedHasContent({ title: "", contentMarkdown: "", tagsText: "" })).toBe(false);
     expect(createMemoSeedHasContent({ title: "a", contentMarkdown: "", tagsText: "" })).toBe(true);

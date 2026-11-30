@@ -10,11 +10,13 @@ import type {
 import {
   docToMarkdown,
   docToText,
+  getBrowserTimeZone,
   getImageOnlyDocumentImages,
   markdownToDoc,
   MERGE_DIVIDER_MARKDOWN_MARKER,
   MERGE_DIVIDER_NODE_TYPE,
   mergeMemoDocs,
+  renderTemplateTitle,
   resolveMemoContentDoc,
   type MemoDetail,
 } from "@edgeever/shared";
@@ -248,12 +250,22 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return result;
   }),
-  useTemplate: async (templateId, notebookId, locale) => {
+  useTemplate: async (templateId, notebookId, locale, timeZone) => {
     const templates = await createDesktopRepository().listTemplates();
     const stored = templates.templates.find((candidate) => candidate.id === templateId);
     if (!stored) throw new Error(`Template not found: ${templateId}`);
     const template = locale ? localizeDefaultMemoTemplate(stored, locale) : stored;
-    return createDesktopRepository().createMemo({ notebookId, title: template.title ?? "", contentMarkdown: template.contentMarkdown, tags: template.tags });
+    const renderedTitle = renderTemplateTitle(template.title, {
+      locale,
+      timeZone: timeZone ?? getBrowserTimeZone(),
+      templateName: template.name,
+    });
+    return createDesktopRepository().createMemo({
+      notebookId,
+      title: renderedTitle,
+      contentMarkdown: template.contentMarkdown,
+      tags: template.tags,
+    });
   },
   uploadMemoResource: async (memoId, file) => {
     const result = await api.uploadMemoResource(memoId, file);

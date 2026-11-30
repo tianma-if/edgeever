@@ -3870,6 +3870,7 @@ export const zhCN = {
     descriptionPlaceholder: "简要描述该模板的使用场景与用途",
     noteTitle: "生成笔记时的默认标题",
     noteTitlePlaceholder: "例如：【周报】未命名笔记（留空则跟随模板名）",
+    titleVariablesHint: "支持变量：{{date}}、{{date:YYYY/MM/DD}}、{{time}}、{{weekday}}、{{title}}、{{周次}}",
     tags: "预设标签",
     tagsPlaceholder: "例如：工作, 总结 (多个用逗号隔开)",
     content: "模板预设正文 (Markdown)",

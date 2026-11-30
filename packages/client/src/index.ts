@@ -1200,10 +1200,14 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       body: JSON.stringify(payload),
     }),
 
-    useTemplate: (templateId: string, notebookId: string, locale?: string) =>
+    useTemplate: (templateId: string, notebookId: string, locale?: string, timeZone?: string) =>
       request<MemoResponse>(`/api/v1/templates/${encodeURIComponent(templateId)}/use`, {
         method: "POST",
-        body: JSON.stringify(locale ? { notebookId, locale } : { notebookId }),
+        body: JSON.stringify({
+          notebookId,
+          ...(locale ? { locale } : {}),
+          ...(timeZone ? { timeZone } : {}),
+        }),
       }),
 
     deleteTemplate: (templateId: string) =>

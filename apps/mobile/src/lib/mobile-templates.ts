@@ -1,4 +1,4 @@
-import type { MemoTemplate } from "@edgeever/shared";
+import { renderTemplateTitle, type MemoTemplate, type RenderTemplateTitleOptions } from "@edgeever/shared";
 import type { MemoTemplateGalleryEntry } from "@edgeever/shared/memo-template-gallery";
 
 export type MobileCreateMemoSeed = {
@@ -40,8 +40,14 @@ export const galleryEntryToMobileSelectableTemplate = (
   tags: entry.tags,
 });
 
-export const mobileTemplateToCreateSeed = (template: MobileSelectableTemplate): MobileCreateMemoSeed => ({
-  title: template.title,
+export const mobileTemplateToCreateSeed = (
+  template: MobileSelectableTemplate,
+  options: Omit<RenderTemplateTitleOptions, "templateName"> = {},
+): MobileCreateMemoSeed => ({
+  title: renderTemplateTitle(template.title, {
+    ...options,
+    templateName: template.name,
+  }),
   contentMarkdown: template.contentMarkdown,
   tagsText: template.tags.join(", "),
 });

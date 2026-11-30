@@ -26,7 +26,7 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { createTemplateCards, createTemplateDraft, templateDraftToPayload } from "@/lib/template-center";
 import { listMemoTemplateGallery, type MemoTemplateGalleryEntry } from "@edgeever/shared/memo-template-gallery";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
-import type { MemoTemplate as SavedMemoTemplate } from "@edgeever/shared";
+import { getBrowserTimeZone, renderTemplateTitle, type MemoTemplate as SavedMemoTemplate } from "@edgeever/shared";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
 
 const TemplateIconAction = ({
@@ -273,6 +273,9 @@ export const TemplatesPane = ({
                         onChange={(e) => setDraft((c) => ({ ...c, title: e.target.value }))}
                         placeholder={t("templates.noteTitlePlaceholder")}
                       />
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                        {t("templates.titleVariablesHint")}
+                      </p>
                     </div>
                   </div>
 
@@ -327,7 +330,7 @@ export const TemplatesPane = ({
                     ) : (
                       <div className="min-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-800">
                         {draftHtmlPreview ? (
-                          <div className="prose prose-xs max-w-none" dangerouslySetInnerHTML={{ __html: draftHtmlPreview }} />
+                          <div className="markdown-content max-w-none" dangerouslySetInnerHTML={{ __html: draftHtmlPreview }} />
                         ) : (
                           <span className="italic text-slate-400">{t("templates.contentPlaceholder")}</span>
                         )}
@@ -605,14 +608,18 @@ export const TemplatesPane = ({
               {previewTemplate.noteTitle && (
                 <div className="rounded-lg bg-slate-100/70 p-2.5 text-xs text-slate-700">
                   <span className="font-semibold text-slate-900">{t("templates.noteTitle")}: </span>
-                  {previewTemplate.noteTitle}
+                  {renderTemplateTitle(previewTemplate.noteTitle, {
+                    locale: i18n.resolvedLanguage,
+                    timeZone: getBrowserTimeZone(),
+                    templateName: previewTemplate.title,
+                  })}
                 </div>
               )}
 
               <div>
                 <h4 className="mb-2 text-xs font-semibold text-slate-500">{t("templates.previewTitle")}</h4>
                 <div className="rounded-xl border border-slate-200 bg-card p-4 text-xs text-slate-800 shadow-2xs min-h-[120px]">
-                  <div className="prose prose-xs max-w-none" dangerouslySetInnerHTML={{ __html: previewHtmlContent }} />
+                  <div className="markdown-content max-w-none" dangerouslySetInnerHTML={{ __html: previewHtmlContent }} />
                 </div>
               </div>
             </div>

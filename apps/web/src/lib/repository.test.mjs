@@ -955,13 +955,29 @@ describe("web repository templates", () => {
     }
   });
 
+  test("renders template title variables locally when creating a memo from a mirrored template", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    await localDb.templates.put({
+      ...templateFixture("template-vars"),
+      name: "每日反思",
+      title: "{{date}} {{title}} 第 {{周次}} 周",
+      scope: SCOPE,
+    });
+    try {
+      const { memo } = await createWebRepository(SCOPE).useTemplate("template-vars", "nb-1", "zh-CN", "Asia/Shanghai");
+      expect(memo.title).toMatch(/^\d{4}-\d{2}-\d{2} 每日反思 第 \d{1,2} 周$/);
+    } finally {
+      restoreNetwork();
+    }
+  });
+
   test("uses an unmirrored template on the server online and refuses offline", async () => {
     let restoreNetwork = installNetwork({ online: true });
     const calls = [];
     const restoreApi = stubApi({ useTemplate: async (...args) => { calls.push(args); return { memo: remoteMemoFixture("memo-from-template") }; } });
     try {
-      expect((await createWebRepository(SCOPE).useTemplate("template-remote", "nb-1", "pl-PL")).memo.id).toBe("memo-from-template");
-      expect(calls).toEqual([["template-remote", "nb-1", "pl-PL"]]);
+      expect((await createWebRepository(SCOPE).useTemplate("template-remote", "nb-1", "pl-PL", "Europe/Warsaw")).memo.id).toBe("memo-from-template");
+      expect(calls).toEqual([["template-remote", "nb-1", "pl-PL", "Europe/Warsaw"]]);
       expect(await localDb.memos.get([SCOPE, "memo-from-template"])).toBeDefined();
       restoreNetwork();
       restoreNetwork = installNetwork({ online: false });

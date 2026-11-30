@@ -2763,6 +2763,21 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   border-left: 4px solid var(--brand-green);
   padding-left: 0.75rem;
 }
+.markdown-content h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+.markdown-content h5,
+.markdown-content h6 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #334155;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+}
 .markdown-content p {
   margin: 0.85rem 0;
   font-size: 0.875rem;
@@ -3142,7 +3157,10 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
 :root.dark .markdown-content h1,
 :root.dark .markdown-content h2,
-:root.dark .markdown-content h3 {
+:root.dark .markdown-content h3,
+:root.dark .markdown-content h4,
+:root.dark .markdown-content h5,
+:root.dark .markdown-content h6 {
   color: hsl(var(--foreground));
 }
 

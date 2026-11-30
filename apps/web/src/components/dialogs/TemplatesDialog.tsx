@@ -73,7 +73,12 @@ export const TemplatesDialog = ({
                   <h4 className="text-xs font-semibold text-slate-800">{t("templates.editTemplateTitle")}</h4>
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     <Input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder={t("templates.namePlaceholder")} />
-                    <Input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder={t("templates.noteTitlePlaceholder")} />
+                    <div>
+                      <Input value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder={t("templates.noteTitlePlaceholder")} />
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                        {t("templates.titleVariablesHint")}
+                      </p>
+                    </div>
                     <Input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder={t("templates.descriptionPlaceholder")} />
                     <Input value={draft.tags} onChange={(event) => setDraft((current) => ({ ...current, tags: event.target.value }))} placeholder={t("templates.tagsPlaceholder")} />
                   </div>

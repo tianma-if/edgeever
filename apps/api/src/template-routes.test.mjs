@@ -481,4 +481,26 @@ describe("template notebook access", () => {
     const response = await harness.request("/api/v1/templates", {}, { ...restrictedAuth, notebookAccess: null });
     expect(response.status).toBe(200);
   });
+
+  test("useTemplate renders date and template title variables", async () => {
+    const harness = createTemplateHarness();
+    const createRes = await harness.request("/api/v1/templates", {
+      method: "POST",
+      json: {
+        name: "每日复盘",
+        title: "{{date}} {{date:YYYY/MM/DD}} {{title}} 第 {{周次}} 周 {{unknown}}",
+        contentMarkdown: "# 今日",
+      },
+    });
+    expect(createRes.status).toBe(201);
+    const { template } = await createRes.json();
+
+    const useRes = await harness.request(`/api/v1/templates/${template.id}/use`, {
+      method: "POST",
+      json: { notebookId: "nb_1", locale: "zh-CN", timeZone: "Asia/Shanghai" },
+    });
+    expect(useRes.status).toBe(200);
+    const createdTitle = harness.createdMemos.at(-1)?.input?.title;
+    expect(createdTitle).toMatch(/^\d{4}-\d{2}-\d{2} \d{4}\/\d{2}\/\d{2} 每日复盘 第 \d{1,2} 周 \{\{unknown\}\}$/);
+  });
 });

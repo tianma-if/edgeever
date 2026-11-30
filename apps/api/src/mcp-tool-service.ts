@@ -1,7 +1,7 @@
 import { requestPosterRender, readPosterRenderJob, posterRenderJob } from "./poster-render-service";
 import { applyPosterEdits, compilePosterMemo, posterCapabilities } from "./mcp-poster-tools";
 import { resolveObjectStorage } from "./object-storage";
-import { hasPosterDocumentMarker, parsePosterDocument, serializePosterDocument } from "@edgeever/shared";
+import { hasPosterDocumentMarker, parsePosterDocument, renderTemplateTitle, serializePosterDocument } from "@edgeever/shared";
 import {
   AiPromptTemplateCreateSchema,
   AiPromptTemplateUpdateSchema,
@@ -1305,7 +1305,7 @@ export const callMcpTool = async (
       if (!template) throw new AppError("not_found", "Template not found", 404);
       const memo = await createMemoRecord(c.env.storage.db, auth.workspaceId, {
         notebookId: getRequiredString(args.notebookId, "notebookId"),
-        title: template.title ?? undefined,
+        title: template.title ? renderTemplateTitle(template.title, { templateName: template.name }) : undefined,
         contentMarkdown: template.contentMarkdown,
         tags: template.tags,
       }, getAuditActor(c), getActorLabel(c));

@@ -670,6 +670,7 @@ const jsonEndpointCases = [
   ["updateTemplate", ["tpl_1", { name: "U" }], "PATCH", "/api/v1/templates/tpl_1", { name: "U" }],
   ["useTemplate", ["tpl_1", "nb_1"], "POST", "/api/v1/templates/tpl_1/use", { notebookId: "nb_1" }],
   ["useTemplate", ["tpl_1", "nb_1", "pl-PL"], "POST", "/api/v1/templates/tpl_1/use", { notebookId: "nb_1", locale: "pl-PL" }],
+  ["useTemplate", ["tpl_1", "nb_1", "zh-CN", "Asia/Shanghai"], "POST", "/api/v1/templates/tpl_1/use", { notebookId: "nb_1", locale: "zh-CN", timeZone: "Asia/Shanghai" }],
   ["deleteTemplate", ["tpl_1"], "DELETE", "/api/v1/templates/tpl_1", undefined],
   ["listScheduledTasks", [], "GET", "/api/v1/scheduled-tasks", undefined],
   ["listScheduledTasks", ["dev 1"], "GET", "/api/v1/scheduled-tasks?executorDeviceId=dev+1", undefined],
