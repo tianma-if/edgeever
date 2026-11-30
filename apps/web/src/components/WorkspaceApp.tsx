@@ -3397,7 +3397,6 @@ export const WorkspaceApp = ({
               onReplaceSelection={replaceMemoSelection}
               onOpenAssets={handleOpenAssets}
               onOpenTags={handleOpenTags}
-              onOpenSettings={handleOpenSettings}
               onSyncMemos={() => void syncMemosManually()}
               isSyncingMemos={isManualMemoSyncing || isSyncingQueuedChanges || isPullRefreshing || memosQuery.isRefetching}
               canSyncMemos={isOnline}

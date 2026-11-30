@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { CheckSquare, FileDown, Folder as NotebookIcon, KeyRound, LayoutList, List, Merge, Paperclip, Star, Tag, Trash2, X } from "lucide-react";
+import { CheckSquare, FileDown, Folder as NotebookIcon, LayoutList, List, Merge, Paperclip, Star, Tag, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,7 +71,6 @@ export const MobileListActionsSheet = ({
   onEnterSelectionMode,
   onEmptyTrash,
   onOpenAssets,
-  onOpenSettings,
   onOpenTags,
   onOpenTrash,
   onListDensityChange,
@@ -90,7 +89,6 @@ export const MobileListActionsSheet = ({
   onEnterSelectionMode: () => void;
   onEmptyTrash: () => void;
   onOpenAssets: () => void;
-  onOpenSettings: () => void;
   onOpenTags: () => void;
   onOpenTrash: () => void;
   onListDensityChange: (value: MemoListDensity) => void;
@@ -191,7 +189,6 @@ export const MobileListActionsSheet = ({
           ) : (
             <MobileListActionButton icon={<Trash2 className="h-4 w-4" />} label={t("mobileSheets.trash")} onClick={onOpenTrash} />
           )}
-          <MobileListActionButton icon={<KeyRound className="h-4 w-4" />} label="MCP Token" onClick={onOpenSettings} />
         </div>
       </DrawerContent>
     </Drawer>

@@ -24,9 +24,7 @@ import {
   Search,
   MoreHorizontal,
   Tag,
-  Paperclip,
   Trash2,
-  KeyRound,
   CheckSquare,
   LayoutList,
   List,
@@ -406,7 +404,6 @@ export const MemoListPane = ({
   onOpenTrash,
   onBackFromTrash,
   onClearTag,
-  onOpenSettings,
   onSyncMemos,
   onCreateMemo,
   onImportMarkdownFiles,
@@ -484,7 +481,6 @@ export const MemoListPane = ({
   onOpenTrash: () => void;
   onBackFromTrash: () => void;
   onClearTag: () => void;
-  onOpenSettings: () => void;
   onSyncMemos: () => void;
   onCreateMemo: () => void;
   onImportMarkdownFiles: (files: File[]) => void;
@@ -1361,35 +1357,18 @@ export const MemoListPane = ({
                 <RefreshCw className={cn("h-4 w-4 text-slate-500", isSyncingMemos && "animate-spin")} />
                 {syncMemosTitle}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                onClick={onOpenTags}
-              >
-                <Tag className="h-4 w-4 text-slate-500" />
-                {t("memoList.tags")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                onClick={onOpenAssets}
-              >
-                <Paperclip className="h-4 w-4 text-slate-500" />
-                {t("memoList.assets")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                onClick={view === "trash" ? onEmptyTrash : onOpenTrash}
-              >
-                <Trash2 className="h-4 w-4 text-rose-700" />
-                {view === "trash" ? t("memoList.emptyTrash") : t("memoList.trash")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                onClick={onOpenSettings}
-              >
-                <KeyRound className="h-4 w-4 text-slate-500" />
-                MCP Token
-              </DropdownMenuItem>
+              {view === "trash" && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                    onClick={onEmptyTrash}
+                  >
+                    <Trash2 className="h-4 w-4 text-rose-700" />
+                    {t("memoList.emptyTrash")}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
@@ -1805,10 +1784,6 @@ export const MemoListPane = ({
             onOpenAssets={() => {
               setMobileListActionsOpen(false);
               onOpenAssets();
-            }}
-            onOpenSettings={() => {
-              setMobileListActionsOpen(false);
-              onOpenSettings();
             }}
             onOpenTags={() => {
               setMobileListActionsOpen(false);

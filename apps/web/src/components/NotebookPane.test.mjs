@@ -198,3 +198,13 @@ describe("NotebookTreeItem inbox delete affordance", () => {
     }
   });
 });
+
+describe("SidebarTrashShortcut", () => {
+  test("keeps the empty-trash action available while already in trash view", () => {
+    const trashShortcut = source.split("const SidebarTrashShortcut")[1]?.split("const SidebarSectionLabel")[0];
+
+    expect(trashShortcut).toBeDefined();
+    expect(trashShortcut).toContain('t("notebookPane.emptyTrash")');
+    expect(trashShortcut).not.toContain("{!active && (");
+  });
+});
