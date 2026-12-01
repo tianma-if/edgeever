@@ -24,7 +24,55 @@ const sspaiUpdateMarkdown = (body: Element, pageUrl: string): string[] => {
 };
 
 /** Remove publisher chrome inside #js_content, on the detached copy only. */
-const cleanWechatContent = (body: Element, pageUrl: string) => {
+const cleanWechatContent = (body: Element, pageUrl: string, title: string) => {
+  const normalizeTitle=(value: string)=>value.replace(/\s+/g,"");
+  // The title repeats as the leading blocks; WeChat wraps them in <p> or <section>.
+  // Collect first: a prefix that never completes the title is article text.
+  const titleBlocks: Element[]=[];
+  let remaining=normalizeTitle(title);
+  for(let node=body.firstElementChild; node && (node.tagName === "P" || node.tagName === "SECTION");) {
+    const next=node.nextElementSibling;
+    if(node.querySelector("img")) break;
+    const text=normalizeTitle(platformText(node));
+    if(!text) { node.remove(); node=next; continue; }
+    if(!remaining.startsWith(text)) break;
+    remaining=remaining.slice(text.length);
+    titleBlocks.push(node);
+    node=next;
+  }
+  if(!remaining) for(const node of titleBlocks) node.remove();
+  // WeChat renders code as monospace spans separated by <br>. Its HTML carries no
+  // whitespace between highlighted tokens and the page renders them joined, so the
+  // literal text is what the reader sees; no space is inferred.
+  const monospace=(node: Element, block: Element)=>{for(let current: Element | null=node; current && current !== block; current=current.parentElement) if(/monospace|Consolas/i.test((current as HTMLElement).style?.fontFamily || "")) return true;return false;};
+  for(const block of Array.from(body.querySelectorAll("p"))) {
+    const textNodes: Text[]=[];
+    const collect=(node: Node)=>{for(const child of Array.from(node.childNodes)) {
+      if(child.nodeType === 3) textNodes.push(child as Text);
+      else if(child.nodeType === 1 && (child as Element).tagName !== "BR") collect(child);
+    }};
+    collect(block);
+    // Every character must sit in a monospace element; prose with inline code, or a
+    // monospace link inside normal text, keeps the paragraph as rich content.
+    if(!textNodes.some(node=>node.textContent?.trim()) || !textNodes.every(node=>monospace(node.parentElement!, block))) continue;
+    const lines:string[]=[];
+    let line="";
+    const walk=(node: Node)=>{
+      for(const child of Array.from(node.childNodes)) {
+        if(child.nodeType === 1 && (child as Element).tagName === "BR") { lines.push(line); line=""; }
+        else if(child.nodeType === 3) line+=child.textContent || "";
+        else walk(child);
+      }
+    };
+    walk(block);
+    lines.push(line);
+    const text=lines.map(value=>value.replace(/\u00a0/g," ").replace(/\s+$/,""));
+    while(text[0] === "") text.shift(); while(text.at(-1) === "") text.pop();
+    if(!text.length) continue;
+    const pre=body.ownerDocument.createElement("pre"), code=body.ownerDocument.createElement("code");
+    code.textContent=text.join("\n"); pre.appendChild(code); block.replaceWith(pre);
+  }
+  for(const li of Array.from(body.querySelectorAll("li"))) { const section=li.firstElementChild; if(section?.tagName === "SECTION" && li.children.length === 1 && !section.querySelector("div,p,ul,ol,table,pre")) section.replaceWith(...Array.from(section.childNodes)); }
   body.querySelectorAll("mp-common-cpsad").forEach(node=>node.remove());
   // WeChat's code widget uses one sibling <code> per line, whereas the shared
   // Markdown converter expects a single code element inside each <pre>.
@@ -59,6 +107,7 @@ const cleanWechatContent = (body: Element, pageUrl: string) => {
     if(url.hostname !== "mp.weixin.qq.com" || !/^\/s(?:\/|$)/.test(url.pathname)) break;
     link.remove();
   }
+  for(const node of Array.from(body.querySelectorAll("*"))) if(!node.closest("pre,code")) for(const child of Array.from(node.childNodes)) if(child.nodeType === 3) child.textContent=child.textContent?.replace(/\u00a0/g," ") || "";
   restoreWechatHeadings(body);
 };
 
@@ -137,7 +186,7 @@ export const readArticle = (doc: Document, pageUrl: string, accountLabel: string
     if (!pictures.length || pictures.some(url=>!url)) return {ok:false,reason:"incomplete"};
   }
   const clean=platformReadableCopy(body);
-  if(target.platform === "wechat" && !pictureContent) cleanWechatContent(clean,target.url);
+  if(target.platform === "wechat" && !pictureContent) cleanWechatContent(clean,target.url,title);
   // These are article controls, not text/code authored into the article.
   Array.from(clean.querySelectorAll('.code-block-extension-header, .code-block-extension-copyCodeBtn')).forEach(n=>n.remove());
   const markdown=platformHtmlMarkdown(clean,target.url);
