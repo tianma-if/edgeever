@@ -647,4 +647,8 @@ test("WeChat code paragraphs become fenced blocks and repeated title blocks are 
   expect(picture.clip.markdown).toContain("cover.png");
   expect(picture.clip.markdown).toContain("标题在这里");
   expect(convert(`<p></p><p><span>标题在这里</span></p><p><span>正文</span></p>`).clip.markdown).toBe("正文");
+  // Ordinary prose keeps its inline code and links; only whole code paragraphs fence.
+  expect(convert(`<p>Run <code style="${mono}">bun install</code> to install.</p>`).clip.markdown).toBe("Run `bun install` to install.");
+  const inlineLink=convert(`<p>See <a href="https://example.com/x"><code style="${mono}">docs</code></a> for more.</p>`).clip.markdown;
+  expect(inlineLink).toBe("See [`docs`](https://example.com/x) for more.");
 });

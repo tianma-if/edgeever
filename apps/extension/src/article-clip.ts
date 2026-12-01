@@ -46,8 +46,15 @@ const cleanWechatContent = (body: Element, pageUrl: string, title: string) => {
   // literal text is what the reader sees; no space is inferred.
   const monospace=(node: Element, block: Element)=>{for(let current: Element | null=node; current && current !== block; current=current.parentElement) if(/monospace|Consolas/i.test((current as HTMLElement).style?.fontFamily || "")) return true;return false;};
   for(const block of Array.from(body.querySelectorAll("p"))) {
-    const carriers=Array.from(block.querySelectorAll("*")).filter(node=>!(node as Element).matches("br") && Array.from(node.childNodes).some(child=>child.nodeType === 3 && child.textContent?.trim()));
-    if(!carriers.length || !carriers.every(node=>monospace(node, block))) continue;
+    const textNodes: Text[]=[];
+    const collect=(node: Node)=>{for(const child of Array.from(node.childNodes)) {
+      if(child.nodeType === 3) textNodes.push(child as Text);
+      else if(child.nodeType === 1 && (child as Element).tagName !== "BR") collect(child);
+    }};
+    collect(block);
+    // Every character must sit in a monospace element; prose with inline code, or a
+    // monospace link inside normal text, keeps the paragraph as rich content.
+    if(!textNodes.some(node=>node.textContent?.trim()) || !textNodes.every(node=>monospace(node.parentElement!, block))) continue;
     const lines:string[]=[];
     let line="";
     const walk=(node: Node)=>{
