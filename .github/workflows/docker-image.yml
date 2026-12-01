@@ -1,31 +1,6 @@
 name: Build and publish Docker image
 
 on:
-  pull_request:
-    paths:
-      - "apps/api/**"
-      - "apps/web/**"
-      - "packages/**"
-      # Client-side import changes are covered by the Web build and real-API tests.
-      - "!packages/shared/src/note-import/**"
-      - "!apps/web/src/lib/note-import/**"
-      - "docs/**"
-      - "scripts/self-hosted-*.mjs"
-      - "migrations/**"
-      - "patches/**"
-      - "Dockerfile"
-      - ".dockerignore"
-      - "compose.yaml"
-      - "bunfig.toml"
-      - "package.json"
-      - "bun.lock"
-      - "tailwind.config.ts"
-      - "tsconfig.json"
-      - ".github/workflows/docker-image.yml"
-      - ".github/workflows/docker-tcr-mirror.yml"
-      - ".cnb.yml"
-      - "scripts/publish-tcr-image.sh"
-      - "scripts/prune-tcr-sha-tags.mjs"
   push:
     branches:
       - main

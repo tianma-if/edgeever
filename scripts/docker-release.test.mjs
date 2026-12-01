@@ -217,6 +217,24 @@ describe("Docker release contract", () => {
     expect(workflow).toContain('.buildProvenance == {"trigger": $trigger, "method": "github_actions"}');
     expect(workflow).not.toContain("TCR_IMAGE_NAME");
     expect(workflow).not.toContain("TENCENT_TCR_USERNAME");
+    expect(workflow).not.toMatch(/^\s+pull_request:/m);
+
+    const prTestWorkflow = readProjectFile(".github/workflows/docker-test.yml");
+    expect(prTestWorkflow).toMatch(/^\s+pull_request:/m);
+    expect(prTestWorkflow).toContain("permissions:\n  contents: read");
+    expect(prTestWorkflow).toContain("if: github.repository == 'tianma-if/edgeever'");
+    expect(prTestWorkflow).not.toContain(": write");
+    expect(prTestWorkflow).not.toContain("secrets.");
+    expect(prTestWorkflow).not.toContain("ghcr.io");
+
+    const extractContainerTestSteps = (content) => {
+      const stepsStart = content.indexOf("    steps:\n", content.indexOf("  container-test:\n"));
+      const publishStart = content.indexOf("\n  publish:\n", stepsStart);
+      return (publishStart === -1 ? content.slice(stepsStart) : content.slice(stepsStart, publishStart)).trim();
+    };
+    expect(extractContainerTestSteps(prTestWorkflow)).toBe(
+      extractContainerTestSteps(workflow),
+    );
 
     expect(mirrorWorkflow).toContain(
       "name: Build Tencent TCR image through CNB",

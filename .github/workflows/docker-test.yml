@@ -1,0 +1,113 @@
+name: Test Docker image
+
+on:
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "apps/web/**"
+      - "packages/**"
+      # Client-side import changes are covered by the Web build and real-API tests.
+      - "!packages/shared/src/note-import/**"
+      - "!apps/web/src/lib/note-import/**"
+      - "docs/**"
+      - "scripts/self-hosted-*.mjs"
+      - "migrations/**"
+      - "patches/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "compose.yaml"
+      - "bunfig.toml"
+      - "package.json"
+      - "bun.lock"
+      - "tailwind.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/docker-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edgeever-docker-test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container-test:
+    if: github.repository == 'tianma-if/edgeever'
+    name: Build and verify container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Build local image
+        run: |
+          docker build \
+            --build-arg EDGE_EVER_BUILD_ID="${GITHUB_SHA}" \
+            --build-arg EDGE_EVER_BUILD_CREATED_AT="2026-01-02T03:04:05Z" \
+            --build-arg EDGE_EVER_BUILD_TRIGGER=main_push \
+            --build-arg EDGE_EVER_BUILD_METHOD=github_actions \
+            --tag edgeever:ci .
+          docker build --tag edgeever:ci-default .
+
+      - name: Start container
+        run: |
+          docker run --detach --name edgeever-ci \
+            --env EDGE_EVER_AUTH_PASSWORD=container-ci-password \
+            --env EDGE_EVER_DEPLOYMENT_TRIGGER=manual \
+            --env EDGE_EVER_DEPLOYMENT_METHOD=docker \
+            --publish 127.0.0.1:8787:8787 \
+            edgeever:ci
+
+      - name: Verify shared API and persistent storage
+        run: |
+          for attempt in $(seq 1 60); do
+            if health="$(curl --fail --silent --show-error http://127.0.0.1:8787/api/health)"; then
+              break
+            fi
+            sleep 1
+          done
+          echo "${health}" | jq -e '.ok == true and .runtime == "self-hosted-bun" and .authMode == "required"'
+          echo "${health}" | jq -e '.buildCreatedAt == "2026-01-02T03:04:05.000Z" and .buildProvenance == {"trigger": "main_push", "method": "github_actions"}'
+          echo "${health}" | jq -e '.deployment == {"trigger": "manual", "method": "docker"} and .deploymentVersionCreatedAt == null and .containerImageSource == "unknown"'
+          curl --fail --silent --show-error http://127.0.0.1:8787/ | grep -F '<!doctype html>'
+          docker exec edgeever-ci test -f /data/edgeever.sqlite
+          docker exec edgeever-ci test -d /data/resources
+          docker exec edgeever-ci test -s /app/scripts/self-hosted-server.js
+          docker exec edgeever-ci test -s /app/scripts/self-hosted-server.mjs
+          docker exec edgeever-ci cmp -s /app/scripts/self-hosted-server.js /app/scripts/self-hosted-server.mjs
+          docker exec edgeever-ci test ! -e /app/node_modules
+          docker exec edgeever-ci test ! -e /app/apps/api
+          docker exec edgeever-ci test ! -e /app/packages
+
+      - name: Stop container gracefully
+        run: |
+          docker stop --timeout 30 edgeever-ci
+          docker logs edgeever-ci | grep -F '[self-hosted] shutdown complete'
+
+      - name: Verify a default self-built image reports unknown build metadata
+        run: |
+          docker run --detach --name edgeever-ci-default \
+            --env EDGE_EVER_AUTH_PASSWORD=container-ci-password \
+            --env EDGE_EVER_BUILD_TRIGGER=not-a-trigger \
+            --env EDGE_EVER_BUILD_CREATED_AT=not-a-date \
+            --publish 127.0.0.1:8788:8787 \
+            edgeever:ci-default
+          for attempt in $(seq 1 60); do
+            if health="$(curl --fail --silent --show-error http://127.0.0.1:8788/api/health)"; then
+              break
+            fi
+            sleep 1
+          done
+          echo "${health}" | jq -e '.build == "unknown" and .buildCreatedAt == null and .buildProvenance == {"trigger": "unknown", "method": "unknown"}'
+          echo "${health}" | jq -e '.deployment == {"trigger": "unknown", "method": "unknown"} and .deploymentVersionCreatedAt == null'
+          docker stop --timeout 30 edgeever-ci-default
+
+      - name: Show container logs on failure
+        if: failure()
+        run: |
+          docker logs edgeever-ci || true
+          docker logs edgeever-ci-default || true

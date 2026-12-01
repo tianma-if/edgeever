@@ -6,13 +6,17 @@
 
 每轮核对所有打开的 PR（含 Draft）及未结项，跟踪 head/base、回复、CI 和 PR 状态。
 
-## 自动批准 PR 的 Test 工作流
+## 自动批准 PR 的只读测试工作流
 
-自动批准仅限符合以下条件的外部 Fork PR 的待批准 Test run。
+自动批准仅限符合以下条件的外部 Fork PR 待批准 run，按两档白名单执行。
 
-- PR 仍打开，目标为 `tianma-if/edgeever:main`。run 位于官方仓库，由 `pull_request` 触发，其 head 仓库、分支和 SHA 与当前 PR 一致。GitHub API 未返回关联 PR 时，用这三项唯一匹配官方仓库的打开 PR。
-- run 的工作流 ID 对应官方 `.github/workflows/test.yml`。工作流及其引用的本地 Action 和可复用工作流未被 PR 修改，并且 PR 作业只在 GitHub 托管 Runner 上以只读权限运行，无需 secrets 或受保护环境。条件无法确认时记录原因，留给维护者核查。
-- 重新确认 head SHA 和待批准状态后，通过 `gh api --method POST "repos/tianma-if/edgeever/actions/runs/<run-id>/approve"` 单独批准该 run。记录 run 链接、head SHA 和确认后的运行状态。
+- **通用前提**：PR 仍打开，目标为 `tianma-if/edgeever:main`。run 位于官方仓库，由 `pull_request` 触发，其 head 仓库、分支和 SHA 与当前 PR 一致（GitHub API 未返回关联 PR 时，用这三项唯一匹配官方仓库的打开 PR）。对应工作流及其引用的本地 Action 和可复用工作流未被 PR 修改，且 PR 作业只在 GitHub 托管 Runner 上以只读权限（`contents: read`）运行，无需 secrets 或受保护环境。条件无法确认时记录原因，留给维护者核查。
+- **一档（基础检查，满足通用前提即可批）**：`.github/workflows/test.yml`。
+- **二档（专项/重型检查，须额外满足门禁）**：`.github/workflows/extension-build.yml`、`.github/workflows/acp-cleanup.yml`、`.github/workflows/deploy-tools.yml`、`.github/workflows/browser-tests.yml`、`.github/workflows/desktop-backup-network.yml`、`.github/workflows/ios-build.yml`、`.github/workflows/docker-test.yml`。须同时满足：
+  1. PR 非 Draft，且当前 head 的 `Test`（`.github/workflows/test.yml`）已通过（本次提交未触发 `Test` 时可直接进入下一项判断）。
+  2. PR 未修改任何 `.github/workflows/**`、`**/package.json`、`bun.lock`、`patches/**`、`Dockerfile`、`.dockerignore`、`compose.yaml`。
+  3. 巡检已先审阅当前 head diff，确认无恶意命令或可疑脚本。
+- **执行与汇报**：重新确认 head SHA 和待批准状态后，通过 `gh api --method POST "repos/tianma-if/edgeever/actions/runs/<run-id>/approve"` 逐个批准符合条件的 run，记录 run 链接、head SHA 和确认后的运行状态。若当前 head 仍有未批准工作流，在巡检汇报中说明跳过原因，明确维护者当前无需或需要手动审批。
 
 ## 评审边界
 
