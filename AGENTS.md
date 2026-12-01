@@ -9,7 +9,7 @@
 - **技术栈与背景**：优先参考 `README.md`。
 - **移动端平台边界**：Android 客户端位于 `apps/mobile`，使用 Expo / React Native 实现；iOS 客户端位于 `apps/ios`，使用 Swift / SwiftUI 原生实现。
 - **双语同步**：修改中文文档时必须同步更新对应的英文文档。修改根目录 README 时必须同步 `README.md`、`README.zh-CN.md`、`README.zh-TW.md`、`README.es.md`、`README.de.md`、`README.fr.md`、`README.ja.md`、`README.pl-PL.md`、`README.ru.md`。
-  - **内部巡检细则例外**：`docs/agent-issue-patrol.zh-CN.md` 和 `docs/agent-pr-review.zh-CN.md` 仅维护中文版，不创建英文副本。
+  - **内部巡检细则例外**：`docs/agent-issue-patrol.zh-CN.md`、`docs/agent-pr-review.zh-CN.md` 和 `docs/agent-patrol-schedule.zh-CN.md` 仅维护中文版，不创建英文副本。
 
 ## 变更风险评估
 
@@ -41,7 +41,7 @@
 - **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现（见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）；PR 的 `awaiting-merge-confirmation` 表示评审通过、等待维护者合并确认（见 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)）。
 - 状态默认存于 `git rev-parse --git-common-dir` 下的 `agent-patrol/<仓库目录>/`，可由调用方指定。状态不提交，交接沿用同一目录。
 - 扫描成功才推进时间，失败项保留待重试。写入超时先查结果，状态丢失从 GitHub 历史恢复。无实质变化时只简报当前状态。
-- 各任务加独占锁，原子写入状态。工作区写入共用状态目录中的 `workspace-write.lock`，遵守调用方的本地分支约束。遇已有改动、分叉、并发修改或推送冲突时转为只读。
+- 各任务加独占锁，原子写入状态。巡检代码写入使用独立 `git worktree`（默认 `${XDG_CACHE_HOME:-~/.cache}/agent-patrol/<仓库目录>/worktree`，不可写时回退 `${TMPDIR:-/tmp}/agent-patrol/<仓库目录>/worktree`，可由调用方指定；禁止建在主工作区或 `.git/` 内），并共用状态目录中的 `workspace-write.lock`。主工作区未提交改动或分支切换不阻塞巡检，巡检禁止改动主工作区；仅巡检专用 worktree 遇归属不明改动、持锁失败或无法无冲突解决的推送冲突时转为只读。
 
 ## GitHub Actions 与 Release 约束及流程
 
