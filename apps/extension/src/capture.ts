@@ -3,6 +3,7 @@ import { articlePlatform, substackPaywall } from "./article-platform";
 import { platformHtmlMarkdown, type PublishedTime } from "./platform-clip";
 import { Readability } from "@mozilla/readability";
 import { createDocument } from "@mixmark-io/domino";
+import { discourseContent } from "./discourse-content";
 import { mediumContent } from "./medium-content";
 import { substackContent } from "./substack-content";
 
@@ -25,7 +26,7 @@ type CapturedPage = {
   markdown: string;
   plainText?: string;
   kind?: "page" | "selection";
-  platform?: "medium" | "substack";
+  platform?: "medium" | "substack" | "discourse";
   author?: string;
   publishedAt?: PublishedTime;
 };
@@ -94,6 +95,11 @@ const capturePage = (): CaptureReply => {
   const platform = !selectionHtml ? articlePlatform(document,location.href) : null;
   if (platform) {
     readingAdaptedArticle = true;
+    if (platform === "Discourse") {
+      const topic = discourseContent(document, location.href, t("discourseLoadedPosts"));
+      if (!topic) return { error: "unreadable" };
+      return { ...topic, url: location.href, kind: "page", platform: "discourse" };
+    }
     if(platform === "Substack" && substackPaywall(document)) return {error:"restricted"};
     const adapted = platform === "Medium" ? mediumContent(document,location.href) : substackContent(document,location.href);
     const markdown = adapted ? platformHtmlMarkdown(adapted.body,location.href) : "";

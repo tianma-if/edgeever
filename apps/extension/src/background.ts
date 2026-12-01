@@ -117,7 +117,7 @@ type CapturedPage = {
   markdown: string;
   plainText?: string;
   kind?: "page" | "selection" | "region";
-  platform?: "medium" | "substack";
+  platform?: "medium" | "substack" | "discourse";
   author?: string;
   publishedAt?: PublishedTime;
 };
@@ -1425,7 +1425,7 @@ const isCapturedPage = (value: unknown): value is CapturedPage => {
   return typeof record.title === "string"
     && typeof record.url === "string"
     && typeof record.markdown === "string"
-    && (record.platform === undefined || record.platform === "medium" || record.platform === "substack")
+    && (record.platform === undefined || record.platform === "medium" || record.platform === "substack" || record.platform === "discourse")
     && (record.author === undefined || typeof record.author === "string")
     && (record.publishedAt === undefined || (!!record.publishedAt && typeof record.publishedAt.value === "string" && ["datetime","date","relative"].includes(record.publishedAt.precision)));
 };

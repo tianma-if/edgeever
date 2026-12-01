@@ -153,6 +153,9 @@
       }
     }
   },
+  "discourseLoadedPosts": {
+    "message": "保存時に読み込まれていた投稿"
+  },
   "sourceLabel": {
     "message": "出典"
   },

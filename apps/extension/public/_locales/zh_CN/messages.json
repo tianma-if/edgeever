@@ -153,6 +153,9 @@
       }
     }
   },
+  "discourseLoadedPosts": {
+    "message": "剪藏时已加载的楼层"
+  },
   "sourceLabel": {
     "message": "来源"
   },

@@ -153,6 +153,9 @@
       }
     }
   },
+  "discourseLoadedPosts": {
+    "message": "Posts loaded at capture time"
+  },
   "sourceLabel": {
     "message": "Source"
   },
