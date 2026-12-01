@@ -1,12 +1,15 @@
 import Feather from "@expo/vector-icons/Feather";
-import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import type { ComponentProps } from "react";
 import { ActivityIndicator as NativeActivityIndicator, type ActivityIndicatorProps } from "react-native";
+import Svg, { Path, type SvgProps } from "react-native-svg";
 import { resolveMobileThemeColor, useMobileTheme } from "../lib/mobile-theme";
 
 type FeatherName = ComponentProps<typeof Feather>["name"];
 type IconProps = Omit<ComponentProps<typeof Feather>, "name">;
-type MaterialCommunityIconProps = Omit<ComponentProps<typeof MaterialCommunityIcons>, "name">;
+type VectorIconProps = Omit<SvgProps, "width" | "height" | "viewBox"> & {
+  color?: string;
+  size?: number;
+};
 
 export const ActivityIndicator = ({ color, ...props }: ActivityIndicatorProps) => {
   const { resolvedTheme } = useMobileTheme();
@@ -47,9 +50,17 @@ export const FileText = createIcon("file-text");
 export const Folder = createIcon("folder");
 export const Grid = createIcon("grid");
 export const GitHub = createIcon("github");
-export const GooglePlay = ({ color, ...props }: MaterialCommunityIconProps) => {
+export const GooglePlay = ({ color, size = 24, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  return <MaterialCommunityIcons name="google-play" {...props} color={resolveMobileThemeColor(color as string | undefined, resolvedTheme)} />;
+  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...props}>
+      <Path
+        fill={fill}
+        d="M3 20.5V3.5C3 2.91 3.34 2.39 3.84 2.15L13.69 12L3.84 21.85C3.34 21.6 3 21.09 3 20.5M16.81 15.12L6.05 21.34L14.54 12.85L16.81 15.12M20.16 10.81C20.5 11.08 20.75 11.5 20.75 12C20.75 12.5 20.53 12.9 20.18 13.18L17.89 14.5L15.39 12L17.89 9.5L20.16 10.81M6.05 2.66L16.81 8.88L14.54 11.15L6.05 2.66Z"
+      />
+    </Svg>
+  );
 };
 export const HardDrive = createIcon("hard-drive");
 export const Heading2 = createIcon("type");
@@ -87,9 +98,17 @@ export const Sparkles = createIcon("star");
 export const Square = createIcon("square");
 export const Sun = createIcon("sun");
 export const Tag = createIcon("tag");
-export const TagPlus = ({ color, ...props }: MaterialCommunityIconProps) => {
+export const TagPlus = ({ color, size = 24, ...props }: VectorIconProps) => {
   const { resolvedTheme } = useMobileTheme();
-  return <MaterialCommunityIcons name="tag-plus-outline" {...props} color={resolveMobileThemeColor(color as string | undefined, resolvedTheme)} />;
+  const fill = resolveMobileThemeColor(color, resolvedTheme) ?? "#000000";
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...props}>
+      <Path
+        fill={fill}
+        d="M21.41 11.58L12.41 2.58C12.05 2.22 11.55 2 11 2H4C2.9 2 2 2.9 2 4V11C2 11.55 2.22 12.05 2.59 12.42L11.59 21.42C11.95 21.78 12.45 22 13 22C13.55 22 14.05 21.78 14.41 21.41L21.41 14.41C21.78 14.05 22 13.55 22 13C22 12.45 21.77 11.94 21.41 11.58M13 20L4 11V4H11L20 13M6.5 5C7.33 5 8 5.67 8 6.5S7.33 8 6.5 8 5 7.33 5 6.5 5.67 5 6.5 5M14 14H12V16H10V14H8V12H10V10H12V12H14V14Z"
+      />
+    </Svg>
+  );
 };
 export const Trash2 = createIcon("trash-2");
 export const Upload = createIcon("upload");

@@ -17,7 +17,7 @@ import {
   type AiTargetLanguage,
   type AiTone,
   type MemoDetail,
-} from "@edgeever/shared";
+} from "@edgeever/shared/mobile-native";
 import {
   aiDraftIncompleteReason,
   failAiDraftCompletion,

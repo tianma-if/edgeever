@@ -6,7 +6,7 @@ import {
   PDF_ATTACHMENT_NODE_TYPE,
   resourceUrlsReferToSameAttachment,
   type TiptapDoc,
-} from "@edgeever/shared";
+} from "@edgeever/shared/mobile-native";
 
 export type MobileResourceTarget = {
   filename: string;

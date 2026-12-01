@@ -11,7 +11,7 @@ import {
   type MemoDetail,
   type SyncQueueSummary,
   type SyncRunResult,
-} from "@edgeever/shared";
+} from "@edgeever/shared/mobile-native";
 import { readMobileMemoDraft } from "./mobile-drafts";
 
 const LEGACY_SYNC_QUEUE_KEY = "edgeever.mobile.syncQueue.v1";

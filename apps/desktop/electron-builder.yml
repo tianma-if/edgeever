@@ -18,6 +18,26 @@ fileAssociations:
     description: Open a Markdown document in EdgeEver
     role: Editor
 asar: true
+compression: maximum
+# Keep only locales matching EdgeEver's shipped UI languages. Include both
+# hyphenated (.pak on Windows/Linux) and underscored (.lproj on macOS) tags.
+electronLanguages:
+  - en
+  - en-US
+  - en-GB
+  - en_GB
+  - zh-CN
+  - zh_CN
+  - zh-TW
+  - zh_TW
+  - ja
+  - pl
+  - ru
+  - es
+  - es-419
+  - es_419
+  - de
+  - fr
 beforePack: ./scripts/prepare-backup-worker.cjs
 # Cross-platform master (1024). macOS uses the prebuilt full ICNS below so Dock
 # always receives ic10/ic14 instead of electron-builder's thin 512-only pack.
@@ -38,6 +58,9 @@ files:
   # Zod's standard import/require exports use compiled JS/CJS; src is only
   # selected by its opt-in @zod/source development condition.
   - "!**/node_modules/zod/src/**"
+  # Bundled npm only runs install/upgrade commands for ACP adapters, not help/man pages.
+  - "!**/node_modules/npm/docs/**"
+  - "!**/node_modules/npm/man/**"
 extraResources:
   - from: ../../scripts
     to: mcp-bridge

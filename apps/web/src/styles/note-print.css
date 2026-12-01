@@ -5,7 +5,7 @@
   @bottom-center {
     content: counter(page) " / " counter(pages);
     color: #737373;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans SC Variable", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "EdgeEver Offline Sans", sans-serif;
     font-size: 9pt;
   }
 }
@@ -15,7 +15,7 @@
 }
 
 .edgeever-print-document {
-  --edgeever-system-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans SC Variable", sans-serif;
+  --edgeever-system-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "EdgeEver Offline Sans", sans-serif;
   color: #27272a;
   font-family: var(--editor-body-font-family, var(--edgeever-system-font-family));
   font-size: var(--editor-body-font-size, 16px);

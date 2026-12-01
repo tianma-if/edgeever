@@ -95,6 +95,17 @@ const TARGET_VENDOR_CHUNK_BYTES = 450 * 1024;
 const releaseTimestamp = resolveReleaseTimestamp(process.env.EDGE_EVER_RELEASED_AT) || readLatestReleaseCommitTimestamp();
 const deploymentMetadata = resolveDeploymentBuildMetadata(process.env);
 const isDesktopBuild = process.env.EDGE_EVER_DESKTOP_BUILD === "1";
+// All supported browsers and Electron runtimes support WOFF2. Drop KaTeX's
+// legacy WOFF and TTF fallbacks so Vite only emits the ~250 KiB WOFF2 set.
+const stripLegacyKatexFonts: Plugin = {
+  name: "edgeever-strip-legacy-katex-fonts",
+  enforce: "pre",
+  transform(code, id) {
+    if (!/[\\/]katex[\\/]dist[\\/]katex(?:\.min)?\.css(?:$|\?)/.test(id)) return null;
+    const stripped = code.replace(/,url\(fonts\/[^)]+\.(?:woff|ttf)\) format\("(?:woff|truetype)"\)/g, "");
+    return stripped === code ? null : { code: stripped, map: null };
+  },
+};
 const developmentServiceWorkerReset: Plugin = {
   name: "edgeever-development-service-worker-reset",
   apply: "serve",
@@ -147,6 +158,7 @@ export default defineConfig({
     __EDGEEVER_DESKTOP_BUILD__: JSON.stringify(isDesktopBuild),
   },
   plugins: [
+    stripLegacyKatexFonts,
     automaticPosterThumbnails(),
     tailwindcss(),
     localDevelopmentAuth(),

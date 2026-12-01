@@ -10,7 +10,7 @@ import {
   type MemoDetail,
   type Notebook,
   type TiptapDoc,
-} from "@edgeever/shared";
+} from "@edgeever/shared/mobile-native";
 import { Alert } from "../components/LocalizedText";
 import type { LocalTiptapEditorRef } from "../components/LocalTiptapEditor";
 import {

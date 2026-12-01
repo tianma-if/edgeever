@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { getMfaChallenge } from "@edgeever/client";
-import { PUBLIC_DEMO_INSTANCE_URL, type MfaChallenge } from "@edgeever/shared";
+import { PUBLIC_DEMO_INSTANCE_URL, type MfaChallenge } from "@edgeever/shared/mobile-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, GitHub, LockKeyhole } from "../components/icons";
 import { Pressable, Text, TextInput } from "../components/LocalizedText";

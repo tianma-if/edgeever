@@ -1,5 +1,5 @@
 import { ToolLoopAgent, Output, type LanguageModel } from "ai";
-import { CompanionDiscoveryOutputSchema } from "@edgeever/shared";
+import { CompanionDiscoveryOutputSchema } from "@edgeever/shared/companion";
 import { discoveryContext, type DiscoveryContextInput } from "@edgeever/shared/companion-discovery-context";
 
 export type { DiscoveryCandidate } from "@edgeever/shared/companion-discovery-context";

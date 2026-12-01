@@ -6,6 +6,7 @@ import {
 } from "./ai-direct-stream";
 import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
+import { createBackupRestoreEndpoints } from "./backup-restore-client";
 import { ApiRequestError, createRequestTransport, type EdgeEverClientRequestContext } from "./request-transport";
 import { createResourceTransfer, type ResourceResponse } from "./resource-transfer";
 
@@ -38,15 +39,9 @@ import type {
   LoginDeviceSession,
   InstanceUser,
   CreatedApiToken,
-  JsonBackupMemo,
-  JsonBackupNotebook,
-  JsonBackupAiPrompt,
   JsonBackupRevision,
   BackupState,
   BackupVersion,
-  BackupTableRestoreStart,
-  BackupTableRestoreSnapshot,
-  BackupTableRow,
   MemoDetail,
   MemoEditSession,
   MemoRevision,
@@ -359,10 +354,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
   const transport = createRequestTransport(options);
   const { getFetch, send, request, throwRequestError } = transport;
   const resources = createResourceTransfer(transport);
-  const tableRestoreAction = (id: string, action: Record<string, unknown>) =>
-    request<{ ok: true }>(`/api/v1/restores/json/tables/${encodeURIComponent(id)}`, {
-      method: "POST", body: JSON.stringify(action),
-    });
+  const backupRestore = createBackupRestoreEndpoints(transport, resources);
   // models.dev allows any origin, so it is read directly, never through the model relay (#652).
   const modelCatalogFetch = () => options.modelCatalogFetch === null ? undefined : options.modelCatalogFetch ?? globalThis.fetch;
   const providerFetch = (): typeof fetch => async (url, init) => {
@@ -1467,43 +1459,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       return request<T>(`/api/v1/backups/data?${search}`);
     },
 
-    jsonTableRestore: {
-      async check() {
-        const { active } = await request<{ active: boolean }>("/api/v1/restores/json/tables").catch((error) => {
-          if (error instanceof ApiRequestError && error.status === 404) {
-            throw new ApiRequestError("Update the destination server to restore a chunked backup.", 409, "backup_server_upgrade_required");
-          }
-          throw error;
-        });
-        if (!active) throw new ApiRequestError("Activate shared table storage before restoring this backup.", 409, "backup_table_storage_inactive");
-      },
-      start: ({ restoreId, ...input }: BackupTableRestoreStart) => tableRestoreAction(restoreId, { action: "start", ...input }),
-      snapshot: (id: string, input: BackupTableRestoreSnapshot) => tableRestoreAction(id, { action: "snapshot", ...input }),
-      rows: (id: string, ordinal: number, rows: BackupTableRow[]) => tableRestoreAction(id, { action: "rows", ordinal, rows }),
-      publish: (id: string) => tableRestoreAction(id, { action: "publish" }),
-      cancel: (id: string) => tableRestoreAction(id, { action: "cancel" }),
-    },
-
-    restoreJsonNotebooks: (notebooks: JsonBackupNotebook[]) =>
-      request<{ ok: true }>("/api/v1/restores/json/notebooks", {
-        method: "POST",
-        body: JSON.stringify({ notebooks }),
-      }),
-
-    restoreJsonMemos: (memos: JsonBackupMemo[]) =>
-      request<{ ok: true }>("/api/v1/restores/json/memos", {
-        method: "POST",
-        body: JSON.stringify({ memos }),
-      }),
-
-    restoreJsonAiPrompts: (prompts: JsonBackupAiPrompt[]) =>
-      request<{ ok: true }>("/api/v1/restores/json/ai-prompts", {
-        method: "POST",
-        body: JSON.stringify({ prompts }),
-      }),
-
-    createJsonResourceRestoreSink: resources.createJsonResourceRestoreSink,
-    restoreJsonResource: resources.restoreJsonResource,
+    ...backupRestore,
     getResourceResponse: resources.getResourceResponse,
     getResourceBlob: resources.getResourceBlob,
 

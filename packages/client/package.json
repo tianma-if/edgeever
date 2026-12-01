@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./backup-restore": "./src/backup-restore-client.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

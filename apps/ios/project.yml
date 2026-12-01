@@ -81,12 +81,16 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_STRICT_CONCURRENCY: complete
-        ENABLE_TESTABILITY: true
         # Always Automatic: Xcode Cloud needs managed Development + Distribution
         # profiles. Local App Store export still uses ExportOptions.plist (manual
         # profiles) in Scripts/archive-app-store.sh.
         DEVELOPMENT_TEAM: 9KA3NM38B6
         CODE_SIGN_STYLE: Automatic
+      configs:
+        Debug:
+          ENABLE_TESTABILITY: true
+        Release:
+          ENABLE_TESTABILITY: false
     info:
       path: EdgeEver/Resources/Info.plist
       properties:

@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { MEMO_CONTENT_STYLE } from "@edgeever/shared";
+import { MEMO_CONTENT_STYLE } from "@edgeever/shared/mobile-native";
 import { MOBILE_UI_METRICS } from "@edgeever/shared/mobile-ui";
 import { resolveMobileThemeStyles, type MobileResolvedTheme } from "../lib/mobile-theme";
 

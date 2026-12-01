@@ -9,7 +9,8 @@ export const assertDesktopProductionFiles = (files) => {
     || /\/(?:test|tests|__tests__|__mocks__)\//.test(file)
     || /\.map$/.test(file)
     || /\.d\.(?:ts|cts|mts)$/.test(file)
-    || /\/node_modules\/zod\/src\//.test(file),
+    || /\/node_modules\/zod\/src\//.test(file)
+    || /\/node_modules\/npm\/(?:docs|man)\//.test(file),
   );
   assert.deepEqual(unwanted, [], "Desktop archive contains test or development files");
   for (const required of [

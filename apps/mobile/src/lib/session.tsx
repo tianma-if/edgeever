@@ -1,5 +1,5 @@
 import { createEdgeEverClient } from "@edgeever/client";
-import { resolveInstanceUrlInput, type AuthSession, type AuthUser } from "@edgeever/shared";
+import { resolveInstanceUrlInput, type AuthSession, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";

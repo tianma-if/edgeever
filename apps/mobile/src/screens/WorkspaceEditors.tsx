@@ -15,7 +15,7 @@ import {
   type MemoDetail,
   type Notebook,
   type TiptapDoc,
-} from "@edgeever/shared";
+} from "@edgeever/shared/mobile-native";
 import {
   clearMobileMemoDraft,
   clearMobileNewMemoDraft,

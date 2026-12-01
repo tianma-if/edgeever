@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { MemoTemplate } from "@edgeever/shared";
 import { listMemoTemplateGallery } from "@edgeever/shared/memo-template-gallery";
-import { getBrowserTimeZone } from "@edgeever/shared";
+import { getBrowserTimeZone } from "@edgeever/shared/mobile-native";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
 import type { createEdgeEverClient } from "@edgeever/client";
 import { Modal, Pressable, ScrollView, View } from "react-native";

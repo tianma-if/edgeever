@@ -5,7 +5,7 @@ import { open, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { createEdgeEverClient } from "../../../../packages/client/src/index";
+import { createBackupRestoreClient } from "../../../../packages/client/src/backup-restore-client";
 import { createBackupTableReaders, createEdgeEverZipStream, parseEdgeEverZip, restoreEdgeEverZip, validateBackupRelationships, type JsonBackupSource } from "../../../../packages/shared/src/backup-archive";
 import type { BackupState, JsonBackupManifest, JsonBackupRevision } from "../../../../packages/shared/src/backup";
 import type { AuthSession, Notebook, Resource, AiPromptTemplate } from "../../../../packages/shared/src/types";
@@ -227,7 +227,7 @@ const runImport = async () => {
     await confirmation;
     signal.throwIfAborted();
     await verifyAccount();
-    const client = createEdgeEverClient({
+    const client = createBackupRestoreClient({
       baseUrl: input.context.baseUrl, token: input.context.token,
       fetch: async (url, init) => {
         // The client builds bounded multipart Blobs (8 MiB). Use byte bodies in
@@ -236,7 +236,7 @@ const runImport = async () => {
         return fetchWithDiagnostics(url, { ...init, body, credentials: "omit", signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal]) });
       },
     });
-    const cleanupClient = createEdgeEverClient({
+    const cleanupClient = createBackupRestoreClient({
       baseUrl: input.context.baseUrl, token: input.context.token,
       fetch: (url, init) => fetchWithDiagnostics(url, { ...init, credentials: "omit", signal: AbortSignal.timeout(5000) }),
     });

@@ -67,7 +67,12 @@
             "usesCleartextTraffic": true,
             "targetSdkVersion": 36,
             "enableMinifyInReleaseBuilds": true,
-            "enableShrinkResourcesInReleaseBuilds": true
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "packagingOptions": {
+              "exclude": [
+                "org/bouncycastle/pqc/**"
+              ]
+            }
           }
         }
       ],

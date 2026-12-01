@@ -18,7 +18,7 @@ import {
   companionFailureDiagnostics,
   fitCompanionTurnBody,
   sealCompanionProcess,
-} from "@edgeever/shared";
+} from "@edgeever/shared/companion";
 import { throwIfAborted } from "./abort-signal";
 import { createClientAiModel } from "./ai-model";
 
