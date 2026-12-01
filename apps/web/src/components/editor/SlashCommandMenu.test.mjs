@@ -1,5 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { act, createElement, createRef } from "react";
+import { createRoot } from "react-dom/client";
+import { parseHTML } from "linkedom";
+import { restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 import {
+  SlashCommandMenu,
   createSlashCommandItems,
   filterSlashCommandItems,
   formatCurrentDate,
@@ -107,5 +112,100 @@ describe("slash command menu", () => {
     expect(formatCurrentDate(date)).toBe("2026-01-02");
     expect(formatCurrentTime(date)).toBe("03:04");
     expect(formatCurrentDateTime(date)).toBe("2026-01-02 03:04");
+  });
+
+  describe("keyboard navigation scroll behavior", () => {
+    const globals = ["window", "document", "ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "IS_REACT_ACT_ENVIRONMENT"];
+    const originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    let root;
+
+    afterEach(async () => {
+      if (root) await act(async () => root.unmount());
+      root = undefined;
+      for (const [key, descriptor] of originals) {
+        if (key === "window") {
+          restoreTestGlobal(key, descriptor?.value);
+        } else if (descriptor) {
+          Object.defineProperty(globalThis, key, descriptor);
+        } else {
+          delete globalThis[key];
+        }
+      }
+    });
+
+    test("scrolls selected command item (and first-in-group heading) into view on ArrowDown/ArrowUp without jumping on hover", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+      const scrolled = [];
+      window.Element.prototype.scrollIntoView = function scrollIntoView(options) {
+        scrolled.push({
+          value: this.getAttribute("data-value"),
+          heading: this.hasAttribute("cmdk-group-heading") ? this.textContent : null,
+          options,
+        });
+      };
+
+      const menuRef = createRef();
+      const executed = [];
+      const container = window.document.getElementById("root");
+      root = createRoot(container);
+
+      const flushFrame = () => act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      await act(async () => {
+        root.render(createElement(SlashCommandMenu, {
+          ref: menuRef,
+          items,
+          command: (item) => executed.push(item.id),
+          labels,
+        }));
+      });
+      await flushFrame();
+      scrolled.length = 0;
+
+      // ArrowDown from "ai" (index 0) to "paragraph" (first item in "basic" group)
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowDown" } })).toBe(true);
+      });
+      await flushFrame();
+      expect(scrolled).toEqual([
+        { value: null, heading: "基本区块", options: { block: "nearest" } },
+        { value: "paragraph", heading: null, options: { block: "nearest" } },
+      ]);
+
+      // ArrowUp wraps to the last item ("external-link")
+      scrolled.length = 0;
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      await flushFrame();
+      expect(scrolled.at(-1)).toEqual({ value: "external-link", heading: null, options: { block: "nearest" } });
+
+      // Pointer hover (pointermove) selects an item without triggering scrollIntoView
+      scrolled.length = 0;
+      const heading3 = container.querySelector('[cmdk-item][data-value="heading-3"]');
+      await act(async () => {
+        heading3.dispatchEvent(new window.Event("pointermove", { bubbles: true }));
+      });
+      await flushFrame();
+      expect(scrolled).toEqual([]);
+
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
+      });
+      expect(executed).toEqual(["heading-3"]);
+    });
   });
 });

@@ -1,11 +1,13 @@
-import { describe, expect, test } from "bun:test";
-import { createElement } from "react";
+import { afterEach, describe, expect, test } from "bun:test";
+import { act, createElement, createRef } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import { parseHTML } from "linkedom";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { TextSelection } from "@tiptap/pm/state";
 import { formatMemoCreatedAtLabel } from "../../../../../packages/shared/src/memo-title.ts";
-import { ensureTestWindowDom } from "../../lib/restore-test-global.mjs";
+import { ensureTestWindowDom, restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 import {
   NoteLinkSuggestion,
   filterNoteLinkSuggestions,
@@ -176,5 +178,96 @@ describe("note link suggestion", () => {
       labels,
     }));
     expect(html).toContain("无标题笔记");
+  });
+
+  describe("keyboard navigation scroll behavior", () => {
+    const globals = ["window", "document", "ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "IS_REACT_ACT_ENVIRONMENT"];
+    const originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    let root;
+
+    afterEach(async () => {
+      if (root) await act(async () => root.unmount());
+      root = undefined;
+      for (const [key, descriptor] of originals) {
+        if (key === "window") {
+          restoreTestGlobal(key, descriptor?.value);
+        } else if (descriptor) {
+          Object.defineProperty(globalThis, key, descriptor);
+        } else {
+          delete globalThis[key];
+        }
+      }
+    });
+
+    test("scrolls selected note item into view on ArrowDown/ArrowUp without jumping on hover", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+      const scrolled = [];
+      window.Element.prototype.scrollIntoView = function scrollIntoView(options) {
+        scrolled.push({ value: this.getAttribute("data-value"), options });
+      };
+
+      const items = Array.from({ length: 15 }, (_, index) => memo({
+        id: `memo-${index + 1}`,
+        title: `Note ${index + 1}`,
+        createdAt: "2026-11-06T16:03:05.000Z",
+      }));
+      const menuRef = createRef();
+      const picked = [];
+      const container = window.document.getElementById("root");
+      root = createRoot(container);
+
+      const flushFrame = () => act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      await act(async () => {
+        root.render(createElement(NoteLinkSuggestion, {
+          ref: menuRef,
+          items,
+          command: (item) => picked.push(item.id),
+          labels,
+        }));
+      });
+      await flushFrame();
+      scrolled.length = 0;
+
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowDown" } })).toBe(true);
+      });
+      await flushFrame();
+      expect(scrolled).toEqual([{ value: "memo-2", options: { block: "nearest" } }]);
+
+      scrolled.length = 0;
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      await flushFrame();
+      expect(scrolled.at(-1)).toEqual({ value: "memo-15", options: { block: "nearest" } });
+
+      // Pointer hover updates selection without triggering scrollIntoView
+      scrolled.length = 0;
+      const item8 = container.querySelector('[cmdk-item][data-value="memo-8"]');
+      await act(async () => {
+        item8.dispatchEvent(new window.Event("pointermove", { bubbles: true }));
+      });
+      await flushFrame();
+      expect(scrolled).toEqual([]);
+
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
+      });
+      expect(picked).toEqual(["memo-8"]);
+    });
   });
 });
