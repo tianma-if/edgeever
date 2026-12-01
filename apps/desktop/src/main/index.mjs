@@ -44,6 +44,7 @@ import {
 import { userDataDirectoryFromArguments } from "./user-data-directory.mjs";
 import { PRINT_PDF_OPTIONS } from "./print-pdf.mjs";
 import { createAppWindowOpenHandler, isAllowedAppNavigation, isAllowedPrintPreviewUrl, isResourceDownloadUrl } from "./window-open-policy.mjs";
+import { createPermissionRequestHandler } from "./permission-policy.mjs";
 import { showWindow } from "./window-visibility.mjs";
 import { formatGlobalShortcutForHumans, globalShortcutAccelerator, globalShortcutAcceleratorsConflict, normalizeGlobalShortcutBinding, parseStoredGlobalShortcuts, replaceGlobalShortcut, toggleMainWindow } from "./global-shortcut.mjs";
 import { trayIconPath } from "./tray-icon.mjs";
@@ -1550,9 +1551,10 @@ const noteWindows = createNoteWindowController({
 
 // Note windows run the same app code as the main window and may use its
 // renderer features; account, instance and global settings stay main-only.
-const isAppRendererSender = (event) => (
-  event.sender === mainWindow?.webContents || noteWindows.isNoteWindowContents(event.sender)
-) && event.senderFrame === event.sender.mainFrame;
+const isAppWebContents = (contents) => Boolean(contents) && (
+  contents === mainWindow?.webContents || noteWindows.isNoteWindowContents(contents)
+);
+const isAppRendererSender = (event) => isAppWebContents(event.sender) && event.senderFrame === event.sender.mainFrame;
 
 const confirmMacInstallation = async () => {
   if (!app.isPackaged || process.platform !== "darwin" || existsSync(installationMarkerPath())) return;
@@ -1621,7 +1623,10 @@ const startApplication = async () => {
     if (result) return writeDiagnostic("windows.taskbar-shortcuts", result);
   }).catch((error) => { void writeDiagnostic("windows.taskbar-shortcuts-unavailable", { message: error.message }); });
   await writeFile(crashMarkerPath(), new Date().toISOString());
-  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionRequestHandler(createPermissionRequestHandler({
+    isAppWebContents,
+    getRendererUrl: desktopRendererEntryUrl,
+  }));
   registerDesktopAppProtocol();
   registerResourceProtocol();
   await preparePackagedRendererOrigin();
