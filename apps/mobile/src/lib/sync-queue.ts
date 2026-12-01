@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ApiRequestError, type createEdgeEverClient } from "@edgeever/client";
+import { ApiRequestError, type createMobileEdgeEverClient } from "@edgeever/client/mobile";
 import {
   createEmptySyncQueueSummary,
   createEmptySyncRunResult,
@@ -244,7 +244,7 @@ export const cancelMobileMemoQueueItems = async (scope: string, memoId: string) 
  * authoritative cloud memo so the UI can rehydrate cleanly.
  */
 export const discardMobileMemoConflict = async (
-  client: ReturnType<typeof createEdgeEverClient>,
+  client: ReturnType<typeof createMobileEdgeEverClient>,
   scope: string,
   memoId: string,
 ) => {
@@ -296,7 +296,7 @@ export const getMobileConflictDraftClipboardText = async (scope: string, memoId:
 };
 
 export const syncMobileQueuedChanges = async (
-  client: ReturnType<typeof createEdgeEverClient>,
+  client: ReturnType<typeof createMobileEdgeEverClient>,
   scope: string,
   options: {
     force?: boolean;
@@ -382,7 +382,7 @@ export const shouldQueueMobileMemoSaveError = (error: unknown) => {
     || message.includes("timeout");
 };
 
-const syncMobileQueueItem = async (client: ReturnType<typeof createEdgeEverClient>, item: MobileSyncQueueItem) => {
+const syncMobileQueueItem = async (client: ReturnType<typeof createMobileEdgeEverClient>, item: MobileSyncQueueItem) => {
   if (item.kind === "memo.create") {
     const response = await client.createMemo({
       notebookId: item.payload.notebookId,

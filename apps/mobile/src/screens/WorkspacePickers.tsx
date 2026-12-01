@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ApiRequestError } from "@edgeever/client";
+import { ApiRequestError } from "@edgeever/client/mobile";
 import { useQuery } from "@tanstack/react-query";
 import type { Notebook } from "@edgeever/shared";
 import {

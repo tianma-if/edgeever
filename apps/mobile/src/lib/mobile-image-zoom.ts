@@ -14,13 +14,11 @@ export const fitPreviewImage = (image: ImageSize, viewport: ImageSize): ImageSiz
 };
 
 export const clampImageTranslation = (value: number, imageLength: number, viewportLength: number, scale: number) => {
-  "worklet";
   const limit = Math.max(0, (imageLength * scale - viewportLength) / 2);
   return Math.max(-limit, Math.min(limit, value));
 };
 
 export const zoomImageTranslation = (translation: number, focal: number, oldScale: number, newScale: number) => {
-  "worklet";
   return focal - (focal - translation) * newScale / oldScale;
 };
 
@@ -47,7 +45,6 @@ export const resolveSwipeDirection = (
   threshold = 60,
   velocityThreshold = 500,
 ): SwipeDirection => {
-  "worklet";
   const absX = Math.abs(deltaX);
   const absY = Math.abs(deltaY);
 
@@ -78,7 +75,6 @@ export const resolveNextPreviewIndex = (
   total: number,
   direction: SwipeDirection,
 ): number => {
-  "worklet";
   if (direction === "next" && currentIndex < total - 1) {
     return currentIndex + 1;
   }

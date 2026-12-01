@@ -106,7 +106,7 @@ export const generateDirectDiscoveryOutput = async (
   options: { fetch: typeof fetch; signal?: AbortSignal },
 ) => {
   const { ToolLoopAgent, Output } = await import("ai");
-  const { CompanionDiscoveryOutputSchema } = await import("@edgeever/shared");
+  const { CompanionDiscoveryOutputSchema } = await import("@edgeever/shared/companion");
   const agent = new ToolLoopAgent({
     model: createClientAiModel({
       provider: prepared.provider,

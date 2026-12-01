@@ -1,4 +1,4 @@
-import type { createEdgeEverClient } from "@edgeever/client";
+import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
 import { renderWeChatChat } from "../../../desktop/src/main/wechat-chat-transcript.cjs";
 import type { MobileSharedPayload } from "./mobile-web-clip";
 
@@ -15,7 +15,7 @@ export const getSharedWeChatArchive = (payloads: MobileSharedPayload[]) => {
   return null;
 };
 
-type WeChatMemoClient = Pick<ReturnType<typeof createEdgeEverClient>,
+type WeChatMemoClient = Pick<ReturnType<typeof createMobileEdgeEverClient>,
   "createMemo" | "createMemoEditSession" | "updateMemo" | "deleteMemo">;
 
 export type WeChatUploadAsset = { uri: string; name: string; type: string };

@@ -53,6 +53,7 @@ run_timed "准备移动端图标" bun run prepare:mobile:icons
 PREBUILD_FINGERPRINT="$({
   shasum \
     apps/mobile/app.json \
+    apps/mobile/package.json \
     apps/mobile/assets/adaptive-icon-transparent.png \
     apps/mobile/assets/icon.png \
     patches/expo-sharing@57.0.22.patch \

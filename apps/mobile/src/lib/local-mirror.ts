@@ -1,4 +1,4 @@
-import type { createEdgeEverClient, ListMemosResponse, MemoFilterMode, MemoSortMode } from "@edgeever/client";
+import type { createMobileEdgeEverClient, ListMemosResponse, MemoFilterMode, MemoSortMode } from "@edgeever/client/mobile";
 import {
   hasSyncStateReset,
   isSyncMetadataInitialized,
@@ -258,7 +258,7 @@ export const replaceLocalMemoId = async (scope: string, temporaryId: string, mem
 };
 
 export const syncMobileLocalMirror = async (
-  client: ReturnType<typeof createEdgeEverClient>,
+  client: ReturnType<typeof createMobileEdgeEverClient>,
   scope: string,
   options: MobileLocalMirrorSyncOptions = {}
 ) => {
@@ -274,7 +274,7 @@ export const syncMobileLocalMirror = async (
 };
 
 const performMobileLocalMirrorSync = async (
-  client: ReturnType<typeof createEdgeEverClient>,
+  client: ReturnType<typeof createMobileEdgeEverClient>,
   scope: string,
   options: MobileLocalMirrorSyncOptions = {}
 ) => {

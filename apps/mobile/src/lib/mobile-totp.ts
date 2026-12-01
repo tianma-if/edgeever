@@ -1,4 +1,4 @@
-import { ApiRequestError } from "@edgeever/client";
+import { ApiRequestError } from "@edgeever/client/mobile";
 import type { TotpStatus } from "@edgeever/shared";
 import type { MobileCatalog } from "./mobile-locale";
 

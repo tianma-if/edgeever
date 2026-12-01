@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./backup-restore": "./src/backup-restore-client.ts"
+    "./backup-restore": "./src/backup-restore-client.ts",
+    "./mobile": "./src/mobile-client.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

@@ -4,7 +4,7 @@ import type { MemoTemplate } from "@edgeever/shared";
 import { listMemoTemplateGallery } from "@edgeever/shared/memo-template-gallery";
 import { getBrowserTimeZone } from "@edgeever/shared/mobile-native";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
-import type { createEdgeEverClient } from "@edgeever/client";
+import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { ActivityIndicator, FileText, LayoutTemplate, X } from "./icons";
 import { Text } from "./LocalizedText";
@@ -18,7 +18,7 @@ import {
 import { useMobileLocale } from "../lib/mobile-locale";
 import { styles } from "../screens/workspace-styles";
 
-type MobileClient = ReturnType<typeof createEdgeEverClient>;
+type MobileClient = ReturnType<typeof createMobileEdgeEverClient>;
 
 /**
  * Template picker.
