@@ -8,4 +8,6 @@
 
 ## 验收结果
 
-修改前，两项工具栏用例均只识别为普通网页。修改后，完整插件测试、插件 TypeScript 检查、Chromium 和 Firefox 构建通过。打包脚本在 [Discourse Meta](https://meta.discourse.org/t/newbie-to-discourse/213342) 读出 #1、#2，在 [Linux.do](https://linux.do/t/topic/3208166) 读出页面已挂载的全部六层（#1、#3–#7）。笔记创建与图片回写通过模拟实例接口验证；实站检查执行至提取结果。
+修改前，两项工具栏用例均只识别为普通网页。修改后，完整插件测试、插件 TypeScript 检查、Chromium 和 Firefox 构建通过。打包脚本在 [Discourse Meta](https://meta.discourse.org/t/newbie-to-discourse/213342) 读出 #1、#2，在 [Linux.do](https://linux.do/t/topic/3208166) 读出页面已挂载的全部六层（#1、#3–#7）。
+
+在 Chrome for Testing 装载本分支扩展，从实际工具栏弹窗点击剪藏，写入独立 SQLite 实例，再用 ego lite 打开 Web 编辑器核对。Linux.do 主题 3208166 从第 3 楼进入时，页面已加载 #1、#3–#10；笔记逐层一致，3 处图片引用共用 2 个实例附件，全部解码成功。Discourse Meta 主题 213342 的两层正文和 3 个归档图片也重开成功；一张引用卡片头像受 CDN 跨域限制保留外链，插件提示图片部分归档。本地对照主题确认重复、隐藏楼层均排除，回帖图片下载后的 SHA-256 与原图一致。
