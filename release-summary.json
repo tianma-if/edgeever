@@ -1,17 +1,26 @@
 {
-  "version": "2.36.1",
+  "version": "2.37.0",
   "changes": {
     "en-US": [
-      "Refined the collapsed editor outline's right-edge hover trigger zone, pointer safe-zone bridge, and enter/exit transitions for smoother hover previews.",
-      "Removed the floating attachment writeback button in the desktop app while keeping automatic background writeback after external editing."
+      "Added a native Excalidraw whiteboard note type with drawing, auto-save, light/dark theme sync, copy-as-image, and PNG/SVG/Excalidraw import and export on Web and desktop, plus automatic static preview generation and full-text search indexing for viewing on mobile, public shares, and knowledge bases.",
+      "Refined rich-text H1–H6 heading level indicators to appear in the gutter only for the active heading line containing the cursor.",
+      "Fixed / slash command and @ note-mention suggestion lists not scrolling to keep the highlighted item in view during keyboard arrow navigation.",
+      "Fixed HTML fullscreen requests (such as note video player fullscreen) hanging without response in the desktop app.",
+      "Significantly reduced desktop installer, Web bundle, Android APK, and iOS app sizes by pruning unused dependencies, fonts, and native libraries."
     ],
     "zh-CN": [
-      "优化收起态编辑器大纲的右侧悬停触发区域、指针过渡安全区及展开/收起动效，使悬停预览更顺滑不易误触关闭。",
-      "移除桌面端右下角悬浮的附件回写状态按钮，同时保留外部编辑附件后的后台自动回写与同步。"
+      "新增原生「白板（Excalidraw）」独立笔记类型，支持在 Web 和桌面端绘图、自动保存、跟随明暗主题、复制图片、导入/导出 PNG、SVG 与 .excalidraw，保存时自动生成静态预览图与全文索引，支持在移动端、外链分享与知识库站点查看并通过内部链接跳转。",
+      "优化富文本编辑模式的 H1–H6 标题层级标识，改为仅在当前光标所在标题行的左侧展示，保持正文排版更清爽。",
+      "修复在编辑器中使用 / 命令菜单和 @ 引用笔记列表时，通过键盘上下方向键切换选中项超出可视区域后列表不自动跟随滚动的问题。",
+      "修复桌面端点击笔记视频播放器全屏按钮或进入页面全屏（requestFullscreen）无响应的问题。",
+      "大幅优化桌面端安装包、Web 资源、Android APK 与 iOS 应用体积，精简冗余依赖、字体与本地库以加快下载和启动速度。"
     ],
     "ja": [
-      "折りたたみ時のエディターアウトラインについて、右端のホバー反応領域、ポインター安全領域、開閉トランジションを改善し、ホバープレビューをより滑らかにしました。",
-      "デスクトップ版の右下に表示されていた添付ファイル書き戻し用のフローティングボタンを削除し、外部編集後のバックグラウンド自動書き戻しは引き続き維持します。"
+      "ネイティブの Excalidraw ホワイトボードノートを追加しました。Web とデスクトップで描画、自動保存、ライト/ダークテーマ連動、画像コピー、PNG・SVG・Excalidraw のインポート/エクスポートに対応し、保存時に静的プレビューと全文検索インデックスを自動生成してモバイルや公開共有でも閲覧できます。",
+      "リッチテキスト編集時の H1〜H6 見出しレベル表示を、カーソルのある見出し行の左側のみに表示するよう改善しました。",
+      "エディターの / コマンドメニューと @ ノート参照候補リストで、キーボードの上下移動時に選択中の項目へ自動スクロールされない不具合を修正しました。",
+      "デスクトップアプリでノート内の動画フルスクリーンボタンなどの HTML フルスクリーン要求が応答しない不具合を修正しました。",
+      "不要な依存関係・フォント・ネイティブライブラリを整理し、デスクトップインストーラー、Web、Android APK、iOS アプリのサイズを大幅に削減しました。"
     ]
   }
 }
