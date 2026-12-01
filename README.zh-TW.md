@@ -227,6 +227,18 @@ bun run dev
 
 本機開發預設自動登入，首次帳號為 `owner` / `edgeever-local-dev`；測試登入頁可主動登出。
 
+### Agent 技能市集
+
+從本倉庫的技能市集安裝 EdgeEver agent skills（主入口：[`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)）：
+
+```sh
+# 將本倉庫新增為 marketplace，再安裝 edgeever@edgeever-agent-marketplace
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+技能位於 [`plugins/edgeever/skills/`](plugins/edgeever/skills/)，涵蓋本機開發與 MCP。也可將某個 `SKILL.md` 手動複製到你所用 agent 的 skills 目錄。
+
 ### 架構設計與技術棧
 
 #### 技術棧選型

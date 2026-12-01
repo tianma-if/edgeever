@@ -1,0 +1,25 @@
+{
+  "name": "edgeever-agent-marketplace",
+  "description": "Agent skills for developing and operating EdgeEver",
+  "owner": {
+    "name": "tianma-if",
+    "url": "https://github.com/tianma-if"
+  },
+  "plugins": [
+    {
+      "name": "edgeever",
+      "source": "./plugins/edgeever",
+      "description": "Skills for EdgeEver local development, MCP agents, and contribution workflows.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": [
+        "edgeever",
+        "notes",
+        "mcp",
+        "knowledge-base",
+        "cloudflare",
+        "agent-skills"
+      ]
+    }
+  ]
+}

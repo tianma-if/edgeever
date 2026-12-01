@@ -226,6 +226,18 @@ bun run dev
 
 L'environnement de développement local se connecte automatiquement ; les nouvelles bases de données utilisent les identifiants `owner` / `edgeever-local-dev`. Déconnectez-vous pour tester l'écran de connexion.
 
+### Marketplace de skills agents
+
+Installez les agent skills EdgeEver depuis le marketplace du dépôt (entrée principale : [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)) :
+
+```sh
+# Ajoutez ce dépôt comme marketplace, puis installez edgeever@edgeever-agent-marketplace
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+Les skills sont dans [`plugins/edgeever/skills/`](plugins/edgeever/skills/) (développement local et MCP). Vous pouvez aussi copier un `SKILL.md` dans le répertoire skills de votre agent.
+
 ### Architecture et pile technologique
 
 #### Pile technologique

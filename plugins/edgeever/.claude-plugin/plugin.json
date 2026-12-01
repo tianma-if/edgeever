@@ -1,0 +1,21 @@
+{
+  "name": "edgeever",
+  "version": "1.0.0",
+  "description": "Agent skills for EdgeEver: local development, MCP note workflows, and contribution guidance grounded in this repository.",
+  "author": {
+    "name": "tianma-if",
+    "url": "https://github.com/tianma-if"
+  },
+  "homepage": "https://edgeever.org",
+  "repository": "https://github.com/tianma-if/edgeever",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "edgeever",
+    "notes",
+    "mcp",
+    "knowledge-base",
+    "cloudflare",
+    "docker",
+    "agent-skills"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "edgeever",
+  "version": "1.0.0",
+  "description": "Agent skills for EdgeEver: local development, MCP note workflows, and contribution guidance grounded in this repository.",
+  "author": {
+    "name": "tianma-if",
+    "url": "https://github.com/tianma-if"
+  },
+  "homepage": "https://edgeever.org",
+  "repository": "https://github.com/tianma-if/edgeever",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "edgeever",
+    "notes",
+    "mcp",
+    "knowledge-base",
+    "cloudflare",
+    "docker",
+    "bun",
+    "agent-skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "EdgeEver",
+    "shortDescription": "Develop and operate EdgeEver with agent skills",
+    "longDescription": "EdgeEver is an AI-native, open-source notes and knowledge-base workspace with all-platform sync, rich notes (tables, diagrams, posters), web clipper, Remote MCP, and free Cloudflare or Docker hosting. This plugin installs repository-grounded skills for local Bun development (bun run dev, typecheck, test), connecting agents through EdgeEver Remote MCP or the stdio bridge, and contributing from upstream/main without touching a deployment Fork main. Prefer AGENTS.md, CONTRIBUTING.md, docs/mcp-guide.md, and docs/agent-deploy-cloudflare.md as the source of truth.",
+    "category": "Productivity",
+    "developerName": "tianma-if",
+    "websiteURL": "https://edgeever.org",
+    "supportURL": "https://github.com/tianma-if/edgeever/issues",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Set up local EdgeEver development with bun install and bun run dev.",
+      "Connect an agent to EdgeEver Remote MCP and list notebooks.",
+      "Open a contribution branch from upstream/main following CONTRIBUTING.md."
+    ]
+  }
+}

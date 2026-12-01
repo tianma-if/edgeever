@@ -227,6 +227,18 @@ bun run dev
 
 本地开发默认自动登录，首次账号为 `owner` / `edgeever-local-dev`；测试登录页可主动退出登录。
 
+### Agent 技能市场
+
+从本仓库的技能市场安装 EdgeEver agent skills（主入口：[`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)）：
+
+```sh
+# 将本仓库添加为 marketplace，再安装 edgeever@edgeever-agent-marketplace
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+技能位于 [`plugins/edgeever/skills/`](plugins/edgeever/skills/)，覆盖本地开发与 MCP。也可将某个 `SKILL.md` 手动复制到你所用 agent 的 skills 目录。
+
 ### 架构设计与技术栈
 
 #### 技术栈选型

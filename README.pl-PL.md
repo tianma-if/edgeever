@@ -226,6 +226,18 @@ bun run dev
 
 W lokalnym środowisku deweloperskim logowanie następuje automatycznie. Nowa baza używa danych `owner` / `edgeever-local-dev`. Wyloguj się, aby sprawdzić ekran logowania.
 
+### Marketplace agent skills
+
+Zainstaluj agent skills EdgeEver z marketplace w repozytorium (główne wejście: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)):
+
+```sh
+# Dodaj to repozytorium jako marketplace, potem zainstaluj edgeever@edgeever-agent-marketplace
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+Skills są w [`plugins/edgeever/skills/`](plugins/edgeever/skills/) (lokalny development i MCP). Możesz też skopiować `SKILL.md` do katalogu skills swojego agenta.
+
 ### Architektura i stos technologiczny
 
 #### Stos technologiczny

@@ -225,6 +225,18 @@ bun run dev
 
 Local development signs in automatically; fresh databases use `owner` / `edgeever-local-dev`. Log out to test the login screen.
 
+### Agent skills marketplace
+
+Install EdgeEver agent skills from the repo marketplace (primary entry: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)):
+
+```sh
+# Add this repository as a marketplace, then install edgeever@edgeever-agent-marketplace
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+Skills live under [`plugins/edgeever/skills/`](plugins/edgeever/skills/) and cover local development and MCP. You can also copy a `SKILL.md` into your agent's skills directory manually.
+
 ### Architecture & Tech Stack
 
 #### Tech Stack

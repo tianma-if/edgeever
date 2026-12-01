@@ -1,0 +1,20 @@
+{
+  "name": "edgeever-agent-marketplace",
+  "interface": {
+    "displayName": "EdgeEver"
+  },
+  "plugins": [
+    {
+      "name": "edgeever",
+      "source": {
+        "source": "local",
+        "path": "./plugins/edgeever"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

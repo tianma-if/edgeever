@@ -226,6 +226,18 @@ bun run dev
 
 ローカル開発は自動ログインします。新しいデータベースの初期アカウントは `owner` / `edgeever-local-dev` です。ログイン画面を試すときはログアウトしてください。
 
+### Agent skills マーケットプレイス
+
+リポジトリのマーケットプレイスから EdgeEver の agent skills をインストールできます（主エントリ: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)）:
+
+```sh
+# このリポジトリを marketplace に追加し、edgeever@edgeever-agent-marketplace をインストール
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+スキルは [`plugins/edgeever/skills/`](plugins/edgeever/skills/) にあり、ローカル開発と MCP を扱います。`SKILL.md` をエージェントの skills ディレクトリへ手動コピーすることもできます。
+
 ### アーキテクチャ設計と技術スタック
 
 #### 技術スタック選定

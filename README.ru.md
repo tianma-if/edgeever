@@ -226,6 +226,18 @@ bun run dev
 
 При локальной разработке вход выполняется автоматически; в новой базе данных используются учетные данные `owner` / `edgeever-local-dev`. Выйдите из системы, чтобы протестировать экран авторизации.
 
+### Маркетплейс agent skills
+
+Установите agent skills EdgeEver из маркетплейса репозитория (основная точка входа: [`.agents/plugins/marketplace.json`](.agents/plugins/marketplace.json)):
+
+```sh
+# Добавьте этот репозиторий как marketplace, затем установите edgeever@edgeever-agent-marketplace
+# Codex:   codex plugin marketplace add tianma-if/edgeever && codex plugin add edgeever@edgeever-agent-marketplace
+# Claude:  claude plugin marketplace add tianma-if/edgeever && claude plugin install edgeever@edgeever-agent-marketplace
+```
+
+Skills находятся в [`plugins/edgeever/skills/`](plugins/edgeever/skills/) (локальная разработка и MCP). Можно также скопировать `SKILL.md` в каталог skills вашего агента вручную.
+
 ### Архитектура и стек технологий
 
 #### Стек технологий
