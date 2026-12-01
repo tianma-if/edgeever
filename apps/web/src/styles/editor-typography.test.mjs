@@ -213,21 +213,33 @@ describe("editor typography contract", () => {
     }
   });
 
-  test("shows subtle H1-H6 level indicators only in the editable rich-text canvas and keeps numbered H2 intact", () => {
+  test("shows borderless H1-H6 level indicators in the left gutter only on the active focused heading", () => {
     const globals = readStyle("./globals.css");
+    const editorPane = readStyle("../components/EditorPane.tsx");
     const publicShare = readStyle("../components/PublicSharePage.tsx");
     const phonePreview = readStyle("../components/EditorPhonePreview.tsx");
     const printAppearance = readStyle("../lib/note-print-appearance.ts");
 
+    expect(editorPane).toContain("ActiveHeadingIndicator");
+
     for (const level of [1, 2, 3, 4, 5, 6]) {
       const selector = level === 2
-        ? '.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h2::before'
-        : `.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor[contenteditable="true"] h${level}::before`;
-      expect(declarationsForSelector(globals, selector)).toContain(`content: "H${level}";`);
+        ? '.edgeever-editor[data-editor-theme="default"]:not([data-note-heading-style="numbered"]) .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::before'
+        : `.edgeever-editor[data-editor-theme="default"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h${level}[data-active-heading="true"]::before`;
+      const declarations = declarationsForSelector(globals, selector);
+      expect(declarations).toContain(`content: "H${level}";`);
+      expect(declarations).toContain("position: absolute;");
+      expect(declarations).toContain("right: calc(100% + 0.5rem);");
+      expect(declarations).not.toMatch(/\bborder(?:-color)?\s*:/);
+      expect(declarations).not.toMatch(/\bbackground\s*:/);
     }
 
+    expect(globals).toContain(
+      '.edgeever-editor[data-editor-theme="default"][data-note-heading-style="numbered"] .ProseMirror.edgeever-note-rich-editor.ProseMirror-focused[contenteditable="true"] h2[data-active-heading="true"]::after',
+    );
     expect(globals).toContain('content: "H2 · SECTION " counter(note-prose-h2, decimal-leading-zero);');
     expect(globals).toContain('content: "H2 · SUMMARY";');
+    expect(globals).toContain("@media (max-width: 639px)");
     expect(globals).toContain("@media print");
     expect(publicShare).not.toContain("edgeever-note-rich-editor");
     expect(phonePreview).not.toContain("edgeever-note-rich-editor");
