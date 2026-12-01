@@ -11,7 +11,14 @@ export const discourseContent = (doc: Document, pageUrl: string, scopeLabel: str
     const number = Number(match[1]);
     const body = post.querySelector(".cooked");
     if (!body || posts.has(number)) continue;
-    const markdown = platformHtmlMarkdown(platformReadableCopy(body), pageUrl);
+    const copy = platformReadableCopy(body);
+    for (const avatar of Array.from(copy.querySelectorAll("img.avatar"))) avatar.remove();
+    for (const emoji of Array.from(copy.querySelectorAll("img.emoji"))) {
+      const label = emoji.getAttribute("alt")?.trim() || emoji.getAttribute("title")?.trim() || "";
+      const text = /^[\w+-]+$/.test(label) ? `:${label}:` : label;
+      emoji.replaceWith(doc.createTextNode(text));
+    }
+    const markdown = platformHtmlMarkdown(copy, pageUrl);
     if (!markdown) continue;
     const author = post.querySelector(".names [data-user-card]")?.getAttribute("data-user-card");
     const heading = author ? `#${number} · ${markdownText(author)}` : `#${number}`;

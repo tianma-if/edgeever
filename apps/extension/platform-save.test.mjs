@@ -981,7 +981,11 @@ for (const missingFirst of [false, true]) {
     expect(memo.contentMarkdown.includes("Original post")).toBe(!missingFirst);
     expect(memo.contentMarkdown.match(/^### #\d+/gm)).toEqual(missingFirst ? ["### #7"] : ["### #1", "### #7"]);
     expect(memo.contentMarkdown).toContain("bob");
-    expect(memo.contentMarkdown).toContain("Later reply");
+    expect(memo.contentMarkdown).toContain("Later reply :discourse: inline");
+    expect(memo.contentMarkdown).toContain(":bookmark:");
+    expect(memo.contentMarkdown).toContain("Quoted text");
+    expect(memo.contentMarkdown).not.toMatch(/avatar\.png|logo\.png|bookmark\.png/);
+    expect(memo.contentMarkdown).toContain("![Diagram]");
     expect(memo.contentMarkdown).not.toMatch(/Duplicate reply|Hidden reply|Reply controls/);
     expect(h.calls.uploads).toHaveLength(1);
     expect(h.calls.saves[0].contentMarkdown).toContain("/api/v1/resources/");
