@@ -160,6 +160,8 @@
     }
   };
 
+  const MAX_TWEET_IMAGES = 30;
+
   const readArticle = (article: Element) => {
     const names = [...article.querySelectorAll('[data-testid="User-Name"]')];
     const mainName = names.find((node) => !node.closest('[role="link"]')) ?? names[0] ?? null;
@@ -178,7 +180,7 @@
       const src = img.currentSrc || img.src;
       if (!isPhoto(src) || images.some((image) => image.url === src)) continue;
       images.push({ url: src, alt: clean(img.alt) });
-      if (images.length >= 6) break;
+      if (images.length >= MAX_TWEET_IMAGES) break;
     }
     return {
       author,

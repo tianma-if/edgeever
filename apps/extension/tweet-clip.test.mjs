@@ -1,6 +1,9 @@
 import { clipDateTimeText } from "./src/clip-time.ts";
 import { readFileSync } from "node:fs";
+import { createContext, runInContext } from "node:vm";
+import { createWindow } from "@mixmark-io/domino";
 import { describe, expect, test } from "bun:test";
+import { bundleTestScripts } from "./bundle-test-scripts.mjs";
 import {
   canonicalStatusUrl,
   cleanTweetText,
@@ -79,6 +82,101 @@ describe("tweet note content", () => {
     expect(isTweetPhotoUrl("https://pbs.twimg.com/profile_images/Abc/avatar.jpg")).toBe(false);
     expect(isTweetPhotoUrl("https://abs.twimg.com/emoji/v2/svg/1f600.svg")).toBe(false);
     expect(isTweetPhotoUrl("https://pbs.twimg.com/ext_tw_video_thumb/Abc/img.jpg")).toBe(false);
+  });
+});
+
+describe("capture-tweet DOM image collection", () => {
+  const runCaptureTweet = async (html, statusId = "123") => {
+    const [source] = bundleTestScripts(["capture-tweet"]);
+    const w = createWindow(html, `https://x.com/alice/status/${statusId}`);
+    Object.getPrototypeOf(w.document.querySelectorAll("*"))[Symbol.iterator] ??= Array.prototype[Symbol.iterator];
+    Object.getPrototypeOf(w.document.querySelectorAll("article"))[Symbol.iterator] ??= Array.prototype[Symbol.iterator];
+    let captured = null;
+    const context = createContext({
+      setTimeout,
+      clearTimeout,
+      window: w,
+      document: w.document,
+      location: w.location,
+      URL,
+      Node: w.Node,
+      getComputedStyle: w.getComputedStyle.bind(w),
+      chrome: {
+        runtime: {
+          sendMessage: (message) => {
+            if (message?.type === "pageTweetRead") captured = message.result;
+          },
+        },
+      },
+      __edgeeverTweetTarget: true,
+      __edgeeverTweetClipPayload: { requestId: "req_1", statusId },
+    });
+    runInContext(source, context);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return captured;
+  };
+
+  test("collects all 8 images from a 4-image post quoting a 4-image post while excluding unrelated media", async () => {
+    const mainPhotos = [1, 2, 3, 4]
+      .map((i) => `<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/main_${i}?format=jpg&name=large" alt="main ${i}"></div>`)
+      .join("");
+    const quotePhotos = [1, 2, 3, 4]
+      .map((i) => `<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/quote_${i}?format=jpg&name=large" alt="quote ${i}"></div>`)
+      .join("");
+    const html = `
+      <article data-testid="tweet">
+        <div data-testid="Tweet-User-Avatar"><img src="https://pbs.twimg.com/media/fake_avatar?format=jpg" alt="avatar"></div>
+        <div data-testid="User-Name"><a href="/alice">Alice</a><a href="/alice">@alice</a></div>
+        <a href="/alice/status/123"><time datetime="2026-12-01T00:00:00.000Z"></time></a>
+        <div data-testid="tweetText">Main post <img src="https://pbs.twimg.com/media/inline_emoji_spoof?format=png" alt="🔥"></div>
+        ${mainPhotos}
+        <div data-testid="videoPlayer"><img src="https://pbs.twimg.com/media/video_poster_spoof?format=jpg" alt="poster"></div>
+        <div role="link">
+          <div data-testid="User-Name"><span>Bob</span><span>@bob</span></div>
+          <div data-testid="tweetText">Quoted post</div>
+          ${quotePhotos}
+        </div>
+        <img src="https://pbs.twimg.com/media/main_1?format=jpg&name=large" alt="duplicate">
+        <img src="https://pbs.twimg.com/ext_tw_video_thumb/999/pu/img/thumb.jpg" alt="video thumb">
+      </article>
+      <article data-testid="tweet">
+        <a href="/other/status/999"><time datetime="2026-12-01T00:00:00.000Z"></time></a>
+        <div data-testid="tweetText">Unrelated reply</div>
+        <img src="https://pbs.twimg.com/media/reply_1?format=jpg" alt="reply">
+      </article>
+    `;
+    const result = await runCaptureTweet(html, "123");
+    expect(result?.ok).toBe(true);
+    expect(result.images).toEqual([
+      { url: "https://pbs.twimg.com/media/main_1?format=jpg&name=large", alt: "main 1" },
+      { url: "https://pbs.twimg.com/media/main_2?format=jpg&name=large", alt: "main 2" },
+      { url: "https://pbs.twimg.com/media/main_3?format=jpg&name=large", alt: "main 3" },
+      { url: "https://pbs.twimg.com/media/main_4?format=jpg&name=large", alt: "main 4" },
+      { url: "https://pbs.twimg.com/media/quote_1?format=jpg&name=large", alt: "quote 1" },
+      { url: "https://pbs.twimg.com/media/quote_2?format=jpg&name=large", alt: "quote 2" },
+      { url: "https://pbs.twimg.com/media/quote_3?format=jpg&name=large", alt: "quote 3" },
+      { url: "https://pbs.twimg.com/media/quote_4?format=jpg&name=large", alt: "quote 4" },
+    ]);
+  });
+
+  test("collects multi-image X Article / long-form post images up to 30 while capping excessive media", async () => {
+    const articlePhotos = Array.from({ length: 35 }, (_, idx) => (
+      `<div data-testid="twitterArticleRichTextView"><img src="https://pbs.twimg.com/media/article_${idx + 1}?format=jpg&name=large" alt="fig ${idx + 1}"></div>`
+    )).join("");
+    const html = `
+      <article data-testid="tweet">
+        <div data-testid="User-Name"><a href="/alice">Alice</a><a href="/alice">@alice</a></div>
+        <a href="/alice/status/123"><time datetime="2026-12-01T00:00:00.000Z"></time></a>
+        <div data-testid="tweetText">Long article summary</div>
+        <img src="https://pbs.twimg.com/profile_images/1/avatar.jpg" alt="profile">
+        ${articlePhotos}
+      </article>
+    `;
+    const result = await runCaptureTweet(html, "123");
+    expect(result?.ok).toBe(true);
+    expect(result.images).toHaveLength(30);
+    expect(result.images[0]).toEqual({ url: "https://pbs.twimg.com/media/article_1?format=jpg&name=large", alt: "fig 1" });
+    expect(result.images[29]).toEqual({ url: "https://pbs.twimg.com/media/article_30?format=jpg&name=large", alt: "fig 30" });
   });
 });
 
