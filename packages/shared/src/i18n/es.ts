@@ -67,6 +67,32 @@ export const es = {
     "checkbox": "Casilla de verificación",
     "date": "Fecha"
   },
+  "whiteboard": {
+    "name": "Pizarra",
+    "menuLabel": "Pizarra (Excalidraw)",
+    "title": "Título de la pizarra",
+    "back": "Volver a las notas",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado",
+    "unsaved": "Sin guardar",
+    "readOnly": "Solo lectura",
+    "loading": "Cargando pizarra…",
+    "offline": "Conéctate para guardar los archivos de la pizarra. Tu lienzo actual se conserva.",
+    "conflict": "Esta pizarra se actualizó en otro lugar. Recárgala antes de guardar.",
+    "reload": "Recargar",
+    "error": "No se pudo completar la acción de la pizarra. Inténtalo de nuevo.",
+    "loadError": "No se pudo cargar la escena de la pizarra.",
+    "exportPng": "Exportar PNG",
+    "exportSvg": "Exportar SVG",
+    "exportFile": "Exportar .excalidraw",
+    "importFile": "Importar .excalidraw",
+    "copyImage": "Copiar imagen",
+    "copied": "Imagen copiada al portapapeles",
+    "copyFailed": "No se pudo copiar la imagen. Usa Exportar PNG.",
+    "emptyCanvas": "El lienzo está vacío. Dibuja algo primero.",
+    "downloadSource": "Descargar fuente original"
+  },
   "poster": {
     "design": {
       "downloadSource": "Descargar archivo de origen original",

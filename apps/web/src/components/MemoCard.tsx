@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { FileText, Component, GitFork, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { FileText, Component, GitFork, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { getMemoDisplayTitleWithCreatedAt, getMemoListTimestamp, type MemoSummary } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -351,9 +351,11 @@ export const MemoCard = ({
       ? Table2
       : memo.poster
         ? FileText
-        : memo.infographic
-          ? PieChart
-          : null;
+        : memo.whiteboard
+          ? PenTool
+          : memo.infographic
+            ? PieChart
+            : null;
   const compactSummary = diagramLabel
     ? memo.diagramPreview
       ? t("diagram.listCounts", { nodes: memo.diagramPreview.nodeCount, edges: memo.diagramPreview.edgeCount })
@@ -364,9 +366,11 @@ export const MemoCard = ({
         : tableLabel
       : memo.poster
         ? t("poster.name")
-        : memo.infographic
-          ? t("infographic.name")
-          : memoExcerpt;
+        : memo.whiteboard
+          ? t("whiteboard.name")
+          : memo.infographic
+            ? t("infographic.name")
+            : memoExcerpt;
   const compactBody = (
     <>
       <div className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold leading-5 tracking-[-0.012em] text-slate-950">
@@ -482,6 +486,8 @@ export const MemoCard = ({
             </div>
           ) : memo.poster ? (
             <div className="flex items-center gap-1.5 text-xs text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("poster.name")}</span></div>
+          ) : memo.whiteboard ? (
+            <div className="flex items-center gap-1.5 text-xs text-slate-500"><PenTool className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("whiteboard.name")}</span></div>
           ) : memo.infographic ? (
             <div className="flex items-center text-xs text-slate-500">
               <PieChart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

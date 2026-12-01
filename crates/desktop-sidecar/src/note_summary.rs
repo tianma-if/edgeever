@@ -53,6 +53,10 @@ pub(crate) fn note_list_metadata(markdown: &str) -> Value {
         "poster".to_owned(),
         json!(markdown.contains("<!-- edgeever-poster-v1:")),
     );
+    metadata.insert(
+        "whiteboard".to_owned(),
+        json!(markdown.contains("<!-- edgeever-whiteboard-v1:")),
+    );
     match table_preview(markdown) {
         Some(preview) => {
             metadata.insert("structuredTable".to_owned(), json!(true));

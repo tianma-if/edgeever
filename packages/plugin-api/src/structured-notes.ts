@@ -1,6 +1,6 @@
 import type { PluginJsonValue } from "./index";
 /** Public, portable contracts for structured note editing. */
-export type PluginNoteKind = "text" | "mind-map" | "flowchart" | "architecture" | "table" | "poster" | "infographic" | "video";
+export type PluginNoteKind = "text" | "mind-map" | "flowchart" | "architecture" | "table" | "poster" | "infographic" | "whiteboard" | "video";
 export interface PluginContentNode {
   type: string;
   text?: string;

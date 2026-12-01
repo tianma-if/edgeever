@@ -1,7 +1,7 @@
 import { requestPosterRender, readPosterRenderJob, posterRenderJob } from "./poster-render-service";
 import { applyPosterEdits, compilePosterMemo, posterCapabilities } from "./mcp-poster-tools";
 import { resolveObjectStorage } from "./object-storage";
-import { hasPosterDocumentMarker, parsePosterDocument, renderTemplateTitle, serializePosterDocument } from "@edgeever/shared";
+import { hasPosterDocumentMarker, hasWhiteboardDocumentMarker, parsePosterDocument, renderTemplateTitle, serializePosterDocument } from "@edgeever/shared";
 import {
   AiPromptTemplateCreateSchema,
   AiPromptTemplateUpdateSchema,
@@ -218,10 +218,11 @@ const includeAllMemoFormats = (format: unknown) => {
 };
 
 const projectMcpMemo = (memo: MemoSummary | MemoDetail) => {
-  if (!("contentMarkdown" in memo) || memo.poster
+  if (!("contentMarkdown" in memo) || memo.poster || memo.whiteboard
     || hasDiagramDocumentMarker(memo.contentMarkdown)
     || hasTableDocumentMarker(memo.contentMarkdown)
-    || hasInfographicDocumentMarker(memo.contentMarkdown)) {
+    || hasInfographicDocumentMarker(memo.contentMarkdown)
+    || hasWhiteboardDocumentMarker(memo.contentMarkdown)) {
     return memo;
   }
   const { contentJson, contentText, ...markdownMemo } = memo;
@@ -792,6 +793,13 @@ export const callMcpTool = async (
           throw new AppError(
             "infographic_update_required",
             "Infographic content cannot be replaced through update_memo.",
+            400,
+          );
+        }
+        if (existing && hasWhiteboardDocumentMarker(existing.contentMarkdown)) {
+          throw new AppError(
+            "whiteboard_update_required",
+            "Whiteboard content cannot be replaced through update_memo.",
             400,
           );
         }
