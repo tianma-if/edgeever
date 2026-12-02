@@ -510,6 +510,9 @@
   "videoNotRead": {
     "message": "Could not read this video."
   },
+  "feishuEmbeddedMedia": {
+    "message": "Embedded media"
+  },
   "videoSourceLabel": {
     "message": "Source"
   },
