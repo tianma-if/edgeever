@@ -1,12 +1,15 @@
 # 网页剪藏插件商店提交
 
 Chrome、Edge 和 Firefox 的上架由官方仓库工作流 **Submit Web Clipper** 提交。
-它和 `bun run release` 分开。正式 GitHub Release 发布后会异步触发商店工作流；
-商店提交不阻塞 GitHub Release，审核结果也不会改变已发布的 Release。
+当正式发版（`bun run release`）检测到 `apps/extension/` 或其共享源码有改动时，
+脚本会自动将 `apps/extension/package.json` 版本号同步为主应用版本号；正式 GitHub
+Release 发布后会异步触发 **Submit Web Clipper** 自动构建并提交审核。商店提交不阻塞
+GitHub Release，审核结果也不会改变已发布的 Release；无扩展改动时版本号保持不变，
+工作流自动跳过已发布版本。
 
-扩展使用 `apps/extension/package.json` 中的独立版本号，不跟随根目录
-`package.json` 的主应用版本。仅发布扩展时，合并后手动运行工作流，选择 `main`
-并留空 `release_tag` 即可，不必另发主应用的 GitHub Release。
+仅发布扩展而不发主应用 Release 时，可手动提高 `apps/extension/package.json` 中的
+版本号，合并后在 `main` 上手动运行工作流并留空 `release_tag`，不必另发主应用的
+GitHub Release。
 
 Edge 用户安装的是 Chrome 网上应用店商品
 `gjadpfmanienmlofajibkfkkpfdkclgo`。一次 Chrome 提交覆盖这个商品。Firefox

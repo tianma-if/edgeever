@@ -1,9 +1,17 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SHARED_EXTENSION_SOURCE_FILES } from "./publish-web-clipper.mjs";
+
+const EXTENSION_NON_RUNTIME_PATTERNS = [
+  /^apps\/extension\/.*\.test\.[cm]?[jt]sx?$/,
+  /^apps\/extension\/fixtures\//,
+  /^apps\/extension\/store-assets\//,
+  /^apps\/extension\/(?:bundle-test-scripts|jike-web-test-state)\.mjs$/,
+];
 
 export const planNativeRelease = (platform, changedFiles) => {
-  if (!["mobile", "desktop", "ios"].includes(platform)) {
+  if (!["mobile", "desktop", "ios", "extension"].includes(platform)) {
     throw new Error(`Unsupported native release platform: ${platform}`);
   }
 
@@ -29,15 +37,17 @@ export const planNativeRelease = (platform, changedFiles) => {
       ? ["apps/mobile/", "packages/client/", "packages/shared/"]
       : platform === "ios"
         ? ["apps/ios/", "packages/shared/"]
-        : [
-            "apps/desktop/",
-            "apps/web/",
-            "crates/desktop-sidecar/",
-            "migrations/",
-            "packages/client/",
-            "packages/image-host/",
-            "packages/shared/",
-          ];
+        : platform === "extension"
+          ? ["apps/extension/"]
+          : [
+              "apps/desktop/",
+              "apps/web/",
+              "crates/desktop-sidecar/",
+              "migrations/",
+              "packages/client/",
+              "packages/image-host/",
+              "packages/shared/",
+            ];
 
   const relevantFiles =
     platform === "mobile"
@@ -56,28 +66,30 @@ export const planNativeRelease = (platform, changedFiles) => {
         ])
       : platform === "ios"
         ? new Set(["apps/desktop/src/main/wechat-chat-transcript.cjs"])
-      : new Set([
-          ".cargo/config.toml",
-          ".github/workflows/desktop-build.yml",
-          "assets/brand/edgeever-icon.svg",
-          "bun.lock",
-          "scripts/create-mac-update-metadata.mjs",
-          "scripts/create-windows-update-metadata.mjs",
-          "scripts/verify-linux-update-release.mjs",
-          "scripts/verify-linux-appimage-update.mjs",
-          "scripts/desktop-icns.mjs",
-          "scripts/prepare-desktop-icons.mjs",
-          "scripts/pe-imports.mjs",
-          "scripts/run-desktop-builder.mjs",
-          "scripts/sign-windows-update-manifest.mjs",
-          "scripts/verify-windows-update-release.mjs",
-          "scripts/verify-desktop-package.mjs",
-          "scripts/desktop-production-files.mjs",
-          "scripts/verify-desktop-production-runtime.cjs",
-          "scripts/verify-desktop-cross-version-startup.mjs",
-          "scripts/verify-packaged-desktop-startup.mjs",
-          "scripts/verify-renderer-origin-migration.mjs",
-        ]);
+        : platform === "extension"
+          ? new Set(SHARED_EXTENSION_SOURCE_FILES)
+          : new Set([
+              ".cargo/config.toml",
+              ".github/workflows/desktop-build.yml",
+              "assets/brand/edgeever-icon.svg",
+              "bun.lock",
+              "scripts/create-mac-update-metadata.mjs",
+              "scripts/create-windows-update-metadata.mjs",
+              "scripts/verify-linux-update-release.mjs",
+              "scripts/verify-linux-appimage-update.mjs",
+              "scripts/desktop-icns.mjs",
+              "scripts/prepare-desktop-icons.mjs",
+              "scripts/pe-imports.mjs",
+              "scripts/run-desktop-builder.mjs",
+              "scripts/sign-windows-update-manifest.mjs",
+              "scripts/verify-windows-update-release.mjs",
+              "scripts/verify-desktop-package.mjs",
+              "scripts/desktop-production-files.mjs",
+              "scripts/verify-desktop-production-runtime.cjs",
+              "scripts/verify-desktop-cross-version-startup.mjs",
+              "scripts/verify-packaged-desktop-startup.mjs",
+              "scripts/verify-renderer-origin-migration.mjs",
+            ]);
 
   const relevantChanges = runtimeChangedFiles.filter(
     (file) =>
@@ -85,6 +97,8 @@ export const planNativeRelease = (platform, changedFiles) => {
       relevantFiles.has(file),
   ).filter((file) =>
     !(platform === "desktop" && file === "bun.lock" && lockfileIsMobileOnly),
+  ).filter((file) =>
+    !(platform === "extension" && EXTENSION_NON_RUNTIME_PATTERNS.some((pattern) => pattern.test(file))),
   );
 
   return {
@@ -96,9 +110,9 @@ export const planNativeRelease = (platform, changedFiles) => {
 const run = () => {
   const [platform, baseRef, headRef] = process.argv.slice(2);
 
-  if (!["mobile", "desktop", "ios"].includes(platform) || !baseRef || !headRef) {
+  if (!["mobile", "desktop", "ios", "extension"].includes(platform) || !baseRef || !headRef) {
     console.error(
-      "Usage: node scripts/plan-native-release.mjs <mobile|desktop|ios> <base-ref> <head-ref>",
+      "Usage: node scripts/plan-native-release.mjs <mobile|desktop|ios|extension> <base-ref> <head-ref>",
     );
     process.exit(1);
   }

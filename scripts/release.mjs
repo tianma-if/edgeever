@@ -32,6 +32,7 @@ export const RELEASE_WORKFLOWS = {
   mobile: "mobile-build.yml",
   androidPlaySignature: "android-play-signature-audit.yml",
   storeDelivery: "store-delivery.yml",
+  extension: "extension-store.yml",
   docker: "docker-image.yml",
   demo: "deploy-demo.yml",
   timings: "release-timings.yml",
@@ -604,6 +605,7 @@ const updateReleaseVersions = ({
   desktopRebuild,
   mobileRebuild,
   iosRebuild,
+  extensionRebuild,
   changesEn,
   changesZh,
   localizedChanges,
@@ -664,6 +666,13 @@ const updateReleaseVersions = ({
       ),
     );
     changedPaths.push(iosVersionPath, iosProjectPath);
+  }
+
+  if (extensionRebuild) {
+    const extensionPackage = readJson("apps/extension/package.json");
+    extensionPackage.version = nextVersion;
+    writeJson("apps/extension/package.json", extensionPackage);
+    changedPaths.push("apps/extension/package.json");
   }
   return changedPaths;
 };
@@ -1578,11 +1587,13 @@ const releaseMain = async (options) => {
   const desktopPlan = planNativeRelease("desktop", changedFiles);
   const mobilePlan = planNativeRelease("mobile", changedFiles);
   const iosPlan = planNativeRelease("ios", changedFiles);
+  const extensionPlan = planNativeRelease("extension", changedFiles);
 
   console.log(`[release] ${releaseBaseTag} -> ${tag}`);
   console.log(`[release] desktop: ${desktopPlan.rebuild ? "rebuild" : "reuse"}`);
   console.log(`[release] Android: ${mobilePlan.rebuild ? "rebuild" : "reuse"}`);
   console.log(`[release] iOS: ${iosPlan.rebuild ? "rebuild" : "reuse"}`);
+  console.log(`[release] Web Clipper: ${extensionPlan.rebuild ? `submit (${releaseVersion})` : "skip"}`);
 
   if (options.dryRun) {
     console.log(buildReleaseNotes({
@@ -1614,7 +1625,14 @@ const releaseMain = async (options) => {
     releaseSha = headShaBeforeRelease;
     console.log(`[release] resuming existing Draft: ${resumedDraft.url}`);
   } else {
-    await runParallelValidations();
+    await runParallelValidations({
+      validations: [
+        ...RELEASE_VALIDATIONS,
+        ...(extensionPlan.rebuild
+          ? [{ label: "Web Clipper build", args: ["run", "build:extension"] }]
+          : []),
+      ],
+    });
 
     const issueUrl = run("gh", [
       "issue",
@@ -1641,6 +1659,7 @@ const releaseMain = async (options) => {
       desktopRebuild: desktopPlan.rebuild,
       mobileRebuild: mobilePlan.rebuild,
       iosRebuild: iosPlan.rebuild,
+      extensionRebuild: extensionPlan.rebuild,
       changesEn: options.changesEn,
       changesZh: options.changesZh,
       localizedChanges: options.localizedChanges,
@@ -1930,6 +1949,21 @@ const releaseMain = async (options) => {
       ? `[release] Demo deployment continues in background: ${demoRun.url}`
       : `[release] Demo deployment continues in background: https://github.com/${options.repository}/actions/workflows/${RELEASE_WORKFLOWS.demo}`,
   );
+  if (extensionPlan.rebuild) {
+    const extensionRuns = listWorkflowRuns({
+      repository: options.repository,
+      workflow: RELEASE_WORKFLOWS.extension,
+      event: "release",
+    });
+    const extensionRun = extensionRuns.find((candidate) =>
+      candidate.displayTitle === tag && candidate.headSha === releaseSha
+    );
+    console.log(
+      extensionRun
+        ? `[release] Web Clipper store submission continues in background: ${extensionRun.url}`
+        : `[release] Web Clipper store submission continues in background: https://github.com/${options.repository}/actions/workflows/${RELEASE_WORKFLOWS.extension}`,
+    );
+  }
 
   try {
     await Promise.all([

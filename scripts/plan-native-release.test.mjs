@@ -147,4 +147,39 @@ describe("native release planning", () => {
       relevantChanges: ["migrations/0053_collapse_duplicate_inbox_notebooks.sql"],
     });
   });
+
+  test("rebuilds Web Clipper for extension runtime or shared extension source changes", () => {
+    expect(
+      planNativeRelease("extension", [
+        "apps/extension/src/capture-tweet.ts",
+        "apps/web/src/components/ui/button.tsx",
+        "packages/shared/src/video-outline.ts",
+        "apps/extension/tweet-clip.test.mjs",
+        "apps/extension/README.md",
+      ]),
+    ).toEqual({
+      rebuild: true,
+      relevantChanges: [
+        "apps/extension/src/capture-tweet.ts",
+        "apps/web/src/components/ui/button.tsx",
+        "packages/shared/src/video-outline.ts",
+      ],
+    });
+  });
+
+  test("does not rebuild Web Clipper for tests, docs, lockfile, or unrelated app changes", () => {
+    expect(
+      planNativeRelease("extension", [
+        "apps/extension/tweet-clip.test.mjs",
+        "apps/extension/fixtures/sample.html",
+        "apps/extension/store-assets/shot.png",
+        "apps/extension/README.md",
+        "bun.lock",
+        "package.json",
+        "apps/web/src/components/EditorPane.tsx",
+        "apps/api/src/memo-service.ts",
+        "apps/desktop/src/main/index.mjs",
+      ]),
+    ).toEqual({ rebuild: false, relevantChanges: [] });
+  });
 });

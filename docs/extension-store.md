@@ -1,14 +1,18 @@
 # Web Clipper store submission
 
 Chrome, Edge, and Firefox listings are submitted by the official repository
-workflow **Submit Web Clipper**. This is separate from `bun run release`.
-A stable GitHub Release triggers the store workflow asynchronously. Store
-submission does not block the GitHub Release, and review does not change it.
+workflow **Submit Web Clipper**. When `bun run release` detects changes under
+`apps/extension/` or its shared extension source files, it automatically syncs
+`apps/extension/package.json` to the main Release version; publishing the stable
+GitHub Release then triggers **Submit Web Clipper** asynchronously to build and
+submit the new version. Store submission does not block the GitHub Release, and
+review does not change it. When no extension files changed, the extension version
+stays unchanged and the workflow skips already-published versions.
 
-The extension has its own version in `apps/extension/package.json`, independent
-of the main app version in the root `package.json`. For an extension-only release,
-merge the change, then run the workflow manually on `main` with `release_tag`
-left empty. A new GitHub Release for the main app is not required.
+For an extension-only release without a main app Release, increase
+`apps/extension/package.json`, merge to `main`, and run the workflow manually on
+`main` with `release_tag` left empty. A new GitHub Release for the main app is
+not required.
 
 Edge users install the Chrome Web Store item
 `gjadpfmanienmlofajibkfkkpfdkclgo`. One Chrome submission covers that item.

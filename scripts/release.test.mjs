@@ -720,4 +720,14 @@ describe("release automation", () => {
       version: "1.6.51",
     });
   });
+
+  test("syncs Web Clipper version when extension sources change during a release", () => {
+    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    expect(RELEASE_WORKFLOWS.extension).toBe("extension-store.yml");
+    expect(releaseSource).toContain('planNativeRelease("extension", changedFiles)');
+    expect(releaseSource).toContain("extensionRebuild: extensionPlan.rebuild");
+    expect(releaseSource).toContain('readJson("apps/extension/package.json")');
+    expect(releaseSource).toContain('label: "Web Clipper build"');
+    expect(releaseSource).toContain("Web Clipper store submission continues in background");
+  });
 });
