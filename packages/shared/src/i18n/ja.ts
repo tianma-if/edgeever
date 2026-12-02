@@ -1437,6 +1437,8 @@ export const ja = {
       version: "バージョン",
       source: "出典",
       installedAt: "インストール日時",
+      author: "作者",
+      category: "カテゴリー",
       networkHosts: "宣言されたウェブサイト（旧メタデータ）",
     },
     updates: {
@@ -1458,6 +1460,7 @@ export const ja = {
     panel: "プラグインパネル",
     panelDescription: "この画面は、有効な信頼済みプラグインが提供します。",
     sources: {
+      official: "公式",
       verified: "検証済み",
       community: "コミュニティ",
       github: "GitHub サイドロード",
@@ -1483,6 +1486,13 @@ export const ja = {
       precheckRunning: "事前確認中…",
       precheckPassed: "事前確認に通りました。コミュニティリポジトリに plugins/{{id}}.json を追加し、リポジトリ URL とプラグイン ID を一致させてください。",
       openSubmission: "提出手順を開く",
+      searchPlaceholder: "プラグインを検索…",
+      installedOnly: "インストール済みのみ",
+      count: "{{count}} 件のプラグインを表示中",
+      noMatches: "一致するプラグインが見つかりません。",
+      installed: "インストール済み",
+      official: "公式",
+      installFromUrl: "URL からインストール",
     },
     toolbar: {
       open: "プラグイン",

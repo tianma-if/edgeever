@@ -1429,6 +1429,8 @@ export const enUS = {
       version: "Version",
       source: "Source",
       installedAt: "Installed",
+      author: "Author",
+      category: "Category",
       networkHosts: "Declared websites (legacy metadata)",
     },
     updates: {
@@ -1450,6 +1452,7 @@ export const enUS = {
     panel: "Plugin panel",
     panelDescription: "This interface is provided by an enabled trusted plugin.",
     sources: {
+      official: "Official",
       verified: "Verified",
       community: "Community",
       github: "GitHub sideload",
@@ -1475,6 +1478,13 @@ export const enUS = {
       precheckRunning: "Prechecking…",
       precheckPassed: "Precheck passed. Add plugins/{{id}}.json in the community repository, using this same repository URL and plugin ID.",
       openSubmission: "Open the submission instructions",
+      searchPlaceholder: "Search plugins…",
+      installedOnly: "Installed only",
+      count: "Showing {{count}} plugins",
+      noMatches: "No matching plugins found.",
+      installed: "Installed",
+      official: "Official",
+      installFromUrl: "Install from URL",
     },
     toolbar: {
       open: "Plugins",

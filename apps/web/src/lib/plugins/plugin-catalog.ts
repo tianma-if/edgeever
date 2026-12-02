@@ -61,6 +61,9 @@ export const getPluginCatalogDescription = (item: PluginCatalogItem, locale?: st
   ?? item.marketplaceEntry?.description
   ?? "";
 
+export const getPluginCatalogAuthor = (item: PluginCatalogItem) =>
+  item.extension?.manifest.author ?? item.marketplaceEntry?.author ?? "";
+
 export const getPluginCatalogRepositoryUrl = (item: PluginCatalogItem) =>
   item.extension?.source.repositoryUrl ?? item.marketplaceEntry?.repositoryUrl;
 

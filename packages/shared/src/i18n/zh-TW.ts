@@ -1448,6 +1448,8 @@ export const zhTW = {
       version: "版本",
       source: "來源",
       installedAt: "安裝時間",
+      author: "作者",
+      category: "分類",
       networkHosts: "宣告的網站（舊版後設資料）",
     },
     updates: {
@@ -1469,6 +1471,7 @@ export const zhTW = {
     panel: "外掛面板",
     panelDescription: "此介面由已啟用的受信任外掛提供。",
     sources: {
+      official: "官方",
       verified: "已驗證",
       community: "社群",
       github: "GitHub 自由安裝",
@@ -1494,6 +1497,13 @@ export const zhTW = {
       precheckRunning: "正在預檢…",
       precheckPassed: "預檢透過。請在社群倉庫新增 plugins/{{id}}.json，並讓其中的倉庫地址和外掛 ID 與這裡一致。",
       openSubmission: "開啟提交說明",
+      searchPlaceholder: "搜尋外掛…",
+      installedOnly: "僅顯示已安裝",
+      count: "目前顯示 {{count}} 個外掛",
+      noMatches: "找不到符合的外掛。",
+      installed: "已安裝",
+      official: "官方",
+      installFromUrl: "從連結安裝",
     },
     toolbar: {
       open: "外掛",
