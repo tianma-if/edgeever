@@ -52,7 +52,7 @@ export const executeNoteImport = async (input: {
   let foldersDone = 0;
   const ensureFolder = async (key: string): Promise<string> => {
     signal?.throwIfAborted();
-    if (!key && reader.format === "markdown" && input.parentId) return input.parentId;
+    if (!key && (reader.format === "markdown" || reader.format === "spreadsheet") && input.parentId) return input.parentId;
     const resultKey = `folder:${key}`;
     const existing = await index.get<FolderResult>("folderResult", resultKey);
     if (existing?.uncertain) throw new Error("uncertainNotebook");
@@ -147,6 +147,13 @@ export const executeNoteImport = async (input: {
           }
           if (item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
           state = { key: note.key, path: note.path, memo: memoBaseline(item.memo), urls: {}, complete: false };
+          // Table records are final at creation. No resource uploads or link rewrites follow.
+          if (reader.format === "spreadsheet") {
+            await recordCompletion(state, false);
+            notesProcessed++;
+            onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+            continue;
+          }
           await index.put("result", note.key, state);
         }
         if (state.uncertain && !state.intendedMarkdown) throw new Error("uncertainResource");

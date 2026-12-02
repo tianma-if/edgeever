@@ -458,7 +458,7 @@ const csvCell = (value: TableCellValue) => {
   const text = Array.isArray(value)
     ? attachmentNames(value).join("; ")
     : value === null || value === undefined ? "" : value === true ? "true" : value === false ? "false" : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
 };
 
 export const tableDocumentToCsv = (document: TableDocument, records: TableRecord[] = document.records) => {
