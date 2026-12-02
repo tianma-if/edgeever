@@ -85,6 +85,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   const railRef = useRef<HTMLButtonElement | null>(null);
   const previewNavRef = useRef<HTMLElement | null>(null);
   const scrollTrackingPausedUntilRef = useRef(0);
+  const outlineRef = useRef<HTMLElement>(null);
   const tree = useMemo(() => buildOutlineTree(items), [items]);
   const railBars = useMemo(() => buildOutlineRailBars(tree, activePos), [tree, activePos]);
 
@@ -376,6 +377,18 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   useEffect(() => {
     updateActiveItem();
   }, [updateActiveItem]);
+
+  useEffect(() => {
+    if (activePos === null || (collapsed && !hoverPreviewOpen)) return;
+    const outline = collapsed ? previewNavRef.current : outlineRef.current;
+    const item = outline?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!outline || !item) return;
+
+    const outlineRect = outline.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    if (itemRect.top < outlineRect.top) outline.scrollTop -= outlineRect.top - itemRect.top;
+    else if (itemRect.bottom > outlineRect.bottom) outline.scrollTop += itemRect.bottom - outlineRect.bottom;
+  }, [activePos, collapsed, hoverPreviewOpen, items]);
 
   useEffect(() => {
     if (!scrollContainer || items.length === 0) {
@@ -682,6 +695,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
         </aside>
       ) : (
         <aside
+          ref={outlineRef}
           className="sticky top-6 h-fit max-h-[calc(100vh-8rem)] shrink-0 select-none overflow-x-hidden overflow-y-auto pt-2 pb-16"
           style={{ width: EDITOR_OUTLINE_WIDTH }}
           aria-label={t("editor.outline")}

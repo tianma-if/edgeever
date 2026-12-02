@@ -106,6 +106,19 @@ export const PublicArticleOutline = ({
   }, [headings.length, onAvailableChange]);
 
   useEffect(() => {
+    if (!active) return;
+    for (const nav of document.querySelectorAll<HTMLElement>("[data-public-article-outline-nav]")) {
+      const item = nav.querySelector<HTMLElement>('[aria-current="location"]');
+      if (!item || !nav.getClientRects().length || !item.getClientRects().length) continue;
+
+      const navRect = nav.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      if (itemRect.top < navRect.top) nav.scrollTop -= navRect.top - itemRect.top;
+      else if (itemRect.bottom > navRect.bottom) nav.scrollTop += itemRect.bottom - navRect.bottom;
+    }
+  }, [active]);
+
+  useEffect(() => {
     if (headings.length === 0) return;
     const container = containerRef.current;
     if (!container) return;
@@ -288,7 +301,9 @@ export const PublicArticleOutline = ({
             </div>
           ) : null}
         </div>
-        <nav className="max-h-[70dvh] overflow-y-auto pr-2" aria-label={t("editor.outline")}>{renderItems(tree)}</nav>
+        <nav className="max-h-[70dvh] overflow-y-auto pr-2" aria-label={t("editor.outline")} data-public-article-outline-nav>
+          {renderItems(tree)}
+        </nav>
       </div>
     </TooltipProvider>
   );
