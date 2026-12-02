@@ -115,14 +115,20 @@ export const communityRegistryStorage = () => {
   return defaultStore;
 };
 
-export const readRevokedPluginIds = async (storage = communityRegistryStorage()) => {
+export const readRevocationMap = async (storage = communityRegistryStorage()) => {
   try {
     const revocations = await storage.readRevocations();
-    return new Set(revocations.map((item) => item.id));
+    return new Map(revocations.map((item) => [item.id, item] as const));
   } catch {
-    return new Set<string>();
+    return new Map<string, MarketplaceRevocation>();
   }
 };
 
+export const getPluginRevocation = async (pluginId: string, storage = communityRegistryStorage()) =>
+  (await readRevocationMap(storage)).get(pluginId) ?? null;
+
+export const readRevokedPluginIds = async (storage = communityRegistryStorage()) =>
+  new Set((await readRevocationMap(storage)).keys());
+
 export const isPluginIdRevoked = async (pluginId: string, storage = communityRegistryStorage()) =>
-  (await readRevokedPluginIds(storage)).has(pluginId);
+  (await readRevocationMap(storage)).has(pluginId);

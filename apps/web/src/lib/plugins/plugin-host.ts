@@ -2,6 +2,7 @@ import {
   PLUGIN_API_VERSION,
   parseExtensionManifest,
   type MarketplaceEntry,
+  type MarketplaceRevocation,
   type EdgeEverPlugin,
   type ExtensionManifest,
   type PluginCommand,
@@ -44,7 +45,13 @@ import {
 import type { EdgeEverRepository } from "@/lib/repository";
 import { WebPluginSecretStore, type PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import { WebPluginPackageStore, type CachedPluginPackage, type PluginPackageStorage } from "@/lib/plugins/plugin-package-store";
-import { isPluginIdRevoked } from "@/lib/plugins/community-registry-store";
+import {
+  communityRegistryStorage,
+  getPluginRevocation,
+  isPluginIdRevoked,
+  readRevocationMap,
+  type CommunityRegistryStorage,
+} from "@/lib/plugins/community-registry-store";
 import { downloadGithubExtension, downloadPinnedGithubExtension, extensionManifestsEqual, parseGithubRepositoryUrl, sha256Hex } from "@/lib/plugins/github-plugin-distribution";
 import {
   catalogInstallSource,
@@ -214,6 +221,7 @@ interface PluginHostOptions {
   onNotice?: (message: string) => void;
   secretStorage?: PluginSecretStorage;
   packageStorage?: PluginPackageStorage;
+  communityRegistryStorage?: CommunityRegistryStorage;
   scheduleAdapter?: PluginScheduleAdapter;
   catalogAdapter?: PluginCatalogAdapter;
 }
@@ -289,6 +297,13 @@ const toPluginTemplate = (template: Awaited<ReturnType<EdgeEverRepository["listT
 });
 
 const getErrorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+const formatRevocationError = (extensionId: string, revocation: MarketplaceRevocation | null) => {
+  const reason = revocation?.reason?.trim();
+  return reason
+    ? `Extension ${extensionId} was revoked: ${reason}`
+    : `Extension ${extensionId} was revoked and can no longer be enabled.`;
+};
 
 const createPluginApiError = (code: PluginApiErrorCode, message: string) => Object.assign(new Error(message), { code });
 
@@ -447,6 +462,7 @@ export class EdgeEverPluginHost {
   private readonly onNotice?: (message: string) => void;
   private readonly secretStorage: PluginSecretStorage;
   private readonly packageStorage: PluginPackageStorage;
+  private readonly registryStorage: CommunityRegistryStorage;
   private readonly scheduleAdapter?: PluginScheduleAdapter;
   private readonly catalogAdapter?: PluginCatalogAdapter;
   private catalogSyncSuspended = 0;
@@ -486,6 +502,7 @@ export class EdgeEverPluginHost {
     this.onNotice = options.onNotice;
     this.secretStorage = options.secretStorage ?? new WebPluginSecretStore();
     this.packageStorage = options.packageStorage ?? new WebPluginPackageStore();
+    this.registryStorage = options.communityRegistryStorage ?? communityRegistryStorage();
     this.scheduleAdapter = options.scheduleAdapter;
     this.catalogAdapter = options.catalogAdapter;
     this.refreshSnapshot();
@@ -523,6 +540,7 @@ export class EdgeEverPluginHost {
     return this.enqueueLifecycle(async () => {
     this.start();
     const pendingTrustPluginIds = await this.syncFromCatalogOnce();
+    await this.enforceRevocationsOnce();
     for (const extension of this.extensions) {
       if (!extension.enabled || extension.manifest.type !== "plugin") continue;
       await this.activatePlugin(extension.manifest.id).catch(() => undefined);
@@ -530,6 +548,51 @@ export class EdgeEverPluginHost {
     this.applyActiveTheme();
     return pendingTrustPluginIds;
     });
+  }
+
+  enforceRevocations(revocations?: readonly MarketplaceRevocation[]) {
+    return this.enqueueLifecycle(async () => this.enforceRevocationsOnce(revocations));
+  }
+
+  private async enforceRevocationsOnce(extraRevocations?: readonly MarketplaceRevocation[]) {
+    const revocations = await readRevocationMap(this.registryStorage);
+    for (const item of extraRevocations ?? []) revocations.set(item.id, item);
+    if (revocations.size === 0) return [] as string[];
+
+    const disabledIds: string[] = [];
+    for (const extension of [...this.extensions]) {
+      const extensionId = extension.manifest.id;
+      const revocation = revocations.get(extensionId);
+      if (!revocation) continue;
+      const isRunningOrEnabled = extension.enabled
+        || this.activePlugins.has(extensionId)
+        || this.activatingPlugins.has(extensionId)
+        || this.activeThemeId === extensionId;
+      if (!isRunningOrEnabled) continue;
+
+      const message = formatRevocationError(extensionId, revocation);
+      if (extension.manifest.type === "plugin") {
+        await this.deactivatePlugin(extensionId);
+      } else if (this.activeThemeId === extensionId) {
+        this.activeThemeId = null;
+        removeStorageItem(ACTIVE_THEME_STORAGE_KEY);
+      }
+      this.extensions = this.extensions.map((item) => item.manifest.id === extensionId
+        ? { ...item, enabled: false, error: message }
+        : item);
+      disabledIds.push(extensionId);
+    }
+
+    if (disabledIds.length === 0) return disabledIds;
+    this.applyActiveTheme();
+    this.persist();
+    for (const extensionId of disabledIds) {
+      const updated = this.extensions.find((item) => item.manifest.id === extensionId);
+      if (!updated) continue;
+      this.markCatalogDirty(extensionId);
+      await this.pushCatalog(updated).catch(() => undefined);
+    }
+    return disabledIds;
   }
 
   syncFromCatalog() {
@@ -708,7 +771,7 @@ export class EdgeEverPluginHost {
     source: ExtensionInstallSource,
     pluginPackage: CachedPluginPackage | null,
   ) {
-    if (await isPluginIdRevoked(manifest.id)) {
+    if (await isPluginIdRevoked(manifest.id, this.registryStorage)) {
       throw new Error(`Extension ${manifest.id} was revoked and can no longer be installed or updated.`);
     }
     const previous = this.extensions.find((item) => item.manifest.id === manifest.id);
@@ -758,6 +821,24 @@ export class EdgeEverPluginHost {
 
   async setEnabled(extensionId: string, enabled: boolean) {
     const extension = this.requireExtension(extensionId);
+    if (enabled) {
+      const revocation = await getPluginRevocation(extensionId, this.registryStorage);
+      if (revocation) {
+        const message = formatRevocationError(extensionId, revocation);
+        if (extension.manifest.type === "plugin") {
+          await this.deactivatePlugin(extensionId);
+        } else if (this.activeThemeId === extensionId) {
+          this.activeThemeId = null;
+          removeStorageItem(ACTIVE_THEME_STORAGE_KEY);
+          this.applyActiveTheme();
+        }
+        this.extensions = this.extensions.map((item) => item.manifest.id === extensionId
+          ? { ...item, enabled: false, error: message }
+          : item);
+        this.persist();
+        throw new Error(message);
+      }
+    }
     if (extension.manifest.type === "theme") {
       this.extensions = this.extensions.map((item) => {
         if (item.manifest.type !== "theme") return item;
@@ -1001,6 +1082,10 @@ export class EdgeEverPluginHost {
 
     const disposers: Array<() => void> = [];
     try {
+      const revocation = await getPluginRevocation(pluginId, this.registryStorage);
+      if (revocation) {
+        throw new Error(formatRevocationError(pluginId, revocation));
+      }
       const platform = window.edgeeverDesktop?.isAvailable ? "desktop" : "web";
       if (extension.manifest.platforms?.length && !extension.manifest.platforms.includes(platform)) {
         throw new Error(`${extension.manifest.name} does not support the ${platform} platform.`);

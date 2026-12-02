@@ -333,12 +333,13 @@ export const PluginManagerCard = ({
   useEffect(() => {
     let active = true;
     void loadDisplayPluginMarketplace({ refreshCommunity: true }).then((next) => {
+      if (next.revocations.length > 0) void host.enforceRevocations(next.revocations).catch(() => undefined);
       if (active) queryClient.setQueryData(["plugin-marketplace", "v2"], next);
     }).catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [queryClient]);
+  }, [host, queryClient]);
   const extensionVersionKey = snapshot.extensions
     .map((extension) => `${extension.manifest.id}:${extension.manifest.version}:${extension.source.kind}`)
     .join("|");
@@ -393,6 +394,7 @@ export const PluginManagerCard = ({
 
   const refreshMarketplace = async () => {
     const next = await loadDisplayPluginMarketplace({ refreshCommunity: true, refreshOfficial: true });
+    if (next.revocations.length > 0) await host.enforceRevocations(next.revocations).catch(() => undefined);
     queryClient.setQueryData(["plugin-marketplace", "v2"], next);
     return next;
   };
