@@ -686,6 +686,8 @@ Supported tokens:
 - Colors: `color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger` (format: `#RRGGBB` or `#RRGGBBAA`)
 - Typography & Layout: `font.body`, `font.mono`, `font.size`, `lineHeight.body`, `radius.medium`, `density.scale`, `editor.contentWidth`
 
+Rich-text code blocks accept `color.codeBlockBackground` and `color.codeBlockText` (hex colors), and `editor.codeBlockHighlight` (`"light"` or `"dark"`). Set these in either mode. For example, use `#24283B`, `#C0CAF5` and `"dark"` in `light` for a light note with dark code blocks. Omitted tokens follow existing editor styles. Older hosts reject manifests containing unknown tokens.
+
 ---
 
 ## Packaging, Distribution & Local Testing

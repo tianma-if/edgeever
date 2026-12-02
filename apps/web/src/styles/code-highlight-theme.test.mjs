@@ -15,7 +15,7 @@ describe("rich-text code highlight themes", () => {
   });
 
   test("scopes GitHub Dark token colors to dark rich-text code blocks", () => {
-    expect(darkTheme).toContain(":root.dark .ProseMirror .edgeever-code-block .hljs");
+    expect(darkTheme).toContain(':root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-block');
     expect(darkTheme).toContain("background: transparent;");
 
     for (const token of [
@@ -32,7 +32,7 @@ describe("rich-text code highlight themes", () => {
       "addition",
       "deletion",
     ]) {
-      expect(darkTheme).toContain(`.edgeever-code-block .hljs-${token}`);
+      expect(darkTheme).toContain(`.hljs-${token}`);
     }
   });
 });
