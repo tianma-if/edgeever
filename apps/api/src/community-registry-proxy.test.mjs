@@ -1,16 +1,23 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
-import { fetchCommunityRegistryRelease, resolveCommunityRegistryUrl } from "./community-registry-proxy.ts";
+import {
+  DEFAULT_COMMUNITY_REGISTRY_URL,
+  fetchCommunityRegistryRelease,
+  resolveCommunityRegistryUrl,
+} from "./community-registry-proxy.ts";
 import { registerPluginDistributionRoutes } from "./plugin-distribution-routes.ts";
 
 const registryText = JSON.stringify({ registryVersion: "1", updatedAt: "2026-10-05T00:00:00.000Z", entries: [] });
 const signature = Buffer.alloc(64, 7).toString("base64");
 
 describe("community registry proxy", () => {
-  test("stays disabled until the instance sets a registry URL", () => {
-    expect(resolveCommunityRegistryUrl(undefined)).toBeNull();
+  test("defaults to the official community registry URL and allows explicit opt-out", () => {
+    expect(resolveCommunityRegistryUrl(undefined)?.href).toBe(DEFAULT_COMMUNITY_REGISTRY_URL);
     expect(resolveCommunityRegistryUrl("  ")).toBeNull();
+    expect(resolveCommunityRegistryUrl("off")).toBeNull();
+    expect(resolveCommunityRegistryUrl("disabled")).toBeNull();
+    expect(resolveCommunityRegistryUrl("false")).toBeNull();
     expect(() => resolveCommunityRegistryUrl("http://plugins.example/community-registry.json")).toThrow("HTTPS");
     expect(resolveCommunityRegistryUrl("https://plugins.example/community-registry.json")?.href)
       .toBe("https://plugins.example/community-registry.json");
@@ -38,8 +45,24 @@ describe("community registry proxy", () => {
       "https://plugins.example/community-registry.json.sig",
     ]);
 
-    const missing = await app.request("/api/v1/plugins/community-registry", {}, {});
-    expect(missing.status).toBe(404);
+    const defaultCalls = [];
+    const defaultResponse = await app.request("/api/v1/plugins/community-registry", {}, {
+      publicNetworkFetch: async (url) => {
+        defaultCalls.push(String(url));
+        if (String(url).endsWith(".json.sig")) return new Response(signature);
+        return new Response(registryText, { headers: { "content-type": "application/json" } });
+      },
+    });
+    expect(defaultResponse.status).toBe(200);
+    expect(defaultCalls).toEqual([
+      DEFAULT_COMMUNITY_REGISTRY_URL,
+      `${DEFAULT_COMMUNITY_REGISTRY_URL}.sig`,
+    ]);
+
+    const disabled = await app.request("/api/v1/plugins/community-registry", {}, {
+      EDGE_EVER_COMMUNITY_REGISTRY_URL: "off",
+    });
+    expect(disabled.status).toBe(404);
   });
 
   test("rejects a redirect instead of fetching the target", async () => {

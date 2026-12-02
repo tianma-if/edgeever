@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { AppEnv } from "./api-context";
-import { fetchCommunityRegistryRelease } from "./community-registry-proxy";
+import { fetchCommunityRegistryRelease, resolveCommunityRegistryUrl } from "./community-registry-proxy";
 import { apiError, badRequest, notFound } from "./http-errors";
 
 const GITHUB_API_VERSION = "2022-11-28";
@@ -374,12 +374,22 @@ const respondWithGithubManifestText = (
 
 export const registerPluginDistributionRoutes = (app: Hono<AppEnv>) => {
   app.get("/api/v1/plugins/community-registry", async (context) => {
-    const configured = context.env.EDGE_EVER_COMMUNITY_REGISTRY_URL;
-    if (!configured?.trim()) return notFound(context, "Community registry is not configured.");
+    let registryUrl: URL | null;
+    try {
+      registryUrl = resolveCommunityRegistryUrl(context.env.EDGE_EVER_COMMUNITY_REGISTRY_URL);
+    } catch (error) {
+      return apiError(
+        context,
+        "community_registry_unavailable",
+        error instanceof Error ? error.message : "Community registry URL is invalid.",
+        502,
+      );
+    }
+    if (!registryUrl) return notFound(context, "Community registry is disabled.");
     try {
       const transport = context.env.publicNetworkFetch;
       const release = await fetchCommunityRegistryRelease({
-        registryUrl: configured,
+        registryUrl: registryUrl.href,
         request: (input, init) => {
           if (!transport) return fetch(input, init);
           const target = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;

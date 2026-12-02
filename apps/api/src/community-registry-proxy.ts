@@ -1,11 +1,15 @@
 const COMMUNITY_REGISTRY_MAX_BYTES = 1024 * 1024;
 const COMMUNITY_REGISTRY_SIGNATURE_MAX_BYTES = 2048;
 
+export const DEFAULT_COMMUNITY_REGISTRY_URL = "https://plugins.edgeever.org/community-registry.json";
 export const COMMUNITY_REGISTRY_SIGNATURE_HEADER = "x-edgeever-community-registry-signature";
 
+const DISABLED_VALUES = new Set(["", "off", "disabled", "none", "false"]);
+
 export const resolveCommunityRegistryUrl = (value: string | undefined) => {
-  const trimmed = value?.trim() ?? "";
-  if (!trimmed) return null;
+  if (value === undefined) return new URL(DEFAULT_COMMUNITY_REGISTRY_URL);
+  const trimmed = value.trim();
+  if (DISABLED_VALUES.has(trimmed.toLowerCase())) return null;
   let url: URL;
   try {
     url = new URL(trimmed);
