@@ -77,7 +77,7 @@ import { normalizeUpdateProgress } from "./update-progress.mjs";
 import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mjs";
 import { testPicGoConnection, createPicGoUploadQueue, uploadPicGoImage } from "./picgo.mjs";
 import { listImgBedChannels, testImgBedConnection, uploadImgBedImage } from "./imgbed.mjs";
-import { createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
+import { createElectronPublicFetch, createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
 import { createAiDirectRuntime } from "./ai-direct.mjs";
 import { chooseTrustedAcpPath, createAcpPathStore, validateTrustedAcpPath } from "./acp-path-store.mjs";
 import { createAcpHostRuntime, registerAcpIpc } from "./acp-host.mjs";
@@ -182,7 +182,12 @@ let rendererCrashDialogOpen = false;
 let rendererStartupFailureDialogOpen = false;
 let rendererStartupGuard = null;
 let rendererUnresponsiveTimer = null;
-const pluginPublicNetwork = createPluginPublicNetworkRuntime();
+const pluginPublicNetwork = createPluginPublicNetworkRuntime({
+  fetchPublic: createElectronPublicFetch({
+    request: (options) => net.request(options),
+    resolveProxy: (url) => session.defaultSession.resolveProxy(url),
+  }),
+});
 const aiDirect = createAiDirectRuntime({
   fetchImpl: (url, init) => net.fetch(url, { ...init, credentials: "omit" }),
 });

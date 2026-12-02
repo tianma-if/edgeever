@@ -4,9 +4,24 @@ export const PUBLIC_NETWORK_MAX_BYTES = 2_000_000;
 export const PUBLIC_NETWORK_TIMEOUT_MS = 20_000;
 const REQUEST_HEADERS = new Set(["accept", "accept-language", "if-none-match", "if-modified-since", "range"]);
 const RESPONSE_HEADERS = new Set(["content-type", "cache-control", "etag", "last-modified", "location", "retry-after", "content-range", "accept-ranges"]);
+const TUNNEL_FAKE_IPV4 = ipaddr.parseCIDR("198.18.0.0/15");
+const TUNNEL_FAKE_IPV6_RANGES = [
+  ipaddr.parseCIDR("fc00::/18"),
+  ipaddr.parseCIDR("fdfe:dcba:9876::/48"),
+];
 
 export function isPublicAddress(address) {
   try { return ipaddr.process(address).range() === "unicast"; } catch { return false; }
+}
+
+export function isTunnelFakeIpAddress(address) {
+  try {
+    const parsed = ipaddr.process(address);
+    if (parsed.kind() === "ipv4") return parsed.match(TUNNEL_FAKE_IPV4);
+    return TUNNEL_FAKE_IPV6_RANGES.some((range) => parsed.match(range));
+  } catch {
+    return false;
+  }
 }
 
 export function validatePublicUrl(input) {
