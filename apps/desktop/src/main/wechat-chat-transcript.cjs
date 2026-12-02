@@ -2,7 +2,10 @@ const WECHAT_TRANSCRIPT_NAME = "聊天记录.txt";
 const UNSUPPORTED_MESSAGE = "[不支持的消息]";
 const PREFERRED_MEDIA_DIRECTORY = "聊天记录内的图片、视频和文件/";
 const MEDIA_LINE = /^\[(图片|视频|文件|语音)\]\s+(.+?)\s*$/;
-const LINK_LINE = /^\[链接\]\s+(.+)$/;
+const LINK_LINE = /^(?:\[链接\]|【链接】|<链接>|\[Link\])\s*(?:[:：]\s*)?(.+)$/i;
+const TEXT_URL_PATTERN = /https?:\/\/[^\s<>"'`\u200B-\u200D\uFEFF\u2018-\u201F\u3000-\u303F\uFF00-\uFFEF]+/g;
+const STANDALONE_URL_LINE = /^<?(https?:\/\/[^\s<>"'`\u200B-\u200D\uFEFF]+)>?$/;
+const EDGE_INVISIBLE = /^[\s\u200B-\u200D\uFEFF]+|[\s\u200B-\u200D\uFEFF]+$/g;
 const DATE_LINE = /^\d{4}年\d{1,2}月\d{1,2}日 \d{1,2}:\d{2}(?::\d{2})?$/;
 const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp"]);
 const MIME_TYPES = {
@@ -190,8 +193,41 @@ const WECHAT_SPECIAL_TOKENS = new Set([
   "微信转账",
 ]);
 
-const renderTextMessage = (line) => {
-  let text = line;
+const countChar = (value, char) => {
+  let count = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] === char) count += 1;
+  }
+  return count;
+};
+
+const splitTrailingUrlPunctuation = (rawUrl) => {
+  let url = rawUrl;
+  while (url.length > 0) {
+    const last = url[url.length - 1];
+    if (".,;:!?'\"".includes(last)) {
+      url = url.slice(0, -1);
+      continue;
+    }
+    if (last === ")" && countChar(url, ")") > countChar(url, "(")) {
+      url = url.slice(0, -1);
+      continue;
+    }
+    if (last === "]" && countChar(url, "]") > countChar(url, "[")) {
+      url = url.slice(0, -1);
+      continue;
+    }
+    if (last === "}" && countChar(url, "}") > countChar(url, "{")) {
+      url = url.slice(0, -1);
+      continue;
+    }
+    break;
+  }
+  return { url, trailing: rawUrl.slice(url.length) };
+};
+
+const renderPlainSegment = (segment) => {
+  let text = segment;
   for (const [key, emoji] of Object.entries(WECHAT_EMOJI_MAP)) {
     text = text.replaceAll(key, emoji);
   }
@@ -206,14 +242,59 @@ const renderTextMessage = (line) => {
   return escaped;
 };
 
-const parseLink = (line) => {
-  const match = LINK_LINE.exec(line.trim());
+const renderTextMessage = (line) => {
+  let result = "";
+  let cursor = 0;
+  TEXT_URL_PATTERN.lastIndex = 0;
+  let match = TEXT_URL_PATTERN.exec(line);
+  while (match !== null) {
+    const start = match.index;
+    const rawUrl = match[0];
+    if (start > cursor) {
+      result += renderPlainSegment(line.slice(cursor, start));
+    }
+    const { url, trailing } = splitTrailingUrlPunctuation(rawUrl);
+    if (/^https?:\/\/[^/?#]/i.test(url)) {
+      result += `<${url}>`;
+      if (trailing) {
+        result += renderPlainSegment(trailing);
+      }
+    } else {
+      result += renderPlainSegment(rawUrl);
+    }
+    cursor = start + rawUrl.length;
+    match = TEXT_URL_PATTERN.exec(line);
+  }
+  if (cursor < line.length) {
+    result += renderPlainSegment(line.slice(cursor));
+  }
+  return result;
+};
+
+const trimEdgeInvisible = (value) => value.replace(EDGE_INVISIBLE, "");
+
+const parseLink = (line, nextLine) => {
+  const match = LINK_LINE.exec(trimEdgeInvisible(line));
   if (!match) return null;
-  const urlMatch = match[1].match(/^(.*?)(https?:\/\/[^\s)]+)$/);
-  if (!urlMatch) return null;
-  const title = urlMatch[1].trim();
-  if (!title) return null;
-  return { title, url: urlMatch[2] };
+  const rest = trimEdgeInvisible(match[1]);
+  const urlMatch = rest.match(/^(.*?)<?(https?:\/\/[^\s<>"'`\u200B-\u200D\uFEFF]+)>?$/);
+  if (urlMatch) {
+    const title = trimEdgeInvisible(urlMatch[1]);
+    if (!title) return null;
+    return { title, url: urlMatch[2], consumed: 1 };
+  }
+  if (nextLine && !/https?:\/\//i.test(rest)) {
+    const nextUrlMatch = STANDALONE_URL_LINE.exec(trimEdgeInvisible(nextLine));
+    if (nextUrlMatch && rest) {
+      return { title: rest, url: nextUrlMatch[1], consumed: 2 };
+    }
+  }
+  return null;
+};
+
+const formatMarkdownLink = (title, url) => {
+  const destination = /[()\s]/.test(url) ? `<${url}>` : url;
+  return `[${escapeMarkdownText(title)}](${destination})`;
 };
 
 const mediaMarkdown = (item) => {
@@ -251,7 +332,7 @@ const renderBody = (lines, mediaByName) => {
         }
         if (quoteLines.length > 0) {
           const firstQuote = quoteLines[0];
-          const colonMatch = firstQuote.match(/^([^：:]+)[：:](.*)$/);
+          const colonMatch = /^https?:\/\//i.test(firstQuote) ? null : firstQuote.match(/^([^：:]+)[：:](.*)$/);
           if (colonMatch) {
             rendered.push(`> **${escapeMarkdownText(colonMatch[1].trim())}**：${renderTextMessage(colonMatch[2].trim())}`);
             for (let cursor = 1; cursor < quoteLines.length; cursor += 1) {
@@ -279,10 +360,10 @@ const renderBody = (lines, mediaByName) => {
       }
     }
 
-    const link = parseLink(trimmed);
+    const link = parseLink(trimmed, index + 1 < lines.length ? lines[index + 1] : undefined);
     if (link) {
-      rendered.push(`[${escapeMarkdownText(link.title)}](${link.url})`);
-      index += 1;
+      rendered.push(formatMarkdownLink(link.title, link.url));
+      index += link.consumed;
       continue;
     }
 
@@ -404,7 +485,7 @@ const renderWeChatChat = (text, archiveName, mediaEntries) => {
       const header = formatHeader(message.sender, message.time, dateState);
       return body ? `${header}\n\n${body}` : header;
     })
-    : [escapeMarkdownText(text.trim())];
+    : [renderTextMessage(text.trim())];
   const unused = items.filter((item) => !item.used).map((item) => mediaMarkdown(item));
   const markdown = [...sections, ...unused].filter(Boolean).join("\n\n").trim();
   if (!markdown) return null;

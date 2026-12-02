@@ -1,5 +1,6 @@
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, test } from "bun:test";
+import { markdownToDoc } from "../../../../packages/shared/src/content.ts";
 import { WeChatArchiveError, wechatChatNoteFromArchive } from "./wechat-chat-archive.mjs";
 
 const CRC_TABLE = new Uint32Array(256);
@@ -207,6 +208,75 @@ describe("WeChat chat archive", () => {
     expect(() => wechatChatNoteFromArchive(zipOf([{ name: "readme.txt", data: "hello" }]))).toThrow(WeChatArchiveError);
     expect(() => wechatChatNoteFromArchive(Buffer.from("not a zip"))).toThrow(WeChatArchiveError);
     expect(() => wechatChatNoteFromArchive(zipOf([{ name: "../聊天记录.txt", data: transcript }]))).toThrow(WeChatArchiveError);
+  });
+
+  test("preserves underscores in WeChat article URLs across text, quotes, and link variants", () => {
+    const wechatUrl = "https://mp.weixin.qq.com/s?__biz=MzA123==&mid=2650&idx=1&sn=abcd&chksm=ef01&mpshare=1&scene=1&srcid=1202&sharer_shareinfo=abc&sharer_shareinfo_first=def#rd";
+    const wikiUrl = "https://en.wikipedia.org/wiki/Foo_(bar)";
+    const transcriptWithUrls = [
+      "·张三",
+      "2026年12月2日 16:40",
+      `[链接]《无空格标题》 ${wechatUrl}`,
+      `【链接】《全角前缀》 ${wechatUrl}`,
+      `<链接> 《尖括号前缀》 ${wechatUrl}`,
+      `[链接]：冒号标题 ${wechatUrl}`,
+      `[Link] English Title ${wechatUrl}`,
+      "[链接] 换行标题",
+      wechatUrl,
+      `[链接] 含括号地址 ${wikiUrl}`,
+      `[链接] ${wechatUrl}`,
+      `看下 foo_bar ${wechatUrl}，非常推荐[OK]`,
+      `（${wechatUrl}）`,
+      `参考 (${wikiUrl}).`,
+      `「张三：${wechatUrl}」`,
+      "- - - - - - - - - - - - - - -",
+      "已阅",
+    ].join("\n");
+
+    const note = wechatChatNoteFromArchive(zipOf([{ name: "聊天记录.txt", data: transcriptWithUrls }]), "聊天记录_20261202_164113.zip");
+    expect(note.markdown).not.toContain("\\_\\_biz");
+    expect(note.markdown).not.toContain("sharer\\_shareinfo");
+    expect(note.markdown).toContain(`[《无空格标题》](${wechatUrl})`);
+    expect(note.markdown).toContain(`[《全角前缀》](${wechatUrl})`);
+    expect(note.markdown).toContain(`[《尖括号前缀》](${wechatUrl})`);
+    expect(note.markdown).toContain(`[冒号标题](${wechatUrl})`);
+    expect(note.markdown).toContain(`[English Title](${wechatUrl})`);
+    expect(note.markdown).toContain(`[换行标题](${wechatUrl})`);
+    expect(note.markdown).toContain(`[含括号地址](<${wikiUrl}>)`);
+    expect(note.markdown).toContain(`\\[链接\\] <${wechatUrl}>`);
+    expect(note.markdown).toContain(`看下 foo\\_bar <${wechatUrl}>，非常推荐👌`);
+    expect(note.markdown).toContain(`（<${wechatUrl}>）`);
+    expect(note.markdown).toContain(`参考 (<${wikiUrl}>).`);
+    expect(note.markdown).toContain(`> **张三**：<${wechatUrl}>`);
+
+    const collectHrefs = (node) => {
+      const hrefs = [];
+      for (const mark of node.marks ?? []) {
+        if (mark.type === "link" && typeof mark.attrs?.href === "string") {
+          hrefs.push(mark.attrs.href);
+        }
+      }
+      for (const child of node.content ?? []) {
+        hrefs.push(...collectHrefs(child));
+      }
+      return hrefs;
+    };
+
+    const hrefs = collectHrefs(markdownToDoc(note.markdown));
+    expect(hrefs).toEqual([
+      wechatUrl,
+      wechatUrl,
+      wechatUrl,
+      wechatUrl,
+      wechatUrl,
+      wechatUrl,
+      wikiUrl,
+      wechatUrl,
+      wechatUrl,
+      wechatUrl,
+      wikiUrl,
+      wechatUrl,
+    ]);
   });
 });
 
