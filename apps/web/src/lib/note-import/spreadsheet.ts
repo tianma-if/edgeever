@@ -1,10 +1,10 @@
 import { csvParseRows } from "d3-dsv";
-import { coerceTableCell, TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT, TABLE_SCHEMA_VERSION, type LegacyTableDocument } from "../../../../../packages/shared/src/table";
+import { CELL_TEXT_LIMIT, FIELD_NAME_LIMIT, TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT, TABLE_SCHEMA_VERSION, type LegacyTableDocument } from "../../../../../packages/shared/src/table";
 import type { CellObject, WorkBook } from "xlsx";
 
 export type ColumnType = "number" | "text";
 export type SheetSource = {
-  name: string; rows: string[][]; width: number; firstRow: number;
+  name: string; rows: string[][]; firstRow: number;
   missingResults: string[]; workbook: boolean;
 };
 export type SheetMapping = ReturnType<typeof mapSheet>;
@@ -12,19 +12,18 @@ export type SheetMapping = ReturnType<typeof mapSheet>;
 const integerId = /^[+-]?\d{16,}$/;
 const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const identifier = /编号|号码|编码|条码|邮编|序号|(?:^|[^a-z])(?:id|code|sku|zip)(?:$|[^a-z])/i;
+// Number(text) already accounts for sign and exponent. Compare the significant
+// decimal digits to catch any precision loss that would be visible on export.
+const digits = (text: string) => text.split(/e/i)[0]!.replace(/[^0-9]/g, "").replace(/^0+|0+$/g, "");
 const numberValue = (text: string) => {
   if (!numeric.test(text)) return null;
   const value = Number(text);
-  if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) return null;
-  // A decimal longer than JS precision must not silently round into a number.
-  const digits = text.split(/[eE]/)[0]!.replace(/[^0-9]/g, "").replace(/^0+|0+$/g, "");
-  if ((value === 0 && digits) || (digits.length > 15 && String(value) !== text)) return null;
-  return value;
+  return Number.isFinite(value) && digits(String(value)) === digits(text) ? value : null;
 };
 
-// SheetJS returns JS numbers. Consult the original numeric tokens only for long
-// integers, before their rounded JS representation can become an identifier.
-async function originalNumbers(book: WorkBook, sheetIndex: number, addresses: Set<string>) {
+// SheetJS converts numeric tokens to doubles and absent boolean caches to false.
+// Resolve its worksheet part and retain the saved values for those cells.
+async function worksheetValues(book: WorkBook, sheetIndex: number, utils: typeof import("xlsx").utils) {
   const { DOMParser } = await import("@xmldom/xmldom");
   const parts = book as WorkBook & {
     Directory: { workbooks: string[] };
@@ -44,101 +43,111 @@ async function originalNumbers(book: WorkBook, sheetIndex: number, addresses: Se
   if (!target) throw new Error("invalidSpreadsheet");
   const path = new URL(target, new URL(workbookPath, "https://workbook.invalid")).pathname;
   const result = new Map<string, string>();
-  for (const cell of Array.from(xml(path).getElementsByTagNameNS("*", "c"))) {
-    const address = cell.getAttribute("r");
-    if (!address || !addresses.has(address)) continue;
-    const value = cell.getElementsByTagNameNS("*", "v")[0]?.textContent;
-    if (value) result.set(address, value);
+  const rows = xml(path).getElementsByTagNameNS("*", "row");
+  let r = 0;
+  for (const row of Array.from(rows)) {
+    if (row.hasAttribute("r")) r = Number(row.getAttribute("r")) - 1;
+    let c = 0;
+    for (const cell of Array.from(row.getElementsByTagNameNS("*", "c"))) {
+      const address = cell.getAttribute("r") || utils.encode_cell({ r, c });
+      c = utils.decode_cell(address).c + 1;
+      const value = cell.getElementsByTagNameNS("*", "v")[0]?.textContent;
+      if (value != null) result.set(address, value);
+    }
+    r++;
   }
-  if (result.size !== addresses.size) throw new Error("invalidSpreadsheet");
   return result;
 }
 
 export async function parseSpreadsheet(file: File) {
   const sheets: SheetSource[] = [], skipped: string[] = [];
   function add(sheet: SheetSource) {
-    if (sheet.width) sheets.push(sheet);
+    if (sheet.firstRow > 0) sheets.push(sheet);
     else skipped.push(sheet.name);
   }
   if (/\.csv$/i.test(file.name)) {
-    const rows = csvParseRows((await file.text()).replace(/^\uFEFF/, ""));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le"
+      : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+    let text: string;
+    try { text = new TextDecoder(encoding, { fatal: true }).decode(bytes); }
+    catch { throw new Error("csvEncoding"); }
+    const rows = csvParseRows(text);
     const first = rows.findIndex(row => row.some(value => value !== ""));
-    add({ name: file.name.slice(0, -4), rows, firstRow: first + 1, width: first < 0 ? 0 : rows.reduce((max, row) => Math.max(max, row.length), 0), missingResults: [], workbook: false });
+    add({ name: file.name.slice(0, -4), rows, firstRow: first + 1, missingResults: [], workbook: false });
   } else if (/\.xlsx$/i.test(file.name)) {
     const { read, utils, SSF } = await import("xlsx");
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error("invalidSpreadsheet");
     const book = read(bytes, { cellNF: true, sheetStubs: true, bookFiles: true, cellHTML: false });
     if (book.bookType !== "xlsx") throw new Error("invalidSpreadsheet");
     for (const [index, name] of book.SheetNames.entries()) {
       const ws = book.Sheets[name];
       if (!ws) throw new Error("invalidSpreadsheet");
       const rows: string[][] = [], missingResults: string[] = [];
-      let width = 0, firstRow = Infinity;
-      const longNumbers = new Set<string>();
+      let firstRow = 0;
+      let savedValues: Map<string, string> | undefined;
       for (const [address, cell] of Object.entries(ws) as [string, CellObject][]) {
         if (address.startsWith("!")) continue;
-        const missing = (cell.f || cell.F || cell.t === "e") && (cell.t === "z" || cell.t === "e" || cell.v == null || cell.v === "");
+        const formula = cell.f || cell.F;
+        const longInteger = cell.t === "n" && Number.isInteger(cell.v) && Math.abs(Number(cell.v)) >= 1e15;
+        const checkBoolean = formula && cell.t === "b" && !cell.v;
+        if (longInteger || checkBoolean) savedValues ??= await worksheetValues(book, index, utils);
+        const saved = savedValues?.get(address);
+        const missing = cell.t === "e" || (formula && (cell.t === "z" || cell.v == null || cell.v === "" || (checkBoolean && !saved)));
         if (missing) missingResults.push(address);
         else if (cell.t === "z" || cell.v == null || cell.v === "") continue;
         const { r, c } = utils.decode_cell(address);
-        firstRow = Math.min(firstRow, r + 1);
-        width = Math.max(width, c + 1);
+        if (!firstRow || r + 1 < firstRow) firstRow = r + 1;
         const row = rows[r] ??= [];
         if (missing) row[c] = "";
-        else if (cell.t === "n" && (SSF.is_date(String(cell.z)) || /^0\d/.test(cell.w ?? ""))) row[c] = cell.w ?? String(cell.v);
-        else {
-          row[c] = String(cell.v);
-          if (cell.t === "n" && Math.abs(Number(cell.v)) >= 1e15 && Number.isInteger(cell.v)) longNumbers.add(address);
-        }
+        else if (cell.t !== "n") row[c] = String(cell.v);
+        else if (longInteger && saved && /^\d+$/.test(saved) && /^0+$/.test(String(cell.z))) row[c] = saved.padStart(String(cell.z).length, "0");
+        else if (SSF.is_date(String(cell.z)) || /^0\d/.test(cell.w ?? "")) row[c] = cell.w ?? String(cell.v);
+        else row[c] = longInteger && saved ? saved : String(cell.v);
       }
-      if (longNumbers.size) {
-        for (const [address, value] of await originalNumbers(book, index, longNumbers)) {
-          const { r, c } = utils.decode_cell(address);
-          rows[r]![c] = value;
-        }
-      }
-      add({ name, rows, width, firstRow, missingResults, workbook: true });
+      add({ name, rows, firstRow, missingResults, workbook: true });
     }
   } else throw new Error("spreadsheetFiles");
   return { sheets, skipped };
 }
 
 export function mapSheet(sheet: SheetSource, header: number, overrides: Record<number, ColumnType> = {}) {
-  const start = header;
-  const count = sheet.rows.length - start;
+  const count = sheet.rows.length - header;
   // Even an oversized worksheet gets a bounded preview. It cannot be written.
-  const width = Math.min(sheet.width, TABLE_FIELD_LIMIT);
+  const width = sheet.rows.reduce((max, row, i) => i >= header - 1 ? Math.max(max, row.length) : max, 0);
+  const previewWidth = Math.min(width, TABLE_FIELD_LIMIT);
   let normalizedHeader = false;
-  const names = Array.from({ length: width }, (_, i) => {
+  const names = Array.from({ length: previewWidth }, (_, i) => {
     const raw = (header && sheet.rows[header - 1]?.[i]) || "";
     const name = raw.replace(/\s+/g, " ").trim();
     if (name !== raw) normalizedHeader = true;
     return name || `Column ${i + 1}`;
   });
-  const sample = sheet.rows.slice(start, start + 4);
+  const sample = sheet.rows.slice(header, header + 4).map(row => row.slice(0, previewWidth));
   const types: ColumnType[] = [];
   let error = "";
-  const oversized = count > TABLE_RECORD_LIMIT || sheet.width > TABLE_FIELD_LIMIT;
+  const oversized = count > TABLE_RECORD_LIMIT || width > TABLE_FIELD_LIMIT;
   if (oversized) error = "dimensions";
-  else if (sheet.name.length > 160) error = "titleLength";
-  for (let c = 0; c < width; c++) {
+  else if (sheet.name.trim().length > 160) error = "titleLength";
+  for (let c = 0; c < previewWidth; c++) {
     const name = names[c]!;
     let hasValue = false, canInfer = !identifier.test(name) && !/(?:Id|ID|Code)$/.test(name), convertible = true;
-    if (!error && name.length > 80) error = "headerName";
-    for (let r = start; r < sheet.rows.length && !oversized; r++) {
+    let textTooLong = false;
+    if (!error && name.length > FIELD_NAME_LIMIT) error = "headerName";
+    for (let r = header; r < sheet.rows.length && !oversized; r++) {
       const text = sheet.rows[r]?.[c];
       if (!text) continue;
       hasValue = true;
       if (numberValue(text) === null) convertible = false;
       if (integerId.test(text) || /^[+-]?0\d/.test(text)) canInfer = false;
-      if (!error && coerceTableCell({ id: "", name, type: "text" }, text) !== text) error = "cellLength";
+      if (text.length > CELL_TEXT_LIMIT) textTooLong = true;
     }
     const type = overrides[c] ?? (hasValue && canInfer && convertible ? "number" : "text");
     types.push(type);
+    if (!error && type === "text" && textTooLong) error = "cellLength";
     if (!error && type === "number" && !convertible) error = "invalidNumber";
   }
-  return { header, count, names, types, sample, normalizedHeader, error };
+  return { header, count, width, names, types, sample, normalizedHeader, error };
 }
 
 export function buildSpreadsheetTable(sheet: SheetSource, map: SheetMapping): LegacyTableDocument {

@@ -4,7 +4,7 @@ import { buildSpreadsheetTable, mapSheet, parseSpreadsheet, type ColumnType, typ
 
 export type SheetChange = { key: string } & ({ selected: boolean } | { header: number } | { column: number; type: ColumnType });
 type Entry = {
-  source: SheetSource; note: ImportNote; header: number; overrides: Record<number, ColumnType>;
+  source: SheetSource; note: ImportNote; overrides: Record<number, ColumnType>;
   selected: boolean; mapping: ReturnType<typeof mapSheet>;
 };
 
@@ -24,7 +24,7 @@ export class SpreadsheetSession {
         const key = String(this.entries.size + 1).padStart(6, "0");
         const note: ImportNote = { key, entryKey: key, path: source.workbook ? `${path} / ${source.name}` : path,
           title: source.name, notebookKey: "", tags: [], resources: [] };
-        this.entries.set(key, { source, note, header: source.firstRow, overrides: {}, selected: true, mapping: mapSheet(source, source.firstRow) });
+        this.entries.set(key, { source, note, overrides: {}, selected: true, mapping: mapSheet(source, source.firstRow) });
         await this.index.put("note", key, note);
       }
     }
@@ -33,7 +33,7 @@ export class SpreadsheetSession {
 
   private preview() {
     const sheets = Array.from(this.entries, ([key, entry]) => ({
-      key, path: entry.note.path, name: entry.source.name, width: entry.source.width, lastRow: entry.source.rows.length,
+      key, path: entry.note.path, lastRow: entry.source.rows.length,
       missingResults: entry.source.missingResults, workbook: entry.source.workbook, selected: entry.selected, ...entry.mapping,
     }));
     const selected = sheets.filter(sheet => sheet.selected);
@@ -45,16 +45,15 @@ export class SpreadsheetSession {
   async configure(change: SheetChange) {
     const entry = this.entries.get(change.key)!;
     if ("selected" in change) {
-      entry.selected = change.selected;
       if (change.selected) await this.index.put("note", change.key, entry.note);
       else await this.index.remove("note", change.key);
+      entry.selected = change.selected;
+    } else if ("header" in change) {
+      entry.overrides = {};
+      entry.mapping = mapSheet(entry.source, change.header);
     } else {
-      if ("header" in change) {
-        if (!Number.isInteger(change.header) || change.header < 0 || change.header > entry.source.rows.length) throw new Error("invalidHeader");
-        entry.header = change.header;
-        entry.overrides = {};
-      } else entry.overrides[change.column] = change.type;
-      entry.mapping = mapSheet(entry.source, entry.header, entry.overrides);
+      entry.overrides[change.column] = change.type;
+      entry.mapping = mapSheet(entry.source, entry.mapping.header, entry.overrides);
     }
     return this.preview();
   }

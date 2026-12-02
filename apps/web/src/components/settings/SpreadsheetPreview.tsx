@@ -24,7 +24,7 @@ export function SpreadsheetPreview({ preview, pending, onChange }: Props) {
       {sheet.selected && <>
         <label className="flex items-center gap-2 text-xs">
           {t("spreadsheetImport.header")}
-          <Input type="number" min={0} max={sheet.lastRow} defaultValue={sheet.header} className="h-8 w-20"
+          <Input type="number" disabled={pending} min={0} max={sheet.lastRow} defaultValue={sheet.header} className="h-8 w-20"
             onBlur={event => {
               const input = event.currentTarget;
               if (input.value !== "" && input.validity.valid && input.valueAsNumber !== sheet.header) onChange({ key: sheet.key, header: input.valueAsNumber });

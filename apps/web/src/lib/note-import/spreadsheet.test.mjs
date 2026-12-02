@@ -85,3 +85,50 @@ test("XLSX reads cached values including zero, reports missing results, preserve
   expect(sheet.missingResults).toEqual(["C2"]);
   expect(values(buildSpreadsheetTable(sheet, mapSheet(sheet, 1)))).toEqual([["00012", 0, "", "12345678901234567890"]]);
 });
+
+test("numeric inference accepts equivalent decimal notation and keeps non-round-tripping decimals as text", async () => {
+  const { sheets: [sheet] } = await parseSpreadsheet(csv("数量,指数,精度,编号\n+1.2345678901234560,1e20,1.234567890123456789,001"));
+  const map = mapSheet(sheet, 1);
+  expect(map.types).toEqual(["number", "number", "text", "text"]);
+  expect(values(buildSpreadsheetTable(sheet, map))[0]).toEqual([1.234567890123456, 1e20, "1.234567890123456789", "001"]);
+});
+
+test("XLSX distinguishes missing caches from saved zero and preserves styled long IDs and numeric prices", async () => {
+  const wb = utils.book_new();
+  const ws = utils.aoa_to_sheet([["未缓存", "零", "价格", "编号", "布尔缺值"], [1, 0, 2, 123, true]]);
+  ws.A2.f = "1+1";
+  ws.B2.f = "1-1";
+  ws.E2.f = "TRUE()";
+  ws.D2.z = "00000000000000000000";
+  utils.book_append_sheet(wb, ws, "报价");
+  const zip = unzipSync(new Uint8Array(write(wb, { type: "array", bookType: "xlsx" })));
+  const path = "xl/worksheets/sheet1.xml";
+  zip[path] = strToU8(strFromU8(zip[path])
+    .replace(/<c r="A2"[^>]*><f>1\+1<\/f><v>1<\/v>/, '<c r="A2"><f>1+1</f><v/>')
+    .replace("<f>TRUE()</f><v>1</v>", "<f>TRUE()</f>")
+    .replace("<v>2</v>", "<v>159.77000000000001</v>")
+    .replace("<v>123</v>", "<v>12345678901234567</v>"));
+  const { sheets: [sheet] } = await parseSpreadsheet(new File([zipSync(zip)], "报价.xlsx"));
+  expect(sheet.missingResults).toEqual(["A2", "E2"]);
+  expect(values(buildSpreadsheetTable(sheet, mapSheet(sheet, 1)))[0]).toEqual(["", 0, 159.77, "00012345678901234567", ""]);
+});
+
+test("preflight counts fields from the confirmed header onwards and applies limits to the mapped type", async () => {
+  const preamble = Array(41).fill("封面").join(",");
+  const { sheets: [sheet] } = await parseSpreadsheet(csv(preamble + "\n名称,数量\n甲,1." + "0".repeat(2000)));
+  expect(mapSheet(sheet, 1).error).toBe("dimensions");
+  const map = mapSheet(sheet, 2);
+  expect(map).toMatchObject({ names: ["名称", "数量"], count: 1, error: "" });
+  expect(values(buildSpreadsheetTable(sheet, map))).toEqual([["甲", 1]]);
+  expect(mapSheet(sheet, 2, { 1: "text" }).error).toBe("cellLength");
+});
+
+test("CSV encoding markers preserve Chinese and undecodable source bytes never become replacement characters", async () => {
+  const content = "产品,数量\n灯具,5";
+  for (const data of [Buffer.from("\uFEFF" + content, "utf16le"), Buffer.from("\uFEFF" + content, "utf16le").swap16()]) {
+    const { sheets: [sheet] } = await parseSpreadsheet(new File([data], "产品.csv"));
+    expect(values(buildSpreadsheetTable(sheet, mapSheet(sheet, 1)))).toEqual([["灯具", 5]]);
+  }
+  const legacy = new File([Uint8Array.of(0xc3, 0xfb, 0xb3, 0xc6, 10, 65)], "legacy.csv");
+  await expect(parseSpreadsheet(legacy)).rejects.toThrow("csvEncoding");
+});

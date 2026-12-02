@@ -16,6 +16,7 @@ export const enUS = {
     "skipped": "Skipped empty worksheets: {{sheets}}.",
     "values": "Only cell values are imported. Formulas use their saved results. Layout, images and other workbook objects are omitted.",
     "hint": "Choose a CSV or XLSX file to preview its worksheets.",
+    "csvEncoding": "Some CSV text could not be decoded. Save a UTF-8 CSV copy and select it again.",
     "spreadsheetFiles": "Choose .csv or .xlsx files.",
     "invalidSpreadsheet": "This XLSX workbook could not be read."
   },
