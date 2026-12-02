@@ -1053,6 +1053,10 @@ export const pl = {
     },
   },
   notebookTree: {
+    copyId: "Kopiuj ID notatnika",
+    copyIdAfterSync: "Zsynchronizuj, aby skopiować ID notatnika",
+    idCopied: "Skopiowano ID notatnika: {{id}}",
+    idCopyFailed: "Nie udało się skopiować ID notatnika.",
     dragNotebook: "Przenieś notatnik „{{name}}”",
     expandCollapse: "Rozwiń/zwiń",
     collapse: "Zwiń {{name}}",

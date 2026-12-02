@@ -1064,6 +1064,10 @@ export const zhCN = {
     },
   },
   notebookTree: {
+    copyId: "复制笔记本 ID",
+    copyIdAfterSync: "同步后可复制笔记本 ID",
+    idCopied: "笔记本 ID 已复制：{{id}}",
+    idCopyFailed: "复制笔记本 ID 失败。",
     dragNotebook: "移动笔记本「{{name}}」",
     expandCollapse: "展开/折叠",
     collapse: "收起 {{name}}",
