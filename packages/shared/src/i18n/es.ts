@@ -1203,6 +1203,10 @@ export const es = {
     }
   },
   "notebookTree": {
+    "copyId": "Copiar ID de la libreta",
+    "copyIdAfterSync": "Sincroniza para copiar el ID de la libreta",
+    "idCopied": "ID de la libreta copiado: {{id}}",
+    "idCopyFailed": "No se pudo copiar el ID de la libreta.",
     "dragNotebook": "Mover libreta “{{name}}”",
     "expandCollapse": "Expandir/contraer",
     "collapse": "Contraer {{name}}",

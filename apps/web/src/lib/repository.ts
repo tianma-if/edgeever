@@ -238,8 +238,11 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   },
 
   async createNotebook(input) {
-    const notebook = await createLocalNotebook(scope, input);
-    await queueLocalAction(scope, "notebook.create", notebook.id, { ...input, temporaryId: notebook.id });
+    const notebook = await localDb.transaction("rw", [localDb.notebooks, localDb.syncQueue], async () => {
+      const local = await createLocalNotebook(scope, input);
+      await queueLocalAction(scope, "notebook.create", local.id, { ...input, temporaryId: local.id });
+      return local;
+    });
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return { notebook };
   },

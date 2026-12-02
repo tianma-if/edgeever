@@ -1045,6 +1045,10 @@ export const enUS = {
     },
   },
   notebookTree: {
+    copyId: "Copy notebook ID",
+    copyIdAfterSync: "Sync to copy notebook ID",
+    idCopied: "Notebook ID copied: {{id}}",
+    idCopyFailed: "Could not copy notebook ID.",
     dragNotebook: "Move notebook “{{name}}”",
     expandCollapse: "Expand/collapse",
     collapse: "Collapse {{name}}",

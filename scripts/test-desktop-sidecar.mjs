@@ -604,7 +604,7 @@ for (const item of notebookQueue.filter((item) => item.kind === "memo.create" &&
 }
 const dependentUpdate = notebookQueue.find((item) => item.kind === "memo.update" && item.entityId === pendingNotes[0].id);
 await request("sync.outbox.fail", { id: dependentUpdate.id, version: dependentUpdate.version, error: "Memo not found", errorCode: "memo_not_found", retryable: false });
-const durableNotebook = { ...pendingNotebook, id: "nb_regression_durable" };
+const durableNotebook = { ...pendingNotebook, id: "nb_local_restored" };
 await request("sync.apply", { changes: [{ entityType: "notebook", operation: "upsert", entityId: durableNotebook.id, notebook: durableNotebook }] });
 // Force the final acknowledgement to fail after all remapping statements.
 // Every relationship and queue payload must roll back together.
@@ -628,6 +628,8 @@ inspectionDb.close();
 await request("sync.outbox.ack", { id: parentCreate.id, version: parentCreate.version, remoteNotebook: durableNotebook });
 const afterNotebooks = (await request("notebook.list")).notebooks;
 assert.ok(!afterNotebooks.some((notebook) => notebook.id === pendingNotebook.id));
+assert.equal(afterNotebooks.find((notebook) => notebook.id === durableNotebook.id).pendingCreation, false);
+assert.equal(afterNotebooks.find((notebook) => notebook.id === pendingChild.id).pendingCreation, true);
 assert.equal(afterNotebooks.find((notebook) => notebook.id === pendingChild.id).parentId, durableNotebook.id);
 const remappedQueue = (await request("sync.outbox.list", { limit: 200 })).items;
 assert.equal(remappedQueue.find((item) => item.entityId === pendingChild.id).payload.parentId, durableNotebook.id);

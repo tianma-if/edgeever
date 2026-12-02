@@ -1064,6 +1064,10 @@ export const ru = {
     },
   },
   notebookTree: {
+    copyId: "Скопировать ID блокнота",
+    copyIdAfterSync: "Синхронизируйте, чтобы скопировать ID блокнота",
+    idCopied: "ID блокнота скопирован: {{id}}",
+    idCopyFailed: "Не удалось скопировать ID блокнота.",
     dragNotebook: "Переместить блокнот «{{name}}»",
     expandCollapse: "Развернуть/свернуть",
     collapse: "Свернуть {{name}}",

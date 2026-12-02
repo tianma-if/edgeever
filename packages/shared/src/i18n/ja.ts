@@ -1053,6 +1053,10 @@ export const ja = {
     },
   },
   notebookTree: {
+    copyId: "ノートブック ID をコピー",
+    copyIdAfterSync: "同期後にノートブック ID をコピーできます",
+    idCopied: "ノートブック ID をコピーしました：{{id}}",
+    idCopyFailed: "ノートブック ID をコピーできませんでした。",
     dragNotebook: "ノートブック「{{name}}」を移動",
     expandCollapse: "開く/閉じる",
     collapse: "{{name}} を閉じる",

@@ -13,12 +13,14 @@ pub(crate) fn list_notebooks(database: &Connection) -> Result<Value, String> {
     let mut statement = database.prepare(
         "SELECT n.id, n.parent_id, n.name, n.slug, n.icon, n.color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.text_color, n.sort_order, n.created_at, n.updated_at,
                 COUNT(CASE WHEN m.is_deleted = 0 THEN 1 END) AS memo_count,
-                MAX(CASE WHEN m.is_deleted = 0 THEN m.updated_at END) AS last_memo_updated_at
+                MAX(CASE WHEN m.is_deleted = 0 THEN m.updated_at END) AS last_memo_updated_at,
+                n.id IN (SELECT entity_id FROM _edgeever_sidecar_outbox WHERE kind = 'notebook.create') AS pending_creation
            FROM notebooks n LEFT JOIN memos m ON m.notebook_id = n.id
           WHERE n.is_deleted = 0 GROUP BY n.id ORDER BY n.sort_order, n.name",
     ).map_err(|e| e.to_string())?;
     let rows = statement.query_map([], |row| Ok(json!({
         "id": row.get::<_, String>("id")?, "parentId": row.get::<_, Option<String>>("parent_id")?,
+        "pendingCreation": row.get::<_, bool>("pending_creation")?,
         "name": row.get::<_, String>("name")?, "slug": row.get::<_, Option<String>>("slug")?,
         "icon": row.get::<_, Option<String>>("icon")?, "color": row.get::<_, Option<String>>("color")?,
         "colorTarget": row.get::<_, String>("color_target")?,
@@ -65,14 +67,16 @@ pub(crate) fn create_notebook(database: &Connection, params: &Value) -> Result<V
     let name = string_param(params, "name")?;
     let parent_id = params.get("parentId").and_then(Value::as_str);
     let id = now_id("nb_local");
-    database.execute("INSERT INTO notebooks (id, parent_id, name, slug, sort_order) VALUES (?1, ?2, ?3, ?4, ?5)", rusqlite::params![id, parent_id, name, name.to_lowercase().replace(' ', "-"), SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64]).map_err(|e| e.to_string())?;
-    let notebook = notebook_value(database, &id, true)?;
+    let transaction = database.unchecked_transaction().map_err(|e| e.to_string())?;
+    transaction.execute("INSERT INTO notebooks (id, parent_id, name, slug, sort_order) VALUES (?1, ?2, ?3, ?4, ?5)", rusqlite::params![id, parent_id, name, name.to_lowercase().replace(' ', "-"), SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64]).map_err(|e| e.to_string())?;
+    let notebook = notebook_value(&transaction, &id, true)?;
     enqueue_change(
-        database,
+        &transaction,
         "notebook.create",
         &id,
         &json!({ "temporaryId": id, "name": name, "parentId": parent_id }),
     )?;
+    transaction.commit().map_err(|e| e.to_string())?;
     Ok(notebook)
 }
 
