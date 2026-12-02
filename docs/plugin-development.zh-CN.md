@@ -686,6 +686,8 @@ if (status.configured) {
 - 颜色：`color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger`（格式必须为 `#RRGGBB` 或 `#RRGGBBAA`）
 - 排版与尺寸：`font.body`, `font.mono`, `font.size`, `lineHeight.body`, `radius.medium`, `density.scale`, `editor.contentWidth`
 
+富文本代码块支持 `color.codeBlockBackground`（背景色）、`color.codeBlockText`（文字色）和 `editor.codeBlockHighlight`（语法高亮，可选 `"light"` 或 `"dark"`）。例如在 `light` 中分别设置 `#24283B`、`#C0CAF5` 和 `"dark"`，即可在浅色笔记中显示深色代码块。省略的字段沿用编辑器原有样式。旧版客户端会拒绝含未知字段的主题清单。
+
 ---
 
 ## 打包、分发与本地开发

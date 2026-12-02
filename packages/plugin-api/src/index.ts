@@ -121,6 +121,9 @@ export const THEME_TOKEN_NAMES = [
   "radius.medium",
   "density.scale",
   "editor.contentWidth",
+  "color.codeBlockBackground",
+  "color.codeBlockText",
+  "editor.codeBlockHighlight",
 ] as const;
 
 export type ThemeTokenName = (typeof THEME_TOKEN_NAMES)[number];
@@ -725,6 +728,7 @@ export const normalizePluginPanelChrome = (value: PluginPanelChrome | null | und
 const COLOR_THEME_TOKENS = new Set<ThemeTokenName>([
   "color.background", "color.surface", "color.surfaceMuted", "color.text", "color.textMuted",
   "color.border", "color.accent", "color.accentForeground", "color.success", "color.warning", "color.danger",
+  "color.codeBlockBackground", "color.codeBlockText",
 ]);
 const FONT_THEME_TOKENS = new Set<ThemeTokenName>(["font.body", "font.mono"]);
 const LENGTH_THEME_TOKENS = new Set<ThemeTokenName>(["font.size", "radius.medium", "editor.contentWidth"]);
@@ -732,6 +736,9 @@ const LENGTH_THEME_TOKENS = new Set<ThemeTokenName>(["font.size", "radius.medium
 const validateThemeToken = (key: ThemeTokenName, value: string) => {
   if (COLOR_THEME_TOKENS.has(key) && !/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value)) {
     throw new Error(`Theme color token ${key} must use #RRGGBB or #RRGGBBAA.`);
+  }
+  if (key === "editor.codeBlockHighlight" && value !== "light" && value !== "dark") {
+    throw new Error("Theme editor.codeBlockHighlight must be light or dark.");
   }
   if (FONT_THEME_TOKENS.has(key) && (!/^[a-z0-9 ,_'"-]+$/i.test(value) || value.length > 200)) {
     throw new Error(`Theme font token ${key} contains unsupported characters.`);

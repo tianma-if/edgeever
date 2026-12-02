@@ -1862,9 +1862,9 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   overflow-x: auto;
   border: 1px solid rgb(var(--slate-300-rgb) / 0.6);
   border-radius: 8px;
-  background: rgb(var(--slate-50-rgb) / 0.75);
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75));
   padding: 0.9rem 1rem;
-  color: #0f172a;
+  color: var(--edgeever-theme-code-block-text, #0f172a);
   font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 0.875em;
   white-space: pre;
@@ -3168,8 +3168,8 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
 :root.dark .ProseMirror .edgeever-code-source {
   border-color: rgb(var(--slate-200-rgb) / 0.8);
-  background: rgb(var(--slate-100-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
 :root.dark .ProseMirror .edgeever-mermaid-preview {

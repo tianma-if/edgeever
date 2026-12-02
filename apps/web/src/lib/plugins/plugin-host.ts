@@ -107,7 +107,7 @@ const clearStoragePrefix = (prefix: string) => {
   }
 };
 
-const THEME_TOKEN_CSS_VARIABLES: Record<ThemeTokenName, string> = {
+const THEME_TOKEN_CSS_VARIABLES: Record<Exclude<ThemeTokenName, "editor.codeBlockHighlight">, string> = {
   "color.background": "--edgeever-theme-background",
   "color.surface": "--edgeever-theme-surface",
   "color.surfaceMuted": "--edgeever-theme-surface-muted",
@@ -126,6 +126,8 @@ const THEME_TOKEN_CSS_VARIABLES: Record<ThemeTokenName, string> = {
   "radius.medium": "--edgeever-theme-radius",
   "density.scale": "--edgeever-theme-density",
   "editor.contentWidth": "--editor-content-max-width",
+  "color.codeBlockBackground": "--edgeever-theme-code-block-background",
+  "color.codeBlockText": "--edgeever-theme-code-block-text",
 };
 
 export interface InstalledExtension {
@@ -1914,13 +1916,16 @@ export class EdgeEverPluginHost {
     const root = document.documentElement;
     for (const cssVariable of Object.values(THEME_TOKEN_CSS_VARIABLES)) root.style.removeProperty(cssVariable);
     root.removeAttribute("data-edgeever-extension-theme");
+    delete root.dataset.edgeeverCodeHighlight;
     if (!this.activeThemeId) return;
     const extension = this.extensions.find((item) => item.enabled && item.manifest.id === this.activeThemeId);
     if (!extension || extension.manifest.type !== "theme") return;
     const theme = extension.manifest as ThemeManifest;
     const tokens: ThemeTokens = root.classList.contains("dark") && theme.dark ? theme.dark : theme.light;
-    for (const [token, value] of Object.entries(tokens)) {
-      root.style.setProperty(THEME_TOKEN_CSS_VARIABLES[token as ThemeTokenName], value);
+    const { "editor.codeBlockHighlight": highlight, ...cssTokens } = tokens;
+    if (highlight) root.dataset.edgeeverCodeHighlight = highlight;
+    for (const [token, value] of Object.entries(cssTokens)) {
+      root.style.setProperty(THEME_TOKEN_CSS_VARIABLES[token as keyof typeof cssTokens], value);
     }
     root.dataset.edgeeverExtensionTheme = theme.id;
   }

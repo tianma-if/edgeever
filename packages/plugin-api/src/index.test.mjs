@@ -86,6 +86,23 @@ describe("extension manifests", () => {
     expect(() => parseExtensionManifest({ ...base, apiVersion: "2", settingsUi: "custom" })).toThrow('settingsUi to be "host"');
   });
 
+  test("validates code block colors and highlight palettes independently", () => {
+    const theme = {
+      type: "theme", id: "org.edgeever.code", name: "Code", version: "1.0.0",
+      themeApiVersion: "1", modes: ["light", "dark"],
+      light: { "editor.codeBlockHighlight": "dark", "color.codeBlockBackground": "#24283b" },
+      dark: { "editor.codeBlockHighlight": "light", "color.codeBlockText": "#24283bff" },
+    };
+    expect(parseExtensionManifest(theme).dark).toEqual(theme.dark);
+    for (const dark of [
+      { "editor.codeBlockHighlight": "system" },
+      { "color.codeBlockBackground": "inherit" },
+      { "color.codeBlockText": "red" },
+    ]) {
+      expect(() => parseExtensionManifest({ ...theme, dark })).toThrow();
+    }
+  });
+
   test("rejects unknown theme tokens", () => {
     expect(() => parseExtensionManifest({
       type: "theme",

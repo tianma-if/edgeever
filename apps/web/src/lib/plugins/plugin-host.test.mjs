@@ -170,15 +170,26 @@ describe("EdgeEverPluginHost", () => {
       modes: ["light"],
       light: {
         "color.background": "#010203",
+        "color.codeBlockBackground": "#24283b",
+        "color.codeBlockText": "#c0caf5",
+        "editor.codeBlockHighlight": "dark",
         "color.accent": "#16a06e",
       },
     }, "https://example.com/theme/manifest.json");
 
     await host.setEnabled("org.edgeever.test-theme", true);
 
+    expect(styles.get("--edgeever-theme-code-block-background")).toBe("#24283b");
+    expect(styles.get("--edgeever-theme-code-block-text")).toBe("#c0caf5");
+    expect(globalThis.document.documentElement.dataset.edgeeverCodeHighlight).toBe("dark");
     expect(styles.get("--edgeever-theme-background")).toBe("#010203");
     expect(styles.get("--edgeever-theme-accent")).toBe("#16a06e");
     expect(globalThis.document.documentElement.dataset.edgeeverExtensionTheme).toBe("org.edgeever.test-theme");
+
+    await host.setEnabled("org.edgeever.test-theme", false);
+    expect(styles.has("--edgeever-theme-code-block-background")).toBe(false);
+    expect(styles.has("--edgeever-theme-code-block-text")).toBe(false);
+    expect(globalThis.document.documentElement.dataset.edgeeverCodeHighlight).toBeUndefined();
     await host.dispose();
   });
 
