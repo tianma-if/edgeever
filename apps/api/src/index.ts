@@ -175,11 +175,12 @@ const API_CORS_ORIGINS = [
   "edgeever-app://app",
 ];
 
-const applyApiCors = (allowHeaders: string[], allowMethods: string[]) => {
+const applyApiCors = (allowHeaders: string[], allowMethods: string[], exposeHeaders: string[] = []) => {
   const preflight = cors({
     origin: API_CORS_ORIGINS,
     allowHeaders,
     allowMethods,
+    ...(exposeHeaders.length > 0 ? { exposeHeaders } : {}),
     credentials: true,
   });
   return async (c: AppContext, next: () => Promise<void>) => {
@@ -194,6 +195,9 @@ const applyApiCors = (allowHeaders: string[], allowMethods: string[]) => {
     const applyHeaders = (headers: Headers) => {
       if (API_CORS_ORIGINS.includes(requestOrigin)) {
         headers.set("Access-Control-Allow-Origin", requestOrigin);
+        if (exposeHeaders.length > 0) {
+          headers.set("Access-Control-Expose-Headers", exposeHeaders.join(", "));
+        }
       }
       headers.set("Access-Control-Allow-Credentials", "true");
       const existingVary = headers.get("Vary");
@@ -216,6 +220,7 @@ app.use(
   applyApiCors(
     ["Content-Type", "Authorization", "x-edgeever-import-context"],
     ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    ["X-EdgeEver-Community-Registry-Signature"],
   ),
 );
 

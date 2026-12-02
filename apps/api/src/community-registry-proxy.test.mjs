@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { fetchCommunityRegistryRelease, resolveCommunityRegistryUrl } from "./community-registry-proxy.ts";
@@ -46,5 +47,11 @@ describe("community registry proxy", () => {
       registryUrl: "https://plugins.example/community-registry.json",
       request: async () => new Response(null, { status: 302, headers: { location: "https://evil.example/community-registry.json" } }),
     })).rejects.toThrow("redirects are not followed");
+  });
+
+  test("exposes the signature header in API CORS so cross-origin desktop clients can verify it", () => {
+    const apiIndex = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(apiIndex).toContain("Access-Control-Expose-Headers");
+    expect(apiIndex).toContain("X-EdgeEver-Community-Registry-Signature");
   });
 });
