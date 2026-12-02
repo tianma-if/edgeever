@@ -67,7 +67,9 @@ pub(crate) fn create_notebook(database: &Connection, params: &Value) -> Result<V
     let name = string_param(params, "name")?;
     let parent_id = params.get("parentId").and_then(Value::as_str);
     let id = now_id("nb_local");
-    let transaction = database.unchecked_transaction().map_err(|e| e.to_string())?;
+    let transaction = database
+        .unchecked_transaction()
+        .map_err(|e| e.to_string())?;
     transaction.execute("INSERT INTO notebooks (id, parent_id, name, slug, sort_order) VALUES (?1, ?2, ?3, ?4, ?5)", rusqlite::params![id, parent_id, name, name.to_lowercase().replace(' ', "-"), SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64]).map_err(|e| e.to_string())?;
     let notebook = notebook_value(&transaction, &id, true)?;
     enqueue_change(
