@@ -346,7 +346,7 @@ describe("page clip images", () => {
 
   test("page and selection clips copy their images after the note is created", () => {
     const background = readFileSync(new URL("./src/background.ts", import.meta.url), "utf8");
-    expect(background).toContain("return embedClipImages(settings, created.memo, contentMarkdown, page.url, tabId, null);");
+    expect(background).toContain("await embedClipImages(settings, created.memo, contentMarkdown, page.url, tabId, null);");
     expect(background).toContain("await embedClipImages(settings, created.memo, contentMarkdown, sourceUrl, tabId, frameId);");
     expect(background).toContain("func: readPageImageInPage");
   });

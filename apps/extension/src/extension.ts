@@ -140,3 +140,19 @@ export const testConnection = async (settings: ExtensionSettings) => {
   const result = await listNotebooks(settings);
   return result.notebooks;
 };
+
+export type SavedClip = {
+  memoId: string;
+  notebookId: string;
+  tags: string[];
+  instanceUrl: string;
+};
+
+export const updateClip = (settings: ExtensionSettings, clip: SavedClip, notebookId: string, tags: string[]) =>
+  edgeEverRequest<{ memo: { notebookId: string; tags: string[] } }>(settings, `/api/v1/memos/${encodeURIComponent(clip.memoId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      notebookId: notebookId !== clip.notebookId ? notebookId : undefined,
+      tags: JSON.stringify(tags) !== JSON.stringify(clip.tags) ? tags : undefined,
+    }),
+  });

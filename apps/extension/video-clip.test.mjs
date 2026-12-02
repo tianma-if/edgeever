@@ -644,7 +644,7 @@ test("omits the cover when the image upload fails and never hotlinks the thumbna
     labels: LABELS,
     capturedOn: "2026-10-05",
     attempt: { ok: true, outline: { tldr: "Saved.", sections: [], takeaways: [] } },
-    createMemo: async (body) => { memos.push(body); },
+    createMemo: async (body) => { memos.push(body); return { memo: { id: "memo-video" } }; },
     createWithImage: async (body) => { uploaded.push(body); throw new Error("missing write:resources"); },
   });
   expect(uploaded).toHaveLength(1);
@@ -680,7 +680,7 @@ test("saves a video without captions as a source note without queuing transcript
     labels: LABELS,
     capturedOn: "2026-10-05",
     attempt: null,
-    createMemo: async (body) => { memos.push(body); },
+    createMemo: async (body) => { memos.push(body); return { memo: { id: "memo-video" } }; },
     createWithImage: async (body) => { uploaded.push(body); throw new Error("missing write:resources"); },
   });
   expect(uploaded[0].videoTranscript).toBeUndefined();

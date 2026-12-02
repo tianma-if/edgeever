@@ -44,7 +44,7 @@ test("popup requests instance permission synchronously within the click before c
     insideClick = false;
     expect(captures).toBe(0);
     resolvePermission(true);
-    expect(await saving).toBe("saved");
+    expect((await saving).message).toBe("saved");
     expect(captures).toBe(1);
   });
 });
@@ -92,7 +92,7 @@ test("popup retains background failures and localized success fallback", async (
   await withChrome({ permissions: { request: async () => true }, runtime: { sendMessage: async () => ({ ok: false, message: "Unreadable page" }) } }, async () => {
     await expect(captureCurrentPage(settings)).rejects.toThrow("Unreadable page");
     chrome.runtime.sendMessage = async () => ({ ok: true });
-    expect(await captureCurrentPage(settings)).toBe("savedToEdgeEver");
+    expect((await captureCurrentPage(settings)).message).toBe("savedToEdgeEver");
   });
 });
 
@@ -142,4 +142,22 @@ test("React popup does not label an unknown page adapted from a platform name al
     expect(document.getElementById("capture-mode").textContent).toBe("pageCaptureUnknown");
     expect(document.getElementById("status").textContent).toBe("");
   });
+});
+
+test("organizing a clip patches only the changed metadata on that memo", async () => {
+  const { updateClip } = await import("./src/extension");
+  const initial = { memoId: "memo/7", notebookId: "inbox", tags: ["web-clip", "old"] };
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push([url, init.method, JSON.parse(init.body)]);
+    return Response.json({ memo: initial });
+  };
+  try {
+    await updateClip(settings, initial, "research", initial.tags);
+    await updateClip(settings, initial, "inbox", ["web-clip", "new"]);
+    await updateClip(settings, initial, "inbox", []);
+    expect(calls).toEqual([{ notebookId: "research" }, { tags: ["web-clip", "new"] }, { tags: [] }]
+      .map(body => ["https://example.com/api/v1/memos/memo%2F7", "PATCH", body]));
+  } finally { globalThis.fetch = original; }
 });
