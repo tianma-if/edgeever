@@ -1590,6 +1590,8 @@ export const es = {
       "version": "Versión",
       "source": "Origen",
       "installedAt": "Instalado",
+      "downloads": "Descargas",
+      "updatedAt": "Actualizado",
       "author": "Autor",
       "category": "Categoría",
       "networkHosts": "Sitios web declarados (metadatos heredados)"
@@ -1645,7 +1647,16 @@ export const es = {
       "noMatches": "No se encontraron complementos.",
       "installed": "Instalado",
       "official": "Oficial",
-      "installFromUrl": "Instalar desde URL"
+      "installFromUrl": "Instalar desde URL",
+      "downloadsCount": "{{count}} descargas",
+      "updatedRelative": "Actualizado {{time}}",
+      "updatedJustNow": "Actualizado hace un momento",
+      "sortLabel": "Ordenar plugins",
+      "sort": {
+        "default": "Predeterminado",
+        "downloads": "Más descargados",
+        "updated": "Actualizados recientemente"
+      }
     },
     "toolbar": {
       "open": "Plugins",

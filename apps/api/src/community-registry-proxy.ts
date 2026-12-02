@@ -28,6 +28,15 @@ export const communityRegistrySignatureUrl = (registryUrl: URL) => {
   return signature;
 };
 
+export const communityRegistryStatsUrl = (registryUrl: URL) => {
+  const stats = new URL(registryUrl.href);
+  const lastSlash = stats.pathname.lastIndexOf("/");
+  stats.pathname = lastSlash >= 0
+    ? `${stats.pathname.slice(0, lastSlash + 1)}plugin-stats.json`
+    : "/plugin-stats.json";
+  return stats;
+};
+
 const encodeBase64 = (bytes: Uint8Array) => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -98,4 +107,27 @@ export const fetchCommunityRegistryRelease = async ({
     registryBytes,
     signatureBase64: normalizeSignature(signatureBytes),
   };
+};
+
+export const fetchCommunityPluginStats = async ({
+  registryUrl,
+  request = fetch,
+  timeoutMs = 10_000,
+}: {
+  registryUrl: string;
+  request?: typeof fetch;
+  timeoutMs?: number;
+}) => {
+  const url = resolveCommunityRegistryUrl(registryUrl);
+  if (!url) throw new Error("Community registry URL is not configured.");
+  const statsUrl = communityRegistryStatsUrl(url);
+  const response = await request(statsUrl.href, {
+    redirect: "manual",
+    credentials: "omit",
+    signal: AbortSignal.timeout(timeoutMs),
+    headers: { Accept: "application/json", "User-Agent": "EdgeEver" },
+  });
+  if (response.status === 404) return null;
+  const statsBytes = await readBoundedBody(response, COMMUNITY_REGISTRY_MAX_BYTES, "Community plugin stats");
+  return { statsBytes };
 };

@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BookOpen, CalendarClock, Download, ExternalLink, History, Link2, Play, Puzzle, RefreshCw, Search, Settings2, Trash2, Upload } from "lucide-react";
+import { ArrowUpDown, BookOpen, CalendarClock, Download, ExternalLink, History, Link2, Play, Puzzle, RefreshCw, Search, Settings2, Trash2, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { EdgeEverPluginHost, InstalledExtension, RegisteredPluginCommand } from "@/lib/plugins/plugin-host";
 import { PluginCatalogCard } from "@/components/plugins/PluginCatalogCard";
@@ -35,8 +36,16 @@ import {
   getPluginCatalogRepositoryUrl,
   getPluginCatalogSourceKey,
   getPluginCatalogVersion,
+  sortPluginCatalogItems,
   type PluginCatalogItem,
+  type PluginCatalogSort,
 } from "@/lib/plugins/plugin-catalog";
+import {
+  formatPluginDownloads,
+  formatPluginUpdatedAt,
+  loadPluginMarketplaceStats,
+  type PluginStatsEntry,
+} from "@/lib/plugins/plugin-stats";
 import type { MarketplaceRevocation } from "@edgeever/plugin-api";
 import { getPluginDetailPage, getPluginDetailPath, hasPluginSettings, isPluginCardCommand, type PluginDetailPage } from "@/lib/plugins/plugin-navigation";
 import type { ScheduledTask } from "@edgeever/shared";
@@ -162,6 +171,7 @@ const PluginDetailView = ({
   page,
   commands,
   item,
+  stats,
   host,
   pendingId,
   update,
@@ -175,6 +185,7 @@ const PluginDetailView = ({
   page: PluginDetailPage;
   commands: RegisteredPluginCommand[];
   item: PluginCatalogItem;
+  stats?: PluginStatsEntry;
   host: EdgeEverPluginHost;
   pendingId: string | null;
   update?: PluginUpdateInfo;
@@ -195,12 +206,16 @@ const PluginDetailView = ({
   const version = getPluginCatalogVersion(item);
   const repositoryUrl = getPluginCatalogRepositoryUrl(item);
   const sourceKey = getPluginCatalogSourceKey(item);
+  const downloads = formatPluginDownloads(stats?.downloads, locale);
+  const updatedAt = formatPluginUpdatedAt(stats?.updatedAt, locale);
   const marketplaceActionId = `marketplace:${id}`;
   const replaceWithVerified = canReplaceWithVerifiedMarketplace(item);
 
   const metadataRows = [
     author ? [t("plugins.details.author"), author] : null,
     version ? [t("plugins.details.version"), `v${version}`] : null,
+    downloads ? [t("plugins.details.downloads"), downloads.exact] : null,
+    updatedAt ? [t("plugins.details.updatedAt"), updatedAt.exact] : null,
     marketplaceEntry?.category ? [t("plugins.details.category"), marketplaceEntry.category] : null,
     manifest ? [t("plugins.details.type"), manifest.type] : null,
     sourceKey ? [t("plugins.details.source"), sourceKey === "official" ? t("plugins.marketplace.officialAutoUpdate") : t(`plugins.sources.${sourceKey}`)] : null,
@@ -359,6 +374,7 @@ export const PluginManagerCard = ({
     : COMMUNITY_PLUGINS_README_URL;
   const snapshot = useSyncExternalStore(host.subscribe, host.getSnapshot, host.getSnapshot);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<PluginCatalogSort>("default");
   const [installedOnly, setInstalledOnly] = useState(false);
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [manifestUrl, setManifestUrl] = useState("");
@@ -380,6 +396,13 @@ export const PluginManagerCard = ({
     queryFn: () => loadDisplayPluginMarketplace({ refreshCommunity: false }),
     staleTime: 5 * 60_000,
   });
+  const statsQuery = useQuery({
+    queryKey: ["plugin-marketplace-stats", "v1"],
+    queryFn: () => loadPluginMarketplaceStats(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const pluginStats = statsQuery.data ?? {};
   useEffect(() => {
     let active = true;
     void loadDisplayPluginMarketplace({ refreshCommunity: true }).then((next) => {
@@ -413,7 +436,7 @@ export const PluginManagerCard = ({
   const catalogItems = buildPluginCatalogItems(marketplaceQuery.data?.entries ?? [], snapshot.extensions);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
-  const visibleCatalogItems = catalogItems.filter((item) => {
+  const filteredCatalogItems = catalogItems.filter((item) => {
     if (installedOnly && !item.extension) return false;
     if (!normalizedQuery) return true;
     const haystack = [
@@ -428,6 +451,7 @@ export const PluginManagerCard = ({
     ].join(" ").toLocaleLowerCase();
     return haystack.includes(normalizedQuery);
   });
+  const visibleCatalogItems = sortPluginCatalogItems(filteredCatalogItems, sortBy, pluginStats);
   const selectedItem = selectedPluginId
     ? catalogItems.find((item) => item.id === selectedPluginId)
     : undefined;
@@ -461,9 +485,15 @@ export const PluginManagerCard = ({
   };
 
   const refreshMarketplace = async () => {
-    const next = await loadDisplayPluginMarketplace({ refreshCommunity: true, refreshOfficial: true });
+    const [next, nextStats] = await Promise.all([
+      loadDisplayPluginMarketplace({ refreshCommunity: true, refreshOfficial: true }),
+      loadPluginMarketplaceStats(),
+    ]);
     if (next.revocations.length > 0) await host.enforceRevocations(next.revocations).catch(() => undefined);
     queryClient.setQueryData(["plugin-marketplace", "v2"], next);
+    if (Object.keys(nextStats).length > 0) {
+      queryClient.setQueryData(["plugin-marketplace-stats", "v1"], nextStats);
+    }
     return next;
   };
 
@@ -665,6 +695,7 @@ export const PluginManagerCard = ({
             <PluginDetailView
               page={selectedItem.extension ? getPluginDetailPage(selectedItem.extension.manifest, requestedPage) : "overview"}
               item={selectedItem}
+              stats={pluginStats[selectedItem.id]}
               host={host}
               update={updateQuery.data?.updates.find((update) => update.pluginId === selectedItem.id)}
               revocation={(marketplaceQuery.data?.revocations ?? []).find((entry) => entry.id === selectedItem.id)}
@@ -702,15 +733,31 @@ export const PluginManagerCard = ({
           <>
         <div className="grid gap-2.5">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <Input
-                aria-label={t("plugins.marketplace.searchPlaceholder")}
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={t("plugins.marketplace.searchPlaceholder")}
-                className="h-9 pl-8 text-xs focus-visible:border-slate-400 focus-visible:ring-slate-400/25"
-              />
+            <div className="flex flex-1 items-center gap-2 sm:max-w-lg">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  aria-label={t("plugins.marketplace.searchPlaceholder")}
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={t("plugins.marketplace.searchPlaceholder")}
+                  className="h-9 pl-8 text-xs focus-visible:border-slate-400 focus-visible:ring-slate-400/25"
+                />
+              </div>
+              <Select value={sortBy} onValueChange={(value) => setSortBy(value as PluginCatalogSort)}>
+                <SelectTrigger
+                  aria-label={t("plugins.marketplace.sortLabel")}
+                  className="h-9 w-auto min-w-[132px] shrink-0 gap-1.5 px-2.5 text-xs text-slate-600 focus:ring-slate-400/25"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">{t("plugins.marketplace.sort.default")}</SelectItem>
+                  <SelectItem value="downloads">{t("plugins.marketplace.sort.downloads")}</SelectItem>
+                  <SelectItem value="updated">{t("plugins.marketplace.sort.updated")}</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 select-none">
               <span>{t("plugins.marketplace.installedOnly")}</span>
@@ -742,6 +789,7 @@ export const PluginManagerCard = ({
               <PluginCatalogCard
                 key={item.id}
                 item={item}
+                stats={pluginStats[item.id]}
                 update={updateQuery.data?.updates.find((update) => update.pluginId === item.id)}
                 pendingId={pendingId}
                 onOpenPlugin={onOpenPlugin}

@@ -1505,6 +1505,13 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       };
     },
 
+    getCommunityPluginStats: async () => {
+      const { context, response } = await send("/api/v1/plugins/community-stats", undefined, { setJsonContentType: false });
+      if (response.status === 404) return null;
+      if (!response.ok) await throwRequestError(context, response, "Community plugin stats request failed");
+      return response.json() as Promise<unknown>;
+    },
+
     getGithubPluginRelease: async (owner: string, repository: string, releaseTag: string) => {
       const path = `/api/v1/plugins/github/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/releases/tags/${encodeURIComponent(releaseTag)}`;
       const { context, response } = await send(path, undefined, { setJsonContentType: false });

@@ -26,11 +26,24 @@ describe("plugin manager card layout", () => {
     expect(source).toContain("canReplaceWithVerifiedMarketplace");
   });
 
-  test("provides search and installed-only filtering above the card grid", () => {
+  test("provides search, sorting, and installed-only filtering above the card grid", () => {
     expect(source).toContain('t("plugins.marketplace.searchPlaceholder")');
+    expect(source).toContain('t("plugins.marketplace.sortLabel")');
+    expect(source).toContain('t("plugins.marketplace.sort.downloads")');
+    expect(source).toContain('t("plugins.marketplace.sort.updated")');
+    expect(source).toContain("sortPluginCatalogItems");
     expect(source).toContain('t("plugins.marketplace.installedOnly")');
     expect(source).toContain('t("plugins.marketplace.count"');
     expect(source).toContain('t("plugins.marketplace.installFromUrl")');
+  });
+
+  test("renders plugin stats on cards and details using shadcn Tooltip without native title attributes", () => {
+    expect(catalogCard).toContain("formatPluginDownloads");
+    expect(catalogCard).toContain("formatPluginUpdatedAt");
+    expect(catalogCard).toContain("<TooltipContent>");
+    expect(catalogCard).not.toContain(" title=");
+    expect(source).toContain('t("plugins.details.downloads")');
+    expect(source).toContain('t("plugins.details.updatedAt")');
   });
 
   test("does not present informational capability declarations as plugin permissions", () => {
