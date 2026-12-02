@@ -32,14 +32,20 @@ if (payload?.action === "toast") {
     service = {
       host,
       show(message, kind, clip) {
-        const options = { id: "edgeever-clip", duration: notificationDuration[kind] };
-        if (kind === "error") toast.error(message, options);
-        else if (kind === "success" && clip) toast.success(message, { ...options, action: {
+        const action = kind === "success" && clip ? {
           label: t("organizeClip"),
-          onClick: () => { void chrome.runtime.sendMessage({ type: "organizeClip", clip }).then((result: { ok: boolean }) => {
-            if (!result?.ok) toast.error(t("clipEditorFailed"));
-          }).catch(() => toast.error(t("clipEditorFailed"))); },
-        } });
+          onClick: async () => {
+            try {
+              const response = await chrome.runtime.sendMessage({ type: "organizeClip", clip });
+              if (!response?.ok) toast.error(t("clipEditorFailed"));
+            } catch {
+              toast.error(t("clipEditorFailed"));
+            }
+          },
+        } : null;
+        // Sonner merges updates with the same id. Clear the previous clip's action on progress or failure.
+        const options = { id: "edgeever-clip", duration: notificationDuration[kind], action };
+        if (kind === "error") toast.error(message, options);
         else if (kind === "success") toast.success(message, options);
         else toast(message, options);
       },
