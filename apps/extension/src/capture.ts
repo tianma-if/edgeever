@@ -1,3 +1,5 @@
+import { isFeishuDocument } from "./feishu-document-url";
+import { readFeishuDocument } from "./feishu-clip";
 import { selectionTextMarkdown } from "./selection-clip";
 import { articlePlatform, substackPaywall } from "./article-platform";
 import { platformHtmlMarkdown, type PublishedTime } from "./platform-clip";
@@ -126,7 +128,16 @@ const sendCapturedPage = (page: CaptureReply) => {
 };
 
 try {
-  sendCapturedPage(selectionOnly ? captureSelection() : capturePage());
+  if (!selectionOnly && isFeishuDocument(location.href) && !getSelectionHtml()) {
+    const url = location.href;
+    void readFeishuDocument(document, url, t("feishuEmbeddedMedia")).then(markdown => {
+      sendCapturedPage(markdown === null ? capturePage() : markdown
+        ? { title: document.title.trim() || location.hostname, url, markdown, kind: "page" }
+        : { error: "unreadable" });
+    }).catch(() => sendCapturedPage({ error: "unreadable" }));
+  } else {
+    sendCapturedPage(selectionOnly ? captureSelection() : capturePage());
+  }
 } catch {
   // Keep the injected script from failing silently if a page exposes an
   // unusual DOM implementation. The background page will show its timeout

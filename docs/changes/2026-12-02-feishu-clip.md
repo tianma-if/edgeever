@@ -1,0 +1,5 @@
+# Feishu and Lark document clipping (#937)
+
+Walk the document viewport to collect rendered blocks in reading order, then restore its original scroll position. Whole-document regions share the page collector. Smaller regions stay inside the selected element. Keep article images in the existing bounded note-resource transfer and replace embedded players with a source link. Exercise both public wiki examples, the extension tests, and both browser builds. A renderer change or the traversal limit can prevent complete capture. Reverting the adapter restores the generic reader.
+
+The adapter advances by 80% of the viewport and rechecks the current document height after each render. It stops at the bottom, on stalled scrolling, or after 180 steps or 50 seconds. A stalled or capped traversal reports a read error. Only rendered HTTP(S) image sources enter resource archival. The existing 30-image, per-image and 60 MiB aggregate limits still apply. The media link points to the source document block when it has a record ID.

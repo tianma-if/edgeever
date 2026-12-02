@@ -3,6 +3,8 @@ import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight, MousePointer2, Save, X } from "lucide-react";
 import { Button, Status } from "./primitives";
 import { t } from "../i18n";
+import { isFeishuDocument } from "../feishu-document-url";
+import { readFeishuDocument } from "../feishu-clip";
 import { regionMarkdown, regionWrapper, RegionSelection, selectableRegion } from "../region-selection";
 
 declare const __CLIP_REGION_CSS__: string;
@@ -73,7 +75,12 @@ export function startRegionPicker() {
     busy = true; error = ""; render();
     try {
       if (location.href !== pageUrl) throw new Error(t("platformPageChanged"));
-      const markdown = regionMarkdown(selection.element, pageUrl);
+      const adapted = isFeishuDocument(pageUrl)
+        ? await readFeishuDocument(document, pageUrl, t("feishuEmbeddedMedia"), selection.element)
+          .catch(() => { throw new Error(t("platformUnreadable")); })
+        : null;
+      if (disposed || location.href !== pageUrl) throw new Error(t("platformPageChanged"));
+      const markdown = adapted ?? regionMarkdown(selection.element, pageUrl);
       if (!markdown) throw new Error(t("regionEmpty"));
       const response = await chrome.runtime.sendMessage({ type: "saveRegionClip", page: {
         title: document.title.trim() || location.hostname, url: pageUrl, markdown, kind: "region",

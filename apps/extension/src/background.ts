@@ -1,3 +1,4 @@
+import { isFeishuDocument } from "./feishu-document-url";
 import { articlePlatform, substackPaywall } from "./article-platform";
 import { configurePlatformImageRequests, isPlatformImageUrl } from "./platform-image-requests";
 import {
@@ -460,10 +461,12 @@ const downloadImage = async (
 
 type CreatedClipMemo = { id?: string; revision?: number; contentHash?: string };
 
-const downloadPageImage = (tabId: number | null, frameId: number | null): PageImageDownload =>
+const downloadPageImage = (tabId: number | null, frameId: number | null, pageUrl: string): PageImageDownload =>
   async (image, { maxBytes, timeoutMs, signal }) => {
-    const file = await downloadImage([image.url], { maxBytes, timeoutMs, signal });
-    if (!("error" in file)) return file;
+    if (!isFeishuDocument(pageUrl)) {
+      const file = await downloadImage([image.url], { maxBytes, timeoutMs, signal });
+      if (!("error" in file)) return file;
+    }
     if (tabId === null || signal.aborted) return null;
     try {
       const [injection] = await chrome.scripting.executeScript({
@@ -502,7 +505,7 @@ const embedClipImages = async (
       markdown,
       created: { revision: memo.revision, contentHash: memo.contentHash },
       images,
-      download: downloadPageImage(tabId, frameId),
+      download: downloadPageImage(tabId, frameId, pageUrl),
     });
   } catch {
     // The note is already saved; reporting a failure here would invite a
@@ -1430,13 +1433,13 @@ const isCapturedPage = (value: unknown): value is CapturedPage => {
     && (record.publishedAt === undefined || (!!record.publishedAt && typeof record.publishedAt.value === "string" && ["datetime","date","relative"].includes(record.publishedAt.precision)));
 };
 
-const readCapturedPage = async (tabId: number, frameId: number | null, mode: "page" | "selection", selectionText?: string) => {
+const readCapturedPage = async (tabId: number, frameId: number | null, mode: "page" | "selection", selectionText?: string, pageUrl = "") => {
   const requestId = crypto.randomUUID();
   const result = await new Promise<unknown>((resolve, reject) => {
     const timeout = setTimeout(() => {
       if (pendingCapture?.requestId === requestId) pendingCapture = null;
       reject(new Error(t("captureTimeout")));
-    }, 15_000);
+    }, isFeishuDocument(pageUrl) ? 60_000 : 15_000);
     pendingCapture = { requestId, resolve: (page) => {
       clearTimeout(timeout);
       resolve(page);
@@ -2133,7 +2136,7 @@ chrome.runtime.onMessage.addListener((message: { type?: string; page?: unknown; 
             return;
           }
 
-          const page = await readCapturedPage(tabId, null, "page", selectionText);
+          const page = await readCapturedPage(tabId, null, "page", selectionText, pageUrl);
           if (page.url !== pageUrl) throw new Error(t("platformPageChanged"));
           const images = await createMemo(settings, page, tabId, pageUrl);
           sendResponse({ ok: true, message: clipImageFeedback(images) });

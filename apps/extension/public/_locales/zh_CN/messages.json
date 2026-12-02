@@ -507,6 +507,9 @@
   "videoNotRead": {
     "message": "没有读到这个视频"
   },
+  "feishuEmbeddedMedia": {
+    "message": "嵌入媒体"
+  },
   "videoSourceLabel": {
     "message": "来源"
   },

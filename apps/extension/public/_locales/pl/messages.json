@@ -507,6 +507,9 @@
   "videoNotRead": {
     "message": "Nie udało się odczytać tego wideo."
   },
+  "feishuEmbeddedMedia": {
+    "message": "Osadzone multimedia"
+  },
   "videoSourceLabel": {
     "message": "Źródło"
   },
