@@ -265,6 +265,7 @@ for (const platform of Object.keys(urls)) {
 for(const action of ['toolbar','menu']) test(`Douban ${action} keeps paragraphs and archives all images after installing its own request rule`,async()=>{
   const h=harness({platform:'douban',requireDoubanImageRule:true});
   const response=await h[action]();
+  expect(response.clip).toEqual({ memoId: "memo_1", notebookId: "nb_inbox", tags: h.calls.creates[0].tags, instanceUrl: "https://edgeever.test" });
   if(action === 'toolbar') expect(response.ok).toBe(true);
   else expect(response.kind).toBe('success');
   expect(h.calls.creates).toHaveLength(1);expect(h.calls.uploads).toHaveLength(6);expect(h.calls.saves).toHaveLength(1);
@@ -286,7 +287,7 @@ for(const action of ['toolbar','menu']) test(`Douban ${action} keeps paragraphs 
 
 test('Douban rule failure preserves one note and reports incomplete archival',async()=>{
   const h=harness({platform:'douban',requireDoubanImageRule:true,denyImageRule:true});
-  expect(await h.toolbar()).toEqual({ok:true,message:'platformImagesPartial'});
+  expect(await h.toolbar()).toMatchObject({ok:true,message:'platformImagesPartial'});
   expect(h.calls.creates).toHaveLength(1);expect(h.calls.uploads).toHaveLength(0);expect(h.calls.saves).toHaveLength(0);expect(h.calls.imageRules).toHaveLength(1);
 });
 
@@ -435,7 +436,7 @@ test("request, extension, tab and frame correlation reject unrelated responses",
 for (const failure of ["failDownload", "failUpload", "failRewrite", "editConflict"]) {
   test(`${failure}: keeps the saved body, reports external images, and never creates twice`, async () => {
     const h = harness({ platform: "xiaoyuzhou", [failure]: true });
-    expect(await h.toolbar()).toEqual({ ok: true, message: "platformImagesPartial" });
+    expect(await h.toolbar()).toMatchObject({ ok: true, message: "platformImagesPartial" });
     expect(h.calls.creates).toHaveLength(1);
     expect(h.calls.saves).toHaveLength(0);
     expect(h.calls.creates[0].contentMarkdown).toContain("xyzcdn.net");
@@ -447,7 +448,7 @@ test("images beyond the limit count towards partial status after 30 successful u
     const body = doc.querySelector(".topic_content");
     body.innerHTML += Array.from({ length: 32 }, (_, i) => `<img src="https://images.test/${i}.png">`).join("");
   } });
-  expect(await h.toolbar()).toEqual({ ok: true, message: "platformImagesPartial" });
+  expect(await h.toolbar()).toMatchObject({ ok: true, message: "platformImagesPartial" });
   expect(h.calls.uploads).toHaveLength(30);
   expect(h.calls.creates).toHaveLength(1);
   expect(h.calls.saves[0].contentMarkdown).toContain("/api/v1/resources/res_1/blob");
@@ -460,7 +461,7 @@ test("no Show Notes is a successful, explicitly qualified note", async () => {
     const state = doc.querySelector("#__NEXT_DATA__"); const data = JSON.parse(state.textContent);
     data.props.pageProps.episode.shownotes = ""; state.textContent = JSON.stringify(data);
   } });
-  expect(await h.toolbar()).toEqual({ ok: true, message: "platformSavedWithImages platformNoShowNotes" });
+  expect(await h.toolbar()).toMatchObject({ ok: true, message: "platformSavedWithImages platformNoShowNotes" });
   expect(h.calls.creates[0].contentMarkdown).toContain("platformNoShowNotes");
 });
 
@@ -772,14 +773,14 @@ test('Substack article identity survives missing body and refuses a paywall-only
 
 for(const [platform,pageUrl] of [['medium-article','https://scottbatson.dev/what-should-programmers-do-while-the-ai-writes-code-a2ce2e6de88e'],['substack-article','https://www.oneusefulthing.org/p/the-dot-and-the-swarm']]) {
  for(const failure of ['failDownload','failUpload','failRewrite']) test(`${platform}: ${failure} keeps one note and reports incomplete image archival`,async()=>{
-  const h=harness({platform,pageUrl,[failure]:true});expect(await h.toolbar()).toEqual({ok:true,message:'platformImagesPartial'});expect(h.calls.creates).toHaveLength(1);
+  const h=harness({platform,pageUrl,[failure]:true});expect(await h.toolbar()).toMatchObject({ok:true,message:'platformImagesPartial'});expect(h.calls.creates).toHaveLength(1);
  });
 }
 
 for(const failure of ['failDownload','failUpload','failRewrite']) test(`generic toolbar and selection report ${failure} instead of complete image archival`,async()=>{
  const html='<title>Article</title><article><p>Saved article content with enough text for the normal page extraction path and an embedded image.</p><img src="https://example.test/photo.png"></article>';
  const generic=harness({platform:'v2ex',pageUrl:'https://example.test/article',[failure]:true,prepare:doc=>{doc.documentElement.innerHTML=createDocument(html).documentElement.innerHTML;}});
- expect(await generic.toolbar()).toEqual({ok:true,message:'platformImagesPartial'});expect(generic.calls.creates).toHaveLength(1);
+ expect(await generic.toolbar()).toMatchObject({ok:true,message:'platformImagesPartial'});expect(generic.calls.creates).toHaveLength(1);
  const selectionWindow=createWindow(html,'https://example.test/article');
  selectionWindow.getSelection=()=>({rangeCount:1,toString:()=> 'Selected article',getRangeAt:()=>({cloneContents:()=>{const f=selectionWindow.document.createDocumentFragment();f.appendChild(selectionWindow.document.querySelector('article').cloneNode(true));return f;}})});
  const selection=harness({selectionWindow,[failure]:true});

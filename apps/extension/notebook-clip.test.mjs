@@ -36,7 +36,7 @@ test("tweet and the other direct clips resolve a notebook the account still has"
     "await saveCapturedZhihuNote",
     "await saveCapturedRedditPost",
   ]) {
-    const call = background.slice(background.indexOf(marker), background.indexOf(marker) + 280);
+    const call = background.slice(background.indexOf(marker) - 100, background.indexOf(marker) + 280);
     expect(call).toContain("notebookForClip(settings)");
   }
 });

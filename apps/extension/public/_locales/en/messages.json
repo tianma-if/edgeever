@@ -826,5 +826,37 @@
   },
   "regionEmpty": {
     "message": "This area is empty or no longer available. Select another area."
+  },
+  "organizeClip": {
+    "message": "Organize"
+  },
+  "clipNotebook": {
+    "message": "Notebook"
+  },
+  "clipTags": {
+    "message": "Tags"
+  },
+  "addClipTag": {
+    "message": "Add a tag"
+  },
+  "removeClipTag": {
+    "message": "Remove $TAG$",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      }
+    }
+  },
+  "applyClipChanges": {
+    "message": "Save changes"
+  },
+  "clipUpdated": {
+    "message": "Changes saved."
+  },
+  "clipInstanceChanged": {
+    "message": "Switch back to the instance where you saved this clip."
+  },
+  "clipEditorFailed": {
+    "message": "Could not open the clip editor."
   }
 }

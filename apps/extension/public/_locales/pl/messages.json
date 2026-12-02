@@ -826,5 +826,37 @@
   },
   "regionEmpty": {
     "message": "Ten obszar jest pusty lub już niedostępny. Wybierz inny."
+  },
+  "organizeClip": {
+    "message": "Organizuj"
+  },
+  "clipNotebook": {
+    "message": "Notatnik"
+  },
+  "clipTags": {
+    "message": "Tagi"
+  },
+  "addClipTag": {
+    "message": "Dodaj tag"
+  },
+  "removeClipTag": {
+    "message": "Usuń $TAG$",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      }
+    }
+  },
+  "applyClipChanges": {
+    "message": "Zapisz zmiany"
+  },
+  "clipUpdated": {
+    "message": "Zapisano zmiany."
+  },
+  "clipInstanceChanged": {
+    "message": "Przełącz się na instancję, w której zapisano notatkę."
+  },
+  "clipEditorFailed": {
+    "message": "Nie udało się otworzyć edytora."
   }
 }

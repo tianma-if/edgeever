@@ -826,5 +826,37 @@
   },
   "regionEmpty": {
     "message": "この範囲は空か、すでに削除されています。選び直してください。"
+  },
+  "organizeClip": {
+    "message": "整理"
+  },
+  "clipNotebook": {
+    "message": "ノートブック"
+  },
+  "clipTags": {
+    "message": "タグ"
+  },
+  "addClipTag": {
+    "message": "タグを追加"
+  },
+  "removeClipTag": {
+    "message": "$TAG$ を削除",
+    "placeholders": {
+      "tag": {
+        "content": "$1"
+      }
+    }
+  },
+  "applyClipChanges": {
+    "message": "変更を保存"
+  },
+  "clipUpdated": {
+    "message": "変更を保存しました。"
+  },
+  "clipInstanceChanged": {
+    "message": "このクリップを保存したインスタンスに切り替えてください。"
+  },
+  "clipEditorFailed": {
+    "message": "編集画面を開けませんでした。"
   }
 }
