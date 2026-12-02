@@ -1,5 +1,5 @@
 import { csvParseRows } from "d3-dsv";
-import { CELL_TEXT_LIMIT, FIELD_NAME_LIMIT, TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT, TABLE_SCHEMA_VERSION, type LegacyTableDocument } from "../../../../../packages/shared/src/table";
+import { CELL_TEXT_LIMIT, FIELD_NAME_LIMIT, TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT, TABLE_SCHEMA_VERSION, type LegacyTableDocument } from "@edgeever/shared/table";
 import type { CellObject, WorkBook } from "xlsx";
 
 export type ColumnType = "number" | "text";
@@ -99,10 +99,11 @@ export async function parseSpreadsheet(file: File) {
         const { r, c } = utils.decode_cell(address);
         if (!firstRow || r + 1 < firstRow) firstRow = r + 1;
         const row = rows[r] ??= [];
+        const format = typeof cell.z === "string" ? cell.z : "";
         if (missing) row[c] = "";
         else if (cell.t !== "n") row[c] = String(cell.v);
-        else if (longInteger && saved && /^\d+$/.test(saved) && /^0+$/.test(String(cell.z))) row[c] = saved.padStart(String(cell.z).length, "0");
-        else if (SSF.is_date(String(cell.z)) || /^0\d/.test(cell.w ?? "")) row[c] = cell.w ?? String(cell.v);
+        else if (longInteger && saved && /^\d+$/.test(saved) && format && /^0+$/.test(format)) row[c] = saved.padStart(format.length, "0");
+        else if ((format && SSF.is_date(format)) || /^0\d/.test(cell.w ?? "")) row[c] = cell.w ?? String(cell.v);
         else row[c] = longInteger && saved ? saved : String(cell.v);
       }
       add({ name, rows, firstRow, missingResults, workbook: true });

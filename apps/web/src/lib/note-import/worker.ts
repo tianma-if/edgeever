@@ -7,6 +7,12 @@ let session: NoteImportSession | undefined;
 let spreadsheet: import("./spreadsheet-session").SpreadsheetSession | undefined;
 let abort = new AbortController();
 let queue = Promise.resolve();
+async function closeSession() {
+  await session?.close();
+  await spreadsheet?.close();
+  session = undefined;
+  spreadsheet = undefined;
+}
 scope.onmessage = ({ data }) => {
   if (data.method === "abort") { abort.abort(); return; }
   queue = queue.then(async () => {
@@ -15,6 +21,7 @@ scope.onmessage = ({ data }) => {
       switch (data.method) {
         case "scan": {
           abort = new AbortController();
+          await closeSession();
           const args = data.args as { id: string; format: ImportFormat; files: ImportFile[]; options?: ImportOptions };
           const index = new BrowserImportIndex(args.id);
           const progress = (path: string) => scope.postMessage({ progress: path });
@@ -37,7 +44,7 @@ scope.onmessage = ({ data }) => {
           result = await session!.readResourcePart(resource, start, end, abort.signal); break;
         }
         case "release": await session?.releaseNote(data.args as ImportNote); break;
-        case "close": await session?.close(); session = undefined; spreadsheet = undefined; break;
+        case "close": await closeSession(); break;
       }
       scope.postMessage({ requestId: data.requestId, result }, result instanceof Uint8Array ? [result.buffer] : []);
     } catch (error) {

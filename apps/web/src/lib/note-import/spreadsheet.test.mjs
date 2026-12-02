@@ -132,3 +132,16 @@ test("CSV encoding markers preserve Chinese and undecodable source bytes never b
   const legacy = new File([Uint8Array.of(0xc3, 0xfb, 0xb3, 0xc6, 10, 65)], "legacy.csv");
   await expect(parseSpreadsheet(legacy)).rejects.toThrow("csvEncoding");
 });
+
+test("a long numeric ID without a resolved format retains its original digits", async () => {
+  const wb = utils.book_new();
+  const ws = utils.aoa_to_sheet([["编号"], [12345]]);
+  ws.A2.z = "00000";
+  utils.book_append_sheet(wb, ws, "数据");
+  const zip = unzipSync(new Uint8Array(write(wb, { type: "array", bookType: "xlsx" })));
+  const styles = "xl/styles.xml", sheet = "xl/worksheets/sheet1.xml";
+  zip[styles] = strToU8(strFromU8(zip[styles]).replace(/<xf numFmtId="(?!0")\d+"/, '<xf numFmtId="399"'));
+  zip[sheet] = strToU8(strFromU8(zip[sheet]).replace("<v>12345</v>", "<v>12345678901234567890</v>"));
+  const { sheets: [source] } = await parseSpreadsheet(new File([zipSync(zip)], "数据.xlsx"));
+  expect(values(buildSpreadsheetTable(source, mapSheet(source, 1)))).toEqual([["12345678901234567890"]]);
+});

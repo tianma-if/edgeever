@@ -1,4 +1,4 @@
-import { serializeTableDocument } from "../../../../../packages/shared/src/table";
+import { serializeTableDocument } from "@edgeever/shared/table";
 import type { ImportFile, ImportIndex, ImportNote, ImportSummary } from "@edgeever/shared/note-import/types";
 import { buildSpreadsheetTable, mapSheet, parseSpreadsheet, type ColumnType, type SheetSource } from "./spreadsheet";
 
@@ -57,6 +57,8 @@ export class SpreadsheetSession {
     }
     return this.preview();
   }
+
+  close() { return this.index.clear(); }
 
   async readNote(key: string) {
     const entry = this.entries.get(key)!;
