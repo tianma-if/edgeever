@@ -2,8 +2,12 @@ import { FONT_IDS } from "@edgeever/shared/font-catalog";
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { globSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { hashPassword } from "./auth-crypto.ts";
+import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { registerMemoShareRoutes, registerPublicShareRoutes } from "./share-routes.ts";
 
 class SqliteD1PreparedStatement {
@@ -1094,6 +1098,43 @@ describe("memo share expiry and views", () => {
       expect(read.share).toMatchObject({ viewCount: 2, lastViewedAt: row.last_viewed_at });
     } finally {
       sqlite.close();
+    }
+  });
+
+  test("serves shared 206 byte ranges over Bun.serve with Content-Length and validators", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "edgeever-share-948-"));
+    const { sqlite, environment } = createDatabaseEnvironment();
+    let server;
+    try {
+      const storage = createSelfHostedStorageAdapter(sqlite, directory);
+      environment.storage = storage;
+      const payload = new Uint8Array(8192);
+      for (let i = 0; i < payload.length; i += 1) payload[i] = (i * 3) & 0xff;
+      await storage.resources.put("shared/clip.mp4", payload);
+      sqlite.query(`INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
+        VALUES ('res_shared_video', 'memo_source', 'shared/clip.mp4', 'attachment', 'video/mp4', 'clip.mp4', 8192)`).run();
+
+      const app = createShareApp(environment);
+      server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: (request) => app.fetch(request, environment),
+      });
+      const response = await fetch(`${server.url}api/public/shares/${sourceToken}/resources/res_shared_video/blob`, {
+        headers: { Range: "bytes=4096-5119" },
+      });
+
+      expect(response.status).toBe(206);
+      expect(response.headers.get("content-length")).toBe("1024");
+      expect(response.headers.get("content-range")).toBe("bytes 4096-5119/8192");
+      expect(response.headers.get("transfer-encoding")).toBeNull();
+      expect(response.headers.get("etag")).toMatch(/^"8192-\d+"$/);
+      expect(response.headers.get("last-modified")).toBeTruthy();
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(payload.subarray(4096, 5120));
+    } finally {
+      server?.stop(true);
+      sqlite.close();
+      await rm(directory, { recursive: true, force: true });
     }
   });
 });

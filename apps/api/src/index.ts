@@ -175,24 +175,56 @@ const API_CORS_ORIGINS = [
   "edgeever-app://app",
 ];
 
+const applyApiCors = (allowHeaders: string[], allowMethods: string[]) => {
+  const preflight = cors({
+    origin: API_CORS_ORIGINS,
+    allowHeaders,
+    allowMethods,
+    credentials: true,
+  });
+  return async (c: AppContext, next: () => Promise<void>) => {
+    if (c.req.method === "OPTIONS") {
+      return preflight(c, next);
+    }
+    // Apply CORS headers after next() directly on c.res.headers so Hono does not
+    // clone Blob/Bun.file responses via `new Response(res.body, res)`, which in
+    // Bun converts range slices into chunked streams and drops Content-Length.
+    await next();
+    const requestOrigin = c.req.header("origin") || "";
+    const applyHeaders = (headers: Headers) => {
+      if (API_CORS_ORIGINS.includes(requestOrigin)) {
+        headers.set("Access-Control-Allow-Origin", requestOrigin);
+      }
+      headers.set("Access-Control-Allow-Credentials", "true");
+      const existingVary = headers.get("Vary");
+      const varyTokens = existingVary ? existingVary.split(",").map((part) => part.trim().toLowerCase()) : [];
+      if (!varyTokens.includes("origin")) {
+        headers.append("Vary", "Origin");
+      }
+    };
+    try {
+      applyHeaders(c.res.headers);
+    } catch {
+      c.res = new Response(c.res.body, c.res);
+      applyHeaders(c.res.headers);
+    }
+  };
+};
+
 app.use(
   "/api/*",
-  cors({
-    origin: API_CORS_ORIGINS,
-    allowHeaders: ["Content-Type", "Authorization", "x-edgeever-import-context"],
-    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    credentials: true,
-  })
+  applyApiCors(
+    ["Content-Type", "Authorization", "x-edgeever-import-context"],
+    ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  ),
 );
 
 app.use(
   "/mcp",
-  cors({
-    origin: API_CORS_ORIGINS,
-    allowHeaders: ["Content-Type", "Authorization"],
-    allowMethods: ["GET", "POST", "OPTIONS"],
-    credentials: true,
-  })
+  applyApiCors(
+    ["Content-Type", "Authorization"],
+    ["GET", "POST", "OPTIONS"],
+  ),
 );
 
 // Every anonymous share/form response, including errors, stays out of search

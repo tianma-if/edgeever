@@ -20,7 +20,8 @@ import {
   notebookAccessBinds,
   type NotebookAccess,
 } from "./token-notebook-access";
-import type { DatabaseAdapter } from "./storage-contract";
+import type { ByteRangeResult } from "./byte-range";
+import type { BlobObjectAdapter, DatabaseAdapter } from "./storage-contract";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_ATTACHMENT_UPLOAD_BYTES = 1024 * 1024 * 1024;
@@ -546,4 +547,48 @@ export const setResourceContentHeaders = (
   headers.set("Content-Disposition", inline ? contentDispositionInline(resource.filename) : contentDispositionAttachment(resource.filename));
   headers.set("X-Content-Type-Options", "nosniff");
   setSvgResourceSecurityHeaders(headers);
+};
+
+/** Builds a 200 or 206 resource blob response with Content-Length, Range, and validator headers. */
+export const createResourceBlobResponse = (
+  resource: Pick<ResourceRow, "kind" | "mime_type" | "filename" | "byte_size">,
+  object: BlobObjectAdapter,
+  byteRange: ByteRangeResult,
+  options?: {
+    defaultCacheControl?: string;
+    extraHeaders?: Record<string, string>;
+  },
+) => {
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  if (!headers.has("ETag") && object.httpEtag) {
+    headers.set("ETag", object.httpEtag);
+  }
+  if (!headers.has("Last-Modified") && object.uploaded) {
+    headers.set("Last-Modified", object.uploaded.toUTCString());
+  }
+  if (options?.defaultCacheControl && !headers.has("Cache-Control")) {
+    headers.set("Cache-Control", options.defaultCacheControl);
+  }
+  headers.set("Accept-Ranges", "bytes");
+  if (byteRange.kind === "range") {
+    const length = object.range?.length ?? byteRange.range.length;
+    headers.set("Content-Length", String(length));
+    headers.set(
+      "Content-Range",
+      `bytes ${byteRange.range.offset}-${byteRange.range.offset + length - 1}/${resource.byte_size}`,
+    );
+  } else {
+    headers.set("Content-Length", String(resource.byte_size));
+  }
+  setResourceContentHeaders(headers, resource);
+  if (options?.extraHeaders) {
+    for (const [name, value] of Object.entries(options.extraHeaders)) {
+      headers.set(name, value);
+    }
+  }
+  return new Response(object.blob ?? object.body, {
+    headers,
+    status: byteRange.kind === "range" ? 206 : 200,
+  });
 };

@@ -41,9 +41,14 @@ export type BlobGetOptions = {
 /** The subset of an object store response needed by the HTTP resource route. */
 export type BlobObjectAdapter = {
   body: ReadableStream<Uint8Array>;
+  /** Optional Blob payload so runtimes like Bun.serve preserve Content-Length without chunked encoding. */
+  blob?: Blob;
   /** Total object size, even when body contains only a requested range. */
   size: number;
   range?: BlobRange;
+  /** Optional R2-style validator fields exposed by native adapters. */
+  httpEtag?: string;
+  uploaded?: Date;
   writeHttpMetadata: (headers: Headers) => void;
 };
 

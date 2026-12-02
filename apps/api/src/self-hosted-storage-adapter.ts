@@ -161,27 +161,54 @@ const createLocalBlobStore = (rootDirectory: string): BlobStoreAdapter => ({
     const target = safeObjectPath(rootDirectory, objectKey);
 
     try {
-      const { size } = await stat(target);
+      const { size, mtimeMs } = await stat(target);
       const requestedRange = options?.range;
       const rangeLength = requestedRange
         ? Math.max(0, Math.min(requestedRange.length, size - requestedRange.offset))
         : size;
-      const nodeStream = createReadStream(target, requestedRange
-        ? {
-            start: requestedRange.offset,
-            end: requestedRange.offset + rangeLength - 1,
+      const writeHttpMetadata = (headers: Headers) => {
+        headers.set("Content-Length", String(rangeLength));
+        headers.set("ETag", `"${size}-${Math.trunc(mtimeMs)}"`);
+        headers.set("Last-Modified", new Date(mtimeMs).toUTCString());
+      };
+
+      let stream: ReadableStream<Uint8Array> | undefined;
+      const getStream = () => {
+        if (!stream) {
+          if (rangeLength === 0) {
+            stream = new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } });
+          } else {
+            const nodeStream = createReadStream(target, requestedRange
+              ? {
+                  start: requestedRange.offset,
+                  end: requestedRange.offset + rangeLength - 1,
+                }
+              : undefined);
+            stream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
           }
-        : undefined);
-      const body = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+        }
+        return stream;
+      };
+
+      const bunRuntime = (globalThis as { Bun?: { file?: (path: string) => Blob } }).Bun;
+      const blob = bunRuntime && typeof bunRuntime.file === "function"
+        ? (requestedRange
+          ? bunRuntime.file(target).slice(requestedRange.offset, requestedRange.offset + rangeLength)
+          : bunRuntime.file(target))
+        : undefined;
+
       return {
-        body,
+        get body() {
+          return getStream();
+        },
+        // Bun.serve converts async ReadableStreams to Transfer-Encoding: chunked and drops
+        // Content-Length; returning a file/slice Blob preserves Content-Length on 200 and 206.
+        ...(blob ? { blob } : {}),
         size,
         ...(requestedRange
           ? { range: { offset: requestedRange.offset, length: rangeLength } }
           : {}),
-        writeHttpMetadata: (headers) => {
-          headers.set("Content-Length", String(rangeLength));
-        },
+        writeHttpMetadata,
       };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") {

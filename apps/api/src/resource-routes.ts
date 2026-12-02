@@ -11,7 +11,7 @@ import { resolveObjectStorage } from "./object-storage";
 import { getPendingResourceBlobRow } from "./pending-resource-service";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
-  setResourceContentHeaders,
+  createResourceBlobResponse,
   mapResource,
   mapResourceListItem,
   mapResourceStorageSummary,
@@ -449,22 +449,9 @@ export const registerResourceRoutes = (
     );
     if (!object) return notFound(context, "Resource object not found");
 
-    const headers = new Headers();
-    object.writeHttpMetadata(headers);
-    headers.set("Cache-Control", headers.get("Cache-Control") ?? "private, max-age=3600");
-    headers.set("Accept-Ranges", "bytes");
-    if (byteRange.kind === "range") {
-      const length = object.range?.length ?? byteRange.range.length;
-      headers.set("Content-Length", String(length));
-      headers.set(
-        "Content-Range",
-        `bytes ${byteRange.range.offset}-${byteRange.range.offset + length - 1}/${resource.byte_size}`,
-      );
-    } else {
-      headers.set("Content-Length", String(resource.byte_size));
-    }
-    setResourceContentHeaders(headers, resource);
-    return new Response(object.body, { headers, status: byteRange.kind === "range" ? 206 : 200 });
+    return createResourceBlobResponse(resource, object, byteRange, {
+      defaultCacheControl: "private, max-age=3600",
+    });
   });
 
   app.get("/api/v1/resources/writeback-capabilities", context => {

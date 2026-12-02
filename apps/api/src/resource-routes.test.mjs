@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hono } from "hono";
+import { fetchEdgeEverApp } from "./index.ts";
 import { registerResourceRoutes } from "./resource-routes.ts";
+import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 
 const resourceRow = {
   id: "res_1",
@@ -566,5 +572,102 @@ describe("resource metadata notebook access", () => {
     const response = await app.request("/api/v1/resources/res_pending/metadata", {}, environment);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ byteSize: 128, updatedAt: null });
+  });
+});
+
+describe("self-hosted HTTP range and validator headers", () => {
+  test("serves 200, 206, and HEAD over Bun.serve with Content-Length, ETag, Last-Modified, and no chunked encoding", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "edgeever-948-test-"));
+    const database = new Database(":memory:");
+    let server;
+    try {
+      database.exec("PRAGMA foreign_keys = ON");
+      const migrations = new URL("../../../migrations/", import.meta.url);
+      for (const name of (await readdir(migrations)).filter((item) => item.endsWith(".sql")).sort()) {
+        database.exec(await readFile(new URL(name, migrations), "utf8"));
+      }
+      database.run("INSERT OR IGNORE INTO workspaces (id, name, is_personal) VALUES ('ws_default', 'Personal', 1)");
+      const storage = createSelfHostedStorageAdapter(database, directory);
+      const payload = new Uint8Array(16384);
+      for (let i = 0; i < payload.length; i += 1) payload[i] = i & 0xff;
+      await storage.resources.put("video/sample.mp4", payload);
+      database.run("INSERT INTO notebooks (id, workspace_id, name, created_at, updated_at) VALUES ('nb_1', 'ws_default', 'NB', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+      database.run("INSERT INTO memos (id, workspace_id, notebook_id, title, created_at, updated_at) VALUES ('memo_1', 'ws_default', 'nb_1', 'Video', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+      database.run("INSERT INTO resources (id, memo_id, kind, mime_type, filename, byte_size, object_key, created_at) VALUES ('res_video', 'memo_1', 'attachment', 'video/mp4', 'sample.mp4', 16384, 'video/sample.mp4', '2026-01-01T00:00:00Z')");
+
+      const environment = {
+        storage,
+        EDGE_EVER_ALLOW_UNAUTHENTICATED: "true",
+        EDGE_EVER_RUNTIME: "self-hosted-bun",
+      };
+      const executionContext = { waitUntil() {}, passThroughOnException() {} };
+      server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: (request) => fetchEdgeEverApp(request, environment, executionContext),
+      });
+      const blobUrl = `${server.url}api/v1/resources/res_video/blob`;
+
+      const headResponse = await fetch(blobUrl, { method: "HEAD" });
+      expect(headResponse.status).toBe(200);
+      expect(headResponse.headers.get("content-length")).toBe("16384");
+      expect(headResponse.headers.get("etag")).toMatch(/^"16384-\d+"$/);
+      expect(headResponse.headers.get("last-modified")).toBeTruthy();
+
+      const fullResponse = await fetch(blobUrl);
+      expect(fullResponse.status).toBe(200);
+      expect(fullResponse.headers.get("content-length")).toBe("16384");
+      expect(fullResponse.headers.get("transfer-encoding")).toBeNull();
+      expect(fullResponse.headers.get("etag")).toBe(headResponse.headers.get("etag"));
+      expect(new Uint8Array(await fullResponse.arrayBuffer())).toEqual(payload);
+
+      const cases = [
+        { header: "bytes=0-1023", start: 0, end: 1023 },
+        { header: "bytes=15000-", start: 15000, end: 16383 },
+        { header: "bytes=-128", start: 16256, end: 16383 },
+      ];
+      for (const item of cases) {
+        const expectedLength = item.end - item.start + 1;
+        const rangeResponse = await fetch(blobUrl, { headers: { Range: item.header } });
+        expect(rangeResponse.status).toBe(206);
+        expect(rangeResponse.headers.get("content-length")).toBe(String(expectedLength));
+        expect(rangeResponse.headers.get("content-range")).toBe(`bytes ${item.start}-${item.end}/16384`);
+        expect(rangeResponse.headers.get("transfer-encoding")).toBeNull();
+        expect(rangeResponse.headers.get("etag")).toBe(headResponse.headers.get("etag"));
+        expect(rangeResponse.headers.get("last-modified")).toBe(headResponse.headers.get("last-modified"));
+        const body = new Uint8Array(await rangeResponse.arrayBuffer());
+        expect(body).toEqual(payload.subarray(item.start, item.end + 1));
+      }
+    } finally {
+      server?.stop(true);
+      database.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("propagates R2-style httpEtag and uploaded validators when writeHttpMetadata omits them", async () => {
+    const uploaded = new Date("2026-12-02T08:00:00.000Z");
+    const environment = createEnvironment();
+    environment.storage.resources = {
+      get: async () => ({
+        body: new Blob([new TextEncoder().encode("2345")]).stream(),
+        size: 256,
+        range: { offset: 2, length: 4 },
+        httpEtag: "\"r2-etag\"",
+        uploaded,
+        writeHttpMetadata: () => {},
+      }),
+    };
+    const response = await createApp(agentAuth, async () => ({ ...resourceRow, storage_config_id: null })).request(
+      "/api/v1/resources/res_1/blob",
+      { headers: { Range: "bytes=2-5" } },
+      environment,
+    );
+
+    expect(response.status).toBe(206);
+    expect(response.headers.get("content-length")).toBe("4");
+    expect(response.headers.get("etag")).toBe("\"r2-etag\"");
+    expect(response.headers.get("last-modified")).toBe(uploaded.toUTCString());
+    expect(await response.text()).toBe("2345");
   });
 });
