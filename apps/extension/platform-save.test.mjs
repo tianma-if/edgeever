@@ -959,3 +959,41 @@ test('Jike Web detail expands its selected card before verifying the full public
  }});
  expect((await h.toolbar()).ok).toBe(true);expect(h.calls.creates).toHaveLength(1);expect(h.calls.creates[0].contentMarkdown).toContain('《斯坦福大学人生设计课》');
 });
+
+const discourseUrl = "https://forum.example.test/community/t/a-topic/123/7";
+for (const missingFirst of [false, true]) {
+  test(`Discourse toolbar archives mounted posts and images (missing first post: ${missingFirst})`, async () => {
+    const h = harness({
+      platform: "discourse", pageUrl: discourseUrl,
+      prepare: doc => {
+        const first = doc.querySelector("#post_1").parentElement;
+        if (missingFirst) first.remove();
+        else doc.querySelector(".post-stream").appendChild(first);
+      },
+    });
+    expect(await h.mode()).toEqual({ kind: "page", platform: "Discourse" });
+    expect(await h.toolbar()).toMatchObject({ ok: true });
+    expect(h.calls.creates).toHaveLength(1);
+    const [memo] = h.calls.creates;
+    expect(memo.title).toBe("Forum topic");
+    expect(memo.tags).toEqual(["web-clip", "discourse"]);
+    expect(memo.contentMarkdown).toContain("discourseLoadedPosts");
+    expect(memo.contentMarkdown.includes("Original post")).toBe(!missingFirst);
+    expect(memo.contentMarkdown.match(/^### #\d+/gm)).toEqual(missingFirst ? ["### #7"] : ["### #1", "### #7"]);
+    expect(memo.contentMarkdown).toContain("bob");
+    expect(memo.contentMarkdown).toContain("Later reply :discourse: inline");
+    expect(memo.contentMarkdown).toContain(":bookmark:");
+    expect(memo.contentMarkdown).toContain("Quoted text");
+    expect(memo.contentMarkdown).not.toMatch(/avatar\.png|logo\.png|bookmark\.png/);
+    expect(memo.contentMarkdown).toContain("![Diagram]");
+    expect(memo.contentMarkdown).not.toMatch(/Duplicate reply|Hidden reply|Reply controls/);
+    expect(h.calls.uploads).toHaveLength(1);
+    expect(h.calls.saves[0].contentMarkdown).toContain("/api/v1/resources/");
+  });
+}
+
+test("Discourse branding alone leaves the ordinary page route active", async () => {
+  const h = harness({platform: "discourse", pageUrl: "https://forum.example.test/latest",
+    prepare: doc => doc.querySelector(".post-stream").remove()});
+  expect(await h.mode()).toEqual({kind: "page"});
+});

@@ -1,7 +1,10 @@
 /** Shared article identity; safe to serialize with scripting.executeScript. */
-export const articlePlatform = (doc: Document = document, pageUrl: string = location.href): "Medium" | "Substack" | null => {
+export const articlePlatform = (doc: Document = document, pageUrl: string = location.href): "Medium" | "Substack" | "Discourse" | null => {
   let url: URL;
   try { url = new URL(pageUrl); } catch { return null; }
+  if (["http:", "https:"].includes(url.protocol)
+    && doc.querySelector('.post-stream .topic-post > article[id^="post_"]')
+    && (doc.querySelector("#topic-title h1") || /^Discourse\b/i.test(doc.querySelector('meta[name="generator"]')?.getAttribute("content") || ""))) return "Discourse";
   if (url.protocol !== "https:") return null;
   if ((url.hostname === "medium.com" || url.hostname.endsWith(".medium.com") || doc.querySelector('meta[property="og:site_name"][content="Medium"]'))
     && doc.querySelector('article')) return "Medium";
