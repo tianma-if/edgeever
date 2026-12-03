@@ -40,10 +40,10 @@ import {
   escapeLike,
   mapMemoSummary,
   sharedTableSearch,
-  toFtsQuery,
   type MemoSummaryRow,
 } from "./memo-list-service";
 import {
+  buildMemoSearchQuery,
   deleteMemoSearchDocumentsStatement,
   upsertMemoSearchDocumentStatement,
 } from "./memo-search-index";
@@ -189,7 +189,7 @@ export type MemoSearchSummary = MemoSummary & { snippet?: string };
 const memoSearchSnippet = (text: string, query: string) => {
   const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const phraseMatch = new RegExp(escapePattern(query), "iu").exec(text);
-  const terms = (query.match(/[\p{L}\p{N}_]+/gu) ?? []).slice(0, 8);
+  const terms = [...new Set(buildMemoSearchQuery(query).highlightTerms)].slice(0, 12);
   const match = phraseMatch ?? (terms.length
     ? new RegExp(terms.map(escapePattern).join("|"), "iu").exec(text)
     : null);
@@ -287,55 +287,100 @@ export const searchMemoSummaries = async (
   }
 
   if (q) {
-    const ftsQuery = toFtsQuery(q);
+    const searchQuery = buildMemoSearchQuery(q);
     const likeQuery = `%${escapeLike(q)}%`;
+    const tableMatches = sharedTableSearch(q, options.workspaceId);
 
-    if (ftsQuery) {
-      const tableMatches = sharedTableSearch(q, options.workspaceId);
-      const rows = await db
-        .prepare(
-          `WITH raw_matches(memo_id, rank) AS (
-             SELECT memo_id, bm25(memos_fts)
-             FROM memos_fts
-             WHERE memos_fts MATCH ?
+    const mapSearchResults = (rows: MemoSummaryRow[]) => rows.map((row) => {
+      const memo = mapMemoSummary(row);
+      const snippet = memoSearchSnippet(row.content_text ?? "", q);
+      return snippet ? { ...memo, snippet } : memo;
+    });
 
-             UNION ALL
+    if (searchQuery.strict) {
+      const coverageJson = searchQuery.coverageTerms.length
+        ? JSON.stringify(searchQuery.coverageTerms)
+        : null;
+      const runFtsSearch = async (ftsExpr: string, includeCoverage: boolean) => {
+        const coverageSql = includeCoverage && coverageJson
+          ? `(SELECT COUNT(*) FROM json_each(?) qt WHERE instr(lower(coalesce(m.title, '') || ' ' || c.content_text || ' ' || m.tags_json), qt.value) > 0)`
+          : "0";
+        const coverageBinds = includeCoverage && coverageJson ? [coverageJson] : [];
+        return db
+          .prepare(
+            `WITH raw_matches(memo_id, rank) AS (
+               SELECT memo_id, bm25(memos_fts)
+               FROM memos_fts
+               WHERE memos_fts MATCH ?
 
-             SELECT hits.table_id, 100.0 FROM (${tableMatches.sql}) hits
+               UNION ALL
 
-             UNION ALL
+               SELECT hits.table_id, 100.0 FROM (${tableMatches.sql}) hits
 
-             SELECT m.id, 100.0
-             FROM memos m
+               UNION ALL
+
+               SELECT m.id, 100.0
+               FROM memo_search_documents s
+               CROSS JOIN memos m ON m.id = s.memo_id
+               INNER JOIN memo_contents c ON c.memo_id = m.id
+               WHERE s.segmented_version = 0
+                 AND (m.title LIKE ? ESCAPE '\\'
+                   OR c.content_text LIKE ? ESCAPE '\\'
+                   OR m.tags_json LIKE ? ESCAPE '\\')
+             ),
+             search_matches AS (
+               SELECT memo_id, MIN(rank) AS rank
+               FROM raw_matches
+               GROUP BY memo_id
+             )
+             SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+                    m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
+                    c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard,
+                    ${coverageSql} AS coverage
+             FROM search_matches s
+             CROSS JOIN memos m ON m.id = s.memo_id
              INNER JOIN memo_contents c ON c.memo_id = m.id
-             WHERE m.title LIKE ? ESCAPE '\\'
-                OR c.content_text LIKE ? ESCAPE '\\'
-                OR m.tags_json LIKE ? ESCAPE '\\'
-           ),
-           search_matches AS (
-             SELECT memo_id, MIN(rank) AS rank
-             FROM raw_matches
-             GROUP BY memo_id
-           )
-           SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
-                  m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
-                  c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard
-           FROM search_matches s
-           INNER JOIN memos m ON m.id = s.memo_id
-           INNER JOIN memo_contents c ON c.memo_id = m.id
-           WHERE ${filters.join(" AND ")}
-           ORDER BY s.rank ASC, m.is_pinned DESC, m.updated_at DESC
-           LIMIT ?`
-        )
-        .bind(ftsQuery, ...tableMatches.bindings, likeQuery, likeQuery, likeQuery, ...binds, limit)
-        .all<MemoSummaryRow>();
+             WHERE ${filters.join(" AND ")}
+             ORDER BY coverage DESC, s.rank ASC, m.is_pinned DESC, m.updated_at DESC
+             LIMIT ?`,
+          )
+          .bind(ftsExpr, ...tableMatches.bindings, likeQuery, likeQuery, likeQuery, ...coverageBinds, ...binds, limit)
+          .all<MemoSummaryRow>();
+      };
 
-      return rows.results.map(row => {
-        const memo = mapMemoSummary(row);
-        const snippet = memoSearchSnippet(row.content_text ?? "", q);
-        return snippet ? { ...memo, snippet } : memo;
-      });
+      const strictRows = await runFtsSearch(searchQuery.strict, false);
+      let combined = strictRows.results;
+      if (combined.length < limit && searchQuery.relaxed && searchQuery.relaxed !== searchQuery.strict) {
+        const relaxedRows = await runFtsSearch(searchQuery.relaxed, true);
+        const seen = new Set(combined.map((row) => row.id));
+        combined = [
+          ...combined,
+          ...relaxedRows.results.filter((row) => !seen.has(row.id)),
+        ].slice(0, limit);
+      }
+
+      return mapSearchResults(combined);
     }
+
+    const fallbackRows = await db
+      .prepare(
+        `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+                m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
+                c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard
+         FROM memos m
+         INNER JOIN memo_contents c ON c.memo_id = m.id
+         WHERE ${filters.join(" AND ")}
+           AND (m.title LIKE ? ESCAPE '\\'
+             OR c.content_text LIKE ? ESCAPE '\\'
+             OR m.tags_json LIKE ? ESCAPE '\\'
+             OR m.id IN (SELECT table_id FROM (${tableMatches.sql})))
+         ORDER BY m.is_pinned DESC, m.updated_at DESC
+         LIMIT ?`,
+      )
+      .bind(...binds, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings, limit)
+      .all<MemoSummaryRow>();
+
+    return mapSearchResults(fallbackRows.results);
   }
 
   const rows = await db

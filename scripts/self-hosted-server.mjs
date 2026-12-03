@@ -1,4 +1,5 @@
 import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
+import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.ts";
 import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
 import { Database } from "bun:sqlite";
 import { mkdir, readdir, readFile } from "node:fs/promises";
@@ -161,6 +162,8 @@ console.log(`[self-hosted] idle timeout: ${config.idleTimeout}s`);
 let shuttingDown = false;
 let migrationTimer;
 let migrationTick;
+let searchBackfillTimer;
+let searchBackfillTick;
 const migrateTables = () => {
   migrationTick = runOnlineTableMigration(storage.db).then(
     (state) => { if (!shuttingDown && (state.phase !== "active" || state.backfillPending)) migrationTimer = setTimeout(migrateTables, 1000); },
@@ -170,11 +173,22 @@ const migrateTables = () => {
     },
   );
 };
+const backfillSearchIndex = () => {
+  searchBackfillTick = backfillSearchDocumentsBatch(storage.db).then(
+    (state) => { if (!shuttingDown && state.remaining) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
+    (error) => {
+      console.warn("[self-hosted] search segmentation backfill paused", error);
+      if (!shuttingDown) searchBackfillTimer = setTimeout(backfillSearchIndex, 60_000);
+    },
+  );
+};
 migrationTimer = setTimeout(migrateTables, 1000);
+searchBackfillTimer = setTimeout(backfillSearchIndex, 1500);
 const shutdown = async (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
   clearTimeout(migrationTimer);
+  clearTimeout(searchBackfillTimer);
   console.log(`[self-hosted] received ${signal}; shutting down`);
 
   let forceStopTimer;
@@ -188,6 +202,7 @@ const shutdown = async (signal) => {
     });
     await Promise.race([stopped, forcedStop]);
     await migrationTick;
+    await searchBackfillTick;
     sqlite.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     sqlite.close();
     console.log("[self-hosted] shutdown complete");

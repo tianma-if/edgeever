@@ -11,6 +11,7 @@ import {
   type MemoSummary,
 } from "@edgeever/shared";
 import { clampNumber, parseJsonArray } from "./entity-utils";
+import { buildMemoSearchQuery } from "./memo-search-index";
 import {
   memoNotebookAccessSql,
   notebookAccessBinds,
@@ -49,6 +50,7 @@ type MemoListCursor = {
   createdAt?: string;
   deletedAt?: string | null;
   title?: string;
+  relaxed?: boolean;
 };
 
 export type ListMemosInput = {
@@ -133,6 +135,7 @@ const encodeMemoListCursor = (
   memo: MemoSummaryRow,
   sort: MemoListSortMode,
   includeTrash: boolean,
+  relaxed = false,
 ) => {
   const cursor: MemoListCursor = { sort, id: memo.id };
   if (includeTrash) cursor.deletedAt = memo.deleted_at;
@@ -143,6 +146,7 @@ const encodeMemoListCursor = (
     cursor.title = normalizeMemoTitle(memo.title).toLocaleLowerCase();
     cursor.updatedAt = memo.updated_at;
   } else cursor.updatedAt = memo.updated_at;
+  if (relaxed) cursor.relaxed = true;
 
   const bytes = new TextEncoder().encode(JSON.stringify(cursor));
   let binary = "";
@@ -169,15 +173,15 @@ const decodeMemoListCursor = (
   }
 };
 
-const ftsTerms = (value: string) => (value.match(/[\p{L}\p{N}_]+/gu) ?? [])
+const rawFtsTerms = (value: string) => (value.match(/[\p{L}\p{N}_]+/gu) ?? [])
   .slice(0, 8).map((token) => `"${token}"`);
-export const toFtsQuery = (value: string) => ftsTerms(value).join(" ");
+export const toFtsQuery = (value: string) => buildMemoSearchQuery(value).strict;
 
 export const escapeLike = (value: string) =>
   value.replace(/[\\%_]/g, (character) => `\\${character}`);
 
 export const sharedTableSearch = (query: string, workspaceId?: string) => {
-  const terms = [...new Set(ftsTerms(query))];
+  const terms = [...new Set(rawFtsTerms(query))];
   const scope = workspaceId === undefined ? "(SELECT workspace_id FROM tree LIMIT 1)" : "?";
   const scopeBindings = workspaceId === undefined ? [] : [workspaceId];
   const sql = `SELECT hits.table_id,
@@ -295,92 +299,106 @@ export const listMemos = async (
   }
 
   const pageLimit = limit + 1;
-  const finish = (rows: MemoSummaryRow[], totalCount: number | undefined): ListMemosResult => {
+  const finish = (rows: MemoSummaryRow[], totalCount: number | undefined, relaxed = false): ListMemosResult => {
     const page = rows.slice(0, limit);
     return {
       memos: page.map(mapMemoSummary),
       ...(input.includeTotal === false ? {} : { totalCount: totalCount ?? page.length }),
       nextCursor: rows.length > limit
-        ? encodeMemoListCursor(page[page.length - 1], sort, includeTrash)
+        ? encodeMemoListCursor(page[page.length - 1], sort, includeTrash, relaxed)
         : null,
     };
   };
 
   if (query) {
-    const ftsQuery = toFtsQuery(query);
+    const searchQuery = buildMemoSearchQuery(query);
     const likeQuery = `%${escapeLike(query)}%`;
     const tableMatches = sharedTableSearch(query, input.workspaceId);
-    if (ftsQuery) {
-      const searchPrefix = [ftsQuery, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
-      const [rows, totalRow] = await Promise.all([
-        database.prepare(
-          `WITH raw_matches(memo_id, rank) AS (
-             SELECT memo_id, bm25(memos_fts)
-             FROM memos_fts
-             WHERE memos_fts MATCH ?
+    if (searchQuery.strict) {
+      const runFtsSearch = async (ftsExpr: string) => {
+        const searchPrefix = [ftsExpr, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
+        const [rows, totalRow] = await Promise.all([
+          database.prepare(
+            `WITH raw_matches(memo_id, rank) AS (
+               SELECT memo_id, bm25(memos_fts)
+               FROM memos_fts
+               WHERE memos_fts MATCH ?
 
-             UNION ALL
+               UNION ALL
 
-             SELECT m.id, 100.0
-             FROM memos m
-             INNER JOIN memo_contents c ON c.memo_id = m.id
-             WHERE m.title LIKE ? ESCAPE '\\'
-                OR c.content_text LIKE ? ESCAPE '\\'
-                OR m.tags_json LIKE ? ESCAPE '\\'
+               SELECT m.id, 100.0
+               FROM memo_search_documents s
+               CROSS JOIN memos m ON m.id = s.memo_id
+               INNER JOIN memo_contents c ON c.memo_id = m.id
+               WHERE s.segmented_version = 0
+                 AND (m.title LIKE ? ESCAPE '\\'
+                   OR c.content_text LIKE ? ESCAPE '\\'
+                   OR m.tags_json LIKE ? ESCAPE '\\')
 
-             UNION ALL
+               UNION ALL
 
-             SELECT hits.table_id, 100.0 FROM (${tableMatches.sql}) hits
-           ),
-           search_matches AS (
-             SELECT memo_id, MIN(rank) AS rank
-             FROM raw_matches
-             GROUP BY memo_id
-           )
-           SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
-                  m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
-                  mc.content_text, mc.content_markdown,
-                  CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
-                    SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
-                  ) END AS shared_table_count
-           FROM search_matches s
-           INNER JOIN memos m ON m.id = s.memo_id
-           INNER JOIN memo_contents mc ON mc.memo_id = m.id
-           WHERE ${cursorConditions.join(" AND ")}
-           ORDER BY ${getOrderBy()}
-           LIMIT ?`,
-        ).bind(...searchPrefix, ...cursorBinds, pageLimit).all<MemoSummaryRow>(),
-        input.includeTotal === false ? Promise.resolve(null) : database.prepare(
-          `WITH raw_matches(memo_id) AS (
-             SELECT memo_id
-             FROM memos_fts
-             WHERE memos_fts MATCH ?
+               SELECT hits.table_id, 100.0 FROM (${tableMatches.sql}) hits
+             ),
+             search_matches AS (
+               SELECT memo_id, MIN(rank) AS rank
+               FROM raw_matches
+               GROUP BY memo_id
+             )
+             SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+                    m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
+                    mc.content_text, mc.content_markdown,
+                    CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
+                      SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
+                    ) END AS shared_table_count
+             FROM search_matches s
+             CROSS JOIN memos m ON m.id = s.memo_id
+             INNER JOIN memo_contents mc ON mc.memo_id = m.id
+             WHERE ${cursorConditions.join(" AND ")}
+             ORDER BY ${getOrderBy()}
+             LIMIT ?`,
+          ).bind(...searchPrefix, ...cursorBinds, pageLimit).all<MemoSummaryRow>(),
+          input.includeTotal === false ? Promise.resolve(null) : database.prepare(
+            `WITH raw_matches(memo_id) AS (
+               SELECT memo_id
+               FROM memos_fts
+               WHERE memos_fts MATCH ?
 
-             UNION ALL
+               UNION ALL
 
-             SELECT m.id
-             FROM memos m
-             INNER JOIN memo_contents c ON c.memo_id = m.id
-             WHERE m.title LIKE ? ESCAPE '\\'
-                OR c.content_text LIKE ? ESCAPE '\\'
-                OR m.tags_json LIKE ? ESCAPE '\\'
+               SELECT m.id
+               FROM memo_search_documents s
+               CROSS JOIN memos m ON m.id = s.memo_id
+               INNER JOIN memo_contents c ON c.memo_id = m.id
+               WHERE s.segmented_version = 0
+                 AND (m.title LIKE ? ESCAPE '\\'
+                   OR c.content_text LIKE ? ESCAPE '\\'
+                   OR m.tags_json LIKE ? ESCAPE '\\')
 
-             UNION ALL
+               UNION ALL
 
-             SELECT table_id FROM (${tableMatches.sql})
-           ),
-           search_matches AS (
-             SELECT memo_id
-             FROM raw_matches
-             GROUP BY memo_id
-           )
-           SELECT COUNT(*) AS count
-           FROM search_matches s
-           INNER JOIN memos m ON m.id = s.memo_id
-           WHERE ${baseConditions.join(" AND ")}`,
-        ).bind(...searchPrefix, ...baseBinds).first<{ count: number }>(),
-      ]);
-      return finish(rows.results, totalRow?.count);
+               SELECT table_id FROM (${tableMatches.sql})
+             ),
+             search_matches AS (
+               SELECT memo_id
+               FROM raw_matches
+               GROUP BY memo_id
+             )
+             SELECT COUNT(*) AS count
+             FROM search_matches s
+             CROSS JOIN memos m ON m.id = s.memo_id
+             WHERE ${baseConditions.join(" AND ")}`,
+          ).bind(...searchPrefix, ...baseBinds).first<{ count: number }>(),
+        ]);
+        return { rows: rows.results, totalCount: totalRow?.count };
+      };
+
+      let usedRelaxed = Boolean(cursor?.relaxed && searchQuery.relaxed);
+      let result = await runFtsSearch(usedRelaxed ? searchQuery.relaxed : searchQuery.strict);
+      if (!cursor && result.rows.length === 0 && searchQuery.relaxed && searchQuery.relaxed !== searchQuery.strict) {
+        usedRelaxed = true;
+        result = await runFtsSearch(searchQuery.relaxed);
+      }
+      return finish(result.rows, result.totalCount, usedRelaxed);
     }
 
     const searchClause = `(m.title LIKE ? ESCAPE '\\' OR mc.content_text LIKE ? ESCAPE '\\' OR m.tags_json LIKE ? ESCAPE '\\'

@@ -11,6 +11,7 @@ import {
   type MemoUpdateInput,
 } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
+import { scheduleSearchBackfillFromContext } from "./memo-search-index";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv, AuditActor, Bindings } from "./api-context";
 import { AppError } from "./app-error";
@@ -168,12 +169,15 @@ export const registerMemoRoutes = (
     const denied = requireScopes(context, "read:memos");
     if (denied) return denied;
 
+    const query = context.req.query("q");
+    if (query?.trim()) scheduleSearchBackfillFromContext(context);
+
     return context.json(await dependencies.listMemos(context.env.storage.db, {
       workspaceId: getWorkspaceId(context),
       includeTotal: context.req.query("includeTotal") !== "0",
       notebookId: context.req.query("notebookId"),
       includeNotebookDescendants: context.req.query("includeDescendants") === "1",
-      query: context.req.query("q"),
+      query,
       tag: context.req.query("tag"),
       includeTrash: context.req.query("trash") === "1",
       sort: context.req.query("sort"),

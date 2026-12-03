@@ -1,5 +1,6 @@
 import { requestPosterRender, readPosterRenderJob, posterRenderJob } from "./poster-render-service";
 import { applyPosterEdits, compilePosterMemo, posterCapabilities } from "./mcp-poster-tools";
+import { scheduleSearchBackfillFromContext } from "./memo-search-index";
 import { resolveObjectStorage } from "./object-storage";
 import { hasPosterDocumentMarker, hasWhiteboardDocumentMarker, parsePosterDocument, renderTemplateTitle, serializePosterDocument } from "@edgeever/shared";
 import {
@@ -311,10 +312,12 @@ export const callMcpTool = async (
     }
     case "search_memos": {
       assertScope(auth, "read:memos");
+      const query = getOptionalString(args.query);
+      if (query?.trim()) scheduleSearchBackfillFromContext(c);
       return {
         memos: await searchMemoSummaries(c.env.storage.db, {
           workspaceId: auth.workspaceId,
-          query: getOptionalString(args.query),
+          query,
           notebookId: getOptionalString(args.notebookId),
           tags: getOptionalStringArray(args.tags),
           createdAfter: getOptionalString(args.createdAfter),

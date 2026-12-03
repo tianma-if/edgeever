@@ -62,7 +62,6 @@ import { PUBLIC_PAGE_HEADERS } from "@edgeever/shared/public-page-headers";
 import { INSTANCE_BUILD_ID } from "./instance-build";
 import { resolveDeploymentVersionCreatedAt, resolveImageBuildMetadata, resolveInstanceDeploymentMetadata } from "./instance-deployment";
 import type {
-  DatabaseAdapter,
   PreparedStatementAdapter,
 } from "./storage-contract";
 import type { AppContext, AppEnv, AuthContext, Bindings, WorkerBindings } from "./api-context";
@@ -76,8 +75,10 @@ import {
   unauthorized,
 } from "./http-errors";
 import { audit } from "./audit";
-import { clampNumber, createId, isoNow } from "./entity-utils";
+import { clampNumber, isoNow } from "./entity-utils";
+import { acquireMaintenanceLease } from "./maintenance-lease";
 import {
+  backfillSearchDocumentsBatch,
   upsertMemoSearchDocumentStatement,
 } from "./memo-search-index";
 import {
@@ -159,7 +160,6 @@ import {
 // Compatibility aliases keep the existing SQL-heavy implementation small
 // while routing its dependency through the platform-neutral contract above.
 // New code should use DatabaseAdapter directly.
-type D1Database = DatabaseAdapter;
 type D1PreparedStatement = PreparedStatementAdapter;
 
 const DEMO_RESET_LEASE_MS = 5 * 60 * 1000;
@@ -585,6 +585,9 @@ const worker = {
 
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(runOnlineTableMigration(runtimeEnv.storage.db, 4, D1_MIGRATION_DAILY_ALLOWANCE));
+      ctx.waitUntil(backfillSearchDocumentsBatch(runtimeEnv.storage.db).catch((error) => {
+        console.warn("[search] scheduled segmentation backfill failed", error);
+      }));
     }
     if (!isDemoMode(runtimeEnv) || controller.cron !== (env.EDGE_EVER_DEMO_RESET_CRON || "0 19 * * *")) {
       return;
@@ -1026,27 +1029,7 @@ const ensureDemoSeed = async (
   }
 };
 
-export const acquireMaintenanceLease = async (
-  db: D1Database,
-  name: string,
-  leaseMs: number,
-) => {
-  const ownerId = createId("lease");
-  const acquiredAt = isoNow();
-  const expiresAt = new Date(Date.now() + leaseMs).toISOString();
-  const acquired = await db.prepare(
-    `INSERT INTO maintenance_leases (name, owner_id, acquired_at, expires_at)
-     VALUES (?, ?, ?, ?)
-     ON CONFLICT(name) DO UPDATE SET
-       owner_id = excluded.owner_id,
-       acquired_at = excluded.acquired_at,
-       expires_at = excluded.expires_at
-     WHERE maintenance_leases.expires_at <= excluded.acquired_at
-     RETURNING owner_id`,
-  ).bind(name, ownerId, acquiredAt, expiresAt).first<{ owner_id: string }>();
-
-  return acquired?.owner_id === ownerId ? ownerId : null;
-};
+export { acquireMaintenanceLease };
 
 const resetDemoData = async (
   env: Bindings,

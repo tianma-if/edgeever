@@ -166,7 +166,7 @@ describe("memo list service", () => {
     }
   });
 
-  test("combines FTS and escaped LIKE search for normal text", async () => {
+  test("combines FTS and bounded unsegmented LIKE fallback for normal text", async () => {
     const database = createDatabase();
     await listMemos(database, {
       workspaceId: "ws_1",
@@ -175,6 +175,7 @@ describe("memo list service", () => {
 
     expect(toFtsQuery("hello 100%")).toBe('"hello" "100"');
     expect(database.calls[0].sql).toContain("memos_fts MATCH ?");
+    expect(database.calls[0].sql).toContain("WHERE s.segmented_version = 0");
     expect(database.calls[0].parameters.slice(0, 4)).toEqual([
       '"hello" "100"',
       "%hello 100\\%%",

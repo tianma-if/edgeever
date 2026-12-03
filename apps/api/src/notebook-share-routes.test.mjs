@@ -63,6 +63,10 @@ const fixture = (legacyHash) => {
       [id, '{"type":"doc","content":[]}', id, id],
     );
     db.run(
+      "INSERT INTO memo_search_documents (memo_id, title, content_text, tags) VALUES (?, ?, '', '')",
+      [id, id],
+    );
+    db.run(
       "INSERT INTO resources (id, memo_id, object_key, kind, mime_type, byte_size) VALUES (?, ?, ?, 'image', 'image/png', 10)",
       [`res_${id}`, id, id],
     );
@@ -262,6 +266,7 @@ describe("public notebook site controls", () => {
     expect(nextExcluded.memos.map((memo) => memo.id)).toEqual(["memo_child"]);
     expect(nextExcluded.nextCursor).toBeNull();
     f.db.run("UPDATE memo_contents SET content_text = 'OwnerBodyNeedle 中文正文检索' WHERE memo_id = 'bulk_075'");
+    f.db.run("INSERT OR REPLACE INTO memo_search_documents (memo_id, title, content_text, tags) VALUES ('bulk_075', 'bulk_075', 'OwnerBodyNeedle 中文正文检索', '')");
     for (const q of ["OwnerBodyNeedle", "正文检索"]) {
       const found = await (await manage(f, `/memos?q=${encodeURIComponent(q)}`)).json();
       expect(found.memos.map((memo) => memo.id)).toEqual(["bulk_075"]);
