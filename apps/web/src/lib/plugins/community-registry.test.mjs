@@ -198,6 +198,50 @@ describe("signed community registry", () => {
     expect(second.revocations.map((item) => item.id)).toEqual(["com.example.readwise"]);
   });
 
+  test("serves the cached community catalog without remote official GitHub lookups when refreshCommunity is false", async () => {
+    const { raw, privateKey } = signingKey();
+    const storage = createMemoryCommunityRegistryStorage();
+    const release = signedRelease(privateKey, registryDocument([communityEntry]));
+    await loadDisplayPluginMarketplace({
+      refreshCommunity: true,
+      request: bundledRequest,
+      fetchCommunityRegistry: async () => release,
+      storage,
+      publicKeys: [raw],
+      instanceKey: "https://official.example",
+    });
+
+    const requestedUrls = [];
+    const localOnlyRequest = async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("registry.json")) {
+        return Response.json({
+          registryVersion: "1",
+          updatedAt: "2026-10-01T00:00:00.000Z",
+          entries: [bundledEntry],
+        });
+      }
+      throw new Error(`Unexpected remote request during local cache read: ${url}`);
+    };
+
+    const cached = await loadDisplayPluginMarketplace({
+      refreshCommunity: false,
+      request: localOnlyRequest,
+      fetchCommunityRegistry: async () => {
+        throw new Error("Should not fetch remote community registry when refreshCommunity is false");
+      },
+      storage,
+      publicKeys: [raw],
+      instanceKey: "https://official.example",
+    });
+
+    expect(cached.community).toBe("cached");
+    expect(cached.entries.map((entry) => entry.id)).toEqual(["org.edgeever.tasks", "com.example.readwise"]);
+    expect(requestedUrls).toHaveLength(1);
+    expect(requestedUrls[0]).toContain("registry.json");
+  });
+
   test("keeps startup official sync on the bundled registry", () => {
     const host = readFileSync(new URL("./plugin-host.ts", import.meta.url), "utf8");
     const workspace = readFileSync(new URL("../../components/WorkspaceApp.tsx", import.meta.url), "utf8");

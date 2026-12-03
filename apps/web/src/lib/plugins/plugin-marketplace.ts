@@ -93,8 +93,47 @@ export const resolveOfficialPluginMarketplace = async (
   return { ...registry, entries, resolutionErrors };
 };
 
+interface MarketplaceCacheBucket {
+  cache: ReturnType<typeof createRequestCache<ResolvedPluginMarketplace>>;
+  lastResolved: Map<string, ResolvedPluginMarketplace>;
+}
+
 const defaultMarketplaceFetch: typeof fetch = (input, init) => window.fetch(input, init);
-const marketplaceCaches = new WeakMap<typeof fetch, Map<GithubAssetDownloader | undefined, ReturnType<typeof createRequestCache<ResolvedPluginMarketplace>>>>();
+const marketplaceCaches = new WeakMap<typeof fetch, Map<GithubAssetDownloader | undefined, MarketplaceCacheBucket>>();
+
+const getMarketplaceCacheKey = (registryUrl: string) => JSON.stringify([
+  resolveAppAssetUrl(registryUrl, import.meta.env.BASE_URL, globalThis.window?.location?.href ?? "http://localhost/"),
+  getConfiguredDesktopApiBaseUrl(),
+]);
+
+const getMarketplaceCacheBucket = (
+  request: typeof fetch,
+  downloadAssetBytes?: GithubAssetDownloader,
+): MarketplaceCacheBucket => {
+  const cacheIdentity = request === defaultMarketplaceFetch ? window.fetch : request;
+  let caches = marketplaceCaches.get(cacheIdentity);
+  if (!caches) { caches = new Map(); marketplaceCaches.set(cacheIdentity, caches); }
+  let bucket = caches.get(downloadAssetBytes);
+  if (!bucket) {
+    bucket = {
+      cache: createRequestCache<ResolvedPluginMarketplace>({ ttlMs: 60_000 }),
+      lastResolved: new Map(),
+    };
+    caches.set(downloadAssetBytes, bucket);
+  }
+  return bucket;
+};
+
+export const peekResolvedPluginMarketplace = (
+  registryUrl = DEFAULT_PLUGIN_REGISTRY_URL,
+  request: typeof fetch = defaultMarketplaceFetch,
+  downloadAssetBytes?: GithubAssetDownloader,
+): ResolvedPluginMarketplace | null => {
+  const cacheIdentity = request === defaultMarketplaceFetch ? window.fetch : request;
+  const bucket = marketplaceCaches.get(cacheIdentity)?.get(downloadAssetBytes);
+  if (!bucket) return null;
+  return bucket.lastResolved.get(getMarketplaceCacheKey(registryUrl)) ?? null;
+};
 
 export const loadResolvedPluginMarketplace = (
   registryUrl = DEFAULT_PLUGIN_REGISTRY_URL,
@@ -102,18 +141,15 @@ export const loadResolvedPluginMarketplace = (
   downloadAssetBytes?: GithubAssetDownloader,
   force = false,
 ) => {
-  const cacheIdentity = request === defaultMarketplaceFetch ? window.fetch : request;
-  let caches = marketplaceCaches.get(cacheIdentity);
-  if (!caches) { caches = new Map(); marketplaceCaches.set(cacheIdentity, caches); }
-  let cached = caches.get(downloadAssetBytes);
-  if (!cached) { cached = createRequestCache<ResolvedPluginMarketplace>({ ttlMs: 60_000 }); caches.set(downloadAssetBytes, cached); }
-  const key = JSON.stringify([resolveAppAssetUrl(registryUrl, import.meta.env.BASE_URL, globalThis.window?.location?.href ?? "http://localhost/"), getConfiguredDesktopApiBaseUrl()]);
-  return cached(key, async () => {
+  const bucket = getMarketplaceCacheBucket(request, downloadAssetBytes);
+  const key = getMarketplaceCacheKey(registryUrl);
+  return bucket.cache(key, async () => {
     const result = await resolveOfficialPluginMarketplace(await loadPluginMarketplace(registryUrl, request), request, downloadAssetBytes);
     // Do not retain failures as successful stale marketplace resolutions.
     if (Object.keys(result.resolutionErrors).length > 0) {
       throw new MarketplaceResolutionError(result);
     }
+    bucket.lastResolved.set(key, result);
     return result;
   }, force).catch(error => {
     if (error instanceof MarketplaceResolutionError) return error.result;

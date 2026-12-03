@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  clearCachedPluginMarketplaceStats,
   formatPluginDownloads,
   formatPluginUpdatedAt,
   loadPluginMarketplaceStats,
   parsePluginMarketplaceStats,
+  readCachedPluginMarketplaceStats,
 } from "./plugin-stats.ts";
 
 describe("plugin marketplace stats", () => {
@@ -42,6 +44,41 @@ describe("plugin marketplace stats", () => {
       updatedAt: "2026-12-02T10:00:00.000Z",
       plugins: { "org.edgeever.tasks": { downloads: 12 } },
     }))).toEqual({ "org.edgeever.tasks": { downloads: 12 } });
+  });
+
+  test("caches valid stats per instance, retains cache on network failure, and clears on null", async () => {
+    const store = new Map();
+    const storage = {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => { store.set(key, value); },
+      removeItem: (key) => { store.delete(key); },
+    };
+    const instanceKey = "https://official.example";
+
+    expect(readCachedPluginMarketplaceStats(instanceKey, storage)).toBeUndefined();
+
+    const loaded = await loadPluginMarketplaceStats(
+      async () => ({
+        statsVersion: "1",
+        updatedAt: "2026-12-02T10:00:00.000Z",
+        plugins: { "org.edgeever.tasks": { downloads: 42 } },
+      }),
+      { instanceKey, storage },
+    );
+    expect(loaded).toEqual({ "org.edgeever.tasks": { downloads: 42 } });
+    expect(readCachedPluginMarketplaceStats(instanceKey, storage)).toEqual({ "org.edgeever.tasks": { downloads: 42 } });
+
+    const retained = await loadPluginMarketplaceStats(
+      async () => { throw new Error("offline"); },
+      { instanceKey, storage },
+    );
+    expect(retained).toEqual({ "org.edgeever.tasks": { downloads: 42 } });
+
+    const disabled = await loadPluginMarketplaceStats(async () => null, { instanceKey, storage });
+    expect(disabled).toEqual({});
+    expect(readCachedPluginMarketplaceStats(instanceKey, storage)).toBeUndefined();
+
+    clearCachedPluginMarketplaceStats(instanceKey, storage);
   });
 
   test("hides zero or invalid download counts and formats positive counts", () => {

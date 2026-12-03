@@ -95,4 +95,11 @@ describe("unified plugin catalog cards", () => {
     expect(source).toContain("getPluginCatalogSourceKey(catalogItem) === \"official\"");
     expect(source).toContain("isOfficial:");
   });
+
+  test("reuses persistent prewarmed marketplace cache and avoids flashing partial lists while local cache loads", () => {
+    expect(source).toContain("pluginMarketplaceCacheController.refresh");
+    expect(source).toContain("gcTime: Number.POSITIVE_INFINITY");
+    expect(source).toContain("readCachedPluginMarketplaceStats");
+    expect(source).toContain("marketplaceQuery.isLoading || (snapshot.catalogErrors.length > 0 && catalogItems.length === 0)");
+  });
 });
