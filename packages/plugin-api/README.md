@@ -78,4 +78,13 @@ Use `dryRun: true` to preview batches without saving. Schema changes that affect
 
 Plugin writes use transactional local snapshot checks and refuse to reset unresolved sync conflicts. Desktop hosts must support the guarded native save method; older hosts throw `HOST_UPGRADE_REQUIRED` rather than falling back to an unguarded write. Native content, history, and outbox changes commit together. Cloud history retains the existing snapshot interval.
 
-Code-free theme packages use `ThemeManifest` (`themeApiVersion: "1"`) with `modes`, optional `common` shared tokens, mode-specific `light`/`dark` blocks, safe typography/layout bounds, and forward-compatible parsing (pass `{ strictThemeTokens: true }` for authoring/submission checks). Use `resolveThemeTokens(theme, appearance)` and `getThemeContrastWarnings(tokens)` to inspect resolved palettes and WCAG AA contrast. Plugins can read the active host appearance and tokens through `context.ui.theme.get()` and subscribe to `context.events.on("theme.changed", ...)`.
+Code-free theme packages use `ThemeManifest` (`themeApiVersion: "1"`) with `modes`, optional `common` shared tokens, mode-specific `light`/`dark` blocks, safe typography/layout bounds, and forward-compatible parsing (pass `{ strictThemeTokens: true }` for authoring/submission checks). Use `defineTheme()`, `resolveThemeTokens(theme, appearance)`, and `getThemeContrastWarnings(tokens)` to author and audit palettes against WCAG AA contrast thresholds:
+
+```ts
+const current = context.ui.theme.get();
+const unsubscribe = context.events.on("theme.changed", ({ appearance, activeThemeId, applied, tokens }) => {
+  // React to light/dark switches or active extension theme changes
+});
+```
+
+See the full [Plugin Development Guide](../../docs/plugin-development.md) ([简体中文](../../docs/plugin-development.zh-CN.md)) for all namespaces, events, error codes, and theme tokens.
