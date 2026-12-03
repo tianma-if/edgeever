@@ -273,9 +273,22 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
     return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
   },
 
-  readResource: async (resourceId) => (
-    await api.getResourceResponse(`/api/v1/resources/${encodeURIComponent(resourceId)}/blob`, { cache: "no-store" })
-  ).blob(),
+  readResource: async (resourceId) => {
+    const desktopRead = typeof window !== "undefined" ? window.edgeeverDesktop?.readResource : undefined;
+    if (desktopRead && /^[\w-]+$/.test(resourceId)) {
+      try {
+        const cached = await desktopRead(resourceId);
+        return new Blob([Uint8Array.from(cached.bytes)], {
+          type: cached.type || "application/octet-stream",
+        });
+      } catch {
+        // Fall back to direct API fetch when the native resource cache bridge fails or is absent.
+      }
+    }
+    return (
+      await api.getResourceResponse(`/api/v1/resources/${encodeURIComponent(resourceId)}/blob`, { cache: "no-store" })
+    ).blob();
+  },
 
   updateResource: async (resourceId, file, expectedContentHash) => {
     const result = await api.updateResourceContent(resourceId, file, expectedContentHash);

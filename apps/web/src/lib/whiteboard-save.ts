@@ -16,6 +16,145 @@ export type SaveWhiteboardOptions = {
   texts?: string[];
   tags?: string[];
   offlineMessage?: string;
+  getLatestMemo?: () => MemoDetail;
+  getEditSessionId?: (memo: MemoDetail) => Promise<string>;
+};
+
+export type WhiteboardLocalDraft = {
+  memoId: string;
+  sceneJson: string;
+  title: string;
+  tagsText: string;
+  elementCount: number;
+  texts: string[];
+  fingerprint: string;
+  baseSceneResourceId?: string;
+  updatedAt: string;
+};
+
+const WHITEBOARD_DRAFT_PREFIX = "edgeever:whiteboard-draft:";
+
+export const whiteboardDraftStorageKey = (memoId: string) => `${WHITEBOARD_DRAFT_PREFIX}${memoId}`;
+
+export const readWhiteboardDraft = (
+  storage: Pick<Storage, "getItem"> | null | undefined,
+  memoId: string,
+): WhiteboardLocalDraft | null => {
+  if (!storage || !memoId) return null;
+  try {
+    const raw = storage.getItem(whiteboardDraftStorageKey(memoId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WhiteboardLocalDraft> | null;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof parsed.sceneJson !== "string" ||
+      !parsed.sceneJson ||
+      typeof parsed.title !== "string" ||
+      typeof parsed.tagsText !== "string" ||
+      typeof parsed.fingerprint !== "string" ||
+      !parsed.fingerprint
+    ) {
+      return null;
+    }
+    return {
+      memoId: typeof parsed.memoId === "string" && parsed.memoId ? parsed.memoId : memoId,
+      sceneJson: parsed.sceneJson,
+      title: parsed.title,
+      tagsText: parsed.tagsText,
+      elementCount: typeof parsed.elementCount === "number" && Number.isFinite(parsed.elementCount) ? parsed.elementCount : 0,
+      texts: Array.isArray(parsed.texts) ? parsed.texts.filter((item): item is string => typeof item === "string") : [],
+      fingerprint: parsed.fingerprint,
+      ...(typeof parsed.baseSceneResourceId === "string" && parsed.baseSceneResourceId
+        ? { baseSceneResourceId: parsed.baseSceneResourceId }
+        : {}),
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+    };
+  } catch {
+    return null;
+  }
+};
+
+export const writeWhiteboardDraft = (
+  storage: Pick<Storage, "setItem"> | null | undefined,
+  draft: WhiteboardLocalDraft,
+): boolean => {
+  if (!storage || !draft.memoId) return false;
+  try {
+    storage.setItem(whiteboardDraftStorageKey(draft.memoId), JSON.stringify(draft));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const clearWhiteboardDraft = (
+  storage: Pick<Storage, "getItem" | "removeItem"> | null | undefined,
+  memoId: string,
+  expected?: { fingerprint?: string | null; title?: string; tagsText?: string },
+) => {
+  if (!storage || !memoId) return;
+  try {
+    if (expected) {
+      const current = readWhiteboardDraft(storage, memoId);
+      if (!current) return;
+      if (expected.fingerprint && current.fingerprint !== expected.fingerprint) return;
+      if (expected.title !== undefined && current.title !== expected.title) return;
+      if (expected.tagsText !== undefined && current.tagsText !== expected.tagsText) return;
+    }
+    storage.removeItem(whiteboardDraftStorageKey(memoId));
+  } catch {
+    // Ignore restricted storage contexts.
+  }
+};
+
+export const migrateWhiteboardDraft = (
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null | undefined,
+  previousMemoId: string,
+  nextMemoId: string,
+) => {
+  if (!storage || !previousMemoId || !nextMemoId || previousMemoId === nextMemoId) return;
+  const existing = readWhiteboardDraft(storage, previousMemoId);
+  if (!existing) return;
+  if (writeWhiteboardDraft(storage, { ...existing, memoId: nextMemoId })) {
+    clearWhiteboardDraft(storage, previousMemoId);
+  }
+};
+
+export const shouldRestoreWhiteboardDraft = (
+  draft: WhiteboardLocalDraft,
+  document: WhiteboardDocument | null | undefined,
+) => Boolean(draft.sceneJson && (draft.baseSceneResourceId ?? "") === (document?.sceneResourceId ?? ""));
+
+/** Reject empty, HTML redirect, or non-Excalidraw blobs before Excalidraw throws a generic error. */
+export const validateWhiteboardSceneBlob = async (blob: Blob, fallbackMessage: string) => {
+  if (blob.size === 0) throw new Error(fallbackMessage);
+  const mime = blob.type.toLowerCase();
+  if (mime.startsWith("image/png") || mime.startsWith("image/svg+xml")) {
+    return blob;
+  }
+  if (mime.includes("text/html")) {
+    throw new Error(fallbackMessage);
+  }
+  const text = (await blob.text()).trim();
+  if (!text || text.startsWith("<")) {
+    throw new Error(fallbackMessage);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(fallbackMessage);
+  }
+  if (!parsed || typeof parsed !== "object") {
+    throw new Error(fallbackMessage);
+  }
+  const record = parsed as { type?: unknown; error?: { message?: unknown } };
+  if (record.type !== "excalidraw") {
+    const apiMessage = typeof record.error?.message === "string" ? record.error.message.trim() : "";
+    throw new Error(apiMessage || fallbackMessage);
+  }
+  return blob;
 };
 
 // Immutable scene and preview attachments keep revision restores, concurrent
@@ -36,6 +175,7 @@ export const saveWhiteboardMemo = async (
   let committed = false;
 
   try {
+    const uploadTargetMemo = options.getLatestMemo?.() ?? memo;
     if (hasSceneUpload || hasPreviewUpload) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         throw new Error(
@@ -47,14 +187,14 @@ export const saveWhiteboardMemo = async (
         const sceneFile = new File([options.sceneJson], "whiteboard.excalidraw", {
           type: "application/vnd.excalidraw+json",
         });
-        const { resource } = await repository.uploadMemoResource(memo.id, sceneFile);
+        const { resource } = await repository.uploadMemoResource(uploadTargetMemo.id, sceneFile);
         uploadedSceneId = resource.id;
       }
       if (options.previewPng instanceof Blob) {
         const previewFile = new File([options.previewPng], "whiteboard-preview.png", {
           type: "image/png",
         });
-        const { resource } = await repository.uploadMemoResource(memo.id, previewFile);
+        const { resource } = await repository.uploadMemoResource(uploadTargetMemo.id, previewFile);
         uploadedPreviewId = resource.id;
       }
     }
@@ -71,10 +211,18 @@ export const saveWhiteboardMemo = async (
       ...(options.texts !== undefined ? { texts: normalizeWhiteboardTexts(options.texts) } : {}),
     };
 
-    const result = await repository.updateMemo(memo, {
-      expectedRevision: memo.revision,
-      expectedContentHash: memo.contentHash,
-      editSessionId,
+    const commitBase = options.getLatestMemo?.() ?? uploadTargetMemo;
+    const commitSessionId =
+      commitBase.id !== memo.id ||
+      commitBase.revision !== memo.revision ||
+      commitBase.contentHash !== memo.contentHash
+        ? await (options.getEditSessionId?.(commitBase) ?? Promise.resolve(editSessionId))
+        : editSessionId;
+
+    const result = await repository.updateMemo(commitBase, {
+      expectedRevision: commitBase.revision,
+      expectedContentHash: commitBase.contentHash,
+      editSessionId: commitSessionId,
       title,
       contentMarkdown: serializeWhiteboardDocument(next),
       contentJson: markdownToDoc(whiteboardFallbackMarkdown(next)),
@@ -84,7 +232,8 @@ export const saveWhiteboardMemo = async (
     return { memo: result.memo, document: next };
   } finally {
     if (!committed && (uploadedSceneId || uploadedPreviewId)) {
-      const latest = await repository.getMemo(memo.id).catch(() => null);
+      const targetId = (options.getLatestMemo?.() ?? memo).id;
+      const latest = await repository.getMemo(targetId).catch(() => null);
       const latestDoc = latest ? parseWhiteboardDocument(latest.memo.contentMarkdown) : null;
       if (uploadedSceneId && (!latest || latestDoc?.sceneResourceId !== uploadedSceneId)) {
         await repository.deleteResource(uploadedSceneId).catch(() => undefined);

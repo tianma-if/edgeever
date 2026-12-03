@@ -513,6 +513,42 @@ describe("desktop repository resources", () => {
     });
   });
 
+  test("prefers the native desktop resource cache when available and falls back on error", async () => {
+    await withSidecar({}, async ({ stubApi }) => {
+      const previousRead = window.edgeeverDesktop.readResource;
+      const requested = [];
+      let apiHits = 0;
+      stubApi({
+        getResourceResponse: async () => {
+          apiHits += 1;
+          return new Response("remote-bytes", { headers: { "content-type": "application/json" } });
+        },
+      });
+      try {
+        window.edgeeverDesktop.readResource = async (id) => {
+          requested.push(id);
+          return {
+            type: "application/vnd.excalidraw+json",
+            bytes: new TextEncoder().encode('{"type":"excalidraw"}'),
+          };
+        };
+        const cachedBlob = await createDesktopRepository().readResource("res_wb_1");
+        expect(cachedBlob.type).toBe("application/vnd.excalidraw+json");
+        expect(await cachedBlob.text()).toBe('{"type":"excalidraw"}');
+        expect(requested).toEqual(["res_wb_1"]);
+        expect(apiHits).toBe(0);
+
+        window.edgeeverDesktop.readResource = async () => {
+          throw new Error("cache unavailable");
+        };
+        expect(await (await createDesktopRepository().readResource("res_wb_2")).text()).toBe("remote-bytes");
+        expect(apiHits).toBe(1);
+      } finally {
+        window.edgeeverDesktop.readResource = previousRead;
+      }
+    });
+  });
+
   test("replaces the cached resource after updating its contents", async () => {
     await withSidecar({ "resource.delete": () => ({ ok: true }), "resource.cache": () => ({ ok: true }) }, async ({ calls, stubApi }) => {
       stubApi({ updateResourceContent: async (id) => ({ resource: desktopResource(id, { byteSize: 9 }) }) });
