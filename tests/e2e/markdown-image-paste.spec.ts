@@ -160,10 +160,31 @@ test("shows a stable local preview while a pasted image is uploading", async ({ 
     await expect(placeholder).toBeVisible();
 
     releaseUpload();
+    await expect(editor.locator("img[data-upload-preview]")).toHaveCount(0);
     const finalImage = editor.locator(".edgeever-image-node img");
     await expect(finalImage).toBeVisible();
     await expect(placeholder).toHaveCount(0);
     expect((await finalImage.boundingBox())?.height ?? 0).toBeGreaterThan(1);
+    await expect.poll(() => finalImage.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+
+    await finalImage.dblclick();
+    const lightboxImage = page.locator(".yarl__container img").first();
+    await expect(lightboxImage).toBeVisible();
+    await expect.poll(() => lightboxImage.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+
+    await expect.poll(async () => {
+      const response = await page.request.get(`/api/v1/memos/${memo.id}`);
+      return JSON.stringify((await response.json()).memo.contentJson);
+    }).toContain("/api/v1/resources/");
+    await page.reload();
+    await expect(page.locator(".ProseMirror[contenteditable='true']")).toBeEditable();
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await page.getByPlaceholder("搜索笔记").fill(title);
+    await page.locator(`[data-memo-id="${memo.id}"]`).locator("button").first().click();
+    const reloadedImage = page.locator(".ProseMirror .edgeever-image-node img").first();
+    await expect(reloadedImage).toBeVisible();
+    await expect.poll(() => reloadedImage.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
   } finally {
     releaseUpload();
     await deleteMemo(page, memo.id);
