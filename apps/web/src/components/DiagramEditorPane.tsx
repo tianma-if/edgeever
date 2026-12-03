@@ -1,4 +1,5 @@
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
+import { createClientUuid } from "@/lib/client-id";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
 import { formatMindMapOutline, projectMindMapOutline, updateMindMapOutlineDraft, type MindMapOutlineDraft, type MindMapOutlineError } from "@/lib/mind-map-outline";
 import { MindMapOutlineEditor } from "@/components/MindMapOutlineEditor";
@@ -711,7 +712,7 @@ const FLOW_PORT_HIT_RADIUS = 14;
 const FLOW_PORT_DOT_RADIUS = 7;
 const FLOW_QUICK_CREATE_WIDTH = 330;
 const FLOW_QUICK_CREATE_HEIGHT = 132;
-const createId = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+const createId = (prefix: string) => `${prefix}-${createClientUuid()}`;
 const isConnectableDiagram = (kind: DiagramDocument["kind"]) => kind !== "mind-map";
 const usesOrthogonalDiagramEdges = (kind: DiagramDocument["kind"]) => kind === "flowchart" || kind === "architecture";
 const architectureNodeLabel = (shape: DiagramNodeShape, t: (key: string) => string) => {

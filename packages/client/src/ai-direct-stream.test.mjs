@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createEdgeEverClient } from "./index.ts";
-import { probeAiProviderCors } from "./ai-direct-stream.ts";
+import { isAiCorsFailure, probeAiProviderCors } from "./ai-direct-stream.ts";
 
 describe("direct AI generation client", () => {
   test("prepares on the instance then streams from the model provider", async () => {
@@ -185,5 +185,15 @@ describe("AI provider CORS probe", () => {
     await expect(probeAiProviderCors(openaiTarget, async () => {
       throw new DOMException("The operation was aborted.", "AbortError");
     }, signal)).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("isAiCorsFailure", () => {
+  test("matches browser network/CORS TypeErrors but rejects non-network TypeErrors (#961)", () => {
+    expect(isAiCorsFailure(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isAiCorsFailure(new TypeError("Load failed"))).toBe(true);
+    expect(isAiCorsFailure(new TypeError("NetworkError when attempting to fetch resource."))).toBe(true);
+    expect(isAiCorsFailure(new TypeError("crypto.randomUUID is not a function"))).toBe(false);
+    expect(isAiCorsFailure(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe(false);
   });
 });

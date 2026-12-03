@@ -7,6 +7,7 @@ import type {
 import { companionFailureDiagnostics, parseCompanionMentionQuery, getMemoDisplayTitle } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { api, ApiRequestError } from "@/lib/api";
+import { createClientUuid } from "@/lib/client-id";
 import { companionLocale } from "@/lib/companion-locale";
 import { CompanionActionCard } from "./CompanionActionCard";
 import { CompanionCreatedNoteLinks } from "./CompanionCreatedNoteLinks";
@@ -45,7 +46,7 @@ export function CompanionChat({
   const { t, i18n } = useTranslation();
   const [turns, setTurns] = useState<CompanionTurn[]>([]);
   const [actions, setActions] = useState<CompanionAction[]>([]);
-  const [threadId, setThreadId] = useState<string>(() => crypto.randomUUID());
+  const [threadId, setThreadId] = useState<string>(() => createClientUuid());
   const [message, setMessage] = useState("");
   const [mentions, setMentions] = useState<CompanionMention[]>([]);
   const [cursor, setCursor] = useState(0);
@@ -168,7 +169,7 @@ export function CompanionChat({
     pinToBottom.current = true;
     const pinned = mentions;
     void perform(async () => {
-      const id = crypto.randomUUID();
+      const id = createClientUuid();
       const controller = new AbortController();
       active.current = { id, controller };
       setMessage("");

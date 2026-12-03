@@ -11,8 +11,9 @@ import {
   type DiagramNodeShape,
 } from "./diagram";
 import type { DiagramIr, DiagramIrNodeType } from "./diagram-layout";
+import { createClientUuid } from "./client-id";
 import { StructuredNoteError, requiredStructuredString as getRequiredString } from "./structured-note-error";
-const createId = (prefix: string) => `${prefix}_${crypto.randomUUID().replace(/-/g, "")}`;
+const createId = (prefix: string) => `${prefix}_${createClientUuid().replace(/-/g, "")}`;
 
 const DIAGRAM_IR_NODE_TYPES = new Set<DiagramIrNodeType>([
   "topic", "process", "decision", "start", "end", "terminator", "client", "frontend", "service", "database", "storage",

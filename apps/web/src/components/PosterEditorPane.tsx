@@ -3,6 +3,7 @@ import { FontLoadFeedback } from "./FontLoadFeedback";
 import { createFontLoadState } from "@/lib/font-load-state";
 import { loadPosterFont } from "@/lib/poster-design/fonts";
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
+import { createClientUuid } from "@/lib/client-id";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -407,10 +408,10 @@ export default function PosterEditorPane({
       )
       .map((element) => {
         if (element.groupId && !groupIds.has(element.groupId))
-          groupIds.set(element.groupId, crypto.randomUUID());
+          groupIds.set(element.groupId, createClientUuid());
         return {
           ...element,
-          id: crypto.randomUUID(),
+          id: createClientUuid(),
           x: element.x + 24,
           y: element.y + 24,
           groupId: element.groupId ? groupIds.get(element.groupId) : undefined,
@@ -440,7 +441,7 @@ export default function PosterEditorPane({
             ? 48
             : 32;
     add({
-      id: crypto.randomUUID(),
+      id: createClientUuid(),
       name: t(`poster.design.textStyles.${style}`),
       type: "text",
       text: t(`poster.design.textStyles.${style}`),
@@ -477,7 +478,7 @@ export default function PosterEditorPane({
       width = value.width * 0.3,
       height = value.height * 0.15;
     const base = {
-      id: crypto.randomUUID(),
+      id: createClientUuid(),
       name: t(`poster.design.shapes.${shape}`),
       x: value.width * 0.35,
       y: value.height * 0.4,
@@ -559,7 +560,7 @@ export default function PosterEditorPane({
   };
   const group = (ungroup: boolean) => {
     patchIds(selected.current, {
-      groupId: ungroup ? undefined : crypto.randomUUID(),
+      groupId: ungroup ? undefined : createClientUuid(),
     });
   };
   const moveLayer = (front: boolean, oneStep = false) => {
@@ -853,7 +854,7 @@ export default function PosterEditorPane({
       if (!element) return;
       actions.current.add({
         ...element,
-        id: crypto.randomUUID(),
+        id: createClientUuid(),
         name: t("poster.design.drawing"),
       });
       setTool("draw");
@@ -1291,7 +1292,7 @@ export default function PosterEditorPane({
         return;
       }
       add({
-        id: crypto.randomUUID(),
+        id: createClientUuid(),
         name: file.name.slice(0, 120),
         type: "image",
         resourceId: resource.id,

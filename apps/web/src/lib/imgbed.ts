@@ -1,3 +1,5 @@
+import { createClientUuid } from "./client-id";
+
 // Upload folder templates use PicList's rename placeholders, expanded in the
 // uploader's local time zone, plus EdgeEver's {memoId}. File-specific tokens
 // ({filename}, {md5}, ...) are not supported because ImgBed names the file itself.
@@ -73,7 +75,7 @@ const placeholderValue = (name: string, now: Date, context: ImgBedFolderContext 
     case "ms": return pad(now.getMilliseconds(), 3);
     case "timestamp": return String(now.getTime());
     case "timestampS": return String(Math.floor(now.getTime() / 1000));
-    case "uuid": return crypto.randomUUID();
+    case "uuid": return createClientUuid();
   }
   const length = Number(STRING_PATTERN.exec(name)?.[1] ?? 0);
   return length >= 1 && length <= 32 ? randomString(length) : null;

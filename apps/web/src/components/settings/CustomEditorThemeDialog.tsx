@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { createClientUuid } from "@/lib/client-id";
 import {
   CustomEditorThemeFileError,
   DEFAULT_CUSTOM_LIGHT_COLORS,
@@ -107,7 +108,7 @@ export const CustomEditorThemeDialog = ({
         throw new CustomEditorThemeFileError("fileTooLarge", "Editor theme file is too large.");
       }
       const imported = parseCustomEditorThemeFile(await file.text());
-      setDraft({ id: `custom-${crypto.randomUUID()}`, ...imported });
+      setDraft({ id: `custom-${createClientUuid()}`, ...imported });
       setActiveMode("light");
     } catch (error) {
       setImportError(describeImportError(error));

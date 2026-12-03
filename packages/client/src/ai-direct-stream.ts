@@ -103,8 +103,10 @@ export const streamDirectAiGeneration = async (
 };
 
 export const isAiCorsFailure = (error: unknown) => {
-  if (error instanceof TypeError) return true;
   const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof TypeError) {
+    return /fetch|network|cors|load failed|unable to connect|cross-origin|origin .* not allowed/i.test(message);
+  }
   return /failed to fetch|networkerror|cors/i.test(message);
 };
 

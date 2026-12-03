@@ -3,6 +3,7 @@ import { extract } from "it-tar";
 import type { ImportFile, ImportIndex, ImportIssue, SourceEntry } from "./types";
 import { IMPORT_CHUNK_BYTES } from "./types";
 import { ImportByteStore } from "./byte-store";
+import { createClientUuid } from "../client-id";
 
 export const basename = (path: string) => path.split("/").at(-1) ?? path;
 export const dirname = (path: string) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -21,7 +22,7 @@ const ignored = (path: string) => path.split("/").some(part => [".obsidian", ".g
 const notionPartZip = /^Export(?:Block)?-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}-Part-[1-9]\d*\.zip$/i;
 export const addIssue = async (index: ImportIndex, code: string, path: string, severity: ImportIssue["severity"] = "error", detail?: string) => {
   // Index pages are key-ordered: show blocking errors before paginating warnings.
-  const key = `${severity === "error" ? "0" : "1"}-${crypto.randomUUID()}`;
+  const key = `${severity === "error" ? "0" : "1"}-${createClientUuid()}`;
   await index.put("issue", key, { key, code, path, severity, ...(detail ? { detail } : {}) });
 };
 

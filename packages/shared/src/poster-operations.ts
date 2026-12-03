@@ -3,6 +3,7 @@ import { POSTER_FONTS } from "./poster-fonts";
 import { POSTER_DESIGN_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION } from "./poster-design-catalog";
 import { z } from "zod";
 import { createPosterDocument, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_DESCRIPTIONS, PosterDocumentSchema, PosterGradientSchema, PosterElementSchema, PosterPaintGradientSchema, resizePosterDocument, type PosterDocument } from "./poster";
+import { createClientUuid } from "./client-id";
 import { StructuredNoteError } from "./structured-note-error";
 import { layoutPosterContent } from "./poster-content-layout";
 
@@ -158,12 +159,12 @@ export function applyPosterEdits(input: unknown, current: PosterDocument) {
     if (op.op === "duplicate") {
       const groups = new Map<string, string>();
       document.elements.push(...elements.map(element => {
-        if (element.groupId && !groups.has(element.groupId)) groups.set(element.groupId, crypto.randomUUID());
-        return { ...structuredClone(element), id: crypto.randomUUID(), x: element.x + op.dx, y: element.y + op.dy, groupId: element.groupId ? groups.get(element.groupId) : undefined };
+        if (element.groupId && !groups.has(element.groupId)) groups.set(element.groupId, createClientUuid());
+        return { ...structuredClone(element), id: createClientUuid(), x: element.x + op.dx, y: element.y + op.dy, groupId: element.groupId ? groups.get(element.groupId) : undefined };
       }));
     }
     if (op.op === "group") {
-      const groupId = crypto.randomUUID();
+      const groupId = createClientUuid();
       elements.forEach(element => { element.groupId = groupId; });
     }
     if (op.op === "ungroup") elements.forEach(element => { element.groupId = undefined; });

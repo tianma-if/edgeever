@@ -35,6 +35,7 @@ import {
   type ThemeManifest,
 } from "@edgeever/plugin-api";
 import { applyExtensionThemeToRoot, themeStatesEqual } from "./theme-runtime";
+import { createClientUuid } from "@/lib/client-id";
 import { markdownToDoc, projectLegacyTableDocument, type MemoDetail } from "@edgeever/shared";
 import {
   structuredEditToken, pluginNoteKind, assertPluginMarkdownNote, assertStructuredRevision, pluginDiagram, pluginTable,
@@ -1743,7 +1744,7 @@ export class EdgeEverPluginHost {
           }
           const data = normalizePanelState(input.data);
           const embed: PluginEmbedInstance = {
-            id: `embed_${crypto.randomUUID().replace(/-/g, "")}`,
+            id: `embed_${createClientUuid().replace(/-/g, "")}`,
             pluginId: manifest.id,
             type,
             resourceId,

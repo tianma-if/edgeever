@@ -37,7 +37,7 @@ describe("AI assistant modes", () => {
 
   test("agent mode opens a fresh thread and only resumes last chat on request", () => {
     const chat = readFileSync(new URL("../CompanionChat.tsx", import.meta.url), "utf8");
-    expect(chat).toContain("useState<string>(() => crypto.randomUUID())");
+    expect(chat).toContain("useState<string>(() => createClientUuid())");
     expect(chat).toContain('t("aiAssistant.modes.resumeLast")');
     expect(chat).not.toContain("sessionStorage.getItem");
     expect(chat).not.toContain("edgeever.assistant.threadId");

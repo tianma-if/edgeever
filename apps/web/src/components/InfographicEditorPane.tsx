@@ -682,7 +682,7 @@ function InfographicEditorSession({
         const parsedCandidate = parseSyntax(candidate);
         if (parsedCandidate.errors.length || !parsedCandidate.options.template || !getTemplate(parsedCandidate.options.template)) throw new Error(t("infographic.aiInvalidResponse"));
         const generatedTitle = String(data.title ?? "");
-        const turnId = crypto.randomUUID();
+        const turnId = createClientUuid();
         const previousGraphicTitle = String(existingOptions.data?.title ?? "");
         const nextTitle = nextInfographicNoteTitle({
           noteTitle: title,
@@ -701,13 +701,13 @@ function InfographicEditorSession({
         setSyntax(candidate);
         if (nextTitle !== title) setTitle(nextTitle);
       } else if (question) {
-        setHistory((turns) => [...turns, { id: crypto.randomUUID(), prompt: promptText, createdAt: new Date().toISOString(), kind: "clarified", resultTitle: "", response: (response.trim() || question).slice(0, 4000), ...sessionStamp }]);
+        setHistory((turns) => [...turns, { id: createClientUuid(), prompt: promptText, createdAt: new Date().toISOString(), kind: "clarified", resultTitle: "", response: (response.trim() || question).slice(0, 4000), ...sessionStamp }]);
       } else throw new Error(t("infographic.aiInvalidResponse"));
     } catch (caught) {
       if (controller.signal.aborted) throw caught;
       const messageText = caught instanceof Error ? caught.message : t("infographic.aiError");
       setError(messageText);
-      setHistory((turns) => [...turns, { id: crypto.randomUUID(), prompt: promptText, createdAt: new Date().toISOString(), kind: "failed", resultTitle: "", response: response.slice(0, 4000), error: messageText.slice(0, 1000), ...sessionStamp }]);
+      setHistory((turns) => [...turns, { id: createClientUuid(), prompt: promptText, createdAt: new Date().toISOString(), kind: "failed", resultTitle: "", response: response.slice(0, 4000), error: messageText.slice(0, 1000), ...sessionStamp }]);
       throw caught instanceof Error ? caught : new Error(messageText);
     } finally { if (generationControllerRef.current === controller) generationControllerRef.current = null; setActiveTurn(null); setGenerating(false); }
   };

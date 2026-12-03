@@ -1,4 +1,5 @@
 import type { AiOutputBudgetMode } from "./ai-model-capabilities";
+import { createClientUuid } from "./client-id";
 import type { AiAttachmentInput } from "./schemas";
 import type { AiProvider } from "./types";
 
@@ -52,7 +53,7 @@ export const aiDirectTargetKey = (target: AiDirectTarget) =>
 export const AI_GENERATION_MAX_OUTPUT_TOKENS = 4096;
 
 export const createAiGenerationResultBoundary = (): AiGenerationResultBoundary => {
-  const token = crypto.randomUUID().replaceAll("-", "");
+  const token = createClientUuid().replaceAll("-", "");
   return {
     start: `<edgeever-result-${token}>`,
     end: `</edgeever-result-${token}>`,

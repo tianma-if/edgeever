@@ -8,6 +8,7 @@ import { findImportReferences } from "./references";
 import { readEnex, type EnexNote } from "./evernote";
 import { markdownExportName } from "./markdown-export";
 import { ImportByteStore } from "./byte-store";
+import { createClientUuid } from "../client-id";
 
 const isSiYuanAsset = (path: string) => path.split("/").includes("assets");
 
@@ -36,7 +37,7 @@ export class NoteImportSession {
   private prepared?: ImportDocument;
   private staged = new Set<string>();
   private nextNote = 0;
-  constructor(readonly format: ImportFormat, files: ImportFile[], readonly index: ImportIndex, id: string = crypto.randomUUID(), private options: ImportOptions = {}) {
+  constructor(readonly format: ImportFormat, files: ImportFile[], readonly index: ImportIndex, id: string = createClientUuid(), private options: ImportOptions = {}) {
     this.id = id;
     this.sources = new ImportSources(files, index, format === "markdown");
   }
