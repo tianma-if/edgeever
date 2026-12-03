@@ -1,35 +1,41 @@
 {
-  "version": "2.38.0",
+  "version": "2.39.0",
   "changes": {
     "en-US": [
-      "Redesigned plugin marketplace cards with search, an installed filter, and a unified detail view; enabled the official community plugin registry by default in the API and exposed its signature header in CORS for desktop clients.",
-      "Improved plugin security and network compatibility by enforcing community registry revocations for already-installed plugins and themes, and supporting system proxies and TUN fake-IP setups for desktop plugin public requests.",
-      "Added \"Copy notebook ID\" to the notebook tree context menu and overflow menu on Web and desktop for easier use with API clients and AI assistants. Thanks to @JeffordCong (#947).",
-      "Added Discourse forum support to the Web Clipper to capture loaded topic posts and replies while excluding avatars and emoji clutter. Thanks to @sivdead (#943).",
-      "Added post-save notebook and tag editing in the Web Clipper popup so clips can be organized right after saving. Thanks to @sivdead (#945).",
-      "Fixed the Web Clipper missing text, images, and media blocks in virtualized Feishu cloud documents. Thanks to @sivdead (#946).",
-      "Fixed WeChat chat transcript imports escaping underscores in URLs (such as WeChat Official Account links) across desktop, Android, and iOS.",
-      "Fixed self-hosted local storage resource 206/200 responses omitting Content-Length, ETag, and Last-Modified headers, preventing repeated full-file video re-fetches."
+      "Added native Chinese word segmentation and relaxed multi-term matching to note search, improving recall for multi-word and out-of-order queries while reducing D1 row reads.",
+      "Added spreadsheet import to \"Import from other apps\" on Web and desktop, letting you preview CSV and XLSX worksheets, confirm headers and field types, and import them as editable table notes. Thanks to @sivdead (#955).",
+      "Added download counts, update timestamps, and sorting to the plugin marketplace, switched community plugin submissions to a prefilled GitHub PR workflow, and unified official plugin author metadata.",
+      "Added theme manifest support for styling rich-text code block backgrounds, text colors, and syntax palettes independently, enabling dark code blocks inside light themes. Thanks to @JeffordCong (#951).",
+      "Upgraded the theme customization API and semantic theme runtime with improved marketplace theme previews and multi-window theme synchronization on desktop.",
+      "Added automatic scroll tracking to the pinned note table of contents and public share page outline on Web so the active section stays in view while reading. Thanks to @tankle0 (#959).",
+      "Fixed Cloudflare R2 resource downloads returning corrupted responses due to a R2ObjectBody.blob() property collision, restoring image previews, post-refresh image loading, and resource downloads.",
+      "Fixed whiteboard notes dropping trailing edits when switching or closing notes, stale sync bases, and desktop scene cache errors.",
+      "Fixed Web AI assistant tool calls failing on plain HTTP non-secure origins when crypto.randomUUID is unavailable and narrowed CORS error classification to avoid false positives.",
+      "Fixed vertical misalignment between task list checkboxes and text in the iOS editor."
     ],
     "zh-CN": [
-      "优化插件市场卡片布局并新增搜索、已安装筛选与统一详情页，服务端默认启用官方社区插件源并修复桌面端校验签名所需的 CORS 响应头。",
-      "增强插件安全与网络兼容性：已安装的插件和主题现会强制执行社区源吊销策略，桌面端插件公网请求支持系统代理与 TUN 虚拟 IP 环境。",
-      "Web 与桌面端笔记本目录的右键菜单和更多操作菜单新增「复制笔记本 ID」，方便为 API 客户端或 AI 助手提供精确的笔记本 ID。感谢 @JeffordCong（#947）。",
-      "网页剪藏插件新增对 Discourse 论坛主题的适配，支持完整剪藏已加载的主楼与回帖内容并过滤头像和表情干扰。感谢 @sivdead（#943）。",
-      "网页剪藏插件支持在保存剪藏后直接调整目标笔记本与标签，减少保存后的二次整理步骤。感谢 @sivdead（#945）。",
-      "修复网页剪藏插件采集飞书云文档时因虚拟滚动遗漏正文、图片与媒体块的问题。感谢 @sivdead（#946）。",
-      "修复微信聊天记录导入包含下划线的链接（如微信公众号文章）时被错误转义导致打开报错的问题，覆盖桌面端、Android 和 iOS。",
-      "修复自托管本地存储返回资源 206/200 响应时缺失 Content-Length、ETag 与 Last-Modified 导致部分 MP4 视频反复整片重取的问题。"
+      "优化笔记搜索体验，新增原生中文分词与多词宽松匹配，改善中文多词与乱序检索召回并降低 D1 行读取消耗。",
+      "Web 与桌面端的「从其他应用导入」新增电子表格导入入口，支持将 CSV 与 XLSX 工作表预览、确认表头与字段类型后导入为可编辑的多维表格笔记。感谢 @sivdead（#955）。",
+      "插件市场新增下载量、更新时间展示与多种排序方式，社区插件提交改为自动预填 GitHub PR 流程，并统一官方插件作者信息展示。",
+      "主题清单现支持独立配置富文本代码块背景色、文字色与语法高亮方案，便于在浅色主题中搭配深色代码块。感谢 @JeffordCong（#951）。",
+      "升级主题定制 API 与语义化主题运行时，支持插件市场主题预览与桌面多窗口间的主题状态同步。",
+      "Web 端笔记正文右侧固定目录与笔记分享页目录现支持随内容区域阅读进度自动滚动高亮。感谢 @tankle0（#959）。",
+      "修复 Cloudflare R2 后端因 R2ObjectBody.blob() 方法名冲突导致图片预览、刷新后图片加载及资源下载返回异常内容的问题。",
+      "修复白板编辑切换或关闭笔记时可能丢失尾部改动、同步基线错位以及桌面端场景缓存异常的问题。",
+      "修复明文 HTTP 非安全上下文下因缺少 crypto.randomUUID 导致网页版 AI 助手工具调用失败并被误报为 CORS 错误的问题。",
+      "修复 iOS 端任务列表勾选框与文字显示错行的问题。"
     ],
     "ja": [
-      "プラグインマーケットプレイスのカードを刷新し、検索・インストール済み絞り込み・統一詳細ビューを追加しました。また、API で公式コミュニティレジストリを既定で有効化し、デスクトップクライアント向けに署名ヘッダーを CORS で公開しました。",
-      "インストール済みプラグインおよびテーマに対するコミュニティレジストリの失効ポリシーを強制適用し、デスクトップ版のプラグイン公開リクエストでシステムプロキシおよび TUN 仮想 IP 環境に対応しました。",
-      "Web 版およびデスクトップ版のノートブックツリーのコンテキストメニューとその他メニューに「ノートブック ID をコピー」を追加し、API クライアントや AI アシスタントから正確な ID を指定しやすくしました。@JeffordCong（#947）に感謝します。",
-      "Web Clipper が Discourse フォーラムのスレッドに対応し、アバターや絵文字を除外しながら読み込み済みのトピック本文と返信をクリップできるようになりました。@sivdead（#943）に感謝します。",
-      "Web Clipper でクリップ保存直後にポップアップからノートブックとタグを調整できるようになりました。@sivdead（#945）に感謝します。",
-      "Web Clipper で Feishu クラウドドキュメントをクリップする際、仮想スクロールにより本文・画像・メディアブロックが欠落する問題を修正しました。@sivdead（#946）に感謝します。",
-      "WeChat チャット履歴のインポート時に URL 内のアンダースコア（公式アカウント記事のリンクなど）が誤ってエスケープされる問題をデスクトップ・Android・iOS で修正しました。",
-      "セルフホストのローカルストレージで 206/200 リソース応答に Content-Length・ETag・Last-Modified が欠落し、一部の MP4 動画が繰り返し全編再取得される問題を修正しました。"
+      "ノート検索にネイティブの中国語分かち書きと複数語の柔軟な一致を追加し、複数キーワードや順不同での検索精度を高めつつ D1 の行読み取り負荷を軽減しました。",
+      "Web 版とデスクトップ版の「他のアプリからインポート」にスプレッドシート取り込みを追加し、CSV / XLSX シートのプレビューと列・型確認を経て編集可能なテーブルノートとしてインポートできるようになりました。@sivdead（#955）に感謝します。",
+      "プラグインマーケットプレイスにダウンロード数・更新日時の表示と並び替え機能を追加し、コミュニティプラグイン申請を事前入力済みの GitHub PR フローへ刷新するとともに、公式プラグインの作者表示を統一しました。",
+      "テーママニフェストでリッチテキストのコードブロック背景色・文字色・シンタックスハイライトを個別に指定できるようになり、ライトテーマ内でダークなコードブロックを構成可能になりました。@JeffordCong（#951）に感謝します。",
+      "テーマカスタマイズ API とセマンティックテーマランタイムを強化し、マーケットプレイスのテーマプレビュー表示とデスクトップ複数ウィンドウ間のテーマ同期に対応しました。",
+      "Web 版ノートの固定目次と公開共有ページの目次が、本文のスクロール位置に合わせて自動追従するようになりました。@tankle0（#959）に感謝します。",
+      "Cloudflare R2 環境で R2ObjectBody.blob() メソッド名の衝突により画像プレビュー・再読み込み後の画像表示・リソース取得が壊れる不具合を修正しました。",
+      "ホワイトボード編集時にノート切り替えや終了で直前の変更が失われる問題、同期ベースのずれ、およびデスクトップ版のシーンキャッシュ不具合を修正しました。",
+      "平文 HTTP の非セキュア環境で crypto.randomUUID が利用できず Web 版 AI アシスタントのツール呼び出しが失敗し CORS エラーと誤判定される問題を修正しました。",
+      "iOS 版エディタでタスクリストのチェックボックスとテキストが縦方向にずれて表示される不具合を修正しました。"
     ]
   }
 }
