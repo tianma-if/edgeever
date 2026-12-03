@@ -44,3 +44,32 @@ test("a closing Worker rejects new RPC instead of leaving it pending", async () 
     expect(result).toBe("importClosed");
   } finally { globalThis.Worker = original; }
 });
+
+test("a second worker scan reads notes from the new format", async () => {
+  await import("fake-indexeddb/auto");
+  const { BrowserImportIndex } = await import("./browser-index");
+  const previous = { onmessage: globalThis.onmessage, postMessage: globalThis.postMessage };
+  const id = crypto.randomUUID(), index = new BrowserImportIndex(id);
+  let requestId = 0;
+  const request = (method, args) => new Promise((resolve, reject) => {
+    const current = ++requestId;
+    globalThis.postMessage = message => {
+      if (message.requestId !== current) return;
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    };
+    globalThis.onmessage({ data: { method, args, requestId: current } });
+  });
+  try {
+    await import("./worker");
+    const scan = (format, path, body) => request("scan", { id, format, files: [{ path, file: new File([body], path) }] });
+    await scan("spreadsheet", "first.csv", "Name\nOne");
+    await scan("markdown", "second.md", "# Second\n\nMarkdown body");
+    const notes = await index.page("note");
+    expect(notes.map(note => note.path)).toEqual(["second.md"]);
+    expect((await request("note", notes[0].key)).contentMarkdown).toContain("Markdown body");
+  } finally {
+    Object.assign(globalThis, previous);
+    await index.clear();
+  }
+});

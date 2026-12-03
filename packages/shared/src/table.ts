@@ -81,9 +81,9 @@ export type TableSummaryPreview = {
 
 const TABLE_MARKER = "edgeever-table-v1";
 const TABLE_COMMENT = new RegExp(`<!--\\s*${TABLE_MARKER}:([\\s\\S]*?)\\s*-->`);
-const FIELD_NAME_LIMIT = 80;
+export const FIELD_NAME_LIMIT = 80;
 const OPTION_LIMIT = 40;
-const CELL_TEXT_LIMIT = 2000;
+export const CELL_TEXT_LIMIT = 2000;
 const ATTACHMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 const ATTACHMENT_BYTE_LIMIT = 1024 * 1024 * 1024;
 
@@ -458,7 +458,7 @@ const csvCell = (value: TableCellValue) => {
   const text = Array.isArray(value)
     ? attachmentNames(value).join("; ")
     : value === null || value === undefined ? "" : value === true ? "true" : value === false ? "false" : String(value);
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, "\"\"")}"` : text;
 };
 
 export const tableDocumentToCsv = (document: TableDocument, records: TableRecord[] = document.records) => {

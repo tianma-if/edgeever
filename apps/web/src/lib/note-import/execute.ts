@@ -47,12 +47,13 @@ export const executeNoteImport = async (input: {
     await index.put("folderResult", IMPORT_DESTINATION_RESULT_KEY, destination);
     boundDestination = destination;
   };
-  if (reader.format !== "markdown") await bindDestination();
+  const directToNotebook = reader.format === "markdown" || reader.format === "spreadsheet";
+  if (!directToNotebook) await bindDestination();
   const folders = await index.count("notebook");
   let foldersDone = 0;
   const ensureFolder = async (key: string): Promise<string> => {
     signal?.throwIfAborted();
-    if (!key && reader.format === "markdown" && input.parentId) return input.parentId;
+    if (!key && directToNotebook && input.parentId) return input.parentId;
     const resultKey = `folder:${key}`;
     const existing = await index.get<FolderResult>("folderResult", resultKey);
     if (existing?.uncertain) throw new Error("uncertainNotebook");
@@ -145,9 +146,17 @@ export const executeNoteImport = async (input: {
             createBodyRejected = item?.status === "failed" && /^D1_ERROR:.*\bSQLITE_TOOBIG\b/.test(item.error ?? "");
             throw new Error(createBodyRejected ? "noteBodyTooLarge" : item?.error || "createFailed");
           }
-          if (item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
+          if (reader.format !== "spreadsheet" && item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
           state = { key: note.key, path: note.path, memo: memoBaseline(item.memo), urls: {}, complete: false };
-          await index.put("result", note.key, state);
+          if (reader.format !== "spreadsheet") await index.put("result", note.key, state);
+        }
+        // The creation receipt covers the whole worksheet, including on retry.
+        // Its hydrated shared-record projection can differ from the input Markdown.
+        if (reader.format === "spreadsheet") {
+          await recordCompletion(state, false);
+          notesProcessed++;
+          onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+          continue;
         }
         if (state.uncertain && !state.intendedMarkdown) throw new Error("uncertainResource");
         // Linked notes without uploads can defer the revision read to the link update.

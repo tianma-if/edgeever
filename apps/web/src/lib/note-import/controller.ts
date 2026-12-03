@@ -5,12 +5,15 @@ import type { BrowserImportReader } from "./browser-reader";
 import { api, createNoteImportClient } from "../api";
 import { isMarkdownFile } from "../markdown-file-import";
 
+import type { SheetChange, SpreadsheetSummary } from "./spreadsheet-session";
+
 export type NoteImportSnapshot = {
   open: boolean; phase: "idle" | "scanning" | "ready" | "running" | "finished";
-  format: ImportFormat; summary?: ImportSummary; error?: string;
+  format: ImportFormat; summary?: ImportSummary & Partial<Pick<SpreadsheetSummary, "spreadsheet">>; error?: string;
   includeUnreferencedAttachments: boolean;
   skipInvalidEvernoteAttachments: boolean;
   markdownFolderName?: string; keepMarkdownRoot?: boolean;
+  mappingPending?: boolean;
   progress?: ImportProgress; scanningPath?: string; parentId: string;
   folders: ImportNotebook[]; issues: ImportIssue[]; results: ImportNoteResult[];
   destinations: Notebook[]; destinationStatus: "loading" | "ready" | "error";
@@ -18,6 +21,7 @@ export type NoteImportSnapshot = {
 };
 
 export const canConfirmImportDestination = (state: NoteImportSnapshot) => {
+  if (state.format === "spreadsheet") return !state.mappingPending && state.destinationStatus === "ready" && state.destinations.some(nb => nb.id === state.parentId);
   if (state.format !== "markdown") return true;
   if (!state.parentId) return Boolean(state.keepMarkdownRoot);
   return state.destinationStatus === "ready" && state.destinations.some(notebook => notebook.id === state.parentId);
@@ -76,6 +80,17 @@ export class NoteImportController {
     this.generation++;
     this.update({ format, error: undefined });
   };
+  configureSheet = async (change: SheetChange) => {
+    const reader = this.reader;
+    if (!reader || this.snapshot.phase !== "ready" || this.snapshot.mappingPending) return;
+    this.update({ mappingPending: true });
+    try {
+      const summary = await reader.configureSheet(change);
+      if (reader === this.reader) this.update({ summary, mappingPending: false, error: undefined });
+    } catch (error) {
+      if (reader === this.reader) this.update({ mappingPending: false, error: String(error) });
+    }
+  };
   setParent = (parentId: string) => { if (this.snapshot.phase === "ready") this.update({ parentId }); };
   setIncludeUnreferencedAttachments = (includeUnreferencedAttachments: boolean) => {
     if (!["idle", "ready"].includes(this.snapshot.phase)) return;
@@ -111,8 +126,8 @@ export class NoteImportController {
     };
     const isCurrent = () => this.active && generation === this.generation;
     this.update({
-      phase: "scanning", error: undefined, summary: undefined, folders: [], issues: [], results: [], outcome: undefined, scanningPath: "",
-      parentId: parentId ?? (markdown ? this.markdownDefaultParentId : ""),
+      phase: "scanning", mappingPending: false, error: undefined, summary: undefined, folders: [], issues: [], results: [], outcome: undefined, scanningPath: "",
+      parentId: parentId ?? (markdown || this.snapshot.format === "spreadsheet" ? this.markdownDefaultParentId : ""),
       markdownFolderName: markdown ? markdownFolderName : undefined, keepMarkdownRoot: markdown && keepMarkdownRoot,
     });
     this.work = (async () => {
@@ -184,7 +199,7 @@ export class NoteImportController {
       } catch (error) {
         const code = typeof error === "object" && error && "status" in error && error.status === 404 && !this.snapshot.progress ? "unsupportedImportServer" : error instanceof Error ? error.message : String(error);
         if (!isCurrent()) return;
-        if (code === "missingParent" && reader.format === "markdown") {
+        if (code === "missingParent" && (reader.format === "markdown" || reader.format === "spreadsheet")) {
           const boundDestination = await reader.index.get("folderResult", IMPORT_DESTINATION_RESULT_KEY);
           if (!isCurrent()) return;
           if (!boundDestination) {

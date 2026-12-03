@@ -10,6 +10,7 @@ import { createSelfHostedStorageAdapter } from "../apps/api/src/self-hosted-stor
 import { createEdgeEverClient } from "../packages/client/src/index.ts";
 import { docToMarkdown, markdownToDoc } from "../packages/shared/src/index.ts";
 import { NoteImportSession, MemoryImportIndex } from "../packages/shared/src/note-import/index.ts";
+import { SpreadsheetSession } from "../apps/web/src/lib/note-import/spreadsheet-session.ts";
 import { executeNoteImport } from "../apps/web/src/lib/note-import/execute.ts";
 import { convertImportEnml } from "../apps/web/src/lib/note-import/enml.ts";
 import { invalidImportResourceSize } from "../packages/shared/src/note-import/metadata.ts";
@@ -63,6 +64,37 @@ const target = async () => {
 };
 
 describe("native third-party import through the real API", () => {
+  test("a lost spreadsheet create response resumes with the same shared records and completes the remaining sheets", async () => {
+    const { client, db, intercept } = await target();
+    db.exec("INSERT INTO ee_table_activation VALUES (1, 'sheet-import', 0, 0)");
+    const { notebook } = await client.createNotebook({ name: "Import destination" });
+    const files = ["First.csv", "Second.csv"].map(path => ({ path, file: new File(["编号,数量\n001,10"], path) }));
+    const index = new MemoryImportIndex();
+    const id = crypto.randomUUID();
+    const session = new SpreadsheetSession(files, index, id);
+    const abort = new AbortController();
+    await session.scan(abort.signal, () => {});
+    const reader = { id, format: "spreadsheet", readNote: key => session.readNote(key), releaseNote: async () => {} };
+    const run = signal => executeNoteImport({ reader, index, client, parentId: notebook.id, signal });
+    let loseReply = true;
+    intercept(async (url, init) => {
+      const response = await fetch(url, init);
+      if (loseReply && new URL(url).pathname.endsWith("/imports/memos")) {
+        loseReply = false;
+        abort.abort();
+        throw new Error("Lost create response");
+      }
+      return response;
+    });
+    try {
+      expect(await run(abort.signal)).toMatchObject({ cancelled: true, completed: 0 });
+      expect(db.query("SELECT row_count FROM ee_table_heads").all()).toEqual([{ row_count: 1 }]);
+      expect(await run()).toMatchObject({ completed: 2, failed: 0 });
+      expect(db.query("SELECT revision, row_count FROM ee_table_heads").all()).toEqual(Array(2).fill({ revision: 1, row_count: 1 }));
+      expect(await index.count("result")).toBe(2);
+    } finally { db.close(); }
+  });
+
   test("a D1 size rejection of an Evernote note is a confirmed body-size failure", async () => {
     const { client, db, intercept } = await target();
     const path = "oversized.enex";

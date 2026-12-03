@@ -2,6 +2,24 @@ import { enUS as shared } from "@edgeever/shared/i18n/en-US";
 
 export const enUS = {
   ...shared,
+  spreadsheetImport: {
+    "size": "{{rows}} records · {{columns}} fields",
+    "header": "Header row (0 for no header)",
+    "type": "Field type for {{name}}",
+    "dimensions": "Limit: {{rows}} records and {{columns}} fields per worksheet. Split the sheet or deselect it to continue.",
+    "invalidNumber": "One or more values cannot be represented as numbers. Choose Text for that column.",
+    "cellLength": "A cell exceeds the table’s 2,000-character limit. Shorten it in the source before importing.",
+    "headerName": "A field name exceeds 80 characters. Adjust the source or choose another header row.",
+    "normalizedHeader": "Field name spacing has been normalized as shown.",
+    "titleLength": "Shorten the filename to 160 characters before importing.",
+    "missing": "{{total}} cells have no usable saved result and will be blank: {{cells}}.",
+    "skipped": "Skipped empty worksheets: {{sheets}}.",
+    "values": "Only cell values are imported. Formulas use their saved results. Layout, images and other workbook objects are omitted.",
+    "hint": "Choose a CSV or XLSX file to preview its worksheets.",
+    "csvEncoding": "Some CSV text could not be decoded. Save a UTF-8 CSV copy and select it again.",
+    "spreadsheetFiles": "Choose .csv or .xlsx files.",
+    "invalidSpreadsheet": "This XLSX workbook could not be read."
+  },
   authorX: {
     title: "Follow the creator",
     tooltip: "Follow the creator on X (@tianma_if)",
