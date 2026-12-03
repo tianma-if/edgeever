@@ -235,7 +235,7 @@ tianma-if/edgeever-plugins
 - Manifest 的 ID、版本和 `apiVersion` 是否可被当前客户端接受；
 - 对应 Release 是否包含要求的资产。
 
-向导不检查许可证和源码目录。完整检查由开发者在本地运行 `verify-plugin.mjs`，PR 上再跑同一脚本。预检通过后，打开带仓库地址和插件 ID 的 Issue 模板；这两个字段必须与 PR 中的 `plugins/<id>.json` 一致，Issue 正文不作为收录依据。
+向导不检查许可证和源码目录。完整检查由开发者在本地运行 `bun run init <repo>` / `verify-plugin.mjs`，PR 上再跑同一脚本。预检通过后，直接打开 GitHub 新建 `plugins/<id>.json` 文件并预填元数据与校验和的页面（开发者补齐 `licenseSpdx` 与 `sourceRevision` 后发起 PR）；社区插件仅通过 PR 提交，不以 Issue 作为上架入口。
 
 设置页可以先放开发文档和仓库 README 的链接。向导上线前，提交路径就是按 README 开 PR。
 

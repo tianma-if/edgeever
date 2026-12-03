@@ -20,8 +20,9 @@ import { loadDisplayPluginMarketplace } from "@/lib/plugins/community-registry";
 import {
   COMMUNITY_PLUGINS_REPOSITORY_URL,
   COMMUNITY_PLUGINS_README_URL,
-  communityPluginSubmissionIssueUrl,
+  communityPluginSubmissionPrUrl,
   precheckCommunityPluginSubmission,
+  type CommunityPluginSubmissionPrecheckResult,
 } from "@/lib/plugins/community-plugin-submission";
 import { GitHubMark } from "@/components/GitHubRepositoryLink";
 import { applyPluginUpdate, checkPluginUpdates, type PluginUpdateInfo } from "@/lib/plugins/plugin-updates";
@@ -387,7 +388,7 @@ export const PluginManagerCard = ({
   const [pendingTrustPluginId, setPendingTrustPluginId] = useState<string | null>(null);
   const [submissionOpen, setSubmissionOpen] = useState(false);
   const [submissionRepository, setSubmissionRepository] = useState("");
-  const [submissionResult, setSubmissionResult] = useState<{ id: string; repositoryUrl: string } | null>(null);
+  const [submissionResult, setSubmissionResult] = useState<CommunityPluginSubmissionPrecheckResult | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [checkingSubmission, setCheckingSubmission] = useState(false);
   const [refreshingMarketplace, setRefreshingMarketplace] = useState(false);
@@ -871,7 +872,7 @@ export const PluginManagerCard = ({
                   setSubmissionError(null);
                   setSubmissionResult(null);
                   void precheckCommunityPluginSubmission(submissionRepository.trim())
-                    .then((result) => setSubmissionResult({ id: result.id, repositoryUrl: result.repositoryUrl }))
+                    .then((result) => setSubmissionResult(result))
                     .catch((precheckError) => {
                       setSubmissionError(precheckError instanceof Error ? precheckError.message : String(precheckError));
                     })
@@ -885,7 +886,7 @@ export const PluginManagerCard = ({
               <p className="text-xs leading-5 text-slate-600">
                 {t("plugins.marketplace.precheckPassed", { id: submissionResult.id })}{" "}
                 <a
-                  href={communityPluginSubmissionIssueUrl(submissionResult.id, submissionResult.repositoryUrl)}
+                  href={communityPluginSubmissionPrUrl(submissionResult)}
                   target="_blank"
                   rel="noreferrer"
                   className="font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { stubUnavailableGithubInstance } from "./github-plugin-test-api.mjs";
 import { createMemoryCommunityRegistryStorage } from "./community-registry-store.ts";
 import { loadDisplayPluginMarketplace } from "./community-registry.ts";
-import { communityPluginSubmissionIssueUrl } from "./community-plugin-submission.ts";
+import { communityPluginSubmissionPrUrl } from "./community-plugin-submission.ts";
 
 const bundledEntry = {
   id: "org.edgeever.tasks",
@@ -212,15 +212,53 @@ describe("signed community registry", () => {
 });
 
 describe("community submission precheck", () => {
-  test("opens an issue template with the repository and plugin id", () => {
-    const url = new URL(communityPluginSubmissionIssueUrl("com.example.readwise", "https://github.com/example/readwise"));
-    expect(url.origin + url.pathname).toBe("https://github.com/tianma-if/edgeever-plugins/issues/new");
-    expect(url.searchParams.get("template")).toBe("plugin-submission.yml");
-    expect(url.searchParams.get("plugin_id")).toBe("com.example.readwise");
-    expect(url.searchParams.get("repository_url")).toBe("https://github.com/example/readwise");
+  test("opens a prefilled pull request file creation URL with the plugin metadata and checksums", () => {
+    const url = new URL(communityPluginSubmissionPrUrl({
+      id: "com.example.readwise",
+      name: "Readwise",
+      description: "Imports highlights.",
+      author: "Example",
+      category: "General",
+      repositoryUrl: "https://github.com/example/readwise",
+      releaseTag: "v1.2.0",
+      version: "1.2.0",
+      type: "plugin",
+      apiVersion: "2",
+      checksums: {
+        manifestJson: "c".repeat(64),
+        mainJs: "d".repeat(64),
+      },
+      admitted: {
+        permissions: ["notes:write"],
+        networkHosts: ["readwise.io"],
+      },
+    }));
+    expect(url.origin + url.pathname).toBe("https://github.com/tianma-if/edgeever-plugins/new/main");
+    expect(url.searchParams.get("filename")).toBe("plugins/com.example.readwise.json");
+    expect(url.searchParams.get("message")).toBe("Add com.example.readwise");
+    const draft = JSON.parse(url.searchParams.get("value"));
+    expect(draft).toMatchObject({
+      id: "com.example.readwise",
+      repositoryUrl: "https://github.com/example/readwise",
+      releaseTag: "v1.2.0",
+      apiVersion: "2",
+      licenseSpdx: "<OSI-SPDX-ID>",
+      sourceRevision: "<40-char-commit-sha>",
+      verification: {
+        version: "1.2.0",
+        checksums: {
+          manifestJson: "c".repeat(64),
+          mainJs: "d".repeat(64),
+        },
+      },
+      admitted: {
+        permissions: ["notes:write"],
+        networkHosts: ["readwise.io"],
+      },
+    });
     const source = readFileSync(new URL("./community-plugin-submission.ts", import.meta.url), "utf8");
     expect(source).toContain("downloadGithubExtension");
-    expect(source).not.toContain("license");
+    expect(source).not.toContain("/license");
     expect(source).not.toContain("/git/trees/");
   });
 });
