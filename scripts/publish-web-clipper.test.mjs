@@ -388,6 +388,7 @@ describe("web clipper store command", () => {
 
   test("extension CI covers shared UI and verifies the review archive on the official repository", () => {
     const build = readFileSync(new URL("../.github/workflows/extension-build.yml", import.meta.url), "utf8");
+    expect(build.match(/"packages\/shared\/src\/client-id\.ts"/g)).toHaveLength(2);
     expect(build.match(/"apps\/web\/src\/components\/ui\/\*\*"/g)).toHaveLength(2);
     expect(build.match(/"apps\/web\/src\/lib\/utils.ts"/g)).toHaveLength(2);
     expect(build).toContain("if: github.repository == 'tianma-if/edgeever'");
