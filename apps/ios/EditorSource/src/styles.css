@@ -180,8 +180,8 @@ html[data-theme="dark"] body {
   caret-color: #0f766e;
 }
 
-.edgeever-prose > p,
-.ProseMirror > p {
+.edgeever-prose p,
+.ProseMirror p {
   margin: 0 0 10px;
 }
 
@@ -228,7 +228,11 @@ html[data-theme="dark"] body {
 }
 
 .ProseMirror ul[data-type="taskList"] li[data-checked] > div > p {
-  margin-bottom: 0;
+  margin: 0;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked] > div > p + p {
+  margin-top: 6px;
 }
 
 .ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div > p {

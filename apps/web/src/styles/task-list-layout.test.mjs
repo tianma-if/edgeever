@@ -20,4 +20,13 @@ describe("task list layout contract", () => {
     expect(selectorStart).toBeGreaterThanOrEqual(0);
     expect(source.slice(selectorStart, selectorStart + selector.length + 160)).toMatch(/display:\s*flex/);
   });
+
+  test("iOS editor resets task-item paragraph top margin so checkbox and text align", () => {
+    const source = readSource("../../../ios/EditorSource/src/styles.css");
+    const paragraphRule = '.ProseMirror ul[data-type="taskList"] li[data-checked] > div > p';
+    const start = source.indexOf(paragraphRule);
+
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(source.slice(start, start + paragraphRule.length + 100)).toMatch(/margin:\s*0\s*;/);
+  });
 });
