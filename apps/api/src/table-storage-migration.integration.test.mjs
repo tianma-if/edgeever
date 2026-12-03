@@ -76,7 +76,7 @@ const tables = [
 ];
 
 async function seedLegacyMemo(db, document, id) {
-  const contentMarkdown = serializeTableDocument(document);
+  const contentMarkdown = typeof document === "string" ? document : serializeTableDocument(document);
   const doc = markdownToDoc(contentMarkdown);
   const contentJson = JSON.stringify(doc);
   const contentHash = await sha256(contentMarkdown + contentJson);
@@ -312,8 +312,11 @@ test("already-active 0106 databases backfill missed NUL tables across restart an
     for (const id of [...ids, ...restoredIds]) await seedLegacyMemo(connection.db, table, id);
     connection.sqlite.query(`INSERT INTO memo_revisions(id,memo_id,revision,content_json,content_markdown,content_hash)
       SELECT 'old-revision',memo_id,0,content_json,content_markdown,content_hash FROM memo_contents WHERE memo_id=?`).run(ids[0]);
-    const prose = await createMemoRecord(connection.db, workspace,
-      {notebookId: "nb_inbox", contentMarkdown: "text\0 <!-- intro --> edgeever-table-v1: -->"}, actor, "test");
+    const prose = await seedLegacyMemo(
+      connection.db,
+      "text\0 <!-- intro --> edgeever-table-v1: -->",
+      "nul-prose",
+    );
     // Reproduce the 0106 scan and activate its two matching baseline tables.
     const matches = connection.sqlite.query("SELECT memo_id FROM memo_contents WHERE content_markdown GLOB '*<!--*edgeever-table-v1:*-->*' ORDER BY memo_id").all();
     expect(matches.map(row => row.memo_id)).toEqual(installation.memos.map(memo => memo.id));
