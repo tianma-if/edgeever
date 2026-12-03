@@ -1,3 +1,9 @@
+import {
+  THEME_API_VERSION,
+  parseExtensionManifest,
+  type ThemeManifest,
+  type ThemeTokens,
+} from "@edgeever/plugin-api";
 import { contrastRatio } from "./color-contrast";
 
 export interface ThemeColors {
@@ -180,3 +186,59 @@ export const customEditorThemeFileName = (name: string) => {
     .slice(0, 80) || "custom-theme";
   return `EdgeEver-${safeName}.json`;
 };
+
+const toThemeSlug = (name: string) => {
+  const ascii = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  return ascii || "custom-theme";
+};
+
+const pickAccentForeground = (accent: string) =>
+  contrastRatio("#ffffff", accent) >= contrastRatio("#111827", accent) ? "#ffffff" : "#111827";
+
+const editorColorsToThemeTokens = (colors: ThemeColors, mode: "light" | "dark"): ThemeTokens => ({
+  "color.background": colors.soft,
+  "color.surface": colors.background,
+  "color.surfaceMuted": colors.soft,
+  "color.editorBackground": colors.background,
+  "color.text": colors.text,
+  "color.textMuted": colors.muted,
+  "color.border": colors.border,
+  "color.accent": colors.accent,
+  "color.accentForeground": pickAccentForeground(colors.accent),
+  "color.link": colors.accent,
+  "color.codeBlockBackground": colors.codeBackground,
+  "color.codeBlockText": colors.text,
+  "color.codeBlockBorder": colors.border,
+  "color.inlineCodeBackground": colors.codeBackground,
+  "color.inlineCodeText": colors.text,
+  "color.blockquoteBackground": colors.soft,
+  "color.blockquoteText": colors.muted,
+  "editor.codeBlockHighlight": mode,
+});
+
+export const customEditorThemeToManifest = (theme: CustomEditorTheme): ThemeManifest => {
+  const light = normalizeThemeColors(theme.light, DEFAULT_CUSTOM_LIGHT_COLORS);
+  const dark = normalizeThemeColors(theme.dark, DEFAULT_CUSTOM_DARK_COLORS);
+  const name = theme.name.trim() || DEFAULT_CUSTOM_EDITOR_THEME_NAME;
+  return parseExtensionManifest({
+    type: "theme",
+    id: `local.edgeever.themes.${toThemeSlug(name)}`,
+    name,
+    version: "1.0.0",
+    themeApiVersion: THEME_API_VERSION,
+    platforms: ["web", "desktop"],
+    modes: ["light", "dark"],
+    light: editorColorsToThemeTokens(light, "light"),
+    dark: editorColorsToThemeTokens(dark, "dark"),
+  }) as ThemeManifest;
+};
+
+export const serializeCustomEditorThemeAsManifest = (theme: CustomEditorTheme) =>
+  JSON.stringify(customEditorThemeToManifest(theme), null, 2);
+
+export const customEditorThemeManifestFileName = (name: string) =>
+  `${toThemeSlug(name)}.manifest.json`;

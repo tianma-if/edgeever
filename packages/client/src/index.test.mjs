@@ -946,6 +946,31 @@ describe("EdgeEver client binary and plugin endpoints", () => {
     expect((await client.getCommunityPluginRegistry()).signatureBase64).toBe("");
   });
 
+  test("reads community plugin stats, treating 404 as absent", async () => {
+    let status = 200;
+    const payload = {
+      statsVersion: "1",
+      updatedAt: "2026-12-02T00:00:00.000Z",
+      plugins: { "org.edgeever.tasks": { downloads: 120, updatedAt: "2026-11-28T00:00:00.000Z" } },
+    };
+    const { client, calls } = createRecordingClient(() => (status === 200
+      ? jsonResponse(payload)
+      : new Response("missing", { status })));
+
+    expect(await client.getCommunityPluginStats()).toEqual(payload);
+    expect(calls[0].path).toBe("/api/v1/plugins/community-stats");
+    expect(calls[0].headers.has("Content-Type")).toBe(false);
+
+    status = 404;
+    expect(await client.getCommunityPluginStats()).toBeNull();
+
+    status = 502;
+    await expect(client.getCommunityPluginStats()).rejects.toMatchObject({
+      message: "Community plugin stats request failed",
+      status: 502,
+    });
+  });
+
   test("reads GitHub releases, treating 404 as no release", async () => {
     let status = 200;
     const release = { tag_name: "v1.0.0", draft: false, assets: [] };

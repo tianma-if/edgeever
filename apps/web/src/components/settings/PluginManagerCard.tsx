@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BookOpen, CalendarClock, Download, ExternalLink, History, Play, Puzzle, RefreshCw, Settings2, Trash2, Upload } from "lucide-react";
+import { ArrowUpDown, BookOpen, CalendarClock, Download, ExternalLink, History, Link2, Play, Puzzle, RefreshCw, Search, Settings2, Trash2, Upload } from "lucide-react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { EdgeEverPluginHost, InstalledExtension, RegisteredPluginCommand } from "@/lib/plugins/plugin-host";
 import { PluginCatalogCard } from "@/components/plugins/PluginCatalogCard";
@@ -26,8 +27,26 @@ import { GitHubMark } from "@/components/GitHubRepositoryLink";
 import { applyPluginUpdate, checkPluginUpdates, type PluginUpdateInfo } from "@/lib/plugins/plugin-updates";
 import { PluginUpdateDialog } from "@/components/plugins/PluginUpdateDialog";
 import { PluginSettingsSection } from "@/components/plugins/PluginSettingsSection";
-import { buildPluginCatalogItems, getPluginCatalogDescription, getPluginCatalogName, getPluginCatalogSourceKey } from "@/lib/plugins/plugin-catalog";
-import type { MarketplaceEntry, MarketplaceRevocation } from "@edgeever/plugin-api";
+import {
+  buildPluginCatalogItems,
+  canReplaceWithVerifiedMarketplace,
+  getPluginCatalogAuthor,
+  getPluginCatalogDescription,
+  getPluginCatalogName,
+  getPluginCatalogRepositoryUrl,
+  getPluginCatalogSourceKey,
+  getPluginCatalogVersion,
+  sortPluginCatalogItems,
+  type PluginCatalogItem,
+  type PluginCatalogSort,
+} from "@/lib/plugins/plugin-catalog";
+import {
+  formatPluginDownloads,
+  formatPluginUpdatedAt,
+  loadPluginMarketplaceStats,
+  type PluginStatsEntry,
+} from "@/lib/plugins/plugin-stats";
+import type { MarketplaceRevocation } from "@edgeever/plugin-api";
 import { getPluginDetailPage, getPluginDetailPath, hasPluginSettings, isPluginCardCommand, type PluginDetailPage } from "@/lib/plugins/plugin-navigation";
 import type { ScheduledTask } from "@edgeever/shared";
 import { api, getOrCreateClientDeviceId } from "@/lib/api";
@@ -42,7 +61,7 @@ import {
   shouldRequestPluginTrustAcknowledgement,
 } from "@/lib/plugins/plugin-trust";
 
-const PLUGIN_CARD_GRID_CLASS_NAME = "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3";
+const PLUGIN_CARD_GRID_CLASS_NAME = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";
 
 const LegacyManualScheduledTasksSection = () => {
   const { t } = useTranslation();
@@ -151,11 +170,12 @@ const LegacyManualScheduledTasksSection = () => {
 const PluginDetailView = ({
   page,
   commands,
-  extension,
-  marketplaceEntry,
+  item,
+  stats,
   host,
   pendingId,
   update,
+  onInstallMarketplace,
   onRunCommand,
   onToggle,
   onUninstall,
@@ -164,11 +184,12 @@ const PluginDetailView = ({
 }: {
   page: PluginDetailPage;
   commands: RegisteredPluginCommand[];
-  extension: InstalledExtension;
-  marketplaceEntry?: MarketplaceEntry;
+  item: PluginCatalogItem;
+  stats?: PluginStatsEntry;
   host: EdgeEverPluginHost;
   pendingId: string | null;
   update?: PluginUpdateInfo;
+  onInstallMarketplace: () => void;
   onRunCommand: (command: RegisteredPluginCommand) => void;
   onToggle: (enabled: boolean) => void;
   onUninstall: () => void;
@@ -176,38 +197,76 @@ const PluginDetailView = ({
   revocation?: MarketplaceRevocation;
 }) => {
   const { t, i18n } = useTranslation();
-  const { manifest } = extension;
-  const id = manifest.id;
-  const catalogItem = { id, extension, marketplaceEntry };
+  const { id, extension, marketplaceEntry } = item;
+  const manifest = extension?.manifest;
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  const name = getPluginCatalogName(catalogItem, locale);
-  const description = getPluginCatalogDescription(catalogItem, locale);
-  const sourceKey = getPluginCatalogSourceKey(catalogItem) ?? extension.source.kind;
+  const name = getPluginCatalogName(item, locale);
+  const description = getPluginCatalogDescription(item, locale);
+  const author = getPluginCatalogAuthor(item);
+  const version = getPluginCatalogVersion(item);
+  const repositoryUrl = getPluginCatalogRepositoryUrl(item);
+  const sourceKey = getPluginCatalogSourceKey(item);
+  const downloads = formatPluginDownloads(stats?.downloads, locale);
+  const updatedAt = formatPluginUpdatedAt(stats?.updatedAt, locale);
+  const marketplaceActionId = `marketplace:${id}`;
+  const replaceWithVerified = canReplaceWithVerifiedMarketplace(item);
+
+  const metadataRows = [
+    author ? [t("plugins.details.author"), author] : null,
+    version ? [t("plugins.details.version"), `v${version}`] : null,
+    downloads ? [t("plugins.details.downloads"), downloads.exact] : null,
+    updatedAt ? [t("plugins.details.updatedAt"), updatedAt.exact] : null,
+    marketplaceEntry?.category ? [t("plugins.details.category"), marketplaceEntry.category] : null,
+    manifest ? [t("plugins.details.type"), manifest.type] : null,
+    sourceKey ? [t("plugins.details.source"), sourceKey === "official" ? t("plugins.marketplace.officialAutoUpdate") : t(`plugins.sources.${sourceKey}`)] : null,
+    marketplaceEntry?.licenseSpdx ? [t("plugins.marketplace.license", { spdx: marketplaceEntry.licenseSpdx }), ""] : null,
+    extension ? [t("plugins.details.installedAt"), new Date(extension.installedAt).toLocaleString(i18n.language)] : null,
+  ].filter((entry): entry is [string, string] => Boolean(entry));
 
   return (
     <div className="grid gap-5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-slate-950">{name}</h2>
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{manifest.type}</span>
-            {update ? (
+            <h2 className="text-base font-semibold text-slate-950">{name}</h2>
+            {sourceKey === "official" ? (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+                {t("plugins.marketplace.official")}
+              </span>
+            ) : sourceKey === "community" ? (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+                {t("plugins.sources.community")}
+              </span>
+            ) : null}
+            {update && !revocation ? (
               <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
                 {t("plugins.updates.available", { version: update.latestVersion })}
               </span>
             ) : null}
           </div>
-          {description ? <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500">{description}</p> : null}
+          {description ? <p className="mt-1.5 max-w-3xl text-xs leading-5 text-slate-500">{description}</p> : null}
         </div>
-        <Switch
-          aria-label={t("plugins.toggle", { name })}
-          checked={extension.enabled}
-          disabled={pendingId === id}
-          onCheckedChange={onToggle}
-        />
+        {extension ? (
+          <Switch
+            aria-label={t("plugins.toggle", { name })}
+            checked={extension.enabled}
+            disabled={pendingId === id}
+            onCheckedChange={onToggle}
+          />
+        ) : marketplaceEntry && !revocation ? (
+          <Button
+            size="sm"
+            className="shrink-0 gap-1.5"
+            disabled={pendingId === marketplaceActionId}
+            onClick={onInstallMarketplace}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {pendingId === marketplaceActionId ? t("plugins.installing") : t("plugins.install")}
+          </Button>
+        ) : null}
       </div>
 
-      {hasPluginSettings(manifest) ? (
+      {manifest && hasPluginSettings(manifest) ? (
         <nav className="flex gap-2 border-b border-slate-200 pb-3" aria-label={t("plugins.details.navigation")}>
           <Button asChild size="sm" variant={page === "overview" ? "soft" : "ghost"}>
             <Link to={getPluginDetailPath(id)} aria-current={page === "overview" ? "page" : undefined}>{t("plugins.details.overview")}</Link>
@@ -221,33 +280,28 @@ const PluginDetailView = ({
         </nav>
       ) : null}
 
-      {page === "settings" && manifest.type === "plugin" ? (
+      {page === "settings" && manifest?.type === "plugin" ? (
         <PluginSettingsSection key={`${id}:${manifest.version}`} host={host} manifest={manifest} />
       ) : (
         <>
-          <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-400">
-            {[
-              [t("plugins.details.type"), manifest.type],
-              [t("plugins.details.version"), `v${manifest.version}`],
-              [t("plugins.details.source"), t(`plugins.sources.${sourceKey}`)],
-              [t("plugins.details.installedAt"), new Date(extension.installedAt).toLocaleString(i18n.language)],
-            ].map(([label, value]) => (
+          <dl className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-400">
+            {metadataRows.map(([label, value]) => (
               <div key={label} className="flex min-w-0 items-center gap-1.5">
                 <dt>{label}</dt>
-                <dd className="truncate text-slate-500">{value}</dd>
+                {value ? <dd className="truncate text-slate-600">{value}</dd> : null}
               </div>
             ))}
           </dl>
 
-          {extension.source.repositoryUrl ? (
-            <a className="inline-flex w-fit max-w-full items-center gap-2 text-xs text-slate-500 hover:text-slate-950" href={extension.source.repositoryUrl} target="_blank" rel="noreferrer">
+          {repositoryUrl ? (
+            <a className="inline-flex w-fit max-w-full items-center gap-2 text-xs text-slate-500 hover:text-slate-950" href={repositoryUrl} target="_blank" rel="noreferrer">
               <GitHubMark className="h-4 w-4 shrink-0" />
-              <span className="truncate">{extension.source.repositoryUrl.replace("https://github.com/", "")}</span>
+              <span className="truncate">{repositoryUrl.replace("https://github.com/", "")}</span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
             </a>
           ) : null}
 
-          {manifest.type === "plugin" && manifest.networkHosts?.length ? (
+          {manifest?.type === "plugin" && manifest.networkHosts?.length ? (
             <section>
               <h3 className="text-xs font-semibold text-slate-700">{t("plugins.details.networkHosts")}</h3>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -263,26 +317,34 @@ const PluginDetailView = ({
               {t("plugins.marketplace.revoked", { reason: revocation.reason })}
             </div>
           ) : null}
-          {extension.error ? <div className="text-xs leading-5 text-rose-600">{extension.error}</div> : null}
+          {extension?.error ? <div className="text-xs leading-5 text-rose-600">{extension.error}</div> : null}
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-            {update && !revocation ? (
-              <Button size="sm" className="gap-1.5" disabled={pendingId === `update:${id}`} onClick={onUpdate}>
-                <Download className="h-3.5 w-3.5" />
-                {t("plugins.updates.update")}
+          {extension ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+              {update && !revocation ? (
+                <Button size="sm" className="gap-1.5" disabled={pendingId === `update:${id}`} onClick={onUpdate}>
+                  <Download className="h-3.5 w-3.5" />
+                  {t("plugins.updates.update")}
+                </Button>
+              ) : null}
+              {replaceWithVerified && !update && !revocation ? (
+                <Button size="sm" className="gap-1.5" disabled={pendingId === marketplaceActionId} onClick={onInstallMarketplace}>
+                  <Download className="h-3.5 w-3.5" />
+                  {pendingId === marketplaceActionId ? t("plugins.installing") : t("plugins.marketplace.installVerified")}
+                </Button>
+              ) : null}
+              {commands.filter(isPluginCardCommand).map((command) => (
+                <Button key={command.id} size="sm" variant="outline" className="gap-1.5" disabled={pendingId === `${id}:${command.id}`} onClick={() => onRunCommand(command)}>
+                  <Play className="h-3.5 w-3.5" />
+                  {command.title}
+                </Button>
+              ))}
+              <Button size="sm" variant="ghost" className="ml-auto gap-1.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700" disabled={pendingId === `remove:${id}`} onClick={onUninstall}>
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("plugins.uninstall")}
               </Button>
-            ) : null}
-            {commands.filter(isPluginCardCommand).map((command) => (
-              <Button key={command.id} size="sm" variant="outline" className="gap-1.5" disabled={pendingId === `${id}:${command.id}`} onClick={() => onRunCommand(command)}>
-                <Play className="h-3.5 w-3.5" />
-                {command.title}
-              </Button>
-            ))}
-            <Button size="sm" variant="ghost" className="ml-auto gap-1.5 text-rose-600 hover:bg-rose-50 hover:text-rose-700" disabled={pendingId === `remove:${id}`} onClick={onUninstall}>
-              <Trash2 className="h-3.5 w-3.5" />
-              {t("plugins.uninstall")}
-            </Button>
-          </div>
+            </div>
+          ) : null}
         </>
       )}
     </div>
@@ -311,6 +373,10 @@ export const PluginManagerCard = ({
     ? `${COMMUNITY_PLUGINS_REPOSITORY_URL}/blob/main/README.zh-CN.md`
     : COMMUNITY_PLUGINS_README_URL;
   const snapshot = useSyncExternalStore(host.subscribe, host.getSnapshot, host.getSnapshot);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<PluginCatalogSort>("default");
+  const [installedOnly, setInstalledOnly] = useState(false);
+  const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [manifestUrl, setManifestUrl] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -330,6 +396,13 @@ export const PluginManagerCard = ({
     queryFn: () => loadDisplayPluginMarketplace({ refreshCommunity: false }),
     staleTime: 5 * 60_000,
   });
+  const statsQuery = useQuery({
+    queryKey: ["plugin-marketplace-stats", "v1"],
+    queryFn: () => loadPluginMarketplaceStats(),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const pluginStats = statsQuery.data ?? {};
   useEffect(() => {
     let active = true;
     void loadDisplayPluginMarketplace({ refreshCommunity: true }).then((next) => {
@@ -361,8 +434,26 @@ export const PluginManagerCard = ({
     refetchOnWindowFocus: true,
   });
   const catalogItems = buildPluginCatalogItems(marketplaceQuery.data?.entries ?? [], snapshot.extensions);
-  const selectedExtension = selectedPluginId
-    ? snapshot.extensions.find((extension) => extension.manifest.id === selectedPluginId)
+  const locale = i18n.resolvedLanguage ?? i18n.language;
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const filteredCatalogItems = catalogItems.filter((item) => {
+    if (installedOnly && !item.extension) return false;
+    if (!normalizedQuery) return true;
+    const haystack = [
+      item.id,
+      getPluginCatalogName(item, locale),
+      item.extension?.manifest.name ?? "",
+      item.marketplaceEntry?.name ?? "",
+      getPluginCatalogAuthor(item),
+      item.marketplaceEntry?.category ?? "",
+      getPluginCatalogDescription(item, locale),
+      item.marketplaceEntry?.description ?? "",
+    ].join(" ").toLocaleLowerCase();
+    return haystack.includes(normalizedQuery);
+  });
+  const visibleCatalogItems = sortPluginCatalogItems(filteredCatalogItems, sortBy, pluginStats);
+  const selectedItem = selectedPluginId
+    ? catalogItems.find((item) => item.id === selectedPluginId)
     : undefined;
 
   const install = async () => {
@@ -372,6 +463,7 @@ export const PluginManagerCard = ({
     try {
       await host.installFromSource(manifestUrl.trim());
       setManifestUrl("");
+      setInstallDialogOpen(false);
       setLastManualCheckCount(null);
     } catch (installError) {
       setError(installError instanceof Error ? installError.message : String(installError));
@@ -393,9 +485,15 @@ export const PluginManagerCard = ({
   };
 
   const refreshMarketplace = async () => {
-    const next = await loadDisplayPluginMarketplace({ refreshCommunity: true, refreshOfficial: true });
+    const [next, nextStats] = await Promise.all([
+      loadDisplayPluginMarketplace({ refreshCommunity: true, refreshOfficial: true }),
+      loadPluginMarketplaceStats(),
+    ]);
     if (next.revocations.length > 0) await host.enforceRevocations(next.revocations).catch(() => undefined);
     queryClient.setQueryData(["plugin-marketplace", "v2"], next);
+    if (Object.keys(nextStats).length > 0) {
+      queryClient.setQueryData(["plugin-marketplace-stats", "v1"], nextStats);
+    }
     return next;
   };
 
@@ -521,6 +619,18 @@ export const PluginManagerCard = ({
                 variant="ghost"
                 size="sm"
                 className="h-8 gap-1.5 px-2 text-slate-600"
+                aria-label={t("plugins.marketplace.installFromUrl")}
+                onClick={() => setInstallDialogOpen(true)}
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t("plugins.marketplace.installFromUrl")}</span>
+              </Button>
+            ) : null}
+            {!selectedPluginId ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1.5 px-2 text-slate-600"
                 aria-label={t("plugins.marketplace.submissionTitle")}
                 onClick={() => setSubmissionOpen(true)}
               >
@@ -581,28 +691,37 @@ export const PluginManagerCard = ({
         {!selectedPluginId ? <LegacyManualScheduledTasksSection /> : null}
 
         {selectedPluginId ? (
-          selectedExtension ? (
+          selectedItem ? (
             <PluginDetailView
-              page={getPluginDetailPage(selectedExtension.manifest, requestedPage)}
-              extension={selectedExtension}
-              marketplaceEntry={catalogItems.find((item) => item.id === selectedExtension.manifest.id)?.marketplaceEntry}
+              page={selectedItem.extension ? getPluginDetailPage(selectedItem.extension.manifest, requestedPage) : "overview"}
+              item={selectedItem}
+              stats={pluginStats[selectedItem.id]}
               host={host}
-              update={updateQuery.data?.updates.find((update) => update.pluginId === selectedExtension.manifest.id)}
-              revocation={(marketplaceQuery.data?.revocations ?? []).find((item) => item.id === selectedExtension.manifest.id)}
-              commands={snapshot.commands.filter((command) => command.pluginId === selectedExtension.manifest.id)}
+              update={updateQuery.data?.updates.find((update) => update.pluginId === selectedItem.id)}
+              revocation={(marketplaceQuery.data?.revocations ?? []).find((entry) => entry.id === selectedItem.id)}
+              commands={snapshot.commands.filter((command) => command.pluginId === selectedItem.id)}
               pendingId={pendingId}
-              onToggle={(enabled) => toggleExtension(selectedExtension, enabled)}
+              onToggle={(enabled) => {
+                if (selectedItem.extension) toggleExtension(selectedItem.extension, enabled);
+              }}
+              onInstallMarketplace={() => {
+                const entry = selectedItem.marketplaceEntry;
+                if (!entry) return;
+                void run(`marketplace:${selectedItem.id}`, async () => {
+                  await host.installMarketplaceEntry(entry);
+                });
+              }}
               onUpdate={() => {
-                const update = updateQuery.data?.updates.find((candidate) => candidate.pluginId === selectedExtension.manifest.id);
+                const update = updateQuery.data?.updates.find((candidate) => candidate.pluginId === selectedItem.id);
                 if (update) setPendingUpdate(update);
               }}
               onRunCommand={(command) => void run(
-                `${selectedExtension.manifest.id}:${command.id}`,
-                () => host.runCommand(selectedExtension.manifest.id, command.id),
+                `${selectedItem.id}:${command.id}`,
+                () => host.runCommand(selectedItem.id, command.id),
               )}
-              onUninstall={() => void run(`remove:${selectedExtension.manifest.id}`, async () => {
-                await host.uninstall(selectedExtension.manifest.id);
-                onClosePlugin?.();
+              onUninstall={() => void run(`remove:${selectedItem.id}`, async () => {
+                await host.uninstall(selectedItem.id);
+                if (!selectedItem.marketplaceEntry) onClosePlugin?.();
               })}
             />
           ) : (
@@ -612,53 +731,71 @@ export const PluginManagerCard = ({
           )
         ) : (
           <>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            aria-label={t("plugins.installSource")}
-            value={manifestUrl}
-            onChange={(event) => setManifestUrl(event.target.value)}
-            placeholder={t("plugins.sourcePlaceholder")}
-            className="focus-visible:border-slate-400 focus-visible:ring-slate-400/25"
-          />
-          <Button className="gap-1.5 sm:shrink-0" disabled={installing || !manifestUrl.trim()} onClick={() => void install()}>
-            <Download className="h-4 w-4" />
-            {installing ? t("plugins.installing") : t("plugins.install")}
-          </Button>
+        <div className="grid gap-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-1 items-center gap-2 sm:max-w-lg">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  aria-label={t("plugins.marketplace.searchPlaceholder")}
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={t("plugins.marketplace.searchPlaceholder")}
+                  className="h-9 pl-8 text-xs focus-visible:border-slate-400 focus-visible:ring-slate-400/25"
+                />
+              </div>
+              <Select value={sortBy} onValueChange={(value) => setSortBy(value as PluginCatalogSort)}>
+                <SelectTrigger
+                  aria-label={t("plugins.marketplace.sortLabel")}
+                  className="h-9 w-auto min-w-[132px] shrink-0 gap-1.5 px-2.5 text-xs text-slate-600 focus:ring-slate-400/25"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">{t("plugins.marketplace.sort.default")}</SelectItem>
+                  <SelectItem value="downloads">{t("plugins.marketplace.sort.downloads")}</SelectItem>
+                  <SelectItem value="updated">{t("plugins.marketplace.sort.updated")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 select-none">
+              <span>{t("plugins.marketplace.installedOnly")}</span>
+              <Switch
+                aria-label={t("plugins.marketplace.installedOnly")}
+                checked={installedOnly}
+                onCheckedChange={setInstalledOnly}
+              />
+            </label>
+          </div>
+          {catalogItems.length > 0 ? (
+            <p className="text-xs text-slate-400">
+              {t("plugins.marketplace.count", { count: visibleCatalogItems.length })}
+            </p>
+          ) : null}
         </div>
 
         {(marketplaceQuery.isLoading || snapshot.catalogErrors.length > 0) && catalogItems.length === 0 ? null : catalogItems.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-200 p-5 text-center text-xs text-slate-500">
             {t("plugins.empty")}
           </div>
+        ) : visibleCatalogItems.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-slate-200 p-5 text-center text-xs text-slate-500">
+            {t("plugins.marketplace.noMatches")}
+          </div>
         ) : (
           <div className={PLUGIN_CARD_GRID_CLASS_NAME}>
-            {catalogItems.map((item) => (
+            {visibleCatalogItems.map((item) => (
               <PluginCatalogCard
                 key={item.id}
                 item={item}
+                stats={pluginStats[item.id]}
                 update={updateQuery.data?.updates.find((update) => update.pluginId === item.id)}
-                commands={snapshot.commands.filter((command) => command.pluginId === item.id)}
                 pendingId={pendingId}
                 onOpenPlugin={onOpenPlugin}
                 onToggle={(enabled) => {
                   if (item.extension) toggleExtension(item.extension, enabled);
                 }}
-                onInstallMarketplace={() => {
-                  const entry = item.marketplaceEntry;
-                  if (!entry) return;
-                  void run(`marketplace:${item.id}`, async () => {
-                    await host.installMarketplaceEntry(entry);
-                  });
-                }}
-                onUpdate={() => {
-                  const nextUpdate = updateQuery.data?.updates.find((candidate) => candidate.pluginId === item.id);
-                  if (nextUpdate) setPendingUpdate(nextUpdate);
-                }}
-                onRunCommand={(command) => void run(
-                  `${item.id}:${command.id}`,
-                  () => host.runCommand(item.id, command.id),
-                )}
-                onUninstall={() => void run(`remove:${item.id}`, () => host.uninstall(item.id))}
                 revocation={(marketplaceQuery.data?.revocations ?? []).find((entry) => entry.id === item.id)}
               />
             ))}
@@ -666,6 +803,27 @@ export const PluginManagerCard = ({
         )}
           </>
         )}
+
+        <Dialog open={installDialogOpen} onOpenChange={setInstallDialogOpen}>
+          <DialogContent className="max-w-lg" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{t("plugins.marketplace.installFromUrl")}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                aria-label={t("plugins.installSource")}
+                value={manifestUrl}
+                onChange={(event) => setManifestUrl(event.target.value)}
+                placeholder={t("plugins.sourcePlaceholder")}
+                className="focus-visible:border-slate-400 focus-visible:ring-slate-400/25"
+              />
+              <Button className="gap-1.5 sm:shrink-0" disabled={installing || !manifestUrl.trim()} onClick={() => void install()}>
+                <Download className="h-4 w-4" />
+                {installing ? t("plugins.installing") : t("plugins.install")}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {pendingUpdate ? (
           <PluginUpdateDialog

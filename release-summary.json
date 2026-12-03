@@ -1,26 +1,35 @@
 {
-  "version": "2.37.0",
+  "version": "2.38.0",
   "changes": {
     "en-US": [
-      "Added a native Excalidraw whiteboard note type with drawing, auto-save, light/dark theme sync, copy-as-image, and PNG/SVG/Excalidraw import and export on Web and desktop, plus automatic static preview generation and full-text search indexing for viewing on mobile, public shares, and knowledge bases.",
-      "Refined rich-text H1–H6 heading level indicators to appear in the gutter only for the active heading line containing the cursor.",
-      "Fixed / slash command and @ note-mention suggestion lists not scrolling to keep the highlighted item in view during keyboard arrow navigation.",
-      "Fixed HTML fullscreen requests (such as note video player fullscreen) hanging without response in the desktop app.",
-      "Significantly reduced desktop installer, Web bundle, Android APK, and iOS app sizes by pruning unused dependencies, fonts, and native libraries."
+      "Redesigned plugin marketplace cards with search, an installed filter, and a unified detail view; enabled the official community plugin registry by default in the API and exposed its signature header in CORS for desktop clients.",
+      "Improved plugin security and network compatibility by enforcing community registry revocations for already-installed plugins and themes, and supporting system proxies and TUN fake-IP setups for desktop plugin public requests.",
+      "Added \"Copy notebook ID\" to the notebook tree context menu and overflow menu on Web and desktop for easier use with API clients and AI assistants. Thanks to @JeffordCong (#947).",
+      "Added Discourse forum support to the Web Clipper to capture loaded topic posts and replies while excluding avatars and emoji clutter. Thanks to @sivdead (#943).",
+      "Added post-save notebook and tag editing in the Web Clipper popup so clips can be organized right after saving. Thanks to @sivdead (#945).",
+      "Fixed the Web Clipper missing text, images, and media blocks in virtualized Feishu cloud documents. Thanks to @sivdead (#946).",
+      "Fixed WeChat chat transcript imports escaping underscores in URLs (such as WeChat Official Account links) across desktop, Android, and iOS.",
+      "Fixed self-hosted local storage resource 206/200 responses omitting Content-Length, ETag, and Last-Modified headers, preventing repeated full-file video re-fetches."
     ],
     "zh-CN": [
-      "新增原生「白板（Excalidraw）」独立笔记类型，支持在 Web 和桌面端绘图、自动保存、跟随明暗主题、复制图片、导入/导出 PNG、SVG 与 .excalidraw，保存时自动生成静态预览图与全文索引，支持在移动端、外链分享与知识库站点查看并通过内部链接跳转。",
-      "优化富文本编辑模式的 H1–H6 标题层级标识，改为仅在当前光标所在标题行的左侧展示，保持正文排版更清爽。",
-      "修复在编辑器中使用 / 命令菜单和 @ 引用笔记列表时，通过键盘上下方向键切换选中项超出可视区域后列表不自动跟随滚动的问题。",
-      "修复桌面端点击笔记视频播放器全屏按钮或进入页面全屏（requestFullscreen）无响应的问题。",
-      "大幅优化桌面端安装包、Web 资源、Android APK 与 iOS 应用体积，精简冗余依赖、字体与本地库以加快下载和启动速度。"
+      "优化插件市场卡片布局并新增搜索、已安装筛选与统一详情页，服务端默认启用官方社区插件源并修复桌面端校验签名所需的 CORS 响应头。",
+      "增强插件安全与网络兼容性：已安装的插件和主题现会强制执行社区源吊销策略，桌面端插件公网请求支持系统代理与 TUN 虚拟 IP 环境。",
+      "Web 与桌面端笔记本目录的右键菜单和更多操作菜单新增「复制笔记本 ID」，方便为 API 客户端或 AI 助手提供精确的笔记本 ID。感谢 @JeffordCong（#947）。",
+      "网页剪藏插件新增对 Discourse 论坛主题的适配，支持完整剪藏已加载的主楼与回帖内容并过滤头像和表情干扰。感谢 @sivdead（#943）。",
+      "网页剪藏插件支持在保存剪藏后直接调整目标笔记本与标签，减少保存后的二次整理步骤。感谢 @sivdead（#945）。",
+      "修复网页剪藏插件采集飞书云文档时因虚拟滚动遗漏正文、图片与媒体块的问题。感谢 @sivdead（#946）。",
+      "修复微信聊天记录导入包含下划线的链接（如微信公众号文章）时被错误转义导致打开报错的问题，覆盖桌面端、Android 和 iOS。",
+      "修复自托管本地存储返回资源 206/200 响应时缺失 Content-Length、ETag 与 Last-Modified 导致部分 MP4 视频反复整片重取的问题。"
     ],
     "ja": [
-      "ネイティブの Excalidraw ホワイトボードノートを追加しました。Web とデスクトップで描画、自動保存、ライト/ダークテーマ連動、画像コピー、PNG・SVG・Excalidraw のインポート/エクスポートに対応し、保存時に静的プレビューと全文検索インデックスを自動生成してモバイルや公開共有でも閲覧できます。",
-      "リッチテキスト編集時の H1〜H6 見出しレベル表示を、カーソルのある見出し行の左側のみに表示するよう改善しました。",
-      "エディターの / コマンドメニューと @ ノート参照候補リストで、キーボードの上下移動時に選択中の項目へ自動スクロールされない不具合を修正しました。",
-      "デスクトップアプリでノート内の動画フルスクリーンボタンなどの HTML フルスクリーン要求が応答しない不具合を修正しました。",
-      "不要な依存関係・フォント・ネイティブライブラリを整理し、デスクトップインストーラー、Web、Android APK、iOS アプリのサイズを大幅に削減しました。"
+      "プラグインマーケットプレイスのカードを刷新し、検索・インストール済み絞り込み・統一詳細ビューを追加しました。また、API で公式コミュニティレジストリを既定で有効化し、デスクトップクライアント向けに署名ヘッダーを CORS で公開しました。",
+      "インストール済みプラグインおよびテーマに対するコミュニティレジストリの失効ポリシーを強制適用し、デスクトップ版のプラグイン公開リクエストでシステムプロキシおよび TUN 仮想 IP 環境に対応しました。",
+      "Web 版およびデスクトップ版のノートブックツリーのコンテキストメニューとその他メニューに「ノートブック ID をコピー」を追加し、API クライアントや AI アシスタントから正確な ID を指定しやすくしました。@JeffordCong（#947）に感謝します。",
+      "Web Clipper が Discourse フォーラムのスレッドに対応し、アバターや絵文字を除外しながら読み込み済みのトピック本文と返信をクリップできるようになりました。@sivdead（#943）に感謝します。",
+      "Web Clipper でクリップ保存直後にポップアップからノートブックとタグを調整できるようになりました。@sivdead（#945）に感謝します。",
+      "Web Clipper で Feishu クラウドドキュメントをクリップする際、仮想スクロールにより本文・画像・メディアブロックが欠落する問題を修正しました。@sivdead（#946）に感謝します。",
+      "WeChat チャット履歴のインポート時に URL 内のアンダースコア（公式アカウント記事のリンクなど）が誤ってエスケープされる問題をデスクトップ・Android・iOS で修正しました。",
+      "セルフホストのローカルストレージで 206/200 リソース応答に Content-Length・ETag・Last-Modified が欠落し、一部の MP4 動画が繰り返し全編再取得される問題を修正しました。"
     ]
   }
 }

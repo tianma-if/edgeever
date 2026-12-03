@@ -195,12 +195,18 @@ export const deployedWorkerSettings = (json) => {
   const sessionTtl = bindings.find((binding) =>
     binding?.name === "EDGE_EVER_SESSION_TTL_DAYS" && binding?.type === "plain_text"
   );
+  const communityRegistryUrls = bindings.filter((binding) =>
+    binding?.name === "EDGE_EVER_COMMUNITY_REGISTRY_URL" && binding?.type === "plain_text"
+  );
   return {
     r2BucketName: resources.length === 1 && typeof resources[0].bucket_name === "string"
       ? resources[0].bucket_name
       : undefined,
     authUsername: usernames.length === 1 && typeof usernames[0].text === "string"
       ? usernames[0].text
+      : undefined,
+    communityRegistryUrl: communityRegistryUrls.length === 1 && typeof communityRegistryUrls[0].text === "string"
+      ? communityRegistryUrls[0].text
       : undefined,
     sessionTtlDays: typeof sessionTtl?.text === "string" ? sessionTtl.text : undefined,
     authSecretNames: bindings.filter((binding) => binding?.type === "secret_text"

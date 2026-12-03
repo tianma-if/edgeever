@@ -154,7 +154,7 @@ The plugin context object (`context`) exposes these capability interfaces:
 | **`context.templates`** | `templates:read`<br>`templates:write` | `list()`, `create()`, `update()`, `delete()`, `use()` | Template management and one-click note creation |
 | **`context.resources`** | `resources:read`<br>`resources:write` | `list()`, `read()`, `upload()`, `update()`, `rename()`, `delete()` | Upload, read, update, and manage note media/file attachments |
 | **`context.editor`** | `editor:read`<br>`editor:write`<br>`ui:embeds` | `getSelection()`, `replaceSelection()`, `insertAtCursor()`, `getDocument()`, `editMarkdown()`, `insertEmbed()`, `embeds.register()` | Active editor manipulation, live document edits, and custom block embeds |
-| **`context.ui`** | `ui:navigation`<br>`ui:notices`<br>`ui:panels` | `showNotice()`, `openNote()`, `panels.register()`, `panels.open()` | Host notifications, precise note navigation, and custom DOM panels |
+| **`context.ui`** | `ui:navigation`<br>`ui:notices`<br>`ui:panels` | `showNotice()`, `openNote()`, `theme.get()`, `panels.register()`, `panels.open()` | Host notifications, note navigation, read-only theme state, and custom DOM panels |
 | **`context.commands`** | `ui:commands` | `register()` | Register global or editor commands for command palette and menus |
 | **`context.settings`** | *(None)* | `get()`, `set()`, `remove()` | Read and update the plugin's host-rendered settings |
 | **`context.storage`** | `storage` | `get()`, `set()`, `remove()` | Device-local lightweight key-value storage (per workspace & plugin) |
@@ -436,6 +436,10 @@ context.ui.showNotice("Action executed");
 
 // Open note and optionally jump to exact search term
 await context.ui.openNote(noteId, { search: "search term" });
+
+// Read current host appearance and applied theme tokens (read-only, no extra permission required)
+const themeState = context.ui.theme.get();
+// { appearance: "light" | "dark", activeThemeId: string | null, applied: boolean, tokens: ThemeTokens }
 ```
 
 ---
@@ -617,6 +621,9 @@ context.events.on("note.deleted", ({ noteId }) => console.log("Deleted", noteId)
 // Other events
 context.events.on("tag.changed", () => { /* Tag updated */ });
 context.events.on("workspace.synced", () => { /* Workspace sync completed */ });
+context.events.on("theme.changed", ({ appearance, activeThemeId, applied, tokens }) => {
+  /* Host light/dark appearance or active theme changed */
+});
 ```
 
 ---
@@ -657,7 +664,7 @@ if (status.configured) {
 
 ## Themes (No-Code Extensions)
 
-Themes are declarative extensions requiring only a `manifest.json`:
+Themes are declarative extensions requiring only a `manifest.json`. Extension themes style the **workspace chrome and default reading baseline** by driving host semantic CSS variables, and stay synced across the main window, multiple browser tabs, and pop-out desktop note windows. When a user selects a non-default editor typography theme, prose layout remains owned by the editor theme while explicit extension code-block tokens take precedence.
 
 ```json
 {
@@ -666,25 +673,58 @@ Themes are declarative extensions requiring only a `manifest.json`:
   "name": "Nord Emerald",
   "version": "1.0.0",
   "themeApiVersion": "1",
+  "platforms": ["web", "desktop"],
   "modes": ["light", "dark"],
+  "common": {
+    "font.body": "Inter, \"PingFang SC\", ui-sans-serif, system-ui, sans-serif",
+    "font.mono": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "radius.medium": "0.625rem",
+    "editor.contentWidth": "840px"
+  },
   "light": {
     "color.background": "#f8fafc",
     "color.surface": "#ffffff",
+    "color.surfaceMuted": "#e5e9f0",
     "color.text": "#0f172a",
     "color.accent": "#16a06e"
   },
   "dark": {
     "color.background": "#0f172a",
     "color.surface": "#1e293b",
+    "color.surfaceMuted": "#334155",
     "color.text": "#f8fafc",
     "color.accent": "#4ade80"
   }
 }
 ```
 
-Supported tokens:
-- Colors: `color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger` (format: `#RRGGBB` or `#RRGGBBAA`)
-- Typography & Layout: `font.body`, `font.mono`, `font.size`, `lineHeight.body`, `radius.medium`, `density.scale`, `editor.contentWidth`
+### Manifest Structure & Mode Matching
+
+- `modes`: Declares supported appearance modes (`["light"]`, `["dark"]`, or `["light", "dark"]`). Every declared mode must supply its matching token block (dark-only themes may declare `"modes": ["dark"]` and omit `light`). When the host switches to a mode not listed in `modes`, the host falls back to its built-in appearance instead of forcing the wrong palette.
+- `common` (optional): Tokens shared across all supported modes (such as fonts, radius, content width, and density). Mode-specific tokens in `light` / `dark` override `common`.
+- `platforms` (optional): Declares target platforms (`"web"`, `"desktop"`, `"android"`, `"ios"`).
+
+### Supported Tokens
+
+- **Base & Semantic Colors** (`#RRGGBB` or `#RRGGBBAA`):
+  `color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger`
+- **Granular Workspace Surfaces** (optional; default to `color.surface` / `color.surfaceMuted`):
+  `color.sidebar`, `color.memoList`, `color.editorBackground`, `color.selection`, `color.hover`
+- **Reading & Code Blocks** (applied to rich-text editor and read-only Markdown views):
+  `color.link`, `color.codeBlockBackground`, `color.codeBlockText`, `color.codeBlockBorder`, `editor.codeBlockHighlight` (`"light"` or `"dark"`; also adapts the code-block copy button), `color.inlineCodeBackground`, `color.inlineCodeText`, `color.blockquoteBackground`, `color.blockquoteText`
+- **Typography & Layout** (validated within safe ranges):
+  - `font.body`, `font.mono`: supports Unicode/CJK font family names up to 200 characters; blocks CSS syntax characters
+  - `font.size`: `11px–24px`, `0.75rem–1.5rem`, `0.75em–1.5em`, or `75%–150%`
+  - `lineHeight.body`: `1.1–2.4`, `14px–48px`, `1.1rem–2.4rem`, `1.1em–2.4em`, or `110%–240%`
+  - `radius.medium`: `0px–24px`, `0rem–1.5rem`, or `0em–1.5em`
+  - `editor.contentWidth`: `480px–1600px`, `30rem–100rem`, `30em–100em`, or `50%–100%`
+  - `density.scale`: `0.75–1.35`
+
+### Forward Compatibility & Contrast Checks
+
+- Omitted tokens fall back to the host's current light or dark appearance without leaking light colors into dark mode.
+- Runtime manifest parsing ignores unknown optional theme tokens by default for forward compatibility, while community marketplace submission prechecks use `parseExtensionManifest(manifest, { strictThemeTokens: true })` to catch typos before publication.
+- `@edgeever/plugin-api` exports `resolveThemeTokens(theme, appearance)` and `getThemeContrastWarnings(tokens)` for WCAG AA contrast checks, and plugins can inspect live theme state via `context.ui.theme.get()` and `context.events.on("theme.changed", ...)`. Users can also export custom editor themes directly as a standard `ThemeManifest` JSON from **Settings → Custom editor theme**.
 
 ---
 

@@ -571,72 +571,64 @@ body {
   color: inherit;
 }
 
-/* Installed theme packages only target this documented token layer. Keeping
- * the selectors here lets themes survive component refactors without gaining
- * arbitrary DOM or JavaScript access. */
+/* Installed theme packages drive the host semantic CSS variables directly via
+ * theme-runtime.ts so light/dark modes, opacity modifiers, and shadcn surfaces
+ * stay consistent without flatly overriding Tailwind utility classes. */
 html[data-edgeever-extension-theme] {
-  --radius: var(--edgeever-theme-radius, 0.5rem);
+  --edgeever-density: clamp(0.75, var(--edgeever-theme-density, 1), 1.35);
   font-family: var(--edgeever-theme-font-body, inherit);
-  font-size: var(--edgeever-theme-font-size, 100%);
+  font-size: clamp(11px, var(--edgeever-theme-font-size, 100%), 24px);
 }
 
 html[data-edgeever-extension-theme] body {
-  background: var(--edgeever-theme-background, #f8fafc);
-  color: var(--edgeever-theme-text, #0f172a);
   line-height: var(--edgeever-theme-line-height, normal);
 }
 
-html[data-edgeever-extension-theme] .bg-white,
-html[data-edgeever-extension-theme] .bg-card,
-html[data-edgeever-extension-theme] .bg-slate-50,
-html[data-edgeever-extension-theme] .bg-slate-50\/50 {
-  background-color: var(--edgeever-theme-surface, #fff);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-surface="true"] .bg-white:not(.edgeever-theme-swatch) {
+  background-color: var(--edgeever-theme-surface);
 }
 
-html[data-edgeever-extension-theme] .bg-slate-100,
-html[data-edgeever-extension-theme] .bg-slate-100\/80,
-html[data-edgeever-extension-theme] .bg-slate-200\/50 {
-  background-color: var(--edgeever-theme-surface-muted, #f1f5f9);
+:root[data-edgeever-extension-theme] .bg-emerald-500,
+:root[data-edgeever-extension-theme] .bg-emerald-600,
+:root[data-edgeever-extension-theme] .bg-emerald-700 {
+  color: var(--edgeever-theme-accent-foreground, #ffffff);
 }
 
-html[data-edgeever-extension-theme] .text-slate-700,
-html[data-edgeever-extension-theme] .text-slate-800,
-html[data-edgeever-extension-theme] .text-slate-900,
-html[data-edgeever-extension-theme] .text-slate-950 {
-  color: var(--edgeever-theme-text, #0f172a);
+:root[data-edgeever-extension-theme] .edgeever-status-success,
+:root[data-edgeever-extension-theme] [data-status="success"] {
+  color: var(--edgeever-theme-success, var(--brand-green));
 }
 
-html[data-edgeever-extension-theme] .text-slate-400,
-html[data-edgeever-extension-theme] .text-slate-500,
-html[data-edgeever-extension-theme] .text-slate-600 {
-  color: var(--edgeever-theme-text-muted, #64748b);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-density="true"] .edgeever-workspace-sidebar nav :is(a, button) {
+  padding-block: calc(0.45rem * var(--edgeever-density, 1));
 }
 
-html[data-edgeever-extension-theme] .border-slate-100,
-html[data-edgeever-extension-theme] .border-slate-200,
-html[data-edgeever-extension-theme] .border-slate-300,
-html[data-edgeever-extension-theme] .divide-slate-100 > :not(:last-child),
-html[data-edgeever-extension-theme] .divide-slate-200 > :not(:last-child) {
-  border-color: var(--edgeever-theme-border, #e2e8f0);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-density="true"] .edgeever-memo-divider {
+  padding-block: calc(0.75rem * var(--edgeever-density, 1));
 }
 
-html[data-edgeever-extension-theme] .bg-emerald-500,
-html[data-edgeever-extension-theme] .bg-emerald-600,
-html[data-edgeever-extension-theme] .bg-emerald-700 {
-  background-color: var(--edgeever-theme-accent, #16a06e);
-  color: var(--edgeever-theme-accent-foreground, #fff);
+:root[data-edgeever-extension-theme] code,
+:root[data-edgeever-extension-theme] pre,
+:root[data-edgeever-extension-theme] kbd {
+  font-family: var(--edgeever-theme-font-mono, var(--font-mono));
 }
 
-html[data-edgeever-extension-theme] .text-emerald-600,
-html[data-edgeever-extension-theme] .text-emerald-700,
-html[data-edgeever-extension-theme] .text-emerald-800 {
-  color: var(--edgeever-theme-accent, #16a06e);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .ProseMirror a:not(.edgeever-attachment-link):not(.edgeever-note-link),
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .markdown-content a {
+  color: var(--edgeever-theme-link);
+  text-decoration-color: color-mix(in srgb, var(--edgeever-theme-link) 45%, transparent);
 }
 
-html[data-edgeever-extension-theme] code,
-html[data-edgeever-extension-theme] pre,
-html[data-edgeever-extension-theme] kbd {
-  font-family: var(--edgeever-theme-font-mono, ui-monospace, monospace);
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .ProseMirror a:not(.edgeever-attachment-link):not(.edgeever-note-link):hover,
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .markdown-content a:hover {
+  color: var(--edgeever-theme-link);
+  text-decoration-color: var(--edgeever-theme-link);
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-inline-code="true"] .ProseMirror :not(pre) > code,
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-inline-code="true"] .markdown-content :not(pre) > code {
+  background: var(--edgeever-theme-inline-code-background, rgb(var(--slate-100-rgb)));
+  color: var(--edgeever-theme-inline-code-text, hsl(var(--foreground)));
 }
 
 ::view-transition-old(root),
@@ -781,32 +773,6 @@ html[data-edgeever-extension-theme] kbd {
   border-bottom-color: var(--workspace-memo-divider) !important;
 }
 
-html[data-edgeever-extension-theme] .edgeever-workspace-shell {
-  background: var(--edgeever-theme-background, var(--workspace-canvas));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-sidebar,
-html[data-edgeever-extension-theme] .edgeever-workspace-memo-list {
-  border-color: var(--edgeever-theme-border, var(--workspace-divider));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-sidebar {
-  background: var(--edgeever-theme-surface-muted, var(--workspace-sidebar));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-memo-list,
-html[data-edgeever-extension-theme] .edgeever-workspace-editor {
-  background: var(--edgeever-theme-surface, var(--workspace-editor));
-}
-
-html[data-edgeever-extension-theme] .edgeever-workspace-selection {
-  background: var(--edgeever-theme-surface-muted, var(--workspace-selection));
-}
-
-html[data-edgeever-extension-theme] .edgeever-memo-divider {
-  border-bottom-color: var(--edgeever-theme-border, var(--workspace-memo-divider)) !important;
-}
-
 @media (min-width: 1024px) {
   .edgeever-workspace-grid--editor {
     grid-template-columns:
@@ -821,10 +787,6 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
   .edgeever-workspace-selection-desktop {
     background: var(--workspace-selection);
-  }
-
-  html[data-edgeever-extension-theme] .edgeever-workspace-selection-desktop {
-    background: var(--edgeever-theme-surface-muted, var(--workspace-selection));
   }
 }
 
@@ -1783,8 +1745,8 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   border: 0;
   border-radius: 8px;
   padding: 0.75rem 1rem;
-  color: #3d4450;
-  background: #f3f5f7;
+  color: var(--edgeever-theme-blockquote-text, #3d4450);
+  background: var(--edgeever-theme-blockquote-background, #f3f5f7);
 }
 
 .ProseMirror [data-leeef-excerpt-timestamp] {
@@ -1801,7 +1763,7 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   font-size: var(--editor-code-font-size, 0.875em);
   font-weight: 600;
   color: #1f2937;
-  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 
 .ProseMirror pre {
@@ -1860,12 +1822,12 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
 .ProseMirror .edgeever-code-source {
   overflow-x: auto;
-  border: 1px solid rgb(var(--slate-300-rgb) / 0.6);
+  border: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
   border-radius: 8px;
-  background: rgb(var(--slate-50-rgb) / 0.75);
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75));
   padding: 0.9rem 1rem;
-  color: #0f172a;
-  font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  color: var(--edgeever-theme-code-block-text, #0f172a);
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
   font-size: 0.875em;
   white-space: pre;
   padding-right: 5.5rem;
@@ -2816,8 +2778,8 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 .markdown-content blockquote {
   border-left: 4px solid var(--brand-green);
   padding: 0.5rem 0 0.5rem 1rem;
-  background-color: var(--brand-green-soft);
-  color: var(--brand-green-text);
+  background-color: var(--edgeever-theme-blockquote-background, var(--brand-green-soft));
+  color: var(--edgeever-theme-blockquote-text, var(--brand-green-text));
   font-weight: 500;
   border-radius: 0 4px 4px 0;
   margin: 1.25rem auto;
@@ -2837,22 +2799,22 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
   font-size: 0.875rem;
 }
 .markdown-content pre {
-  background-color: #f7fbf8;
-  color: #1e293b;
-  border: 1px solid #d9eadf;
+  background-color: var(--edgeever-theme-code-block-background, #f7fbf8);
+  color: var(--edgeever-theme-code-block-text, #1e293b);
+  border: 1px solid var(--edgeever-theme-code-block-border, #d9eadf);
   padding: 1rem;
   border-radius: 6px;
   overflow-x: auto;
-  font-family: monospace;
+  font-family: var(--edgeever-theme-font-mono, monospace);
   font-size: 0.8rem;
   line-height: 1.5;
   margin: 1rem 0;
 }
 .markdown-content :not(pre) > code {
-  font-family: "JetBrains Mono", "Fira Code", monospace;
-  background-color: #f3f4f6;
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", monospace);
+  background-color: var(--edgeever-theme-inline-code-background, #f3f4f6);
   box-shadow: none;
-  color: #1f2937;
+  color: var(--edgeever-theme-inline-code-text, #1f2937);
   border: 0;
   padding: 2px 6px;
   border-radius: 4px;
@@ -3104,15 +3066,15 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 }
 
 :root.dark .ProseMirror blockquote {
-  color: hsl(var(--foreground));
-  background: rgb(255 255 255 / 0.05);
+  color: var(--edgeever-theme-blockquote-text, hsl(var(--foreground)));
+  background: var(--edgeever-theme-blockquote-background, rgb(255 255 255 / 0.05));
 }
 
 :root.dark .ProseMirror :not(pre) > code,
 :root.dark .markdown-content :not(pre) > code {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--edgeever-theme-inline-code-background, rgba(255, 255, 255, 0.08));
   box-shadow: none;
-  color: #e5e7eb;
+  color: var(--edgeever-theme-inline-code-text, #e5e7eb);
 }
 
 :root.dark .ProseMirror pre code,
@@ -3123,22 +3085,22 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 
 :root.dark .ProseMirror pre,
 :root.dark .markdown-content pre {
-  border-color: rgb(var(--slate-200-rgb) / 0.8);
-  background: rgb(var(--slate-100-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
-:root.dark .ProseMirror .edgeever-code-copy-button {
-  border-color: rgb(var(--slate-200-rgb) / 0.9);
-  background: rgb(var(--slate-100-rgb) / 0.9);
-  color: rgb(var(--slate-500-rgb));
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button {
+  border-color: rgb(255 255 255 / 0.16);
+  background: rgb(24 27 34 / 0.86);
+  color: #cbd5e1;
 }
 
-:root.dark .ProseMirror .edgeever-code-copy-button:hover,
-:root.dark .ProseMirror .edgeever-code-copy-button:focus-visible {
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button:hover,
+:root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button:focus-visible {
   border-color: var(--brand-green);
   color: var(--brand-green-text);
-  background: rgb(var(--slate-200-rgb));
+  background: rgb(36 40 50 / 0.96);
 }
 
 :root.dark .ProseMirror .edgeever-mermaid-code-block {
@@ -3167,9 +3129,9 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 }
 
 :root.dark .ProseMirror .edgeever-code-source {
-  border-color: rgb(var(--slate-200-rgb) / 0.8);
-  background: rgb(var(--slate-100-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
 :root.dark .ProseMirror .edgeever-mermaid-preview {
@@ -3196,9 +3158,9 @@ html[data-edgeever-extension-theme] .edgeever-memo-divider {
 }
 
 :root.dark .markdown-content pre {
-  background-color: rgb(var(--slate-100-rgb) / 0.8);
-  border-color: rgb(var(--slate-200-rgb) / 0.8);
-  color: hsl(var(--foreground));
+  background-color: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
 }
 
 .edgeever-mermaid-viewer .yarl__toolbar {

@@ -154,7 +154,7 @@ export default definePlugin({
 | **`context.templates`** | `templates:read`<br>`templates:write` | `list()`, `create()`, `update()`, `delete()`, `use()` | 模板增删改查及一键套用创建笔记 |
 | **`context.resources`** | `resources:read`<br>`resources:write` | `list()`, `read()`, `upload()`, `update()`, `rename()`, `delete()` | 笔记图片及文件附件上传、下载、修改与管理 |
 | **`context.editor`** | `editor:read`<br>`editor:write`<br>`ui:embeds` | `getSelection()`, `replaceSelection()`, `insertAtCursor()`, `getDocument()`, `editMarkdown()`, `insertEmbed()`, `embeds.register()` | 活动编辑器交互、实时文档修改与自定义块级 Embed |
-| **`context.ui`** | `ui:navigation`<br>`ui:notices`<br>`ui:panels` | `showNotice()`, `openNote()`, `panels.register()`, `panels.open()` | 宿主全局提示、笔记精准跳转与自定义 DOM 面板 |
+| **`context.ui`** | `ui:navigation`<br>`ui:notices`<br>`ui:panels` | `showNotice()`, `openNote()`, `theme.get()`, `panels.register()`, `panels.open()` | 宿主全局提示、笔记精准跳转、当前主题状态读取与自定义 DOM 面板 |
 | **`context.commands`** | `ui:commands` | `register()` | 注册全局或编辑器命令（命令面板、工具栏快捷菜单） |
 | **`context.settings`** | *(无)* | `get()`, `set()`, `remove()` | 读取与修改插件自身的宿主统一配置项 |
 | **`context.storage`** | `storage` | `get()`, `set()`, `remove()` | 本地轻量键值存储（游标、偏好缓存，按插件与工作区隔离） |
@@ -436,6 +436,10 @@ context.ui.showNotice("操作执行成功");
 
 // 打开指定笔记并可选跳转至指定搜索关键词
 await context.ui.openNote(noteId, { search: "关键定位词" });
+
+// 读取当前宿主外观与已生效的主题令牌（只读，无需额外权限）
+const themeState = context.ui.theme.get();
+// { appearance: "light" | "dark", activeThemeId: string | null, applied: boolean, tokens: ThemeTokens }
 ```
 
 ---
@@ -617,6 +621,9 @@ context.events.on("note.deleted", ({ noteId }) => console.log("笔记删除", no
 // 监听其他变更
 context.events.on("tag.changed", () => { /* 标签更新 */ });
 context.events.on("workspace.synced", () => { /* 工作区同步完成 */ });
+context.events.on("theme.changed", ({ appearance, activeThemeId, applied, tokens }) => {
+  /* 明暗外观或激活主题变化 */
+});
 ```
 
 ---
@@ -657,7 +664,7 @@ if (status.configured) {
 
 ## 主题扩展（Theme Manifest）
 
-主题为纯无代码扩展，仅需一个 `manifest.json`：
+主题为纯无代码扩展，仅需一个 `manifest.json`。扩展主题负责**工作区外壳与默认阅读基线**，通过驱动宿主语义 CSS 变量生效，并自动同步到主窗口、多标签页与桌面独立笔记窗口；若用户同时选择了非默认的编辑器排版主题，正文排版仍由编辑器主题控制，代码块覆盖项以扩展主题优先。
 
 ```json
 {
@@ -666,25 +673,58 @@ if (status.configured) {
   "name": "Nord Emerald",
   "version": "1.0.0",
   "themeApiVersion": "1",
+  "platforms": ["web", "desktop"],
   "modes": ["light", "dark"],
+  "common": {
+    "font.body": "Inter, \"PingFang SC\", ui-sans-serif, system-ui, sans-serif",
+    "font.mono": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "radius.medium": "0.625rem",
+    "editor.contentWidth": "840px"
+  },
   "light": {
     "color.background": "#f8fafc",
     "color.surface": "#ffffff",
+    "color.surfaceMuted": "#e5e9f0",
     "color.text": "#0f172a",
     "color.accent": "#16a06e"
   },
   "dark": {
     "color.background": "#0f172a",
     "color.surface": "#1e293b",
+    "color.surfaceMuted": "#334155",
     "color.text": "#f8fafc",
     "color.accent": "#4ade80"
   }
 }
 ```
 
-支持的 Token 包括：
-- 颜色：`color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger`（格式必须为 `#RRGGBB` 或 `#RRGGBBAA`）
-- 排版与尺寸：`font.body`, `font.mono`, `font.size`, `lineHeight.body`, `radius.medium`, `density.scale`, `editor.contentWidth`
+### 清单结构与模式匹配
+
+- `modes`：声明支持的模式（`["light"]`、`["dark"]` 或 `["light", "dark"]`）。清单必须提供 `modes` 中声明的对应区块（支持纯暗色主题仅声明 `"modes": ["dark"]` 与 `"dark": { ... }`）。当用户切换到主题未声明支持的模式时，宿主自动回退为默认外观，不会强行套用错误明暗模式的配色。
+- `common`（可选）：在所有支持模式间共享的令牌（如字体、圆角、正文宽度、密度）；`light` / `dark` 中的同名令牌覆盖 `common`。
+- `platforms`（可选）：声明目标平台（`"web"`、`"desktop"`、`"android"`、`"ios"`）。
+
+### 支持的令牌（Tokens）
+
+- **基础与语义色**（格式 `#RRGGBB` 或 `#RRGGBBAA`）：
+  `color.background`, `color.surface`, `color.surfaceMuted`, `color.text`, `color.textMuted`, `color.border`, `color.accent`, `color.accentForeground`, `color.success`, `color.warning`, `color.danger`
+- **工作区细粒度表面**（可选，省略时回退到 `color.surface` / `color.surfaceMuted`）：
+  `color.sidebar`, `color.memoList`, `color.editorBackground`, `color.selection`, `color.hover`
+- **阅读与代码块**（作用于富文本编辑器与只读 Markdown 视图）：
+  `color.link`, `color.codeBlockBackground`, `color.codeBlockText`, `color.codeBlockBorder`, `editor.codeBlockHighlight`（`"light"` 或 `"dark"`，同时自动适配代码块复制按钮明暗样式）, `color.inlineCodeBackground`, `color.inlineCodeText`, `color.blockquoteBackground`, `color.blockquoteText`
+- **排版与布局**（带安全数值范围校验）：
+  - `font.body`, `font.mono`：支持含中文/CJK 等 Unicode 字体名，最长 200 字符，禁止 CSS 语法特殊字符
+  - `font.size`：`11px–24px`、`0.75rem–1.5rem`、`0.75em–1.5em` 或 `75%–150%`
+  - `lineHeight.body`：`1.1–2.4`、`14px–48px`、`1.1rem–2.4rem`、`1.1em–2.4em` 或 `110%–240%`
+  - `radius.medium`：`0px–24px`、`0rem–1.5rem` 或 `0em–1.5em`
+  - `editor.contentWidth`：`480px–1600px`、`30rem–100rem`、`30em–100em` 或 `50%–100%`
+  - `density.scale`：`0.75–1.35`
+
+### 向前兼容与对比度检查
+
+- 省略的令牌沿用宿主当前明暗模式的默认样式，不会将暗色界面回退为浅色。
+- 运行时解析默认忽略未知的可选令牌以保证向前兼容；社区市场提交预检使用 `parseExtensionManifest(manifest, { strictThemeTokens: true })` 严格拦截拼写错误。
+- `@edgeever/plugin-api` 导出 `resolveThemeTokens(theme, appearance)` 与 `getThemeContrastWarnings(tokens)`，可在构建或预览阶段检查 WCAG AA 对比度。用户也可以在「设置 → 自定义编辑器主题」中将自定义配色一键导出为标准 `ThemeManifest` JSON。
 
 ---
 

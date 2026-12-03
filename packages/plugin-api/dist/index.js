@@ -30,6 +30,11 @@ var THEME_TOKEN_NAMES = [
   "color.background",
   "color.surface",
   "color.surfaceMuted",
+  "color.sidebar",
+  "color.memoList",
+  "color.editorBackground",
+  "color.selection",
+  "color.hover",
   "color.text",
   "color.textMuted",
   "color.border",
@@ -38,13 +43,22 @@ var THEME_TOKEN_NAMES = [
   "color.success",
   "color.warning",
   "color.danger",
+  "color.link",
+  "color.codeBlockBackground",
+  "color.codeBlockText",
+  "color.codeBlockBorder",
+  "color.inlineCodeBackground",
+  "color.inlineCodeText",
+  "color.blockquoteBackground",
+  "color.blockquoteText",
   "font.body",
   "font.mono",
   "font.size",
   "lineHeight.body",
   "radius.medium",
   "density.scale",
-  "editor.contentWidth"
+  "editor.contentWidth",
+  "editor.codeBlockHighlight"
 ];
 var MARKETPLACE_REGISTRY_VERSION = "1";
 var definePlugin = (plugin) => plugin;
@@ -150,6 +164,11 @@ var COLOR_THEME_TOKENS = new Set([
   "color.background",
   "color.surface",
   "color.surfaceMuted",
+  "color.sidebar",
+  "color.memoList",
+  "color.editorBackground",
+  "color.selection",
+  "color.hover",
   "color.text",
   "color.textMuted",
   "color.border",
@@ -157,26 +176,128 @@ var COLOR_THEME_TOKENS = new Set([
   "color.accentForeground",
   "color.success",
   "color.warning",
-  "color.danger"
+  "color.danger",
+  "color.link",
+  "color.codeBlockBackground",
+  "color.codeBlockText",
+  "color.codeBlockBorder",
+  "color.inlineCodeBackground",
+  "color.inlineCodeText",
+  "color.blockquoteBackground",
+  "color.blockquoteText"
 ]);
 var FONT_THEME_TOKENS = new Set(["font.body", "font.mono"]);
-var LENGTH_THEME_TOKENS = new Set(["font.size", "radius.medium", "editor.contentWidth"]);
+var parseCssDimension = (value, allowedUnits) => {
+  const match = /^(\d+(?:\.\d+)?)([a-z%]*)$/i.exec(value);
+  if (!match)
+    return null;
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  if (!Number.isFinite(amount) || !allowedUnits.includes(unit))
+    return null;
+  return { amount, unit };
+};
+var assertBoundedDimension = (key, value, boundsByUnit, formatMessage) => {
+  const parsed = parseCssDimension(value, Object.keys(boundsByUnit));
+  if (!parsed)
+    throw new Error(formatMessage);
+  const [min, max] = boundsByUnit[parsed.unit];
+  if (parsed.amount < min || parsed.amount > max) {
+    throw new Error(`Theme token ${key} must be between ${min}${parsed.unit} and ${max}${parsed.unit}.`);
+  }
+};
 var validateThemeToken = (key, value) => {
   if (COLOR_THEME_TOKENS.has(key) && !/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(value)) {
     throw new Error(`Theme color token ${key} must use #RRGGBB or #RRGGBBAA.`);
   }
-  if (FONT_THEME_TOKENS.has(key) && (!/^[a-z0-9 ,_'"-]+$/i.test(value) || value.length > 200)) {
+  if (key === "editor.codeBlockHighlight" && value !== "light" && value !== "dark") {
+    throw new Error("Theme editor.codeBlockHighlight must be light or dark.");
+  }
+  if (FONT_THEME_TOKENS.has(key) && (!/^[\p{L}\p{N}\p{M} ,_'"-]+$/u.test(value) || value.length > 200)) {
     throw new Error(`Theme font token ${key} contains unsupported characters.`);
   }
-  if (LENGTH_THEME_TOKENS.has(key) && !/^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(value)) {
-    throw new Error(`Theme length token ${key} must use px, rem, em, or %.`);
+  if (key === "font.size") {
+    assertBoundedDimension(key, value, { px: [11, 24], rem: [0.75, 1.5], em: [0.75, 1.5], "%": [75, 150] }, "Theme length token font.size must use px, rem, em, or %.");
   }
-  if (key === "lineHeight.body" && !/^\d+(?:\.\d+)?(?:px|rem|em|%)?$/.test(value)) {
-    throw new Error("Theme lineHeight.body must be a number or a supported CSS length.");
+  if (key === "radius.medium") {
+    assertBoundedDimension(key, value, { px: [0, 24], rem: [0, 1.5], em: [0, 1.5] }, "Theme length token radius.medium must use px, rem, or em.");
   }
-  if (key === "density.scale" && !/^(?:0\.[5-9]\d?|1(?:\.\d{1,2})?)$/.test(value)) {
-    throw new Error("Theme density.scale must be between 0.5 and 1.99.");
+  if (key === "editor.contentWidth") {
+    assertBoundedDimension(key, value, { px: [480, 1600], rem: [30, 100], em: [30, 100], "%": [50, 100] }, "Theme length token editor.contentWidth must use px, rem, em, or %.");
   }
+  if (key === "lineHeight.body") {
+    assertBoundedDimension(key, value, { "": [1.1, 2.4], px: [14, 48], rem: [1.1, 2.4], em: [1.1, 2.4], "%": [110, 240] }, "Theme lineHeight.body must be a number or a supported CSS length.");
+  }
+  if (key === "density.scale") {
+    if (!/^\d+(?:\.\d{1,3})?$/.test(value)) {
+      throw new Error("Theme density.scale must be between 0.75 and 1.35.");
+    }
+    const scale = Number(value);
+    if (!Number.isFinite(scale) || scale < 0.75 || scale > 1.35) {
+      throw new Error("Theme density.scale must be between 0.75 and 1.35.");
+    }
+  }
+};
+var parseOpaqueHexChannels = (hex) => {
+  if (!/^#[0-9a-f]{6}(?:ff)?$/i.test(hex))
+    return null;
+  return [
+    Number.parseInt(hex.slice(1, 3), 16) / 255,
+    Number.parseInt(hex.slice(3, 5), 16) / 255,
+    Number.parseInt(hex.slice(5, 7), 16) / 255
+  ];
+};
+var hexContrastRatio = (foreground, background) => {
+  const fg = parseOpaqueHexChannels(foreground);
+  const bg = parseOpaqueHexChannels(background);
+  if (!fg || !bg)
+    return null;
+  const luminance = (channels) => channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const l1 = luminance(fg);
+  const l2 = luminance(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+};
+var resolveThemeTokens = (theme, appearance) => {
+  if (!theme.modes.includes(appearance))
+    return null;
+  const modeTokens = appearance === "dark" ? theme.dark : theme.light;
+  if (!modeTokens)
+    return null;
+  return {
+    ...theme.common,
+    ...modeTokens
+  };
+};
+var getThemeContrastWarnings = (tokens) => {
+  const editorBgToken = tokens["color.editorBackground"] ? "color.editorBackground" : tokens["color.surface"] ? "color.surface" : "color.background";
+  const checks = [
+    { pair: "text-on-background", foregroundToken: "color.text", backgroundToken: "color.background", minimum: 4.5 },
+    { pair: "text-on-surface", foregroundToken: "color.text", backgroundToken: "color.surface", minimum: 4.5 },
+    { pair: "textMuted-on-surface", foregroundToken: "color.textMuted", backgroundToken: "color.surface", minimum: 4.5 },
+    { pair: "accentForeground-on-accent", foregroundToken: "color.accentForeground", backgroundToken: "color.accent", minimum: 4.5 },
+    { pair: "codeBlockText-on-codeBlockBackground", foregroundToken: "color.codeBlockText", backgroundToken: "color.codeBlockBackground", minimum: 4.5 },
+    { pair: "inlineCodeText-on-inlineCodeBackground", foregroundToken: "color.inlineCodeText", backgroundToken: "color.inlineCodeBackground", minimum: 4.5 },
+    { pair: "blockquoteText-on-blockquoteBackground", foregroundToken: "color.blockquoteText", backgroundToken: "color.blockquoteBackground", minimum: 4.5 },
+    { pair: "link-on-editorBackground", foregroundToken: "color.link", backgroundToken: editorBgToken, minimum: 4.5 }
+  ];
+  const warnings = [];
+  for (const check of checks) {
+    const fg = tokens[check.foregroundToken];
+    const bg = tokens[check.backgroundToken];
+    if (!fg || !bg)
+      continue;
+    const ratio = hexContrastRatio(fg, bg);
+    if (ratio !== null && ratio < check.minimum) {
+      warnings.push({
+        pair: check.pair,
+        foregroundToken: check.foregroundToken,
+        backgroundToken: check.backgroundToken,
+        ratio: Math.round(ratio * 100) / 100,
+        minimum: check.minimum
+      });
+    }
+  }
+  return warnings;
 };
 var assertCommonManifest = (value) => {
   if (typeof value.id !== "string" || !ID_PATTERN.test(value.id)) {
@@ -230,14 +351,18 @@ var normalizeExtensionLocales = (value, label) => {
   }
   return locales;
 };
-var normalizeThemeTokens = (value) => {
+var normalizeThemeTokens = (value, options) => {
   if (!isRecord(value))
     throw new Error("Theme tokens must be an object.");
   const allowed = new Set(THEME_TOKEN_NAMES);
   const tokens = {};
   for (const [key, tokenValue] of Object.entries(value)) {
-    if (!allowed.has(key))
-      throw new Error(`Unsupported theme token: ${key}`);
+    if (!allowed.has(key)) {
+      if (options?.strictThemeTokens)
+        throw new Error(`Unsupported theme token: ${key}`);
+      options?.onWarning?.(`Ignored unsupported theme token: ${key}`);
+      continue;
+    }
     if (typeof tokenValue !== "string" || !tokenValue.trim())
       throw new Error(`Theme token ${key} must be a non-empty string.`);
     const normalizedValue = tokenValue.trim();
@@ -406,11 +531,14 @@ var normalizePluginSettings = (value) => {
   });
   return { fields };
 };
-var parseExtensionManifest = (value) => {
+var parseExtensionManifest = (value, options) => {
   if (!isRecord(value))
     throw new Error("Extension manifest must be an object.");
   assertCommonManifest(value);
   const locales = normalizeExtensionLocales(value.locales, `Extension ${String(value.id)}`);
+  const platforms = value.platforms === undefined ? undefined : Array.isArray(value.platforms) && value.platforms.every((platform) => ["web", "desktop", "android", "ios"].includes(String(platform))) ? [...new Set(value.platforms.map(String))] : (() => {
+    throw new Error("Extension platforms contains an unsupported platform.");
+  })();
   if (value.type === "plugin") {
     if (value.apiVersion !== PLUGIN_API_VERSION)
       throw new Error(`Unsupported plugin API version: ${String(value.apiVersion)}`);
@@ -432,9 +560,6 @@ var parseExtensionManifest = (value) => {
     if (networkHosts?.some((host) => !/^(?:\*\.)?[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(host))) {
       throw new Error("networkHosts entries must be hostnames without a scheme, port, or path.");
     }
-    const platforms = value.platforms === undefined ? undefined : Array.isArray(value.platforms) && value.platforms.every((platform) => ["web", "desktop", "android", "ios"].includes(String(platform))) ? [...new Set(value.platforms.map(String))] : (() => {
-      throw new Error("Plugin platforms contains an unsupported platform.");
-    })();
     const settings = value.settings === undefined ? undefined : normalizePluginSettings(value.settings);
     return {
       ...value,
@@ -452,13 +577,32 @@ var parseExtensionManifest = (value) => {
     if (!Array.isArray(value.modes) || value.modes.length === 0 || value.modes.some((mode) => mode !== "light" && mode !== "dark")) {
       throw new Error("Theme modes must contain light and/or dark.");
     }
+    const modes = [...new Set(value.modes)];
+    if (modes.includes("light") && value.light === undefined) {
+      throw new Error('Theme modes includes "light", so light tokens are required.');
+    }
+    if (modes.includes("dark") && value.dark === undefined) {
+      throw new Error('Theme modes includes "dark", so dark tokens are required.');
+    }
+    const common = value.common === undefined ? undefined : normalizeThemeTokens(value.common, options);
+    const light = value.light === undefined ? undefined : normalizeThemeTokens(value.light, options);
+    const dark = value.dark === undefined ? undefined : normalizeThemeTokens(value.dark, options);
+    const description = typeof value.description === "string" && value.description.trim() ? value.description.trim() : undefined;
+    const author = typeof value.author === "string" && value.author.trim() ? value.author.trim() : undefined;
     return {
-      ...value,
       type: "theme",
-      modes: [...new Set(value.modes)],
-      light: normalizeThemeTokens(value.light),
-      dark: value.dark === undefined ? undefined : normalizeThemeTokens(value.dark),
-      ...locales ? { locales } : {}
+      id: value.id,
+      name: value.name.trim(),
+      version: value.version,
+      themeApiVersion: THEME_API_VERSION,
+      ...description ? { description } : {},
+      ...locales ? { locales } : {},
+      ...author ? { author } : {},
+      ...platforms ? { platforms } : {},
+      modes,
+      ...common ? { common } : {},
+      ...light ? { light } : {},
+      ...dark ? { dark } : {}
     };
   }
   throw new Error("Extension type must be plugin or theme.");
@@ -639,12 +783,14 @@ var rememberMarketplaceRevocations = (existing, incoming) => {
   return [...byId.values()].sort((left, right) => left.id.localeCompare(right.id));
 };
 export {
+  resolveThemeTokens,
   rememberMarketplaceRevocations,
   parseMarketplaceRegistry,
   parseExtensionManifest,
   normalizePluginPanelChrome,
   mergeCommunityMarketplace,
   isReservedMarketplacePluginId,
+  getThemeContrastWarnings,
   defineTheme,
   definePlugin,
   THEME_TOKEN_NAMES,

@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  getThemeContrastWarnings,
   mergeCommunityMarketplace,
   normalizePluginPanelChrome,
   parseExtensionManifest,
   parseMarketplaceRegistry,
   rememberMarketplaceRevocations,
+  resolveThemeTokens,
 } from "./index.ts";
 
 describe("extension manifests", () => {
@@ -86,7 +88,40 @@ describe("extension manifests", () => {
     expect(() => parseExtensionManifest({ ...base, apiVersion: "2", settingsUi: "custom" })).toThrow('settingsUi to be "host"');
   });
 
-  test("rejects unknown theme tokens", () => {
+  test("validates code block colors and highlight palettes independently", () => {
+    const theme = {
+      type: "theme", id: "org.edgeever.code", name: "Code", version: "1.0.0",
+      themeApiVersion: "1", modes: ["light", "dark"],
+      light: { "editor.codeBlockHighlight": "dark", "color.codeBlockBackground": "#24283b" },
+      dark: { "editor.codeBlockHighlight": "light", "color.codeBlockText": "#24283bff" },
+    };
+    expect(parseExtensionManifest(theme).dark).toEqual(theme.dark);
+    for (const dark of [
+      { "editor.codeBlockHighlight": "system" },
+      { "color.codeBlockBackground": "inherit" },
+      { "color.codeBlockText": "red" },
+    ]) {
+      expect(() => parseExtensionManifest({ ...theme, dark })).toThrow();
+    }
+  });
+
+  test("ignores unknown theme tokens by default for forward compatibility and rejects them in strict mode", () => {
+    const warnings = [];
+    const parsed = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.theme",
+      name: "Theme",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: { "color.background": "#ffffff", "unsafe.selector": "body" },
+      extraTopLevel: "dropped",
+    }, { onWarning: (message) => warnings.push(message) });
+
+    expect(parsed.light).toEqual({ "color.background": "#ffffff" });
+    expect(parsed).not.toHaveProperty("extraTopLevel");
+    expect(warnings).toEqual(["Ignored unsupported theme token: unsafe.selector"]);
+
     expect(() => parseExtensionManifest({
       type: "theme",
       id: "org.edgeever.theme",
@@ -95,7 +130,104 @@ describe("extension manifests", () => {
       themeApiVersion: "1",
       modes: ["light"],
       light: { "unsafe.selector": "body" },
-    })).toThrow("Unsupported theme token");
+    }, { strictThemeTokens: true })).toThrow("Unsupported theme token");
+  });
+
+  test("validates modes against light/dark blocks, supports dark-only and common shared tokens", () => {
+    const darkOnly = parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.dark-only",
+      name: "Dark Only",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      platforms: ["web", "desktop"],
+      modes: ["dark"],
+      common: {
+        "font.body": '"霞鹜文楷", "PingFang SC", sans-serif',
+        "font.mono": '"JetBrains Mono", "思源等宽", monospace',
+        "radius.medium": "0.5rem",
+        "editor.contentWidth": "840px",
+        "density.scale": "0.95",
+      },
+      dark: {
+        "color.background": "#121315",
+        "color.surface": "#1c1e22",
+        "color.sidebar": "#17181a",
+        "color.selection": "#2c3038",
+        "color.text": "#f1f5f9",
+        "color.link": "#5ec49a",
+      },
+    });
+
+    expect(darkOnly.type).toBe("theme");
+    expect(darkOnly.light).toBeUndefined();
+    expect(resolveThemeTokens(darkOnly, "light")).toBeNull();
+    expect(resolveThemeTokens(darkOnly, "dark")).toMatchObject({
+      "font.body": '"霞鹜文楷", "PingFang SC", sans-serif',
+      "color.background": "#121315",
+      "color.sidebar": "#17181a",
+    });
+
+    expect(() => parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.missing-dark",
+      name: "Missing Dark",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light", "dark"],
+      light: { "color.background": "#ffffff" },
+    })).toThrow('dark tokens are required');
+
+    expect(() => parseExtensionManifest({
+      type: "theme",
+      id: "org.edgeever.missing-light",
+      name: "Missing Light",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+      dark: { "color.background": "#121315" },
+    })).toThrow('light tokens are required');
+  });
+
+  test("enforces safe bounds on typography, layout, and density theme tokens", () => {
+    const base = {
+      type: "theme",
+      id: "org.edgeever.bounds",
+      name: "Bounds",
+      version: "1.0.0",
+      themeApiVersion: "1",
+      modes: ["light"],
+    };
+    for (const light of [
+      { "font.size": "0px" },
+      { "font.size": "200px" },
+      { "radius.medium": "50%" },
+      { "radius.medium": "48px" },
+      { "editor.contentWidth": "100px" },
+      { "lineHeight.body": "0.5" },
+      { "density.scale": "0.5" },
+      { "density.scale": "1.99" },
+      { "font.body": "Inter; background: url(https://evil.example)" },
+    ]) {
+      expect(() => parseExtensionManifest({ ...base, light })).toThrow();
+    }
+  });
+
+  test("reports WCAG contrast warnings for low-contrast theme token pairs", () => {
+    const warnings = getThemeContrastWarnings({
+      "color.background": "#ffffff",
+      "color.surface": "#ffffff",
+      "color.text": "#cccccc",
+      "color.accent": "#22c55e",
+      "color.accentForeground": "#ffffff",
+      "color.codeBlockBackground": "#1e293b",
+      "color.codeBlockText": "#f8fafc",
+    });
+    expect(warnings.map((item) => item.pair)).toEqual([
+      "text-on-background",
+      "text-on-surface",
+      "accentForeground-on-accent",
+    ]);
   });
 
   test("rejects CSS injection through theme values", () => {

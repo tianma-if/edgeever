@@ -84,12 +84,17 @@
 }
 
 .edgeever-editor[data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror code,
-.edgeever-editor[data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror pre,
-.edgeever-editor[data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror .edgeever-code-source {
+.edgeever-editor[data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror pre {
 
   border-color: var(--editor-theme-border);
   background: var(--editor-theme-code-bg);
   color: var(--editor-theme-code-text);
+}
+
+.edgeever-editor[data-editor-theme]:not([data-editor-theme="default"]) .ProseMirror .edgeever-code-source {
+  border-color: var(--edgeever-theme-code-block-border, var(--editor-theme-border));
+  background: var(--edgeever-theme-code-block-background, var(--editor-theme-code-bg));
+  color: var(--edgeever-theme-code-block-text, var(--editor-theme-code-text));
 }
 
 /* Table geometry (padding, line-height, column widths) lives in globals.css. */

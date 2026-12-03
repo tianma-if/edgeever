@@ -6,29 +6,50 @@ const catalogCard = readFileSync(new URL("../plugins/PluginCatalogCard.tsx", imp
 
 describe("plugin manager card layout", () => {
   test("uses one responsive grid for marketplace and installed extension cards", () => {
-    expect(source).toContain('const PLUGIN_CARD_GRID_CLASS_NAME = "grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3";');
+    expect(source).toContain('const PLUGIN_CARD_GRID_CLASS_NAME = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3";');
     expect(source.match(/className=\{PLUGIN_CARD_GRID_CLASS_NAME\}/g)).toHaveLength(1);
     expect(source).toContain("buildPluginCatalogItems");
     expect(source).toContain("<PluginCatalogCard");
     expect(source).not.toContain("md:grid-cols-2");
   });
 
-  test("does not dump every plugin panel onto marketplace cards", () => {
+  test("keeps marketplace cards minimal and moves detail actions into PluginDetailView", () => {
     expect(catalogCard).not.toContain("onOpenPanel");
-    expect(catalogCard).toContain("isPluginCardCommand");
-    expect(catalogCard).toContain("commands.filter(isPluginCardCommand)");
+    expect(catalogCard).not.toContain("isPluginCardCommand");
+    expect(catalogCard).not.toContain("onUninstall");
+    expect(catalogCard).not.toContain("onInstallMarketplace");
+    expect(catalogCard).not.toContain("admissionNotice");
+    expect(catalogCard).not.toContain("<GitHubRepositoryLink");
+    expect(catalogCard).toContain('role="link"');
+    expect(catalogCard).toContain("<Switch");
+    expect(source).toContain("commands.filter(isPluginCardCommand)");
+    expect(source).toContain("canReplaceWithVerifiedMarketplace");
+  });
+
+  test("provides search, sorting, and installed-only filtering above the card grid", () => {
+    expect(source).toContain('t("plugins.marketplace.searchPlaceholder")');
+    expect(source).toContain('t("plugins.marketplace.sortLabel")');
+    expect(source).toContain('t("plugins.marketplace.sort.downloads")');
+    expect(source).toContain('t("plugins.marketplace.sort.updated")');
+    expect(source).toContain("sortPluginCatalogItems");
+    expect(source).toContain('t("plugins.marketplace.installedOnly")');
+    expect(source).toContain('t("plugins.marketplace.count"');
+    expect(source).toContain('t("plugins.marketplace.installFromUrl")');
+  });
+
+  test("renders plugin stats on cards and details using shadcn Tooltip without native title attributes", () => {
+    expect(catalogCard).toContain("formatPluginDownloads");
+    expect(catalogCard).toContain("formatPluginUpdatedAt");
+    expect(catalogCard).toContain("<TooltipContent>");
+    expect(catalogCard).not.toContain(" title=");
+    expect(source).toContain('t("plugins.details.downloads")');
+    expect(source).toContain('t("plugins.details.updatedAt")');
   });
 
   test("does not present informational capability declarations as plugin permissions", () => {
     expect(source).not.toContain("plugins.details.permissions");
     expect(source).not.toContain("manifest.permissions.map");
     expect(catalogCard).not.toContain("manifest.permissions");
-  });
-
-  test("uses GitHub icon links for marketplace and installed extension repositories", () => {
-    expect(catalogCard.match(/<GitHubRepositoryLink/g)).toHaveLength(1);
-    expect(catalogCard).toContain("showTooltip={false}");
-    expect(catalogCard).toContain("getPluginCatalogRepositoryUrl(item)");
   });
 
   test("keeps marketplace description below the title row instead of beside header actions", () => {
@@ -65,10 +86,8 @@ test("shows per-plugin restore errors with a retry instead of an empty installed
 describe("unified plugin catalog cards", () => {
   test("uses one card component for official, community, and sideloaded plugins", () => {
     expect(catalogCard).toContain("getPluginCatalogSourceKey");
-    expect(catalogCard).toContain("officialAutoUpdate");
-    expect(catalogCard).toContain("canReplaceWithVerifiedMarketplace");
-    expect(catalogCard).toContain('role={extension ? "link" : undefined}');
-    expect(catalogCard).not.toContain("marketplace.installed");
+    expect(catalogCard).toContain("getPluginCatalogAuthor");
+    expect(catalogCard).not.toContain("plugins.marketplace.installed");
     expect(source).not.toContain("border-emerald-100");
   });
 

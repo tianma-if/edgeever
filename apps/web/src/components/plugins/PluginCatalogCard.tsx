@@ -1,219 +1,205 @@
-import { BadgeCheck, Download, Play, Settings2, Trash2 } from "lucide-react";
-import { Link } from "react-router";
+import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { GitHubMark, GitHubRepositoryLink } from "@/components/GitHubRepositoryLink";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  canReplaceWithVerifiedMarketplace,
+  getPluginCatalogAuthor,
   getPluginCatalogDescription,
   getPluginCatalogName,
-  getPluginCatalogRepositoryUrl,
   getPluginCatalogSourceKey,
   getPluginCatalogVersion,
   type PluginCatalogItem,
 } from "@/lib/plugins/plugin-catalog";
-import { getPluginDetailPath, hasPluginSettings, isPluginCardCommand } from "@/lib/plugins/plugin-navigation";
+import {
+  formatPluginDownloads,
+  formatPluginUpdatedAt,
+  type PluginStatsEntry,
+} from "@/lib/plugins/plugin-stats";
 import type { PluginUpdateInfo } from "@/lib/plugins/plugin-updates";
-import type { RegisteredPluginCommand } from "@/lib/plugins/plugin-host";
-import type { MarketplaceRevocation } from "@edgeever/plugin-api";
-
-const sourceBadgeClassName = "bg-slate-100 text-slate-700";
+import {
+  resolveThemeTokens,
+  type MarketplaceRevocation,
+  type ThemeManifest,
+} from "@edgeever/plugin-api";
 
 export const PluginCatalogCard = ({
   item,
+  stats,
   update,
-  commands,
   pendingId,
   onOpenPlugin,
   onToggle,
-  onInstallMarketplace,
-  onUpdate,
-  onRunCommand,
-  onUninstall,
   revocation,
 }: {
   item: PluginCatalogItem;
+  stats?: PluginStatsEntry;
   update?: PluginUpdateInfo;
-  commands: RegisteredPluginCommand[];
   pendingId: string | null;
   revocation?: MarketplaceRevocation;
   onOpenPlugin?: (pluginId: string) => void;
   onToggle: (enabled: boolean) => void;
-  onInstallMarketplace: () => void;
-  onUpdate: () => void;
-  onRunCommand: (command: RegisteredPluginCommand) => void;
-  onUninstall: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const extension = item.extension;
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const name = getPluginCatalogName(item, locale);
   const description = getPluginCatalogDescription(item, locale);
-  const repositoryUrl = getPluginCatalogRepositoryUrl(item);
+  const author = getPluginCatalogAuthor(item);
   const version = getPluginCatalogVersion(item);
   const sourceKey = getPluginCatalogSourceKey(item);
-  const marketplaceActionId = `marketplace:${item.id}`;
-  const replaceWithVerified = canReplaceWithVerifiedMarketplace(item);
+  const downloads = formatPluginDownloads(stats?.downloads, locale);
+  const updatedAt = formatPluginUpdatedAt(stats?.updatedAt, locale);
+  const updatedLabel = updatedAt
+    ? updatedAt.kind === "justNow"
+      ? t("plugins.marketplace.updatedJustNow")
+      : t("plugins.marketplace.updatedRelative", { time: updatedAt.text })
+    : null;
+
+  const metaParts = [
+    author ? `${t("plugins.details.author")}: ${author}` : null,
+    version ? `v${version}` : null,
+  ].filter(Boolean);
+  const themeManifest: ThemeManifest | null = extension?.manifest.type === "theme" ? extension.manifest : null;
+  const themeSwatches = themeManifest
+    ? (() => {
+      const previewMode = themeManifest.modes.includes("light") ? "light" : "dark";
+      const tokens = resolveThemeTokens(themeManifest, previewMode);
+      if (!tokens) return [];
+      const keys = [
+        "color.background",
+        "color.surface",
+        "color.accent",
+        "color.text",
+        "color.codeBlockBackground",
+      ] as const;
+      return keys
+        .map((key) => tokens[key])
+        .filter((value): value is string => Boolean(value));
+    })()
+    : [];
 
   return (
     <article
-      role={extension ? "link" : undefined}
-      tabIndex={extension ? 0 : undefined}
-      aria-label={extension ? t("plugins.details.open", { name }) : undefined}
-      className={`flex min-w-0 flex-col rounded-lg border border-slate-200 bg-card p-3 ${
-        extension
-          ? "cursor-pointer transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
-          : ""
-      }`}
-      onClick={extension ? (event) => {
+      role="link"
+      tabIndex={0}
+      aria-label={t("plugins.details.open", { name })}
+      className="flex min-h-[124px] min-w-0 cursor-pointer flex-col rounded-lg border border-slate-200 bg-card p-3.5 transition-colors hover:border-slate-300 hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
+      onClick={(event) => {
         if ((event.target as HTMLElement).closest("button, a")) return;
         onOpenPlugin?.(item.id);
-      } : undefined}
-      onKeyDown={extension ? (event) => {
+      }}
+      onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           onOpenPlugin?.(item.id);
         }
-      } : undefined}
+      }}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="truncate text-sm font-semibold text-slate-900">{name}</span>
-            {extension ? (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {extension.manifest.type}
-              </span>
-            ) : null}
-            {extension && version ? <span className="text-xs text-slate-500">v{version}</span> : null}
+            <span className="truncate text-[13px] font-semibold leading-5 text-slate-900">{name}</span>
             {sourceKey === "official" ? (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                {t("plugins.marketplace.officialAutoUpdate")}
-              </span>
-            ) : sourceKey ? (
-              <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs ${sourceBadgeClassName}`}>
-                {sourceKey === "verified" ? <BadgeCheck className="h-3 w-3" /> : sourceKey === "github" ? <GitHubMark className="h-3 w-3" /> : null}
-                {t(`plugins.sources.${sourceKey}`)}
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600">
+                {t("plugins.marketplace.official")}
               </span>
             ) : null}
-            {update ? (
-              <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800">
-                {t("plugins.updates.available", { version: update.latestVersion })}
+            {update && !revocation ? (
+              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-800">
+                {t("plugins.updates.update")}
               </span>
             ) : null}
           </div>
-          {!extension && item.marketplaceEntry ? (
-            <div className="mt-0.5 text-xs text-slate-400">
-              {item.marketplaceEntry.author} · {item.marketplaceEntry.category}{version ? ` · v${version}` : ""}
+          {metaParts.length > 0 ? (
+            <div className="mt-0.5 truncate text-xs text-slate-400">
+              {metaParts.join(" · ")}
             </div>
           ) : null}
-          {description ? <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{description}</p> : null}
-          {item.marketplaceEntry?.listing === "community" ? (
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              {item.marketplaceEntry.licenseSpdx
-                ? `${t("plugins.marketplace.license", { spdx: item.marketplaceEntry.licenseSpdx })} · `
-                : ""}
-              {t("plugins.marketplace.admissionNotice")}
-            </p>
+          {downloads || (updatedAt && updatedLabel) ? (
+            <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-400">
+                {downloads ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        className="inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
+                      >
+                        <Download className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>{downloads.compact}</span>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {t("plugins.marketplace.downloadsCount", { count: downloads.exact })}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
+                {updatedAt && updatedLabel ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        className="truncate rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
+                      >
+                        {updatedLabel}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>{updatedAt.exact}</TooltipContent>
+                  </Tooltip>
+                ) : null}
+              </div>
+            </TooltipProvider>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {repositoryUrl ? (
-            <GitHubRepositoryLink
-              href={repositoryUrl}
-              label={t("plugins.marketplace.openRepository", { name })}
-              showTooltip={false}
-              className="h-7 w-7 justify-center rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
-              iconClassName="h-3.5 w-3.5"
-            />
-          ) : null}
-          {extension ? (
+        {extension ? (
+          <div className="shrink-0 pt-0.5">
             <Switch
               aria-label={t("plugins.toggle", { name })}
               checked={extension.enabled}
               disabled={pendingId === item.id}
               onCheckedChange={onToggle}
             />
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
 
-      {revocation ? (
-        <div role="status" className="mt-2 text-xs leading-5 text-rose-700">
-          {t("plugins.marketplace.revoked", { reason: revocation.reason })}
+      {description ? (
+        <p className="mt-2.5 line-clamp-3 text-xs leading-5 text-slate-500">{description}</p>
+      ) : null}
+
+      {themeManifest ? (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          {themeSwatches.length > 0 ? (
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {themeSwatches.map((color, index) => (
+                <span
+                  key={`${color}-${index}`}
+                  className="edgeever-theme-swatch h-3.5 w-3.5 rounded-full border border-slate-300/80 shadow-xs"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          ) : null}
+          <div className="flex items-center gap-1">
+            {themeManifest.modes.map((mode) => (
+              <span
+                key={mode}
+                className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600"
+              >
+                {mode === "light" ? t("settings.themeToggleToLight") : t("settings.themeToggleToDark")}
+              </span>
+            ))}
+          </div>
         </div>
       ) : null}
-      {extension?.error ? <div className="mt-2 text-xs text-rose-600">{extension.error}</div> : null}
 
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
-        {extension && hasPluginSettings(extension.manifest) ? (
-          <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-            <Link to={getPluginDetailPath(item.id, "settings")} aria-label={t("plugins.settings.open", { name })}>
-              <Settings2 className="h-3.5 w-3.5" />
-              {t("plugins.settings.title")}
-            </Link>
-          </Button>
-        ) : null}
-        {update && !revocation ? (
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-xs"
-            disabled={pendingId === `update:${item.id}`}
-            onClick={onUpdate}
-          >
-            <Download className="h-3.5 w-3.5" />
-            {t("plugins.updates.update")}
-          </Button>
-        ) : null}
-        {!extension && item.marketplaceEntry && !revocation ? (
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-xs"
-            disabled={pendingId === marketplaceActionId}
-            onClick={onInstallMarketplace}
-          >
-            <Download className="h-3.5 w-3.5" />
-            {pendingId === marketplaceActionId ? t("plugins.installing") : t("plugins.install")}
-          </Button>
-        ) : null}
-        {replaceWithVerified && !update && !revocation ? (
-          <Button
-            size="sm"
-            className="h-8 gap-1.5 text-xs"
-            disabled={pendingId === marketplaceActionId}
-            onClick={onInstallMarketplace}
-          >
-            <Download className="h-3.5 w-3.5" />
-            {pendingId === marketplaceActionId ? t("plugins.installing") : t("plugins.marketplace.installVerified")}
-          </Button>
-        ) : null}
-        {extension ? commands.filter(isPluginCardCommand).map((command) => (
-          <Button
-            key={command.id}
-            size="sm"
-            variant="outline"
-            className="h-8 gap-1.5 text-xs"
-            disabled={pendingId === `${item.id}:${command.id}`}
-            onClick={() => onRunCommand(command)}
-          >
-            <Play className="h-3.5 w-3.5" />
-            {command.title}
-          </Button>
-        )) : null}
-        {extension ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto h-8 gap-1.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-            disabled={pendingId === `remove:${item.id}`}
-            onClick={onUninstall}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            {t("plugins.uninstall")}
-          </Button>
-        ) : null}
-      </div>
+      {revocation ? (
+        <div role="status" className="mt-2 line-clamp-2 text-xs leading-5 text-rose-700">
+          {t("plugins.marketplace.revoked", { reason: revocation.reason })}
+        </div>
+      ) : extension?.error ? (
+        <div className="mt-2 line-clamp-2 text-xs leading-5 text-rose-600">{extension.error}</div>
+      ) : null}
     </article>
   );
 };

@@ -15,7 +15,7 @@ describe("rich-text code highlight themes", () => {
   });
 
   test("scopes GitHub Dark token colors to dark rich-text code blocks", () => {
-    expect(darkTheme).toContain(":root.dark .ProseMirror .edgeever-code-block .hljs");
+    expect(darkTheme).toContain(':root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-block');
     expect(darkTheme).toContain("background: transparent;");
 
     for (const token of [
@@ -32,7 +32,13 @@ describe("rich-text code highlight themes", () => {
       "addition",
       "deletion",
     ]) {
-      expect(darkTheme).toContain(`.edgeever-code-block .hljs-${token}`);
+      expect(darkTheme).toContain(`.hljs-${token}`);
     }
+  });
+
+  test("adapts code copy buttons and read-only Markdown code blocks to theme code-block tokens", () => {
+    expect(globals).toContain(':root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button');
+    expect(globals).toContain("border: 1px solid var(--edgeever-theme-code-block-border, #d9eadf);");
+    expect(globals).toContain("background-color: var(--edgeever-theme-code-block-background, #f7fbf8);");
   });
 });

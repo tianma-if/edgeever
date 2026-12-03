@@ -31,10 +31,10 @@ import {
   type PluginSettingValue,
   type PluginEditorSelection,
   type PluginTemplate,
+  type PluginThemeState,
   type ThemeManifest,
-  type ThemeTokenName,
-  type ThemeTokens,
 } from "@edgeever/plugin-api";
+import { applyExtensionThemeToRoot, themeStatesEqual } from "./theme-runtime";
 import { markdownToDoc, projectLegacyTableDocument, type MemoDetail } from "@edgeever/shared";
 import {
   structuredEditToken, pluginNoteKind, assertPluginMarkdownNote, assertStructuredRevision, pluginDiagram, pluginTable,
@@ -105,27 +105,6 @@ const clearStoragePrefix = (prefix: string) => {
   } catch {
     throw new Error("Browser storage is unavailable.");
   }
-};
-
-const THEME_TOKEN_CSS_VARIABLES: Record<ThemeTokenName, string> = {
-  "color.background": "--edgeever-theme-background",
-  "color.surface": "--edgeever-theme-surface",
-  "color.surfaceMuted": "--edgeever-theme-surface-muted",
-  "color.text": "--edgeever-theme-text",
-  "color.textMuted": "--edgeever-theme-text-muted",
-  "color.border": "--edgeever-theme-border",
-  "color.accent": "--edgeever-theme-accent",
-  "color.accentForeground": "--edgeever-theme-accent-foreground",
-  "color.success": "--edgeever-theme-success",
-  "color.warning": "--edgeever-theme-warning",
-  "color.danger": "--edgeever-theme-danger",
-  "font.body": "--edgeever-theme-font-body",
-  "font.mono": "--edgeever-theme-font-mono",
-  "font.size": "--edgeever-theme-font-size",
-  "lineHeight.body": "--edgeever-theme-line-height",
-  "radius.medium": "--edgeever-theme-radius",
-  "density.scale": "--edgeever-theme-density",
-  "editor.contentWidth": "--editor-content-max-width",
 };
 
 export interface InstalledExtension {
@@ -208,6 +187,7 @@ export interface PluginHostSnapshot {
   panels: RegisteredPluginPanel[];
   embeds: RegisteredPluginEmbed[];
   activeThemeId: string | null;
+  themeState: PluginThemeState;
 }
 
 interface PluginHostOptions {
@@ -477,11 +457,26 @@ export class EdgeEverPluginHost {
   private readonly eventListeners = new Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>();
   private extensions = readInstalledExtensions();
   private activeThemeId = readStorageItem(ACTIVE_THEME_STORAGE_KEY);
-  private snapshot: PluginHostSnapshot = { catalogErrors: [], extensions: [], commands: [], panels: [], embeds: [], activeThemeId: null };
+  private currentThemeState: PluginThemeState = {
+    appearance: typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "light",
+    activeThemeId: null,
+    applied: false,
+    tokens: {},
+  };
+  private snapshot: PluginHostSnapshot = {
+    catalogErrors: [],
+    extensions: [],
+    commands: [],
+    panels: [],
+    embeds: [],
+    activeThemeId: null,
+    themeState: { appearance: "light", activeThemeId: null, applied: false, tokens: {} },
+  };
   private editorAdapter: PluginEditorAdapter | null = null;
   private navigationAdapter: PluginNavigationAdapter | null = null;
   private panelAdapter: PluginPanelAdapter | null = null;
   private themeObserver: MutationObserver | null = null;
+  private themeSyncListening = false;
   private repositoryEventDisposer: (() => void) | null = null;
   private started = false;
   private lifecycleQueue: Promise<void> = Promise.resolve();
@@ -514,6 +509,27 @@ export class EdgeEverPluginHost {
   };
 
   readonly getSnapshot = () => this.snapshot;
+
+  getThemeState(): PluginThemeState {
+    return {
+      appearance: this.currentThemeState.appearance,
+      activeThemeId: this.currentThemeState.activeThemeId,
+      applied: this.currentThemeState.applied,
+      tokens: { ...this.currentThemeState.tokens },
+    };
+  }
+
+  /**
+   * Starts only the declarative theme observer and cross-tab storage sync without
+   * activating JavaScript plugins (used by pop-out note windows).
+   */
+  startThemeSync(): () => void {
+    this.ensureThemeListeners();
+    this.applyActiveTheme();
+    return () => {
+      if (!this.started) this.stopThemeListeners();
+    };
+  }
 
   setEditorAdapter(adapter: PluginEditorAdapter | null) {
     this.editorAdapter = adapter;
@@ -560,7 +576,7 @@ export class EdgeEverPluginHost {
     if (revocations.size === 0) return [] as string[];
 
     const disabledIds: string[] = [];
-    for (const extension of [...this.extensions]) {
+    for (const extension of this.extensions.slice()) {
       const extensionId = extension.manifest.id;
       const revocation = revocations.get(extensionId);
       if (!revocation) continue;
@@ -781,6 +797,9 @@ export class EdgeEverPluginHost {
     const installed = this.installManifest(manifest, manifestUrl, source);
     try {
       if (installed.enabled && installed.manifest.type === "plugin") await this.activatePlugin(installed.manifest.id);
+      if (installed.manifest.type === "theme" && (installed.enabled || this.activeThemeId === installed.manifest.id)) {
+        this.applyActiveTheme();
+      }
       this.markCatalogDirty(installed.manifest.id);
       await this.pushCatalog(this.requireExtension(installed.manifest.id));
       return this.requireExtension(installed.manifest.id);
@@ -791,6 +810,8 @@ export class EdgeEverPluginHost {
         this.persist();
         if (previous.enabled && previous.manifest.type === "plugin") {
           await this.activatePlugin(previous.manifest.id).catch(() => undefined);
+        } else if (previous.manifest.type === "theme" && (previous.enabled || this.activeThemeId === previous.manifest.id)) {
+          this.applyActiveTheme();
         }
       }
       if (pluginPackage && previous?.manifest.version !== pluginPackage.version) {
@@ -1021,8 +1042,7 @@ export class EdgeEverPluginHost {
     return this.enqueueLifecycle(async () => {
     this.started = false;
     window.removeEventListener("edgeever:sync-queue-changed", this.handleSyncQueueChanged);
-    this.themeObserver?.disconnect();
-    this.themeObserver = null;
+    this.stopThemeListeners();
     this.repositoryEventDisposer?.();
     this.repositoryEventDisposer = null;
     for (const pluginId of new Set([...this.activePlugins.keys(), ...this.activatingPlugins.keys()])) await this.deactivatePlugin(pluginId);
@@ -1032,12 +1052,41 @@ export class EdgeEverPluginHost {
   private start() {
     if (this.started) return;
     this.started = true;
-    this.themeObserver = new MutationObserver(() => this.applyActiveTheme());
-    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    this.ensureThemeListeners();
     window.addEventListener("edgeever:sync-queue-changed", this.handleSyncQueueChanged);
     this.repositoryEventDisposer = subscribeRepositoryMutations(this.scope, this.handleRepositoryMutation);
     this.applyActiveTheme();
   }
+
+  private ensureThemeListeners() {
+    if (!this.themeObserver && typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+      this.themeObserver = new MutationObserver(() => this.applyActiveTheme());
+      this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    }
+    if (!this.themeSyncListening && typeof window !== "undefined") {
+      window.addEventListener("storage", this.handleStorageEvent);
+      this.themeSyncListening = true;
+    }
+  }
+
+  private stopThemeListeners() {
+    this.themeObserver?.disconnect();
+    this.themeObserver = null;
+    if (this.themeSyncListening && typeof window !== "undefined") {
+      window.removeEventListener("storage", this.handleStorageEvent);
+      this.themeSyncListening = false;
+    }
+  }
+
+  private readonly handleStorageEvent = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== ACTIVE_THEME_STORAGE_KEY && event.key !== INSTALLED_EXTENSIONS_STORAGE_KEY) {
+      return;
+    }
+    this.extensions = readInstalledExtensions();
+    this.activeThemeId = readStorageItem(ACTIVE_THEME_STORAGE_KEY);
+    this.applyActiveTheme();
+    this.refreshSnapshot();
+  };
 
   private readonly handleSyncQueueChanged = () => {
     this.emit("workspace.sync-queue-changed", {});
@@ -1834,6 +1883,9 @@ export class EdgeEverPluginHost {
           if (note.isDeleted) throw new Error("Deleted notes cannot be opened from a plugin.");
           await this.navigationAdapter.openNote(note.id, note.notebookId, options?.search ? { search: options.search } : undefined);
         },
+        theme: {
+          get: () => this.getThemeState(),
+        },
         panels: {
           register: (panel) => {
             assertPermission(manifest, "ui:panels");
@@ -1911,18 +1963,18 @@ export class EdgeEverPluginHost {
   }
 
   private applyActiveTheme() {
-    const root = document.documentElement;
-    for (const cssVariable of Object.values(THEME_TOKEN_CSS_VARIABLES)) root.style.removeProperty(cssVariable);
-    root.removeAttribute("data-edgeever-extension-theme");
-    if (!this.activeThemeId) return;
-    const extension = this.extensions.find((item) => item.enabled && item.manifest.id === this.activeThemeId);
-    if (!extension || extension.manifest.type !== "theme") return;
-    const theme = extension.manifest as ThemeManifest;
-    const tokens: ThemeTokens = root.classList.contains("dark") && theme.dark ? theme.dark : theme.light;
-    for (const [token, value] of Object.entries(tokens)) {
-      root.style.setProperty(THEME_TOKEN_CSS_VARIABLES[token as ThemeTokenName], value);
+    if (typeof document === "undefined") return;
+    const extension = this.activeThemeId
+      ? this.extensions.find((item) => item.enabled && item.manifest.id === this.activeThemeId && item.manifest.type === "theme")
+      : undefined;
+    const theme = extension ? (extension.manifest as ThemeManifest) : null;
+    const nextState = applyExtensionThemeToRoot(document.documentElement, theme);
+    const changed = !themeStatesEqual(this.currentThemeState, nextState);
+    this.currentThemeState = nextState;
+    if (changed) {
+      this.refreshSnapshot();
+      this.emit("theme.changed", this.getThemeState());
     }
-    root.dataset.edgeeverExtensionTheme = theme.id;
   }
 
   private setExtensionError(extensionId: string, error: string | null) {
@@ -1988,6 +2040,7 @@ export class EdgeEverPluginHost {
       })),
       embeds: [...this.embeds.values()].map(({ pluginId, type }) => ({ pluginId, type })),
       activeThemeId: this.activeThemeId,
+      themeState: this.getThemeState(),
     };
     for (const listener of this.listeners) listener();
   }

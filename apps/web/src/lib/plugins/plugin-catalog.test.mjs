@@ -7,6 +7,7 @@ import {
   getPluginCatalogRepositoryUrl,
   getPluginCatalogSourceKey,
   getPluginCatalogVersion,
+  sortPluginCatalogItems,
 } from "./plugin-catalog.ts";
 
 const marketplaceEntry = (overrides = {}) => ({
@@ -157,5 +158,38 @@ describe("plugin catalog items", () => {
     expect(getPluginCatalogDescription(item, "zh-CN")).toBe("插件中文说明");
     expect(getPluginCatalogDescription(item, "ja-JP")).toBe("マーケット説明");
     expect(getPluginCatalogDescription(item, "fr-FR")).toBe("Installed RSS digest");
+  });
+
+  test("sorts catalog items by downloads or latest update while preserving order on ties and missing stats", () => {
+    const items = [
+      { id: "plugin.alpha" },
+      { id: "plugin.beta" },
+      { id: "plugin.gamma" },
+      { id: "plugin.delta" },
+    ];
+    const stats = {
+      "plugin.alpha": { downloads: 0, updatedAt: "2026-11-01T00:00:00.000Z" },
+      "plugin.beta": { downloads: 120, updatedAt: "2026-10-15T00:00:00.000Z" },
+      "plugin.gamma": { downloads: 500, updatedAt: "2026-11-28T00:00:00.000Z" },
+    };
+
+    expect(sortPluginCatalogItems(items, "default", stats).map((item) => item.id)).toEqual([
+      "plugin.alpha",
+      "plugin.beta",
+      "plugin.gamma",
+      "plugin.delta",
+    ]);
+    expect(sortPluginCatalogItems(items, "downloads", stats).map((item) => item.id)).toEqual([
+      "plugin.gamma",
+      "plugin.beta",
+      "plugin.alpha",
+      "plugin.delta",
+    ]);
+    expect(sortPluginCatalogItems(items, "updated", stats).map((item) => item.id)).toEqual([
+      "plugin.gamma",
+      "plugin.alpha",
+      "plugin.beta",
+      "plugin.delta",
+    ]);
   });
 });

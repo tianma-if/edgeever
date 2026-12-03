@@ -243,8 +243,10 @@ if (isRemoteCommand && config.includes(`database_id = "${PLACEHOLDER_D1_ID}"`)) 
 
 const explicitR2BucketName = envValue("R2_BUCKET_NAME");
 const explicitAuthUsername = envValue("AUTH_USERNAME");
+const explicitCommunityRegistryUrl = envValue("COMMUNITY_REGISTRY_URL");
 let inheritedR2BucketName;
 let inheritedAuthUsername;
+let inheritedCommunityRegistryUrl;
 let deployedSettings = [];
 
 if (isDeployCommand) {
@@ -301,24 +303,30 @@ if (isDeployCommand) {
     ];
     const r2BucketNames = uniqueValue("r2BucketName");
     const authUsernames = uniqueValue("authUsername");
-    if (r2BucketNames.length > 1 || authUsernames.length > 1) {
+    const communityRegistryUrls = uniqueValue("communityRegistryUrl");
+    if (r2BucketNames.length > 1 || authUsernames.length > 1 || communityRegistryUrls.length > 1) {
       throw new Error(
         "Active Worker versions use conflicting instance settings. Complete the rollout or set explicit EDGE_EVER_* Builds variables before deploying.",
       );
     }
     inheritedR2BucketName = r2BucketNames[0];
     inheritedAuthUsername = authUsernames[0];
+    inheritedCommunityRegistryUrl = communityRegistryUrls[0];
     if (!explicitR2BucketName && inheritedR2BucketName) {
       writeWranglerNotice("ok", `reusing existing R2 bucket ${inheritedR2BucketName}`);
     }
     if (!explicitAuthUsername && inheritedAuthUsername) {
       writeWranglerNotice("ok", `reusing existing administrator username ${inheritedAuthUsername}`);
     }
+    if (!explicitCommunityRegistryUrl && inheritedCommunityRegistryUrl) {
+      writeWranglerNotice("ok", `reusing existing community registry ${inheritedCommunityRegistryUrl}`);
+    }
   }
 }
 
 const resolvedR2BucketName = explicitR2BucketName || inheritedR2BucketName;
 const resolvedAuthUsername = explicitAuthUsername || inheritedAuthUsername || "admin";
+const resolvedCommunityRegistryUrl = explicitCommunityRegistryUrl || inheritedCommunityRegistryUrl;
 const configuredAuthSecrets = {
   ...(envValue("AUTH_PASSWORD") ? { EDGE_EVER_AUTH_PASSWORD: envValue("AUTH_PASSWORD") } : {}),
   ...(envValue("AUTH_PASSWORD_HASH") ? { EDGE_EVER_AUTH_PASSWORD_HASH: envValue("AUTH_PASSWORD_HASH") } : {}),
@@ -361,7 +369,7 @@ const runtimeVars = {
   // Persistent local development uses real sessions. Only the isolated local
   // demo stays auth-free; remote deployments always fail closed.
   EDGE_EVER_ALLOW_UNAUTHENTICATED: isLocalCommand ? String(envValue("LOCAL_DEMO_SEED") === "true") : undefined,
-  EDGE_EVER_COMMUNITY_REGISTRY_URL: envValue("COMMUNITY_REGISTRY_URL"),
+  EDGE_EVER_COMMUNITY_REGISTRY_URL: resolvedCommunityRegistryUrl,
 };
 const demoMode = envValue("DEMO_MODE")?.toLowerCase();
 if (demoMode && !["true", "false"].includes(demoMode)) {

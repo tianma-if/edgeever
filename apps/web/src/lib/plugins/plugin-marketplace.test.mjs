@@ -48,6 +48,7 @@ describe("bundled plugin marketplace", () => {
     const entry = registry.entries.find((candidate) => candidate.id === "org.edgeever.tasks");
 
     expect(entry).toMatchObject({
+      author: "tianma-if",
       publisher: "edgeever",
       repositoryUrl: "https://github.com/tianma-if/edgeever-tasks",
       distribution: { type: "github", repositoryUrl: "https://github.com/tianma-if/edgeever-tasks" },
@@ -67,6 +68,7 @@ describe("bundled plugin marketplace", () => {
     const entry = registry.entries.find((candidate) => candidate.id === "org.edgeever.plugins.ai-rss");
 
     expect(entry).toMatchObject({
+      author: "tianma-if",
       publisher: "edgeever",
       repositoryUrl: "https://github.com/tianma-if/edgeever-ai-rss",
       distribution: { type: "github", repositoryUrl: "https://github.com/tianma-if/edgeever-ai-rss" },
@@ -105,6 +107,7 @@ describe("bundled plugin marketplace", () => {
       apiVersion: "2",
       settingsUi: "host",
       description: "Live release description",
+      author: "tianma-if",
       locales: {
         "zh-CN": { description: "实时发行版中文说明" },
         ja: { description: "ライブリリースの日本語説明" },
@@ -149,6 +152,7 @@ describe("bundled plugin marketplace", () => {
     });
     expect(resolved.entries[0]).toMatchObject({
       description: "Live release description",
+      author: "tianma-if",
       locales: {
         "zh-CN": { description: "实时发行版中文说明" },
         ja: { description: "ライブリリースの日本語説明" },
@@ -201,6 +205,7 @@ describe("bundled plugin marketplace", () => {
     expect(resolved.entries[0].verification).toEqual({ version: "0.5.5", checksums });
     expect(resolved.entries[0]).toMatchObject({
       description: "Live release description",
+      author: "EdgeEver",
       locales: { ja: { description: "ライブリリースの日本語説明" } },
     });
     expect(calls).toHaveLength(1);
