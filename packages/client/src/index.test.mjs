@@ -991,6 +991,26 @@ describe("EdgeEver client binary and plugin endpoints", () => {
     });
   });
 
+  test("reads GitHub submission metadata, treating 404 as null", async () => {
+    let status = 200;
+    const metadata = { licenseSpdx: "MIT", sourceRevision: "a".repeat(40) };
+    const { client, calls } = createRecordingClient(() => (status === 200
+      ? jsonResponse(metadata)
+      : new Response("", { status })));
+
+    expect(await client.getGithubPluginSubmissionMetadata("own er", "repo", "v1.0.0")).toEqual(metadata);
+    expect(calls[0].path).toBe("/api/v1/plugins/github/own%20er/repo/releases/tags/v1.0.0/submission-metadata");
+
+    status = 404;
+    expect(await client.getGithubPluginSubmissionMetadata("o", "r", "v2")).toBeNull();
+
+    status = 502;
+    await expect(client.getGithubPluginSubmissionMetadata("o", "r", "v2")).rejects.toMatchObject({
+      message: "GitHub plugin submission metadata request failed",
+      status: 502,
+    });
+  });
+
   test("reads the latest-release manifest as text and reports failures", async () => {
     let ok = true;
     const { client, calls } = createRecordingClient(() => (ok

@@ -27,6 +27,7 @@ import {
   COMMUNITY_PLUGINS_REPOSITORY_URL,
   COMMUNITY_PLUGINS_README_URL,
   communityPluginSubmissionPrUrl,
+  missingSubmissionDraftFields,
   precheckCommunityPluginSubmission,
   type CommunityPluginSubmissionPrecheckResult,
 } from "@/lib/plugins/community-plugin-submission";
@@ -884,19 +885,27 @@ export const PluginManagerCard = ({
                 {checkingSubmission ? t("plugins.marketplace.precheckRunning") : t("plugins.marketplace.precheck")}
               </Button>
             </div>
-            {submissionResult ? (
-              <p className="text-xs leading-5 text-slate-600">
-                {t("plugins.marketplace.precheckPassed", { id: submissionResult.id })}{" "}
-                <a
-                  href={communityPluginSubmissionPrUrl(submissionResult)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
-                >
-                  {t("plugins.marketplace.openSubmission")}
-                </a>
-              </p>
-            ) : null}
+            {submissionResult ? (() => {
+              const missingFields = missingSubmissionDraftFields(submissionResult);
+              return (
+                <p className="text-xs leading-5 text-slate-600">
+                  {missingFields.length === 0
+                    ? t("plugins.marketplace.precheckPassedReady", { id: submissionResult.id })
+                    : t("plugins.marketplace.precheckPassed", {
+                        id: submissionResult.id,
+                        fields: missingFields.join(", "),
+                      })}{" "}
+                  <a
+                    href={communityPluginSubmissionPrUrl(submissionResult)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
+                  >
+                    {t("plugins.marketplace.openSubmission")}
+                  </a>
+                </p>
+              );
+            })() : null}
           </DialogContent>
         </Dialog>
         {pendingTrustPluginId ? (

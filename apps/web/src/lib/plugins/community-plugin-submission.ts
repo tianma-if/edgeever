@@ -4,10 +4,25 @@ import {
   type ExtensionLocales,
   type ExtensionManifest,
 } from "@edgeever/plugin-api";
-import { downloadGithubExtension, loadGithubRepositoryManifest, parseGithubRepositoryUrl } from "@/lib/plugins/github-plugin-distribution";
+import {
+  canonicalizeOsiSpdxLicense,
+  normalizeCommitSha,
+  resolveGithubSubmissionMetadata,
+  type GithubSubmissionMetadata,
+} from "@edgeever/shared/community-plugin-submission-metadata";
+import { api } from "@/lib/api";
+import {
+  downloadGithubExtension,
+  loadGithubRepositoryManifest,
+  parseGithubRepositoryUrl,
+  type GithubAssetDownloader,
+} from "@/lib/plugins/github-plugin-distribution";
 
 export const COMMUNITY_PLUGINS_REPOSITORY_URL = "https://github.com/tianma-if/edgeever-plugins";
 export const COMMUNITY_PLUGINS_README_URL = `${COMMUNITY_PLUGINS_REPOSITORY_URL}#readme`;
+
+export const LICENSE_SPDX_PLACEHOLDER = "<OSI-SPDX-ID>";
+export const SOURCE_REVISION_PLACEHOLDER = "<40-char-commit-sha>";
 
 export interface CommunityPluginSubmissionPrecheckResult {
   id: string;
@@ -17,6 +32,8 @@ export interface CommunityPluginSubmissionPrecheckResult {
   author: string;
   category: string;
   repositoryUrl: string;
+  licenseSpdx?: string;
+  sourceRevision?: string;
   releaseTag: string;
   version: string;
   type: ExtensionManifest["type"];
@@ -33,6 +50,15 @@ export interface CommunityPluginSubmissionPrecheckResult {
   };
 }
 
+export const missingSubmissionDraftFields = (
+  precheck: Pick<CommunityPluginSubmissionPrecheckResult, "licenseSpdx" | "sourceRevision">,
+): Array<"licenseSpdx" | "sourceRevision"> => {
+  const missing: Array<"licenseSpdx" | "sourceRevision"> = [];
+  if (!precheck.licenseSpdx) missing.push("licenseSpdx");
+  if (!precheck.sourceRevision) missing.push("sourceRevision");
+  return missing;
+};
+
 export const buildCommunityPluginSubmissionDraft = (precheck: CommunityPluginSubmissionPrecheckResult) => ({
   id: precheck.id,
   name: precheck.name,
@@ -41,8 +67,8 @@ export const buildCommunityPluginSubmissionDraft = (precheck: CommunityPluginSub
   author: precheck.author,
   category: precheck.category,
   repositoryUrl: precheck.repositoryUrl,
-  licenseSpdx: "<OSI-SPDX-ID>",
-  sourceRevision: "<40-char-commit-sha>",
+  licenseSpdx: precheck.licenseSpdx || LICENSE_SPDX_PLACEHOLDER,
+  sourceRevision: precheck.sourceRevision || SOURCE_REVISION_PLACEHOLDER,
   releaseTag: precheck.releaseTag,
   ...(precheck.apiVersion ? { apiVersion: precheck.apiVersion } : {}),
   ...(precheck.themeApiVersion ? { themeApiVersion: precheck.themeApiVersion } : {}),
@@ -68,17 +94,91 @@ export const communityPluginSubmissionPrUrl = (precheck: CommunityPluginSubmissi
   return url.href;
 };
 
+export interface PrecheckCommunityPluginSubmissionOptions {
+  request?: typeof fetch;
+  downloadAssetBytes?: GithubAssetDownloader;
+  fetchInstanceSubmissionMetadata?: (
+    owner: string,
+    repository: string,
+    releaseTag: string,
+  ) => Promise<GithubSubmissionMetadata | null>;
+}
+
+const resolveSubmissionMetadataBestEffort = async ({
+  owner,
+  repository,
+  candidateTags,
+  request,
+  fetchInstanceSubmissionMetadata,
+}: {
+  owner: string;
+  repository: string;
+  candidateTags: string[];
+  request: typeof fetch;
+  fetchInstanceSubmissionMetadata: (
+    owner: string,
+    repository: string,
+    releaseTag: string,
+  ) => Promise<GithubSubmissionMetadata | null>;
+}): Promise<{ licenseSpdx?: string; sourceRevision?: string; matchedReleaseTag?: string }> => {
+  let licenseSpdx: string | undefined;
+  let sourceRevision: string | undefined;
+  let matchedReleaseTag: string | undefined;
+
+  for (const tag of candidateTags) {
+    const direct = await resolveGithubSubmissionMetadata({
+      owner,
+      repository,
+      releaseTag: tag,
+      request,
+      credentials: "omit",
+      allowGitSmartHttpFallback: false,
+    }).catch(() => ({ licenseSpdx: null, sourceRevision: null }));
+
+    if (!licenseSpdx && direct.licenseSpdx) licenseSpdx = direct.licenseSpdx;
+    if (!sourceRevision && direct.sourceRevision) {
+      sourceRevision = direct.sourceRevision;
+      matchedReleaseTag = tag;
+    }
+    if (licenseSpdx && sourceRevision) break;
+
+    const viaInstance = await fetchInstanceSubmissionMetadata(owner, repository, tag).catch(() => null);
+    if (viaInstance) {
+      const normalizedLicense = canonicalizeOsiSpdxLicense(viaInstance.licenseSpdx);
+      const normalizedRevision = normalizeCommitSha(viaInstance.sourceRevision);
+      if (!licenseSpdx && normalizedLicense) licenseSpdx = normalizedLicense;
+      if (!sourceRevision && normalizedRevision) {
+        sourceRevision = normalizedRevision;
+        matchedReleaseTag = tag;
+      }
+    }
+    if (licenseSpdx && sourceRevision) break;
+  }
+
+  return {
+    ...(licenseSpdx ? { licenseSpdx } : {}),
+    ...(sourceRevision ? { sourceRevision } : {}),
+    ...(matchedReleaseTag ? { matchedReleaseTag } : {}),
+  };
+};
+
 export const precheckCommunityPluginSubmission = async (
   input: string,
+  options: PrecheckCommunityPluginSubmissionOptions = {},
 ): Promise<CommunityPluginSubmissionPrecheckResult> => {
   const coordinates = parseGithubRepositoryUrl(input);
   if (!coordinates) {
     throw new Error("Enter a public GitHub repository URL such as https://github.com/owner/repository.");
   }
-  const repository = await loadGithubRepositoryManifest(coordinates.repositoryUrl);
+  const request = options.request ?? window.fetch.bind(window);
+  const repository = await loadGithubRepositoryManifest(coordinates.repositoryUrl, request);
   // Community submission validates theme tokens strictly so typos are caught before publication.
   parseExtensionManifest(JSON.parse(repository.manifestText) as unknown, { strictThemeTokens: true });
-  const downloaded = await downloadGithubExtension(coordinates.repositoryUrl);
+  const downloaded = await downloadGithubExtension(
+    coordinates.repositoryUrl,
+    request,
+    options.downloadAssetBytes,
+  );
   if (isReservedMarketplacePluginId(downloaded.manifest.id)) {
     throw new Error("Plugin ids under org.edgeever are reserved for EdgeEver.");
   }
@@ -87,6 +187,19 @@ export const precheckCommunityPluginSubmission = async (
     throw new Error("The GitHub release is missing main.js.");
   }
   const manifest = downloaded.manifest;
+  const candidateTags = downloaded.releaseTag
+    ? [downloaded.releaseTag]
+    : [`v${manifest.version}`, manifest.version];
+  const metadata = await resolveSubmissionMetadataBestEffort({
+    owner: coordinates.owner,
+    repository: coordinates.repository,
+    candidateTags,
+    request,
+    fetchInstanceSubmissionMetadata:
+      options.fetchInstanceSubmissionMetadata
+      ?? ((owner, repo, releaseTag) => api.getGithubPluginSubmissionMetadata(owner, repo, releaseTag)),
+  });
+
   return {
     id: manifest.id,
     name: manifest.name,
@@ -95,7 +208,9 @@ export const precheckCommunityPluginSubmission = async (
     author: manifest.author?.trim() || coordinates.owner,
     category: manifest.type === "theme" ? "Themes" : "General",
     repositoryUrl: downloaded.repositoryUrl,
-    releaseTag: downloaded.releaseTag ?? `v${manifest.version}`,
+    ...(metadata.licenseSpdx ? { licenseSpdx: metadata.licenseSpdx } : {}),
+    ...(metadata.sourceRevision ? { sourceRevision: metadata.sourceRevision } : {}),
+    releaseTag: downloaded.releaseTag ?? metadata.matchedReleaseTag ?? `v${manifest.version}`,
     version: manifest.version,
     type: manifest.type,
     ...(manifest.type === "plugin"

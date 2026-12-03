@@ -1512,6 +1512,17 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       return response.json() as Promise<unknown>;
     },
 
+    getGithubPluginSubmissionMetadata: async (owner: string, repository: string, releaseTag: string) => {
+      const path = `/api/v1/plugins/github/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/releases/tags/${encodeURIComponent(releaseTag)}/submission-metadata`;
+      const { context, response } = await send(path, undefined, { setJsonContentType: false });
+      if (response.status === 404) return null;
+      if (!response.ok) await throwRequestError(context, response, "GitHub plugin submission metadata request failed");
+      return response.json() as Promise<{
+        licenseSpdx: string | null;
+        sourceRevision: string | null;
+      }>;
+    },
+
     getGithubPluginRelease: async (owner: string, repository: string, releaseTag: string) => {
       const path = `/api/v1/plugins/github/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/releases/tags/${encodeURIComponent(releaseTag)}`;
       const { context, response } = await send(path, undefined, { setJsonContentType: false });
