@@ -1313,6 +1313,7 @@ export const enUS = {
       edit: "Edit colors",
       import: "Import",
       export: "Export",
+      exportManifest: "Export theme package",
       reset: "Restore defaults",
       name: "Theme name",
       background: "Background",

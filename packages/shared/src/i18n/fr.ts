@@ -1474,6 +1474,7 @@ export const fr = {
       edit: "Modifier les couleurs",
       import: "Importer",
       export: "Exporter",
+      exportManifest: "Exporter le paquet de thème",
       reset: "Rétablir les valeurs par défaut",
       name: "Nom du thème",
       background: "Arrière-plan",

@@ -16,7 +16,11 @@ import {
   type PluginStatsEntry,
 } from "@/lib/plugins/plugin-stats";
 import type { PluginUpdateInfo } from "@/lib/plugins/plugin-updates";
-import type { MarketplaceRevocation } from "@edgeever/plugin-api";
+import {
+  resolveThemeTokens,
+  type MarketplaceRevocation,
+  type ThemeManifest,
+} from "@edgeever/plugin-api";
 
 export const PluginCatalogCard = ({
   item,
@@ -55,6 +59,24 @@ export const PluginCatalogCard = ({
     author ? `${t("plugins.details.author")}: ${author}` : null,
     version ? `v${version}` : null,
   ].filter(Boolean);
+  const themeManifest: ThemeManifest | null = extension?.manifest.type === "theme" ? extension.manifest : null;
+  const themeSwatches = themeManifest
+    ? (() => {
+      const previewMode = themeManifest.modes.includes("light") ? "light" : "dark";
+      const tokens = resolveThemeTokens(themeManifest, previewMode);
+      if (!tokens) return [];
+      const keys = [
+        "color.background",
+        "color.surface",
+        "color.accent",
+        "color.text",
+        "color.codeBlockBackground",
+      ] as const;
+      return keys
+        .map((key) => tokens[key])
+        .filter((value): value is string => Boolean(value));
+    })()
+    : [];
 
   return (
     <article
@@ -143,6 +165,32 @@ export const PluginCatalogCard = ({
 
       {description ? (
         <p className="mt-2.5 line-clamp-3 text-xs leading-5 text-slate-500">{description}</p>
+      ) : null}
+
+      {themeManifest ? (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          {themeSwatches.length > 0 ? (
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {themeSwatches.map((color, index) => (
+                <span
+                  key={`${color}-${index}`}
+                  className="edgeever-theme-swatch h-3.5 w-3.5 rounded-full border border-slate-300/80 shadow-xs"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </div>
+          ) : null}
+          <div className="flex items-center gap-1">
+            {themeManifest.modes.map((mode) => (
+              <span
+                key={mode}
+                className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium leading-none text-slate-600"
+              >
+                {mode === "light" ? t("settings.themeToggleToLight") : t("settings.themeToggleToDark")}
+              </span>
+            ))}
+          </div>
+        </div>
       ) : null}
 
       {revocation ? (

@@ -9,9 +9,12 @@ import {
   localizeStoredCustomThemeName,
   normalizeThemeColors,
   customEditorThemeFileName,
+  customEditorThemeManifestFileName,
+  customEditorThemeToManifest,
   getEditorThemeContrastIssues,
   parseCustomEditorThemeFile,
   serializeCustomEditorTheme,
+  serializeCustomEditorThemeAsManifest,
 } from "./custom-editor-theme.ts";
 
 const theme = {
@@ -114,5 +117,18 @@ describe("custom editor theme files", () => {
     expect(localizeStoredCustomThemeName(DEFAULT_CUSTOM_EDITOR_THEME_NAME, copy)).toBe("自定主题");
     expect(localizeStoredCustomThemeName("New theme 2", copy)).toBe("新主题 2");
     expect(localizeStoredCustomThemeName("Calm / Green", copy)).toBe("Calm / Green");
+  });
+
+  test("exports a custom editor theme as a valid ThemeManifest package", () => {
+    const manifest = customEditorThemeToManifest(theme);
+    expect(manifest.type).toBe("theme");
+    expect(manifest.themeApiVersion).toBe("1");
+    expect(manifest.modes).toEqual(["light", "dark"]);
+    expect(manifest.light?.["color.editorBackground"]).toBe(theme.light.background);
+    expect(manifest.light?.["color.codeBlockBackground"]).toBe(theme.light.codeBackground);
+    expect(manifest.dark?.["color.editorBackground"]).toBe(theme.dark.background);
+    expect(manifest.dark?.["editor.codeBlockHighlight"]).toBe("dark");
+    expect(JSON.parse(serializeCustomEditorThemeAsManifest(theme))).toEqual(manifest);
+    expect(customEditorThemeManifestFileName(theme.name)).toBe("calm-green.manifest.json");
   });
 });

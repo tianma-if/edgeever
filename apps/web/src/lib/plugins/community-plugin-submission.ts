@@ -1,5 +1,5 @@
-import { isReservedMarketplacePluginId } from "@edgeever/plugin-api";
-import { downloadGithubExtension, parseGithubRepositoryUrl } from "@/lib/plugins/github-plugin-distribution";
+import { isReservedMarketplacePluginId, parseExtensionManifest } from "@edgeever/plugin-api";
+import { downloadGithubExtension, loadGithubRepositoryManifest, parseGithubRepositoryUrl } from "@/lib/plugins/github-plugin-distribution";
 
 export const COMMUNITY_PLUGINS_REPOSITORY_URL = "https://github.com/tianma-if/edgeever-plugins";
 export const COMMUNITY_PLUGINS_README_URL = `${COMMUNITY_PLUGINS_REPOSITORY_URL}#readme`;
@@ -18,6 +18,9 @@ export const precheckCommunityPluginSubmission = async (input: string) => {
   if (!coordinates) {
     throw new Error("Enter a public GitHub repository URL such as https://github.com/owner/repository.");
   }
+  const repository = await loadGithubRepositoryManifest(coordinates.repositoryUrl);
+  // Community submission validates theme tokens strictly so typos are caught before publication.
+  parseExtensionManifest(JSON.parse(repository.manifestText) as unknown, { strictThemeTokens: true });
   const downloaded = await downloadGithubExtension(coordinates.repositoryUrl);
   if (isReservedMarketplacePluginId(downloaded.manifest.id)) {
     throw new Error("Plugin ids under org.edgeever are reserved for EdgeEver.");

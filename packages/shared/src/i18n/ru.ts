@@ -1332,6 +1332,7 @@ export const ru = {
       edit: "Изменить цвета",
       import: "Импорт",
       export: "Экспорт",
+      exportManifest: "Экспорт пакета темы",
       reset: "Восстановить по умолчанию",
       name: "Название темы",
       background: "Фон",

@@ -1474,6 +1474,7 @@ export const es = {
       "edit": "Editar colores",
       "import": "Importar",
       "export": "Exportar",
+      "exportManifest": "Exportar paquete de tema",
       "reset": "Restaurar valores predeterminados",
       "name": "Nombre del tema",
       "background": "Fondo",

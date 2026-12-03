@@ -1332,6 +1332,7 @@ export const zhTW = {
       edit: "編輯配色",
       import: "匯入",
       export: "匯出",
+      exportManifest: "匯出主題套件",
       reset: "恢復預設",
       name: "主題名稱",
       background: "背景色",

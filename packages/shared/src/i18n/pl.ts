@@ -1321,6 +1321,7 @@ export const pl = {
       edit: "Edytuj kolory",
       import: "Importuj",
       export: "Eksportuj",
+      exportManifest: "Eksportuj pakiet motywu",
       reset: "Przywróć domyślne",
       name: "Nazwa motywu",
       background: "Tło",

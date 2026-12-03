@@ -1321,6 +1321,7 @@ export const ja = {
       edit: "色を編集",
       import: "インポート",
       export: "エクスポート",
+      exportManifest: "テーマパッケージを書き出す",
       reset: "デフォルトに戻す",
       name: "テーマ名",
       background: "背景色",

@@ -1332,6 +1332,7 @@ export const zhCN = {
       edit: "编辑配色",
       import: "导入",
       export: "导出",
+      exportManifest: "导出主题包",
       reset: "恢复默认",
       name: "主题名称",
       background: "背景色",

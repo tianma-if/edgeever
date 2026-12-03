@@ -89,7 +89,7 @@ export type PluginApiErrorCode = (typeof PLUGIN_API_ERROR_CODES)[number];
 export interface PluginApiError extends Error {
     code: PluginApiErrorCode;
 }
-export declare const THEME_TOKEN_NAMES: readonly ["color.background", "color.surface", "color.surfaceMuted", "color.text", "color.textMuted", "color.border", "color.accent", "color.accentForeground", "color.success", "color.warning", "color.danger", "font.body", "font.mono", "font.size", "lineHeight.body", "radius.medium", "density.scale", "editor.contentWidth", "color.codeBlockBackground", "color.codeBlockText", "editor.codeBlockHighlight"];
+export declare const THEME_TOKEN_NAMES: readonly ["color.background", "color.surface", "color.surfaceMuted", "color.sidebar", "color.memoList", "color.editorBackground", "color.selection", "color.hover", "color.text", "color.textMuted", "color.border", "color.accent", "color.accentForeground", "color.success", "color.warning", "color.danger", "color.link", "color.codeBlockBackground", "color.codeBlockText", "color.codeBlockBorder", "color.inlineCodeBackground", "color.inlineCodeText", "color.blockquoteBackground", "color.blockquoteText", "font.body", "font.mono", "font.size", "lineHeight.body", "radius.medium", "density.scale", "editor.contentWidth", "editor.codeBlockHighlight"];
 export type ThemeTokenName = (typeof THEME_TOKEN_NAMES)[number];
 export type ThemeTokens = Partial<Record<ThemeTokenName, string>>;
 export interface ThemeManifest {
@@ -102,9 +102,35 @@ export interface ThemeManifest {
     /** Localized marketplace and manager copy keyed by a BCP 47 language tag. */
     locales?: ExtensionLocales;
     author?: string;
+    platforms?: ExtensionPlatform[];
     modes: Array<"light" | "dark">;
-    light: ThemeTokens;
+    /** Optional tokens shared across supported modes. Mode-specific tokens override common values. */
+    common?: ThemeTokens;
+    light?: ThemeTokens;
     dark?: ThemeTokens;
+}
+export interface PluginThemeState {
+    appearance: "light" | "dark";
+    activeThemeId: string | null;
+    /** False when the active theme does not declare support for the current appearance mode. */
+    applied: boolean;
+    tokens: ThemeTokens;
+}
+export interface ThemeContrastWarning {
+    pair: "text-on-background" | "text-on-surface" | "textMuted-on-surface" | "accentForeground-on-accent" | "codeBlockText-on-codeBlockBackground" | "inlineCodeText-on-inlineCodeBackground" | "blockquoteText-on-blockquoteBackground" | "link-on-editorBackground";
+    foregroundToken: ThemeTokenName;
+    backgroundToken: ThemeTokenName;
+    ratio: number;
+    minimum: number;
+}
+export interface ParseExtensionManifestOptions {
+    /**
+     * When true, unknown theme token keys throw an error (useful for marketplace submission checks).
+     * Defaults to false so clients gracefully ignore newer optional theme tokens.
+     */
+    strictThemeTokens?: boolean;
+    /** Optional callback receiving non-fatal normalization warnings (e.g. ignored unknown tokens). */
+    onWarning?: (warning: string) => void;
 }
 export type ExtensionManifest = PluginManifest | ThemeManifest;
 export declare const MARKETPLACE_REGISTRY_VERSION: "1";
@@ -309,6 +335,7 @@ export type PluginEventMap = {
         bootstrapped: boolean;
         changed: number;
     };
+    "theme.changed": PluginThemeState;
 };
 export interface PluginCommand {
     id: string;
@@ -693,6 +720,9 @@ export interface PluginContext {
     ui: {
         showNotice(message: string): void;
         openNote(noteId: string, options?: PluginOpenNoteOptions): Promise<void>;
+        theme: {
+            get(): PluginThemeState;
+        };
         panels: {
             register(panel: PluginPanel): () => void;
             open(panelId: string, options?: PluginPanelOpenOptions): Promise<void>;
@@ -707,7 +737,9 @@ export declare const definePlugin: <T extends EdgeEverPlugin>(plugin: T) => T;
 export declare const defineTheme: <T extends ThemeManifest>(theme: T) => T;
 /** Strips unknown fields and clamps sizes so host chrome rendering stays bounded. */
 export declare const normalizePluginPanelChrome: (value: PluginPanelChrome | null | undefined) => PluginPanelChrome;
-export declare const parseExtensionManifest: (value: unknown) => ExtensionManifest;
+export declare const resolveThemeTokens: (theme: Pick<ThemeManifest, "modes" | "common" | "light" | "dark">, appearance: "light" | "dark") => ThemeTokens | null;
+export declare const getThemeContrastWarnings: (tokens: ThemeTokens) => ThemeContrastWarning[];
+export declare const parseExtensionManifest: (value: unknown, options?: ParseExtensionManifestOptions) => ExtensionManifest;
 export declare const isReservedMarketplacePluginId: (id: string) => boolean;
 export declare const parseMarketplaceRegistry: (value: unknown) => MarketplaceRegistry;
 /**

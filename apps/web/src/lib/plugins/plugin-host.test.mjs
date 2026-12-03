@@ -193,6 +193,58 @@ describe("EdgeEverPluginHost", () => {
     await host.dispose();
   });
 
+  test("hot-updates an active theme immediately and syncs themes across windows without running plugins", async () => {
+    const host = new EdgeEverPluginHost({ repository, scope: "test" });
+    const manifestUrl = "https://example.com/live-theme/manifest.json";
+    let version = "1.0.0";
+    let background = "#f1f5f9";
+    const originalFetch = stubWindow.fetch;
+    stubWindow.fetch = async () => new Response(JSON.stringify({
+      type: "theme",
+      id: "org.edgeever.live-theme",
+      name: "Live Theme",
+      version,
+      themeApiVersion: "1",
+      modes: ["light"],
+      light: { "color.background": background },
+    }), { status: 200, headers: { "content-type": "application/json" } });
+
+    try {
+      await host.installFromManifestUrl(manifestUrl);
+      await host.setEnabled("org.edgeever.live-theme", true);
+      expect(styles.get("--edgeever-theme-background")).toBe("#f1f5f9");
+      expect(host.getThemeState()).toEqual({
+        appearance: "light",
+        activeThemeId: "org.edgeever.live-theme",
+        applied: true,
+        tokens: { "color.background": "#f1f5f9" },
+      });
+
+      version = "1.1.0";
+      background = "#e2e8f0";
+      await host.installFromManifestUrl(manifestUrl);
+      expect(styles.get("--edgeever-theme-background")).toBe("#e2e8f0");
+      expect(host.getSnapshot().themeState.tokens["color.background"]).toBe("#e2e8f0");
+
+      const secondaryHost = new EdgeEverPluginHost({ repository, scope: "test" });
+      styles.clear();
+      const stopSync = secondaryHost.startThemeSync();
+      expect(styles.get("--edgeever-theme-background")).toBe("#e2e8f0");
+
+      await host.setEnabled("org.edgeever.live-theme", false);
+      const storageListener = eventListeners.get("storage");
+      storageListener?.({ key: "edgeever.extensions.active-theme.v1" });
+      expect(secondaryHost.getThemeState().activeThemeId).toBeNull();
+      expect(styles.has("--edgeever-theme-background")).toBe(false);
+
+      stopSync();
+      await secondaryHost.dispose();
+      await host.dispose();
+    } finally {
+      stubWindow.fetch = originalFetch;
+    }
+  });
+
   test("loads a plugin and runs its registered command", async () => {
     const notices = [];
     const secrets = new Map();

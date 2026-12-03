@@ -35,4 +35,10 @@ describe("rich-text code highlight themes", () => {
       expect(darkTheme).toContain(`.hljs-${token}`);
     }
   });
+
+  test("adapts code copy buttons and read-only Markdown code blocks to theme code-block tokens", () => {
+    expect(globals).toContain(':root:is(.dark:not([data-edgeever-code-highlight]), [data-edgeever-code-highlight="dark"]) .ProseMirror .edgeever-code-copy-button');
+    expect(globals).toContain("border: 1px solid var(--edgeever-theme-code-block-border, #d9eadf);");
+    expect(globals).toContain("background-color: var(--edgeever-theme-code-block-background, #f7fbf8);");
+  });
 });
