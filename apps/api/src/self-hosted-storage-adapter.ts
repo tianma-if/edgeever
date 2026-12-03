@@ -191,7 +191,7 @@ const createLocalBlobStore = (rootDirectory: string): BlobStoreAdapter => ({
       };
 
       const bunRuntime = (globalThis as { Bun?: { file?: (path: string) => Blob } }).Bun;
-      const blob = bunRuntime && typeof bunRuntime.file === "function"
+      const responseBlob = bunRuntime && typeof bunRuntime.file === "function"
         ? (requestedRange
           ? bunRuntime.file(target).slice(requestedRange.offset, requestedRange.offset + rangeLength)
           : bunRuntime.file(target))
@@ -203,7 +203,7 @@ const createLocalBlobStore = (rootDirectory: string): BlobStoreAdapter => ({
         },
         // Bun.serve converts async ReadableStreams to Transfer-Encoding: chunked and drops
         // Content-Length; returning a file/slice Blob preserves Content-Length on 200 and 206.
-        ...(blob ? { blob } : {}),
+        ...(responseBlob ? { responseBlob } : {}),
         size,
         ...(requestedRange
           ? { range: { offset: requestedRange.offset, length: rangeLength } }

@@ -41,8 +41,11 @@ export type BlobGetOptions = {
 /** The subset of an object store response needed by the HTTP resource route. */
 export type BlobObjectAdapter = {
   body: ReadableStream<Uint8Array>;
-  /** Optional Blob payload so runtimes like Bun.serve preserve Content-Length without chunked encoding. */
-  blob?: Blob;
+  /**
+   * Optional Blob payload so runtimes like Bun.serve preserve Content-Length without chunked encoding.
+   * Must not be named `blob` because Cloudflare's native `R2ObjectBody` exposes a `blob()` method.
+   */
+  responseBlob?: Blob;
   /** Total object size, even when body contains only a requested range. */
   size: number;
   range?: BlobRange;

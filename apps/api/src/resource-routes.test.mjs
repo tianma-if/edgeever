@@ -651,6 +651,7 @@ describe("self-hosted HTTP range and validator headers", () => {
     environment.storage.resources = {
       get: async () => ({
         body: new Blob([new TextEncoder().encode("2345")]).stream(),
+        blob: async () => new Blob([new TextEncoder().encode("2345")]),
         size: 256,
         range: { offset: 2, length: 4 },
         httpEtag: "\"r2-etag\"",
@@ -669,5 +670,35 @@ describe("self-hosted HTTP range and validator headers", () => {
     expect(response.headers.get("etag")).toBe("\"r2-etag\"");
     expect(response.headers.get("last-modified")).toBe(uploaded.toUTCString());
     expect(await response.text()).toBe("2345");
+  });
+
+  test("ignores native R2ObjectBody.blob() method and streams actual resource bytes on 200", async () => {
+    const payload = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50]);
+    const environment = createEnvironment();
+    environment.storage.resources = {
+      get: async () => ({
+        body: new Blob([payload]).stream(),
+        // Cloudflare R2ObjectBody inherits a Body-style blob() method.
+        blob() {
+          return Promise.resolve(new Blob([payload]));
+        },
+        size: payload.byteLength,
+        httpEtag: "\"r2-webp-etag\"",
+        writeHttpMetadata: (headers) => headers.set("Content-Type", "image/webp"),
+      }),
+    };
+    const response = await createApp(agentAuth, async () => ({
+      ...resourceRow,
+      kind: "image",
+      mime_type: "image/webp",
+      filename: "shared.webp",
+      byte_size: payload.byteLength,
+      storage_config_id: null,
+    })).request("/api/v1/resources/res_1/blob", {}, environment);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/webp");
+    expect(response.headers.get("content-length")).toBe(String(payload.byteLength));
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(payload);
   });
 });
