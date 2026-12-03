@@ -200,4 +200,12 @@ describe("desktop release workflow", () => {
     expect(workflow).toContain("needs: [release-plan, desktop, windows, linux]");
     expect(desktopPackageVerifier).toContain("verifyGlibcBaseline(sidecar)");
   });
+
+  test("checks out the immutable Draft targetCommitish during workflow_dispatch release runs", () => {
+    expect(workflow).toContain("name: Resolve Draft Release target");
+    expect(workflow).toContain("target_commitish: ${{ steps.target.outputs.ref || github.sha }}");
+    expect(workflow).toContain("ref: ${{ steps.target.outputs.ref || github.sha }}");
+    expect(workflow).toContain("ref: ${{ needs.release-plan.outputs.target_commitish || github.sha }}");
+    expect(workflow).toContain('test "$(git rev-parse HEAD)" = "$(git rev-parse "${TARGET_COMMITISH}^{commit}")"');
+  });
 });
