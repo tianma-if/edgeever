@@ -30,7 +30,7 @@ for (const [name, createIndex] of [
     })),
     { path: "broken.md", file: new File(["![[missing-a.png]]\n![[missing-b.png]]"], "broken.md") },
     { path: "unused.png", file: new File(["unused"], "unused.png") },
-  ], index);
+  ], index, undefined, { skipInvalidEvernoteAttachments: false });
   try {
     const summary = await session.scan();
     expect(summary).toMatchObject({ notes: 32, errors: 2, warnings: 30 });

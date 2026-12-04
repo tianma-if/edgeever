@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { ChevronRight, FileText, LoaderCircle, Upload } from "lucide-react";
+import { ChevronRight, LoaderCircle, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { NoteImportController } from "@/lib/note-import/controller";
-import { getImportSources } from "./import-sources";
+import { getImportSources, IMPORT_SOURCE_GROUPS } from "./import-sources";
+import { ImportSourceIcon } from "./ImportSourceIcon";
 import { WeChatImportSetup } from "./WeChatImportSetup";
 import {
   SETTINGS_CARD_HEADER_CLASSNAME,
@@ -59,25 +60,37 @@ export const ThirdPartyImportCard = ({ controller, defaultNotebookId }: { contro
             ) : null}
           </div>
         ) : null}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {importSources.map(({ format, label, logo, formatHint }) => (
-            <button
-              key={format}
-              type="button"
-              onClick={() => controller.open(format, defaultNotebookId ?? "")}
-              className="group flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-left transition-colors hover:border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-1"
-            >
-              {logo ? <img src={logo} alt="" className="size-4 shrink-0 object-contain" /> : <FileText aria-hidden="true" className="size-4 shrink-0" />}
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-medium text-foreground">{label}</div>
-                <div className="truncate font-mono text-[11px] leading-4 text-muted-foreground">{formatHint}</div>
+        <div className="space-y-3">
+          {IMPORT_SOURCE_GROUPS.map((group) => {
+            const sources = importSources.filter((source) => source.group === group);
+            return (
+              <div key={group} className="space-y-1.5">
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  {t(group === "file" ? "noteImport.fileSources" : "noteImport.appSources")}
+                </p>
+                <div className={group === "file" ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
+                  {sources.map((source) => (
+                    <button
+                      key={source.format}
+                      type="button"
+                      onClick={() => controller.open(source.format, defaultNotebookId ?? "")}
+                      className="group flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-left transition-colors hover:border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 focus-visible:ring-offset-1"
+                    >
+                      <ImportSourceIcon source={source} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-medium text-foreground">{source.label}</div>
+                        <div className="truncate font-mono text-[11px] leading-4 text-muted-foreground">{source.formatHint}</div>
+                      </div>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-muted-foreground/50 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-muted-foreground"
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground/50 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-muted-foreground"
-              />
-            </button>
-          ))}
+            );
+          })}
         </div>
         {wechatShareExtensionStatus && openWeChatShareSettings && (
           <WeChatImportSetup checkStatus={wechatShareExtensionStatus} openSettings={openWeChatShareSettings} />

@@ -1,3 +1,5 @@
+import spreadsheetLogo from "@/assets/import-logos/spreadsheet.svg?url";
+import markdownLogo from "@/assets/import-logos/markdown.svg?url";
 import notionLogo from "@/assets/import-logos/notion.png?url";
 import siyuanLogo from "@/assets/import-logos/siyuan.png?url";
 import flomoLogo from "@/assets/import-logos/flomo.png?url";
@@ -7,12 +9,18 @@ import obsidianLogo from "@/assets/import-logos/obsidian.svg?url";
 import type { ImportFormat } from "@edgeever/shared/note-import/types";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 
+export type ImportSourceGroup = "file" | "app";
+
 export interface ImportSourceMeta {
   format: ImportFormat;
+  group: ImportSourceGroup;
   label: string;
-  logo?: string;
+  logo: string;
+  monochrome?: boolean;
   formatHint: string;
 }
+
+export const IMPORT_SOURCE_GROUPS: readonly ImportSourceGroup[] = ["file", "app"];
 
 /**
  * Shared metadata for supported third-party note import sources across settings cards and dialogs.
@@ -20,13 +28,13 @@ export interface ImportSourceMeta {
 export function getImportSources(language?: string | null): Record<ImportFormat, ImportSourceMeta> {
   const zh = prefersChineseContent(language);
   return {
-    spreadsheet: { format: "spreadsheet", label: zh ? "电子表格" : "Spreadsheet", formatHint: ".xlsx · .csv" },
-    markdown: { format: "markdown", label: "Markdown", formatHint: ".md · .markdown" },
-    notion: { format: "notion", label: "Notion", logo: notionLogo, formatHint: "Markdown & CSV · .zip" },
-    siyuan: { format: "siyuan", label: zh ? "SiYuan / 思源" : "SiYuan", logo: siyuanLogo, formatHint: "Markdown · .zip" },
-    flomo: { format: "flomo", label: "flomo", logo: flomoLogo, formatHint: "HTML · .zip" },
-    evernote: { format: "evernote", label: zh ? "Evernote / 印象笔记" : "Evernote", logo: evernoteLogo, formatHint: ".enex · .zip" },
-    obsidian: { format: "obsidian", label: "Obsidian", logo: obsidianLogo, formatHint: zh ? "Vault 目录 · .zip" : "Vault folder · .zip" },
-    joplin: { format: "joplin", label: "Joplin", logo: joplinLogo, formatHint: ".jex · RAW · .zip" },
+    spreadsheet: { format: "spreadsheet", group: "file", label: zh ? "电子表格" : "Spreadsheet", logo: spreadsheetLogo, formatHint: ".xlsx · .csv" },
+    markdown: { format: "markdown", group: "file", label: "Markdown", logo: markdownLogo, monochrome: true, formatHint: ".md · .markdown" },
+    notion: { format: "notion", group: "app", label: "Notion", logo: notionLogo, formatHint: "Markdown & CSV · .zip" },
+    siyuan: { format: "siyuan", group: "app", label: zh ? "SiYuan / 思源" : "SiYuan", logo: siyuanLogo, formatHint: "Markdown · .zip" },
+    flomo: { format: "flomo", group: "app", label: "flomo", logo: flomoLogo, formatHint: "HTML · .zip" },
+    evernote: { format: "evernote", group: "app", label: zh ? "Evernote / 印象笔记" : "Evernote", logo: evernoteLogo, formatHint: ".enex · .zip" },
+    obsidian: { format: "obsidian", group: "app", label: "Obsidian", logo: obsidianLogo, formatHint: zh ? "Vault 目录 · .zip" : "Vault folder · .zip" },
+    joplin: { format: "joplin", group: "app", label: "Joplin", logo: joplinLogo, formatHint: ".jex · RAW · .zip" },
   };
 }

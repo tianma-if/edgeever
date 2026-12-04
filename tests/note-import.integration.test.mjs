@@ -143,7 +143,7 @@ describe("native third-party import through the real API", () => {
     } finally { await session.close(); db.close(); }
   });
 
-  test("Evernote unavailable attachments block by default and import with placeholders only after opt-in", async () => {
+  test("Evernote unavailable attachments skip with placeholders by default and block when opted out", async () => {
     const { client, db } = await target();
     const good = Buffer.from("original attachment bytes");
     const hash = new Bun.CryptoHasher("md5").update(good).digest("hex");
@@ -151,8 +151,8 @@ describe("native third-party import through the real API", () => {
     const missingHash = "f85b11346498e17633c05a41875f7605";
     const enex = `<en-export><note><title>Broken export</title><content><![CDATA[<en-note><div>Before</div><en-media hash="${emptyHash}" type="image/png"/><div>Between</div><en-media hash="${missingHash}" type="image/png" alt="Missing scan"/><en-media hash="${hash}" type="application/pdf"/><div>After</div></en-note>]]></content><resource><data encoding="base64"></data><mime>image/png</mime><resource-attributes><file-name>empty [scan].png</file-name></resource-attributes></resource><resource><data encoding="base64">${good.toString("base64")}</data><mime>application/pdf</mime><resource-attributes><file-name>good.pdf</file-name></resource-attributes></resource></note><note><title>Following note</title><content><![CDATA[<en-note>Following body</en-note>]]></content></note></en-export>`;
     const files = [{ path: "broken.enex", file: new File([enex], "broken.enex") }];
-    const strict = new NoteImportSession("evernote", files, new MemoryImportIndex());
-    const session = new NoteImportSession("evernote", files, new MemoryImportIndex(), crypto.randomUUID(), { skipInvalidEvernoteAttachments: true });
+    const strict = new NoteImportSession("evernote", files, new MemoryImportIndex(), crypto.randomUUID(), { skipInvalidEvernoteAttachments: false });
+    const session = new NoteImportSession("evernote", files, new MemoryImportIndex());
     try {
       expect(await strict.scan()).toMatchObject({ notes: 2, errors: 2 });
       await expect(executeNoteImport({ reader: strict, index: strict.index, client, convertEnml: convertImportEnml })).rejects.toThrow("preflightErrors");
@@ -294,15 +294,26 @@ describe("native third-party import through the real API", () => {
     await session.close();
   });
 
-  test("flomo preflight blocks all writes for missing resources or invalid dates", async () => {
+  test("flomo skips missing attachments with warnings by default and blocks invalid dates or strict missing resources", async () => {
     const { client, db } = await target();
     const before = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
     const html = `<div class="memos"><div class="memo"><div class="time">2024-02-30 12:00:00</div><div class="content">bad date</div></div><div class="memo"><div class="time">2024-02-29 12:00:00</div><div class="content">missing</div><div class="files"><img src="lost.png"></div></div></div>`;
     const session = new NoteImportSession("flomo", [{ path: "notes.html", file: new File([html], "notes.html") }], new MemoryImportIndex());
-    expect((await session.scan()).errors).toBeGreaterThanOrEqual(2);
+    expect(await session.scan()).toMatchObject({ notes: 1, errors: 1, warnings: 1 });
     await expect(executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).rejects.toThrow("preflightErrors");
     expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(before);
-    await session.close(); db.close();
+    await session.close();
+
+    const strict = new NoteImportSession("flomo", [{ path: "notes.html", file: new File([html], "notes.html") }], new MemoryImportIndex(), crypto.randomUUID(), { skipInvalidEvernoteAttachments: false });
+    expect((await strict.scan()).errors).toBeGreaterThanOrEqual(2);
+    await strict.close();
+
+    const missingOnly = `<div class="memos"><div class="memo"><div class="time">2024-02-29 12:00:00</div><div class="content">missing</div><div class="files"><img src="lost.png"></div></div></div>`;
+    const smooth = new NoteImportSession("flomo", [{ path: "notes.html", file: new File([missingOnly], "notes.html") }], new MemoryImportIndex());
+    expect(await smooth.scan()).toMatchObject({ notes: 1, errors: 0, warnings: 1 });
+    expect((await smooth.index.page("issue")).map(item => item.code)).toEqual(["missingAttachment"]);
+    expect(await executeNoteImport({ reader: smooth, index: smooth.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 1, failed: 0 });
+    await smooth.close(); db.close();
   });
 
   for (const keepRoot of [true, false]) test(`generic Markdown imports reciprocal links and folders (keep root: ${keepRoot})`, async () => {
@@ -707,12 +718,20 @@ describe("native third-party import through the real API", () => {
     await session.close(); db.close();
   });
 
-  test("missing resources and .notes block confirmation without writes", async () => {
-    for (const files of [[{ path: "bad.notes", file: new File(["not enex"], "bad.notes") }], [{ path: "note.md", file: new File(["![missing](lost.png)"], "note.md") }]]) {
-      const session = new NoteImportSession(files[0].path.endsWith(".notes") ? "evernote" : "obsidian", files, new MemoryImportIndex());
-      expect((await session.scan()).errors).toBeGreaterThan(0);
-      await session.close();
-    }
+  test(".notes blocks confirmation and missing Obsidian attachments warn by default (block when strict)", async () => {
+    const notesSession = new NoteImportSession("evernote", [{ path: "bad.notes", file: new File(["not enex"], "bad.notes") }], new MemoryImportIndex());
+    expect((await notesSession.scan()).errors).toBeGreaterThan(0);
+    await notesSession.close();
+
+    const obsidianFiles = [{ path: "note.md", file: new File(["![missing](lost.png)"], "note.md") }];
+    const smooth = new NoteImportSession("obsidian", obsidianFiles, new MemoryImportIndex());
+    expect(await smooth.scan()).toMatchObject({ notes: 1, errors: 0, warnings: 1 });
+    expect((await smooth.index.page("issue")).map(item => item.code)).toEqual(["missingAttachment"]);
+    await smooth.close();
+
+    const strict = new NoteImportSession("obsidian", obsidianFiles, new MemoryImportIndex(), crypto.randomUUID(), { skipInvalidEvernoteAttachments: false });
+    expect((await strict.scan()).errors).toBeGreaterThan(0);
+    await strict.close();
   });
   test("cleanup failure still refreshes committed notes after releasing sync", async () => {
     const { client, db } = await target();
@@ -799,7 +818,7 @@ describe("native third-party import through the real API", () => {
   test("a missing but in-root relative reference is reported as missing, not an escape", async () => {
     const session = new NoteImportSession("obsidian", [{ path: "folder/note.md", file: new File(["[file](../missing.txt)"], "note.md") }], new MemoryImportIndex());
     await session.scan();
-    expect((await session.index.page("issue")).map(item => item.code)).toContain("missingResource");
+    expect((await session.index.page("issue")).map(item => item.code)).toContain("missingAttachment");
     await session.close();
   });
 
