@@ -1,6 +1,7 @@
 import { buildAiDirectProviderRequest, extractAiDirectStreamDelta } from "@edgeever/shared/ai-generation";
 import { consumeProviderEventStream } from "@edgeever/shared/provider-event-stream";
 import { normalizeVideoOutline, parseVideoOutlineModelText } from "@edgeever/shared/video-outline";
+import { clipMemoTitle } from "../clip-title";
 import { normalizeInstanceUrl } from "../extension";
 import { chunkTranscript, formatTimestamp, sectionsFromOutline } from "./transcript";
 import type {
@@ -32,8 +33,7 @@ const COVER_PLACEHOLDER = "EDGEVERRESOURCEID";
 
 export const videoNoteTitle = (title: string, fallback: string) => {
   const clean = title.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
-  const value = clean || fallback;
-  return value.length > 160 ? value.slice(0, 160).trim() : value;
+  return clipMemoTitle(clean, fallback);
 };
 
 const escapeHtmlText = (value: string) => value
