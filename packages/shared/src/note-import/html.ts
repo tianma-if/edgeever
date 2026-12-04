@@ -14,7 +14,8 @@ const prepareEnml = (source: string, resources: readonly ImportResource[]) => {
     const style = node.getAttribute("style") ?? "";
     if (/(?:^|;)\s*--en-chs\s*:/i.test(style) && /(?:^|;)\s*display\s*:\s*none\s*(?:;|$)/i.test(style)) {
       node.remove();
-    } else if (hasStyleFlag(node, "--en-codeblock")) {
+    } else if (hasStyleFlag(node, "--?en-codeblock")) {
+      // Evernote 10 writes --en-codeblock; older clients wrote -en-codeblock.
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       code.textContent = Array.from(node.childNodes, line => line.textContent ?? "").join("\n");
