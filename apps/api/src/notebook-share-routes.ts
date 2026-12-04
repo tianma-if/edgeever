@@ -132,7 +132,7 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
               WHERE s.segmented_version = 0
                 AND (m.title LIKE ? ESCAPE '\\' OR mc.content_text LIKE ? ESCAPE '\\' OR mc.content_markdown LIKE ? ESCAPE '\\')
               UNION ALL
-              SELECT table_id FROM (${tableMatches.sql})
+              SELECT memo_id FROM (${tableMatches.sql})
             ),
             share_matches AS (SELECT DISTINCT memo_id FROM raw_share_matches)
             SELECT m.id, m.title, m.notebook_id AS notebookId, n.name AS notebookName, ${excludedSql} AS excluded
@@ -145,7 +145,7 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
             .bind(...ftsBinds, limit + 1).all<Omit<NotebookSiteContents["memos"][number], "excluded"> & { excluded: number }>();
         }
         conditions.push(`(m.title LIKE ? ESCAPE '\\' OR mc.content_text LIKE ? ESCAPE '\\' OR mc.content_markdown LIKE ? ESCAPE '\\'
-          OR m.id IN (SELECT table_id FROM (${tableMatches.sql})))`);
+          OR m.id IN (SELECT memo_id FROM (${tableMatches.sql})))`);
         binds.push(like, like, like, ...tableMatches.bindings);
       }
       return db.prepare(`${publicTreeSql}
@@ -159,8 +159,7 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
     const searchQuery = query ? buildMemoSearchQuery(query) : null;
     let rows = await runShareMemoQuery(searchQuery?.strict || null);
     if (!cursor && searchQuery?.strict && !rows.results.length && searchQuery.relaxed && searchQuery.relaxed !== searchQuery.strict) {
-      rows = await runShareMemoQuery(searchQuery.relaxed);
-    }
+      rows = await runShareMemoQuery(searchQuery.relaxed);    }
     const memos = rows.results.slice(0, limit).map((memo) => ({ ...memo, excluded: Boolean(memo.excluded) }));
     c.header("Cache-Control", "private, no-store");
     return c.json({ memos, nextCursor: rows.results.length > limit ? memos.at(-1)!.id : null } satisfies NotebookSiteContents);
@@ -444,7 +443,7 @@ export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
         );
         strictOrCombinedBinds.push(like, like, like);
         if (tableMatches) {
-          rawParts.push(`SELECT table_id AS memo_id, 0 AS tier, 100.0 AS rank FROM shared_table_matches`);
+          rawParts.push(`SELECT memo_id, 0 AS tier, 100.0 AS rank FROM shared_table_matches`);
         }
 
         ctes.push(`raw_public_matches(memo_id, tier, rank) AS (${rawParts.join(" UNION ALL ")})`);
@@ -474,7 +473,7 @@ export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
           FROM public_matches pm
           CROSS JOIN visible_memos m ON m.id = pm.memo_id
           LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-          ${tableMatches ? "LEFT JOIN shared_table_matches st ON st.table_id = m.id" : ""}
+          ${tableMatches ? "LEFT JOIN shared_table_matches st ON st.memo_id = m.id" : ""}
           ${whereParts.length ? `WHERE ${whereParts.join(" AND ")}` : ""}
           ORDER BY ${orderBy} LIMIT ? OFFSET ?`)
           .bind(...cteBinds, ...terms, ...whereBinds, ...orderBinds, limit + 1, offset)
@@ -485,7 +484,7 @@ export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
       const whereParts: string[] = [];
       const whereBinds: unknown[] = [];
       if (mode === "like") {
-        whereParts.push(`(m.title LIKE ? ESCAPE '\\' OR mc.content_text LIKE ? ESCAPE '\\' OR mc.content_markdown LIKE ? ESCAPE '\\' OR st.table_id IS NOT NULL)`);
+        whereParts.push(`(m.title LIKE ? ESCAPE '\\' OR mc.content_text LIKE ? ESCAPE '\\' OR mc.content_markdown LIKE ? ESCAPE '\\' OR st.memo_id IS NOT NULL)`);
         whereBinds.push(like, like, like);
       }
       if (tagCondition) {
@@ -495,7 +494,7 @@ export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
 
       const joins = [
         "LEFT JOIN memo_contents mc ON mc.memo_id = m.id",
-        ...(tableMatches ? ["LEFT JOIN shared_table_matches st ON st.table_id = m.id"] : []),
+        ...(tableMatches ? ["LEFT JOIN shared_table_matches st ON st.memo_id = m.id"] : []),
       ];
 
       const result = await c.env.storage.db.prepare(`${ctes.join(", ")}
@@ -522,8 +521,7 @@ export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
     }
 
     const memos = rows.slice(0, limit).map(({ snippet, ...row }) => ({ ...row, excerpt: snippet || row.excerpt || "", highlights: highlightList }));
-    return c.json({ memos, nextCursor: rows.length > limit ? String(offset + limit) : null } satisfies NotebookSiteSearchResult);
-  });
+    return c.json({ memos, nextCursor: rows.length > limit ? String(offset + limit) : null } satisfies NotebookSiteSearchResult);  });
   app.get("/api/public/notebook-shares/:token/memos/:memoId/preview", async (c) => {
     const row = await c.env.storage.db.prepare(`${publicTreeSql} SELECT id, title, excerpt FROM visible_memos WHERE id = ?`)
       .bind(c.req.param("token"), c.req.param("memoId")).first<NotebookSiteMemoPreview>();

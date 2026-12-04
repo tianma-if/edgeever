@@ -1,4 +1,5 @@
 import {
+  tableAttachments,
   createExcerpt,
   docToText,
   markdownToDoc,
@@ -181,8 +182,8 @@ export const ensureWorkspaceExampleSeed = async (env: Bindings, workspaceId: str
     if (table && !useCanonicalIds) {
       for (const record of table.records) {
         for (const field of table.fields) {
-          const attachments = record.cells[field.id];
-          if (field.type === "attachment" && Array.isArray(attachments)) {
+          const attachments = tableAttachments(record.cells[field.id]);
+          if (field.type === "attachment" && attachments.length) {
             record.cells[field.id] = attachments.map((attachment) => ({ ...attachment, resourceId: mapId(attachment.resourceId) }));
           }
         }

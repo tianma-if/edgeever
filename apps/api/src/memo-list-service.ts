@@ -184,18 +184,32 @@ export const sharedTableSearch = (query: string, workspaceId?: string) => {
   const terms = [...new Set(rawFtsTerms(query))];
   const scope = workspaceId === undefined ? "(SELECT workspace_id FROM tree LIMIT 1)" : "?";
   const scopeBindings = workspaceId === undefined ? [] : [workspaceId];
-  const sql = `SELECT hits.table_id,
+  // A note can own several tables, so a match is attributed to the note the head
+  // names and to nothing else: a head that resolves to no note is not a match
+  // instead of being guessed at from the table id. A single-table note keeps
+  // `memo_id` equal to its table id and stays gated on the activation revision.
+  const owner = "note.id";
+  const activated = "(tc.shared_table_revision IS NOT NULL OR h.memo_id <> h.table_id)";
+  const ownerJoin = `JOIN memos note ON note.workspace_id = h.workspace_id
+        AND note.id = COALESCE(h.memo_id, h.table_id)
+      LEFT JOIN memo_contents tc ON tc.memo_id = note.id`;
+  const sql = `SELECT hits.memo_id,
     COALESCE(MIN(CASE WHEN hits.term = -1 THEN hits.search_text END), MIN(hits.search_text)) AS search_text
     FROM (
-      SELECT r.table_id, r.search_text, -1 AS term FROM ee_table_records r
-      WHERE r.workspace_id = ${scope} AND r.search_text LIKE ? ESCAPE '\\'
+      SELECT ${owner} AS memo_id, r.search_text, -1 AS term
+      FROM ee_table_records r
+      JOIN ee_table_heads h ON h.workspace_id = r.workspace_id AND h.table_id = r.table_id
+      ${ownerJoin}
+      WHERE r.workspace_id = ${scope} AND r.search_text LIKE ? ESCAPE '\\' AND ${activated}
       ${terms.length ? `UNION ALL
-      SELECT r.table_id, r.search_text, term.key
+      SELECT ${owner} AS memo_id, r.search_text, term.key
       FROM json_each(?) term CROSS JOIN ee_table_search f ON ee_table_search MATCH term.value
-      JOIN ee_table_records r ON r.id = f.rowid WHERE r.workspace_id = ${scope}` : ""}
+      JOIN ee_table_records r ON r.id = f.rowid
+      JOIN ee_table_heads h ON h.workspace_id = r.workspace_id AND h.table_id = r.table_id
+      ${ownerJoin}
+      WHERE r.workspace_id = ${scope} AND ${activated}` : ""}
     ) hits
-    JOIN memo_contents tc ON tc.memo_id = hits.table_id AND tc.shared_table_revision IS NOT NULL
-    GROUP BY hits.table_id HAVING MIN(hits.term) = -1${terms.length ? ` OR COUNT(DISTINCT hits.term) = ${terms.length}` : ""}`;
+    GROUP BY hits.memo_id HAVING MIN(hits.term) = -1${terms.length ? ` OR COUNT(DISTINCT hits.term) = ${terms.length}` : ""}`;
   const bindings = [...scopeBindings, `%${escapeLike(query)}%`, ...(terms.length ? [JSON.stringify(terms), ...scopeBindings] : [])];
   return { sql, bindings };
 };
@@ -337,7 +351,7 @@ export const listMemos = async (
 
                UNION ALL
 
-               SELECT hits.table_id, 100.0 FROM (${tableMatches.sql}) hits
+               SELECT hits.memo_id, 100.0 FROM (${tableMatches.sql}) hits
              ),
              search_matches AS (
                SELECT memo_id, MIN(rank) AS rank
@@ -362,7 +376,6 @@ export const listMemos = async (
                SELECT memo_id
                FROM memos_fts
                WHERE memos_fts MATCH ?
-
                UNION ALL
 
                SELECT m.id
@@ -376,7 +389,7 @@ export const listMemos = async (
 
                UNION ALL
 
-               SELECT table_id FROM (${tableMatches.sql})
+               SELECT memo_id FROM (${tableMatches.sql})
              ),
              search_matches AS (
                SELECT memo_id
@@ -398,11 +411,10 @@ export const listMemos = async (
         usedRelaxed = true;
         result = await runFtsSearch(searchQuery.relaxed);
       }
-      return finish(result.rows, result.totalCount, usedRelaxed);
-    }
+      return finish(result.rows, result.totalCount, usedRelaxed);    }
 
     const searchClause = `(m.title LIKE ? ESCAPE '\\' OR mc.content_text LIKE ? ESCAPE '\\' OR m.tags_json LIKE ? ESCAPE '\\'
-      OR m.id IN (SELECT table_id FROM (${tableMatches.sql})))`;
+      OR m.id IN (SELECT memo_id FROM (${tableMatches.sql})))`;
     const searchConditions = [...baseConditions, searchClause];
     const searchBinds = [...baseBinds, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
     const searchCursorConditions = [...cursorConditions, searchClause];
