@@ -1858,3 +1858,45 @@ for (const backend of backends) {
     });
   });
 }
+
+
+describe("upgrade from a single-table instance", () => {
+  test("a note saved before 0110 keeps its head, rows and revision after 0110-0112", () => {
+    const sqlite = new Database(":memory:");
+    sqlite.exec("PRAGMA foreign_keys = ON");
+    const paths = globSync("migrations/*.sql").sort();
+    const cut = paths.findIndex((path) => path.includes("0110_base_table_container"));
+    expect(cut).toBeGreaterThan(0);
+    for (const path of paths.slice(0, cut)) sqlite.exec(readFileSync(path, "utf8"));
+
+    const workspace = "ws_upgrade";
+    const notebook = "nb_upgrade";
+    const memo = "memo_upgrade";
+    sqlite.run("INSERT INTO workspaces (id, name) VALUES (?, ?)", [workspace, "W"]);
+    sqlite.run("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)", [notebook, workspace, "N"]);
+    sqlite.run("INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES (?, ?, ?, ?)", [memo, workspace, notebook, "T"]);
+    sqlite.run(
+      "INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision) VALUES (?, ?, ?, ?, ?, ?)",
+      [memo, "{}", "# T", "T", "hash", 7],
+    );
+    sqlite.run(
+      `INSERT INTO ee_table_heads (workspace_id, table_id, revision, schema_revision, row_count, max_position, header_json, indexes_json, migration_run_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [workspace, memo, 7, 1, 1, 0, JSON.stringify([{ id: "fld_a", name: "A", type: "text" }]), "[]", null],
+    );
+    sqlite.run(
+      `INSERT INTO ee_table_records (workspace_id, table_id, record_id, position, created_revision, cells_json, normalized_json, search_text)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [workspace, memo, "rec_1", 0, 7, JSON.stringify({ fld_a: "x" }), JSON.stringify({ fld_a: "x" }), "x"],
+    );
+
+    for (const path of paths.slice(cut)) sqlite.exec(readFileSync(path, "utf8"));
+
+    const head = sqlite.query("SELECT * FROM ee_table_heads WHERE table_id = ?").get(memo);
+    expect(head).toMatchObject({ table_id: memo, memo_id: memo, revision: 7, row_count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS n FROM ee_table_records WHERE table_id = ?").get(memo).n).toBe(1);
+    expect(sqlite.query("SELECT revision FROM memo_contents WHERE memo_id = ?").get(memo).revision).toBe(7);
+    expect(sqlite.query("PRAGMA foreign_key_check").all()).toHaveLength(0);
+    sqlite.close();
+  });
+});
