@@ -21,7 +21,7 @@ import { restoreMemoRevision } from "./memo-revision-service.ts";
 import { createMemoRecord, deleteMemosRecord, getMemoDetail, getMemoDetailRow, updateMemoRecord } from "./memo-service.ts";
 import { createAttachmentResource } from "./resource-service.ts";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
-import { SharedTableStore } from "./shared-table-store.ts";
+import { SharedTableStore, sharedTableHeadsHaveMemoId } from "./shared-table-store.ts";
 import { readBaseDocument } from "./table-base-service.ts";
 
 // A base note keeps its tables in shared storage and only carries a backup
@@ -1897,6 +1897,27 @@ describe("upgrade from a single-table instance", () => {
     expect(sqlite.query("SELECT COUNT(*) AS n FROM ee_table_records WHERE table_id = ?").get(memo).n).toBe(1);
     expect(sqlite.query("SELECT revision FROM memo_contents WHERE memo_id = ?").get(memo).revision).toBe(7);
     expect(sqlite.query("PRAGMA foreign_key_check").all()).toHaveLength(0);
+    sqlite.close();
+  });
+
+  test("a probe made before 0110 sees memo_id once the migration lands", async () => {
+    const sqlite = new Database(":memory:");
+    sqlite.exec("PRAGMA foreign_keys = ON");
+    const paths = globSync("migrations/*.sql").sort();
+    const cut = paths.findIndex((path) => path.includes("0110_base_table_container"));
+    expect(cut).toBeGreaterThan(0);
+    for (const path of paths.slice(0, cut)) sqlite.exec(readFileSync(path, "utf8"));
+
+    const adapter = {
+      prepare: (sql) => ({
+        all: async () => ({ results: sqlite.query(sql).all() }),
+      }),
+    };
+    expect(await sharedTableHeadsHaveMemoId(adapter)).toBe(false);
+
+    for (const path of paths.slice(cut)) sqlite.exec(readFileSync(path, "utf8"));
+
+    expect(await sharedTableHeadsHaveMemoId(adapter)).toBe(true);
     sqlite.close();
   });
 });

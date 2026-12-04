@@ -219,14 +219,18 @@ const memoIdSupport = new WeakMap<object, Promise<boolean>>();
 export const sharedTableHeadsHaveMemoId = (db: MemoIdProbeDb): Promise<boolean> => {
   const cached = memoIdSupport.get(db as object);
   if (cached) return cached;
-  const probe = Promise.resolve()
+  return Promise.resolve()
     .then(() => db
       .prepare("SELECT COUNT(*) AS found FROM pragma_table_info('ee_table_heads') WHERE name = 'memo_id'")
       .all<{ found: number }>())
-    .then((result) => Number(result?.results?.[0]?.found ?? 0) > 0)
+    .then((result) => {
+      const found = Number(result?.results?.[0]?.found ?? 0) > 0;
+      // Only remember a positive answer: a long-lived instance can be probed
+      // before 0110 runs, and it has to see the column once the migration lands.
+      if (found) memoIdSupport.set(db as object, Promise.resolve(true));
+      return found;
+    })
     .catch(() => false);
-  memoIdSupport.set(db as object, probe);
-  return probe;
 };
 
 export class SharedTableStore {
