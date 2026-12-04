@@ -204,11 +204,14 @@ function resolveAgentCli(name, args, deps) {
 // installer's ~/.opencode/bin directory.
 function resolveOpenCode(deps) {
   if (deps.platform !== "win32") return resolveAgentCli("opencode", ["acp"], deps);
+  // The win32 branch runs with host-independent joins so the Windows path
+  // layout resolves identically on every host (the suite runs on Linux CI).
+  const join = path.win32.join;
   const name = "opencode.exe";
-  const packageCandidates = (dirs) => dirs.filter(Boolean).map((dir) => path.join(dir, "node_modules", "@opencode", "cli", "bin", name));
+  const packageCandidates = (dirs) => dirs.filter(Boolean).map((dir) => join(dir, "node_modules", "@opencode", "cli", "bin", name));
   const candidates = [
     findOnPath([name], deps),
-    path.join(deps.home, ".opencode", "bin", name),
+    join(deps.home, ".opencode", "bin", name),
     ...packageCandidates(desktopToolDirectories("win32", deps.home, deps.env)),
     ...packageCandidates(String(deps.pathEnv).split(deps.delimiter)),
   ];
@@ -1559,8 +1562,8 @@ export function createAcpHostRuntime(options = {}) {
         ...fields,
         ...(customPath ? { customPath } : {}),
       });
-      // OpenClaw's ACP Gateway bridge rejects session-scoped MCP servers, and
-      // opencode does not implement MCP over ACP at all.
+      // OpenClaw's ACP Gateway bridge rejects session-scoped MCP servers.
+      // OpenCode accepts stdio MCP servers over ACP (verified against v2.4.4).
       const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
       let access = null;
       if (wantsNotes) {
