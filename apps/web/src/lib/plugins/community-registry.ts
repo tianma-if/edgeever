@@ -40,7 +40,7 @@ const textDecoder = new TextDecoder();
 export const communityRegistryInstanceKey = () => {
   if (typeof window === "undefined") return "default";
   const configured = getConfiguredDesktopApiBaseUrl();
-  return configured || window.location.origin;
+  return configured || window.location?.origin || "default";
 };
 
 export const encodeRegistryBytes = (bytes: Uint8Array) => {

@@ -44,6 +44,18 @@ describe("plugin marketplace stats", () => {
       updatedAt: "2026-12-02T10:00:00.000Z",
       plugins: { "org.edgeever.tasks": { downloads: 12 } },
     }))).toEqual({ "org.edgeever.tasks": { downloads: 12 } });
+
+    const previousWindow = globalThis.window;
+    globalThis.window = {};
+    try {
+      expect(await loadPluginMarketplaceStats(async () => null, { storage: null })).toEqual({});
+    } finally {
+      if (previousWindow === undefined) {
+        delete globalThis.window;
+      } else {
+        globalThis.window = previousWindow;
+      }
+    }
   });
 
   test("caches valid stats per instance, retains cache on network failure, and clears on null", async () => {
