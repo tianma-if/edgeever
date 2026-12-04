@@ -17,6 +17,11 @@ export type ResourceResponse = {
   resource: Resource;
 };
 
+export type ResourceMetadataResponse = {
+  byteSize: number;
+  updatedAt: string | null;
+};
+
 export type ResourceUploadResponse = {
   upload: {
     id: string;
@@ -40,6 +45,12 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
   };
 
   const requestBlob = async (path: string) => (await requestResourceResponse(path)).blob();
+
+  const getResourceMetadata = (resourceId: string, signal?: AbortSignal) =>
+    request<ResourceMetadataResponse>(
+      `/api/v1/resources/${encodeURIComponent(resourceId)}/metadata`,
+      signal ? { signal } : undefined,
+    );
 
   const uploadMemoResourceParts = async (memoId: string, source: MultipartResourceUploadSource) => {
     const filename = source.filename.trim() || "attachment";
@@ -204,6 +215,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
   return {
     createJsonResourceRestoreSink,
     uploadMemoResourceParts,
+    getResourceMetadata,
     getResourceResponse: requestResourceResponse,
     getResourceBlob: requestBlob,
     restoreJsonResource: async (resourceId: string, metadata: JsonBackupMemo["resources"][number], file: Blob) => {

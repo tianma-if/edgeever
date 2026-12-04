@@ -428,6 +428,7 @@ export const createMobileEdgeEverClient = (options: EdgeEverClientOptions = {}) 
         method: "DELETE",
       }),
 
+    getResourceMetadata: resources.getResourceMetadata,
     getResourceBlob: resources.getResourceBlob,
     uploadMemoResource: resources.uploadMemoResource,
     uploadMemoResourceParts: resources.uploadMemoResourceParts,

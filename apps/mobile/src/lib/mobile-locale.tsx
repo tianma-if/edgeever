@@ -267,6 +267,12 @@ const mobileOnlyTranslations = new Map<string, string>([
   ["标签 {{name}}", "Tag {{name}}"],
   ["{{label}}，发现新版本", "{{label}}, update available"],
   ["附件读取不完整，请重新选择文件", "The attachment could not be read completely. Choose the file again."],
+  ["下载失败，请重试", "Download failed. Please try again."],
+  ["存储与缓存", "Storage & Cache"],
+  ["附件缓存", "Attachment cache"],
+  ["已缓存 {{size}}（上限 500 MB）", "Cached {{size}} (limit 500 MB)"],
+  ["清理附件缓存", "Clear attachment cache"],
+  ["附件缓存已清理", "Attachment cache cleared"],
 ]);
 
 const mobileOnlyZhTW = new Map<string, string>([
@@ -507,6 +513,12 @@ const mobileOnlyZhTW = new Map<string, string>([
   ["标签 {{name}}", "標籤 {{name}}"],
   ["{{label}}，发现新版本", "{{label}}，發現新版本"],
   ["附件读取不完整，请重新选择文件", "附件讀取不完整，請重新選擇檔案"],
+  ["下载失败，请重试", "下載失敗，請重試"],
+  ["存储与缓存", "儲存與快取"],
+  ["附件缓存", "附件快取"],
+  ["已缓存 {{size}}（上限 500 MB）", "已快取 {{size}}（上限 500 MB）"],
+  ["清理附件缓存", "清理附件快取"],
+  ["附件缓存已清理", "附件快取已清理"],
 ]);
 
 const mobileOnlyJapanese = new Map<string, string>([
@@ -746,6 +758,12 @@ const mobileOnlyJapanese = new Map<string, string>([
   ["标签 {{name}}", "タグ {{name}}"],
   ["{{label}}，发现新版本", "{{label}}、アップデートがあります"],
   ["附件读取不完整，请重新选择文件", "添付ファイルを最後まで読み込めませんでした。ファイルを選び直してください。"],
+  ["下载失败，请重试", "ダウンロードに失敗しました。再試行してください。"],
+  ["存储与缓存", "ストレージとキャッシュ"],
+  ["附件缓存", "添付キャッシュ"],
+  ["已缓存 {{size}}（上限 500 MB）", "キャッシュ済み {{size}}（上限 500 MB）"],
+  ["清理附件缓存", "添付キャッシュを削除"],
+  ["附件缓存已清理", "添付キャッシュを削除しました"],
 ]);
 
 const mobileOnlyPolish = new Map<string, string>([
@@ -985,6 +1003,12 @@ const mobileOnlyPolish = new Map<string, string>([
   ["标签 {{name}}", "Tag {{name}}"],
   ["{{label}}，发现新版本", "{{label}}, dostępna aktualizacja"],
   ["附件读取不完整，请重新选择文件", "Nie udało się odczytać całego załącznika. Wybierz plik ponownie."],
+  ["下载失败，请重试", "Pobieranie nie powiodło się. Spróbuj ponownie."],
+  ["存储与缓存", "Pamięć i pamięć podręczna"],
+  ["附件缓存", "Pamięć podręczna załączników"],
+  ["已缓存 {{size}}（上限 500 MB）", "W pamięci podręcznej: {{size}} (limit 500 MB)"],
+  ["清理附件缓存", "Wyczyść pamięć podręczną załączników"],
+  ["附件缓存已清理", "Wyczyszczono pamięć podręczną załączników"],
 ]);
 
 const flattenStrings = (value: unknown, prefix = "", output = new Map<string, string>()) => {

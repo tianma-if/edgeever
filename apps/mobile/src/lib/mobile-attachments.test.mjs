@@ -1,11 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildMobileResourceDownloadRequest,
+  clearMobileAttachmentCache,
   deleteMobileAttachmentFromDoc,
   deleteMobileResourceFromDoc,
+  ensureCachedMobileResource,
+  formatMobileAttachmentCacheSize,
+  formatMobileResourceErrorMessage,
+  getMobileAttachmentCacheBytes,
   getMobileAttachmentTarget,
   getMobileImageTarget,
   getParagraphAttachmentTarget,
+  MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME,
+  MobileResourceCancelledError,
+  MobileResourceDownloadError,
   parseMobileAttachmentTargetJson,
   parseMobileResourceTargetJson,
   readBlobAsUint8Array,
@@ -154,6 +162,32 @@ describe("mobile attachments", () => {
     expect(resolveResourceMimeType("EdgeEver 极客猫猫", "image/svg+xml")).toBe("image/svg+xml");
     expect(resolveExportFilename("EdgeEver 极客猫猫", "image/svg+xml")).toBe("EdgeEver 极客猫猫.svg");
     expect(resolveExportFilename("report.pdf", "application/pdf")).toBe("report.pdf");
+    expect(resolveResourceMimeType("clip.mp4", "application/octet-stream")).toBe("video/mp4");
+    expect(resolveResourceMimeType("clip.mov", "")).toBe("video/quicktime");
+    expect(resolveResourceMimeType("clip.mkv", "")).toBe("video/x-matroska");
+    expect(resolveResourceMimeType("clip.webm", "")).toBe("video/webm");
+    expect(resolveResourceMimeType("voice.mp3", "")).toBe("audio/mpeg");
+    expect(resolveResourceMimeType("voice.m4a", "")).toBe("audio/mp4");
+    expect(resolveResourceMimeType("voice.wav", "")).toBe("audio/wav");
+    expect(resolveResourceMimeType("notes.docx", "")).toBe("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    expect(resolveResourceMimeType("sheet.xlsx", "")).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(resolveResourceMimeType("deck.pptx", "")).toBe("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+    expect(resolveExportFilename("recording", "video/mp4")).toBe("recording.mp4");
+    expect(resolveExportFilename("deck", "application/vnd.openxmlformats-officedocument.presentationml.presentation")).toBe("deck.pptx");
+  });
+
+  test("redacts native FileSystem and Java socket exceptions into user-friendly copy", () => {
+    expect(formatMobileResourceErrorMessage(
+      new Error("Call to function 'FileSystem.downloadFileAsync' has been rejected.\n→ Caused by: java.net.SocketException: Software caused connection abort"),
+    )).toBe("下载失败，请重试");
+    expect(formatMobileResourceErrorMessage(
+      new Error("java.net.SocketTimeoutException: timeout"),
+    )).toBe("下载失败，请重试");
+    expect(formatMobileResourceErrorMessage(new MobileResourceCancelledError())).toBe("已取消下载");
+    expect(formatMobileResourceErrorMessage(new Error("当前设备无法打开系统分享面板"))).toBe("当前设备无法打开系统分享面板");
+    expect(formatMobileAttachmentCacheSize(0)).toBe("0 B");
+    expect(formatMobileAttachmentCacheSize(1536)).toBe("1.5 KB");
+    expect(formatMobileAttachmentCacheSize(5 * 1024 * 1024)).toBe("5.0 MB");
   });
 
   test("reads blob bytes via FileReader when Blob.arrayBuffer is missing (React Native)", async () => {
@@ -186,5 +220,178 @@ describe("mobile attachments", () => {
     } finally {
       globalThis.FileReader = OriginalFileReader;
     }
+  });
+
+  test("caches downloads atomically, reuses validated cache, and handles cancel/errors/LRU/oversize", async () => {
+    const createMemoryCacheStorage = (downloadImpl) => {
+      const files = new Map();
+      let index = [];
+      return {
+        files,
+        getIndex: () => index,
+        storage: {
+          ensureDirectory: async () => undefined,
+          listFiles: async () => [
+            ...Array.from(files.entries()).map(([name, entry]) => ({ name, size: entry.size })),
+            { name: MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME, size: 128 },
+          ],
+          fileExists: async (name) => files.has(name),
+          getFileSize: async (name) => files.get(name)?.size ?? null,
+          readIndex: async () => [...index],
+          writeIndex: async (next) => { index = [...next]; },
+          deleteFile: async (name) => { files.delete(name); },
+          renameFile: async (fromName, toName) => {
+            const existing = files.get(fromName);
+            if (!existing) throw new Error("missing part");
+            files.set(toName, existing);
+            files.delete(fromName);
+          },
+          getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+          downloadToFile: (input) => downloadImpl(files, input),
+        },
+      };
+    };
+
+    let clock = 1000;
+    const now = () => {
+      clock += 100;
+      return clock;
+    };
+    const options = { baseUrl: "https://notes.example", token: "tok" };
+
+    // 1. Download with progress and reuse when metadata matches.
+    let downloadCalls = 0;
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      downloadCalls += 1;
+      input.onRegisterCancel?.(async () => undefined);
+      input.onProgress?.({ bytesWritten: 50, totalBytes: 100, progress: 0.5 });
+      input.onProgress?.({ bytesWritten: 100, totalBytes: 100, progress: 1 });
+      files.set(input.fileName, { size: 100 });
+      return { status: 200, byteSize: 100, etag: "\"v1\"" };
+    });
+    const client = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async (id) => ({ byteSize: id === "res_1" ? 100 : 120, updatedAt: "2026-12-03T10:00:00Z" }),
+    };
+    const progressEvents = [];
+    const target1 = { filename: "video.mp4", href: "/api/v1/resources/res_1/blob", kind: "attachment", resourceId: "res_1" };
+
+    const first = await ensureCachedMobileResource(client, target1, options, {
+      onProgress: (p) => progressEvents.push(p),
+    }, { storage: mem.storage, now, maxBytes: 250 });
+    expect(first).toEqual({ fileUri: "file:///cache/edgeever-attachments/res_1-video.mp4", fromCache: false });
+    expect(downloadCalls).toBe(1);
+    expect(progressEvents).toHaveLength(2);
+    expect(Array.from(mem.files.keys())).toEqual(["res_1-video.mp4"]);
+
+    // Second access hits cache without downloading.
+    const second = await ensureCachedMobileResource(client, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
+    expect(second.fromCache).toBe(true);
+    expect(downloadCalls).toBe(1);
+
+    // Offline / metadata failure falls back to reusing complete local cache.
+    const offlineClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async () => { throw new Error("network down"); },
+    };
+    const offlineHit = await ensureCachedMobileResource(offlineClient, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
+    expect(offlineHit.fromCache).toBe(true);
+    expect(downloadCalls).toBe(1);
+
+    // Metadata mismatch invalidates stale cache and re-downloads.
+    const updatedClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async () => ({ byteSize: 100, updatedAt: "2026-12-03T11:00:00Z" }),
+    };
+    const refreshed = await ensureCachedMobileResource(updatedClient, target1, options, undefined, { storage: mem.storage, now, maxBytes: 250 });
+    expect(refreshed.fromCache).toBe(false);
+    expect(downloadCalls).toBe(2);
+
+    // 2. LRU eviction when total exceeds maxBytes (250).
+    const target2 = { filename: "doc2.pdf", href: "/api/v1/resources/res_2/blob", kind: "attachment", resourceId: "res_2" };
+    const target3 = { filename: "doc3.pdf", href: "/api/v1/resources/res_3/blob", kind: "attachment", resourceId: "res_3" };
+    const sizeClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async (id) => ({ byteSize: id === "res_1" ? 100 : id === "res_2" ? 120 : 120, updatedAt: "2026-12-03T11:00:00Z" }),
+    };
+    const memLru = createMemoryCacheStorage(async (files, input) => {
+      const size = input.fileName.startsWith("res_1") ? 100 : 120;
+      files.set(input.fileName, { size });
+      return { status: 200, byteSize: size, etag: null };
+    });
+    await ensureCachedMobileResource(sizeClient, target1, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    await ensureCachedMobileResource(sizeClient, target2, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    // Refresh target1 so target2 becomes LRU.
+    await ensureCachedMobileResource(sizeClient, target1, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    await ensureCachedMobileResource(sizeClient, target3, options, undefined, { storage: memLru.storage, now, maxBytes: 250 });
+    expect(memLru.files.has("res_2-doc2.pdf")).toBe(false);
+    expect(memLru.files.has("res_1-video.mp4")).toBe(true);
+    expect(memLru.files.has("res_3-doc3.pdf")).toBe(true);
+    expect(await getMobileAttachmentCacheBytes({ storage: memLru.storage })).toBe(220);
+
+    // 3. Single file exceeding maxBytes evicts others and is itself evicted on next cache write.
+    const hugeTarget = { filename: "huge.mkv", href: "/api/v1/resources/res_huge/blob", kind: "attachment", resourceId: "res_huge" };
+    const memHuge = createMemoryCacheStorage(async (files, input) => {
+      const size = input.fileName.startsWith("res_huge") ? 400 : 80;
+      files.set(input.fileName, { size });
+      return { status: 200, byteSize: size, etag: null };
+    });
+    const hugeClient = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async (id) => ({ byteSize: id === "res_huge" ? 400 : 80, updatedAt: null }),
+    };
+    await ensureCachedMobileResource(hugeClient, target1, options, undefined, { storage: memHuge.storage, now, maxBytes: 250 });
+    await ensureCachedMobileResource(hugeClient, hugeTarget, options, undefined, { storage: memHuge.storage, now, maxBytes: 250 });
+    expect(Array.from(memHuge.files.keys())).toEqual(["res_huge-huge.mkv"]);
+    await ensureCachedMobileResource(hugeClient, target2, options, undefined, { storage: memHuge.storage, now, maxBytes: 250 });
+    expect(memHuge.files.has("res_huge-huge.mkv")).toBe(false);
+    expect(Array.from(memHuge.files.keys())).toEqual(["res_2-doc2.pdf"]);
+
+    await clearMobileAttachmentCache({ storage: memHuge.storage });
+    expect(await getMobileAttachmentCacheBytes({ storage: memHuge.storage })).toBe(0);
+
+    // 4. Cancellation and non-2xx/socket errors clean up .part files and mask raw errors.
+    let rejectDownload = null;
+    const memFail = createMemoryCacheStorage(async (files, input) => {
+      files.set(input.fileName, { size: 12 });
+      let cancelled = false;
+      input.onRegisterCancel?.(async () => {
+        cancelled = true;
+        rejectDownload?.();
+      });
+      await new Promise((resolve) => {
+        rejectDownload = resolve;
+      });
+      return cancelled ? null : { status: 200, byteSize: 12, etag: null };
+    });
+    let registeredCancel = null;
+    let resolveCancelReady = null;
+    const cancelReady = new Promise((resolve) => {
+      resolveCancelReady = resolve;
+    });
+    const pendingCancel = ensureCachedMobileResource(client, target1, options, {
+      onRegisterCancel: (fn) => {
+        if (fn) {
+          registeredCancel = fn;
+          resolveCancelReady?.();
+        }
+      },
+    }, { storage: memFail.storage, now });
+    await cancelReady;
+    await registeredCancel?.();
+    await expect(pendingCancel).rejects.toBeInstanceOf(MobileResourceCancelledError);
+    expect(Array.from(memFail.files.keys())).toEqual([]);
+
+    const memSocketError = createMemoryCacheStorage(async (files, input) => {
+      files.set(input.fileName, { size: 10 });
+      throw new Error("Call to function 'FileSystem.downloadFileAsync' has been rejected: java.net.SocketException");
+    });
+    await expect(
+      ensureCachedMobileResource(client, target1, options, undefined, { storage: memSocketError.storage, now }),
+    ).rejects.toMatchObject({
+      name: "MobileResourceDownloadError",
+      message: "下载失败，请重试",
+    });
+    expect(Array.from(memSocketError.files.keys())).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { createMobileEdgeEverClient, type MobileEdgeEverClient } from "@edgeever/client/mobile";
+import { clearMobileAttachmentCache } from "./mobile-attachments";
 import { resolveInstanceUrlInput, type AuthSession, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
@@ -186,6 +187,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       await client.logout().catch(() => undefined);
     }
 
+    await clearMobileAttachmentCache().catch(() => undefined);
     queryClient.clear();
     await SecureStore.deleteItemAsync(SESSION_KEY);
     setSession(null);

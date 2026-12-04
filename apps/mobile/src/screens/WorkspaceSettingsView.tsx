@@ -5,8 +5,13 @@ import type { InstanceHealth } from "@edgeever/client/mobile";
 import { buildGitHubFeedbackUrl, formatClientDisplaySize, isClientAheadOfInstance, toDevicePixelScreenSize, type AuthUser } from "@edgeever/shared/mobile-native";
 import { useQuery } from "@tanstack/react-query";
 import { BackHandler, Dimensions, KeyboardAvoidingView, Linking, Modal, PixelRatio, Platform, ScrollView, Switch, View } from "react-native";
-import { Activity, ActivityIndicator, Check, ChevronDown, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, Image as ImageIcon, Info, LogOut, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, UserRound } from "../components/icons";
-import { Pressable, Text } from "../components/LocalizedText";
+import { Activity, ActivityIndicator, Check, ChevronDown, ChevronLeft, ChevronRight, Cloud, Copy, ExternalLink, HardDrive, Image as ImageIcon, Info, LogOut, MessageSquare, MonitorSmartphone, Moon, RefreshCw, ShieldCheck, SlidersHorizontal, Sun, Trash2, UserRound } from "../components/icons";
+import { Alert, Pressable, Text } from "../components/LocalizedText";
+import {
+  clearMobileAttachmentCache,
+  formatMobileAttachmentCacheSize,
+  getMobileAttachmentCacheBytes,
+} from "../lib/mobile-attachments";
 import { useMobileLocale, getMobileCatalog, type MobileLocale } from "../lib/mobile-locale";
 import { useMobileTheme } from "../lib/mobile-theme";
 import { useMobileUpdate } from "../lib/mobile-update";
@@ -124,6 +129,8 @@ export const SettingsView = ({
   const localeSelectRef = useRef<ComponentRef<typeof Pressable>>(null);
   const settingsRootRef = useRef<View>(null);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const [attachmentCacheBytes, setAttachmentCacheBytes] = useState<number>(0);
+  const [clearingAttachmentCache, setClearingAttachmentCache] = useState(false);
   const syncQueueScope = session?.baseUrl ?? "";
   const instanceDiagnosticsQuery = useQuery({
     queryKey: ["mobile", "system-info", "instance", session?.baseUrl],
@@ -196,6 +203,33 @@ export const SettingsView = ({
     return () => subscription.remove();
   }, [activeTab, onClose]);
 
+  useEffect(() => {
+    if (activeTab !== "general") return;
+    let active = true;
+    void getMobileAttachmentCacheBytes()
+      .then((bytes) => {
+        if (active) setAttachmentCacheBytes(bytes);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
+  const handleClearAttachmentCache = async () => {
+    if (clearingAttachmentCache) return;
+    setClearingAttachmentCache(true);
+    try {
+      await clearMobileAttachmentCache();
+      setAttachmentCacheBytes(await getMobileAttachmentCacheBytes().catch(() => 0));
+      Alert.alert("附件缓存已清理");
+    } catch {
+      Alert.alert("操作失败，请稍后再试");
+    } finally {
+      setClearingAttachmentCache(false);
+    }
+  };
+
   const renderContent = () => {
     if (activeTab === "system") {
       return (
@@ -245,6 +279,29 @@ export const SettingsView = ({
                 </View>
                 <View style={styles.settingsSwitchStart}>
                   <Switch accessibilityLabel={translate("是否在父笔记本中显示子笔记本中的笔记")} onValueChange={onShowDescendantNotesChange} value={showDescendantNotes} />
+                </View>
+              </View>
+            </View>
+          </SettingsGroup>
+          <SettingsGroup title="存储与缓存" icon={<HardDrive color="#047857" size={16} />}>
+            <View style={styles.settingsContentRow}>
+              <View style={styles.preferenceStack}>
+                <View style={styles.preferenceText}>
+                  <Text style={styles.settingsRowTitle}>附件缓存</Text>
+                  <Text style={styles.settingsRowDescription}>
+                    {`已缓存 ${formatMobileAttachmentCacheSize(attachmentCacheBytes)}（上限 500 MB）`}
+                  </Text>
+                </View>
+                <View style={styles.settingsSwitchStart}>
+                  <SettingsActionButton
+                    disabled={clearingAttachmentCache || attachmentCacheBytes === 0}
+                    label="清理附件缓存"
+                    onPress={() => void handleClearAttachmentCache()}
+                  >
+                    {clearingAttachmentCache
+                      ? <ActivityIndicator color="#047857" size="small" />
+                      : <Trash2 color={attachmentCacheBytes === 0 ? "#94a3b8" : "#0f172a"} size={16} />}
+                  </SettingsActionButton>
                 </View>
               </View>
             </View>

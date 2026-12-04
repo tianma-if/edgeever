@@ -25,6 +25,7 @@ describe("mobile locale translation", () => {
       "缺少笔记数据，无法打开富文本编辑器", "笔记加载失败", "进入编辑并聚焦标题", "编辑笔记标题",
       "更改笔记所属笔记本", "选择历史记录后可预览并恢复。", "当前无法读取附件。", "当前无法读取资源。",
       "请等待笔记同步完成。", "资源读取失败", "已取消下载", "当前设备无法打开系统分享面板",
+      "下载失败，请重试", "存储与缓存", "附件缓存", "清理附件缓存", "附件缓存已清理",
       "登录成功但服务端没有返回移动端会话。请确认服务端已更新到支持 App 登录的版本。",
     ];
     // Japanese and Traditional Chinese write some terms with the same characters as Simplified Chinese.
@@ -115,6 +116,8 @@ describe("mobile locale translation", () => {
     expect(translateMobileText("编辑笔记标题：Plan", "pl")).toBe("Edytuj tytuł notatki: Plan");
     expect(translateMobileText("新建标签 praca", "pl")).toBe("Utwórz tag praca");
     expect(translateMobileText("标签 praca", "en-US")).toBe("Tag praca");
+    expect(translateMobileText("已缓存 12.4 MB（上限 500 MB）", "en-US")).toBe("Cached 12.4 MB (limit 500 MB)");
+    expect(translateMobileText("已缓存 12.4 MB（上限 500 MB）", "ja")).toBe("キャッシュ済み 12.4 MB（上限 500 MB）");
     expect(translateMobileText("Ustawienia，发现新版本", "pl")).toBe("Ustawienia, dostępna aktualizacja");
     expect(translateMobileText("新建标签 x", "ja")).toBe("タグ x を作成");
   });

@@ -1460,6 +1460,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     },
 
     ...backupRestore,
+    getResourceMetadata: resources.getResourceMetadata,
     getResourceResponse: resources.getResourceResponse,
     getResourceBlob: resources.getResourceBlob,
 
