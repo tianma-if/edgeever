@@ -12,7 +12,7 @@
 ```text
 执行本仓库的 Issue 定时巡检。
 先读取仓库根目录 AGENTS.md 和 docs/agent-issue-patrol.zh-CN.md，并严格按其中规则执行（含独立 git worktree 写入、锁与状态交接）。
-本轮常规写入授权：允许发表 Issue 评论、维护 awaiting-implementation 标签、在巡检专用 worktree 中完成低风险缺陷修复或已批准实现并验证后直推 origin/main。
+本轮常规写入授权：允许发表 Issue 评论、维护 awaiting-implementation 和 awaiting-plan-confirmation 标签、在巡检专用 worktree 中完成低风险缺陷修复或已批准实现并验证后直推 origin/main。
 禁止操作：不得修改主工作区，不得关闭 Issue、发布版本或执行部署。
 ```
 
