@@ -2,6 +2,11 @@
 
 通用规则见 [GitHub 协作](../AGENTS.md#github-协作) 和 [巡检共用约定](../AGENTS.md#巡检共用约定)。
 
+## 默认授权与边界
+
+- **定时巡检默认授权**：发表评审与评论、按两档白名单批准只读测试工作流、重跑符合条件的临时故障 CI job、维护 `awaiting-merge-confirmation` 标签。
+- **禁止操作**：修改主工作区、修改作者代码、合并 PR（含 auto-merge / merge queue）、关闭 PR、发布版本、执行部署、操作生产数据或安装/启动桌面新版。
+
 ## 巡检范围
 
 每轮核对所有打开的 PR（含 Draft）及未结项，跟踪 head/base、回复、CI 和 PR 状态。

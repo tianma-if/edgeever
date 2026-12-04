@@ -2,6 +2,11 @@
 
 通用规则见 [变更风险评估](../AGENTS.md#变更风险评估)、[GitHub 协作](../AGENTS.md#github-协作)和[巡检共用约定](../AGENTS.md#巡检共用约定)。
 
+## 默认授权与边界
+
+- **定时巡检默认授权**：发表 Issue 评论、维护本细则约定的巡检标签（`awaiting-implementation`、`awaiting-plan-confirmation`）、在巡检专用 worktree 中完成低风险缺陷修复或已批准实现并验证后直推 `origin/main`。
+- **禁止操作**：修改主工作区、关闭 Issue、发布版本、执行部署、操作生产数据或安装/启动桌面新版。
+
 ## 巡检范围
 
 - 首次检查最近 24 小时新增或更新的 Issue。之后从上次成功扫描位置继续，并主动复查未结项，同时每轮列出所有打开且带 `awaiting-implementation` 或 `awaiting-plan-confirmation` 标签的 Issue。有可执行的下一步就当轮推进，无需等待新评论。上轮因巡检 worktree 只读或临时环境问题而暂停的修复或实现，在恢复后继续。
