@@ -376,10 +376,10 @@ describe("ACP command allow-list", () => {
     }
   });
 
-  test("resolves the three additional ACP entry points from installed commands", async () => {
+  test("resolves the additional ACP entry points from installed commands", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-extra-"));
     try {
-      for (const name of ["claude-agent-acp", "openclaw", "hermes"]) {
+      for (const name of ["claude-agent-acp", "openclaw", "opencode", "hermes"]) {
         await writeFile(path.join(directory, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
       }
       // Only the temporary directory exists, so commands installed on the
@@ -392,8 +392,10 @@ describe("ACP command allow-list", () => {
       expect(resolveAcpCommand({ id: "claudeCode" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "claude-agent-acp")), args: [] });
       expect(resolveAcpCommand({ id: "openClaw" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "openclaw")), args: ["acp"] });
       expect(resolveAcpCommand({ id: "hermesAgent" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "hermes")), args: ["acp"] });
+      expect(resolveAcpCommand({ id: "openCode" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "opencode")), args: ["acp"] });
       expect(resolveAcpCommand({ id: "openClaw" }, deps).command.env.PATH).toContain(path.join(directory, ".local", "bin"));
       expect(resolveAcpCommand({ id: "openClaw" }, { ...deps, pathEnv: "" }).state).toBe("not_installed");
+      expect(resolveAcpCommand({ id: "openCode" }, { ...deps, pathEnv: "" }).state).toBe("not_installed");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -463,6 +465,31 @@ describe("ACP command allow-list", () => {
       },
     });
     expect(seen).toEqual(["C:\\Tools\\codex-acp", "C:\\Tools\\codex-acp.exe"]);
+  });
+
+  test("resolves the Windows opencode.exe from npm package and installer layouts", () => {
+    const npmExe = "C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe";
+    const installerExe = "C:\\Users\\dev\\.opencode\\bin\\opencode.exe";
+    const win32Deps = (existing) => ({
+      platform: "win32",
+      pathEnv: "C:\\Users\\dev\\AppData\\Roaming\\npm",
+      delimiter: ";",
+      sep: "\\",
+      home: "C:\\Users\\dev",
+      env: {},
+      accessSync: (candidate) => {
+        if (!existing.has(candidate)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+      },
+      statSync: (candidate) => {
+        if (!existing.has(candidate)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+        return { isFile: () => true };
+      },
+      realpathSync: (candidate) => candidate,
+      existsSync: (candidate) => existing.has(candidate),
+    });
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([npmExe]))).command).toEqual({ command: npmExe, args: ["acp"] });
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([installerExe]))).command).toEqual({ command: installerExe, args: ["acp"] });
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set()))).toEqual({ ok: false, state: "not_installed" });
   });
 
   test("runs an installed Grok Build CLI through its built-in ACP mode", async () => {
@@ -1448,6 +1475,36 @@ describe("ACP stdio session", () => {
       });
       const events = collector();
       await runtime.prompt({ adapterId: "openClaw", prompt: "Hello" }, events.emit);
+      await events.waitFor((event) => event.type === "done");
+      const report = await readReport(reportPath);
+      expect(report.newSession.mcpServers).toEqual([]);
+      expect(report.prompt).toEqual([{ type: "text", text: "Hello" }]);
+      expect(report.permission?.outcome).toEqual({ outcome: "selected", optionId: "allow" });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  sessionTest("keeps opencode ACP sessions free of unsupported session MCP servers", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-acp-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        allowImage: false,
+        allowEmbedded: false,
+        hold: false,
+      });
+      const executable = path.join(directory, "opencode");
+      await writeFile(executable, await readFile(scriptPath), { mode: 0o755 });
+      const runtime = createAcpHostRuntime({
+        pathEnv: `${directory}${path.delimiter}${path.dirname(process.execPath)}`,
+        home: directory,
+        mcpAccess: () => { throw new Error("opencode does not support MCP over ACP"); },
+      });
+      const events = collector();
+      await runtime.prompt({ adapterId: "openCode", prompt: "Hello" }, events.emit);
       await events.waitFor((event) => event.type === "done");
       const report = await readReport(reportPath);
       expect(report.newSession.mcpServers).toEqual([]);

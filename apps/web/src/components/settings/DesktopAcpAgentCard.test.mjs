@@ -348,6 +348,36 @@ test("Antigravity mode toggle defaults to standalone, switches to cli with CLI h
   expect(ui.findButton(enUS.aiAssistant.agentSource.clearPath)).toBeUndefined();
 });
 
+test("openCode shows install guidance and terminal login hint without an in-app login button", async () => {
+  const ui = await mountCard({
+    listAcpAdapters: () => [
+      { id: "antigravity", label: "Antigravity", state: "not_installed" },
+      { id: "openCode", label: "OpenCode", state: "not_installed" },
+    ],
+    probeAcpAdapter: async () => ({
+      id: "openCode",
+      label: "OpenCode",
+      state: "needs_login",
+      authMethods: [{ id: "opencode-login", name: "Login with opencode" }],
+    }),
+  });
+
+  await act(async () => {
+    ui.container.querySelector('input[type="radio"][value="openCode"]')?.click();
+  });
+  expect(ui.container.querySelector('[role="status"]')?.textContent).toBe(enUS.aiAssistant.agentSource.openCodeNotFound);
+  expect(ui.container.textContent).toContain(enUS.aiAssistant.agentSource.openCodeMissingHint);
+  expect(ui.container.textContent).toContain(enUS.aiAssistant.agentSource.openCodeNoteAccessHint);
+  expect(ui.findButton(enUS.aiAssistant.agentSource.install)).toBeUndefined();
+
+  await act(async () => {
+    ui.findButton(enUS.aiAssistant.agentSource.probe).click();
+  });
+  expect(ui.container.querySelector('[role="status"]')?.textContent).toBe(enUS.aiAssistant.agentSource.openCodeCredentialsRequired);
+  expect(ui.container.textContent).toContain(enUS.aiAssistant.agentSource.openCodeLoginHint);
+  expect([...ui.container.querySelectorAll("button")].some((button) => button.textContent?.includes("opencode"))).toBe(false);
+});
+
 test("Antigravity mode/path changes invalidate shared sidebar React Query caches even when selector is unmounted", async () => {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["ai-sidebar-adapters"], [{ id: "antigravity", antigravityMode: "standalone", state: "available" }]);
