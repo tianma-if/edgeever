@@ -13,7 +13,6 @@ import {
   getParagraphAttachmentTarget,
   MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME,
   MobileResourceCancelledError,
-  MobileResourceDownloadError,
   parseMobileAttachmentTargetJson,
   parseMobileResourceTargetJson,
   readBlobAsUint8Array,
