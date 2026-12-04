@@ -15,7 +15,7 @@ export const zhCN = {
     "missing": "{{total}} 个单元格缺少可用的已保存结果，将留空：{{cells}}。",
     "skipped": "已跳过空工作表：{{sheets}}。",
     "values": "仅导入单元格值。公式使用已保存的结果，排版、图片及其他工作簿对象将略过。",
-    "hint": "选择 CSV 或 XLSX 文件以预览工作表。",
+    "hint": "每个工作表将导入为一篇多维表格笔记",
     "csvEncoding": "无法完整读取 CSV 中的文字。请将文件另存为 UTF-8 CSV 后重新选择。",
     "spreadsheetFiles": "请选择 .csv 或 .xlsx 文件。",
     "invalidSpreadsheet": "无法读取此 XLSX 工作簿。"
