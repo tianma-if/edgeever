@@ -148,6 +148,17 @@ describe("collapsed outline entry", () => {
     expect(outlineSource).toContain("max-h-full min-h-48 flex-col items-end justify-center gap-3");
     expect(outlineSource).toContain("RAIL_SAFE_ZONE_PADDING");
   });
+
+  test("throttles scroll tracking with requestAnimationFrame and avoids per-frame launcher polling", () => {
+    const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
+    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+
+    expect(outlineSource).toContain("requestAnimationFrame(updateFromScroll)");
+    expect(outlineSource).toContain("findActiveOutlineItem");
+    expect(outlineSource).toContain("normalizeWheelDelta");
+    expect(editorSource).not.toContain("animationFrame: true");
+    expect(editorSource).toContain("overscroll-y-contain overflow-y-auto lg:[scrollbar-gutter:stable_both-edges]");
+  });
 });
 
 
