@@ -267,6 +267,41 @@ describe("resource route contracts", () => {
     expect(streamed).toBe("part");
   });
 
+  test("returns active upload status with uploaded part numbers", async () => {
+    const response = await createApp(
+      { ...agentAuth, scopes: ["write:resources"] },
+      async () => null,
+      {
+        getResourceUploadStatus: async (_context, uploadId) => ({
+          id: uploadId,
+          resourceId: "res_1",
+          memoId: "memo_1",
+          partSize: 5 * 1024 * 1024,
+          partCount: 3,
+          byteSize: 12 * 1024 * 1024,
+          expiresAt: "2026-09-01T00:00:00.000Z",
+          uploadedPartNumbers: [1, 2],
+          uploadedBytes: 10 * 1024 * 1024,
+        }),
+      },
+    ).request("/api/v1/resource-uploads/upload_1", {}, createEnvironment());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      upload: {
+        id: "upload_1",
+        resourceId: "res_1",
+        memoId: "memo_1",
+        partSize: 5 * 1024 * 1024,
+        partCount: 3,
+        byteSize: 12 * 1024 * 1024,
+        expiresAt: "2026-09-01T00:00:00.000Z",
+        uploadedPartNumbers: [1, 2],
+        uploadedBytes: 10 * 1024 * 1024,
+      },
+    });
+  });
+
   test("serves PDF attachments with UTF-8 filenames inline using an ASCII-safe header", async () => {
     const environment = createEnvironment();
     environment.storage.resources = {

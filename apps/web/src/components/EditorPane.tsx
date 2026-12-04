@@ -131,8 +131,8 @@ import {
 import { memoShareQueryKey } from "@/lib/memo-share-query";
 import { AiSidebar, readAiSidebarOpen, readAiSidebarWidth, writeAiSidebarOpen } from "./ai-sidebar/AiSidebar";
 import { AiSidebarErrorBoundary } from "./ai-sidebar/AiSidebarErrorBoundary";
-import { api } from "@/lib/api";
-import { isDesktopResourceRuntime, stageDesktopResource, toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
+import { api, MAX_SINGLE_REQUEST_UPLOAD_BYTES, type ResourceUploadProgressOptions } from "@/lib/api";
+import { formatTransferBytes, isDesktopResourceRuntime, stageDesktopResource, toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
 import { contentReferencesStagedResourceUrl, findMatchingMemoResource, repairMemoStagedResourceUrls, repairTiptapStagedResourceUrls } from "@/lib/staged-resource-repair";
 import { noteCoverTagCssVariables } from "@/lib/note-cover-tags";
 import { cn, parseTagsText } from "@/lib/utils";
@@ -521,6 +521,9 @@ const RichEditorPane = ({
   const [editorContentVersion, setEditorContentVersion] = useState(0);
   const { chooseFailure: chooseImgBedFailure, failureDialog: imgBedFailureDialog } = useBrowserImgBedFailure(`${localDataScope}:${memo?.id ?? ""}`);
   const [imageUploadState, setImageUploadState] = useState<"idle" | "compressing" | "uploading" | "error">("idle");
+  const [uploadProgressText, setUploadProgressText] = useState<string | null>(null);
+  const [uploadConfirmedLabel, setUploadConfirmedLabel] = useState<string | null>(null);
+  const uploadConfirmedTimerRef = useRef<number | null>(null);
   const [imagePreview, setImagePreview] = useState<ImagePreviewRequestDetail | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [aiAssistantOpen, setAiAssistantOpenState] = useState(readAiSidebarOpen);
@@ -894,7 +897,11 @@ const RichEditorPane = ({
     memo?.id ?? null,
   );
   const editorInstanceMemoKey = editorInstanceMemoIdentityRef.current.instanceKey;
-  useEffect(() => setImageUploadState("idle"), [editorInstanceMemoKey]);
+  useEffect(() => {
+    setImageUploadState("idle");
+    setUploadProgressText(null);
+    setUploadConfirmedLabel(null);
+  }, [editorInstanceMemoKey]);
   const editorIsHydratedForCurrentMemo = isEditorInstanceHydratedForMemo(
     editorInstanceMemoIdentityRef.current,
     hydratedEditorMemoId,
@@ -1067,7 +1074,12 @@ const RichEditorPane = ({
     }
   }, [focusMobileInputTarget, isMobileViewport, memo?.id, mobileDefaultEditMemoId, onMobileDefaultEditConsumed, readOnly]);
 
-  const uploadEditorResource = useCallback(async (targetMemoId: string, uploadFile: File, isImage: boolean) => {
+  const uploadEditorResource = useCallback(async (
+    targetMemoId: string,
+    uploadFile: File,
+    isImage: boolean,
+    uploadOptions?: ResourceUploadProgressOptions,
+  ) => {
     const mimeType = resolveResourceUploadMimeType(uploadFile.name, uploadFile.type);
     if (mimeType !== uploadFile.type) uploadFile = new File([uploadFile], uploadFile.name, { type: mimeType, lastModified: uploadFile.lastModified });
     const imageHost = isImage ? activeExternalImageHost() : null;
@@ -1086,8 +1098,20 @@ const RichEditorPane = ({
       }
       if (external) return external;
     }
+    if (isDesktopResourceRuntime() && uploadFile.size > MAX_SINGLE_REQUEST_UPLOAD_BYTES) {
+      const staged = await stageDesktopResource(targetMemoId, uploadFile);
+      if (staged) {
+        return {
+          kind: isImage ? "image" as const : "attachment" as const,
+          filename: uploadFile.name,
+          mimeType: uploadFile.type || null,
+          byteSize: uploadFile.size,
+          url: `edgeever-staged://${staged.id}`,
+        };
+      }
+    }
     try {
-      const resource = (await repository.uploadMemoResource(targetMemoId, uploadFile)).resource;
+      const resource = (await repository.uploadMemoResource(targetMemoId, uploadFile, uploadOptions)).resource;
       return { ...resource, url: toDesktopResourceUrl(resource.url) };
     } catch (error) {
       if (!isDesktopResourceRuntime()) throw error;
@@ -1189,9 +1213,33 @@ const RichEditorPane = ({
           const isImage = SUPPORTED_PASTE_IMAGE_TYPES.has(resolveResourceUploadMimeType(file.name, file.type));
           const placeholder = placeholderByFile.get(file);
           setImageUploadState("uploading");
+          setUploadProgressText(null);
           if (placeholder) updateImageUploadPlaceholder(editorRef.current, placeholder,
             t("editor.uploadState.uploading"));
-          const resource = await uploadEditorResource(targetMemoId, uploadFile, isImage);
+          const resource = await uploadEditorResource(targetMemoId, uploadFile, isImage, {
+            onPartUploaded: (uploadedBytes, totalBytes = uploadFile.size) => {
+              const safeTotal = Math.max(1, totalBytes);
+              const label = t("editor.uploadState.uploadingProgress", {
+                percent: Math.min(100, Math.round((uploadedBytes / safeTotal) * 100)),
+                uploaded: formatTransferBytes(uploadedBytes),
+                total: formatTransferBytes(safeTotal),
+              });
+              setUploadProgressText(label);
+              if (placeholder) updateImageUploadPlaceholder(editorRef.current, placeholder, label);
+            },
+            onCompleting: () => {
+              const label = t("editor.uploadState.confirmingUpload");
+              setUploadProgressText(label);
+              if (placeholder) updateImageUploadPlaceholder(editorRef.current, placeholder, label);
+            },
+          });
+          if (!isDesktopResourceRuntime() && uploadFile.size > MAX_SINGLE_REQUEST_UPLOAD_BYTES) {
+            setUploadConfirmedLabel(t("editor.uploadState.uploadConfirmed"));
+            if (uploadConfirmedTimerRef.current) window.clearTimeout(uploadConfirmedTimerRef.current);
+            uploadConfirmedTimerRef.current = window.setTimeout(() => {
+              setUploadConfirmedLabel(null);
+            }, 3500);
+          }
           return resource;
         });
 
@@ -1300,9 +1348,11 @@ const RichEditorPane = ({
 
         const failures = results.filter((result) => result.status === "rejected");
         failures.forEach((result) => console.error("[editor] Attachment upload failed", result.reason));
+        setUploadProgressText(null);
         setImageUploadState(failures.length > 0 ? "error" : "idle");
       } catch (error) {
         console.error("[editor] Attachment insertion failed", error);
+        setUploadProgressText(null);
         setImageUploadState("error");
       } finally {
         stopTrackingInsertion?.();
@@ -3976,8 +4026,8 @@ const RichEditorPane = ({
       : imageUploadState === "compressing"
         ? t("editor.uploadState.compressing")
         : imageUploadState === "uploading"
-          ? t("editor.uploadState.uploading")
-          : null;
+          ? uploadProgressText ?? t("editor.uploadState.uploading")
+          : uploadConfirmedLabel;
 
   const mobileStatusLabel = imageUploadLabel ?? saveLabel;
   const mobileStatusClassName =
@@ -4328,20 +4378,24 @@ const RichEditorPane = ({
               <span className="hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-400 sm:inline">
                 {t("editor.characterCount", { count: characterCount })}
               </span>
-            {imageUploadState !== "idle" && (
+            {(imageUploadState !== "idle" || Boolean(uploadConfirmedLabel)) && (
               <span
                 className={cn(
                   "hidden rounded-md px-2 py-1 text-xs font-medium md:inline-flex",
                   imageUploadState === "error"
                     ? "bg-rose-50 text-rose-700"
-                    : "bg-slate-100 text-slate-700"
+                    : imageUploadState === "idle" && uploadConfirmedLabel
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-slate-100 text-slate-700"
                 )}
               >
                 {imageUploadState === "error"
                   ? t("editor.uploadState.fileFailed")
                   : imageUploadState === "compressing"
                     ? t("editor.uploadState.imageCompressing")
-                    : t("editor.uploadState.fileUploading")}
+                    : imageUploadState === "uploading"
+                      ? uploadProgressText ?? t("editor.uploadState.fileUploading")
+                      : uploadConfirmedLabel}
               </span>
             )}
             <IconTooltip label={saveStatusReason ? `${saveStatusLabel}. ${saveStatusReason}` : saveStatusLabel}>

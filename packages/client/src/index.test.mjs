@@ -366,6 +366,159 @@ describe("EdgeEver client HTTP contract", () => {
     expect(parts).toEqual([[0, 255, 37, 80], [68, 70]]);
   });
 
+  test("preserves uploadId on transient failure, resumes only missing parts, and recovers post-complete loss", async () => {
+    const calls = [];
+    const progress = [];
+    const created = [];
+    let completingCount = 0;
+    let part2FailuresRemaining = 3;
+
+    const client = createEdgeEverClient({
+      fetch: async (input, init) => {
+        const path = String(input);
+        const method = init?.method ?? "GET";
+        calls.push(`${method} ${path}`);
+        if (method === "POST" && path === "/api/v1/memos/memo_1/resource-uploads") {
+          return jsonResponse({
+            upload: {
+              id: "upload_resume_1",
+              resourceId: "res_resume_1",
+              partSize: 4,
+              partCount: 3,
+              byteSize: 10,
+              expiresAt: "2026-12-31T00:00:00.000Z",
+            },
+          }, { status: 201 });
+        }
+        if (method === "GET" && path === "/api/v1/resource-uploads/upload_resume_1") {
+          return jsonResponse({
+            upload: {
+              id: "upload_resume_1",
+              resourceId: "res_resume_1",
+              memoId: "memo_1",
+              partSize: 4,
+              partCount: 3,
+              byteSize: 10,
+              expiresAt: "2026-12-31T00:00:00.000Z",
+              uploadedPartNumbers: [1],
+              uploadedBytes: 4,
+            },
+          });
+        }
+        if (method === "PUT" && path.endsWith("/parts/2") && part2FailuresRemaining > 0) {
+          part2FailuresRemaining -= 1;
+          throw new TypeError("network dropped");
+        }
+        if (method === "PUT" && path.includes("/parts/")) {
+          const partNumber = Number(path.split("/").at(-1));
+          return jsonResponse({ part: { partNumber, byteSize: init.body.byteLength } });
+        }
+        if (method === "POST" && path === "/api/v1/resource-uploads/upload_resume_1/complete") {
+          return jsonResponse({
+            resource: { id: "res_resume_1", memoId: "memo_1", byteSize: 10, url: "/api/v1/resources/res_resume_1/blob" },
+          }, { status: 201 });
+        }
+        throw new Error(`Unexpected call: ${method} ${path}`);
+      },
+    });
+
+    const source = {
+      filename: "big.bin",
+      mimeType: "application/octet-stream",
+      byteSize: 10,
+      readPart: async (start, end) => new Uint8Array(end - start),
+      onUploadCreated: (upload) => { created.push(upload.id); },
+      onPartUploaded: (uploaded, total) => { progress.push([uploaded, total]); },
+      onCompleting: () => { completingCount += 1; },
+    };
+
+    // First attempt fails on part 2 after retries; DELETE must NOT be called.
+    await expect(client.uploadMemoResourceParts("memo_1", source)).rejects.toThrow("network dropped");
+    expect(created).toEqual(["upload_resume_1"]);
+    expect(calls.some((call) => call.startsWith("DELETE "))).toBe(false);
+
+    // Second attempt resumes from upload_resume_1, skips part 1, and finishes parts 2 & 3.
+    calls.length = 0;
+    progress.length = 0;
+    const completed = await client.uploadMemoResourceParts("memo_1", {
+      ...source,
+      uploadId: "upload_resume_1",
+      resourceId: "res_resume_1",
+    });
+    expect(completed.resource.id).toBe("res_resume_1");
+    expect(calls).toEqual([
+      "GET /api/v1/resource-uploads/upload_resume_1",
+      "PUT /api/v1/resource-uploads/upload_resume_1/parts/2",
+      "PUT /api/v1/resource-uploads/upload_resume_1/parts/3",
+      "POST /api/v1/resource-uploads/upload_resume_1/complete",
+    ]);
+    expect(progress).toEqual([[4, 10], [8, 10], [10, 10]]);
+    expect(completingCount).toBe(1);
+
+    // Post-complete response lost: recovers existing resource from metadata instead of re-uploading.
+    const recoveryCalls = [];
+    const recoveryClient = createEdgeEverClient({
+      fetch: async (input, init) => {
+        const path = String(input);
+        const method = init?.method ?? "GET";
+        recoveryCalls.push(`${method} ${path}`);
+        if (path === "/api/v1/resource-uploads/upload_done") {
+          return jsonResponse({ error: { code: "upload_not_found", message: "missing" } }, { status: 404 });
+        }
+        if (path === "/api/v1/resources/res_done/metadata") {
+          return jsonResponse({ byteSize: 10, updatedAt: "2026-12-03T12:00:00.000Z" });
+        }
+        if (path === "/api/v1/resources?limit=100") {
+          return jsonResponse({
+            resources: [{ id: "res_done", memoId: "memo_1", byteSize: 10, url: "/api/v1/resources/res_done/blob" }],
+          });
+        }
+        throw new Error(`Unexpected call: ${method} ${path}`);
+      },
+    });
+    const recovered = await recoveryClient.uploadMemoResourceParts("memo_1", {
+      ...source,
+      uploadId: "upload_done",
+      resourceId: "res_done",
+      recoverCompleted: true,
+    });
+    expect(recovered.resource.id).toBe("res_done");
+    expect(recoveryCalls).toEqual([
+      "GET /api/v1/resource-uploads/upload_done",
+      "GET /api/v1/resources/res_done/metadata",
+      "GET /api/v1/resources?limit=100",
+    ]);
+
+    // Non-recoverable 400 error aborts the upload session cleanly.
+    const abortCalls = [];
+    const abortClient = createEdgeEverClient({
+      fetch: async (input, init) => {
+        const path = String(input);
+        const method = init?.method ?? "GET";
+        abortCalls.push(`${method} ${path}`);
+        if (method === "POST" && path.endsWith("/resource-uploads")) {
+          return jsonResponse({
+            upload: { id: "upload_bad", resourceId: "res_bad", partSize: 4, partCount: 1, byteSize: 4, expiresAt: "2026-12-31T00:00:00.000Z" },
+          }, { status: 201 });
+        }
+        if (method === "PUT") {
+          return jsonResponse({ error: { code: "invalid_upload_part", message: "bad size" } }, { status: 400 });
+        }
+        if (method === "DELETE") {
+          return jsonResponse({ ok: true });
+        }
+        throw new Error(`Unexpected call: ${method} ${path}`);
+      },
+    });
+    await expect(abortClient.uploadMemoResourceParts("memo_1", {
+      filename: "bad.bin",
+      mimeType: "application/octet-stream",
+      byteSize: 4,
+      readPart: async () => new Uint8Array(4),
+    })).rejects.toThrow("bad size");
+    expect(abortCalls).toContain("DELETE /api/v1/resource-uploads/upload_bad");
+  });
+
   test("uploads small images in one request and preserves file metadata", async () => {
     const calls = [];
     const client = createEdgeEverClient({

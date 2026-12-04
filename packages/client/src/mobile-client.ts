@@ -429,6 +429,7 @@ export const createMobileEdgeEverClient = (options: EdgeEverClientOptions = {}) 
       }),
 
     getResourceMetadata: resources.getResourceMetadata,
+    getResourceUploadStatus: resources.getResourceUploadStatus,
     getResourceBlob: resources.getResourceBlob,
     uploadMemoResource: resources.uploadMemoResource,
     uploadMemoResourceParts: resources.uploadMemoResourceParts,

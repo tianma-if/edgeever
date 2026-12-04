@@ -12,6 +12,7 @@ import { GitHubMark } from "@/components/GitHubRepositoryLink";
 import { getShareableWebSystemInfoItems } from "@/components/settings/SystemInfoCard";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { formatTransferBytes } from "@/lib/desktop-resources";
 import {
   createDesktopSyncDiagnosticText,
   discardDesktopSyncIssue,
@@ -65,6 +66,12 @@ export const DesktopSyncIssuesDialog = ({
 }) => {
   const { i18n, t } = useTranslation();
   const [items, setItems] = useState<DesktopOutboxItem[]>([]);
+  const [pendingStagedUploads, setPendingStagedUploads] = useState<Array<{
+    id: string;
+    name: string;
+    size: number;
+    uploadSession?: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null;
+  }>>([]);
   const [globalIssue, setGlobalIssue] = useState<DesktopGlobalSyncIssue | null>(null);
   const [loading, setLoading] = useState(false);
   const [workingId, setWorkingId] = useState<number | null>(null);
@@ -134,8 +141,14 @@ export const DesktopSyncIssuesDialog = ({
     setLoading(true);
     setError(null);
     try {
-      const details = await getDesktopSyncIssues();
+      const [details, stagedList, aliasList] = await Promise.all([
+        getDesktopSyncIssues(),
+        window.edgeeverDesktop?.listStagedResources?.().catch(() => []) ?? Promise.resolve([]),
+        window.edgeeverDesktop?.listStagedResourceAliases?.().catch(() => []) ?? Promise.resolve([]),
+      ]);
+      const aliasedIds = new Set(aliasList.map((entry) => entry.id));
       setItems(details.items);
+      setPendingStagedUploads(stagedList.filter((entry) => !aliasedIds.has(entry.id)));
       setGlobalIssue(details.globalIssue);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : String(loadError));
@@ -200,9 +213,42 @@ export const DesktopSyncIssuesDialog = ({
 
           {error ? <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{error}</p> : null}
           {loading ? <p className="py-8 text-center text-sm text-slate-500">{t("common.loading")}</p> : null}
-          {!loading && items.length === 0 && !globalIssue ? <p className="py-8 text-center text-sm text-slate-500">{t("notebookPane.syncDetails.empty")}</p> : null}
+          {!loading && items.length === 0 && pendingStagedUploads.length === 0 && !globalIssue ? <p className="py-8 text-center text-sm text-slate-500">{t("notebookPane.syncDetails.empty")}</p> : null}
 
           <div className="space-y-3">
+            {pendingStagedUploads.length > 0 ? (
+              <section className="rounded-lg border border-slate-200 bg-slate-50/80 p-4">
+                <p className="text-sm font-semibold text-slate-900">{t("notebookPane.syncDetails.stagedResumableTitle")}</p>
+                <div className="mt-2 space-y-2">
+                  {pendingStagedUploads.map((staged) => {
+                    const uploadedBytes = staged.uploadSession?.uploadedBytes ?? 0;
+                    const percent = staged.size > 0 ? Math.min(100, Math.round((uploadedBytes / staged.size) * 100)) : 0;
+                    return (
+                      <div key={staged.id} className="rounded-md border border-slate-200/80 bg-white px-3 py-2">
+                        <p className="truncate text-sm font-medium text-slate-800">{staged.name}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {uploadedBytes > 0
+                            ? t("notebookPane.syncDetails.stagedResumableProgress", {
+                                uploaded: formatTransferBytes(uploadedBytes),
+                                total: formatTransferBytes(staged.size),
+                                percent,
+                              })
+                            : t("notebookPane.syncDetails.stagedPendingUpload", {
+                                total: formatTransferBytes(staged.size),
+                              })}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex justify-end">
+                  <Button size="sm" variant="outline" disabled={workingGlobal} onClick={() => void retryGlobalIssue()}>
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                    {t("notebookPane.syncDetails.retry")}
+                  </Button>
+                </div>
+              </section>
+            ) : null}
             {globalIssue ? (
               <section className="rounded-lg border border-amber-200 bg-amber-50/60 p-4">
                 <div className="flex items-start gap-3">

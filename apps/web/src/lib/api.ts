@@ -1,8 +1,12 @@
 import {
   ApiRequestError,
   createEdgeEverClient,
+  MAX_SINGLE_REQUEST_UPLOAD_BYTES,
   type EdgeEverClientRequestContext,
+  type ResourceUploadProgressOptions,
 } from "@edgeever/client";
+export { MAX_SINGLE_REQUEST_UPLOAD_BYTES };
+export type { ResourceUploadProgressOptions };
 import type { AuthSession } from "@edgeever/shared";
 import { normalizeInstanceUrl } from "@edgeever/shared/public-demo";
 import {

@@ -99,6 +99,7 @@ import { registerPublicPublishImageRoutes, registerPublishImageRoutes } from "./
 import {
   abortResourceUpload,
   completeResourceUpload,
+  getResourceUploadStatus,
   initiateResourceRestoreUpload,
   initiateResourceUpload,
   uploadResourcePart,
@@ -472,6 +473,7 @@ registerResourceRoutes(app, {
   getMemoDetail: (...args) => getMemoDetail(...args),
   getResourceRow: (...args) => getResourceRow(...args),
   initiateResourceUpload: (...args) => initiateResourceUpload(...args),
+  getResourceUploadStatus: (...args) => getResourceUploadStatus(...args),
   uploadResourcePart: (...args) => uploadResourcePart(...args),
   completeResourceUpload: (...args) => completeResourceUpload(...args),
   abortResourceUpload: (...args) => abortResourceUpload(...args),

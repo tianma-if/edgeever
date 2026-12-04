@@ -267,8 +267,8 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
       tags: template.tags,
     });
   },
-  uploadMemoResource: async (memoId, file) => {
-    const result = await api.uploadMemoResource(memoId, file);
+  uploadMemoResource: async (memoId, file, options) => {
+    const result = await api.uploadMemoResource(memoId, file, options);
     await request("resource.cache", { resource: result.resource });
     return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
   },

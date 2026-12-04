@@ -35,7 +35,14 @@ import {
   normalizeStagedResourcePart,
   remapStagedResourceMetadata,
 } from "./staged-resource.mjs";
-import { cacheStagedResourceBytes, listPendingStagedResources, listStagedResourceMetadata, readStagedResourceMetadata, recordStagedResourceAlias } from "./staged-resource-alias.mjs";
+import {
+  cacheStagedResourceBytes,
+  listPendingStagedResources,
+  listStagedResourceMetadata,
+  readStagedResourceMetadata,
+  recordStagedResourceAlias,
+  recordStagedResourceUploadSession,
+} from "./staged-resource-alias.mjs";
 import {
   isMountedDiskImageVolume,
   isMountedInstallerPath,
@@ -2272,6 +2279,11 @@ const startApplication = async () => {
     const result = await recordStagedResourceAlias(stagedResourceDirectory(), id, uploadedUrl);
     await restrictFile(join(stagedResourceDirectory(), `${id}.json`));
     return { id: result.id, resourceId: result.resourceId };
+  });
+  ipcMain.handle("desktop:record-staged-resource-upload-session", async (_event, id, uploadSession) => {
+    const result = await recordStagedResourceUploadSession(stagedResourceDirectory(), id, uploadSession);
+    await restrictFile(join(stagedResourceDirectory(), `${id}.json`));
+    return { id: result.id, uploadSession: result.uploadSession ?? null };
   });
   ipcMain.handle("desktop:remap-staged-resource-memo-ids", async (_event, mappings) => {
     if (!Array.isArray(mappings) || mappings.length === 0) return { updated: 0 };

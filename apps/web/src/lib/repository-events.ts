@@ -64,8 +64,8 @@ export const withRepositoryMutationEvents = (repository: EdgeEverRepository, sco
     notifyRepositoryMutation(scope, { type: "note.created", note: result.memo });
     return result;
   },
-  async uploadMemoResource(memoId, file) {
-    const result = await repository.uploadMemoResource(memoId, file);
+  async uploadMemoResource(memoId, file, options) {
+    const result = await repository.uploadMemoResource(memoId, file, options);
     notifyRepositoryMutation(scope, { type: "resource.created", resource: result.resource });
     return result;
   },

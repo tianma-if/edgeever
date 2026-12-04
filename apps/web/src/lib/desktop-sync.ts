@@ -24,6 +24,27 @@ import { notifyMemoIdRemapped, notifyMemoSyncAcknowledged, notifyNotebookIdRemap
 
 type StagedResourceRewrite = { memoId: string; placeholder: string; url: string };
 
+export const STAGED_UPLOAD_PROGRESS_EVENT = "edgeever:staged-upload-progress";
+
+export type StagedUploadProgress = {
+  stagedId: string;
+  filename: string;
+  uploadedBytes: number;
+  totalBytes: number;
+  phase: "uploading" | "completing" | "confirmed" | "error";
+};
+
+let latestStagedUploadProgress: StagedUploadProgress | null = null;
+
+export const getLatestStagedUploadProgress = () => latestStagedUploadProgress;
+
+const emitStagedUploadProgress = (progress: StagedUploadProgress | null) => {
+  latestStagedUploadProgress = progress;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(STAGED_UPLOAD_PROGRESS_EVENT, { detail: progress }));
+  }
+};
+
 export type DesktopSyncPhase =
   | "sync_creates"
   | "remap_created_resources"
@@ -160,25 +181,105 @@ const syncStagedResources = async (memoIdMappings: Map<string, string>) => {
     // edgeever-staged:// URL. Keep it durable until an outbox payload proves
     // that the note content containing the placeholder has been saved.
     if (!isStagedResourceReferenced(pendingPayloads, item.id)) continue;
+    let activeSession = item.uploadSession ?? null;
+    let persistSessionWrite = Promise.resolve();
+    const queueSessionPersist = (
+      nextSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null,
+    ) => {
+      activeSession = nextSession;
+      if (!bridge.recordStagedResourceUploadSession) return;
+      persistSessionWrite = persistSessionWrite
+        .then(() => bridge.recordStagedResourceUploadSession!(item.id, nextSession))
+        .then(() => undefined)
+        .catch(() => undefined);
+    };
+    emitStagedUploadProgress({
+      stagedId: item.id,
+      filename: item.name,
+      uploadedBytes: activeSession?.uploadedBytes ?? 0,
+      totalBytes: item.size,
+      phase: "uploading",
+    });
     try {
       const memoId = memoIdMappings.get(item.memoId) ?? item.memoId;
       const uploaded = await api.uploadMemoResourceParts(memoId, {
         filename: item.name,
         mimeType: item.type,
         byteSize: item.size,
+        uploadId: activeSession?.uploadId,
+        resourceId: activeSession?.resourceId,
+        recoverCompleted: true,
+        onUploadCreated: async (upload) => {
+          queueSessionPersist({
+            uploadId: upload.id,
+            resourceId: upload.resourceId,
+            uploadedBytes: 0,
+            byteSize: item.size,
+          });
+          await persistSessionWrite;
+        },
+        onPartUploaded: (uploadedBytes) => {
+          emitStagedUploadProgress({
+            stagedId: item.id,
+            filename: item.name,
+            uploadedBytes,
+            totalBytes: item.size,
+            phase: "uploading",
+          });
+          if (activeSession) {
+            queueSessionPersist({
+              ...activeSession,
+              uploadedBytes,
+            });
+          }
+        },
+        onCompleting: () => {
+          emitStagedUploadProgress({
+            stagedId: item.id,
+            filename: item.name,
+            uploadedBytes: item.size,
+            totalBytes: item.size,
+            phase: "completing",
+          });
+        },
         readPart: async (start, end) => new Blob([
           await window.edgeeverDesktop!.readStagedResourcePart(item.id, start, end - start),
         ], { type: item.type }),
       });
+      await persistSessionWrite;
       await window.edgeeverDesktop!.sidecarRequest("resource.cache", { resource: uploaded.resource });
       if (!bridge.recordStagedResourceAlias) throw new Error("Staged resource alias bridge is unavailable");
       await bridge.recordStagedResourceAlias(item.id, uploaded.resource.url);
+      emitStagedUploadProgress({
+        stagedId: item.id,
+        filename: item.name,
+        uploadedBytes: item.size,
+        totalBytes: item.size,
+        phase: "confirmed",
+      });
       const rewrite = { memoId, placeholder: `edgeever-staged://${item.id}`, url: uploaded.resource.url };
       rewrites.push(rewrite);
       cleanupRewrites.push(rewrite);
       stagedIds.push(item.id);
       synced += 1;
-    } catch {
+    } catch (error) {
+      if (
+        error instanceof ApiRequestError
+        && error.status >= 400
+        && error.status < 500
+        && error.status !== 408
+        && error.status !== 429
+      ) {
+        queueSessionPersist(null);
+      }
+      await persistSessionWrite;
+      emitStagedUploadProgress({
+        stagedId: item.id,
+        filename: item.name,
+        uploadedBytes: activeSession?.uploadedBytes ?? 0,
+        totalBytes: item.size,
+        phase: "error",
+      });
       failed += 1;
     }
   }

@@ -8,7 +8,12 @@ import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
 import { ApiRequestError, createRequestTransport, type EdgeEverClientRequestContext } from "./request-transport";
-import { createResourceTransfer, type ResourceResponse } from "./resource-transfer";
+import {
+  createResourceTransfer,
+  type ResourceUploadProgressOptions,
+  type ResourceResponse,
+} from "./resource-transfer";
+export type { ResourceUploadProgressOptions };
 
 import { createPluginCapabilities } from './plugin-capabilities';
 import type {
@@ -1461,6 +1466,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     ...backupRestore,
     getResourceMetadata: resources.getResourceMetadata,
+    getResourceUploadStatus: resources.getResourceUploadStatus,
     getResourceResponse: resources.getResourceResponse,
     getResourceBlob: resources.getResourceBlob,
 

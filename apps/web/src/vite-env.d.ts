@@ -136,9 +136,25 @@ interface EdgeEverDesktopBridge {
   appendStagedResource(id: string, bytes: ArrayBuffer): Promise<{ receivedBytes: number }>;
   completeStagedResource(id: string): Promise<{ id: string }>;
   abortStagedResource(id: string): Promise<void>;
-  listStagedResources(): Promise<Array<{ id: string; memoId: string; name: string; type: string; size: number }>>;
+  listStagedResources(): Promise<Array<{
+    id: string;
+    memoId: string;
+    name: string;
+    type: string;
+    size: number;
+    uploadSession?: {
+      uploadId: string;
+      resourceId: string;
+      uploadedBytes: number;
+      byteSize: number;
+    } | null;
+  }>>;
   listStagedResourceAliases?(memoId?: string): Promise<Array<{ id: string; memoId: string; resourceId: string }>>;
   recordStagedResourceAlias?(id: string, uploadedUrl: string): Promise<{ id: string; resourceId: string }>;
+  recordStagedResourceUploadSession?(
+    id: string,
+    uploadSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null,
+  ): Promise<{ id: string; uploadSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null }>;
   remapStagedResourceMemoIds?(mappings: Array<[string, string]>): Promise<{ updated: number }>;
   readStagedResource(id: string): Promise<{ name: string; type: string; bytes: Uint8Array }>;
   readStagedResourcePart(id: string, start: number, length: number): Promise<ArrayBuffer>;
