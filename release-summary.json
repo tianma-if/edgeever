@@ -1,41 +1,32 @@
 {
-  "version": "2.39.0",
+  "version": "2.40.0",
   "changes": {
     "en-US": [
-      "Added native Chinese word segmentation and relaxed multi-term matching to note search, improving recall for multi-word and out-of-order queries while reducing D1 row reads.",
-      "Added spreadsheet import to \"Import from other apps\" on Web and desktop, letting you preview CSV and XLSX worksheets, confirm headers and field types, and import them as editable table notes. Thanks to @sivdead (#955).",
-      "Added download counts, update timestamps, and sorting to the plugin marketplace, switched community plugin submissions to a prefilled GitHub PR workflow, and unified official plugin author metadata.",
-      "Added theme manifest support for styling rich-text code block backgrounds, text colors, and syntax palettes independently, enabling dark code blocks inside light themes. Thanks to @JeffordCong (#951).",
-      "Upgraded the theme customization API and semantic theme runtime with improved marketplace theme previews and multi-window theme synchronization on desktop.",
-      "Added automatic scroll tracking to the pinned note table of contents and public share page outline on Web so the active section stays in view while reading. Thanks to @tankle0 (#959).",
-      "Fixed Cloudflare R2 resource downloads returning corrupted responses due to a R2ObjectBody.blob() property collision, restoring image previews, post-refresh image loading, and resource downloads.",
-      "Fixed whiteboard notes dropping trailing edits when switching or closing notes, stale sync bases, and desktop scene cache errors.",
-      "Fixed Web AI assistant tool calls failing on plain HTTP non-secure origins when crypto.randomUUID is unavailable and narrowed CORS error classification to avoid false positives.",
-      "Fixed vertical misalignment between task list checkboxes and text in the iOS editor."
+      "Added resumable 5 MB multipart uploads for large attachments with server-side upload status queries, persistent desktop staged upload recovery, and byte-level progress and server completion confirmation in the desktop sync bar and details dialog.",
+      "Improved mobile attachment downloads and sharing with live progress, cancellation, a 500 MB local LRU cache with a Settings clear action, user-friendly error messages instead of raw native exceptions, and expanded media and document MIME mappings.",
+      "Streamlined the \"Import from other apps\" dialog with a \"Local files\" group, added Markdown and spreadsheet source icons, clarified that each imported worksheet creates a table note, and skipped invalid attachments by default during imports.",
+      "Fixed Evernote import failing to recognize legacy -en-codeblock markers from older Evernote clients so code blocks import as fenced blocks instead of plain paragraphs. Thanks to @jayhemnani9910 (#969).",
+      "Prewarmed and periodically refreshed the cached plugin marketplace catalog for faster loading, and added automatic licenseSpdx and sourceRevision detection during community plugin submission prechecks.",
+      "Widened spacing and the hover trigger area on the collapsed note outline rail on Web and desktop for easier navigation and expansion.",
+      "Fixed the note editor keeping temporary local upload previews visible when remote image loading fails."
     ],
     "zh-CN": [
-      "优化笔记搜索体验，新增原生中文分词与多词宽松匹配，改善中文多词与乱序检索召回并降低 D1 行读取消耗。",
-      "Web 与桌面端的「从其他应用导入」新增电子表格导入入口，支持将 CSV 与 XLSX 工作表预览、确认表头与字段类型后导入为可编辑的多维表格笔记。感谢 @sivdead（#955）。",
-      "插件市场新增下载量、更新时间展示与多种排序方式，社区插件提交改为自动预填 GitHub PR 流程，并统一官方插件作者信息展示。",
-      "主题清单现支持独立配置富文本代码块背景色、文字色与语法高亮方案，便于在浅色主题中搭配深色代码块。感谢 @JeffordCong（#951）。",
-      "升级主题定制 API 与语义化主题运行时，支持插件市场主题预览与桌面多窗口间的主题状态同步。",
-      "Web 端笔记正文右侧固定目录与笔记分享页目录现支持随内容区域阅读进度自动滚动高亮。感谢 @tankle0（#959）。",
-      "修复 Cloudflare R2 后端因 R2ObjectBody.blob() 方法名冲突导致图片预览、刷新后图片加载及资源下载返回异常内容的问题。",
-      "修复白板编辑切换或关闭笔记时可能丢失尾部改动、同步基线错位以及桌面端场景缓存异常的问题。",
-      "修复明文 HTTP 非安全上下文下因缺少 crypto.randomUUID 导致网页版 AI 助手工具调用失败并被误报为 CORS 错误的问题。",
-      "修复 iOS 端任务列表勾选框与文字显示错行的问题。"
+      "大附件上传支持 5 MB 分片断点续传，服务端新增上传状态查询，桌面端托管暂存大文件并在同步栏与详情弹窗中展示字节级续传进度与完成确认反馈。",
+      "移动端附件下载与分享新增实时进度、取消操作、500 MB 本地 LRU 缓存复用及设置页缓存清理入口，同时屏蔽底层异常原文并补全常见音视频与办公文档 MIME 映射。",
+      "优化「从其他应用导入」界面与本地文件分组展示，新增 Markdown 与电子表格文件图标，明确电子表格按工作表生成多维表格笔记的提示，并在导入时默认跳过无效附件以减少中断。",
+      "修复印象笔记导入无法识别旧版客户端单短横线代码块标记（-en-codeblock）导致代码块退化为普通段落的问题。感谢 @jayhemnani9910（#969）。",
+      "优化插件市场加载体验，启动时预热本地缓存目录并定期后台刷新；社区插件提交预检支持自动填充许可证 SPDX 标识与源码提交哈希。",
+      "优化 Web 与桌面端折叠状态下的笔记目录导轨间距并加宽悬停触发区域，提升浏览与展开手感。",
+      "修复编辑器图片远端加载失败时未及时释放本地临时上传预览的问题。"
     ],
     "ja": [
-      "ノート検索にネイティブの中国語分かち書きと複数語の柔軟な一致を追加し、複数キーワードや順不同での検索精度を高めつつ D1 の行読み取り負荷を軽減しました。",
-      "Web 版とデスクトップ版の「他のアプリからインポート」にスプレッドシート取り込みを追加し、CSV / XLSX シートのプレビューと列・型確認を経て編集可能なテーブルノートとしてインポートできるようになりました。@sivdead（#955）に感謝します。",
-      "プラグインマーケットプレイスにダウンロード数・更新日時の表示と並び替え機能を追加し、コミュニティプラグイン申請を事前入力済みの GitHub PR フローへ刷新するとともに、公式プラグインの作者表示を統一しました。",
-      "テーママニフェストでリッチテキストのコードブロック背景色・文字色・シンタックスハイライトを個別に指定できるようになり、ライトテーマ内でダークなコードブロックを構成可能になりました。@JeffordCong（#951）に感謝します。",
-      "テーマカスタマイズ API とセマンティックテーマランタイムを強化し、マーケットプレイスのテーマプレビュー表示とデスクトップ複数ウィンドウ間のテーマ同期に対応しました。",
-      "Web 版ノートの固定目次と公開共有ページの目次が、本文のスクロール位置に合わせて自動追従するようになりました。@tankle0（#959）に感謝します。",
-      "Cloudflare R2 環境で R2ObjectBody.blob() メソッド名の衝突により画像プレビュー・再読み込み後の画像表示・リソース取得が壊れる不具合を修正しました。",
-      "ホワイトボード編集時にノート切り替えや終了で直前の変更が失われる問題、同期ベースのずれ、およびデスクトップ版のシーンキャッシュ不具合を修正しました。",
-      "平文 HTTP の非セキュア環境で crypto.randomUUID が利用できず Web 版 AI アシスタントのツール呼び出しが失敗し CORS エラーと誤判定される問題を修正しました。",
-      "iOS 版エディタでタスクリストのチェックボックスとテキストが縦方向にずれて表示される不具合を修正しました。"
+      "大容量添付ファイルの 5 MB 分割レジュームアップロードに対応し、サーバー側のアップロード状態照会とデスクトップ版でのバイト単位の進捗・完了確認表示を追加しました。",
+      "モバイル版の添付ファイルダウンロード・共有にリアルタイム進捗表示、キャンセル機能、500 MB のローカル LRU キャッシュと設定画面からのキャッシュ削除を追加し、エラー表示と MIME マッピングを改善しました。",
+      "「他のアプリからインポート」画面を整理して「ローカルファイル」グループや Markdown・スプレッドシートのアイコンを追加し、ワークシートごとにテーブルノートを作成する説明を明確化するとともに、無効な添付ファイルを既定でスキップするようにしました。",
+      "旧バージョンの Evernote クライアントのコードブロック表記（-en-codeblock）をインポート時に正しくコードブロックとして認識するよう修正しました（@jayhemnani9910、#969）。",
+      "プラグインマーケットプレイスのカタログキャッシュを事前読み込み・定期更新して表示を高速化し、コミュニティプラグイン申請時の事前チェックでライセンス SPDX とソースリビジョンを自動補完するようにしました。",
+      "Web・デスクトップ版で折りたたみ時のノート目次レールの間隔とホバー判定領域を広げ、操作性を改善しました。",
+      "エディターでリモート画像の読み込みに失敗した際、一時的なアップロードプレビューが解除されない問題を修正しました。"
     ]
   }
 }
