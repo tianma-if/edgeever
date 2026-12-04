@@ -37,6 +37,7 @@ import { encryptSharePassword, readSharePassword } from "./share-password-encryp
 import { generateSharePassword } from "./share-password";
 import { publicTreeSql, getNotebookSite, resolveNotebookSiteToken } from "./notebook-site-service";
 import { escapeLike, sharedTableSearch } from "./memo-list-service";
+import { sharedTableHeadsHaveMemoId } from "./shared-table-store";
 import { buildMemoSearchQuery, scheduleSearchBackfillFromContext } from "./memo-search-index";
 
 type ShareRow = {
@@ -407,7 +408,7 @@ export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
     const like = `%${escapeLike(query)}%`;
     const highlightList = query ? [...new Set([query, ...(searchQuery?.highlightTerms ?? [])])] : [];
     const terms = highlightList.slice(0, 12);
-    const tableMatches = query ? sharedTableSearch(query) : null;
+    const tableMatches = query ? sharedTableSearch(query, undefined, { memoId: await sharedTableHeadsHaveMemoId(c.env.storage.db) }) : null;
     const bodySql = `COALESCE(${tableMatches ? "st.search_text, " : ""}NULLIF(mc.content_text, ''), mc.content_markdown, '')`;
     const positions = terms.map(() => `coalesce(nullif(instr(lower(${bodySql}), lower(?)), 0), 2147483647)`);
     const position = positions.length > 1 ? `min(${positions.join(",")})` : positions[0] ?? "1";

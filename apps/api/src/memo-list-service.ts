@@ -12,6 +12,7 @@ import {
 } from "@edgeever/shared";
 import { clampNumber, parseJsonArray } from "./entity-utils";
 import { buildMemoSearchQuery } from "./memo-search-index";
+import { sharedTableHeadsHaveMemoId } from "./shared-table-store";
 import {
   memoNotebookAccessSql,
   notebookAccessBinds,
@@ -180,7 +181,8 @@ export const toFtsQuery = (value: string) => buildMemoSearchQuery(value).strict;
 export const escapeLike = (value: string) =>
   value.replace(/[\\%_]/g, (character) => `\\${character}`);
 
-export const sharedTableSearch = (query: string, workspaceId?: string) => {
+export const sharedTableSearch = (query: string, workspaceId?: string, options: { memoId?: boolean } = {}) => {
+  const memoId = options.memoId !== false;
   const terms = [...new Set(rawFtsTerms(query))];
   const scope = workspaceId === undefined ? "(SELECT workspace_id FROM tree LIMIT 1)" : "?";
   const scopeBindings = workspaceId === undefined ? [] : [workspaceId];
@@ -188,10 +190,12 @@ export const sharedTableSearch = (query: string, workspaceId?: string) => {
   // names and to nothing else: a head that resolves to no note is not a match
   // instead of being guessed at from the table id. A single-table note keeps
   // `memo_id` equal to its table id and stays gated on the activation revision.
-  const owner = "note.id";
-  const activated = "(tc.shared_table_revision IS NOT NULL OR h.memo_id <> h.table_id)";
+  const owner = memoId ? "note.id" : "h.table_id";
+  const activated = memoId
+    ? "(tc.shared_table_revision IS NOT NULL OR h.memo_id <> h.table_id)"
+    : "(tc.shared_table_revision IS NOT NULL)";
   const ownerJoin = `JOIN memos note ON note.workspace_id = h.workspace_id
-        AND note.id = COALESCE(h.memo_id, h.table_id)
+        AND note.id = ${memoId ? "COALESCE(h.memo_id, h.table_id)" : "h.table_id"}
       LEFT JOIN memo_contents tc ON tc.memo_id = note.id`;
   const sql = `SELECT hits.memo_id,
     COALESCE(MIN(CASE WHEN hits.term = -1 THEN hits.search_text END), MIN(hits.search_text)) AS search_text
@@ -327,7 +331,7 @@ export const listMemos = async (
   if (query) {
     const searchQuery = buildMemoSearchQuery(query);
     const likeQuery = `%${escapeLike(query)}%`;
-    const tableMatches = sharedTableSearch(query, input.workspaceId);
+    const tableMatches = sharedTableSearch(query, input.workspaceId, { memoId: await sharedTableHeadsHaveMemoId(database) });
     if (searchQuery.strict) {
       const runFtsSearch = async (ftsExpr: string) => {
         const searchPrefix = [ftsExpr, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];

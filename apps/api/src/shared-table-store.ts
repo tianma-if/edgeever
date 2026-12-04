@@ -210,6 +210,25 @@ const prepareSnapshot = (document: TableDocument): PreparedSnapshot => {
 };
 
 /** Stores current records and the changes needed to reconstruct earlier revisions. */
+type MemoIdProbeDb = { prepare: (sql: string) => { all: <T>() => Promise<{ results: T[] }> } };
+
+// Bases add `ee_table_heads.memo_id` in migration 0110. Search runs before that
+// migration on a database that is still upgrading, so attribute a match through
+// `table_id` until the column exists instead of failing the whole query.
+const memoIdSupport = new WeakMap<object, Promise<boolean>>();
+export const sharedTableHeadsHaveMemoId = (db: MemoIdProbeDb): Promise<boolean> => {
+  const cached = memoIdSupport.get(db as object);
+  if (cached) return cached;
+  const probe = Promise.resolve()
+    .then(() => db
+      .prepare("SELECT COUNT(*) AS found FROM pragma_table_info('ee_table_heads') WHERE name = 'memo_id'")
+      .all<{ found: number }>())
+    .then((result) => Number(result?.results?.[0]?.found ?? 0) > 0)
+    .catch(() => false);
+  memoIdSupport.set(db as object, probe);
+  return probe;
+};
+
 export class SharedTableStore {
   private readonly sql: ReturnType<typeof tableStatement>;
   constructor(readonly db: DatabaseAdapter) {

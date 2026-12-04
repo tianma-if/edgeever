@@ -63,7 +63,7 @@ import {
   type NotebookAccess,
 } from "./token-notebook-access";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
-import { SharedTableStore } from "./shared-table-store";
+import { SharedTableStore, sharedTableHeadsHaveMemoId } from "./shared-table-store";
 import { compactSharedMemo, hydrateSharedMemo, hydrateSharedMemoRows, readActiveTableStorage, readSharedMemoMarkdown } from "./table-memo-storage";
 import { dropSavedIndexesForMemos } from "./shared-table-index";
 
@@ -292,7 +292,7 @@ export const searchMemoSummaries = async (
   if (q) {
     const searchQuery = buildMemoSearchQuery(q);
     const likeQuery = `%${escapeLike(q)}%`;
-    const tableMatches = sharedTableSearch(q, options.workspaceId);
+    const tableMatches = sharedTableSearch(q, options.workspaceId, { memoId: await sharedTableHeadsHaveMemoId(db) });
 
     const mapSearchResults = (rows: MemoSummaryRow[]) => rows.map((row) => {
       const memo = mapMemoSummary(row);
