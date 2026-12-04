@@ -2080,7 +2080,6 @@ export const pl = {
       openCodeMissingHint: "opencode ma wbudowane ACP. Najpierw zainstaluj opencode (v0.15.10 lub nowszy); EdgeEver używa lokalnego polecenia opencode, bez pobierania osobnego konektora.",
       openCodeCredentialsRequired: "Nie zalogowano / brak poświadczeń",
       openCodeLoginHint: "Uruchom opencode auth login w terminalu, aby zalogować się do usługi modeli, a następnie ponownie sprawdź połączenie.",
-      openCodeNoteAccessHint: "opencode nie obsługuje jeszcze dostępu do notatek przez ACP; rozmowy nie otrzymują automatycznie zawartości bieżącej notatki.",
       hermesAgentNotFound: "Nie znaleziono Hermes Agent CLI",
       hermesAgentMissingHint: "Zainstaluj Hermes Agent z dodatkiem ACP i upewnij się, że hermes acp --check kończy się powodzeniem.",
       hermesAgentSetupHint: "Skonfiguruj dostawcę modeli i zaloguj się przez Hermes (np. uruchom hermes model), a potem ponownie sprawdź połączenie.",

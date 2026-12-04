@@ -1496,7 +1496,7 @@ export function createAcpHostRuntime(options = {}) {
         ...fields,
         ...(customPath ? { customPath } : {}),
       });
-      const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw" && input.adapterId !== "openCode";
+      const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
       let access = null;
       if (wantsNotes) {
         try { access = await options.mcpAccess(); } catch { return { ready: false }; }
@@ -1561,7 +1561,7 @@ export function createAcpHostRuntime(options = {}) {
       });
       // OpenClaw's ACP Gateway bridge rejects session-scoped MCP servers, and
       // opencode does not implement MCP over ACP at all.
-      const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw" && input.adapterId !== "openCode";
+      const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
       let access = null;
       if (wantsNotes) {
         try {

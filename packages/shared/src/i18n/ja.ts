@@ -2080,7 +2080,6 @@ export const ja = {
       openCodeMissingHint: "opencode は ACP を内蔵しています。まず opencode（v0.15.10 以降）をインストールしてください。EdgeEver はローカルの opencode コマンドを使用するため、別途アダプターのダウンロードは不要です。",
       openCodeCredentialsRequired: "未ログイン / 認証情報がありません",
       openCodeLoginHint: "ターミナルで opencode auth login を実行してモデルサービスにログインし、接続を再確認してください。",
-      openCodeNoteAccessHint: "opencode はまだ ACP 経由のノートアクセスに対応していません。チャットに現在のノート内容は自動的に渡されません。",
       hermesAgentNotFound: "Hermes Agent CLI が見つかりません",
       hermesAgentMissingHint: "Hermes Agent と ACP 拡張機能をインストールし、hermes acp --check が成功することを確認してください。",
       hermesAgentSetupHint: "Hermes でモデルサービスと認証情報を設定し（例: hermes model）、接続を再確認してください。",

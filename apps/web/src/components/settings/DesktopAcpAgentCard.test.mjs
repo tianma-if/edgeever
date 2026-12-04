@@ -367,7 +367,6 @@ test("openCode shows install guidance and terminal login hint without an in-app 
   });
   expect(ui.container.querySelector('[role="status"]')?.textContent).toBe(enUS.aiAssistant.agentSource.openCodeNotFound);
   expect(ui.container.textContent).toContain(enUS.aiAssistant.agentSource.openCodeMissingHint);
-  expect(ui.container.textContent).toContain(enUS.aiAssistant.agentSource.openCodeNoteAccessHint);
   expect(ui.findButton(enUS.aiAssistant.agentSource.install)).toBeUndefined();
 
   await act(async () => {

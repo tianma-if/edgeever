@@ -2091,7 +2091,6 @@ export const ru = {
       openCodeMissingHint: "В opencode есть встроенная поддержка ACP. Сначала установите opencode (v0.15.10 или новее); EdgeEver использует локальную команду opencode без отдельной загрузки коннектора.",
       openCodeCredentialsRequired: "Не выполнен вход / отсутствуют учётные данные",
       openCodeLoginHint: "Выполните в терминале команду opencode auth login, чтобы войти в сервис моделей, затем повторно проверьте соединение.",
-      openCodeNoteAccessHint: "opencode пока не поддерживает доступ к заметкам через ACP; в чаты не передаётся автоматически содержимое текущей заметки.",
       hermesAgentNotFound: "Hermes Agent CLI не найден",
       hermesAgentMissingHint: "Установите Hermes Agent с дополнением ACP и убедитесь, что hermes acp --check завершается успешно.",
       hermesAgentSetupHint: "Настройте провайдера модели и войдите через Hermes (например, hermes model), затем проверьте соединение снова.",

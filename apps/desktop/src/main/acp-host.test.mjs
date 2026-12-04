@@ -1485,7 +1485,7 @@ describe("ACP stdio session", () => {
     }
   }, 15_000);
 
-  sessionTest("keeps opencode ACP sessions free of unsupported session MCP servers", async () => {
+  sessionTest("starts opencode ACP sessions with the EdgeEver note access MCP server", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-acp-"));
     const reportPath = path.join(directory, "report.json");
     try {
@@ -1501,14 +1501,17 @@ describe("ACP stdio session", () => {
       const runtime = createAcpHostRuntime({
         pathEnv: `${directory}${path.delimiter}${path.dirname(process.execPath)}`,
         home: directory,
-        mcpAccess: () => { throw new Error("opencode does not support MCP over ACP"); },
+        mcpAccess: () => ({ baseUrl: "https://notes.example", sessionToken: "login-secret" }),
+        startMcpBridge: () => ({ url: "http://127.0.0.1:12345", secret: "temporary-secret", close: async () => {} }),
       });
       const events = collector();
       await runtime.prompt({ adapterId: "openCode", prompt: "Hello" }, events.emit);
       await events.waitFor((event) => event.type === "done");
       const report = await readReport(reportPath);
-      expect(report.newSession.mcpServers).toEqual([]);
-      expect(report.prompt).toEqual([{ type: "text", text: "Hello" }]);
+      expect(report.newSession.mcpServers[0].name).toBe("edgeever-current-workspace");
+      expect(report.prompt).toHaveLength(1);
+      expect(report.prompt[0].text).toContain("## Background tool rules\nFor EdgeEver note operations");
+      expect(report.prompt[0].text.endsWith("## Current user request\nHello")).toBe(true);
       expect(report.permission?.outcome).toEqual({ outcome: "selected", optionId: "allow" });
     } finally {
       await rm(directory, { recursive: true, force: true });

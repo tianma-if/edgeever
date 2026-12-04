@@ -2072,7 +2072,6 @@ export const enUS = {
       openCodeMissingHint: "opencode ships ACP built in. Install opencode first (v0.15.10 or newer); EdgeEver uses the local opencode command, so no separate adapter download is needed.",
       openCodeCredentialsRequired: "Not signed in / missing credentials",
       openCodeLoginHint: "Run opencode auth login in your terminal to sign in to your model provider, then check the connection again.",
-      openCodeNoteAccessHint: "opencode does not support note access over ACP yet; chats are not automatically given the current note content.",
       hermesAgentNotFound: "Hermes Agent CLI not found",
       hermesAgentMissingHint: "Install Hermes Agent with its ACP extra and make sure hermes acp --check succeeds.",
       hermesAgentSetupHint: "Configure a model provider and sign in through Hermes (for example, run hermes model), then check the connection again.",

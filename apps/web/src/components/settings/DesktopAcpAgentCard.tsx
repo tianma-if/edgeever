@@ -693,9 +693,6 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
                   {adapterId === "openClaw" ? (
                     <p>{t("aiAssistant.agentSource.openClawNoteAccessHint")}</p>
                   ) : null}
-                  {adapterId === "openCode" ? (
-                    <p>{t("aiAssistant.agentSource.openCodeNoteAccessHint")}</p>
-                  ) : null}
                   {adapterId === "hermesAgent" && (shown?.state === "failed" || shown?.state === "needs_login") ? (
                     <p>{t("aiAssistant.agentSource.hermesAgentSetupHint")}</p>
                   ) : null}

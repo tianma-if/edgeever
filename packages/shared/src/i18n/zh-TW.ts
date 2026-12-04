@@ -2091,7 +2091,6 @@ export const zhTW = {
       openCodeMissingHint: "opencode 已內建 ACP。請先安裝 opencode（v0.15.10 及以上版本）；EdgeEver 會使用本機的 opencode 命令，無需下載單獨適配器。",
       openCodeCredentialsRequired: "未登入 / 缺少憑證",
       openCodeLoginHint: "請在終端機執行 opencode auth login 完成模型服務登入，然後重新檢查連線。",
-      openCodeNoteAccessHint: "opencode 暫不支援透過 ACP 存取筆記上下文，對話不會自動攜帶目前筆記內容。",
       hermesAgentNotFound: "未找到 Hermes Agent CLI",
       hermesAgentMissingHint: "請安裝 Hermes Agent 及其 ACP 擴充套件，並確保 hermes acp --check 可執行。",
       hermesAgentSetupHint: "請先在 Hermes 中配置模型服務與登入資訊（例如執行 hermes model），再檢查連線。",
