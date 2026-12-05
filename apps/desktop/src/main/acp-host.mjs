@@ -20,6 +20,7 @@ const ADAPTERS = {
   claudeCode: { id: "claudeCode", label: "Claude Code" },
   antigravity: { id: "antigravity", label: "Antigravity" },
   openClaw: { id: "openClaw", label: "OpenClaw" },
+  openCode: { id: "openCode", label: "OpenCode" },
   hermesAgent: { id: "hermesAgent", label: "Hermes Agent" },
   grokBuild: { id: "grokBuild", label: "Grok Build" },
   deepseekHarness: { id: "deepseekHarness", label: "DeepSeek Harness" },
@@ -147,6 +148,7 @@ export function resolveAcpCommand(input, deps = {}) {
   if (id === "claudeCode") return resolveAgentCli("claude-agent-acp", [], resolved);
   if (id === "antigravity") return resolveAntigravity(input?.path, resolved, input?.launchMode);
   if (id === "openClaw") return resolveAgentCli("openclaw", ["acp"], resolved);
+  if (id === "openCode") return resolveOpenCode(resolved);
   if (id === "hermesAgent") return resolveAgentCli("hermes", ["acp"], resolved);
   if (id === "grokBuild") return resolveGrok(input?.path, resolved);
   if (id === "deepseekHarness") return resolveLocalAcpCli("dsh", ["--profile", "acp"], resolved);
@@ -194,6 +196,33 @@ function resolveAgentCli(name, args, deps) {
   // Desktop launchers may omit the directories containing node or agent shims.
   const paths = [path.join(deps.home, ".local", "bin"), ...(deps.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin"] : []), deps.pathEnv];
   return { ...result, command: { ...result.command, env: { ...result.command.env, PATH: paths.join(":") } } };
+}
+
+// opencode serves ACP through its own binary (`opencode acp`). The Windows npm
+// package only places .cmd/.ps1 shims on PATH, which cannot spawn without a
+// shell, so also probe the package's real executable and the official
+// installer's ~/.opencode/bin directory.
+function resolveOpenCode(deps) {
+  if (deps.platform !== "win32") return resolveAgentCli("opencode", ["acp"], deps);
+  // The win32 branch runs with host-independent joins so the Windows path
+  // layout resolves identically on every host (the suite runs on Linux CI).
+  const join = path.win32.join;
+  const name = "opencode.exe";
+  const packageCandidates = (dirs) => dirs.filter(Boolean).map((dir) => join(dir, "node_modules", "@opencode", "cli", "bin", name));
+  const candidates = [
+    findOnPath([name], deps),
+    join(deps.home, ".opencode", "bin", name),
+    ...packageCandidates(desktopToolDirectories("win32", deps.home, deps.env)),
+    ...packageCandidates(String(deps.pathEnv).split(deps.delimiter)),
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      const actual = deps.realpath(candidate);
+      if (deps.stat(actual).isFile()) { deps.access(actual, fsConstants.X_OK); return { ok: true, command: { command: actual, args: ["acp"] } }; }
+    } catch { /* Try another installation. */ }
+  }
+  return { ok: false, state: "not_installed" };
 }
 
 function withPiPath(command, deps) {
@@ -1285,7 +1314,7 @@ export function createAcpHostRuntime(options = {}) {
     },
     clearAdapterStatus(id) { latestStatus.delete(id); },
     listAdapters(configuredPaths = {}, configuredModes = {}) {
-      return ["codex", "claudeCode", "antigravity", "openClaw", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy"].map((id) => {
+      return ["codex", "claudeCode", "antigravity", "openClaw", "openCode", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy"].map((id) => {
         const launchMode = id === "antigravity" ? normalizeAntigravityMode(configuredModes[id]) : undefined;
         const modeField = id === "antigravity" ? { antigravityMode: launchMode } : {};
         if (installingIds.has(id) && (id !== "antigravity" || launchMode === "standalone")) {
@@ -1534,6 +1563,7 @@ export function createAcpHostRuntime(options = {}) {
         ...(customPath ? { customPath } : {}),
       });
       // OpenClaw's ACP Gateway bridge rejects session-scoped MCP servers.
+      // OpenCode accepts stdio MCP servers over ACP (verified against v2.4.4).
       const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
       let access = null;
       if (wantsNotes) {
