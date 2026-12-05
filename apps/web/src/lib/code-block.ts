@@ -1,4 +1,4 @@
-import { createCodeBlockLowlight } from "./code-block-highlighting";
+import { CODE_BLOCK_LANGUAGE_ALIASES, createCodeBlockLowlight } from "./code-block-highlighting";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
@@ -114,55 +114,7 @@ export const CODE_BLOCK_LANGUAGES = [
   { value: "yaml", label: "YAML" },
 ] as const;
 
-export const CODE_BLOCK_LANGUAGE_ALIASES: Record<string, string> = {
-  text: "plaintext",
-  txt: "plaintext",
-  plain: "plaintext",
-  none: "plaintext",
-  sh: "bash",
-  shell: "bash",
-  zsh: "bash",
-  shellscript: "bash",
-  console: "bash",
-  terminal: "bash",
-  h: "c",
-  cs: "csharp",
-  "c#": "csharp",
-  dotnet: "csharp",
-  "c++": "cpp",
-  cc: "cpp",
-  cxx: "cpp",
-  hpp: "cpp",
-  hh: "cpp",
-  hxx: "cpp",
-  golang: "go",
-  htm: "html",
-  xhtml: "html",
-  js: "javascript",
-  jsx: "javascript",
-  mjs: "javascript",
-  cjs: "javascript",
-  jsonc: "json",
-  json5: "json",
-  kt: "kotlin",
-  kts: "kotlin",
-  md: "markdown",
-  mkd: "markdown",
-  mkdn: "markdown",
-  mdown: "markdown",
-  mmd: "mermaid",
-  phtml: "php",
-  py: "python",
-  py3: "python",
-  python3: "python",
-  rb: "ruby",
-  rs: "rust",
-  ts: "typescript",
-  tsx: "typescript",
-  mts: "typescript",
-  cts: "typescript",
-  yml: "yaml",
-};
+export { CODE_BLOCK_LANGUAGE_ALIASES };
 
 const CODE_BLOCK_LANGUAGE_VALUES = new Set<string>(
   CODE_BLOCK_LANGUAGES.map((option) => option.value),
@@ -178,7 +130,9 @@ export const getCodeBlockLanguageValue = (language: unknown): string => {
     return "plaintext";
   }
 
-  const resolved = CODE_BLOCK_LANGUAGE_ALIASES[normalized] ?? normalized;
+  const resolved = Object.hasOwn(CODE_BLOCK_LANGUAGE_ALIASES, normalized)
+    ? CODE_BLOCK_LANGUAGE_ALIASES[normalized]
+    : normalized;
   return CODE_BLOCK_LANGUAGE_VALUES.has(resolved) ? resolved : "plaintext";
 };
 

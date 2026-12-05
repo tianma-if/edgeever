@@ -237,7 +237,10 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
                   <DropdownMenuItem onSelect={() => syncNoteCodeBlockLanguages(editor, language, "all")}>
                     {t("editorToolbar.syncCodeLanguageAll")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => syncNoteCodeBlockLanguages(editor, language, "plaintext")}>
+                  <DropdownMenuItem
+                    disabled={language === "plaintext"}
+                    onSelect={() => syncNoteCodeBlockLanguages(editor, language, "plaintext")}
+                  >
                     {t("editorToolbar.syncCodeLanguagePlaintext")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>

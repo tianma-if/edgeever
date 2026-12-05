@@ -70,3 +70,14 @@ test("keeps a note's chosen image percentage while releasing fixed crop dimensio
   expect(root.querySelector("figure").style.height).toBeFalsy();
   expect(root.querySelector("img").style.maxWidth).toBe("100%");
 });
+
+test("removes code block action toolbar from exports while preserving code content", () => {
+  const { document } = parseHTML('<div id="source"><div class="edgeever-code-block"><div class="edgeever-code-actions"><button class="edgeever-code-copy-button">Copy</button><button class="edgeever-code-menu-button">More</button></div><pre class="edgeever-code-source"><code>const x = 1;</code></pre></div></div>');
+  const source = document.querySelector("#source");
+  const clone = source.cloneNode(true);
+  prepareNoteImageContent(clone);
+  expect(clone.querySelector(".edgeever-code-actions")).toBeNull();
+  expect(clone.querySelector(".edgeever-code-copy-button")).toBeNull();
+  expect(clone.querySelector("code").textContent).toBe("const x = 1;");
+  expect(source.querySelector(".edgeever-code-actions")).not.toBeNull();
+});
