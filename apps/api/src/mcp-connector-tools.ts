@@ -9,13 +9,14 @@ import type { AppContext, AuthContext } from "./api-context";
 import { AppError } from "./app-error";
 import { auditStatement } from "./audit";
 import {
+  computeConnectorSyncHash,
   createConnectorBindingRecord,
   createConnectorRecord,
   createConnectorRunRow,
+  executeServerConnectorBindingRun,
   finishConnectorRunRow,
   getConnectorBindingRow,
   getConnectorRow,
-  ingestConnectorDocuments,
   listMemoConnectorLinks,
   listWorkspaceConnectors,
   loadConnectorExecutionCredentials,
@@ -157,10 +158,11 @@ export const CONNECTOR_MCP_TOOL_DEFINITIONS = [
       properties: {
         connectorId: { type: "string", minLength: 1 },
         name: { type: "string", minLength: 1, maxLength: 120 },
+        direction: { type: "string", enum: ["pull", "push", "bidirectional"], description: "Sync direction: 'pull' (default), 'push', or 'bidirectional' (pull + push with conflict guard for push-capable docs connectors)." },
         notebookId: { type: "string", minLength: 1, description: "Destination EdgeEver notebook ID." },
-        config: { type: "object", description: "Provider-specific bindingFields (e.g. query, parentPageId, folderToken, wikiSpaceId, documentIds, mailbox, senderFilter, maxItems)." },
+        config: { type: "object", description: "Provider-specific bindingFields (plus optional pushNewLocalMemos boolean for push/bidirectional)." },
         defaultTags: { type: "array", maxItems: 20, items: { type: "string" } },
-        scheduleCron: { type: "string", maxLength: 160, description: "Optional 5-field cron expression executed by the EdgeEver desktop app (e.g. '0 */6 * * *')." },
+        scheduleCron: { type: "string", maxLength: 160, description: "Optional 5-field cron expression executed by the EdgeEver desktop app (e.g. '*/30 * * * *' or '0 */6 * * *')." },
         scheduleTimezone: { type: "string", maxLength: 80, description: "IANA timezone for scheduleCron (e.g. 'Asia/Shanghai'). Defaults to 'UTC'." },
         executorDeviceId: { type: "string", minLength: 16, maxLength: 160, description: "Optional desktop device ID responsible for running scheduleCron." },
         missedRunPolicy: { type: "string", enum: ["run-once", "skip"] },
@@ -180,6 +182,7 @@ export const CONNECTOR_MCP_TOOL_DEFINITIONS = [
         connectorId: { type: "string", minLength: 1 },
         bindingId: { type: "string", minLength: 1 },
         name: { type: "string", minLength: 1, maxLength: 120 },
+        direction: { type: "string", enum: ["pull", "push", "bidirectional"] },
         notebookId: { type: "string", minLength: 1 },
         config: { type: "object" },
         defaultTags: { type: "array", maxItems: 20, items: { type: "string" } },
@@ -433,7 +436,7 @@ export const callConnectorMcpTool = async (
         const connectorId = getRequiredString(args.connectorId, "connectorId");
         const parsed = ConnectorBindingCreateSchema.safeParse({
           name: args.name,
-          direction: "pull",
+          direction: args.direction ?? "pull",
           notebookId: args.notebookId,
           config: parsePlainRecord(args.config, "config"),
           defaultTags: args.defaultTags ?? [],
@@ -464,6 +467,7 @@ export const callConnectorMcpTool = async (
         const bindingId = getRequiredString(args.bindingId, "bindingId");
         const parsed = ConnectorBindingUpdateSchema.safeParse({
           name: args.name,
+          direction: args.direction,
           notebookId: args.notebookId,
           config: args.config !== undefined ? parsePlainRecord(args.config, "config") : undefined,
           defaultTags: args.defaultTags,
@@ -516,36 +520,24 @@ export const callConnectorMcpTool = async (
         const binding = await getConnectorBindingRow(db, auth.workspaceId, connectorId, bindingId);
         if (!binding) throw new AppError("not_found", "Connector binding not found.", 404);
         const provider = registry.requireProvider(row.provider_id, resolveServerConnectorRuntime(c.env));
-        if (!provider.pull) {
-          throw new AppError("connector_capability_unsupported", "This connector does not support pulling.", 400);
-        }
         const selectedExternalIds = Array.isArray(args.selectedExternalIds)
           ? args.selectedExternalIds.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 50)
           : undefined;
         const limit = typeof args.limit === "number" && Number.isInteger(args.limit)
           ? Math.max(1, Math.min(args.limit, 50))
           : undefined;
-        const bindingConfig = JSON.parse(binding.config_json) as Record<string, unknown>;
-        const pulled = await provider.pull({
-          config: credentials.config,
-          secrets: credentials.secrets,
-          fetch: options.fetch,
-        }, {
-          bindingConfig,
-          cursor: selectedExternalIds?.length ? null : binding.sync_cursor,
+        const result = await executeServerConnectorBindingRun(db, auth.workspaceId, {
+          connector: row,
+          credentials,
+          binding,
+          provider,
           selectedExternalIds,
           limit,
-        });
-        const ingested = await ingestConnectorDocuments(db, auth.workspaceId, {
-          connector: row,
-          binding,
-          triggerType: "manual",
-          documents: pulled.documents,
-          nextCursor: pulled.nextCursor,
+          fetch: options.fetch,
           actor: getAuditActor(c),
           actorLabel: getActorLabel(c),
         });
-        return { ...ingested };
+        return { ...result };
       }
       case "list_memo_connector_links": {
         assertScope(auth, "read:memos");
@@ -595,6 +587,7 @@ export const callConnectorMcpTool = async (
             force: args.force === true,
             targetConfig: args.targetConfig !== undefined ? parsePlainRecord(args.targetConfig, "targetConfig") : undefined,
           });
+          const syncHash = await computeConnectorSyncHash(memo.title, memo.contentMarkdown);
           const link = await upsertMemoConnectorLink(db, auth.workspaceId, {
             connector: row,
             memoId: memo.id,
@@ -602,14 +595,16 @@ export const callConnectorMcpTool = async (
             externalUrl: pushed.externalUrl,
             revision: pushed.revision,
             updatedAt: pushed.updatedAt,
-            contentHash: memo.contentHash,
+            contentHash: syncHash,
             direction: "push",
+            syncState: "synced",
           });
           const finishedRun = await finishConnectorRunRow(db, auth.workspaceId, run.id, {
             status: "succeeded",
             itemsFetched: 1,
             itemsCreated: pushed.created ? 1 : 0,
             itemsUpdated: pushed.created ? 0 : 1,
+            itemsPushed: 1,
           });
           await recordConnectorStatus(db, auth.workspaceId, connectorId, { ok: true });
           return { link, created: pushed.created, run: finishedRun };

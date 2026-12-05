@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConnectorFieldSchema, ConnectorManifest } from "@edgeever/connectors";
-import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, Loader2, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
-import { pushMemoViaConnector } from "@/lib/connector-runner";
+import { pullMemoViaConnector, pushMemoViaConnector } from "@/lib/connector-runner";
 import { ConnectorProviderIcon } from "./settings/ConnectorProviderIcon";
 
 export const ConnectorPushDialog = ({
@@ -27,6 +28,7 @@ export const ConnectorPushDialog = ({
   tags,
   deviceId,
   onOpenConnectorsSettings,
+  onMemoUpdated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -36,6 +38,7 @@ export const ConnectorPushDialog = ({
   tags: string[];
   deviceId?: string | null;
   onOpenConnectorsSettings?: () => void;
+  onMemoUpdated?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const isZh = i18n.language.startsWith("zh");
@@ -80,11 +83,14 @@ export const ConnectorPushDialog = ({
   const [targetConfig, setTargetConfig] = useState<Record<string, string>>({});
   const [createNewTarget, setCreateNewTarget] = useState(false);
   const [isPushing, setIsPushing] = useState(false);
+  const [isPulling, setIsPulling] = useState(false);
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [successUrl, setSuccessUrl] = useState<string | null>(null);
 
   const activeConnector = pushConnectors.find((item) => item.id === selectedConnectorId)
+    ?? pushConnectors.find((item) => (linksQuery.data?.links ?? []).some((link) => link.connectorId === item.id))
     ?? pushConnectors[0]
     ?? null;
   const activeManifest = activeConnector ? manifestById.get(activeConnector.providerId) ?? null : null;
@@ -97,6 +103,7 @@ export const ConnectorPushDialog = ({
     setIsPushing(true);
     setErrorMessage(null);
     setConflictMessage(null);
+    setSuccessMessage(null);
     setSuccessUrl(null);
     try {
       const response = await pushMemoViaConnector({
@@ -111,6 +118,7 @@ export const ConnectorPushDialog = ({
         targetConfig,
         deviceId,
       });
+      setSuccessMessage(t("connectors.pushDialog.pushedSuccess"));
       setSuccessUrl(response.link.externalUrl ?? response.link.externalId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memo-connector-links", memoId] }),
@@ -125,6 +133,41 @@ export const ConnectorPushDialog = ({
       }
     } finally {
       setIsPushing(false);
+    }
+  };
+
+  const handlePullRemote = async () => {
+    if (!activeConnector || !activeManifest || !existingLink) return;
+    setIsPulling(true);
+    setErrorMessage(null);
+    setConflictMessage(null);
+    setSuccessMessage(null);
+    setSuccessUrl(null);
+    try {
+      const response = await pullMemoViaConnector({
+        memoId,
+        connector: activeConnector,
+        manifest: activeManifest,
+        existingLink,
+        deviceId,
+      });
+      setSuccessMessage(
+        response.updated
+          ? t("connectors.pushDialog.pulledSuccess")
+          : t("connectors.pushDialog.pulledNoChange"),
+      );
+      setSuccessUrl(response.link.externalUrl ?? null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["memo-connector-links", memoId] }),
+        queryClient.invalidateQueries({ queryKey: ["connectors"] }),
+        queryClient.invalidateQueries({ queryKey: ["memos"] }),
+        queryClient.invalidateQueries({ queryKey: ["memo", memoId] }),
+      ]);
+      onMemoUpdated?.();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsPulling(false);
     }
   };
 
@@ -183,6 +226,7 @@ export const ConnectorPushDialog = ({
                   setCreateNewTarget(false);
                   setConflictMessage(null);
                   setErrorMessage(null);
+                  setSuccessMessage(null);
                   setSuccessUrl(null);
                 }}
               >
@@ -212,8 +256,28 @@ export const ConnectorPushDialog = ({
 
             {existingLink ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-slate-800">{t("connectors.pushDialog.linkedRemote")}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-slate-800">{t("connectors.pushDialog.linkedRemote")}</span>
+                    <Badge
+                      variant={
+                        existingLink.syncState === "conflict" || existingLink.syncState === "error"
+                          ? "destructive"
+                          : existingLink.hasLocalChanges
+                            ? "outline"
+                            : "secondary"
+                      }
+                      className="text-[10px]"
+                    >
+                      {existingLink.syncState === "conflict"
+                        ? t("connectors.pushDialog.statusConflict")
+                        : existingLink.syncState === "error"
+                          ? t("connectors.pushDialog.statusError")
+                          : existingLink.hasLocalChanges
+                            ? t("connectors.pushDialog.statusLocalChanges")
+                            : t("connectors.pushDialog.statusSynced")}
+                    </Badge>
+                  </div>
                   {existingLink.externalUrl ? (
                     <a
                       href={existingLink.externalUrl}
@@ -249,26 +313,69 @@ export const ConnectorPushDialog = ({
               </div>
             ) : null}
 
+            {existingLink && !createNewTarget && existingLink.syncState === "conflict" ? (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{t("connectors.pushDialog.linkConflictBanner")}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={isPushing || isPulling}
+                    onClick={() => void handlePush(true)}
+                  >
+                    {isPushing ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Upload className="mr-1.5 h-3.5 w-3.5" />}
+                    {t("connectors.pushDialog.keepLocalOverwriteRemote")}
+                  </Button>
+                  {activeManifest?.capabilities.includes("pull") ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isPushing || isPulling}
+                      onClick={() => void handlePullRemote()}
+                    >
+                      {isPulling ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1.5 h-3.5 w-3.5" />}
+                      {t("connectors.pushDialog.keepRemoteOverwriteLocal")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             {(!existingLink || createNewTarget) && activeManifest?.pushTargetFields?.length ? (
               <div className="space-y-3">
                 {activeManifest.pushTargetFields.map(renderTargetField)}
               </div>
             ) : null}
 
-            {conflictMessage ? (
+            {conflictMessage && existingLink?.syncState !== "conflict" ? (
               <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
                 <div className="flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{t("connectors.pushDialog.conflictHint")}</span>
                 </div>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={isPushing}
-                  onClick={() => void handlePush(true)}
-                >
-                  {t("connectors.pushDialog.forceOverwrite")}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={isPushing || isPulling}
+                    onClick={() => void handlePush(true)}
+                  >
+                    {t("connectors.pushDialog.forceOverwrite")}
+                  </Button>
+                  {existingLink && !createNewTarget && activeManifest?.capabilities.includes("pull") ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isPushing || isPulling}
+                      onClick={() => void handlePullRemote()}
+                    >
+                      {t("connectors.pushDialog.keepRemoteOverwriteLocal")}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             ) : null}
 
@@ -278,13 +385,13 @@ export const ConnectorPushDialog = ({
               </div>
             ) : null}
 
-            {successUrl ? (
+            {successMessage ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  {t("connectors.pushDialog.pushedSuccess")}
+                  {successMessage}
                 </span>
-                {successUrl.startsWith("http") ? (
+                {successUrl && successUrl.startsWith("http") ? (
                   <a
                     href={successUrl}
                     target="_blank"
@@ -300,12 +407,22 @@ export const ConnectorPushDialog = ({
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("common.close")}
           </Button>
+          {existingLink && !createNewTarget && activeManifest?.capabilities.includes("pull") ? (
+            <Button
+              variant="outline"
+              disabled={isPushing || isPulling || !activeConnector}
+              onClick={() => void handlePullRemote()}
+            >
+              {isPulling ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
+              {isPulling ? t("connectors.pushDialog.pullingRemote") : t("connectors.pushDialog.pullRemote")}
+            </Button>
+          ) : null}
           {pushConnectors.length > 0 ? (
-            <Button disabled={isPushing || !activeConnector} onClick={() => void handlePush(false)}>
+            <Button disabled={isPushing || isPulling || !activeConnector} onClick={() => void handlePush(false)}>
               {isPushing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}
               {existingLink && !createNewTarget
                 ? t("connectors.pushDialog.pushUpdate")

@@ -22,6 +22,7 @@ export interface ConnectorFieldSchema {
   placeholder?: string;
   placeholderZh?: string;
   required?: boolean;
+  requiredForCreate?: boolean;
   defaultValue?: string | number | boolean;
   options?: ConnectorFieldOption[];
 }
@@ -252,9 +253,12 @@ export const splitAndValidateCredentialInput = (
 export const validateBindingConfig = (
   manifest: ConnectorManifest,
   rawConfig: Record<string, unknown> | undefined,
+  options?: { direction?: "pull" | "push" | "bidirectional" },
 ): Record<string, string | number | boolean> => {
   const result: Record<string, string | number | boolean> = {};
+  const seenKeys = new Set<string>();
   for (const field of manifest.bindingFields) {
+    seenKeys.add(field.key);
     const rawValue = rawConfig && Object.prototype.hasOwnProperty.call(rawConfig, field.key)
       ? rawConfig[field.key]
       : field.defaultValue;
@@ -269,6 +273,36 @@ export const validateBindingConfig = (
       );
     }
   }
+
+  const direction = options?.direction ?? "pull";
+  if (manifest.capabilities.includes("push") && (direction === "push" || direction === "bidirectional")) {
+    const pushNewRaw = rawConfig && Object.prototype.hasOwnProperty.call(rawConfig, "pushNewLocalMemos")
+      ? rawConfig.pushNewLocalMemos
+      : false;
+    const pushNewLocalMemos = pushNewRaw === true || pushNewRaw === "true";
+    result.pushNewLocalMemos = pushNewLocalMemos;
+
+    for (const field of manifest.pushTargetFields ?? []) {
+      if (!seenKeys.has(field.key)) {
+        seenKeys.add(field.key);
+        const rawValue = rawConfig && Object.prototype.hasOwnProperty.call(rawConfig, field.key)
+          ? rawConfig[field.key]
+          : field.defaultValue;
+        const coerced = coerceFieldValue(field, rawValue);
+        if (coerced !== undefined) {
+          result[field.key] = coerced;
+        }
+      }
+      if (pushNewLocalMemos && (field.required || field.requiredForCreate) && !result[field.key]) {
+        throw new ConnectorError(
+          "missing_push_target",
+          `Field "${field.label}" (${field.key}) is required when pushing new local notes.`,
+          400,
+        );
+      }
+    }
+  }
+
   return result;
 };
 

@@ -4,6 +4,7 @@ import type {
   ConnectorBrowseResponse,
   ConnectorIngestResponse,
   ConnectorMemoLinkSummary,
+  ConnectorMemoPullResponse,
   ConnectorPushResponse,
   ConnectorRecordSummary,
 } from "@edgeever/shared";
@@ -76,45 +77,163 @@ export const runConnectorBindingNow = async (
   } = {},
 ): Promise<ConnectorIngestResponse> => {
   const bridge = window.edgeeverDesktop;
-  if (bridge?.isAvailable && bridge.pullConnectorLocally && manifest.runtimes.includes("desktop")) {
+  const direction = binding.direction ?? "pull";
+  const canRunDesktop = Boolean(
+    bridge?.isAvailable
+    && manifest.runtimes.includes("desktop")
+    && ((direction === "push" ? bridge.pushConnectorLocally : bridge.pullConnectorLocally)),
+  );
+
+  if (canRunDesktop && bridge) {
     const creds = await api.getConnectorDesktopCredentials(connector.id);
-    const pulled = await bridge.pullConnectorLocally({
-      providerId: creds.providerId,
-      config: creds.config,
-      secrets: creds.secrets,
-      bindingConfig: binding.config,
-      cursor: options.selectedExternalIds?.length ? null : binding.syncCursor,
-      selectedExternalIds: options.selectedExternalIds,
+
+    if (direction === "pull") {
+      const pulled = await bridge.pullConnectorLocally!({
+        providerId: creds.providerId,
+        config: creds.config,
+        secrets: creds.secrets,
+        bindingConfig: binding.config,
+        cursor: options.selectedExternalIds?.length ? null : binding.syncCursor,
+        selectedExternalIds: options.selectedExternalIds,
+        limit: options.limit,
+      });
+
+      // When a scheduled pull finds 0 new items, finish the run directly without touching memo tables.
+      if (pulled.documents.length === 0 && options.runId) {
+        const { run } = await api.finishConnectorBindingRun(connector.id, binding.id, options.runId, {
+          status: "succeeded",
+          executorDeviceId: options.deviceId ?? null,
+          itemsFetched: 0,
+          itemsCreated: 0,
+          itemsUpdated: 0,
+          itemsSkipped: 0,
+          itemsPushed: 0,
+          itemsConflicted: 0,
+          nextCursor: pulled.nextCursor ?? binding.syncCursor,
+        });
+        return {
+          run,
+          createdMemoIds: [],
+          updatedMemoIds: [],
+          pushedMemoIds: [],
+          conflictedMemoIds: [],
+          skippedCount: 0,
+          syncCursor: pulled.nextCursor ?? binding.syncCursor,
+        };
+      }
+
+      return api.ingestConnectorBindingDocuments(connector.id, binding.id, {
+        runId: options.runId,
+        triggerType: options.triggerType ?? "manual",
+        executorDeviceId: options.deviceId ?? null,
+        documents: pulled.documents,
+        nextCursor: pulled.nextCursor ?? binding.syncCursor,
+      });
+    }
+
+    // Push or Bidirectional on desktop
+    let activeRunId = options.runId;
+    let pullCreatedMemoIds: string[] = [];
+    let pullUpdatedMemoIds: string[] = [];
+    let pullConflictedMemoIds: string[] = [];
+    let pullSkippedCount = 0;
+    let nextCursor: string | null = binding.syncCursor;
+
+    if (direction === "bidirectional" && bridge.pullConnectorLocally) {
+      const pulled = await bridge.pullConnectorLocally({
+        providerId: creds.providerId,
+        config: creds.config,
+        secrets: creds.secrets,
+        bindingConfig: binding.config,
+        cursor: options.selectedExternalIds?.length ? null : binding.syncCursor,
+        selectedExternalIds: options.selectedExternalIds,
+        limit: options.limit,
+      });
+      nextCursor = pulled.nextCursor ?? nextCursor;
+      const pullIngest = await api.ingestConnectorBindingDocuments(connector.id, binding.id, {
+        runId: activeRunId,
+        triggerType: options.triggerType ?? "manual",
+        executorDeviceId: options.deviceId ?? null,
+        documents: pulled.documents,
+        nextCursor,
+        keepOpen: true,
+      });
+      activeRunId = pullIngest.run.id;
+      pullCreatedMemoIds = pullIngest.createdMemoIds;
+      pullUpdatedMemoIds = pullIngest.updatedMemoIds;
+      pullConflictedMemoIds = pullIngest.conflictedMemoIds;
+      pullSkippedCount = pullIngest.skippedCount;
+    }
+
+    const { candidates } = await api.listConnectorBindingPushCandidates(connector.id, binding.id, {
       limit: options.limit,
     });
 
-    // When a scheduled pull finds 0 new items, finish the run directly without touching memo tables.
-    if (pulled.documents.length === 0 && options.runId) {
-      const { run } = await api.finishConnectorBindingRun(connector.id, binding.id, options.runId, {
-        status: "succeeded",
-        executorDeviceId: options.deviceId ?? null,
-        itemsFetched: 0,
-        itemsCreated: 0,
-        itemsUpdated: 0,
-        itemsSkipped: 0,
-        nextCursor: pulled.nextCursor ?? binding.syncCursor,
-      });
-      return {
-        run,
-        createdMemoIds: [],
-        updatedMemoIds: [],
-        skippedCount: 0,
-        syncCursor: pulled.nextCursor ?? binding.syncCursor,
-      };
+    const pushResults: Array<{
+      memoId: string;
+      externalId?: string | null;
+      externalUrl?: string | null;
+      revision?: string | null;
+      updatedAt?: string | null;
+      created?: boolean;
+      status: "pushed" | "conflict" | "failed";
+      conflictRemoteRevision?: string | null;
+      errorMessage?: string | null;
+    }> = [];
+
+    for (const candidate of candidates) {
+      if (!bridge.pushConnectorLocally) break;
+      try {
+        const pushed = await bridge.pushConnectorLocally({
+          providerId: creds.providerId,
+          config: creds.config,
+          secrets: creds.secrets,
+          params: {
+            memoId: candidate.memoId,
+            title: candidate.title,
+            markdown: candidate.markdown,
+            tags: candidate.tags,
+            targetExternalId: candidate.externalId ?? undefined,
+            expectedRevision: candidate.expectedRevision,
+            force: false,
+            targetConfig: candidate.targetConfig,
+          },
+        });
+        pushResults.push({
+          memoId: candidate.memoId,
+          externalId: pushed.externalId,
+          externalUrl: pushed.externalUrl ?? null,
+          revision: pushed.revision ?? null,
+          updatedAt: pushed.updatedAt ?? null,
+          created: pushed.created,
+          status: "pushed",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const isConflict = message.includes("modified remotely") || message.includes("connector_push_conflict") || message.includes("conflict");
+        pushResults.push({
+          memoId: candidate.memoId,
+          externalId: candidate.externalId,
+          status: isConflict ? "conflict" : "failed",
+          errorMessage: message,
+        });
+      }
     }
 
-    return api.ingestConnectorBindingDocuments(connector.id, binding.id, {
-      runId: options.runId,
+    const finalResult = await api.applyConnectorBindingPushResults(connector.id, binding.id, {
+      runId: activeRunId,
       triggerType: options.triggerType ?? "manual",
       executorDeviceId: options.deviceId ?? null,
-      documents: pulled.documents,
-      nextCursor: pulled.nextCursor ?? binding.syncCursor,
+      results: pushResults,
+      nextCursor,
     });
+    return {
+      ...finalResult,
+      createdMemoIds: pullCreatedMemoIds,
+      updatedMemoIds: pullUpdatedMemoIds,
+      conflictedMemoIds: Array.from(new Set([...pullConflictedMemoIds, ...finalResult.conflictedMemoIds])),
+      skippedCount: pullSkippedCount,
+    };
   }
 
   return api.runConnectorBinding(connector.id, binding.id, {
@@ -168,5 +287,40 @@ export const pushMemoViaConnector = async (input: {
     targetExternalId: input.targetExternalId ?? input.existingLink?.externalId,
     force: Boolean(input.force),
     targetConfig: input.targetConfig,
+  });
+};
+
+export const pullMemoViaConnector = async (input: {
+  memoId: string;
+  connector: ConnectorRecordSummary;
+  manifest: ConnectorManifest;
+  existingLink: ConnectorMemoLinkSummary;
+  deviceId?: string | null;
+}): Promise<ConnectorMemoPullResponse> => {
+  const bridge = window.edgeeverDesktop;
+  if (bridge?.isAvailable && bridge.pullConnectorLocally && input.manifest.runtimes.includes("desktop")) {
+    const creds = await api.getConnectorDesktopCredentials(input.connector.id);
+    const pulled = await bridge.pullConnectorLocally({
+      providerId: creds.providerId,
+      config: creds.config,
+      secrets: creds.secrets,
+      bindingConfig: {},
+      cursor: null,
+      selectedExternalIds: [input.existingLink.externalId],
+      limit: 1,
+    });
+    const doc = pulled.documents[0];
+    if (!doc) {
+      throw new Error("Remote document could not be fetched.");
+    }
+    return api.applyMemoConnectorPull(input.memoId, input.connector.id, {
+      document: doc,
+      executorDeviceId: input.deviceId ?? null,
+    });
+  }
+
+  return api.pullMemoFromConnector(input.memoId, input.connector.id, {
+    targetExternalId: input.existingLink.externalId,
+    force: true,
   });
 };

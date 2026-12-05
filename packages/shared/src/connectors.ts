@@ -8,7 +8,9 @@ import type {
 } from "@edgeever/connectors";
 
 export type ConnectorStatus = "idle" | "connected" | "error";
-export type ConnectorBindingDirection = "pull" | "push";
+export type ConnectorBindingDirection = "pull" | "push" | "bidirectional";
+export type ConnectorMemoLinkDirection = "pull" | "push";
+export type ConnectorMemoLinkSyncState = "synced" | "conflict" | "error";
 export type ConnectorRunTriggerType = "manual" | "scheduled" | "push";
 export type ConnectorRunStatus = "running" | "succeeded" | "failed";
 export type ConnectorMissedRunPolicy = "run-once" | "skip";
@@ -25,6 +27,8 @@ export interface ConnectorRunSummary {
   itemsCreated: number;
   itemsUpdated: number;
   itemsSkipped: number;
+  itemsPushed: number;
+  itemsConflicted: number;
   errorMessage: string | null;
   startedAt: string;
   finishedAt: string | null;
@@ -78,7 +82,12 @@ export interface ConnectorMemoLinkSummary {
   externalUrl: string | null;
   remoteRevision: string | null;
   remoteUpdatedAt: string | null;
-  direction: ConnectorBindingDirection;
+  direction: ConnectorMemoLinkDirection;
+  syncState: ConnectorMemoLinkSyncState;
+  lastError: string | null;
+  conflictRemoteRevision: string | null;
+  conflictDetectedAt: string | null;
+  hasLocalChanges?: boolean;
   lastSyncedAt: string;
 }
 
@@ -109,13 +118,36 @@ export interface ConnectorIngestResponse {
   run: ConnectorRunSummary;
   createdMemoIds: string[];
   updatedMemoIds: string[];
+  pushedMemoIds: string[];
+  conflictedMemoIds: string[];
   skippedCount: number;
   syncCursor: string | null;
+}
+
+export interface ConnectorPushCandidate {
+  memoId: string;
+  title: string;
+  markdown: string;
+  tags: string[];
+  externalId: string | null;
+  expectedRevision: string | null;
+  targetConfig?: Record<string, unknown>;
+  isNew: boolean;
+}
+
+export interface ConnectorBindingPushCandidatesResponse {
+  candidates: ConnectorPushCandidate[];
 }
 
 export interface ConnectorPushResponse {
   link: ConnectorMemoLinkSummary;
   created: boolean;
+  run: ConnectorRunSummary;
+}
+
+export interface ConnectorMemoPullResponse {
+  link: ConnectorMemoLinkSummary;
+  updated: boolean;
   run: ConnectorRunSummary;
 }
 
@@ -149,7 +181,7 @@ export const ConnectorBrowseRequestSchema = z.object({
 
 export const ConnectorBindingCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  direction: z.enum(["pull", "push"]).default("pull"),
+  direction: z.enum(["pull", "push", "bidirectional"]).default("pull"),
   notebookId: z.string().trim().min(1),
   config: z.record(z.string(), z.unknown()).default({}),
   defaultTags: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
@@ -162,6 +194,7 @@ export const ConnectorBindingCreateSchema = z.object({
 
 export const ConnectorBindingUpdateSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
+  direction: z.enum(["pull", "push", "bidirectional"]).optional(),
   notebookId: z.string().trim().min(1).optional(),
   config: z.record(z.string(), z.unknown()).optional(),
   defaultTags: z.array(z.string().trim().min(1).max(64)).max(20).optional(),
@@ -201,6 +234,27 @@ export const ConnectorBindingIngestSchema = z.object({
   executorDeviceId: z.string().trim().min(16).max(160).nullable().optional(),
   documents: z.array(ConnectorDocumentPayloadSchema).max(50),
   nextCursor: z.string().max(512).nullable().optional(),
+  keepOpen: z.boolean().default(false),
+});
+
+export const ConnectorBindingPushResultItemSchema = z.object({
+  memoId: z.string().trim().min(1),
+  externalId: z.string().trim().max(512).nullable().optional(),
+  externalUrl: z.string().trim().max(2048).nullable().optional(),
+  revision: z.string().trim().max(256).nullable().optional(),
+  updatedAt: z.string().trim().max(64).nullable().optional(),
+  created: z.boolean().default(false),
+  status: z.enum(["pushed", "conflict", "failed"]),
+  conflictRemoteRevision: z.string().trim().max(256).nullable().optional(),
+  errorMessage: z.string().trim().max(1000).nullable().optional(),
+});
+
+export const ConnectorBindingPushApplySchema = z.object({
+  runId: z.string().trim().min(1).max(120).optional(),
+  triggerType: z.enum(["manual", "scheduled"]).default("manual"),
+  executorDeviceId: z.string().trim().min(16).max(160).nullable().optional(),
+  results: z.array(ConnectorBindingPushResultItemSchema).max(50),
+  nextCursor: z.string().max(512).nullable().optional(),
 });
 
 export const ConnectorRunFinishSchema = z.object({
@@ -210,6 +264,8 @@ export const ConnectorRunFinishSchema = z.object({
   itemsCreated: z.number().int().min(0).optional(),
   itemsUpdated: z.number().int().min(0).optional(),
   itemsSkipped: z.number().int().min(0).optional(),
+  itemsPushed: z.number().int().min(0).optional(),
+  itemsConflicted: z.number().int().min(0).optional(),
   nextCursor: z.string().max(512).nullable().optional(),
   errorMessage: z.string().trim().max(1000).nullable().optional(),
 });
@@ -218,6 +274,16 @@ export const ConnectorMemoPushSchema = z.object({
   targetExternalId: z.string().trim().max(512).optional(),
   force: z.boolean().default(false),
   targetConfig: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const ConnectorMemoPullSchema = z.object({
+  targetExternalId: z.string().trim().max(512).optional(),
+  force: z.boolean().default(false),
+});
+
+export const ConnectorMemoPullApplySchema = z.object({
+  document: ConnectorDocumentPayloadSchema,
+  executorDeviceId: z.string().trim().min(16).max(160).nullable().optional(),
 });
 
 export const ConnectorMemoLinkRecordSchema = z.object({

@@ -105,10 +105,16 @@ export const useDesktopConnectorScheduler = ({
           triggerType: "scheduled",
           runId,
         });
-        if (result.createdMemoIds.length > 0 || result.updatedMemoIds.length > 0) {
+        if (
+          result.createdMemoIds.length > 0
+          || result.updatedMemoIds.length > 0
+          || result.pushedMemoIds.length > 0
+          || result.conflictedMemoIds.length > 0
+        ) {
           void Promise.all([
             queryClient.invalidateQueries({ queryKey: ["memos"] }),
             queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
+            queryClient.invalidateQueries({ queryKey: ["memo-connector-links"] }),
           ]);
         }
       } catch (error) {

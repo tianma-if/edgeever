@@ -73,11 +73,14 @@ import type {
   MemoTemplate,
   ScheduledTask,
   ScheduledTaskRun,
+  ConnectorBindingDirection,
+  ConnectorBindingPushCandidatesResponse,
   ConnectorBindingSummary,
   ConnectorBrowseResponse,
   ConnectorDesktopCredentials,
   ConnectorIngestResponse,
   ConnectorMemoLinkSummary,
+  ConnectorMemoPullResponse,
   ConnectorProvidersResponse,
   ConnectorPushResponse,
   ConnectorRecordSummary,
@@ -1744,7 +1747,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       connectorId: string,
       payload: {
         name: string;
-        direction?: "pull" | "push";
+        direction?: ConnectorBindingDirection;
         notebookId: string;
         config?: Record<string, unknown>;
         defaultTags?: string[];
@@ -1765,6 +1768,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       bindingId: string,
       payload: {
         name?: string;
+        direction?: ConnectorBindingDirection;
         notebookId?: string;
         config?: Record<string, unknown>;
         defaultTags?: string[];
@@ -1816,10 +1820,48 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         executorDeviceId?: string | null;
         documents: import("@edgeever/connectors").ConnectorDocument[];
         nextCursor?: string | null;
+        keepOpen?: boolean;
       },
     ) =>
       request<ConnectorIngestResponse>(
         `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/ingest`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    listConnectorBindingPushCandidates: (
+      connectorId: string,
+      bindingId: string,
+      options: { limit?: number } = {},
+    ) => {
+      const query = options.limit ? `?limit=${encodeURIComponent(String(options.limit))}` : "";
+      return request<ConnectorBindingPushCandidatesResponse>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/push-candidates${query}`,
+      );
+    },
+
+    applyConnectorBindingPushResults: (
+      connectorId: string,
+      bindingId: string,
+      payload: {
+        runId?: string;
+        triggerType?: "manual" | "scheduled";
+        executorDeviceId?: string | null;
+        results: Array<{
+          memoId: string;
+          externalId?: string | null;
+          externalUrl?: string | null;
+          revision?: string | null;
+          updatedAt?: string | null;
+          created?: boolean;
+          status: "pushed" | "conflict" | "failed";
+          conflictRemoteRevision?: string | null;
+          errorMessage?: string | null;
+        }>;
+        nextCursor?: string | null;
+      },
+    ) =>
+      request<ConnectorIngestResponse>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/push-results`,
         { method: "POST", body: JSON.stringify(payload) },
       ),
 
@@ -1834,6 +1876,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         itemsCreated?: number;
         itemsUpdated?: number;
         itemsSkipped?: number;
+        itemsPushed?: number;
+        itemsConflicted?: number;
         nextCursor?: string | null;
         errorMessage?: string | null;
       },
@@ -1877,6 +1921,29 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     ) =>
       request<ConnectorPushResponse>(
         `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/link`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    pullMemoFromConnector: (
+      memoId: string,
+      connectorId: string,
+      payload: { targetExternalId?: string; force?: boolean } = {},
+    ) =>
+      request<ConnectorMemoPullResponse>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/pull`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    applyMemoConnectorPull: (
+      memoId: string,
+      connectorId: string,
+      payload: {
+        document: import("@edgeever/connectors").ConnectorDocument;
+        executorDeviceId?: string | null;
+      },
+    ) =>
+      request<ConnectorMemoPullResponse>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/pull-apply`,
         { method: "POST", body: JSON.stringify(payload) },
       ),
   };

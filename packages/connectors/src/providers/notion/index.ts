@@ -88,6 +88,7 @@ export const notionManifest: ConnectorManifest = {
       placeholder: "32-character Notion page ID or URL",
       placeholderZh: "32 位 Notion 页面 ID 或页面链接",
       required: false,
+      requiredForCreate: true,
     },
   ],
 };
@@ -518,19 +519,12 @@ export const notionProvider: ConnectorProvider = {
         if (error instanceof ConnectorError && error.code === "connector_auth_failed") {
           throw error;
         }
-        // Fallback: append blocks via classic API when Markdown PATCH endpoint is unavailable
-        await notionFetch(context, `/v1/blocks/${encodeURIComponent(pageId)}/children`, {
-          method: "PATCH",
-          body: { children: markdownToParagraphBlocks(params.markdown) },
-        });
-        const refreshed = await notionFetch<NotionPageObject>(context, `/v1/pages/${encodeURIComponent(pageId)}`);
-        return {
-          externalId: refreshed.id ?? pageId,
-          externalUrl: refreshed.url ?? existing.url ?? null,
-          revision: refreshed.last_edited_time ?? null,
-          updatedAt: refreshed.last_edited_time ?? null,
-          created: false,
-        };
+        const detail = error instanceof Error ? error.message : "Markdown replace failed.";
+        throw new ConnectorError(
+          "connector_replace_unsupported",
+          `Notion Markdown replace failed for page "${pageId}" (${detail}). Refused to append duplicate blocks.`,
+          502,
+        );
       }
     }
 

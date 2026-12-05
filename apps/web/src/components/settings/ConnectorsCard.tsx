@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConnectorBrowseItem, ConnectorFieldSchema, ConnectorManifest } from "@edgeever/connectors";
-import type { ConnectorBindingSummary, ConnectorRecordSummary } from "@edgeever/shared";
+import type { ConnectorBindingDirection, ConnectorBindingSummary, ConnectorRecordSummary } from "@edgeever/shared";
 import {
+  ArrowLeftRight,
   CheckCircle2,
   Clock,
   FolderSearch,
@@ -44,6 +45,7 @@ import { ConnectorProviderIcon } from "./ConnectorProviderIcon";
 
 const SCHEDULE_PRESETS = [
   { value: "", labelKey: "connectors.schedule.manual" },
+  { value: "*/15 * * * *", labelKey: "connectors.schedule.every15m" },
   { value: "*/30 * * * *", labelKey: "connectors.schedule.every30m" },
   { value: "0 * * * *", labelKey: "connectors.schedule.hourly" },
   { value: "0 */6 * * *", labelKey: "connectors.schedule.every6h" },
@@ -135,6 +137,8 @@ export const ConnectorsCard = ({
   const [bindingDialogConnector, setBindingDialogConnector] = useState<ConnectorRecordSummary | null>(null);
   const [editingBinding, setEditingBinding] = useState<ConnectorBindingSummary | null>(null);
   const [bindingName, setBindingName] = useState("");
+  const [bindingDirection, setBindingDirection] = useState<ConnectorBindingDirection>("pull");
+  const [bindingPushNewLocalMemos, setBindingPushNewLocalMemos] = useState(false);
   const [bindingNotebookId, setBindingNotebookId] = useState("");
   const [bindingTagsInput, setBindingTagsInput] = useState("");
   const [bindingFieldValues, setBindingFieldValues] = useState<Record<string, string | boolean>>({});
@@ -250,12 +254,22 @@ export const ConnectorsCard = ({
 
   const openCreateBinding = (connector: ConnectorRecordSummary) => {
     const manifest = manifestById.get(connector.providerId);
+    const allFields = manifest
+      ? [
+        ...manifest.bindingFields,
+        ...(manifest.pushTargetFields ?? []).filter(
+          (field) => !manifest.bindingFields.some((existing) => existing.key === field.key),
+        ),
+      ]
+      : [];
     setBindingDialogConnector(connector);
     setEditingBinding(null);
     setBindingName(`${connector.name} · ${t("connectors.bindings.defaultName")}`);
+    setBindingDirection("pull");
+    setBindingPushNewLocalMemos(false);
     setBindingNotebookId(notebooks[0]?.id ?? "");
     setBindingTagsInput(connector.providerId);
-    setBindingFieldValues(manifest ? buildDefaultFieldValues(manifest.bindingFields) : {});
+    setBindingFieldValues(buildDefaultFieldValues(allFields));
     setSchedulePreset("");
     setCustomCron("");
     setBindingEnabled(true);
@@ -264,12 +278,22 @@ export const ConnectorsCard = ({
 
   const openEditBinding = (connector: ConnectorRecordSummary, binding: ConnectorBindingSummary) => {
     const manifest = manifestById.get(connector.providerId);
+    const allFields = manifest
+      ? [
+        ...manifest.bindingFields,
+        ...(manifest.pushTargetFields ?? []).filter(
+          (field) => !manifest.bindingFields.some((existing) => existing.key === field.key),
+        ),
+      ]
+      : [];
     setBindingDialogConnector(connector);
     setEditingBinding(binding);
     setBindingName(binding.name);
+    setBindingDirection(binding.direction ?? "pull");
+    setBindingPushNewLocalMemos(binding.config?.pushNewLocalMemos === true);
     setBindingNotebookId(binding.notebookId);
     setBindingTagsInput(binding.defaultTags.join(", "));
-    setBindingFieldValues(manifest ? buildDefaultFieldValues(manifest.bindingFields, binding.config) : {});
+    setBindingFieldValues(buildDefaultFieldValues(allFields, binding.config));
     const presetMatch = SCHEDULE_PRESETS.find((item) => item.value !== "custom" && item.value === (binding.scheduleCron ?? ""));
     if (presetMatch) {
       setSchedulePreset(presetMatch.value);
@@ -290,8 +314,14 @@ export const ConnectorsCard = ({
       if (!bindingDialogConnector) throw new Error("No connector selected.");
       const manifest = manifestById.get(bindingDialogConnector.providerId);
       if (!manifest) throw new Error("Provider not found.");
+      const allFields = [
+        ...manifest.bindingFields,
+        ...(manifest.pushTargetFields ?? []).filter(
+          (field) => !manifest.bindingFields.some((existing) => existing.key === field.key),
+        ),
+      ];
       const config: Record<string, unknown> = {};
-      for (const field of manifest.bindingFields) {
+      for (const field of allFields) {
         const val = bindingFieldValues[field.key];
         if (field.type === "boolean") {
           config[field.key] = Boolean(val);
@@ -300,6 +330,9 @@ export const ConnectorsCard = ({
         } else if (String(val ?? "").trim()) {
           config[field.key] = String(val).trim();
         }
+      }
+      if (bindingDirection === "push" || bindingDirection === "bidirectional") {
+        config.pushNewLocalMemos = bindingPushNewLocalMemos;
       }
       const tags = bindingTagsInput
         .split(/[,，]+/)
@@ -314,6 +347,7 @@ export const ConnectorsCard = ({
       if (editingBinding) {
         return api.updateConnectorBinding(bindingDialogConnector.id, editingBinding.id, {
           name: bindingName.trim(),
+          direction: bindingDirection,
           notebookId: bindingNotebookId,
           config,
           defaultTags: tags,
@@ -325,7 +359,7 @@ export const ConnectorsCard = ({
       }
       return api.createConnectorBinding(bindingDialogConnector.id, {
         name: bindingName.trim(),
-        direction: "pull",
+        direction: bindingDirection,
         notebookId: bindingNotebookId,
         config,
         defaultTags: tags,
@@ -385,19 +419,37 @@ export const ConnectorsCard = ({
         deviceId: currentDeviceId,
         triggerType: "manual",
       });
+      const hasConflicts = result.conflictedMemoIds.length > 0;
+      const isBidirectionalOrPush = binding.direction === "bidirectional" || binding.direction === "push" || result.pushedMemoIds.length > 0 || hasConflicts;
       setBannerMessage({
-        kind: "success",
-        text: t("connectors.syncCompleted", {
-          created: result.createdMemoIds.length,
-          updated: result.updatedMemoIds.length,
-          skipped: result.skippedCount,
-        }),
+        kind: hasConflicts ? "error" : "success",
+        text: hasConflicts
+          ? t("connectors.syncCompletedWithConflicts", { conflicted: result.conflictedMemoIds.length })
+          : isBidirectionalOrPush
+            ? t("connectors.syncCompletedFull", {
+              created: result.createdMemoIds.length,
+              updated: result.updatedMemoIds.length,
+              pushed: result.pushedMemoIds.length,
+              skipped: result.skippedCount,
+              conflicted: result.conflictedMemoIds.length,
+            })
+            : t("connectors.syncCompleted", {
+              created: result.createdMemoIds.length,
+              updated: result.updatedMemoIds.length,
+              skipped: result.skippedCount,
+            }),
       });
       await invalidateAll();
-      if (result.createdMemoIds.length > 0 || result.updatedMemoIds.length > 0) {
+      if (
+        result.createdMemoIds.length > 0
+        || result.updatedMemoIds.length > 0
+        || result.pushedMemoIds.length > 0
+        || hasConflicts
+      ) {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["memos"] }),
           queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
+          queryClient.invalidateQueries({ queryKey: ["memo-connector-links"] }),
           onImported?.(),
         ]);
       }
@@ -834,6 +886,17 @@ export const ConnectorsCard = ({
                               <div className="space-y-0.5">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="text-xs font-medium text-slate-900">{binding.name}</span>
+                                  <Badge
+                                    variant={binding.direction === "bidirectional" ? "default" : "outline"}
+                                    className="text-[10px] inline-flex items-center gap-1"
+                                  >
+                                    {binding.direction === "bidirectional" ? <ArrowLeftRight className="h-2.5 w-2.5" /> : null}
+                                    {binding.direction === "bidirectional"
+                                      ? t("connectors.bindings.directionBadgeBidirectional")
+                                      : binding.direction === "push"
+                                        ? t("connectors.bindings.directionBadgePush")
+                                        : t("connectors.bindings.directionBadgePull")}
+                                  </Badge>
                                   {nb ? (
                                     <Badge variant="secondary" className="text-[10px]">{nb.name}</Badge>
                                   ) : null}
@@ -841,6 +904,11 @@ export const ConnectorsCard = ({
                                     <Badge variant="outline" className="text-[10px] inline-flex items-center gap-1">
                                       <Clock className="h-2.5 w-2.5" />
                                       {binding.scheduleCron}
+                                    </Badge>
+                                  ) : null}
+                                  {binding.lastRun && binding.lastRun.itemsConflicted > 0 ? (
+                                    <Badge variant="destructive" className="text-[10px]">
+                                      {binding.lastRun.itemsConflicted} {t("connectors.pushDialog.statusConflict")}
                                     </Badge>
                                   ) : null}
                                 </div>
@@ -921,12 +989,21 @@ export const ConnectorsCard = ({
                       <div className="text-[11px] text-slate-500">
                         {run.errorMessage
                           ? <span className="text-rose-600">{run.errorMessage}</span>
-                          : t("connectors.runCounts", {
-                            fetched: run.itemsFetched,
-                            created: run.itemsCreated,
-                            updated: run.itemsUpdated,
-                            skipped: run.itemsSkipped,
-                          })}
+                          : run.itemsConflicted > 0
+                            ? t("connectors.runCountsWithConflicts", {
+                              fetched: run.itemsFetched,
+                              created: run.itemsCreated,
+                              updated: run.itemsUpdated,
+                              pushed: run.itemsPushed,
+                              conflicted: run.itemsConflicted,
+                            })
+                            : t("connectors.runCounts", {
+                              fetched: run.itemsFetched,
+                              created: run.itemsCreated,
+                              updated: run.itemsUpdated,
+                              pushed: run.itemsPushed,
+                              skipped: run.itemsSkipped,
+                            })}
                         {" · "}
                         {new Date(run.startedAt).toLocaleString()}
                       </div>
@@ -1049,6 +1126,40 @@ export const ConnectorsCard = ({
               <Input required value={bindingName} onChange={(event) => setBindingName(event.target.value)} />
             </div>
 
+            {activeBindingManifest?.capabilities.includes("push") ? (
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-700">{t("connectors.bindings.direction")}</label>
+                <Select
+                  value={bindingDirection}
+                  onValueChange={(value) => {
+                    const next = value as ConnectorBindingDirection;
+                    setBindingDirection(next);
+                    if (!editingBinding && next === "bidirectional" && !schedulePreset) {
+                      setSchedulePreset("*/30 * * * *");
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeBindingManifest.capabilities.includes("pull") ? (
+                      <SelectItem value="pull">{t("connectors.bindings.directionPull")}</SelectItem>
+                    ) : null}
+                    {activeBindingManifest.capabilities.includes("pull") ? (
+                      <SelectItem value="bidirectional">{t("connectors.bindings.directionBidirectional")}</SelectItem>
+                    ) : null}
+                    <SelectItem value="push">{t("connectors.bindings.directionPush")}</SelectItem>
+                  </SelectContent>
+                </Select>
+                {bindingDirection === "bidirectional" || bindingDirection === "push" ? (
+                  <p className="text-[11px] text-slate-500">
+                    {t("connectors.bindings.bidirectionalHint")}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-700">{t("connectors.bindings.notebook")} *</label>
               <Select value={bindingNotebookId} onValueChange={setBindingNotebookId}>
@@ -1079,6 +1190,31 @@ export const ConnectorsCard = ({
                 (key, value) => setBindingFieldValues((prev) => ({ ...prev, [key]: value })),
               ),
             )}
+
+            {(bindingDirection === "push" || bindingDirection === "bidirectional") && activeBindingManifest?.capabilities.includes("push") ? (
+              <>
+                {(activeBindingManifest.pushTargetFields ?? [])
+                  .filter((field) => !activeBindingManifest.bindingFields.some((existing) => existing.key === field.key))
+                  .map((field) =>
+                    renderSchemaField(
+                      field,
+                      bindingFieldValues,
+                      (key, value) => setBindingFieldValues((prev) => ({ ...prev, [key]: value })),
+                    ),
+                  )}
+                <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+                  <div className="space-y-0.5">
+                    <span className="text-xs font-medium text-slate-700 block">
+                      {t("connectors.bindings.pushNewLocalMemos")}
+                    </span>
+                    <span className="text-[11px] text-slate-500 block">
+                      {t("connectors.bindings.pushNewLocalMemosHint")}
+                    </span>
+                  </div>
+                  <Switch checked={bindingPushNewLocalMemos} onCheckedChange={setBindingPushNewLocalMemos} />
+                </div>
+              </>
+            ) : null}
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-700">{t("connectors.schedule.label")}</label>
