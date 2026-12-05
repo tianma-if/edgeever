@@ -63,6 +63,9 @@ describe("Docker release contract", () => {
     expect(dockerfile).toContain("COPY patches patches");
     expect(dockerfile).toContain("COPY docs docs");
     expect(dockerfile).toContain(
+      "COPY packages/connectors/package.json packages/connectors/package.json",
+    );
+    expect(dockerfile).toContain(
       "COPY packages/wrangler/package.json packages/wrangler/package.json",
     );
     expect(dockerfile).toContain(
@@ -72,6 +75,7 @@ describe("Docker release contract", () => {
       "COPY release-summary.json release-summary.json",
     );
     expect(dockerfile).toContain("--filter @edgeever/web");
+    expect(dockerfile).toContain("--filter @edgeever/connectors");
     expect(dockerfile).toContain("--filter @edgeever/public-network");
     expect(dockerfile).toContain(
       "RUN bun install --frozen-lockfile \\\n  --filter edgeever \\\n  --filter @edgeever/api",
