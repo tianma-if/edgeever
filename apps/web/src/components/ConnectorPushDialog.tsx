@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { pushMemoViaConnector } from "@/lib/connector-runner";
+import { ConnectorProviderIcon } from "./settings/ConnectorProviderIcon";
 
 export const ConnectorPushDialog = ({
   open,
@@ -194,7 +195,14 @@ export const ConnectorPushDialog = ({
                     const providerLabel = manifest ? (isZh ? manifest.nameZh : manifest.name) : connector.providerId;
                     return (
                       <SelectItem key={connector.id} value={connector.id}>
-                        {connector.name} ({providerLabel})
+                        <span className="inline-flex items-center gap-2">
+                          <ConnectorProviderIcon
+                            providerId={connector.providerId}
+                            category={manifest?.category}
+                            className="size-4"
+                          />
+                          <span>{connector.name} ({providerLabel})</span>
+                        </span>
                       </SelectItem>
                     );
                   })}

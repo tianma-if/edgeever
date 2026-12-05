@@ -40,6 +40,7 @@ import {
   runConnectorBindingNow,
   testConnectorConnection,
 } from "@/lib/connector-runner";
+import { ConnectorProviderIcon } from "./ConnectorProviderIcon";
 
 const SCHEDULE_PRESETS = [
   { value: "", labelKey: "connectors.schedule.manual" },
@@ -640,12 +641,6 @@ export const ConnectorsCard = ({
           </div>
         </div>
 
-        {!isDesktop ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-            {t("connectors.desktopScheduleHint")}
-          </div>
-        ) : null}
-
         {providersQuery.data && !providersQuery.data.encryptionConfigured ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             {t("connectors.encryptionMissing")}
@@ -687,21 +682,30 @@ export const ConnectorsCard = ({
                   type="button"
                   disabled={demoMode}
                   onClick={() => openCreateConnector(manifest.id)}
-                  className="flex flex-col items-start gap-1.5 rounded-lg border border-slate-200 bg-background p-3 text-left transition hover:border-slate-400 disabled:opacity-50"
+                  className="flex flex-col items-start gap-2 rounded-lg border border-slate-200 bg-background p-3.5 text-left transition hover:border-slate-400 disabled:opacity-50"
                 >
                   <div className="flex w-full items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/30">
+                      <ConnectorProviderIcon
+                        providerId={manifest.id}
+                        category={manifest.category}
+                        className="size-5"
+                      />
+                    </span>
+                    {!manifest.runtimes.includes("cloudflare") ? (
+                      <Badge variant="secondary" className="shrink-0 text-[10px]">
+                        {t("connectors.runtime.desktopOnly")}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="space-y-1">
+                    <span className="block text-xs font-semibold text-slate-900">
                       {isZh ? manifest.nameZh : manifest.name}
                     </span>
-                    <Badge variant="secondary" className="text-[10px]">
-                      {manifest.runtimes.includes("cloudflare")
-                        ? t("connectors.runtime.universal")
-                        : t("connectors.runtime.desktopOnly")}
-                    </Badge>
+                    <span className="block text-[11px] leading-relaxed text-slate-500">
+                      {isZh ? manifest.descriptionZh : manifest.description}
+                    </span>
                   </div>
-                  <span className="text-[11px] leading-relaxed text-slate-500">
-                    {isZh ? manifest.descriptionZh : manifest.description}
-                  </span>
                 </button>
               ))}
             </div>
@@ -717,30 +721,39 @@ export const ConnectorsCard = ({
               return (
                 <div key={connector.id} className="rounded-xl border border-slate-200 bg-background p-4 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-950">{connector.name}</span>
-                        <Badge variant="outline" className="text-[10px]">{providerLabel}</Badge>
-                        <Badge
-                          variant={connector.status === "connected" ? "secondary" : connector.status === "error" ? "destructive" : "outline"}
-                          className="text-[10px]"
-                        >
-                          {t(`connectors.status.${connector.status}`)}
-                        </Badge>
-                        {manifest && !manifest.runtimes.includes("cloudflare") ? (
-                          <Badge variant="outline" className="text-[10px]">
-                            {t("connectors.runtime.desktopOnly")}
+                    <div className="flex items-start gap-3">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/30">
+                        <ConnectorProviderIcon
+                          providerId={connector.providerId}
+                          category={manifest?.category}
+                          className="size-5"
+                        />
+                      </span>
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-950">{connector.name}</span>
+                          <Badge variant="outline" className="text-[10px]">{providerLabel}</Badge>
+                          <Badge
+                            variant={connector.status === "connected" ? "secondary" : connector.status === "error" ? "destructive" : "outline"}
+                            className="text-[10px]"
+                          >
+                            {t(`connectors.status.${connector.status}`)}
                           </Badge>
+                          {manifest && !manifest.runtimes.includes("cloudflare") ? (
+                            <Badge variant="outline" className="text-[10px]">
+                              {t("connectors.runtime.desktopOnly")}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          {connector.accountLabel
+                            ? t("connectors.accountLabel", { label: connector.accountLabel })
+                            : (manifest ? (isZh ? manifest.descriptionZh : manifest.description) : "")}
+                        </p>
+                        {connector.lastError ? (
+                          <p className="text-xs text-rose-600">{connector.lastError}</p>
                         ) : null}
                       </div>
-                      <p className="text-xs text-slate-500">
-                        {connector.accountLabel
-                          ? t("connectors.accountLabel", { label: connector.accountLabel })
-                          : (manifest ? (isZh ? manifest.descriptionZh : manifest.description) : "")}
-                      </p>
-                      {connector.lastError ? (
-                        <p className="text-xs text-rose-600">{connector.lastError}</p>
-                      ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -955,7 +968,14 @@ export const ConnectorsCard = ({
                   <SelectContent>
                     {manifests.map((manifest) => (
                       <SelectItem key={manifest.id} value={manifest.id}>
-                        {isZh ? manifest.nameZh : manifest.name}
+                        <span className="inline-flex items-center gap-2">
+                          <ConnectorProviderIcon
+                            providerId={manifest.id}
+                            category={manifest.category}
+                            className="size-4"
+                          />
+                          <span>{isZh ? manifest.nameZh : manifest.name}</span>
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>
