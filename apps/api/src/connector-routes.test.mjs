@@ -223,7 +223,7 @@ describe("connector routes", () => {
     expect(forcePayload.link.remoteRevision).toBe("2026-12-05T11:00:00.000Z");
   });
 
-  test("desktop IMAP connector rejects server-side test on cloudflare and supports atomic claim + ingest", async () => {
+  test("desktop IMAP connector rejects server-side test on both cloudflare and docker and supports atomic claim + ingest", async () => {
     const { app, environment } = createFixture();
     const createdRes = await app.request("/api/v1/connectors", {
       method: "POST",
@@ -238,10 +238,15 @@ describe("connector routes", () => {
     expect(createdRes.status).toBe(201);
     const { connector } = await createdRes.json();
 
-    // Server-side test on cloudflare returns clear runtime error instead of crashing
-    const testRes = await app.request(`/api/v1/connectors/${connector.id}/test`, { method: "POST" }, environment);
-    expect(testRes.status).toBe(400);
-    expect((await testRes.json()).error.code).toBe("connector_runtime_unsupported");
+    // Server-side test on cloudflare and docker returns the same clear runtime error
+    for (const runtimeEnv of [
+      environment,
+      { ...environment, EDGE_EVER_RUNTIME: "self-hosted-bun" },
+    ]) {
+      const testRes = await app.request(`/api/v1/connectors/${connector.id}/test`, { method: "POST" }, runtimeEnv);
+      expect(testRes.status).toBe(400);
+      expect((await testRes.json()).error.code).toBe("connector_runtime_unsupported");
+    }
 
     // Desktop credentials endpoint decrypts securely for authenticated user
     const credRes = await app.request(`/api/v1/connectors/${connector.id}/desktop-credentials`, { method: "POST" }, environment);

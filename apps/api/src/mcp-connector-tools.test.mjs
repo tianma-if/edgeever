@@ -1,9 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { globSync, readFileSync } from "node:fs";
-import { Duplex } from "node:stream";
 import { Database } from "bun:sqlite";
-import { createUniversalConnectorRegistry } from "@edgeever/connectors";
-import { createEmailImapProvider } from "@edgeever/connectors/node";
 import { callMcpTool } from "./index.ts";
 import { validateCompanionTool } from "./companion-tool-catalog.ts";
 
@@ -238,54 +235,13 @@ describe("MCP connector tools", () => {
       .toThrow(/not available/);
   });
 
-  test("executes Gmail/IMAP directly via MCP when Docker runtime injects Node connector registry", async () => {
-    const rawMail = [
-      "Subject: Gmail Test Note",
-      "From: Alice <alice@gmail.com>",
-      "Date: Sat, 05 Dec 2026 10:00:00 +0800",
-      "Message-ID: <gmail-1@gmail.com>",
-      "Content-Type: text/plain; charset=utf-8",
-      "",
-      "Pulled straight from Docker runtime via MCP.",
-    ].join("\r\n");
-
-    const createMockSocket = async () => {
-      const socket = new Duplex({
-        read() {},
-        write(chunk, _encoding, callback) {
-          for (const line of chunk.toString("latin1").split("\r\n").filter(Boolean)) {
-            const space = line.indexOf(" ");
-            const tag = line.slice(0, space);
-            const cmd = line.slice(space + 1);
-            if (cmd.startsWith("LOGIN ")) socket.push(`${tag} OK LOGIN\r\n`);
-            else if (cmd.startsWith("LIST ")) {
-              socket.push('* LIST (\\HasNoChildren) "/" "INBOX"\r\n');
-              socket.push('* LIST (\\HasNoChildren) "/" "EdgeEver"\r\n');
-              socket.push(`${tag} OK LIST\r\n`);
-            } else if (cmd.startsWith("EXAMINE ")) socket.push(`${tag} OK EXAMINE\r\n`);
-            else if (cmd.startsWith("UID SEARCH ")) socket.push(`* SEARCH 7\r\n${tag} OK SEARCH\r\n`);
-            else if (cmd.startsWith("UID FETCH ")) {
-              const buf = Buffer.from(rawMail, "latin1");
-              socket.push(`* 1 FETCH (UID 7 INTERNALDATE "05-Dec-2026 10:00:00 +0800" BODY[] {${buf.length}}\r\n`);
-              socket.push(buf);
-              socket.push(`)\r\n${tag} OK FETCH\r\n`);
-            } else if (cmd === "LOGOUT") socket.push(`* BYE\r\n${tag} OK LOGOUT\r\n`);
-          }
-          callback();
-        },
-      });
-      queueMicrotask(() => socket.push("* OK Gmail IMAP Ready\r\n"));
-      return socket;
-    };
-
-    const dockerRegistry = createUniversalConnectorRegistry()
-      .registerProvider(createEmailImapProvider({ createSocket: createMockSocket }));
+  test("keeps Docker server runtime aligned with Cloudflare: Email IMAP can be configured via MCP but executes only on desktop", async () => {
     const fixture = createFixture();
     fixture.context.env.EDGE_EVER_RUNTIME = "self-hosted-bun";
-    fixture.context.env.connectorRegistry = dockerRegistry;
 
     const providers = await fixture.call("list_connector_providers");
     expect(providers.runtime).toBe("docker");
+    expect(providers.providers.find((provider) => provider.id === "email-imap")?.runtimes).toEqual(["desktop"]);
 
     const { connector } = await fixture.call("create_connector", {
       providerId: "email-imap",
@@ -293,7 +249,10 @@ describe("MCP connector tools", () => {
       config: { host: "imap.gmail.com", port: 993, tls: true, username: "me@gmail.com" },
       secrets: { password: "abcd efgh ijkl mnop" },
     });
-    expect(await fixture.call("test_connector", { connectorId: connector.id })).toMatchObject({ ok: true });
+
+    await expect(
+      fixture.call("test_connector", { connectorId: connector.id }),
+    ).rejects.toMatchObject({ status: 400, code: "connector_runtime_unsupported" });
 
     const { binding } = await fixture.call("create_connector_binding", {
       connectorId: connector.id,
@@ -305,11 +264,11 @@ describe("MCP connector tools", () => {
     });
     expect(binding.executorDeviceId).toBeNull();
 
-    const pulled = await fixture.call("run_connector_binding", {
-      connectorId: connector.id,
-      bindingId: binding.id,
-    });
-    expect(pulled.createdMemoIds).toHaveLength(1);
-    expect(pulled.syncCursor).toBe("EdgeEver:7");
+    await expect(
+      fixture.call("run_connector_binding", {
+        connectorId: connector.id,
+        bindingId: binding.id,
+      }),
+    ).rejects.toMatchObject({ status: 400, code: "connector_runtime_unsupported" });
   });
 });

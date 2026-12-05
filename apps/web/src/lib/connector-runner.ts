@@ -13,9 +13,15 @@ import { api } from "@/lib/api";
 export const isDesktopConnectorRuntimeAvailable = () =>
   Boolean(window.edgeeverDesktop?.isAvailable && window.edgeeverDesktop?.pullConnectorLocally);
 
+export const isServerExecutableConnector = (manifest: ConnectorManifest): boolean =>
+  manifest.runtimes.includes("cloudflare") && manifest.runtimes.includes("docker");
+
+export const isDesktopOnlyConnector = (manifest: ConnectorManifest): boolean =>
+  manifest.runtimes.includes("desktop") && !isServerExecutableConnector(manifest);
+
 export const canExecuteConnectorHere = (manifest: ConnectorManifest): boolean => {
   if (isDesktopConnectorRuntimeAvailable()) return manifest.runtimes.includes("desktop");
-  return manifest.runtimes.includes("cloudflare") || manifest.runtimes.includes("docker");
+  return isServerExecutableConnector(manifest);
 };
 
 export const testConnectorConnection = async (
