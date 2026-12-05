@@ -25,6 +25,7 @@ export * from "./resource-links";
 export * from "./schemas";
 export * from "./sync";
 export * from "./table";
+export * from "./table-base";
 export * from "./template-title";
 export * from "./types";
 export * from "./version";

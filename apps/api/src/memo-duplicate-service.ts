@@ -1,4 +1,7 @@
-import { buildTableDocumentMarkdown, createExcerpt, docToText, emptyDoc, markdownToDoc, parseTableDocument, type MemoDetail, type TiptapDoc } from "@edgeever/shared";
+import {
+  tableAttachments, buildTableDocumentMarkdown, createExcerpt, createTableBaseTableId, docToText, emptyDoc, markdownToDoc,
+  parseTableBaseDocument, parseTableDocument, serializeTableBaseDocument, serializeTableDocument, tableBaseFallbackMarkdown,
+  type MemoDetail, type TableBaseDocument, type TableDocument, type TiptapDoc } from "@edgeever/shared";
 import { auditStatement } from "./audit";
 import type { AppContext, AuditActor } from "./api-context";
 import { AppError } from "./app-error";
@@ -12,6 +15,7 @@ import { inferImageExtension } from "./resource-service";
 import { getWorkspaceId } from "./request-auth";
 import { SharedTableStore } from "./shared-table-store";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
+import { planBaseDocument, readBaseDocument } from "./table-base-service";
 
 /**
  * Upper bounds for the files copied with one duplicated note. Each file is
@@ -162,20 +166,62 @@ export const duplicateMemoRecord = async (
     }
 
     const idReplacements = new Map(copies.map((copy) => [copy.id, copy.newId]));
+    const store = new SharedTableStore(db);
     const table = parseTableDocument(source.content_markdown);
     const active = table ? await readActiveTableStorage(db, workspaceId, newMemoId) : null;
     if (table && active) {
       for (const record of table.records) {
         for (const field of table.fields) {
-          const cell = record.cells[field.id];
-          if (!Array.isArray(cell)) continue;
-          record.cells[field.id] = cell.map((file) => ({ ...file, resourceId: idReplacements.get(file.resourceId) ?? file.resourceId }));
+          const files = tableAttachments(record.cells[field.id]);
+          if (!files.length) continue;
+          record.cells[field.id] = files.map((file) => ({ ...file, resourceId: idReplacements.get(file.resourceId) ?? file.resourceId }));
         }
       }
     }
+    // A base keeps its tables in shared storage, and the body only carries a
+    // projection of them. The copy needs its own sub-table ids and its own rows:
+    // copying the ids verbatim would let either note take over the other's tables
+    // (and a second workspace restoring the same backup would collide outright).
+    // Shared storage is authoritative; the body only stands in when it holds
+    // nothing usable (a base that was restored or never saved here).
+    const containerBase = table && active ? null : await readBaseDocument(store, workspaceId, memoId);
+    // A partial rebuild is not a copy source: the body projection is the only
+    // complete copy of a base whose storage lost a table.
+    const sourceBase = table && active
+      ? null
+      : containerBase?.document && !containerBase.incomplete
+        ? containerBase.document
+        : parseTableBaseDocument(source.content_markdown);
+    const tableIdReplacements = new Map<string, string>();
+    const copiedTables: { id: string; name: string; document: TableDocument }[] = [];
+    for (const entry of sourceBase?.tables ?? []) {
+      const document = parseTableDocument(entry.content);
+      if (!document) continue;
+      for (const record of document.records) {
+        for (const field of document.fields) {
+          const files = tableAttachments(record.cells[field.id]);
+          if (!files.length) continue;
+          record.cells[field.id] = files.map((file) => ({ ...file, resourceId: idReplacements.get(file.resourceId) ?? file.resourceId }));
+        }
+      }
+      const id = createTableBaseTableId();
+      tableIdReplacements.set(entry.id, id);
+      copiedTables.push({ id, name: entry.name, document });
+    }
+    const copiedBase: TableBaseDocument | null = copiedTables.length
+      ? {
+          schemaVersion: 4,
+          tables: copiedTables.map(({ id, name, document }) => ({ id, name, content: serializeTableDocument(document) })),
+          activeTableId: tableIdReplacements.get(sourceBase!.activeTableId) ?? copiedTables[0]!.id,
+        }
+      : null;
     const projected = table && active ? buildTableDocumentMarkdown(table) : null;
-    const contentMarkdown = projected?.markdown ?? replaceResourceIds(source.content_markdown, idReplacements);
-    const contentJson = projected ? markdownToDoc(projected.fallback) : parseDoc(replaceResourceIds(source.content_json, idReplacements));
+    const contentMarkdown = copiedBase
+      ? serializeTableBaseDocument(copiedBase)
+      : projected?.markdown ?? replaceResourceIds(source.content_markdown, idReplacements);
+    const contentJson = copiedBase
+      ? markdownToDoc(tableBaseFallbackMarkdown(copiedBase))
+      : projected ? markdownToDoc(projected.fallback) : parseDoc(replaceResourceIds(source.content_json, idReplacements));
     const contentText = docToText(contentJson);
     const title = input.title?.trim() || source.title;
     const tags = parseJsonArray(source.tags_json);
@@ -183,7 +229,9 @@ export const duplicateMemoRecord = async (
     const stored = table && active ? compactSharedMemo(table) : {
       content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
     };
-    const rows = table && active ? new SharedTableStore(db).planMemoInitialization(workspaceId, newMemoId, table, active.run_id) : [];
+    const rows = table && active
+      ? store.planMemoInitialization(workspaceId, newMemoId, table, active.run_id)
+      : copiedBase ? await planBaseDocument(store, workspaceId, newMemoId, copiedBase) : [];
 
     await db.batch([
       db.prepare(

@@ -1238,8 +1238,8 @@ let currentResolvedMobileLocale: SupportedMobileLocale = resolveSystemLocale();
 export const translateCurrentMobileText = (value: string) => translateMobileText(value, currentResolvedMobileLocale);
 
 /** Maps a known English server sync error to its zh-CN source text so the localized components translate it. */
-export const toMobileSyncErrorSourceText = (message: string | null) => {
-  const key = message ? getMemoSaveErrorReasonKey(null, message) : null;
+export const toMobileSyncErrorSourceText = (message: string | null, code?: string | null) => {
+  const key = getMemoSaveErrorReasonKey(code ?? null, message);
   return (key && zhStrings.get(key)) || message;
 };
 

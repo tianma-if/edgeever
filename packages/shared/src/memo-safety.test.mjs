@@ -82,4 +82,13 @@ describe("getMemoSaveErrorReasonKey", () => {
     expect(getMemoSaveErrorReasonKey("memo_not_found", "Memo not found")).toBeNull();
     expect(getMemoSaveErrorReasonKey(null, null)).toBeNull();
   });
+
+  test("maps base storage rejections to actionable text instead of their table ids", () => {
+    // The server message names table ids and tells the user to reload, which is
+    // not something a reader can act on; the code carries the real reason.
+    expect(getMemoSaveErrorReasonKey("table_storage_incomplete", "Table tbl_assets storage is incomplete."))
+      .toBe("editor.saveState.errorReason.tableStorageIncomplete");
+    expect(getMemoSaveErrorReasonKey("table_ownership_conflict", "This table belongs to another note."))
+      .toBe("editor.saveState.errorReason.tableOwnershipConflict");
+  });
 });

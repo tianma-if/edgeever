@@ -1,4 +1,5 @@
-import { hasPosterDocumentMarker, parsePosterDocument, hasWhiteboardDocumentMarker, parseWhiteboardDocument } from "@edgeever/shared";
+import {
+  hasPosterDocumentMarker, parsePosterDocument, hasWhiteboardDocumentMarker, parseWhiteboardDocument, hasTableBaseDocumentMarker, parseTableBaseDocument, serializeTableBaseDocument, tableBaseDeclaredTableCount, TABLE_BASE_TABLE_LIMIT, tableBaseFallbackMarkdown } from "@edgeever/shared";
 import {
   createExcerpt,
   DEFAULT_MEMO_TITLE,
@@ -15,12 +16,13 @@ import {
   SUSPICIOUS_MEMO_OVERWRITE_MESSAGE,
   isMemoEditBindingValid,
   listTableAttachmentResourceIds,
+  listTableBaseAttachmentResourceIds,
+  tableBaseUnreadableTable,
   normalizeTags,
   parseTableDocument,
   type TableDocument,
   type TableRecord,
   type TableRowReceipt,
-  TABLE_VIEW_SCHEMA_VERSION,
   type MemoDetail,
   type MemoEditSession,
   type MemoSummary,
@@ -31,6 +33,7 @@ import { auditStatement } from "./audit";
 import type { AppContext, AuditActor, AuthContext, Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import { isTableMigrationPausedError } from "./database-errors";
+import { baseStorageComplete, detachForeignTableIds, planBaseDocument, readBaseContainerDocument, readBaseDocument } from "./table-base-service";
 import { clampNumber, createId, isoNow, parseJsonArray } from "./entity-utils";
 import { notebookExists, workspaceInboxId } from "./notebook-service";
 import { softDeleteMemoStatements } from "./memo-trash-statements";
@@ -60,7 +63,7 @@ import {
   type NotebookAccess,
 } from "./token-notebook-access";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
-import { SharedTableStore } from "./shared-table-store";
+import { SharedTableStore, sharedTableHeadsHaveMemoId } from "./shared-table-store";
 import { compactSharedMemo, hydrateSharedMemo, hydrateSharedMemoRows, readActiveTableStorage, readSharedMemoMarkdown } from "./table-memo-storage";
 import { dropSavedIndexesForMemos } from "./shared-table-index";
 
@@ -289,7 +292,7 @@ export const searchMemoSummaries = async (
   if (q) {
     const searchQuery = buildMemoSearchQuery(q);
     const likeQuery = `%${escapeLike(q)}%`;
-    const tableMatches = sharedTableSearch(q, options.workspaceId);
+    const tableMatches = sharedTableSearch(q, options.workspaceId, { memoId: await sharedTableHeadsHaveMemoId(db) });
 
     const mapSearchResults = (rows: MemoSummaryRow[]) => rows.map((row) => {
       const memo = mapMemoSummary(row);
@@ -315,7 +318,7 @@ export const searchMemoSummaries = async (
 
                UNION ALL
 
-               SELECT hits.table_id, 100.0 FROM (${tableMatches.sql}) hits
+               SELECT hits.memo_id, 100.0 FROM (${tableMatches.sql}) hits
 
                UNION ALL
 
@@ -373,7 +376,7 @@ export const searchMemoSummaries = async (
            AND (m.title LIKE ? ESCAPE '\\'
              OR c.content_text LIKE ? ESCAPE '\\'
              OR m.tags_json LIKE ? ESCAPE '\\'
-             OR m.id IN (SELECT table_id FROM (${tableMatches.sql})))
+             OR m.id IN (SELECT memo_id FROM (${tableMatches.sql})))
          ORDER BY m.is_pinned DESC, m.updated_at DESC
          LIMIT ?`,
       )
@@ -579,7 +582,23 @@ export const applySharedMemoRecords = async (
 
 export const getMemoDetail = async (db: DatabaseAdapter, workspaceId: string, id: string, includeDeleted = false): Promise<MemoDetail | null> => {
   const row = await getMemoDetailRow(db, workspaceId, id, includeDeleted);
-  return row ? mapMemoDetail(row) : null;
+  if (!row) return null;
+  const memo = mapMemoDetail(row);
+  // Bases keep their tables in shared storage, so the body is only a backup
+  // projection and can lag behind a save, a revision restore or a backup
+  // restore. Rebuild it from storage for the client; only notes that carry the
+  // base marker pay for the container lookup, and a base whose container was
+  // never written (or was lost) still reads its own body instead of vanishing.
+  if (!hasTableBaseDocumentMarker(memo.contentMarkdown)) return memo;
+  const base = await readBaseDocument(new SharedTableStore(db), workspaceId, id);
+  // A partial rebuild would read as a complete base: a client that saves it back
+  // would delete the table storage could not read. The body projection is the
+  // only complete copy then, so keep it and keep the document in step with it.
+  if (!base.document || base.incomplete) {
+    return { ...memo, contentJson: markdownToDoc(memo.contentMarkdown) };
+  }
+  const contentMarkdown = serializeTableBaseDocument(base.document);
+  return { ...memo, contentMarkdown, contentJson: markdownToDoc(contentMarkdown) };
 };
 
 export const createMemoEditSession = async (c: AppContext, memoId: string): Promise<MemoEditSession | null> => {
@@ -1179,14 +1198,44 @@ export const createMemoRecord = retryAtTableCutover(async (
   const contentJson = input.contentJson && typeof input.contentJson === "object"
     ? input.contentJson as TiptapDoc
     : markdownToDoc(contentMarkdown);
-  const contentText = docToText(contentJson);
+  // A base carries its tables in shared storage, so the note body only keeps a
+  // readable fallback; the text projection must come from that fallback instead of
+  // the base64 envelope, which would otherwise be indexed and shown in search.
+  // Parsing caps a base at the table limit, so an oversized body is rejected
+  // instead of being stored with its extra tables silently dropped.
+  const declaredBaseTables = tableBaseDeclaredTableCount(contentMarkdown);
+  if (declaredBaseTables !== null && declaredBaseTables > TABLE_BASE_TABLE_LIMIT) {
+    throw new AppError("invalid_table_base", `A structured base supports at most ${TABLE_BASE_TABLE_LIMIT} tables.`, 400);
+  }
+  const parsedBase = parseTableBaseDocument(contentMarkdown);
+  const unreadableBaseTable = tableBaseUnreadableTable(parsedBase);
+  if (unreadableBaseTable) {
+    throw new AppError("invalid_table_base", `Structured base table "${unreadableBaseTable}" cannot be parsed.`, 400);
+  }
+  const id = createId("memo");
+  const store = new SharedTableStore(db);
+  // A note can be created from a template that reuses another note's fixed
+  // sub-table ids. Taking those heads over would move the other note's tables,
+  // so a conflicting id is re-keyed here, before anything is serialized: the
+  // body below is written from the re-keyed base, so it agrees with the
+  // container and the rows instead of naming a table this note does not own.
+  const baseDocument = parsedBase
+    ? await detachForeignTableIds(store, workspaceId, id, parsedBase)
+    : null;
+  // The body only carries a backup projection, so it stores the normalized
+  // serialization: the ids in the body and in shared storage must agree.
+  const storedMarkdown = baseDocument ? serializeTableBaseDocument(baseDocument) : contentMarkdown;
+  const storedJson = baseDocument ? markdownToDoc(storedMarkdown) : contentJson;
+  const contentText = baseDocument ? docToText(markdownToDoc(tableBaseFallbackMarkdown(baseDocument))) : docToText(contentJson);
   const title = normalizeMemoTitle(input.title);
   const excerpt = createExcerpt(contentText);
-  const contentHash = await sha256(contentMarkdown + JSON.stringify(contentJson));
-  const id = createId("memo");
+  const contentHash = await sha256(storedMarkdown + JSON.stringify(storedJson));
+  const baseStatements = baseDocument ? await planBaseDocument(store, workspaceId, id, baseDocument) : [];
   const table = parseTableDocument(contentMarkdown);
   const activeTable = table ? await readActiveTableStorage(db, workspaceId, id) : null;
-  const stored = table && activeTable ? compactSharedMemo(table) : {
+  const stored = baseDocument ? {
+    content_json: JSON.stringify(storedJson), content_markdown: storedMarkdown, content_text: contentText,
+  } : table && activeTable ? compactSharedMemo(table) : {
     content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
   };
   const initialTable = table && activeTable
@@ -1212,6 +1261,7 @@ export const createMemoRecord = retryAtTableCutover(async (
       )
       .bind(id, stored.content_json, stored.content_markdown, stored.content_text, contentHash, activeTable ? 1 : null, createdAt, updatedAt),
     ...initialTable,
+    ...baseStatements,
     upsertMemoSearchDocumentStatement(db, id, title, stored.content_text, tags.join(" ")),
     auditStatement(db, actor.actorType, actor.actorId, "memo.create", "memo", id, {
       notebookId: input.notebookId,
@@ -1614,18 +1664,95 @@ export const updateMemoRecord = retryAtTableCutover(async (
       status: 409,
     };
   }
-  if (!commit?.restoreRevision && currentTable?.schemaVersion === TABLE_VIEW_SCHEMA_VERSION && nextTable && nextTable.schemaVersion !== TABLE_VIEW_SCHEMA_VERSION) {
+  if (!commit?.restoreRevision && currentTable && nextTable && nextTable.schemaVersion < currentTable.schemaVersion) {
     return {
       error: "content_conflict",
-      message: "This table uses named views. Update your client and reload the table before saving.",
+      message: "This table uses newer views. Update your client and reload the table before saving.",
       status: 409,
     };
   }
   const activeTable = hasDocumentUpdate && nextTable ? await readActiveTableStorage(db, workspaceId, id) : null;
-  // Shared revisions can still reference a removed attachment after the current row changes.
-  const removedAttachmentIds = !activeTable && current.shared_table_revision == null && currentTable && nextTable
-    ? [...listTableAttachmentResourceIds(currentTable)].filter((resourceId) => !listTableAttachmentResourceIds(nextTable).has(resourceId))
+  const store = new SharedTableStore(db);
+  const currentContainer = await readBaseContainerDocument(store, workspaceId, id);
+  // Parsing caps a base at the table limit, so an oversized body is rejected
+  // instead of being stored with its extra tables silently dropped.
+  const declaredBaseTables = tableBaseDeclaredTableCount(contentMarkdown);
+  if (declaredBaseTables !== null && declaredBaseTables > TABLE_BASE_TABLE_LIMIT) {
+    return {
+      error: "invalid_table_base",
+      message: `A structured base supports at most ${TABLE_BASE_TABLE_LIMIT} tables.`,
+      status: 400,
+    };
+  }
+  const nextBase = parseTableBaseDocument(contentMarkdown);
+  if (hasTableBaseDocumentMarker(contentMarkdown) && !nextBase) {
+    return {
+      error: "invalid_table_base",
+      message: "Invalid structured base source.",
+      status: 400,
+    };
+  }
+  if (currentContainer && !nextBase) {
+    return {
+      error: "table_base_update_required",
+      message: "Structured base content must stay a structured base.",
+      status: 409,
+    };
+  }
+  const unreadableTable = tableBaseUnreadableTable(nextBase);
+  if (unreadableTable) {
+    return {
+      error: "invalid_table_base",
+      message: `Structured base table "${unreadableTable}" cannot be parsed.`,
+      status: 400,
+    };
+  }
+  // Shared storage is authoritative for a base, so a body that no longer lists a
+  // stored table deletes that table's rows for good. When storage is itself
+  // incomplete the body cannot serve as a diff base, so a save that would drop a
+  // stored table is refused and the client reloads a complete body first.
+  const storedBase = currentContainer ? await readBaseDocument(store, workspaceId, id) : null;
+  const storedBaseComplete = currentContainer && storedBase?.document && !storedBase.incomplete
+    ? await baseStorageComplete(store, workspaceId, id, currentContainer)
+    : false;
+  if (currentContainer && !storedBaseComplete) {
+    const submitted = new Set((nextBase?.tables ?? []).map((table) => table.id));
+    // Only a table the container declares can be dropped by this body. A head
+    // left over from the one-table-per-note era keys itself by the note id, and
+    // treating it as a base table would reject every save and name the note.
+    const declared = new Set(currentContainer.tables.map((table) => table.id));
+    const dropped = (await store.memoHeads(workspaceId, id))
+      .map((head) => head.table_id)
+      .filter((tableId) => declared.has(tableId) && !submitted.has(tableId));
+    if (dropped.length > 0) {
+      return {
+        error: "table_storage_incomplete",
+        message: `Shared storage is missing part of this base (${dropped.join(", ")}). Reload the note before saving so no table is deleted.`,
+        status: 409,
+      };
+    }
+  }
+  // A base keeps its tables in shared storage. Backups, revision history and
+  // older clients read the note body, and the shared storage backup channel still
+  // covers one table per note, so a base keeps its serialized projection in the
+  // body while shared storage stays authoritative. The projection is stored in its
+  // normalized form: duplicate or missing table ids are repaired once, on the way
+  // in, so the body and the container never disagree about which table is which.
+  const storedMarkdown = nextBase ? serializeTableBaseDocument(nextBase) : contentMarkdown;
+  const storedJson = nextBase ? markdownToDoc(storedMarkdown) : contentJson;
+  // Attachment cells live in the tables, not in the container payload, so the
+  // removed ids are diffed against the stored rows rather than against a body
+  // read. Storage stays authoritative even when the body cannot be read in
+  // full, and a file another table still references is never in the diff.
+  const baseRemovedAttachmentIds = nextBase
+    ? [...await store.attachmentResourceIds(workspaceId, id)].filter((resourceId) => !listTableBaseAttachmentResourceIds(nextBase).has(resourceId))
     : [];
+  // Shared revisions can still reference a removed attachment after the current row changes.
+  const removedAttachmentIds = baseRemovedAttachmentIds.length
+    ? baseRemovedAttachmentIds
+    : !activeTable && current.shared_table_revision == null && currentTable && nextTable
+      ? [...listTableAttachmentResourceIds(currentTable)].filter((resourceId) => !listTableAttachmentResourceIds(nextTable).has(resourceId))
+      : [];
   const releasedResources = removedAttachmentIds.length
     ? await db.prepare(
       `SELECT id, object_key, storage_config_id
@@ -1641,13 +1768,23 @@ export const updateMemoRecord = retryAtTableCutover(async (
   const releaseResourceStatements = releasedResourceRows.map((resource) => db.prepare(
     `UPDATE resources SET is_deleted = 1, deleted_at = ?, updated_at = ? WHERE id = ? AND memo_id = ? AND is_deleted = 0`,
   ).bind(updatedAt, updatedAt, resource.id, id));
-  const contentHash = hasDocumentUpdate ? await sha256(contentMarkdown + JSON.stringify(contentJson)) : current.content_hash;
+  // A base stores its tables in shared storage, so view-only edits leave the fallback body
+  // untouched; hash the base payload itself or those edits look like no change at all.
+  const contentHash = hasDocumentUpdate ? await sha256(storedMarkdown + JSON.stringify(storedJson)) : current.content_hash;
+  // A base whose body matches but whose shared storage is incomplete (a failed
+  // save, an instance upgraded from the envelope release, a restore that only
+  // carried the body, or a sub-table head that went missing) still needs the
+  // storage write, so the short-circuit only applies to a complete base.
+  const baseComplete = nextBase
+    ? await baseStorageComplete(store, workspaceId, id, nextBase)
+    : true;
   const unchanged =
     notebookId === current.notebook_id
     && title === normalizeMemoTitle(current.title)
     && JSON.stringify(tags) === current.tags_json
     && isPinned === Boolean(current.is_pinned)
     && contentHash === current.content_hash
+    && baseComplete
     && input.createdAt === undefined
     && input.updatedAt === undefined;
 
@@ -1659,8 +1796,12 @@ export const updateMemoRecord = retryAtTableCutover(async (
   const sharedRevision = activeTable
     ? (activeTable.revision ?? 0) + 1
     : nextTable ? current.shared_table_revision ?? null : null;
-  const stored = sharedRevision !== null && nextTable ? compactSharedMemo(nextTable) : {
-    content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
+  // Search indexes the readable fallback, never the base64 envelope the body carries.
+  const storedContentText = nextBase ? docToText(markdownToDoc(tableBaseFallbackMarkdown(nextBase))) : contentText;
+  const stored = nextBase ? {
+    content_json: JSON.stringify(storedJson), content_markdown: storedMarkdown, content_text: storedContentText,
+  } : sharedRevision !== null && nextTable ? compactSharedMemo(nextTable) : {
+    content_json: JSON.stringify(contentJson), content_markdown: storedMarkdown, content_text: contentText,
   };
   const nextRevision = current.revision + 1;
   const migratedRevision = currentTable && current.stored_shared_table_revision == null ? activeTable?.revision : null;
@@ -1728,7 +1869,9 @@ export const updateMemoRecord = retryAtTableCutover(async (
     }),
     ...(commit?.after(id) ?? []),
   ];
-  const guardedTableMutation = sharedRevision !== null || current.shared_table_revision != null || !!currentTable || !!nextTable;
+  // A base save is guarded too: without it two concurrent saves silently lose
+  // the slower write instead of returning a conflict like a single table does.
+  const guardedTableMutation = sharedRevision !== null || current.shared_table_revision != null || !!currentTable || !!nextTable || !!nextBase;
   if (guardedTableMutation) {
     statements.unshift(db.prepare(
       `INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
@@ -1738,7 +1881,12 @@ export const updateMemoRecord = retryAtTableCutover(async (
     ).bind(notebookId, id, workspaceId, current.revision, current.content_hash));
   }
   try {
-    if (activeTable && nextTable && activeTable.revision !== null) {
+    if (nextBase) {
+      // The body and every table commit together: a failure leaves the note
+      // untouched instead of publishing a body whose tables were never stored.
+      const baseStatements = await planBaseDocument(store, workspaceId, id, nextBase);
+      await db.batch([...statements, ...baseStatements]);
+    } else if (activeTable && nextTable && activeTable.revision !== null) {
       await new SharedTableStore(db).saveMemoDocument(workspaceId, id, activeTable.revision, currentTable, nextTable, statements);
     } else {
       const initialization = activeTable && nextTable
@@ -1747,7 +1895,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
       await db.batch([...statements, ...initialization]);
     }
   } catch (error) {
-    if (error instanceof AppError && error.code === "revision_conflict") {
+    if (error instanceof AppError && (error.code === "revision_conflict" || error.code === "table_ownership_conflict")) {
       return { error: error.code, message: error.message, status: error.status };
     }
     if (guardedTableMutation) {

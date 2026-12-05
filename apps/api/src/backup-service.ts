@@ -4,8 +4,12 @@ import {
   docToMarkdown,
   docToText,
   emptyDoc,
+  markdownToDoc,
   normalizeTags,
+  parseTableBaseDocument,
   parseTableDocument,
+  serializeTableBaseDocument,
+  tableBaseFallbackMarkdown,
   type JsonBackupMemo,
   type JsonBackupNotebook,
   type TiptapDoc,
@@ -17,6 +21,7 @@ import { sha256 } from "./hash-utils";
 import { upsertMemoSearchDocumentStatement } from "./memo-search-index";
 import type { DatabaseAdapter } from "./storage-contract";
 import { SharedTableStore } from "./shared-table-store";
+import { planBaseDocument } from "./table-base-service";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
 
 const parseBackupDoc = (value: unknown): TiptapDoc => {
@@ -147,9 +152,20 @@ export const restoreJsonMemos = async (
   for (const backup of backups) {
     const memo = backup.memo;
     const contentJson = parseBackupDoc(memo.contentJson);
-    const contentMarkdown = memo.contentMarkdown || docToMarkdown(contentJson);
-    const contentText = docToText(contentJson);
-    const contentHash = await sha256(contentMarkdown + JSON.stringify(contentJson));
+    const rawMarkdown = memo.contentMarkdown || docToMarkdown(contentJson);
+    // A base note carries its tables in the body envelope but keeps them in
+    // shared storage, so the restored note has to publish both: the readable
+    // fallback (the envelope alone indexes as nothing) and the tables
+    // themselves, or the first edit after the restore finds no storage.
+    const base = parseTableBaseDocument(rawMarkdown);
+    const contentMarkdown = base ? serializeTableBaseDocument(base) : rawMarkdown;
+    const contentText = base
+      ? docToText(markdownToDoc(tableBaseFallbackMarkdown(base)))
+      : docToText(contentJson);
+    // A base stores the same shape a save writes: the normalized body and the
+    // document parsed from it, so the restored row is not half envelope/half doc.
+    const storedJson = base ? markdownToDoc(contentMarkdown) : contentJson;
+    const contentHash = await sha256(contentMarkdown + JSON.stringify(storedJson));
     const title = normalizeMemoTitle(memo.title);
     const tags = normalizeTags(memo.tags);
     const table = parseTableDocument(contentMarkdown);
@@ -162,8 +178,9 @@ export const restoreJsonMemos = async (
     if (table) snapshots.push(table);
     const active = snapshots.length ? await readActiveTableStorage(db, workspaceId, memo.id) : null;
     const shared = active ? await new SharedTableStore(db).planMemoSnapshotRestore(workspaceId, memo.id, active.run_id, snapshots) : null;
+    const baseStatements = base ? await planBaseDocument(new SharedTableStore(db), workspaceId, memo.id, base) : [];
     const stored = shared && table ? compactSharedMemo(table) : {
-      content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
+      content_json: JSON.stringify(storedJson), content_markdown: contentMarkdown, content_text: contentText,
     };
     const reference = shared && table ? shared.revisions.at(-1)! : null;
     let tableRevisionIndex = 0;
@@ -241,6 +258,7 @@ export const restoreJsonMemos = async (
       ),
       upsertMemoSearchDocumentStatement(db, memo.id, title, stored.content_text, tags.join(" ")),
       db.prepare("DELETE FROM memo_revisions WHERE memo_id = ?").bind(memo.id),
+      ...baseStatements,
       ...(shared ? [...shared.statements, ...revisionStatements] : []),
     ]);
 

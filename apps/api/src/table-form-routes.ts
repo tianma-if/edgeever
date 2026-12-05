@@ -1,4 +1,5 @@
 import {
+
   resolveResourceUploadMimeType,
   TABLE_RECORD_LIMIT,
   PublicShareUnlockSchema,
@@ -41,6 +42,7 @@ import {
   getTableFormSource,
   parseTableFormFields,
   TABLE_FORM_ATTACHMENT_BYTES,
+  tableFormFieldIsSubmittable,
   type TableFormRow,
 } from "./table-form-service";
 
@@ -85,14 +87,14 @@ const publicFields = (form: TableFormRow, document: Pick<TableDocument, "fields"
   const fields = new Map(document.fields.map((field) => [field.id, field]));
   return parseTableFormFields(form.fields_json).flatMap((setting) => {
     const field = fields.get(setting.fieldId);
-    if (!field) return [];
+    if (!tableFormFieldIsSubmittable(field)) return [];
     const view: PublicTableFormField = {
       id: field.id,
       name: field.name,
       type: field.type,
       required: setting.required,
     };
-    if (field.type === "select") view.options = field.options ?? [];
+    if (field.type === "select" || field.type === "multiSelect") view.options = field.options ?? [];
     return [view];
   });
 };
