@@ -105,7 +105,7 @@ describe("README contributors wall sync", () => {
         repositoryRoot: tempRoot,
         contributors: initialContributors,
       });
-      expect(firstRun.updatedFiles).toHaveLength(9);
+      expect(firstRun.updatedFiles).toHaveLength(README_CONTRIBUTOR_SECTIONS.length);
 
       const secondRun = syncReadmeContributors({
         repositoryRoot: tempRoot,
