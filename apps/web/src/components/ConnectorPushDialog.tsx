@@ -123,6 +123,7 @@ export const ConnectorPushDialog = ({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memo-connector-links", memoId] }),
         queryClient.invalidateQueries({ queryKey: ["connectors"] }),
+        queryClient.invalidateQueries({ queryKey: ["memos"] }),
       ]);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

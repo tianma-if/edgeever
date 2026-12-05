@@ -40,3 +40,13 @@ export function ConnectorProviderIcon({
 
   return <Plug aria-hidden="true" className={cn(classes, "text-foreground/80")} />;
 }
+
+export function formatConnectorProviderShortName(
+  providerId: string,
+  t: (key: string) => string,
+): string {
+  if (providerId === "feishu-docs") return t("connectors.providers.feishuDocs");
+  if (providerId === "notion") return t("connectors.providers.notion");
+  if (providerId === "email-imap") return t("connectors.providers.emailImap");
+  return providerId;
+}

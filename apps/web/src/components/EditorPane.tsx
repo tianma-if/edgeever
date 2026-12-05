@@ -4659,27 +4659,37 @@ const RichEditorPane = ({
               >
                 <Button
                   type="button"
-                  size="icon"
+                  size="sm"
                   variant="ghost"
                   className={cn(
-                    "relative h-8 w-8",
-                    connectorHasConflict && "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+                    "relative h-8 gap-1.5 rounded-md border border-slate-200/80 bg-slate-50/70 px-2 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950",
+                    connectorHasConflict && "border-rose-200 bg-rose-50/80 text-rose-700 hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800",
                   )}
                   aria-label={t("connectors.pushMenuAction")}
                   onClick={() => setConnectorPushOpen(true)}
                 >
-                  <ConnectorProviderIcon providerId={primaryConnectorLink.providerId} className="size-4" />
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute bottom-1 right-1 h-2 w-2 rounded-full ring-2 ring-white",
-                      connectorHasConflict
-                        ? "bg-rose-500"
-                        : connectorHasLocalChanges
-                          ? "bg-amber-500"
-                          : "bg-emerald-500",
-                    )}
-                  />
+                  <span className="relative inline-flex shrink-0 items-center">
+                    <ConnectorProviderIcon providerId={primaryConnectorLink.providerId} className="size-3.5" />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white",
+                        connectorHasConflict
+                          ? "bg-rose-500"
+                          : connectorHasLocalChanges
+                            ? "bg-amber-500"
+                            : "bg-emerald-500",
+                      )}
+                    />
+                  </span>
+                  <span className="hidden max-w-[6.5rem] truncate md:inline">
+                    {primaryConnectorLink.connectorName || primaryConnectorLink.providerId}
+                  </span>
+                  {memoConnectorLinks.length > 1 ? (
+                    <span className="rounded bg-slate-200/80 px-1 text-[10px] font-semibold text-slate-700">
+                      +{memoConnectorLinks.length - 1}
+                    </span>
+                  ) : null}
                 </Button>
               </IconTooltip>
             ) : null}

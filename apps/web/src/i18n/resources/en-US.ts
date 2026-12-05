@@ -201,5 +201,13 @@ export const enUS = {
       headerDirtyTooltip: "Local changes not yet pushed (click to sync now)",
       headerConflictTooltip: "Connector sync conflict — click to resolve",
     },
+    providers: {
+      notion: "Notion",
+      feishuDocs: "Feishu Docs",
+      emailImap: "Email IMAP",
+    },
+    linkedBadge: {
+      cardTooltip: "Linked external connector: {{providers}}",
+    },
   },
 } as const;

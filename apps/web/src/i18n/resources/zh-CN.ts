@@ -201,5 +201,13 @@ export const zhCN = {
       headerDirtyTooltip: "本地笔记有未推送更改（点击立即推送到外部连接器）",
       headerConflictTooltip: "外部连接器同步冲突：点击查看并解决",
     },
+    providers: {
+      notion: "Notion",
+      feishuDocs: "飞书文档",
+      emailImap: "邮箱 IMAP",
+    },
+    linkedBadge: {
+      cardTooltip: "已关联外部连接器：{{providers}}",
+    },
   },
 } as const;

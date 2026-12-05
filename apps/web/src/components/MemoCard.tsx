@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FileText, Component, GitFork, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { getMemoDisplayTitleWithCreatedAt, getMemoListTimestamp, type MemoSummary } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ConnectorProviderIcon, formatConnectorProviderShortName } from "@/components/settings/ConnectorProviderIcon";
 import { cn } from "@/lib/utils";
 import type { MemoListDensity, MemoSortMode } from "@/lib/app-helpers";
 import { MEMO_DRAG_MIME, setMemoDragPreview } from "@/lib/app-helpers";
@@ -376,12 +377,39 @@ export const MemoCard = ({
           : memo.infographic
             ? t("infographic.name")
             : memoExcerpt;
+  const connectorProviders = memo.connectorProviders ?? [];
+  const connectorBadges = connectorProviders.length > 0 ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className="inline-flex shrink-0 items-center gap-1 rounded bg-slate-100/90 px-1 py-0.5 text-slate-600"
+          aria-label={t("connectors.linkedBadge.cardTooltip", {
+            providers: connectorProviders.map((id) => formatConnectorProviderShortName(id, t)).join(" / "),
+          })}
+        >
+          {connectorProviders.slice(0, 3).map((providerId) => (
+            <ConnectorProviderIcon
+              key={providerId}
+              providerId={providerId}
+              className={compact ? "size-3" : "size-3.5"}
+            />
+          ))}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {t("connectors.linkedBadge.cardTooltip", {
+          providers: connectorProviders.map((id) => formatConnectorProviderShortName(id, t)).join(" / "),
+        })}
+      </TooltipContent>
+    </Tooltip>
+  ) : null;
   const compactBody = (
     <>
       <div className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold leading-5 tracking-[-0.012em] text-slate-950">
         {memo.isPinned && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
         {CompactTypeIcon && <CompactTypeIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
         <span className="min-w-0 flex-1 truncate">{memoTitle}</span>
+        {connectorBadges}
         {sharedOwnerLabel ? (
           <span className="max-w-[7rem] shrink-0 truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
             {sharedOwnerLabel}
@@ -531,6 +559,7 @@ export const MemoCard = ({
           )}
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
             {listTime}
+            {connectorBadges}
             {sharedOwnerLabel ? (
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
                 {t("sharing.sharedWithMeOwner", { owner: sharedOwnerLabel })}

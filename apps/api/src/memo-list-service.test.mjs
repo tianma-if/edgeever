@@ -230,4 +230,12 @@ describe("memo list service", () => {
     });
     expect(database.calls[6].sql).toContain("m.created_at > ? OR (m.created_at = ? AND m.id > ?)");
   });
+
+  test("maps connector_providers_json to connectorProviders only when linked", () => {
+    expect(mapMemoSummary(memoRow("m_plain")).connectorProviders).toBeUndefined();
+    expect(mapMemoSummary(memoRow("m_empty", { connector_providers_json: "[]" })).connectorProviders).toBeUndefined();
+    expect(mapMemoSummary(memoRow("m_linked", {
+      connector_providers_json: JSON.stringify(["feishu-docs", "notion"]),
+    })).connectorProviders).toEqual(["feishu-docs", "notion"]);
+  });
 });

@@ -43,6 +43,7 @@ export type MemoSummary = {
   whiteboard?: boolean;
   videoNote?: boolean;
   tags: string[];
+  connectorProviders?: string[];
   isPinned: boolean;
   isArchived: boolean;
   isDeleted: boolean;
