@@ -1,0 +1,510 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { globSync, readFileSync } from "node:fs";
+import { Hono } from "hono";
+import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter";
+import { registerInternalShareRoutes } from "./internal-share-routes";
+import { registerMemoRoutes } from "./memo-routes";
+import { registerResourceRoutes } from "./resource-routes";
+import { clampNumber } from "./entity-utils";
+import {
+  createMemoEditSession,
+  createMemoRecord,
+  deleteMemoRecord,
+  deleteMemosRecord,
+  emptyTrashMemosRecord,
+  getMemoDetail,
+  mergeMemosRecord,
+  moveMemosRecord,
+  restoreMemoRecord,
+  updateMemoRecord,
+} from "./memo-service";
+import { duplicateMemoRecord } from "./memo-duplicate-service";
+import { listMemos } from "./memo-list-service";
+import { listMemoRevisions } from "./memo-revision-service";
+import {
+  createAttachmentResource,
+  createImageResource,
+  getResourceRow,
+  replaceResourceContent,
+} from "./resource-service";
+import {
+  abortResourceUpload,
+  completeResourceUpload,
+  getResourceUploadStatus,
+  initiateResourceUpload,
+  uploadResourcePart,
+} from "./resource-upload-service";
+
+const databases = [];
+afterEach(() => databases.splice(0).forEach((db) => db.close()));
+
+const authProfiles = {
+  alice: {
+    kind: "user",
+    actorType: "user",
+    actorId: "usr_alice",
+    workspaceId: "ws_alice",
+    role: "owner",
+    scopes: [],
+    username: "alice",
+    displayName: "Alice Owner",
+  },
+  bob: {
+    kind: "user",
+    actorType: "user",
+    actorId: "usr_bob",
+    workspaceId: "ws_bob",
+    role: "member",
+    scopes: [],
+    username: "bob",
+    displayName: "Bob Member",
+  },
+  carol: {
+    kind: "user",
+    actorType: "user",
+    actorId: "usr_carol",
+    workspaceId: "ws_carol",
+    role: "member",
+    scopes: [],
+    username: "carol",
+    displayName: "Carol Member",
+  },
+  daveDisabled: {
+    kind: "user",
+    actorType: "user",
+    actorId: "usr_dave",
+    workspaceId: "ws_dave",
+    role: "member",
+    scopes: [],
+    username: "dave",
+    displayName: "Dave Disabled",
+  },
+  bobAgent: {
+    kind: "agent",
+    actorType: "agent",
+    actorId: "tok_bob",
+    workspaceId: "ws_bob",
+    role: "member",
+    scopes: ["read:memos", "write:memos", "read:resources", "write:resources"],
+    username: "bob",
+    displayName: "Bob Agent Token",
+  },
+};
+
+const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
+  const db = new Database(":memory:");
+  databases.push(db);
+  const migrations = globSync("migrations/*.sql").sort();
+  const preMigrations = upgradeFromPre0110
+    ? migrations.filter((file) => file < "migrations/0110_internal_shares.sql")
+    : migrations;
+  for (const file of preMigrations) {
+    db.exec(readFileSync(file, "utf8"));
+  }
+
+  // Seed multi-user data before 0110 to validate real schema upgrade.
+  for (const [userId, username, displayName, disabled, wsId, role] of [
+    ["usr_alice", "alice", "Alice Owner", 0, "ws_alice", "owner"],
+    ["usr_bob", "bob", "Bob Member", 0, "ws_bob", "member"],
+    ["usr_carol", "carol", "Carol Member", 0, "ws_carol", "member"],
+    ["usr_dave", "dave", "Dave Disabled", 1, "ws_dave", "member"],
+  ]) {
+    db.run(
+      "INSERT INTO users (id, username, password_hash, display_name, is_disabled) VALUES (?, ?, 'hash', ?, ?)",
+      [userId, username, displayName, disabled],
+    );
+    db.run("INSERT INTO workspaces (id, name, is_personal) VALUES (?, ?, 1)", [wsId, `${displayName} WS`]);
+    db.run("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES (?, ?, ?)", [wsId, userId, role]);
+  }
+
+  for (const [id, parentId, wsId, name, isDeleted] of [
+    ["nb_alice_root", null, "ws_alice", "Team Docs", 0],
+    ["nb_alice_child", "nb_alice_root", "ws_alice", "Q4 Specs", 0],
+    ["nb_alice_deleted_child", "nb_alice_root", "ws_alice", "Old Archive", 1],
+    ["nb_alice_private", null, "ws_alice", "Private Diary", 0],
+    ["nb_bob_root", null, "ws_bob", "Bob Notes", 0],
+  ]) {
+    db.run(
+      "INSERT INTO notebooks (id, parent_id, workspace_id, name, is_deleted) VALUES (?, ?, ?, ?, ?)",
+      [id, parentId, wsId, name, isDeleted],
+    );
+  }
+
+  const seedMemo = ({ id, notebookId, workspaceId, title, text, isDeleted = 0, updatedAt = "2026-12-04T12:00:00.000Z" }) => {
+    db.run(
+      `INSERT INTO memos (id, notebook_id, workspace_id, title, excerpt, tags_json, is_deleted, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, '["project"]', ?, ?, ?)`,
+      [id, notebookId, workspaceId, title, text, isDeleted, updatedAt, updatedAt],
+    );
+    db.run(
+      `INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, updated_at)
+       VALUES (?, '{"type":"doc","content":[]}', ?, ?, ?, 1, ?)`,
+      [id, `# ${title}\n\n${text}`, text, `hash_${id}`, updatedAt],
+    );
+    db.run(
+      `INSERT INTO memo_search_documents (memo_id, title, content_text, tags) VALUES (?, ?, ?, 'project')`,
+      [id, title, text],
+    );
+  };
+
+  seedMemo({
+    id: "memo_alice_root",
+    notebookId: "nb_alice_root",
+    workspaceId: "ws_alice",
+    title: "Onboarding Guide",
+    text: "Welcome to EdgeEver team workspace",
+    updatedAt: "2026-12-04T12:02:00.000Z",
+  });
+  seedMemo({
+    id: "memo_alice_child",
+    notebookId: "nb_alice_child",
+    workspaceId: "ws_alice",
+    title: "Architecture RFC",
+    text: "Readonly sharing specification",
+    updatedAt: "2026-12-04T12:03:00.000Z",
+  });
+  seedMemo({
+    id: "memo_alice_in_deleted_nb",
+    notebookId: "nb_alice_deleted_child",
+    workspaceId: "ws_alice",
+    title: "Hidden In Deleted Child Notebook",
+    text: "Should stay invisible",
+    updatedAt: "2026-12-04T12:04:00.000Z",
+  });
+  seedMemo({
+    id: "memo_alice_trashed",
+    notebookId: "nb_alice_root",
+    workspaceId: "ws_alice",
+    title: "Trashed Note",
+    text: "Should stay hidden when deleted",
+    isDeleted: 1,
+    updatedAt: "2026-12-04T12:05:00.000Z",
+  });
+  seedMemo({
+    id: "memo_alice_private",
+    notebookId: "nb_alice_private",
+    workspaceId: "ws_alice",
+    title: "Private Note",
+    text: "Personal secret",
+    updatedAt: "2026-12-04T12:01:00.000Z",
+  });
+  seedMemo({
+    id: "memo_bob_own",
+    notebookId: "nb_bob_root",
+    workspaceId: "ws_bob",
+    title: "Bob Note",
+    text: "Shared from member Bob",
+    updatedAt: "2026-12-04T12:06:00.000Z",
+  });
+
+  if (upgradeFromPre0110) {
+    db.exec(readFileSync("migrations/0110_internal_shares.sql", "utf8"));
+  }
+
+  const storage = createSelfHostedStorageAdapter(db, "/tmp/edgeever-internal-share-unused");
+  const blobPayloads = new Map([
+    ["obj_shared", new TextEncoder().encode("shared-png-bytes")],
+    ["obj_private", new TextEncoder().encode("private-png-bytes")],
+  ]);
+  storage.resources = {
+    async get(key) {
+      const bytes = blobPayloads.get(key);
+      if (!bytes) return null;
+      return {
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(bytes);
+            controller.close();
+          },
+        }),
+        size: bytes.byteLength,
+        httpMetadata: { contentType: "image/png" },
+        writeHttpMetadata(headers) {
+          headers.set("content-type", "image/png");
+        },
+      };
+    },
+    async put() {},
+    async delete() {},
+  };
+
+  db.run(
+    `INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, sha256)
+     VALUES
+       ('res_shared', 'memo_alice_child', 'builtin', 'obj_shared', 'builtin', 'image', 'image/png', 'diagram.png', 16, 'sha_shared'),
+       ('res_private', 'memo_alice_private', 'builtin', 'obj_private', 'builtin', 'image', 'image/png', 'secret.png', 17, 'sha_private')`,
+  );
+
+  let activeAuth = authProfiles.alice;
+  let sqlPrepareCount = 0;
+  const wrappedDb = {
+    prepare(sql) {
+      sqlPrepareCount += 1;
+      return storage.db.prepare(sql);
+    },
+    batch(statements) {
+      return storage.db.batch(statements);
+    },
+    exec(sql) {
+      return storage.db.exec(sql);
+    },
+  };
+  const env = { storage: { ...storage, db: wrappedDb } };
+  const app = new Hono();
+  app.use("*", async (c, next) => {
+    c.env = env;
+    c.set("auth", activeAuth);
+    await next();
+  });
+  registerInternalShareRoutes(app);
+  registerMemoRoutes(app, {
+    clampNumber,
+    createImageResource,
+    createMemo: createMemoRecord,
+    createMemoEditSession,
+    deleteMemo: deleteMemoRecord,
+    deleteMemos: deleteMemosRecord,
+    emptyTrash: emptyTrashMemosRecord,
+    getMemoDetail,
+    listMemos,
+    listMemoRevisions: (...args) => listMemoRevisions(...args, getMemoDetail, false),
+    duplicateMemo: duplicateMemoRecord,
+    mergeMemos: mergeMemosRecord,
+    moveMemos: moveMemosRecord,
+    restoreMemo: restoreMemoRecord,
+    restoreMemoRevision: async () => { throw new Error("unused"); },
+    updateMemo: updateMemoRecord,
+  });
+  registerResourceRoutes(app, {
+    clampNumber,
+    createAttachmentResource,
+    createImageResource,
+    getMemoDetail,
+    getResourceRow,
+    initiateResourceUpload,
+    getResourceUploadStatus,
+    uploadResourcePart,
+    completeResourceUpload,
+    abortResourceUpload,
+    replaceResourceContent,
+  });
+
+  const requestAs = async (profileName, path, init = {}) => {
+    activeAuth = authProfiles[profileName];
+    const headers = new Headers(init.headers);
+    if (init.body && !headers.has("content-type")) headers.set("content-type", "application/json");
+    return app.request(path, { ...init, headers });
+  };
+
+  return {
+    db,
+    requestAs,
+    seedMemo,
+    getSqlPrepareCount: () => sqlPrepareCount,
+    resetSqlPrepareCount: () => { sqlPrepareCount = 0; },
+  };
+};
+
+describe("internal read-only sharing (Phase 1)", () => {
+  test("lists active recipients excluding self and disabled users, and blocks agent tokens", async () => {
+    const { requestAs } = createFixture();
+    const res = await requestAs("bob", "/api/v1/internal-shares/recipients");
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.recipients.map((r) => r.username)).toEqual(["alice", "carol"]);
+    expect(body.recipients[0]).not.toHaveProperty("role");
+    expect(body.recipients[0]).not.toHaveProperty("password_hash");
+
+    const filtered = await requestAs("bob", "/api/v1/internal-shares/recipients?q=car");
+    expect(filtered.status).toBe(200);
+    expect((await filtered.json()).recipients.map((r) => r.username)).toEqual(["carol"]);
+
+    const agentRes = await requestAs("bobAgent", "/api/v1/internal-shares/recipients");
+    expect(agentRes.status).toBe(403);
+  });
+
+  test("memo share grants read-only access and attachments to recipient while blocking mutations and third parties", async () => {
+    const { requestAs } = createFixture();
+
+    const selfShare = await requestAs("alice", "/api/v1/memos/memo_alice_private/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ username: "alice" }),
+    });
+    expect(selfShare.status).toBe(400);
+
+    const disabledShare = await requestAs("alice", "/api/v1/memos/memo_alice_private/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ username: "dave" }),
+    });
+    expect(disabledShare.status).toBe(404);
+
+    // Bob shares one of his notes with Carol (verifying non-owner members can share too).
+    const bobGrant = await requestAs("bob", "/api/v1/memos/memo_bob_own/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ username: "carol" }),
+    });
+    expect(bobGrant.status).toBe(201);
+    const carolList = await (await requestAs("carol", "/api/v1/shared-with-me/memos")).json();
+    expect(carolList.memos.map((m) => m.id)).toEqual(["memo_bob_own"]);
+    expect(carolList.memos[0].owner.username).toBe("bob");
+    expect(carolList.memos[0].permission).toBe("read");
+
+    // Alice shares memo_alice_child with Bob directly.
+    const grantRes = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    expect(grantRes.status).toBe(201);
+
+    const bobSharedList = await (await requestAs("bob", "/api/v1/shared-with-me/memos")).json();
+    expect(bobSharedList.memos.map((m) => m.id)).toEqual(["memo_alice_child"]);
+    expect(bobSharedList.memos[0].shareSource).toBe("memo");
+
+    const bobDetail = await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child");
+    expect(bobDetail.status).toBe(200);
+    expect((await bobDetail.json()).memo.contentMarkdown).toContain("Readonly sharing specification");
+
+    // Bob can read the shared memo's resource blob, but NOT an unshared private memo's resource.
+    const sharedBlob = await requestAs("bob", "/api/v1/resources/res_shared/blob");
+    expect(sharedBlob.status).toBe(200);
+    expect(await sharedBlob.text()).toBe("shared-png-bytes");
+
+    const privateBlob = await requestAs("bob", "/api/v1/resources/res_private/blob");
+    expect(privateBlob.status).toBe(404);
+
+    // Carol cannot access Alice -> Bob's shared memo or resource.
+    expect((await requestAs("carol", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(404);
+    expect((await requestAs("carol", "/api/v1/resources/res_shared/blob")).status).toBe(404);
+
+    // Agent API token cannot read internal shared endpoints or cross-workspace resource blobs.
+    expect((await requestAs("bobAgent", "/api/v1/shared-with-me/memos")).status).toBe(403);
+    expect((await requestAs("bobAgent", "/api/v1/resources/res_shared/blob")).status).toBe(404);
+
+    // Bob cannot edit, delete, or re-share Alice's memo.
+    const patchRes = await requestAs("bob", "/api/v1/memos/memo_alice_child", {
+      method: "PATCH",
+      body: JSON.stringify({ title: "Tampered" }),
+    });
+    expect(patchRes.status).toBe(404);
+    const delRes = await requestAs("bob", "/api/v1/memos/memo_alice_child", { method: "DELETE" });
+    expect([200, 404]).toContain(delRes.status);
+    // Confirm Alice's memo was NOT deleted or altered.
+    expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(200);
+    const reshareRes = await requestAs("bob", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_carol" }),
+    });
+    expect(reshareRes.status).toBe(404);
+
+    // Revoking immediately removes access to both memo and its resource blob.
+    const revokeRes = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares/usr_bob", {
+      method: "DELETE",
+    });
+    expect(revokeRes.status).toBe(200);
+    expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(404);
+    expect((await requestAs("bob", "/api/v1/resources/res_shared/blob")).status).toBe(404);
+  });
+
+  test("notebook share expands non-deleted descendant subtree, excludes deleted memos/folders, and supports filtering & search", async () => {
+    const { db, requestAs } = createFixture();
+
+    const grant = await requestAs("alice", "/api/v1/notebooks/nb_alice_root/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    expect(grant.status).toBe(201);
+
+    const nbRes = await requestAs("bob", "/api/v1/shared-with-me/notebooks");
+    expect(nbRes.status).toBe(200);
+    const { notebooks } = await nbRes.json();
+    expect(notebooks.map((n) => ({ id: n.id, parentId: n.parentId }))).toEqual([
+      { id: "nb_alice_root", parentId: null },
+      { id: "nb_alice_child", parentId: "nb_alice_root" },
+    ]);
+
+    const memosRes = await requestAs("bob", "/api/v1/shared-with-me/memos");
+    expect(memosRes.status).toBe(200);
+    const allShared = await memosRes.json();
+    // Includes root + child; excludes trashed memo, deleted child notebook memo, and private notebook memo.
+    expect(allShared.memos.map((m) => m.id)).toEqual(["memo_alice_child", "memo_alice_root"]);
+    expect(allShared.memos.every((m) => m.shareSource === "notebook")).toBe(true);
+
+    // Filtering by parent notebook includes its non-deleted child notebook memos.
+    const parentFiltered = await (await requestAs("bob", "/api/v1/shared-with-me/memos?notebookId=nb_alice_root")).json();
+    expect(parentFiltered.memos.map((m) => m.id)).toEqual(["memo_alice_child", "memo_alice_root"]);
+
+    // Filtering by child notebook returns only child memos.
+    const childFiltered = await (await requestAs("bob", "/api/v1/shared-with-me/memos?notebookId=nb_alice_child")).json();
+    expect(childFiltered.memos.map((m) => m.id)).toEqual(["memo_alice_child"]);
+
+    // Filtering by an unshared notebook ID fails closed with empty list.
+    const unsharedFiltered = await (await requestAs("bob", "/api/v1/shared-with-me/memos?notebookId=nb_alice_private")).json();
+    expect(unsharedFiltered.memos).toEqual([]);
+
+    // Search scoped to shared memos.
+    const searched = await (await requestAs("bob", "/api/v1/shared-with-me/memos?q=Onboarding")).json();
+    expect(searched.memos.map((m) => m.id)).toEqual(["memo_alice_root"]);
+
+    // Disabling recipient revokes access without deleting share row.
+    db.run("UPDATE users SET is_disabled = 1 WHERE id = 'usr_bob'");
+    expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(404);
+    expect((await (await requestAs("bob", "/api/v1/shared-with-me/memos")).json()).memos).toEqual([]);
+  });
+
+  test("cursor pagination covers all shared memos with bounded SQL reads per page", async () => {
+    const { db, requestAs, seedMemo, getSqlPrepareCount, resetSqlPrepareCount } = createFixture();
+    for (let i = 0; i < 23; i += 1) {
+      const id = `memo_page_${String(i).padStart(2, "0")}`;
+      const ts = `2026-12-04T11:${String(i).padStart(2, "0")}:00.000Z`;
+      seedMemo({
+        id,
+        notebookId: "nb_alice_root",
+        workspaceId: "ws_alice",
+        title: `Shared Doc ${i}`,
+        text: `Shared body ${i}`,
+        updatedAt: ts,
+      });
+    }
+    for (let i = 0; i < 40; i += 1) {
+      seedMemo({
+        id: `memo_unshared_${i}`,
+        notebookId: "nb_alice_private",
+        workspaceId: "ws_alice",
+        title: `Private Doc ${i}`,
+        text: `Private body ${i}`,
+        updatedAt: `2026-12-04T10:${String(i).padStart(2, "0")}:00.000Z`,
+      });
+    }
+
+    await requestAs("alice", "/api/v1/notebooks/nb_alice_root/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+
+    const collected = [];
+    let cursor = null;
+    const perPagePrepares = [];
+    do {
+      resetSqlPrepareCount();
+      const url = `/api/v1/shared-with-me/memos?limit=5${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const res = await requestAs("bob", url);
+      expect(res.status).toBe(200);
+      const page = await res.json();
+      perPagePrepares.push(getSqlPrepareCount());
+      collected.push(...page.memos.map((m) => m.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    // 25 shared memos: 23 seeded + memo_alice_root + memo_alice_child
+    expect(collected).toHaveLength(25);
+    expect(new Set(collected).size).toBe(25);
+    // Bounded constant number of SQL prepares per page (notebooks CTE + memo page query = 2).
+    for (const count of perPagePrepares) {
+      expect(count).toBeLessThanOrEqual(3);
+    }
+    // Confirm the unshared private memos were never leaked.
+    expect(collected.some((id) => id.startsWith("memo_unshared_"))).toBe(false);
+    expect(db.query("SELECT COUNT(*) AS count FROM memos WHERE workspace_id = 'ws_alice'").get().count).toBe(68);
+  });
+});

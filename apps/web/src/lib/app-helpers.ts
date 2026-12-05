@@ -7,7 +7,7 @@ import * as React from "react";
 import type { TFunction } from "i18next";
 
 export type Pane = "notebooks" | "memos" | "editor";
-export type MemoView = "notebook" | "trash";
+export type MemoView = "notebook" | "trash" | "shared";
 export type { MemoFilterMode, MemoSortMode } from "@edgeever/client";
 export type NotebookSortMode = "custom" | "name-asc" | "memo-count-desc" | "updated-desc";
 export type EditorContentAlignment = "start" | "center";

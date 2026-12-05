@@ -1127,6 +1127,7 @@ export const de = {
     }
   },
   "notebookPane": {
+    sharedWithMe: "Für mich freigegeben",
     "notebooks": "Notizbücher",
     "workspaceFallback": "Edge-Notizen-Arbeitsbereich",
     "backToList": "Zurück zur Notizliste",
@@ -3448,6 +3449,25 @@ export const de = {
     "homepageSelected": "Ausgewählte Startseite"
   },
   "sharing": {
+    publicTab: "Öffentlicher Link",
+    internalTab: "Für Benutzer freigeben",
+    internalTitle: "Interne Schreibschutz-Freigabe",
+    internalMemoHint: "Ausgewählte Benutzer dieser Instanz können diese Notiz und Anhänge schreibgeschützt ansehen.",
+    internalNotebookHint: "Ausgewählte Benutzer dieser Instanz können dieses Notizbuch (inkl. Unter-Notizbücher) und Notizen schreibgeschützt ansehen.",
+    internalSearchPlaceholder: "Benutzer- oder Anzeigenamen suchen",
+    internalAddAction: "Freigeben",
+    internalNoRecipients: "Keine anderen aktiven Benutzer zum Freigeben verfügbar.",
+    internalNoMatches: "Keine passenden Benutzer gefunden.",
+    internalSharedUsersTitle: "Freigegeben für",
+    internalEmpty: "Noch für keine Benutzer freigegeben.",
+    internalReadOnlyBadge: "Schreibgeschützt",
+    internalRevoke: "Entfernen",
+    internalShareFailed: "Interne Freigabe konnte nicht aktualisiert werden.",
+    sharedWithMeEmpty: "Es wurden noch keine Notizen für dich freigegeben.",
+    sharedWithMeOffline: "„Für mich freigegeben“ ist nur online im Schreibschutzmodus verfügbar.",
+    sharedWithMeOwner: "Von {{owner}}",
+    sharedWithMeReadOnlyHint: "Schreibgeschützte Freigabe. Bearbeitung und lokale Offline-Synchronisierung sind deaktiviert.",
+    sharedWithMeNotebooksAll: "Alle",
     "individual": "Link zu einzelner Notiz",
     "createIndividual": "Link zu einzelner Notiz erstellen",
     "qrCode": "QR-Code",

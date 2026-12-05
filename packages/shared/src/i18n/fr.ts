@@ -1127,6 +1127,7 @@ export const fr = {
     }
   },
   notebookPane: {
+    sharedWithMe: "Partagé avec moi",
     notebooks: "Carnets",
     workspaceFallback: "Espace de notes Edge",
     backToList: "Retour à la liste des notes",
@@ -3448,6 +3449,25 @@ export const fr = {
     homepageSelected: "Page d'accueil sélectionnée"
   },
   sharing: {
+    publicTab: "Lien public",
+    internalTab: "Partager avec des utilisateurs",
+    internalTitle: "Partage interne en lecture seule",
+    internalMemoHint: "Les utilisateurs sélectionnés sur cette instance peuvent consulter cette note et ses pièces jointes en lecture seule.",
+    internalNotebookHint: "Les utilisateurs sélectionnés sur cette instance peuvent consulter ce carnet (sous-carnets inclus) et ses notes en lecture seule.",
+    internalSearchPlaceholder: "Rechercher un identifiant ou nom",
+    internalAddAction: "Partager",
+    internalNoRecipients: "Aucun autre utilisateur actif disponible pour le partage.",
+    internalNoMatches: "Aucun utilisateur correspondant.",
+    internalSharedUsersTitle: "Partagé avec",
+    internalEmpty: "Partagé avec aucun utilisateur pour le moment.",
+    internalReadOnlyBadge: "Lecture seule",
+    internalRevoke: "Retirer",
+    internalShareFailed: "Impossible de mettre à jour le partage interne.",
+    sharedWithMeEmpty: "Aucune note ne vous a encore été partagée.",
+    sharedWithMeOffline: "« Partagé avec moi » est uniquement accessible en ligne en lecture seule.",
+    sharedWithMeOwner: "De {{owner}}",
+    sharedWithMeReadOnlyHint: "Note partagée en lecture seule. L'édition et la synchronisation hors ligne sont désactivées.",
+    sharedWithMeNotebooksAll: "Tout",
     individual: "Lien de note individuel",
     createIndividual: "Créer un lien de note individuel",
     qrCode: "Code QR",

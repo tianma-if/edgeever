@@ -401,6 +401,9 @@ type EditorPaneProps = {
   pluginNavigationRequest?: { id: number; noteId: string; search: string } | null;
   onOpenExecutionCenter: () => void;
   demoMode?: boolean;
+  readOnly?: boolean;
+  sharedOwnerLabel?: string | null;
+  sharedNotebookName?: string | null;
 };
 
 type RichEditorPaneProps = EditorPaneProps & {
@@ -409,7 +412,7 @@ type RichEditorPaneProps = EditorPaneProps & {
 
 export const EditorPane = (props: EditorPaneProps) => {
   const { t } = useTranslation();
-  const readOnly = props.isTrashView || Boolean(props.memo?.isDeleted);
+  const readOnly = Boolean(props.readOnly) || props.isTrashView || Boolean(props.memo?.isDeleted);
   const { editingActive, requestEdit } = useStandaloneMobileEditor({
     memoId: props.memo?.id ?? null,
     mobileDefaultEditMemoId: props.mobileDefaultEditMemoId,
@@ -447,6 +450,9 @@ const RichEditorPane = ({
   preserveUnsavedContentFromMemoId: _preserveUnsavedContentFromMemoId,
   saveBlocked: _saveBlocked = false,
   isTrashView,
+  readOnly: readOnlyProp = false,
+  sharedOwnerLabel = null,
+  sharedNotebookName = null,
   notebooks,
   isLoading,
   contentSearchQuery = "",
@@ -717,8 +723,9 @@ const RichEditorPane = ({
     setEditorScrollContainer(element);
   }, []);
   const notebookOptions = useMemo(() => getNotebookMoveOptions(notebooks), [notebooks]);
-  const notebookName = notebookOptions.find((notebook) => notebook.id === memo?.notebookId)?.name;
-  const readOnly = isTrashView || Boolean(memo?.isDeleted);
+  const notebookName = sharedNotebookName ?? notebookOptions.find((notebook) => notebook.id === memo?.notebookId)?.name;
+  const isTrashReadOnly = isTrashView || Boolean(memo?.isDeleted);
+  const readOnly = Boolean(readOnlyProp) || isTrashReadOnly;
   const shareMemoId = memo && !readOnly && !isLocalMemoId(memo.id) ? memo.id : null;
   const shareStatusQuery = useQuery({
     queryKey: memoShareQueryKey(shareMemoId ?? ""),
@@ -4671,23 +4678,27 @@ const RichEditorPane = ({
                   <Copy className="h-4 w-4 text-slate-500" />
                   {t(isLocalMemoId(memo.id) ? "editor.copyNoteIdAfterSync" : "editor.copyNoteId")}
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                  onClick={openNoteReplace}
-                  disabled={effectiveReadOnly}
-                >
-                  <ReplaceAll className="h-4 w-4 text-slate-500" />
-                  {t("editor.replaceCurrentMemo")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                  onClick={() => {
-                    setHistoryOpen(true);
-                  }}
-                >
-                  <History className="h-4 w-4 text-slate-500" />
-                  {t("editor.versionHistory")}
-                </DropdownMenuItem>
+                {!readOnly && (
+                  <>
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={openNoteReplace}
+                      disabled={effectiveReadOnly}
+                    >
+                      <ReplaceAll className="h-4 w-4 text-slate-500" />
+                      {t("editor.replaceCurrentMemo")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={() => {
+                        setHistoryOpen(true);
+                      }}
+                    >
+                      <History className="h-4 w-4 text-slate-500" />
+                      {t("editor.versionHistory")}
+                    </DropdownMenuItem>
+                  </>
+                )}
                 {!readOnly && (
                   <DropdownMenuItem
                     className={cn(
@@ -4757,7 +4768,7 @@ const RichEditorPane = ({
                   <ImageIcon className="h-4 w-4 text-slate-500" />
                   {t("editor.imageShare.action")}
                 </DropdownMenuItem>
-                {readOnly ? (
+                {isTrashReadOnly ? (
                   <>
                     <DropdownMenuItem
                       className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
@@ -4775,7 +4786,7 @@ const RichEditorPane = ({
                       {t("editor.deleteForever")}
                     </DropdownMenuItem>
                   </>
-                ) : (
+                ) : !readOnly ? (
                   <>
                     <DropdownMenuItem
                       className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
@@ -4795,7 +4806,7 @@ const RichEditorPane = ({
                       {t("editor.deleteMemo")}
                     </DropdownMenuItem>
                   </>
-                )}
+                ) : null}
                 </>
               )}
             />
@@ -4803,6 +4814,20 @@ const RichEditorPane = ({
           </div>
         </div>
 
+        {sharedOwnerLabel && !isTrashReadOnly ? (
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-1.5 text-xs text-slate-600">
+            <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+              {t("sharing.internalReadOnlyBadge")}
+            </span>
+            <span className="font-medium text-slate-800">
+              {t("sharing.sharedWithMeOwner", { owner: sharedOwnerLabel })}
+            </span>
+            {sharedNotebookName ? (
+              <span className="text-slate-500">· {sharedNotebookName}</span>
+            ) : null}
+            <span className="text-slate-500">· {t("sharing.sharedWithMeReadOnlyHint")}</span>
+          </div>
+        ) : null}
         {noteSearchOpen ? (
           <EditorNoteSearchBar
             inputRef={noteSearchInputRef}

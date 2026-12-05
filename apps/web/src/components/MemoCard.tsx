@@ -45,6 +45,8 @@ export const MemoCard = ({
   dragMemoIds,
   isLast = false,
   isTrashView,
+  readOnlyShared = false,
+  sharedOwnerLabel = null,
   selectionMode,
   listDensity,
   showCompactDescription,
@@ -66,6 +68,8 @@ export const MemoCard = ({
   dragMemoIds: string[];
   isLast?: boolean;
   isTrashView: boolean;
+  readOnlyShared?: boolean;
+  sharedOwnerLabel?: string | null;
   selectionMode: boolean;
   listDensity: MemoListDensity;
   showCompactDescription: boolean;
@@ -242,7 +246,7 @@ export const MemoCard = ({
   };
 
   const handleDragStart = (event: DragEvent<HTMLElement>) => {
-    if (isTrashView || !isDesktopViewport() || dragMemoIds.length === 0) {
+    if (isTrashView || readOnlyShared || !isDesktopViewport() || dragMemoIds.length === 0) {
       event.preventDefault();
       return;
     }
@@ -266,14 +270,14 @@ export const MemoCard = ({
       return;
     }
 
-    if (selectionMode) {
+    if (!readOnlyShared && selectionMode) {
       event.preventDefault();
       event.stopPropagation();
       onToggle(event);
       return;
     }
 
-    if (shouldToggleSelection(event)) {
+    if (!readOnlyShared && shouldToggleSelection(event)) {
       handleModifierToggle(event);
       return;
     }
@@ -282,6 +286,7 @@ export const MemoCard = ({
   };
 
   const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    if (readOnlyShared) return;
     if (longPressPointRef.current) {
       event.preventDefault();
       event.stopPropagation();
@@ -377,6 +382,11 @@ export const MemoCard = ({
         {memo.isPinned && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
         {CompactTypeIcon && <CompactTypeIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
         <span className="min-w-0 flex-1 truncate">{memoTitle}</span>
+        {sharedOwnerLabel ? (
+          <span className="max-w-[7rem] shrink-0 truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+            {sharedOwnerLabel}
+          </span>
+        ) : null}
         {listTime}
       </div>
       {showCompactDescription && (
@@ -396,7 +406,7 @@ export const MemoCard = ({
   return (
     <article
       data-memo-id={memo.id}
-      draggable={!isTrashView}
+      draggable={!isTrashView && !readOnlyShared}
       onDragStart={handleDragStart}
       className={cn(
         "edgeever-memo-divider group relative overflow-hidden border border-slate-100 bg-card transition lg:my-0.5 lg:rounded-lg lg:border lg:border-transparent lg:bg-transparent lg:shadow-none transition-all duration-200 select-none",
@@ -442,7 +452,7 @@ export const MemoCard = ({
             "min-w-0 flex-1 px-4 py-3.5 text-left touch-pan-y focus-visible:bg-slate-50 focus-visible:shadow-[inset_3px_0_0_rgb(148,163,184)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400/60 [-webkit-touch-callout:none] lg:py-3.5 transition-all duration-200",
             compact && "py-2 lg:py-1.5",
             showSelectionControl && "pl-3 lg:pl-3",
-            !isTrashView && !multiSelectKeyDown && "lg:cursor-grab lg:active:cursor-grabbing",
+            !isTrashView && !readOnlyShared && !multiSelectKeyDown && "lg:cursor-grab lg:active:cursor-grabbing",
             multiSelectKeyDown && "cursor-copy"
           )}
           onMouseMove={handleMouseMove}
@@ -521,6 +531,11 @@ export const MemoCard = ({
           )}
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
             {listTime}
+            {sharedOwnerLabel ? (
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600">
+                {t("sharing.sharedWithMeOwner", { owner: sharedOwnerLabel })}
+              </span>
+            ) : null}
             {memo.tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
@@ -532,7 +547,7 @@ export const MemoCard = ({
           </div>
           </>}
         </button>
-        {!selectionMode && (
+        {!selectionMode && !readOnlyShared && (
           <div
             className={cn(
               "hidden shrink-0 gap-1 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 lg:flex",

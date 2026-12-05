@@ -31,6 +31,7 @@ import {
   FileText,
   PenTool,
   Workflow,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -560,6 +561,8 @@ export const NotebookPane = ({
   onMoveNotebook,
   onMoveMemos,
   onBackToList,
+  onOpenSharedWithMe,
+  showSharedWithMe = false,
   onOpenTags,
   onOpenAssets,
   onOpenTemplates,
@@ -596,6 +599,8 @@ export const NotebookPane = ({
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
+  onOpenSharedWithMe?: () => void;
+  showSharedWithMe?: boolean;
   onOpenTags: () => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
@@ -878,6 +883,14 @@ export const NotebookPane = ({
             label={t("notebookPane.allMemos")}
             onClick={onBackToList}
           />
+          {showSharedWithMe && onOpenSharedWithMe ? (
+            <SidebarNavButton
+              active={view === "shared"}
+              icon={<Users className="h-4 w-4" />}
+              label={t("notebookPane.sharedWithMe")}
+              onClick={onOpenSharedWithMe}
+            />
+          ) : null}
           {(demoMode || (import.meta.env.DEV && typeof __EDGEEVER_DEVELOPMENT_PROFILE__ !== "undefined" && __EDGEEVER_DEVELOPMENT_PROFILE__ === "local")) && onResetDemo && (
             <SidebarNavButton
               tone="warning"
@@ -1022,6 +1035,14 @@ export const NotebookPane = ({
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}
               />
+              {showSharedWithMe && onOpenSharedWithMe ? (
+                <SidebarRailButton
+                  active={view === "shared"}
+                  icon={<Users className="h-4 w-4" />}
+                  label={t("notebookPane.sharedWithMe")}
+                  onClick={onOpenSharedWithMe}
+                />
+              ) : null}
               <SidebarRailButton
                 active={view === "notebook" && selectedNotebookId !== null}
                 icon={<NotebookIcon className="h-4 w-4" />}

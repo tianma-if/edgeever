@@ -1127,6 +1127,7 @@ export const es = {
     }
   },
   "notebookPane": {
+    sharedWithMe: "Compartido conmigo",
     "notebooks": "Libretas",
     "workspaceFallback": "Espacio de trabajo de notas Edge",
     "backToList": "Volver a la lista de notas",
@@ -3448,6 +3449,25 @@ export const es = {
     "homepageSelected": "Página de inicio seleccionada"
   },
   "sharing": {
+    publicTab: "Enlace público",
+    internalTab: "Compartir con usuarios",
+    internalTitle: "Uso compartido interno de solo lectura",
+    internalMemoHint: "Los usuarios seleccionados en esta instancia pueden ver esta nota y sus adjuntos en modo solo lectura.",
+    internalNotebookHint: "Los usuarios seleccionados en esta instancia pueden ver este cuaderno (incluidos subcuadernos) y sus notas en modo solo lectura.",
+    internalSearchPlaceholder: "Buscar usuario o nombre visible",
+    internalAddAction: "Compartir",
+    internalNoRecipients: "No hay otros usuarios activos disponibles para compartir.",
+    internalNoMatches: "No se encontraron usuarios coincidentes.",
+    internalSharedUsersTitle: "Compartido con",
+    internalEmpty: "Aún no se ha compartido con ningún usuario.",
+    internalReadOnlyBadge: "Solo lectura",
+    internalRevoke: "Quitar",
+    internalShareFailed: "No se pudo actualizar el uso compartido interno. Inténtalo de nuevo.",
+    sharedWithMeEmpty: "Todavía no se te ha compartido ninguna nota.",
+    sharedWithMeOffline: "\"Compartido conmigo\" solo está disponible en línea en modo de solo lectura.",
+    sharedWithMeOwner: "De {{owner}}",
+    sharedWithMeReadOnlyHint: "Nota compartida en modo solo lectura. La edición y la sincronización sin conexión están desactivadas.",
+    sharedWithMeNotebooksAll: "Todo",
     "individual": "Enlace individual de la nota",
     "createIndividual": "Crear enlace individual de la nota",
     "qrCode": "Código QR",

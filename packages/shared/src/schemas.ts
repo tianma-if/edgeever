@@ -604,6 +604,16 @@ export const MemoShareUpdateSchema = z.object({
 });
 export const NotebookShareUpdateSchema = SharePasswordUpdateSchema;
 
+export const InternalSharePermissionSchema = z.literal("read");
+
+export const InternalShareCreateSchema = z.object({
+  userId: z.string().trim().min(1).max(128).optional(),
+  username: z.string().trim().min(1).max(128).optional(),
+  permission: InternalSharePermissionSchema.optional().default("read"),
+}).refine((input) => Boolean(input.userId || input.username), {
+  message: "Either userId or username is required.",
+});
+
 export const NoteBodyFontUpdateSchema = z.object({
   bodyFont: z.enum(PUBLISHED_NOTE_BODY_FONTS).nullable(),
 });
@@ -730,6 +740,7 @@ export type AiTagSuggestionsRequestInput = z.infer<typeof AiTagSuggestionsReques
 export type AiPromptTemplateCreateInput = z.input<typeof AiPromptTemplateCreateSchema>;
 export type AiPromptTemplateUpdateInput = z.infer<typeof AiPromptTemplateUpdateSchema>;
 export type MemoShareUpdateInput = z.infer<typeof MemoShareUpdateSchema>;
+export type InternalShareCreateInput = z.input<typeof InternalShareCreateSchema>;
 export type PublicShareUnlockInput = z.infer<typeof PublicShareUnlockSchema>;
 export type TableFormUpdateInput = z.infer<typeof TableFormUpdateSchema>;
 export type PublicTableFormSubmissionInput = z.infer<typeof PublicTableFormSubmissionSchema>;

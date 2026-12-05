@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Eye, FileCode2, Globe, LoaderCircle, Share2, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, FileCode2, Globe, LoaderCircle, Share2, Trash2, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { memoSharePathSegment } from "@edgeever/shared";
+import { InternalShareSection } from "./InternalShareSection";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
 import { ShareSlugControls } from "./ShareSlugControls";
@@ -30,14 +31,17 @@ export const ShareMemoDialog = ({
   memoId,
   open,
   onOpenChange,
+  initialTab = "public",
 }: {
   memoId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  initialTab?: "public" | "internal";
 }) => {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTarget, setCopyTarget] = useState<"link" | "password" | "both" | "markdown">("link");
   const copyResetTimerRef = useRef<number | null>(null);
@@ -47,7 +51,7 @@ export const ShareMemoDialog = ({
   const shareQuery = useQuery({
     queryKey,
     queryFn: () => api.getMemoShare(memoId),
-    enabled: open,
+    enabled: open && activeTab === "public",
     retry: false,
     gcTime: 0,
     refetchOnMount: "always",
@@ -104,7 +108,8 @@ export const ShareMemoDialog = ({
     revokeMutation.reset();
     setCopyState("idle");
     setCopyTarget("link");
-  }, [memoId, open]);
+    setActiveTab(initialTab);
+  }, [memoId, open, initialTab]);
   useEffect(() => () => {
     if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current);
   }, []);
@@ -112,7 +117,7 @@ export const ShareMemoDialog = ({
   const share = shareQuery.data?.share ?? null;
   // Only create after a fresh lookup, once per opening. A failed request stays
   // available for explicit retry instead of looping or recreating a revoked link.
-  const shouldAutoCreate = open && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
+  const shouldAutoCreate = open && activeTab === "public" && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
     && !shareQuery.isFetching && !share && autoCreateMemoRef.current !== memoId;
   const { mutate: createShare } = createMutation;
   useEffect(() => {
@@ -164,11 +169,38 @@ export const ShareMemoDialog = ({
       >
         <DialogHeader className="space-y-1.5 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-            {share ? <Globe className="h-5 w-5 text-slate-700" /> : <Share2 className="h-5 w-5 text-slate-700" />}
-            {t(share ? "sharing.manage" : "sharing.title")}
+            {activeTab === "internal" ? <Users className="h-5 w-5 text-slate-700" /> : share ? <Globe className="h-5 w-5 text-slate-700" /> : <Share2 className="h-5 w-5 text-slate-700" />}
+            {t(activeTab === "internal" ? "sharing.internalTitle" : share ? "sharing.manage" : "sharing.title")}
           </DialogTitle>
         </DialogHeader>
 
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label={t("sharing.title")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "public"}
+            onClick={() => setActiveTab("public")}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${activeTab === "public" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {t("sharing.publicTab")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "internal"}
+            onClick={() => setActiveTab("internal")}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${activeTab === "internal" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            {t("sharing.internalTab")}
+          </button>
+        </div>
+
+        {activeTab === "internal" ? (
+          <InternalShareSection kind="memo" targetId={memoId} enabled={open && activeTab === "internal"} />
+        ) : (
+        <>
         <MemoNotebookSites key={memoId} memoId={memoId} />
         <h2 className="text-sm font-semibold">{t("sharing.individual")}</h2>
         {shareQuery.isLoading || (!share && (shouldAutoCreate || createMutation.isPending)) ? (
@@ -355,6 +387,8 @@ export const ShareMemoDialog = ({
             </Link>
           </div>
         ) : null}
+        </>
+        )}
       </DialogContent>
     </Dialog>
   );
