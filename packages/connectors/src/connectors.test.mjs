@@ -246,7 +246,7 @@ describe("feishu-docs provider", () => {
           },
         });
       }
-      if (parsedUrl.pathname === "/open-apis/docx/v1/documents/doxcn_new/blocks/doxcn_new/children") {
+      if (parsedUrl.pathname === "/open-apis/docx/v1/documents/doxcn_new/blocks/doxcn_new/descendant") {
         insertedChildrenPayload = JSON.parse(init.body);
         return jsonResponse({ code: 0, data: { children: [] } });
       }
@@ -290,7 +290,8 @@ describe("feishu-docs provider", () => {
     });
     expect(created.created).toBe(true);
     expect(created.externalId).toBe("doxcn_new");
-    expect(insertedChildrenPayload.children[0].table.property.merge_info).toBeUndefined();
+    expect(insertedChildrenPayload.children_id).toEqual(["blk_1"]);
+    expect(insertedChildrenPayload.descendants[0].table.property.merge_info).toBeUndefined();
   });
 });
 

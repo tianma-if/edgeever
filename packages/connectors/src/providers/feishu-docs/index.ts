@@ -486,30 +486,88 @@ export const feishuDocsProvider: ConnectorProvider = {
     });
 
     const sanitizedBlocks = stripReadOnlyTableMergeInfo(converted.blocks ?? []);
-    const firstLevelIds = new Set(converted.first_level_block_ids ?? []);
-    const topLevelBlocks = firstLevelIds.size > 0
-      ? sanitizedBlocks.filter((block) => typeof block.block_id === "string" && firstLevelIds.has(block.block_id))
-      : sanitizedBlocks;
+    const firstLevelIds = (converted.first_level_block_ids ?? []).filter((id): id is string => typeof id === "string" && id.length > 0);
+    const blockById = new Map<string, Record<string, unknown>>();
+    for (const block of sanitizedBlocks) {
+      if (typeof block.block_id === "string") {
+        blockById.set(block.block_id, block);
+      }
+    }
 
-    // Insert top-level blocks in chunks of 50
-    for (let offset = 0; offset < topLevelBlocks.length; offset += 50) {
-      const slice = topLevelBlocks.slice(offset, offset + 50).map((block) => {
-        const clone = { ...block };
-        delete clone.block_id;
+    const collectSubtree = (rootIds: string[]): Record<string, unknown>[] => {
+      const collected: Record<string, unknown>[] = [];
+      const visited = new Set<string>();
+      const visit = (id: string) => {
+        if (visited.has(id)) return;
+        const node = blockById.get(id);
+        if (!node) return;
+        visited.add(id);
+        const clone = { ...node };
         delete clone.parent_id;
-        delete clone.children;
-        return clone;
-      });
-      if (slice.length === 0) continue;
-      await feishuApi(
-        context,
-        token,
-        `/open-apis/docx/v1/documents/${encodeURIComponent(documentId)}/blocks/${encodeURIComponent(documentId)}/children`,
-        {
-          method: "POST",
-          body: { children: slice, index: -1 },
-        },
-      );
+        collected.push(clone);
+        if (Array.isArray(node.children)) {
+          for (const childId of node.children) {
+            if (typeof childId === "string") visit(childId);
+          }
+        }
+      };
+      for (const rootId of rootIds) visit(rootId);
+      return collected;
+    };
+
+    if (firstLevelIds.length > 0 && blockById.size > 0) {
+      // Use Feishu's descendant API to preserve exact first_level_block_ids order and nested blocks (e.g. table cells).
+      // Partition into batches whose total descendant block count stays safely under Feishu's 1000-block limit.
+      let batchRootIds: string[] = [];
+      let batchDescendants: Record<string, unknown>[] = [];
+      const flushBatch = async () => {
+        if (batchRootIds.length === 0 || batchDescendants.length === 0) return;
+        await feishuApi(
+          context,
+          token,
+          `/open-apis/docx/v1/documents/${encodeURIComponent(documentId)}/blocks/${encodeURIComponent(documentId)}/descendant`,
+          {
+            method: "POST",
+            body: {
+              children_id: batchRootIds,
+              descendants: batchDescendants,
+              index: -1,
+            },
+          },
+        );
+        batchRootIds = [];
+        batchDescendants = [];
+      };
+
+      for (const rootId of firstLevelIds) {
+        const subtree = collectSubtree([rootId]);
+        if (subtree.length === 0) continue;
+        if (batchDescendants.length > 0 && batchDescendants.length + subtree.length > 800) {
+          await flushBatch();
+        }
+        batchRootIds.push(rootId);
+        batchDescendants.push(...subtree);
+      }
+      await flushBatch();
+    } else if (sanitizedBlocks.length > 0) {
+      for (let offset = 0; offset < sanitizedBlocks.length; offset += 50) {
+        const slice = sanitizedBlocks.slice(offset, offset + 50).map((block) => {
+          const clone = { ...block };
+          delete clone.block_id;
+          delete clone.parent_id;
+          delete clone.children;
+          return clone;
+        });
+        await feishuApi(
+          context,
+          token,
+          `/open-apis/docx/v1/documents/${encodeURIComponent(documentId)}/blocks/${encodeURIComponent(documentId)}/children`,
+          {
+            method: "POST",
+            body: { children: slice, index: -1 },
+          },
+        );
+      }
     }
 
     const finalMeta = await feishuApi<{
