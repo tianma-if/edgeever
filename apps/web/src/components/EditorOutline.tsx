@@ -410,7 +410,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       return;
     }
 
-    const headingElements: Array<HTMLElement | null> = new Array(items.length).fill(null);
+    const headingElements: Array<HTMLElement | null> = Array.from({ length: items.length }, () => null);
     const getHeadingTop = (item: OutlineItem, index: number): number | null => {
       let element = headingElements[index];
       if (!element || !element.isConnected) {

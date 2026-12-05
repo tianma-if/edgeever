@@ -593,7 +593,10 @@ fn fallback_search_plan(raw_query: &str) -> Option<MemoSearchPlan> {
     let mut coverage_terms = strict_tokens.clone();
 
     if strict_tokens.len() > 1 {
-        relaxed_groups = strict_tokens.iter().map(|token| vec![token.clone()]).collect();
+        relaxed_groups = strict_tokens
+            .iter()
+            .map(|token| vec![token.clone()])
+            .collect();
     } else if parts.len() == 1 && parts[0].1 {
         let chars: Vec<char> = strict_tokens[0].chars().collect();
         if chars.len() >= 3 {
@@ -617,7 +620,11 @@ fn fallback_search_plan(raw_query: &str) -> Option<MemoSearchPlan> {
 
     Some(MemoSearchPlan {
         strict_tokens,
-        relaxed_groups: if is_redundant { Vec::new() } else { relaxed_groups },
+        relaxed_groups: if is_redundant {
+            Vec::new()
+        } else {
+            relaxed_groups
+        },
         coverage_terms: dedup_tokens(coverage_terms, 12),
     })
 }
@@ -633,10 +640,7 @@ fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
             .and_then(Value::as_array)
             .map(|items| {
                 dedup_tokens(
-                    items
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned),
+                    items.iter().filter_map(Value::as_str).map(str::to_owned),
                     16,
                 )
             })
@@ -671,10 +675,7 @@ fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
                 .and_then(Value::as_array)
                 .map(|items| {
                     dedup_tokens(
-                        items
-                            .iter()
-                            .filter_map(Value::as_str)
-                            .map(str::to_owned),
+                        items.iter().filter_map(Value::as_str).map(str::to_owned),
                         12,
                     )
                 })
@@ -687,7 +688,11 @@ fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
 
             return Some(MemoSearchPlan {
                 strict_tokens,
-                relaxed_groups: if is_redundant { Vec::new() } else { relaxed_groups },
+                relaxed_groups: if is_redundant {
+                    Vec::new()
+                } else {
+                    relaxed_groups
+                },
                 coverage_terms,
             });
         }
@@ -797,7 +802,9 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
             "SELECT COUNT(*) FROM memos m JOIN memo_contents c ON c.memo_id = m.id WHERE {full_where}"
         );
         let total: i64 = database
-            .query_row(&count_query, params_from_iter(count_params), |row| row.get(0))
+            .query_row(&count_query, params_from_iter(count_params), |row| {
+                row.get(0)
+            })
             .map_err(|e| e.to_string())?;
         if total == 0 {
             return Ok((0, Vec::new()));

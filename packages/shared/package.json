@@ -71,7 +71,6 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@edgeever/connectors": "workspace:*",
     "@dagrejs/dagre": "3.1.1",
     "@joplin/turndown-plugin-gfm": "1.0.68",
     "@mixmark-io/domino": "2.2.0",
@@ -101,5 +100,8 @@
     "turndown": "^7.2.4",
     "yaml": "2.8.3",
     "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@edgeever/connectors": "workspace:*"
   }
 }

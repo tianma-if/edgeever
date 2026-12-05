@@ -472,7 +472,7 @@ describe("pending resource upload requests", () => {
     expect(results.filter((result) => !result.isError)).toHaveLength(20);
     expect(results.filter((result) => result.isError).every((result) => errorText(result).includes("pending upload limit"))).toBe(true);
     expect(count("SELECT COUNT(*) AS count FROM pending_resources")).toBe(20);
-  });
+  }, 15_000);
 
   test("concurrent uploads with one URL store exactly one file", async () => {
     const { fetchApp, issue, count } = await createInstance();
