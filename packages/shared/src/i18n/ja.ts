@@ -2713,6 +2713,7 @@ export const ja = {
     title: "添付マネージャー",
     fileCount: "{{count}} ファイル",
     imageCount: "{{count}} 画像",
+    showingRecentCount: "最新 {{count}} 件を表示",
     filters: {
       all: "すべて",
       image: "画像",

@@ -2724,6 +2724,7 @@ export const zhCN = {
     title: "附件管理",
     fileCount: "{{count}} 文件",
     imageCount: "{{count}} 图片",
+    showingRecentCount: "仅显示最近 {{count}} 条",
     filters: {
       all: "全部",
       image: "图片",

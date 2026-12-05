@@ -1146,6 +1146,41 @@ describe("web repository resources", () => {
     }
   });
 
+  test("preserves the server-wide summary across cached loads and emits refresh updates on web", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    const restoreWindow = installTestWindow();
+    const storageMap = new Map();
+    globalThis.window.localStorage = {
+      getItem: (key) => storageMap.get(key) ?? null,
+      setItem: (key, value) => { storageMap.set(key, value); },
+      removeItem: (key) => { storageMap.delete(key); },
+    };
+    const refreshed = [];
+    window.addEventListener("edgeever:resources-refreshed", (event) => {
+      refreshed.push(event.detail);
+    });
+    const serverSummary = { totalCount: 1200, totalBytes: 24000, imageCount: 900, attachmentCount: 300 };
+    const restoreApi = stubApi({
+      listResources: async () => ({ resources: [resourceFixture("res-1")], summary: serverSummary }),
+    });
+    try {
+      const repository = createWebRepository(SCOPE);
+      const cold = await repository.listResources();
+      expect(cold.summary).toEqual(serverSummary);
+
+      await localDb.resources.put({ ...resourceFixture("local_resource_pending", { byteSize: 50, kind: "image" }), scope: SCOPE });
+      const warm = await repository.listResources();
+      expect(warm.summary).toEqual({ totalCount: 1201, totalBytes: 24050, imageCount: 901, attachmentCount: 300 });
+      await tick(10);
+      expect(refreshed).toHaveLength(1);
+      expect(refreshed[0].summary).toEqual({ totalCount: 1201, totalBytes: 24050, imageCount: 901, attachmentCount: 300 });
+    } finally {
+      restoreApi();
+      restoreWindow();
+      restoreNetwork();
+    }
+  });
+
   test("renames and deletes synced attachments on the server and in the mirror", async () => {
     const restoreNetwork = installNetwork({ online: true });
     const fakeCaches = installFakeCaches();

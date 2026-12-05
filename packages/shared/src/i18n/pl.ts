@@ -2713,6 +2713,7 @@ export const pl = {
     title: "Menedżer załączników",
     fileCount: "Pliki: {{count}}",
     imageCount: "Obrazy: {{count}}",
+    showingRecentCount: "Wyświetlono najnowsze: {{count}}",
     filters: {
       all: "Wszystkie",
       image: "Obrazy",

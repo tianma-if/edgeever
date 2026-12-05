@@ -1,5 +1,6 @@
 import { materializeTableChanges } from "@/lib/table-sync";
 import { clearAiBodyDraftScope } from "./ai-body-draft-store";
+import { summarizeResources } from "@/lib/resource-summary-cache";
 import {
   DEFAULT_MEMO_TITLE,
   createExcerpt,
@@ -507,17 +508,10 @@ export const putLocalMemoRevisions = async (scope: string, revisions: MemoRevisi
   await localDb.revisions.bulkPut(revisions.map((revision): LocalRevision => ({ ...revision, scope })));
 };
 
-const getResourceSummary = (resources: ResourceListItem[]) => ({
-  totalCount: resources.length,
-  totalBytes: resources.reduce((total, resource) => total + resource.byteSize, 0),
-  imageCount: resources.filter((resource) => resource.kind === "image").length,
-  attachmentCount: resources.filter((resource) => resource.kind === "attachment").length,
-});
-
-export const listLocalResources = async (scope: string): Promise<{ resources: ResourceListItem[]; summary: ReturnType<typeof getResourceSummary> }> => {
+export const listLocalResources = async (scope: string): Promise<{ resources: ResourceListItem[]; summary: ReturnType<typeof summarizeResources> }> => {
   const stored = await localDb.resources.where("scope").equals(scope).sortBy("updatedAt");
   const resources = stored.reverse().map(({ scope: _scope, ...resource }) => resource);
-  return { resources, summary: getResourceSummary(resources) };
+  return { resources, summary: summarizeResources(resources) };
 };
 
 export const replaceLocalResources = async (scope: string, resources: ResourceListItem[]) => {

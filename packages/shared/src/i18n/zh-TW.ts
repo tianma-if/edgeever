@@ -2724,6 +2724,7 @@ export const zhTW = {
     title: "附件管理",
     fileCount: "{{count}} 檔案",
     imageCount: "{{count}} 圖片",
+    showingRecentCount: "僅顯示最近 {{count}} 筆",
     filters: {
       all: "全部",
       image: "圖片",

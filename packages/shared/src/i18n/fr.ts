@@ -2910,6 +2910,7 @@ export const fr = {
     title: "Gestionnaire de pièces jointes",
     fileCount: "{{count}} fichiers",
     imageCount: "{{count}} images",
+    showingRecentCount: "{{count}} les plus récents affichés",
     filters: {
       all: "Tous",
       image: "Images",
