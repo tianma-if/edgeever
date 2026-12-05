@@ -175,6 +175,7 @@ export const SettingsPane = ({
       key: "connectors",
       label: t("connectors.tabLabel"),
       icon: Plug,
+      badge: "Beta",
     },
     {
       key: "speech",
@@ -424,10 +425,10 @@ export const SettingsPane = ({
                   {item.badge ? (
                     <span
                       className={cn(
-                        "rounded-full px-1.5 py-0.5 text-xs font-semibold leading-none",
+                        "rounded-full px-1.5 py-0.5 text-[10px] font-normal leading-none tracking-wide",
                         isSelected
-                          ? "bg-slate-200 text-slate-950"
-                          : "bg-slate-200/80 text-slate-600"
+                          ? "bg-slate-200/70 text-slate-500"
+                          : "bg-slate-200/50 text-slate-400"
                       )}
                     >
                       {item.badge}

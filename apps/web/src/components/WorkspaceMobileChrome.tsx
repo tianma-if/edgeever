@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
-import { BETA_BADGE_CLASSNAME } from "@/lib/workspace-ui";
 import type { NoteCreateKind, Notebook } from "@edgeever/shared";
 import type { MobileBottomNavItem, NotebookNode } from "@/lib/app-helpers";
 import {
@@ -122,7 +121,6 @@ export const MobileBottomNav = ({
       <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("whiteboard")}>
         <PenTool className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("whiteboard.menuLabel")}</span>
-        <span className={BETA_BADGE_CLASSNAME}>Beta</span>
       </DropdownMenuItem>
       <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("table")}>
               <Table2 className="h-4 w-4 shrink-0" />
