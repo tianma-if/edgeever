@@ -3,7 +3,7 @@
     "name": "EdgeEver",
     "slug": "edgeever",
     "scheme": "edgeever",
-    "version": "2.42.0",
+    "version": "2.43.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -32,7 +32,7 @@
     },
     "android": {
       "package": "org.edgeever.mobile",
-      "versionCode": 284,
+      "versionCode": 285,
       "adaptiveIcon": {
         "backgroundColor": "#24CF83",
         "backgroundImage": "./assets/icon.png",

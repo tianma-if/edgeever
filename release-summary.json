@@ -1,5 +1,5 @@
 {
-  "version": "2.42.0",
+  "version": "2.43.0",
   "changes": {
     "en-US": [
       "Added External Connectors (Beta) supporting Notion, Feishu Docs, and Email IMAP (desktop and self-hosted Docker) with scheduled bidirectional sync and conflict guards, MCP tools for connector setup and syncing, linked connector badges in note cards and the editor header, and removed the Beta badge from Whiteboard.",
