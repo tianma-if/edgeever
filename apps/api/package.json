@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@edgeever/connectors": "workspace:*",
     "@edgeever/public-network": "workspace:*",
     "content-type": "3.1.1",
     "otpauth": "9.5.2"

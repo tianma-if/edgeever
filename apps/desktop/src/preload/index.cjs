@@ -194,6 +194,16 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
     ipcRenderer.on("desktop:scheduled-task", listener);
     return () => ipcRenderer.removeListener("desktop:scheduled-task", listener);
   },
+  syncConnectorSchedules: (tasks) => ipcRenderer.invoke("desktop:sync-connector-schedules", tasks),
+  onConnectorScheduleRun: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop:connector-schedule-run", listener);
+    return () => ipcRenderer.removeListener("desktop:connector-schedule-run", listener);
+  },
+  testConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-test", payload),
+  browseConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-browse", payload),
+  pullConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-pull", payload),
+  pushConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-push", payload),
   onImportMarkdown: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("desktop:import-markdown", listener);

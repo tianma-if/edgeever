@@ -31,6 +31,7 @@ import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-prefere
 import { MarkdownExportMemoryLimitError } from "@/lib/markdown-export-error";
 import type { MarkdownExportProgress } from "@/lib/markdown-export";
 import { createPluginScheduleAdapter } from "@/lib/plugins/plugin-schedule-adapter";
+import { useDesktopConnectorScheduler } from "@/hooks/useDesktopConnectorScheduler";
 import { createPluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import {
   acknowledgePluginTrustWarning,
@@ -460,6 +461,10 @@ export const WorkspaceApp = ({
       }
     });
   }, [pluginHost, pluginHostReady, queryClient, scheduledTaskDeviceId]);
+  useDesktopConnectorScheduler({
+    enabled: Boolean(scheduledTaskDeviceId && !demoMode),
+    deviceId: scheduledTaskDeviceId,
+  });
   const [requestedPluginPanel, setRequestedPluginPanel] = useState<{
     panel: RegisteredPluginPanel;
     options?: PluginPanelOpenOptions;

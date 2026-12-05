@@ -47,6 +47,7 @@ directories:
 files:
   - src/**
   - build/backup-worker.mjs
+  - build/connector-runtime.mjs
   - build/zip.js.LICENSE
   - package.json
   # Apply to application code and production dependencies. Keep executable JS,

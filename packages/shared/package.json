@@ -65,10 +65,12 @@
     "./backup-markdown": "./src/backup-markdown.ts",
     "./note-import": "./src/note-import/index.ts",
     "./note-import/types": "./src/note-import/types.ts",
-    "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts"
+    "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
+    "./connectors": "./src/connectors.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {
+    "@edgeever/connectors": "workspace:*",
     "@dagrejs/dagre": "3.1.1",
     "@joplin/turndown-plugin-gfm": "1.0.68",
     "@mixmark-io/domino": "2.2.0",
