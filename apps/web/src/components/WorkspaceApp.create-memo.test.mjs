@@ -116,10 +116,13 @@ describe("desktop create-note wiring", () => {
     const deleteNetworkMode = deleteOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
     const saveNetworkMode = saveOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
     const notebooksQueryMode = notebooksListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
-    const memosQueryMode = memosListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
+    const memosQueryMode =
+      memosListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1]
+      ?? memosListOptions?.match(/networkMode:\s*memoView === "shared"\s*\?\s*"online"\s*:\s*"([^"]+)"/)?.[1];
 
     expect(deleteNetworkMode).toBe("always");
     expect(saveNetworkMode).toBe("always");
+    expect(memosQueryMode).toBe("offlineFirst");
 
     const client = new QueryClient();
     const notebooksKey = ["notebooks"];

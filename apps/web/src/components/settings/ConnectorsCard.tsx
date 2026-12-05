@@ -34,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { api, getOrCreateClientDeviceId } from "@/lib/api";
+import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import {
   browseConnectorItems,
   canExecuteConnectorHere,
@@ -53,14 +54,17 @@ const SCHEDULE_PRESETS = [
   { value: "custom", labelKey: "connectors.schedule.custom" },
 ] as const;
 
-const localizeFieldLabel = (field: ConnectorFieldSchema, isZh: boolean) =>
-  isZh && field.labelZh ? field.labelZh : field.label;
+const pickBilingualText = (useZhContent: boolean, fallback: string, zhText?: string | null) =>
+  useZhContent && zhText ? zhText : fallback;
 
-const localizeFieldDescription = (field: ConnectorFieldSchema, isZh: boolean) =>
-  isZh && field.descriptionZh ? field.descriptionZh : field.description;
+const localizeFieldLabel = (field: ConnectorFieldSchema, useZhContent: boolean) =>
+  pickBilingualText(useZhContent, field.label, field.labelZh);
 
-const localizeFieldPlaceholder = (field: ConnectorFieldSchema, isZh: boolean) =>
-  isZh && field.placeholderZh ? field.placeholderZh : field.placeholder;
+const localizeFieldDescription = (field: ConnectorFieldSchema, useZhContent: boolean) =>
+  useZhContent && field.descriptionZh ? field.descriptionZh : field.description;
+
+const localizeFieldPlaceholder = (field: ConnectorFieldSchema, useZhContent: boolean) =>
+  useZhContent && field.placeholderZh ? field.placeholderZh : field.placeholder;
 
 const buildDefaultFieldValues = (fields: ConnectorFieldSchema[], existing?: Record<string, unknown>) => {
   const values: Record<string, string | boolean> = {};
@@ -88,7 +92,7 @@ export const ConnectorsCard = ({
   onImported?: () => Promise<void>;
 }) => {
   const { t, i18n } = useTranslation();
-  const isZh = i18n.language.startsWith("zh");
+  const useZhContent = prefersChineseContent(i18n.resolvedLanguage ?? i18n.language);
   const queryClient = useQueryClient();
   const isDesktop = isDesktopConnectorRuntimeAvailable();
   const currentDeviceId = useMemo(() => (isDesktop ? getOrCreateClientDeviceId() : null), [isDesktop]);
@@ -173,7 +177,7 @@ export const ConnectorsCard = ({
     const manifest = manifestById.get(providerId);
     setEditingConnector(null);
     setSelectedProviderId(providerId);
-    setConnectorName(manifest ? (isZh ? manifest.nameZh : manifest.name) : "");
+    setConnectorName(manifest ? pickBilingualText(useZhContent, manifest.name, manifest.nameZh) : "");
     setConfigValues(manifest ? buildDefaultFieldValues(manifest.credentialFields) : {});
     setSecretValues({});
     setConnectorEnabled(true);
@@ -548,9 +552,9 @@ export const ConnectorsCard = ({
       configuredKeys: string[];
     },
   ) => {
-    const label = localizeFieldLabel(field, isZh);
-    const description = localizeFieldDescription(field, isZh);
-    const placeholder = localizeFieldPlaceholder(field, isZh);
+    const label = localizeFieldLabel(field, useZhContent);
+    const description = localizeFieldDescription(field, useZhContent);
+    const placeholder = localizeFieldPlaceholder(field, useZhContent);
 
     if (field.type === "secret" && secretState) {
       const alreadySaved = secretState.configuredKeys.includes(field.key);
@@ -607,7 +611,7 @@ export const ConnectorsCard = ({
             <SelectContent>
               {field.options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
-                  {isZh && option.labelZh ? option.labelZh : option.label}
+                  {pickBilingualText(useZhContent, option.label, option.labelZh)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -752,10 +756,10 @@ export const ConnectorsCard = ({
                   </div>
                   <div className="space-y-1">
                     <span className="block text-xs font-semibold text-slate-900">
-                      {isZh ? manifest.nameZh : manifest.name}
+                      {pickBilingualText(useZhContent, manifest.name, manifest.nameZh)}
                     </span>
                     <span className="block text-[11px] leading-relaxed text-slate-500">
-                      {isZh ? manifest.descriptionZh : manifest.description}
+                      {pickBilingualText(useZhContent, manifest.description, manifest.descriptionZh)}
                     </span>
                   </div>
                 </button>
@@ -767,7 +771,7 @@ export const ConnectorsCard = ({
             {connectors.map((connector) => {
               const manifest = manifestById.get(connector.providerId);
               const executableHere = manifest ? canExecuteConnectorHere(manifest) : false;
-              const providerLabel = manifest ? (isZh ? manifest.nameZh : manifest.name) : connector.providerId;
+              const providerLabel = manifest ? pickBilingualText(useZhContent, manifest.name, manifest.nameZh) : connector.providerId;
               const canBrowse = Boolean(manifest?.capabilities.includes("browse") && executableHere);
 
               return (
@@ -800,7 +804,7 @@ export const ConnectorsCard = ({
                         <p className="text-xs text-slate-500">
                           {connector.accountLabel
                             ? t("connectors.accountLabel", { label: connector.accountLabel })
-                            : (manifest ? (isZh ? manifest.descriptionZh : manifest.description) : "")}
+                            : (manifest ? pickBilingualText(useZhContent, manifest.description, manifest.descriptionZh) : "")}
                         </p>
                         {connector.lastError ? (
                           <p className="text-xs text-rose-600">{connector.lastError}</p>
@@ -1034,7 +1038,7 @@ export const ConnectorsCard = ({
                   onValueChange={(value) => {
                     const manifest = manifestById.get(value);
                     setSelectedProviderId(value);
-                    setConnectorName(manifest ? (isZh ? manifest.nameZh : manifest.name) : value);
+                    setConnectorName(manifest ? pickBilingualText(useZhContent, manifest.name, manifest.nameZh) : value);
                     setConfigValues(manifest ? buildDefaultFieldValues(manifest.credentialFields) : {});
                     setSecretValues({});
                   }}
@@ -1051,7 +1055,7 @@ export const ConnectorsCard = ({
                             category={manifest.category}
                             className="size-4"
                           />
-                          <span>{isZh ? manifest.nameZh : manifest.name}</span>
+                          <span>{pickBilingualText(useZhContent, manifest.name, manifest.nameZh)}</span>
                         </span>
                       </SelectItem>
                     ))}

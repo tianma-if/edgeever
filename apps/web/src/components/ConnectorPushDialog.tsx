@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import { pullMemoViaConnector, pushMemoViaConnector } from "@/lib/connector-runner";
 import { ConnectorProviderIcon } from "./settings/ConnectorProviderIcon";
 
@@ -41,7 +42,9 @@ export const ConnectorPushDialog = ({
   onMemoUpdated?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
-  const isZh = i18n.language.startsWith("zh");
+  const useZhContent = prefersChineseContent(i18n.resolvedLanguage ?? i18n.language);
+  const pickBilingualText = (fallback: string, zhText?: string | null) =>
+    useZhContent && zhText ? zhText : fallback;
   const queryClient = useQueryClient();
 
   const providersQuery = useQuery({
@@ -175,11 +178,11 @@ export const ConnectorPushDialog = ({
   const renderTargetField = (field: ConnectorFieldSchema) => (
     <div key={field.key} className="space-y-1.5">
       <label className="text-xs font-medium text-slate-700">
-        {isZh && field.labelZh ? field.labelZh : field.label}
+        {pickBilingualText(field.label, field.labelZh)}
       </label>
       <Input
         value={targetConfig[field.key] ?? ""}
-        placeholder={isZh && field.placeholderZh ? field.placeholderZh : field.placeholder}
+        placeholder={useZhContent && field.placeholderZh ? field.placeholderZh : field.placeholder}
         onChange={(event) => setTargetConfig((prev) => ({ ...prev, [field.key]: event.target.value }))}
       />
     </div>
@@ -237,7 +240,7 @@ export const ConnectorPushDialog = ({
                 <SelectContent>
                   {pushConnectors.map((connector) => {
                     const manifest = manifestById.get(connector.providerId);
-                    const providerLabel = manifest ? (isZh ? manifest.nameZh : manifest.name) : connector.providerId;
+                    const providerLabel = manifest ? pickBilingualText(manifest.name, manifest.nameZh) : connector.providerId;
                     return (
                       <SelectItem key={connector.id} value={connector.id}>
                         <span className="inline-flex items-center gap-2">
