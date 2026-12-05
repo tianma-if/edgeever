@@ -94,6 +94,23 @@ describe("desktop repository notebook filters", () => {
       },
     });
   });
+
+  test("attaches a Chinese-segmented searchPlan when listing memos with a query", async () => {
+    await createDesktopRepository().listMemos({ q: "谷歌密码" });
+
+    expect(lastRequest).toEqual({
+      method: "memo.list",
+      params: {
+        notebookId: null,
+        q: "谷歌密码",
+        searchPlan: {
+          strictTokens: ["密码", "谷歌"],
+          relaxedGroups: [["密码"], ["谷歌"]],
+          coverageTerms: ["密码", "谷歌"],
+        },
+      },
+    });
+  });
 });
 
 describe("desktop repository memo saves", () => {

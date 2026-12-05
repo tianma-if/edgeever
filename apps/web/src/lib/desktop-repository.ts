@@ -21,6 +21,7 @@ import {
   type MemoDetail,
 } from "@edgeever/shared";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
+import { buildClientSearchPlan } from "@edgeever/shared/search-segmentation";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { createStagedResourceListItem, mapMarkdownResourceUrls, mapTiptapResourceUrls, toApiResourceUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
@@ -400,9 +401,11 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
   },
 
   listMemos: (params) => {
+    const trimmedQuery = params.q?.trim();
     const rpcParams: DesktopMemoListParams = {
       ...params,
       notebookId: params.notebookIds?.length ? null : (params.notebookId ?? null),
+      ...(trimmedQuery ? { searchPlan: buildClientSearchPlan(trimmedQuery) } : {}),
     };
     return request("memo.list", rpcParams);
   },

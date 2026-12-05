@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import NaturalLanguage
 
 struct LocalMemoListParams: Sendable {
     var notebookId: String? = nil
@@ -17,6 +18,188 @@ struct LocalMemoListResult: Sendable {
     var memos: [MemoSummary]
     var totalCount: Int
     var nextOffset: Int?
+}
+
+struct LocalSearchPlan: Sendable, Equatable {
+    var strictTokens: [String]
+    var relaxedGroups: [[String]]
+    var coverageTerms: [String]
+}
+
+enum LocalSearchQueryPlanner {
+    static let haystackSQL = "lower(COALESCE(NULLIF(title, ''), '无标题笔记') || ' ' || content_text || ' ' || tags_text)"
+
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x3040...0x309F, 0x30A0...0x30FF, 0x3400...0x4DBF,
+             0x4E00...0x9FFF, 0xAC00...0xD7AF, 0xF900...0xFAFF,
+             0x20000...0x2A6DF, 0x2A700...0x2B73F, 0x2B740...0x2B81F,
+             0x2B820...0x2CEAF, 0x2CEB0...0x2EBEF, 0x30000...0x3134F:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private static func isCJKChar(_ ch: Character) -> Bool {
+        ch.unicodeScalars.contains(where: isCJK)
+    }
+
+    private static func isWordChar(_ ch: Character) -> Bool {
+        ch == "_" || ch.isLetter || ch.isNumber
+    }
+
+    private static func dedup(_ tokens: [String], limit: Int) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for raw in tokens {
+            let norm = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !norm.isEmpty, seen.insert(norm).inserted else { continue }
+            out.append(norm)
+            if out.count >= limit { break }
+        }
+        return out
+    }
+
+    private static func dedupGroups(_ groups: [[String]]) -> [[String]] {
+        var seen = Set<String>()
+        var out: [[String]] = []
+        for group in groups {
+            let clean = dedup(group, limit: 8)
+            guard !clean.isEmpty else { continue }
+            let key = clean.joined(separator: "\u{0000}")
+            guard seen.insert(key).inserted else { continue }
+            out.append(clean)
+            if out.count >= 12 { break }
+        }
+        return out
+    }
+
+    private static func segmentCJKRun(_ part: String) -> [String] {
+        let chars = Array(part)
+        if chars.count <= 1 { return [part] }
+
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = part
+        tokenizer.setLanguage(.simplifiedChinese)
+
+        var segSpans: [(text: String, start: Int, len: Int)] = []
+        var cursor = 0
+        tokenizer.enumerateTokens(in: part.startIndex..<part.endIndex) { range, _ in
+            let seg = String(part[range])
+            let len = seg.count
+            if len > 0 {
+                segSpans.append((seg, cursor, len))
+                cursor += len
+            }
+            return true
+        }
+        if segSpans.isEmpty || cursor != chars.count {
+            segSpans = [(part, 0, chars.count)]
+        }
+
+        let multiSegStarts = Set(segSpans.filter { $0.len >= 2 }.map(\.start))
+        var covered = Array(repeating: false, count: chars.count)
+        var strictTokens: [String] = []
+
+        for span in segSpans where span.len >= 2 {
+            strictTokens.append(span.text)
+            for offset in 0..<span.len where span.start + offset < chars.count {
+                covered[span.start + offset] = true
+            }
+        }
+
+        for i in 0..<chars.count where !covered[i] {
+            if i > 0 && (i + 1 >= chars.count || multiSegStarts.contains(i + 1)) {
+                strictTokens.append(String([chars[i - 1], chars[i]]))
+                covered[i] = true
+            } else if i + 1 < chars.count {
+                strictTokens.append(String([chars[i], chars[i + 1]]))
+                covered[i] = true
+                covered[i + 1] = true
+            } else if i > 0 {
+                strictTokens.append(String([chars[i - 1], chars[i]]))
+                covered[i] = true
+            }
+        }
+
+        return dedup(strictTokens, limit: 16)
+    }
+
+    static func buildPlan(rawQuery: String) -> LocalSearchPlan? {
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        let trimmedChars = Array(trimmed)
+        if trimmedChars.count == 1, isCJKChar(trimmedChars[0]) {
+            let single = trimmed.lowercased()
+            return LocalSearchPlan(strictTokens: [single], relaxedGroups: [], coverageTerms: [single])
+        }
+
+        var parts: [(text: String, isCJK: Bool)] = []
+        var current = ""
+        var currentCJK: Bool? = nil
+
+        for ch in trimmed {
+            if !isWordChar(ch) {
+                if !current.isEmpty {
+                    parts.append((current, currentCJK ?? false))
+                    current = ""
+                    currentCJK = nil
+                }
+                continue
+            }
+            let cjk = isCJKChar(ch)
+            if let prev = currentCJK, prev != cjk {
+                parts.append((current, prev))
+                current = ""
+            }
+            current.append(ch)
+            currentCJK = cjk
+        }
+        if !current.isEmpty {
+            parts.append((current, currentCJK ?? false))
+        }
+
+        var groups: [[String]] = []
+        for part in parts.prefix(8) {
+            if part.isCJK {
+                let tokens = segmentCJKRun(part.text)
+                if !tokens.isEmpty { groups.append(tokens) }
+            } else {
+                groups.append([part.text.lowercased()])
+            }
+        }
+
+        let strictTokens = dedup(groups.flatMap { $0 }, limit: 16)
+        if strictTokens.isEmpty {
+            let literal = trimmed.lowercased()
+            return LocalSearchPlan(strictTokens: [literal], relaxedGroups: [], coverageTerms: [literal])
+        }
+
+        var candidateRelaxed: [[String]] = []
+        if groups.count == 1 {
+            let only = groups[0]
+            if only.count > 1 {
+                candidateRelaxed = only.filter { $0.count >= 2 }.map { [$0] }
+            }
+        } else if groups.count > 1 {
+            candidateRelaxed = groups
+        }
+
+        let relaxedGroups = dedupGroups(candidateRelaxed)
+        let isRedundant = relaxedGroups.isEmpty || (
+            relaxedGroups.count == 1
+                && relaxedGroups[0].count == strictTokens.count
+                && relaxedGroups[0].allSatisfy { strictTokens.contains($0) }
+        )
+
+        return LocalSearchPlan(
+            strictTokens: strictTokens,
+            relaxedGroups: isRedundant ? [] : relaxedGroups,
+            coverageTerms: Array(strictTokens.prefix(12))
+        )
+    }
 }
 
 final class LocalMirrorRepository: @unchecked Sendable {
@@ -104,26 +287,21 @@ final class LocalMirrorRepository: @unchecked Sendable {
 
     func listMemos(scope: String, params: LocalMemoListParams) throws -> LocalMemoListResult {
         try dbQueue.read { db in
-            var conditions = ["scope = ?", "is_deleted = ?"]
-            var arguments: [any DatabaseValueConvertible] = [scope, params.trash ? 1 : 0]
+            var baseConditions = ["scope = ?", "is_deleted = ?"]
+            var baseArguments: [any DatabaseValueConvertible] = [scope, params.trash ? 1 : 0]
 
             if let notebookIds = params.notebookIds, !notebookIds.isEmpty {
-                conditions.append("notebook_id IN (\(notebookIds.map { _ in "?" }.joined(separator: ",")))")
-                arguments.append(contentsOf: notebookIds)
+                baseConditions.append("notebook_id IN (\(notebookIds.map { _ in "?" }.joined(separator: ",")))")
+                baseArguments.append(contentsOf: notebookIds)
             } else if let notebookId = params.notebookId {
-                conditions.append("notebook_id = ?")
-                arguments.append(notebookId)
-            }
-            if let q = params.q?.trimmingCharacters(in: .whitespacesAndNewlines), !q.isEmpty {
-                conditions.append("(title LIKE ? OR content_text LIKE ? OR tags_text LIKE ?)")
-                let pattern = "%\(q)%"
-                arguments.append(contentsOf: [pattern, pattern, pattern])
+                baseConditions.append("notebook_id = ?")
+                baseArguments.append(notebookId)
             }
             switch params.filter {
             case .all: break
-            case .tagged: conditions.append("tags_text <> ''")
-            case .untagged: conditions.append("tags_text = ''")
-            case .pinned: conditions.append("is_pinned = 1")
+            case .tagged: baseConditions.append("tags_text <> ''")
+            case .untagged: baseConditions.append("tags_text = ''")
+            case .pinned: baseConditions.append("is_pinned = 1")
             }
 
             let orderBy: String
@@ -140,7 +318,6 @@ final class LocalMirrorRepository: @unchecked Sendable {
                 }
             }
 
-            let whereSQL = conditions.joined(separator: " AND ")
             let tag = params.tag?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let limit = params.limit
             let offset = max(0, params.offset)
@@ -161,31 +338,84 @@ final class LocalMirrorRepository: @unchecked Sendable {
                 return memos
             }
 
-            if !tag.isEmpty {
+            func runQuery(
+                searchWhere: String?,
+                searchArgs: [String],
+                coverageTerms: [String]?
+            ) throws -> LocalMemoListResult {
+                var conditions = baseConditions
+                var whereArgs = baseArguments
+                if let searchWhere {
+                    conditions.append("(\(searchWhere))")
+                    whereArgs.append(contentsOf: searchArgs)
+                }
+                let whereSQL = conditions.joined(separator: " AND ")
+
+                var orderSQL = orderBy
+                var orderArgs: [any DatabaseValueConvertible] = []
+                if let terms = coverageTerms, !terms.isEmpty {
+                    let coverageExpr = terms
+                        .map { _ in "CASE WHEN instr(\(LocalSearchQueryPlanner.haystackSQL), ?) > 0 THEN 1 ELSE 0 END" }
+                        .joined(separator: " + ")
+                    orderSQL = "(\(coverageExpr)) DESC, \(orderBy)"
+                    orderArgs.append(contentsOf: terms)
+                }
+
+                if !tag.isEmpty {
+                    let rows = try Row.fetchAll(
+                        db,
+                        sql: "SELECT data_json FROM mobile_memos WHERE \(whereSQL) ORDER BY \(orderSQL)",
+                        arguments: StatementArguments(whereArgs + orderArgs)
+                    )
+                    let memos = decodeRows(rows).filter { MobileUI.memoHasExactTag(tags: $0.tags, tag: tag) }
+                    let page = Array(memos.dropFirst(offset).prefix(limit))
+                    let next = offset + page.count
+                    return LocalMemoListResult(memos: page, totalCount: memos.count, nextOffset: next < memos.count ? next : nil)
+                }
+
+                let count = try Int.fetchOne(
+                    db,
+                    sql: "SELECT COUNT(*) FROM mobile_memos WHERE \(whereSQL)",
+                    arguments: StatementArguments(whereArgs)
+                ) ?? 0
+                if count == 0 {
+                    return LocalMemoListResult(memos: [], totalCount: 0, nextOffset: nil)
+                }
+                var listArgs = whereArgs + orderArgs
+                listArgs.append(limit)
+                listArgs.append(offset)
                 let rows = try Row.fetchAll(
                     db,
-                    sql: "SELECT data_json FROM mobile_memos WHERE \(whereSQL) ORDER BY \(orderBy)",
-                    arguments: StatementArguments(arguments)
+                    sql: "SELECT data_json FROM mobile_memos WHERE \(whereSQL) ORDER BY \(orderSQL) LIMIT ? OFFSET ?",
+                    arguments: StatementArguments(listArgs)
                 )
-                let memos = decodeRows(rows).filter { MobileUI.memoHasExactTag(tags: $0.tags, tag: tag) }
-                let page = Array(memos.dropFirst(offset).prefix(limit))
-                let next = offset + page.count
-                return LocalMemoListResult(memos: page, totalCount: memos.count, nextOffset: next < memos.count ? next : nil)
+                // Skip corrupt rows instead of failing the entire list (one bad data_json must not blank the feed).
+                let memos = decodeRows(rows)
+                let next = offset + rows.count
+                return LocalMemoListResult(memos: memos, totalCount: count, nextOffset: next < count ? next : nil)
             }
 
-            let count = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM mobile_memos WHERE \(whereSQL)", arguments: StatementArguments(arguments)) ?? 0
-            var listArgs = arguments
-            listArgs.append(limit)
-            listArgs.append(offset)
-            let rows = try Row.fetchAll(
-                db,
-                sql: "SELECT data_json FROM mobile_memos WHERE \(whereSQL) ORDER BY \(orderBy) LIMIT ? OFFSET ?",
-                arguments: StatementArguments(listArgs)
-            )
-            // Skip corrupt rows instead of failing the entire list (one bad data_json must not blank the feed).
-            let memos = decodeRows(rows)
-            let next = offset + rows.count
-            return LocalMemoListResult(memos: memos, totalCount: count, nextOffset: next < count ? next : nil)
+            guard let plan = params.q.flatMap(LocalSearchQueryPlanner.buildPlan(rawQuery:)) else {
+                return try runQuery(searchWhere: nil, searchArgs: [], coverageTerms: nil)
+            }
+
+            let strictWhere = plan.strictTokens
+                .map { _ in "instr(\(LocalSearchQueryPlanner.haystackSQL), ?) > 0" }
+                .joined(separator: " AND ")
+            let strictResult = try runQuery(searchWhere: strictWhere, searchArgs: plan.strictTokens, coverageTerms: nil)
+            if strictResult.totalCount > 0 || plan.relaxedGroups.isEmpty {
+                return strictResult
+            }
+
+            var relaxedArgs: [String] = []
+            let relaxedWhere = plan.relaxedGroups.map { group in
+                let parts = group.map { token -> String in
+                    relaxedArgs.append(token)
+                    return "instr(\(LocalSearchQueryPlanner.haystackSQL), ?) > 0"
+                }
+                return parts.count == 1 ? parts[0] : "(\(parts.joined(separator: " AND ")))"
+            }.joined(separator: " OR ")
+            return try runQuery(searchWhere: relaxedWhere, searchArgs: relaxedArgs, coverageTerms: plan.coverageTerms)
         }
     }
 

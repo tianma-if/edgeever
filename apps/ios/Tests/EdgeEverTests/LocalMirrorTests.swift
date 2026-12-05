@@ -79,6 +79,57 @@ final class LocalMirrorTests: XCTestCase {
         XCTAssertEqual(result.memos.map(\.id), ["exact"])
     }
 
+    func testListMemosSupportsChineseSegmentationCrossFieldAndRelaxedSearch() throws {
+        let db = try AppDatabase.makeEmpty()
+        let mirror = LocalMirrorRepository(dbQueue: db)
+        let scope = "https://demo.example|cn-search"
+        let memos = [
+            MemoDetail.localPlaceholder(
+                id: "m_google_pwd",
+                notebookId: "nb1",
+                title: "账号备份",
+                contentMarkdown: "我的谷歌账号密码和恢复码都在这里",
+                tags: ["安全"],
+                createdAt: "2026-01-05T00:00:00Z"
+            ),
+            MemoDetail.localPlaceholder(
+                id: "m_deploy",
+                notebookId: "nb1",
+                title: "深度学习与部署实践",
+                contentMarkdown: "使用腾讯云服务器部署模型，完成第二季度验收",
+                tags: ["算法"],
+                createdAt: "2026-01-04T00:00:00Z"
+            ),
+            MemoDetail.localPlaceholder(
+                id: "m_ops",
+                notebookId: "nb1",
+                title: "运维演练",
+                contentMarkdown: "完成了一次服务器 deployment 演练并泡了绿茶",
+                tags: ["运维"],
+                createdAt: "2026-01-03T00:00:00Z"
+            ),
+            MemoDetail.localPlaceholder(
+                id: "m_song",
+                notebookId: "nb1",
+                title: "周末听一首歌",
+                contentMarkdown: "今天放松一下",
+                tags: ["生活"],
+                createdAt: "2026-01-02T00:00:00Z"
+            ),
+        ]
+        try mirror.applyBootstrapBatch(scope: scope, notebooks: [], memos: memos)
+
+        XCTAssertEqual(try mirror.listMemos(scope: scope, params: .init(q: "谷歌密码")).memos.map(\.id), ["m_google_pwd"])
+        XCTAssertEqual(try mirror.listMemos(scope: scope, params: .init(q: "腾讯云部署")).memos.map(\.id), ["m_deploy"])
+        XCTAssertEqual(try mirror.listMemos(scope: scope, params: .init(q: "算法 第二季度")).memos.map(\.id), ["m_deploy"])
+        XCTAssertEqual(try mirror.listMemos(scope: scope, params: .init(q: "deploy")).memos.map(\.id), ["m_ops"])
+        XCTAssertEqual(try mirror.listMemos(scope: scope, params: .init(q: "茶")).memos.map(\.id), ["m_ops"])
+
+        let relaxed = try mirror.listMemos(scope: scope, params: .init(q: "深度学习 deployment"))
+        XCTAssertEqual(relaxed.totalCount, 2)
+        XCTAssertEqual(relaxed.memos.map(\.id), ["m_deploy", "m_ops"])
+    }
+
     func testOutboxCreateAbsorbsUpdate() throws {
         let db = try AppDatabase.makeEmpty()
         let outbox = SyncOutboxRepository(dbQueue: db)
