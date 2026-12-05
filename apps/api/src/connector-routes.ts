@@ -21,7 +21,6 @@ import {
   createConnectorBindingRecord,
   createConnectorRecord,
   createConnectorRunRow,
-  defaultConnectorRegistry,
   finishConnectorRunRow,
   getConnectorBindingRow,
   getConnectorRow,
@@ -31,6 +30,7 @@ import {
   loadConnectorExecutionCredentials,
   mapConnectorRunRow,
   recordConnectorStatus,
+  resolveConnectorRegistry,
   resolvePrimaryConnectorEncryptionKey,
   resolveServerConnectorRuntime,
   toConnectorApiError,
@@ -58,7 +58,7 @@ export const registerConnectorRoutes = (
   app: Hono<AppEnv>,
   dependencies: ConnectorRouteDependencies,
 ) => {
-  const registry = dependencies.registry ?? defaultConnectorRegistry;
+  const getRegistry = (context: AppContext) => resolveConnectorRegistry(context.env, dependencies.registry);
 
   app.get("/api/v1/connectors/providers", (context) => {
     const denied = requireUser(context);
@@ -66,7 +66,7 @@ export const registerConnectorRoutes = (
     return context.json({
       runtime: resolveServerConnectorRuntime(context.env),
       encryptionConfigured: Boolean(resolvePrimaryConnectorEncryptionKey(context.env)),
-      providers: registry.listManifests(),
+      providers: getRegistry(context).listManifests(),
     });
   });
 
@@ -95,7 +95,7 @@ export const registerConnectorRoutes = (
           context.env.storage.db,
           getWorkspaceId(context),
           context.env,
-          registry,
+          getRegistry(context),
           context.req.valid("json"),
           getAuditActor(context),
         );
@@ -121,7 +121,7 @@ export const registerConnectorRoutes = (
           getWorkspaceId(context),
           context.req.param("id"),
           context.env,
-          registry,
+          getRegistry(context),
           context.req.valid("json"),
           getAuditActor(context),
         );
@@ -167,7 +167,7 @@ export const registerConnectorRoutes = (
         context.env,
       );
       const runtime = resolveServerConnectorRuntime(context.env);
-      const provider = registry.requireProvider(row.provider_id, runtime);
+      const provider = getRegistry(context).requireProvider(row.provider_id, runtime);
       const result = await provider.testConnection({
         config: credentials.config,
         secrets: credentials.secrets,
@@ -240,7 +240,7 @@ export const registerConnectorRoutes = (
           context.req.param("id"),
           context.env,
         );
-        const provider = registry.requireProvider(row.provider_id, resolveServerConnectorRuntime(context.env));
+        const provider = getRegistry(context).requireProvider(row.provider_id, resolveServerConnectorRuntime(context.env));
         if (!provider.browse) {
           return apiError(context, "connector_capability_unsupported", "This connector does not support browsing.", 400);
         }
@@ -270,7 +270,7 @@ export const registerConnectorRoutes = (
           context.env.storage.db,
           getWorkspaceId(context),
           context.req.param("id"),
-          registry,
+          getRegistry(context),
           context.req.valid("json"),
           getAuditActor(context),
         );
@@ -296,7 +296,7 @@ export const registerConnectorRoutes = (
           getWorkspaceId(context),
           context.req.param("id"),
           context.req.param("bindingId"),
-          registry,
+          getRegistry(context),
           context.req.valid("json"),
           getAuditActor(context),
         );
@@ -351,7 +351,7 @@ export const registerConnectorRoutes = (
         );
         const binding = await getConnectorBindingRow(context.env.storage.db, workspaceId, connectorId, bindingId);
         if (!binding) return notFound(context, "Connector binding not found.");
-        const provider = registry.requireProvider(row.provider_id, resolveServerConnectorRuntime(context.env));
+        const provider = getRegistry(context).requireProvider(row.provider_id, resolveServerConnectorRuntime(context.env));
         if (!provider.pull) {
           return apiError(context, "connector_capability_unsupported", "This connector does not support pulling.", 400);
         }
@@ -535,7 +535,7 @@ export const registerConnectorRoutes = (
           connectorId,
           context.env,
         );
-        const provider = registry.requireProvider(row.provider_id, resolveServerConnectorRuntime(context.env));
+        const provider = getRegistry(context).requireProvider(row.provider_id, resolveServerConnectorRuntime(context.env));
         if (!provider.push) {
           return apiError(context, "connector_capability_unsupported", "This connector does not support pushing.", 400);
         }

@@ -12,7 +12,6 @@ import {
   createConnectorBindingRecord,
   createConnectorRecord,
   createConnectorRunRow,
-  defaultConnectorRegistry,
   finishConnectorRunRow,
   getConnectorBindingRow,
   getConnectorRow,
@@ -21,6 +20,7 @@ import {
   listWorkspaceConnectors,
   loadConnectorExecutionCredentials,
   recordConnectorStatus,
+  resolveConnectorRegistry,
   resolvePrimaryConnectorEncryptionKey,
   resolveServerConnectorRuntime,
   toConnectorApiError,
@@ -286,7 +286,7 @@ export const callConnectorMcpTool = async (
     fetch?: typeof globalThis.fetch;
   },
 ): Promise<Record<string, unknown>> => {
-  const registry = options.registry ?? defaultConnectorRegistry;
+  const registry = resolveConnectorRegistry(c.env, options.registry);
   const db = c.env.storage.db;
 
   try {

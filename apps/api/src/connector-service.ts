@@ -142,10 +142,17 @@ export const resolveConnectorEncryptionKeys = (env: ConnectorCredentialEnvironme
   deriveConnectorKey(trimKey(env.EDGE_EVER_STORAGE_ENCRYPTION_KEY)),
 ].filter(Boolean) as string[];
 
-export const resolveServerConnectorRuntime = (env: Pick<Bindings, "EDGE_EVER_RUNTIME">): ConnectorRuntime =>
-  env.EDGE_EVER_RUNTIME === "docker" ? "docker" : "cloudflare";
+export const resolveServerConnectorRuntime = (env: Pick<Bindings, "EDGE_EVER_RUNTIME">): ConnectorRuntime => {
+  const runtime = env.EDGE_EVER_RUNTIME?.trim().toLowerCase() ?? "";
+  return runtime === "docker" || runtime.startsWith("self-hosted") ? "docker" : "cloudflare";
+};
 
 export const defaultConnectorRegistry: ConnectorRegistry = createUniversalConnectorRegistry();
+
+export const resolveConnectorRegistry = (
+  env: Pick<Bindings, "connectorRegistry">,
+  explicitRegistry?: ConnectorRegistry,
+): ConnectorRegistry => explicitRegistry ?? env.connectorRegistry ?? defaultConnectorRegistry;
 
 const safeParseJsonObject = (json: string | null | undefined): Record<string, unknown> => {
   if (!json) return {};

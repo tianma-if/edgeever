@@ -1,4 +1,5 @@
 import type { Context } from "hono";
+import type { ConnectorRegistry } from "@edgeever/connectors";
 import type { TokenNotebookAccess, TokenNotebookAccessLevel } from "@edgeever/shared";
 import type { CloudflareStorageBindings } from "./cloudflare-storage-adapter";
 import type { StorageAdapter } from "./storage-contract";
@@ -7,6 +8,8 @@ import type { PosterRenderRequest, requestPosterRender } from "./poster-render-s
 export type Bindings = {
   /** Runtime driver for public-only egress; no platform-specific business logic. */
   publicNetworkFetch?: (input: string, init: RequestInit) => Promise<Response>;
+  /** Optional runtime-specific connector registry (e.g. Node/Docker IMAP driver). */
+  connectorRegistry?: ConnectorRegistry;
   /** The only persistence dependency exposed to application code. */
   storage: StorageAdapter;
   enqueuePosterRender?: (input: PosterRenderRequest) => ReturnType<typeof requestPosterRender>;
@@ -45,7 +48,7 @@ export type Bindings = {
 
 export type WorkerBindings = Omit<
   Bindings,
-  "storage" | "publicNetworkFetch" | "deploymentVersionCreatedAt"
+  "storage" | "publicNetworkFetch" | "connectorRegistry" | "deploymentVersionCreatedAt"
   | "enqueuePosterRender" | "connectPosterRenderEvents"
 > & CloudflareStorageBindings & {
   ASSETS: Fetcher;

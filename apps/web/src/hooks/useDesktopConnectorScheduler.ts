@@ -26,6 +26,7 @@ export const useDesktopConnectorScheduler = ({
     queryFn: () => api.listConnectors(),
     enabled: enabled && Boolean(deviceId),
     staleTime: 60 * 1_000,
+    refetchInterval: 5 * 60 * 1_000,
     retry: false,
   });
 
@@ -48,7 +49,9 @@ export const useDesktopConnectorScheduler = ({
       if (!connector.isEnabled) continue;
       for (const binding of connector.bindings) {
         if (!binding.isEnabled || !binding.scheduleCron) continue;
-        if (binding.executorDeviceId !== deviceId) continue;
+        // Run schedules bound to this desktop device, plus unbound schedules (e.g. created via MCP or Web).
+        // Server-side atomic claim (UNIQUE(binding_id, scheduled_for)) prevents duplicate runs across devices.
+        if (binding.executorDeviceId && binding.executorDeviceId !== deviceId) continue;
         items.push({
           id: binding.id,
           connectorId: connector.id,
