@@ -13,6 +13,7 @@ const readmes = [
   "docs/readme/README.ja.md",
   "docs/readme/README.pl-PL.md",
   "docs/readme/README.ru.md",
+  "docs/readme/README.vi.md",
 ];
 const remoteSource = /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i;
 
