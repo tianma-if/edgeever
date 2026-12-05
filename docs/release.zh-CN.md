@@ -137,6 +137,5 @@ GitHub 官方仓库必须配置 `CNB_TCR_BUILD_PUSH_TOKEN` Actions Secret，该�
   Release。
 - 发布后的原生资产或 GHCR 镜像审计失败时，脚本会尝试将 Release 恢复为
   Draft，并保留 Issue。
-- 这些审计通过后，脚本会先关闭跟踪 Issue，再等待 App Store 投递。之后的
-  App Store 失败会让该 Issue 维持关闭。
+- 这些审计通过后，脚本会先关闭跟踪 Issue，自动清理同一发布周期内被本次正式版替代的作废 Draft Release 并以 `not_planned` 关闭其临时跟踪 Issue（清理失败仅打印告警，不阻塞发布），再等待 App Store 投递。之后的 App Store 失败会让该 Issue 维持关闭。
 - 显式安装时若替换应用失败，脚本会尽可能从 macOS 废纸篓备份恢复上一版应用。
