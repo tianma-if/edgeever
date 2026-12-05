@@ -22,6 +22,7 @@
     "./infographic": "./src/infographic.ts",
     "./deployment-metadata": "./src/deployment-metadata.ts",
     "./editor-link": "./src/editor-link.ts",
+    "./image-compression": "./src/image-compression.ts",
     "./image-display": "./src/image-display.ts",
     "./image-gallery-editing": "./src/image-gallery-editing.ts",
     "./native-image-gallery": "./src/native-image-gallery.ts",

@@ -1196,6 +1196,7 @@ export const pl = {
       },
     },
     imageCompressionTitle: "Kompresuj obrazy w notatkach",
+    imageCompressionDescription: "Konwertuj duże obrazy do WebP przed przesłaniem, zachowując szerokość długich zrzutów ekranu i pomijając małe lub animowane obrazy. Wyłącz, aby zawsze zachowywać oryginały.",
     imageCompressionAria: "Kompresuj obrazy w notatkach",
     showDescendantNotesTitle: "Pokazuj notatki z podnotatników",
     showDescendantNotesAria: "Pokazuj notatki z podnotatników w notatnikach nadrzędnych",

@@ -1346,6 +1346,7 @@ export const es = {
       }
     },
     "imageCompressionTitle": "Comprimir imágenes de notas",
+    "imageCompressionDescription": "Convierte imágenes grandes a WebP antes de subirlas, conservando el ancho de capturas largas y omitiendo imágenes pequeñas o animadas. Desactívalo para conservar siempre los originales.",
     "imageCompressionAria": "Comprimir imágenes de notas",
     "showDescendantNotesTitle": "Mostrar notas de subcuadernos",
     "showDescendantNotesAria": "Mostrar notas de subcuadernos en los cuadernos superiores",

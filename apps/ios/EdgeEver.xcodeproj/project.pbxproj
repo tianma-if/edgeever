@@ -102,6 +102,7 @@
 		F1C912D8726DCB215E709E30 /* MemoEditViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2080FD276D6ED7161B7DB973 /* MemoEditViewModelTests.swift */; };
 		F51F6C5ED7C2B0E68DF5A55D /* LiveLocalAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57312B99FFBD9A2186A8C0D0 /* LiveLocalAPITests.swift */; };
 		F6AACA31885AB69C1CCCCB46 /* AiAssistantSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D96968C0AFEA9A7C19C38F /* AiAssistantSheet.swift */; };
+		A9B8C7D6E5F40123456789AB /* ImageCompressorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8C7D6E5F40123456789ABA9 /* ImageCompressorTests.swift */; };
 		F73A1823608D4E14E6A1C06C /* WeChatChatArchiveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D20D307664D7B29C6E7DA4F6 /* WeChatChatArchiveTests.swift */; };
 		FBB21A0292D846789C0F6E42 /* MemoEditViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59C38DBB41BA706C678AB9BD /* MemoEditViewModel.swift */; };
 		FC6501567FDC2F9900E973A4 /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D06F83AE844C342D3F6EAD7F /* AppEnvironment.swift */; };
@@ -224,6 +225,7 @@
 		C8D1DC59EC9FA65240DCBC19 /* MemoTemplatesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoTemplatesTests.swift; sourceTree = "<group>"; };
 		D045B340A984E17B3B0047BF /* ShareHandoffStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareHandoffStore.swift; sourceTree = "<group>"; };
 		D06F83AE844C342D3F6EAD7F /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		B8C7D6E5F40123456789ABA9 /* ImageCompressorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCompressorTests.swift; sourceTree = "<group>"; };
 		D20D307664D7B29C6E7DA4F6 /* WeChatChatArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeChatChatArchiveTests.swift; sourceTree = "<group>"; };
 		D2C2945A52C2957CCFC09FCF /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		D6F510BF90B418266F363EBD /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
@@ -598,6 +600,7 @@
 				16830440EB74571AB5981EF2 /* TotpDecodingTests.swift */,
 				41B15501968A29C372E7B3BB /* URLNormalizeTests.swift */,
 				5D7D3262D1E3E40E38361E84 /* WebClipperTests.swift */,
+				B8C7D6E5F40123456789ABA9 /* ImageCompressorTests.swift */,
 				D20D307664D7B29C6E7DA4F6 /* WeChatChatArchiveTests.swift */,
 			);
 			path = EdgeEverTests;
@@ -775,6 +778,7 @@
 				4EC901852EDA4BC001717747 /* TipTapContentSourceTests.swift in Sources */,
 				04790ABC8C0EAE9E14F8C660 /* TotpDecodingTests.swift in Sources */,
 				0D67F968CAFCC17F28A5555C /* URLNormalizeTests.swift in Sources */,
+				A9B8C7D6E5F40123456789AB /* ImageCompressorTests.swift in Sources */,
 				F73A1823608D4E14E6A1C06C /* WeChatChatArchiveTests.swift in Sources */,
 				6E1459D0AA2E0217C517F973 /* WebClipperTests.swift in Sources */,
 			);

@@ -1188,6 +1188,7 @@ export const enUS = {
       },
     },
     imageCompressionTitle: "Compress note images",
+    imageCompressionDescription: "Convert large images to WebP before upload while preserving long-screenshot width and skipping small or animated images. Turn off to always keep originals.",
     imageCompressionAria: "Compress note images",
     showDescendantNotesTitle: "Show notes from sub-notebooks",
     showDescendantNotesAria: "Show notes from sub-notebooks in parent notebooks",

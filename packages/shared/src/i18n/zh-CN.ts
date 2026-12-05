@@ -1207,6 +1207,7 @@ export const zhCN = {
       },
     },
     imageCompressionTitle: "压缩笔记内图片",
+    imageCompressionDescription: "上传前将大图转为 WebP 以节省空间，自动保护长截图宽度并跳过小图与动图；关闭可始终保留原图。",
     imageCompressionAria: "是否压缩笔记内图片",
     showDescendantNotesTitle: "父笔记本中显示子笔记本笔记",
     showDescendantNotesAria: "是否在父笔记本中显示子笔记本中的笔记",
