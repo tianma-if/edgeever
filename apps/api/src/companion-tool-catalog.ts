@@ -15,6 +15,9 @@ const allowed = new Set([
   "list_note_templates", "get_note_template", "create_note_template", "update_note_template", "delete_note_template",
   "use_note_template", "list_ai_instructions", "get_ai_instruction", "create_ai_instruction", "update_ai_instruction",
   "delete_ai_instruction", "restore_default_ai_instructions",
+  "list_connector_providers", "list_connectors", "test_connector", "browse_connector",
+  "create_connector_binding", "update_connector_binding", "run_connector_binding",
+  "list_memo_connector_links", "push_memo_to_connector",
 ]);
 
 const OPENAI_INCOMPATIBLE_SCHEMA_KEYS = ["oneOf", "anyOf", "allOf", "const"] as const;
