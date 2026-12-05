@@ -7,6 +7,34 @@ export type DesktopAcpPromptCapabilities = {
   embeddedContext?: boolean;
 };
 
+export type DesktopAcpConfigSelectEntry = {
+  value: string;
+  name: string;
+  description?: string;
+  group?: string;
+};
+
+export type DesktopAcpConfigOption =
+  | {
+    id: string;
+    name: string;
+    category?: string;
+    description?: string;
+    type: "select";
+    currentValue: string;
+    options: DesktopAcpConfigSelectEntry[];
+  }
+  | {
+    id: string;
+    name: string;
+    category?: string;
+    description?: string;
+    type: "boolean";
+    currentValue: boolean;
+  };
+
+export type DesktopAcpConfigValues = Record<string, string | boolean>;
+
 export type DesktopAcpAdapter = {
   id: DesktopAcpAdapterId;
   label: string;
@@ -19,6 +47,7 @@ export type DesktopAcpAdapter = {
   customPath?: string;
   antigravityMode?: DesktopAntigravityMode;
   authMethods?: Array<{ id: string; name: string }>;
+  configOptions?: DesktopAcpConfigOption[];
 };
 
 export const desktopAcpUpdateErrorHintKey = (reason: string) => {
@@ -88,6 +117,7 @@ export type DesktopAcpPromptInput = {
   // Infographic edits apply a validated proposal in the editor. They must not
   // also grant the agent write access to the note document.
   noteAccess?: boolean;
+  configValues?: DesktopAcpConfigValues;
 };
 
 export type DesktopAcpPromptResult = {
@@ -112,6 +142,118 @@ export const AI_SIDEBAR_SOURCE_KEY = "edgeever.aiSidebar.source";
 export const AI_SIDEBAR_ADAPTER_KEY = "edgeever.aiSidebar.adapterId";
 export const AI_SIDEBAR_ADAPTER_PATH_KEY = "edgeever.aiSidebar.adapterPath";
 export const AI_SIDEBAR_SELECTION_EVENT = "edgeever:ai-sidebar-selection";
+export const AI_SIDEBAR_ACP_CONFIG_EVENT = "edgeever:ai-sidebar-acp-config";
+
+const THOUGHT_OPTION_IDS = new Set([
+  "thinking_level",
+  "reasoning_effort",
+  "thought_level",
+  "thinking",
+  "effort",
+  "thinking_effort",
+]);
+
+export const isDesktopAcpModelOption = (option: DesktopAcpConfigOption | null | undefined): option is Extract<DesktopAcpConfigOption, { type: "select" }> => Boolean(
+  option && option.type === "select" && (option.category === "model" || option.category === "model_config" || option.id === "model")
+);
+
+export const isDesktopAcpThoughtOption = (option: DesktopAcpConfigOption | null | undefined): option is DesktopAcpConfigOption => Boolean(
+  option && (option.category === "thought_level" || option.category === "reasoning_effort" || THOUGHT_OPTION_IDS.has(option.id))
+);
+
+export const selectDesktopAcpModelAndThought = (configOptions: DesktopAcpConfigOption[] | null | undefined) => {
+  const list = Array.isArray(configOptions) ? configOptions : [];
+  const modelOption = list.find(isDesktopAcpModelOption) ?? null;
+  const thoughtOption = list.find(isDesktopAcpThoughtOption) ?? null;
+  return { modelOption, thoughtOption };
+};
+
+export const acpConfigStorageKey = (adapterId: DesktopAcpAdapterId) => `edgeever.aiSidebar.acpConfig.${adapterId}`;
+
+export const readDesktopAcpConfigPrefs = (adapterId: DesktopAcpAdapterId | null | undefined): DesktopAcpConfigValues | null => {
+  if (!adapterId) return null;
+  const raw = readStorageItem(acpConfigStorageKey(adapterId));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const clean: DesktopAcpConfigValues = {};
+    let count = 0;
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!key || key.length > 120) continue;
+      if (typeof value === "boolean" || (typeof value === "string" && value.length > 0 && value.length <= 120)) {
+        clean[key] = value;
+        count += 1;
+      }
+      if (count >= 16) break;
+    }
+    return count > 0 ? clean : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeDesktopAcpConfigPrefs = (
+  adapterId: DesktopAcpAdapterId,
+  patch: DesktopAcpConfigValues,
+  configOptions?: DesktopAcpConfigOption[],
+) => {
+  if (typeof window === "undefined") return;
+  try {
+    const current = readDesktopAcpConfigPrefs(adapterId) ?? {};
+    const next: DesktopAcpConfigValues = { ...current, ...patch };
+    window.localStorage.setItem(acpConfigStorageKey(adapterId), JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(AI_SIDEBAR_ACP_CONFIG_EVENT, {
+      detail: { adapterId, prefs: next, ...(configOptions ? { configOptions } : {}) },
+    }));
+  } catch { /* Ignore storage quota failures. */ }
+};
+
+export const syncDesktopAcpConfigPrefs = (
+  adapterId: DesktopAcpAdapterId,
+  configOptions: DesktopAcpConfigOption[],
+) => {
+  const { modelOption, thoughtOption } = selectDesktopAcpModelAndThought(configOptions);
+  const patch: DesktopAcpConfigValues = {};
+  if (modelOption?.currentValue) patch[modelOption.id] = modelOption.currentValue;
+  if (thoughtOption) {
+    if (thoughtOption.type === "boolean") patch[thoughtOption.id] = thoughtOption.currentValue;
+    else if (thoughtOption.currentValue) patch[thoughtOption.id] = thoughtOption.currentValue;
+  }
+  if (Object.keys(patch).length) {
+    writeDesktopAcpConfigPrefs(adapterId, patch, configOptions);
+  } else if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AI_SIDEBAR_ACP_CONFIG_EVENT, {
+      detail: { adapterId, configOptions },
+    }));
+  }
+};
+
+export const formatDesktopAcpSelectorLabels = ({
+  agentLabel,
+  configOptions,
+  onLabel,
+  offLabel,
+}: {
+  agentLabel: string;
+  configOptions: DesktopAcpConfigOption[] | null | undefined;
+  onLabel: string;
+  offLabel: string;
+}) => {
+  const { modelOption, thoughtOption } = selectDesktopAcpModelAndThought(configOptions);
+  const modelName = modelOption
+    ? (modelOption.options.find((entry) => entry.value === modelOption.currentValue)?.name || modelOption.currentValue || null)
+    : null;
+  const thoughtName = thoughtOption
+    ? (thoughtOption.type === "boolean"
+      ? (thoughtOption.currentValue ? onLabel : offLabel)
+      : (thoughtOption.options.find((entry) => entry.value === thoughtOption.currentValue)?.name || thoughtOption.currentValue || null))
+    : null;
+  const compactParts = [modelName, thoughtName].filter(Boolean) as string[];
+  const buttonLabel = compactParts.length ? compactParts.join(" · ") : agentLabel;
+  const fullLabel = compactParts.length ? [agentLabel, ...compactParts].join(" · ") : agentLabel;
+  return { buttonLabel, fullLabel, modelName, thoughtName };
+};
 
 export type AiSidebarSource = "builtin" | "local";
 
@@ -228,13 +370,59 @@ export const codeBuddyAuthMethodLabelKey = (methodId: string) => (
 export const prepareDesktopAcp = async (input: Omit<DesktopAcpPromptInput, "prompt" | "contextText" | "historyText" | "attachments">) => {
   const desktop = bridge();
   if (!desktop?.prepareAcp || !input.sessionKey) return { ready: false as const };
-  return desktop.prepareAcp(input);
+  const configValues = input.configValues ?? readDesktopAcpConfigPrefs(input.adapterId) ?? undefined;
+  const result = await desktop.prepareAcp(configValues ? { ...input, configValues } : input);
+  if (result?.ready && Array.isArray(result.configOptions) && result.configOptions.length && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(AI_SIDEBAR_ACP_CONFIG_EVENT, {
+      detail: { adapterId: input.adapterId, sessionKey: input.sessionKey, configOptions: result.configOptions },
+    }));
+  }
+  return result;
+};
+
+export const getDesktopAcpConfigOptions = async (input: {
+  adapterId: DesktopAcpAdapterId;
+  path?: string;
+  sessionKey?: string;
+  noteAccess?: boolean;
+  configValues?: DesktopAcpConfigValues;
+  prepareIfMissing?: boolean;
+  forceProbe?: boolean;
+}) => {
+  const desktop = bridge();
+  if (!desktop?.getAcpConfigOptions) return { ok: false as const, configOptions: [] as DesktopAcpConfigOption[] };
+  const configValues = input.configValues ?? readDesktopAcpConfigPrefs(input.adapterId) ?? undefined;
+  return desktop.getAcpConfigOptions(configValues ? { ...input, configValues } : input);
+};
+
+export const setDesktopAcpConfigOption = async (input: {
+  adapterId: DesktopAcpAdapterId;
+  path?: string;
+  sessionKey?: string;
+  noteAccess?: boolean;
+  configId: string;
+  value: string | boolean;
+  configValues?: DesktopAcpConfigValues;
+}) => {
+  const desktop = bridge();
+  if (!desktop?.setAcpConfigOption) throw new Error("desktop_acp_unavailable");
+  const configValues = input.configValues ?? readDesktopAcpConfigPrefs(input.adapterId) ?? undefined;
+  const result = await desktop.setAcpConfigOption(configValues ? { ...input, configValues } : input);
+  if (result?.ok) {
+    if (Array.isArray(result.configOptions) && result.configOptions.length) {
+      syncDesktopAcpConfigPrefs(input.adapterId, result.configOptions);
+    } else {
+      writeDesktopAcpConfigPrefs(input.adapterId, { [input.configId]: input.value });
+    }
+  }
+  return result;
 };
 
 export const promptDesktopAcp = async (input: DesktopAcpPromptInput): Promise<DesktopAcpPromptResult> => {
   const desktop = bridge();
   if (!desktop?.promptAcp) throw new Error("desktop_acp_unavailable");
-  return desktop.promptAcp(input);
+  const configValues = input.configValues ?? readDesktopAcpConfigPrefs(input.adapterId) ?? undefined;
+  return desktop.promptAcp(configValues ? { ...input, configValues } : input);
 };
 
 export const cancelDesktopAcp = async (requestId: string) => {

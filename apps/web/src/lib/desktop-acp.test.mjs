@@ -179,3 +179,121 @@ test("update errors offer a network remedy while keeping unrelated failures dist
   expect(desktopAcpUpdateErrorHintKey("registry: fetch failed (ENOTFOUND)")).toBe("aiAssistant.agentSource.updateNetworkHint");
   expect(desktopAcpUpdateErrorHintKey("extract: invalid_adapter_archive")).toBeNull();
 });
+
+test("selects model and thought-level options across Antigravity, Codex/GPT, Grok, WorkBuddy, and legacy schemas", async () => {
+  const { selectDesktopAcpModelAndThought, formatDesktopAcpSelectorLabels } = await import("./desktop-acp.ts");
+
+  // Antigravity: model + thinking_level
+  const antigravityOpts = [
+    { id: "model", name: "Model", category: "model", type: "select", currentValue: "gemini-4-neon", options: [{ value: "gemini-4-neon", name: "Gemini 4 Neon" }, { value: "gemini-4-argon", name: "Gemini 4 Argon" }] },
+    { id: "thinking_level", name: "Thinking Level", category: "thought_level", type: "select", currentValue: "xhigh", options: [{ value: "high", name: "High" }, { value: "xhigh", name: "Extra" }] },
+    { id: "mode", name: "Session Mode", category: "mode", type: "select", currentValue: "default", options: [{ value: "default", name: "Default" }] },
+  ];
+  const agy = selectDesktopAcpModelAndThought(antigravityOpts);
+  expect(agy.modelOption?.id).toBe("model");
+  expect(agy.thoughtOption?.id).toBe("thinking_level");
+  expect(formatDesktopAcpSelectorLabels({ agentLabel: "Antigravity", configOptions: antigravityOpts, onLabel: "On", offLabel: "Off" }))
+    .toEqual({ buttonLabel: "Gemini 4 Neon · Extra", fullLabel: "Antigravity · Gemini 4 Neon · Extra", modelName: "Gemini 4 Neon", thoughtName: "Extra" });
+
+  // Codex / GPT: model + reasoning_effort
+  const codexOpts = [
+    { id: "model", name: "Model", category: "model", type: "select", currentValue: "gpt-5.4", options: [{ value: "gpt-5.4", name: "5.4" }] },
+    { id: "reasoning_effort", name: "Reasoning effort", category: "thought_level", type: "select", currentValue: "high", options: [{ value: "medium", name: "Medium" }, { value: "high", name: "High" }] },
+  ];
+  const codex = selectDesktopAcpModelAndThought(codexOpts);
+  expect(codex.modelOption?.id).toBe("model");
+  expect(codex.thoughtOption?.id).toBe("reasoning_effort");
+  expect(formatDesktopAcpSelectorLabels({ agentLabel: "Codex", configOptions: codexOpts, onLabel: "On", offLabel: "Off" }))
+    .toEqual({ buttonLabel: "5.4 · High", fullLabel: "Codex · 5.4 · High", modelName: "5.4", thoughtName: "High" });
+
+  // WorkBuddy / CodeBuddy with model_config + boolean thinking switch
+  const workbuddyOpts = [
+    { id: "primary_model", name: "Model", category: "model_config", type: "select", currentValue: "glm-5", options: [{ value: "glm-5", name: "GLM-5" }] },
+    { id: "thinking", name: "Thinking", category: "thought_level", type: "boolean", currentValue: true },
+  ];
+  const wb = selectDesktopAcpModelAndThought(workbuddyOpts);
+  expect(wb.modelOption?.id).toBe("primary_model");
+  expect(wb.thoughtOption?.type).toBe("boolean");
+  expect(formatDesktopAcpSelectorLabels({ agentLabel: "WorkBuddy", configOptions: workbuddyOpts, onLabel: "On", offLabel: "Off" }))
+    .toEqual({ buttonLabel: "GLM-5 · On", fullLabel: "WorkBuddy · GLM-5 · On", modelName: "GLM-5", thoughtName: "On" });
+
+  // Legacy model-only agent (no thought level) and empty options fallback
+  const grokModelOnly = [
+    { id: "model", name: "Model", category: "model", type: "select", currentValue: "grok-4", options: [{ value: "grok-4", name: "Grok 4" }] },
+  ];
+  expect(formatDesktopAcpSelectorLabels({ agentLabel: "Grok Build", configOptions: grokModelOnly, onLabel: "On", offLabel: "Off" }))
+    .toEqual({ buttonLabel: "Grok 4", fullLabel: "Grok Build · Grok 4", modelName: "Grok 4", thoughtName: null });
+  expect(formatDesktopAcpSelectorLabels({ agentLabel: "Grok Build", configOptions: [], onLabel: "On", offLabel: "Off" }))
+    .toEqual({ buttonLabel: "Grok Build", fullLabel: "Grok Build", modelName: null, thoughtName: null });
+});
+
+test("persists per-adapter ACP config preferences and attaches them to prepare and prompt calls", async () => {
+  const {
+    AI_SIDEBAR_ACP_CONFIG_EVENT,
+    acpConfigStorageKey,
+    prepareDesktopAcp,
+    promptDesktopAcp,
+    readDesktopAcpConfigPrefs,
+    setDesktopAcpConfigOption,
+  } = await import("./desktop-acp.ts");
+  const previousWindow = globalThis.window;
+  const storage = new Map();
+  const events = [];
+  const calls = { prepare: [], prompt: [], setConfig: [] };
+  globalThis.window = {
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
+    },
+    dispatchEvent: (event) => events.push({ type: event.type, detail: event.detail }),
+    edgeeverDesktop: {
+      setAcpConfigOption: async (input) => {
+        calls.setConfig.push(input);
+        return {
+          ok: true,
+          configOptions: [
+            { id: "model", name: "Model", category: "model", type: "select", currentValue: "gemini-4-neon", options: [{ value: "gemini-4-neon", name: "Gemini 4 Neon" }] },
+            { id: "thinking_level", name: "Thinking Level", category: "thought_level", type: "select", currentValue: "high", options: [{ value: "high", name: "High" }, { value: "xhigh", name: "Extra" }] },
+          ],
+        };
+      },
+      prepareAcp: async (input) => {
+        calls.prepare.push(input);
+        return {
+          ready: true,
+          configOptions: [
+            { id: "model", name: "Model", category: "model", type: "select", currentValue: "gemini-4-neon", options: [{ value: "gemini-4-neon", name: "Gemini 4 Neon" }] },
+          ],
+        };
+      },
+      promptAcp: async (input) => {
+        calls.prompt.push(input);
+        return { requestId: "req-1" };
+      },
+    },
+  };
+  try {
+    const updated = await setDesktopAcpConfigOption({
+      adapterId: "antigravity",
+      sessionKey: "thread-1",
+      configId: "model",
+      value: "gemini-4-neon",
+    });
+    expect(updated.ok).toBe(true);
+    expect(readDesktopAcpConfigPrefs("antigravity")).toEqual({ model: "gemini-4-neon", thinking_level: "high" });
+    expect(readDesktopAcpConfigPrefs("codex")).toBeNull();
+    expect(storage.has(acpConfigStorageKey("antigravity"))).toBe(true);
+    expect(events.at(-1)?.type).toBe(AI_SIDEBAR_ACP_CONFIG_EVENT);
+
+    await prepareDesktopAcp({ adapterId: "antigravity", sessionKey: "thread-2" });
+    expect(calls.prepare[0]?.configValues).toEqual({ model: "gemini-4-neon", thinking_level: "high" });
+    expect(events.at(-1)?.detail?.sessionKey).toBe("thread-2");
+
+    await promptDesktopAcp({ adapterId: "antigravity", prompt: "hi", sessionKey: "thread-2" });
+    expect(calls.prompt[0]?.configValues).toEqual({ model: "gemini-4-neon", thinking_level: "high" });
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});

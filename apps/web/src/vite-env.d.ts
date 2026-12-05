@@ -46,6 +46,34 @@ interface DesktopNoteWindowSyncUpdate {
   memo: import("@edgeever/shared").MemoDetail | null;
 }
 
+type DesktopAcpConfigSelectEntry = {
+  value: string;
+  name: string;
+  description?: string;
+  group?: string;
+};
+
+type DesktopAcpConfigOption =
+  | {
+    id: string;
+    name: string;
+    category?: string;
+    description?: string;
+    type: "select";
+    currentValue: string;
+    options: DesktopAcpConfigSelectEntry[];
+  }
+  | {
+    id: string;
+    name: string;
+    category?: string;
+    description?: string;
+    type: "boolean";
+    currentValue: boolean;
+  };
+
+type DesktopAcpConfigValues = Record<string, string | boolean>;
+
 interface EdgeEverDesktopBridge {
   backup<A extends keyof import("@edgeever/shared").DesktopBackupActions>(action: A, input?: import("@edgeever/shared").DesktopBackupActions[A]["input"]): Promise<import("@edgeever/shared").DesktopBackupActions[A]["output"]>;
   onBackupStatus(callback: (status: import("@edgeever/shared").DesktopBackupStatus | null) => void): () => void;
@@ -201,6 +229,7 @@ interface EdgeEverDesktopBridge {
     customPath?: string;
     antigravityMode?: "standalone" | "cli";
     authMethods?: Array<{ id: string; name: string }>;
+    configOptions?: DesktopAcpConfigOption[];
   }>>;
   setAcpAdapterMode?(mode: "standalone" | "cli"): Promise<boolean>;
   chooseAcpAdapterPath?(): Promise<string | null>;
@@ -214,6 +243,7 @@ interface EdgeEverDesktopBridge {
     version?: string;
     managed?: boolean;
     authMethods?: Array<{ id: string; name: string }>;
+    configOptions?: DesktopAcpConfigOption[];
   }>;
   installAcpAdapter?(id: "codex" | "claudeCode" | "antigravity" | "piAgent"): Promise<{ updated: boolean; version?: string; adapter?: {
     id: "codex" | "claudeCode" | "antigravity" | "piAgent";
@@ -229,6 +259,7 @@ interface EdgeEverDesktopBridge {
     state: "not_installed" | "needs_login" | "available" | "failed";
     detail?: string;
     authMethods?: Array<{ id: string; name: string }>;
+    configOptions?: DesktopAcpConfigOption[];
   }>;
   cancelAcpAuthentication?(id: "codebuddy"): Promise<{ cancelled: boolean }>;
   reopenAcpLoginPage?(id: "codebuddy"): Promise<{ opened: boolean }>;
@@ -237,7 +268,26 @@ interface EdgeEverDesktopBridge {
     path?: string;
     sessionKey?: string;
     noteAccess?: boolean;
-  }): Promise<{ ready: boolean }>;
+    configValues?: DesktopAcpConfigValues;
+  }): Promise<{ ready: boolean; configOptions?: DesktopAcpConfigOption[] }>;
+  getAcpConfigOptions?(input: {
+    adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+    path?: string;
+    sessionKey?: string;
+    noteAccess?: boolean;
+    configValues?: DesktopAcpConfigValues;
+    prepareIfMissing?: boolean;
+    forceProbe?: boolean;
+  }): Promise<{ ok: boolean; configOptions: DesktopAcpConfigOption[]; live?: boolean }>;
+  setAcpConfigOption?(input: {
+    adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+    path?: string;
+    sessionKey?: string;
+    noteAccess?: boolean;
+    configId: string;
+    value: string | boolean;
+    configValues?: DesktopAcpConfigValues;
+  }): Promise<{ ok: boolean; configOptions?: DesktopAcpConfigOption[]; error?: string }>;
   promptAcp?(input: {
     adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     path?: string;
@@ -247,6 +297,7 @@ interface EdgeEverDesktopBridge {
     sessionKey?: string;
     attachments?: Array<{ filename: string; mediaType: string; dataBase64: string }>;
     noteAccess?: boolean;
+    configValues?: DesktopAcpConfigValues;
   }): Promise<{ requestId: string; rejectedAttachments?: Array<{ filename: string; reason: string }> }>;
   cancelAcp?(requestId: string): Promise<{ ok: true }>;
   onAcpEvent?(callback: (event:

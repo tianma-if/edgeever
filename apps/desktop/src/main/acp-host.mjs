@@ -832,6 +832,120 @@ const publicAuthMethods = (initialized) => (
     : []
 );
 
+const MAX_CONFIG_OPTIONS = 32;
+const MAX_CONFIG_SELECT_ENTRIES = 120;
+const MAX_CONFIG_VALUES = 16;
+
+const isModelConfigOption = (option) => (
+  option?.category === "model" || option?.category === "model_config" || option?.id === "model"
+);
+
+const publicConfigOptionEntries = (rawOptions) => {
+  if (!Array.isArray(rawOptions)) return [];
+  const entries = [];
+  for (const item of rawOptions) {
+    if (!item || typeof item !== "object") continue;
+    if (Array.isArray(item.options)) {
+      const groupName = typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 80) : "";
+      for (const sub of item.options) {
+        if (!sub || typeof sub !== "object" || typeof sub.value !== "string" || !sub.value || sub.value.length > 120) continue;
+        entries.push({
+          value: sub.value,
+          name: typeof sub.name === "string" && sub.name.trim() ? sub.name.trim().slice(0, 120) : sub.value,
+          ...(typeof sub.description === "string" && sub.description.trim() ? { description: sub.description.trim().slice(0, 200) } : {}),
+          ...(groupName ? { group: groupName } : {}),
+        });
+        if (entries.length >= MAX_CONFIG_SELECT_ENTRIES) return entries;
+      }
+    } else if (typeof item.value === "string" && item.value && item.value.length <= 120) {
+      entries.push({
+        value: item.value,
+        name: typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 120) : item.value,
+        ...(typeof item.description === "string" && item.description.trim() ? { description: item.description.trim().slice(0, 200) } : {}),
+      });
+      if (entries.length >= MAX_CONFIG_SELECT_ENTRIES) return entries;
+    }
+  }
+  return entries;
+};
+
+export function publicAcpConfigOptions(rawConfigOptions, legacyModels = null) {
+  const list = [];
+  let legacyModelConfigId = null;
+  if (Array.isArray(rawConfigOptions)) {
+    for (const item of rawConfigOptions) {
+      if (!item || typeof item !== "object" || typeof item.id !== "string" || !item.id || item.id.length > 120) continue;
+      if (list.some((existing) => existing.id === item.id)) continue;
+      const base = {
+        id: item.id,
+        name: typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 120) : item.id,
+        ...(typeof item.category === "string" && item.category.trim() ? { category: item.category.trim().slice(0, 60) } : {}),
+        ...(typeof item.description === "string" && item.description.trim() ? { description: item.description.trim().slice(0, 200) } : {}),
+      };
+      if (item.type === "boolean") {
+        if (typeof item.currentValue !== "boolean") continue;
+        list.push({ ...base, type: "boolean", currentValue: item.currentValue });
+      } else if (!item.type || item.type === "select") {
+        const selectOptions = publicConfigOptionEntries(item.options);
+        if (!selectOptions.length) continue;
+        const currentValue = typeof item.currentValue === "string" && item.currentValue.length <= 120 ? item.currentValue : "";
+        list.push({ ...base, type: "select", currentValue, options: selectOptions });
+      }
+      if (list.length >= MAX_CONFIG_OPTIONS) break;
+    }
+  }
+  // Fall back to legacy ACP session.models (session/set_model) when an agent
+  // advertises availableModels without a model entry in configOptions.
+  if (!list.some(isModelConfigOption) && Array.isArray(legacyModels?.availableModels) && list.length < MAX_CONFIG_OPTIONS) {
+    const modelEntries = [];
+    for (const entry of legacyModels.availableModels) {
+      if (!entry || typeof entry !== "object") continue;
+      const modelId = typeof entry.modelId === "string" ? entry.modelId : "";
+      if (!modelId || modelId.length > 120) continue;
+      if (modelEntries.some((existing) => existing.value === modelId)) continue;
+      modelEntries.push({
+        value: modelId,
+        name: typeof entry.name === "string" && entry.name.trim() ? entry.name.trim().slice(0, 120) : modelId,
+        ...(typeof entry.description === "string" && entry.description.trim() ? { description: entry.description.trim().slice(0, 200) } : {}),
+      });
+      if (modelEntries.length >= MAX_CONFIG_SELECT_ENTRIES) break;
+    }
+    if (modelEntries.length) {
+      const currentModelId = typeof legacyModels.currentModelId === "string" && legacyModels.currentModelId.length <= 120
+        ? legacyModels.currentModelId
+        : modelEntries[0].value;
+      legacyModelConfigId = "model";
+      list.unshift({
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: currentModelId,
+        options: modelEntries,
+      });
+    }
+  }
+  return { configOptions: list, legacyModelConfigId };
+}
+
+export function sanitizeAcpConfigValues(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const entries = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(input)) {
+    if (typeof key !== "string" || !key || key.length > 120) continue;
+    if (typeof value === "boolean") {
+      entries[key] = value;
+      count += 1;
+    } else if (typeof value === "string" && value && value.length <= 120) {
+      entries[key] = value;
+      count += 1;
+    }
+    if (count >= MAX_CONFIG_VALUES) break;
+  }
+  return count > 0 ? entries : null;
+}
+
 export function automaticAcpPermissionResponse(params) {
   const options = Array.isArray(params?.options) ? params.options : [];
   const option = options.find((item) => item?.kind === "allow_once" && typeof item.optionId === "string" && item.optionId.length > 0 && item.optionId.length <= 120)
@@ -839,7 +953,7 @@ export function automaticAcpPermissionResponse(params) {
   return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
 }
 
-const createEdgeEverAcpClient = (requestId, emit, allowPermissions, onAuthStatus, onAuthUrl) => ({
+const createEdgeEverAcpClient = (requestId, emit, allowPermissions, onAuthStatus, onAuthUrl, onConfigOptions) => ({
   extNotification(method, params) {
     if (method === "_auth/status_update") onAuthStatus?.(params?.authStatus);
     // Only an active CodeBuddy sign-in passes a handler; other sessions ignore it.
@@ -850,6 +964,10 @@ const createEdgeEverAcpClient = (requestId, emit, allowPermissions, onAuthStatus
     return allowPermissions ? automaticAcpPermissionResponse(params) : { outcome: { outcome: "cancelled" } };
   },
   sessionUpdate(params) {
+    if (params?.update?.sessionUpdate === "config_option_update" && Array.isArray(params.update.configOptions)) {
+      const { configOptions } = publicAcpConfigOptions(params.update.configOptions);
+      if (configOptions.length) onConfigOptions?.(configOptions);
+    }
     const id = typeof requestId === "function" ? requestId() : requestId;
     for (const event of eventsFromSessionUpdate(id, params)) emit(event);
   },
@@ -978,7 +1096,7 @@ export function createAcpHostRuntime(options = {}) {
 
   // accountCheck: true verifies WorkBuddy's stored token; "codebuddy" treats a
   // missing account or token as signed out. onAuthUrl receives CodeBuddy login links.
-  const connect = async (command, requestId, emit, signal, authMethodId, mcpServers = [], allowPermissions = false, workBuddyAuth = null, accountCheck = false, onAuthUrl = null) => {
+  const connect = async (command, requestId, emit, signal, authMethodId, mcpServers = [], allowPermissions = false, workBuddyAuth = null, accountCheck = false, onAuthUrl = null, desiredConfig = null, onConfigUpdate = null) => {
     const sink = emit && typeof emit === "object" && typeof emit.emit === "function"
       ? emit
       : { emit: typeof emit === "function" ? emit : () => {} };
@@ -1040,7 +1158,32 @@ export function createAcpHostRuntime(options = {}) {
       });
       child.stderr?.on("end", () => { recordStderr(stderrBuffer); stderrBuffer = ""; });
       const stream = acpNdJsonStream(child);
-      const connection = new ClientSideConnection(() => createEdgeEverAcpClient(liveRequestId, notifyConnection, allowPermissions, onAuthStatus, authMethodId ? onAuthUrl : null), stream);
+      let currentConfigOptions = [];
+      let legacyModelConfigId = null;
+      const mergeConfigOptions = (rawNext) => {
+        const next = publicAcpConfigOptions(rawNext).configOptions;
+        if (!next.length) return false;
+        if (legacyModelConfigId && !next.some(isModelConfigOption)) {
+          const legacyModel = currentConfigOptions.find((item) => item.id === legacyModelConfigId);
+          currentConfigOptions = legacyModel ? [legacyModel, ...next] : next;
+        } else {
+          currentConfigOptions = next;
+          if (next.some(isModelConfigOption)) legacyModelConfigId = null;
+        }
+        return true;
+      };
+      const updateConfigOptions = (next) => {
+        if (!Array.isArray(next) || !next.length) return;
+        if (legacyModelConfigId && !next.some(isModelConfigOption)) {
+          const legacyModel = currentConfigOptions.find((item) => item.id === legacyModelConfigId);
+          currentConfigOptions = legacyModel ? [legacyModel, ...next] : next;
+        } else {
+          currentConfigOptions = next;
+          if (next.some(isModelConfigOption)) legacyModelConfigId = null;
+        }
+        try { onConfigUpdate?.(currentConfigOptions); } catch { /* cache update is optional */ }
+      };
+      const connection = new ClientSideConnection(() => createEdgeEverAcpClient(liveRequestId, notifyConnection, allowPermissions, onAuthStatus, authMethodId ? onAuthUrl : null, updateConfigOptions), stream);
       void connection.closed?.catch(() => {});
       const initialized = await connection.initialize(acpInitializeParams(version));
       authMethods = publicAuthMethods(initialized);
@@ -1087,6 +1230,66 @@ export function createAcpHostRuntime(options = {}) {
         } finally { clearTimeout(timer); }
       }
       if (authStatusKind === "none") throw RequestError.authRequired();
+      const parsedConfig = publicAcpConfigOptions(session?.configOptions, session?.models);
+      if (parsedConfig.configOptions.length) {
+        currentConfigOptions = parsedConfig.configOptions;
+        legacyModelConfigId = parsedConfig.legacyModelConfigId;
+      }
+      const setConfigOption = async (configId, value) => {
+        if (typeof configId !== "string" || !configId || configId.length > 120) throw new Error("invalid_config_option");
+        const existing = currentConfigOptions.find((item) => item.id === configId);
+        if (existing?.type === "boolean") {
+          if (typeof value !== "boolean") throw new Error("invalid_config_option");
+          const result = await connection.setSessionConfigOption({
+            sessionId: session.sessionId,
+            configId,
+            type: "boolean",
+            value,
+          });
+          if (!mergeConfigOptions(result?.configOptions)) {
+            currentConfigOptions = currentConfigOptions.map((item) => item.id === configId ? { ...item, currentValue: value } : item);
+          }
+          return currentConfigOptions;
+        }
+        if (typeof value !== "string" || !value || value.length > 120) throw new Error("invalid_config_option");
+        if (legacyModelConfigId && configId === legacyModelConfigId) {
+          await connection.extMethod("session/set_model", { sessionId: session.sessionId, modelId: value });
+          currentConfigOptions = currentConfigOptions.map((item) => item.id === configId ? { ...item, currentValue: value } : item);
+          return currentConfigOptions;
+        }
+        const result = await connection.setSessionConfigOption({ sessionId: session.sessionId, configId, value });
+        if (!mergeConfigOptions(result?.configOptions)) {
+          currentConfigOptions = currentConfigOptions.map((item) => item.id === configId ? { ...item, currentValue: value } : item);
+        }
+        return currentConfigOptions;
+      };
+      const applyConfigValues = async (values) => {
+        const clean = sanitizeAcpConfigValues(values);
+        if (!clean || !currentConfigOptions.length) return currentConfigOptions;
+        // Apply model first because changing model can add, remove, or clamp
+        // available thought_level / reasoning_effort values.
+        const ordered = Object.entries(clean).sort(([leftId], [rightId]) => {
+          const leftOpt = currentConfigOptions.find((item) => item.id === leftId);
+          const rightOpt = currentConfigOptions.find((item) => item.id === rightId);
+          return (isModelConfigOption(leftOpt ?? { id: leftId }) ? 0 : 1) - (isModelConfigOption(rightOpt ?? { id: rightId }) ? 0 : 1);
+        });
+        for (const [configId, value] of ordered) {
+          const option = currentConfigOptions.find((item) => item.id === configId);
+          if (!option || option.currentValue === value) continue;
+          if (option.type === "boolean") {
+            if (typeof value !== "boolean") continue;
+          } else {
+            if (typeof value !== "string" || !option.options.some((entry) => entry.value === value)) continue;
+          }
+          try {
+            await setConfigOption(configId, value);
+          } catch { /* Ignore stale or unsupported persisted preference. */ }
+        }
+        return currentConfigOptions;
+      };
+      if (desiredConfig) {
+        await applyConfigValues(desiredConfig);
+      }
       connected = true;
       if (signal?.aborted) throw Object.assign(new Error("connection_timeout"), { code: "TIMEOUT" });
       return {
@@ -1096,6 +1299,10 @@ export function createAcpHostRuntime(options = {}) {
         sessionId: session.sessionId,
         authMethods,
         promptCapabilities: normalizePromptCapabilities(initialized),
+        get configOptions() { return currentConfigOptions; },
+        getConfigOptions: () => currentConfigOptions,
+        setConfigOption,
+        applyConfigValues,
         stop: abort,
         authenticationRequired: () => authStatusKind === "none",
       };
@@ -1144,7 +1351,7 @@ export function createAcpHostRuntime(options = {}) {
         resolved.command, `auth-check-${id}`, () => {}, AbortSignal.any([signal, attempt.cancel.signal]),
         undefined, [], false, null, "codebuddy",
       ));
-      const adapter = { ...adapterShell(id), state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods };
+      const adapter = { ...adapterShell(id), state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods, configOptions: connected.getConfigOptions() };
       latestStatus.set(id, adapter);
       return adapter;
     } catch (error) {
@@ -1236,11 +1443,18 @@ export function createAcpHostRuntime(options = {}) {
         const connected = await withHandshakeTimeout((signal) => connect(
           spec.command, () => requestRef.id, sink, signal, undefined,
           mcpBridge ? [mcpServerFor(mcpBridge)] : [], true, null, spec.accountCheck,
+          null, spec.configValues ?? null,
+          (nextConfig) => spec.rememberPromptStatus({
+            state: "available",
+            ...spec.latestStatus?.(),
+            configOptions: nextConfig,
+          }),
         ));
         spec.rememberPromptStatus({
           state: "available",
           authMethods: connected.authMethods,
           promptCapabilities: connected.promptCapabilities,
+          configOptions: connected.getConfigOptions(),
         });
         const warm = {
           ...connected,
@@ -1400,6 +1614,7 @@ export function createAcpHostRuntime(options = {}) {
         state: "available",
         promptCapabilities: connected.promptCapabilities,
         authMethods: connected.authMethods,
+        configOptions: connected.getConfigOptions(),
         ...(resolved.version ? { version: resolved.version, managed: true } : {}),
       };
       latestStatus.set(id, adapter);
@@ -1431,7 +1646,7 @@ export function createAcpHostRuntime(options = {}) {
           // Login is useful only if a fresh chat process can restore credentials.
           connected = await withHandshakeTimeout((signal) => connect(resolved.command, `auth-check-${id}`, () => {}, signal, undefined, [], false, null, true));
         }
-        const adapter = { ...adapterShell(id), ...antigravityMeta, state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods, ...(resolved.version ? { version: resolved.version, managed: true } : {}) };
+        const adapter = { ...adapterShell(id), ...antigravityMeta, state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods, configOptions: connected.getConfigOptions(), ...(resolved.version ? { version: resolved.version, managed: true } : {}) };
         latestStatus.set(id, adapter);
         return adapter;
       } catch (error) {
@@ -1488,21 +1703,205 @@ export function createAcpHostRuntime(options = {}) {
         await retireWarm(warm);
         warm = null;
       }
+      const configValues = sanitizeAcpConfigValues(input.configValues);
       if (warm?.busy || warm) {
-        if (warm && !warm.busy) armIdle(warm);
-        return { ready: true };
+        if (warm && !warm.busy) {
+          if (configValues) {
+            await warm.applyConfigValues(configValues);
+            rememberPromptStatus({
+              state: "available",
+              authMethods: warm.authMethods,
+              promptCapabilities: warm.promptCapabilities,
+              configOptions: warm.getConfigOptions(),
+            });
+          }
+          armIdle(warm);
+        }
+        return { ready: true, configOptions: warm.getConfigOptions() };
       }
       try {
-        await (preparing.get(key) ?? startWarmSession(key, {
+        const started = await (preparing.get(key) ?? startWarmSession(key, {
           command: resolved.command,
           wantsNotes,
           access,
           accountCheck: accountCheckFor(input.adapterId),
           rememberPromptStatus,
+          latestStatus: () => latestStatus.get(input.adapterId),
+          configValues,
         }));
-        return { ready: true };
+        return { ready: true, configOptions: started.getConfigOptions() };
       } catch {
         return { ready: false };
+      }
+    },
+
+    async getConfigOptions(input) {
+      const adapterId = input?.adapterId ?? input?.id;
+      if (!adapterId || !Object.hasOwn(ADAPTERS, adapterId)) return { ok: false, configOptions: [] };
+      const configValues = sanitizeAcpConfigValues(input?.configValues);
+      let sessionKey = null;
+      try { sessionKey = sessionKeyOf(input); } catch { sessionKey = null; }
+      const resolved = resolveCommand({ id: adapterId, path: input?.path, launchMode: input?.launchMode });
+      if (!resolved.ok) return { ok: false, configOptions: [] };
+      const customPath = adapterId === "antigravity" && typeof input?.path === "string" ? input.path.trim() : "";
+      const wantsNotes = Boolean(options.mcpAccess) && input?.noteAccess !== false && adapterId !== "openClaw";
+      let access = null;
+      if (wantsNotes) {
+        try { access = await options.mcpAccess(); } catch { access = null; }
+      }
+      const key = sessionKey ? [
+        adapterId,
+        commandFingerprint(resolved.command),
+        customPath,
+        wantsNotes ? "notes" : "isolated",
+        wantsNotes ? `${access?.baseUrl ?? ""}\0${access?.accountId ?? ""}` : "",
+        sessionKey,
+      ].join("\0") : null;
+      let warm = key ? warmSessions.get(key) ?? null : null;
+      if (warm && (warm.retired || warm.child?.exitCode != null || warm.child?.signalCode != null)) {
+        await retireWarm(warm);
+        warm = null;
+      }
+      if (!warm) {
+        for (const [warmKey, candidate] of warmSessions.entries()) {
+          if (warmKey.startsWith(`${adapterId}\0`) && !candidate.retired && candidate.child?.exitCode == null && candidate.child?.signalCode == null) {
+            warm = candidate;
+            break;
+          }
+        }
+      }
+      if (warm) {
+        if (!warm.busy && configValues) {
+          try { await warm.applyConfigValues(configValues); } catch { /* ignore */ }
+        }
+        return { ok: true, configOptions: warm.getConfigOptions(), live: true };
+      }
+      if (key && preparing.has(key)) {
+        try {
+          const started = await preparing.get(key);
+          if (started && !started.retired) {
+            if (!started.busy && configValues) {
+              try { await started.applyConfigValues(configValues); } catch { /* ignore */ }
+            }
+            return { ok: true, configOptions: started.getConfigOptions(), live: true };
+          }
+        } catch { /* fall through to cache */ }
+      }
+      const cached = latestStatus.get(adapterId)?.configOptions;
+      if (Array.isArray(cached) && cached.length && input?.forceProbe !== true) {
+        return { ok: true, configOptions: cached, live: false };
+      }
+      if (input?.prepareIfMissing === true) {
+        if (sessionKey) {
+          const prepared = await this.prepare({ ...input, adapterId, sessionKey, configValues });
+          if (prepared?.ready && Array.isArray(prepared.configOptions)) {
+            return { ok: true, configOptions: prepared.configOptions, live: true };
+          }
+        } else {
+          const probed = await this.probeAdapter({ id: adapterId, path: input?.path, launchMode: input?.launchMode });
+          if (probed?.state === "available" && Array.isArray(probed.configOptions)) {
+            return { ok: true, configOptions: probed.configOptions, live: false };
+          }
+        }
+      }
+      return { ok: true, configOptions: Array.isArray(cached) ? cached : [], live: false };
+    },
+
+    async setConfigOption(input) {
+      const adapterId = input?.adapterId ?? input?.id;
+      if (!adapterId || !Object.hasOwn(ADAPTERS, adapterId)) throw new Error("unknown_adapter");
+      if (typeof input?.configId !== "string" || !input.configId || input.configId.length > 120) throw new Error("invalid_config_option");
+      const validValue = typeof input?.value === "boolean" || (typeof input?.value === "string" && input.value.length > 0 && input.value.length <= 120);
+      if (!validValue) throw new Error("invalid_config_option");
+      let sessionKey = null;
+      try { sessionKey = sessionKeyOf(input); } catch { sessionKey = null; }
+      const resolved = resolveCommand({ id: adapterId, path: input?.path, launchMode: input?.launchMode });
+      if (!resolved.ok) return { ok: false, error: promptFailureMessage(resolved) };
+      const customPath = adapterId === "antigravity" && typeof input?.path === "string" ? input.path.trim() : "";
+      const antigravityMode = adapterId === "antigravity" ? normalizeAntigravityMode(input?.launchMode) : undefined;
+      const rememberPromptStatus = (fields) => latestStatus.set(adapterId, {
+        ...adapterShell(adapterId),
+        ...(antigravityMode ? { antigravityMode } : {}),
+        ...latestStatus.get(adapterId),
+        ...fields,
+        ...(customPath ? { customPath } : {}),
+      });
+      const wantsNotes = Boolean(options.mcpAccess) && input?.noteAccess !== false && adapterId !== "openClaw";
+      let access = null;
+      if (wantsNotes) {
+        try { access = await options.mcpAccess(); } catch { access = null; }
+      }
+      const key = sessionKey ? [
+        adapterId,
+        commandFingerprint(resolved.command),
+        customPath,
+        wantsNotes ? "notes" : "isolated",
+        wantsNotes ? `${access?.baseUrl ?? ""}\0${access?.accountId ?? ""}` : "",
+        sessionKey,
+      ].join("\0") : null;
+      let warm = key ? warmSessions.get(key) ?? null : null;
+      if (warm && (warm.retired || warm.child?.exitCode != null || warm.child?.signalCode != null)) {
+        await retireWarm(warm);
+        warm = null;
+      }
+      if (!warm && key) {
+        const pending = preparing.get(key) ?? startWarmSession(key, {
+          command: resolved.command,
+          wantsNotes,
+          access,
+          accountCheck: accountCheckFor(adapterId),
+          rememberPromptStatus,
+          latestStatus: () => latestStatus.get(adapterId),
+          configValues: sanitizeAcpConfigValues(input?.configValues),
+        });
+        try {
+          warm = await pending;
+        } catch (error) {
+          return { ok: false, error: promptFailureMessage(classifyAcpFailure(error)) };
+        }
+      }
+      if (!warm) {
+        for (const [warmKey, candidate] of warmSessions.entries()) {
+          if (warmKey.startsWith(`${adapterId}\0`) && !candidate.retired && candidate.child?.exitCode == null && candidate.child?.signalCode == null) {
+            warm = candidate;
+            break;
+          }
+        }
+      }
+      if (warm) {
+        if (warm.busy) return { ok: false, error: "session_busy" };
+        try {
+          const configOptions = await warm.setConfigOption(input.configId, input.value);
+          rememberPromptStatus({ state: "available", configOptions });
+          armIdle(warm);
+          return { ok: true, configOptions };
+        } catch (error) {
+          return { ok: false, error: promptFailureMessage(classifyAcpFailure(error)) };
+        }
+      }
+      // Sessionless fallback (e.g. infographic sidebar): verify and read the
+      // updated configOptions via a short-lived connection.
+      let connected;
+      try {
+        connected = await withHandshakeTimeout((signal) => connect(
+          resolved.command, `config-${adapterId}`, () => {}, signal, undefined, [], false, null,
+          accountCheckFor(adapterId), null, sanitizeAcpConfigValues(input?.configValues),
+        ));
+        const configOptions = await connected.setConfigOption(input.configId, input.value);
+        rememberPromptStatus({
+          state: "available",
+          authMethods: connected.authMethods,
+          promptCapabilities: connected.promptCapabilities,
+          configOptions,
+        });
+        return { ok: true, configOptions };
+      } catch (error) {
+        return { ok: false, error: promptFailureMessage(classifyAcpFailure(error)) };
+      } finally {
+        if (connected) {
+          await connected.stop();
+          await cleanupWorkspace(connected.cwd);
+        }
       }
     },
 
@@ -1570,9 +1969,12 @@ export function createAcpHostRuntime(options = {}) {
         session.busy = true;
         clearTimeout(session.idleTimer);
       };
+      const configValues = sanitizeAcpConfigValues(input.configValues);
       if (!warm && key) {
         const pending = preparing.get(key) ?? startWarmSession(key, {
           command: resolved.command, wantsNotes, access, accountCheck, rememberPromptStatus,
+          latestStatus: () => latestStatus.get(input.adapterId),
+          configValues,
         });
         try {
           warm = await pending;
@@ -1592,6 +1994,17 @@ export function createAcpHostRuntime(options = {}) {
       const resumeConversation = warm?.prompted === true;
       if (warm) {
         claim(warm);
+        if (configValues) {
+          try {
+            await warm.applyConfigValues(configValues);
+            rememberPromptStatus({
+              state: "available",
+              authMethods: warm.authMethods,
+              promptCapabilities: warm.promptCapabilities,
+              configOptions: warm.getConfigOptions(),
+            });
+          } catch { /* Proceed with current session config. */ }
+        }
         try { options.onProcessDiagnostic?.({ event: resumeConversation ? "reused" : "ready", requestId, pid: warm.child?.pid }); } catch { /* diagnostics are optional */ }
       } else {
         try {
@@ -1605,11 +2018,13 @@ export function createAcpHostRuntime(options = {}) {
           connected = await withHandshakeTimeout((signal) => connect(
             resolved.command, () => spawnedRequest.id, sink, signal, undefined,
             mcpBridge ? [mcpServerFor(mcpBridge)] : [], true, null, accountCheck,
+            null, configValues,
           ));
           rememberPromptStatus({
             state: "available",
             authMethods: connected.authMethods,
             promptCapabilities: connected.promptCapabilities,
+            configOptions: connected.getConfigOptions(),
           });
         } catch (error) {
           const failure = classifyAcpFailure(error);
@@ -1860,6 +2275,14 @@ export function registerAcpIpc(ipcMain, runtime = createAcpHostRuntime(), {
   ipcMain.handle("desktop:acp-prepare", async (event, input) => {
     if (!allowPrompt(event.sender, event)) throw new Error("acp_prepare_forbidden");
     return runtime.prepare(await withRecordedPath(input));
+  });
+  ipcMain.handle("desktop:acp-get-config", async (event, input) => {
+    if (!allowPrompt(event.sender, event)) throw new Error("acp_config_forbidden");
+    return runtime.getConfigOptions(await withRecordedPath(input));
+  });
+  ipcMain.handle("desktop:acp-set-config", async (event, input) => {
+    if (!allowPrompt(event.sender, event)) throw new Error("acp_config_forbidden");
+    return runtime.setConfigOption(await withRecordedPath(input));
   });
   ipcMain.handle("desktop:acp-prompt", async (event, input) => {
     if (!allowPrompt(event.sender, event)) throw new Error("acp_prompt_forbidden");

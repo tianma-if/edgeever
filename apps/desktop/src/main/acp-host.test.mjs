@@ -19,8 +19,10 @@ import {
   eventsFromSessionUpdate,
   isAuthRequiredError,
   promptResultFailure,
+  publicAcpConfigOptions,
   registerAcpIpc,
   resolveAcpCommand,
+  sanitizeAcpConfigValues,
   sanitizeFailureDetail,
   spawnAcpChild,
 } from "./acp-host.mjs";
@@ -87,7 +89,7 @@ const collector = () => {
   };
 };
 
-const fakeAgentSource = ({ reportPath, secretPath, allowImage, allowEmbedded, hold, requireAuth, advertiseAuth, promptRefusal, hangAuth, hangSession, failSessionBeforeLogin, workBuddyAccountApi, workBuddyLoginFailure, workBuddyUnreadable, workBuddyUnreadableAfterLogin, authMethodId = "browser", authStatusKind, advertiseAuthStatus = false, authStatusDelay = 20, stderrText, promptAuthStatusKind, codeBuddy }) => `#!/usr/bin/env bun
+const fakeAgentSource = ({ reportPath, secretPath, allowImage, allowEmbedded, hold, requireAuth, advertiseAuth, promptRefusal, hangAuth, hangSession, failSessionBeforeLogin, workBuddyAccountApi, workBuddyLoginFailure, workBuddyUnreadable, workBuddyUnreadableAfterLogin, authMethodId = "browser", authStatusKind, advertiseAuthStatus = false, authStatusDelay = 20, stderrText, promptAuthStatusKind, codeBuddy, initialConfigOptions, legacyModels, modelEffortMap }) => `#!/usr/bin/env bun
 import * as acp from ${JSON.stringify(sdkHref)};
 import { writeFileSync, readFileSync, appendFileSync, existsSync } from "node:fs";
 
@@ -101,7 +103,10 @@ const requireAuth = ${requireAuth ? "true" : "false"};
 const advertiseAuth = ${advertiseAuth ? "true" : "false"};
 const promptRefusal = ${promptRefusal ? JSON.stringify(promptRefusal) : "null"};
 let authenticated = false;
-const report = { initialize: null, newSession: null, permission: null, readError: null, readResult: null, prompt: null, authMethod: null };
+let sessionConfigOptions = ${JSON.stringify(initialConfigOptions ?? null)};
+const legacyModels = ${JSON.stringify(legacyModels ?? null)};
+const modelEffortMap = ${JSON.stringify(modelEffortMap ?? null)};
+const report = { initialize: null, newSession: null, permission: null, readError: null, readResult: null, prompt: null, authMethod: null, setConfigCalls: [], setModelCalls: [] };
 if (${workBuddyAccountApi ? "true" : "false"}) {
   try { Object.assign(report, JSON.parse(readFileSync(reportPath, "utf8"))); authenticated = report.accountLogin === true && ${workBuddyLoginFailure ? "false" : "true"}; } catch {}
 }
@@ -213,7 +218,35 @@ acp.agent({ name: "edgeever-fake-agent" })
     report.newSession = { cwd: ctx.params.cwd, mcpServers: ctx.params.mcpServers };
     save();
     if (${hangSession ? "true" : "false"}) return new Promise(() => {});
-    return { sessionId: "sess-1" };
+    return {
+      sessionId: "sess-1",
+      ...(sessionConfigOptions ? { configOptions: sessionConfigOptions } : {}),
+      ...(legacyModels ? { models: legacyModels } : {}),
+    };
+  })
+  .onRequest("session/set_config_option", (ctx) => {
+    report.setConfigCalls.push({ configId: ctx.params.configId, value: ctx.params.value, type: ctx.params.type ?? null });
+    if (Array.isArray(sessionConfigOptions)) {
+      sessionConfigOptions = sessionConfigOptions.map((item) => {
+        if (item.id !== ctx.params.configId) return item;
+        return { ...item, currentValue: ctx.params.value };
+      });
+      if (modelEffortMap && ctx.params.configId === "model" && modelEffortMap[ctx.params.value]) {
+        const efforts = modelEffortMap[ctx.params.value];
+        sessionConfigOptions = sessionConfigOptions.map((item) => {
+          if (item.category !== "thought_level") return item;
+          const nextValue = efforts.some((e) => e.value === item.currentValue) ? item.currentValue : efforts[efforts.length - 1].value;
+          return { ...item, currentValue: nextValue, options: efforts };
+        });
+      }
+    }
+    save();
+    return { configOptions: sessionConfigOptions ?? [] };
+  })
+  .onRequest("session/set_model", (params) => params, (ctx) => {
+    report.setModelCalls.push({ modelId: ctx.params.modelId });
+    save();
+    return {};
   })
   .onRequest("session/prompt", async (ctx) => {
     if (${promptAuthStatusKind ? "true" : "false"}) {
@@ -1090,12 +1123,89 @@ describe("ACP spawn and failure mapping", () => {
 // (the bytes never arrive). The same processes work when cwd is apps/desktop,
 // which is how `bun run test:desktop` runs this file.
 const stdioPipesWork = await (async () => {
-  const proc = Bun.spawn(["/bin/echo", "ok"], { stdout: "pipe", stderr: "ignore" });
-  const text = await new Response(proc.stdout).text();
-  await proc.exited;
-  return text.includes("ok");
+  try {
+    const cmd = process.platform === "win32" ? [process.execPath, "-e", "process.stdout.write('ok')"] : ["/bin/echo", "ok"];
+    const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "ignore" });
+    const text = await new Response(proc.stdout).text();
+    await proc.exited;
+    return text.includes("ok");
+  } catch {
+    return false;
+  }
 })();
 const sessionTest = stdioPipesWork ? test : test.skip;
+
+describe("ACP configOptions normalization", () => {
+  test("normalizes flat, grouped, boolean, and legacy session.models payloads", () => {
+    const grouped = publicAcpConfigOptions([
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: "gpt-5.4",
+        options: [
+          { group: "openai", name: "OpenAI", options: [{ value: "gpt-5.4", name: "GPT-5.4" }] },
+          { group: "xai", name: "xAI", options: [{ value: "grok-4", name: "Grok 4" }] },
+        ],
+      },
+      {
+        id: "thinking",
+        name: "Thinking",
+        category: "thought_level",
+        type: "boolean",
+        currentValue: true,
+      },
+    ]);
+    expect(grouped.legacyModelConfigId).toBeNull();
+    expect(grouped.configOptions).toEqual([
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: "gpt-5.4",
+        options: [
+          { value: "gpt-5.4", name: "GPT-5.4", group: "OpenAI" },
+          { value: "grok-4", name: "Grok 4", group: "xAI" },
+        ],
+      },
+      {
+        id: "thinking",
+        name: "Thinking",
+        category: "thought_level",
+        type: "boolean",
+        currentValue: true,
+      },
+    ]);
+
+    const legacy = publicAcpConfigOptions(undefined, {
+      currentModelId: "grok-4",
+      availableModels: [
+        { modelId: "grok-4", name: "Grok 4", description: "Default" },
+        { modelId: "grok-4-fast", name: "Grok 4 Fast" },
+      ],
+    });
+    expect(legacy.legacyModelConfigId).toBe("model");
+    expect(legacy.configOptions).toEqual([
+      {
+        id: "model",
+        name: "Model",
+        category: "model",
+        type: "select",
+        currentValue: "grok-4",
+        options: [
+          { value: "grok-4", name: "Grok 4", description: "Default" },
+          { value: "grok-4-fast", name: "Grok 4 Fast" },
+        ],
+      },
+    ]);
+
+    expect(sanitizeAcpConfigValues({ model: "gpt-5.4", thinking: false, bad: 123, empty: "" }))
+      .toEqual({ model: "gpt-5.4", thinking: false });
+    expect(sanitizeAcpConfigValues([])).toBeNull();
+  });
+});
 
 describe("ACP stdio session", () => {
   const attachments = () => ([
@@ -2182,6 +2292,163 @@ describe("ACP stdio session", () => {
     const result = await runtime.prompt({ adapterId: "codex", prompt: "hello", sessionKey: "../secret" }, events.emit);
     expect(await events.waitFor((event) => event.type === "error")).toEqual({ requestId: result.requestId, type: "error", message: "invalid_session" });
   });
+
+  sessionTest("reads and live-switches ACP model and thought_level options and applies persisted prefs in model-first order", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-config-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        initialConfigOptions: [
+          {
+            id: "model",
+            name: "Model",
+            category: "model",
+            type: "select",
+            currentValue: "gemini-3.8-flash",
+            options: [
+              { value: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+              { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+            ],
+          },
+          {
+            id: "thinking_level",
+            name: "Thinking Level",
+            category: "thought_level",
+            type: "select",
+            currentValue: "high",
+            options: [
+              { value: "low", name: "Low" },
+              { value: "high", name: "High" },
+            ],
+          },
+        ],
+        modelEffortMap: {
+          "gemini-4-neon": [
+            { value: "low", name: "Low" },
+            { value: "high", name: "High" },
+            { value: "xhigh", name: "Extra" },
+          ],
+          "gemini-3.8-flash": [
+            { value: "low", name: "Low" },
+            { value: "high", name: "High" },
+          ],
+        },
+      });
+      const runtime = createAcpHostRuntime({
+        adapterManager: { get: () => ({ command: { command: process.execPath, args: [scriptPath] } }) },
+      });
+      try {
+        const prepared = await runtime.prepare({ adapterId: "antigravity", sessionKey: "chat-1", noteAccess: false });
+        expect(prepared.ready).toBe(true);
+        expect(prepared.configOptions?.find((o) => o.id === "model")?.currentValue).toBe("gemini-3.8-flash");
+
+        const afterModel = await runtime.setConfigOption({
+          adapterId: "antigravity",
+          sessionKey: "chat-1",
+          noteAccess: false,
+          configId: "model",
+          value: "gemini-4-neon",
+        });
+        expect(afterModel.ok).toBe(true);
+        expect(afterModel.configOptions?.find((o) => o.id === "thinking_level")?.options.some((e) => e.value === "xhigh")).toBe(true);
+
+        const afterThink = await runtime.setConfigOption({
+          adapterId: "antigravity",
+          sessionKey: "chat-1",
+          noteAccess: false,
+          configId: "thinking_level",
+          value: "xhigh",
+        });
+        expect(afterThink.ok).toBe(true);
+        expect(afterThink.configOptions?.find((o) => o.id === "thinking_level")?.currentValue).toBe("xhigh");
+
+        const second = await runtime.prepare({
+          adapterId: "antigravity",
+          sessionKey: "chat-2",
+          noteAccess: false,
+          configValues: { thinking_level: "xhigh", model: "gemini-4-neon" },
+        });
+        expect(second.ready).toBe(true);
+        expect(second.configOptions?.find((o) => o.id === "model")?.currentValue).toBe("gemini-4-neon");
+        expect(second.configOptions?.find((o) => o.id === "thinking_level")?.currentValue).toBe("xhigh");
+      } finally {
+        await runtime.releaseWarmSessions();
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  sessionTest("supports legacy ACP session.models via session/set_model and boolean thought toggles", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-legacy-config-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        legacyModels: {
+          currentModelId: "grok-4",
+          availableModels: [
+            { modelId: "grok-4", name: "Grok 4" },
+            { modelId: "grok-4-heavy", name: "Grok 4 Heavy" },
+          ],
+        },
+        initialConfigOptions: [
+          {
+            id: "thinking",
+            name: "Thinking",
+            category: "thought_level",
+            type: "boolean",
+            currentValue: true,
+          },
+        ],
+      });
+      const runtime = createAcpHostRuntime({
+        adapterManager: { get: () => ({ command: { command: process.execPath, args: [scriptPath] } }) },
+      });
+      try {
+        const fetched = await runtime.getConfigOptions({
+          adapterId: "grokBuild",
+          sessionKey: "grok-chat",
+          noteAccess: false,
+          prepareIfMissing: true,
+        });
+        expect(fetched.ok).toBe(true);
+        expect(fetched.configOptions.map((o) => o.id)).toEqual(["model", "thinking"]);
+
+        const switchedModel = await runtime.setConfigOption({
+          adapterId: "grokBuild",
+          sessionKey: "grok-chat",
+          noteAccess: false,
+          configId: "model",
+          value: "grok-4-heavy",
+        });
+        expect(switchedModel.ok).toBe(true);
+        expect(switchedModel.configOptions?.find((o) => o.id === "model")?.currentValue).toBe("grok-4-heavy");
+
+        const switchedThinking = await runtime.setConfigOption({
+          adapterId: "grokBuild",
+          sessionKey: "grok-chat",
+          noteAccess: false,
+          configId: "thinking",
+          value: false,
+        });
+        expect(switchedThinking.ok).toBe(true);
+        expect(switchedThinking.configOptions?.find((o) => o.id === "model")?.currentValue).toBe("grok-4-heavy");
+        expect(switchedThinking.configOptions?.find((o) => o.id === "thinking")?.currentValue).toBe(false);
+
+        const report = await readReport(reportPath);
+        expect(report.setModelCalls).toEqual([{ modelId: "grok-4-heavy" }]);
+        expect(report.setConfigCalls).toEqual([{ configId: "thinking", value: false, type: "boolean" }]);
+      } finally {
+        await runtime.releaseWarmSessions();
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
 });
 
 test("desktop preload and main process expose the ACP host", async () => {
@@ -2201,6 +2468,8 @@ test("desktop preload and main process expose the ACP host", async () => {
   expect(preload).toContain('clearAcpAdapterPath: () => ipcRenderer.invoke("desktop:acp-clear-path", "antigravity")');
   expect(preload).toContain('probeAcpAdapter: (input) => ipcRenderer.invoke("desktop:acp-probe", input)');
   expect(preload).toContain('prepareAcp: (input) => ipcRenderer.invoke("desktop:acp-prepare", input)');
+  expect(preload).toContain('getAcpConfigOptions: (input) => ipcRenderer.invoke("desktop:acp-get-config", input)');
+  expect(preload).toContain('setAcpConfigOption: (input) => ipcRenderer.invoke("desktop:acp-set-config", input)');
   expect(preload).toContain('promptAcp: (input) => ipcRenderer.invoke("desktop:acp-prompt", input)');
   expect(preload).toContain('cancelAcp: (requestId) => ipcRenderer.invoke("desktop:acp-cancel", requestId)');
   expect(preload).toContain('ipcRenderer.on("desktop:acp-event"');
@@ -2209,8 +2478,10 @@ test("desktop preload and main process expose the ACP host", async () => {
   expect(main).toContain("openExternal: (url) => shell.openExternal(url)");
   const handlers = new Map();
   registerAcpIpc({ handle: (channel, handler) => handlers.set(channel, handler) });
-  expect([...handlers.keys()]).toEqual(["desktop:acp-list", "desktop:acp-set-mode", "desktop:acp-choose-path", "desktop:acp-clear-path", "desktop:acp-probe", "desktop:acp-install", "desktop:acp-authenticate", "desktop:acp-cancel-auth", "desktop:acp-reopen-login", "desktop:acp-prepare", "desktop:acp-prompt", "desktop:acp-cancel"]);
+  expect([...handlers.keys()]).toEqual(["desktop:acp-list", "desktop:acp-set-mode", "desktop:acp-choose-path", "desktop:acp-clear-path", "desktop:acp-probe", "desktop:acp-install", "desktop:acp-authenticate", "desktop:acp-cancel-auth", "desktop:acp-reopen-login", "desktop:acp-prepare", "desktop:acp-get-config", "desktop:acp-set-config", "desktop:acp-prompt", "desktop:acp-cancel"]);
   await expect(handlers.get("desktop:acp-prompt")({ sender: {} }, { prompt: "test" })).rejects.toThrow("acp_prompt_forbidden");
+  await expect(handlers.get("desktop:acp-get-config")({ sender: {} }, { adapterId: "codex" })).rejects.toThrow("acp_config_forbidden");
+  await expect(handlers.get("desktop:acp-set-config")({ sender: {} }, { adapterId: "codex", configId: "model", value: "gpt-5.4" })).rejects.toThrow("acp_config_forbidden");
   // Sign-in controls follow the same sender check as starting a sign-in.
   expect(() => handlers.get("desktop:acp-cancel-auth")({ sender: {} }, "codebuddy")).toThrow("adapter_auth_forbidden");
   expect(() => handlers.get("desktop:acp-reopen-login")({ sender: {} }, "codebuddy")).toThrow("adapter_auth_forbidden");

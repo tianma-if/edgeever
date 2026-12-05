@@ -89,6 +89,8 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   cancelAcpAuthentication: (id) => ipcRenderer.invoke("desktop:acp-cancel-auth", id),
   reopenAcpLoginPage: (id) => ipcRenderer.invoke("desktop:acp-reopen-login", id),
   prepareAcp: (input) => ipcRenderer.invoke("desktop:acp-prepare", input),
+  getAcpConfigOptions: (input) => ipcRenderer.invoke("desktop:acp-get-config", input),
+  setAcpConfigOption: (input) => ipcRenderer.invoke("desktop:acp-set-config", input),
   promptAcp: (input) => ipcRenderer.invoke("desktop:acp-prompt", input),
   cancelAcp: (requestId) => ipcRenderer.invoke("desktop:acp-cancel", requestId),
   onAcpEvent: (callback) => {
