@@ -114,7 +114,7 @@ const RevisionHistoryDialog = lazy(() => import("./dialogs/RevisionHistoryDialog
 
 const ShareMemoDialog = lazy(() => import("./dialogs/ShareMemoDialog").then((module) => ({ default: module.ShareMemoDialog })));
 const ConnectorPushDialog = lazy(() => import("./ConnectorPushDialog").then((module) => ({ default: module.ConnectorPushDialog })));
-import { ConnectorProviderIcon } from "./settings/ConnectorProviderIcon";
+import { ConnectorProviderIcon, formatConnectorProviderShortName } from "./settings/ConnectorProviderIcon";
 
 const MarkdownSourceEditor = lazy(() =>
   import("./editor/MarkdownSourceEditor").then((module) => ({
@@ -3491,6 +3491,22 @@ const RichEditorPane = ({
   );
   const connectorHasConflict = memoConnectorLinks.some((link) => link.syncState === "conflict" || link.syncState === "error");
   const connectorHasLocalChanges = hasUnsavedChanges || memoConnectorLinks.some((link) => link.hasLocalChanges);
+  const connectorLinkNames = useMemo(
+    () =>
+      memoConnectorLinks
+        .map((link) => link.connectorName || formatConnectorProviderShortName(link.providerId, t))
+        .filter((name, index, list) => Boolean(name) && list.indexOf(name) === index)
+        .join(" / "),
+    [memoConnectorLinks, t],
+  );
+  const connectorStatusTooltip = connectorHasConflict
+    ? t("connectors.pushDialog.headerConflictTooltip")
+    : connectorHasLocalChanges
+      ? t("connectors.pushDialog.headerDirtyTooltip")
+      : t("connectors.pushDialog.headerSyncedTooltip");
+  const connectorButtonTooltip = connectorLinkNames
+    ? `${connectorLinkNames} · ${connectorStatusTooltip}`
+    : connectorStatusTooltip;
   const editorShortcutBlocked = Boolean(
     historyOpen ||
       shareOpen ||
@@ -4649,31 +4665,26 @@ const RichEditorPane = ({
             {!readOnly && primaryConnectorLink ? (
               <IconTooltip
                 side="bottom"
-                label={
-                  connectorHasConflict
-                    ? t("connectors.pushDialog.headerConflictTooltip")
-                    : connectorHasLocalChanges
-                      ? t("connectors.pushDialog.headerDirtyTooltip")
-                      : t("connectors.pushDialog.headerSyncedTooltip")
-                }
+                label={connectorButtonTooltip}
               >
                 <Button
                   type="button"
-                  size="sm"
+                  size={memoConnectorLinks.length > 1 ? "sm" : "icon"}
                   variant="ghost"
                   className={cn(
-                    "relative h-8 gap-1.5 rounded-md border border-slate-200/80 bg-slate-50/70 px-2 text-xs font-medium text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950",
-                    connectorHasConflict && "border-rose-200 bg-rose-50/80 text-rose-700 hover:border-rose-300 hover:bg-rose-100 hover:text-rose-800",
+                    "relative h-8 text-slate-600 hover:text-slate-950",
+                    memoConnectorLinks.length > 1 ? "gap-1 px-1.5" : "w-8",
+                    connectorHasConflict && "bg-rose-50/80 text-rose-700 hover:bg-rose-100 hover:text-rose-800",
                   )}
-                  aria-label={t("connectors.pushMenuAction")}
+                  aria-label={connectorButtonTooltip}
                   onClick={() => setConnectorPushOpen(true)}
                 >
-                  <span className="relative inline-flex shrink-0 items-center">
-                    <ConnectorProviderIcon providerId={primaryConnectorLink.providerId} className="size-3.5" />
+                  <span className="relative inline-flex shrink-0 items-center justify-center">
+                    <ConnectorProviderIcon providerId={primaryConnectorLink.providerId} className="size-4" />
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-white",
+                        "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-card",
                         connectorHasConflict
                           ? "bg-rose-500"
                           : connectorHasLocalChanges
@@ -4681,9 +4692,6 @@ const RichEditorPane = ({
                             : "bg-emerald-500",
                       )}
                     />
-                  </span>
-                  <span className="hidden max-w-[6.5rem] truncate md:inline">
-                    {primaryConnectorLink.connectorName || primaryConnectorLink.providerId}
                   </span>
                   {memoConnectorLinks.length > 1 ? (
                     <span className="rounded bg-slate-200/80 px-1 text-[10px] font-semibold text-slate-700">
