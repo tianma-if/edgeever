@@ -80,26 +80,36 @@ export const runConnectorBindingNow = async (
     deviceId?: string | null;
     triggerType?: "manual" | "scheduled";
     runId?: string;
+    pullOnly?: boolean;
+    ignoreCursor?: boolean;
   } = {},
 ): Promise<ConnectorIngestResponse> => {
   const bridge = window.edgeeverDesktop;
   const direction = binding.direction ?? "pull";
+  const pullOnly = Boolean(options.pullOnly);
+  if (pullOnly && direction === "push") {
+    throw new Error("Initial pull-only sync cannot run on a push-only binding.");
+  }
+  const effectiveDirection = pullOnly && direction === "bidirectional" ? "pull" : direction;
+  const effectiveCursor = (options.selectedExternalIds?.length || options.ignoreCursor)
+    ? null
+    : binding.syncCursor;
   const canRunDesktop = Boolean(
     bridge?.isAvailable
     && manifest.runtimes.includes("desktop")
-    && ((direction === "push" ? bridge.pushConnectorLocally : bridge.pullConnectorLocally)),
+    && ((effectiveDirection === "push" ? bridge.pushConnectorLocally : bridge.pullConnectorLocally)),
   );
 
   if (canRunDesktop && bridge) {
     const creds = await api.getConnectorDesktopCredentials(connector.id);
 
-    if (direction === "pull") {
+    if (effectiveDirection === "pull") {
       const pulled = await bridge.pullConnectorLocally!({
         providerId: creds.providerId,
         config: creds.config,
         secrets: creds.secrets,
         bindingConfig: binding.config,
-        cursor: options.selectedExternalIds?.length ? null : binding.syncCursor,
+        cursor: effectiveCursor,
         selectedExternalIds: options.selectedExternalIds,
         limit: options.limit,
       });
@@ -145,13 +155,13 @@ export const runConnectorBindingNow = async (
     let pullSkippedCount = 0;
     let nextCursor: string | null = binding.syncCursor;
 
-    if (direction === "bidirectional" && bridge.pullConnectorLocally) {
+    if (effectiveDirection === "bidirectional" && bridge.pullConnectorLocally) {
       const pulled = await bridge.pullConnectorLocally({
         providerId: creds.providerId,
         config: creds.config,
         secrets: creds.secrets,
         bindingConfig: binding.config,
-        cursor: options.selectedExternalIds?.length ? null : binding.syncCursor,
+        cursor: effectiveCursor,
         selectedExternalIds: options.selectedExternalIds,
         limit: options.limit,
       });
@@ -245,6 +255,8 @@ export const runConnectorBindingNow = async (
   return api.runConnectorBinding(connector.id, binding.id, {
     selectedExternalIds: options.selectedExternalIds,
     limit: options.limit,
+    ...(pullOnly ? { pullOnly: true } : {}),
+    ...(options.ignoreCursor ? { ignoreCursor: true } : {}),
   });
 };
 

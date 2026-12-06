@@ -3,18 +3,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ConnectorBrowseItem, ConnectorFieldSchema, ConnectorManifest } from "@edgeever/connectors";
 import type { ConnectorBindingDirection, ConnectorBindingSummary, ConnectorRecordSummary } from "@edgeever/shared";
 import {
+  AlertTriangle,
   ArrowLeftRight,
+  ArrowUpRight,
   CheckCircle2,
   Clock,
+  FolderOpen,
   FolderSearch,
   History,
+  Info,
   Loader2,
+  Monitor,
   Pencil,
   Play,
   Plug,
   Plus,
   RefreshCw,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -43,7 +49,50 @@ import {
   runConnectorBindingNow,
   testConnectorConnection,
 } from "@/lib/connector-runner";
+import {
+  classifySyncOutcome,
+  getInitialSyncPolicy,
+  getZeroResultTroubleshootingKeys,
+  hasFeishuPullScope,
+  type ConnectorSyncOutcome,
+} from "@/lib/connector-setup";
 import { ConnectorProviderIcon } from "./ConnectorProviderIcon";
+
+type ConnectorFeedbackState =
+  | { kind: "notice"; tone: "success" | "error" | "info"; text: string }
+  | {
+    kind: "running";
+    connector: ConnectorRecordSummary;
+    binding: ConnectorBindingSummary;
+    isInitialSync: boolean;
+    pullOnly: boolean;
+  }
+  | {
+    kind: "sync-result";
+    connector: ConnectorRecordSummary;
+    binding: ConnectorBindingSummary;
+    outcome: ConnectorSyncOutcome;
+    isInitialSync: boolean;
+    pullOnly: boolean;
+  }
+  | {
+    kind: "sync-error";
+    connector: ConnectorRecordSummary;
+    binding: ConnectorBindingSummary;
+    message: string;
+    isInitialSync: boolean;
+    pullOnly: boolean;
+  }
+  | {
+    kind: "desktop-pending";
+    connector: ConnectorRecordSummary;
+    binding?: ConnectorBindingSummary;
+  }
+  | {
+    kind: "push-skipped";
+    connector: ConnectorRecordSummary;
+    binding: ConnectorBindingSummary;
+  };
 
 const SCHEDULE_PRESETS = [
   { value: "", labelKey: "connectors.schedule.manual" },
@@ -87,10 +136,16 @@ const buildDefaultFieldValues = (fields: ConnectorFieldSchema[], existing?: Reco
 
 export const ConnectorsCard = ({
   demoMode,
+  defaultNotebookId,
   onImported,
+  onOpenMemo,
+  onOpenNotebook,
 }: {
   demoMode: boolean;
+  defaultNotebookId?: string | null;
   onImported?: () => Promise<void>;
+  onOpenMemo?: (memoId: string, notebookId: string) => void;
+  onOpenNotebook?: (notebookId: string) => void;
 }) => {
   const { t, i18n } = useTranslation();
   const useZhContent = prefersChineseContent(i18n.resolvedLanguage ?? i18n.language);
@@ -130,6 +185,8 @@ export const ConnectorsCard = ({
 
   // Connector create/edit dialog state
   const [connectorDialogOpen, setConnectorDialogOpen] = useState(false);
+  const [connectorDialogFlow, setConnectorDialogFlow] = useState<"create" | "edit">("create");
+  const [connectorSubmittingPhase, setConnectorSubmittingPhase] = useState<"saving" | "verifying" | null>(null);
   const [editingConnector, setEditingConnector] = useState<ConnectorRecordSummary | null>(null);
   const [selectedProviderId, setSelectedProviderId] = useState<string>("");
   const [connectorName, setConnectorName] = useState("");
@@ -140,6 +197,10 @@ export const ConnectorsCard = ({
 
   // Binding create/edit dialog state
   const [bindingDialogConnector, setBindingDialogConnector] = useState<ConnectorRecordSummary | null>(null);
+  const [bindingOnboardingMeta, setBindingOnboardingMeta] = useState<{
+    verifiedAccount: string | null;
+    desktopPending: boolean;
+  } | null>(null);
   const [editingBinding, setEditingBinding] = useState<ConnectorBindingSummary | null>(null);
   const [bindingName, setBindingName] = useState("");
   const [bindingDirection, setBindingDirection] = useState<ConnectorBindingDirection>("pull");
@@ -150,6 +211,7 @@ export const ConnectorsCard = ({
   const [schedulePreset, setSchedulePreset] = useState<string>("");
   const [customCron, setCustomCron] = useState("");
   const [bindingEnabled, setBindingEnabled] = useState(true);
+  const [runInitialSync, setRunInitialSync] = useState(true);
   const [bindingError, setBindingError] = useState<string | null>(null);
 
   // Browse & manual import dialog state
@@ -166,16 +228,25 @@ export const ConnectorsCard = ({
   // Action feedback
   const [testingConnectorId, setTestingConnectorId] = useState<string | null>(null);
   const [runningBindingId, setRunningBindingId] = useState<string | null>(null);
-  const [bannerMessage, setBannerMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<ConnectorFeedbackState | null>(null);
   const [showRuns, setShowRuns] = useState(false);
 
   const invalidateAll = async () => {
     await queryClient.invalidateQueries({ queryKey: ["connectors"] });
   };
 
+  const resolvePreferredNotebookId = () => {
+    if (defaultNotebookId && notebooks.some((nb) => nb.id === defaultNotebookId)) {
+      return defaultNotebookId;
+    }
+    return notebooks[0]?.id ?? "";
+  };
+
   const openCreateConnector = (initialProviderId?: string) => {
     const providerId = initialProviderId || manifests[0]?.id || "notion";
     const manifest = manifestById.get(providerId);
+    setConnectorDialogFlow("create");
+    setConnectorSubmittingPhase(null);
     setEditingConnector(null);
     setSelectedProviderId(providerId);
     setConnectorName(manifest ? pickBilingualText(useZhContent, manifest.name, manifest.nameZh) : "");
@@ -188,6 +259,8 @@ export const ConnectorsCard = ({
 
   const openEditConnector = (connector: ConnectorRecordSummary) => {
     const manifest = manifestById.get(connector.providerId);
+    setConnectorDialogFlow("edit");
+    setConnectorSubmittingPhase(null);
     setEditingConnector(connector);
     setSelectedProviderId(connector.providerId);
     setConnectorName(connector.name);
@@ -220,44 +293,129 @@ export const ConnectorsCard = ({
         }
       }
 
-      if (editingConnector) {
-        return api.updateConnector(editingConnector.id, {
+      setConnectorSubmittingPhase("saving");
+      const savedResponse = editingConnector
+        ? await api.updateConnector(editingConnector.id, {
+          name: connectorName.trim(),
+          config,
+          secrets,
+          isEnabled: connectorEnabled,
+        })
+        : await api.createConnector({
+          providerId: selectedProviderId,
           name: connectorName.trim(),
           config,
           secrets,
           isEnabled: connectorEnabled,
         });
+      const savedConnector = savedResponse.connector;
+
+      // Remember created connector inside this dialog so retrying after failed verification updates instead of duplicating.
+      if (!editingConnector) {
+        setEditingConnector(savedConnector);
       }
-      return api.createConnector({
-        providerId: selectedProviderId,
-        name: connectorName.trim(),
-        config,
-        secrets,
-        isEnabled: connectorEnabled,
-      });
+
+      if (connectorDialogFlow !== "create") {
+        return {
+          connector: savedConnector,
+          verifiedAccount: null as string | null,
+          desktopPending: false,
+          shouldOnboard: false,
+        };
+      }
+
+      if (!canExecuteConnectorHere(manifest)) {
+        return {
+          connector: savedConnector,
+          verifiedAccount: null as string | null,
+          desktopPending: isDesktopOnlyConnector(manifest),
+          shouldOnboard: true,
+        };
+      }
+
+      setConnectorSubmittingPhase("verifying");
+      const testResult = await testConnectorConnection(savedConnector, manifest);
+      if (!testResult.ok) {
+        throw new Error(testResult.detail || t("connectors.testFailed"));
+      }
+
+      return {
+        connector: {
+          ...savedConnector,
+          status: "connected" as const,
+          accountLabel: testResult.accountLabel ?? savedConnector.accountLabel,
+          lastError: null,
+        },
+        verifiedAccount: testResult.accountLabel ?? savedConnector.name,
+        desktopPending: false,
+        shouldOnboard: true,
+      };
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
+      setConnectorSubmittingPhase(null);
       setConnectorDialogOpen(false);
-      setBannerMessage({ kind: "success", text: t("connectors.saved") });
       await invalidateAll();
+
+      if (data.shouldOnboard && (data.connector.bindings?.length ?? 0) === 0 && notebooks.length > 0) {
+        setFeedback(null);
+        openCreateBinding(data.connector, {
+          onboarding: true,
+          verifiedAccount: data.verifiedAccount,
+          desktopPending: data.desktopPending,
+        });
+        return;
+      }
+
+      if (data.desktopPending) {
+        setFeedback({ kind: "desktop-pending", connector: data.connector });
+      } else if (data.verifiedAccount) {
+        setFeedback({
+          kind: "notice",
+          tone: "success",
+          text: t("connectors.testSuccess", { account: data.verifiedAccount }),
+        });
+      } else {
+        setFeedback({ kind: "notice", tone: "success", text: t("connectors.saved") });
+      }
     },
-    onError: (error) => {
-      setFormError(error instanceof Error ? error.message : String(error));
+    onError: async (error) => {
+      const wasVerifying = connectorSubmittingPhase === "verifying";
+      setConnectorSubmittingPhase(null);
+      const detail = error instanceof Error ? error.message : String(error);
+      setFormError(
+        wasVerifying
+          ? t("connectors.onboarding.verifyFailedKeepOpen", { detail })
+          : detail,
+      );
+      if (wasVerifying) {
+        await invalidateAll();
+      }
     },
   });
 
   const deleteConnectorMutation = useMutation({
     mutationFn: (connectorId: string) => api.deleteConnector(connectorId),
     onSuccess: async () => {
-      setBannerMessage({ kind: "success", text: t("connectors.deleted") });
+      setFeedback({ kind: "notice", tone: "success", text: t("connectors.deleted") });
       await invalidateAll();
     },
     onError: (error) => {
-      setBannerMessage({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+      setFeedback({
+        kind: "notice",
+        tone: "error",
+        text: error instanceof Error ? error.message : String(error),
+      });
     },
   });
 
-  const openCreateBinding = (connector: ConnectorRecordSummary) => {
+  const openCreateBinding = (
+    connector: ConnectorRecordSummary,
+    options?: {
+      onboarding?: boolean;
+      verifiedAccount?: string | null;
+      desktopPending?: boolean;
+    },
+  ) => {
     const manifest = manifestById.get(connector.providerId);
     const allFields = manifest
       ? [
@@ -268,16 +426,25 @@ export const ConnectorsCard = ({
       ]
       : [];
     setBindingDialogConnector(connector);
+    setBindingOnboardingMeta(
+      options?.onboarding
+        ? {
+          verifiedAccount: options.verifiedAccount ?? connector.accountLabel ?? connector.name,
+          desktopPending: Boolean(options.desktopPending),
+        }
+        : null,
+    );
     setEditingBinding(null);
     setBindingName(`${connector.name} · ${t("connectors.bindings.defaultName")}`);
     setBindingDirection("pull");
     setBindingPushNewLocalMemos(false);
-    setBindingNotebookId(notebooks[0]?.id ?? "");
+    setBindingNotebookId(resolvePreferredNotebookId());
     setBindingTagsInput(connector.providerId);
     setBindingFieldValues(buildDefaultFieldValues(allFields));
     setSchedulePreset("");
     setCustomCron("");
     setBindingEnabled(true);
+    setRunInitialSync(true);
     setBindingError(null);
   };
 
@@ -292,6 +459,7 @@ export const ConnectorsCard = ({
       ]
       : [];
     setBindingDialogConnector(connector);
+    setBindingOnboardingMeta(null);
     setEditingBinding(binding);
     setBindingName(binding.name);
     setBindingDirection(binding.direction ?? "pull");
@@ -311,6 +479,7 @@ export const ConnectorsCard = ({
       setCustomCron("");
     }
     setBindingEnabled(binding.isEnabled);
+    setRunInitialSync(false);
     setBindingError(null);
   };
 
@@ -349,8 +518,24 @@ export const ConnectorsCard = ({
         ? (currentDeviceId ?? editingBinding?.executorDeviceId ?? null)
         : null;
 
-      if (editingBinding) {
-        return api.updateConnectorBinding(bindingDialogConnector.id, editingBinding.id, {
+      const isNew = !editingBinding;
+      const policy = getInitialSyncPolicy(manifest, bindingDirection, {
+        bindingEnabled,
+        executableHere: canExecuteConnectorHere(manifest),
+      });
+      const response = editingBinding
+        ? await api.updateConnectorBinding(bindingDialogConnector.id, editingBinding.id, {
+          name: bindingName.trim(),
+          direction: bindingDirection,
+          notebookId: bindingNotebookId,
+          config,
+          defaultTags: tags,
+          scheduleCron,
+          scheduleTimezone: defaultTimezone,
+          executorDeviceId,
+          isEnabled: bindingEnabled,
+        })
+        : await api.createConnectorBinding(bindingDialogConnector.id, {
           name: bindingName.trim(),
           direction: bindingDirection,
           notebookId: bindingNotebookId,
@@ -361,23 +546,47 @@ export const ConnectorsCard = ({
           executorDeviceId,
           isEnabled: bindingEnabled,
         });
-      }
-      return api.createConnectorBinding(bindingDialogConnector.id, {
-        name: bindingName.trim(),
-        direction: bindingDirection,
-        notebookId: bindingNotebookId,
-        config,
-        defaultTags: tags,
-        scheduleCron,
-        scheduleTimezone: defaultTimezone,
-        executorDeviceId,
-        isEnabled: bindingEnabled,
-      });
+
+      return {
+        connector: bindingDialogConnector,
+        binding: response.binding,
+        isNew,
+        policy,
+        shouldAutoSync: isNew && runInitialSync && policy.canAutoSync,
+      };
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       setBindingDialogConnector(null);
-      setBannerMessage({ kind: "success", text: t("connectors.bindings.saved") });
+      setBindingOnboardingMeta(null);
       await invalidateAll();
+
+      if (data.shouldAutoSync) {
+        void handleRunBinding(data.connector, data.binding, {
+          isInitialSync: true,
+          pullOnly: data.policy.pullOnly,
+        });
+        return;
+      }
+
+      if (data.isNew && data.policy.reason === "desktop-required") {
+        setFeedback({
+          kind: "desktop-pending",
+          connector: data.connector,
+          binding: data.binding,
+        });
+        return;
+      }
+
+      if (data.isNew && data.policy.reason === "push-only") {
+        setFeedback({
+          kind: "push-skipped",
+          connector: data.connector,
+          binding: data.binding,
+        });
+        return;
+      }
+
+      setFeedback({ kind: "notice", tone: "success", text: t("connectors.bindings.saved") });
     },
     onError: (error) => {
       setBindingError(error instanceof Error ? error.message : String(error));
@@ -396,60 +605,88 @@ export const ConnectorsCard = ({
     const manifest = manifestById.get(connector.providerId);
     if (!manifest) return;
     setTestingConnectorId(connector.id);
-    setBannerMessage(null);
+    setFeedback(null);
     try {
       const result = await testConnectorConnection(connector, manifest);
-      setBannerMessage({
-        kind: result.ok ? "success" : "error",
+      await invalidateAll();
+      if (result.ok && !demoMode && connector.bindings.length === 0 && notebooks.length > 0) {
+        openCreateBinding(
+          {
+            ...connector,
+            status: "connected",
+            accountLabel: result.accountLabel ?? connector.accountLabel,
+            lastError: null,
+          },
+          {
+            onboarding: true,
+            verifiedAccount: result.accountLabel ?? connector.name,
+            desktopPending: false,
+          },
+        );
+        return;
+      }
+      setFeedback({
+        kind: "notice",
+        tone: result.ok ? "success" : "error",
         text: result.ok
           ? t("connectors.testSuccess", { account: result.accountLabel || connector.name })
           : (result.detail || t("connectors.testFailed")),
       });
-      await invalidateAll();
     } catch (error) {
-      setBannerMessage({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+      setFeedback({
+        kind: "notice",
+        tone: "error",
+        text: error instanceof Error ? error.message : String(error),
+      });
       await invalidateAll();
     } finally {
       setTestingConnectorId(null);
     }
   };
 
-  const handleRunBinding = async (connector: ConnectorRecordSummary, binding: ConnectorBindingSummary) => {
+  const handleRunBinding = async (
+    connector: ConnectorRecordSummary,
+    binding: ConnectorBindingSummary,
+    options: {
+      isInitialSync?: boolean;
+      pullOnly?: boolean;
+      ignoreCursor?: boolean;
+    } = {},
+  ) => {
     const manifest = manifestById.get(connector.providerId);
     if (!manifest) return;
+    if (!canExecuteConnectorHere(manifest)) {
+      setFeedback({ kind: "desktop-pending", connector, binding });
+      return;
+    }
+    const isInitialSync = Boolean(options.isInitialSync);
+    const pullOnly = Boolean(options.pullOnly);
+    const hadSyncedBefore = Boolean(binding.lastSyncedAt || binding.lastRun);
+
     setRunningBindingId(binding.id);
-    setBannerMessage(null);
+    setFeedback({
+      kind: "running",
+      connector,
+      binding,
+      isInitialSync,
+      pullOnly,
+    });
     try {
       const result = await runConnectorBindingNow(connector, binding, manifest, {
         deviceId: currentDeviceId,
         triggerType: "manual",
+        pullOnly,
+        ignoreCursor: options.ignoreCursor,
       });
-      const hasConflicts = result.conflictedMemoIds.length > 0;
-      const isBidirectionalOrPush = binding.direction === "bidirectional" || binding.direction === "push" || result.pushedMemoIds.length > 0 || hasConflicts;
-      setBannerMessage({
-        kind: hasConflicts ? "error" : "success",
-        text: hasConflicts
-          ? t("connectors.syncCompletedWithConflicts", { conflicted: result.conflictedMemoIds.length })
-          : isBidirectionalOrPush
-            ? t("connectors.syncCompletedFull", {
-              created: result.createdMemoIds.length,
-              updated: result.updatedMemoIds.length,
-              pushed: result.pushedMemoIds.length,
-              skipped: result.skippedCount,
-              conflicted: result.conflictedMemoIds.length,
-            })
-            : t("connectors.syncCompleted", {
-              created: result.createdMemoIds.length,
-              updated: result.updatedMemoIds.length,
-              skipped: result.skippedCount,
-            }),
+      const outcome = classifySyncOutcome(result, {
+        isInitialSync,
+        hadSyncedBefore,
       });
       await invalidateAll();
       if (
-        result.createdMemoIds.length > 0
-        || result.updatedMemoIds.length > 0
-        || result.pushedMemoIds.length > 0
-        || hasConflicts
+        outcome.importedCount > 0
+        || outcome.pushedCount > 0
+        || outcome.conflictedCount > 0
       ) {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ["memos"] }),
@@ -458,9 +695,25 @@ export const ConnectorsCard = ({
           onImported?.(),
         ]);
       }
+      setFeedback({
+        kind: "sync-result",
+        connector,
+        binding,
+        outcome,
+        isInitialSync,
+        pullOnly,
+      });
     } catch (error) {
-      setBannerMessage({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
       await invalidateAll();
+      setFeedback({
+        kind: "sync-error",
+        connector,
+        binding,
+        message,
+        isInitialSync,
+        pullOnly,
+      });
     } finally {
       setRunningBindingId(null);
     }
@@ -503,6 +756,7 @@ export const ConnectorsCard = ({
     setBrowseError(null);
     try {
       let targetBinding = browseConnector.bindings.find((item) => item.notebookId === browseNotebookId);
+      const createdFreshBinding = !targetBinding;
       if (!targetBinding) {
         const created = await api.createConnectorBinding(browseConnector.id, {
           name: `${browseConnector.name} · ${t("connectors.browse.quickImportBinding")}`,
@@ -517,22 +771,29 @@ export const ConnectorsCard = ({
         selectedExternalIds: Array.from(selectedBrowseIds),
         deviceId: currentDeviceId,
         triggerType: "manual",
+        pullOnly: true,
       });
+      const outcome = classifySyncOutcome(result, {
+        isInitialSync: createdFreshBinding,
+        hadSyncedBefore: !createdFreshBinding && Boolean(targetBinding.lastSyncedAt || targetBinding.lastRun),
+      });
+      const activeConnector = browseConnector;
       setBrowseConnector(null);
-      setBannerMessage({
-        kind: "success",
-        text: t("connectors.syncCompleted", {
-          created: result.createdMemoIds.length,
-          updated: result.updatedMemoIds.length,
-          skipped: result.skippedCount,
-        }),
-      });
       await Promise.all([
         invalidateAll(),
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
         queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
+        queryClient.invalidateQueries({ queryKey: ["memo-connector-links"] }),
         onImported?.(),
       ]);
+      setFeedback({
+        kind: "sync-result",
+        connector: activeConnector,
+        binding: targetBinding,
+        outcome,
+        isInitialSync: createdFreshBinding,
+        pullOnly: true,
+      });
     } catch (error) {
       setBrowseError(error instanceof Error ? error.message : String(error));
     } finally {
@@ -542,6 +803,19 @@ export const ConnectorsCard = ({
 
   const activeManifest = manifestById.get(selectedProviderId);
   const activeBindingManifest = bindingDialogConnector ? manifestById.get(bindingDialogConnector.providerId) : null;
+  const activeBindingInitialSyncPolicy = useMemo(
+    () =>
+      getInitialSyncPolicy(activeBindingManifest, bindingDirection, {
+        bindingEnabled,
+        executableHere: activeBindingManifest ? canExecuteConnectorHere(activeBindingManifest) : false,
+      }),
+    [activeBindingManifest, bindingDirection, bindingEnabled],
+  );
+  const showFeishuMissingScopeHint = Boolean(
+    activeBindingManifest?.id === "feishu-docs"
+    && (bindingDirection === "pull" || bindingDirection === "bidirectional")
+    && !hasFeishuPullScope(bindingFieldValues),
+  );
 
   const renderSchemaField = (
     field: ConnectorFieldSchema,
@@ -667,6 +941,418 @@ export const ConnectorsCard = ({
     saveBindingMutation.mutate();
   };
 
+  const getNotebookName = (notebookId: string) =>
+    notebooks.find((item) => item.id === notebookId)?.name ?? t("connectors.bindings.notebook");
+
+  const renderFeedbackPanel = () => {
+    if (!feedback) return null;
+
+    const dismissButton = feedback.kind !== "running" ? (
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="h-6 w-6 shrink-0 text-current/70 hover:text-current"
+        aria-label={t("common.close")}
+        onClick={() => setFeedback(null)}
+      >
+        <X className="h-3.5 w-3.5" />
+      </Button>
+    ) : null;
+
+    if (feedback.kind === "notice") {
+      const toneClass = feedback.tone === "success"
+        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+        : feedback.tone === "info"
+          ? "border-slate-200 bg-slate-50 text-slate-700"
+          : "border-rose-200 bg-rose-50 text-rose-700";
+      return (
+        <div className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${toneClass}`}>
+          <div className="flex items-center gap-2 min-w-0">
+            {feedback.tone === "success" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            ) : feedback.tone === "info" ? (
+              <Info className="h-4 w-4 shrink-0" />
+            ) : (
+              <XCircle className="h-4 w-4 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          {dismissButton}
+        </div>
+      );
+    }
+
+    const latestConnector = connectors.find((item) => item.id === feedback.connector.id) ?? feedback.connector;
+    const latestBinding = "binding" in feedback && feedback.binding
+      ? (latestConnector.bindings.find((item) => item.id === feedback.binding?.id) ?? feedback.binding)
+      : undefined;
+    const manifest = manifestById.get(latestConnector.providerId);
+    const executableHere = manifest ? canExecuteConnectorHere(manifest) : false;
+    const canBrowse = Boolean(manifest?.capabilities.includes("browse") && executableHere);
+    const notebookName = latestBinding ? getNotebookName(latestBinding.notebookId) : "";
+
+    if (feedback.kind === "running") {
+      return (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-700 space-y-1">
+          <div className="flex items-center gap-2 font-medium text-slate-900">
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+            <span>
+              {feedback.isInitialSync
+                ? t("connectors.feedback.initialSyncRunning", {
+                  connector: latestConnector.name,
+                  notebook: notebookName,
+                })
+                : t("connectors.feedback.syncRunning", {
+                  connector: latestConnector.name,
+                  notebook: notebookName,
+                })}
+            </span>
+          </div>
+          {feedback.pullOnly && latestBinding?.direction === "bidirectional" ? (
+            <p className="pl-6 text-[11px] text-slate-500">
+              {t("connectors.feedback.safePullOnlyNote")}
+            </p>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (feedback.kind === "desktop-pending") {
+      return (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <div className="space-y-1">
+                <p className="font-medium">
+                  {latestBinding
+                    ? t("connectors.feedback.desktopPendingBindingTitle", { connector: latestConnector.name })
+                    : t("connectors.feedback.desktopPendingConnectorTitle", { connector: latestConnector.name })}
+                </p>
+                <p className="text-[11px] leading-relaxed text-amber-800">
+                  {t("connectors.feedback.desktopPendingDescription")}
+                </p>
+              </div>
+            </div>
+            {dismissButton}
+          </div>
+          {latestBinding && onOpenNotebook ? (
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 bg-background text-xs"
+                onClick={() => onOpenNotebook(latestBinding.notebookId)}
+              >
+                <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+                {t("connectors.feedback.openNotebook", { notebook: notebookName })}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (feedback.kind === "push-skipped" && latestBinding) {
+      return (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs text-slate-800 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              <div className="space-y-1">
+                <p className="font-medium">{t("connectors.feedback.pushSkippedTitle")}</p>
+                <p className="text-[11px] leading-relaxed text-slate-600">
+                  {t("connectors.feedback.pushSkippedDescription", { notebook: notebookName })}
+                </p>
+              </div>
+            </div>
+            {dismissButton}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            {executableHere && !demoMode ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 bg-background text-xs"
+                disabled={runningBindingId === latestBinding.id}
+                onClick={() => void handleRunBinding(latestConnector, latestBinding, { isInitialSync: false, pullOnly: false })}
+              >
+                <Play className="mr-1.5 h-3 w-3" />
+                {t("connectors.bindings.runNow")}
+              </Button>
+            ) : null}
+            {onOpenNotebook ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs"
+                onClick={() => onOpenNotebook(latestBinding.notebookId)}
+              >
+                <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+                {t("connectors.feedback.openNotebook", { notebook: notebookName })}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      );
+    }
+
+    if (feedback.kind === "sync-error" && latestBinding) {
+      return (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-800 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div className="space-y-1 min-w-0">
+                <p className="font-medium">
+                  {feedback.isInitialSync
+                    ? t("connectors.feedback.initialSyncFailedTitle")
+                    : t("connectors.feedback.syncFailedTitle")}
+                </p>
+                <p className="text-[11px] leading-relaxed text-rose-700 break-words">{feedback.message}</p>
+              </div>
+            </div>
+            {dismissButton}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            {executableHere && !demoMode ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 bg-background text-xs"
+                disabled={runningBindingId === latestBinding.id}
+                onClick={() =>
+                  void handleRunBinding(latestConnector, latestBinding, {
+                    isInitialSync: feedback.isInitialSync,
+                    pullOnly: feedback.pullOnly,
+                    ignoreCursor: feedback.isInitialSync,
+                  })
+                }
+              >
+                <RefreshCw className="mr-1.5 h-3 w-3" />
+                {t("connectors.feedback.retrySync")}
+              </Button>
+            ) : null}
+            {!demoMode ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => openEditBinding(latestConnector, latestBinding)}
+                >
+                  {t("connectors.feedback.editBinding")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => openEditConnector(latestConnector)}
+                >
+                  {t("connectors.feedback.editConnector")}
+                </Button>
+              </>
+            ) : null}
+          </div>
+        </div>
+      );
+    }
+
+    if (feedback.kind === "sync-result" && latestBinding) {
+      const { outcome } = feedback;
+      if (outcome.kind === "empty") {
+        const tips = getZeroResultTroubleshootingKeys(latestConnector.providerId, latestBinding.config);
+        return (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <div className="space-y-1 min-w-0">
+                  <p className="font-medium">
+                    {outcome.emptyKind === "initial-empty"
+                      ? t("connectors.feedback.emptyInitialTitle", { connector: latestConnector.name })
+                      : t("connectors.feedback.emptySubsequentTitle", { connector: latestConnector.name })}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-amber-800">
+                    {t("connectors.feedback.emptySubtitle", { notebook: notebookName })}
+                  </p>
+                </div>
+              </div>
+              {dismissButton}
+            </div>
+            <ul className="list-disc space-y-1 pl-10 text-[11px] leading-relaxed text-amber-800">
+              {tips.map((tipKey) => (
+                <li key={tipKey}>{t(tipKey)}</li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              {executableHere && !demoMode ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 bg-background text-xs"
+                  disabled={runningBindingId === latestBinding.id}
+                  onClick={() =>
+                    void handleRunBinding(latestConnector, latestBinding, {
+                      isInitialSync: true,
+                      pullOnly: feedback.pullOnly || latestBinding.direction !== "push",
+                      ignoreCursor: true,
+                    })
+                  }
+                >
+                  <RefreshCw className="mr-1.5 h-3 w-3" />
+                  {t("connectors.feedback.retrySync")}
+                </Button>
+              ) : null}
+              {!demoMode ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => openEditBinding(latestConnector, latestBinding)}
+                >
+                  {t("connectors.feedback.editBinding")}
+                </Button>
+              ) : null}
+              {canBrowse && !demoMode ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => openBrowseDialog(latestConnector)}
+                >
+                  <FolderSearch className="mr-1.5 h-3.5 w-3.5" />
+                  {t("connectors.browse.action")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        );
+      }
+
+      if (outcome.kind === "conflict") {
+        return (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-800 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+                <span>{t("connectors.syncCompletedWithConflicts", { conflicted: outcome.conflictedCount })}</span>
+              </div>
+              {dismissButton}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              {outcome.primaryMemoId && onOpenMemo ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 bg-background text-xs"
+                  onClick={() => onOpenMemo(outcome.primaryMemoId!, latestBinding.notebookId)}
+                >
+                  <ArrowUpRight className="mr-1.5 h-3.5 w-3.5" />
+                  {t("connectors.feedback.viewPulledNote")}
+                </Button>
+              ) : null}
+              {onOpenNotebook ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => onOpenNotebook(latestBinding.notebookId)}
+                >
+                  <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+                  {t("connectors.feedback.openNotebook", { notebook: notebookName })}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        );
+      }
+
+      const isBidirectionalOrPush = latestBinding.direction === "bidirectional" || latestBinding.direction === "push" || outcome.pushedCount > 0;
+      const summaryText = outcome.kind === "unchanged"
+        ? t("connectors.feedback.unchangedSummary", { skipped: outcome.skippedCount, notebook: notebookName })
+        : feedback.isInitialSync && outcome.kind === "imported"
+          ? t("connectors.feedback.initialSyncSuccess", {
+            created: outcome.createdCount,
+            updated: outcome.updatedCount,
+            notebook: notebookName,
+          })
+          : isBidirectionalOrPush && !feedback.pullOnly
+            ? t("connectors.syncCompletedFull", {
+              created: outcome.createdCount,
+              updated: outcome.updatedCount,
+              pushed: outcome.pushedCount,
+              skipped: outcome.skippedCount,
+              conflicted: outcome.conflictedCount,
+            })
+            : t("connectors.syncCompleted", {
+              created: outcome.createdCount,
+              updated: outcome.updatedCount,
+              skipped: outcome.skippedCount,
+            });
+
+      return (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-xs text-emerald-900 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <div className="space-y-1">
+                <p className="font-medium">{summaryText}</p>
+                {feedback.pullOnly && latestBinding.direction === "bidirectional" ? (
+                  <p className="text-[11px] text-emerald-800">
+                    {t("connectors.feedback.safePullOnlyCompletedNote")}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            {dismissButton}
+          </div>
+          {(outcome.primaryMemoId && onOpenMemo) || onOpenNotebook ? (
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              {outcome.primaryMemoId && onOpenMemo ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={() => onOpenMemo(outcome.primaryMemoId!, latestBinding.notebookId)}
+                >
+                  <ArrowUpRight className="mr-1.5 h-3.5 w-3.5" />
+                  {t("connectors.feedback.viewPulledNote")}
+                </Button>
+              ) : null}
+              {onOpenNotebook ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 bg-background text-xs"
+                  onClick={() => onOpenNotebook(latestBinding.notebookId)}
+                >
+                  <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+                  {t("connectors.feedback.openNotebook", { notebook: notebookName })}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    return null;
+  };
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl border border-slate-200 bg-card p-5 space-y-4">
@@ -704,22 +1390,7 @@ export const ConnectorsCard = ({
           </div>
         ) : null}
 
-        {bannerMessage ? (
-          <div
-            className={
-              bannerMessage.kind === "success"
-                ? "flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800"
-                : "flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-            }
-          >
-            {bannerMessage.kind === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-            ) : (
-              <XCircle className="h-4 w-4 shrink-0" />
-            )}
-            <span>{bannerMessage.text}</span>
-          </div>
-        ) : null}
+        {renderFeedbackPanel()}
 
         {connectorsQuery.isLoading || providersQuery.isLoading ? (
           <div className="flex items-center gap-2 py-6 text-xs text-slate-500">
@@ -878,7 +1549,24 @@ export const ConnectorsCard = ({
                     </div>
 
                     {connector.bindings.length === 0 ? (
-                      <p className="text-xs text-slate-400">{t("connectors.bindings.empty")}</p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-2.5">
+                        <p className="text-xs text-slate-500">{t("connectors.bindings.empty")}</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 bg-background text-xs"
+                          disabled={demoMode || notebooks.length === 0}
+                          onClick={() => openCreateBinding(connector, {
+                            onboarding: connector.status === "connected",
+                            verifiedAccount: connector.accountLabel ?? connector.name,
+                            desktopPending: Boolean(manifest && isDesktopOnlyConnector(manifest) && !executableHere),
+                          })}
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" />
+                          {t("connectors.onboarding.configureAndSync")}
+                        </Button>
+                      </div>
                     ) : (
                       <div className="space-y-2">
                         {connector.bindings.map((binding) => {
@@ -914,6 +1602,17 @@ export const ConnectorsCard = ({
                                   {binding.lastRun && binding.lastRun.itemsConflicted > 0 ? (
                                     <Badge variant="destructive" className="text-[10px]">
                                       {binding.lastRun.itemsConflicted} {t("connectors.pushDialog.statusConflict")}
+                                    </Badge>
+                                  ) : null}
+                                  {binding.lastRun
+                                    && binding.lastRun.status === "succeeded"
+                                    && binding.lastRun.itemsFetched === 0
+                                    && binding.lastRun.itemsCreated === 0
+                                    && binding.lastRun.itemsUpdated === 0
+                                    && binding.lastRun.itemsPushed === 0
+                                    && binding.lastRun.itemsSkipped === 0 ? (
+                                    <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[10px]">
+                                      {t("connectors.bindings.zeroItemsBadge")}
                                     </Badge>
                                   ) : null}
                                 </div>
@@ -1022,16 +1721,22 @@ export const ConnectorsCard = ({
       </div>
 
       {/* Add / Edit Connector Dialog */}
-      <Dialog open={connectorDialogOpen} onOpenChange={setConnectorDialogOpen}>
+      <Dialog
+        open={connectorDialogOpen}
+        onOpenChange={(open) => {
+          setConnectorDialogOpen(open);
+          if (!open) setConnectorSubmittingPhase(null);
+        }}
+      >
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingConnector ? t("connectors.editTitle") : t("connectors.addTitle")}
+              {connectorDialogFlow === "edit" ? t("connectors.editTitle") : t("connectors.addTitle")}
             </DialogTitle>
             <DialogDescription>{t("connectors.dialogDescription")}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleConnectorSubmit} className="space-y-4">
-            {!editingConnector ? (
+            {connectorDialogFlow === "create" && !editingConnector ? (
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-700">{t("connectors.provider")}</label>
                 <Select
@@ -1062,6 +1767,13 @@ export const ConnectorsCard = ({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            ) : null}
+
+            {connectorDialogFlow === "create" && activeManifest && !canExecuteConnectorHere(activeManifest) && isDesktopOnlyConnector(activeManifest) ? (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <span>{t("connectors.onboarding.desktopOnlyCreateHint")}</span>
               </div>
             ) : null}
 
@@ -1104,7 +1816,13 @@ export const ConnectorsCard = ({
               </Button>
               <Button type="submit" disabled={saveConnectorMutation.isPending}>
                 {saveConnectorMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-                {t("common.save")}
+                {connectorSubmittingPhase === "verifying"
+                  ? t("connectors.onboarding.verifyingButton")
+                  : connectorDialogFlow === "create" && activeManifest
+                    ? (canExecuteConnectorHere(activeManifest)
+                      ? t("connectors.onboarding.saveAndVerifyButton")
+                      : t("connectors.onboarding.saveAndConfigureButton"))
+                    : t("common.save")}
               </Button>
             </DialogFooter>
           </form>
@@ -1115,17 +1833,42 @@ export const ConnectorsCard = ({
       <Dialog
         open={Boolean(bindingDialogConnector)}
         onOpenChange={(open) => {
-          if (!open) setBindingDialogConnector(null);
+          if (!open) {
+            setBindingDialogConnector(null);
+            setBindingOnboardingMeta(null);
+          }
         }}
       >
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingBinding ? t("connectors.bindings.editTitle") : t("connectors.bindings.addTitle")}
+              {editingBinding
+                ? t("connectors.bindings.editTitle")
+                : bindingOnboardingMeta
+                  ? t("connectors.onboarding.bindingTitle")
+                  : t("connectors.bindings.addTitle")}
             </DialogTitle>
             <DialogDescription>{t("connectors.bindings.dialogDescription")}</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleBindingSubmit} className="space-y-4">
+            {bindingOnboardingMeta ? (
+              bindingOnboardingMeta.desktopPending ? (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <span>{t("connectors.onboarding.bindingDesktopPendingBanner")}</span>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <span>
+                    {t("connectors.onboarding.bindingVerifiedBanner", {
+                      account: bindingOnboardingMeta.verifiedAccount || bindingDialogConnector?.name || "",
+                    })}
+                  </span>
+                </div>
+              )
+            ) : null}
+
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-700">{t("connectors.bindings.name")} *</label>
               <Input required value={bindingName} onChange={(event) => setBindingName(event.target.value)} />
@@ -1196,6 +1939,13 @@ export const ConnectorsCard = ({
               ),
             )}
 
+            {showFeishuMissingScopeHint ? (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
+                <span>{t("connectors.onboarding.feishuScopeHint")}</span>
+              </div>
+            ) : null}
+
             {(bindingDirection === "push" || bindingDirection === "bidirectional") && activeBindingManifest?.capabilities.includes("push") ? (
               <>
                 {(activeBindingManifest.pushTargetFields ?? [])
@@ -1254,6 +2004,34 @@ export const ConnectorsCard = ({
               <Switch checked={bindingEnabled} onCheckedChange={setBindingEnabled} />
             </div>
 
+            {!editingBinding ? (
+              <div className="flex items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5">
+                <div className="space-y-0.5">
+                  <span className="text-xs font-medium text-slate-700 block">
+                    {activeBindingInitialSyncPolicy.reason === "safe-pull-only"
+                      ? t("connectors.bindings.runInitialSyncSafeLabel")
+                      : t("connectors.bindings.runInitialSyncLabel")}
+                  </span>
+                  <span className="text-[11px] leading-relaxed text-slate-500 block">
+                    {activeBindingInitialSyncPolicy.reason === "safe-pull-only"
+                      ? t("connectors.bindings.runInitialSyncSafeHint")
+                      : activeBindingInitialSyncPolicy.reason === "push-only"
+                        ? t("connectors.bindings.runInitialSyncPushSkippedHint")
+                        : activeBindingInitialSyncPolicy.reason === "desktop-required"
+                          ? t("connectors.bindings.runInitialSyncDesktopOnlyHint")
+                          : activeBindingInitialSyncPolicy.reason === "disabled"
+                            ? t("connectors.bindings.runInitialSyncDisabledHint")
+                            : t("connectors.bindings.runInitialSyncHint")}
+                  </span>
+                </div>
+                <Switch
+                  checked={activeBindingInitialSyncPolicy.canAutoSync && runInitialSync}
+                  disabled={!activeBindingInitialSyncPolicy.canAutoSync}
+                  onCheckedChange={setRunInitialSync}
+                />
+              </div>
+            ) : null}
+
             {bindingError ? (
               <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
                 {bindingError}
@@ -1261,12 +2039,21 @@ export const ConnectorsCard = ({
             ) : null}
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setBindingDialogConnector(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setBindingDialogConnector(null);
+                  setBindingOnboardingMeta(null);
+                }}
+              >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={saveBindingMutation.isPending}>
+              <Button type="submit" disabled={saveBindingMutation.isPending || !bindingNotebookId}>
                 {saveBindingMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-                {t("common.save")}
+                {!editingBinding && activeBindingInitialSyncPolicy.canAutoSync && runInitialSync
+                  ? t("connectors.bindings.saveAndSync")
+                  : t("common.save")}
               </Button>
             </DialogFooter>
           </form>

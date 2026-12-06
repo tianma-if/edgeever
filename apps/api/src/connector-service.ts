@@ -1474,12 +1474,18 @@ export const executeServerConnectorBindingRun = async (
     provider: ConnectorProvider;
     selectedExternalIds?: string[];
     limit?: number;
+    pullOnly?: boolean;
+    ignoreCursor?: boolean;
     fetch?: typeof globalThis.fetch;
     actor: AuditActor;
     actorLabel: string;
   },
 ): Promise<ConnectorIngestResponse> => {
   const direction = resolveBindingDirection(input.binding);
+  const pullOnly = Boolean(input.pullOnly);
+  const effectiveCursor = (input.selectedExternalIds?.length || input.ignoreCursor)
+    ? null
+    : input.binding.sync_cursor;
   const bindingConfig = safeParseJsonObject(input.binding.config_json);
   const execContext = {
     config: input.credentials.config,
@@ -1487,13 +1493,21 @@ export const executeServerConnectorBindingRun = async (
     fetch: input.fetch,
   };
 
-  if (direction === "pull") {
+  if (pullOnly && direction === "push") {
+    throw new AppError(
+      "connector_capability_unsupported",
+      "Pull-only sync is not supported for push-only bindings.",
+      400,
+    );
+  }
+
+  if (direction === "pull" || pullOnly) {
     if (!input.provider.pull) {
       throw new AppError("connector_capability_unsupported", "This connector does not support pulling.", 400);
     }
     const pulled = await input.provider.pull(execContext, {
       bindingConfig,
-      cursor: input.selectedExternalIds?.length ? null : input.binding.sync_cursor,
+      cursor: effectiveCursor,
       selectedExternalIds: input.selectedExternalIds,
       limit: input.limit,
     });
@@ -1528,7 +1542,7 @@ export const executeServerConnectorBindingRun = async (
       }
       const pulled = await input.provider.pull(execContext, {
         bindingConfig,
-        cursor: input.selectedExternalIds?.length ? null : input.binding.sync_cursor,
+        cursor: effectiveCursor,
         selectedExternalIds: input.selectedExternalIds,
         limit: input.limit,
       });

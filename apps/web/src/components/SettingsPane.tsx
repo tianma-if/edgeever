@@ -88,6 +88,7 @@ interface SettingsPaneProps {
   defaultImportNotebookId: string | null;
   onOpenExecutionCenter: () => void;
   onOpenMemo: (memoId: string, notebookId: string) => void;
+  onOpenNotebook?: (notebookId: string) => void;
 }
 
 // Slate and brand color variables already switch values with the root theme.
@@ -132,6 +133,7 @@ export const SettingsPane = ({
   defaultImportNotebookId,
   onOpenExecutionCenter,
   onOpenMemo,
+  onOpenNotebook,
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -344,7 +346,10 @@ export const SettingsPane = ({
         return (
           <ConnectorsCard
             demoMode={demoMode}
+            defaultNotebookId={defaultImportNotebookId}
             onImported={refreshWorkspaceAfterImport}
+            onOpenMemo={onOpenMemo}
+            onOpenNotebook={onOpenNotebook}
           />
         );
       case "advanced":

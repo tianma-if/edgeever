@@ -209,6 +209,8 @@ export const ConnectorBindingUpdateSchema = z.object({
 export const ConnectorBindingRunRequestSchema = z.object({
   selectedExternalIds: z.array(z.string().trim().min(1).max(512)).max(50).optional(),
   limit: z.number().int().min(1).max(50).optional(),
+  pullOnly: z.boolean().optional(),
+  ignoreCursor: z.boolean().optional(),
 });
 
 export const ConnectorBindingClaimSchema = z.object({

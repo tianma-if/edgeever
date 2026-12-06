@@ -1794,7 +1794,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     runConnectorBinding: (
       connectorId: string,
       bindingId: string,
-      payload: { selectedExternalIds?: string[]; limit?: number } = {},
+      payload: { selectedExternalIds?: string[]; limit?: number; pullOnly?: boolean; ignoreCursor?: boolean } = {},
     ) =>
       request<ConnectorIngestResponse>(
         `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/run`,

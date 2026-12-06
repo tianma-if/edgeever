@@ -368,6 +368,8 @@ export const registerConnectorRoutes = (
           provider,
           selectedExternalIds: input.selectedExternalIds,
           limit: input.limit,
+          pullOnly: input.pullOnly,
+          ignoreCursor: input.ignoreCursor,
           fetch: dependencies.fetch,
           actor: getAuditActor(context),
           actorLabel: getActorLabel(context),

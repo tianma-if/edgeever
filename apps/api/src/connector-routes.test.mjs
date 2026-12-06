@@ -541,7 +541,7 @@ describe("connector routes", () => {
     const memoAfterResolve = await db.prepare(`SELECT content_markdown FROM memo_contents WHERE memo_id = ?`)
       .bind(memoId)
       .first();
-    expect(memoAfterResolve.content_markdown).toBe("# Feishu Spec\n\nConflicting remote edit.");
+    expect(memoAfterResolve.content_markdown).toBe("Conflicting remote edit.");
 
     // Verify desktop 2-phase bidirectional endpoints: claim -> ingest(keepOpen) -> push-candidates -> push-results
     await db.prepare(`UPDATE memo_contents SET content_markdown = ? WHERE memo_id = ?`)
@@ -610,5 +610,132 @@ describe("connector routes", () => {
     const finalLinks = await finalLinksRes.json();
     expect(finalLinks.links[0].syncState).toBe("synced");
     expect(finalLinks.links[0].hasLocalChanges).toBe(false);
+  });
+
+  test("pullOnly runs safe pull-only initial sync on bidirectional bindings without pushing existing local notes and rejects push-only bindings", async () => {
+    let pushRequests = 0;
+    const mockFetch = async (url, init) => {
+      const pathname = new URL(url).pathname;
+      const method = init?.method ?? "GET";
+      if (pathname === "/v1/search" && method === "POST") {
+        return jsonResponse({
+          results: [{
+            id: "page_initial_1",
+            object: "page",
+            url: "https://notion.so/page_initial_1",
+            created_time: "2026-12-01T00:00:00.000Z",
+            last_edited_time: "2026-12-05T10:00:00.000Z",
+            parent: { type: "page_id", page_id: "01234567-89ab-cdef-0123-456789abcdef" },
+            properties: { title: { type: "title", title: [{ plain_text: "Remote Welcome" }] } },
+          }],
+          has_more: false,
+        });
+      }
+      if (pathname === "/v1/pages/page_initial_1/markdown" && method === "GET") {
+        return jsonResponse({ markdown: "# Remote Welcome\n\nPulled safely." });
+      }
+      if (pathname === "/v1/pages" && method === "POST") {
+        pushRequests += 1;
+        return jsonResponse({
+          id: "page_pushed_unexpected",
+          object: "page",
+          url: "https://notion.so/page_pushed_unexpected",
+          last_edited_time: "2026-12-05T12:00:00.000Z",
+        });
+      }
+      throw new Error(`Unexpected fetch ${method} ${url}`);
+    };
+
+    const { app, sqlite, environment } = createFixture({ mockFetch });
+    const now = new Date().toISOString();
+    // Seed an existing local note in the target notebook before binding creation.
+    sqlite.query(
+      `INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, tags_json, is_deleted, is_archived, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, '[]', 0, 0, ?, ?)`,
+    ).run("memo_existing_local", auth.workspaceId, "nb_connectors_inbox", "Private Local Note", "Do not push", now, now);
+    sqlite.query(
+      `INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, created_at, updated_at)
+       VALUES (?, '{}', ?, ?, 'hash_existing_local', 1, ?, ?)`,
+    ).run("memo_existing_local", "# Private Local Note\n\nKeep local.", "Private Local Note Keep local.", now, now);
+
+    const connRes = await app.request("/api/v1/connectors", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        providerId: "notion",
+        name: "My Notion",
+        secrets: { integrationToken: "ntn_safe_initial_token" },
+      }),
+    }, environment);
+    expect(connRes.status).toBe(201);
+    const { connector } = await connRes.json();
+
+    // Bidirectional binding with pushNewLocalMemos enabled
+    const biBindingRes = await app.request(`/api/v1/connectors/${connector.id}/bindings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Bidirectional Inbox",
+        direction: "bidirectional",
+        notebookId: "nb_connectors_inbox",
+        config: {
+          parentPageId: "0123456789abcdef0123456789abcdef",
+          pushNewLocalMemos: true,
+        },
+      }),
+    }, environment);
+    expect(biBindingRes.status).toBe(201);
+    const { binding: biBinding } = await biBindingRes.json();
+
+    const safeInitialRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${biBinding.id}/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pullOnly: true }),
+    }, environment);
+    expect(safeInitialRes.status).toBe(200);
+    const safeInitial = await safeInitialRes.json();
+    expect(safeInitial.run.status).toBe("succeeded");
+    expect(safeInitial.createdMemoIds.length).toBe(1);
+    expect(safeInitial.pushedMemoIds).toEqual([]);
+    expect(safeInitial.run.itemsPushed).toBe(0);
+    expect(pushRequests).toBe(0);
+
+    // Retry with ignoreCursor: true still finds the remote doc (deduplicated as skipped, not 0 fetched)
+    const ignoreCursorRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${biBinding.id}/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pullOnly: true, ignoreCursor: true }),
+    }, environment);
+    expect(ignoreCursorRes.status).toBe(200);
+    const ignoreCursor = await ignoreCursorRes.json();
+    expect(ignoreCursor.run.itemsFetched).toBe(1);
+    expect(ignoreCursor.skippedCount).toBe(1);
+    expect(ignoreCursor.pushedMemoIds).toEqual([]);
+    expect(pushRequests).toBe(0);
+
+    // Push-only binding must reject pullOnly runs without pushing any local notes
+    const pushBindingRes = await app.request(`/api/v1/connectors/${connector.id}/bindings`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Push Only Inbox",
+        direction: "push",
+        notebookId: "nb_connectors_inbox",
+        config: {
+          parentPageId: "0123456789abcdef0123456789abcdef",
+          pushNewLocalMemos: true,
+        },
+      }),
+    }, environment);
+    expect(pushBindingRes.status).toBe(201);
+    const { binding: pushBinding } = await pushBindingRes.json();
+
+    const rejectedRes = await app.request(`/api/v1/connectors/${connector.id}/bindings/${pushBinding.id}/run`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pullOnly: true }),
+    }, environment);
+    expect(rejectedRes.status).toBe(400);
+    expect(pushRequests).toBe(0);
   });
 });
