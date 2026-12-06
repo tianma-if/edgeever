@@ -1,0 +1,55 @@
+name: Question
+description: Ask a usage question, get help with workflows, or discuss a contribution.
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for usage questions, setup advice, or pre-PR contribution questions. For defects, feature requests, or self-hosting connection errors, use the dedicated templates instead.
+
+        GitHub Issues are public. Do not include passwords, tokens, instance URLs, or note contents.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related area
+      description: Select the area your question relates to.
+      multiple: true
+      options:
+        - Web
+        - macOS
+        - Windows
+        - Linux
+        - Android
+        - iOS
+        - Browser extension
+        - Server / Self-hosting
+        - General / Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What would you like to know or clarify?
+      placeholder: "For example: How can I keep a URL as plain text in a note without turning it into a link card?"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context or what you already tried
+      description: Share relevant background, docs you checked, or what you tried so far.
+    validations:
+      required: false
+  - type: textarea
+    id: system-info
+    attributes:
+      label: System information
+      description: Optional. If relevant, paste the text copied from Settings → System information.
+      placeholder: |
+        - Client version: v2.x.x
+        - System: macOS
+        - Instance build: v2.x.x
+    validations:
+      required: false
