@@ -1,8 +1,13 @@
 export * from "./contract";
 export { ConnectorRegistry } from "./registry";
 export { htmlToCleanMarkdown, decodeHtmlEntities } from "./html-to-markdown";
-export { notionManifest, notionProvider, normalizeNotionId } from "./providers/notion/index";
-export { feishuDocsManifest, feishuDocsProvider, extractFeishuDocToken } from "./providers/feishu-docs/index";
+export { notionManifest, notionProvider, normalizeNotionId, normalizeNotionMarkdown } from "./providers/notion/index";
+export {
+  feishuDocsManifest,
+  feishuDocsProvider,
+  extractFeishuDocToken,
+  normalizeFeishuMarkdown,
+} from "./providers/feishu-docs/index";
 export { emailImapManifest } from "./providers/email-imap/manifest";
 export { decodeRfc2047Header, parseRawMimeEmail, type ParsedEmailMessage } from "./providers/email-imap/mime-parser";
 

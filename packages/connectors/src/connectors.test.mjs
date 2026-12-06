@@ -7,7 +7,9 @@ import {
   extractFeishuDocToken,
   feishuDocsProvider,
   htmlToCleanMarkdown,
+  normalizeFeishuMarkdown,
   normalizeNotionId,
+  normalizeNotionMarkdown,
   notionProvider,
   parseRawMimeEmail,
   splitAndValidateCredentialInput,
@@ -272,6 +274,108 @@ describe("notion provider", () => {
     expect(created.created).toBe(true);
     expect(created.externalId).toBe("page-new");
   });
+
+  test("normalizes Notion empty-block placeholders while preserving fenced and inline code", async () => {
+    expect(
+      normalizeNotionMarkdown("此页面专门用于 EdgeEver x Notion 连接器的功能演示与同步测试。\n<empty-block/>\n"),
+    ).toBe("此页面专门用于 EdgeEver x Notion 连接器的功能演示与同步测试。");
+
+    expect(
+      normalizeNotionMarkdown([
+        "第一段",
+        "<empty-block/>",
+        "第二段",
+        "",
+        "<empty-block />",
+        "<p />",
+        "<empty-block></empty-block>",
+        "第三段",
+        "  <p></p>",
+      ].join("\n")),
+    ).toBe("第一段\n\n第二段\n\n第三段");
+
+    expect(
+      normalizeNotionMarkdown([
+        "> 第一段",
+        "> <empty-block/>",
+        "> <p />",
+        "> 第二段",
+      ].join("\n")),
+    ).toBe("> 第一段\n>\n> 第二段");
+
+    const withCode = [
+      "行内示例：`<empty-block/>` 与 `<p />` 应保留。",
+      "",
+      "```html",
+      "<empty-block/>",
+      "",
+      "",
+      "<p />",
+      "```",
+      "",
+      "~~~md",
+      "<empty-block/>",
+      "~~~",
+      "<empty-block/>",
+    ].join("\n");
+    expect(normalizeNotionMarkdown(withCode)).toBe([
+      "行内示例：`<empty-block/>` 与 `<p />` 应保留。",
+      "",
+      "```html",
+      "<empty-block/>",
+      "",
+      "",
+      "<p />",
+      "```",
+      "",
+      "~~~md",
+      "<empty-block/>",
+      "~~~",
+    ].join("\n"));
+
+    expect(normalizeNotionMarkdown("<empty-block/>\n<p />")).toBe("");
+
+    const mockFetch = async (url) => {
+      const pathname = new URL(url).pathname;
+      if (pathname === "/v1/search") {
+        return jsonResponse({
+          results: [
+            {
+              id: "page-cleaned",
+              object: "page",
+              url: "https://notion.so/page-cleaned",
+              last_edited_time: "2026-12-06T10:00:00.000Z",
+              properties: { title: { type: "title", title: [{ plain_text: "Demo" }] } },
+            },
+            {
+              id: "page-empty-only",
+              object: "page",
+              url: "https://notion.so/page-empty-only",
+              last_edited_time: "2026-12-06T10:01:00.000Z",
+              properties: { title: { type: "title", title: [{ plain_text: "Blank Page" }] } },
+            },
+          ],
+          has_more: false,
+        });
+      }
+      if (pathname === "/v1/pages/page-cleaned/markdown") {
+        return jsonResponse({ markdown: "第一段\n<empty-block/>\n\n第二段\n<empty-block/>\n" });
+      }
+      if (pathname === "/v1/pages/page-empty-only/markdown") {
+        return jsonResponse({ markdown: "<empty-block/>\n<p />" });
+      }
+      return jsonResponse({ message: "Not found" }, 404);
+    };
+
+    const pulled = await notionProvider.pull(
+      { config: {}, secrets: { integrationToken: "ntn_test" }, fetch: mockFetch },
+      { bindingConfig: { maxItems: 10 }, cursor: null },
+    );
+    expect(pulled.documents.map((doc) => ({ id: doc.externalId, markdown: doc.markdown }))).toEqual([
+      { id: "page-cleaned", markdown: "第一段\n\n第二段" },
+      { id: "page-empty-only", markdown: "# Blank Page" },
+    ]);
+  });
 });
 
 describe("feishu-docs provider", () => {
@@ -332,7 +436,7 @@ describe("feishu-docs provider", () => {
       externalId: "doxcn1",
       title: "周报",
       revision: "7",
-      markdown: "# 周报\n\n本周完成连接器底座。",
+      markdown: "本周完成连接器底座。",
     });
 
     await expect(feishuDocsProvider.push(ctx, {
@@ -353,6 +457,81 @@ describe("feishu-docs provider", () => {
     expect(created.externalId).toBe("doxcn_new");
     expect(insertedChildrenPayload.children_id).toEqual(["blk_1"]);
     expect(insertedChildrenPayload.descendants[0].table.property.merge_info).toBeUndefined();
+  });
+
+  test("normalizes Feishu percent-encoded links and duplicate leading title while protecting code", async () => {
+    const raw = [
+      "# Markdown Export Example Document",
+      "",
+      "Hyperlink: [Lark Open Platform](https%3A%2F%2Fopen.larksuite.com)",
+      "With query: [Docs](https%3A%2F%2Fopen.feishu.cn%2Fdocument%2Fabc%3Fredirect%3Dhttps%253A%252F%252Fexample.com%26q%3Dhello%20world#top \"Feishu\")",
+      "With parens: [Wiki](https%3A%2F%2Fzh.wikipedia.org%2Fwiki%2FFoo_%28bar%29)",
+      "Email: [Contact](mailto%3Ahello%40edgeever.org)",
+      "Already normal: [Normal](https://open.feishu.cn/docs?next=https%3A%2F%2Fa.com)",
+      "Broken percent: [Broken](https%3A%2F%2Fexample.com%2F%ZZ)",
+      "Inline code: `[Code](https%3A%2F%2Fopen.feishu.cn)` and [Real](http%3A%2F%2Fexample.com%2Ftest)",
+      "",
+      "```markdown",
+      "[Fenced](https%3A%2F%2Fopen.feishu.cn)",
+      "```",
+    ].join("\n");
+
+    expect(normalizeFeishuMarkdown(raw, "Markdown Export Example Document")).toBe([
+      "Hyperlink: [Lark Open Platform](https://open.larksuite.com)",
+      "With query: [Docs](https://open.feishu.cn/document/abc?redirect=https%3A%2F%2Fexample.com&q=hello%20world#top \"Feishu\")",
+      "With parens: [Wiki](https://zh.wikipedia.org/wiki/Foo_%28bar%29)",
+      "Email: [Contact](mailto:hello@edgeever.org)",
+      "Already normal: [Normal](https://open.feishu.cn/docs?next=https%3A%2F%2Fa.com)",
+      "Broken percent: [Broken](https%3A%2F%2Fexample.com%2F%ZZ)",
+      "Inline code: `[Code](https%3A%2F%2Fopen.feishu.cn)` and [Real](http://example.com/test)",
+      "",
+      "```markdown",
+      "[Fenced](https%3A%2F%2Fopen.feishu.cn)",
+      "```",
+    ].join("\n"));
+
+    // Preserves non-matching first H1 and handles escaped punctuation in matching title
+    expect(normalizeFeishuMarkdown("# 第一章\n\n正文", "周报")).toBe("# 第一章\n\n正文");
+    expect(normalizeFeishuMarkdown("# A\\_B \\*C\\*\n\n正文", "A_B *C*")).toBe("正文");
+    expect(normalizeFeishuMarkdown("# 仅标题", "仅标题")).toBe("");
+
+    const mockFetch = async (url) => {
+      const parsedUrl = new URL(url);
+      if (parsedUrl.pathname === "/open-apis/auth/v3/tenant_access_token/internal") {
+        return jsonResponse({ code: 0, tenant_access_token: "t-token-2", expire: 7200 });
+      }
+      if (parsedUrl.pathname === "/open-apis/docx/v1/documents/doxcn_links") {
+        return jsonResponse({ code: 0, data: { document: { document_id: "doxcn_links", title: "测试文档", revision_id: 3 } } });
+      }
+      if (parsedUrl.pathname === "/open-apis/docx/v1/documents/doxcn_empty") {
+        return jsonResponse({ code: 0, data: { document: { document_id: "doxcn_empty", title: "空文档", revision_id: 1 } } });
+      }
+      if (parsedUrl.pathname === "/open-apis/docs/v1/content") {
+        const docToken = parsedUrl.searchParams.get("doc_token");
+        if (docToken === "doxcn_links") {
+          return jsonResponse({
+            code: 0,
+            data: { content: "# 测试文档\n\n访问 [飞书开放平台](https%3A%2F%2Fopen.feishu.cn)。" },
+          });
+        }
+        return jsonResponse({ code: 0, data: { content: "# 空文档\n" } });
+      }
+      return jsonResponse({ code: 999, msg: `Unhandled ${parsedUrl.pathname}` }, 404);
+    };
+
+    const pulled = await feishuDocsProvider.pull(
+      {
+        config: { appId: "cli_test", baseUrl: "https://open.feishu.cn" },
+        secrets: { appSecret: "sec_test" },
+        fetch: mockFetch,
+      },
+      { bindingConfig: { documentIds: "doxcn_links,doxcn_empty" } },
+    );
+
+    expect(pulled.documents.map((doc) => ({ id: doc.externalId, markdown: doc.markdown }))).toEqual([
+      { id: "doxcn_links", markdown: "访问 [飞书开放平台](https://open.feishu.cn)。" },
+      { id: "doxcn_empty", markdown: "# 空文档" },
+    ]);
   });
 });
 

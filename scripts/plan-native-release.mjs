@@ -45,6 +45,7 @@ export const planNativeRelease = (platform, changedFiles) => {
               "crates/desktop-sidecar/",
               "migrations/",
               "packages/client/",
+              "packages/connectors/",
               "packages/image-host/",
               "packages/shared/",
             ];
