@@ -80,15 +80,10 @@ describe("@edgeever/connectors contract and registries", () => {
     }
   });
 
-  test("universal registry exposes email-imap manifest as desktop-only and blocks server runtimes", () => {
+  test("universal registry exposes email-imap manifest but blocks executing it in cloudflare runtime", () => {
     const universal = createUniversalConnectorRegistry();
-    expect(universal.getManifest("email-imap")?.runtimes).toEqual(["desktop"]);
+    expect(universal.getManifest("email-imap")?.runtimes).toContain("desktop");
     expect(() => universal.requireProvider("email-imap", "cloudflare")).toThrow(ConnectorError);
-    expect(() => universal.requireProvider("email-imap", "docker")).toThrow(ConnectorError);
-
-    const nodeRegistry = createNodeConnectorRegistry();
-    expect(() => nodeRegistry.requireProvider("email-imap", "docker")).toThrow(ConnectorError);
-    expect(nodeRegistry.requireProvider("email-imap", "desktop").manifest.id).toBe("email-imap");
   });
 
   test("credential and binding schema validation splits secrets and preserves existing values", () => {

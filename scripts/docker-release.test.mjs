@@ -278,11 +278,4 @@ describe("Docker release contract", () => {
     expect(tcrPublisher).toContain("TCR_SHA_TAGS_TO_KEEP=20");
     expect(tcrPublisher).not.toContain("ghcr.io");
   });
-
-  test("keeps self-hosted server connector capabilities aligned with Cloudflare Workers", () => {
-    const serverEntry = readProjectFile("scripts/self-hosted-server.mjs");
-    expect(serverEntry).not.toContain("packages/connectors/src/node");
-    expect(serverEntry).not.toContain("createNodeConnectorRegistry");
-    expect(serverEntry).not.toContain("connectorRegistry:");
-  });
 });

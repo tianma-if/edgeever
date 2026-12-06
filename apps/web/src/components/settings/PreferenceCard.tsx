@@ -49,7 +49,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FontChoiceFields } from "./FontChoiceFields";
-import { SETTINGS_ITEM_DESCRIPTION_CLASSNAME, SETTINGS_ITEM_ICON_CLASSNAME, SETTINGS_ITEM_TITLE_CLASSNAME } from "./settings-ui";
+import { SETTINGS_ITEM_ICON_CLASSNAME, SETTINGS_ITEM_TITLE_CLASSNAME } from "./settings-ui";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -599,11 +599,10 @@ export const PreferenceCard = ({
         <PreferenceSection title={t("settings.groups.editing")}>
           <PicGoSettingsItem />
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-            <div className="flex min-w-0 items-start gap-3">
-              <Image className={SETTINGS_ITEM_ICON_CLASSNAME} />
+            <div className="flex min-w-0 items-center gap-3">
+              <Image className="h-4 w-4 shrink-0 text-slate-500" />
               <div className="min-w-0">
                 <div className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("settings.imageCompressionTitle")}</div>
-                <div className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("settings.imageCompressionDescription")}</div>
               </div>
             </div>
             <div className="flex w-full shrink-0 justify-start sm:w-44 sm:justify-end">

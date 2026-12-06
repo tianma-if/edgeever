@@ -44,21 +44,3 @@ test("infers the MIME type from the filename when needed", () => {
     mimeType: "image/webp",
   });
 });
-
-test("forwards picker dimensions and file size when available", () => {
-  expect(normalizeMobileImagePickerAsset({
-    fileName: "long.png",
-    mimeType: "image/png",
-    uri: "file:///cache/long.png",
-    width: 1200,
-    height: 8000,
-    fileSize: 950_000,
-  })).toEqual({
-    uri: "file:///cache/long.png",
-    name: "long.png",
-    mimeType: "image/png",
-    width: 1200,
-    height: 8000,
-    fileSize: 950_000,
-  });
-});

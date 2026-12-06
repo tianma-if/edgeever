@@ -3,7 +3,7 @@
     <img src="../../assets/brand/edgeever-icon.svg" alt="EdgeEver Logo" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI 原生筆記應用與 Evernote / Obsidian 替代方案。支援全平台瞬時同步、多形態富筆記（多維表格、白板、心智圖、圖表、海報）、外部連接器、網頁擷取與原生 MCP。Cloudflare 100% 免費代管或 Docker 自行託管。</b>
+    <b>AI 原生筆記應用與 Evernote / Obsidian 替代方案。支援全平台瞬時同步、多形態富筆記（多維表格、心智圖、圖表、海報）、網頁擷取與原生 MCP。Cloudflare 100% 免費代管或 Docker 自行託管。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -81,8 +81,8 @@ EdgeEver 是一款現代化的開源筆記與個人知識庫工作區。它延�
   <a href="https://addons.mozilla.org/zh-TW/firefox/addon/edgeever-web-clipper/"><img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox.svg" alt="為 Firefox 安裝 EdgeEver 網頁擷取外掛" width="36" height="36" /></a>
 </p>
 
-- 支援一鍵擷取網頁內文為純淨 Markdown，或選取文字與圖片、框選網頁區域精準儲存，直傳自託管執行個體；儲存後可在彈窗中直接調整目標筆記本與標籤。
-- 深度適配 20+ 主流平台結構化擷取：涵蓋社群（X、小紅書、Instagram、微信公眾號、即刻、豆瓣、Threads、Bluesky）、社群與資訊（知乎、Reddit、GitHub、Discourse 論壇、V2EX、Hacker News、Medium、Substack）、雲端文件（飛書 / Lark）及影音播客（Bilibili、YouTube、小宇宙）等。
+- 支援一鍵擷取網頁內文為純淨 Markdown，或選取文字與圖片、框選網頁區域精準儲存，直傳自託管執行個體。
+- 深度適配 20+ 主流平台結構化擷取：涵蓋社群（X、小紅書、Instagram、微信公眾號、即刻、豆瓣、Threads、Bluesky）、社群與資訊（知乎、Reddit、GitHub、V2EX、Hacker News、Medium、Substack）及影音播客（Bilibili、YouTube、小宇宙）等。
 
 <a id="features"></a>
 ## 核心功能與場景矩陣
@@ -91,17 +91,17 @@ EdgeEver 是一款現代化的開源筆記與個人知識庫工作區。它延�
 
 | 模組 | 核心功能與特性 |
 | :--- | :--- |
-| **寫作、整理與檢索** | • **沉浸式雙模編輯器**：可調三欄工作區與桌面端多視窗獨立開啟筆記，富文字與 Markdown 瞬時切換，內建筆記範本庫、數學與化學公式、語法突顯、大綱摺疊記憶與懸停預覽、版本歷程回溯<br>• **自訂排版**：支援依筆記本或單篇自訂封面、章節導覽、內文主題配色、拍立得畫框與字級行距<br>• **多層級目錄與中文分詞檢索**：無限層級目錄樹、標籤體系、拖放排序與批次合併/移動，搭配伺服端及用戶端離線鏡像中文分詞、寬鬆匹配與歷史篩選<br>• **大附件斷點續傳與本機編輯回存**：支援筆記內直接預覽 PDF 與 Word 文件；桌面端可用本機軟體直接編輯附件並自動回存；支援全端圖片智慧壓縮（保護長截圖清晰度）與 5 MiB 分塊斷點續傳上傳（最大 1 GiB） |
-| **多形態富筆記與視覺化** | • **AI 多維表格與公開表單**：一句話產生結構化業務表（支援多命名視圖、多條件篩選、多欄位排序、儲存格連結直達與 CSV / XLSX 匯入），一鍵發布免登入外鏈收集表單<br>• **原生白板筆記（Excalidraw）**：內建無限畫布自由手繪與圖示白板，自動儲存並支援匯出 PNG、SVG 與 `.excalidraw`<br>• **AI 心智圖與架構圖表**：支援互動式心智圖與 Mermaid 流程圖、循序圖、架構圖即時繪製及 AI 對話產生<br>• **AI 智慧資訊圖與畫布海報**：對話式一鍵產生時間線、對比矩陣、四象限圖等結構化視覺圖表；內建原生畫布海報筆記，按兩下即改封面與社群視覺卡片 |
-| **全渠道採集、連接與遷移** | • **瀏覽器擷取與 20+ 平台適配**：支援網頁內文提取、選取圖文、區域框選及儲存後調整筆記本/標籤，深度適配小紅書、X、Instagram、知乎、Reddit、GitHub、Discourse、飛書雲端文件、Bilibili、YouTube 等<br>• **外部連接器**：原生對接 Notion 與飛書 / Lark 雲端文件（瀏覽、增量拉取、帶衝突保護的雙向推送與定時雙向同步），以及桌面端 IMAP 郵箱依規則增量拉取，筆記自動標註來源徽章<br>• **行動端分享、桌面截圖與微信歸檔**：手機系統分享轉存圖片與公眾號文章；桌面端全域快捷鍵框選螢幕截圖直存；合併轉發微信聊天記錄一鍵轉為保留時間軸、引用與多媒體的結構化筆記<br>• **第三方筆記與電子試算表一鍵遷入**：圖形介面原生匯入 Evernote（印象筆記）、Obsidian、Notion、思源筆記、flomo、Joplin、Markdown 目錄及 CSV / XLSX 工作表（轉為多維表格），完整保留層級與附件 |
-| **排版分發與知識共享** | • **獨立知識庫網站與實例內共享**：一鍵將整個筆記本公開發布為帶目錄樹導覽的獨立靜態網站（支援密碼保護）；同一實例內支援向其他成員帳號唯讀共享單篇筆記或整本筆記本<br>• **單篇筆記外鏈分享**：支援自訂短網址、存取密碼、有效期限、閱讀統計、摺疊大綱、QR Code 下載與 Raw Markdown 直連<br>• **帶排版複製**：保留目前排版樣式與圖片，可直接貼上到微信公眾號、知乎、X 文章、部落格等編輯器<br>• **高質感長圖與多格式匯出**：內建多款質感長圖主題與 Monogram 頭像，支援匯出高畫質長圖、程式碼卡片及標準 MD / HTML / PDF |
-| **AI 與 Agent 協同** | • **伴隨式 AI 助手與 BYOK**：側邊欄選取範圍/全文摘要、潤色、翻譯與超長文自動分段續寫；相容 OpenAI、Anthropic、Gemini 等協定並支援輸出預算控制<br>• **原生 Agent 協定（MCP & ACP）**：內建 Remote MCP（支援全域或依筆記本白名單精細化授權、預設 Markdown 讀寫、附件預簽章上傳原子綁定及外部連接器管理）；桌面端內建 ACP 直接喚起 Codex、Claude Code、Antigravity、CodeBuddy、WorkBuddy 協同創作<br>• **AI 影音語音轉文字**：用戶端提取音軌並自動切片，直連 OpenAI 相容語音模型轉寫並一鍵插入筆記 |
-| **外掛與主題生態** | • **社群外掛市集與跨端同步**：支援從官方/社群市集（含下載量、更新時間排序與一鍵提交 PR 上架）、GitHub 儲存庫或 Manifest 網址一鍵安裝，已安裝外掛與主題在 Web 與桌面端間自動同步<br>• **全能力外掛 API（`@edgeever/plugin-api`）**：開放筆記/範本/附件讀寫、編輯器與內嵌區塊（Embeds）互動、自訂面板（Panels）與全域指令、內建 AI 呼叫及桌面定時任務<br>• **無程式碼主題與宿主託管設定**：支援純宣告式 JSON 主題包自訂介面與富文字程式碼區塊樣式（桌面多視窗自動同步）；提供宿主自動繪製的外掛設定表單、獨立鍵值儲存與加密憑據（Secrets）管理 |
-| **多端同步與自託管底座** | • **全平台瞬時同步、離線優先與多語言**：涵蓋 Web / macOS / Windows / Linux / iOS / Android 且無裝置數限制，內建 9 種介面語言；斷網流暢寫作、連網增量同步，基於 SQLite 與無損 ZIP 匯入匯出<br>• **零成本 Serverless 與 Docker 自託管**：100% 執行於 Cloudflare 免費配額（約 15 萬條短筆記與 5 萬張圖片），或使用同一套程式碼在私有 VPS / NAS 上透過 Docker 一鍵部署<br>• **儲存擴充與第三方圖床**：實例支援掛載 S3 相容物件儲存（OSS）；支援桌面端 PicGo / PicList 及網頁與桌面端 CloudFlare ImgBed 圖床直傳<br>• **桌面端自動災備與企業級安全**：本機定時備份（多快照、可選 `.edgeever.enc` 密碼加密與 WebDAV 異地同步）；單一實例多帳號空間隔離與成員唯讀共享、防暴力破解限流、TOTP 2FA 與工作階段管理 |
+| **寫作、整理與檢索** | • **沉浸式雙模編輯器**：可調三欄工作區，富文字與 Markdown 瞬時切換，內建筆記範本庫、數學與化學公式、語法突顯、大綱摺疊記憶及版本歷程回溯<br>• **自訂排版**：支援依筆記本或單篇自訂封面、章節導覽、內文主題配色、拍立得畫框與字級行距<br>• **多層級目錄與毫秒級檢索**：無限層級目錄樹、標籤體系、拖放排序與批次合併/移動，搭配毫秒級全文搜尋與歷史篩選<br>• **大附件與本機編輯回存**：支援筆記內直接預覽 PDF 與 Word 文件；桌面端可用本機軟體直接開啟 Word / Excel / PDF 等附件編輯，儲存後自動回存；圖片上傳前自動壓縮 50%–90%，分塊串流上傳支援最大 1 GiB 附件 |
+| **多形態富筆記與視覺化** | • **AI 多維表格與公開表單**：一句話產生結構化業務表（支援多命名視圖、多條件篩選、多欄位排序與儲存格連結直達），一鍵發布免登入外鏈收集表單<br>• **AI 心智圖與架構圖表**：支援互動式心智圖與 Mermaid 流程圖、循序圖、架構圖即時繪製及 AI 對話產生<br>• **AI 智慧資訊圖**：對話式一鍵產生時間線、對比矩陣、四象限圖等結構化視覺圖表<br>• **原生畫布海報筆記**：內建畫布級圖文排版與視覺卡片筆記形態，按兩下即改，輕鬆製作封面與社群視覺卡片 |
+| **全渠道採集與遷移** | • **瀏覽器擷取與 20+ 平台適配**：支援網頁內文提取、選取圖文與區域框選擷取，深度適配小紅書、X、Instagram、知乎、Reddit、GitHub、Bilibili、YouTube 等<br>• **行動端分享與桌面快捷截圖**：手機系統分享一鍵轉存圖片與公眾號文章；桌面端支援全域快捷鍵框選螢幕截圖直存筆記<br>• **微信聊天記錄一鍵歸檔**：手機與桌面端合併轉發整段對話，一鍵轉為保留時間軸、引用、表情與多媒體附件的結構化筆記<br>• **第三方筆記原生一鍵遷入**：圖形介面原生匯入 Evernote（印象筆記）、Obsidian、Notion、思源筆記、flomo、Joplin 及 Markdown 目錄，完整保留層級與附件 |
+| **排版分發與知識發布** | • **獨立知識庫網站發布**：一鍵將整個筆記本公開發布為帶目錄樹導覽的獨立靜態網站（支援密碼保護）<br>• **單篇筆記外鏈分享**：支援自訂短網址、存取密碼、有效期限、閱讀統計、摺疊大綱、QR Code 下載與 Raw Markdown 直連<br>• **帶排版複製**：保留目前排版樣式與圖片，可直接貼上到微信公眾號、知乎、X 文章、部落格等編輯器<br>• **高質感長圖與多格式匯出**：內建多款質感長圖主題與 Monogram 頭像，支援匯出高畫質長圖、程式碼卡片及標準 MD / HTML / PDF |
+| **AI 與 Agent 協同** | • **伴隨式 AI 助手與 BYOK**：側邊欄選取範圍/全文摘要、潤色、翻譯與超長文自動分段續寫；相容 OpenAI、Anthropic、Gemini 等協定並支援輸出預算控制<br>• **原生 Agent 協定（MCP & ACP）**：內建 Remote MCP（支援依筆記本精細化授權讀寫）；桌面端內建 ACP 直接喚起 Codex、Claude Code、Antigravity、CodeBuddy、WorkBuddy 協同創作<br>• **AI 影音語音轉文字**：用戶端提取音軌並自動切片，直連 OpenAI 相容語音模型轉寫並一鍵插入筆記 |
+| **外掛與主題生態** | • **官方市集與跨端同步**：支援從官方市集、GitHub 儲存庫或 Manifest 網址一鍵安裝擴充功能，已安裝外掛與主題隨工作區在 Web 與桌面端間自動同步<br>• **全能力外掛 API（`@edgeever/plugin-api`）**：開放筆記/範本/附件讀寫、編輯器與內嵌區塊（Embeds）互動、自訂面板（Panels）與全域指令、內建 AI 呼叫及桌面定時任務<br>• **無程式碼主題與宿主託管設定**：支援純宣告式 JSON 主題包自訂介面；提供宿主自動繪製的外掛設定表單、獨立鍵值儲存與加密憑據（Secrets）管理 |
+| **多端同步與自託管底座** | • **全平台瞬時同步與離線優先**：涵蓋 Web / macOS / Windows / Linux / iOS / Android 且無裝置數限制；斷網流暢寫作、連網增量同步，基於 SQLite 與無損 ZIP 匯入匯出<br>• **零成本 Serverless 與 Docker 自託管**：100% 執行於 Cloudflare 免費配額（約 15 萬條短筆記與 5 萬張圖片），或使用同一套程式碼在私有 VPS / NAS 上透過 Docker 一鍵部署<br>• **儲存擴充與第三方圖床**：實例支援掛載 S3 相容物件儲存（OSS）；支援桌面端 PicGo / PicList 及網頁與桌面端 CloudFlare ImgBed 圖床直傳<br>• **桌面端自動災備與企業級安全**：本機定時備份（多快照、可選 `.edgeever.enc` 密碼加密與 WebDAV 異地同步）；單一實例多帳號空間實體隔離、防暴力破解限流、TOTP 2FA 與工作階段管理 |
 
 ## 不只是筆記
 
-除了作為個人筆記與知識庫，EdgeEver 也可以直接作為 **AI 自動化內容創作的底座** 使用。借助原生 MCP / ACP、外部連接器（Notion、飛書文件、IMAP 郵箱）、開放外掛機制（支援定時任務與內建 AI 呼叫）、多形態富筆記（文件、多維表格、白板、圖表、資訊圖表、海報）及全管道採集分發能力，你可以用 AI Agent 或外掛串聯起「素材沉澱 → 自動生成 → 人工審校 → 一鍵發布」的完整內容工作流。
+除了作為個人筆記與知識庫，EdgeEver 也可以直接作為 **AI 自動化內容創作的底座** 使用。借助原生 MCP / ACP、開放外掛機制（支援定時任務與內建 AI 呼叫）、多形態富筆記（文件、多維表格、圖表、資訊圖表、海報）及全管道採集分發能力，你可以用 AI Agent 或外掛串聯起「素材沉澱 → 自動生成 → 人工審校 → 一鍵發布」的完整內容工作流。
 
 ## 部署
 
@@ -188,22 +188,22 @@ curl -fsSL https://edgeever.org/install.sh | bash
 
 - **EdgeEver 原生備份與還原**：在應用程式內進入 **個人中心** -> **匯入與匯出**，可隨時匯出或匯入 EdgeEver ZIP 封存檔。解壓縮後的 `notes/` 目錄保留清晰的純文字 Markdown 檔案與附件，可直接用於本機封存或獨立閱讀；內部結構化中繼資料則支援在不同 EdgeEver 實例間無損完整還原。匯入時保留目標實例的既有資料，同 ID 內容自動覆蓋更新。
 - **桌面端定時自動備份與異地副本**：在桌面用戶端的 **備份與匯入** 設定中支援開啟本機定時自動備份，可自訂備份目錄、週期（每週 / 每月）與快照保留份數，內容有變更時自動產生標準 ZIP 或 `.edgeever.enc` 加密封存；同時支援設定 WebDAV 異地副本，每次本機備份完成後自動上傳至 NAS 或相容儲存空間。
-- **第三方筆記與表格平滑遷入**：無論是透過 Web/桌面端圖形介面原生一鍵匯入（支援 Evernote/印象筆記、Obsidian、Notion、思源筆記/SiYuan、flomo、Joplin、通用 Markdown 檔案與目錄，以及 CSV / XLSX 工作表轉為多維表格筆記），還是借助 AI Agent (MCP) 協同遷入 Memos 等知識庫，EdgeEver 均提供無縫、可驗證的遷移能力。詳見 [第三方筆記平滑遷入 EdgeEver 完整指南](../note-migration-guide.md)。
+- **第三方筆記平滑遷入**：無論是透過 Web/桌面端圖形介面原生一鍵匯入（支援 Evernote/印象筆記、Obsidian、Notion、思源筆記/SiYuan、flomo、Joplin 及通用 Markdown 檔案與目錄的完整筆記、層級與附件），還是借助 AI Agent (MCP) 協同遷入 Memos 等知識庫，EdgeEver 均提供無縫、可驗證的遷移能力。詳見 [第三方筆記平滑遷入 EdgeEver 完整指南](../note-migration-guide.md)。
 
 ### AI 與 MCP 協定互聯
 
-在 **個人中心** -> **API / MCP** 中建立 API Token（支援全域唯讀/完全存取，或依筆記本白名單精細化授權）並一鍵複製 Remote MCP 設定，即可讓 Claude Code、Codex、DeepSeek Harness、Antigravity 等 AI Agent 在授權範圍內安全管理你的知識庫。系統支援文字筆記（預設以 Markdown 讀寫，支援附件預簽章上傳並原子綁定）、圖表筆記（心智圖、流程圖與架構圖）、多維表格筆記與原生海報筆記的完整增刪改查；Agent 還可管理筆記本目錄、標籤、附件、歷史版本、筆記範本、AI 指令，以及設定和觸發 Notion、飛書文件等外部連接器同步。
+在 **個人中心** -> **API / MCP** 中建立 API Token（支援全域或依筆記本精細化設定唯讀/讀寫權限）並一鍵複製 Remote MCP 設定，即可讓 Claude Code、Codex、DeepSeek Harness、Antigravity 等 AI Agent 在授權範圍內安全管理你的知識庫。系統支援文字筆記、圖表筆記（心智圖、流程圖與架構圖）、多維表格筆記與原生海報筆記的完整增刪改查，Agent 還可管理筆記本目錄、標籤、附件、歷史版本、筆記範本與 AI 指令。
 
 用戶端設定、Token 權限、問題排查與 Agent 工作規則範例，請參閱 [在 MCP 用戶端與 AI Agent 中使用 EdgeEver](../mcp-guide.zh-CN.md)（簡體中文）。
 
 > 💡 **情境啟發：**
 > 讓 AI 真正成為你的知識管家與創作外腦——不僅能將方案秒級產生為可互動的心智圖、流程圖、架構圖與多維表格，還能為 AI Agent 提供私有脈絡。憑藉 EdgeEver 強大的富文字編輯與精美排版能力，AI 協同沉澱的不再是冰冷文字，而是結構工整、排版優雅、隨時可一鍵分發的高品質知識資產。
 
-### 多帳號登入、內部共享與儲存管理
+### 多帳號登入與儲存管理
 
-部署完成後，單一實例支援多帳號登入與成員間唯讀共享。
+部署完成後，單一實例支援多帳號登入。
 
-實例管理員可以在 **個人中心** -> **帳號管理** 中建立、停用成員帳號或重設密碼。每個成員預設擁有完全隔離的個人空間（包括筆記本、筆記、附件、回收筒、匯入匯出和 MCP Token 等），同時可將單篇筆記或整本筆記本以唯讀方式共享給同實例的其他成員，在「與我共享」視圖中統一瀏覽。系統同時提供直觀的儲存用量面板，可即時掌握實例整體與各帳號的附件儲存占用明細。
+實例管理員可以在 **個人中心** -> **帳號管理** 中建立、停用成員帳號或重設密碼。每個成員擁有完全隔離的個人空間，包括筆記本、筆記、附件、回收筒、匯入匯出和 MCP Token 等。系統同時提供直觀的儲存用量面板，可即時掌握實例整體與各帳號的附件儲存占用明細。
 
 ### 儲存擴充與第三方圖床
 
@@ -213,7 +213,7 @@ curl -fsSL https://edgeever.org/install.sh | bash
 
 ### 外掛與個人化主題
 
-Web 與桌面版支援功能外掛與個人化主題，可從官方/社群市集（支援搜尋、排序與透過 GitHub PR 一鍵提交上架）、GitHub 或 Manifest 網址一鍵安裝，並隨工作區跨端同步。開發者可使用 `@edgeever/plugin-api` 擴充功能或編寫純宣告式 JSON 主題包，詳情參閱[外掛開發文件](../plugin-development.zh-CN.md)與[官方外掛市集上架政策](../plugin-marketplace-policy.zh-CN.md)。
+Web 與桌面版支援功能外掛與個人化主題，可從官方市集、GitHub 或 Manifest 網址一鍵安裝，並隨工作區跨端同步。開發者可使用 `@edgeever/plugin-api` 擴充功能，詳情參閱[外掛開發文件](../plugin-development.zh-CN.md)與[官方外掛市集上架政策](../plugin-marketplace-policy.zh-CN.md)。
 
 ---
 
@@ -232,7 +232,7 @@ bun run dev
 
 #### 技術棧選型
 
-- Bun workspace monorepo，包含 Web、API、全端用戶端、官網、連接器與外掛 API 等共享套件。
+- Bun workspace monorepo，包含 Web、API、官網與共享型別套件。
 - 前端：Vite、React、React Router、TanStack Query，UI 基於 Tailwind CSS、shadcn/ui、Radix UI。
 - 编辑器：TipTap / ProseMirror，支援 Markdown。
 - Android App：`apps/mobile` 中的 Expo + React Native，採用 SQLite 本機儲存與增量同步。
@@ -256,16 +256,7 @@ apps/ios          原生 SwiftUI iOS App（TipTap EditorBundle、GRDB）
 apps/desktop      Electron 桌面版殼層、preload bridge 與原生打包設定
 apps/site         Astro 官方網站，可獨立部署
 packages/client   Web 與行動端共享的 API Client
-packages/connectors
-                   外部連接器契約、註冊表與 Notion / 飛書文件 / IMAP 適配器
-packages/image-host
-                   第三方圖床上傳適配（CloudFlare ImgBed 等）
-packages/plugin-api
-                   外掛與主題開發 API 契約與 Manifest 輔助工具
-packages/public-network
-                   公網請求安全校驗與網路策略模組
-packages/shared   共享型別、Zod schema、多語言字典、圖片壓縮與 TipTap / Markdown 內容轉換
-packages/wrangler Cloudflare Wrangler CLI 工作區封裝
+packages/shared   共享型別、Zod schema、TipTap / Markdown 內容轉換
 crates/desktop-sidecar
                    Rust sidecar，負責本機 SQLite、離線資料、備份與資源服務
 scripts           Wrangler 封裝、密碼雜湊、CLI、MCP stdio bridge、Evernote ENEX 匯入
@@ -289,7 +280,7 @@ content_text      全文搜尋、摘要與快速索引使用
 
 ### 核心機制與設計決策
 
-- **全端靜默壓縮與長圖保真**：為避免在 Serverless（如 Cloudflare Worker）上執行圖片轉碼消耗運算額度，圖片壓縮統一放在 Web、桌面端、Android 與 iOS 用戶端上傳前完成（由 `packages/shared` 共享策略：PNG/JPEG/WebP/AVIF 轉 WebP；常規圖片最長邊限制 2560px，寬高比大於 2.5 的長截圖/寬圖改為限制短邊 2048px 與 16 MP 總像素以保護文字清晰度；略過小於 100 KiB 的小圖，無縮放且體積節省不足 15% 或壓縮後未變小時保留原圖）。伺服端 REST API 與 MCP 介面直接入庫用戶端傳輸的原始內容。
+- **端側靜默壓縮**：為避免在 Serverless（如 Cloudflare Worker）上執行圖片轉碼消耗寶貴的運算額度，圖片壓縮全部放在 Web 用戶端上傳前完成（PNG/JPEG/WebP/AVIF 轉 WebP，最大邊限制 2560px；不減小體積則保留原圖）。伺服端 REST API 與 MCP 介面直接入庫用戶端傳輸的原始內容。
 - **離線優先與同步時序**：Web 與桌面版會在使用者停止編輯 30 秒後自動上傳增量，並在前景頁面可見時每 5 分鐘拉取一次雲端變更；視窗重新聚焦或手動重新整理時立即同步。開發者可在 [`apps/web/src/lib/workspace-refresh.ts`](../../apps/web/src/lib/workspace-refresh.ts) 中調整相關時序常數（`DEFERRED_MEMO_SYNC_DELAY_MS` 與 `BACKGROUND_WORKSPACE_REFRESH_INTERVAL_MS`）。
 
 ### 參與程式碼貢獻

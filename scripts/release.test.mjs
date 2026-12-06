@@ -7,10 +7,7 @@ import {
   buildReleaseSummary,
   buildReleaseTitle,
   checkpointRunIds,
-  cleanupSupersededDraftReleases,
   draftRunResumeAction,
-  extractTrackingIssueNumber,
-  findSupersededDraftReleases,
   nextVersion,
   parseReleaseCheckpoint,
   updateIosMarketingVersion,
@@ -732,101 +729,5 @@ describe("release automation", () => {
     expect(releaseSource).toContain('readJson("apps/extension/package.json")');
     expect(releaseSource).toContain('label: "Web Clipper build"');
     expect(releaseSource).toContain("Web Clipper store submission continues in background");
-  });
-
-  test("identifies only withdrawn stable drafts between previous and published releases", () => {
-    const sha41 = "1111111111111111111111111111111111111111";
-    const sha42 = "2222222222222222222222222222222222222222";
-    const sha43 = "3333333333333333333333333333333333333333";
-    const shaOther = "4444444444444444444444444444444444444444";
-
-    const ancestry = new Set([
-      `v2.40.0->${sha41}`,
-      `${sha41}->${sha43}`,
-      `v2.40.0->${sha42}`,
-      `${sha42}->${sha43}`,
-    ]);
-
-    const found = findSupersededDraftReleases({
-      previousTag: "v2.40.0",
-      publishedTag: "v2.43.0",
-      publishedSha: sha43,
-      trackingIssueNumber: 984,
-      isAncestor: (ancestor, descendant) => ancestry.has(`${ancestor}->${descendant}`),
-      releases: [
-        { id: 102, tag_name: "v2.42.0", draft: true, prerelease: false, target_commitish: sha42, body: "Related Issue: #983" },
-        { id: 101, tag_name: "v2.41.0", draft: true, prerelease: false, target_commitish: sha41, body: "Related Issue: #982, #958" },
-        // Ignored cases:
-        { id: 103, tag_name: "v2.43.0", draft: false, prerelease: false, target_commitish: sha43, body: "Related Issue: #984" },
-        { id: 104, tag_name: "v2.41.1", draft: true, prerelease: true, target_commitish: sha41, body: "Related Issue: #985" },
-        { id: 105, tag_name: "v2.39.5", draft: true, prerelease: false, target_commitish: sha41, body: "Related Issue: #986" },
-        { id: 106, tag_name: "v2.44.0", draft: true, prerelease: false, target_commitish: sha41, body: "Related Issue: #987" },
-        { id: 107, tag_name: "v2.41.2", draft: true, prerelease: false, target_commitish: shaOther, body: "Related Issue: #988" },
-        { id: 108, tag_name: "v2.41.3", draft: true, prerelease: false, target_commitish: sha41, body: "Manual draft without tracking issue" },
-        { id: 109, tag_name: "v2.41.4", draft: true, prerelease: false, target_commitish: sha41, body: "Related Issue: #984" },
-      ],
-    });
-
-    expect(extractTrackingIssueNumber("Related Issue: #982, #958")).toBe(982);
-    expect(found).toEqual([
-      { id: 101, tagName: "v2.41.0", targetCommitish: sha41, issueNumber: 982 },
-      { id: 102, tagName: "v2.42.0", targetCommitish: sha42, issueNumber: 983 },
-    ]);
-  });
-
-  test("deletes superseded drafts and closes open tracking issues as not_planned without blocking on errors", () => {
-    const sha41 = "1111111111111111111111111111111111111111";
-    const sha42 = "2222222222222222222222222222222222222222";
-    const sha425 = "2525252525252525252525252525252525252525";
-    const sha43 = "3333333333333333333333333333333333333333";
-
-    const deleted = [];
-    const commented = [];
-    const closed = [];
-    const warnings = [];
-    const issues = {
-      982: { number: 982, state: "open" },
-      983: { number: 983, state: "closed" },
-      985: { number: 985, state: "open" },
-    };
-
-    const result = cleanupSupersededDraftReleases({
-      previousTag: "v2.40.0",
-      publishedTag: "v2.43.0",
-      publishedUrl: "https://github.com/tianma-if/edgeever/releases/tag/v2.43.0",
-      publishedSha: sha43,
-      trackingIssueNumber: 984,
-      listReleases: () => [
-        { id: 101, tag_name: "v2.41.0", draft: true, prerelease: false, target_commitish: sha41, body: "Related Issue: #982" },
-        { id: 102, tag_name: "v2.42.0", draft: true, prerelease: false, target_commitish: sha42, body: "Related Issue: #983" },
-        { id: 103, tag_name: "v2.42.1", draft: true, prerelease: false, target_commitish: sha425, body: "Related Issue: #985" },
-      ],
-      deleteRelease: (id) => {
-        if (id === 103) throw new Error("transient API error");
-        deleted.push(id);
-      },
-      isAncestor: () => true,
-      issueClient: {
-        getIssue: (number) => issues[number],
-        listComments: () => [],
-        comment: (number, body) => commented.push({ number, body }),
-        close: (number, reason) => closed.push({ number, reason }),
-      },
-      log: () => {},
-      warn: (message) => warnings.push(message),
-    });
-
-    expect(deleted).toEqual([101, 102]);
-    expect(commented.map((entry) => entry.number)).toEqual([982, 985]);
-    expect(commented[0].body).toContain("<!-- edgeever-superseded-draft:v2.43.0:v2.41.0 -->");
-    expect(commented[0].body).toContain("[v2.43.0](https://github.com/tianma-if/edgeever/releases/tag/v2.43.0) (#984)");
-    expect(closed).toEqual([
-      { number: 982, reason: "not_planned" },
-      { number: 985, reason: "not_planned" },
-    ]);
-    expect(result.deletedDrafts).toEqual(["v2.41.0", "v2.42.0"]);
-    expect(result.closedIssues).toEqual([982, 985]);
-    expect(result.errors).toEqual(["delete Draft v2.42.1: transient API error"]);
-    expect(warnings).toHaveLength(1);
   });
 });

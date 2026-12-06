@@ -7,7 +7,7 @@ export const emailImapManifest: ConnectorManifest = {
   nameZh: "邮箱（IMAP 拉取）",
   description: "Pull emails incrementally from any IMAP mailbox (QQ, 163, Gmail, Outlook, enterprise mail) via the desktop app.",
   descriptionZh: "通过桌面端连接任意支持 IMAP 授权码的邮箱（QQ、163、Gmail、Outlook、企业邮等），按文件夹和发件人规则增量拉取为笔记。",
-  runtimes: ["desktop"],
+  runtimes: ["desktop", "docker"],
   capabilities: ["browse", "pull"],
   credentialFields: [
     {

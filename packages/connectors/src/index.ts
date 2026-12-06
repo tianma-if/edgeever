@@ -12,11 +12,10 @@ import { feishuDocsProvider } from "./providers/feishu-docs/index";
 import { emailImapManifest } from "./providers/email-imap/manifest";
 
 /**
- * Pure Web/Edge-safe registry shared by all server runtimes (Cloudflare Workers and
- * self-hosted Docker), Web UI, and API validation.
- * Registers universal HTTP providers (Notion, Feishu Docs) plus the declarative manifest for
- * desktop-only providers (Email IMAP) so UI and config validation work identically everywhere
- * without coupling server runtimes to Node TCP sockets.
+ * Pure Web/Edge-safe registry for Cloudflare Workers, Web UI, and shared API validation.
+ * Registers universal providers (Notion, Feishu Docs) plus the declarative manifest for
+ * desktop/Node-only providers (Email IMAP) so UI and config validation work everywhere
+ * without bundling Node TCP sockets into Cloudflare Workers.
  */
 export const createUniversalConnectorRegistry = (): ConnectorRegistry =>
   new ConnectorRegistry()

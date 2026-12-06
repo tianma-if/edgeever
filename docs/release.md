@@ -166,10 +166,7 @@ Independent builds are not required to have the same registry digest.
   run instead of creating another Issue, commit, or Release.
 - A failed post-publication native or GHCR audit attempts to return the Release to
   Draft and leaves the Issue open.
-- After those audits pass, the script closes the tracking Issue, automatically
-  deletes withdrawn Draft Releases superseded within the same release cycle and
-  closes their temporary tracking Issues as `not_planned` (cleanup errors only
-  log warnings and never block publication), and then waits for App Store
-  delivery. A later App Store failure leaves that Issue closed.
+- After those audits pass, the script closes the tracking Issue before waiting
+  for App Store delivery. A later App Store failure leaves that Issue closed.
 - If an explicit application installation fails, the script restores the previous
   app from its macOS Trash backup when possible.

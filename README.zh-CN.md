@@ -3,7 +3,7 @@
     <img src="assets/brand/edgeever-icon.svg" alt="EdgeEver Logo" width="48" align="absmiddle" /> EdgeEver
   </h1>
   <p>
-    <b>AI 原生笔记应用与印象笔记 / Obsidian 替代方案。支持全平台瞬时同步、多形态富笔记（多维表格、白板、思维导图、图表、海报）、外部连接器、网页剪藏与原生 MCP。Cloudflare 100% 免费托管或 Docker 自托管。</b>
+    <b>AI 原生笔记应用与印象笔记 / Obsidian 替代方案。支持全平台瞬时同步、多形态富笔记（多维表格、思维导图、图表、海报）、网页剪藏与原生 MCP。Cloudflare 100% 免费托管或 Docker 自托管。</b>
   </p>
   <p>
     <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
@@ -81,8 +81,8 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
   <a href="https://addons.mozilla.org/zh-CN/firefox/addon/edgeever-web-clipper/"><img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox.svg" alt="为 Firefox 安装 EdgeEver 网页裁剪插件" width="36" height="36" /></a>
 </p>
 
-- 支持提取网页正文为纯净 Markdown，或划选文字与图片、框选网页区域精准保存，直传自托管实例；保存后可在弹窗中直接调整目标笔记本与标签。
-- 深度适配 20+ 主流平台的结构化剪藏：覆盖社交（X、小红书、Instagram、微信公众号、即刻、豆瓣、Threads、Bluesky）、社区与资讯（知乎、Reddit、GitHub、Discourse 论坛、V2EX、Hacker News、Medium、Substack）、云文档（飞书 / Lark）、音视频与播客（Bilibili、YouTube、小宇宙）等。
+- 支持提取网页正文为纯净 Markdown，或划选文字与图片、框选网页区域精准保存，直传自托管实例。
+- 深度适配 20+ 主流平台的结构化剪藏：覆盖社交（X、小红书、Instagram、微信公众号、即刻、豆瓣、Threads、Bluesky）、社区与资讯（知乎、Reddit、GitHub、V2EX、Hacker News、Medium、Substack）、音视频与播客（Bilibili、YouTube、小宇宙）等。
 
 <a id="features"></a>
 ## 核心功能与场景矩阵
@@ -91,17 +91,17 @@ EdgeEver 是一款现代化的开源笔记与个人知识库工作区。它保�
 
 | 模块 | 核心功能与特性 |
 | :--- | :--- |
-| **写作、整理与检索** | • **沉浸式双模编辑器**：可调三栏工作区与桌面端多窗口独立开篇，富文本与 Markdown 瞬时切换，内置笔记模板库、数学与化学公式、代码高亮、大纲折叠记忆与悬浮预览、版本历史回溯<br>• **自定义排版**：支持按笔记本或单篇定制封面、章节导航、正文主题配色、拍立得画框与字号行距<br>• **多层级目录与中文分词检索**：无限层级目录树、标签体系、拖拽排序与批量合并/移动，配合服务端及客户端离线镜像中文分词、宽松匹配与历史过滤<br>• **大附件断点续传与本机编辑回存**：支持笔记内预览 PDF 与 Word 文档；桌面端可用本机软件直接编辑附件并自动回存；支持全端图片智能压缩（保护长截图清晰度）与 5 MiB 分片断点续传上传（最大 1 GiB） |
-| **多形态富笔记与可视化** | • **AI 多维表格与公开表单**：一句话生成结构化业务表（支持多命名视图、多条件筛选、多字段排序、单元格链接直达与 CSV / XLSX 导入），一键发布免登录外链收集表单<br>• **原生白板笔记（Excalidraw）**：内置无限画布自由手绘与图示白板，自动保存并支持导出 PNG、SVG 与 `.excalidraw`<br>• **AI 思维导图与架构图表**：支持交互式思维导图与 Mermaid 流程图、时序图、架构图实时渲染及 AI 对话生成<br>• **AI 智能信息图与画布海报**：对话式一键生成时间线、对比矩阵、四象限图等结构化视觉图表；内置原生画布海报笔记，双击即改封面与社交视觉卡片 |
-| **全渠道采集、连接与迁移** | • **浏览器剪藏与 20+ 平台适配**：支持网页正文提取、划选图文、区域框选及保存后改笔记本/标签，深度适配小红书、X、Instagram、知乎、Reddit、GitHub、Discourse、飞书云文档、Bilibili、YouTube 等<br>• **外部连接器**：原生对接 Notion 与飞书 / Lark 云文档（浏览、增量拉取、带冲突保护的双向推送与定时双向同步），以及桌面端 IMAP 邮箱按规则增量拉取，笔记自动标注来源徽标<br>• **移动端分享、桌面截图与微信归档**：手机系统分享转存图片与公众号文章；桌面端全局快捷键框选截图直存；合并转发微信聊天记录一键转为保留时间轴、引用与多媒体的结构化笔记<br>• **第三方笔记与电子表格一键迁入**：图形界面原生导入印象笔记、Obsidian、Notion、思源笔记、flomo、Joplin、Markdown 目录及 CSV / XLSX 工作表（转为多维表格），完整保留层级与附件 |
-| **排版分发与知识共享** | • **独立知识库站点与实例内共享**：一键将整个笔记本发布为带目录树导航的独立静态站点（支持密码保护）；同一实例内支持向其他成员账号只读共享单篇笔记或整本笔记本<br>• **单篇笔记外链分享**：支持自定义短链、访问密码、有效期、阅读统计、折叠大纲、二维码下载与 Raw Markdown 直链<br>• **带排版复制**：保留当前排版样式与图片，可直接粘贴到微信公众号、知乎、X 文章、博客等编辑器<br>• **高颜值长图与多格式导出**：内置多款质感长图主题与 Monogram 头像，支持导出高清长图、代码卡片及标准 MD / HTML / PDF |
-| **AI 与 Agent 协同** | • **伴随式 AI 助手与 BYOK**：侧边栏选区/全文总结、润色、翻译与超长文自动分段续写；兼容 OpenAI、Anthropic、Gemini 等协议并支持输出预算控制<br>• **原生 Agent 协议（MCP & ACP）**：内置 Remote MCP（支持全局或按笔记本白名单精细化授权、默认 Markdown 读写、附件预签名上传原子绑定及外部连接器管理）；桌面端内置 ACP 直接唤起 Codex、Claude Code、Antigravity、CodeBuddy、WorkBuddy 协同创作<br>• **AI 音视频语音转文字**：客户端提取音轨并自动切片，直连 OpenAI 兼容语音模型转写并一键插入笔记 |
-| **插件与主题生态** | • **社区插件市场与跨端同步**：支持从官方/社区市场（含下载量、更新时间排序与一键提交 PR 上架）、GitHub 仓库或 Manifest 地址一键安装，已装插件与主题在 Web 与桌面端间自动同步<br>• **全能力插件 API（`@edgeever/plugin-api`）**：开放笔记/模板/附件读写、编辑器与内嵌块（Embeds）交互、自定义面板（Panels）与全局命令、内置 AI 调用及桌面定时任务<br>• **无代码主题与宿主托管配置**：支持纯声明式 JSON 主题包定制界面与富文本代码块样式（桌面多窗口自动同步）；提供宿主自动渲染的插件设置表单、独立键值存储与加密凭据（Secrets）管理 |
-| **多端同步与自托管底座** | • **全平台瞬时同步、离线优先与多语言**：覆盖 Web / macOS / Windows / Linux / iOS / Android 且无设备数限制，内置 9 种界面语言；断网流畅写作、联网增量同步，基于 SQLite 与无损 ZIP 导入导出<br>• **零成本 Serverless 与 Docker 自托管**：100% 运行于 Cloudflare 免费配额（约 15 万条短笔记与 5 万张图片），或使用同一套代码在私有 VPS / NAS 上通过 Docker 一键部署<br>• **存储扩展与第三方图床**：实例支持挂载 S3 兼容对象存储（OSS）；支持桌面端 PicGo / PicList 及网页与桌面端 CloudFlare ImgBed 图床直传<br>• **桌面端自动灾备与企业级安全**：本地定时备份（多快照、可选 `.edgeever.enc` 密码加密与 WebDAV 异地同步）；单实例多账号空间隔离与成员只读共享、防暴力破解限流、TOTP 2FA 与会话管理 |
+| **写作、整理与检索** | • **沉浸式双模编辑器**：可调三栏工作区，富文本与 Markdown 瞬时切换，内置笔记模板库、数学与化学公式、代码高亮、大纲折叠记忆及版本历史回溯<br>• **自定义排版**：支持按笔记本或单篇定制封面、章节导航、正文主题配色、拍立得画框与字号行距<br>• **多层级目录与毫秒级检索**：无限层级目录树、标签体系、拖拽排序与批量合并/移动，配合毫秒级全文搜索与历史过滤<br>• **大附件与本机编辑回存**：支持笔记内直接预览 PDF 与 Word 文档；桌面端可用本机软件直接打开 Word / Excel / PDF 等附件编辑，保存后自动回存；图片上传前自动压缩 50%–90%，分片流式上传支持最大 1 GiB 附件 |
+| **多形态富笔记与可视化** | • **AI 多维表格与公开表单**：一句话生成结构化业务表（支持多命名视图、多条件筛选、多字段排序与单元格链接直达），一键发布免登录外链收集表单<br>• **AI 思维导图与架构图表**：支持交互式思维导图与 Mermaid 流程图、时序图、架构图实时渲染及 AI 对话生成<br>• **AI 智能信息图**：对话式一键生成时间线、对比矩阵、四象限图等结构化视觉图表<br>• **原生画布海报笔记**：内置画布级图文排版与视觉卡片笔记形态，双击即改，轻松制作封面与社交视觉卡片 |
+| **全渠道采集与迁移** | • **浏览器剪藏与 20+ 平台适配**：支持网页正文提取、划选图文与区域框选剪藏，深度适配小红书、X、Instagram、知乎、Reddit、GitHub、Bilibili、YouTube 等<br>• **移动端分享与桌面快捷截图**：手机系统分享一键转存图片与公众号文章；桌面端支持全局快捷键框选屏幕截图直存笔记<br>• **微信聊天记录一键归档**：手机与桌面端合并转发整段对话，一键转为保留时间轴、引用、表情与多媒体附件的结构化笔记<br>• **第三方笔记原生一键迁入**：图形界面原生导入印象笔记、Obsidian、Notion、思源笔记、flomo、Joplin 及 Markdown 目录，完整保留层级与附件 |
+| **排版分发与知识发布** | • **独立知识库站点发布**：一键将整个笔记本公开发布为带目录树导航的独立静态站点（支持密码保护）<br>• **单篇笔记外链分享**：支持自定义短链、访问密码、有效期、阅读统计、折叠大纲、二维码下载与 Raw Markdown 直链<br>• **带排版复制**：保留当前排版样式与图片，可直接粘贴到微信公众号、知乎、X 文章、博客等编辑器<br>• **高颜值长图与多格式导出**：内置多款质感长图主题与 Monogram 头像，支持导出高清长图、代码卡片及标准 MD / HTML / PDF |
+| **AI 与 Agent 协同** | • **伴随式 AI 助手与 BYOK**：侧边栏选区/全文总结、润色、翻译与超长文自动分段续写；兼容 OpenAI、Anthropic、Gemini 等协议并支持输出预算控制<br>• **原生 Agent 协议（MCP & ACP）**：内置 Remote MCP（支持按笔记本精细化授权读写）；桌面端内置 ACP 直接唤起 Codex、Claude Code、Antigravity、CodeBuddy、WorkBuddy 协同创作<br>• **AI 音视频语音转文字**：客户端提取音轨并自动切片，直连 OpenAI 兼容语音模型转写并一键插入笔记 |
+| **插件与主题生态** | • **官方市场与跨端同步**：支持从官方市场、GitHub 仓库或 Manifest 地址一键安装扩展，已装插件与主题随工作区在 Web 与桌面端间自动同步<br>• **全能力插件 API（`@edgeever/plugin-api`）**：开放笔记/模板/附件读写、编辑器与内嵌块（Embeds）交互、自定义面板（Panels）与全局命令、内置 AI 调用及桌面定时任务<br>• **无代码主题与宿主托管配置**：支持纯声明式 JSON 主题包定制界面；提供宿主自动渲染的插件设置表单、独立键值存储与加密凭据（Secrets）管理 |
+| **多端同步与自托管底座** | • **全平台瞬时同步与离线优先**：覆盖 Web / macOS / Windows / Linux / iOS / Android 且无设备数限制；断网流畅写作、联网增量同步，基于 SQLite 与无损 ZIP 导入导出<br>• **零成本 Serverless 与 Docker 自托管**：100% 运行于 Cloudflare 免费配额（约 15 万条短笔记与 5 万张图片），或使用同一套代码在私有 VPS / NAS 上通过 Docker 一键部署<br>• **存储扩展与第三方图床**：实例支持挂载 S3 兼容对象存储（OSS）；支持桌面端 PicGo / PicList 及网页与桌面端 CloudFlare ImgBed 图床直传<br>• **桌面端自动灾备与企业级安全**：本地定时备份（多快照、可选 `.edgeever.enc` 密码加密与 WebDAV 异地同步）；单实例多账号空间物理隔离、防暴力破解限流、TOTP 2FA 与会话管理 |
 
 ## 不只是笔记
 
-除了作为个人笔记与知识库，EdgeEver 也可以直接作为 **AI 自动化内容创作的底座** 使用。借助原生 MCP / ACP、外部连接器（Notion、飞书文档、IMAP 邮箱）、开放插件机制（支持定时任务与内置 AI 调用）、多形态富笔记（文档、多维表格、白板、图表、信息图、海报）及全渠道采集分发能力，你可以用 AI Agent 或插件串联起「素材沉淀 → 自动生成 → 人工审校 → 一键发布」的完整内容工作流。
+除了作为个人笔记与知识库，EdgeEver 也可以直接作为 **AI 自动化内容创作的底座** 使用。借助原生 MCP / ACP、开放插件机制（支持定时任务与内置 AI 调用）、多形态富笔记（文档、多维表格、图表、信息图、海报）及全渠道采集分发能力，你可以用 AI Agent 或插件串联起「素材沉淀 → 自动生成 → 人工审校 → 一键发布」的完整内容工作流。
 
 ## 部署
 
@@ -188,22 +188,22 @@ curl -fsSL https://edgeever.org/install.sh | bash
 
 - **EdgeEver 原生备份与还原**：在应用内进入 **个人中心** -> **导入与导出**，可随时导出或导入 EdgeEver ZIP 档案包。解压后的 `notes/` 目录保留清晰的纯文本 Markdown 文件与附件，可直接用于本地归档或独立阅读；内部结构化元数据则支持在不同 EdgeEver 实例间无损全量还原。导入时保留目标实例的既有数据，同 ID 内容自动覆盖更新。
 - **桌面端定时自动备份与异地副本**：在桌面客户端的 **备份与导入** 设置中支持开启本地定时自动备份，可自定义备份目录、周期（每周 / 每月）与快照保留份数，内容有变更时自动生成标准 ZIP 或 `.edgeever.enc` 加密归档；同时支持配置 WebDAV 异地副本，每次本地备份完成后自动上传至 NAS 或兼容存储。
-- **第三方笔记与表格平滑迁入**：无论是通过 Web/桌面端图形界面原生一键导入（支持印象笔记/Evernote、Obsidian、Notion、思源笔记/SiYuan、flomo、Joplin、通用 Markdown 文件与目录，以及 CSV / XLSX 工作表转为多维表格笔记），还是借助 AI Agent (MCP) 协同迁入 Memos 等知识库，EdgeEver 均提供无缝、可验证的迁移能力。详见 [第三方笔记平滑迁入 EdgeEver 完整指南](docs/note-migration-guide.md)。
+- **第三方笔记平滑迁入**：无论是通过 Web/桌面端图形界面原生一键导入（支持印象笔记/Evernote、Obsidian、Notion、思源笔记/SiYuan、flomo、Joplin 及通用 Markdown 文件与目录的完整笔记、层级与附件），还是借助 AI Agent (MCP) 协同迁入 Memos 等知识库，EdgeEver 均提供无缝、可验证的迁移能力。详见 [第三方笔记平滑迁入 EdgeEver 完整指南](docs/note-migration-guide.md)。
 
 ### AI 与 MCP 协议互联
 
-在 **个人中心** -> **API / MCP** 中创建 API Token（支持全局只读/完全访问，或按笔记本白名单精细化授权）并一键复制 Remote MCP 配置，即可让 Claude Code、Codex、DeepSeek Harness、Antigravity 等 AI Agent 在授权范围内安全管理你的知识库。系统支持文本笔记（默认以 Markdown 读写，支持附件预签名上传并原子绑定）、图表笔记（思维导图、流程图与架构图）、多维表格笔记与原生海报笔记的完整增删改查；Agent 还可管理笔记本目录、标签、附件、历史版本、笔记模板、AI 指令，以及配置和触发 Notion、飞书文档等外部连接器同步。
+在 **个人中心** -> **API / MCP** 中创建 API Token（支持全局或按笔记本精细化配置只读/读写权限）并一键复制 Remote MCP 配置，即可让 Claude Code、Codex、DeepSeek Harness、Antigravity 等 AI Agent 在授权范围内安全管理你的知识库。系统支持文本笔记、图表笔记（思维导图、流程图与架构图）、多维表格笔记与原生海报笔记的完整增删改查，Agent 还可管理笔记本目录、标签、附件、历史版本、笔记模板与 AI 指令。
 
 客户端配置、Token 权限、问题排查和 Agent 工作规则示例，请参阅 [在 MCP 客户端与 AI Agent 中使用 EdgeEver](docs/mcp-guide.zh-CN.md)。
 
 > 💡 **场景启发：**
 > 让 AI 真正成为你的知识管家与创作外脑——不仅能将方案秒级生成为可交互的思维导图、流程图、架构图与多维表格，还能为 AI Agent 提供私有知识上下文。依托 EdgeEver 强大的富文本编辑与精美排版能力，AI 协同沉淀的不再是冰冷文本，而是结构工整、排版优雅、随时可一键分发的高品质知识资产。
 
-### 多账号登录、内部共享与存储管理
+### 多账号登录与存储管理
 
-部署完成后，单个实例支持多账号登录与成员间只读共享。
+部署完成后，单个实例支持多账号登录。
 
-实例管理员可以在 **个人中心** -> **账号管理** 中创建、停用成员账号或重置密码。每个成员默认拥有完全隔离的个人空间（包括笔记本、笔记、附件、回收站、导入导出和 MCP Token 等），同时可将单篇笔记或整本笔记本以只读方式共享给同实例的其他成员，在「与我共享」视图中统一浏览。系统同时提供直观的存储用量面板，可实时掌握实例整体与各账号的附件存储占用明细。
+实例管理员可以在 **个人中心** -> **账号管理** 中创建、停用成员账号或重置密码。每个成员拥有完全隔离的个人空间，包括笔记本、笔记、附件、回收站、导入导出和 MCP Token 等。系统同时提供直观的存储用量面板，可实时掌握实例整体与各账号的附件存储占用明细。
 
 ### 存储扩展与第三方图床
 
@@ -213,7 +213,7 @@ curl -fsSL https://edgeever.org/install.sh | bash
 
 ### 插件与个性化主题
 
-Web 与桌面端支持功能插件与个性化主题，可从官方/社区市场（支持搜索、排序与通过 GitHub PR 一键提交上架）、GitHub 或 Manifest 地址一键安装，并随工作区跨端同步。开发者可使用 `@edgeever/plugin-api` 扩展能力或编写纯声明式 JSON 主题包，详见[插件开发文档](docs/plugin-development.zh-CN.md)与[官方插件市场上架政策](docs/plugin-marketplace-policy.zh-CN.md)。
+Web 与桌面端支持功能插件与个性化主题，可从官方市场、GitHub 或 Manifest 地址一键安装，并随工作区跨端同步。开发者可使用 `@edgeever/plugin-api` 扩展能力，详见[插件开发文档](docs/plugin-development.zh-CN.md)与[官方插件市场上架政策](docs/plugin-marketplace-policy.zh-CN.md)。
 
 ---
 
@@ -232,7 +232,7 @@ bun run dev
 
 #### 技术栈选型
 
-- Bun workspace monorepo，包含 Web、API、全端客户端、官网、连接器与插件 API 等共享包。
+- Bun workspace monorepo，包含 Web、API、官网与共享类型包。
 - 前端：Vite、React、React Router、TanStack Query，UI 基于 Tailwind CSS、shadcn/ui、Radix UI。
 - 编辑器：TipTap / ProseMirror，支持 Markdown。
 - Android App：`apps/mobile` 中的 Expo + React Native，采用 SQLite 本地存储与增量同步。
@@ -256,16 +256,7 @@ apps/ios          原生 SwiftUI iOS App（TipTap EditorBundle、GRDB）
 apps/desktop      Electron 桌面端壳层、preload bridge 与原生打包配置
 apps/site         Astro 官方网站，可独立部署
 packages/client   Web 与移动端共享的 API Client
-packages/connectors
-                   外部连接器契约、注册表与 Notion / 飞书文档 / IMAP 适配器
-packages/image-host
-                   第三方图床上传适配（CloudFlare ImgBed 等）
-packages/plugin-api
-                   插件与主题开发 API 契约与 Manifest 辅助工具
-packages/public-network
-                   公网请求安全校验与网络策略模块
-packages/shared   共享类型、Zod schema、多语言字典、图片压缩与 TipTap / Markdown 转换
-packages/wrangler Cloudflare Wrangler CLI 工作区封装
+packages/shared   共享类型、Zod schema、TipTap / Markdown 内容转换
 crates/desktop-sidecar
                    Rust sidecar，负责本地 SQLite、离线数据、备份与资源服务
 scripts           Wrangler 封装、密码 hash、CLI、MCP stdio bridge、Evernote ENEX 导入
@@ -289,7 +280,7 @@ content_text      全文搜索、摘要与快速索引使用
 
 ### 核心机制与设计决策
 
-- **全端静默压缩与长图保真**：为避免在 Serverless（如 Cloudflare Worker）上执行图片转码消耗计算额度，图片压缩统一放在 Web、桌面端、Android 与 iOS 客户端上传前完成（由 `packages/shared` 共享策略：PNG/JPEG/WebP/AVIF 转 WebP；常规图片最长边限制 2560px，宽高比大于 2.5 的长截图/宽图改为限制短边 2048px 与 16 MP 总像素以保护文字清晰度；跳过小于 100 KiB 的小图，无缩放且体积节省不足 15% 或压缩后未变小时保留原图）。服务端 REST API 与 MCP 接口直接入库客户端传输的原始内容。
+- **端侧静默压缩**：为避免在 Serverless（如 Cloudflare Worker）上执行图片转码消耗宝贵的计算额度，图片压缩全部放在 Web 客户端上传前完成（PNG/JPEG/WebP/AVIF 转 WebP，最大边限制 2560px；不减小体积则保留原图）。服务端 REST API 与 MCP 接口直接入库客户端传输的原始内容。
 - **离线优先与同步时序**：Web 与桌面端会在用户停止编辑 30 秒后自动上传增量，并在前台页面可见时每 5 分钟拉取一次云端变更；窗口重聚焦或手动刷新时立即同步。开发者可在 [`apps/web/src/lib/workspace-refresh.ts`](apps/web/src/lib/workspace-refresh.ts) 中调整相关时序常量（`DEFERRED_MEMO_SYNC_DELAY_MS` 与 `BACKGROUND_WORKSPACE_REFRESH_INTERVAL_MS`）。
 
 ### 参与代码贡献

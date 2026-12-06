@@ -1196,7 +1196,6 @@ export const ja = {
       },
     },
     imageCompressionTitle: "ノート内の画像を圧縮",
-    imageCompressionDescription: "アップロード前に大きな画像を WebP に変換して容量を節約します（縦長スクショの幅を保ち、小さい画像やアニメーションは除外）。オフにすると常に元画像を保持します。",
     imageCompressionAria: "ノート内の画像を圧縮する",
     showDescendantNotesTitle: "サブノートブックのノートを表示",
     showDescendantNotesAria: "親ノートブックにサブノートブックのノートを表示する",

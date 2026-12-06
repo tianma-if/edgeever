@@ -39,7 +39,6 @@ import {
   browseConnectorItems,
   canExecuteConnectorHere,
   isDesktopConnectorRuntimeAvailable,
-  isDesktopOnlyConnector,
   runConnectorBindingNow,
   testConnectorConnection,
 } from "@/lib/connector-runner";
@@ -749,7 +748,7 @@ export const ConnectorsCard = ({
                         className="size-5"
                       />
                     </span>
-                    {isDesktopOnlyConnector(manifest) ? (
+                    {!manifest.runtimes.includes("cloudflare") ? (
                       <Badge variant="secondary" className="shrink-0 text-[10px]">
                         {t("connectors.runtime.desktopOnly")}
                       </Badge>
@@ -796,7 +795,7 @@ export const ConnectorsCard = ({
                           >
                             {t(`connectors.status.${connector.status}`)}
                           </Badge>
-                          {manifest && isDesktopOnlyConnector(manifest) ? (
+                          {manifest && !manifest.runtimes.includes("cloudflare") ? (
                             <Badge variant="outline" className="text-[10px]">
                               {t("connectors.runtime.desktopOnly")}
                             </Badge>

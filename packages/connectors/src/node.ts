@@ -7,7 +7,7 @@ import type { ConnectorRegistry } from "./registry";
 import { emailImapProvider } from "./providers/email-imap/index";
 
 /**
- * Desktop (Electron/Node) connector registry including TCP-capable providers such as Email IMAP.
+ * Full Node/Electron registry including TCP-capable providers such as Email IMAP.
  */
 export const createNodeConnectorRegistry = (): ConnectorRegistry =>
   createUniversalConnectorRegistry().registerProvider(emailImapProvider);

@@ -4,9 +4,6 @@ export type MobileImagePickerAsset = {
   fileName?: string | null;
   mimeType?: string | null;
   uri: string;
-  width?: number | null;
-  height?: number | null;
-  fileSize?: number | null;
 };
 
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -43,8 +40,5 @@ export const normalizeMobileImagePickerAsset = (
     uri: asset.uri,
     name: fileName,
     mimeType: asset.mimeType?.trim() || (extension ? MIME_BY_EXTENSION[extension] : null) || "image/jpeg",
-    ...(typeof asset.width === "number" && asset.width > 0 ? { width: asset.width } : {}),
-    ...(typeof asset.height === "number" && asset.height > 0 ? { height: asset.height } : {}),
-    ...(typeof asset.fileSize === "number" && asset.fileSize > 0 ? { fileSize: asset.fileSize } : {}),
   };
 };

@@ -8,7 +8,7 @@ import type { PosterRenderRequest, requestPosterRender } from "./poster-render-s
 export type Bindings = {
   /** Runtime driver for public-only egress; no platform-specific business logic. */
   publicNetworkFetch?: (input: string, init: RequestInit) => Promise<Response>;
-  /** Optional connector registry override (primarily for tests); Cloudflare and Docker servers share the universal registry. */
+  /** Optional runtime-specific connector registry (e.g. Node/Docker IMAP driver). */
   connectorRegistry?: ConnectorRegistry;
   /** The only persistence dependency exposed to application code. */
   storage: StorageAdapter;
