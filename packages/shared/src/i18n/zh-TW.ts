@@ -1,4 +1,4 @@
-import { noteImportZhTW } from "./note-import";
+import { noteImportZhTW } from "./note-import/zh-TW";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.

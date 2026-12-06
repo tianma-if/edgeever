@@ -30,7 +30,7 @@ const makeIngestResponse = (overrides = {}) => ({
     errorMessage: null,
     startedAt: "2026-12-06T00:00:00.000Z",
     finishedAt: "2026-12-06T00:00:01.000Z",
-    ...(overrides.run ?? {}),
+    ...overrides.run,
   },
   createdMemoIds: [],
   updatedMemoIds: [],

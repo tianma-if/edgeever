@@ -1,4 +1,4 @@
-import { noteImportEs } from "./note-import";
+import { noteImportEs } from "./note-import/es";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
