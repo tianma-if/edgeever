@@ -1,5 +1,6 @@
 import { Coffee, ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import { cn } from "@/lib/utils";
 import { SETTINGS_ITEM_TITLE_CLASSNAME } from "./settings-ui";
 
@@ -7,7 +8,7 @@ export const SPONSOR_URL_EN = "https://github.com/tianma-if/edgeever/blob/main/d
 export const SPONSOR_URL_ZH = "https://github.com/tianma-if/edgeever/blob/main/docs/sponsor.zh-CN.md";
 
 export const getSponsorUrl = (language?: string | null) =>
-  language?.toLowerCase().startsWith("zh") ? SPONSOR_URL_ZH : SPONSOR_URL_EN;
+  prefersChineseContent(language) ? SPONSOR_URL_ZH : SPONSOR_URL_EN;
 
 export const SponsorSettingsLink = ({ className }: { className?: string }) => {
   const { t, i18n } = useTranslation();
