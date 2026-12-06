@@ -233,7 +233,7 @@ describe("saveCapturedTweetNote", () => {
 
   test("clamps only the saved title when an X post title exceeds the API limit", async () => {
     const fixture = client();
-    const longTitle = `Alice: ${"long post title ".repeat(15)}`;
+    const longTitle = `Alice: ${"long post title ".repeat(15).trimEnd()}`;
     const saved = await saveCapturedTweetNote(fixture.api, {
       notebookId: "nb_inbox",
       title: longTitle,
