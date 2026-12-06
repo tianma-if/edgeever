@@ -173,16 +173,21 @@ html[data-theme="dark"] body {
   min-width: 0;
   min-height: 100%;
   padding: 12px 16px 48px;
-  line-height: 1.5;
+  line-height: 1.625;
   word-break: break-word;
   overflow-wrap: break-word;
   font-feature-settings: "chws" 1;
   caret-color: #0f766e;
 }
 
+.edgeever-prose > :first-child,
+.ProseMirror > :first-child {
+  margin-top: 0;
+}
+
 .edgeever-prose p,
 .ProseMirror p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .edgeever-prose p.is-editor-empty:first-child::before,
@@ -765,14 +770,20 @@ html[data-theme="dark"] .ProseMirror hr[data-edgeever-merge-divider] {
 
 .edgeever-prose blockquote,
 .ProseMirror blockquote {
-  margin: 0.5em 0;
-  padding: 6px 12px;
-  border-left: 3px solid #cbd5e1;
-  border-radius: 1px 4px 4px 1px;
+  margin: 0 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
   background: #f3f5f7;
   color: #3d4450;
 }
 
+.edgeever-prose blockquote > :last-child,
+.ProseMirror blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.edgeever-prose [data-leeef-excerpt-timestamp],
 .ProseMirror [data-leeef-excerpt-timestamp] {
   font-size: 0.875em;
   opacity: 0.75;
@@ -780,7 +791,6 @@ html[data-theme="dark"] .ProseMirror hr[data-edgeever-merge-divider] {
 
 html[data-theme="dark"] .edgeever-prose blockquote,
 html[data-theme="dark"] .ProseMirror blockquote {
-  border-left-color: #475569;
   background: rgba(255, 255, 255, 0.05);
   color: #f8fafc;
 }
@@ -915,25 +925,65 @@ html[data-theme="dark"] .ProseMirror pre code {
 .ProseMirror h4,
 .ProseMirror h5,
 .ProseMirror h6 {
-  line-height: 1.25;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #27272a;
+}
+
+.edgeever-prose h1,
+.ProseMirror h1 {
+  margin: 0.75em 0 0.5em;
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.28;
+  color: #1a1d21;
+}
+
+.edgeever-prose h2,
+.ProseMirror h2 {
+  margin: 1.15em 0 0.45em;
+  font-size: 1.25rem;
+  line-height: 1.32;
+}
+
+.edgeever-prose h3,
+.ProseMirror h3 {
+  margin: 1em 0 0.4em;
+  font-size: 1.125rem;
+  line-height: 1.38;
 }
 
 .edgeever-prose h4,
 .ProseMirror h4 {
+  margin: 0.9em 0 0.35em;
   font-size: 1.05rem;
-  font-weight: 650;
 }
 
 .edgeever-prose h5,
 .ProseMirror h5 {
+  margin: 0.8em 0 0.3em;
   font-size: 1rem;
-  font-weight: 650;
 }
 
 .edgeever-prose h6,
 .ProseMirror h6 {
+  margin: 0.75em 0 0.28em;
   font-size: 0.95rem;
-  font-weight: 650;
+}
+
+html[data-theme="dark"] .edgeever-prose h1,
+html[data-theme="dark"] .edgeever-prose h2,
+html[data-theme="dark"] .edgeever-prose h3,
+html[data-theme="dark"] .edgeever-prose h4,
+html[data-theme="dark"] .edgeever-prose h5,
+html[data-theme="dark"] .edgeever-prose h6,
+html[data-theme="dark"] .ProseMirror h1,
+html[data-theme="dark"] .ProseMirror h2,
+html[data-theme="dark"] .ProseMirror h3,
+html[data-theme="dark"] .ProseMirror h4,
+html[data-theme="dark"] .ProseMirror h5,
+html[data-theme="dark"] .ProseMirror h6 {
+  color: var(--text);
 }
 
 .edgeever-mermaid {
