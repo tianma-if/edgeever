@@ -174,11 +174,6 @@ describe("Docker release contract", () => {
 
   test("gates official image publishing and release auditing", () => {
     const workflow = readProjectFile(".github/workflows/docker-image.yml");
-    const mirrorWorkflow = readProjectFile(
-      ".github/workflows/docker-tcr-mirror.yml",
-    );
-    const cnbWorkflow = readProjectFile(".cnb.yml");
-    const tcrPublisher = readProjectFile("scripts/publish-tcr-image.sh");
     expect(
       workflow.match(/github\.repository == 'tianma-if\/edgeever'/g)?.length,
     ).toBeGreaterThanOrEqual(2);
@@ -219,8 +214,6 @@ describe("Docker release contract", () => {
     expect(workflow).toContain('.deployment == {"trigger": "manual", "method": "docker"}');
     expect(workflow).toContain('.build == "unknown" and .buildCreatedAt == null and .buildProvenance == {"trigger": "unknown", "method": "unknown"}');
     expect(workflow).toContain('.buildProvenance == {"trigger": $trigger, "method": "github_actions"}');
-    expect(workflow).not.toContain("TCR_IMAGE_NAME");
-    expect(workflow).not.toContain("TENCENT_TCR_USERNAME");
     expect(workflow).not.toMatch(/^\s+pull_request:/m);
 
     const prTestWorkflow = readProjectFile(".github/workflows/docker-test.yml");
@@ -239,44 +232,6 @@ describe("Docker release contract", () => {
     expect(extractContainerTestSteps(prTestWorkflow)).toBe(
       extractContainerTestSteps(workflow),
     );
-
-    expect(mirrorWorkflow).toContain(
-      "name: Build Tencent TCR image through CNB",
-    );
-    expect(mirrorWorkflow).not.toContain("workflow_run:");
-    expect(mirrorWorkflow).toContain("release:");
-    expect(mirrorWorkflow).toContain("types:\n      - published");
-    expect(mirrorWorkflow).toContain("workflow_dispatch:");
-    expect(mirrorWorkflow).toContain("secrets.CNB_TCR_BUILD_PUSH_TOKEN");
-    expect(mirrorWorkflow).toContain("https://cnb.cool/tianma-if/edgeever");
-    expect(mirrorWorkflow).toContain('"HEAD:${destination}"');
-    expect(mirrorWorkflow).not.toContain("skopeo");
-    expect(mirrorWorkflow).not.toContain("ghcr.io");
-
-    expect(cnbWorkflow).toContain("main:\n  push:");
-    expect(cnbWorkflow).toContain('"v*":\n  tag_push:');
-    expect(cnbWorkflow).toContain("runner:\n        cpus: 2");
-    expect(cnbWorkflow).toContain("tianma-if/edgeever-secrets");
-    expect(cnbWorkflow).toContain("bash scripts/publish-tcr-image.sh");
-
-    expect(tcrPublisher).toContain(
-      'readonly TCR_IMAGE="${TCR_REGISTRY}/edgeever/edgeever"',
-    );
-    expect(tcrPublisher).toContain("--platform linux/amd64,linux/arm64");
-    expect(tcrPublisher).toContain('primary_tag="sha-${short_sha}"');
-    expect(tcrPublisher).toContain('promotion_tags=("${version}" latest)');
-    expect(tcrPublisher).toContain(
-      '--label "org.opencontainers.image.revision=${CNB_COMMIT}"',
-    );
-    expect(tcrPublisher).toContain("readonly build_attempts=3");
-    expect(tcrPublisher).toContain("attempt <= build_attempts");
-    expect(tcrPublisher).toContain("timeout --signal=TERM --kill-after=1m 15m");
-    expect(tcrPublisher).toContain("BuildKit can reuse completed layers");
-    expect(tcrPublisher).toContain("docker buildx imagetools create \\");
-    expect(tcrPublisher).toContain("org.opencontainers.image.revision");
-    expect(tcrPublisher).toContain("--format '{{json .Image}}'");
-    expect(tcrPublisher).toContain("TCR_SHA_TAGS_TO_KEEP=20");
-    expect(tcrPublisher).not.toContain("ghcr.io");
   });
 
   test("keeps self-hosted server connector capabilities aligned with Cloudflare Workers", () => {

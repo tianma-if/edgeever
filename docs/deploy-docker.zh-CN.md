@@ -63,6 +63,8 @@ docker compose ps
 官方镜像为 `ghcr.io/tianma-if/edgeever`，支持 `linux/amd64` 与 `linux/arm64`。
 生产环境应通过 `EDGE_EVER_VERSION` 固定正式版本标签。
 
+> 自 `v2.43.0` 之后的版本起，已弃用腾讯云 TCR 镜像托管。此前通过 `--mirror tcr` 部署的用户，请重跑 `curl -fsSL https://edgeever.org/install.sh | bash -s -- --image ghcr.io/tianma-if/edgeever`，或手动将 `~/edgeever/.env` 中的 `EDGE_EVER_IMAGE` 改为 `ghcr.io/tianma-if/edgeever`（如已启用自动更新，建议通过重跑上述命令一并刷新 `~/edgeever/update.sh`）；已有密码与 `/data` 数据卷保持不变。
+
 Compose 会创建一个命名卷。所有需要在容器替换后保留的数据都位于 `/data`：
 
 ```text

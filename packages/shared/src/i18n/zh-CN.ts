@@ -2212,7 +2212,6 @@ export const zhCN = {
     imageBuildSource: "镜像构建来源",
     containerImageSources: {
       "official-ghcr": "GitHub Container Registry（GHCR）",
-      "official-cn-mirror": "中国大陆官方镜像",
       custom: "自定义镜像",
       unknown: "未知",
     },

@@ -51,8 +51,8 @@ bun run release -- \
 `--dry-run` 会核查并显示目标。映射保存在跟踪 Issue 和发布检查点中，Release
 说明自动关联这些 Issue；续跑 Draft 必须使用相同的声明。发布后的桌面、Android
 和 GHCR 阻塞审计全部通过后，脚本先按声明语言回链 Release，再关闭仍处于打开
-状态的目标 Issue。已关闭的 Issue 只补回链，保留原关闭原因。iOS 商店交付、Demo
-及 TCR 等非阻塞任务不影响此收尾条件。
+状态的目标 Issue。已关闭的 Issue 只补回链，保留原关闭原因。iOS 商店交付与 Demo
+部署等非阻塞任务不影响此收尾条件。
 
 回链失败时不会关闭对应 Issue；其他目标仍会继续处理。部分失败会保留正式
 Release 和未关闭的跟踪 Issue，并输出独立续跑命令：
@@ -92,9 +92,6 @@ Draft 时拒绝关闭。可加 `--dry-run` 只查看计划。旧发布没有这�
   GHCR 多架构 Docker 镜像、正式发布、关闭 Issue，
   默认不安装桌面端应用；安装验收需显式传入 `--install-desktop`。
   输出 Actions 链接后，Demo 部署会独立继续执行。
-- 独立工作流会把同一个已验证 Git 提交发送到 CNB；正式 Release 发布后，CNB
-  在腾讯云侧异步构建并审计 TCR 公共镜像。其耗时或失败不会阻塞 GitHub
-  Release，也不会把已发布版本恢复为 Draft。
 - Draft 原生资产准备完成后，发布命令会强制核验 Android APK 是否使用
   Google Play 应用签名证书；未通过时保持 Draft 并停止。此时先针对同一 Draft
   执行
@@ -119,20 +116,10 @@ Draft 时拒绝关闭。可加 `--dry-run` 只查看计划。旧发布没有这�
   下载 Windows 安装包、`latest.yml`、清单、签名和校验和文件并独立审计，通过后
   才能公开发布。详见 [Windows 预览版安全与更新说明](windows-preview.zh-CN.md)。
 
-## 镜像仓库凭据
-
-GitHub 官方仓库必须配置 `CNB_TCR_BUILD_PUSH_TOKEN` Actions Secret，该令牌仅
-拥有 CNB 源码镜像仓库的写权限。CNB 私有密钥仓库向可信的 `push` 和
-`tag_push` 流水线提供 `TCR_USERNAME` 与 `TCR_PASSWORD`。对于 TCR 个人版，
-用户名是腾讯云账号 ID，密码是在 TCR 控制台初始化的固定登录密码。GHCR 是正式
-发布的阻塞门禁；CNB 根据同一个 Git 提交异步构建 TCR，写入相同的公共标签，
-并独立核验匿名访问和双架构。两边独立构建，不要求 Registry Digest 相同。
-
 ## 失败与续跑
 
 - 本地验证、Windows 签名/审计、Draft 资产或 GHCR 镜像失败时，Release 保持
   未发布状态。
-- CNB/TCR 异步构建失败时保留正式 Release，并独立修复、重跑。
 - 中断后重新执行相同命令，会续跑匹配的 Draft，不会重复创建 Issue、提交或
   Release。
 - 发布后的原生资产或 GHCR 镜像审计失败时，脚本会尝试将 Release 恢复为

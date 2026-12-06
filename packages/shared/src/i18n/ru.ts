@@ -2212,7 +2212,6 @@ export const ru = {
     imageBuildSource: "Источник сборки образа",
     containerImageSources: {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "Официальное зеркало для материкового Китая",
       custom: "Пользовательский образ",
       unknown: "Неизвестно",
     },

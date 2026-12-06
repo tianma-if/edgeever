@@ -766,7 +766,6 @@ struct SettingsView: View {
     private func containerImageSourceLabel(_ source: String?) -> String {
         switch source {
         case "official-ghcr": return "GitHub Container Registry (GHCR)"
-        case "official-cn-mirror": return env.preferences.t("中国大陆官方镜像", en: "Official mainland China mirror", pl: "Oficjalny mirror dla Chin kontynentalnych")
         case "custom": return env.preferences.t("自定义镜像", en: "Custom image", pl: "Własny obraz")
         default: return unknownSystemInfoValue
         }

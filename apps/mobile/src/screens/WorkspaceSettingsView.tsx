@@ -663,7 +663,6 @@ const getMobileDeploymentPlatform = (runtime: string | null | undefined, locale:
 const getMobileContainerImageSource = (source: string | null | undefined, locale: MobileLocale) => {
   switch (source) {
     case "official-ghcr": return "GitHub Container Registry (GHCR)";
-    case "official-cn-mirror": return getMobileCatalog(locale).systemInfo.containerImageSources["official-cn-mirror"];
     case "custom": return getMobileCatalog(locale).systemInfo.containerImageSources.custom;
     default: return getMobileCatalog(locale).systemInfo.unknown;
   }

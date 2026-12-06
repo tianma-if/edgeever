@@ -56,8 +56,8 @@ checkpoint retain the mapping, and Release notes automatically link these Issues
 Resume a Draft with the same declarations. After all blocking post-publication
 desktop, Android, and GHCR audits pass, the script backlinks the Release in the
 selected language, then closes each still-open target. Already-closed Issues get
-a backlink while retaining their closure reason. Non-blocking iOS delivery,
-Demo deployment, and TCR jobs do not gate this follow-up.
+a backlink while retaining their closure reason. Non-blocking iOS delivery and
+Demo deployment jobs do not gate this follow-up.
 
 A failed backlink prevents that Issue from closing; other targets still proceed.
 Partial failures retain the published Release and leave the tracking Issue open,
@@ -110,10 +110,6 @@ notes; edit the Draft directly to adjust credits.
   the desktop application by default; installation checks require an explicit
   `--install-desktop`.
   Demo deployment continues independently after its Actions URL is printed.
-- A separate workflow sends the same verified Git commit to CNB. CNB builds and
-  audits the public Tencent TCR image inside Tencent Cloud after the formal
-  Release is published. Its duration or failure does not block the GitHub
-  Release or return a published version to Draft.
 - After Draft native assets are prepared, publication is blocked unless the
   Android APK uses the Google Play app-signing certificate. If that gate fails,
   the Release remains a Draft. Run
@@ -144,24 +140,10 @@ notes; edit the Draft directly to adjust credits.
   `latest.yml`, manifest, signature, and checksum file and independently audits
   them before publication. See [Windows Preview security and updates](windows-preview.md).
 
-## Registry Credentials
-
-The official GitHub repository must define the `CNB_TCR_BUILD_PUSH_TOKEN`
-Actions secret with write access only to the CNB source mirror. The private CNB
-key repository provides `TCR_USERNAME` and `TCR_PASSWORD` to the trusted
-`push` and `tag_push` pipelines. For TCR Personal Edition, the username is the
-Tencent Cloud account ID and the password is the fixed registry password
-initialized in the TCR console. GHCR is the blocking Release gate. CNB builds
-TCR from the same Git commit, publishes the same public tags asynchronously,
-and independently verifies anonymous access and both supported architectures.
-Independent builds are not required to have the same registry digest.
-
 ## Failure and Resume
 
 - Validation, Windows signature/audit, Draft asset, or GHCR image failures leave
   the Release unpublished.
-- An asynchronous CNB/TCR build failure leaves the formal Release intact and is
-  repaired or rerun independently.
 - Rerunning the same command resumes a matching Draft created by an interrupted
   run instead of creating another Issue, commit, or Release.
 - A failed post-publication native or GHCR audit attempts to return the Release to

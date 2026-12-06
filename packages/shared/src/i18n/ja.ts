@@ -2201,7 +2201,6 @@ export const ja = {
     imageBuildSource: "イメージのビルド元",
     containerImageSources: {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "中国本土向け公式ミラー",
       custom: "カスタムイメージ",
       unknown: "不明",
     },

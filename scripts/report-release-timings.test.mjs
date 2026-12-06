@@ -34,7 +34,7 @@ const payload = (name, start, seconds, jobs) => ({
 });
 
 describe("release timing report", () => {
-  test("combines Cloudflare, both registries, and rebuilt clients", () => {
+  test("combines Cloudflare, GHCR, and rebuilt clients", () => {
     const start = "2026-08-25T00:00:00Z";
     const report = createReleaseTimingReport({
       release: { tag: "v1.41.0", sha: "abc", publishedAt: start },
@@ -75,19 +75,13 @@ describe("release timing report", () => {
           step("Deploy Demo Worker", start, 60),
         ]),
       ]),
-      tcrSource: payload("TCR", start, 20, [
-        job("Trigger asynchronous Tencent-side image build", start, 20),
-      ]),
-      tcrReadyAt: "2026-08-25T00:10:00Z",
-      tcrStatus: "success",
     });
 
     expect(report.allEndpointsReady).toBe(true);
-    expect(report.allEndpointsReadyDurationMs).toBe(600_000);
+    expect(report.allEndpointsReadyDurationMs).toBe(120_000);
     expect(report.rows.map((row) => row.target)).toEqual([
       "Cloudflare Demo Worker",
       "Docker GHCR (amd64 + arm64)",
-      "Docker TCR (amd64 + arm64)",
       "macOS arm64",
       "macOS x64",
       "Windows x64 Preview",
@@ -97,10 +91,7 @@ describe("release timing report", () => {
     ]);
     const markdown = renderReleaseTimingMarkdown(report);
     expect(markdown).toContain(
-      "All post-publication endpoints were observed after **10m 00s**",
-    );
-    expect(markdown).toContain(
-      "| Docker TCR (amd64 + arm64) | Tencent-side build | success | 10m 00s |",
+      "All post-publication endpoints were observed after **2m 00s**",
     );
     expect(markdown).toContain(
       "| macOS x64 | rebuild | success | 10m 00s | package + notarize 5m 00s |",
@@ -126,11 +117,6 @@ describe("release timing report", () => {
       cloudflare: payload("Cloudflare", start, 60, [
         job("Build and deploy Demo Worker", start, 60),
       ]),
-      tcrSource: payload("TCR", start, 15, [
-        job("Trigger asynchronous Tencent-side image build", start, 15),
-      ]),
-      tcrReadyAt: "2026-08-25T00:02:00Z",
-      tcrStatus: "success",
     };
     const report = createReleaseTimingReport({
       ...common,
@@ -156,8 +142,12 @@ describe("release timing report", () => {
     });
   });
 
-  test("does not claim all endpoints are ready when TCR times out", () => {
+  test("does not claim all endpoints are ready when Cloudflare deployment fails", () => {
     const start = "2026-08-25T00:00:00Z";
+    const failedCloudflare = payload("Cloudflare", start, 60, [
+      { ...job("Build and deploy Demo Worker", start, 60), conclusion: "failure" },
+    ]);
+    failedCloudflare.run.conclusion = "failure";
     const report = createReleaseTimingReport({
       release: { tag: "v1.41.2", sha: "ghi", publishedAt: start },
       desktop: payload("Desktop", start, 40, [
@@ -171,14 +161,7 @@ describe("release timing report", () => {
       docker: payload("Docker", start, 60, [
         job("Publish official multi-platform image", start, 60),
       ]),
-      cloudflare: payload("Cloudflare", start, 60, [
-        job("Build and deploy Demo Worker", start, 60),
-      ]),
-      tcrSource: payload("TCR", start, 15, [
-        job("Trigger asynchronous Tencent-side image build", start, 15),
-      ]),
-      tcrReadyAt: null,
-      tcrStatus: "timeout",
+      cloudflare: failedCloudflare,
     });
 
     expect(report.allEndpointsReady).toBe(false);
@@ -219,9 +202,6 @@ describe("release timing report", () => {
       storeMode: "recover",
       attempts,
       cloudflare: payload("Cloudflare", start, 60, [job("Build and deploy Demo Worker", start, 60)]),
-      tcrSource: payload("TCR", start, 15, [job("Trigger asynchronous Tencent-side image build", start, 15)]),
-      tcrReadyAt: "2026-08-25T00:02:00Z",
-      tcrStatus: "success",
     };
     const report = createReleaseTimingReport(common);
     expect(report.rows.at(-1)).toMatchObject({

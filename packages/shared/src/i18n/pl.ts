@@ -2201,7 +2201,6 @@ export const pl = {
     imageBuildSource: "Źródło budowy obrazu",
     containerImageSources: {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "Oficjalny mirror dla Chin kontynentalnych",
       custom: "Własny obraz",
       unknown: "Nieznane",
     },
