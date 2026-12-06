@@ -1,5 +1,5 @@
 {
-  "version": "2.44.0",
+  "version": "2.45.0",
   "changes": {
     "en-US": [
       "Streamlined external connector onboarding and sync feedback with automatic credential verification, safe first-time pull sync, result jump links, and an icon-only editor header connector button; Email IMAP connectors now run on desktop only.",
