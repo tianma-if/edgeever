@@ -231,6 +231,23 @@ describe("saveCapturedTweetNote", () => {
     expect(fixture.calls.created.contentMarkdown).toContain("兄弟们，我今天挖到一个真狠活。");
   });
 
+  test("clamps only the saved title when an X post title exceeds the API limit", async () => {
+    const fixture = client();
+    const longTitle = `Alice: ${"long post title ".repeat(15).trimEnd()}`;
+    const saved = await saveCapturedTweetNote(fixture.api, {
+      notebookId: "nb_inbox",
+      title: longTitle,
+      ...tweet,
+      text: longTitle,
+      images: [],
+    });
+
+    expect(saved).toEqual({ memoId: "memo_1", resourceIds: [] });
+    expect(fixture.calls.created.title).toHaveLength(160);
+    expect(fixture.calls.created.contentMarkdown).toContain(longTitle);
+    expect(fixture.calls.created.contentMarkdown).toContain("(https://x.com/huoshan007/status/123)");
+  });
+
   test("keeps the text note when a photo cannot be uploaded", async () => {
     const fixture = client({
       uploadImage: async () => {
