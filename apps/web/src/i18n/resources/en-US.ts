@@ -24,6 +24,9 @@ export const enUS = {
     title: "Follow the creator",
     tooltip: "Follow the creator on X (@tianma_if)",
   },
+  sponsor: {
+    title: "Buy the author a coffee",
+  },
   wechatImportSetup: {
     onboardingHint: "Turn on the EdgeEver sharing extension to save chats directly from WeChat’s Forward to Other Apps menu.",
     title: "Import from WeChat",

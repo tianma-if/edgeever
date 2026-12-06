@@ -6,6 +6,9 @@ export const fr = {
     title: "Suivre le créateur sur X",
     tooltip: "Suivre le créateur sur X (@tianma_if)",
   },
+  sponsor: {
+    title: "Offrir un café à l’auteur",
+  },
   wechatImportSetup: {
     onboardingHint: "Activez l’extension de partage EdgeEver pour enregistrer des discussions directement depuis le menu de transfert de WeChat.",
     title: "Importer depuis WeChat",

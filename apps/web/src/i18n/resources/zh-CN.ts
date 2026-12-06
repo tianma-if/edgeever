@@ -24,6 +24,9 @@ export const zhCN = {
     title: "关注作者",
     tooltip: "关注作者 (@tianma_if)",
   },
+  sponsor: {
+    title: "请作者喝一杯咖啡",
+  },
   wechatImportSetup: {
     onboardingHint: "开启 EdgeEver 共享扩展后，就能在微信的「转发到其他应用」菜单中直接保存聊天记录。",
     title: "从微信导入",
