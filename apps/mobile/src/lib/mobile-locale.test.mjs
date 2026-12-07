@@ -2,6 +2,19 @@ import { describe, expect, test } from "bun:test";
 import { formatMobileCopy, getMobileCatalog, localizeMissingNotebookName, localizeUntitledMemoTitle, toMobileSyncErrorSourceText, translateMobileText } from "./mobile-locale.tsx";
 
 describe("mobile locale translation", () => {
+  test("localizes a storage rejection from its error code", () => {
+    const text = toMobileSyncErrorSourceText(
+      "Shared storage is missing part of this base (tbl_assets).",
+      "table_storage_incomplete",
+    );
+    expect(text).toBe("共享存储里的表数据不完整，请刷新后重试");
+  });
+
+  test("leaves an unmapped message alone and ignores a code without a message", () => {
+    expect(toMobileSyncErrorSourceText("Network request failed")).toBe("Network request failed");
+    expect(toMobileSyncErrorSourceText(null, "table_storage_incomplete")).toBeNull();
+  });
+
   test("keeps Chinese copy unchanged for the Chinese locale", () => {
     expect(translateMobileText("正在同步笔记", "zh-CN")).toBe("正在同步笔记");
   });

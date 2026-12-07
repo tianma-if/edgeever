@@ -4,6 +4,7 @@ import {
   docToMarkdown,
   docToText,
   emptyDoc,
+  parseTableBaseDocument,
   parseTableDocument,
   type MemoDetail,
   type MemoRevision,
@@ -207,8 +208,18 @@ export const restoreMemoRevision = async (
   const tags = parseJsonArray(revision.tags_json);
   const contentJson = parseDoc(revision.content_json);
   const contentMarkdown = revision.content_markdown || docToMarkdown(contentJson);
-  if (dependencies.updateMemoRecord && (current.shared_table_revision != null ||
-    (parseTableDocument(contentMarkdown) && await readActiveTableStorage(db, workspaceId, memoId)))) {
+  // A base note keeps its tables in shared storage, so restoring only the body
+  // would publish an old body over newer tables and leave the search index on
+  // the newest cells. Route the restore through the save path, which commits
+  // body and tables together and moves the index with them. The note's current
+  // shape counts too: rolling a base note back to a pre-base revision must hit
+  // the same 409 a plain save does instead of dropping the tables silently.
+  if (dependencies.updateMemoRecord && (
+    parseTableBaseDocument(contentMarkdown) !== null
+    || current.shared_table_revision != null
+    || parseTableBaseDocument(current.content_markdown) !== null
+    || (parseTableDocument(contentMarkdown) && await readActiveTableStorage(db, workspaceId, memoId))
+  )) {
     const result = await dependencies.updateMemoRecord(db, workspaceId, memoId, {
       expectedRevision: current.revision,
       contentMarkdown, contentJson, title: revision.title ?? undefined, tags,

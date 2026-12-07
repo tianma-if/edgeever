@@ -231,8 +231,8 @@ export class ChunkedTableRestore {
             tags_json = excluded.tags_json,is_pinned = excluded.is_pinned,is_archived = excluded.is_archived,is_deleted = 0,deleted_at = NULL,
             source_memo_ids = excluded.source_memo_ids,merge_source_count = excluded.merge_source_count,merged_into_memo_id = NULL,
             updated_by = 'restore',updated_at = excluded.updated_at`,
-        sql`INSERT INTO ee_table_heads(workspace_id,table_id,revision,schema_revision,row_count,max_position,header_json,indexes_json,migration_run_id)
-          SELECT ${workspace},${memoId},${latestRevision},${schemaBase + latest.ordinal + 1},${latest.row_count},COALESCE(MAX(position),0),
+        sql`INSERT INTO ee_table_heads(workspace_id,table_id,memo_id,revision,schema_revision,row_count,max_position,header_json,indexes_json,migration_run_id)
+          SELECT ${workspace},${memoId},${memoId},${latestRevision},${schemaBase + latest.ordinal + 1},${latest.row_count},COALESCE(MAX(position),0),
             ${latest.header_json},${JSON.stringify(indexes.next)},${active.run_id} FROM ee_table_restore_rows WHERE job_id = ${id} AND ordinal = ${latest.ordinal}
           ON CONFLICT(workspace_id,table_id) DO UPDATE SET revision = excluded.revision,schema_revision = excluded.schema_revision,
             row_count = excluded.row_count,max_position = excluded.max_position,header_json = excluded.header_json,indexes_json = excluded.indexes_json,

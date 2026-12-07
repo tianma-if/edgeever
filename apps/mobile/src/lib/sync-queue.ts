@@ -42,6 +42,7 @@ type MobileSyncQueueItemBase = {
   status: "pending" | "syncing" | "conflict" | "error";
   attemptCount: number;
   lastError: string | null;
+  lastErrorCode?: string | null;
   nextAttemptAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -83,6 +84,7 @@ export const queueMobileMemoCreate = async (scope: string, payload: MobileMemoCr
       payload,
       attemptCount: existing?.attemptCount ?? 0,
       lastError: null,
+      lastErrorCode: null,
       nextAttemptAt: null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -110,6 +112,7 @@ export const queueMobileMemoUpdate = async (scope: string, payload: MobileMemoUp
           tags: payload.tags,
         },
         lastError: null,
+        lastErrorCode: null,
         nextAttemptAt: null,
         updatedAt: now,
         version: pendingCreate.version + 1,
@@ -124,6 +127,7 @@ export const queueMobileMemoUpdate = async (scope: string, payload: MobileMemoUp
       payload,
       attemptCount: existing?.attemptCount ?? 0,
       lastError: null,
+      lastErrorCode: null,
       nextAttemptAt: null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
@@ -179,7 +183,12 @@ export const armMobileSyncQueueImmediateRetry = async (scope: string) => {
   return loadMobileSyncQueueSummary(scope);
 };
 
-export const markMobileMemoUpdateConflict = async (scope: string, memoId: string, lastError: string) => {
+export const markMobileMemoUpdateConflict = async (
+  scope: string,
+  memoId: string,
+  lastError: string,
+  lastErrorCode?: string | null,
+) => {
   const id = getMobileMemoUpdateQueueId(memoId);
   const now = new Date().toISOString();
   await mutateMobileSyncQueue(scope, (items) =>
@@ -191,6 +200,7 @@ export const markMobileMemoUpdateConflict = async (scope: string, memoId: string
         ...item,
         status: "conflict",
         lastError,
+        lastErrorCode: lastErrorCode ?? null,
         nextAttemptAt: null,
         updatedAt: now,
       };
@@ -199,7 +209,12 @@ export const markMobileMemoUpdateConflict = async (scope: string, memoId: string
   return loadMobileSyncQueueSummary(scope);
 };
 
-export const markMobileMemoUpdateError = async (scope: string, memoId: string, lastError: string) => {
+export const markMobileMemoUpdateError = async (
+  scope: string,
+  memoId: string,
+  lastError: string,
+  lastErrorCode?: string | null,
+) => {
   const id = getMobileMemoUpdateQueueId(memoId);
   const now = new Date().toISOString();
   await mutateMobileSyncQueue(scope, (items) =>
@@ -211,6 +226,7 @@ export const markMobileMemoUpdateError = async (scope: string, memoId: string, l
         ...item,
         status: "error",
         lastError,
+        lastErrorCode: lastErrorCode ?? null,
         nextAttemptAt: null,
         updatedAt: now,
       };
@@ -224,6 +240,12 @@ export const getMobileSyncErrorMessage = (error: unknown) =>
 
 export const isMobileSyncConflictError = (error: unknown) => {
   if (!(error instanceof ApiRequestError)) {
+    return false;
+  }
+  // Shared-storage rejections are 409 as well, but they are not "someone else
+  // changed this note": adopting the cloud copy would drop the local draft, so
+  // they stay plain errors and surface their own reason text.
+  if (error.code === "table_storage_incomplete" || error.code === "table_ownership_conflict") {
     return false;
   }
   if (error.status === 409) {
@@ -354,6 +376,7 @@ export const syncMobileQueuedChanges = async (
         status,
         attemptCount,
         lastError: getMobileSyncErrorMessage(error),
+        lastErrorCode: error instanceof ApiRequestError ? error.code : null,
         nextAttemptAt: status === "error" ? getSyncRetryAt(attemptCount) : null,
         updatedAt: new Date().toISOString(),
       }, itemVersion);
@@ -436,7 +459,17 @@ const readMobileSyncQueue = async (scope: string): Promise<MobileSyncQueueItem[]
 
   try {
     const parsed = JSON.parse(rawValue);
-    return Array.isArray(parsed) ? parsed.filter(isMobileSyncQueueItem) : [];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    // Rows written before the queue recorded an error code were all filed as
+    // conflicts, including shared-storage rejections that must not offer
+    // "adopt the cloud copy". Without a code we cannot tell them apart, so they
+    // go back to the retry path: a real revision conflict is rejected again and
+    // returns with its code.
+    return parsed
+      .filter(isMobileSyncQueueItem)
+      .map((item) => (item.status === "conflict" && !item.lastErrorCode ? { ...item, status: "error" } : item));
   } catch {
     return [];
   }
@@ -491,6 +524,7 @@ const rebaseQueuedMemoUpdate = async (scope: string, id: string, syncedVersion: 
         },
         status: "pending",
         lastError: null,
+        lastErrorCode: null,
         nextAttemptAt: null,
         updatedAt: new Date().toISOString(),
       };
@@ -528,6 +562,7 @@ const promoteQueuedMemoCreate = async (
       },
       attemptCount: 0,
       lastError: null,
+      lastErrorCode: null,
       nextAttemptAt: null,
       createdAt: current.createdAt,
       updatedAt: now,

@@ -532,7 +532,10 @@ export const WorkspaceScreen = ({
     ? syncQueueItems.find((item) => item.memoId === selectedMemo.id) ?? null
     : null;
   const selectedMemoSyncStatus = selectedMemoSyncItem?.status ?? null;
-  const selectedMemoSyncError = toMobileSyncErrorSourceText(selectedMemoSyncItem?.lastError ?? null);
+  const selectedMemoSyncError = toMobileSyncErrorSourceText(
+    selectedMemoSyncItem?.lastError ?? null,
+    selectedMemoSyncItem?.lastErrorCode ?? null,
+  );
   const isRefreshing = notebooksQuery.isFetching || memosQuery.isFetching || searchQuery.isFetching || memoDetailQuery.isFetching;
   const selectedMemoIdList = Array.from(selectedMemoIds);
   const selectedMemos = visibleMemos.filter((memo) => selectedMemoIds.has(memo.id));
@@ -1029,17 +1032,18 @@ export const WorkspaceScreen = ({
           return response.memo;
         } catch (error) {
           const message = getMobileSyncErrorMessage(error);
+          const errorCode = error instanceof ApiRequestError ? error.code : null;
 
           if (isMobileSyncConflictError(error)) {
             await queueMobileMemoUpdate(syncQueueScope, queuePayload);
-            await markMobileMemoUpdateConflict(syncQueueScope, syncBaseMemo.id, message);
+            await markMobileMemoUpdateConflict(syncQueueScope, syncBaseMemo.id, message, errorCode);
             await refreshSyncQueueItems();
             return optimisticMemo;
           }
 
           await queueMobileMemoUpdate(syncQueueScope, queuePayload);
           if (!shouldQueueMobileMemoSaveError(error)) {
-            await markMobileMemoUpdateError(syncQueueScope, syncBaseMemo.id, message);
+            await markMobileMemoUpdateError(syncQueueScope, syncBaseMemo.id, message, errorCode);
           }
           await refreshSyncQueueItems();
           // Durable local save succeeded; outbox will retry. Do not fail the editor.

@@ -26,6 +26,7 @@ export * from "./schemas";
 export * from "./search-segmentation";
 export * from "./sync";
 export * from "./table";
+export * from "./table-base";
 export * from "./template-title";
 export * from "./types";
 export * from "./version";
