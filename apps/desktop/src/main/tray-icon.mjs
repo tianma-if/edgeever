@@ -13,6 +13,6 @@ export const trayIconPath = ({
   }
 
   return isPackaged
-    ? join(resourcesPath, "web", "pwa-192x192.png")
-    : join(projectRoot, "apps/web/public/pwa-192x192.png");
+    ? join(resourcesPath, "tray", "tray.png")
+    : join(projectRoot, "apps/desktop/assets/tray.png");
 };

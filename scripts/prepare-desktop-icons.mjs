@@ -1,7 +1,14 @@
 /**
- * Build a complete macOS ICNS (and 1024 PNG master) for the desktop app.
+ * Build desktop app icons:
+ * - macOS ICNS (`icon.icns`) + 1024 PNG fallback (`icon.png`) keeping the macOS
+ *   824/1024 safe margin so Dock icons match system apps.
+ * - Windows/Linux 1024 PNG (`icon-desktop.png`) reframed to 960/1024 (93.75%)
+ *   so taskbar/Dock icons match native and cross-platform apps without extra
+ *   macOS padding.
+ * - macOS monochrome tray templates (`trayTemplate*.png`) and Windows/Linux
+ *   full-frame rounded tray PNG (`tray.png`).
  *
- * Why this exists:
+ * Why ICNS is prebuilt:
  * electron-builder converting a lone 512 PWA PNG yields a thin ICNS that often
  * omits ic10 (1024). Dock then falls back to the generic empty placeholder —
  * including after clean installs. We prebuild a full iconutil pack and commit it.
@@ -80,8 +87,49 @@ export const buildMacTrayTemplateSvg = (markSvg) => {
 `;
 };
 
+// Windows 11 taskbar and Linux Dock expect rounded-square app icons to fill
+// ~94% of the canvas (32px inset on 1024 = exact 1px inset at 32px), whereas
+// macOS Big Sur+ uses an 824/1024 (80.5%) grid.
+export const DESKTOP_ICON_TILE_OCCUPANCY = 960 / 1024;
+export const TRAY_COLOR_ICON_SIZE = 192;
+export const TRAY_COLOR_ICON_TILE_OCCUPANCY = 1;
+
+export const buildReframedIconSvg = (iconSvg, targetOccupancy) => {
+  if (!Number.isFinite(targetOccupancy) || targetOccupancy <= 0 || targetOccupancy > 1) {
+    throw new Error(`Invalid target occupancy: ${targetOccupancy}`);
+  }
+  if (!/\bviewBox="[^"]+"/.test(iconSvg)) {
+    throw new Error("Brand icon is missing its viewBox");
+  }
+  const tileMatch = iconSvg.match(
+    /<rect\b[^>]*\bx="([^"]+)"[^>]*\by="([^"]+)"[^>]*\bwidth="([^"]+)"[^>]*\bheight="([^"]+)"/,
+  );
+  if (!tileMatch) throw new Error("Brand icon is missing its rounded tile rect");
+  const tileX = Number(tileMatch[1]);
+  const tileY = Number(tileMatch[2]);
+  const tileWidth = Number(tileMatch[3]);
+  const tileHeight = Number(tileMatch[4]);
+  if (
+    ![tileX, tileY, tileWidth, tileHeight].every(Number.isFinite) ||
+    tileWidth <= 0 ||
+    tileWidth !== tileHeight
+  ) {
+    throw new Error("Brand icon rounded tile must be a valid square");
+  }
+  const viewSize = tileWidth / targetOccupancy;
+  const margin = (viewSize - tileWidth) / 2;
+  const viewX = tileX - margin;
+  const viewY = tileY - margin;
+  const format = (value) => Number(value.toFixed(4)).toString();
+  return iconSvg.replace(
+    /\bviewBox="[^"]+"/,
+    `viewBox="${format(viewX)} ${format(viewY)} ${format(viewSize)} ${format(viewSize)}"`,
+  );
+};
+
 export const prepareTrayIcons = async ({
   markPath = brandMarkPath,
+  iconPath = brandIconPath,
   assetsDirectory = assetsDir,
 } = {}) => {
   await mkdir(assetsDirectory, { recursive: true });
@@ -116,7 +164,11 @@ export const prepareTrayIcons = async ({
 
   await render(TRAY_TEMPLATE_SIZE, 72, "trayTemplate.png");
   await render(TRAY_TEMPLATE_SIZE_2X, 144, "trayTemplate@2x.png");
-  console.log("[prepare-desktop-icons] wrote macOS tray template icons from the brand mark");
+
+  const iconSvg = await readFile(iconPath, "utf8");
+  const colorTrayBuffer = Buffer.from(buildReframedIconSvg(iconSvg, TRAY_COLOR_ICON_TILE_OCCUPANCY));
+  await renderIconPng(colorTrayBuffer, TRAY_COLOR_ICON_SIZE, join(assetsDirectory, "tray.png"));
+  console.log("[prepare-desktop-icons] wrote macOS tray templates and Windows/Linux tray icon");
 };
 
 export const prepareDesktopIcons = async ({
@@ -125,15 +177,21 @@ export const prepareDesktopIcons = async ({
   requireIconutil = process.platform === "darwin",
 } = {}) => {
   await mkdir(assetsDirectory, { recursive: true });
-  await prepareTrayIcons({ assetsDirectory });
-  const sourceBuffer = await readFile(sourcePath);
+  await prepareTrayIcons({ iconPath: sourcePath, assetsDirectory });
+  const sourceSvg = await readFile(sourcePath, "utf8");
+  const sourceBuffer = Buffer.from(sourceSvg);
+  const desktopIconBuffer = Buffer.from(buildReframedIconSvg(sourceSvg, DESKTOP_ICON_TILE_OCCUPANCY));
 
-  // Master PNG used by electron-builder on Windows/Linux and as a Dock fallback.
-  await renderIconPng(sourceBuffer, 1024, join(assetsDirectory, "icon.png"));
+  // macOS-padded 1024 PNG master (Dock fallback) and tight-framed 1024 PNG for Windows/Linux.
+  const pngPath = join(assetsDirectory, "icon.png");
+  const desktopPngPath = join(assetsDirectory, "icon-desktop.png");
+  const trayPngPath = join(assetsDirectory, "tray.png");
+  await renderIconPng(sourceBuffer, 1024, pngPath);
+  await renderIconPng(desktopIconBuffer, 1024, desktopPngPath);
 
   if (!requireIconutil) {
-    console.log("[prepare-desktop-icons] skipped iconutil on non-macOS; master PNG written.");
-    return { icnsPath: join(assetsDirectory, "icon.icns"), pngPath: join(assetsDirectory, "icon.png") };
+    console.log("[prepare-desktop-icons] skipped iconutil on non-macOS; desktop PNGs written.");
+    return { icnsPath: join(assetsDirectory, "icon.icns"), pngPath, desktopPngPath, trayPngPath };
   }
 
   const workRoot = await mkdtemp(join(tmpdir(), "edgeever-desktop-icon-"));
@@ -151,8 +209,9 @@ export const prepareDesktopIcons = async ({
     assertMacIcnsComplete(icnsData, icnsPath);
 
     console.log(`[prepare-desktop-icons] wrote ${icnsPath} (${icnsData.length} bytes)`);
-    console.log(`[prepare-desktop-icons] wrote ${join(assetsDirectory, "icon.png")} (1024×1024 master)`);
-    return { icnsPath, pngPath: join(assetsDirectory, "icon.png") };
+    console.log(`[prepare-desktop-icons] wrote ${pngPath} (1024×1024 macOS master)`);
+    console.log(`[prepare-desktop-icons] wrote ${desktopPngPath} (1024×1024 Windows/Linux master)`);
+    return { icnsPath, pngPath, desktopPngPath, trayPngPath };
   } finally {
     await rm(workRoot, { recursive: true, force: true });
   }

@@ -39,8 +39,9 @@ electronLanguages:
   - de
   - fr
 beforePack: ./scripts/prepare-backup-worker.cjs
-# Cross-platform master (1024). macOS uses the prebuilt full ICNS below so Dock
-# always receives ic10/ic14 instead of electron-builder's thin 512-only pack.
+# Cross-platform fallback master (1024). Each platform explicitly picks its
+# grid-appropriate asset below: macOS keeps the 824/1024 safe margin in
+# icon.icns, while Windows and Linux use the tighter 960/1024 icon-desktop.png.
 icon: assets/icon.png
 directories:
   output: ../../release/desktop
@@ -78,6 +79,7 @@ extraResources:
     filter:
       - "trayTemplate.png"
       - "trayTemplate@2x.png"
+      - "tray.png"
   - from: assets
     to: .
     filter:
@@ -115,6 +117,7 @@ dmg:
     width: 720
     height: 480
 win:
+  icon: assets/icon-desktop.png
   target:
     - nsis
   artifactName: EdgeEver-${version}-windows-${arch}.${ext}
@@ -123,6 +126,7 @@ nsis:
   perMachine: false
   include: nsis/installer.nsh
 linux:
+  icon: assets/icon-desktop.png
   category: Utility
   syncDesktopName: true
   target:
