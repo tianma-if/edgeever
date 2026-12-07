@@ -355,4 +355,4 @@ Go to **Settings → Backup & Import → Import from Other Apps** and click **St
 
 | 2. Select Source Platform & Load Files |
 | :---: |
-| ![EdgeEver Import from Other Apps dialog supporting Notion, SiYuan, flomo, Evernote, Obsidian, and Joplin](assets/best-practices/original-image/import-from-other-note/import-dialog-v2.png) |
+| ![EdgeEver Import Notes dialog supporting spreadsheets, Markdown, Notion, SiYuan, flomo, Evernote, Obsidian, and Joplin](assets/best-practices/original-image/import-from-other-note/import-dialog-v3.png) |

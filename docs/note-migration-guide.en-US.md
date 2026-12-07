@@ -20,7 +20,7 @@ Go to **Settings → Backup & Import → Import from Other Apps**, then click **
 
 Select your source platform in the dialog, then drag and drop or browse files:
 
-![Import dialog and source selection](assets/best-practices/original-image/import-from-other-note/import-dialog-v2.png)
+![Import dialog and source selection](assets/best-practices/original-image/import-from-other-note/import-dialog-v3.png)
 
 - **Evernote**:
   - Right-click a notebook in the desktop client and choose **Export Notebook...** to export as `.enex` (ensure tags and timestamps are checked).
