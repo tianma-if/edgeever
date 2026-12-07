@@ -377,6 +377,40 @@ test("openCode shows install guidance and terminal login hint without an in-app 
   expect([...ui.container.querySelectorAll("button")].some((button) => button.textContent?.includes("opencode"))).toBe(false);
 });
 
+test("openCode renders no empty details block and never shows the generic login-unavailable message", async () => {
+  const ui = await mountCard({
+    listAcpAdapters: () => [
+      { id: "antigravity", label: "Antigravity", state: "not_installed" },
+      { id: "openCode", label: "OpenCode", state: "not_installed" },
+    ],
+    probeAcpAdapter: async () => ({ id: "openCode", label: "OpenCode", state: "needs_login", authMethods: [] }),
+  });
+
+  await act(async () => {
+    ui.container.querySelector('input[type="radio"][value="openCode"]')?.click();
+  });
+  await act(async () => {
+    ui.findButton(enUS.aiAssistant.agentSource.probe).click();
+  });
+  // needs_login without auth methods keeps the terminal hint and drops the
+  // generic login-unavailable message.
+  expect(ui.container.textContent).toContain(enUS.aiAssistant.agentSource.openCodeLoginHint);
+  expect(ui.container.textContent).not.toContain(enUS.aiAssistant.agentSource.loginUnavailable);
+
+  // available without auth methods renders no empty details container.
+  const availableUi = await mountCard({
+    listAcpAdapters: () => [
+      { id: "antigravity", label: "Antigravity", state: "not_installed" },
+      { id: "openCode", label: "OpenCode", state: "available", authMethods: [] },
+    ],
+  });
+  await act(async () => {
+    availableUi.container.querySelector('input[type="radio"][value="openCode"]')?.click();
+  });
+  expect(availableUi.container.querySelector('div[class="space-y-1.5 text-[11px] leading-4 text-slate-500"]')).toBeNull();
+  expect(availableUi.container.textContent).not.toContain(enUS.aiAssistant.agentSource.loginUnavailable);
+});
+
 test("Antigravity mode/path changes invalidate shared sidebar React Query caches even when selector is unmounted", async () => {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["ai-sidebar-adapters"], [{ id: "antigravity", antigravityMode: "standalone", state: "available" }]);

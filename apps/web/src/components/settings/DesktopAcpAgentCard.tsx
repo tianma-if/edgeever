@@ -218,7 +218,6 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
     shown?.updateError ||
     shown?.detail === "identity_status_unavailable" ||
     adapterId === "openClaw" ||
-    adapterId === "openCode" ||
     (adapterId === "hermesAgent" && shown?.state === "failed")
   );
 
@@ -687,7 +686,7 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
                       <CollapsibleContent>{authButtons}</CollapsibleContent>
                     </Collapsible>
                   ) : (shown?.state === "needs_login" || shown?.state === "available" || canRetryLogin) && authMethods.length && adapterId !== "openCode" ? authButtons : null}
-                  {shown?.state === "needs_login" && !authMethods.length && adapterId !== "piAgent" ? (
+                  {shown?.state === "needs_login" && !authMethods.length && adapterId !== "piAgent" && adapterId !== "openCode" ? (
                     <p className="text-xs text-amber-700" role="status">{t("aiAssistant.agentSource.loginUnavailable")}</p>
                   ) : null}
                   {adapterId === "openClaw" ? (
