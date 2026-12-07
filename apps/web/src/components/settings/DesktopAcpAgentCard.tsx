@@ -214,7 +214,7 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
     shown?.detail === "node_missing" ||
     shown?.state === "not_installed" ||
     shown?.state === "needs_login" ||
-    (shown?.state === "available" && (isWorkBuddy || authMethods.length > 0)) ||
+    (shown?.state === "available" && (isWorkBuddy || (adapterId !== "openCode" && authMethods.length > 0))) ||
     shown?.updateError ||
     shown?.detail === "identity_status_unavailable" ||
     adapterId === "openClaw" ||

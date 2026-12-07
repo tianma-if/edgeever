@@ -546,10 +546,23 @@ describe("ACP command allow-list", () => {
         await writeFile(binary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
         const resolved = resolveAcpCommand({ id: "openCode" }, { platform, pathEnv: "", home: directory });
         expect(resolved.ok, relative).toBe(true);
-        expect(resolved.command.command).toBe(realpathSync(binary));
+        expect(resolved.command.command).toBe(binary);
         expect(resolved.command.args).toEqual(["acp"]);
         await rm(path.dirname(binary), { recursive: true, force: true });
       }
+      // mise shims are symlinks to the mise binary and dispatch on argv[0];
+      // the launcher must validate the target but keep argv[0] as the shim.
+      const miseDir = path.join(directory, ".local", "share", "mise", "shims");
+      const miseBinary = path.join(directory, "opt", "mise", "bin", "mise");
+      await mkdir(miseDir, { recursive: true });
+      await mkdir(path.dirname(miseBinary), { recursive: true });
+      await writeFile(miseBinary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      const miseShim = path.join(miseDir, "opencode");
+      await symlink(miseBinary, miseShim);
+      const shimResolved = resolveAcpCommand({ id: "openCode" }, { platform: "linux", pathEnv: "", home: directory });
+      expect(shimResolved.ok).toBe(true);
+      expect(shimResolved.command.command).toBe(miseShim);
+      expect(shimResolved.command.args).toEqual(["acp"]);
       // Homebrew's Linux prefix sits outside $HOME, so it needs a fake filesystem.
       const brewBinary = "/home/linuxbrew/.linuxbrew/bin/opencode";
       const existing = new Set([brewBinary]);

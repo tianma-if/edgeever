@@ -224,7 +224,10 @@ function resolveOpenCode(deps) {
         const actual = deps.realpath(candidate);
         if (deps.stat(actual).isFile()) {
           deps.access(actual, fsConstants.X_OK);
-          return resolveAgentCli("opencode", ["acp"], deps, { command: actual, args: ["acp"] });
+          // Launch the probed path, not its realpath: mise shims are symlinks
+          // to the mise binary and dispatch on argv[0], so resolving the link
+          // would run "mise acp" instead of "opencode acp".
+          return resolveAgentCli("opencode", ["acp"], deps, { command: candidate, args: ["acp"] });
         }
       } catch { /* Try another installation. */ }
     }

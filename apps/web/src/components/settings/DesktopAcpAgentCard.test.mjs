@@ -409,6 +409,19 @@ test("openCode renders no empty details block and never shows the generic login-
   });
   expect(availableUi.container.querySelector('div[class="space-y-1.5 text-[11px] leading-4 text-slate-500"]')).toBeNull();
   expect(availableUi.container.textContent).not.toContain(enUS.aiAssistant.agentSource.loginUnavailable);
+
+  // available with auth methods (signed in via "opencode login") must not
+  // render an empty details container either: every child excludes openCode.
+  const signedInUi = await mountCard({
+    listAcpAdapters: () => [
+      { id: "antigravity", label: "Antigravity", state: "not_installed" },
+      { id: "openCode", label: "OpenCode", state: "available", authMethods: [{ id: "opencode-login", name: "Login with opencode" }] },
+    ],
+  });
+  await act(async () => {
+    signedInUi.container.querySelector('input[type="radio"][value="openCode"]')?.click();
+  });
+  expect(signedInUi.container.querySelector('div[class="space-y-1.5 text-[11px] leading-4 text-slate-500"]')).toBeNull();
 });
 
 test("Antigravity mode/path changes invalidate shared sidebar React Query caches even when selector is unmounted", async () => {
