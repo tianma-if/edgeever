@@ -3389,6 +3389,7 @@ export const WorkspaceApp = ({
                   onOpenAssets={handleOpenAssets}
                   onOpenTags={handleOpenTags}
                   onOpenTemplates={handleOpenTemplates}
+                  onOpenImport={() => noteImport.open(undefined, createMemoNotebookId ?? defaultMemoNotebookId ?? "")}
                   pluginHost={pluginHost}
                   onOpenPluginManager={handleOpenPluginManager}
                   onOpenSettings={handleOpenSettings}

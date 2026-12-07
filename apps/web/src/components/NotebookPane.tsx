@@ -30,6 +30,7 @@ import {
   RotateCcw,
   FileText,
   PenTool,
+  Upload,
   Workflow,
   Users,
 } from "lucide-react";
@@ -319,9 +320,11 @@ const SidebarRailButton = ({
 const CreateMemoTypeItems = ({
   onCreateMemo,
   onOpenTemplates,
+  onOpenImport,
 }: {
   onCreateMemo: (kind?: NoteCreateKind) => void;
   onOpenTemplates?: () => void;
+  onOpenImport?: () => void;
 }) => {
   const { t } = useTranslation();
 
@@ -359,13 +362,21 @@ const CreateMemoTypeItems = ({
         <Table2 className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("structuredTable.name")}</span>
       </DropdownMenuItem>
-      {onOpenTemplates && (
+      {(onOpenTemplates || onOpenImport) && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
-            <LayoutTemplate className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
-          </DropdownMenuItem>
+          {onOpenTemplates && (
+            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
+              <LayoutTemplate className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
+            </DropdownMenuItem>
+          )}
+          {onOpenImport && (
+            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenImport}>
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("noteImport.importNotes")}</span>
+            </DropdownMenuItem>
+          )}
         </>
       )}
     </>
@@ -564,6 +575,7 @@ export const NotebookPane = ({
   onOpenTags,
   onOpenAssets,
   onOpenTemplates,
+  onOpenImport,
   pluginHost,
   onOpenPluginManager,
   onOpenTrash,
@@ -602,6 +614,7 @@ export const NotebookPane = ({
   onOpenTags: () => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
+  onOpenImport?: () => void;
   pluginHost: EdgeEverPluginHost;
   onOpenPluginManager: () => void;
   onOpenTrash: () => void;
@@ -856,7 +869,11 @@ export const NotebookPane = ({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" sideOffset={8} className="w-60">
-              <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} />
+              <CreateMemoTypeItems
+                onCreateMemo={onCreateMemo}
+                onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
+                onOpenImport={onOpenImport}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -1021,7 +1038,11 @@ export const NotebookPane = ({
                   <TooltipContent side="right">{t("diagram.createType")}</TooltipContent>
                 </Tooltip>
                 <DropdownMenuContent align="start" side="right" sideOffset={8} className="w-60">
-                  <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} />
+                  <CreateMemoTypeItems
+                    onCreateMemo={onCreateMemo}
+                    onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
+                    onOpenImport={onOpenImport}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
