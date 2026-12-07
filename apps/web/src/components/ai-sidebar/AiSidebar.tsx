@@ -1784,6 +1784,7 @@ function AiSidebarSession({
               <AiAgentSelector
                 source={source}
                 adapterId={localAdapterId}
+                sessionKey={localThreadId}
                 disabled={running || acting || loading}
                 onPendingChange={(pending) => {
                   selectionPendingRef.current = pending;
