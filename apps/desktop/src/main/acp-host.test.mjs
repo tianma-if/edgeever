@@ -470,13 +470,13 @@ describe("ACP command allow-list", () => {
   test("resolves the Windows opencode.exe from npm package and installer layouts", () => {
     const npmExe = "C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe";
     const installerExe = "C:\\Users\\dev\\.opencode\\bin\\opencode.exe";
-    const win32Deps = (existing) => ({
+    const win32Deps = (existing, env = {}) => ({
       platform: "win32",
       pathEnv: "C:\\Users\\dev\\AppData\\Roaming\\npm",
       delimiter: ";",
       sep: "\\",
       home: "C:\\Users\\dev",
-      env: {},
+      env,
       accessSync: (candidate) => {
         if (!existing.has(candidate)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
       },
@@ -489,6 +489,20 @@ describe("ACP command allow-list", () => {
     });
     expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([npmExe]))).command).toEqual({ command: npmExe, args: ["acp"] });
     expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([installerExe]))).command).toEqual({ command: installerExe, args: ["acp"] });
+    const bunExe = "C:\\Users\\dev\\.bun\\bin\\opencode.exe";
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([bunExe]))).command).toEqual({ command: bunExe, args: ["acp"] });
+    const win32Env = { ProgramData: "C:\\ProgramData", LOCALAPPDATA: "C:\\Users\\dev\\AppData\\Local" };
+    const packageManagerCases = [
+      ["C:\\Users\\dev\\scoop\\shims\\opencode.exe", {}],
+      ["D:\\ScoopRoot\\shims\\opencode.exe", { SCOOP: "D:\\ScoopRoot" }],
+      ["C:\\ProgramData\\scoop\\shims\\opencode.exe", win32Env],
+      ["C:\\ProgramData\\chocolatey\\bin\\opencode.exe", win32Env],
+      ["C:\\Users\\dev\\AppData\\Local\\Microsoft\\WinGet\\Links\\opencode.exe", win32Env],
+    ];
+    for (const [executable, env] of packageManagerCases) {
+      expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([executable]), env)).command)
+        .toEqual({ command: executable, args: ["acp"] });
+    }
     expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set()))).toEqual({ ok: false, state: "not_installed" });
   });
 
@@ -511,6 +525,48 @@ describe("ACP command allow-list", () => {
       expect(fromInstaller.command.command).toBe(realpathSync(installerBinary));
       expect(fromInstaller.command.args).toEqual(["acp"]);
       expect(fromInstaller.command.env.PATH.startsWith(path.join(directory, ".local", "bin"))).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("resolves the POSIX opencode binary from bun, pnpm, mise, and Homebrew-on-Linux globals", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-globals-"));
+    try {
+      const documentedLocations = [
+        [".bun/bin/opencode", "darwin"], // bun install -g
+        ["Library/pnpm/opencode", "darwin"], // pnpm setup's macOS PNPM_HOME
+        [".local/share/pnpm/opencode", "linux"], // pnpm on Linux
+        [".local/share/mise/shims/opencode", "linux"], // mise shims
+      ];
+      for (const [relative, platform] of documentedLocations) {
+        const binary = path.join(directory, ...relative.split("/"));
+        await mkdir(path.dirname(binary), { recursive: true });
+        await writeFile(binary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+        const resolved = resolveAcpCommand({ id: "openCode" }, { platform, pathEnv: "", home: directory });
+        expect(resolved.ok, relative).toBe(true);
+        expect(resolved.command.command).toBe(realpathSync(binary));
+        expect(resolved.command.args).toEqual(["acp"]);
+        await rm(path.dirname(binary), { recursive: true, force: true });
+      }
+      // Homebrew's Linux prefix sits outside $HOME, so it needs a fake filesystem.
+      const brewBinary = "/home/linuxbrew/.linuxbrew/bin/opencode";
+      const existing = new Set([brewBinary]);
+      const missing = Object.assign(new Error("missing"), { code: "ENOENT" });
+      const linuxDeps = {
+        platform: "linux",
+        pathEnv: "",
+        home: directory,
+        env: {},
+        accessSync: (candidate) => { if (!existing.has(candidate)) throw missing; },
+        statSync: (candidate) => { if (!existing.has(candidate)) throw missing; return { isFile: () => true }; },
+        realpathSync: (candidate) => candidate,
+        existsSync: (candidate) => existing.has(candidate),
+      };
+      const resolved = resolveAcpCommand({ id: "openCode" }, linuxDeps);
+      expect(resolved.ok).toBe(true);
+      expect(resolved.command.command).toBe(brewBinary);
+      expect(resolved.command.args).toEqual(["acp"]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
