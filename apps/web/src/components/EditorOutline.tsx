@@ -25,7 +25,7 @@ type EditorOutlineProps = {
 };
 
 const OUTLINE_INDENT = 12;
-const HOVER_OPEN_DELAY_MS = 20;
+const HOVER_OPEN_DELAY_MS = 100;
 const HOVER_CLOSE_DELAY_MS = 220;
 const POPOVER_EXIT_MS = 180;
 const COLLAPSE_HOVER_SUPPRESS_MS = 350;
@@ -639,7 +639,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
                 ref={railRef}
                 type="button"
                 className={cn(
-                  "group flex max-h-full min-h-48 flex-col items-end justify-center gap-3 overflow-hidden rounded-xl py-8 pl-6 pr-4 lg:pl-8 transition-[opacity,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 motion-reduce:transition-none",
+                  "group flex max-h-full min-h-48 flex-col items-end justify-center gap-3 overflow-hidden rounded-xl py-4 pl-0.5 pr-2.5 transition-[opacity,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 motion-reduce:transition-none",
                   popoverVisible
                     ? "pointer-events-none translate-x-1 opacity-0"
                     : "pointer-events-auto translate-x-0 opacity-100"
