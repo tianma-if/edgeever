@@ -16,6 +16,10 @@
       "source": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/openclaw-color.svg",
       "gitBlobSha": "bf6acb9f512d26521f6644f2716dc36e4998a939"
     },
+    "opencode.svg": {
+      "source": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/opencode.svg",
+      "gitBlobSha": "9c4cb89eacc6245956599b957c170810677b967b"
+    },
     "hermesagent.svg": {
       "source": "https://github.com/lobehub/lobe-icons/blob/master/packages/static-svg/icons/hermesagent.svg",
       "gitBlobSha": "2521a105c104aa120e13306a7e02937d31394476"

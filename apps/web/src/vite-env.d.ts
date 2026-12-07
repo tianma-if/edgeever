@@ -244,7 +244,7 @@ interface EdgeEverDesktopBridge {
   claimWeChatShareSetup?(): Promise<boolean>;
   openWeChatShareSettings?(): Promise<boolean>;
   listAcpAdapters?(): Promise<Array<{
-    id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+    id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     label: string;
     state: "not_installed" | "not_probed" | "installing" | "needs_login" | "available" | "failed";
     detail?: string;
@@ -259,8 +259,8 @@ interface EdgeEverDesktopBridge {
   setAcpAdapterMode?(mode: "standalone" | "cli"): Promise<boolean>;
   chooseAcpAdapterPath?(): Promise<string | null>;
   clearAcpAdapterPath?(): Promise<boolean>;
-  probeAcpAdapter?(input: { id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy"; path?: string }): Promise<{
-    id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+  probeAcpAdapter?(input: { id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy"; path?: string }): Promise<{
+    id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     label: string;
     state: "not_installed" | "needs_login" | "available" | "failed";
     detail?: string;
@@ -277,8 +277,8 @@ interface EdgeEverDesktopBridge {
     promptCapabilities?: { image?: boolean; embeddedContext?: boolean };
     authMethods?: Array<{ id: string; name: string }>;
   } }>;
-  authenticateAcpAdapter?(input: { id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy"; path?: string; methodId: string }): Promise<{
-    id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+  authenticateAcpAdapter?(input: { id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy"; path?: string; methodId: string }): Promise<{
+    id: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     label: string;
     state: "not_installed" | "needs_login" | "available" | "failed";
     detail?: string;
@@ -287,14 +287,14 @@ interface EdgeEverDesktopBridge {
   cancelAcpAuthentication?(id: "codebuddy"): Promise<{ cancelled: boolean }>;
   reopenAcpLoginPage?(id: "codebuddy"): Promise<{ opened: boolean }>;
   prepareAcp?(input: {
-    adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+    adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     path?: string;
     sessionKey?: string;
     noteAccess?: boolean;
     allowPermissions?: boolean;
   }): Promise<{ ready: boolean }>;
   promptAcp?(input: {
-    adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+    adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
     path?: string;
     prompt: string;
     contextText?: string;

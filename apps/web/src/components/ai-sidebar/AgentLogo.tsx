@@ -4,6 +4,7 @@ import codex from "@/assets/agent-logos/codex.svg?url";
 import claudeCode from "@/assets/agent-logos/claudecode-color.svg?url";
 import antigravity from "@/assets/agent-logos/antigravity-color.svg?url";
 import openClaw from "@/assets/agent-logos/openclaw-color.svg?url";
+import openCode from "@/assets/agent-logos/opencode.svg?url";
 import hermesAgent from "@/assets/agent-logos/hermesagent.svg?url";
 import grokBuild from "@/assets/agent-logos/grok.svg?url";
 import deepseekHarness from "@/assets/agent-logos/deepseek-color.svg?url";
@@ -16,6 +17,7 @@ const logos: Record<DesktopAcpAdapterId, { src: string; monochrome?: boolean }> 
   claudeCode: { src: claudeCode },
   antigravity: { src: antigravity },
   openClaw: { src: openClaw },
+  openCode: { src: openCode, monochrome: true },
   hermesAgent: { src: hermesAgent, monochrome: true },
   grokBuild: { src: grokBuild, monochrome: true },
   deepseekHarness: { src: deepseekHarness },
