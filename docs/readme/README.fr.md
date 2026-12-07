@@ -337,7 +337,7 @@ EdgeEver est un projet gratuit et open source. Poursuivre le développement des 
 
 ## Marques et utilisation de la marque
 
-Le nom EdgeEver, son logo et les autres éléments d'identité de marque identifient le projet officiel. Les forks et versions modifiées peuvent indiquer qu'ils sont basés sur EdgeEver, mais ne doivent en aucun cas suggérer une affiliation officielle ou induire les utilisateurs en erreur. La licence open source ne confère aucun droit d'utilisation de marque ; tout autre usage nécessite l'autorisation écrite préalable des mainteneurs du projet.
+Le nom EdgeEver, son logo et les autres éléments d'identité de marque identifient le projet officiel. Les forks et versions modifiées peuvent indiquer qu'ils sont basés sur EdgeEver, mais ne doivent en aucun cas suggérer une affiliation officielle ou induire les utilisateurs en erreur. La licence open source ne confère aucun droit d'utilisation de marque ; tout autre usage nécessite l'autorisation écrite préalable des mainteneurs du projet. Pour les directives complètes—y compris les règles de marque lors de la distribution de clients modifiés ou d'intégrations tierces—consultez [TRADEMARK.md](../../TRADEMARK.md).
 
 ## Clause de non-responsabilité
 

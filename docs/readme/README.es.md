@@ -336,7 +336,7 @@ EdgeEver es un proyecto gratuito y de código abierto. Mantener el desarrollo de
 
 ## Marcas comerciales y uso de la marca
 
-El nombre EdgeEver, su logotipo y otros identificadores de marca distinguen al proyecto oficial. Los forks y las versiones modificadas pueden indicar que están basados en EdgeEver, pero no deben insinuar un estatus oficial ni inducir a error a los usuarios. La licencia de código abierto no otorga derechos sobre marcas comerciales; cualquier otro uso requiere autorización previa por escrito de los mantenedores del proyecto.
+El nombre EdgeEver, su logotipo y otros identificadores de marca distinguen al proyecto oficial. Los forks y las versiones modificadas pueden indicar que están basados en EdgeEver, pero no deben insinuar un estatus oficial ni inducir a error a los usuarios. La licencia de código abierto no otorga derechos sobre marcas comerciales; cualquier otro uso requiere autorización previa por escrito de los mantenedores del proyecto. Para consultar las directrices completas—incluidos los requisitos de marca al distribuir clientes modificados o integraciones de terceros—consulta [TRADEMARK.md](../../TRADEMARK.md).
 
 ## Descargo de responsabilidad
 

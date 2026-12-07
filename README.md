@@ -334,7 +334,7 @@ EdgeEver is a free and open-source project. Sustaining cross-platform client dev
 
 ## Trademark and Brand Use
 
-The EdgeEver name, logo, and other brand identifiers distinguish the official project. Forks and modified versions may state that they are based on EdgeEver, but must not imply official status or mislead users. The open-source license does not grant trademark rights; other uses require prior written permission from the project maintainers.
+The EdgeEver name, logo, and other brand identifiers distinguish the official project. Forks and modified versions may state that they are based on EdgeEver, but must not imply official status or mislead users. The open-source license does not grant trademark rights; other uses require prior written permission from the project maintainers. For full guidelines—including branding requirements when distributing modified clients or third-party integrations—see [TRADEMARK.md](TRADEMARK.md).
 
 ## Disclaimer
 

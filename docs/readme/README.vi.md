@@ -334,7 +334,7 @@ EdgeEver là dự án mã nguồn mở miễn phí. Việc duy trì phát triể
 
 ## Thương hiệu và Sử dụng nhãn hiệu
 
-Tên gọi EdgeEver, logo và các dấu hiệu nhận diện thương hiệu khác dùng để phân biệt dự án chính thức. Các bản fork và phiên bản chỉnh sửa có thể nêu rõ rằng chúng dựa trên EdgeEver, nhưng không được ngụ ý là bản chính thức hoặc gây hiểu nhầm cho người dùng. Giấy phép mã nguồn mở không cấp quyền sử dụng thương hiệu; mọi mục đích sử dụng khác cần có sự đồng ý trước bằng văn bản từ những người duy trì dự án.
+Tên gọi EdgeEver, logo và các dấu hiệu nhận diện thương hiệu khác dùng để phân biệt dự án chính thức. Các bản fork và phiên bản chỉnh sửa có thể nêu rõ rằng chúng dựa trên EdgeEver, nhưng không được ngụ ý là bản chính thức hoặc gây hiểu nhầm cho người dùng. Giấy phép mã nguồn mở không cấp quyền sử dụng thương hiệu; mọi mục đích sử dụng khác cần có sự đồng ý trước bằng văn bản từ những người duy trì dự án. Để xem hướng dẫn đầy đủ—bao gồm yêu cầu về thương hiệu khi phân phối ứng dụng khách chỉnh sửa hoặc tích hợp bên thứ ba—vui lòng tham khảo [TRADEMARK.md](../../TRADEMARK.md).
 
 ## Tuyên bố miễn trừ trách nhiệm
 
