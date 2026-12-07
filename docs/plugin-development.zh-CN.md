@@ -90,7 +90,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | **`context.network`** | `network`, `network:public` | `fetch(url, init)` | `transport: "direct"`（默认，受 CORS 约束）；`transport: "public"` 免凭据跨域只读，仅支持 443 端口 HTTPS `GET`/`HEAD` |
 | **`context.schedules`** | `schedules` | `upsert`, `list`, `remove` | **仅桌面端**；按 `key` 幂等更新，应用开启期间运行，`missedRunPolicy`: `"run-once" \| "skip"` |
 | **`context.events`** | *(无)* | `on(event, handler)` | 订阅工作区、设置与主题事件（见事件表） |
-| **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | 凭据由宿主保管；`transcribeMedia` 支持直接传入独立音频/视频 `Blob`/`File` |
+| **`context.ai`** | `ai:generate` | `status`, `generate`, `transcribeResource`, `transcribeMedia` | 凭据由宿主保管；`status`/`generate` 默认调用工作区默认 AI 模型，桌面端启用「本机 Agent (ACP)」模式时自动路由至所选本机 Agent（串行、单次无状态纯文本执行，禁用笔记 MCP 与工具权限审批，失败直接报错不静默回退内置模型）；`transcribeMedia` 支持直接传入独立音频/视频 `Blob`/`File` |
 
 ### 3. 宿主托管设置（`settings` Schema）约束
 
