@@ -1217,6 +1217,12 @@ export const zhCN = {
       requiresApproval: "还需要在系统设置里允许 EdgeEver 开机后启动。",
       saveFailed: "无法保存这项设置。",
     },
+    menuBar: {
+      title: "自动隐藏菜单栏",
+      description: "默认隐藏窗口顶部菜单栏，需要时可按 Alt 键呼出。",
+      aria: "自动隐藏窗口顶部菜单栏",
+      saveFailed: "无法保存这项设置。",
+    },
     spellcheckTitle: "标记拼写错误",
     spellcheckAria: "是否在笔记编辑器中用波浪线标记可能的拼写错误",
     aiSelectionMenuTitle: "选中文字时显示 AI 助手",

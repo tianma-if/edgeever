@@ -1206,6 +1206,12 @@ export const ja = {
       requiresApproval: "システム設定で EdgeEver の起動を許可すると、この設定が有効になります。",
       saveFailed: "この設定を保存できませんでした。",
     },
+    menuBar: {
+      title: "メニューバーを自動的に隠す",
+      description: "ウィンドウのメニューバーを既定で非表示にします。必要なときは Alt キーで表示できます。",
+      aria: "ウィンドウのメニューバーを自動的に隠す",
+      saveFailed: "この設定を保存できませんでした。",
+    },
     spellcheckTitle: "スペルミスに下線を表示",
     spellcheckAria: "ノートエディタでスペルミスの可能性がある語に下線を表示する",
     aiSelectionMenuTitle: "文字選択時に AI アシスタントを表示",

@@ -1206,6 +1206,12 @@ export const pl = {
       requiresApproval: "Zezwól EdgeEver w ustawieniach systemu, aby dokończyć włączanie.",
       saveFailed: "Nie udało się zapisać tego ustawienia.",
     },
+    menuBar: {
+      title: "Automatycznie ukrywaj pasek menu",
+      description: "Domyślnie ukrywa pasek menu okna. Naciśnij Alt, aby wyświetlić go w razie potrzeby.",
+      aria: "Automatycznie ukrywaj pasek menu okna",
+      saveFailed: "Nie udało się zapisać tego ustawienia.",
+    },
     spellcheckTitle: "Podkreślaj błędy pisowni",
     spellcheckAria: "Podkreślaj możliwe błędy pisowni w edytorze notatek",
     aiSelectionMenuTitle: "Pokazuj asystenta AI po zaznaczeniu tekstu",

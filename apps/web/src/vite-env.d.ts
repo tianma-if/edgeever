@@ -38,6 +38,12 @@ interface DesktopLoginItemState {
   error?: "invalid" | "saveFailed";
 }
 
+interface DesktopMenuBarState {
+  supported: boolean;
+  autoHideMenuBar: boolean;
+  error?: "invalid" | "saveFailed";
+}
+
 /** A main-window sync result for the note shown in a note window. */
 interface DesktopNoteWindowSyncUpdate {
   failed: number;
@@ -119,6 +125,8 @@ interface EdgeEverDesktopBridge {
   setScreenshotShortcut(binding: DesktopGlobalShortcutBinding | null): Promise<DesktopGlobalShortcutState>;
   loginItem(): Promise<DesktopLoginItemState | null>;
   setLoginItem(patch: { openAtLogin?: boolean; launchMode?: "window" | "tray" }): Promise<DesktopLoginItemState | null>;
+  menuBar?(): Promise<DesktopMenuBarState | null>;
+  setMenuBar?(patch: { autoHideMenuBar: boolean }): Promise<DesktopMenuBarState | null>;
   captureGlobalShortcut(capturing: boolean): Promise<boolean>;
   setAccountScope(accountId: string | null): Promise<{ ready: true; scope: string }>;
   updateStatus(): Promise<DesktopUpdateStatus>;

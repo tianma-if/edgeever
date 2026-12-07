@@ -1217,6 +1217,12 @@ export const zhTW = {
       requiresApproval: "還需要在系統設定裡允許 EdgeEver 開機後啟動。",
       saveFailed: "無法儲存這項設定。",
     },
+    menuBar: {
+      title: "自動隱藏選單列",
+      description: "預設隱藏視窗頂部選單列，需要時可按 Alt 鍵顯示。",
+      aria: "自動隱藏視窗頂部選單列",
+      saveFailed: "無法儲存這項設定。",
+    },
     spellcheckTitle: "標記拼寫錯誤",
     spellcheckAria: "是否在筆記編輯器中用波浪線標記可能的拼寫錯誤",
     aiSelectionMenuTitle: "選中文字時顯示 AI 助手",

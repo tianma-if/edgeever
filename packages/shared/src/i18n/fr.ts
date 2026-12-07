@@ -1356,6 +1356,12 @@ export const fr = {
       requiresApproval: "Autorisez EdgeEver dans les Réglages Système pour activer cette option.",
       saveFailed: "Impossible d'enregistrer ce paramètre."
     },
+    menuBar: {
+      title: "Masquer automatiquement la barre de menus",
+      description: "Masque la barre de menus de la fenêtre par défaut. Appuyez sur Alt pour l'afficher si nécessaire.",
+      aria: "Masquer automatiquement la barre de menus de la fenêtre",
+      saveFailed: "Impossible d'enregistrer ce paramètre."
+    },
     spellcheckTitle: "Souligner les fautes d'orthographe",
     spellcheckAria: "Souligner les fautes d'orthographe potentielles dans l'éditeur de notes",
     aiSelectionMenuTitle: "Afficher l'assistant IA lors de la sélection de texte",

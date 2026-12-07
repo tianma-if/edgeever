@@ -1198,6 +1198,12 @@ export const enUS = {
       requiresApproval: "Allow EdgeEver in System Settings to finish turning this on.",
       saveFailed: "Could not save this setting.",
     },
+    menuBar: {
+      title: "Auto-hide menu bar",
+      description: "Hide the window menu bar by default. Press Alt to show it when needed.",
+      aria: "Auto-hide window menu bar",
+      saveFailed: "Could not save this setting.",
+    },
     spellcheckTitle: "Underline spelling mistakes",
     spellcheckAria: "Underline possible spelling mistakes in the note editor",
     aiSelectionMenuTitle: "Show AI assistant when text is selected",

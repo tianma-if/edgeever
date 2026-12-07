@@ -1356,6 +1356,12 @@ export const es = {
       "requiresApproval": "Permite EdgeEver en los Ajustes del Sistema para completar la activación.",
       "saveFailed": "No se pudo guardar esta configuración."
     },
+    "menuBar": {
+      "title": "Ocultar barra de menú automáticamente",
+      "description": "Oculta la barra de menú de la ventana de forma predeterminada. Pulsa Alt para mostrarla cuando la necesites.",
+      "aria": "Ocultar automáticamente la barra de menú de la ventana",
+      "saveFailed": "No se pudo guardar esta configuración."
+    },
     "spellcheckTitle": "Subrayar errores ortográficos",
     "spellcheckAria": "Subrayar posibles errores ortográficos en el editor de notas",
     "aiSelectionMenuTitle": "Mostrar asistente de IA al seleccionar texto",

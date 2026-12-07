@@ -1356,6 +1356,12 @@ export const de = {
       "requiresApproval": "Erlauben Sie EdgeEver in den Systemeinstellungen, um die Aktivierung abzuschließen.",
       "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
     },
+    "menuBar": {
+      "title": "Menüleiste automatisch ausblenden",
+      "description": "Fenster-Menüleiste standardmäßig ausblenden. Drücken Sie Alt, um sie bei Bedarf anzuzeigen.",
+      "aria": "Fenster-Menüleiste automatisch ausblenden",
+      "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
+    },
     "spellcheckTitle": "Rechtschreibfehler unterstreichen",
     "spellcheckAria": "Mögliche Rechtschreibfehler im Notiz-Editor unterstreichen",
     "aiSelectionMenuTitle": "KI-Assistent bei Textauswahl anzeigen",
