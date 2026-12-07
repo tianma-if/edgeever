@@ -495,6 +495,7 @@ describe("ACP command allow-list", () => {
     const packageManagerCases = [
       ["C:\\Users\\dev\\scoop\\shims\\opencode.exe", {}],
       ["D:\\ScoopRoot\\shims\\opencode.exe", { SCOOP: "D:\\ScoopRoot" }],
+      ["E:\\ScoopGlobal\\shims\\opencode.exe", { SCOOP_GLOBAL: "E:\\ScoopGlobal" }],
       ["C:\\ProgramData\\scoop\\shims\\opencode.exe", win32Env],
       ["C:\\ProgramData\\chocolatey\\bin\\opencode.exe", win32Env],
       ["C:\\Users\\dev\\AppData\\Local\\Microsoft\\WinGet\\Links\\opencode.exe", win32Env],

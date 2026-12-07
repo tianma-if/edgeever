@@ -243,6 +243,7 @@ function resolveOpenCode(deps) {
     // links without a shell (unlike npm's .cmd/.ps1 shims).
     join(deps.home, "scoop", "shims", name), // scoop (per-user install)
     deps.env.SCOOP && join(deps.env.SCOOP, "shims", name), // scoop (custom root)
+    deps.env.SCOOP_GLOBAL && join(deps.env.SCOOP_GLOBAL, "shims", name), // scoop (custom global root)
     deps.env.ProgramData && join(deps.env.ProgramData, "scoop", "shims", name), // scoop (global install)
     deps.env.ProgramData && join(deps.env.ProgramData, "chocolatey", "bin", name), // chocolatey
     deps.env.LOCALAPPDATA && join(deps.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", name), // winget portable (Anomaly.OpenCode)
