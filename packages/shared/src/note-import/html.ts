@@ -14,7 +14,8 @@ const prepareEnml = (source: string, resources: readonly ImportResource[]) => {
     const style = node.getAttribute("style") ?? "";
     if (/(?:^|;)\s*--en-chs\s*:/i.test(style) && /(?:^|;)\s*display\s*:\s*none\s*(?:;|$)/i.test(style)) {
       node.remove();
-    } else if (hasStyleFlag(node, "--en-codeblock")) {
+    } else if (hasStyleFlag(node, "--?en-codeblock")) {
+      // Evernote 10 writes --en-codeblock; older clients wrote -en-codeblock.
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       code.textContent = Array.from(node.childNodes, line => line.textContent ?? "").join("\n");
@@ -63,10 +64,21 @@ const prepareEnml = (source: string, resources: readonly ImportResource[]) => {
   return root;
 };
 
+const isStruck = (node: Node): node is HTMLElement => ["S", "DEL", "STRIKE"].includes(node.nodeName)
+  || (node.nodeName === "SPAN" && /text-decoration[^;]*line-through/i.test((node as HTMLElement).getAttribute("style") ?? ""));
+
 /** Parse in an inert DOM; no imported HTML is inserted into the application. */
 export const convertImportHtml = (enml: string, resources: readonly ImportResource[] = []) => {
   const converter = new TurndownService({ headingStyle: "atx", bulletListMarker: "-", codeBlockStyle: "fenced", emDelimiter: "*" });
   converter.use([tables, taskListItems]);
+  converter.addRule("strikethrough", {
+    filter: isStruck,
+    replacement: (content, node) => {
+      // Nested strikethrough is marked once: "~~~~" at the start of a line opens a code fence.
+      for (let parent = node.parentNode; parent; parent = parent.parentNode) if (isStruck(parent)) return content;
+      return content.trim() ? `~~${content}~~` : content;
+    },
+  });
   converter.remove(["script", "style", "iframe", "object", "embed"]);
   converter.addRule("evernote-media", {
     filter: node => (node.nodeName === "IMG" && node.getAttribute("src")?.startsWith("evernote-resource:"))

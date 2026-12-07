@@ -30,7 +30,9 @@ import {
   RotateCcw,
   FileText,
   PenTool,
+  Upload,
   Workflow,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -46,9 +48,10 @@ import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { formatTransferBytes } from "@/lib/desktop-resources";
+import type { StagedUploadProgress } from "@/lib/desktop-sync";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
-import { BETA_BADGE_CLASSNAME } from "@/lib/workspace-ui";
 import type { Notebook, AuthUser, NoteCreateKind } from "@edgeever/shared";
 import type { NotebookDropPosition, NotebookSortMode } from "@/lib/app-helpers";
 import type { SyncQueueSummary } from "@/lib/sync-queue";
@@ -317,9 +320,11 @@ const SidebarRailButton = ({
 const CreateMemoTypeItems = ({
   onCreateMemo,
   onOpenTemplates,
+  onOpenImport,
 }: {
   onCreateMemo: (kind?: NoteCreateKind) => void;
   onOpenTemplates?: () => void;
+  onOpenImport?: () => void;
 }) => {
   const { t } = useTranslation();
 
@@ -352,19 +357,26 @@ const CreateMemoTypeItems = ({
       <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("whiteboard")}>
         <PenTool className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("whiteboard.menuLabel")}</span>
-        <span className={BETA_BADGE_CLASSNAME}>Beta</span>
       </DropdownMenuItem>
       <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("table")}>
         <Table2 className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{t("structuredTable.name")}</span>
       </DropdownMenuItem>
-      {onOpenTemplates && (
+      {(onOpenTemplates || onOpenImport) && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
-            <LayoutTemplate className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
-          </DropdownMenuItem>
+          {onOpenTemplates && (
+            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
+              <LayoutTemplate className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
+            </DropdownMenuItem>
+          )}
+          {onOpenImport && (
+            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenImport}>
+              <Upload className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("noteImport.importNotes")}</span>
+            </DropdownMenuItem>
+          )}
         </>
       )}
     </>
@@ -412,16 +424,63 @@ const SyncStatusBar = ({
 }) => {
   const { t } = useTranslation();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [stagedUpload, setStagedUpload] = useState<StagedUploadProgress | null>(null);
+  const [confirmedFilename, setConfirmedFilename] = useState<string | null>(null);
+
+  useEffect(() => {
+    let confirmedTimer: number | null = null;
+    const handleProgress = (event: Event) => {
+      const detail = (event as CustomEvent<StagedUploadProgress | null>).detail ?? null;
+      if (!detail) {
+        setStagedUpload(null);
+        return;
+      }
+      if (detail.phase === "confirmed") {
+        setStagedUpload(null);
+        setConfirmedFilename(detail.filename);
+        if (confirmedTimer !== null) window.clearTimeout(confirmedTimer);
+        confirmedTimer = window.setTimeout(() => {
+          setConfirmedFilename(null);
+        }, 4000);
+        return;
+      }
+      if (detail.phase === "error") {
+        setStagedUpload(null);
+        return;
+      }
+      setConfirmedFilename(null);
+      setStagedUpload(detail);
+    };
+    window.addEventListener("edgeever:staged-upload-progress", handleProgress);
+    return () => {
+      window.removeEventListener("edgeever:staged-upload-progress", handleProgress);
+      if (confirmedTimer !== null) window.clearTimeout(confirmedTimer);
+    };
+  }, []);
+
   const hasQueuedWork = summary.total > 0;
-  const isPassiveSynced = isOnline && summary.conflict === 0 && !hasQueuedWork && !isSyncing;
-  const label = getSyncStatusLabel(summary, isOnline, isSyncing, t);
+  const isPassiveSynced = isOnline && summary.conflict === 0 && !hasQueuedWork && !isSyncing && !stagedUpload && !confirmedFilename;
+  const baseLabel = getSyncStatusLabel(summary, isOnline, isSyncing, t);
+  const label = stagedUpload?.phase === "uploading" && stagedUpload.totalBytes > 0
+    ? t("notebookPane.sync.uploadingProgress", {
+        uploaded: formatTransferBytes(stagedUpload.uploadedBytes),
+        total: formatTransferBytes(stagedUpload.totalBytes),
+        percent: Math.min(100, Math.round((stagedUpload.uploadedBytes / stagedUpload.totalBytes) * 100)),
+      })
+    : stagedUpload?.phase === "completing"
+      ? t("notebookPane.sync.confirmingUpload")
+      : confirmedFilename && isOnline && !hasQueuedWork && !isSyncing
+        ? t("notebookPane.sync.uploadConfirmed", { filename: confirmedFilename })
+        : baseLabel;
   const statusClassName = !isOnline
     ? "h-7 border-slate-200 bg-slate-50 px-2.5 text-slate-600"
     : summary.conflict > 0
       ? "h-7 border-amber-200 bg-amber-50 px-2.5 text-amber-800"
-      : hasQueuedWork || isSyncing
-        ? "h-7 border-slate-200 bg-slate-50 px-2.5 text-slate-700"
-        : "h-6 border-transparent bg-transparent px-1.5 text-slate-500";
+      : confirmedFilename && !hasQueuedWork && !isSyncing
+        ? "h-7 border-emerald-200 bg-emerald-50 px-2.5 text-emerald-700"
+        : hasQueuedWork || isSyncing || Boolean(stagedUpload)
+          ? "h-7 border-slate-200 bg-slate-50 px-2.5 text-slate-700"
+          : "h-6 border-transparent bg-transparent px-1.5 text-slate-500";
 
   return (
     <div
@@ -511,9 +570,12 @@ export const NotebookPane = ({
   onMoveNotebook,
   onMoveMemos,
   onBackToList,
+  onOpenSharedWithMe,
+  showSharedWithMe = false,
   onOpenTags,
   onOpenAssets,
   onOpenTemplates,
+  onOpenImport,
   pluginHost,
   onOpenPluginManager,
   onOpenTrash,
@@ -547,9 +609,12 @@ export const NotebookPane = ({
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
+  onOpenSharedWithMe?: () => void;
+  showSharedWithMe?: boolean;
   onOpenTags: () => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
+  onOpenImport?: () => void;
   pluginHost: EdgeEverPluginHost;
   onOpenPluginManager: () => void;
   onOpenTrash: () => void;
@@ -804,7 +869,11 @@ export const NotebookPane = ({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" sideOffset={8} className="w-60">
-              <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} />
+              <CreateMemoTypeItems
+                onCreateMemo={onCreateMemo}
+                onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
+                onOpenImport={onOpenImport}
+              />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -829,6 +898,14 @@ export const NotebookPane = ({
             label={t("notebookPane.allMemos")}
             onClick={onBackToList}
           />
+          {showSharedWithMe && onOpenSharedWithMe ? (
+            <SidebarNavButton
+              active={view === "shared"}
+              icon={<Users className="h-4 w-4" />}
+              label={t("notebookPane.sharedWithMe")}
+              onClick={onOpenSharedWithMe}
+            />
+          ) : null}
           {(demoMode || (import.meta.env.DEV && typeof __EDGEEVER_DEVELOPMENT_PROFILE__ !== "undefined" && __EDGEEVER_DEVELOPMENT_PROFILE__ === "local")) && onResetDemo && (
             <SidebarNavButton
               tone="warning"
@@ -961,7 +1038,11 @@ export const NotebookPane = ({
                   <TooltipContent side="right">{t("diagram.createType")}</TooltipContent>
                 </Tooltip>
                 <DropdownMenuContent align="start" side="right" sideOffset={8} className="w-60">
-                  <CreateMemoTypeItems onCreateMemo={onCreateMemo} onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined} />
+                  <CreateMemoTypeItems
+                    onCreateMemo={onCreateMemo}
+                    onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
+                    onOpenImport={onOpenImport}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -973,6 +1054,14 @@ export const NotebookPane = ({
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}
               />
+              {showSharedWithMe && onOpenSharedWithMe ? (
+                <SidebarRailButton
+                  active={view === "shared"}
+                  icon={<Users className="h-4 w-4" />}
+                  label={t("notebookPane.sharedWithMe")}
+                  onClick={onOpenSharedWithMe}
+                />
+              ) : null}
               <SidebarRailButton
                 active={view === "notebook" && selectedNotebookId !== null}
                 icon={<NotebookIcon className="h-4 w-4" />}

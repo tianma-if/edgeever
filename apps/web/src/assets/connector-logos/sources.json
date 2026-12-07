@@ -1,0 +1,9 @@
+{
+  "icons": {
+    "feishu.png": {
+      "source": "https://p16-hera-overseas.larksuitecdn.com/tos-mya-i-lojyj5t9n9/9b87226605154fb7b8141a9c94de22e9.png~tplv-lojyj5t9n9-origin.image",
+      "website": "https://www.larksuite.com/",
+      "notes": "Official Feishu / Lark app icon resized to 128x128 RGBA PNG; Notion reuses apps/web/src/assets/import-logos/notion.png."
+    }
+  }
+}

@@ -12,6 +12,7 @@
     "@codemirror/search": "6.7.1",
     "@codemirror/state": "6.7.1",
     "@edgeever/client": "workspace:*",
+    "@edgeever/connectors": "workspace:*",
     "@edgeever/image-host": "workspace:*",
     "@excalidraw/excalidraw": "^0.18.1",
     "@floating-ui/react-dom": "^2.1.8",

@@ -24,9 +24,10 @@ import {
 } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
-import type { AppEnv } from "./api-context";
+import type { AppEnv, Bindings } from "./api-context";
 import { hashPassword, verifyPassword, randomToken } from "./auth-crypto";
 import { audit } from "./audit";
+import { isDemoModeEnabled } from "./demo-mode";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, notFound } from "./http-errors";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
@@ -68,7 +69,11 @@ const selectShareSql = `SELECT ns.id, ns.site_slug, ns.site_settings_json, ns.no
 const validToken = (token: string) => /^[A-Za-z0-9_-]{43}$/.test(token);
 const pageSize = (value?: string) => Math.max(1, Math.min(100, Math.floor(Number(value) || 50)));
 
-export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
+export const registerNotebookShareRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
   app.get("/api/v1/memos/:id/notebook-sites", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
@@ -168,6 +173,9 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
   app.patch("/api/v1/notebooks/:id/share/site", zValidator("json", NotebookSiteUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
     const db = c.env.storage.db;
     const existing = await db.prepare(`${selectShareSql} AND ns.notebook_id = ?`)
       .bind(getWorkspaceId(c), c.req.param("id")).first<ShareRow>();
@@ -221,6 +229,9 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
   app.patch("/api/v1/notebooks/:id/share/memos/:memoId", zValidator("json", NotebookSiteExclusionSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
     const db = c.env.storage.db;
     const share = await db.prepare(`${selectShareSql} AND ns.notebook_id = ?`)
       .bind(getWorkspaceId(c), c.req.param("id")).first<ShareRow>();
@@ -263,6 +274,9 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
   app.post("/api/v1/notebooks/:id/share", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
     const workspaceId = getWorkspaceId(c);
     const notebookId = c.req.param("id");
     const notebook = await c.env.storage.db
@@ -310,6 +324,9 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
   app.patch("/api/v1/notebooks/:id/share", zValidator("json", NotebookShareUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
     const workspaceId = getWorkspaceId(c);
     const notebookId = c.req.param("id");
     const existing = await c.env.storage.db.prepare(`${selectShareSql} AND ns.notebook_id = ?`)
@@ -353,16 +370,22 @@ export const registerNotebookShareRoutes = (app: Hono<AppEnv>) => {
   });
 };
 
-export const registerPublicNotebookShareRoutes = (app: Hono<AppEnv>) => {
+export const registerPublicNotebookShareRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
   app.get("/api/public/notebook-sites/:slug/resolve", async (c) => {
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    if (checkDemoMode(c.env)) return notFound(c, "Shared notebook not found");
     const identity = await resolveNotebookSiteToken(c.env.storage.db, c.req.param("slug"));
     return identity ? c.json(identity) : notFound(c, "Shared notebook not found");
   });
   app.use("/api/public/notebook-shares/*", async (c, next) => {
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    if (checkDemoMode(c.env)) return notFound(c, "Shared notebook not found");
     const token = c.req.path.split("/")[4] ?? "";
     if (!validToken(token)) return notFound(c, "Shared notebook not found");
     const gate = await c.env.storage.db.prepare(`SELECT ns.workspace_id, ns.password_hash FROM notebook_shares ns

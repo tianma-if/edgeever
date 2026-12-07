@@ -97,7 +97,15 @@ bun /path/to/edgeever/scripts/edgeever-mcp-stdio.mjs --profile personal
 
 每个 URL 只接受一个与声明大小和类型完全一致的文件，最大 100 MiB，有效期 15 分钟。大小或类型不符的请求会被拒绝，但不会消耗该 URL；重复一次已成功的上传会返回相同的 `resourceId`。创建它的 Token 被撤销或失去 `write:resources` 权限后，URL 也随之失效。上传后 24 小时内未绑定到笔记的文件会被删除。每个工作区最多同时保留 20 个未使用的 URL 和 100 个未绑定文件（共 1 GiB）。绑定文件需要 `write:resources` 权限。
 
-## 4. 排障
+## 4. 管理与使用外部连接器
+
+拥有**完整工作区权限**（非指定笔记本白名单受限）的 MCP Token 可以由 Agent 协助配置和操作外部连接器（Notion、飞书文档、IMAP 邮箱及后续生态连接器）：
+
+1. 先调用 `list_connector_providers` 获取可用连接器及其 `credentialFields`、`bindingFields`、`pushTargetFields` 字段定义，无需硬编码字段名。
+2. 调用 `create_connector` / `update_connector` 写入配置与密钥（密钥只写不读，服务端加密存储，MCP 永不返回明文），并可用 `test_connector` 校验连通性（仅桌面端可用的连接器如 IMAP 需在桌面端测试与拉取）。
+3. 调用 `browse_connector` 浏览远端文档，调用 `create_connector_binding` / `update_connector_binding` / `run_connector_binding` 配置目标笔记本、标签、桌面端定时计划并触发增量拉取；调用 `push_memo_to_connector` 将笔记推送或更新到外部文档（远端存在较新改动时会默认拦截，需显式传 `force: true` 覆盖）。
+
+## 5. 排障
 
 | 现象 | 原因与处理 |
 |---|---|

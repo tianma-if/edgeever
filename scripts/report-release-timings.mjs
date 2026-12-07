@@ -180,9 +180,6 @@ export function createReleaseTimingReport({
   storeMode = "",
   attempts = [],
   cloudflare,
-  tcrSource,
-  tcrReadyAt,
-  tcrStatus,
 }) {
   const cloudflareJob = findJob(cloudflare, "Build and deploy Demo Worker");
   const cloudflareStep = findStep(cloudflareJob, "Deploy Demo Worker");
@@ -203,12 +200,6 @@ export function createReleaseTimingReport({
       ? "recover"
       : "build + deliver"
   );
-  const tcrSourceJob = findJob(
-    tcrSource,
-    "Trigger asynchronous Tencent-side image build",
-  );
-  const tcrStart = tcrSource.run.run_started_at ?? tcrSource.run.created_at;
-  const tcrDuration = durationMs(tcrStart, tcrReadyAt);
 
   const rows = [
     componentRow({
@@ -227,14 +218,6 @@ export function createReleaseTimingReport({
       detail: `image build/push ${formatDuration(stepDurationMs(dockerStep))}`,
       url: dockerJob?.html_url ?? docker.run.html_url,
     }),
-    {
-      target: "Docker TCR (amd64 + arm64)",
-      mode: "Tencent-side build",
-      result: tcrStatus,
-      durationMs: tcrDuration,
-      detail: `release source sync ${formatDuration(jobDurationMs(tcrSourceJob) ?? runDurationMs(tcrSource.run))}; duration is end-to-end until the public TCR tag was observed`,
-      url: tcrSourceJob?.html_url ?? tcrSource.run.html_url,
-    },
     ...nativeRows(desktop, "desktop", desktopMode),
     ...nativeRows(mobile, "android", mobileMode),
     ...(storeJob
@@ -254,13 +237,12 @@ export function createReleaseTimingReport({
   ];
 
   const publishedAt = timestamp(release.publishedAt);
-  const endpointReadyTimes = [cloudflare.run.updated_at, tcrReadyAt]
+  const endpointReadyTimes = [cloudflare.run.updated_at]
     .map(timestamp)
     .filter((value) => value !== null);
   const allEndpointsReady =
     resultOf(cloudflareJob ?? cloudflare.run) === "success" &&
-    tcrStatus === "success" &&
-    endpointReadyTimes.length === 2;
+    endpointReadyTimes.length === 1;
   const allEndpointsReadyAt = allEndpointsReady
     ? Math.max(...endpointReadyTimes)
     : null;
@@ -308,7 +290,7 @@ export function renderReleaseTimingMarkdown(report) {
 
   lines.push(
     "",
-    "> Durations use GitHub Actions job/step timestamps. TCR is measured end-to-end from the release-triggered source sync until the matching public multi-architecture tag and Git revision become visible.",
+    "> Durations use GitHub Actions job/step timestamps.",
     "",
   );
   return lines.join("\n");
@@ -334,8 +316,6 @@ function parseArguments(argv) {
     "mobile-mode",
     "docker",
     "cloudflare",
-    "tcr-source",
-    "tcr-status",
     "json",
     "markdown",
   ]) {
@@ -362,9 +342,6 @@ if (import.meta.main) {
     storeMode: options["store-mode"] ?? "",
     attempts: options.attempts ? readJson(options.attempts) : [],
     cloudflare: readJson(options.cloudflare),
-    tcrSource: readJson(options["tcr-source"]),
-    tcrReadyAt: options["tcr-ready-at"] || null,
-    tcrStatus: options["tcr-status"],
   });
   writeFileSync(options.json, `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(options.markdown, renderReleaseTimingMarkdown(report));

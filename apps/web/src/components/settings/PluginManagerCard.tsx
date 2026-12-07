@@ -16,11 +16,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import type { EdgeEverPluginHost, InstalledExtension, RegisteredPluginCommand } from "@/lib/plugins/plugin-host";
 import { PluginCatalogCard } from "@/components/plugins/PluginCatalogCard";
-import { loadDisplayPluginMarketplace } from "@/lib/plugins/community-registry";
+import { communityRegistryInstanceKey, loadDisplayPluginMarketplace } from "@/lib/plugins/community-registry";
+import {
+  PLUGIN_MARKETPLACE_REFRESH_INTERVAL_MS,
+  pluginMarketplaceCacheController,
+  pluginMarketplaceQueryKey,
+  pluginMarketplaceStatsQueryKey,
+} from "@/lib/plugins/plugin-marketplace-cache";
 import {
   COMMUNITY_PLUGINS_REPOSITORY_URL,
   COMMUNITY_PLUGINS_README_URL,
   communityPluginSubmissionPrUrl,
+  missingSubmissionDraftFields,
   precheckCommunityPluginSubmission,
   type CommunityPluginSubmissionPrecheckResult,
 } from "@/lib/plugins/community-plugin-submission";
@@ -45,6 +52,7 @@ import {
   formatPluginDownloads,
   formatPluginUpdatedAt,
   loadPluginMarketplaceStats,
+  readCachedPluginMarketplaceStats,
   type PluginStatsEntry,
 } from "@/lib/plugins/plugin-stats";
 import type { MarketplaceRevocation } from "@edgeever/plugin-api";
@@ -392,28 +400,29 @@ export const PluginManagerCard = ({
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [checkingSubmission, setCheckingSubmission] = useState(false);
   const [refreshingMarketplace, setRefreshingMarketplace] = useState(false);
+  const instanceKey = communityRegistryInstanceKey();
   const marketplaceQuery = useQuery({
-    queryKey: ["plugin-marketplace", "v2"],
-    queryFn: () => loadDisplayPluginMarketplace({ refreshCommunity: false }),
-    staleTime: 5 * 60_000,
+    queryKey: pluginMarketplaceQueryKey(instanceKey),
+    queryFn: () => loadDisplayPluginMarketplace({ refreshCommunity: false, instanceKey }),
+    staleTime: PLUGIN_MARKETPLACE_REFRESH_INTERVAL_MS,
+    gcTime: Number.POSITIVE_INFINITY,
   });
   const statsQuery = useQuery({
-    queryKey: ["plugin-marketplace-stats", "v1"],
-    queryFn: () => loadPluginMarketplaceStats(),
-    staleTime: 5 * 60_000,
+    queryKey: pluginMarketplaceStatsQueryKey(instanceKey),
+    queryFn: async () => readCachedPluginMarketplaceStats(instanceKey) ?? await loadPluginMarketplaceStats(undefined, { instanceKey }),
+    initialData: () => readCachedPluginMarketplaceStats(instanceKey),
+    staleTime: PLUGIN_MARKETPLACE_REFRESH_INTERVAL_MS,
+    gcTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
   const pluginStats = statsQuery.data ?? {};
   useEffect(() => {
-    let active = true;
-    void loadDisplayPluginMarketplace({ refreshCommunity: true }).then((next) => {
-      if (next.revocations.length > 0) void host.enforceRevocations(next.revocations).catch(() => undefined);
-      if (active) queryClient.setQueryData(["plugin-marketplace", "v2"], next);
+    void pluginMarketplaceCacheController.refresh(queryClient, {
+      force: false,
+      host,
+      instanceKey,
     }).catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [host, queryClient]);
+  }, [host, instanceKey, queryClient]);
   const extensionVersionKey = snapshot.extensions
     .map((extension) => `${extension.manifest.id}:${extension.manifest.version}:${extension.source.kind}`)
     .join("|");
@@ -485,18 +494,12 @@ export const PluginManagerCard = ({
     }
   };
 
-  const refreshMarketplace = async () => {
-    const [next, nextStats] = await Promise.all([
-      loadDisplayPluginMarketplace({ refreshCommunity: true, refreshOfficial: true }),
-      loadPluginMarketplaceStats(),
-    ]);
-    if (next.revocations.length > 0) await host.enforceRevocations(next.revocations).catch(() => undefined);
-    queryClient.setQueryData(["plugin-marketplace", "v2"], next);
-    if (Object.keys(nextStats).length > 0) {
-      queryClient.setQueryData(["plugin-marketplace-stats", "v1"], nextStats);
-    }
-    return next;
-  };
+  const refreshMarketplace = async () => pluginMarketplaceCacheController.refresh(queryClient, {
+    force: true,
+    refreshOfficial: true,
+    host,
+    instanceKey,
+  });
 
   const checkForUpdates = async () => {
     setManuallyChecking(true);
@@ -769,14 +772,14 @@ export const PluginManagerCard = ({
               />
             </label>
           </div>
-          {catalogItems.length > 0 ? (
+          {!marketplaceQuery.isLoading && catalogItems.length > 0 ? (
             <p className="text-xs text-slate-400">
               {t("plugins.marketplace.count", { count: visibleCatalogItems.length })}
             </p>
           ) : null}
         </div>
 
-        {(marketplaceQuery.isLoading || snapshot.catalogErrors.length > 0) && catalogItems.length === 0 ? null : catalogItems.length === 0 ? (
+        {marketplaceQuery.isLoading || (snapshot.catalogErrors.length > 0 && catalogItems.length === 0) ? null : catalogItems.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-200 p-5 text-center text-xs text-slate-500">
             {t("plugins.empty")}
           </div>
@@ -882,19 +885,27 @@ export const PluginManagerCard = ({
                 {checkingSubmission ? t("plugins.marketplace.precheckRunning") : t("plugins.marketplace.precheck")}
               </Button>
             </div>
-            {submissionResult ? (
-              <p className="text-xs leading-5 text-slate-600">
-                {t("plugins.marketplace.precheckPassed", { id: submissionResult.id })}{" "}
-                <a
-                  href={communityPluginSubmissionPrUrl(submissionResult)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
-                >
-                  {t("plugins.marketplace.openSubmission")}
-                </a>
-              </p>
-            ) : null}
+            {submissionResult ? (() => {
+              const missingFields = missingSubmissionDraftFields(submissionResult);
+              return (
+                <p className="text-xs leading-5 text-slate-600">
+                  {missingFields.length === 0
+                    ? t("plugins.marketplace.precheckPassedReady", { id: submissionResult.id })
+                    : t("plugins.marketplace.precheckPassed", {
+                        id: submissionResult.id,
+                        fields: missingFields.join(", "),
+                      })}{" "}
+                  <a
+                    href={communityPluginSubmissionPrUrl(submissionResult)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-slate-900"
+                  >
+                    {t("plugins.marketplace.openSubmission")}
+                  </a>
+                </p>
+              );
+            })() : null}
           </DialogContent>
         </Dialog>
         {pendingTrustPluginId ? (

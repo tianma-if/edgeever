@@ -1,4 +1,5 @@
 import { isFeishuDocument } from "./feishu-document-url";
+import { clipMemoTitle } from "./clip-title";
 import { articlePlatform, substackPaywall } from "./article-platform";
 import { configurePlatformImageRequests, isPlatformImageUrl } from "./platform-image-requests";
 import {
@@ -244,7 +245,7 @@ const createMemo = async (settings: ExtensionSettings, page: CapturedPage, tabId
     method: "POST",
     body: JSON.stringify({
       notebookId,
-      title: page.title,
+      title: clipMemoTitle(page.title, page.url),
       contentMarkdown,
       tags,
     }),
@@ -285,7 +286,7 @@ const imageNoteClient = (settings: ExtensionSettings): ImageNoteClient => ({
   listNotebooks: () => listNotebooks(settings),
   createMemo: (body) => edgeEverRequest(settings, "/api/v1/memos", {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, title: clipMemoTitle(body.title) }),
   }),
   uploadImage: async (memoId, file, signal) => {
     const uploaded = await uploadMemoImage(settings, memoId, file, signal);
@@ -311,7 +312,7 @@ const imageNoteClient = (settings: ExtensionSettings): ImageNoteClient => ({
     new Uint8Array(buffer).set(body.bytes);
     const form = new FormData();
     form.append("notebookId", body.notebookId);
-    form.append("title", body.title);
+    form.append("title", clipMemoTitle(body.title));
     form.append("contentMarkdown", body.contentMarkdown);
     form.append("tags", JSON.stringify(body.tags));
     form.append("file", new File([buffer], body.filename, { type: body.mimeType }));
@@ -1402,7 +1403,7 @@ const performPlatformSave = async (tabId: number, pageUrl: string, selectionFirs
   if (current.url !== pageUrl) throw new Error(t("platformPageChanged"));
   const created = await edgeEverRequest<{ memo?: CreatedClipMemo }>(settings, "/api/v1/memos", {
     method: "POST",
-    body: JSON.stringify({ notebookId, title: (clip?.title || selection!.title).slice(0, 120), contentMarkdown, tags: clip?.tags || ["web-clip"] }),
+    body: JSON.stringify({ notebookId, title: clipMemoTitle(clip?.title || selection!.title, "", 120), contentMarkdown, tags: clip?.tags || ["web-clip"] }),
   });
   const images = await embedClipImages(settings, created.memo, contentMarkdown, target.url, tabId, 0);
   const message = clipImageFeedback(images);

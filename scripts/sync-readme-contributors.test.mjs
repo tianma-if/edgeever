@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   CONTRIBUTORS_END_MARKER,
   CONTRIBUTORS_START_MARKER,
@@ -92,7 +92,9 @@ describe("README contributors wall sync", () => {
     const tempRoot = mkdtempSync(join(tmpdir(), "edgeever-readme-contributors-"));
     try {
       for (const { file } of README_CONTRIBUTOR_SECTIONS) {
-        writeFileSync(join(tempRoot, file), `# EdgeEver\n\nBody for ${file}\n`);
+        const targetPath = join(tempRoot, file);
+        mkdirSync(dirname(targetPath), { recursive: true });
+        writeFileSync(targetPath, `# EdgeEver\n\nBody for ${file}\n`);
       }
 
       const initialContributors = [
@@ -103,7 +105,7 @@ describe("README contributors wall sync", () => {
         repositoryRoot: tempRoot,
         contributors: initialContributors,
       });
-      expect(firstRun.updatedFiles).toHaveLength(9);
+      expect(firstRun.updatedFiles).toHaveLength(README_CONTRIBUTOR_SECTIONS.length);
 
       const secondRun = syncReadmeContributors({
         repositoryRoot: tempRoot,

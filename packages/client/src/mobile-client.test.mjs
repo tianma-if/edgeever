@@ -60,4 +60,23 @@ describe("createMobileEdgeEverClient", () => {
       methods: ["totp"],
     });
   });
+
+  test("fetches resource metadata with bearer auth", async () => {
+    const seen = [];
+    const client = createMobileEdgeEverClient({
+      baseUrl: "https://edgeever.example",
+      token: "session-token",
+      fetch: async (url, init) => {
+        seen.push({ url: String(url), auth: new Headers(init?.headers).get("Authorization") });
+        return jsonResponse({ byteSize: 4200, updatedAt: "2026-12-03T10:00:00Z" });
+      },
+    });
+    expect(await client.getResourceMetadata("res_abc")).toEqual({
+      byteSize: 4200,
+      updatedAt: "2026-12-03T10:00:00Z",
+    });
+    expect(seen).toEqual([
+      { url: "https://edgeever.example/api/v1/resources/res_abc/metadata", auth: "Bearer session-token" },
+    ]);
+  });
 });

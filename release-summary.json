@@ -1,35 +1,32 @@
 {
-  "version": "2.38.0",
+  "version": "2.45.0",
   "changes": {
     "en-US": [
-      "Redesigned plugin marketplace cards with search, an installed filter, and a unified detail view; enabled the official community plugin registry by default in the API and exposed its signature header in CORS for desktop clients.",
-      "Improved plugin security and network compatibility by enforcing community registry revocations for already-installed plugins and themes, and supporting system proxies and TUN fake-IP setups for desktop plugin public requests.",
-      "Added \"Copy notebook ID\" to the notebook tree context menu and overflow menu on Web and desktop for easier use with API clients and AI assistants. Thanks to @JeffordCong (#947).",
-      "Added Discourse forum support to the Web Clipper to capture loaded topic posts and replies while excluding avatars and emoji clutter. Thanks to @sivdead (#943).",
-      "Added post-save notebook and tag editing in the Web Clipper popup so clips can be organized right after saving. Thanks to @sivdead (#945).",
-      "Fixed the Web Clipper missing text, images, and media blocks in virtualized Feishu cloud documents. Thanks to @sivdead (#946).",
-      "Fixed WeChat chat transcript imports escaping underscores in URLs (such as WeChat Official Account links) across desktop, Android, and iOS.",
-      "Fixed self-hosted local storage resource 206/200 responses omitting Content-Length, ETag, and Last-Modified headers, preventing repeated full-file video re-fetches."
+      "Streamlined external connector onboarding and sync feedback with automatic credential verification, safe first-time pull sync, result jump links, and an icon-only editor header connector button; Email IMAP connectors now run on desktop only.",
+      "Fixed Markdown normalization when pulling notes from Notion and Feishu Docs by cleaning Notion empty-block tags, decoding Feishu-encoded links, and stripping duplicate leading titles.",
+      "Unified note image compression across Web, desktop, Android, and iOS to convert large images to WebP while preserving long-screenshot and wide-diagram readability, skipping small and animated images, and adding a setting description.",
+      "Aligned Android and iOS blockquote card styling and reading typography with the desktop editor.",
+      "Fixed the Web Clipper extension not clamping overly long X post titles to the API length limit when saving tweets. Thanks to @qq2514568380 (#975).",
+      "Added a 'Buy the author a coffee' sponsor link in Settings.",
+      "Removed Tencent Cloud TCR/COS Docker mirror support and the --mirror installer flag, standardizing official container distribution on ghcr.io/tianma-if/edgeever; existing --mirror tcr deployments can switch to GHCR following the Docker deployment guide."
     ],
     "zh-CN": [
-      "优化插件市场卡片布局并新增搜索、已安装筛选与统一详情页，服务端默认启用官方社区插件源并修复桌面端校验签名所需的 CORS 响应头。",
-      "增强插件安全与网络兼容性：已安装的插件和主题现会强制执行社区源吊销策略，桌面端插件公网请求支持系统代理与 TUN 虚拟 IP 环境。",
-      "Web 与桌面端笔记本目录的右键菜单和更多操作菜单新增「复制笔记本 ID」，方便为 API 客户端或 AI 助手提供精确的笔记本 ID。感谢 @JeffordCong（#947）。",
-      "网页剪藏插件新增对 Discourse 论坛主题的适配，支持完整剪藏已加载的主楼与回帖内容并过滤头像和表情干扰。感谢 @sivdead（#943）。",
-      "网页剪藏插件支持在保存剪藏后直接调整目标笔记本与标签，减少保存后的二次整理步骤。感谢 @sivdead（#945）。",
-      "修复网页剪藏插件采集飞书云文档时因虚拟滚动遗漏正文、图片与媒体块的问题。感谢 @sivdead（#946）。",
-      "修复微信聊天记录导入包含下划线的链接（如微信公众号文章）时被错误转义导致打开报错的问题，覆盖桌面端、Android 和 iOS。",
-      "修复自托管本地存储返回资源 206/200 响应时缺失 Content-Length、ETag 与 Last-Modified 导致部分 MP4 视频反复整片重取的问题。"
+      "优化外部连接器首次配置与同步体验：保存凭证后自动验证授权，配置规则后自动执行安全首次拉取并提供同步结果反馈与跳转；编辑器顶栏连接器按钮改为紧凑图标样式；同时明确邮箱 IMAP 连接器仅在桌面端运行。",
+      "修复从 Notion 和飞书文档拉取笔记时的 Markdown 格式问题，自动清理 Notion 空块占位标签、解码飞书编码链接并移除重复首行标题。",
+      "统一 Web、桌面端、Android 与 iOS 端的笔记图片压缩策略：上传大图前自动转为 WebP，按宽高比保护长截图与宽图的文字清晰度，并跳过小图与动图；设置页新增压缩说明。",
+      "统一 Android 与 iOS 端引用块卡片样式及正文阅读排版，与桌面端视觉体验保持一致。",
+      "修复浏览器剪藏插件保存 X 帖子时未裁剪超长标题导致超出接口长度限制的问题。感谢 @qq2514568380（#975）。",
+      "设置页新增「请作者喝一杯咖啡」赞助入口。",
+      "移除腾讯云 TCR / COS Docker 镜像源及安装脚本 --mirror 选项，官方镜像统一通过 ghcr.io/tianma-if/edgeever 分发；此前使用 --mirror tcr 部署的用户可按 Docker 部署文档切换回 GHCR。"
     ],
     "ja": [
-      "プラグインマーケットプレイスのカードを刷新し、検索・インストール済み絞り込み・統一詳細ビューを追加しました。また、API で公式コミュニティレジストリを既定で有効化し、デスクトップクライアント向けに署名ヘッダーを CORS で公開しました。",
-      "インストール済みプラグインおよびテーマに対するコミュニティレジストリの失効ポリシーを強制適用し、デスクトップ版のプラグイン公開リクエストでシステムプロキシおよび TUN 仮想 IP 環境に対応しました。",
-      "Web 版およびデスクトップ版のノートブックツリーのコンテキストメニューとその他メニューに「ノートブック ID をコピー」を追加し、API クライアントや AI アシスタントから正確な ID を指定しやすくしました。@JeffordCong（#947）に感謝します。",
-      "Web Clipper が Discourse フォーラムのスレッドに対応し、アバターや絵文字を除外しながら読み込み済みのトピック本文と返信をクリップできるようになりました。@sivdead（#943）に感謝します。",
-      "Web Clipper でクリップ保存直後にポップアップからノートブックとタグを調整できるようになりました。@sivdead（#945）に感謝します。",
-      "Web Clipper で Feishu クラウドドキュメントをクリップする際、仮想スクロールにより本文・画像・メディアブロックが欠落する問題を修正しました。@sivdead（#946）に感謝します。",
-      "WeChat チャット履歴のインポート時に URL 内のアンダースコア（公式アカウント記事のリンクなど）が誤ってエスケープされる問題をデスクトップ・Android・iOS で修正しました。",
-      "セルフホストのローカルストレージで 206/200 リソース応答に Content-Length・ETag・Last-Modified が欠落し、一部の MP4 動画が繰り返し全編再取得される問題を修正しました。"
+      "外部コネクタの初回設定と同期体験を改善し、認証情報の自動検証、安全な初回プル同期、結果フィードバック、エディタヘッダーのアイコン表示に対応しました。メール IMAP コネクタはデスクトップ版専用となります。",
+      "Notion と Feishu Docs から取得したノートの Markdown 正規化を修正し、空ブロックタグの除去、エンコード済みリンクの復号、重複タイトルの削除に対応しました。",
+      "Web・デスクトップ・Android・iOS でノート画像圧縮ポリシーを統一し、大きな画像を WebP に変換しつつ縦長スクリーンショットの可読性を維持し、小画像や動画像をスキップするようにしました。",
+      "Android と iOS の引用カードスタイルと本文タイポグラフィをデスクトップ版と統一しました。",
+      "Web Clipper 拡張機能で X 投稿を保存する際、長すぎるタイトルが API の文字数制限内に切り詰められない問題を修正しました（@qq2514568380、#975）。",
+      "設定画面に「作者にコーヒーをおごる」スポンサーリンクを追加しました。",
+      "Tencent Cloud TCR/COS の Docker ミラー対応と --mirror オプションを廃止し、公式イメージ配布を ghcr.io/tianma-if/edgeever に統一しました。"
     ]
   }
 }

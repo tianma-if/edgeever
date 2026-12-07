@@ -87,8 +87,10 @@ describe("Chinese search segmentation and bounded backfill (#931)", () => {
       ).run(id, `旧标题 ${i}`, body);
     }
 
-    // Apply 0109 migration in place.
-    sqlite.exec(readFileSync("migrations/0109_search_segmentation.sql", "utf8"));
+    // Apply 0109 and subsequent schema migrations in place while keeping legacy rows unbackfilled.
+    for (const path of migrationPaths.filter((entry) => entry >= "migrations/0109")) {
+      sqlite.exec(readFileSync(path, "utf8"));
+    }
 
     const preBackfill = sqlite.query("SELECT COUNT(*) AS count FROM memo_search_documents WHERE segmented_version = 0").get();
     expect(preBackfill.count).toBeGreaterThanOrEqual(7);

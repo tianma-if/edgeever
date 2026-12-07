@@ -1264,7 +1264,7 @@ struct MemoEditView: View {
             let compress = env.preferences.useCompression
                 && TipTapResourceLoader.sniffImageMime(data) != "image/svg+xml"
             let prepared = compress
-                ? ImageCompressor.compressIfNeeded(data) // Android parity: WebP @ 0.82, max edge 2560
+                ? ImageCompressor.compressIfNeeded(data, preferredName: filename)
                 : Self.preparedUpload(from: data, preferredName: filename)
             NSLog(
                 "MemoEditView insertImageData: start=%d → prepared=%d mime=%@ file=%@ compress=%d",

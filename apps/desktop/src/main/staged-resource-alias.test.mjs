@@ -9,6 +9,7 @@ import {
   listStagedResourceMetadata,
   readStagedResourceMetadata,
   recordStagedResourceAlias,
+  recordStagedResourceUploadSession,
   uploadedResourceIdFromUrl,
 } from "./staged-resource-alias.mjs";
 
@@ -47,4 +48,29 @@ test("rejects an invalid or conflicting uploaded resource mapping", async () => 
   await expect(recordStagedResourceAlias(root, "stage_123", "https://example.com/not-a-resource")).rejects.toThrow();
   await recordStagedResourceAlias(root, "stage_123", "/api/v1/resources/res_1/blob");
   await expect(recordStagedResourceAlias(root, "stage_123", "/api/v1/resources/res_2/blob")).rejects.toThrow();
+});
+
+test("persists and clears staged resource upload session progress atomically", async () => {
+  const root = await mkdtemp(join(tmpdir(), "edgeever-stage-session-"));
+  roots.push(root);
+  const metadata = { id: "stage_big", memoId: "memo_1", name: "video.mp4", type: "video/mp4", size: 38 * 1024 * 1024 };
+  await writeFile(join(root, "stage_big.json"), JSON.stringify(metadata));
+  await writeFile(join(root, "stage_big.upload-pending.json"), "stale");
+
+  const updated = await recordStagedResourceUploadSession(root, "stage_big", {
+    uploadId: "upload_99",
+    resourceId: "res_99",
+    uploadedBytes: 15 * 1024 * 1024,
+    byteSize: 38 * 1024 * 1024,
+  });
+  expect(updated.uploadSession).toEqual({
+    uploadId: "upload_99",
+    resourceId: "res_99",
+    uploadedBytes: 15 * 1024 * 1024,
+    byteSize: 38 * 1024 * 1024,
+  });
+  expect(await listStagedResourceMetadata(root)).toEqual([updated]);
+
+  const cleared = await recordStagedResourceUploadSession(root, "stage_big", null);
+  expect(cleared.uploadSession).toBeUndefined();
 });

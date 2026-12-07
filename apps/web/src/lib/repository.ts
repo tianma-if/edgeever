@@ -2,7 +2,14 @@ import type { NotebookUpdateInput } from "@edgeever/shared";
 import { assertLocalMemoSnapshot } from "./local-memo-guard";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
 import { getBrowserTimeZone, markdownToDoc, renderTemplateTitle, type MemoDetail, type MemoRevision, type MemoTemplate, type Notebook, type Resource, type ResourceListItem, type ResourceStorageSummary, type TagSummary, type TiptapDoc } from "@edgeever/shared";
-import { api } from "@/lib/api";
+import { api, type ResourceUploadProgressOptions } from "@/lib/api";
+import {
+  combineResourceSummaries,
+  emitResourcesRefreshed,
+  readCachedResourceSummary,
+  summarizeResources,
+  writeCachedResourceSummary,
+} from "@/lib/resource-summary-cache";
 import {
   getLocalMemo,
   hasLocalMirrorData,
@@ -67,7 +74,7 @@ export type EdgeEverRepository = {
   deleteTemplate(templateId: string): Promise<{ ok: true }>;
   /** With `locale`, an unedited default template is used in that UI language. */
   useTemplate(templateId: string, notebookId: string, locale?: string, timeZone?: string): Promise<{ memo: MemoDetail }>;
-  uploadMemoResource(memoId: string, file: File): Promise<{ resource: Resource }>;
+  uploadMemoResource(memoId: string, file: File, options?: ResourceUploadProgressOptions): Promise<{ resource: Resource }>;
   readResource(resourceId: string): Promise<Blob>;
   updateResource(resourceId: string, file: File, expectedContentHash: string): Promise<{ resource: Resource }>;
   listResources(): Promise<{ resources: ResourceListItem[]; summary: ResourceStorageSummary }>;
@@ -356,7 +363,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
     return { memo };
   },
-  uploadMemoResource: async (memoId, file) => {
+  uploadMemoResource: async (memoId, file, options) => {
     if (isOffline()) {
       const resource = await createLocalResource(scope, memoId, file);
       await queueLocalAction(scope, "resource.create", resource.id, {
@@ -369,7 +376,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
       return { resource };
     }
-    const result = await api.uploadMemoResource(memoId, file);
+    const result = await api.uploadMemoResource(memoId, file, options);
     await putLocalResource(scope, { ...result.resource, memoTitle: null, memoExcerpt: null, memoDeleted: false });
     return result;
   },
@@ -403,11 +410,31 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   },
   async listResources() {
     const local = await listLocalResources(scope);
+    const cachedRemoteSummary = readCachedResourceSummary(scope);
+    const pendingLocal = local.resources.filter((resource) => resource.id.startsWith("local_resource_"));
+    const localWithSummary = cachedRemoteSummary
+      ? {
+        ...local,
+        summary: combineResourceSummaries(cachedRemoteSummary, summarizeResources(pendingLocal)),
+      }
+      : local;
     if (local.resources.length > 0 || isOffline()) {
-      if (!isOffline()) void api.listResources().then((remote) => replaceLocalResources(scope, remote.resources)).catch(() => {});
-      return local;
+      if (!isOffline()) {
+        void api.listResources().then(async (remote) => {
+          writeCachedResourceSummary(scope, remote.summary);
+          await replaceLocalResources(scope, remote.resources);
+          const refreshedLocal = await listLocalResources(scope);
+          const refreshedPending = refreshedLocal.resources.filter((resource) => resource.id.startsWith("local_resource_"));
+          emitResourcesRefreshed({
+            resources: [...refreshedPending, ...remote.resources],
+            summary: combineResourceSummaries(remote.summary, summarizeResources(refreshedPending)),
+          });
+        }).catch(() => {});
+      }
+      return localWithSummary;
     }
     const remote = await api.listResources();
+    writeCachedResourceSummary(scope, remote.summary);
     await replaceLocalResources(scope, remote.resources);
     return remote;
   },

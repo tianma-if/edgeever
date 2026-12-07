@@ -29,7 +29,7 @@ export const canConfirmImportDestination = (state: NoteImportSnapshot) => {
 };
 
 export class NoteImportController {
-  private snapshot: NoteImportSnapshot = { open: false, phase: "idle", format: "evernote", includeUnreferencedAttachments: true, skipInvalidEvernoteAttachments: false, parentId: "", folders: [], issues: [], results: [], resultCount: 0, destinations: [], destinationStatus: "ready" };
+  private snapshot: NoteImportSnapshot = { open: false, phase: "idle", format: "evernote", includeUnreferencedAttachments: true, skipInvalidEvernoteAttachments: true, parentId: "", folders: [], issues: [], results: [], resultCount: 0, destinations: [], destinationStatus: "ready" };
   private files: ImportFile[] = [];
   private listeners = new Set<() => void>();
   private reader?: BrowserImportReader;
@@ -233,7 +233,7 @@ export class NoteImportController {
     const generation = ++this.generation;
     const reader = this.reader;
     this.reader = undefined;
-    this.update({ open: false, phase: "idle", skipInvalidEvernoteAttachments: false, summary: undefined, outcome: undefined, results: [], issues: [], folders: [], error: undefined });
+    this.update({ open: false, phase: "idle", skipInvalidEvernoteAttachments: true, summary: undefined, outcome: undefined, results: [], issues: [], folders: [], error: undefined });
     void this.work.then(() => reader?.close()).catch(error => {
       if (generation === this.generation) this.update({ error: String(error) });
     });
@@ -243,7 +243,7 @@ export class NoteImportController {
     await this.reader?.close(); this.reader = undefined;
     this.generation++;
     this.files = [];
-    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: false, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "" });
+    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "" });
   };
   dispose = () => {
     this.files = [];

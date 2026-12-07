@@ -99,6 +99,7 @@ import { registerPublicPublishImageRoutes, registerPublishImageRoutes } from "./
 import {
   abortResourceUpload,
   completeResourceUpload,
+  getResourceUploadStatus,
   initiateResourceRestoreUpload,
   initiateResourceUpload,
   uploadResourcePart,
@@ -109,6 +110,7 @@ import { registerSyncRoutes } from "./sync-routes";
 import { registerSharedTableRoutes } from "./shared-table-routes";
 import { registerMemoRoutes } from "./memo-routes";
 import { registerScheduledTaskRoutes } from "./scheduled-task-routes";
+import { registerConnectorRoutes } from "./connector-routes";
 import { registerWorkspaceExtensionRoutes } from "./workspace-extension-routes";
 import { registerBackupRoutes } from "./backup-routes";
 import { registerMcpRoutes } from "./mcp-routes";
@@ -139,6 +141,7 @@ import { registerNotebookShareRoutes, registerPublicNotebookShareRoutes } from "
 import { isNotebookSitePagePath, renderNotebookSitePage } from "./notebook-site-page";
 import { isPublicMemoSharePagePath, renderPublicMemoSharePage } from "./share-page";
 import { registerMemoShareRoutes, registerPublicShareRoutes } from "./share-routes";
+import { registerInternalShareRoutes } from "./internal-share-routes";
 import { registerPublicTableFormRoutes, registerTableFormRoutes } from "./table-form-routes";
 import { registerPublicPendingResourceRoutes } from "./pending-resource-routes";
 import {
@@ -314,11 +317,11 @@ app.get("/api/health", async (c) => {
 // Reachability probe only. Not an API catalog. Agents should use MCP.
 app.get("/api/openapi.json", (c) => c.json(apiProbe));
 
-registerPublicShareRoutes(app);
-registerPublicNotebookShareRoutes(app);
-registerPublicTableFormRoutes(app);
+registerPublicShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
+registerPublicNotebookShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
+registerPublicTableFormRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerPublicPendingResourceRoutes(app);
-registerPublicPublishImageRoutes(app);
+registerPublicPublishImageRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 
 registerAuthRoutes(app, {
   authenticateRequest: (...args) => authenticateRequest(...args),
@@ -420,10 +423,12 @@ registerTagRoutes(app);
 registerPosterRenderRoutes(app);
 registerPluginDistributionRoutes(app);
 registerScheduledTaskRoutes(app);
+registerConnectorRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerWorkspaceExtensionRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerMemoShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
-registerNotebookShareRoutes(app);
-registerTableFormRoutes(app);
+registerInternalShareRoutes(app);
+registerNotebookShareRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
+registerTableFormRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerTemplateRoutes(app, {
   createMemoRecord: (...args) => createMemoRecord(...args),
   getMemoDetail: (...args) => getMemoDetail(...args),
@@ -464,7 +469,7 @@ registerMcpRoutes(app, {
 });
 
 
-registerPublishImageRoutes(app);
+registerPublishImageRoutes(app, { isDemoMode: (...args) => isDemoMode(...args) });
 registerResourceRoutes(app, {
   clampNumber: (...args) => clampNumber(...args),
   createAttachmentResource: (...args) => createAttachmentResource(...args),
@@ -472,6 +477,7 @@ registerResourceRoutes(app, {
   getMemoDetail: (...args) => getMemoDetail(...args),
   getResourceRow: (...args) => getResourceRow(...args),
   initiateResourceUpload: (...args) => initiateResourceUpload(...args),
+  getResourceUploadStatus: (...args) => getResourceUploadStatus(...args),
   uploadResourcePart: (...args) => uploadResourcePart(...args),
   completeResourceUpload: (...args) => completeResourceUpload(...args),
   abortResourceUpload: (...args) => abortResourceUpload(...args),
@@ -553,13 +559,19 @@ const worker = {
       const { pathname } = new URL(request.url);
       const loadAppShell = () => env.ASSETS.fetch(new Request(new URL("/", request.url), { method: "GET" }));
       if (isNotebookSitePagePath(pathname)) {
-        return (await renderNotebookSitePage(request, createCloudflareStorageAdapter(env).db, loadAppShell))!;
+        return (await renderNotebookSitePage(request, createCloudflareStorageAdapter(env).db, loadAppShell, { demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) }))!;
       }
       // `/share/*` runs the worker first. Unknown share paths still fall through
       // to the asset shell so a typo does not become a JSON 404.
       if (pathname.startsWith("/share/")) {
         if (isPublicMemoSharePagePath(pathname)) {
-          const page = await renderPublicMemoSharePage(request, createCloudflareStorageAdapter(env).db, loadAppShell, readSharedMemoMarkdown);
+          const page = await renderPublicMemoSharePage(
+            request,
+            createCloudflareStorageAdapter(env).db,
+            loadAppShell,
+            readSharedMemoMarkdown,
+            { demoMode: isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) },
+          );
           if (page) return page;
         }
         return env.ASSETS.fetch(request);
@@ -1054,9 +1066,17 @@ const resetDemoData = async (
       `SELECT object_key, storage_config_id FROM pending_resources WHERE storage_config_id IS NOT NULL`,
     ).all<{ object_key: string; storage_config_id: string }>();
     await deleteStoredObjects(env, pendingRows.results);
+    const publishImageRows = await db.prepare(
+      `SELECT object_key, storage_config_id FROM publish_images`,
+    ).all<{ object_key: string; storage_config_id: string }>();
+    await deleteStoredObjects(env, publishImageRows.results);
 
     const resetStatements: D1PreparedStatement[] = [
       ...await dropSavedIndexesForMemos(db, "1"),
+      db.prepare(`DELETE FROM publish_images`),
+      db.prepare(`DELETE FROM table_forms`),
+      db.prepare(`DELETE FROM memo_shares`),
+      db.prepare(`DELETE FROM notebook_shares`),
       db.prepare(`DELETE FROM pending_resources`),
       db.prepare(`DELETE FROM mobile_sync_changes`),
       db.prepare(`DELETE FROM memo_search_documents`),

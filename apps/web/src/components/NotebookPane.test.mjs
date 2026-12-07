@@ -48,19 +48,23 @@ test("keeps the desktop sync status bar and sidebar chrome compact and folds tem
   expect(source).not.toContain('className="mb-2 space-y-1"');
 });
 
-test("lists diagram note types and template entry in the create menu without diagram beta badges", () => {
+test("lists diagram, whiteboard, template, and import entries in the create menu without beta badges", () => {
   const createTypeMenu = source.split("const CreateMemoTypeItems")[1]?.split("const getSyncStatusLabel")[0];
   const diagramSection = createTypeMenu?.split('onCreateMemo("infographic")')[0];
+  const workspace = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
 
   expect(createTypeMenu).toContain('onCreateMemo()');
   expect(createTypeMenu).toContain('onCreateMemo("mind-map")');
   expect(createTypeMenu).toContain('onCreateMemo("flowchart")');
   expect(createTypeMenu).toContain('onCreateMemo("architecture")');
+  expect(createTypeMenu).toContain('onCreateMemo("whiteboard")');
   expect(createTypeMenu).toContain('onCreateMemo("table")');
   expect(createTypeMenu).toContain('t("templates.useTemplate")');
+  expect(createTypeMenu).toContain('t("noteImport.importNotes")');
+  expect(createTypeMenu).toContain("onSelect={onOpenImport}");
+  expect(workspace).toContain("onOpenImport={() => noteImport.open(");
   expect(diagramSection).not.toContain("DiagramBetaBadge");
-  expect(diagramSection).not.toContain("Beta");
-  expect(createTypeMenu).toContain("Beta");
+  expect(createTypeMenu).not.toContain("Beta");
 });
 
 describe("NotebookPane sidebar collapse", () => {

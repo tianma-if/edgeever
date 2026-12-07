@@ -1,0 +1,12 @@
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="spreadsheet-bg" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#21A366" />
+      <stop offset="1" stop-color="#107C41" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="22" height="22" rx="5" fill="url(#spreadsheet-bg)" />
+  <path d="M5.2 7.3C5.2 6.47 5.87 5.8 6.7 5.8H17.3C18.13 5.8 18.8 6.47 18.8 7.3V9.9H5.2V7.3Z" fill="#FFFFFF" fill-opacity="0.26" />
+  <rect x="5.2" y="5.8" width="13.6" height="12.4" rx="1.5" stroke="#FFFFFF" stroke-width="1.6" />
+  <path d="M5.2 9.9H18.8M5.2 14.1H18.8M10.2 5.8V18.2" stroke="#FFFFFF" stroke-width="1.5" />
+</svg>

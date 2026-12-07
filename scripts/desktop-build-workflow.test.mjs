@@ -37,6 +37,10 @@ describe("desktop release workflow", () => {
     expect(desktopBuilderConfig).toContain("PlugIns/EdgeEverShare.appex");
     expect(desktopBuilderConfig).toContain("sign: ./scripts/sign-share-extension.cjs");
     expect(desktopBuilderConfig).not.toContain("afterSign:");
+    expect(desktopBuilderConfig).toContain("mac:\n  category: public.app-category.productivity\n  icon: assets/icon.icns");
+    expect(desktopBuilderConfig).toContain("win:\n  icon: assets/icon-desktop.png");
+    expect(desktopBuilderConfig).toContain("linux:\n  icon: assets/icon-desktop.png");
+    expect(desktopBuilderConfig).toContain('- "tray.png"');
     const shareSigner = readFileSync(new URL("../apps/desktop/scripts/sign-share-extension.cjs", import.meta.url), "utf8");
     expect(shareSigner).toContain("await signApp(opts)");
     expect(shareSigner).not.toContain("await sign(opts)");
@@ -199,5 +203,13 @@ describe("desktop release workflow", () => {
     expect(linuxAuditJob).toContain("node scripts/verify-linux-update-release.mjs release/desktop");
     expect(workflow).toContain("needs: [release-plan, desktop, windows, linux]");
     expect(desktopPackageVerifier).toContain("verifyGlibcBaseline(sidecar)");
+  });
+
+  test("checks out the immutable Draft targetCommitish during workflow_dispatch release runs", () => {
+    expect(workflow).toContain("name: Resolve Draft Release target");
+    expect(workflow).toContain("target_commitish: ${{ steps.target.outputs.ref || github.sha }}");
+    expect(workflow).toContain("ref: ${{ steps.target.outputs.ref || github.sha }}");
+    expect(workflow).toContain("ref: ${{ needs.release-plan.outputs.target_commitish || github.sha }}");
+    expect(workflow).toContain('test "$(git rev-parse HEAD)" = "$(git rev-parse "${TARGET_COMMITISH}^{commit}")"');
   });
 });

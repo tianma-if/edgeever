@@ -93,7 +93,7 @@ test("standalone attachments default on and changing the option rescans while pr
   }
 });
 
-test("Evernote attachment recovery requires opt-in, rescans with the destination and resets for new tasks", async () => {
+test("Evernote attachment recovery defaults on, rescans with the destination and resets for new tasks", async () => {
   const previousWorker = globalThis.Worker;
   const scans = [];
   class ScanWorker {
@@ -110,27 +110,27 @@ test("Evernote attachment recovery requires opt-in, rescans with the destination
   globalThis.Worker = ScanWorker;
   const controller = new NoteImportController(null, "http://import.test", () => "Owner", async () => {});
   try {
-    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(false);
+    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(true);
     controller.select([{ path: "note.enex", file: new File(["export"], "note.enex") }]);
     await controller.work;
-    expect(controller.getSnapshot()).toMatchObject({ phase: "ready", summary: { errors: 1 } });
+    expect(controller.getSnapshot()).toMatchObject({ phase: "ready", summary: { errors: 0 } });
     controller.setParent("destination");
-    controller.setSkipInvalidEvernoteAttachments(true);
+    controller.setSkipInvalidEvernoteAttachments(false);
     expect(controller.getSnapshot()).toMatchObject({ phase: "scanning", parentId: "destination" });
-    controller.setSkipInvalidEvernoteAttachments(false);
-    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(true);
+    controller.setSkipInvalidEvernoteAttachments(true);
+    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(false);
     await controller.work;
-    expect(controller.getSnapshot()).toMatchObject({ phase: "ready", parentId: "destination", summary: { errors: 0 } });
-    expect(scans.map(scan => scan.options.skipInvalidEvernoteAttachments)).toEqual([false, true]);
+    expect(controller.getSnapshot()).toMatchObject({ phase: "ready", parentId: "destination", summary: { errors: 1 } });
+    expect(scans.map(scan => scan.options.skipInvalidEvernoteAttachments)).toEqual([true, false]);
     controller.update({ phase: "running" });
-    controller.setSkipInvalidEvernoteAttachments(false);
-    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(true);
+    controller.setSkipInvalidEvernoteAttachments(true);
+    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(false);
     controller.update({ phase: "finished" });
     await controller.restart();
-    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(false);
-    controller.setSkipInvalidEvernoteAttachments(true);
+    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(true);
+    controller.setSkipInvalidEvernoteAttachments(false);
     controller.dismiss();
-    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(false);
+    expect(controller.getSnapshot().skipInvalidEvernoteAttachments).toBe(true);
   } finally {
     controller.dispose();
     await controller.work;

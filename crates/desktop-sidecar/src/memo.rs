@@ -1,5 +1,6 @@
-use rusqlite::Connection;
+use rusqlite::{params_from_iter, types::Value as SqlValue, Connection};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 
 use crate::note_summary::note_list_metadata;
 use crate::sync::resolve_active_notebook_id;
@@ -480,6 +481,226 @@ fn sidecar_doc_has_non_text_content(value: &Value) -> bool {
         .is_some_and(|children| children.iter().any(sidecar_doc_has_non_text_content))
 }
 
+const HAYSTACK_SQL: &str = "lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json)";
+
+struct MemoSearchPlan {
+    strict_tokens: Vec<String>,
+    relaxed_groups: Vec<Vec<String>>,
+    coverage_terms: Vec<String>,
+}
+
+fn is_cjk_char(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x3040..=0x309F
+            | 0x30A0..=0x30FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xAC00..=0xD7AF
+            | 0xF900..=0xFAFF
+            | 0x20000..=0x2A6DF
+            | 0x2A700..=0x2B73F
+            | 0x2B740..=0x2B81F
+            | 0x2B820..=0x2CEAF
+            | 0x2CEB0..=0x2EBEF
+            | 0x30000..=0x3134F
+    )
+}
+
+fn is_word_char(ch: char) -> bool {
+    ch.is_alphanumeric() || ch == '_'
+}
+
+fn dedup_tokens(tokens: impl IntoIterator<Item = String>, limit: usize) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for raw in tokens {
+        let normalized = raw.trim().to_lowercase();
+        if normalized.is_empty() || !seen.insert(normalized.clone()) {
+            continue;
+        }
+        out.push(normalized);
+        if out.len() >= limit {
+            break;
+        }
+    }
+    out
+}
+
+fn dedup_groups(groups: Vec<Vec<String>>) -> Vec<Vec<String>> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for group in groups {
+        let clean = dedup_tokens(group, 8);
+        if clean.is_empty() {
+            continue;
+        }
+        let key = clean.join("\0");
+        if !seen.insert(key) {
+            continue;
+        }
+        out.push(clean);
+        if out.len() >= 12 {
+            break;
+        }
+    }
+    out
+}
+
+fn fallback_search_plan(raw_query: &str) -> Option<MemoSearchPlan> {
+    let trimmed = raw_query.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    // Split into contiguous word chunks, separating CJK runs from non-CJK alphanumeric runs.
+    let mut parts: Vec<(String, bool)> = Vec::new();
+    let mut current = String::new();
+    let mut current_cjk: Option<bool> = None;
+
+    for ch in trimmed.chars() {
+        if !is_word_char(ch) {
+            if !current.is_empty() {
+                parts.push((std::mem::take(&mut current), current_cjk.unwrap_or(false)));
+                current_cjk = None;
+            }
+            continue;
+        }
+        let cjk = is_cjk_char(ch);
+        if let Some(prev_cjk) = current_cjk {
+            if prev_cjk != cjk {
+                parts.push((std::mem::take(&mut current), prev_cjk));
+            }
+        }
+        current.push(ch);
+        current_cjk = Some(cjk);
+    }
+    if !current.is_empty() {
+        parts.push((current, current_cjk.unwrap_or(false)));
+    }
+
+    let strict_tokens = dedup_tokens(parts.iter().map(|(part, _)| part.clone()), 16);
+    if strict_tokens.is_empty() {
+        let literal = trimmed.to_lowercase();
+        return Some(MemoSearchPlan {
+            strict_tokens: vec![literal.clone()],
+            relaxed_groups: Vec::new(),
+            coverage_terms: vec![literal],
+        });
+    }
+
+    let mut relaxed_groups = Vec::new();
+    let mut coverage_terms = strict_tokens.clone();
+
+    if strict_tokens.len() > 1 {
+        relaxed_groups = strict_tokens
+            .iter()
+            .map(|token| vec![token.clone()])
+            .collect();
+    } else if parts.len() == 1 && parts[0].1 {
+        let chars: Vec<char> = strict_tokens[0].chars().collect();
+        if chars.len() >= 3 {
+            let mut bigrams = Vec::new();
+            for pair in chars.windows(2) {
+                bigrams.push(pair.iter().collect::<String>());
+            }
+            let uniq_bigrams = dedup_tokens(bigrams, 12);
+            if uniq_bigrams.len() > 1 {
+                relaxed_groups = uniq_bigrams.iter().map(|b| vec![b.clone()]).collect();
+                coverage_terms = uniq_bigrams;
+            }
+        }
+    }
+
+    let relaxed_groups = dedup_groups(relaxed_groups);
+    let is_redundant = relaxed_groups.is_empty()
+        || (relaxed_groups.len() == 1
+            && relaxed_groups[0].len() == strict_tokens.len()
+            && relaxed_groups[0].iter().all(|t| strict_tokens.contains(t)));
+
+    Some(MemoSearchPlan {
+        strict_tokens,
+        relaxed_groups: if is_redundant {
+            Vec::new()
+        } else {
+            relaxed_groups
+        },
+        coverage_terms: dedup_tokens(coverage_terms, 12),
+    })
+}
+
+fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
+    if q.trim().is_empty() {
+        return None;
+    }
+
+    if let Some(plan) = params.get("searchPlan").and_then(Value::as_object) {
+        let strict_tokens = plan
+            .get("strictTokens")
+            .and_then(Value::as_array)
+            .map(|items| {
+                dedup_tokens(
+                    items.iter().filter_map(Value::as_str).map(str::to_owned),
+                    16,
+                )
+            })
+            .unwrap_or_default();
+
+        if !strict_tokens.is_empty() {
+            let raw_relaxed = plan
+                .get("relaxedGroups")
+                .and_then(Value::as_array)
+                .map(|groups| {
+                    groups
+                        .iter()
+                        .filter_map(Value::as_array)
+                        .map(|group| {
+                            group
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_owned)
+                                .collect::<Vec<_>>()
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let relaxed_groups = dedup_groups(raw_relaxed);
+            let is_redundant = relaxed_groups.is_empty()
+                || (relaxed_groups.len() == 1
+                    && relaxed_groups[0].len() == strict_tokens.len()
+                    && relaxed_groups[0].iter().all(|t| strict_tokens.contains(t)));
+
+            let parsed_coverage = plan
+                .get("coverageTerms")
+                .and_then(Value::as_array)
+                .map(|items| {
+                    dedup_tokens(
+                        items.iter().filter_map(Value::as_str).map(str::to_owned),
+                        12,
+                    )
+                })
+                .unwrap_or_default();
+            let coverage_terms = if parsed_coverage.is_empty() {
+                strict_tokens.iter().take(12).cloned().collect()
+            } else {
+                parsed_coverage
+            };
+
+            return Some(MemoSearchPlan {
+                strict_tokens,
+                relaxed_groups: if is_redundant {
+                    Vec::new()
+                } else {
+                    relaxed_groups
+                },
+                coverage_terms,
+            });
+        }
+    }
+
+    fallback_search_plan(q)
+}
+
 pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value, String> {
     let trash = bool_param(params, "trash", false);
     let q = params
@@ -488,6 +709,7 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         .unwrap_or("")
         .trim()
         .to_owned();
+    let search_plan = parse_search_plan(params, &q);
     let notebook_ids = params
         .get("notebookIds")
         .and_then(Value::as_array)
@@ -538,47 +760,136 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         .and_then(Value::as_i64)
         .unwrap_or(0)
         .max(0);
-    let where_clause = format!(
-        "m.is_deleted = ?1 AND (?2 = '' OR lower(COALESCE(NULLIF(m.title, ''), '无标题笔记') || ' ' || m.excerpt || ' ' || c.content_text || ' ' || m.tags_json) LIKE '%' || lower(?2) || '%')
-            AND (?3 IS NULL OR m.notebook_id = ?3)
-            AND (?4 = '[]' OR m.notebook_id IN (SELECT value FROM json_each(?4)))
-            AND (?5 = '' OR EXISTS (
+
+    let base_where = format!(
+        "m.is_deleted = ?
+            AND (? IS NULL OR m.notebook_id = ?)
+            AND (? = '[]' OR m.notebook_id IN (SELECT value FROM json_each(?)))
+            AND (? = '' OR EXISTS (
                 SELECT 1 FROM json_each(m.tags_json) AS memo_tag
-                WHERE LOWER(TRIM(CAST(memo_tag.value AS TEXT))) = LOWER(?5)
+                WHERE LOWER(TRIM(CAST(memo_tag.value AS TEXT))) = LOWER(?)
             )){filter}"
     );
-    let query = format!("SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
-                c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown
-           FROM memos m JOIN memo_contents c ON c.memo_id = m.id
-          WHERE {where_clause}
-          ORDER BY {pinned_order}{order} LIMIT ?6 OFFSET ?7");
-    let mut statement = database.prepare(&query).map_err(|e| e.to_string())?;
-    let rows = statement
-        .query_map(
-            rusqlite::params![
-                trash as i64,
-                q,
-                notebook_id,
-                notebook_ids_json,
-                tag,
-                limit,
-                offset
-            ],
-            summary_from_row,
-        )
-        .map_err(|e| e.to_string())?;
-    let memos: Result<Vec<_>, _> = rows.collect();
-    let count_query = format!(
-        "SELECT COUNT(*) FROM memos m JOIN memo_contents c ON c.memo_id = m.id WHERE {where_clause}"
-    );
-    let total: i64 = database
-        .query_row(
-            &count_query,
-            rusqlite::params![trash as i64, q, notebook_id, notebook_ids_json, tag],
-            |row| row.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    let memos = memos.map_err(|e| e.to_string())?;
+    let base_binds = || -> Vec<SqlValue> {
+        let nb = notebook_id
+            .map(|id| SqlValue::Text(id.to_owned()))
+            .unwrap_or(SqlValue::Null);
+        vec![
+            SqlValue::Integer(trash as i64),
+            nb.clone(),
+            nb,
+            SqlValue::Text(notebook_ids_json.clone()),
+            SqlValue::Text(notebook_ids_json.clone()),
+            SqlValue::Text(tag.clone()),
+            SqlValue::Text(tag.clone()),
+        ]
+    };
+
+    let execute_query = |search_where: Option<&str>,
+                         search_binds: &[String],
+                         coverage_terms: Option<&[String]>|
+     -> Result<(i64, Vec<Value>), String> {
+        let full_where = match search_where {
+            Some(clause) => format!("{base_where} AND ({clause})"),
+            None => base_where.clone(),
+        };
+
+        let mut count_params = base_binds();
+        for token in search_binds {
+            count_params.push(SqlValue::Text(token.clone()));
+        }
+        let count_query = format!(
+            "SELECT COUNT(*) FROM memos m JOIN memo_contents c ON c.memo_id = m.id WHERE {full_where}"
+        );
+        let total: i64 = database
+            .query_row(&count_query, params_from_iter(count_params), |row| {
+                row.get(0)
+            })
+            .map_err(|e| e.to_string())?;
+        if total == 0 {
+            return Ok((0, Vec::new()));
+        }
+
+        let mut list_params = base_binds();
+        for token in search_binds {
+            list_params.push(SqlValue::Text(token.clone()));
+        }
+        let coverage_order = match coverage_terms {
+            Some(terms) if !terms.is_empty() => {
+                let expr = terms
+                    .iter()
+                    .map(|_| format!("CASE WHEN instr({HAYSTACK_SQL}, ?) > 0 THEN 1 ELSE 0 END"))
+                    .collect::<Vec<_>>()
+                    .join(" + ");
+                for term in terms {
+                    list_params.push(SqlValue::Text(term.clone()));
+                }
+                format!("({expr}) DESC, ")
+            }
+            _ => String::new(),
+        };
+        list_params.push(SqlValue::Integer(limit));
+        list_params.push(SqlValue::Integer(offset));
+
+        let query = format!(
+            "SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
+                    c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown
+               FROM memos m JOIN memo_contents c ON c.memo_id = m.id
+              WHERE {full_where}
+              ORDER BY {coverage_order}{pinned_order}{order} LIMIT ? OFFSET ?"
+        );
+        let mut statement = database.prepare(&query).map_err(|e| e.to_string())?;
+        let rows = statement
+            .query_map(params_from_iter(list_params), summary_from_row)
+            .map_err(|e| e.to_string())?;
+        let memos: Result<Vec<_>, _> = rows.collect();
+        Ok((total, memos.map_err(|e| e.to_string())?))
+    };
+
+    let (total, memos) = match search_plan {
+        None => execute_query(None, &[], None)?,
+        Some(plan) => {
+            let strict_clause = plan
+                .strict_tokens
+                .iter()
+                .map(|_| format!("instr({HAYSTACK_SQL}, ?) > 0"))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+            let (strict_total, strict_memos) =
+                execute_query(Some(&strict_clause), &plan.strict_tokens, None)?;
+
+            if strict_total > 0 || plan.relaxed_groups.is_empty() {
+                (strict_total, strict_memos)
+            } else {
+                let mut relaxed_binds = Vec::new();
+                let group_clauses = plan
+                    .relaxed_groups
+                    .iter()
+                    .map(|group| {
+                        let terms = group
+                            .iter()
+                            .map(|token| {
+                                relaxed_binds.push(token.clone());
+                                format!("instr({HAYSTACK_SQL}, ?) > 0")
+                            })
+                            .collect::<Vec<_>>();
+                        if terms.len() == 1 {
+                            terms[0].clone()
+                        } else {
+                            format!("({})", terms.join(" AND "))
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" OR ");
+                execute_query(
+                    Some(&group_clauses),
+                    &relaxed_binds,
+                    Some(&plan.coverage_terms),
+                )?
+            }
+        }
+    };
+
     let next_cursor = if offset + (memos.len() as i64) < total {
         Some((offset + memos.len() as i64).to_string())
     } else {
@@ -885,4 +1196,197 @@ pub(crate) fn restore_memo_revision(
         }),
     )?;
     memo_value(database, &memo_id, true).map(|memo| json!({ "memo": memo }))
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    fn create_search_test_db() -> Connection {
+        let conn = Connection::open_in_memory().expect("open in-memory sqlite");
+        conn.execute_batch(
+            "CREATE TABLE memos (
+               id TEXT PRIMARY KEY,
+               notebook_id TEXT NOT NULL,
+               title TEXT,
+               excerpt TEXT NOT NULL DEFAULT '',
+               tags_json TEXT NOT NULL DEFAULT '[]',
+               is_pinned INTEGER NOT NULL DEFAULT 0,
+               is_archived INTEGER NOT NULL DEFAULT 0,
+               is_deleted INTEGER NOT NULL DEFAULT 0,
+               created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z',
+               updated_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00Z',
+               deleted_at TEXT
+             );
+             CREATE TABLE memo_contents (
+               memo_id TEXT PRIMARY KEY,
+               content_text TEXT NOT NULL DEFAULT '',
+               content_markdown TEXT NOT NULL DEFAULT '',
+               revision INTEGER NOT NULL DEFAULT 1
+             );",
+        )
+        .expect("create schema");
+        conn
+    }
+
+    fn insert_test_memo(
+        conn: &Connection,
+        id: &str,
+        title: Option<&str>,
+        body: &str,
+        tags_json: &str,
+        updated_at: &str,
+    ) {
+        conn.execute(
+            "INSERT INTO memos (id, notebook_id, title, excerpt, tags_json, updated_at)
+             VALUES (?1, 'nb_1', ?2, '', ?3, ?4)",
+            rusqlite::params![id, title, tags_json, updated_at],
+        )
+        .expect("insert memo");
+        conn.execute(
+            "INSERT INTO memo_contents (memo_id, content_text, content_markdown)
+             VALUES (?1, ?2, ?2)",
+            rusqlite::params![id, body],
+        )
+        .expect("insert content");
+    }
+
+    fn result_ids(value: &Value) -> Vec<String> {
+        value["memos"]
+            .as_array()
+            .expect("memos array")
+            .iter()
+            .map(|item| item["id"].as_str().expect("id").to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn supports_segmented_chinese_strict_relaxed_and_cross_field_queries() {
+        let conn = create_search_test_db();
+        insert_test_memo(
+            &conn,
+            "m_google_pwd",
+            Some("账号备份"),
+            "我的谷歌账号密码和恢复码都在这里",
+            "[\"安全\"]",
+            "2026-01-05T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_google_only",
+            Some("谷歌技巧"),
+            "记录一些谷歌高级搜索语法",
+            "[\"技巧\"]",
+            "2026-01-04T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_song",
+            Some("周末听一首歌"),
+            "今天循环播放了很久",
+            "[\"生活\"]",
+            "2026-01-03T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_deploy",
+            Some("深度学习与部署实践"),
+            "使用腾讯云服务器部署模型，完成第二季度验收",
+            "[\"算法\"]",
+            "2026-01-02T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_ops",
+            Some("运维演练"),
+            "完成了一次服务器 deployment 演练并泡了绿茶",
+            "[\"运维\"]",
+            "2026-01-01T00:00:00Z",
+        );
+
+        // 1) Continuous Chinese query without spaces ("谷歌密码") matches "谷歌账号密码"
+        let google_pwd = list_memos(
+            &conn,
+            &json!({
+                "q": "谷歌密码",
+                "searchPlan": {
+                    "strictTokens": ["密码", "谷歌"],
+                    "relaxedGroups": [["密码"], ["谷歌"]],
+                    "coverageTerms": ["密码", "谷歌"]
+                }
+            }),
+        )
+        .expect("list_memos");
+        assert_eq!(result_ids(&google_pwd), vec!["m_google_pwd"]);
+
+        // 2) Cross-field (tag + body) and out-of-order multi-word query
+        let cross_field = list_memos(
+            &conn,
+            &json!({
+                "q": "算法 第二季度",
+                "searchPlan": {
+                    "strictTokens": ["算法", "第二", "季度"],
+                    "relaxedGroups": [["算法"], ["第二", "季度"]],
+                    "coverageTerms": ["算法", "第二", "季度"]
+                }
+            }),
+        )
+        .expect("cross field");
+        assert_eq!(result_ids(&cross_field), vec!["m_deploy"]);
+
+        // 3) Relaxed fallback ordered by coverage DESC with pagination
+        let relaxed_p1 = list_memos(
+            &conn,
+            &json!({
+                "q": "深度学习 deployment",
+                "limit": 1,
+                "offset": 0,
+                "searchPlan": {
+                    "strictTokens": ["深度", "学习", "deployment"],
+                    "relaxedGroups": [["深度", "学习"], ["deployment"]],
+                    "coverageTerms": ["深度", "学习", "deployment"]
+                }
+            }),
+        )
+        .expect("relaxed page 1");
+        assert_eq!(relaxed_p1["totalCount"].as_i64(), Some(2));
+        assert_eq!(result_ids(&relaxed_p1), vec!["m_deploy"]);
+        assert_eq!(relaxed_p1["nextCursor"].as_str(), Some("1"));
+
+        let relaxed_p2 = list_memos(
+            &conn,
+            &json!({
+                "q": "深度学习 deployment",
+                "limit": 1,
+                "offset": 1,
+                "searchPlan": {
+                    "strictTokens": ["深度", "学习", "deployment"],
+                    "relaxedGroups": [["深度", "学习"], ["deployment"]],
+                    "coverageTerms": ["深度", "学习", "deployment"]
+                }
+            }),
+        )
+        .expect("relaxed page 2");
+        assert_eq!(result_ids(&relaxed_p2), vec!["m_ops"]);
+        assert!(relaxed_p2["nextCursor"].is_null());
+
+        // 4) Single CJK char ("茶") matches "绿茶"
+        let single_char = list_memos(
+            &conn,
+            &json!({
+                "q": "茶",
+                "searchPlan": {
+                    "strictTokens": ["茶"],
+                    "relaxedGroups": [],
+                    "coverageTerms": ["茶"]
+                }
+            }),
+        )
+        .expect("single char");
+        assert_eq!(result_ids(&single_char), vec!["m_ops"]);
+
+        // 5) Direct RPC caller without searchPlan still finds "谷歌账号密码" via CJK 2-gram fallback
+        let fallback = list_memos(&conn, &json!({ "q": "谷歌密码" })).expect("fallback");
+        assert_eq!(result_ids(&fallback), vec!["m_google_pwd", "m_google_only"]);
+    }
 }

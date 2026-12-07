@@ -1,4 +1,5 @@
 import { clipDateTimeText } from "./clip-time";
+import { clipMemoTitle } from "./clip-title";
 import { imageAltText, type ImageNoteClient } from "./image-clip";
 
 const XHS_HOSTS = new Set([
@@ -256,11 +257,11 @@ export const resolveXhsNote = (read: XhsPageSuccess, pageUrl: string): ResolvedX
 
 export const xhsNoteTitle = (input: { title: string; nickname: string; body: string; fallback: string }) => {
   const heading = input.title.replace(/\s+/g, " ").trim();
-  if (heading) return heading.slice(0, 160);
+  if (heading) return clipMemoTitle(heading);
   const first = cleanXhsText(input.body).split("\n").map((line) => line.trim()).find(Boolean) ?? "";
   const name = input.nickname.replace(/\s+/g, " ").trim();
   const combined = name && first ? `${name}: ${first}` : (first || name || input.fallback);
-  return combined.replace(/\s+/g, " ").trim().slice(0, 160);
+  return clipMemoTitle(combined);
 };
 
 export const xhsNoteMarkdown = (input: {

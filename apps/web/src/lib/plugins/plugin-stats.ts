@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { communityRegistryInstanceKey } from "@/lib/plugins/community-registry";
 
 export interface PluginStatsEntry {
   downloads?: number;
@@ -10,6 +11,64 @@ export interface PluginMarketplaceStats {
   updatedAt: string;
   plugins: Record<string, PluginStatsEntry>;
 }
+
+export interface PluginStatsStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+const PLUGIN_STATS_CACHE_PREFIX = "edgeever:plugin-marketplace-stats:v1:";
+
+const defaultStatsStorage = (): PluginStatsStorage | null => {
+  try {
+    return typeof globalThis.localStorage === "undefined" ? null : globalThis.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+const statsStorageKey = (instanceKey: string) => `${PLUGIN_STATS_CACHE_PREFIX}${instanceKey}`;
+
+export const readCachedPluginMarketplaceStats = (
+  instanceKey = communityRegistryInstanceKey(),
+  storage: PluginStatsStorage | null = defaultStatsStorage(),
+): Record<string, PluginStatsEntry> | undefined => {
+  if (!storage) return undefined;
+  try {
+    const raw = storage.getItem(statsStorageKey(instanceKey));
+    if (!raw) return undefined;
+    const parsed = parsePluginMarketplaceStats(JSON.parse(raw) as unknown);
+    return parsed?.plugins;
+  } catch {
+    return undefined;
+  }
+};
+
+export const writeCachedPluginMarketplaceStats = (
+  stats: PluginMarketplaceStats,
+  instanceKey = communityRegistryInstanceKey(),
+  storage: PluginStatsStorage | null = defaultStatsStorage(),
+): void => {
+  if (!storage) return;
+  try {
+    storage.setItem(statsStorageKey(instanceKey), JSON.stringify(stats));
+  } catch {
+    // Ignore storage quota or privacy-mode failures.
+  }
+};
+
+export const clearCachedPluginMarketplaceStats = (
+  instanceKey = communityRegistryInstanceKey(),
+  storage: PluginStatsStorage | null = defaultStatsStorage(),
+): void => {
+  if (!storage) return;
+  try {
+    storage.removeItem(statsStorageKey(instanceKey));
+  } catch {
+    // Ignore storage failures.
+  }
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,12 +103,25 @@ export const parsePluginMarketplaceStats = (value: unknown): PluginMarketplaceSt
 
 export const loadPluginMarketplaceStats = async (
   fetchStats: () => Promise<unknown> = () => api.getCommunityPluginStats(),
+  options?: {
+    instanceKey?: string;
+    storage?: PluginStatsStorage | null;
+  },
 ): Promise<Record<string, PluginStatsEntry>> => {
+  const instanceKey = options?.instanceKey ?? communityRegistryInstanceKey();
+  const storage = options?.storage === undefined ? defaultStatsStorage() : options.storage;
   try {
     const raw = await fetchStats();
-    return parsePluginMarketplaceStats(raw)?.plugins ?? {};
+    if (raw === null) {
+      clearCachedPluginMarketplaceStats(instanceKey, storage);
+      return {};
+    }
+    const parsed = parsePluginMarketplaceStats(raw);
+    if (!parsed) return readCachedPluginMarketplaceStats(instanceKey, storage) ?? {};
+    writeCachedPluginMarketplaceStats(parsed, instanceKey, storage);
+    return parsed.plugins;
   } catch {
-    return {};
+    return readCachedPluginMarketplaceStats(instanceKey, storage) ?? {};
   }
 };
 

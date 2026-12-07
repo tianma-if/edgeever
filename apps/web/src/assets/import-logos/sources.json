@@ -1,5 +1,11 @@
 {
   "icons": {
+    "spreadsheet.svg": {
+      "source": "custom"
+    },
+    "markdown.svg": {
+      "source": "https://github.com/dcurtis/markdown-mark"
+    },
     "notion.png": {
       "source": "https://www.notion.so/images/favicon.ico"
     },

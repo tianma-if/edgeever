@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { resolveGithubSubmissionMetadata } from "@edgeever/shared/community-plugin-submission-metadata";
 import type { AppEnv } from "./api-context";
 import {
   fetchCommunityPluginStats,
@@ -252,6 +253,30 @@ export const readGithubReleaseByTag = async ({
   };
 };
 
+export const readGithubSubmissionMetadata = async ({
+  owner,
+  repository,
+  releaseTag,
+  request = fetch,
+}: {
+  owner: string;
+  repository: string;
+  releaseTag: string;
+  request?: typeof fetch;
+}) => {
+  if (!hasValidRepositoryCoordinates(owner, repository) || !RELEASE_TAG_PATTERN.test(releaseTag)) {
+    throw new Error("Invalid GitHub release coordinates.");
+  }
+  return resolveGithubSubmissionMetadata({
+    owner,
+    repository,
+    releaseTag,
+    request,
+    extraHeaders: { "User-Agent": "EdgeEver" },
+    allowGitSmartHttpFallback: true,
+  });
+};
+
 const githubUpstreamError = (context: Parameters<typeof apiError>[0], error: unknown) => {
   if (error instanceof GithubUpstreamError && error.status === 404) return notFound(context, error.message);
   return apiError(
@@ -478,6 +503,22 @@ export const registerPluginDistributionRoutes = (app: Hono<AppEnv>) => {
     try {
       const text = await loadCachedPluginManifest(cacheKey, () => readGithubRepositoryManifestText({ owner, repository }));
       return respondWithGithubManifestText(context, text);
+    } catch (error) {
+      return githubUpstreamError(context, error);
+    }
+  });
+
+  app.get("/api/v1/plugins/github/:owner/:repository/releases/tags/:releaseTag/submission-metadata", async (context) => {
+    const owner = context.req.param("owner");
+    const repository = context.req.param("repository");
+    const releaseTag = context.req.param("releaseTag");
+    if (!hasValidRepositoryCoordinates(owner, repository) || !RELEASE_TAG_PATTERN.test(releaseTag)) {
+      return badRequest(context, "Invalid GitHub release coordinates.");
+    }
+    try {
+      const metadata = await readGithubSubmissionMetadata({ owner, repository, releaseTag });
+      context.header("Cache-Control", "private, max-age=60");
+      return context.json(metadata);
     } catch (error) {
       return githubUpstreamError(context, error);
     }

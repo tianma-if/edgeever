@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { buildOutlineRailBars, buildOutlineTree, isPointWithinHoverSafeZone, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
+import { buildOutlineRailBars, buildOutlineTree, findActiveOutlineItem, isPointWithinHoverSafeZone, normalizeWheelDelta, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
 import { mapCollapsedOutlinePositions, readOutlineSnapshot, restoreOutlinePositions, writeOutlineSnapshot, type OutlineSnapshot } from "@/lib/editor-outline-state";
 import { cn } from "@/lib/utils";
 import { EDITOR_OUTLINE_WIDTH } from "@/lib/workspace-ui";
@@ -25,11 +25,12 @@ type EditorOutlineProps = {
 };
 
 const OUTLINE_INDENT = 12;
-const HOVER_OPEN_DELAY_MS = 40;
+const HOVER_OPEN_DELAY_MS = 100;
 const HOVER_CLOSE_DELAY_MS = 220;
 const POPOVER_EXIT_MS = 180;
 const COLLAPSE_HOVER_SUPPRESS_MS = 350;
 const POPOVER_SAFE_ZONE_PADDING = { top: 12, right: 24, bottom: 12, left: 12 } as const;
+const RAIL_SAFE_ZONE_PADDING = { top: 8, right: 16, bottom: 8, left: 0 } as const;
 const RAIL_BAR_WIDTH_CLASSES = ["w-4", "w-3", "w-2"] as const;
 
 const stripLeadingEmoji = (str: string): string => {
@@ -76,6 +77,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingOpenGuardCleanupRef = useRef<(() => void) | null>(null);
   const enterFrameRef = useRef<number | null>(null);
   const enterFrame2Ref = useRef<number | null>(null);
   const suppressHoverUntilRef = useRef(0);
@@ -89,7 +91,15 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   const tree = useMemo(() => buildOutlineTree(items), [items]);
   const railBars = useMemo(() => buildOutlineRailBars(tree, activePos), [tree, activePos]);
 
+  const clearPendingOpenGuard = useCallback(() => {
+    if (pendingOpenGuardCleanupRef.current) {
+      pendingOpenGuardCleanupRef.current();
+      pendingOpenGuardCleanupRef.current = null;
+    }
+  }, []);
+
   const clearHoverTimers = useCallback(() => {
+    clearPendingOpenGuard();
     if (openTimerRef.current) {
       clearTimeout(openTimerRef.current);
       openTimerRef.current = null;
@@ -110,7 +120,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       cancelAnimationFrame(enterFrame2Ref.current);
       enterFrame2Ref.current = null;
     }
-  }, []);
+  }, [clearPendingOpenGuard]);
 
   const openHoverPreview = useCallback(() => {
     clearHoverTimers();
@@ -174,6 +184,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
 
   const scheduleHoverClose = useCallback((pointerType: string) => {
     if (pointerType === "touch") return;
+    clearPendingOpenGuard();
     if (openTimerRef.current) {
       clearTimeout(openTimerRef.current);
       openTimerRef.current = null;
@@ -183,7 +194,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       closeTimerRef.current = null;
       closeHoverPreview();
     }, HOVER_CLOSE_DELAY_MS);
-  }, [closeHoverPreview]);
+  }, [clearPendingOpenGuard, closeHoverPreview]);
 
   useEffect(() => {
     if (!wasCollapsedRef.current && collapsed) {
@@ -251,7 +262,11 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
         : false;
       const railRect = railRef.current?.getBoundingClientRect();
       const insideRail = railRect
-        ? isPointWithinHoverSafeZone({ x: event.clientX, y: event.clientY }, railRect)
+        ? isPointWithinHoverSafeZone(
+          { x: event.clientX, y: event.clientY },
+          railRect,
+          RAIL_SAFE_ZONE_PADDING,
+        )
         : false;
 
       if (insidePopover || insideTooltip || insideSafeZone || insideRail) {
@@ -395,20 +410,29 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       return;
     }
 
+    const headingElements: Array<HTMLElement | null> = Array.from({ length: items.length }, () => null);
+    const getHeadingTop = (item: OutlineItem, index: number): number | null => {
+      let element = headingElements[index];
+      if (!element || !element.isConnected) {
+        const domNode = editor && !editor.isDestroyed ? editor.view.nodeDOM(item.pos) : null;
+        element = domNode instanceof HTMLElement ? domNode : null;
+        headingElements[index] = element;
+      }
+      if (!element || element.getClientRects().length === 0) {
+        return null;
+      }
+      return element.getBoundingClientRect().top;
+    };
+
+    let frameId: number | null = null;
     const updateFromScroll = () => {
+      frameId = null;
       if (Date.now() < scrollTrackingPausedUntilRef.current) {
         return;
       }
 
       const threshold = scrollContainer.getBoundingClientRect().top + 96;
-      let activeItem: OutlineItem | null = null;
-
-      for (const item of items) {
-        const element = editor?.view.nodeDOM(item.pos);
-        if (element instanceof HTMLElement && element.getBoundingClientRect().top <= threshold) {
-          activeItem = item;
-        }
-      }
+      const activeItem = findActiveOutlineItem(items, getHeadingTop, threshold);
 
       if (activeItem) {
         const nextActivePos = activeItem.pos;
@@ -416,9 +440,19 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
       }
     };
 
-    scrollContainer.addEventListener("scroll", updateFromScroll, { passive: true });
+    const scheduleUpdateFromScroll = () => {
+      if (frameId !== null) return;
+      frameId = requestAnimationFrame(updateFromScroll);
+    };
+
+    scrollContainer.addEventListener("scroll", scheduleUpdateFromScroll, { passive: true });
     updateFromScroll();
-    return () => scrollContainer.removeEventListener("scroll", updateFromScroll);
+    return () => {
+      scrollContainer.removeEventListener("scroll", scheduleUpdateFromScroll);
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
+      }
+    };
   }, [editor, items, scrollContainer]);
 
   const jumpToHeading = (item: OutlineItem) => {
@@ -605,20 +639,73 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
                 ref={railRef}
                 type="button"
                 className={cn(
-                  "group flex min-h-44 flex-col items-end justify-center gap-[8px] rounded-xl py-8 pl-5 pr-4 lg:pl-7 transition-[opacity,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 motion-reduce:transition-none",
+                  "group flex max-h-full min-h-48 flex-col items-end justify-center gap-3 overflow-hidden rounded-xl py-4 pl-0.5 pr-2.5 transition-[opacity,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 motion-reduce:transition-none",
                   popoverVisible
                     ? "pointer-events-none translate-x-1 opacity-0"
                     : "pointer-events-auto translate-x-0 opacity-100"
                 )}
-                onPointerEnter={(event) => scheduleHoverOpen(event.pointerType)}
-                onPointerMove={(event) => scheduleHoverOpen(event.pointerType)}
+                onPointerEnter={(event) => {
+                  clearPendingOpenGuard();
+                  scheduleHoverOpen(event.pointerType);
+                }}
+                onPointerMove={(event) => {
+                  clearPendingOpenGuard();
+                  scheduleHoverOpen(event.pointerType);
+                }}
                 onPointerLeave={(event) => {
-                  if (!hoverPreviewOpenRef.current) {
-                    scheduleHoverClose(event.pointerType);
+                  if (hoverPreviewOpenRef.current) return;
+                  if (event.pointerType !== "touch" && openTimerRef.current) {
+                    const railRect = railRef.current?.getBoundingClientRect();
+                    const insideRightBridge = railRect
+                      ? isPointWithinHoverSafeZone(
+                        { x: event.clientX, y: event.clientY },
+                        railRect,
+                        RAIL_SAFE_ZONE_PADDING,
+                      )
+                      : false;
+                    if (insideRightBridge) {
+                      if (!pendingOpenGuardCleanupRef.current) {
+                        const cancelIfOutside = (moveEvent: PointerEvent) => {
+                          const currentRailRect = railRef.current?.getBoundingClientRect();
+                          if (
+                            !currentRailRect
+                            || !isPointWithinHoverSafeZone(
+                              { x: moveEvent.clientX, y: moveEvent.clientY },
+                              currentRailRect,
+                              RAIL_SAFE_ZONE_PADDING,
+                            )
+                          ) {
+                            scheduleHoverClose(moveEvent.pointerType);
+                          }
+                        };
+                        const cancelPendingOpen = () => {
+                          scheduleHoverClose("mouse");
+                        };
+                        document.addEventListener("pointermove", cancelIfOutside, { passive: true });
+                        document.addEventListener("pointerdown", cancelPendingOpen, true);
+                        document.documentElement.addEventListener("mouseleave", cancelPendingOpen);
+                        window.addEventListener("blur", cancelPendingOpen);
+                        pendingOpenGuardCleanupRef.current = () => {
+                          document.removeEventListener("pointermove", cancelIfOutside);
+                          document.removeEventListener("pointerdown", cancelPendingOpen, true);
+                          document.documentElement.removeEventListener("mouseleave", cancelPendingOpen);
+                          window.removeEventListener("blur", cancelPendingOpen);
+                        };
+                      }
+                      return;
+                    }
                   }
+                  scheduleHoverClose(event.pointerType);
                 }}
                 onFocus={(event) => setRailFocused(event.currentTarget.matches(":focus-visible"))}
                 onBlur={() => setRailFocused(false)}
+                onWheel={(event) => {
+                  if (!scrollContainer || popoverVisible) return;
+                  const deltaY = normalizeWheelDelta(event.deltaY, event.deltaMode, scrollContainer.clientHeight);
+                  const deltaX = normalizeWheelDelta(event.deltaX, event.deltaMode, scrollContainer.clientWidth);
+                  if (deltaY !== 0) scrollContainer.scrollTop += deltaY;
+                  if (deltaX !== 0) scrollContainer.scrollLeft += deltaX;
+                }}
                 onClick={handlePinOutline}
                 aria-expanded={false}
                 aria-hidden={popoverVisible || undefined}
@@ -632,7 +719,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
                     aria-hidden="true"
                     data-active={bar.active ? "true" : undefined}
                     className={cn(
-                      "block h-[2px] rounded-full transition-[background-color,transform] duration-150",
+                      "block h-[2px] shrink-0 rounded-full transition-[background-color,transform] duration-150",
                       RAIL_BAR_WIDTH_CLASSES[bar.depth] ?? "w-2",
                       bar.active
                         ? "bg-slate-900"

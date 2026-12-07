@@ -41,7 +41,7 @@ import wechatCopyEditorImg from "../../../../docs/assets/best-practices/original
 import pluginOfficialImg from "../../../../docs/assets/best-practices/original-image/plugin/official-in.png";
 import pluginApiImg from "../../../../docs/assets/best-practices/original-image/plugin/plugin-api.png";
 import importInSettingImg from "../../../../docs/assets/best-practices/original-image/import-from-other-note/import-in-setting-v2.png";
-import importDialogImg from "../../../../docs/assets/best-practices/original-image/import-from-other-note/import-dialog-v2.png";
+import importDialogImg from "../../../../docs/assets/best-practices/original-image/import-from-other-note/import-dialog-v3.png";
 
 export type ShowcaseCaseId =
   | "three-pane"

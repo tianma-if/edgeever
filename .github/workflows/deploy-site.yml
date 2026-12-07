@@ -8,6 +8,7 @@ on:
       - "apps/site/**"
       - "README.md"
       - "docs/**"
+      - "!docs/readme/**"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/deploy-site.yml"

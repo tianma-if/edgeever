@@ -30,6 +30,7 @@ export type MemoSummaryRow = {
   shared_table_count?: number | null;
   content_markdown?: string | null;
   tags_json: string;
+  connector_providers_json?: string | null;
   is_pinned: number;
   is_archived: number;
   is_deleted: number;
@@ -85,30 +86,42 @@ const memoTableSummary = (row: MemoSummaryRow) => {
   return summary;
 };
 
-export const mapMemoSummary = (row: MemoSummaryRow): MemoSummary => ({
-  id: row.id,
-  notebookId: row.notebook_id,
-  title: row.title,
-  excerpt:
-    row.excerpt ||
-    createExcerpt(row.content_text ?? "") ||
-    createExcerpt(docToText(markdownToDoc(row.content_markdown ?? ""))),
-  ...getDiagramSummary(row.content_markdown),
-  ...getInfographicSummary(row.content_markdown),
-  ...getPosterSummary(row.content_markdown),
-  ...(row.is_poster !== undefined ? { poster: Boolean(row.is_poster) } : {}),
-  ...getWhiteboardSummary(row.content_markdown),
-  ...(row.is_whiteboard !== undefined ? { whiteboard: Boolean(row.is_whiteboard) } : {}),
-  ...memoTableSummary(row),
-  tags: parseJsonArray(row.tags_json),
-  isPinned: Boolean(row.is_pinned),
-  isArchived: Boolean(row.is_archived),
-  isDeleted: Boolean(row.is_deleted),
-  revision: row.revision,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-  deletedAt: row.deleted_at,
-});
+const parseConnectorProviders = (raw: string | null | undefined): string[] =>
+  parseJsonArray(raw ?? "[]").filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+
+const CONNECTOR_PROVIDERS_SELECT_SQL = `(SELECT json_group_array(DISTINCT c.provider_id)
+  FROM connector_memo_links l
+  INNER JOIN connectors c ON c.id = l.connector_id AND c.workspace_id = l.workspace_id
+  WHERE l.workspace_id = m.workspace_id AND l.memo_id = m.id) AS connector_providers_json`;
+
+export const mapMemoSummary = (row: MemoSummaryRow): MemoSummary => {
+  const connectorProviders = parseConnectorProviders(row.connector_providers_json);
+  return {
+    id: row.id,
+    notebookId: row.notebook_id,
+    title: row.title,
+    excerpt:
+      row.excerpt ||
+      createExcerpt(row.content_text ?? "") ||
+      createExcerpt(docToText(markdownToDoc(row.content_markdown ?? ""))),
+    ...getDiagramSummary(row.content_markdown),
+    ...getInfographicSummary(row.content_markdown),
+    ...getPosterSummary(row.content_markdown),
+    ...(row.is_poster !== undefined ? { poster: Boolean(row.is_poster) } : {}),
+    ...getWhiteboardSummary(row.content_markdown),
+    ...(row.is_whiteboard !== undefined ? { whiteboard: Boolean(row.is_whiteboard) } : {}),
+    ...memoTableSummary(row),
+    tags: parseJsonArray(row.tags_json),
+    ...(connectorProviders.length > 0 ? { connectorProviders } : {}),
+    isPinned: Boolean(row.is_pinned),
+    isArchived: Boolean(row.is_archived),
+    isDeleted: Boolean(row.is_deleted),
+    revision: row.revision,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deletedAt: row.deleted_at,
+  };
+};
 
 const normalizeMemoTitle = (value: string | null | undefined) => {
   const title = value?.trim();
@@ -349,7 +362,8 @@ export const listMemos = async (
                     mc.content_text, mc.content_markdown,
                     CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                       SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
-                    ) END AS shared_table_count
+                    ) END AS shared_table_count,
+                    ${CONNECTOR_PROVIDERS_SELECT_SQL}
              FROM search_matches s
              CROSS JOIN memos m ON m.id = s.memo_id
              INNER JOIN memo_contents mc ON mc.memo_id = m.id
@@ -414,7 +428,8 @@ export const listMemos = async (
                 mc.content_text, mc.content_markdown,
                   CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                     SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
-                  ) END AS shared_table_count
+                  ) END AS shared_table_count,
+                  ${CONNECTOR_PROVIDERS_SELECT_SQL}
          FROM memos m
          INNER JOIN memo_contents mc ON mc.memo_id = m.id
          WHERE ${searchCursorConditions.join(" AND ")}
@@ -438,7 +453,8 @@ export const listMemos = async (
               mc.content_text, mc.content_markdown,
                   CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                     SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
-                  ) END AS shared_table_count
+                  ) END AS shared_table_count,
+                  ${CONNECTOR_PROVIDERS_SELECT_SQL}
        FROM memos m
        INNER JOIN memo_contents mc ON mc.memo_id = m.id
        WHERE ${cursorConditions.join(" AND ")}

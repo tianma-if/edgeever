@@ -8,11 +8,12 @@ import { EditorPaneErrorBoundary } from "@/components/EditorPaneErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { api, getCachedDesktopSession } from "@/lib/api";
 import { getPersistentDataScopeOrigin } from "@/lib/app-page-path";
-import { getShortcutActionForEvent, readImageCompressionPreference, readShortcutSettingsPreference } from "@/lib/app-helpers";
+import { getShortcutActionForEvent, IMAGE_COMPRESSION_STORAGE_KEY, readImageCompressionPreference, readShortcutSettingsPreference } from "@/lib/app-helpers";
 import { noteWindowSyncCompletedDetail } from "@/lib/desktop-note-windows";
 import { createLocalDataScope, putLocalMemo } from "@/lib/local-mirror";
 import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
+import { createPluginAiAdapter } from "@/lib/plugins/plugin-ai-adapter";
 import { createRepository } from "@/lib/repository";
 import { cacheMemoDetail, memoDetailQueryKey, memoToSummary } from "@/lib/workspace-memo-cache";
 import { useNoteProse } from "@/hooks/useNoteProse";
@@ -50,13 +51,14 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
     [userId],
   );
   const repository = useMemo(() => createRepository(localDataScope), [localDataScope]);
+  const pluginAiAdapter = useMemo(() => createPluginAiAdapter(api.pluginAi), []);
   // Plugins are never activated here, so no plugin code runs twice.
   const pluginHost = useMemo(() => new EdgeEverPluginHost({
     repository,
     scope: localDataScope,
-    aiAdapter: api.pluginAi,
+    aiAdapter: pluginAiAdapter,
     onWorkspaceChanged: async () => undefined,
-  }), [localDataScope, repository]);
+  }), [localDataScope, pluginAiAdapter, repository]);
   useEffect(() => pluginHost.startThemeSync(), [pluginHost]);
   const memoQuery = useQuery({
     networkMode: "offlineFirst",
@@ -73,7 +75,17 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
   });
   const { noteProse } = useNoteProse({ demoMode: sessionQuery.data?.demoMode ?? false });
   const [shortcutSettings] = useState(readShortcutSettingsPreference);
-  const [imageCompressionEnabled] = useState(readImageCompressionPreference);
+  const [imageCompressionEnabled, setImageCompressionEnabled] = useState(readImageCompressionPreference);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === IMAGE_COMPRESSION_STORAGE_KEY) {
+        setImageCompressionEnabled(readImageCompressionPreference());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const [focusMode, setFocusMode] = useState(false);
   const [tokens, setTokens] = useState({ search: 0, replace: 0, ai: 0, saveAndSync: 0, readingProtection: 0, editorMode: 0, outline: 0, title: 0, body: 0 });
   const [closeError, setCloseError] = useState(false);

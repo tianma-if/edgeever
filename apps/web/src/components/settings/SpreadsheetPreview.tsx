@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { TABLE_FIELD_LIMIT, TABLE_RECORD_LIMIT } from "@edgeever/shared";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { SheetChange, SpreadsheetSummary } from "@/lib/note-import/spreadsheet-session";
 
 type Props = {
@@ -36,11 +37,19 @@ export function SpreadsheetPreview({ preview, pending, onChange }: Props) {
           <table className="w-full text-left text-xs">
             <thead className="bg-muted/50"><tr>{sheet.names.map((name, column) => <th key={column} className="min-w-24 border-r px-2 py-2 align-top last:border-r-0">
               <span className="block max-w-48 break-words">{name}</span>
-              <select aria-label={t("spreadsheetImport.type", { name })} className="mt-1 rounded border bg-background px-1 py-1 font-normal"
-                disabled={pending} value={sheet.types[column]} onChange={event => onChange({ key: sheet.key, column, type: event.target.value === "number" ? "number" : "text" })}>
-                <option value="text">{t("structuredTable.types.text")}</option>
-                <option value="number">{t("structuredTable.types.number")}</option>
-              </select>
+              <Select
+                disabled={pending}
+                value={sheet.types[column]}
+                onValueChange={value => onChange({ key: sheet.key, column, type: value === "number" ? "number" : "text" })}
+              >
+                <SelectTrigger aria-label={t("spreadsheetImport.type", { name })} className="mt-1.5 h-7 w-full min-w-20 px-2 py-1 text-xs font-normal">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text">{t("structuredTable.types.text")}</SelectItem>
+                  <SelectItem value="number">{t("structuredTable.types.number")}</SelectItem>
+                </SelectContent>
+              </Select>
             </th>)}</tr></thead>
             <tbody>{Array.from(sheet.sample, (row, r) => <tr key={r} className="border-t">{sheet.names.map((_, c) =>
               <td key={c} className="max-w-52 whitespace-pre-wrap break-words border-r px-2 py-1.5 align-top last:border-r-0">{row?.[c]}</td>)}</tr>)}</tbody>

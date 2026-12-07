@@ -587,7 +587,8 @@ export const createResourceBlobResponse = (
       headers.set(name, value);
     }
   }
-  return new Response(object.blob ?? object.body, {
+  const payload = object.responseBlob instanceof Blob ? object.responseBlob : object.body;
+  return new Response(payload, {
     headers,
     status: byteRange.kind === "range" ? 206 : 200,
   });

@@ -11,6 +11,7 @@ export const renderNotebookSitePage = async (
   request: Request,
   db: DatabaseAdapter,
   loadTemplate: () => Promise<Response>,
+  options?: { demoMode?: boolean },
 ): Promise<Response | null> => {
   const url = new URL(request.url);
   if (!isNotebookSitePagePath(url.pathname)) return null;
@@ -18,7 +19,7 @@ export const renderNotebookSitePage = async (
   const parts = url.pathname.split("/");
   const identity = parts[alias ? 2 : 3];
   const memoId = parts[alias ? 3 : 4];
-  const resolved = alias ? await resolveNotebookSiteToken(db, identity) : { token: identity };
+  const resolved = options?.demoMode ? null : (alias ? await resolveNotebookSiteToken(db, identity) : { token: identity });
   const site = resolved ? await getNotebookSite(db, resolved.token) : null;
   let status = site ? 200 : 404;
   let title = "Shared notebook · EdgeEver";

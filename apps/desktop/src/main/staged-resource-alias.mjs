@@ -41,6 +41,50 @@ export const recordStagedResourceAlias = async (directory, id, uploadedUrl) => {
   return next;
 };
 
+export const recordStagedResourceUploadSession = async (directory, id, uploadSession) => {
+  const metadata = await readStagedResourceMetadata(directory, id);
+  let normalized = null;
+  if (uploadSession !== null && uploadSession !== undefined) {
+    if (
+      typeof uploadSession !== "object"
+      || typeof uploadSession.uploadId !== "string"
+      || !uploadSession.uploadId.trim()
+      || typeof uploadSession.resourceId !== "string"
+      || !uploadSession.resourceId.trim()
+      || typeof uploadSession.uploadedBytes !== "number"
+      || !Number.isFinite(uploadSession.uploadedBytes)
+      || uploadSession.uploadedBytes < 0
+      || typeof uploadSession.byteSize !== "number"
+      || !Number.isFinite(uploadSession.byteSize)
+      || uploadSession.byteSize <= 0
+    ) {
+      throw new Error("Invalid staged resource upload session");
+    }
+    normalized = {
+      uploadId: uploadSession.uploadId.trim(),
+      resourceId: uploadSession.resourceId.trim(),
+      uploadedBytes: Math.min(uploadSession.uploadedBytes, uploadSession.byteSize),
+      byteSize: uploadSession.byteSize,
+    };
+  }
+  const next = normalized
+    ? { ...metadata, uploadSession: normalized }
+    : (() => {
+        const rest = { ...metadata };
+        delete rest.uploadSession;
+        return rest;
+      })();
+  const temporary = join(directory, `${id}.upload-pending.json`);
+  try {
+    await writeFile(temporary, JSON.stringify(next), { mode: 0o600 });
+    await rename(temporary, join(directory, `${id}.json`));
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
+  return next;
+};
+
 export const cacheStagedResourceBytes = async (stagedDirectory, cacheDirectory, id, uploadedUrl) => {
   const resourceId = uploadedResourceIdFromUrl(uploadedUrl);
   if (!resourceId) throw new Error("Invalid uploaded resource URL");
@@ -65,7 +109,12 @@ export const cacheStagedResourceBytes = async (stagedDirectory, cacheDirectory, 
 export const listStagedResourceMetadata = async (directory) => {
   const names = await readdir(directory).catch(() => []);
   const result = [];
-  for (const name of names.filter((value) => value.endsWith(".json") && !value.endsWith(".pending.json") && !value.endsWith(".alias-pending.json"))) {
+  for (const name of names.filter((value) => (
+    value.endsWith(".json")
+    && !value.endsWith(".pending.json")
+    && !value.endsWith(".alias-pending.json")
+    && !value.endsWith(".upload-pending.json")
+  ))) {
     const id = name.slice(0, -5);
     try { result.push(await readStagedResourceMetadata(directory, id)); } catch {}
   }

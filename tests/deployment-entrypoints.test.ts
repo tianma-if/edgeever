@@ -849,8 +849,8 @@ describe("Cloudflare deployment entrypoints", () => {
   test("public deployment documentation exposes only Fork and Agent paths", () => {
     const englishReadme = readRepositoryFile("README.md");
     const chineseReadme = readRepositoryFile("README.zh-CN.md");
-    const traditionalChineseReadme = readRepositoryFile("README.zh-TW.md");
-    const japaneseReadme = readRepositoryFile("README.ja.md");
+    const traditionalChineseReadme = readRepositoryFile("docs/readme/README.zh-TW.md");
+    const japaneseReadme = readRepositoryFile("docs/readme/README.ja.md");
 
     expect(englishReadme).not.toContain("deploy.workers.cloudflare.com");
     expect(englishReadme).not.toContain("Option C: Manual Deployment");

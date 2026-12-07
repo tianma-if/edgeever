@@ -119,7 +119,7 @@ describe("public memo share pages", () => {
           .run(Number(showUpdatedAt), Number(showBranding), token);
         const html = await (await render(sqlite, `/share/${token}`)).text();
         expect(html.includes("<time ")).toBe(showUpdatedAt);
-        expect(html.includes("Published with EdgeEver</a>")).toBe(showBranding);
+        expect(html.includes("Powered by EdgeEver</a> · Content is hosted independently by this site")).toBe(showBranding);
         if (showBranding) {
           expect(html).toContain('<footer lang="en" style="');
           expect(html).toContain('href="https://edgeever.org/"');
@@ -222,6 +222,33 @@ describe("public memo share pages", () => {
     expect(html).toContain('<meta name="twitter:title" content="Shared note">');
     expect(html).toContain("Body text");
     expect(await (await render(sqlite, `/share/${token}.md`)).text()).toBe("Body text\n");
+  });
+
+  test("hides shared notes in HTML and markdown when demo mode is enabled", async () => {
+    const sqlite = createDatabase();
+    try {
+      const htmlResponse = await renderPublicMemoSharePage(
+        new Request(`https://demo.edgeever.org/share/${token}`),
+        dbOf(sqlite),
+        async () => new Response(shell),
+        undefined,
+        { demoMode: true },
+      );
+      const html = await htmlResponse.text();
+      expect(html).not.toContain("Hello &lt;script&gt;secret()&lt;/script&gt;");
+      expect(html).not.toContain("<article id=\"edgeever-shared-note\"");
+
+      const markdownResponse = await renderPublicMemoSharePage(
+        new Request(`https://demo.edgeever.org/share/${token}.md`),
+        dbOf(sqlite),
+        async () => new Response(shell),
+        undefined,
+        { demoMode: true },
+      );
+      expect(markdownResponse.status).toBe(404);
+    } finally {
+      sqlite.close();
+    }
   });
 
   test("HEAD keeps the headers and omits the body", async () => {

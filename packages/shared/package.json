@@ -22,6 +22,7 @@
     "./infographic": "./src/infographic.ts",
     "./deployment-metadata": "./src/deployment-metadata.ts",
     "./editor-link": "./src/editor-link.ts",
+    "./image-compression": "./src/image-compression.ts",
     "./image-display": "./src/image-display.ts",
     "./image-gallery-editing": "./src/image-gallery-editing.ts",
     "./native-image-gallery": "./src/native-image-gallery.ts",
@@ -64,7 +65,10 @@
     "./backup-archive": "./src/backup-archive.ts",
     "./backup-markdown": "./src/backup-markdown.ts",
     "./note-import": "./src/note-import/index.ts",
-    "./note-import/types": "./src/note-import/types.ts"
+    "./note-import/types": "./src/note-import/types.ts",
+    "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
+    "./connectors": "./src/connectors.ts",
+    "./search-segmentation": "./src/search-segmentation.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {
@@ -97,5 +101,8 @@
     "turndown": "^7.2.4",
     "yaml": "2.8.3",
     "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@edgeever/connectors": "workspace:*"
   }
 }

@@ -67,6 +67,7 @@ const pickWithDocumentPicker = async (): Promise<MobileImageUploadAsset | null> 
     uri: asset.uri,
     name: asset.name,
     mimeType: asset.mimeType,
+    ...(typeof asset.size === "number" && asset.size > 0 ? { fileSize: asset.size } : {}),
   };
 };
 

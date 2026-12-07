@@ -140,4 +140,15 @@ describe("dark theme contracts", () => {
     expect(editorThemeCss).toContain(':root.dark .edgeever-editor[data-editor-theme="custom"]:not([data-editor-theme="default"])');
     expect(editorThemeCss).toContain("--editor-theme-dark-bg");
   });
+
+  test("standalone mobile editor overrides light body text and chrome in dark mode", () => {
+    const mobileCss = readFileSync(new URL("../styles/mobile-markdown-editor.css", import.meta.url), "utf8");
+
+    expect(mobileCss).toContain(":root.dark .edgeever-mobile-tiptap-content,\nhtml.dark .edgeever-mobile-tiptap-content {\n  color: #f8fafc;\n}");
+    expect(mobileCss).toContain(":root.dark .edgeever-mobile-tiptap-content hr {");
+    expect(mobileCss).toContain(":root.dark .mobile-editor-notebook-sheet-header h2 {");
+    expect(mobileCss).toContain(":root.dark .mobile-editor-notebook-option {");
+    expect(contrastRatio("#f8fafc", "#0f172a")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#e2e8f0", "#1e293b")).toBeGreaterThanOrEqual(4.5);
+  });
 });

@@ -10,6 +10,7 @@ describe("tailwind theme tokens", () => {
     expect(vite).toContain('import tailwindcss from "@tailwindcss/vite"');
     expect(css).toContain('@import "tailwindcss"');
     expect(css).toContain('@custom-variant dark (&:where(.dark, .dark *))');
+    expect(css).toContain("--color-slate-200: rgb(var(--slate-200-rgb) / 1)");
     expect(css).toContain("--color-slate-950: rgb(var(--slate-950-rgb) / 1)");
     expect(css).toContain("--color-emerald-500: rgb(var(--brand-green-500-rgb) / 1)");
     expect(css).toContain("--color-amber-50: rgb(var(--amber-50-rgb) / 1)");
@@ -23,7 +24,6 @@ describe("tailwind theme tokens", () => {
     expect(css).toContain("--blur-sm: 4px");
     expect(css).toContain(".focus-visible\\:outline-none:focus-visible");
     expect(css).toContain(".edgeever-reveal-on-touch");
-    expect(css).toContain(".divide-slate-200 > :not(:last-child)");
   });
 
   test("mobile CSS tokens match the shared layout metrics", () => {

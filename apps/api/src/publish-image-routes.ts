@@ -1,7 +1,8 @@
 import type { Hono } from "hono";
 import { detectPublishImageMimeType, isPublishImageMimeType, PUBLISH_IMAGE_EXTENSIONS, type PublishImageMimeType } from "@edgeever/shared";
-import type { AppEnv } from "./api-context";
+import type { AppEnv, Bindings } from "./api-context";
 import { randomToken } from "./auth-crypto";
+import { isDemoModeEnabled } from "./demo-mode";
 import { sha256Bytes } from "./hash-utils";
 import { apiError, badRequest, notFound } from "./http-errors";
 import { resolveObjectStorage } from "./object-storage";
@@ -15,9 +16,15 @@ type PublishImage = {
 const pathFor = (token: string) => `/api/public/publish-images/${token}`;
 
 /** Token-scoped publication copies, never a public gateway to private resources. */
-export const registerPublicPublishImageRoutes = (app: Hono<AppEnv>) => {
+export const registerPublicPublishImageRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
   app.get("/api/public/publish-images/:token", async (c) => {
     c.header("Cache-Control", "no-store");
+    if (checkDemoMode(c.env)) return notFound(c, "Image not found");
     const token = c.req.param("token");
     if (!TOKEN.test(token)) return notFound(c, "Image not found");
     const row = await c.env.storage.db.prepare(
@@ -37,10 +44,18 @@ export const registerPublicPublishImageRoutes = (app: Hono<AppEnv>) => {
   });
 };
 
-export const registerPublishImageRoutes = (app: Hono<AppEnv>) => {
+export const registerPublishImageRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
   app.post("/api/v1/publish-images", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public image hosting is disabled in demo mode.", 403);
+    }
     const mime = c.req.header("Content-Type")?.split(";")[0].trim();
     if (!mime || !isPublishImageMimeType(mime)) return badRequest(c, "Expected a PNG, JPEG, GIF, WebP or AVIF image.");
     if (Number(c.req.header("Content-Length")) > MAX_BYTES) return apiError(c, "image_too_large", "Publication images must be at most 10 MiB.", 413);

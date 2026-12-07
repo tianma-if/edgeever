@@ -16,7 +16,9 @@ import {
   type CommunityRegistryStorage,
 } from "@/lib/plugins/community-registry-store";
 import {
+  loadPluginMarketplace,
   loadResolvedPluginMarketplace,
+  peekResolvedPluginMarketplace,
   type ResolvedPluginMarketplace,
 } from "@/lib/plugins/plugin-marketplace";
 import type { GithubAssetDownloader } from "@/lib/plugins/github-plugin-distribution";
@@ -38,7 +40,7 @@ const textDecoder = new TextDecoder();
 export const communityRegistryInstanceKey = () => {
   if (typeof window === "undefined") return "default";
   const configured = getConfiguredDesktopApiBaseUrl();
-  return configured || window.location.origin;
+  return configured || window.location?.origin || "default";
 };
 
 export const encodeRegistryBytes = (bytes: Uint8Array) => {
@@ -104,6 +106,16 @@ const composeDisplayMarketplace = (
 
 const fetchCommunityRegistryFromInstance = () => api.getCommunityPluginRegistry();
 
+const loadLocalBundledPluginMarketplace = async (
+  request?: typeof fetch,
+  downloadAssetBytes?: GithubAssetDownloader,
+): Promise<ResolvedPluginMarketplace> => {
+  const resolved = peekResolvedPluginMarketplace(undefined, request, downloadAssetBytes);
+  if (resolved) return resolved;
+  const registry = await loadPluginMarketplace(undefined, request);
+  return { ...registry, resolutionErrors: {} };
+};
+
 export const loadDisplayPluginMarketplace = async ({
   refreshCommunity = false,
   refreshOfficial = false,
@@ -123,24 +135,34 @@ export const loadDisplayPluginMarketplace = async ({
   publicKeys?: readonly Uint8Array[];
   instanceKey?: string;
 } = {}): Promise<DisplayPluginMarketplace> => {
-  const bundled = await loadResolvedPluginMarketplace(undefined, request, downloadAssetBytes, refreshOfficial);
-  const revocations = await readRevocationsSafely(storage);
   const cached = () => readVerifiedCachedRegistry(storage, instanceKey, publicKeys);
 
   if (!refreshCommunity) {
-    const community = await cached();
+    const [bundled, revocations, community] = await Promise.all([
+      refreshOfficial
+        ? loadResolvedPluginMarketplace(undefined, request, downloadAssetBytes, true)
+        : loadLocalBundledPluginMarketplace(request, downloadAssetBytes),
+      readRevocationsSafely(storage),
+      cached(),
+    ]);
     return composeDisplayMarketplace(bundled, community, revocations, community ? "cached" : "disabled");
   }
 
-  let remote: SignedCommunityRegistry | null;
-  try {
-    remote = await fetchCommunityRegistry();
-  } catch {
-    remote = null;
+  const [bundled, revocations, remoteResult] = await Promise.all([
+    loadResolvedPluginMarketplace(undefined, request, downloadAssetBytes, refreshOfficial),
+    readRevocationsSafely(storage),
+    fetchCommunityRegistry().then(
+      (value) => ({ ok: true as const, value }),
+      () => ({ ok: false as const, value: null }),
+    ),
+  ]);
+
+  if (!remoteResult.ok) {
     const community = await cached();
     return composeDisplayMarketplace(bundled, community, revocations, "retained");
   }
 
+  const remote = remoteResult.value;
   if (!remote) {
     return composeDisplayMarketplace(bundled, null, revocations, "disabled");
   }

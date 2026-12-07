@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createConfiguredPublishImageUploader, createPublishImageUploader, publicPublishImageUrl } from "./publish-image-host.ts";
-import { api } from "./api.ts";
+import { api, ApiRequestError } from "./api.ts";
 import { writePicGoPreference } from "./picgo.ts";
 import { readFileSync } from "node:fs";
 
@@ -105,5 +105,15 @@ describe("publication image hosting", () => {
       globalThis.fetch = previousFetch;
       api.uploadPublishImage = previousUpload;
     }
+  });
+
+  test("maps demo_mode_restricted upload errors to the demo reason", async () => {
+    const upload = createPublishImageUploader({
+      external: false,
+      baseUrl: "https://demo.edgeever.org",
+      isCurrent: () => true,
+      upload: async () => { throw new ApiRequestError("Public image hosting is disabled in demo mode.", 403, "demo_mode_restricted"); },
+    });
+    await expect(upload(new Blob(["demo-image"], { type: "image/png" }))).rejects.toMatchObject({ reason: "demo" });
   });
 });

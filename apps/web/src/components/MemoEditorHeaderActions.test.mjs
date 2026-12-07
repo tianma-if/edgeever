@@ -107,4 +107,16 @@ describe("shared memo editor header actions", () => {
     expect(densitySource).toContain("MEMO_EDITOR_READING_GUTTER_CLASS_NAME");
     expect(editorSource).toContain("overflow-y-auto lg:[scrollbar-gutter:stable_both-edges]");
   });
+
+  test("renders linked connectors in the editor header as an icon-only button with tooltip details", () => {
+    const connectorHeaderBlock = editorSource.slice(
+      editorSource.indexOf("{!readOnly && primaryConnectorLink ? ("),
+      editorSource.indexOf("<MemoEditorHeaderActions"),
+    );
+    expect(connectorHeaderBlock).toContain("<ConnectorProviderIcon providerId={primaryConnectorLink.providerId}");
+    expect(connectorHeaderBlock).toContain('size={memoConnectorLinks.length > 1 ? "sm" : "icon"}');
+    expect(connectorHeaderBlock).toContain("label={connectorButtonTooltip}");
+    expect(connectorHeaderBlock).toContain("aria-label={connectorButtonTooltip}");
+    expect(connectorHeaderBlock).not.toContain("primaryConnectorLink.connectorName");
+  });
 });

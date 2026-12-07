@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import { stubUnavailableGithubInstance } from "./github-plugin-test-api.mjs";
 import { createMemoryCommunityRegistryStorage } from "./community-registry-store.ts";
 import { loadDisplayPluginMarketplace } from "./community-registry.ts";
-import { communityPluginSubmissionPrUrl } from "./community-plugin-submission.ts";
+import {
+  communityPluginSubmissionPrUrl,
+  missingSubmissionDraftFields,
+  precheckCommunityPluginSubmission,
+} from "./community-plugin-submission.ts";
 
 const bundledEntry = {
   id: "org.edgeever.tasks",
@@ -198,6 +202,50 @@ describe("signed community registry", () => {
     expect(second.revocations.map((item) => item.id)).toEqual(["com.example.readwise"]);
   });
 
+  test("serves the cached community catalog without remote official GitHub lookups when refreshCommunity is false", async () => {
+    const { raw, privateKey } = signingKey();
+    const storage = createMemoryCommunityRegistryStorage();
+    const release = signedRelease(privateKey, registryDocument([communityEntry]));
+    await loadDisplayPluginMarketplace({
+      refreshCommunity: true,
+      request: bundledRequest,
+      fetchCommunityRegistry: async () => release,
+      storage,
+      publicKeys: [raw],
+      instanceKey: "https://official.example",
+    });
+
+    const requestedUrls = [];
+    const localOnlyRequest = async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("registry.json")) {
+        return Response.json({
+          registryVersion: "1",
+          updatedAt: "2026-10-01T00:00:00.000Z",
+          entries: [bundledEntry],
+        });
+      }
+      throw new Error(`Unexpected remote request during local cache read: ${url}`);
+    };
+
+    const cached = await loadDisplayPluginMarketplace({
+      refreshCommunity: false,
+      request: localOnlyRequest,
+      fetchCommunityRegistry: async () => {
+        throw new Error("Should not fetch remote community registry when refreshCommunity is false");
+      },
+      storage,
+      publicKeys: [raw],
+      instanceKey: "https://official.example",
+    });
+
+    expect(cached.community).toBe("cached");
+    expect(cached.entries.map((entry) => entry.id)).toEqual(["org.edgeever.tasks", "com.example.readwise"]);
+    expect(requestedUrls).toHaveLength(1);
+    expect(requestedUrls[0]).toContain("registry.json");
+  });
+
   test("keeps startup official sync on the bundled registry", () => {
     const host = readFileSync(new URL("./plugin-host.ts", import.meta.url), "utf8");
     const workspace = readFileSync(new URL("../../components/WorkspaceApp.tsx", import.meta.url), "utf8");
@@ -212,14 +260,17 @@ describe("signed community registry", () => {
 });
 
 describe("community submission precheck", () => {
-  test("opens a prefilled pull request file creation URL with the plugin metadata and checksums", () => {
-    const url = new URL(communityPluginSubmissionPrUrl({
+  test("opens a prefilled pull request file creation URL with auto-filled metadata or placeholder fallbacks", () => {
+    const commitSha = "0123456789abcdef0123456789abcdef01234567";
+    const resolved = {
       id: "com.example.readwise",
       name: "Readwise",
       description: "Imports highlights.",
       author: "Example",
       category: "General",
       repositoryUrl: "https://github.com/example/readwise",
+      licenseSpdx: "MIT",
+      sourceRevision: commitSha,
       releaseTag: "v1.2.0",
       version: "1.2.0",
       type: "plugin",
@@ -232,18 +283,20 @@ describe("community submission precheck", () => {
         permissions: ["notes:write"],
         networkHosts: ["readwise.io"],
       },
-    }));
+    };
+    const url = new URL(communityPluginSubmissionPrUrl(resolved));
     expect(url.origin + url.pathname).toBe("https://github.com/tianma-if/edgeever-plugins/new/main");
     expect(url.searchParams.get("filename")).toBe("plugins/com.example.readwise.json");
     expect(url.searchParams.get("message")).toBe("Add com.example.readwise");
+    expect(missingSubmissionDraftFields(resolved)).toEqual([]);
     const draft = JSON.parse(url.searchParams.get("value"));
     expect(draft).toMatchObject({
       id: "com.example.readwise",
       repositoryUrl: "https://github.com/example/readwise",
       releaseTag: "v1.2.0",
       apiVersion: "2",
-      licenseSpdx: "<OSI-SPDX-ID>",
-      sourceRevision: "<40-char-commit-sha>",
+      licenseSpdx: "MIT",
+      sourceRevision: commitSha,
       verification: {
         version: "1.2.0",
         checksums: {
@@ -256,9 +309,126 @@ describe("community submission precheck", () => {
         networkHosts: ["readwise.io"],
       },
     });
+
+    const fallback = { ...resolved };
+    delete fallback.licenseSpdx;
+    delete fallback.sourceRevision;
+    expect(missingSubmissionDraftFields(fallback)).toEqual(["licenseSpdx", "sourceRevision"]);
+    const fallbackDraft = JSON.parse(new URL(communityPluginSubmissionPrUrl(fallback)).searchParams.get("value"));
+    expect(fallbackDraft.licenseSpdx).toBe("<OSI-SPDX-ID>");
+    expect(fallbackDraft.sourceRevision).toBe("<40-char-commit-sha>");
+
     const source = readFileSync(new URL("./community-plugin-submission.ts", import.meta.url), "utf8");
     expect(source).toContain("downloadGithubExtension");
-    expect(source).not.toContain("/license");
     expect(source).not.toContain("/git/trees/");
+  });
+
+  test("auto-fills licenseSpdx and sourceRevision from GitHub API and falls back to the EdgeEver instance", async () => {
+    const manifest = {
+      id: "com.example.readwise",
+      name: "Readwise",
+      version: "1.2.0",
+      type: "plugin",
+      apiVersion: "2",
+      settingsUi: "host",
+      entry: "./main.js",
+      description: "Imports highlights.",
+      author: "Example",
+      permissions: ["notes:write"],
+      networkHosts: ["readwise.io"],
+    };
+    const manifestText = JSON.stringify(manifest);
+    const mainJsText = "export default {};";
+    const annotatedTagSha = "a".repeat(40);
+    const commitSha = "b".repeat(40);
+
+    const downloadAssetBytes = async (_coordinates, _tag, asset) =>
+      new TextEncoder().encode(asset.name === "manifest.json" ? manifestText : mainJsText).buffer;
+
+    const directResult = await precheckCommunityPluginSubmission("https://github.com/example/readwise", {
+      downloadAssetBytes,
+      fetchInstanceSubmissionMetadata: async () => {
+        throw new Error("Should not hit instance fallback when direct GitHub metadata succeeds");
+      },
+      request: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/contents/manifest.json")) return new Response(manifestText, { status: 200 });
+        if (url.endsWith("/releases/tags/v1.2.0")) {
+          return Response.json({
+            tag_name: "v1.2.0",
+            draft: false,
+            assets: [
+              { id: 1, name: "manifest.json", size: manifestText.length, url: "https://api.github.com/assets/1", browser_download_url: "https://github.com/example/readwise/releases/download/v1.2.0/manifest.json" },
+              { id: 2, name: "main.js", size: mainJsText.length, url: "https://api.github.com/assets/2", browser_download_url: "https://github.com/example/readwise/releases/download/v1.2.0/main.js" },
+            ],
+          });
+        }
+        if (url.endsWith("/releases/tags/1.2.0")) return new Response("", { status: 404 });
+        if (url.endsWith("/git/ref/tags/v1.2.0")) {
+          return Response.json({ object: { type: "tag", sha: annotatedTagSha } });
+        }
+        if (url.endsWith(`/git/tags/${annotatedTagSha}`)) {
+          return Response.json({ object: { type: "commit", sha: commitSha.toUpperCase() } });
+        }
+        if (url.endsWith("/license")) {
+          return Response.json({ license: { spdx_id: "GPL-3.0" } });
+        }
+        return new Response("", { status: 404 });
+      },
+    });
+    expect(directResult.licenseSpdx).toBe("GPL-3.0-only");
+    expect(directResult.sourceRevision).toBe(commitSha);
+    expect(missingSubmissionDraftFields(directResult)).toEqual([]);
+
+    const fallbackResult = await precheckCommunityPluginSubmission("https://github.com/example/readwise", {
+      downloadAssetBytes,
+      fetchInstanceSubmissionMetadata: async () => ({
+        licenseSpdx: "MIT",
+        sourceRevision: commitSha,
+      }),
+      request: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/contents/manifest.json")) return new Response(manifestText, { status: 200 });
+        if (url.endsWith("/releases/tags/v1.2.0")) {
+          return Response.json({
+            tag_name: "v1.2.0",
+            draft: false,
+            assets: [
+              { id: 1, name: "manifest.json", size: manifestText.length, url: "https://api.github.com/assets/1", browser_download_url: "https://github.com/example/readwise/releases/download/v1.2.0/manifest.json" },
+              { id: 2, name: "main.js", size: mainJsText.length, url: "https://api.github.com/assets/2", browser_download_url: "https://github.com/example/readwise/releases/download/v1.2.0/main.js" },
+            ],
+          });
+        }
+        if (url.endsWith("/releases/tags/1.2.0")) return new Response("", { status: 404 });
+        return new Response("", { status: 403 });
+      },
+    });
+    expect(fallbackResult.licenseSpdx).toBe("MIT");
+    expect(fallbackResult.sourceRevision).toBe(commitSha);
+
+    const partialFallbackResult = await precheckCommunityPluginSubmission("https://github.com/example/readwise", {
+      downloadAssetBytes,
+      fetchInstanceSubmissionMetadata: async () => null,
+      request: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/contents/manifest.json")) return new Response(manifestText, { status: 200 });
+        if (url.endsWith("/releases/tags/v1.2.0")) {
+          return Response.json({
+            tag_name: "v1.2.0",
+            draft: false,
+            assets: [
+              { id: 1, name: "manifest.json", size: manifestText.length, url: "https://api.github.com/assets/1", browser_download_url: "https://github.com/example/readwise/releases/download/v1.2.0/manifest.json" },
+              { id: 2, name: "main.js", size: mainJsText.length, url: "https://api.github.com/assets/2", browser_download_url: "https://github.com/example/readwise/releases/download/v1.2.0/main.js" },
+            ],
+          });
+        }
+        if (url.endsWith("/releases/tags/1.2.0")) return new Response("", { status: 404 });
+        if (url.endsWith("/license")) return Response.json({ license: { spdx_id: "NOASSERTION" } });
+        return new Response("", { status: 403 });
+      },
+    });
+    expect(partialFallbackResult.licenseSpdx).toBeUndefined();
+    expect(partialFallbackResult.sourceRevision).toBeUndefined();
+    expect(missingSubmissionDraftFields(partialFallbackResult)).toEqual(["licenseSpdx", "sourceRevision"]);
   });
 });

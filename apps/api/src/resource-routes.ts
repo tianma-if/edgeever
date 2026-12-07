@@ -8,6 +8,7 @@ import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
 import { isoNow } from "./entity-utils";
 import { apiError, badRequest, notFound } from "./http-errors";
 import { resolveObjectStorage } from "./object-storage";
+import { getSharedWithMeResourceRow } from "./internal-share-service";
 import { getPendingResourceBlobRow } from "./pending-resource-service";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
@@ -20,7 +21,10 @@ import {
   type ResourceRow,
   type ResourceStatsRow,
 } from "./resource-service";
-import type { initiateResourceUpload as initiateResourceUploadService } from "./resource-upload-service";
+import {
+  getResourceUploadStatus as getResourceUploadStatusService,
+  type initiateResourceUpload as initiateResourceUploadService,
+} from "./resource-upload-service";
 import { getAuditActor, getWorkspaceId, requireAnyScopes, requireScopes } from "./request-auth";
 import {
   assertNotebookAccess,
@@ -60,6 +64,7 @@ type ResourceRouteDependencies = {
     includeDeleted?: boolean,
   ) => Promise<ResourceRow | null>;
   initiateResourceUpload: typeof initiateResourceUploadService;
+  getResourceUploadStatus?: typeof getResourceUploadStatusService;
   uploadResourcePart: (
     context: AppContext,
     uploadId: string,
@@ -304,6 +309,25 @@ export const registerResourceRoutes = (
     }
   });
 
+  app.get("/api/v1/resource-uploads/:id", async (context) => {
+    const denied = requireAnyScopes(context, ["write:memos"], ["write:resources"]);
+    if (denied) return denied;
+    try {
+      await assertUploadMemoAccess(
+        context,
+        context.req.param("id"),
+        await resolveRequestNotebookAccess(context),
+        "inspect a resource upload for this memo",
+      );
+      const readStatus = dependencies.getResourceUploadStatus ?? getResourceUploadStatusService;
+      const upload = await readStatus(context, context.req.param("id"));
+      context.header("Cache-Control", "no-store");
+      return context.json({ upload });
+    } catch (error) {
+      return appErrorResponse(context, error);
+    }
+  });
+
   app.put("/api/v1/resource-uploads/:id/parts/:partNumber", async (context) => {
     const denied = requireAnyScopes(context, ["write:memos"], ["write:resources"]);
     if (denied) return denied;
@@ -415,28 +439,42 @@ export const registerResourceRoutes = (
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
 
-    const resource = await dependencies.getResourceRow(
+    const resourceId = context.req.param("id");
+    const ownResource = await dependencies.getResourceRow(
       context.env.storage.db,
       getWorkspaceId(context),
-      context.req.param("id"),
+      resourceId,
     ) ?? await getPendingResourceBlobRow(
       // An uploaded file not yet bound to a memo is readable by its workspace
       // at the same URL it keeps after binding.
       context.env.storage.db,
       getWorkspaceId(context),
-      context.req.param("id"),
+      resourceId,
+    );
+    const auth = context.get("auth");
+    const resource = ownResource ?? (
+      auth.kind === "user" && auth.actorId
+        ? await getSharedWithMeResourceRow(
+          context.env.storage.db,
+          auth.actorId,
+          getWorkspaceId(context),
+          resourceId,
+        )
+        : null
     );
     if (!resource) return notFound(context, "Resource not found");
-    try {
-      await assertResourceRowAccess(
-        context,
-        resource.id,
-        "read",
-        await resolveRequestNotebookAccess(context),
-        "read this resource",
-      );
-    } catch (error) {
-      return appErrorResponse(context, error);
+    if (ownResource) {
+      try {
+        await assertResourceRowAccess(
+          context,
+          resource.id,
+          "read",
+          await resolveRequestNotebookAccess(context),
+          "read this resource",
+        );
+      } catch (error) {
+        return appErrorResponse(context, error);
+      }
     }
 
     const byteRange = parseByteRange(context.req.header("Range"), resource.byte_size);

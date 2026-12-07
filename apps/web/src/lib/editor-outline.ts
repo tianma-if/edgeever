@@ -46,6 +46,74 @@ export const isPointWithinHoverSafeZone = (
 };
 
 export const MAX_OUTLINE_RAIL_BARS = 24;
+const WHEEL_LINE_HEIGHT_PX = 40;
+
+export const normalizeWheelDelta = (
+  delta: number,
+  deltaMode: number,
+  pageSize: number,
+): number => {
+  if (!Number.isFinite(delta) || delta === 0) return 0;
+  if (deltaMode === 1) return delta * WHEEL_LINE_HEIGHT_PX;
+  if (deltaMode === 2) return delta * Math.max(pageSize, 1);
+  return delta;
+};
+
+/**
+ * Find the last outline heading at or above `threshold` using binary search.
+ * Skips detached or hidden headings (`getTop` returning `null`) without scanning
+ * the entire document on every scroll frame.
+ */
+export const findActiveOutlineItem = (
+  items: readonly OutlineItem[],
+  getTop: (item: OutlineItem, index: number) => number | null,
+  threshold: number,
+): OutlineItem | null => {
+  let low = 0;
+  let high = items.length - 1;
+  let active: OutlineItem | null = null;
+
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    let probe = mid;
+    let top = getTop(items[probe]!, probe);
+
+    if (top === null) {
+      let left = mid - 1;
+      let right = mid + 1;
+      while (left >= low || right <= high) {
+        if (right <= high) {
+          const rightTop = getTop(items[right]!, right);
+          if (rightTop !== null) {
+            probe = right;
+            top = rightTop;
+            break;
+          }
+          right += 1;
+        }
+        if (left >= low) {
+          const leftTop = getTop(items[left]!, left);
+          if (leftTop !== null) {
+            probe = left;
+            top = leftTop;
+            break;
+          }
+          left -= 1;
+        }
+      }
+      if (top === null) break;
+    }
+
+    if (top <= threshold) {
+      active = items[probe]!;
+      low = probe + 1;
+    } else {
+      high = probe - 1;
+    }
+  }
+
+  return active;
+};
 
 export const buildOutlineTree = (items: OutlineItem[]): OutlineTreeItem[] => {
   const roots: OutlineTreeItem[] = [];

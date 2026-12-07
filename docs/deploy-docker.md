@@ -65,6 +65,8 @@ storage are ready.
 The official image is `ghcr.io/tianma-if/edgeever` and supports `linux/amd64`
 and `linux/arm64`. Pin `EDGE_EVER_VERSION` to a release tag in production.
 
+> Starting after `v2.43.0`, Tencent Cloud TCR image hosting is deprecated and no longer updated. Users who previously deployed with `--mirror tcr` should rerun `curl -fsSL https://edgeever.org/install.sh | bash -s -- --image ghcr.io/tianma-if/edgeever`, or manually set `EDGE_EVER_IMAGE` in `~/edgeever/.env` to `ghcr.io/tianma-if/edgeever` (rerunning the command above also refreshes `~/edgeever/update.sh` when automatic updates are enabled); existing passwords and the `/data` volume remain intact.
+
 Compose creates one named volume. Everything that must survive a container
 replacement is under `/data`:
 

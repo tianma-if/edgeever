@@ -1,4 +1,5 @@
 import { clipDateTimeText } from "./clip-time";
+import { clipMemoTitle } from "./clip-title";
 import type { ImageNoteClient } from "./image-clip";
 
 export type RedditPost = {
@@ -146,7 +147,7 @@ export const saveCapturedRedditPost = async (
   const notebookId = input.notebookId || (await client.listNotebooks()).notebooks[0]?.id;
   if (!notebookId) throw new Error("no-notebook");
   const created = await client.createMemo({
-    notebookId, title: post.title || `${post.subreddit} post`,
+    notebookId, title: clipMemoTitle(post.title, `${post.subreddit} post`),
     contentMarkdown: redditPostMarkdown(post, input), tags: ["web-clip"],
   });
   const memoId = created.memo.id;

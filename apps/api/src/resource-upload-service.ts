@@ -24,7 +24,7 @@ import {
 import { getWorkspaceId } from "./request-auth";
 import type { BlobUploadedPart } from "./storage-contract";
 
-export const RESOURCE_UPLOAD_PART_BYTES = 8 * 1024 * 1024;
+export const RESOURCE_UPLOAD_PART_BYTES = 5 * 1024 * 1024;
 export const RESOURCE_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type ResourceUploadRow = {
@@ -104,6 +104,31 @@ export const getResourceUpload = (
           created_at, updated_at, expires_at
    FROM resource_uploads WHERE id = ? AND workspace_id = ?`,
 ).bind(uploadId, getWorkspaceId(context)).first<ResourceUploadRow>();
+
+export const getResourceUploadStatus = async (
+  context: AppContext,
+  uploadId: string,
+) => {
+  const upload = assertActiveUpload(await getResourceUpload(context, uploadId));
+  const rows = await context.env.storage.db.prepare(
+    `SELECT part_number, byte_size FROM resource_upload_parts
+     WHERE upload_id = ? ORDER BY part_number ASC`,
+  ).bind(upload.id).all<Pick<ResourceUploadPartRow, "part_number" | "byte_size">>();
+
+  const uploadedPartNumbers = rows.results.map((part) => part.part_number);
+  const uploadedBytes = rows.results.reduce((sum, part) => sum + part.byte_size, 0);
+  return {
+    id: upload.id,
+    resourceId: upload.resource_id,
+    memoId: upload.memo_id,
+    partSize: upload.part_size,
+    partCount: upload.part_count,
+    byteSize: upload.byte_size,
+    expiresAt: upload.expires_at,
+    uploadedPartNumbers,
+    uploadedBytes,
+  };
+};
 
 export const initiateResourceUpload = async (
   context: AppContext,

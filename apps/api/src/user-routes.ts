@@ -8,11 +8,14 @@ import { hashPasswordForUser } from "./auth-totp";
 import { isProtectedDemoAccount } from "./demo-mode";
 import { createId, isoNow } from "./entity-utils";
 import { badRequest, conflict, forbidden, notFound, unauthorized } from "./http-errors";
+import { deleteStoredObjects } from "./object-storage";
 import { requireOwner } from "./request-auth";
 import { mapResourceStorageSummary, type ResourceStatsRow } from "./resource-service";
-import type { DatabaseAdapter } from "./storage-contract";
+import { dropSavedIndexesForMemos } from "./shared-table-index";
+import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import { markWorkspaceExampleSeedPendingStatement } from "./workspace-example-seed";
 import {
+  DEFAULT_WORKSPACE_ID,
   createDefaultNotebookRows,
   markWorkspaceSeedLocalizationPendingStatement,
 } from "./workspace-provisioning";
@@ -208,5 +211,111 @@ export const registerUserRoutes = (
 
     const user = await dependencies.getInstanceUser(context.env.storage.db, userId);
     return context.json({ user: user ? mapInstanceUser(user) : null });
+  });
+
+  app.delete("/api/v1/users/:id", async (context) => {
+    const denied = await requireOwnerRequest(context, dependencies.authenticateRequest);
+    if (denied) return denied;
+
+    const userId = context.req.param("id");
+    const db = context.env.storage.db;
+    const current = await dependencies.getInstanceUser(db, userId);
+    if (!current) return notFound(context, "User not found");
+    if (
+      isProtectedDemoAccount(
+        context.env.EDGE_EVER_DEMO_MODE,
+        context.env.EDGE_EVER_AUTH_USERNAME,
+        current.username,
+      )
+    ) {
+      return forbidden(context, "The demo owner account uses fixed credentials and cannot be deleted.");
+    }
+    if (current.role === "owner" || current.id === context.get("auth").actorId) {
+      return badRequest(context, "The instance owner cannot be deleted.");
+    }
+
+    const memberships = await db.prepare(
+      `SELECT wm.workspace_id, wm.role, w.is_personal
+       FROM workspace_members wm
+       INNER JOIN workspaces w ON w.id = wm.workspace_id
+       WHERE wm.user_id = ?`,
+    ).bind(userId).all<{ workspace_id: string; role: "owner" | "member"; is_personal: number }>();
+
+    const workspaceIds = memberships.results.map((row) => row.workspace_id);
+    const hasUnsafeMembership = memberships.results.some(
+      (row) => row.workspace_id === DEFAULT_WORKSPACE_ID || row.role !== "member" || row.is_personal !== 1,
+    );
+    if (hasUnsafeMembership) {
+      return conflict(
+        context,
+        "workspace_in_use",
+        "This member belongs to a shared or non-personal workspace that cannot be deleted automatically.",
+      );
+    }
+
+    let objectsToDelete: Array<{ object_key: string; storage_config_id: string | null }> = [];
+    if (workspaceIds.length > 0) {
+      const placeholders = workspaceIds.map(() => "?").join(", ");
+      const sharedMember = await db.prepare(
+        `SELECT 1 FROM workspace_members WHERE workspace_id IN (${placeholders}) AND user_id != ? LIMIT 1`,
+      ).bind(...workspaceIds, userId).first();
+      if (sharedMember) {
+        return conflict(
+          context,
+          "workspace_in_use",
+          "This member belongs to a shared workspace that cannot be deleted automatically.",
+        );
+      }
+
+      const objectRows = await db.prepare(
+        `SELECT object_key, storage_config_id FROM resources
+         WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id IN (${placeholders}))
+         UNION
+         SELECT object_key, storage_config_id FROM pending_resources
+         WHERE workspace_id IN (${placeholders})
+         UNION
+         SELECT object_key, storage_config_id FROM publish_images
+         WHERE workspace_id IN (${placeholders})
+         UNION
+         SELECT object_key, storage_config_id FROM resource_uploads
+         WHERE workspace_id IN (${placeholders})`,
+      ).bind(...workspaceIds, ...workspaceIds, ...workspaceIds, ...workspaceIds)
+        .all<{ object_key: string; storage_config_id: string | null }>();
+      objectsToDelete = objectRows.results;
+
+      if (objectsToDelete.length > 0) {
+        await deleteStoredObjects(context.env, objectsToDelete);
+      }
+    }
+
+    const statements: PreparedStatementAdapter[] = [];
+    for (const workspaceId of workspaceIds) {
+      statements.push(
+        ...await dropSavedIndexesForMemos(db, "m.workspace_id = ?", [workspaceId]),
+        db.prepare(`DELETE FROM resources WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ?)`).bind(workspaceId),
+        db.prepare(`UPDATE memos SET merged_into_memo_id = NULL WHERE workspace_id = ? AND merged_into_memo_id IS NOT NULL`).bind(workspaceId),
+        db.prepare(`DELETE FROM memos WHERE workspace_id = ?`).bind(workspaceId),
+        db.prepare(`UPDATE notebooks SET parent_id = NULL WHERE workspace_id = ? AND parent_id IS NOT NULL`).bind(workspaceId),
+        db.prepare(`DELETE FROM notebooks WHERE workspace_id = ?`).bind(workspaceId),
+        db.prepare(`DELETE FROM api_tokens WHERE workspace_id = ?`).bind(workspaceId),
+        db.prepare(`DELETE FROM memo_share_slug_claims WHERE workspace_id = ?`).bind(workspaceId),
+        db.prepare(`DELETE FROM companion_turn_attachments WHERE workspace_id = ?`).bind(workspaceId),
+        db.prepare(`DELETE FROM mobile_sync_changes WHERE workspace_id = ?`).bind(workspaceId),
+        db.prepare(`DELETE FROM workspaces WHERE id = ?`).bind(workspaceId),
+      );
+    }
+
+    statements.push(
+      db.prepare(`DELETE FROM ee_table_migration_dirty WHERE memo_id NOT IN (SELECT id FROM memos)`),
+      db.prepare(`DELETE FROM users WHERE id = ?`).bind(userId),
+      auditStatement(db, "user", context.get("auth").actorId, "user.delete", "user", userId, {
+        username: current.username,
+        workspaceIds,
+        deletedObjectCount: objectsToDelete.length,
+      }),
+    );
+
+    await db.batch(statements);
+    return context.json({ ok: true });
   });
 };

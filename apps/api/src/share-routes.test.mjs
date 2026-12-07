@@ -336,6 +336,33 @@ describe("public memo shares", () => {
     sqlite.close();
   });
 
+  test("blocks creating, updating, and serving public memo shares in demo mode", async () => {
+    const { sqlite, environment } = createDatabaseEnvironment();
+    const app = new Hono();
+    app.use("*", async (c, next) => {
+      c.set("auth", { kind: "user", actorType: "user", actorId: "usr_demo", username: "admin", displayName: null, scopes: [], workspaceId: "ws_member", role: "owner" });
+      await next();
+    });
+    registerPublicShareRoutes(app, { isDemoMode: () => true });
+    registerMemoShareRoutes(app, { isDemoMode: () => true });
+
+    const createResponse = await app.request("/api/v1/memos/memo_source/share", { method: "POST" }, environment);
+    expect(createResponse.status).toBe(403);
+    expect((await createResponse.json()).error.code).toBe("demo_mode_restricted");
+
+    const patchResponse = await app.request("/api/v1/memos/memo_source/share", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ showBranding: false }),
+    }, environment);
+    expect(patchResponse.status).toBe(403);
+    expect((await patchResponse.json()).error.code).toBe("demo_mode_restricted");
+
+    const publicResponse = await app.request(`/api/public/shares/${sourceToken}`, {}, environment);
+    expect(publicResponse.status).toBe(404);
+    sqlite.close();
+  });
+
   test("serves shared PDF byte ranges with public-share cache controls", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     sqlite.query(

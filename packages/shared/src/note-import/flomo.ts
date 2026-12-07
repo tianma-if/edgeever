@@ -20,11 +20,11 @@ const textWithBreaks = (node: Node): string => {
   return Array.from(node.childNodes, textWithBreaks).join("") + (/^(P|DIV|LI|BR|PRE|BLOCKQUOTE)$/.test(node.nodeName) ? "\n" : "");
 };
 const child = (node: Element, name: string) => Array.from(node.children).find(item => item.classList.contains(name));
-export type FlomoDocument = { note: ImportNote; contentMarkdown: string; error?: string };
+export type FlomoDocument = { note: ImportNote; contentMarkdown: string; error?: string; warnings?: Array<{ code: string; detail: string }> };
 
 /** Runs inside the import worker. Domino never fetches resources or executes HTML. */
 export async function* readFlomo(
-  html: string, entry: SourceEntry, resourceEntry: (path: string) => Promise<SourceEntry | undefined>, signal?: AbortSignal,
+  html: string, entry: SourceEntry, resourceEntry: (path: string) => Promise<SourceEntry | undefined>, signal?: AbortSignal, skipInvalid = true,
 ): AsyncGenerator<FlomoDocument> {
   const document = createDocument(html);
   const root = document.querySelector(".memos");
@@ -53,6 +53,7 @@ export async function* readFlomo(
       const paths = new Map<string, ImportResource>();
       const placeholders = new Map<string, string>();
       const references = new Map<string, string>();
+      const warnings: Array<{ code: string; detail: string }> = [];
       for (const node of Array.from(body.querySelectorAll("img[src],audio[src],video[src],source[src],.files a[href]"))) {
         signal?.throwIfAborted();
         const tag = node.nodeName.toLowerCase();
@@ -63,8 +64,20 @@ export async function* readFlomo(
         let resource = paths.get(path);
         if (!resource) {
           const file = await resourceEntry(path);
-          if (!file) throw new Error(`missingResource: ${raw}`);
-          resource = { key: file.key, entryKey: file.key, filename: basename(file.path), byteSize: file.size, mimeType: resolvePlayableMediaMimeType(null, file.path) ?? mimeFromName(file.path) };
+          if (!file) {
+            if (!skipInvalid) throw new Error(`missingResource: ${raw}`);
+            warnings.push({ code: "missingAttachment", detail: raw });
+            continue;
+          }
+          const candidate: ImportResource = { key: file.key, entryKey: file.key, filename: basename(file.path), byteSize: file.size, mimeType: resolvePlayableMediaMimeType(null, file.path) ?? mimeFromName(file.path) };
+          const max = candidate.mimeType.startsWith("image/") ? 100 * 1024 * 1024 : 1024 * 1024 * 1024;
+          if (candidate.byteSize <= 0 || candidate.byteSize > max) {
+            if (skipInvalid) {
+              warnings.push({ code: "skippedResource", detail: `${candidate.filename} (${candidate.byteSize} bytes)` });
+              continue;
+            }
+          }
+          resource = candidate;
           placeholders.set(path, `flomo-resource:${paths.size}`);
           paths.set(path, resource);
         }
@@ -80,7 +93,7 @@ export async function* readFlomo(
       const contentMarkdown = convertImportHtml(body.innerHTML);
       note.resources = [...paths.values()];
       note.references = findImportReferences(contentMarkdown).map(ref => ({ ...ref, resourceKey: references.get(ref.href) }));
-      yield { note, contentMarkdown };
+      yield { note, contentMarkdown, ...(warnings.length ? { warnings } : {}) };
     } catch (error) {
       signal?.throwIfAborted();
       yield { note, contentMarkdown: "", error: error instanceof Error ? error.message : String(error) };

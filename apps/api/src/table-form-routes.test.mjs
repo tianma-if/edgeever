@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { createDefaultTableDocument, serializeTableDocument } from "@edgeever/shared";
 import { hashPassword } from "./auth-crypto.ts";
 import { updateMemoRecord } from "./memo-service.ts";
-import { registerPublicTableFormRoutes } from "./table-form-routes.ts";
+import { registerPublicTableFormRoutes, registerTableFormRoutes } from "./table-form-routes.ts";
 
 class SqliteD1PreparedStatement {
   constructor(db, sql, bindings = []) {
@@ -113,6 +113,29 @@ describe("public table forms", () => {
     sqlite.query("UPDATE table_forms SET enabled = 0 WHERE id = 'form_1'").run();
     const closed = await app.request(`/api/public/forms/${token}`, {}, environment);
     expect(closed.status).toBe(404);
+    sqlite.close();
+  });
+
+  test("blocks publishing and serving public table forms in demo mode", async () => {
+    const { sqlite, environment } = await createApp();
+    const app = new Hono();
+    app.use("*", async (c, next) => {
+      c.set("auth", { kind: "user", actorType: "user", actorId: "usr_demo", username: "admin", displayName: null, scopes: [], workspaceId: "ws_1", role: "owner" });
+      await next();
+    });
+    registerPublicTableFormRoutes(app, { isDemoMode: () => true });
+    registerTableFormRoutes(app, { isDemoMode: () => true });
+
+    const saved = await app.request("/api/v1/memos/memo_tbl/form", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: true, passwordProtected: false, title: "Demo", description: "", submitLabel: "", fields: [{ fieldId: "fld_name", required: true }] }),
+    }, environment);
+    expect(saved.status).toBe(403);
+    expect((await saved.json()).error.code).toBe("demo_mode_restricted");
+
+    const publicForm = await app.request(`/api/public/forms/${token}`, {}, environment);
+    expect(publicForm.status).toBe(404);
     sqlite.close();
   });
 });

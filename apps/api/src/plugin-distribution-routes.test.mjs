@@ -5,6 +5,7 @@ import {
   readGithubLatestReleaseManifestText,
   readGithubReleaseByTag,
   readGithubRepositoryManifestText,
+  readGithubSubmissionMetadata,
 } from "./plugin-distribution-routes.ts";
 
 describe("GitHub plugin release asset proxy", () => {
@@ -320,6 +321,39 @@ describe("GitHub plugin release asset proxy", () => {
         browser_download_url: "https://github.com/download/main.js",
         digest: "sha256:abc",
       }],
+    });
+  });
+
+  test("resolves submission licenseSpdx and sourceRevision with git smart HTTP and raw LICENSE fallbacks", async () => {
+    const tagObjectSha = "1".repeat(40);
+    const commitSha = "2".repeat(40);
+    const metadata = await readGithubSubmissionMetadata({
+      owner: "example",
+      repository: "edgeever-plugin",
+      releaseTag: "v1.2.3",
+      request: async (input) => {
+        const url = String(input);
+        if (url === "https://api.github.com/repos/example/edgeever-plugin/git/ref/tags/v1.2.3") {
+          return new Response("rate limited", { status: 403 });
+        }
+        if (url === "https://github.com/example/edgeever-plugin.git/info/refs?service=git-upload-pack") {
+          return new Response(
+            `001e# service=git-upload-pack\n0000003f${tagObjectSha} refs/tags/v1.2.3\n0042${commitSha} refs/tags/v1.2.3^{}\n0000`,
+            { status: 200 },
+          );
+        }
+        if (url === "https://api.github.com/repos/example/edgeever-plugin/license") {
+          return new Response("rate limited", { status: 403 });
+        }
+        if (url === `https://raw.githubusercontent.com/example/edgeever-plugin/${commitSha}/LICENSE`) {
+          return new Response("MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy", { status: 200 });
+        }
+        return new Response("missing", { status: 404 });
+      },
+    });
+    expect(metadata).toEqual({
+      licenseSpdx: "MIT",
+      sourceRevision: commitSha,
     });
   });
 });

@@ -8,7 +8,12 @@ import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
 import { ApiRequestError, createRequestTransport, type EdgeEverClientRequestContext } from "./request-transport";
-import { createResourceTransfer, type ResourceResponse } from "./resource-transfer";
+import {
+  createResourceTransfer,
+  type ResourceUploadProgressOptions,
+  type ResourceResponse,
+} from "./resource-transfer";
+export type { ResourceUploadProgressOptions };
 
 import { createPluginCapabilities } from './plugin-capabilities';
 import type {
@@ -48,6 +53,12 @@ import type {
   MemoSummary,
   MemoShare,
   NotebookShare,
+  InternalShareRecipient,
+  InternalMemoShare,
+  InternalNotebookShare,
+  SharedWithMeNotebook,
+  SharedWithMeMemoSummary,
+  SharedWithMeMemoDetail,
   PublicNotebookShare,
   NotebookSiteUpdate,
   NotebookSiteSearchResult,
@@ -62,6 +73,19 @@ import type {
   MemoTemplate,
   ScheduledTask,
   ScheduledTaskRun,
+  ConnectorBindingDirection,
+  ConnectorBindingPushCandidatesResponse,
+  ConnectorBindingSummary,
+  ConnectorBrowseResponse,
+  ConnectorDesktopCredentials,
+  ConnectorIngestResponse,
+  ConnectorMemoLinkSummary,
+  ConnectorMemoPullResponse,
+  ConnectorProvidersResponse,
+  ConnectorPushResponse,
+  ConnectorRecordSummary,
+  ConnectorRunSummary,
+  ConnectorsListResponse,
   WorkspaceExtension,
   WorkspaceExtensionUpsertInput,
   Notebook,
@@ -130,7 +154,7 @@ export type InstanceHealth = {
   tableSchemaVersion?: number;
   name: string;
   runtime?: string | null;
-  containerImageSource?: "official-ghcr" | "official-cn-mirror" | "custom" | "unknown" | string | null;
+  containerImageSource?: "official-ghcr" | "custom" | "unknown" | string | null;
   authMode?: string | null;
   build?: string | null;
   deployment?: DeploymentMetadata | null;
@@ -536,6 +560,44 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     getNotebookShare: (id: string) => request<{ share: NotebookShare | null }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`),
     createNotebookShare: (id: string) => request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "POST" }),
     revokeNotebookShare: (id: string) => request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
+
+    listInternalShareRecipients: (q?: string) =>
+      request<{ recipients: InternalShareRecipient[] }>(`/api/v1/internal-shares/recipients${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    listMemoInternalShares: (memoId: string) =>
+      request<{ shares: InternalMemoShare[] }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares`),
+    createMemoInternalShare: (memoId: string, input: { userId?: string; username?: string }) =>
+      request<{ share: InternalMemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    revokeMemoInternalShare: (memoId: string, userId: string) =>
+      request<{ ok: true }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      }),
+    listNotebookInternalShares: (notebookId: string) =>
+      request<{ shares: InternalNotebookShare[] }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares`),
+    createNotebookInternalShare: (notebookId: string, input: { userId?: string; username?: string }) =>
+      request<{ share: InternalNotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    revokeNotebookInternalShare: (notebookId: string, userId: string) =>
+      request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      }),
+    listSharedWithMeNotebooks: () =>
+      request<{ notebooks: SharedWithMeNotebook[] }>("/api/v1/shared-with-me/notebooks"),
+    listSharedWithMeMemos: (input: { notebookId?: string | null; q?: string; limit?: number; cursor?: string | null } = {}) => {
+      const params = new URLSearchParams();
+      if (input.notebookId) params.set("notebookId", input.notebookId);
+      if (input.q) params.set("q", input.q);
+      if (input.limit !== undefined) params.set("limit", String(input.limit));
+      if (input.cursor) params.set("cursor", input.cursor);
+      const query = params.toString();
+      return request<{ memos: SharedWithMeMemoSummary[]; nextCursor: string | null }>(`/api/v1/shared-with-me/memos${query ? `?${query}` : ""}`);
+    },
+    getSharedWithMeMemo: (memoId: string) =>
+      request<{ memo: SharedWithMeMemoDetail }>(`/api/v1/shared-with-me/memos/${encodeURIComponent(memoId)}`),
 
     getPublicMemoShare: (token: string) =>
       request<PublicMemoShareResponse>(`/api/public/shares/${encodeURIComponent(token)}`),
@@ -995,6 +1057,11 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       request<UserResponse>(`/api/v1/users/${encodeURIComponent(userId)}`, {
         method: "PATCH",
         body: JSON.stringify(payload),
+      }),
+
+    deleteUser: (userId: string) =>
+      request<{ ok: true }>(`/api/v1/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
       }),
 
     logout: (options?: { signal?: AbortSignal }) =>
@@ -1460,6 +1527,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     },
 
     ...backupRestore,
+    getResourceMetadata: resources.getResourceMetadata,
+    getResourceUploadStatus: resources.getResourceUploadStatus,
     getResourceResponse: resources.getResourceResponse,
     getResourceBlob: resources.getResourceBlob,
 
@@ -1510,6 +1579,17 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       if (response.status === 404) return null;
       if (!response.ok) await throwRequestError(context, response, "Community plugin stats request failed");
       return response.json() as Promise<unknown>;
+    },
+
+    getGithubPluginSubmissionMetadata: async (owner: string, repository: string, releaseTag: string) => {
+      const path = `/api/v1/plugins/github/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/releases/tags/${encodeURIComponent(releaseTag)}/submission-metadata`;
+      const { context, response } = await send(path, undefined, { setJsonContentType: false });
+      if (response.status === 404) return null;
+      if (!response.ok) await throwRequestError(context, response, "GitHub plugin submission metadata request failed");
+      return response.json() as Promise<{
+        licenseSpdx: string | null;
+        sourceRevision: string | null;
+      }>;
     },
 
     getGithubPluginRelease: async (owner: string, repository: string, releaseTag: string) => {
@@ -1600,5 +1680,276 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       request<{ success: true }>("/api/v1/demo/reset", {
         method: "POST",
       }),
+
+    listConnectorProviders: () =>
+      request<ConnectorProvidersResponse>("/api/v1/connectors/providers"),
+
+    listConnectors: () =>
+      request<ConnectorsListResponse>("/api/v1/connectors"),
+
+    createConnector: (payload: {
+      providerId: string;
+      name: string;
+      config?: Record<string, unknown>;
+      secrets?: Record<string, string>;
+      isEnabled?: boolean;
+    }) =>
+      request<{ connector: ConnectorRecordSummary }>("/api/v1/connectors", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    updateConnector: (
+      connectorId: string,
+      payload: {
+        name?: string;
+        config?: Record<string, unknown>;
+        secrets?: Record<string, string>;
+        isEnabled?: boolean;
+      },
+    ) =>
+      request<{ connector: ConnectorRecordSummary }>(`/api/v1/connectors/${encodeURIComponent(connectorId)}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+
+    deleteConnector: (connectorId: string) =>
+      request<{ deleted: true }>(`/api/v1/connectors/${encodeURIComponent(connectorId)}`, {
+        method: "DELETE",
+      }),
+
+    testConnector: (connectorId: string) =>
+      request<{ ok: boolean; accountLabel?: string; detail?: string }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/test`,
+        { method: "POST", body: "{}" },
+      ),
+
+    reportConnectorStatus: (
+      connectorId: string,
+      payload: { ok: boolean; accountLabel?: string | null; errorMessage?: string | null },
+    ) =>
+      request<{ ok: true }>(`/api/v1/connectors/${encodeURIComponent(connectorId)}/status`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    getConnectorDesktopCredentials: (connectorId: string) =>
+      request<ConnectorDesktopCredentials>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/desktop-credentials`,
+        { method: "POST", body: "{}" },
+      ),
+
+    browseConnector: (
+      connectorId: string,
+      payload: { query?: string; parentId?: string; cursor?: string; limit?: number } = {},
+    ) =>
+      request<ConnectorBrowseResponse>(`/api/v1/connectors/${encodeURIComponent(connectorId)}/browse`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+
+    createConnectorBinding: (
+      connectorId: string,
+      payload: {
+        name: string;
+        direction?: ConnectorBindingDirection;
+        notebookId: string;
+        config?: Record<string, unknown>;
+        defaultTags?: string[];
+        scheduleCron?: string | null;
+        scheduleTimezone?: string;
+        executorDeviceId?: string | null;
+        missedRunPolicy?: "run-once" | "skip";
+        isEnabled?: boolean;
+      },
+    ) =>
+      request<{ binding: ConnectorBindingSummary }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    updateConnectorBinding: (
+      connectorId: string,
+      bindingId: string,
+      payload: {
+        name?: string;
+        direction?: ConnectorBindingDirection;
+        notebookId?: string;
+        config?: Record<string, unknown>;
+        defaultTags?: string[];
+        syncCursor?: string | null;
+        scheduleCron?: string | null;
+        scheduleTimezone?: string;
+        executorDeviceId?: string | null;
+        missedRunPolicy?: "run-once" | "skip";
+        isEnabled?: boolean;
+      },
+    ) =>
+      request<{ binding: ConnectorBindingSummary }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}`,
+        { method: "PATCH", body: JSON.stringify(payload) },
+      ),
+
+    deleteConnectorBinding: (connectorId: string, bindingId: string) =>
+      request<{ deleted: true }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}`,
+        { method: "DELETE" },
+      ),
+
+    runConnectorBinding: (
+      connectorId: string,
+      bindingId: string,
+      payload: { selectedExternalIds?: string[]; limit?: number; pullOnly?: boolean; ignoreCursor?: boolean } = {},
+    ) =>
+      request<ConnectorIngestResponse>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/run`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    claimConnectorBindingRun: (
+      connectorId: string,
+      bindingId: string,
+      payload: { scheduledFor: string; executorDeviceId: string },
+    ) =>
+      request<{ run: ConnectorRunSummary }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/claim`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    ingestConnectorBindingDocuments: (
+      connectorId: string,
+      bindingId: string,
+      payload: {
+        runId?: string;
+        triggerType?: "manual" | "scheduled";
+        executorDeviceId?: string | null;
+        documents: import("@edgeever/connectors").ConnectorDocument[];
+        nextCursor?: string | null;
+        keepOpen?: boolean;
+      },
+    ) =>
+      request<ConnectorIngestResponse>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/ingest`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    listConnectorBindingPushCandidates: (
+      connectorId: string,
+      bindingId: string,
+      options: { limit?: number } = {},
+    ) => {
+      const query = options.limit ? `?limit=${encodeURIComponent(String(options.limit))}` : "";
+      return request<ConnectorBindingPushCandidatesResponse>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/push-candidates${query}`,
+      );
+    },
+
+    applyConnectorBindingPushResults: (
+      connectorId: string,
+      bindingId: string,
+      payload: {
+        runId?: string;
+        triggerType?: "manual" | "scheduled";
+        executorDeviceId?: string | null;
+        results: Array<{
+          memoId: string;
+          externalId?: string | null;
+          externalUrl?: string | null;
+          revision?: string | null;
+          updatedAt?: string | null;
+          created?: boolean;
+          status: "pushed" | "conflict" | "failed";
+          conflictRemoteRevision?: string | null;
+          errorMessage?: string | null;
+        }>;
+        nextCursor?: string | null;
+      },
+    ) =>
+      request<ConnectorIngestResponse>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/push-results`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    finishConnectorBindingRun: (
+      connectorId: string,
+      bindingId: string,
+      runId: string,
+      payload: {
+        status: "succeeded" | "failed";
+        executorDeviceId?: string | null;
+        itemsFetched?: number;
+        itemsCreated?: number;
+        itemsUpdated?: number;
+        itemsSkipped?: number;
+        itemsPushed?: number;
+        itemsConflicted?: number;
+        nextCursor?: string | null;
+        errorMessage?: string | null;
+      },
+    ) =>
+      request<{ run: ConnectorRunSummary }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/runs/${encodeURIComponent(runId)}/finish`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    listConnectorRuns: (connectorId: string) =>
+      request<{ runs: ConnectorRunSummary[] }>(
+        `/api/v1/connectors/${encodeURIComponent(connectorId)}/runs`,
+      ),
+
+    listMemoConnectorLinks: (memoId: string) =>
+      request<{ links: ConnectorMemoLinkSummary[] }>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connector-links`,
+      ),
+
+    pushMemoToConnector: (
+      memoId: string,
+      connectorId: string,
+      payload: { targetExternalId?: string; force?: boolean; targetConfig?: Record<string, unknown> } = {},
+    ) =>
+      request<ConnectorPushResponse>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/push`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    recordMemoConnectorLink: (
+      memoId: string,
+      connectorId: string,
+      payload: {
+        externalId: string;
+        externalUrl?: string | null;
+        revision?: string | null;
+        updatedAt?: string | null;
+        created?: boolean;
+        executorDeviceId?: string | null;
+      },
+    ) =>
+      request<ConnectorPushResponse>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/link`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    pullMemoFromConnector: (
+      memoId: string,
+      connectorId: string,
+      payload: { targetExternalId?: string; force?: boolean } = {},
+    ) =>
+      request<ConnectorMemoPullResponse>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/pull`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
+
+    applyMemoConnectorPull: (
+      memoId: string,
+      connectorId: string,
+      payload: {
+        document: import("@edgeever/connectors").ConnectorDocument;
+        executorDeviceId?: string | null;
+      },
+    ) =>
+      request<ConnectorMemoPullResponse>(
+        `/api/v1/memos/${encodeURIComponent(memoId)}/connectors/${encodeURIComponent(connectorId)}/pull-apply`,
+        { method: "POST", body: JSON.stringify(payload) },
+      ),
   };
 };

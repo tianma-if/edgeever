@@ -1,5 +1,6 @@
 import { materializeTableChanges } from "@/lib/table-sync";
 import { clearAiBodyDraftScope } from "./ai-body-draft-store";
+import { summarizeResources } from "@/lib/resource-summary-cache";
 import {
   DEFAULT_MEMO_TITLE,
   createExcerpt,
@@ -27,6 +28,10 @@ import {
   type TagSummary,
   type TiptapDoc,
 } from "@edgeever/shared";
+import {
+  buildClientSearchPlan,
+  filterAndRankByClientSearchPlan,
+} from "@edgeever/shared/search-segmentation";
 import { liveQuery } from "dexie";
 import type { MemoFilterMode, MemoSortMode } from "@/lib/app-helpers";
 import { api, type SyncChangesResponse } from "@/lib/api";
@@ -266,7 +271,6 @@ export const listLocalNotebooks = async (scope: string): Promise<{ notebooks: No
 export const listLocalMemos = async (scope: string, params: LocalMemoListParams): Promise<LocalMemoListResponse> => {
   let memos = await localDb.memos.where("scope").equals(scope).toArray();
   const notebookIds = params.notebookIds ?? (params.notebookId ? [params.notebookId] : null);
-  const q = params.q?.trim().toLocaleLowerCase();
   const tag = params.tag?.trim().toLocaleLowerCase();
 
   memos = memos.filter((memo) => {
@@ -276,11 +280,10 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
     if (params.filter === "tagged" && memo.tags.length === 0) return false;
     if (params.filter === "untagged" && memo.tags.length > 0) return false;
     if (params.filter === "pinned" && !memo.isPinned) return false;
-    if (q && ![memo.title || DEFAULT_MEMO_TITLE, memo.excerpt, memo.contentText, memo.tags.join(" ")].some((value) => value?.toLocaleLowerCase().includes(q))) return false;
     return true;
   });
 
-  memos.sort((left, right) => {
+  const compareMemos = (left: LocalMemo, right: LocalMemo) => {
     if (params.trash) return (right.deletedAt ?? "").localeCompare(left.deletedAt ?? "") || right.id.localeCompare(left.id);
     if (left.isPinned !== right.isPinned) return left.isPinned ? -1 : 1;
     if (params.sort === "created-desc") return right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id);
@@ -292,7 +295,19 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
       return right.updatedAt.localeCompare(left.updatedAt);
     }
     return right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id);
-  });
+  };
+
+  if (params.q?.trim()) {
+    const plan = buildClientSearchPlan(params.q);
+    memos = filterAndRankByClientSearchPlan(
+      memos,
+      plan,
+      (memo) => `${memo.title || DEFAULT_MEMO_TITLE} ${memo.excerpt ?? ""} ${memo.contentText ?? ""} ${memo.tags.join(" ")}`.toLocaleLowerCase(),
+      compareMemos,
+    ).items;
+  } else {
+    memos.sort(compareMemos);
+  }
 
   const totalCount = memos.length;
   const offset = Math.max(0, params.offset ?? 0);
@@ -493,17 +508,10 @@ export const putLocalMemoRevisions = async (scope: string, revisions: MemoRevisi
   await localDb.revisions.bulkPut(revisions.map((revision): LocalRevision => ({ ...revision, scope })));
 };
 
-const getResourceSummary = (resources: ResourceListItem[]) => ({
-  totalCount: resources.length,
-  totalBytes: resources.reduce((total, resource) => total + resource.byteSize, 0),
-  imageCount: resources.filter((resource) => resource.kind === "image").length,
-  attachmentCount: resources.filter((resource) => resource.kind === "attachment").length,
-});
-
-export const listLocalResources = async (scope: string): Promise<{ resources: ResourceListItem[]; summary: ReturnType<typeof getResourceSummary> }> => {
+export const listLocalResources = async (scope: string): Promise<{ resources: ResourceListItem[]; summary: ReturnType<typeof summarizeResources> }> => {
   const stored = await localDb.resources.where("scope").equals(scope).sortBy("updatedAt");
   const resources = stored.reverse().map(({ scope: _scope, ...resource }) => resource);
-  return { resources, summary: getResourceSummary(resources) };
+  return { resources, summary: summarizeResources(resources) };
 };
 
 export const replaceLocalResources = async (scope: string, resources: ResourceListItem[]) => {

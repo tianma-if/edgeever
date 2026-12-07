@@ -362,42 +362,42 @@ export default defineConfig({
             },
             {
               name: "i18n-en-US",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?en-US\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?en-US\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-zh-TW",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?zh-TW\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?zh-TW\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-ja",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?ja\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?ja\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-pl",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?pl\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?pl\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-ru",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?ru\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?ru\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-es",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?es\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?es\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-de",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?de\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?de\.ts$/,
               priority: 41,
             },
             {
               name: "i18n-fr",
-              test: /[\\/]i18n[\\/](?:resources[\\/])?fr\.ts$/,
+              test: /[\\/]i18n[\\/](?:(?:resources|note-import)[\\/])?fr\.ts$/,
               priority: 41,
             },
             {
@@ -505,6 +505,14 @@ export default defineConfig({
               name: "vendor-storage",
               test: /node_modules[\\/](dexie|workbox-window)[\\/]/,
               priority: 20,
+            },
+            {
+              // Isolate lucide-react's dynamic icon manifest (~400 KiB) from static
+              // icons so entriesAwareMergeThreshold never merges it into lazy screens
+              // like SettingsPane that only import static icons.
+              name: "vendor-icons-dynamic",
+              test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/](?:DynamicIcon|dynamicIconImports|dynamic)\./,
+              priority: 19,
             },
             {
               name: "vendor-icons",

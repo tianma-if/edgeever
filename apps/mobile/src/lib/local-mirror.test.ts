@@ -1,10 +1,13 @@
+import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import {
+  buildClientSearchPlan,
+  buildSqliteClientSearchClauses,
   hasSyncCursorRewound,
   hasSyncIdentityChanged,
   isSyncMetadataInitialized,
   splitSyncBootstrapWriteBatches,
-} from "@edgeever/shared";
+} from "@edgeever/shared/mobile-native";
 
 test("rebuilds the mobile mirror when the server change cursor rewinds", () => {
   expect(hasSyncCursorRewound(42, 7)).toBe(true);
@@ -36,4 +39,56 @@ test("splits the initial mirror into progressive write batches", () => {
   const items = Array.from({ length: 123 }, (_, index) => index);
   expect(splitSyncBootstrapWriteBatches(items, 50).map((batch) => batch.length)).toEqual([50, 50, 23]);
   expect(splitSyncBootstrapWriteBatches([], 50)).toEqual([[]]);
+});
+
+test("executes mobile SQLite Chinese segmented strict and coverage-ranked relaxed queries", () => {
+  const sqlite = new Database(":memory:");
+  try {
+    sqlite.exec(`
+      CREATE TABLE mobile_memos (
+        scope TEXT NOT NULL,
+        id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        content_text TEXT NOT NULL,
+        tags_text TEXT NOT NULL,
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (scope, id)
+      );
+    `);
+    const insert = sqlite.query(
+      `INSERT INTO mobile_memos (scope, id, title, content_text, tags_text, updated_at)
+       VALUES ('s1', ?, ?, ?, ?, ?)`,
+    );
+    insert.run("m_google_pwd", "账号备份", "我的谷歌账号密码和恢复码", "安全", "2026-01-05");
+    insert.run("m_deploy", "深度学习与部署", "使用腾讯云服务器部署模型，第二季度验收", "算法", "2026-01-04");
+    insert.run("m_ops", "运维演练", "服务器 deployment 演练并泡了绿茶", "运维", "2026-01-03");
+    insert.run("m_song", "周末听一首歌", "放松一下", "生活", "2026-01-02");
+
+    const haystack = "lower(COALESCE(NULLIF(title, ''), '无标题笔记') || ' ' || content_text || ' ' || tags_text)";
+    const run = (q: string) => {
+      const { strict, relaxed } = buildSqliteClientSearchClauses(buildClientSearchPlan(q), haystack);
+      const exec = (clause: NonNullable<typeof strict>) => {
+        const orderBy = clause.coverageSql
+          ? `${clause.coverageSql} DESC, is_pinned DESC, updated_at DESC, id DESC`
+          : "is_pinned DESC, updated_at DESC, id DESC";
+        const rows = sqlite
+          .query(`SELECT id FROM mobile_memos WHERE scope = 's1' AND is_deleted = 0 AND ${clause.whereSql} ORDER BY ${orderBy}`)
+          .all(...clause.binds, ...clause.coverageBinds) as Array<{ id: string }>;
+        return rows.map((row) => row.id);
+      };
+      const strictIds = strict ? exec(strict) : [];
+      if (strictIds.length > 0 || !relaxed) return strictIds;
+      return exec(relaxed);
+    };
+
+    expect(run("谷歌密码")).toEqual(["m_google_pwd"]);
+    expect(run("腾讯云部署")).toEqual(["m_deploy"]);
+    expect(run("算法 第二季度")).toEqual(["m_deploy"]);
+    expect(run("深度学习 deployment")).toEqual(["m_deploy", "m_ops"]);
+    expect(run("茶")).toEqual(["m_ops"]);
+  } finally {
+    sqlite.close();
+  }
 });

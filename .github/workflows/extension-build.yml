@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/extension/**"
       - "packages/shared/src/ai-generation.ts"
+      - "packages/shared/src/client-id.ts"
       - "packages/shared/src/provider-event-stream.ts"
       - "packages/shared/src/video-outline.ts"
       - "packages/shared/package.json"
@@ -26,6 +27,7 @@ on:
     paths:
       - "apps/extension/**"
       - "packages/shared/src/ai-generation.ts"
+      - "packages/shared/src/client-id.ts"
       - "packages/shared/src/provider-event-stream.ts"
       - "packages/shared/src/video-outline.ts"
       - "packages/shared/package.json"

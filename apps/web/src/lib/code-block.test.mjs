@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { Editor } from "@tiptap/core";
+import { EditorState } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
-import { codeBlockLowlight, EdgeEverCodeBlock, selectCurrentCodeBlockContent } from "./code-block.ts";
+import { FRONT_MATTER_LANGUAGE } from "@edgeever/shared";
+import {
+  codeBlockLowlight,
+  EdgeEverCodeBlock,
+  getCodeBlockLanguageValue,
+  selectCurrentCodeBlockContent,
+  syncNoteCodeBlockLanguages,
+} from "./code-block.ts";
 
 const createEditor = (source = "flowchart TD\n  A --> B") => new Editor({
   extensions: [
@@ -118,6 +126,134 @@ describe("code block selection", () => {
     editor.commands.setTextSelection(2);
 
     expect(selectCurrentCodeBlockContent(editor)).toBe(false);
+    editor.destroy();
+  });
+});
+
+const getCodeBlockLanguages = (editor) => {
+  const languages = [];
+  editor.state.doc.descendants((node) => {
+    if (node.type.name === "codeBlock") {
+      languages.push(node.attrs.language);
+    }
+  });
+  return languages;
+};
+
+const createMultiCodeBlockEditor = (blocks) => {
+  const editor = new Editor({
+    extensions: [
+      StarterKit.configure({ codeBlock: false }),
+      EdgeEverCodeBlock.configure({ lowlight: codeBlockLowlight }),
+    ],
+    content: {
+      type: "doc",
+      content: blocks.map(({ language, text = "code" }) => ({
+        type: "codeBlock",
+        attrs: language === undefined ? {} : { language },
+        content: text ? [{ type: "text", text }] : [],
+      })),
+    },
+  });
+  editor.view.updateState(EditorState.create({
+    schema: editor.schema,
+    doc: editor.state.doc,
+    plugins: editor.extensionManager.plugins,
+  }));
+  return editor;
+};
+
+describe("getCodeBlockLanguageValue", () => {
+  test.each([
+    ["plaintext", "plaintext"],
+    ["typescript", "typescript"],
+    ["  TypeScript  ", "typescript"],
+    ["JAVASCRIPT", "javascript"],
+    ["js", "javascript"],
+    ["ts", "typescript"],
+    ["py", "python"],
+    ["sh", "bash"],
+    ["zsh", "bash"],
+    ["yml", "yaml"],
+    ["cs", "csharp"],
+    ["c++", "cpp"],
+    ["md", "markdown"],
+    ["mmd", "mermaid"],
+    ["  PY3 ", "python"],
+    ["unknown-lang", "plaintext"],
+    ["", "plaintext"],
+    ["   ", "plaintext"],
+    [null, "plaintext"],
+    [undefined, "plaintext"],
+  ])("normalizes %p to %p", (input, expected) => {
+    expect(getCodeBlockLanguageValue(input)).toBe(expected);
+  });
+});
+
+describe("syncNoteCodeBlockLanguages", () => {
+  test("scope='all' updates all non-frontmatter code blocks in one transaction and undoes in one step", () => {
+    const editor = createMultiCodeBlockEditor([
+      { language: FRONT_MATTER_LANGUAGE, text: "title: Note" },
+      { language: null, text: "plain" },
+      { language: "javascript", text: "const a = 1;" },
+      { language: "python", text: "a = 1" },
+    ]);
+
+    const updated = syncNoteCodeBlockLanguages(editor, "ts", "all");
+    expect(updated).toBe(3);
+    expect(getCodeBlockLanguages(editor)).toEqual([
+      FRONT_MATTER_LANGUAGE,
+      "typescript",
+      "typescript",
+      "typescript",
+    ]);
+
+    expect(editor.commands.undo()).toBe(true);
+    expect(getCodeBlockLanguages(editor)).toEqual([
+      FRONT_MATTER_LANGUAGE,
+      null,
+      "javascript",
+      "python",
+    ]);
+    editor.destroy();
+  });
+
+  test("scope='plaintext' updates only unset/plaintext code blocks and leaves explicitly typed blocks untouched", () => {
+    const editor = createMultiCodeBlockEditor([
+      { language: FRONT_MATTER_LANGUAGE, text: "title: Note" },
+      { language: null, text: "unset" },
+      { language: "plaintext", text: "plain" },
+      { language: "text", text: "alias plain" },
+      { language: "python", text: "print(1)" },
+    ]);
+
+    const updated = syncNoteCodeBlockLanguages(editor, "rust", "plaintext");
+    expect(updated).toBe(3);
+    expect(getCodeBlockLanguages(editor)).toEqual([
+      FRONT_MATTER_LANGUAGE,
+      "rust",
+      "rust",
+      "rust",
+      "python",
+    ]);
+    editor.destroy();
+  });
+
+  test("returns 0 when all matching blocks already have the target language", () => {
+    const editor = createMultiCodeBlockEditor([
+      { language: FRONT_MATTER_LANGUAGE, text: "title: Note" },
+      { language: "typescript", text: "const x = 1;" },
+      { language: "typescript", text: "const y = 2;" },
+    ]);
+
+    expect(syncNoteCodeBlockLanguages(editor, "ts", "all")).toBe(0);
+    expect(syncNoteCodeBlockLanguages(editor, "go", "plaintext")).toBe(0);
+    expect(editor.can().undo()).toBe(false);
+    expect(getCodeBlockLanguages(editor)).toEqual([
+      FRONT_MATTER_LANGUAGE,
+      "typescript",
+      "typescript",
+    ]);
     editor.destroy();
   });
 });

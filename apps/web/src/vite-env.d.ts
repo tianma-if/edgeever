@@ -38,6 +38,13 @@ interface DesktopLoginItemState {
   error?: "invalid" | "saveFailed";
 }
 
+interface DesktopMenuBarState {
+  supported: boolean;
+  autoHideMenuBar: boolean;
+  toggleShortcut?: import("@/lib/app-helpers").ShortcutBinding;
+  error?: "invalid" | "saveFailed";
+}
+
 /** A main-window sync result for the note shown in a note window. */
 interface DesktopNoteWindowSyncUpdate {
   failed: number;
@@ -119,6 +126,11 @@ interface EdgeEverDesktopBridge {
   setScreenshotShortcut(binding: DesktopGlobalShortcutBinding | null): Promise<DesktopGlobalShortcutState>;
   loginItem(): Promise<DesktopLoginItemState | null>;
   setLoginItem(patch: { openAtLogin?: boolean; launchMode?: "window" | "tray" }): Promise<DesktopLoginItemState | null>;
+  menuBar?(): Promise<DesktopMenuBarState | null>;
+  setMenuBar?(patch: {
+    autoHideMenuBar?: boolean;
+    toggleShortcut?: import("@/lib/app-helpers").ShortcutBinding;
+  }): Promise<DesktopMenuBarState | null>;
   captureGlobalShortcut(capturing: boolean): Promise<boolean>;
   setAccountScope(accountId: string | null): Promise<{ ready: true; scope: string }>;
   updateStatus(): Promise<DesktopUpdateStatus>;
@@ -136,9 +148,25 @@ interface EdgeEverDesktopBridge {
   appendStagedResource(id: string, bytes: ArrayBuffer): Promise<{ receivedBytes: number }>;
   completeStagedResource(id: string): Promise<{ id: string }>;
   abortStagedResource(id: string): Promise<void>;
-  listStagedResources(): Promise<Array<{ id: string; memoId: string; name: string; type: string; size: number }>>;
+  listStagedResources(): Promise<Array<{
+    id: string;
+    memoId: string;
+    name: string;
+    type: string;
+    size: number;
+    uploadSession?: {
+      uploadId: string;
+      resourceId: string;
+      uploadedBytes: number;
+      byteSize: number;
+    } | null;
+  }>>;
   listStagedResourceAliases?(memoId?: string): Promise<Array<{ id: string; memoId: string; resourceId: string }>>;
   recordStagedResourceAlias?(id: string, uploadedUrl: string): Promise<{ id: string; resourceId: string }>;
+  recordStagedResourceUploadSession?(
+    id: string,
+    uploadSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null,
+  ): Promise<{ id: string; uploadSession: { uploadId: string; resourceId: string; uploadedBytes: number; byteSize: number } | null }>;
   remapStagedResourceMemoIds?(mappings: Array<[string, string]>): Promise<{ updated: number }>;
   readStagedResource(id: string): Promise<{ name: string; type: string; bytes: Uint8Array }>;
   readStagedResourcePart(id: string, start: number, length: number): Promise<ArrayBuffer>;
@@ -165,6 +193,48 @@ interface EdgeEverDesktopBridge {
     task: import("@edgeever/shared").ScheduledTask;
     scheduledFor: string;
   }) => void | Promise<void>): () => void;
+  syncConnectorSchedules?(tasks: Array<{
+    id: string;
+    connectorId: string;
+    bindingId: string;
+    cronExpression: string;
+    timezone: string;
+    missedRunPolicy: "run-once" | "skip";
+    isEnabled: boolean;
+    createdAt: string;
+    updatedAt: string;
+    lastRun?: { scheduledFor: string | null } | null;
+  }>): Promise<{ scheduled: number }>;
+  onConnectorScheduleRun?(callback: (payload: {
+    task: { id: string; connectorId: string; bindingId: string };
+    scheduledFor: string;
+  }) => void | Promise<void>): () => void;
+  testConnectorLocally?(payload: {
+    providerId: string;
+    config: Record<string, unknown>;
+    secrets: Record<string, string>;
+  }): Promise<{ ok: boolean; accountLabel?: string; detail?: string }>;
+  browseConnectorLocally?(payload: {
+    providerId: string;
+    config: Record<string, unknown>;
+    secrets: Record<string, string>;
+    params?: { query?: string; parentId?: string; cursor?: string; limit?: number };
+  }): Promise<import("@edgeever/shared").ConnectorBrowseResponse>;
+  pullConnectorLocally?(payload: {
+    providerId: string;
+    config: Record<string, unknown>;
+    secrets: Record<string, string>;
+    bindingConfig: Record<string, unknown>;
+    cursor?: string | null;
+    selectedExternalIds?: string[];
+    limit?: number;
+  }): Promise<import("@edgeever/connectors").ConnectorPullResult>;
+  pushConnectorLocally?(payload: {
+    providerId: string;
+    config: Record<string, unknown>;
+    secrets: Record<string, string>;
+    params: import("@edgeever/connectors").ConnectorPushParams;
+  }): Promise<import("@edgeever/connectors").ConnectorPushResult>;
   onImportMarkdown(callback: (payload: { name: string; content: string }) => void): () => void;
   onImportScreenshot?(callback: (payload: import("@/lib/desktop-screenshot-import").DesktopScreenshotPayload) => void): () => void;
   readWeChatImportMedia?(importId: string, mediaId: string): Promise<{ filename: string; mimeType: string; bytes: Uint8Array }>;
@@ -221,6 +291,7 @@ interface EdgeEverDesktopBridge {
     path?: string;
     sessionKey?: string;
     noteAccess?: boolean;
+    allowPermissions?: boolean;
   }): Promise<{ ready: boolean }>;
   promptAcp?(input: {
     adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
@@ -231,6 +302,7 @@ interface EdgeEverDesktopBridge {
     sessionKey?: string;
     attachments?: Array<{ filename: string; mediaType: string; dataBase64: string }>;
     noteAccess?: boolean;
+    allowPermissions?: boolean;
   }): Promise<{ requestId: string; rejectedAttachments?: Array<{ filename: string; reason: string }> }>;
   cancelAcp?(requestId: string): Promise<{ ok: true }>;
   onAcpEvent?(callback: (event:

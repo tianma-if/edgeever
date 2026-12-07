@@ -21,10 +21,6 @@ on:
       - "tailwind.config.ts"
       - "tsconfig.json"
       - ".github/workflows/docker-image.yml"
-      - ".github/workflows/docker-tcr-mirror.yml"
-      - ".cnb.yml"
-      - "scripts/publish-tcr-image.sh"
-      - "scripts/prune-tcr-sha-tags.mjs"
   workflow_dispatch:
     inputs:
       release_tag:

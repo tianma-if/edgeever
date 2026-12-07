@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { DeferredToolLoading } from "./DeferredToolLoading";
@@ -29,6 +29,7 @@ import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
 
 import { formatBytes } from "@/lib/format-bytes";
+import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resource-summary-cache";
 
 const PdfViewer = lazy(() => import("@/components/pdf/PdfViewer").then((module) => ({ default: module.PdfViewer })));
 const AssetLightbox = lazy(() => import("./AssetLightbox").then((module) => ({ default: module.AssetLightbox })));
@@ -77,6 +78,16 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
     queryKey: ["resources"],
     queryFn: () => repository.listResources(),
   });
+
+  useEffect(() => {
+    const handleResourcesRefreshed = (event: Event) => {
+      const refreshed = (event as CustomEvent<ResourceListResult>).detail;
+      if (!refreshed) return;
+      queryClient.setQueryData(["resources"], refreshed);
+    };
+    window.addEventListener(RESOURCES_REFRESHED_EVENT, handleResourcesRefreshed);
+    return () => window.removeEventListener(RESOURCES_REFRESHED_EVENT, handleResourcesRefreshed);
+  }, [queryClient]);
 
   const resources = resourcesQuery.data?.resources ?? [];
   const summary = resourcesQuery.data?.summary ?? {
@@ -209,6 +220,12 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
               <span>{t("assets.fileCount", { count: summary.totalCount })}</span>
               <span>•</span>
               <span>{t("assets.imageCount", { count: summary.imageCount })}</span>
+              {summary.totalCount > resources.length ? (
+                <>
+                  <span>•</span>
+                  <span>{t("assets.showingRecentCount", { count: resources.length })}</span>
+                </>
+              ) : null}
             </p>
           </div>
         </div>

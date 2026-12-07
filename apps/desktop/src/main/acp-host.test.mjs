@@ -523,7 +523,7 @@ describe("ACP command allow-list", () => {
       // installer's ~/.opencode/bin directory is probed when PATH misses.
       const fromInstaller = resolveAcpCommand({ id: "openCode" }, { platform: "darwin", pathEnv: "", home: directory });
       expect(fromInstaller.ok).toBe(true);
-      expect(fromInstaller.command.command).toBe(realpathSync(installerBinary));
+      expect(fromInstaller.command.command).toBe(installerBinary);
       expect(fromInstaller.command.args).toEqual(["acp"]);
       expect(fromInstaller.command.env.PATH.startsWith(path.join(directory, ".local", "bin"))).toBe(true);
     } finally {
@@ -1607,6 +1607,36 @@ describe("ACP stdio session", () => {
       expect(report.prompt[0].text).toContain("## Background tool rules\nFor EdgeEver note operations");
       expect(report.prompt[0].text.endsWith("## Current user request\nHello")).toBe(true);
       expect(report.permission?.outcome).toEqual({ outcome: "selected", optionId: "allow" });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  sessionTest("cancels ACP permission requests when allowPermissions is false", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-deny-perm-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        allowImage: false,
+        allowEmbedded: false,
+        hold: false,
+      });
+      const runtime = createAcpHostRuntime({
+        adapterManager: { get: (id) => id === "codex" ? { command: { command: process.execPath, args: [scriptPath] } } : null },
+        mcpAccess: () => { throw new Error("isolated plugin call must not request note MCP access"); },
+      });
+      const events = collector();
+      await runtime.prompt(
+        { adapterId: "codex", prompt: "Summarize RSS", noteAccess: false, allowPermissions: false },
+        events.emit,
+      );
+      await events.waitFor((event) => event.type === "done");
+      const report = await readReport(reportPath);
+      expect(report.newSession.mcpServers).toEqual([]);
+      expect(report.permission?.outcome).toEqual({ outcome: "cancelled" });
+      await waitUntilExited(Number(await readFile(`${reportPath}.pid`, "utf8")));
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

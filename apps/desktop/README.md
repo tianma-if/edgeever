@@ -32,8 +32,10 @@ Regenerate committed icon assets after changing the brand mark:
 bun run prepare:desktop:icons
 ```
 
-This writes `apps/desktop/assets/icon.icns` (full ICNS), `icon.png` (1024
-master), and the macOS menu-bar template icons from the brand mark.
+This writes `apps/desktop/assets/icon.icns` (full ICNS) and `icon.png` (1024
+macOS-padded master), `icon-desktop.png` (1024 tighter-framed Windows/Linux
+master), `tray.png` (Windows/Linux full-frame tray icon), and the macOS
+menu-bar template icons from the brand mark.
 Packaging validation rejects incomplete ICNS types. Runtime also calls
 `app.dock.setIcon` as a Launch Services / Dock cache fallback.
 

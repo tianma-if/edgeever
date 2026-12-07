@@ -1,4 +1,5 @@
 import { posterPatchInputSchema, posterOperationsInputSchema } from "./mcp-poster-schema";
+import { CONNECTOR_MCP_TOOL_DEFINITIONS } from "./mcp-connector-tools";
 import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES } from "@edgeever/shared";
 
 const DIAGRAM_IR_NODE_TYPES = [
@@ -1080,6 +1081,7 @@ const MCP_TOOL_DEFINITIONS = [
       },
     },
   },
+  ...CONNECTOR_MCP_TOOL_DEFINITIONS,
 ];
 
 const READ_ONLY_MCP_TOOLS = new Set([
@@ -1107,6 +1109,10 @@ const READ_ONLY_MCP_TOOLS = new Set([
   "get_note_template",
   "list_ai_instructions",
   "get_ai_instruction",
+  "list_connector_providers",
+  "list_connectors",
+  "browse_connector",
+  "list_memo_connector_links",
 ]);
 const NON_DESTRUCTIVE_MCP_TOOLS = new Set([
   "create_memo",
@@ -1130,6 +1136,13 @@ const NON_DESTRUCTIVE_MCP_TOOLS = new Set([
   "create_ai_instruction",
   "update_ai_instruction",
   "restore_default_ai_instructions",
+  "create_connector",
+  "update_connector",
+  "test_connector",
+  "create_connector_binding",
+  "update_connector_binding",
+  "run_connector_binding",
+  "push_memo_to_connector",
 ]);
 const IDEMPOTENT_MCP_TOOLS = new Set([
   "delete_notebook",
@@ -1143,6 +1156,10 @@ const IDEMPOTENT_MCP_TOOLS = new Set([
   "update_note_template",
   "update_ai_instruction",
   "restore_default_ai_instructions",
+  "update_connector",
+  "test_connector",
+  "update_connector_binding",
+  "run_connector_binding",
 ]);
 
 export const MCP_TOOLS = MCP_TOOL_DEFINITIONS.map((tool) => {

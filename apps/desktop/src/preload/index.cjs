@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   setScreenshotShortcut: (binding) => ipcRenderer.invoke("desktop:set-screenshot-shortcut", binding),
   loginItem: () => ipcRenderer.invoke("desktop:login-item"),
   setLoginItem: (patch) => ipcRenderer.invoke("desktop:set-login-item", patch),
+  menuBar: () => ipcRenderer.invoke("desktop:menu-bar"),
+  setMenuBar: (patch) => ipcRenderer.invoke("desktop:set-menu-bar", patch),
   captureGlobalShortcut: (capturing) => ipcRenderer.invoke("desktop:capture-global-shortcut", capturing),
   setAccountScope: (accountId) => ipcRenderer.invoke("desktop:set-account-scope", accountId),
   apiBaseUrl: ipcRenderer.sendSync("desktop:api-base-url-sync"),
@@ -132,6 +134,8 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   listStagedResources: () => ipcRenderer.invoke("desktop:list-staged-resources"),
   listStagedResourceAliases: (memoId) => ipcRenderer.invoke("desktop:list-staged-resource-aliases", memoId),
   recordStagedResourceAlias: (id, uploadedUrl) => ipcRenderer.invoke("desktop:record-staged-resource-alias", id, uploadedUrl),
+  recordStagedResourceUploadSession: (id, uploadSession) =>
+    ipcRenderer.invoke("desktop:record-staged-resource-upload-session", id, uploadSession),
   remapStagedResourceMemoIds: (mappings) => ipcRenderer.invoke("desktop:remap-staged-resource-memo-ids", mappings),
   readStagedResource: (id) => ipcRenderer.invoke("desktop:read-staged-resource", id),
   readStagedResourcePart: (id, start, length) => ipcRenderer.invoke("desktop:read-staged-resource-part", id, start, length),
@@ -192,6 +196,16 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
     ipcRenderer.on("desktop:scheduled-task", listener);
     return () => ipcRenderer.removeListener("desktop:scheduled-task", listener);
   },
+  syncConnectorSchedules: (tasks) => ipcRenderer.invoke("desktop:sync-connector-schedules", tasks),
+  onConnectorScheduleRun: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop:connector-schedule-run", listener);
+    return () => ipcRenderer.removeListener("desktop:connector-schedule-run", listener);
+  },
+  testConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-test", payload),
+  browseConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-browse", payload),
+  pullConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-pull", payload),
+  pushConnectorLocally: (payload) => ipcRenderer.invoke("desktop:connector-push", payload),
   onImportMarkdown: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("desktop:import-markdown", listener);

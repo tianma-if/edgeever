@@ -899,3 +899,42 @@ test("missing deployment keys reject regeneration without changing the existing 
     body: JSON.stringify({ password: "existing12" }),
   })).status).toBe(200);
 });
+
+test("blocks creating, updating, and serving public notebook shares and sites in demo mode", async () => {
+  const f = fixture();
+  const demoEnv = { ...f.environment, EDGE_EVER_DEMO_MODE: "true" };
+
+  const created = await f.app.request("/api/v1/notebooks/child/share", { method: "POST" }, demoEnv);
+  expect(created.status).toBe(403);
+  expect((await created.json()).error.code).toBe("demo_mode_restricted");
+
+  const patched = await f.app.request("/api/v1/notebooks/root/share", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ passwordProtected: true }),
+  }, demoEnv);
+  expect(patched.status).toBe(403);
+
+  const sitePatched = await f.app.request("/api/v1/notebooks/root/share/site", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ siteSlug: "demo-docs" }),
+  }, demoEnv);
+  expect(sitePatched.status).toBe(403);
+
+  const exclusionPatched = await f.app.request("/api/v1/notebooks/root/share/memos/memo_child", {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ excluded: true }),
+  }, demoEnv);
+  expect(exclusionPatched.status).toBe(403);
+
+  expect((await f.app.request(`/api/public/notebook-shares/${token}`, {}, demoEnv)).status).toBe(404);
+  const rendered = await renderNotebookSitePage(
+    new Request(`https://demo.edgeever.org/share/notebook/${token}`),
+    f.environment.storage.db,
+    async () => new Response("<html><head><title>App</title></head><body></body></html>"),
+    { demoMode: true },
+  );
+  expect(rendered.status).toBe(404);
+});

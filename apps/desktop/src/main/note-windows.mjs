@@ -220,5 +220,6 @@ export const createNoteWindowController = ({
     resolveClose,
     sendTo,
     waitUntilReady,
+    windows: () => [...entries.values()].filter((entry) => live(entry)).map((entry) => entry.window),
   };
 };

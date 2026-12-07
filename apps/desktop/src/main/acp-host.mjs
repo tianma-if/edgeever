@@ -1302,7 +1302,7 @@ export function createAcpHostRuntime(options = {}) {
         const sink = { emit: (event) => { if (requestRef.open) requestRef.notify(event); } };
         const connected = await withHandshakeTimeout((signal) => connect(
           spec.command, () => requestRef.id, sink, signal, undefined,
-          mcpBridge ? [mcpServerFor(mcpBridge)] : [], true, null, spec.accountCheck,
+          mcpBridge ? [mcpServerFor(mcpBridge)] : [], spec.allowPermissions !== false, null, spec.accountCheck,
         ));
         spec.rememberPromptStatus({
           state: "available",
@@ -1538,6 +1538,7 @@ export function createAcpHostRuntime(options = {}) {
         ...(customPath ? { customPath } : {}),
       });
       const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
+      const allowPermissions = input.allowPermissions !== false;
       let access = null;
       if (wantsNotes) {
         try { access = await options.mcpAccess(); } catch { return { ready: false }; }
@@ -1547,6 +1548,7 @@ export function createAcpHostRuntime(options = {}) {
         commandFingerprint(resolved.command),
         customPath,
         wantsNotes ? "notes" : "isolated",
+        allowPermissions ? "allow-permissions" : "deny-permissions",
         wantsNotes ? `${access?.baseUrl ?? ""}\0${access?.accountId ?? ""}` : "",
         sessionKey,
       ].join("\0");
@@ -1563,6 +1565,7 @@ export function createAcpHostRuntime(options = {}) {
         await (preparing.get(key) ?? startWarmSession(key, {
           command: resolved.command,
           wantsNotes,
+          allowPermissions,
           access,
           accountCheck: accountCheckFor(input.adapterId),
           rememberPromptStatus,
@@ -1603,6 +1606,7 @@ export function createAcpHostRuntime(options = {}) {
       // OpenClaw's ACP Gateway bridge rejects session-scoped MCP servers.
       // OpenCode accepts stdio MCP servers over ACP (verified against v2.4.4).
       const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
+      const allowPermissions = input.allowPermissions !== false;
       let access = null;
       if (wantsNotes) {
         try {
@@ -1617,6 +1621,7 @@ export function createAcpHostRuntime(options = {}) {
         commandFingerprint(resolved.command),
         customPath,
         wantsNotes ? "notes" : "isolated",
+        allowPermissions ? "allow-permissions" : "deny-permissions",
         accountKey,
         sessionKey,
       ].join("\0") : null;
@@ -1640,7 +1645,7 @@ export function createAcpHostRuntime(options = {}) {
       };
       if (!warm && key) {
         const pending = preparing.get(key) ?? startWarmSession(key, {
-          command: resolved.command, wantsNotes, access, accountCheck, rememberPromptStatus,
+          command: resolved.command, wantsNotes, allowPermissions, access, accountCheck, rememberPromptStatus,
         });
         try {
           warm = await pending;
@@ -1672,7 +1677,7 @@ export function createAcpHostRuntime(options = {}) {
         try {
           connected = await withHandshakeTimeout((signal) => connect(
             resolved.command, () => spawnedRequest.id, sink, signal, undefined,
-            mcpBridge ? [mcpServerFor(mcpBridge)] : [], true, null, accountCheck,
+            mcpBridge ? [mcpServerFor(mcpBridge)] : [], allowPermissions, null, accountCheck,
           ));
           rememberPromptStatus({
             state: "available",

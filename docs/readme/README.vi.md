@@ -1,0 +1,383 @@
+<div align="center">
+  <h1>
+    <img src="../../assets/brand/edgeever-icon.svg" alt="Logo EdgeEver" width="48" align="absmiddle" /> EdgeEver
+  </h1>
+  <p>
+    <b>Ứng dụng ghi chú tích hợp AI nguyên bản & giải pháp thay thế Evernote / Obsidian. Đồng bộ tức thì đa nền tảng, ghi chú đa định dạng (bảng, bảng trắng, sơ đồ tư duy, biểu đồ, poster), trình kết nối ngoài, Web Clipper & MCP. Miễn phí 100% trên Cloudflare hoặc tự triển khai với Docker.</b>
+  </p>
+  <p>
+    <a href="https://github.com/tianma-if/edgeever/stargazers"><img src="https://img.shields.io/github/stars/tianma-if/edgeever?style=social" alt="GitHub Stars" /></a>
+    <a href="https://github.com/tianma-if/edgeever/network/members"><img src="https://img.shields.io/github/forks/tianma-if/edgeever?style=social" alt="GitHub Forks" /></a>
+    <a href="https://github.com/tianma-if/edgeever/releases"><img src="https://img.shields.io/github/downloads/tianma-if/edgeever/total?style=social&amp;logo=github&amp;label=Release%20Downloads" alt="Lượt tải bản phát hành trên GitHub" /></a>
+    <a href="https://github.com/tianma-if/edgeever/pkgs/container/edgeever"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Ftianma-if%2Fedgeever%2Fedgeever&query=downloadCount&style=social&logo=docker&label=Docker%20Pulls" alt="Docker Pulls" /></a>
+    <a href="https://www.producthunt.com/products/edgeever?utm_source=other&utm_medium=social"><img src="https://img.shields.io/badge/Product%20Hunt-ea532a?style=social&logo=product-hunt" alt="Product Hunt" /></a>
+    <a href="https://hellogithub.com/repository/tianma-if/edgeever" target="_blank"><img src="https://api.hellogithub.com/v1/widgets/recommend.svg?rid=150fee4403f6433880bda91e9576ac06&claim_uid=TWNAjisURpnhL1l&theme=small" alt="Featured｜HelloGitHub" /></a>
+    <a href="#tài-trợ-và-hỗ-trợ"><img src="https://img.shields.io/badge/Sponsor-EdgeEver-ea4aaa?logo=github-sponsors" alt="Tài trợ và Hỗ trợ" /></a>
+  </p>
+  <p>
+    <a href="https://trendshift.io/repositories/82131" target="_blank"><img src="https://trendshift.io/api/badge/repositories/82131" alt="tianma-if/edgeever | Trendshift" width="250" height="55" /></a>
+  </p>
+  <p>
+    <a href="../../README.zh-CN.md">简体中文</a> | <a href="README.zh-TW.md">繁體中文</a> | <a href="../../README.md">English</a> | <a href="README.es.md">Español</a> | <a href="README.de.md">Deutsch</a> | <a href="README.fr.md">Français</a> | <a href="README.ja.md">日本語</a> | <a href="README.pl-PL.md">Polski</a> | <a href="README.ru.md">Русский</a> | <b>Tiếng Việt</b>
+  </p>
+  <p>
+    <a href="https://t.me/+GvKYnL37feUwOTNl"><img src="../../assets/readme/community/telegram.svg" alt="Telegram" width="16" height="16" align="absmiddle" /> Nhóm Telegram</a> &nbsp;|&nbsp;
+    <a href="https://demo.edgeever.org">🌐 Bản Demo trực tuyến</a> &nbsp;|&nbsp;
+    <a href="https://github.com/users/tianma-if/projects/1">🗺️ Lộ trình phát triển</a> &nbsp;|&nbsp;
+    <a href="#ứng-dụng-đa-nền-tảng-và-tiện-ích-trình-duyệt">📱 Ứng dụng & Tiện ích</a> &nbsp;|&nbsp;
+    <a href="#features">Bảng tính năng & Khả năng</a> &nbsp;|&nbsp;
+    <a href="../../docs/note-migration-guide.en-US.md">📥 Di chuyển ghi chú</a>
+  </p>
+  <p align="center">
+    <img src="../../assets/readme/edgeever-hero-v8-en.png" alt="Xem trước không gian làm việc EdgeEver" width="800" />
+  </p>
+</div>
+
+EdgeEver là không gian làm việc ghi chú và cơ sở tri thức mã nguồn mở hiện đại. Dự án giữ nguyên quy trình làm việc ba khung kinh điển, hiệu suất cao (Cây thư mục · Danh sách ghi chú · Trình soạn thảo), đồng thời mang đến kiến trúc dữ liệu mở và khả năng tích hợp AI Agent liền mạch để bạn toàn quyền làm chủ dữ liệu và nâng cao năng suất thông minh.
+
+> 💡 **Serverless & Miễn phí 100% mãi mãi**
+> EdgeEver có thể vận hành hoàn toàn trong hạn mức miễn phí của Cloudflare mà không cần mua máy chủ hay bảo trì VPS. Nếu muốn dùng VPS, NAS hoặc máy chủ tại nhà, bạn có thể triển khai cùng ứng dụng này bằng Docker.
+
+> ⭐ Nếu EdgeEver hữu ích với bạn, hãy tặng dự án một ngôi sao (Star). Sự ủng hộ của bạn giúp nhiều người biết đến dự án hơn.
+
+## Tại sao chọn EdgeEver
+
+Nhiều người dùng **ứng dụng ghi chú và cơ sở tri thức cá nhân** chỉ đơn giản muốn một hệ thống **đáng tin cậy, mở và nhanh**. Tuy nhiên, các giải pháp phổ biến hiện nay đều có những đánh đổi nhất định:
+
+* **Evernote**: Mang lại trải nghiệm đồng bộ đám mây đa thiết bị mượt mà và liền mạch nhất. Nhưng khi phát triển thành một bộ công cụ thương mại đồ sộ, quảng cáo và tính năng phụ ngày càng nhiều kéo theo mức tiêu tốn tài nguyên hệ thống tăng cao. Trong khi đó, hạn mức gói miễn phí bị siết chặt, các gói AI trả phí đắt đỏ và rất khó tích hợp vào quy trình tự lưu trữ (self-hosted) hoặc AI riêng tư hiện đại.
+* **Obsidian**: Tệp Markdown mở, nhưng nhân lõi đóng nguồn. Sync chính thức đòi hỏi thuê bao định kỳ theo dung lượng và số lượng vault, còn đồng bộ bên thứ ba (iCloud, WebDAV, Git, v.v.) lại rườm rà và dễ xung đột; do bị giới hạn bởi cơ chế đồng bộ thư mục cục bộ và tác vụ nền trên di động, rất khó đạt được sự đồng bộ vô hình, liền mạch như các ứng dụng ghi chú cloud-native (và cũng thiếu một không gian làm việc Web hoàn chỉnh). Việc phụ thuộc vào quét tệp cục bộ khiến khởi động nguội và tìm kiếm bị chậm đi rõ rệt khi số lượng ghi chú lên tới hàng nghìn hoặc cài nhiều plugin; lưu tệp đính kèm chung với ghi chú làm phình vault, chậm đồng bộ di động và dễ để lại tệp mồ côi. Nó cũng thiếu Remote MCP đám mây sẵn dùng cho phép các AI Agent đa thiết bị đọc/ghi trực tiếp vào ghi chú bất cứ lúc nào. Kết hợp với giao diện giống IDE và đường cong học tập khi tinh chỉnh plugin, nó trở nên quá nặng nề cho những ai quen mở ứng dụng lên là ghi chú ngay mọi lúc mọi nơi.
+* **Joplin**: Một ứng dụng ghi chú ba khung mã nguồn mở lâu đời, nhưng thiết kế giao diện và trải nghiệm soạn thảo vẫn mang cảm giác của hơn một thập kỷ trước, thiếu sự tinh tế và mượt mà hiện đại. Đồng bộ nhanh chính thức (Joplin Cloud) yêu cầu trả phí thuê bao; đồng bộ miễn phí qua WebDAV hoặc lưu trữ đám mây dựa trên cơ chế polling từng tệp nên chậm dần trên di động khi ghi chú và tệp đính kèm tăng lên, trong khi tự lưu trữ Joplin Server đòi hỏi bảo trì máy chủ riêng và không có lựa chọn serverless 0 đồng. Ngoài ra, nó cũng thiếu không gian làm việc Web đầy đủ trên trình duyệt và khả năng tích hợp AI Agent nguyên bản (MCP/ACP).
+* **Memos & các ứng dụng ghi chú dòng thời gian**: Gọn nhẹ và đơn giản, nhưng bố cục dạng dòng thời gian mạng xã hội khác hoàn toàn với sự tổ chức có cấu trúc của quy trình ba khung kinh điển.
+* **SiYuan**: Mạnh mẽ và hỗ trợ tự lưu trữ, nhưng giao diện và cách tương tác gần với các công cụ PKM nặng nề kiểu Obsidian hơn là trải nghiệm ba khung trực quan của các ứng dụng ghi chú đám mây truyền thống; kiến trúc "block-level" chi tiết cũng tạo ra gánh nặng nhận thức đáng kể khi ghi chép nhanh hằng ngày hoặc viết văn bản liên tục. Hơn nữa, nó thiếu gói triển khai serverless miễn phí hoàn toàn, và đồng bộ đa thiết bị phải trả phí thuê bao chính thức hoặc trả thêm tiền mở khóa tính năng đồng bộ S3/WebDAV với lưu trữ tự túc.
+* **AFFiNE**: Kết hợp tài liệu với bảng trắng vô hạn, AFFiNE giống như "tàu sân bay" hạng nặng của thế giới mã nguồn mở — nhưng với ghi chú cá nhân hằng ngày, phần lớn mọi người chỉ cần một chiếc "xe máy điện" linh hoạt, không tốn nhiên liệu và luôn sẵn sàng lăn bánh. Tương tự SiYuan, nó khá nặng nề cho việc viết lách hằng ngày, và định dạng canvas không gian càng hạn chế khả năng di chuyển thuần Markdown; về đồng bộ, gói đám mây miễn phí giới hạn dung lượng, kích thước tệp và lịch sử phiên bản (muốn mở rộng phải trả phí), còn tự lưu trữ lại phải vận hành nhiều dịch vụ như PostgreSQL và Redis.
+
+**EdgeEver lấp đầy khoảng trống này**: Toàn bộ stack đều là mã nguồn mở, mang lại **đồng bộ đám mây đa thiết bị tức thì, độ trễ thấp và liền mạch thực sự** cùng quyền tự do tự lưu trữ hoàn toàn. Ứng dụng giữ nguyên bố cục ba khung quen thuộc, vận hành nhẹ nhàng mượt mà ngay cả với hơn 10.000 ghi chú, đồng thời tích hợp sẵn AI Agent nguyên bản và khả năng triển khai 0 đồng.
+
+## Bản Demo trực tuyến
+
+- Demo: [https://demo.edgeever.org](https://demo.edgeever.org)
+
+Bản demo công khai được đặt lại hằng ngày vào lúc 3:00 sáng (giờ chuẩn Trung Quốc, UTC+8) và khôi phục các ghi chú mẫu. Vui lòng không lưu nội dung riêng tư tại đây.
+
+## Ứng dụng đa nền tảng và Tiện ích trình duyệt
+
+### Tải ứng dụng khách
+
+<p>
+  <a href="https://github.com/tianma-if/edgeever/releases/latest"><img src="../../assets/readme/platforms/macos.svg" alt="Tải EdgeEver cho macOS" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/edgeever/releases/latest"><img src="../../assets/readme/platforms/windows.svg" alt="Tải EdgeEver cho Windows" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://github.com/tianma-if/edgeever/releases/latest"><img src="../../assets/readme/platforms/tux.svg" alt="Tải EdgeEver Linux x86_64 AppImage Preview" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://play.google.com/store/apps/details?id=org.edgeever.mobile"><img src="../../assets/readme/platforms/google-play.svg" alt="Tải EdgeEver cho Android từ Google Play" width="40" height="40" /></a>&nbsp;&nbsp;
+  <a href="https://apps.apple.com/us/app/edgeever/id6792625631"><img src="../../assets/readme/platforms/app-store.svg" alt="Tải EdgeEver cho iOS từ App Store" width="40" height="40" /></a>
+</p>
+
+> Ứng dụng iOS yêu cầu Apple ID ngoài Trung Quốc đại lục.
+
+### Tiện ích trình duyệt Web Clipper
+
+<p>
+  <a href="https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo"><img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/chrome/chrome.svg" alt="Cài đặt EdgeEver Web Clipper cho Google Chrome" width="36" height="36" /></a>&nbsp;&nbsp;
+  <a href="https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo"><img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/edge/edge.svg" alt="Cài đặt EdgeEver Web Clipper cho Microsoft Edge" width="36" height="36" /></a>&nbsp;&nbsp;
+  <a href="https://addons.mozilla.org/firefox/addon/edgeever-web-clipper/"><img src="https://raw.githubusercontent.com/alrra/browser-logos/58881b84c4d73adc03c06fa2c275a7abee02d935/src/firefox/firefox.svg" alt="Cài đặt EdgeEver Web Clipper cho Firefox" width="36" height="36" /></a>
+</p>
+
+- Trích xuất nội dung Markdown sạch từ bài viết web, lưu đoạn văn bản và hình ảnh đã chọn, hoặc chụp vùng trang web tùy chỉnh trực tiếp về instance tự lưu trữ của bạn — và điều chỉnh sổ tay đích cùng thẻ ngay trong popup sau khi lưu.
+- Hỗ trợ cắt nội dung có cấu trúc chuyên sâu cho hơn 20 nền tảng: mạng xã hội (X, Xiaohongshu, Instagram, WeChat, Jike, Douban, Threads, Bluesky), cộng đồng lập trình & đọc bài (Zhihu, Reddit, GitHub, diễn đàn Discourse, V2EX, Hacker News, Medium, Substack), tài liệu đám mây (Feishu / Lark) và video/podcast (Bilibili, YouTube, Xiaoyuzhou).
+
+<a id="features"></a>
+## Bảng tính năng & Khả năng
+
+Không gian làm việc tất cả trong một kết nối liền mạch từ ghi nhận cảm hứng, sáng tạo chuyên sâu đến tích lũy tri thức (👉 **[Khám phá 20 hướng dẫn trực quan kèm ảnh chụp màn hình](../../docs/best-practices.md)**):
+
+| Nhóm tính năng | Khả năng & Tính năng cốt lõi |
+| :--- | :--- |
+| **Viết lách, Tổ chức & Tìm kiếm** | • **Trình soạn thảo hai chế độ trực quan**: Không gian 3 khung tùy chỉnh kích thước kèm mở nhiều cửa sổ ghi chú trên máy tính, chuyển đổi tức thì giữa WYSIWYG và Markdown, thư viện mẫu tích hợp, công thức toán học & hóa học, tô sáng cú pháp, ghi nhớ trạng thái thu gọn mục lục kèm xem trước khi di chuột và lịch sử chỉnh sửa<br>• **Tùy biến trình bày**: Tùy chỉnh ảnh bìa, điều hướng chương, bảng màu văn bản, khung ảnh Polaroid và giãn dòng theo từng sổ tay hoặc ghi chú<br>• **Cây thư mục vô hạn & Tìm kiếm thông minh**: Cây thư mục lồng nhau không giới hạn, thẻ (tag), kéo thả sắp xếp, gộp/di chuyển ghi chú hàng loạt, kết hợp tách từ tiếng Trung, tìm kiếm toàn văn linh hoạt trên máy chủ và bản sao ngoại tuyến cùng bộ lọc theo thời gian<br>• **Tệp đính kèm lớn tải tiếp được & Ghi ngược tự động**: Xem trước trực tiếp PDF và Word; mở tệp đính kèm bằng ứng dụng máy tính gốc và tự động đồng bộ ngược khi lưu; nén ảnh thông minh đồng nhất trên mọi nền tảng phía client (bảo toàn độ nét ảnh chụp màn hình dài) và tải lên phân mảnh 5 MiB có thể tiếp tục lên tới 1 GiB |
+| **Ghi chú đa phương thức & Trực quan** | • **Bảng đa chiều AI & Biểu mẫu công khai**: Tạo cơ sở dữ liệu từ prompt với nhiều chế độ xem đặt tên, lọc đa điều kiện, sắp xếp nhiều trường, liên kết nhấp được trong ô và nhập CSV / XLSX; xuất bản biểu mẫu thu thập dữ liệu không cần đăng nhập chỉ với một cú nhấp<br>• **Ghi chú Bảng trắng nguyên bản (Excalidraw)**: Bảng trắng canvas vô hạn tích hợp sẵn để vẽ tay và phác thảo sơ đồ với tính năng tự động lưu và xuất PNG, SVG, `.excalidraw`<br>• **Sơ đồ tư duy AI & Biểu đồ kiến trúc**: Sơ đồ tư duy tương tác và lưu đồ Mermaid trực tiếp, biểu đồ tuần tự, sơ đồ kiến trúc với khả năng tạo bằng hội thoại AI<br>• **Infographic AI & Poster Canvas**: Tạo dòng thời gian, ma trận so sánh, biểu đồ góc phần tư chỉ bằng một câu lệnh hội thoại; tích hợp ghi chú poster canvas nguyên bản — nhấp đúp để chỉnh sửa ảnh bìa và thẻ chia sẻ mạng xã hội |
+| **Thu thập đa kênh, Kết nối ngoài & Di chuyển** | • **Cắt trang web & Trình phân tích 20+ nền tảng**: Trích xuất bài viết sạch, lưu vùng chọn văn bản/ảnh, chụp vùng trang web và chỉnh sửa sổ tay/thẻ sau khi lưu; trình phân tích chuyên biệt cho Xiaohongshu, X, Instagram, Zhihu, Reddit, GitHub, Discourse, Feishu Docs, YouTube, Bilibili và nhiều nền tảng khác<br>• **Trình kết nối ngoài (Connectors)**: Tích hợp nguyên bản với Notion và Feishu / Lark Docs (đồng bộ hai chiều theo lịch) cùng lấy email IMAP trên máy tính theo quy tắc thư mục/người gửi/tiêu đề, hiển thị huy hiệu nguồn trên ghi chú; nhiều trình kết nối khác đang được mở rộng — hoan nghênh PR đóng góp từ cộng đồng<br>• **Chia sẻ di động, Chụp màn hình máy tính & Lưu trữ WeChat**: Lưu ảnh và bài viết qua menu chia sẻ di động; chụp vùng màn hình đưa thẳng vào ghi chú bằng phím tắt toàn cục trên máy tính; lưu trữ bản ghi hội thoại WeChat đã gộp chỉ với một cú nhấp giữ nguyên mốc thời gian, trích dẫn và tệp phương tiện<br>• **Di chuyển từ bên thứ ba & Bảng tính chỉ với 1 cú nhấp**: Giao diện nhập nguyên bản hỗ trợ Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, thư mục Markdown và trang tính CSV / XLSX (chuyển thành bảng đa chiều) giữ nguyên cấu trúc thư mục và tệp đính kèm |
+| **Xuất bản đẹp mắt & Chia sẻ tri thức** | • **Website cơ sở tri thức độc lập & Chia sẻ nội bộ**: Xuất bản toàn bộ sổ tay thành website tĩnh độc lập có cây thư mục điều hướng và tùy chọn bảo vệ bằng mật khẩu chỉ với một cú nhấp; chia sẻ chỉ đọc từng ghi chú hoặc toàn bộ sổ tay với các tài khoản khác trên cùng instance<br>• **Liên kết chia sẻ từng ghi chú**: Chia sẻ ghi chú riêng lẻ với slug tùy chỉnh, mật khẩu, ngày hết hạn, bộ đếm lượt xem, mục lục thu gọn, tải mã QR và liên kết Markdown thô<br>• **Sao chép dạng Rich Text**: Giữ nguyên định dạng và hình ảnh để dán trực tiếp vào WeChat, Zhihu, X Articles, Substack, blog và các trình soạn thảo khác<br>• **Xuất ảnh dài & Đa định dạng**: Tích hợp chủ đề poster ảnh dài và avatar Monogram; xuất ra ảnh độ phân giải cao, thẻ mã nguồn, MD, HTML hoặc PDF |
+| **AI & Cộng tác với Agent** | • **Trợ lý AI đồng hành & BYOK**: Thanh AI bên cạnh hỗ trợ tóm tắt, hiệu đính, dịch thuật và viết tiếp văn bản dài nhiều phần; tương thích OpenAI, Anthropic, Gemini và endpoint tùy chỉnh với kiểm soát ngân sách đầu ra<br>• **Giao thức Agent nguyên bản (MCP & ACP)**: Tích hợp sẵn Remote MCP (phân quyền toàn cục hoặc danh sách trắng theo từng sổ tay, đọc/ghi mặc định bằng Markdown, tải lên đính kèm ký sẵn liên kết nguyên tử và quản lý trình kết nối ngoài); ACP trên máy tính để điều phối các agent cục bộ như Codex, Claude Code, Antigravity, CodeBuddy và WorkBuddy<br>• **Chuyển đổi âm thanh & video thành văn bản bằng AI**: Tách âm thanh và chia đoạn phía client, kết nối trực tiếp tới các mô hình giọng nói tương thích OpenAI để chép lời và chèn vào ghi chú |
+| **Hệ sinh thái Plugin & Chủ đề** | • **Chợ cộng đồng & Đồng bộ đa thiết bị**: Cài đặt tiện ích mở rộng chỉ với một cú nhấp từ chợ chính thức/cộng đồng, kho GitHub hoặc Manifest URL, đồng bộ plugin và chủ đề đã cài trên cả web và ứng dụng máy tính<br>• **Plugin API đầy đủ (`@edgeever/plugin-api`)**: Truy cập lập trình tới ghi chú, mẫu, tệp đính kèm, vùng chọn trình soạn thảo & phần nhúng tùy chỉnh, bảng điều khiển bên, lệnh toàn cục, AI tích hợp và tác vụ định kỳ trên máy tính<br>• **Chủ đề không cần code**: Gói chủ đề JSON khai báo tùy biến giao diện và khối mã trong trình soạn thảo (đồng bộ giữa các cửa sổ máy tính) |
+| **Đồng bộ đa thiết bị & Nền tảng tự lưu trữ** | • **Đồng bộ tức thì đa nền tảng, Offline-First & 9 ngôn ngữ giao diện**: Ứng dụng chính thức cho Web, macOS, Windows, Linux, iOS và Android không giới hạn thiết bị cùng 9 ngôn ngữ giao diện tích hợp; soạn thảo ngoại tuyến mượt mà với đồng bộ tăng dần trên nền SQLite và nhập/xuất ZIP không mất dữ liệu<br>• **Serverless 0 đồng & Tự lưu trữ Docker**: Chạy miễn phí 100% trên Cloudflare (~150 nghìn ghi chú ngắn & ~50 nghìn ảnh), hoặc triển khai chính mã nguồn này lên VPS / NAS riêng bằng Docker chỉ với một lệnh<br>• **Mở rộng lưu trữ & Host ảnh bên thứ ba**: Hỗ trợ lưu trữ đối tượng tương thích S3 (OSS) cho từng instance; tải ảnh trực tiếp qua PicGo / PicList trên máy tính và CloudFlare ImgBed trên cả web và máy tính<br>• **Sao lưu tự động trên máy tính & Bảo mật doanh nghiệp**: Sao lưu cục bộ theo lịch (giữ nhiều snapshot, tùy chọn mã hóa `.edgeever.enc` và đồng bộ ngoài site qua WebDAV, tạo lớp bảo vệ 3 tầng cục bộ + máy chủ + ngoài site); cô lập không gian đa tài khoản kèm chia sẻ nội bộ chỉ đọc, giới hạn tốc độ chống dò mật khẩu, xác thực 2FA TOTP và quản lý phiên đăng nhập |
+
+## Không chỉ là ghi chú
+
+Bên cạnh ghi chú cá nhân và quản lý tri thức, EdgeEver còn đóng vai trò trực tiếp như một **nền tảng cho quy trình sáng tạo nội dung tự động hóa bằng AI**. Nhờ MCP / ACP nguyên bản, trình kết nối ngoài (Notion, Feishu Docs, email IMAP), hệ thống plugin mở (hỗ trợ tác vụ định kỳ và gọi AI tích hợp), ghi chú đa định dạng (tài liệu, bảng đa chiều, bảng trắng, biểu đồ, infographic, poster) cùng khả năng thu thập và xuất bản đa kênh, bạn có thể dùng AI agent hoặc plugin để vận hành trọn vẹn quy trình nội dung từ thu thập tư liệu, tạo nội dung tự động đến con người duyệt bài và xuất bản chỉ với một cú nhấp.
+
+## Triển khai
+
+Cloudflare là phương án triển khai không cần máy chủ được khuyến nghị. Docker dành cho người dùng muốn chạy trên VPS, NAS hoặc máy chủ tại nhà.
+
+Với Cloudflare, bạn có thể chọn một trong hai cách triển khai trực tuyến sau:
+
+### Phương án A: Triển khai bằng AI Agent (Khuyến nghị)
+
+Sao chép trực tiếp prompt bên dưới vào một AI Agent (như Codex, Claude Code, DeepSeek Harness, WorkBuddy, Antigravity, v.v.). Trong quá trình thực thi, nếu cần quyền truy cập GitHub hoặc Cloudflare, hãy kiểm tra các quyền được yêu cầu và làm theo hướng dẫn để cấp phép.
+
+```text
+Deploy EdgeEver entirely through GitHub and Cloudflare:
+1. Fork https://github.com/tianma-if/edgeever.
+2. Create D1 `edgeever` and R2 `edgeever-resources` in Cloudflare.
+3. In Workers & Pages, select "Start with Hello World!" to create and deploy a placeholder Worker
+   named `edgeever`. Do not connect a Git repository yet.
+4. Add the user's chosen password as the runtime Secret `EDGE_EVER_AUTH_PASSWORD`
+   under Settings → Variables and Secrets, and deploy the Secret (preferably at least
+   32 characters). The username defaults to `admin`.
+5. Only after the Secret is deployed, open this Worker's Settings → Builds → Connect
+   and connect the Fork's `main` branch.
+6. In this Worker's Settings → Builds → API token, select or create the Cloudflare API token used for deployment, with D1 read/edit permission for the target account.
+7. In the Fork's GitHub repository, open Actions → Update deployed EdgeEver, enable the workflow if prompted, and select Run workflow on `main`. After confirming in Cloudflare that the corresponding build succeeded and deployment completed, verify `/api/health` and `/api/openapi.json`, then log in with the administrator
+   username and password.
+   This workflow will automatically sync future stable releases and fixes.
+```
+
+> Yêu cầu chi tiết: [Triển khai Cloudflare bằng AI Agent](../../docs/agent-deploy-cloudflare.md).
+
+### Phương án B: Triển khai thủ công trên giao diện Web
+
+<details>
+<summary>📖 Nhấp để mở rộng: Hướng dẫn triển khai thủ công 7 bước trên Web</summary>
+
+Thực hiện lần lượt đúng theo 7 bước sau trên giao diện web:
+
+1. **Fork kho mã nguồn**: Nhấn **Fork** ở góc trên bên phải GitHub để fork EdgeEver về tài khoản cá nhân của bạn.
+2. **Tạo tài nguyên Cloudflare**: Tạo D1 `edgeever` và R2 `edgeever-resources`.
+3. **Tạo Worker**: Trong Cloudflare Workers & Pages, chọn Create application → Start with Hello World! để tạo và triển khai một Worker giữ chỗ tên là `edgeever`. Chưa kết nối kho Git ở bước này.
+4. **Thiết lập mật khẩu quản trị**: Trong mục Settings → Variables and Secrets của Worker, thêm `EDGE_EVER_AUTH_PASSWORD` ở dạng Secret rồi nhấn Deploy. Giá trị là mật khẩu đăng nhập bạn chọn, khuyến nghị dài tối thiểu 32 ký tự. Hoàn tất bước này trước khi kết nối Fork.
+5. **Kết nối Fork**: Trong Settings → Builds → Connect của Worker vừa tạo, chọn Fork của bạn và nhánh sản xuất `main`.
+6. **Cấu hình quyền triển khai**: Trong Settings → Builds → API token của Worker này, chọn hoặc tạo Cloudflare API token dùng cho việc triển khai, đảm bảo có quyền đọc/ghi D1 cho tài khoản đích.
+7. **Build & Kiểm tra**: Trong kho GitHub Fork của bạn, mở Actions → Update deployed EdgeEver, bật workflow nếu được hỏi và chọn Run workflow trên nhánh `main`. Sau khi xác nhận trên Cloudflare rằng quá trình build và triển khai tương ứng đã thành công, hãy kiểm tra `/api/health` trả về `200` và thử đăng nhập. Workflow này sẽ tự động đồng bộ các bản phát hành ổn định và bản vá trong tương lai.
+
+> 📖 Để xem hướng dẫn từng bước đầy đủ và chi tiết cấu hình, tham khảo [Hướng dẫn triển khai trực tuyến](../../docs/deploy-cloudflare-button.md).
+
+</details>
+
+<details>
+<summary>📌 Xem lưu ý triển khai Cloudflare (Tên miền tùy chỉnh & Hạn mức R2 miễn phí)</summary>
+
+> **Tên miền tùy chỉnh & Truy cập**: Sau khi triển khai, bạn có thể dùng ngay tên miền mặc định `*.workers.dev` do Cloudflare cấp, hoặc gắn tên miền riêng trong cài đặt Worker tại **Settings → Domains & Routes**.
+>
+> **Kích hoạt Cloudflare R2**: Mặc dù Cloudflare R2 cung cấp [hạn mức lưu trữ miễn phí](https://developers.cloudflare.com/r2/pricing/#free-tier) rất rộng rãi mà nhu cầu ghi chú thông thường hoàn toàn nằm gọn bên trong, bạn vẫn cần kích hoạt gói R2 và thêm phương thức thanh toán trước. Cloudflare [chính thức hỗ trợ](https://developers.cloudflare.com/billing/get-started/update-billing-info/#supported-payment-methods) thẻ UnionPay, Visa, Mastercard và các loại thẻ khác, cũng như PayPal, Apple Pay, Google Pay, v.v.
+
+</details>
+
+### Phương án C: Docker trên VPS hoặc NAS
+
+Docker chạy cùng mã nguồn frontend, API routes, dịch vụ, cơ chế xác thực, MCP và database migrations như trên Cloudflare. Container sử dụng SQLite cùng tệp cục bộ hoặc lưu trữ tệp đính kèm tương thích S3, hỗ trợ cả `amd64` và `arm64`. Xem thêm [Triển khai EdgeEver với Docker](../../docs/deploy-docker.md) và [Kiến trúc tự lưu trữ và Docker](../../docs/self-hosting-architecture.md).
+
+Sử dụng trình cài đặt trên GitHub và image GHCR chính thức:
+
+```sh
+curl -fsSL https://edgeever.org/install.sh | bash
+```
+
+Lệnh này sẽ kéo image mới nhất, tự tạo mật khẩu quản trị và khởi chạy EdgeEver bằng Docker Compose.
+
+Xem [Hướng dẫn triển khai Docker](../../docs/deploy-docker.md) nếu bạn muốn triển khai và cấu hình thủ công.
+
+Sau khi cài đặt, bản cập nhật sẽ tự động chạy mỗi ngày theo mặc định. Để cập nhật thủ công, hãy chạy `~/edgeever/update.sh` trên máy chủ triển khai.
+
+---
+
+## Cấu hình nâng cao & Quản trị
+
+### Sao lưu, Xuất dữ liệu & Di chuyển
+
+Dù là sao lưu dữ liệu định kỳ, di chuyển liền mạch giữa các instance hay chuyển đổi từ ứng dụng ghi chú khác, EdgeEver đều đảm bảo khả năng di động dữ liệu toàn vẹn và đáng tin cậy:
+
+- **Sao lưu & Khôi phục nguyên bản của EdgeEver**: Trong ứng dụng, vào **Hồ sơ (Profile)** -> **Nhập và xuất (Import and export)** để xuất hoặc nhập tệp nén ZIP EdgeEver bất kỳ lúc nào. Thư mục `notes/` sau khi giải nén giữ nguyên các tệp Markdown thuần túy và tệp đính kèm để lưu trữ cục bộ hoặc đọc trực tiếp, trong khi siêu dữ liệu có cấu trúc bên trong cho phép khôi phục nguyên vẹn không mất dữ liệu giữa các instance EdgeEver khác nhau. Quá trình nhập sẽ giữ nguyên các dữ liệu không liên quan hiện có trên instance đích và tự động ghi đè các bản ghi trùng ID.
+- **Tự động sao lưu theo lịch trên máy tính & Bản sao ngoài site**: Trong mục **Sao lưu & Nhập (Backup & Import)** của ứng dụng máy tính, bạn có thể bật sao lưu cục bộ định kỳ (hằng tuần hoặc hằng tháng) với thư mục tùy chỉnh, số lượng snapshot lưu giữ và tự động tạo tệp nén ZIP chuẩn hoặc tệp mã hóa `.edgeever.enc` mỗi khi nội dung thay đổi, kèm tính năng tự động tải lên WebDAV tới NAS hoặc bộ nhớ tương thích sau mỗi lần sao lưu cục bộ.
+- **Di chuyển mượt mà từ ứng dụng bên thứ ba & bảng tính**: Dù nhập qua giao diện đồ họa một cú nhấp (hỗ trợ đầy đủ ghi chú, cây thư mục và tệp đính kèm từ Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, tệp/thư mục Markdown thông thường cũng như trang tính CSV / XLSX chuyển đổi thành ghi chú bảng đa chiều) hay di chuyển từ Memos và các nền tảng khác qua AI Agent & MCP, EdgeEver đều cung cấp quy trình chuyển đổi liền mạch và kiểm chứng được. Xem [Hướng dẫn di chuyển ghi chú từ bên thứ ba](../../docs/note-migration-guide.en-US.md).
+
+### Tích hợp AI & Giao thức MCP
+
+Tạo API token trong **Hồ sơ (Profile)** -> **API / MCP** (hỗ trợ quyền chỉ đọc/đọc-ghi toàn không gian làm việc hoặc danh sách trắng chi tiết theo từng sổ tay) và sao chép cấu hình Remote MCP chỉ với một cú nhấp để các AI Agent như Claude Code, Codex, DeepSeek Harness và Antigravity quản lý an toàn cơ sở tri thức của bạn trong phạm vi quyền được cấp. EdgeEver hỗ trợ đầy đủ CRUD cho ghi chú văn bản (đọc/ghi mặc định bằng Markdown cùng tải lên tệp đính kèm ký sẵn liên kết nguyên tử), ghi chú biểu đồ trực quan (sơ đồ tư duy, lưu đồ, sơ đồ kiến trúc), ghi chú bảng có cấu trúc và ghi chú poster nguyên bản. Agent cũng có thể quản lý cấu trúc sổ tay, thẻ, tệp đính kèm, lịch sử phiên bản, mẫu ghi chú, chỉ dẫn AI và các trình kết nối ngoài như Notion và Feishu Docs.
+
+Để xem cách thiết lập client, cấp quyền token, xử lý sự cố và gợi ý quy tắc cho agent, tham khảo [Sử dụng EdgeEver với MCP clients](../../docs/mcp-guide.md).
+
+> 💡 **Gợi ý sáng tạo:**
+> Biến AI thành người điều phối tri thức và trợ lý sáng tạo thực thụ của bạn — biến ý tưởng thành sơ đồ tư duy tương tác, lưu đồ, sơ đồ kiến trúc và bảng có cấu trúc ngay lập tức, đồng thời cung cấp ngữ cảnh riêng tư cho các AI Agent. Kết hợp với trình soạn thảo văn bản phong phú và khả năng trình bày tinh tế của EdgeEver, nội dung do AI hỗ trợ sẽ trở thành tài sản tri thức hoàn chỉnh, gọn gàng và sẵn sàng xuất bản.
+
+### Đăng nhập đa tài khoản, Chia sẻ nội bộ & Quản lý lưu trữ
+
+Sau khi triển khai, một instance duy nhất hỗ trợ đăng nhập nhiều tài khoản và chia sẻ chỉ đọc giữa các thành viên.
+
+Quản trị viên instance có thể tạo, vô hiệu hóa hoặc đặt lại mật khẩu tài khoản thành viên trong **Hồ sơ (Profile)** -> **Tài khoản người dùng (User accounts)**. Mỗi thành viên mặc định có không gian làm việc cá nhân tách biệt hoàn toàn (sổ tay, ghi chú, tệp đính kèm, Thùng rác, nhập/xuất dữ liệu và MCP token), đồng thời có thể chia sẻ chỉ đọc từng ghi chú hoặc toàn bộ sổ tay với thành viên khác trong cùng instance qua mục **Được chia sẻ với tôi**. Bảng điều khiển mức sử dụng lưu trữ trực quan hiển thị theo thời gian thực dung lượng tệp đính kèm đã dùng trên toàn instance cũng như từng tài khoản.
+
+### Mở rộng lưu trữ & Dịch vụ lưu ảnh bên thứ ba
+
+- **Lưu trữ đối tượng OSS**: Kết nối bộ nhớ đối tượng tương thích S3 vào instance của bạn để mở rộng linh hoạt dung lượng lưu trữ tệp đính kèm.
+- **PicGo / PicList**: Ứng dụng máy tính hỗ trợ tải ảnh lên các dịch vụ lưu ảnh bên thứ ba hoặc tự lưu trữ thông qua dịch vụ PicGo / PicList cục bộ hoặc từ xa.
+- **CloudFlare ImgBed**: Cả ứng dụng máy tính và bản web đều hỗ trợ tải ảnh trực tiếp lên một instance [CloudFlare ImgBed](https://github.com/MarSeventh/CloudFlare-ImgBed) tự lưu trữ.
+
+### Plugin và Chủ đề
+
+Ứng dụng Web và máy tính hỗ trợ plugin chức năng và chủ đề tùy chỉnh, có thể cài đặt từ chợ chính thức/cộng đồng (hỗ trợ tìm kiếm, sắp xếp và gửi PR GitHub một cú nhấp), GitHub hoặc Manifest URL với khả năng đồng bộ liền mạch trên toàn không gian làm việc. Lập trình viên có thể mở rộng tính năng bằng `@edgeever/plugin-api` hoặc tạo gói chủ đề JSON khai báo; xem thêm [Hướng dẫn phát triển plugin](../../docs/plugin-development.md) và [Chính sách gửi lên chợ plugin](../../docs/plugin-marketplace-policy.md).
+
+---
+
+## Hướng dẫn dành cho lập trình viên & Đóng góp
+
+### Bắt đầu nhanh
+
+```sh
+bun install
+bun run dev
+```
+
+Môi trường phát triển cục bộ tự động đăng nhập; cơ sở dữ liệu mới khởi tạo dùng tài khoản `owner` / `edgeever-local-dev`. Đăng xuất nếu muốn kiểm thử màn hình đăng nhập.
+
+### Kiến trúc & Tech Stack
+
+#### Tech Stack
+
+- Monorepo dùng Bun workspace gồm Web, API, ứng dụng đa nền tảng, trang chính thức, trình kết nối ngoài và các gói Plugin API dùng chung.
+- Frontend: Vite, React, React Router, TanStack Query, Tailwind CSS, shadcn/ui và Radix UI.
+- Trình soạn thảo: TipTap / ProseMirror hỗ trợ Markdown.
+- Ứng dụng Android: Expo + React Native trong `apps/mobile`, dùng SQLite lưu trữ cục bộ và đồng bộ tăng dần.
+- Ứng dụng iOS: SwiftUI nguyên bản trong `apps/ios` (iOS 17+), đóng gói sẵn TipTap EditorBundle, lớp đồng bộ/outbox cục bộ GRDB và giao diện đồng bộ với Android.
+- Ứng dụng máy tính nguyên bản: Electron + Rust sidecar kết hợp trải nghiệm đồng nhất đa nền tảng với dịch vụ dữ liệu cục bộ hiệu năng cao; SQLite cho phép soạn thảo ngoại tuyến, đồng bộ tăng dần khi có mạng trở lại và sao lưu cục bộ.
+- Web Clipper: Manifest V3, Mozilla Readability và Turndown cho Chrome, Microsoft Edge và Firefox.
+- Backend: một ứng dụng nghiệp vụ Hono/Zod duy nhất cung cấp REST API và Remote MCP; trên Cloudflare dùng Workers/D1/R2, còn trên Docker dùng Bun/SQLite/tệp cục bộ hoặc S3.
+- Trang web chính thức: trang tĩnh Astro trong `apps/site`, có thể triển khai lên Cloudflare Pages.
+
+#### Cấu trúc dự án
+
+<details>
+<summary>📁 Mở rộng để xem: Cấu trúc dự án Monorepo</summary>
+
+```text
+apps/web          Frontend Vite + React, bản nháp ngoại tuyến và hàng đợi đồng bộ
+apps/extension    Tiện ích Web Clipper Manifest V3 cho Chrome/Edge/Firefox
+apps/api          Cloudflare Worker + Hono API, MCP endpoint
+apps/mobile       Ứng dụng Android Expo + React Native
+apps/ios          Ứng dụng iOS SwiftUI nguyên bản (TipTap EditorBundle, GRDB)
+apps/desktop      Ứng dụng máy tính Electron, preload bridge và đóng gói native
+apps/site         Trang web chính thức dùng Astro, có thể triển khai độc lập
+packages/client   API client dùng chung cho web và ứng dụng di động
+packages/connectors
+                   Hợp đồng trình kết nối ngoài, registry và nhà cung cấp Notion / Feishu Docs / IMAP
+packages/image-host
+                   Bộ chuyển đổi tải ảnh lên host bên thứ ba (CloudFlare ImgBed, v.v.)
+packages/plugin-api
+                   Hợp đồng API và công cụ manifest cho phát triển plugin và chủ đề
+packages/public-network
+                   Kiểm tra yêu cầu mạng công cộng và chính sách bảo mật
+packages/shared   Types dùng chung, Zod schemas, bộ ngôn ngữ i18n, nén ảnh và chuyển đổi TipTap / Markdown
+packages/wrangler Wrapper CLI Cloudflare Wrangler của workspace
+crates/desktop-sidecar
+                   Rust sidecar xử lý SQLite cục bộ, dữ liệu ngoại tuyến, sao lưu và tài nguyên
+scripts           Wrangler wrapper, băm mật khẩu, CLI, cầu nối MCP stdio, nhập Evernote ENEX
+migrations        Các tệp migration D1/SQLite chỉ nối thêm dùng chung
+docs              Tài liệu kiến trúc, di chuyển dữ liệu và triển khai
+.github/workflows CI cho web, mobile, iOS, đóng gói desktop, triển khai và phát hành
+wrangler.toml     Cấu hình Cloudflare Workers, Assets, D1, R2
+```
+
+</details>
+
+#### Mô hình lưu trữ dữ liệu
+
+EdgeEver lưu đồng thời nội dung ghi chú dưới ba định dạng để cân bằng giữa hiệu năng soạn thảo, tính di động dữ liệu mở và tốc độ tìm kiếm toàn văn:
+
+```text
+content_json      Tài liệu TipTap/ProseMirror, nguồn dữ liệu chuẩn cho trình soạn thảo
+content_markdown  Phục vụ API, Agent, xuất dữ liệu và tương thích hệ sinh thái bên ngoài
+content_text      Tìm kiếm toàn văn, tạo tóm tắt và lập chỉ mục
+```
+
+### Cơ chế cốt lõi & Quyết định thiết kế
+
+- **Nén ngầm đa nền tảng & Giữ nét ảnh chụp màn hình dài**: Để tránh tiêu tốn hạn mức tính toán trên các môi trường serverless như Cloudflare Workers, quá trình nén ảnh chạy thống nhất trên các ứng dụng Web, máy tính, Android và iOS trước khi tải lên theo chính sách dùng chung tại `packages/shared` (chuyển PNG/JPEG/WebP/AVIF sang WebP; ảnh thường giới hạn cạnh dài tối đa 2560px, còn ảnh chụp màn hình dài và sơ đồ rộng có tỷ lệ khung hình > 2,5 được giới hạn cạnh ngắn tối đa 2048px và tổng 16 MP để giữ chữ sắc nét; bỏ qua ảnh dưới 100 KiB và giữ ảnh gốc nếu mức giảm khi không đổi kích thước dưới 15% hoặc tệp không nhỏ hơn). Các endpoint REST API và MCP lưu trực tiếp dữ liệu nhị phân do client gửi lên mà không chuyển mã phía máy chủ.
+- **Ưu tiên ngoại tuyến & Thời điểm đồng bộ**: Ứng dụng Web và máy tính tự động tải lên các chỉnh sửa ghi chú sau 30 giây ngừng gõ, và kiểm tra thay đổi từ xa mỗi 5 phút khi cửa sổ đang hiển thị; việc chuyển lại tiêu điểm vào cửa sổ hoặc làm mới thủ công sẽ đồng bộ ngay lập tức. Có thể tùy chỉnh qua `DEFERRED_MEMO_SYNC_DELAY_MS` và `BACKGROUND_WORKSPACE_REFRESH_INTERVAL_MS` trong [`apps/web/src/lib/workspace-refresh.ts`](../../apps/web/src/lib/workspace-refresh.ts).
+
+### Đóng góp mã nguồn
+
+Mọi đóng góp từ cộng đồng đều được hoan nghênh! Vui lòng lưu ý các nguyên tắc sau:
+
+- Hãy đọc [Hướng dẫn đóng góp](../../CONTRIBUTING.md) trước khi gửi mã nguồn.
+- **Cô lập nhánh triển khai**: Nếu GitHub Fork của bạn đồng thời được dùng để triển khai EdgeEver, hãy giữ nhánh `main` sạch sẽ và chỉ dùng cho việc triển khai. Tạo một nhánh riêng từ `upstream/main` chính thức để phát triển tính năng/sửa lỗi và tạo pull request; không phát triển trực tiếp hay chạy Sync fork trên nhánh `main` dùng để triển khai.
+
+---
+
+## Cộng đồng và Phản hồi
+
+- **Báo lỗi & Đề xuất**: Với các lỗi phần mềm, yêu cầu tính năng và câu hỏi triển khai, vui lòng gửi tại [GitHub Issues](https://github.com/tianma-if/edgeever/issues) để cùng cộng đồng xây dựng kho giải pháp dễ tra cứu.
+
+### Cộng đồng Telegram
+
+Chào mừng đến với cộng đồng EdgeEver, nơi quy tụ các lập trình viên và nhà sáng tạo cùng khám phá vibe coding và AI. Hãy tham gia để thảo luận về các công cụ năng suất AI tiên tiến và kinh nghiệm xây dựng cơ sở tri thức cá nhân.
+
+👉 [Tham gia nhóm Telegram của EdgeEver](https://t.me/+GvKYnL37feUwOTNl)
+
+## Dự án liên quan
+
+- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Trình đọc sách điện tử cùng tác giả, có thể tự động đồng bộ các đoạn đánh dấu và trích dẫn sách về EdgeEver.
+
+## Liên kết hữu ích
+
+- [LINUX DO](https://linux.do/) — Cộng đồng chia sẻ công nghệ và các dự án mã nguồn mở.
+
+## Tài trợ và Hỗ trợ
+
+EdgeEver là dự án mã nguồn mở miễn phí. Việc duy trì phát triển ứng dụng đa nền tảng, kiểm thử liên tục trên thiết bị thật, ký mã (code signing) và bảo trì hệ sinh thái đa runtime đòi hỏi tâm huyết và nguồn lực lâu dài.
+
+- [Hỗ trợ EdgeEver](../../docs/sponsor.md) — Ủng hộ tự nguyện qua WeChat Pay hoặc Alipay
+- [Nhà tài trợ & Đối tác](../../docs/partners.md) — Hỗ trợ hạ tầng, công cụ phát triển, dịch vụ hoặc hợp tác cộng đồng
+
+## Lời cảm ơn
+
+- Thiết kế sản phẩm ghi chú của EdgeEver có tham khảo trải nghiệm sản phẩm công khai của các công cụ ghi chú trưởng thành như [Evernote](https://evernote.com/) và [Notion](https://www.notion.com/). Các tính năng liên quan được EdgeEver thiết kế và triển khai độc lập.
+- Thiết kế sản phẩm cho ghi chú sơ đồ tư duy và biểu đồ trực quan có tham khảo trải nghiệm sản phẩm công khai của [XMind](https://xmind.com/) và [ProcessOn](https://www.processon.com/). Các tính năng này được EdgeEver thiết kế và triển khai độc lập.
+- Không gian thiết kế poster của EdgeEver lấy cảm hứng từ [Qiaomu Design](https://github.com/joeseesun/qiaomu-cover-design) của 向阳乔木 (joeseesun), đồng thời điều chỉnh các mẫu và bộ máy dàn trang theo giấy phép MIT.
+- Các chủ đề giao diện và kiểu chữ của thẻ chia sẻ hình ảnh trong EdgeEver được truyền cảm hứng từ [Firefly Card (流光卡片)](https://fireflycard.shushiai.com/). Cảm ơn vì nguồn cảm hứng thiết kế.
+- Tính năng xuất bản WeChat một cú nhấp và kiểu chữ bài viết nổi bật của EdgeEver lấy cảm hứng từ [gzh-design-skill](https://github.com/isjiamu/gzh-design-skill) của isjiamu. Cảm ơn vì nguồn cảm hứng bố cục và thiết kế.
+
+## Thương hiệu và Sử dụng nhãn hiệu
+
+Tên gọi EdgeEver, logo và các dấu hiệu nhận diện thương hiệu khác dùng để phân biệt dự án chính thức. Các bản fork và phiên bản chỉnh sửa có thể nêu rõ rằng chúng dựa trên EdgeEver, nhưng không được ngụ ý là bản chính thức hoặc gây hiểu nhầm cho người dùng. Giấy phép mã nguồn mở không cấp quyền sử dụng thương hiệu; mọi mục đích sử dụng khác cần có sự đồng ý trước bằng văn bản từ những người duy trì dự án.
+
+## Tuyên bố miễn trừ trách nhiệm
+
+EdgeEver là ứng dụng ghi chú mã nguồn mở độc lập do các cá nhân và cộng đồng phát triển, duy trì. Dự án không liên kết, không được ủy quyền, tài trợ hay chứng thực bởi Evernote Corporation hoặc các công ty liên kết.
+
+EdgeEver là phần mềm tự lưu trữ. Ngoại trừ các bản demo chính thức, những người duy trì dự án không lưu trữ, kiểm soát hay kiểm duyệt nội dung của người dùng. Nội dung được lưu trữ hoặc hiển thị bởi một instance thuộc trách nhiệm của người dùng hoặc người vận hành instance đó và không đại diện cho quan điểm của những người duy trì dự án.
+
+## Người đóng góp
+
+<!-- readme-contributors:start -->
+<p align="left">
+  <a href="https://github.com/tianma-if"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/5895871?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tianma-if" /></a>
+  <a href="https://github.com/sivdead"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/27731043?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@sivdead" /></a>
+  <a href="https://github.com/dkoryto"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/2572180?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@dkoryto" /></a>
+  <a href="https://github.com/yulei666"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/7358439?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@yulei666" /></a>
+  <a href="https://github.com/thorufur"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/55167?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@thorufur" /></a>
+  <a href="https://github.com/jayhemnani9910"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/193022578?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@jayhemnani9910" /></a>
+  <a href="https://github.com/JeffordCong"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/223650196?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@JeffordCong" /></a>
+  <a href="https://github.com/arsaboo"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/18319734?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@arsaboo" /></a>
+  <a href="https://github.com/lacioris"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/115477797?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@lacioris" /></a>
+  <a href="https://github.com/tankle0"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/63094764?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0" /></a>
+  <a href="https://github.com/MadlyFX"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/4896705?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@MadlyFX" /></a>
+  <a href="https://github.com/alyyasser"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/16476111?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@alyyasser" /></a>
+  <a href="https://github.com/claude"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81847?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@claude" /></a>
+  <a href="https://github.com/tankle0613-creator"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/248853858?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0613-creator" /></a>
+  <a href="https://github.com/Shunamxiao"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/92215296?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Shunamxiao" /></a>
+  <a href="https://github.com/qq2514568380"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/45842347?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@qq2514568380" /></a>
+  <a href="https://github.com/nzhdotme"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/9588882?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@nzhdotme" /></a>
+  <a href="https://github.com/mookim-eth"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/97934198?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@mookim-eth" /></a>
+  <a href="https://github.com/xinyang920"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/43229479?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@xinyang920" /></a>
+  <a href="https://github.com/imgdown"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/348032096?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@imgdown" /></a>
+  <a href="https://github.com/X77seven"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/171017641?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@X77seven" /></a>
+  <a href="https://github.com/geekqq"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/53326015?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@geekqq" /></a>
+  <a href="https://github.com/Sergmay911"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/304439776?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Sergmay911" /></a>
+  <a href="https://github.com/Golden007-prog"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/140976895?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Golden007-prog" /></a>
+  <a href="https://github.com/anhnt256"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/19179293?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@anhnt256" /></a>
+  <a href="https://github.com/kvlshah"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/41369518?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@kvlshah" /></a>
+  <a href="https://github.com/0xfelixli"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81979996?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@0xfelixli" /></a>
+  <a href="https://github.com/flipcyde101"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/169501444?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@flipcyde101" /></a>
+  <a href="https://github.com/DavidPivert"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/61420909?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@DavidPivert" /></a>
+  <a href="https://github.com/Z-DDV"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/122068983?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Z-DDV" /></a>
+  <a href="https://github.com/CottonChou"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/17818375?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@CottonChou" /></a>
+  <a href="https://github.com/AdoShan"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/44154107?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@AdoShan" /></a>
+  <a href="https://github.com/Crowszzz"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/75199133?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Crowszzz" /></a>
+</p>
+<!-- readme-contributors:end -->

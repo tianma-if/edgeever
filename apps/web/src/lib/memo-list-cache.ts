@@ -31,6 +31,9 @@ const memoMatchesStaticListConstraints = (memo: MemoSummary, queryKey: readonly 
   const [, view, notebookId, , filterMode] = queryKey;
   const notebookIds = Array.isArray(queryKey[6]) ? queryKey[6] : [];
   const tag = typeof queryKey[7] === "string" ? queryKey[7].trim().toLocaleLowerCase() : "";
+  if (view === "shared") {
+    return false;
+  }
   const memoView = view === "trash" ? "trash" : "notebook";
 
   if ((memoView === "trash") !== memo.isDeleted) {

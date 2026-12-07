@@ -141,6 +141,32 @@ describe("collapsed outline entry", () => {
     expect(outlineSource).toContain("data-editor-outline-popover");
     expect(outlineSource).not.toContain("absolute right-0 top-6");
   });
+
+  test("keeps airy rail bar spacing and a right-edge hover bridge for scrollbar overshoots", () => {
+    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+
+    expect(outlineSource).toContain("max-h-full min-h-48 flex-col items-end justify-center gap-3");
+    expect(outlineSource).toContain("RAIL_SAFE_ZONE_PADDING");
+  });
+
+  test("keeps the collapsed rail footprint clear of code-block actions inside the compact reading gutter", () => {
+    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+
+    expect(outlineSource).toContain("py-4 pl-0.5 pr-2.5");
+    expect(outlineSource).not.toContain("lg:pl-8");
+    expect(outlineSource).toContain("const RAIL_SAFE_ZONE_PADDING = { top: 8, right: 16, bottom: 8, left: 0 }");
+  });
+
+  test("throttles scroll tracking with requestAnimationFrame and avoids per-frame launcher polling", () => {
+    const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
+    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+
+    expect(outlineSource).toContain("requestAnimationFrame(updateFromScroll)");
+    expect(outlineSource).toContain("findActiveOutlineItem");
+    expect(outlineSource).toContain("normalizeWheelDelta");
+    expect(editorSource).not.toContain("animationFrame: true");
+    expect(editorSource).toContain("overscroll-y-contain overflow-y-auto lg:[scrollbar-gutter:stable_both-edges]");
+  });
 });
 
 

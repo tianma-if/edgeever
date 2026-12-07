@@ -63,7 +63,7 @@ describe("Docker installer", () => {
     expect(await readFile(hostedComposePath, "utf8")).toBe(await readFile(composePath, "utf8"));
   });
 
-  test("installs with TCR and preserves the generated password on rerun", async () => {
+  test("installs with GHCR and preserves the generated password on rerun", async () => {
     const fixture = await mkdtemp(resolve(tmpdir(), "edgeever-installer-"));
     const fakeBin = resolve(fixture, "bin");
     const installDirectory = resolve(fixture, "edgeever");
@@ -87,7 +87,7 @@ if [[ "$1" == "version" ]]; then
 elif [[ "$1" == "compose" && "$2" == "version" && "\${3:-}" == "--short" ]]; then
   printf '2.32.4\\n'
 elif [[ "$1" == "inspect" && "$*" == *".Config.Image"* ]]; then
-  printf 'ccr.ccs.tencentyun.com/edgeever/edgeever:latest\\n'
+  printf 'ghcr.io/tianma-if/edgeever:latest\\n'
 elif [[ "$1" == "inspect" ]]; then
   printf 'healthy\\n'
 elif [[ "$1" == "compose" && "$*" == *" ps -q edgeever"* ]]; then
@@ -154,7 +154,7 @@ esac
         EDGE_EVER_TEST_CURL_LOG: curlLog,
         EDGE_EVER_TEST_DOCKER_LOG: dockerLog,
       };
-      const first = runInstaller(["--mirror", "tcr", "--port", "18789"], environment);
+      const first = runInstaller(["--port", "18789"], environment);
       if (first.status !== 0) {
         const commands = await readFile(dockerLog, "utf8").catch(() => "no Docker commands");
         throw new Error(
@@ -165,7 +165,7 @@ esac
 
       const firstEnvironment = await readFile(resolve(installDirectory, ".env"), "utf8");
       expect(firstEnvironment).toContain(
-        "EDGE_EVER_IMAGE='ccr.ccs.tencentyun.com/edgeever/edgeever'",
+        "EDGE_EVER_IMAGE='ghcr.io/tianma-if/edgeever'",
       );
       expect(firstEnvironment).toContain("EDGE_EVER_VERSION='latest'");
       expect(firstEnvironment).toContain("EDGE_EVER_PORT='18789'");
@@ -194,10 +194,10 @@ esac
         "upgrade the host OS/kernel if startup reports EISDIR",
       );
       expect(first.stderr).toContain(
-        "EdgeEver target: ccr.ccs.tencentyun.com/edgeever/edgeever:latest",
+        "EdgeEver target: ghcr.io/tianma-if/edgeever:latest",
       );
       expect(first.stderr).toContain(
-        "Running image: ccr.ccs.tencentyun.com/edgeever/edgeever:latest",
+        "Running image: ghcr.io/tianma-if/edgeever:latest",
       );
       expect(first.stderr).not.toContain(generatedPassword);
       expect(first.stdout).toContain(`Password: ${generatedPassword}`);
@@ -228,7 +228,7 @@ esac
       expect(update.status).toBe(0);
       expect(update.stdout).toContain("Checking for updates.");
       expect(update.stdout).toContain(
-        "Update complete. Running image: ccr.ccs.tencentyun.com/edgeever/edgeever:latest.",
+        "Update complete. Running image: ghcr.io/tianma-if/edgeever:latest.",
       );
 
       const disabled = runInstaller(["--no-auto-update"], environment);
@@ -250,7 +250,7 @@ esac
       const curlRequests = await readFile(curlLog, "utf8");
       expect(
         curlRequests.match(
-          /edgeever-installer-1256854452\.cos\.ap-guangzhou\.myqcloud\.com\/compose\.yaml/g,
+          /https:\/\/edgeever\.org\/compose\.yaml/g,
         ),
       ).toHaveLength(4);
     } finally {

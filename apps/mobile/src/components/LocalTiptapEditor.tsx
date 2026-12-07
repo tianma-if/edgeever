@@ -3098,7 +3098,7 @@ const removeImageUploadPlaceholder = (editor: TiptapEditor, source: string) => {
 
 const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }) => {
   const bodyFontSize = MEMO_CONTENT_STYLE.body.fontSize;
-  const bodyLineHeight = 24 / bodyFontSize;
+  const bodyLineHeight = MEMO_CONTENT_STYLE.body.lineHeight / bodyFontSize;
   const paragraphSpacing = 6;
   return `
   :root {
@@ -3250,15 +3250,16 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-editor-content h6 {
     max-width: 100%;
     overflow-wrap: anywhere;
-    line-height: 1.3;
-    font-weight: 800;
+    line-height: 1.35;
+    font-weight: 600;
+    color: ${theme === "dark" ? "#f8fafc" : "#27272a"};
   }
-  .edgeever-editor-content h1 { margin: 0.7em 0 0.4em; font-size: 1.6rem; }
-  .edgeever-editor-content h2 { margin: 0.85em 0 0.35em; font-size: 1.35rem; }
-  .edgeever-editor-content h3 { margin: 0.75em 0 0.3em; font-size: 1.15rem; }
-  .edgeever-editor-content h4 { margin: 0.7em 0 0.28em; font-size: 1.05rem; font-weight: 700; }
-  .edgeever-editor-content h5 { margin: 0.65em 0 0.25em; font-size: 1rem; font-weight: 700; }
-  .edgeever-editor-content h6 { margin: 0.6em 0 0.22em; font-size: 0.95rem; font-weight: 700; }
+  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.5rem; font-weight: 650; line-height: 1.28; color: ${theme === "dark" ? "#f8fafc" : "#1a1d21"}; }
+  .edgeever-editor-content h2 { margin: 1.15em 0 0.45em; font-size: 1.25rem; line-height: 1.32; }
+  .edgeever-editor-content h3 { margin: 1em 0 0.4em; font-size: 1.125rem; line-height: 1.38; }
+  .edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.05rem; }
+  .edgeever-editor-content h5 { margin: 0.8em 0 0.3em; font-size: 1rem; }
+  .edgeever-editor-content h6 { margin: 0.75em 0 0.28em; font-size: 0.95rem; }
   .edgeever-editor-content ul[data-type="taskList"] { margin: 0 0 var(--editor-paragraph-spacing); padding-left: 0; list-style: none; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] { display: flex; align-items: flex-start; gap: 9px; margin: 4px 0; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > label { display: inline-flex; flex: 0 0 auto; align-items: center; margin-top: 3px; user-select: none; }
@@ -3267,7 +3268,9 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > div > p { margin-bottom: 0; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked="true"] > div > p { color: #94a3b8; text-decoration: line-through; }
   .edgeever-editor-content ul[data-type="taskList"] ul[data-type="taskList"] { margin: 4px 0 0; padding-left: 24px; }
-  .edgeever-editor-content blockquote { margin-left: 0; margin-right: 0; max-width: 100%; padding: 6px 12px; border-left: 3px solid ${theme === "dark" ? "#475569" : "#cbd5e1"}; border-radius: 1px 4px 4px 1px; background: ${theme === "dark" ? "rgba(255, 255, 255, 0.05)" : "#f3f5f7"}; color: ${theme === "dark" ? "#f8fafc" : "#3d4450"}; }
+  .edgeever-editor-content blockquote { margin: 0 0 1rem; max-width: 100%; border: 0; border-radius: 8px; padding: 0.75rem 1rem; background: ${theme === "dark" ? "rgba(255, 255, 255, 0.05)" : "#f3f5f7"}; color: ${theme === "dark" ? "#f8fafc" : "#3d4450"}; }
+  .edgeever-editor-content blockquote > :last-child { margin-bottom: 0; }
+  .edgeever-editor-content [data-leeef-excerpt-timestamp] { font-size: 0.875em; opacity: 0.75; }
   .edgeever-editor-content pre { max-width: 100%; overflow-x: auto; border-radius: 8px; border: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"}; padding: 12px 90px 12px 14px; background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#e2e8f0" : "#0f172a"}; font-size: 0.88rem; box-shadow: 0 1px 2px ${theme === "dark" ? "rgba(0, 0, 0, 0.2)" : "rgba(15, 23, 42, 0.03)"}; }
   .edgeever-editor-content code { border-radius: 4px; padding: 2px 5px; border: 1px solid ${theme === "dark" ? "rgba(255, 255, 255, 0.12)" : "#e1e5ea"}; background: ${theme === "dark" ? "rgba(255, 255, 255, 0.06)" : "#f3f5f7"}; color: ${theme === "dark" ? "#f8fafc" : "#3d4450"}; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; font-weight: 400; }
   .edgeever-editor-content pre code { padding: 0; border: 0; background: transparent; font-size: inherit; font-weight: normal; color: inherit; }

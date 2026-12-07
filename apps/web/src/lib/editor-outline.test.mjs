@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { buildOutlineRailBars, buildOutlineTree, isPointWithinHoverSafeZone, MAX_OUTLINE_RAIL_BARS } from "./editor-outline";
+import {
+  buildOutlineRailBars,
+  buildOutlineTree,
+  findActiveOutlineItem,
+  isPointWithinHoverSafeZone,
+  MAX_OUTLINE_RAIL_BARS,
+  normalizeWheelDelta,
+} from "./editor-outline";
 
 const heading = (level, pos, text) => ({ level, pos, text });
 
@@ -84,5 +91,48 @@ describe("editor outline hover safe zone", () => {
     expect(isPointWithinHoverSafeZone({ x: 425, y: 200 }, bounds, padding)).toBe(false);
     expect(isPointWithinHoverSafeZone({ x: 250, y: 87 }, bounds, padding)).toBe(false);
     expect(isPointWithinHoverSafeZone({ x: 250, y: 333 }, bounds, padding)).toBe(false);
+  });
+});
+
+describe("active outline heading lookup", () => {
+  test("finds the last heading at or above the threshold with logarithmic probes", () => {
+    const items = Array.from({ length: 128 }, (_, index) => heading(2, index * 10, `Chapter ${index + 1}`));
+    let probes = 0;
+
+    const active = findActiveOutlineItem(
+      items,
+      (_item, index) => {
+        probes += 1;
+        return (index - 73) * 120;
+      },
+      96,
+    );
+
+    expect(active?.pos).toBe(730);
+    expect(probes).toBeLessThanOrEqual(10);
+  });
+
+  test("returns null when all headings are below the threshold", () => {
+    const items = [heading(2, 0, "A"), heading(2, 10, "B"), heading(2, 20, "C")];
+    const active = findActiveOutlineItem(items, (_item, index) => 120 + index * 100, 96);
+    expect(active).toBeNull();
+  });
+
+  test("skips hidden or detached headings whose top measurement is null", () => {
+    const items = [heading(2, 0, "A"), heading(2, 10, "Hidden 1"), heading(2, 20, "B"), heading(2, 30, "C")];
+    const tops = [10, null, 80, 220];
+
+    expect(findActiveOutlineItem(items, (_item, index) => tops[index] ?? null, 96)?.pos).toBe(20);
+    expect(findActiveOutlineItem(items, () => null, 96)).toBeNull();
+  });
+});
+
+describe("wheel delta normalization", () => {
+  test("normalizes pixel, line, and page wheel deltas cleanly", () => {
+    expect(normalizeWheelDelta(48, 0, 600)).toBe(48);
+    expect(normalizeWheelDelta(3, 1, 600)).toBe(120);
+    expect(normalizeWheelDelta(-1, 2, 600)).toBe(-600);
+    expect(normalizeWheelDelta(0, 1, 600)).toBe(0);
+    expect(normalizeWheelDelta(Number.NaN, 0, 600)).toBe(0);
   });
 });

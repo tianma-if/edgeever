@@ -1,19 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { Check, CircleAlert, Code2, Copy, Maximize2 } from "lucide-react";
+import { Check, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
 import { MermaidViewer } from "./MermaidViewer";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 
 export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
   const { t } = useTranslation();
   const { mermaidTheme } = useMermaidTheme();
-  const language = typeof node.attrs.language === "string" ? node.attrs.language.toLowerCase() : "plaintext";
+  const language = getCodeBlockLanguageValue(node.attrs.language);
   const source = node.textContent.trim();
   const isMermaid = language === "mermaid";
   const [svg, setSvg] = useState("");
@@ -184,29 +191,62 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
         </TooltipProvider>
       ) : (
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-          <Tooltip open={copyTooltipOpen} onOpenChange={setCopyTooltipOpen}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="edgeever-code-copy-button"
-                contentEditable={false}
-                aria-label={copyLabel}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  void handleCopy();
-                }}
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                {copyLabel}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {copyState === "idle" && editor.isEditable
-                ? t("editorToolbar.copyCodeLineHint", { shortcut: isAppleShortcutPlatform() ? "⌘C" : "Ctrl+C" })
-                : copyLabel}
-            </TooltipContent>
-          </Tooltip>
+          <div className="edgeever-code-actions" contentEditable={false}>
+            <Tooltip open={copyTooltipOpen} onOpenChange={setCopyTooltipOpen}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="edgeever-code-copy-button"
+                  aria-label={copyLabel}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    void handleCopy();
+                  }}
+                  onMouseDown={(event) => event.preventDefault()}
+                >
+                  {copyLabel}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {copyState === "idle" && editor.isEditable
+                  ? t("editorToolbar.copyCodeLineHint", { shortcut: isAppleShortcutPlatform() ? "⌘C" : "Ctrl+C" })
+                  : copyLabel}
+              </TooltipContent>
+            </Tooltip>
+            {editor.isEditable && (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="edgeever-code-menu-button"
+                        aria-label={t("editorToolbar.codeBlockActions")}
+                        onMouseDown={(event) => event.preventDefault()}
+                      >
+                        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {t("editorToolbar.codeBlockActions")}
+                  </TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => syncNoteCodeBlockLanguages(editor, language, "all")}>
+                    {t("editorToolbar.syncCodeLanguageAll")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={language === "plaintext"}
+                    onSelect={() => syncNoteCodeBlockLanguages(editor, language, "plaintext")}
+                  >
+                    {t("editorToolbar.syncCodeLanguagePlaintext")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </TooltipProvider>
       )}
       {isMermaid && (

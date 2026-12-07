@@ -35,7 +35,7 @@ describe("desktop sidecar RPC contract", () => {
 
   test("filters memo.list by an exact tag instead of ignoring the parameter", () => {
     expect(rustMemoSource).toContain("json_each(m.tags_json) AS memo_tag");
-    expect(rustMemoSource).toContain("LOWER(TRIM(CAST(memo_tag.value AS TEXT))) = LOWER(?5)");
+    expect(rustMemoSource).toContain("LOWER(TRIM(CAST(memo_tag.value AS TEXT))) = LOWER(?)");
   });
 
   test("derives diagram, infographic, and table list metadata without returning the document", () => {

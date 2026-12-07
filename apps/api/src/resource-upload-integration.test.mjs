@@ -108,6 +108,7 @@ describe("resource upload integration", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ filename: "archive.bin", mimeType: "application/octet-stream", byteSize: file.byteLength }),
     });
+    expect(started.upload.partSize).toBe(5 * 1024 * 1024);
     expect(started.upload.partCount).toBe(2);
 
     for (let partNumber = 1; partNumber <= started.upload.partCount; partNumber += 1) {
@@ -118,6 +119,18 @@ describe("resource upload integration", () => {
         headers: { "Content-Type": "application/octet-stream", "Content-Length": String(chunk.byteLength) },
         body: chunk,
       });
+      if (partNumber === 1) {
+        const status = await requestJson(environment, `/api/v1/resource-uploads/${started.upload.id}`, { method: "GET" });
+        expect(status.upload).toMatchObject({
+          id: started.upload.id,
+          memoId: memo.memo.id,
+          partSize: 5 * 1024 * 1024,
+          partCount: 2,
+          byteSize: file.byteLength,
+          uploadedPartNumbers: [1],
+          uploadedBytes: started.upload.partSize,
+        });
+      }
     }
     const completed = await requestJson(environment, `/api/v1/resource-uploads/${started.upload.id}/complete`, {
       method: "POST",

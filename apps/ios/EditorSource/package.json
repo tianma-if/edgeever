@@ -36,6 +36,7 @@
     "vite-plugin-singlefile": "^2.2.0"
   },
   "overrides": {
+    "@edgeever/connectors": "file:../../../packages/connectors",
     "prosemirror-model": "1.25.11",
     "prosemirror-view": "1.42.6",
     "dompurify": "3.4.17",
