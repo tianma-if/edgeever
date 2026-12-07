@@ -494,6 +494,7 @@ export const enUS = {
     close: "Close",
     cancel: "Cancel",
     save: "Save",
+    edit: "Edit",
     delete: "Delete",
     loading: "Loading",
     back: "Go back",

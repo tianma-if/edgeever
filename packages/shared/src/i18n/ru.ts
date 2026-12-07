@@ -513,6 +513,7 @@ export const ru = {
     close: "Закрыть",
     cancel: "Отмена",
     save: "Сохранить",
+    edit: "Редактировать",
     delete: "Удалить",
     loading: "Загрузка",
     back: "Назад",

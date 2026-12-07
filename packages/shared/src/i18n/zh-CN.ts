@@ -513,6 +513,7 @@ export const zhCN = {
     close: "关闭",
     cancel: "取消",
     save: "保存",
+    edit: "编辑",
     delete: "删除",
     loading: "正在加载",
     back: "返回上一页",

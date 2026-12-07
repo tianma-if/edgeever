@@ -14,6 +14,7 @@ import {
   Info,
   Loader2,
   Monitor,
+  MoreHorizontal,
   Pencil,
   Play,
   Plug,
@@ -24,8 +25,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -35,10 +38,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, getOrCreateClientDeviceId } from "@/lib/api";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 import {
@@ -57,6 +68,12 @@ import {
   type ConnectorSyncOutcome,
 } from "@/lib/connector-setup";
 import { ConnectorProviderIcon } from "./ConnectorProviderIcon";
+import {
+  SETTINGS_CARD_DESCRIPTION_CLASSNAME,
+  SETTINGS_CARD_HEADER_CLASSNAME,
+  SETTINGS_CARD_ICON_CLASSNAME,
+  SETTINGS_CARD_TITLE_CLASSNAME,
+} from "./settings-ui";
 
 type ConnectorFeedbackState =
   | { kind: "notice"; tone: "success" | "error" | "info"; text: string }
@@ -225,11 +242,16 @@ export const ConnectorsCard = ({
   const [browseNotebookId, setBrowseNotebookId] = useState("");
   const [importingSelected, setImportingSelected] = useState(false);
 
-  // Action feedback
+  // Action feedback & delete confirmation
   const [testingConnectorId, setTestingConnectorId] = useState<string | null>(null);
   const [runningBindingId, setRunningBindingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<ConnectorFeedbackState | null>(null);
   const [showRuns, setShowRuns] = useState(false);
+  const [connectorToDelete, setConnectorToDelete] = useState<ConnectorRecordSummary | null>(null);
+  const [bindingToDelete, setBindingToDelete] = useState<{
+    connector: ConnectorRecordSummary;
+    binding: ConnectorBindingSummary;
+  } | null>(null);
 
   const invalidateAll = async () => {
     await queryClient.invalidateQueries({ queryKey: ["connectors"] });
@@ -396,6 +418,7 @@ export const ConnectorsCard = ({
   const deleteConnectorMutation = useMutation({
     mutationFn: (connectorId: string) => api.deleteConnector(connectorId),
     onSuccess: async () => {
+      setConnectorToDelete(null);
       setFeedback({ kind: "notice", tone: "success", text: t("connectors.deleted") });
       await invalidateAll();
     },
@@ -597,7 +620,16 @@ export const ConnectorsCard = ({
     mutationFn: ({ connectorId, bindingId }: { connectorId: string; bindingId: string }) =>
       api.deleteConnectorBinding(connectorId, bindingId),
     onSuccess: async () => {
+      setBindingToDelete(null);
+      setFeedback({ kind: "notice", tone: "success", text: t("connectors.bindings.deleted") });
       await invalidateAll();
+    },
+    onError: (error) => {
+      setFeedback({
+        kind: "notice",
+        tone: "error",
+        text: error instanceof Error ? error.message : String(error),
+      });
     },
   });
 
@@ -943,6 +975,11 @@ export const ConnectorsCard = ({
 
   const getNotebookName = (notebookId: string) =>
     notebooks.find((item) => item.id === notebookId)?.name ?? t("connectors.bindings.notebook");
+
+  const formatScheduleLabel = (scheduleCron: string) => {
+    const matched = SCHEDULE_PRESETS.find((preset) => preset.value && preset.value !== "custom" && preset.value === scheduleCron);
+    return matched ? t(matched.labelKey) : scheduleCron;
+  };
 
   const renderFeedbackPanel = () => {
     if (!feedback) return null;
@@ -1325,6 +1362,7 @@ export const ConnectorsCard = ({
                 <Button
                   type="button"
                   size="sm"
+                  variant="solid"
                   className="h-7 text-xs"
                   onClick={() => onOpenMemo(outcome.primaryMemoId!, latestBinding.notebookId)}
                 >
@@ -1354,371 +1392,491 @@ export const ConnectorsCard = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-card p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Plug className="h-4 w-4 text-slate-700" />
-              <h3 className="text-sm font-semibold text-slate-950">{t("connectors.title")}</h3>
+    <TooltipProvider>
+      <Card className="w-full min-w-0 overflow-hidden shadow-none">
+        <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1">
+              <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
+                <Plug className={SETTINGS_CARD_ICON_CLASSNAME} />
+                {t("connectors.title")}
+              </CardTitle>
+              <CardDescription className={SETTINGS_CARD_DESCRIPTION_CLASSNAME}>
+                {t("connectors.description")}
+              </CardDescription>
             </div>
-            <p className="text-xs text-slate-500">{t("connectors.description")}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowRuns((prev) => !prev)}
-            >
-              <History className="mr-1.5 h-3.5 w-3.5" />
-              {t("connectors.recentRuns")} ({recentRuns.length})
-            </Button>
-            <Button
-              size="sm"
-              disabled={demoMode || manifests.length === 0}
-              onClick={() => openCreateConnector()}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              {t("connectors.add")}
-            </Button>
-          </div>
-        </div>
-
-        {providersQuery.data && !providersQuery.data.encryptionConfigured ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            {t("connectors.encryptionMissing")}
-          </div>
-        ) : null}
-
-        {renderFeedbackPanel()}
-
-        {connectorsQuery.isLoading || providersQuery.isLoading ? (
-          <div className="flex items-center gap-2 py-6 text-xs text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            {t("connectors.loading")}
-          </div>
-        ) : connectors.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 p-6 space-y-4">
-            <div className="space-y-1 text-center">
-              <p className="text-sm font-medium text-slate-900">{t("connectors.emptyTitle")}</p>
-              <p className="text-xs text-slate-500">{t("connectors.emptyDescription")}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {manifests.map((manifest) => (
-                <button
-                  key={manifest.id}
-                  type="button"
-                  disabled={demoMode}
-                  onClick={() => openCreateConnector(manifest.id)}
-                  className="flex flex-col items-start gap-2 rounded-lg border border-slate-200 bg-background p-3.5 text-left transition hover:border-slate-400 disabled:opacity-50"
-                >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/30">
-                      <ConnectorProviderIcon
-                        providerId={manifest.id}
-                        category={manifest.category}
-                        className="size-5"
-                      />
-                    </span>
-                    {isDesktopOnlyConnector(manifest) ? (
-                      <Badge variant="secondary" className="shrink-0 text-[10px]">
-                        {t("connectors.runtime.desktopOnly")}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className="space-y-1">
-                    <span className="block text-xs font-semibold text-slate-900">
-                      {pickBilingualText(useZhContent, manifest.name, manifest.nameZh)}
-                    </span>
-                    <span className="block text-[11px] leading-relaxed text-slate-500">
-                      {pickBilingualText(useZhContent, manifest.description, manifest.descriptionZh)}
-                    </span>
-                  </div>
-                </button>
-              ))}
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={showRuns ? "soft" : "outline"}
+                className="h-8 gap-1.5 text-xs font-normal"
+                onClick={() => setShowRuns((prev) => !prev)}
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>{t("connectors.recentRuns")}</span>
+                {recentRuns.length > 0 ? (
+                  <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] leading-none text-slate-600">
+                    {recentRuns.length}
+                  </span>
+                ) : null}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="solid"
+                className="h-8 gap-1.5 text-xs font-normal"
+                disabled={demoMode || manifests.length === 0}
+                onClick={() => openCreateConnector()}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t("connectors.add")}
+              </Button>
             </div>
           </div>
-        ) : (
-          <div className="space-y-4">
-            {connectors.map((connector) => {
-              const manifest = manifestById.get(connector.providerId);
-              const executableHere = manifest ? canExecuteConnectorHere(manifest) : false;
-              const providerLabel = manifest ? pickBilingualText(useZhContent, manifest.name, manifest.nameZh) : connector.providerId;
-              const canBrowse = Boolean(manifest?.capabilities.includes("browse") && executableHere);
+        </CardHeader>
 
-              return (
-                <div key={connector.id} className="rounded-xl border border-slate-200 bg-background p-4 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/30">
+        <CardContent className="grid gap-4 p-4 pt-0 sm:px-5 sm:pb-5">
+          {providersQuery.data && !providersQuery.data.encryptionConfigured ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              {t("connectors.encryptionMissing")}
+            </div>
+          ) : null}
+
+          {renderFeedbackPanel()}
+
+          {connectorsQuery.isLoading || providersQuery.isLoading ? (
+            <div className="flex items-center gap-2 py-6 text-xs text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t("connectors.loading")}
+            </div>
+          ) : connectors.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/40 p-5 space-y-4">
+              <div className="space-y-1 text-center">
+                <p className="text-xs font-medium text-slate-900">{t("connectors.emptyTitle")}</p>
+                <p className="text-xs text-slate-500">{t("connectors.emptyDescription")}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {manifests.map((manifest) => (
+                  <button
+                    key={manifest.id}
+                    type="button"
+                    disabled={demoMode}
+                    onClick={() => openCreateConnector(manifest.id)}
+                    className="flex flex-col items-start gap-2 rounded-lg border border-slate-200 bg-card p-3.5 text-left transition hover:border-slate-400 disabled:opacity-50"
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50/60">
                         <ConnectorProviderIcon
-                          providerId={connector.providerId}
-                          category={manifest?.category}
+                          providerId={manifest.id}
+                          category={manifest.category}
                           className="size-5"
                         />
                       </span>
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-950">{connector.name}</span>
-                          <Badge variant="outline" className="text-[10px]">{providerLabel}</Badge>
-                          <Badge
-                            variant={connector.status === "connected" ? "secondary" : connector.status === "error" ? "destructive" : "outline"}
-                            className="text-[10px]"
-                          >
-                            {t(`connectors.status.${connector.status}`)}
-                          </Badge>
-                          {manifest && isDesktopOnlyConnector(manifest) ? (
-                            <Badge variant="outline" className="text-[10px]">
-                              {t("connectors.runtime.desktopOnly")}
-                            </Badge>
+                      {isDesktopOnlyConnector(manifest) ? (
+                        <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-normal text-slate-600">
+                          {t("connectors.runtime.desktopOnly")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="space-y-1">
+                      <span className="block text-xs font-medium text-slate-900">
+                        {pickBilingualText(useZhContent, manifest.name, manifest.nameZh)}
+                      </span>
+                      <span className="block text-[11px] leading-relaxed text-slate-500">
+                        {pickBilingualText(useZhContent, manifest.description, manifest.descriptionZh)}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {connectors.map((connector) => {
+                const manifest = manifestById.get(connector.providerId);
+                const executableHere = manifest ? canExecuteConnectorHere(manifest) : false;
+                const providerLabel = manifest ? pickBilingualText(useZhContent, manifest.name, manifest.nameZh) : connector.providerId;
+                const showProviderBadge = connector.name.trim().toLowerCase() !== providerLabel.trim().toLowerCase();
+                const canBrowse = Boolean(manifest?.capabilities.includes("browse") && executableHere);
+                const isTesting = testingConnectorId === connector.id;
+                const statusBadgeClass = connector.status === "connected"
+                  ? "border-emerald-200/80 bg-emerald-50 text-emerald-700"
+                  : connector.status === "error"
+                    ? "border-rose-200/80 bg-rose-50 text-rose-700"
+                    : "border-slate-200 bg-slate-50 text-slate-500";
+                const statusDotClass = connector.status === "connected"
+                  ? "bg-emerald-500"
+                  : connector.status === "error"
+                    ? "bg-rose-500"
+                    : "bg-slate-400";
+
+                return (
+                  <section
+                    key={connector.id}
+                    className="overflow-hidden rounded-lg border border-slate-200 bg-card"
+                  >
+                    <div className="flex items-start justify-between gap-3 px-4 py-3.5">
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50/60">
+                          <ConnectorProviderIcon
+                            providerId={connector.providerId}
+                            category={manifest?.category}
+                            className="size-5"
+                          />
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-medium text-slate-900">{connector.name}</span>
+                            {showProviderBadge ? (
+                              <span className="rounded-md border border-slate-200/80 bg-slate-50 px-1.5 py-0.5 text-[11px] font-normal leading-none text-slate-600">
+                                {providerLabel}
+                              </span>
+                            ) : null}
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-normal leading-none ${statusBadgeClass}`}
+                            >
+                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotClass}`} />
+                              {t(`connectors.status.${connector.status}`)}
+                            </span>
+                            {!connector.isEnabled ? (
+                              <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-normal leading-none text-slate-500">
+                                {t("connectors.disabledBadge")}
+                              </span>
+                            ) : null}
+                            {manifest && isDesktopOnlyConnector(manifest) ? (
+                              <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-normal leading-none text-slate-600">
+                                {t("connectors.runtime.desktopOnly")}
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="truncate text-xs text-slate-500">
+                            {connector.accountLabel
+                              ? t("connectors.accountLabel", { label: connector.accountLabel })
+                              : (manifest ? pickBilingualText(useZhContent, manifest.description, manifest.descriptionZh) : "")}
+                          </p>
+                          {connector.lastError ? (
+                            <p className="break-words text-xs text-rose-600">{connector.lastError}</p>
                           ) : null}
                         </div>
-                        <p className="text-xs text-slate-500">
-                          {connector.accountLabel
-                            ? t("connectors.accountLabel", { label: connector.accountLabel })
-                            : (manifest ? pickBilingualText(useZhContent, manifest.description, manifest.descriptionZh) : "")}
-                        </p>
-                        {connector.lastError ? (
-                          <p className="text-xs text-rose-600">{connector.lastError}</p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {canBrowse ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1.5 px-2.5 text-xs font-normal"
+                            disabled={demoMode}
+                            onClick={() => openBrowseDialog(connector)}
+                          >
+                            <FolderSearch className="h-3.5 w-3.5" />
+                            <span>{t("connectors.browse.action")}</span>
+                          </Button>
                         ) : null}
+                        <DropdownMenu>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-8 w-8 text-slate-500 hover:text-slate-900"
+                                  disabled={isTesting}
+                                  aria-label={t("connectors.moreActions")}
+                                >
+                                  {isTesting ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              </DropdownMenuTrigger>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom">{t("connectors.moreActions")}</TooltipContent>
+                          </Tooltip>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              disabled={!executableHere || isTesting}
+                              onSelect={() => void handleTestConnector(connector)}
+                            >
+                              <RefreshCw className="mr-2 h-3.5 w-3.5" />
+                              {t("connectors.test")}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              disabled={demoMode}
+                              onSelect={() => openEditConnector(connector)}
+                            >
+                              <Pencil className="mr-2 h-3.5 w-3.5" />
+                              {t("common.edit")}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-rose-600 focus:text-rose-700"
+                              disabled={demoMode || deleteConnectorMutation.isPending}
+                              onSelect={() => setConnectorToDelete(connector)}
+                            >
+                              <Trash2 className="mr-2 h-3.5 w-3.5" />
+                              {t("common.delete")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={!executableHere || testingConnectorId === connector.id}
-                        onClick={() => void handleTestConnector(connector)}
-                      >
-                        {testingConnectorId === connector.id ? (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                        )}
-                        {t("connectors.test")}
-                      </Button>
-                      {canBrowse ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={demoMode}
-                          onClick={() => openBrowseDialog(connector)}
-                        >
-                          <FolderSearch className="mr-1.5 h-3.5 w-3.5" />
-                          {t("connectors.browse.action")}
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={demoMode}
-                        onClick={() => openEditConnector(connector)}
-                      >
-                        <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                        {t("common.edit")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={demoMode || deleteConnectorMutation.isPending}
-                        onClick={() => deleteConnectorMutation.mutate(connector.id)}
-                        aria-label={t("common.delete")}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-slate-500" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Bindings list */}
-                  <div className="border-t border-slate-100 pt-3 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-700">
-                        {t("connectors.bindings.title")} ({connector.bindings.length})
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs"
-                        disabled={demoMode || notebooks.length === 0}
-                        onClick={() => openCreateBinding(connector)}
-                      >
-                        <Plus className="mr-1 h-3.5 w-3.5" />
-                        {t("connectors.bindings.add")}
-                      </Button>
-                    </div>
-
-                    {connector.bindings.length === 0 ? (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-2.5">
-                        <p className="text-xs text-slate-500">{t("connectors.bindings.empty")}</p>
+                    {/* Bindings sub-section */}
+                    <div className="border-t border-slate-100 bg-slate-50/40">
+                      <div className="flex items-center justify-between gap-2 px-4 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-normal text-slate-500">
+                            {t("connectors.bindings.title")}
+                          </span>
+                          <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[11px] leading-none text-slate-600">
+                            {connector.bindings.length}
+                          </span>
+                        </div>
                         <Button
                           type="button"
                           size="sm"
-                          variant="outline"
-                          className="h-7 bg-background text-xs"
+                          variant="ghost"
+                          className="h-7 gap-1 px-2 text-xs font-normal text-slate-600 hover:text-slate-900"
                           disabled={demoMode || notebooks.length === 0}
-                          onClick={() => openCreateBinding(connector, {
-                            onboarding: connector.status === "connected",
-                            verifiedAccount: connector.accountLabel ?? connector.name,
-                            desktopPending: Boolean(manifest && isDesktopOnlyConnector(manifest) && !executableHere),
-                          })}
+                          onClick={() => openCreateBinding(connector)}
                         >
-                          <Plus className="mr-1 h-3.5 w-3.5" />
-                          {t("connectors.onboarding.configureAndSync")}
+                          <Plus className="h-3.5 w-3.5" />
+                          {t("connectors.bindings.add")}
                         </Button>
                       </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {connector.bindings.map((binding) => {
-                          const nb = notebooks.find((item) => item.id === binding.notebookId);
-                          return (
-                            <div
-                              key={binding.id}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2"
-                            >
-                              <div className="space-y-0.5">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="text-xs font-medium text-slate-900">{binding.name}</span>
-                                  <Badge
-                                    variant={binding.direction === "bidirectional" ? "default" : "outline"}
-                                    className="text-[10px] inline-flex items-center gap-1"
-                                  >
-                                    {binding.direction === "bidirectional" ? <ArrowLeftRight className="h-2.5 w-2.5" /> : null}
-                                    {binding.direction === "bidirectional"
-                                      ? t("connectors.bindings.directionBadgeBidirectional")
-                                      : binding.direction === "push"
-                                        ? t("connectors.bindings.directionBadgePush")
-                                        : t("connectors.bindings.directionBadgePull")}
-                                  </Badge>
-                                  {nb ? (
-                                    <Badge variant="secondary" className="text-[10px]">{nb.name}</Badge>
-                                  ) : null}
-                                  {binding.scheduleCron ? (
-                                    <Badge variant="outline" className="text-[10px] inline-flex items-center gap-1">
-                                      <Clock className="h-2.5 w-2.5" />
-                                      {binding.scheduleCron}
-                                    </Badge>
-                                  ) : null}
-                                  {binding.lastRun && binding.lastRun.itemsConflicted > 0 ? (
-                                    <Badge variant="destructive" className="text-[10px]">
-                                      {binding.lastRun.itemsConflicted} {t("connectors.pushDialog.statusConflict")}
-                                    </Badge>
-                                  ) : null}
-                                  {binding.lastRun
-                                    && binding.lastRun.status === "succeeded"
-                                    && binding.lastRun.itemsFetched === 0
-                                    && binding.lastRun.itemsCreated === 0
-                                    && binding.lastRun.itemsUpdated === 0
-                                    && binding.lastRun.itemsPushed === 0
-                                    && binding.lastRun.itemsSkipped === 0 ? (
-                                    <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 text-[10px]">
-                                      {t("connectors.bindings.zeroItemsBadge")}
-                                    </Badge>
-                                  ) : null}
-                                </div>
-                                <p className="text-[11px] text-slate-500">
-                                  {binding.lastSyncedAt
-                                    ? t("connectors.bindings.lastSynced", { time: new Date(binding.lastSyncedAt).toLocaleString() })
-                                    : t("connectors.bindings.neverSynced")}
-                                  {binding.lastRun?.status === "failed" && binding.lastRun.errorMessage
-                                    ? ` · ${binding.lastRun.errorMessage}`
-                                    : ""}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 px-2 text-xs"
-                                  disabled={demoMode || !executableHere || runningBindingId === binding.id}
-                                  onClick={() => void handleRunBinding(connector, binding)}
-                                >
-                                  {runningBindingId === binding.id ? (
-                                    <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <Play className="mr-1 h-3 w-3" />
-                                  )}
-                                  {t("connectors.bindings.runNow")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 px-2 text-xs"
-                                  disabled={demoMode}
-                                  onClick={() => openEditBinding(connector, binding)}
-                                >
-                                  {t("common.edit")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0"
-                                  disabled={demoMode}
-                                  aria-label={t("common.delete")}
-                                  onClick={() => deleteBindingMutation.mutate({ connectorId: connector.id, bindingId: binding.id })}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5 text-slate-400" />
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
 
-        {showRuns ? (
-          <div className="border-t border-slate-200 pt-4 space-y-2">
-            <h4 className="text-xs font-semibold text-slate-700">{t("connectors.recentRuns")}</h4>
-            {recentRuns.length === 0 ? (
-              <p className="text-xs text-slate-400">{t("connectors.noRuns")}</p>
-            ) : (
-              <div className="space-y-1.5 max-h-60 overflow-y-auto">
-                {recentRuns.map((run) => {
-                  const connector = connectors.find((item) => item.id === run.connectorId);
-                  return (
-                    <div key={run.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-1.5 text-xs">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={run.status === "succeeded" ? "secondary" : run.status === "failed" ? "destructive" : "outline"} className="text-[10px]">
-                          {run.status}
-                        </Badge>
-                        <span className="font-medium text-slate-800">{connector?.name ?? run.connectorId}</span>
-                        <span className="text-slate-500">({run.triggerType})</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {run.errorMessage
-                          ? <span className="text-rose-600">{run.errorMessage}</span>
-                          : run.itemsConflicted > 0
-                            ? t("connectors.runCountsWithConflicts", {
+                      {connector.bindings.length === 0 ? (
+                        <div className="px-4 pb-3.5 pt-0.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-200 bg-card px-3 py-2.5">
+                            <p className="text-xs text-slate-500">{t("connectors.bindings.empty")}</p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 bg-card text-xs font-normal"
+                              disabled={demoMode || notebooks.length === 0}
+                              onClick={() => openCreateBinding(connector, {
+                                onboarding: connector.status === "connected",
+                                verifiedAccount: connector.accountLabel ?? connector.name,
+                                desktopPending: Boolean(manifest && isDesktopOnlyConnector(manifest) && !executableHere),
+                              })}
+                            >
+                              <Plus className="mr-1 h-3.5 w-3.5" />
+                              {t("connectors.onboarding.configureAndSync")}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-slate-200/60 border-t border-slate-100 bg-card/70">
+                          {connector.bindings.map((binding) => {
+                            const nb = notebooks.find((item) => item.id === binding.notebookId);
+                            const isRunningBinding = runningBindingId === binding.id;
+                            const directionLabel = binding.direction === "bidirectional"
+                              ? t("connectors.bindings.directionBadgeBidirectional")
+                              : binding.direction === "push"
+                                ? t("connectors.bindings.directionBadgePush")
+                                : t("connectors.bindings.directionBadgePull");
+                            const showZeroItemsBadge = Boolean(
+                              binding.lastRun
+                              && binding.lastRun.status === "succeeded"
+                              && binding.lastRun.itemsFetched === 0
+                              && binding.lastRun.itemsCreated === 0
+                              && binding.lastRun.itemsUpdated === 0
+                              && binding.lastRun.itemsPushed === 0
+                              && binding.lastRun.itemsSkipped === 0,
+                            );
+
+                            return (
+                              <div
+                                key={binding.id}
+                                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:flex-nowrap"
+                              >
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="truncate text-xs font-medium text-slate-900">
+                                      {binding.name}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-100/80 px-1.5 py-0.5 text-[11px] font-normal leading-none text-slate-700">
+                                      {binding.direction === "bidirectional" ? (
+                                        <ArrowLeftRight className="h-2.5 w-2.5 text-slate-500" />
+                                      ) : null}
+                                      {directionLabel}
+                                    </span>
+                                    {nb ? (
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-card px-1.5 py-0.5 text-[11px] font-normal leading-none text-slate-600">
+                                        <FolderOpen className="h-2.5 w-2.5 text-slate-400" />
+                                        {nb.name}
+                                      </span>
+                                    ) : null}
+                                    {binding.scheduleCron ? (
+                                      <span className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-card px-1.5 py-0.5 text-[11px] font-normal leading-none text-slate-600">
+                                        <Clock className="h-2.5 w-2.5 text-slate-400" />
+                                        {formatScheduleLabel(binding.scheduleCron)}
+                                      </span>
+                                    ) : null}
+                                    {!binding.isEnabled ? (
+                                      <span className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-normal leading-none text-slate-500">
+                                        {t("connectors.disabledBadge")}
+                                      </span>
+                                    ) : null}
+                                    {binding.lastRun && binding.lastRun.itemsConflicted > 0 ? (
+                                      <span className="rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-normal leading-none text-rose-700">
+                                        {binding.lastRun.itemsConflicted} {t("connectors.pushDialog.statusConflict")}
+                                      </span>
+                                    ) : null}
+                                    {showZeroItemsBadge ? (
+                                      <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[11px] font-normal leading-none text-amber-800">
+                                        {t("connectors.bindings.zeroItemsBadge")}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <p className="truncate text-[11px] text-slate-500">
+                                    {binding.lastSyncedAt
+                                      ? t("connectors.bindings.lastSynced", { time: new Date(binding.lastSyncedAt).toLocaleString() })
+                                      : t("connectors.bindings.neverSynced")}
+                                    {binding.lastRun?.status === "failed" && binding.lastRun.errorMessage ? (
+                                      <span className="text-rose-600"> · {binding.lastRun.errorMessage}</span>
+                                    ) : null}
+                                  </p>
+                                </div>
+
+                                <div className="flex shrink-0 items-center gap-1">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 gap-1 px-2.5 text-xs font-normal"
+                                    disabled={demoMode || !executableHere || isRunningBinding}
+                                    onClick={() => void handleRunBinding(connector, binding)}
+                                  >
+                                    {isRunningBinding ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      <Play className="h-3 w-3" />
+                                    )}
+                                    <span>{t("connectors.bindings.runNow")}</span>
+                                  </Button>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        className="text-slate-500 hover:text-slate-900"
+                                        disabled={demoMode}
+                                        aria-label={t("common.edit")}
+                                        onClick={() => openEditBinding(connector, binding)}
+                                      >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom">{t("common.edit")}</TooltipContent>
+                                  </Tooltip>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        size="icon-sm"
+                                        variant="ghost"
+                                        className="text-slate-400 hover:text-rose-600"
+                                        disabled={demoMode || deleteBindingMutation.isPending}
+                                        aria-label={t("common.delete")}
+                                        onClick={() => setBindingToDelete({ connector, binding })}
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                      </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom">{t("common.delete")}</TooltipContent>
+                                  </Tooltip>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+
+          {showRuns ? (
+            <section className="overflow-hidden rounded-lg border border-slate-200 bg-card">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/40 px-4 py-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-normal text-slate-600">{t("connectors.recentRuns")}</span>
+                  <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[11px] leading-none text-slate-600">
+                    {recentRuns.length}
+                  </span>
+                </div>
+              </div>
+              {recentRuns.length === 0 ? (
+                <p className="px-4 py-4 text-xs text-slate-400">{t("connectors.noRuns")}</p>
+              ) : (
+                <div className="max-h-60 divide-y divide-slate-100 overflow-y-auto">
+                  {recentRuns.map((run) => {
+                    const connector = connectors.find((item) => item.id === run.connectorId);
+                    const runStatusClass = run.status === "succeeded"
+                      ? "border-emerald-200/80 bg-emerald-50 text-emerald-700"
+                      : run.status === "failed"
+                        ? "border-rose-200/80 bg-rose-50 text-rose-700"
+                        : "border-slate-200 bg-slate-50 text-slate-600";
+                    return (
+                      <div
+                        key={run.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-normal leading-none ${runStatusClass}`}
+                          >
+                            {t(`connectors.runStatus.${run.status}`)}
+                          </span>
+                          <span className="truncate font-medium text-slate-800">
+                            {connector?.name ?? run.connectorId}
+                          </span>
+                          <span className="shrink-0 text-[11px] text-slate-400">
+                            {t(`connectors.runTrigger.${run.triggerType}`)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {run.errorMessage ? (
+                            <span className="text-rose-600">{run.errorMessage}</span>
+                          ) : run.itemsConflicted > 0 ? (
+                            t("connectors.runCountsWithConflicts", {
                               fetched: run.itemsFetched,
                               created: run.itemsCreated,
                               updated: run.itemsUpdated,
                               pushed: run.itemsPushed,
                               conflicted: run.itemsConflicted,
                             })
-                            : t("connectors.runCounts", {
+                          ) : (
+                            t("connectors.runCounts", {
                               fetched: run.itemsFetched,
                               created: run.itemsCreated,
                               updated: run.itemsUpdated,
                               pushed: run.itemsPushed,
                               skipped: run.itemsSkipped,
-                            })}
-                        {" · "}
-                        {new Date(run.startedAt).toLocaleString()}
+                            })
+                          )}
+                          {" · "}
+                          {new Date(run.startedAt).toLocaleString()}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {/* Add / Edit Connector Dialog */}
       <Dialog
@@ -1814,7 +1972,7 @@ export const ConnectorsCard = ({
               <Button type="button" variant="outline" onClick={() => setConnectorDialogOpen(false)}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={saveConnectorMutation.isPending}>
+              <Button type="submit" variant="solid" disabled={saveConnectorMutation.isPending}>
                 {saveConnectorMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                 {connectorSubmittingPhase === "verifying"
                   ? t("connectors.onboarding.verifyingButton")
@@ -2049,7 +2207,7 @@ export const ConnectorsCard = ({
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" disabled={saveBindingMutation.isPending || !bindingNotebookId}>
+              <Button type="submit" variant="solid" disabled={saveBindingMutation.isPending || !bindingNotebookId}>
                 {saveBindingMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                 {!editingBinding && activeBindingInitialSyncPolicy.canAutoSync && runInitialSync
                   ? t("connectors.bindings.saveAndSync")
@@ -2161,7 +2319,7 @@ export const ConnectorsCard = ({
               {t("common.close")}
             </Button>
             {selectedBrowseIds.size > 0 ? (
-              <Button disabled={importingSelected || !browseNotebookId} onClick={() => void handleImportBrowseSelection()}>
+              <Button variant="solid" disabled={importingSelected || !browseNotebookId} onClick={() => void handleImportBrowseSelection()}>
                 {importingSelected ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                 {t("connectors.browse.importSelected", { count: selectedBrowseIds.size })}
               </Button>
@@ -2169,6 +2327,35 @@ export const ConnectorsCard = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+
+      {connectorToDelete ? (
+        <AppConfirmDialog
+          title={t("connectors.deleteConfirmTitle", { name: connectorToDelete.name })}
+          description={t("connectors.deleteConfirmDescription")}
+          confirmLabel={t("common.delete")}
+          isWorking={deleteConnectorMutation.isPending}
+          tone="danger"
+          onCancel={() => setConnectorToDelete(null)}
+          onConfirm={() => deleteConnectorMutation.mutate(connectorToDelete.id)}
+        />
+      ) : null}
+
+      {bindingToDelete ? (
+        <AppConfirmDialog
+          title={t("connectors.bindings.deleteConfirmTitle", { name: bindingToDelete.binding.name })}
+          description={t("connectors.bindings.deleteConfirmDescription")}
+          confirmLabel={t("common.delete")}
+          isWorking={deleteBindingMutation.isPending}
+          tone="danger"
+          onCancel={() => setBindingToDelete(null)}
+          onConfirm={() =>
+            deleteBindingMutation.mutate({
+              connectorId: bindingToDelete.connector.id,
+              bindingId: bindingToDelete.binding.id,
+            })
+          }
+        />
+      ) : null}
+    </TooltipProvider>
   );
 };

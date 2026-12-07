@@ -502,6 +502,7 @@ export const pl = {
     close: "Zamknij",
     cancel: "Anuluj",
     save: "Zapisz",
+    edit: "Edytuj",
     delete: "Usuń",
     loading: "Wczytywanie",
     back: "Wstecz",

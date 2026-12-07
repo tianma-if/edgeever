@@ -513,6 +513,7 @@ export const zhTW = {
     close: "關閉",
     cancel: "取消",
     save: "儲存",
+    edit: "編輯",
     delete: "刪除",
     loading: "正在載入",
     back: "返回上一頁",

@@ -652,6 +652,7 @@ export const es = {
     "close": "Cerrar",
     "cancel": "Cancelar",
     "save": "Guardar",
+    "edit": "Editar",
     "delete": "Eliminar",
     "loading": "Cargando",
     "back": "Volver",

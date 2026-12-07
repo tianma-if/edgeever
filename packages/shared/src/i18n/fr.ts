@@ -652,6 +652,7 @@ export const fr = {
     close: "Fermer",
     cancel: "Annuler",
     save: "Enregistrer",
+    edit: "Modifier",
     delete: "Supprimer",
     loading: "Chargement",
     back: "Retour",
