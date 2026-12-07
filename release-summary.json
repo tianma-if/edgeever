@@ -1,35 +1,32 @@
 {
-  "version": "2.43.0",
+  "version": "2.45.0",
   "changes": {
     "en-US": [
-      "Added External Connectors (Beta) supporting Notion, Feishu Docs, and Email IMAP (desktop and self-hosted Docker) with scheduled bidirectional sync and conflict guards, MCP tools for connector setup and syncing, linked connector badges in note cards and the editor header, and removed the Beta badge from Whiteboard.",
-      "Added internal read-only sharing (Phase 1) for multi-user instances, allowing notes and notebooks to be shared read-only with workspace members under a new 'Shared with me' sidebar view; self-hosted instances should apply database migrations through 0112.",
-      "Added Chinese word segmentation and relaxed search matching to local offline mirrors across Web, desktop, Android, and iOS to match server-side search behavior.",
-      "Normalized common code block language aliases (such as js, ts, py, sh, and yml) for highlighting and added one-click note-wide language sync (all blocks or plain-text blocks only) to the code block menu. Thanks to @lacioris (#978).",
-      "Fixed the Assets view on desktop and Web showing only the cached 500-item count instead of the server-wide attachment summary, automatically refreshing after background sync and indicating when only the latest items are shown.",
-      "Optimized note scrolling and outline active-heading scroll tracking to reduce layout thrashing on long notes.",
-      "Fixed strikethrough formatting being dropped when importing notes from Evernote, Flomo, or HTML. Thanks to @jayhemnani9910 (#970).",
-      "Fixed the Web Clipper extension failing to save pages with titles longer than 160 characters (such as X posts) by safely clamping memo titles while keeping the full heading in the note body."
+      "Streamlined external connector onboarding and sync feedback with automatic credential verification, safe first-time pull sync, result jump links, and an icon-only editor header connector button; Email IMAP connectors now run on desktop only.",
+      "Fixed Markdown normalization when pulling notes from Notion and Feishu Docs by cleaning Notion empty-block tags, decoding Feishu-encoded links, and stripping duplicate leading titles.",
+      "Unified note image compression across Web, desktop, Android, and iOS to convert large images to WebP while preserving long-screenshot and wide-diagram readability, skipping small and animated images, and adding a setting description.",
+      "Aligned Android and iOS blockquote card styling and reading typography with the desktop editor.",
+      "Fixed the Web Clipper extension not clamping overly long X post titles to the API length limit when saving tweets. Thanks to @qq2514568380 (#975).",
+      "Added a 'Buy the author a coffee' sponsor link in Settings.",
+      "Removed Tencent Cloud TCR/COS Docker mirror support and the --mirror installer flag, standardizing official container distribution on ghcr.io/tianma-if/edgeever; existing --mirror tcr deployments can switch to GHCR following the Docker deployment guide."
     ],
     "zh-CN": [
-      "新增「连接器」（Beta）能力：支持接入 Notion、飞书文档与邮箱 IMAP（桌面端及自托管 Docker），提供通用定时双向同步与冲突保护、MCP 连接器配置与同步工具，并在笔记卡片与编辑器顶栏显示关联连接器徽章；同时移除白板的 Beta 标识。",
-      "多用户实例新增站内只读共享（Phase 1）：支持将单篇笔记或笔记本只读共享给同实例成员，并在侧边栏新增「与我共享」视图；自托管实例升级时请应用截至 0112 的数据库迁移。",
-      "Web、桌面端、Android 与 iOS 客户端本地离线镜像搜索支持中文分词与宽松匹配，与服务端检索行为保持一致。",
-      "代码块支持常见语言别名（如 js、ts、py、sh、yml 等）自动归一化与高亮识别，并在代码块操作菜单中新增「应用到全部代码块 / 仅纯文本代码块」的一键同步功能。感谢 @lacioris（#978）。",
-      "修复桌面端与 Web 端「附件管理」在存在本地缓存时仅统计前 500 条而非服务器全量统计的问题，后台刷新完成后自动更新列表与统计并在超出显示上限时标注当前展示条数。",
-      "优化长笔记滚动与目录大纲滚动跟踪性能，减少滚动时的布局抖动与重排开销。",
-      "修复从印象笔记、Flomo 或 HTML 导入笔记时丢失删除线格式的问题。感谢 @jayhemnani9910（#970）。",
-      "修复浏览器剪藏插件保存 X 等长标题网页时因超过 160 字符限制而失败的问题，自动按字符边界截断标题并在正文首行保留完整原标题。"
+      "优化外部连接器首次配置与同步体验：保存凭证后自动验证授权，配置规则后自动执行安全首次拉取并提供同步结果反馈与跳转；编辑器顶栏连接器按钮改为紧凑图标样式；同时明确邮箱 IMAP 连接器仅在桌面端运行。",
+      "修复从 Notion 和飞书文档拉取笔记时的 Markdown 格式问题，自动清理 Notion 空块占位标签、解码飞书编码链接并移除重复首行标题。",
+      "统一 Web、桌面端、Android 与 iOS 端的笔记图片压缩策略：上传大图前自动转为 WebP，按宽高比保护长截图与宽图的文字清晰度，并跳过小图与动图；设置页新增压缩说明。",
+      "统一 Android 与 iOS 端引用块卡片样式及正文阅读排版，与桌面端视觉体验保持一致。",
+      "修复浏览器剪藏插件保存 X 帖子时未裁剪超长标题导致超出接口长度限制的问题。感谢 @qq2514568380（#975）。",
+      "设置页新增「请作者喝一杯咖啡」赞助入口。",
+      "移除腾讯云 TCR / COS Docker 镜像源及安装脚本 --mirror 选项，官方镜像统一通过 ghcr.io/tianma-if/edgeever 分发；此前使用 --mirror tcr 部署的用户可按 Docker 部署文档切换回 GHCR。"
     ],
     "ja": [
-      "外部コネクター（Beta）を追加し、Notion・Feishu Docs・メール IMAP（デスクトップおよびセルフホスト Docker）の定期双方向同期と競合保護、MCP ツール、ノートカード・エディター上部の連携バッジに対応しました。あわせてホワイトボードの Beta 表示を削除しました。",
-      "マルチユーザー環境向けにインスタンス内の読み取り専用共有（Phase 1）を追加し、ノートやノートブックをメンバーと共有してサイドバーの「共有アイテム」から閲覧できるようにしました。セルフホスト環境ではマイグレーション 0112 まで適用してください。",
-      "Web・デスクトップ・Android・iOS のローカルオフラインミラー検索で中国語の分かち書きと緩和検索に対応し、サーバー側と一貫した検索体験にしました。",
-      "コードブロックの一般的な言語エイリアス（js、ts、py、sh、yml など）を自動正規化し、メニューからノート内の全コードブロックまたはプレーンテキストのみへ言語を一括同期できるようにしました。",
-      "デスクトップおよび Web の添付ファイル管理でローカルキャッシュ時にサーバー全体の統計が表示されない不具合を修正し、バックグラウンド同期後に自動更新されるようにしました。",
-      "長文ノートのスクロールと目次のアクティブ見出し追従のパフォーマンスを最適化しました。",
-      "Evernote・Flomo・HTML からのノート取り込み時に取り消し線が失われる不具合を修正しました。",
-      "Web Clipper 拡張機能で 160 文字を超えるタイトルのページ（X 投稿など）の保存が失敗する不具合を修正し、タイトルを安全に切り詰めつつ本文見出しに全文を保持するようにしました。"
+      "外部コネクタの初回設定と同期体験を改善し、認証情報の自動検証、安全な初回プル同期、結果フィードバック、エディタヘッダーのアイコン表示に対応しました。メール IMAP コネクタはデスクトップ版専用となります。",
+      "Notion と Feishu Docs から取得したノートの Markdown 正規化を修正し、空ブロックタグの除去、エンコード済みリンクの復号、重複タイトルの削除に対応しました。",
+      "Web・デスクトップ・Android・iOS でノート画像圧縮ポリシーを統一し、大きな画像を WebP に変換しつつ縦長スクリーンショットの可読性を維持し、小画像や動画像をスキップするようにしました。",
+      "Android と iOS の引用カードスタイルと本文タイポグラフィをデスクトップ版と統一しました。",
+      "Web Clipper 拡張機能で X 投稿を保存する際、長すぎるタイトルが API の文字数制限内に切り詰められない問題を修正しました（@qq2514568380、#975）。",
+      "設定画面に「作者にコーヒーをおごる」スポンサーリンクを追加しました。",
+      "Tencent Cloud TCR/COS の Docker ミラー対応と --mirror オプションを廃止し、公式イメージ配布を ghcr.io/tianma-if/edgeever に統一しました。"
     ]
   }
 }

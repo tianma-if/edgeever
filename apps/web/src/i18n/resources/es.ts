@@ -6,6 +6,9 @@ export const es = {
     title: "Seguir al autor en X",
     tooltip: "Seguir al autor en X (@tianma_if)",
   },
+  sponsor: {
+    title: "Invitar un café al autor",
+  },
   wechatImportSetup: {
     onboardingHint: "Activa la extensión para compartir de EdgeEver y guarda chats directamente desde «Reenviar a otras apps» en WeChat.",
     title: "Importar desde WeChat",

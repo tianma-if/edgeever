@@ -59,7 +59,8 @@ export class ConnectorRegistry {
   requireProvider(providerId: string, currentRuntime?: ConnectorRuntime): ConnectorProvider {
     const manifest = this.requireManifest(providerId);
     const provider = this.getProvider(providerId);
-    if (!provider) {
+    const unsupportedForRuntime = currentRuntime ? !manifest.runtimes.includes(currentRuntime) : false;
+    if (!provider || unsupportedForRuntime) {
       const hint = manifest.runtimes.join(", ");
       throw new ConnectorError(
         "connector_runtime_unsupported",

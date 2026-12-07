@@ -1,4 +1,4 @@
-import { noteImportJa } from "./note-import";
+import { noteImportJa } from "./note-import/ja";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
@@ -1196,6 +1196,7 @@ export const ja = {
       },
     },
     imageCompressionTitle: "ノート内の画像を圧縮",
+    imageCompressionDescription: "アップロード前に大きな画像を WebP に変換して容量を節約します（縦長スクショの幅を保ち、小さい画像やアニメーションは除外）。オフにすると常に元画像を保持します。",
     imageCompressionAria: "ノート内の画像を圧縮する",
     showDescendantNotesTitle: "サブノートブックのノートを表示",
     showDescendantNotesAria: "親ノートブックにサブノートブックのノートを表示する",
@@ -2200,7 +2201,6 @@ export const ja = {
     imageBuildSource: "イメージのビルド元",
     containerImageSources: {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "中国本土向け公式ミラー",
       custom: "カスタムイメージ",
       unknown: "不明",
     },

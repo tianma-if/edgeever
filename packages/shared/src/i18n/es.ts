@@ -1,4 +1,4 @@
-import { noteImportEs } from "./note-import";
+import { noteImportEs } from "./note-import/es";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
@@ -1346,6 +1346,7 @@ export const es = {
       }
     },
     "imageCompressionTitle": "Comprimir imágenes de notas",
+    "imageCompressionDescription": "Convierte imágenes grandes a WebP antes de subirlas, conservando el ancho de capturas largas y omitiendo imágenes pequeñas o animadas. Desactívalo para conservar siempre los originales.",
     "imageCompressionAria": "Comprimir imágenes de notas",
     "showDescendantNotesTitle": "Mostrar notas de subcuadernos",
     "showDescendantNotesAria": "Mostrar notas de subcuadernos en los cuadernos superiores",
@@ -2360,7 +2361,6 @@ export const es = {
     "imageBuildSource": "Origen de compilación de la imagen",
     "containerImageSources": {
       "official-ghcr": "GitHub Container Registry (GHCR)",
-      "official-cn-mirror": "Espejo oficial de China continental",
       "custom": "Imagen personalizada",
       "unknown": "Desconocido"
     },

@@ -154,7 +154,7 @@ export type InstanceHealth = {
   tableSchemaVersion?: number;
   name: string;
   runtime?: string | null;
-  containerImageSource?: "official-ghcr" | "official-cn-mirror" | "custom" | "unknown" | string | null;
+  containerImageSource?: "official-ghcr" | "custom" | "unknown" | string | null;
   authMode?: string | null;
   build?: string | null;
   deployment?: DeploymentMetadata | null;
@@ -1794,7 +1794,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     runConnectorBinding: (
       connectorId: string,
       bindingId: string,
-      payload: { selectedExternalIds?: string[]; limit?: number } = {},
+      payload: { selectedExternalIds?: string[]; limit?: number; pullOnly?: boolean; ignoreCursor?: boolean } = {},
     ) =>
       request<ConnectorIngestResponse>(
         `/api/v1/connectors/${encodeURIComponent(connectorId)}/bindings/${encodeURIComponent(bindingId)}/run`,

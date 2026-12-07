@@ -33,6 +33,7 @@ import type { NoteImportController } from "@/lib/note-import/controller";
 import { AuthorXSettingsLink } from "./settings/AuthorXSettingsLink";
 import { FeedbackLink } from "./settings/FeedbackLink";
 import { PreferenceCard } from "./settings/PreferenceCard";
+import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
 import { ThemeToggle } from "./ThemeToggle";
 import type { AuthUser } from "@edgeever/shared";
 import { contentEnterMotion } from "@/lib/motion";
@@ -87,6 +88,7 @@ interface SettingsPaneProps {
   defaultImportNotebookId: string | null;
   onOpenExecutionCenter: () => void;
   onOpenMemo: (memoId: string, notebookId: string) => void;
+  onOpenNotebook?: (notebookId: string) => void;
 }
 
 // Slate and brand color variables already switch values with the root theme.
@@ -131,6 +133,7 @@ export const SettingsPane = ({
   defaultImportNotebookId,
   onOpenExecutionCenter,
   onOpenMemo,
+  onOpenNotebook,
 }: SettingsPaneProps) => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -274,6 +277,7 @@ export const SettingsPane = ({
               <div className="hidden divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-card lg:block">
                 <FeedbackLink />
                 <AuthorXSettingsLink />
+                <SponsorSettingsLink />
               </div>
             ) : null}
           </div>
@@ -342,7 +346,10 @@ export const SettingsPane = ({
         return (
           <ConnectorsCard
             demoMode={demoMode}
+            defaultNotebookId={defaultImportNotebookId}
             onImported={refreshWorkspaceAfterImport}
+            onOpenMemo={onOpenMemo}
+            onOpenNotebook={onOpenNotebook}
           />
         );
       case "advanced":
@@ -510,6 +517,7 @@ export const SettingsPane = ({
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-card">
                 <FeedbackLink />
                 <AuthorXSettingsLink />
+                <SponsorSettingsLink />
               </div>
             </div>
           ) : (

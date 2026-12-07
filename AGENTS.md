@@ -54,7 +54,7 @@
 7. **Draft 内准备资产**：用带 `release_tag` 的 `workflow_dispatch` 在 Draft 中准备和验证资产；Android 重建须完成 Google Play 交付、替换 Play 签名 APK 并通过独立签名门禁。`published` 只审计，不构建或上传；签名不符时恢复 Draft。
 8. **桌面验证职责**：桌面 Release 工作流负责测试、包结构检查、签名与公证；代理不再重复下载 Draft 或执行本地首次启动验收，除非用户明确要求。
 9. **发布后更新**：桌面端通过应用内自动更新获取新版；Linux Preview 须在 Draft 阶段通过真实 AppImage 跨版本更新门禁。正式发布后不得下载、覆盖安装或启动 `/Applications/EdgeEver.app`，仅用户明确要求时使用 `--install-desktop` 验收；功能体验由用户验证。
-10. **失败处理**：阻塞工作流或资产审计失败时保持或恢复 Draft，修复后重跑。GHCR 镜像为阻塞门禁；腾讯云 TCR 公共镜像在发布后由独立工作流异步同步和审计，不阻塞发布或触发恢复 Draft。
+10. **失败处理**：阻塞工作流或资产审计失败时保持或恢复 Draft，修复后重跑。GHCR 镜像为阻塞门禁。
 11. **Release 说明结构**：正文使用以下中英双语结构，禁止字面量 `\n`；只写用户可感知的变化、影响和必要升级/迁移提醒，技术验证细节留在 Actions 和关联 Issue。功能/修复关联 Issue 并标记 Label，发布后回链并关闭：
 
 ```md

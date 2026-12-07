@@ -297,6 +297,100 @@ const notionFetch = async <T>(
   return await response.json() as T;
 };
 
+const NOTION_EMPTY_BLOCK_TAG_RE = /^<(empty-block|p)(?:\s*\/|\s*>\s*<\/\1)>$/i;
+const FENCE_OPEN_RE = /^[ \t]*(`{3,}|~{3,})(.*)$/;
+
+const countQuoteDepth = (prefix: string): number => {
+  let depth = 0;
+  for (let i = 0; i < prefix.length; i += 1) {
+    if (prefix[i] === ">") depth += 1;
+  }
+  return depth;
+};
+
+/**
+ * Cleans Notion-flavored Markdown empty-block placeholders (`<empty-block/>` in v1,
+ * `<p />` in v2) into standard Markdown blank lines while preserving fenced code blocks
+ * and inline code mentions untouched.
+ */
+export const normalizeNotionMarkdown = (raw: string): string => {
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n");
+  const normalized: string[] = [];
+  let fence: { char: string; length: number; quoteDepth: number } | null = null;
+  let prevWasBlankOutsideFence = false;
+  let prevEmptyQuoteDepth: number | null = null;
+
+  for (const line of lines) {
+    const quoteMatch = line.match(/^((?:[ \t]*>[ \t]?)*)(.*)$/);
+    const quotePrefix = quoteMatch?.[1] ?? "";
+    const rest = quoteMatch?.[2] ?? line;
+    const quoteDepth = countQuoteDepth(quotePrefix);
+
+    if (fence && quoteDepth < fence.quoteDepth) {
+      fence = null;
+    }
+
+    if (fence) {
+      normalized.push(line);
+      prevWasBlankOutsideFence = false;
+      prevEmptyQuoteDepth = null;
+      if (quoteDepth === fence.quoteDepth) {
+        const trimmedRest = rest.trim();
+        if (
+          trimmedRest.length >= fence.length
+          && [...trimmedRest].every((ch) => ch === fence!.char)
+        ) {
+          fence = null;
+        }
+      }
+      continue;
+    }
+
+    const fenceOpenMatch = rest.match(FENCE_OPEN_RE);
+    if (fenceOpenMatch) {
+      const marker = fenceOpenMatch[1];
+      const infoString = fenceOpenMatch[2] ?? "";
+      if (!(marker[0] === "`" && infoString.includes("`"))) {
+        fence = { char: marker[0], length: marker.length, quoteDepth };
+        normalized.push(line);
+        prevWasBlankOutsideFence = false;
+        prevEmptyQuoteDepth = null;
+        continue;
+      }
+    }
+
+    if (NOTION_EMPTY_BLOCK_TAG_RE.test(rest.trim())) {
+      if (quoteDepth > 0) {
+        if (prevEmptyQuoteDepth !== quoteDepth) {
+          normalized.push(quotePrefix.trimEnd());
+          prevEmptyQuoteDepth = quoteDepth;
+        }
+        prevWasBlankOutsideFence = false;
+      } else if (!prevWasBlankOutsideFence) {
+        normalized.push("");
+        prevWasBlankOutsideFence = true;
+        prevEmptyQuoteDepth = null;
+      }
+      continue;
+    }
+
+    if (quoteDepth === 0 && rest.trim() === "") {
+      if (!prevWasBlankOutsideFence) {
+        normalized.push("");
+        prevWasBlankOutsideFence = true;
+        prevEmptyQuoteDepth = null;
+      }
+      continue;
+    }
+
+    normalized.push(line);
+    prevWasBlankOutsideFence = false;
+    prevEmptyQuoteDepth = quoteDepth > 0 && rest.trim() === "" ? quoteDepth : null;
+  }
+
+  return normalized.join("\n").trim();
+};
+
 const fetchNotionPageMarkdown = async (
   context: ConnectorExecutionContext,
   pageId: string,
@@ -308,7 +402,7 @@ const fetchNotionPageMarkdown = async (
       { notionVersion: NOTION_MARKDOWN_VERSION },
     );
     if (typeof markdownResponse.markdown === "string") {
-      return markdownResponse.markdown.trim();
+      return normalizeNotionMarkdown(markdownResponse.markdown);
     }
   } catch (error) {
     if (error instanceof ConnectorError && error.code === "connector_auth_failed") {

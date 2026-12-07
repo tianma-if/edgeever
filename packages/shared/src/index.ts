@@ -19,6 +19,7 @@ export * from "./native-attachment-content";
 export * from "./backup";
 export * from "./client-display-size";
 export * from "./github-feedback";
+export * from "./image-compression";
 export * from "./image-display";
 export * from "./image-gallery";
 export * from "./image-referrer";

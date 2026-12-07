@@ -264,7 +264,7 @@ export const SettingsView = ({
               <View style={styles.preferenceStack}>
                 <View style={styles.preferenceText}>
                   <Text style={styles.settingsRowTitle}>压缩笔记内图片</Text>
-                  <Text style={styles.settingsRowDescription}>上传大图时在本地压缩，节省资源占用。</Text>
+                  <Text style={styles.settingsRowDescription}>上传前将大图转为 WebP 以节省空间，自动保护长截图宽度并跳过小图与动图；关闭可始终保留原图。</Text>
                 </View>
                 <View style={styles.settingsSwitchStart}>
                   <Switch accessibilityLabel={translate("是否压缩笔记内图片")} onValueChange={onImageCompressionChange} value={imageCompressionEnabled} />
@@ -663,7 +663,6 @@ const getMobileDeploymentPlatform = (runtime: string | null | undefined, locale:
 const getMobileContainerImageSource = (source: string | null | undefined, locale: MobileLocale) => {
   switch (source) {
     case "official-ghcr": return "GitHub Container Registry (GHCR)";
-    case "official-cn-mirror": return getMobileCatalog(locale).systemInfo.containerImageSources["official-cn-mirror"];
     case "custom": return getMobileCatalog(locale).systemInfo.containerImageSources.custom;
     default: return getMobileCatalog(locale).systemInfo.unknown;
   }

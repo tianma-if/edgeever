@@ -87,7 +87,7 @@ const formatInstanceTimestamp = (value: string | null | undefined, language: str
     : null;
 
 const getContainerImageSourceTranslationKey = (source: string | null | undefined) => {
-  if (source === "official-ghcr" || source === "official-cn-mirror" || source === "custom") return source;
+  if (source === "official-ghcr" || source === "custom") return source;
   return "unknown";
 };
 

@@ -3627,6 +3627,11 @@ export const WorkspaceApp = ({
                     onOpenTemplates={handleOpenTemplates}
                     onOpenAiPrompts={handleOpenAiPrompts}
                     onOpenMemo={handleOpenPluginNote}
+                    onOpenNotebook={(notebookId) => {
+                      setSearch("");
+                      setMemoFilterMode("all");
+                      handleSelectNotebook(notebookId);
+                    }}
                     imageCompressionEnabled={imageCompressionEnabled}
                     onImageCompressionChange={setImageCompressionEnabled}
                     shortcutSettings={shortcutSettings}

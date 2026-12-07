@@ -4,9 +4,7 @@ set -Eeuo pipefail
 umask 077
 
 readonly GHCR_IMAGE="ghcr.io/tianma-if/edgeever"
-readonly TCR_IMAGE="ccr.ccs.tencentyun.com/edgeever/edgeever"
 readonly GLOBAL_COMPOSE_URL="https://edgeever.org/compose.yaml"
-readonly TENCENT_COMPOSE_URL="https://edgeever-installer-1256854452.cos.ap-guangzhou.myqcloud.com/compose.yaml"
 
 install_dir="${EDGE_EVER_INSTALL_DIR:-${HOME:-}/edgeever}"
 compose_url="${EDGE_EVER_COMPOSE_URL:-}"
@@ -169,15 +167,6 @@ require_value() {
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --mirror)
-      require_value "$@"
-      case "$2" in
-        ghcr) image="$GHCR_IMAGE" ;;
-        tcr) image="$TCR_IMAGE" ;;
-        *) fail "--mirror must be ghcr or tcr" ;;
-      esac
-      shift 2
-      ;;
     --image)
       require_value "$@"
       image="$2"
@@ -301,11 +290,7 @@ if [[ -z "$image" ]]; then
 fi
 
 if [[ -z "$compose_url" ]]; then
-  if [[ "$image" == "$TCR_IMAGE" ]]; then
-    compose_url="$TENCENT_COMPOSE_URL"
-  else
-    compose_url="$GLOBAL_COMPOSE_URL"
-  fi
+  compose_url="$GLOBAL_COMPOSE_URL"
 fi
 
 if [[ -z "$version" ]]; then
