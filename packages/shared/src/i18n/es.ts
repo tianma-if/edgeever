@@ -1360,7 +1360,7 @@ export const es = {
     },
     "menuBar": {
       "title": "Ocultar barra de menú automáticamente",
-      "description": "Oculta la barra de menú de la ventana de forma predeterminada. Pulsa Alt para mostrarla cuando la necesites.",
+      "description": "Oculta la barra de menú de la ventana de forma predeterminada. Usa el atajo de barra de menú (Alt + 0 por defecto) para mostrarla u ocultarla.",
       "aria": "Ocultar automáticamente la barra de menú de la ventana",
       "saveFailed": "No se pudo guardar esta configuración."
     },
@@ -2745,6 +2745,9 @@ export const es = {
       },
       "toggleSidebar": {
         "label": "Mostrar/ocultar barra lateral"
+      },
+      "toggleMenuBar": {
+        "label": "Mostrar/ocultar barra de menú"
       },
       "focusTitle": {
         "label": "Enfocar título de la nota"

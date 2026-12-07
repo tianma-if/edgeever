@@ -1360,7 +1360,7 @@ export const de = {
     },
     "menuBar": {
       "title": "Menüleiste automatisch ausblenden",
-      "description": "Fenster-Menüleiste standardmäßig ausblenden. Drücken Sie Alt, um sie bei Bedarf anzuzeigen.",
+      "description": "Fenster-Menüleiste standardmäßig ausblenden. Zum Ein- oder Ausblenden das Tastenkürzel (Standard: Alt + 0) verwenden.",
       "aria": "Fenster-Menüleiste automatisch ausblenden",
       "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
     },
@@ -2745,6 +2745,9 @@ export const de = {
       },
       "toggleSidebar": {
         "label": "Seitenleiste ein-/ausblenden"
+      },
+      "toggleMenuBar": {
+        "label": "Menüleiste ein-/ausblenden"
       },
       "focusTitle": {
         "label": "Notiztitel fokussieren"

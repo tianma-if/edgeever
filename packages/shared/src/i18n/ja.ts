@@ -1210,7 +1210,7 @@ export const ja = {
     },
     menuBar: {
       title: "メニューバーを自動的に隠す",
-      description: "ウィンドウのメニューバーを既定で非表示にします。必要なときは Alt キーで表示できます。",
+      description: "ウィンドウのメニューバーを既定で非表示にします。ショートカット（既定は Alt + 0）で表示/非表示を切り替えられます。",
       aria: "ウィンドウのメニューバーを自動的に隠す",
       saveFailed: "この設定を保存できませんでした。",
     },
@@ -2553,6 +2553,7 @@ export const ja = {
       toggleEditorMode: { label: "エディタモードを切り替え" },
       toggleOutline: { label: "ドキュメントアウトラインの表示/非表示" },
       toggleSidebar: { label: "サイドバーの表示/非表示" },
+      toggleMenuBar: { label: "メニューバーの表示/非表示" },
       focusTitle: { label: "ノートのタイトルにフォーカス" },
       focusBody: { label: "ノートの本文にフォーカス" },
     },

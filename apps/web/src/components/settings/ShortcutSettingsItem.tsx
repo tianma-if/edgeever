@@ -82,8 +82,14 @@ export const ShortcutSettingsItem = ({ shortcutSettings, onShortcutSettingsChang
   const [recordingTarget, setRecordingTarget] = useState<GlobalShortcutTarget | null>(null);
   const [globalBusy, setGlobalBusy] = useState(false);
   const [globalMessage, setGlobalMessage] = useState("");
+  const [menuBarSupported, setMenuBarSupported] = useState(() =>
+    import.meta.env.DEV && typeof window !== "undefined" && !window.edgeeverDesktop?.menuBar
+  );
   const captureButtonRef = useRef<HTMLButtonElement | null>(null);
-  const shortcutActionOptions = useMemo(() => getShortcutActionOptions(t), [t]);
+  const shortcutActionOptions = useMemo(
+    () => getShortcutActionOptions(t, { includeMenuBar: menuBarSupported }),
+    [menuBarSupported, t],
+  );
 
   useEffect(() => {
     let active = true;
@@ -92,6 +98,13 @@ export const ShortcutSettingsItem = ({ shortcutSettings, onShortcutSettingsChang
         if (active) setGlobalShortcut(state);
       }).catch(() => {
         if (active) setGlobalMessage(t("shortcuts.global.saveFailed"));
+      });
+    }
+    if (window.edgeeverDesktop?.menuBar) {
+      void window.edgeeverDesktop.menuBar().then((state) => {
+        if (active) setMenuBarSupported(Boolean(state?.supported));
+      }).catch(() => {
+        if (active) setMenuBarSupported(false);
       });
     }
     return () => { active = false; };
@@ -143,7 +156,7 @@ export const ShortcutSettingsItem = ({ shortcutSettings, onShortcutSettingsChang
         setGlobalMessage(t("shortcuts.conflict", { label: otherLabel }));
         return;
       }
-      const conflict = getShortcutActionForEvent(event, shortcutSettings);
+      const conflict = getShortcutActionForEvent(event, shortcutSettings, undefined, { includeMenuBar: menuBarSupported });
       if (conflict) {
         const label = shortcutActionOptions.find((item) => item.value === conflict)?.label ?? conflict;
         setGlobalMessage(t("shortcuts.conflict", { label }));
@@ -175,7 +188,7 @@ export const ShortcutSettingsItem = ({ shortcutSettings, onShortcutSettingsChang
     };
     window.addEventListener("keydown", handleGlobalKeyDown, { capture: true });
     return () => window.removeEventListener("keydown", handleGlobalKeyDown, { capture: true });
-  }, [globalShortcut, recordingTarget, shortcutActionOptions, shortcutSettings, t]);
+  }, [globalShortcut, menuBarSupported, recordingTarget, shortcutActionOptions, shortcutSettings, t]);
 
   useEffect(() => {
     if (!recordingAction) {

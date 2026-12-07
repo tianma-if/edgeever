@@ -29,6 +29,10 @@ export const useWorkspacePreferences = () => {
 
   useEffect(() => writeImageCompressionPreference(imageCompressionEnabled), [imageCompressionEnabled]);
   useEffect(() => writeShortcutSettingsPreference(shortcutSettings), [shortcutSettings]);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    void window.edgeeverDesktop?.setMenuBar?.({ toggleShortcut: shortcutSettings.toggleMenuBar }).catch(() => {});
+  }, [shortcutSettings.toggleMenuBar]);
 
   const setDesktopFocusMode = useCallback((enabled: boolean) => {
     setDesktopFocusModeState(enabled);

@@ -1202,7 +1202,7 @@ export const enUS = {
     },
     menuBar: {
       title: "Auto-hide menu bar",
-      description: "Hide the window menu bar by default. Press Alt to show it when needed.",
+      description: "Hide the window menu bar by default. Use the menu bar shortcut (Alt + 0 by default) to show or hide it.",
       aria: "Auto-hide window menu bar",
       saveFailed: "Could not save this setting.",
     },
@@ -2545,6 +2545,7 @@ export const enUS = {
       toggleEditorMode: { label: "Switch editor mode" },
       toggleOutline: { label: "Show/hide document outline" },
       toggleSidebar: { label: "Show/hide sidebar" },
+      toggleMenuBar: { label: "Show/hide menu bar" },
       focusTitle: { label: "Focus note title" },
       focusBody: { label: "Focus note body" },
     },

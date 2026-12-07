@@ -1221,7 +1221,7 @@ export const zhCN = {
     },
     menuBar: {
       title: "自动隐藏菜单栏",
-      description: "默认隐藏窗口顶部菜单栏，需要时可按 Alt 键呼出。",
+      description: "默认隐藏窗口顶部菜单栏，可通过快捷键（默认 Alt + 0）显示或隐藏。",
       aria: "自动隐藏窗口顶部菜单栏",
       saveFailed: "无法保存这项设置。",
     },
@@ -2564,6 +2564,7 @@ export const zhCN = {
       toggleEditorMode: { label: "切换编辑模式" },
       toggleOutline: { label: "显示/隐藏文档大纲" },
       toggleSidebar: { label: "显示/隐藏侧边栏" },
+      toggleMenuBar: { label: "显示/隐藏菜单栏" },
       focusTitle: { label: "聚焦笔记标题" },
       focusBody: { label: "聚焦笔记正文" },
     },

@@ -1401,7 +1401,7 @@ const createWindow = async ({ show = true } = {}) => {
     minWidth: 960,
     minHeight: 640,
     show,
-    ...(menuBarPreferences?.browserWindowOptions() ?? {}),
+    ...menuBarPreferences?.browserWindowOptions(),
     webPreferences: {
       preload: join(currentDirectory, "../preload/index.cjs"),
       contextIsolation: true,
@@ -1409,7 +1409,7 @@ const createWindow = async ({ show = true } = {}) => {
       sandbox: true,
     },
   });
-  menuBarPreferences?.apply(mainWindow);
+  menuBarPreferences?.attachWindow(mainWindow);
   rendererReady = false;
   armRendererStartupGuard();
   if (show && state.isMaximized) mainWindow.maximize();
@@ -1431,7 +1431,10 @@ const createWindow = async ({ show = true } = {}) => {
   headingShortcutGuard.attach(mainWindow.webContents);
   mainWindow.webContents.on("did-create-window", (childWindow) => attachEditContextMenu(childWindow.webContents));
   mainWindow.on("hide", syncRendererHibernate);
-  mainWindow.on("hide", () => globalShortcut.setSuspended(false));
+  mainWindow.on("hide", () => {
+    globalShortcut.setSuspended(false);
+    menuBarPreferences?.setShortcutSuspended(false);
+  });
   mainWindow.on("show", syncRendererHibernate);
   mainWindow.on("minimize", syncRendererHibernate);
   mainWindow.on("restore", syncRendererHibernate);
@@ -1460,7 +1463,10 @@ const createWindow = async ({ show = true } = {}) => {
     });
     rendererStartupGuard?.fail({ kind: "preload-error", message: String(error?.message || error).slice(0, 2000) });
   });
-  mainWindow.webContents.on("did-start-loading", () => globalShortcut.setSuspended(false));
+  mainWindow.webContents.on("did-start-loading", () => {
+    globalShortcut.setSuspended(false);
+    menuBarPreferences?.setShortcutSuspended(false);
+  });
   mainWindow.webContents.on("console-message", (details) => {
     if (details.level !== "error") return;
     void writeDiagnostic("renderer.console-error", {
@@ -1475,6 +1481,7 @@ const createWindow = async ({ show = true } = {}) => {
   mainWindow.webContents.on("render-process-gone", (_event, details) => {
     headingShortcutGuard.reset();
     globalShortcut.setSuspended(false);
+    menuBarPreferences?.setShortcutSuspended(false);
     clearRendererUnresponsiveTimer();
     void writeDiagnostic("renderer.gone", details);
     void handleRendererProcessGone(details);
@@ -1533,7 +1540,7 @@ const createNoteWindow = (memoId) => {
     minWidth: 480,
     minHeight: 400,
     show: false,
-    ...(menuBarPreferences?.browserWindowOptions() ?? {}),
+    ...menuBarPreferences?.browserWindowOptions(),
     webPreferences: {
       preload: join(currentDirectory, "../preload/index.cjs"),
       contextIsolation: true,
@@ -1541,7 +1548,7 @@ const createNoteWindow = (memoId) => {
       sandbox: true,
     },
   });
-  menuBarPreferences?.apply(window);
+  menuBarPreferences?.attachWindow(window);
   window.once("ready-to-show", () => showWindow(window));
   attachEditContextMenu(window.webContents);
   const windowHeadingShortcutGuard = createHeadingShortcutGuard();
@@ -1797,6 +1804,7 @@ const startApplication = async () => {
   ipcMain.handle("desktop:capture-global-shortcut", (event, capturing) => {
     if (event.sender !== mainWindow?.webContents || typeof capturing !== "boolean") return false;
     globalShortcut.setSuspended(capturing);
+    menuBarPreferences?.setShortcutSuspended(capturing);
     return true;
   });
   ipcMain.handle("desktop:set-account-scope", async (event, accountId) => {

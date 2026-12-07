@@ -1210,7 +1210,7 @@ export const pl = {
     },
     menuBar: {
       title: "Automatycznie ukrywaj pasek menu",
-      description: "Domyślnie ukrywa pasek menu okna. Naciśnij Alt, aby wyświetlić go w razie potrzeby.",
+      description: "Domyślnie ukrywa pasek menu okna. Użyj skrótu paska menu (domyślnie Alt + 0), aby go pokazać lub ukryć.",
       aria: "Automatycznie ukrywaj pasek menu okna",
       saveFailed: "Nie udało się zapisać tego ustawienia.",
     },
@@ -2553,6 +2553,7 @@ export const pl = {
       toggleEditorMode: { label: "Przełącz tryb edytora" },
       toggleOutline: { label: "Pokaż/ukryj konspekt dokumentu" },
       toggleSidebar: { label: "Pokaż/ukryj pasek boczny" },
+      toggleMenuBar: { label: "Pokaż/ukryj pasek menu" },
       focusTitle: { label: "Przejdź do tytułu notatki" },
       focusBody: { label: "Przejdź do treści notatki" },
     },

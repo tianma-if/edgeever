@@ -1221,7 +1221,7 @@ export const zhTW = {
     },
     menuBar: {
       title: "自動隱藏選單列",
-      description: "預設隱藏視窗頂部選單列，需要時可按 Alt 鍵顯示。",
+      description: "預設隱藏視窗頂部選單列，可透過快速鍵（預設 Alt + 0）顯示或隱藏。",
       aria: "自動隱藏視窗頂部選單列",
       saveFailed: "無法儲存這項設定。",
     },
@@ -2564,6 +2564,7 @@ export const zhTW = {
       toggleEditorMode: { label: "切換編輯模式" },
       toggleOutline: { label: "顯示/隱藏文件大綱" },
       toggleSidebar: { label: "顯示/隱藏側邊欄" },
+      toggleMenuBar: { label: "顯示/隱藏選單列" },
       focusTitle: { label: "聚焦筆記標題" },
       focusBody: { label: "聚焦筆記正文" },
     },

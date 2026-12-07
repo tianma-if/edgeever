@@ -1360,7 +1360,7 @@ export const fr = {
     },
     menuBar: {
       title: "Masquer automatiquement la barre de menus",
-      description: "Masque la barre de menus de la fenêtre par défaut. Appuyez sur Alt pour l'afficher si nécessaire.",
+      description: "Masque la barre de menus de la fenêtre par défaut. Utilisez le raccourci dédié (Alt + 0 par défaut) pour l'afficher ou la masquer.",
       aria: "Masquer automatiquement la barre de menus de la fenêtre",
       saveFailed: "Impossible d'enregistrer ce paramètre."
     },
@@ -2745,6 +2745,9 @@ export const fr = {
       },
       toggleSidebar: {
         label: "Afficher/masquer la barre latérale"
+      },
+      toggleMenuBar: {
+        label: "Afficher/masquer la barre de menus"
       },
       focusTitle: {
         label: "Cibler le titre de la note"

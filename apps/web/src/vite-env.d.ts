@@ -41,6 +41,7 @@ interface DesktopLoginItemState {
 interface DesktopMenuBarState {
   supported: boolean;
   autoHideMenuBar: boolean;
+  toggleShortcut?: import("@/lib/app-helpers").ShortcutBinding;
   error?: "invalid" | "saveFailed";
 }
 
@@ -126,7 +127,10 @@ interface EdgeEverDesktopBridge {
   loginItem(): Promise<DesktopLoginItemState | null>;
   setLoginItem(patch: { openAtLogin?: boolean; launchMode?: "window" | "tray" }): Promise<DesktopLoginItemState | null>;
   menuBar?(): Promise<DesktopMenuBarState | null>;
-  setMenuBar?(patch: { autoHideMenuBar: boolean }): Promise<DesktopMenuBarState | null>;
+  setMenuBar?(patch: {
+    autoHideMenuBar?: boolean;
+    toggleShortcut?: import("@/lib/app-helpers").ShortcutBinding;
+  }): Promise<DesktopMenuBarState | null>;
   captureGlobalShortcut(capturing: boolean): Promise<boolean>;
   setAccountScope(accountId: string | null): Promise<{ ready: true; scope: string }>;
   updateStatus(): Promise<DesktopUpdateStatus>;
