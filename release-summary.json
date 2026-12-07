@@ -1,32 +1,41 @@
 {
-  "version": "2.45.0",
+  "version": "2.46.0",
   "changes": {
     "en-US": [
-      "Streamlined external connector onboarding and sync feedback with automatic credential verification, safe first-time pull sync, result jump links, and an icon-only editor header connector button; Email IMAP connectors now run on desktop only.",
-      "Fixed Markdown normalization when pulling notes from Notion and Feishu Docs by cleaning Notion empty-block tags, decoding Feishu-encoded links, and stripping duplicate leading titles.",
-      "Unified note image compression across Web, desktop, Android, and iOS to convert large images to WebP while preserving long-screenshot and wide-diagram readability, skipping small and animated images, and adding a setting description.",
-      "Aligned Android and iOS blockquote card styling and reading typography with the desktop editor.",
-      "Fixed the Web Clipper extension not clamping overly long X post titles to the API length limit when saving tweets. Thanks to @qq2514568380 (#975).",
-      "Added a 'Buy the author a coffee' sponsor link in Settings.",
-      "Removed Tencent Cloud TCR/COS Docker mirror support and the --mirror installer flag, standardizing official container distribution on ghcr.io/tianma-if/edgeever; existing --mirror tcr deployments can switch to GHCR following the Docker deployment guide."
+      "Auto-hide the desktop window menu bar by default on Windows and Linux with a setting to keep it visible, a configurable toggle shortcut (default Alt+0), and automatic hiding when the window loses focus.",
+      "Route desktop plugin AI generation requests to the selected local ACP agent, with updated settings hints and plugin documentation.",
+      "Allow instance owners to permanently delete member accounts in User Management with cascading cleanup of their personal workspace data, shares, and attachments.",
+      "Added a quick 'Import notes' entry to the sidebar create menu for faster access.",
+      "Fixed editor layout blocking and renderer freezes when opening notes containing large Markdown tables. Thanks to @sivdead (#1005).",
+      "Fixed low body text and chrome contrast in the mobile Web editor under dark mode.",
+      "Fixed the collapsed note outline rail hit area overlapping code block action buttons.",
+      "Fixed Windows and Linux desktop app and tray icons appearing undersized due to inherited macOS icon padding.",
+      "Polished the external connectors settings UI and added missing edit localization strings.",
+      "Restricted public sharing, public notebooks, and table form publishing in demo mode, and clarified the footer notice on self-hosted public share pages."
     ],
     "zh-CN": [
-      "优化外部连接器首次配置与同步体验：保存凭证后自动验证授权，配置规则后自动执行安全首次拉取并提供同步结果反馈与跳转；编辑器顶栏连接器按钮改为紧凑图标样式；同时明确邮箱 IMAP 连接器仅在桌面端运行。",
-      "修复从 Notion 和飞书文档拉取笔记时的 Markdown 格式问题，自动清理 Notion 空块占位标签、解码飞书编码链接并移除重复首行标题。",
-      "统一 Web、桌面端、Android 与 iOS 端的笔记图片压缩策略：上传大图前自动转为 WebP，按宽高比保护长截图与宽图的文字清晰度，并跳过小图与动图；设置页新增压缩说明。",
-      "统一 Android 与 iOS 端引用块卡片样式及正文阅读排版，与桌面端视觉体验保持一致。",
-      "修复浏览器剪藏插件保存 X 帖子时未裁剪超长标题导致超出接口长度限制的问题。感谢 @qq2514568380（#975）。",
-      "设置页新增「请作者喝一杯咖啡」赞助入口。",
-      "移除腾讯云 TCR / COS Docker 镜像源及安装脚本 --mirror 选项，官方镜像统一通过 ghcr.io/tianma-if/edgeever 分发；此前使用 --mirror tcr 部署的用户可按 Docker 部署文档切换回 GHCR。"
+      "Windows 和 Linux 桌面端默认自动隐藏窗口菜单栏，支持在设置中切换常驻显示，并通过可配置快捷键（默认 Alt + 0）切换菜单栏显示并在失焦时自动收起。",
+      "桌面端插件调用 AI 生成能力时支持直接路由至当前选中的本地 ACP Agent，并在设置提示与插件文档中补充相关说明。",
+      "成员管理支持实例管理员（Owner）永久删除普通成员账号，并自动级联清理其个人工作区数据、分享关系及关联附件。",
+      "侧栏「新建」菜单新增「导入笔记」快捷入口，方便从常用位置直接导入外部笔记。",
+      "修复打开含大型 Markdown 表格的笔记时编辑器排版阻塞导致渲染进程无响应的问题。感谢 @sivdead（#1005）。",
+      "修复移动端 Web 编辑器在深色模式下正文文字与界面控件对比度过低、难以阅读的问题。",
+      "修复收起状态下笔记大纲导轨热区覆盖代码块操作按钮的问题。",
+      "修复 Windows 和 Linux 桌面端应用图标与托盘图标沿用 macOS 留白边距导致显示偏小的问题。",
+      "优化设置页外部连接器管理界面交互细节，并补齐编辑相关的多语言文案。",
+      "限制公开 Demo 模式下的外链分享、公开笔记本与表格表单发布，并明确自托管公开分享页面的页脚说明。"
     ],
     "ja": [
-      "外部コネクタの初回設定と同期体験を改善し、認証情報の自動検証、安全な初回プル同期、結果フィードバック、エディタヘッダーのアイコン表示に対応しました。メール IMAP コネクタはデスクトップ版専用となります。",
-      "Notion と Feishu Docs から取得したノートの Markdown 正規化を修正し、空ブロックタグの除去、エンコード済みリンクの復号、重複タイトルの削除に対応しました。",
-      "Web・デスクトップ・Android・iOS でノート画像圧縮ポリシーを統一し、大きな画像を WebP に変換しつつ縦長スクリーンショットの可読性を維持し、小画像や動画像をスキップするようにしました。",
-      "Android と iOS の引用カードスタイルと本文タイポグラフィをデスクトップ版と統一しました。",
-      "Web Clipper 拡張機能で X 投稿を保存する際、長すぎるタイトルが API の文字数制限内に切り詰められない問題を修正しました（@qq2514568380、#975）。",
-      "設定画面に「作者にコーヒーをおごる」スポンサーリンクを追加しました。",
-      "Tencent Cloud TCR/COS の Docker ミラー対応と --mirror オプションを廃止し、公式イメージ配布を ghcr.io/tianma-if/edgeever に統一しました。"
+      "Windows・Linux デスクトップ版でウィンドウのメニューバーを既定で自動非表示にし、常時表示の設定やカスタムショートカット（既定 Alt+0）での表示切り替え、フォーカス解除時の自動非表示に対応しました。",
+      "デスクトップ版プラグインの AI 生成リクエストを選択中のローカル ACP エージェントへルーティングできるようにし、設定ヒントとプラグイン開発ドキュメントを更新しました。",
+      "メンバー管理でオーナーが一般メンバーアカウントを完全に削除できるようになり、個人ワークスペースのデータ・共有設定・添付ファイルも自動削除されます。",
+      "サイドバーの新規作成メニューに「ノートをインポート」のショートカットを追加しました。",
+      "大規模な Markdown テーブルを含むノートを開いた際にレイアウト計算がブロックされレンダラーが応答しなくなる問題を修正しました。@sivdead（#1005）に感謝します。",
+      "モバイル Web エディターのダークモードで本文テキストや UI コントロールのコントラストが低く読みにくい問題を修正しました。",
+      "折りたたみ時のアウトラインバーの当たり判定がコードブロックの操作ボタンと重なる問題を修正しました。",
+      "Windows・Linux デスクトップ版のアプリおよびトレイアイコンに macOS 用の余白が適用され小さく表示されていた問題を修正しました。",
+      "設定画面の外部コネクター管理 UI を改善し、編集関連の不足していた多言語文言を追加しました。",
+      "デモモードでの公開共有・公開ノートブック・テーブルフォーム公開を制限し、セルフホスト公開ページのフッター表記を明確化しました。"
     ]
   }
 }
