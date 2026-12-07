@@ -492,6 +492,30 @@ describe("ACP command allow-list", () => {
     expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set()))).toEqual({ ok: false, state: "not_installed" });
   });
 
+  test("resolves the POSIX opencode binary from the official installer directory", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-posix-"));
+    try {
+      const installerBinary = path.join(directory, ".opencode", "bin", "opencode");
+      await mkdir(path.dirname(installerBinary), { recursive: true });
+      await writeFile(installerBinary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      // A PATH installation keeps resolving before the installer fallback.
+      const binDirectory = path.join(directory, "bin");
+      await mkdir(binDirectory, { recursive: true });
+      await writeFile(path.join(binDirectory, "opencode"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      const fromPath = resolveAcpCommand({ id: "openCode" }, { platform: "darwin", pathEnv: binDirectory, home: directory });
+      expect(fromPath.command.command).toBe(realpathSync(path.join(binDirectory, "opencode")));
+      // GUI launches do not source shell rc files, so the official
+      // installer's ~/.opencode/bin directory is probed when PATH misses.
+      const fromInstaller = resolveAcpCommand({ id: "openCode" }, { platform: "darwin", pathEnv: "", home: directory });
+      expect(fromInstaller.ok).toBe(true);
+      expect(fromInstaller.command.command).toBe(realpathSync(installerBinary));
+      expect(fromInstaller.command.args).toEqual(["acp"]);
+      expect(fromInstaller.command.env.PATH.startsWith(path.join(directory, ".local", "bin"))).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   test("runs an installed Grok Build CLI through its built-in ACP mode", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "edgeever-grok-acp-"));
     try {

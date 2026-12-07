@@ -190,20 +190,35 @@ function resolveLocalAcpCli(name, args, deps) {
     : { command: executable, args } };
 }
 
-function resolveAgentCli(name, args, deps) {
-  const result = resolveLocalAcpCli(name, args, deps);
+function resolveAgentCli(name, args, deps, explicit = null) {
+  const result = explicit ? { ok: true, command: explicit } : resolveLocalAcpCli(name, args, deps);
   if (!result.ok || deps.platform === "win32") return result;
   // Desktop launchers may omit the directories containing node or agent shims.
   const paths = [path.join(deps.home, ".local", "bin"), ...(deps.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin"] : []), deps.pathEnv];
   return { ...result, command: { ...result.command, env: { ...result.command.env, PATH: paths.join(":") } } };
 }
 
-// opencode serves ACP through its own binary (`opencode acp`). The Windows npm
-// package only places .cmd/.ps1 shims on PATH, which cannot spawn without a
-// shell, so also probe the package's real executable and the official
-// installer's ~/.opencode/bin directory.
+// opencode serves ACP through its own binary (`opencode acp`). When the
+// generic PATH lookup misses, probe the official installer's ~/.opencode/bin
+// directory on every platform, plus the Windows npm package's real
+// executable because its PATH shims (.cmd/.ps1) cannot spawn without a shell.
 function resolveOpenCode(deps) {
-  if (deps.platform !== "win32") return resolveAgentCli("opencode", ["acp"], deps);
+  if (deps.platform !== "win32") {
+    const viaPath = resolveAgentCli("opencode", ["acp"], deps);
+    if (viaPath.ok) return viaPath;
+    // The official installer (https://opencode.ai/install) places the binary
+    // in ~/.opencode/bin and only updates shell rc files, which GUI-launched
+    // desktop apps do not source.
+    const installerExecutable = path.join(deps.home, ".opencode", "bin", "opencode");
+    try {
+      const actual = deps.realpath(installerExecutable);
+      if (deps.stat(actual).isFile()) {
+        deps.access(actual, fsConstants.X_OK);
+        return resolveAgentCli("opencode", ["acp"], deps, { command: actual, args: ["acp"] });
+      }
+    } catch { /* Try another installation. */ }
+    return viaPath;
+  }
   // The win32 branch runs with host-independent joins so the Windows path
   // layout resolves identically on every host (the suite runs on Linux CI).
   const join = path.win32.join;
