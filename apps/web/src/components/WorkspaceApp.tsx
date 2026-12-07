@@ -136,6 +136,7 @@ import { useWorkspaceQueuedSync } from "@/hooks/useWorkspaceQueuedSync";
 import { useWorkspaceMemoRemoval } from "@/hooks/useWorkspaceMemoRemoval";
 import { usePluginMarketplaceCache } from "@/hooks/usePluginMarketplaceCache";
 import { EdgeEverPluginHost, type RegisteredPluginPanel } from "@/lib/plugins/plugin-host";
+import { createPluginAiAdapter, formatPluginLocalAgentError } from "@/lib/plugins/plugin-ai-adapter";
 import { loadResolvedPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
 import { updateOfficialMarketplacePlugins } from "@/lib/plugins/plugin-updates";
 import { createPublicNetworkAdapter } from "@/lib/plugins/public-network-adapter";
@@ -308,11 +309,14 @@ export const WorkspaceApp = ({
   const pluginPublicNetworkAdapter = useMemo(() => createPublicNetworkAdapter(api.pluginNetwork, {
     desktop: window.edgeeverDesktop?.isAvailable ? window.edgeeverDesktop : undefined,
   }), []);
+  const pluginAiAdapter = useMemo(() => createPluginAiAdapter(api.pluginAi, {
+    formatError: (code, adapterId) => formatPluginLocalAgentError(code, adapterId, (key) => t(key)),
+  }), [t]);
   const pluginCatalogAdapter = useMemo(() => demoMode ? undefined : createPluginCatalogAdapter(), [demoMode]);
   const pluginHost = useMemo(() => new EdgeEverPluginHost({
     repository,
     scope: localDataScope,
-    aiAdapter: api.pluginAi,
+    aiAdapter: pluginAiAdapter,
     publicNetworkAdapter: pluginPublicNetworkAdapter,
     onNotice: (message) => setAppNoticeDialog({ title: t("plugins.noticeTitle"), description: message }),
     scheduleAdapter: pluginScheduleAdapter,
@@ -327,7 +331,7 @@ export const WorkspaceApp = ({
         queryClient.invalidateQueries({ queryKey: ["resources"] }),
       ]);
     },
-  }), [localDataScope, pluginCatalogAdapter, pluginPublicNetworkAdapter, pluginScheduleAdapter, queryClient, repository, t]);
+  }), [localDataScope, pluginAiAdapter, pluginCatalogAdapter, pluginPublicNetworkAdapter, pluginScheduleAdapter, queryClient, repository, t]);
   const [pluginHostReady, setPluginHostReady] = useState(false);
   const pluginHostSnapshot = useSyncExternalStore(pluginHost.subscribe, pluginHost.getSnapshot, pluginHost.getSnapshot);
   useEffect(() => {

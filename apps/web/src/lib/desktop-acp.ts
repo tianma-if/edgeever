@@ -88,6 +88,9 @@ export type DesktopAcpPromptInput = {
   // Infographic edits apply a validated proposal in the editor. They must not
   // also grant the agent write access to the note document.
   noteAccess?: boolean;
+  // Plugin text generation processes untrusted input and must reject ACP
+  // permission prompts instead of automatically approving tool requests.
+  allowPermissions?: boolean;
 };
 
 export type DesktopAcpPromptResult = {

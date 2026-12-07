@@ -287,6 +287,7 @@ interface EdgeEverDesktopBridge {
     path?: string;
     sessionKey?: string;
     noteAccess?: boolean;
+    allowPermissions?: boolean;
   }): Promise<{ ready: boolean }>;
   promptAcp?(input: {
     adapterId: "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
@@ -297,6 +298,7 @@ interface EdgeEverDesktopBridge {
     sessionKey?: string;
     attachments?: Array<{ filename: string; mediaType: string; dataBase64: string }>;
     noteAccess?: boolean;
+    allowPermissions?: boolean;
   }): Promise<{ requestId: string; rejectedAttachments?: Array<{ filename: string; reason: string }> }>;
   cancelAcp?(requestId: string): Promise<{ ok: true }>;
   onAcpEvent?(callback: (event:
