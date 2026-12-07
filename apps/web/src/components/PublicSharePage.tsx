@@ -466,6 +466,8 @@ export const PublicShareArticle = ({
             >
               {t("sharing.publishedWith")}
             </a>
+            <span aria-hidden="true"> · </span>
+            <span>{t("sharing.independentHostingNotice")}</span>
           </footer>
         ) : null}
       </article>

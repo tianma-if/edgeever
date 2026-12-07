@@ -294,7 +294,7 @@ export const PublicNotebookSite = ({ share, token, selectedId, children }: {
       {share.settings?.homeMemoId && <Link to={directory} onClick={navigate} className={`${linkClass} block px-3 py-2 text-sm`}>{t("notebookSite.directory")}</Link>}
       {sections[0] && <NavigationNotes memos={sections[0].memos} selectedId={selectedId} href={href} onNavigate={navigate} />}
       {sections.slice(1).filter((section) => section.memos.length).map((section) => <NavigationSection key={section.notebook.id} section={section} selectedId={selectedId} containsSelection={section.memos.some((memo) => memo.id === selectedId)} href={href} onNavigate={navigate} />)}
-    </nav><div className="px-8 py-5 text-[11px] text-muted-foreground">{t("sharing.sitePoweredBy")}</div>
+    </nav><div className="px-8 py-5 text-[11px] leading-4 text-muted-foreground"><div>{t("sharing.sitePoweredBy")}</div><div className="mt-0.5 text-[10px] opacity-80">{t("sharing.independentHostingNotice")}</div></div>
   </div>;
   return <NotebookSiteSearchContext.Provider value={(selectedTag) => { setTag(selectedTag ?? ""); setSearchOpen(true); }}><TooltipProvider delayDuration={400}>
     <div data-site-theme="default" data-public-share-scroll className="edgeever-notebook-site flex flex-col bg-card text-foreground">

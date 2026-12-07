@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { hasBootstrapCredential } from "../apps/api/src/auth-bootstrap.ts";
 import { isUnauthenticatedAccessEnabled } from "../apps/api/src/auth-state.ts";
 import { isEdgeEverAppPath } from "../apps/api/src/app-paths.ts";
+import { isDemoModeEnabled } from "../apps/api/src/demo-mode.ts";
 import { fetchEdgeEverApp } from "../apps/api/src/index.ts";
 import { isNotebookSitePagePath, renderNotebookSitePage } from "../apps/api/src/notebook-site-page.ts";
 import { isPublicMemoSharePagePath, renderPublicMemoSharePage } from "../apps/api/src/share-page.ts";
@@ -131,11 +132,12 @@ const server = Bun.serve({
   async fetch(request, server) {
     const pathname = new URL(request.url).pathname;
     const loadAppShell = () => serveSelfHostedStatic(new Request(new URL("/index.html", request.url)), webDirectory);
+    const demoMode = isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE);
     if (isNotebookSitePagePath(pathname)) {
-      return renderNotebookSitePage(request, storage.db, loadAppShell);
+      return renderNotebookSitePage(request, storage.db, loadAppShell, { demoMode });
     }
     if (isPublicMemoSharePagePath(pathname)) {
-      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown);
+      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown, { demoMode });
       if (page) return page;
     }
     if (isEdgeEverAppPath(pathname)) {

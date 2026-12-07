@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { memoSharePathSegment } from "@edgeever/shared";
+import { memoSharePathSegment, type AuthSession } from "@edgeever/shared";
 import { InternalShareSection } from "./InternalShareSection";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
@@ -41,6 +41,7 @@ export const ShareMemoDialog = ({
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTarget, setCopyTarget] = useState<"link" | "password" | "both" | "markdown">("link");
@@ -51,7 +52,7 @@ export const ShareMemoDialog = ({
   const shareQuery = useQuery({
     queryKey,
     queryFn: () => api.getMemoShare(memoId),
-    enabled: open && activeTab === "public",
+    enabled: open && activeTab === "public" && !demoMode,
     retry: false,
     gcTime: 0,
     refetchOnMount: "always",
@@ -117,7 +118,7 @@ export const ShareMemoDialog = ({
   const share = shareQuery.data?.share ?? null;
   // Only create after a fresh lookup, once per opening. A failed request stays
   // available for explicit retry instead of looping or recreating a revoked link.
-  const shouldAutoCreate = open && activeTab === "public" && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
+  const shouldAutoCreate = open && !demoMode && activeTab === "public" && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
     && !shareQuery.isFetching && !share && autoCreateMemoRef.current !== memoId;
   const { mutate: createShare } = createMutation;
   useEffect(() => {
@@ -199,6 +200,10 @@ export const ShareMemoDialog = ({
 
         {activeTab === "internal" ? (
           <InternalShareSection kind="memo" targetId={memoId} enabled={open && activeTab === "internal"} />
+        ) : demoMode ? (
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
+            {t("sharing.demoDisabled")}
+          </p>
         ) : (
         <>
         <MemoNotebookSites key={memoId} memoId={memoId} />
