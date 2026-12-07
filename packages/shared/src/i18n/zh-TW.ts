@@ -2061,7 +2061,7 @@ export const zhTW = {
       builtin: "內建 Agent",
       builtinHint: "直接呼叫下方配置的模型服務與工具。",
       local: "本機 Agent (ACP)",
-      localHint: "透過 ACP 連線本機 Agent，並自動授予當前賬號筆記的讀寫許可權。",
+      localHint: "透過 ACP 連線本機 Agent，自動授予當前賬號筆記讀寫許可權，並用於桌面端外掛的 AI 生成。",
       adapter: "Agent",
       codex: "Codex",
       antigravity: "Antigravity",

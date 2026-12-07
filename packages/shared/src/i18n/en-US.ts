@@ -2042,7 +2042,7 @@ export const enUS = {
       builtin: "Built-in Agent",
       builtinHint: "Uses the model services and tools configured below.",
       local: "Local Agent (ACP)",
-      localHint: "Connects to a local Agent via ACP and automatically grants read and write access to notes in the current account.",
+      localHint: "Connects to a local Agent via ACP, grants read and write access to notes in the current account, and powers desktop plugin AI generation.",
       adapter: "Agent",
       codex: "Codex",
       antigravity: "Antigravity",

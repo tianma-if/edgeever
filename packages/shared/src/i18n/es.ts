@@ -2210,7 +2210,7 @@ export const es = {
       "builtin": "Agente integrado",
       "builtinHint": "Usa los servicios de modelos y herramientas configurados abajo.",
       "local": "Agente local (ACP)",
-      "localHint": "Se conecta a un agente local mediante ACP y otorga automáticamente acceso de lectura y escritura a las notas de la cuenta actual.",
+      "localHint": "Se conecta a un agente local mediante ACP, otorga acceso de lectura y escritura a las notas de la cuenta actual y también impulsa la generación con IA de los plugins de escritorio.",
       "adapter": "Agente",
       "codex": "Codex",
       "antigravity": "Antigravity",

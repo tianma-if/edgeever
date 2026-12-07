@@ -2210,7 +2210,7 @@ export const de = {
       "builtin": "Integrierter Agent",
       "builtinHint": "Verwendet die unten konfigurierten Modelldienste und Tools.",
       "local": "Lokaler Agent (ACP)",
-      "localHint": "Verbindet sich über ACP mit einem lokalen Agenten und gewährt automatisch Lese- und Schreibzugriff auf Notizen des aktuellen Kontos.",
+      "localHint": "Verbindet sich über ACP mit einem lokalen Agenten, gewährt Lese- und Schreibzugriff auf Notizen des aktuellen Kontos und übernimmt die KI-Generierung von Desktop-Plugins.",
       "adapter": "Agent",
       "codex": "Codex",
       "antigravity": "Antigravity",

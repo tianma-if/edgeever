@@ -2050,7 +2050,7 @@ export const ja = {
       builtin: "内蔵 Agent",
       builtinHint: "下で設定したモデルサービスとツールを使用します。",
       local: "ローカル Agent (ACP)",
-      localHint: "ACP 経由でローカル Agent に接続し、現在のアカウントのノートに対する読み書き権限を自動で付与します。",
+      localHint: "ACP 経由でローカル Agent に接続し、現在のアカウントのノート読み書き権限を付与するとともに、デスクトップ版プラグインの AI 生成にも使用します。",
       adapter: "エージェント",
       codex: "Codex",
       antigravity: "Antigravity",

@@ -2050,7 +2050,7 @@ export const pl = {
       builtin: "Wbudowany agent",
       builtinHint: "Korzysta z usług modeli i narzędzi skonfigurowanych poniżej.",
       local: "Lokalny agent (ACP)",
-      localHint: "Łączy się z lokalnym agentem przez ACP i automatycznie przyznaje mu dostęp do odczytu i zapisu notatek bieżącego konta.",
+      localHint: "Łączy się z lokalnym agentem przez ACP, przyznaje dostęp do odczytu i zapisu notatek bieżącego konta oraz obsługuje generowanie AI we wtyczkach desktopowych.",
       adapter: "Agent",
       codex: "Codex",
       antigravity: "Antigravity",
