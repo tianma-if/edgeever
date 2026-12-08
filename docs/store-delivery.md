@@ -161,7 +161,7 @@ bun run publish:store-assets
 # Sync Google Play only (updates icon, feature graphic, phone screenshots, and populated tablet slots across all active locales without uploading a new AAB)
 bun run publish:store-assets -- --platform android
 
-# Sync App Store Connect only (updates 6.5-inch localized screenshots on the target version; if WAITING_FOR_REVIEW, safely pauses the waiting submission, replaces screenshots, and re-submits the same build)
+# Sync App Store Connect only (updates 6.5-inch and 12.9-inch iPad localized screenshots; pauses and re-submits WAITING_FOR_REVIEW builds, stages screenshots onto the next PREPARE_FOR_SUBMISSION draft if already READY_FOR_SALE, and refuses to interrupt active IN_REVIEW reviews)
 bun run publish:store-assets -- --platform ios --ios-version 2.47.0
 
 # Inspect remote store image slots without modifying anything

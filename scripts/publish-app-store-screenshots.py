@@ -498,6 +498,48 @@ def sync_localization_screenshots(
     }
 
 
+def bump_patch_version(version_string: str) -> str:
+    match = re.match(r"^(\d+)\.(\d+)\.(\d+)$", version_string.strip())
+    if not match:
+        raise SystemExit(f"Cannot auto-compute next patch version from '{version_string}'")
+    major, minor, patch = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def ensure_editable_draft_version(client: AppStoreConnect, base_version_string: str) -> tuple[str, str, bool]:
+    query = urllib.parse.urlencode(
+        {
+            "filter[platform]": "IOS",
+            "fields[appStoreVersions]": "platform,versionString,appStoreState",
+            "limit": 20,
+        }
+    )
+    all_versions = client.request("GET", f"/v1/apps/{client.app_id}/appStoreVersions?{query}").get("data") or []
+    for item in all_versions:
+        attrs = item.get("attributes") or {}
+        if (attrs.get("appStoreState") or "") in EDITABLE_STATES:
+            return (item["id"], attrs.get("versionString") or "", False)
+
+    next_version = bump_patch_version(base_version_string)
+    created = client.request(
+        "POST",
+        "/v1/appStoreVersions",
+        {
+            "data": {
+                "type": "appStoreVersions",
+                "attributes": {
+                    "platform": "IOS",
+                    "versionString": next_version,
+                },
+                "relationships": {
+                    "app": {"data": {"type": "apps", "id": client.app_id}},
+                },
+            }
+        },
+    )["data"]
+    return (created["id"], next_version, True)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", default="", help="App Store version string (defaults to Version.xcconfig)")
@@ -508,6 +550,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-pause-waiting-review",
         action="store_true",
         help="Do not cancel & re-submit a WAITING_FOR_REVIEW version",
+    )
+    parser.add_argument(
+        "--no-stage-next-if-live",
+        action="store_true",
+        help="Do not create/reuse a PREPARE_FOR_SUBMISSION draft when target version is already READY_FOR_SALE",
     )
     return parser
 
@@ -592,6 +639,10 @@ def main(argv: list[str] | None = None) -> None:
 
     canceled_submission_id = None
     resubmitted = None
+    staged_draft = None
+    target_version_id = version_id
+    target_version_string = version_string
+
     if initial_state == "WAITING_FOR_REVIEW":
         if args.no_pause_waiting_review:
             raise SystemExit(
@@ -600,10 +651,29 @@ def main(argv: list[str] | None = None) -> None:
         if not linked_build_id:
             raise SystemExit(f"App Store version {version_string} is WAITING_FOR_REVIEW without a linked build")
         canceled_submission_id = cancel_waiting_review_submission(client, version_id, version_string)
+    elif initial_state == "READY_FOR_SALE" and not args.no_stage_next_if_live:
+        draft_id, draft_ver, created_new = ensure_editable_draft_version(client, version_string)
+        target_version_id = draft_id
+        target_version_string = draft_ver
+        staged_draft = {
+            "draftVersionId": draft_id,
+            "draftVersionString": draft_ver,
+            "createdNewDraft": created_new,
+            "liveVersionAlreadyReadyForSale": version_string,
+        }
+        for _ in range(10):
+            localizations = client.collect(
+                f"/v1/appStoreVersions/{target_version_id}/appStoreVersionLocalizations"
+                "?fields[appStoreVersionLocalizations]=locale"
+            )
+            if localizations:
+                break
+            time.sleep(2)
+        localizations.sort(key=lambda item: (item.get("attributes") or {}).get("locale") or "")
     elif initial_state not in EDITABLE_STATES:
         raise SystemExit(
             f"App Store version {version_string} is in non-editable state '{initial_state}'. "
-            "Screenshots can only be modified on editable or WAITING_FOR_REVIEW versions."
+            "Screenshots can only be modified on editable, WAITING_FOR_REVIEW, or READY_FOR_SALE (via next draft) versions."
         )
 
     try:
@@ -621,19 +691,23 @@ def main(argv: list[str] | None = None) -> None:
         if canceled_submission_id:
             resubmitted = submit_version_for_review(client, version_id)
 
-    final_ver = client.request("GET", f"/v1/appStoreVersions/{version_id}?fields[appStoreVersions]=appStoreState")
+    final_ver = client.request(
+        "GET", f"/v1/appStoreVersions/{target_version_id}?fields[appStoreVersions]=appStoreState"
+    )
     final_state = ((final_ver.get("data") or {}).get("attributes") or {}).get("appStoreState")
 
     print(
         json.dumps(
             {
                 "committed": True,
-                "version": version_string,
-                "versionId": version_id,
+                "requestedVersion": version_string,
+                "version": target_version_string,
+                "versionId": target_version_id,
                 "initialState": initial_state,
                 "finalState": final_state,
                 "canceledSubmissionId": canceled_submission_id,
                 "resubmitted": resubmitted,
+                "stagedDraft": staged_draft,
                 "localizations": locale_results,
             },
             indent=2,

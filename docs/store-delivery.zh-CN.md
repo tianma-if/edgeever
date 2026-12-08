@@ -144,7 +144,7 @@ bun run publish:store-assets
 # 仅同步 Google Play（无需发新 AAB，直接更新所有已启用语言的图标、Feature Graphic、手机及平板截图位）
 bun run publish:store-assets -- --platform android
 
-# 仅同步 App Store Connect（更新目标版本的 6.5 英寸多语言截图；若该版本处于 WAITING_FOR_REVIEW，会自动撤回待审提交、替换截图并立即重新提交同一构建）
+# 仅同步 App Store Connect（更新目标版本的 6.5 英寸与 12.9 英寸 iPad 多语言截图；WAITING_FOR_REVIEW 时自动撤回待审提交、替换截图并重新提审同一构建；READY_FOR_SALE 时自动在下一 PREPARE_FOR_SUBMISSION 草稿版本预置新截图；IN_REVIEW 时拒绝打断正在进行的苹果审核）
 bun run publish:store-assets -- --platform ios --ios-version 2.47.0
 
 # 仅检查远端各语言的截图槽位现状，不修改商店内容
