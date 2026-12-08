@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import sharp from "sharp";
 import {
   loadLocalPlayAssets,
+  mergeAuthHeaders,
   parsePlayAssetArgs,
   syncGooglePlayStoreAssets,
   validatePlayGraphicBuffer,
@@ -20,6 +21,13 @@ const solidPng = ({ alpha = false, height, width }) =>
     .toBuffer();
 
 describe("publish-google-play-assets", () => {
+  test("preserves Authorization when google-auth-library v11 returns a Web Headers instance", () => {
+    const authHeaders = new Headers({ Authorization: "Bearer ya29.test-token" });
+    const merged = mergeAuthHeaders(authHeaders, { "Content-Type": "application/json" });
+    expect(merged.get("authorization")).toBe("Bearer ya29.test-token");
+    expect(merged.get("content-type")).toBe("application/json");
+  });
+
   test("parses CLI flags", () => {
     expect(parsePlayAssetArgs(["--dry-run", "--package-name", "org.edgeever.test"])).toMatchObject({
       dryRun: true,

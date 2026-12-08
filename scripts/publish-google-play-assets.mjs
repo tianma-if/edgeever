@@ -165,6 +165,15 @@ const getServiceAccountCredentials = () => {
   }
 };
 
+export const mergeAuthHeaders = (authHeaders, extraHeaders = {}) => {
+  const merged = new Headers(authHeaders);
+  const extra = new Headers(extraHeaders);
+  extra.forEach((value, key) => {
+    merged.set(key, value);
+  });
+  return merged;
+};
+
 const createAuthorizedFetch = async (fetchImpl = fetch) => {
   const auth = new GoogleAuth({
     credentials: getServiceAccountCredentials(),
@@ -175,10 +184,7 @@ const createAuthorizedFetch = async (fetchImpl = fetch) => {
     const authHeaders = await client.getRequestHeaders();
     const response = await fetchImpl(url, {
       ...init,
-      headers: {
-        ...authHeaders,
-        ...(init.headers ?? {}),
-      },
+      headers: mergeAuthHeaders(authHeaders, init.headers),
       signal: init.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     return response;
