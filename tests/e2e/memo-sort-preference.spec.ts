@@ -21,6 +21,7 @@ const chooseSort = async (page: Page, label: string) => {
 for (const [mode, label] of modes) {
   test(`remembers ${mode} when the workspace reopens`, async ({ page }) => {
     await page.goto("/");
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
     await chooseSort(page, label);
     await expect.poll(() => page.evaluate(key => localStorage.getItem(key), storageKey)).toBe(mode);
 
@@ -57,11 +58,11 @@ test("keeps in-session sorting usable when preference storage is blocked", async
     const get = Storage.prototype.getItem;
     const set = Storage.prototype.setItem;
     Storage.prototype.getItem = function(name) {
-      if (name === key) throw new DOMException("Blocked", "SecurityError");
+      if (name === key || name.startsWith(key + ".")) throw new DOMException("Blocked", "SecurityError");
       return get.call(this, name);
     };
     Storage.prototype.setItem = function(name, value) {
-      if (name === key) throw new DOMException("Blocked", "SecurityError");
+      if (name === key || name.startsWith(key + ".")) throw new DOMException("Blocked", "SecurityError");
       set.call(this, name, value);
     };
   }, storageKey);
@@ -70,4 +71,48 @@ test("keeps in-session sorting usable when preference storage is blocked", async
   await expect(await openSort(page)).toHaveText("排序：标题 A-Z");
   await page.reload();
   await expect(await openSort(page)).toHaveText("排序：最近更新");
+});
+
+test("switches between independently ordered notebooks and inherits the global default", async ({ page, request }) => {
+  const books: Array<{ id: string }> = [];
+  try {
+    for (const [name, titles] of [
+      ["课程提纲", ["10. 总结", "2. 设计", "1.10 练习", "1.2 概念", "1. 导读"]],
+      ["阅读计划", ["（一）准备", "（十）回顾", "（二）阅读"]],
+    ] as const) {
+      const response = await request.post("/api/v1/notebooks", { data: { name } });
+      expect(response.ok()).toBeTruthy();
+      const { notebook } = await response.json();
+      books.push(notebook);
+      for (const title of titles) {
+        expect((await request.post("/api/v1/memos", { data: { notebookId: notebook.id, title, contentMarkdown: title } })).ok()).toBeTruthy();
+      }
+    }
+    const openBook = async (index: number) => {
+      await page.locator(`[data-notebook-id="${books[index].id}"] [data-notebook-tree-button]`).click();
+    };
+    await page.goto("/");
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await chooseSort(page, "创建时间");
+    await openBook(0);
+    await expect(await openSort(page)).toHaveText("排序：创建时间");
+    await page.keyboard.press("Escape");
+    await chooseSort(page, "标题 A-Z");
+    await openBook(1);
+    await chooseSort(page, "标题 Z-A");
+    await page.reload();
+    for (const [index, label, expected] of [
+      [0, "标题 A-Z", ["1. 导读", "1.2 概念", "1.10 练习", "2. 设计", "10. 总结"]],
+      [1, "标题 Z-A", ["（十）回顾", "（二）阅读", "（一）准备"]],
+    ] as const) {
+      await openBook(index);
+      const cards = page.locator("[data-memo-id]");
+      await expect(cards).toHaveCount(expected.length);
+      for (const [i,title] of expected.entries()) await expect(cards.nth(i)).toContainText(title);
+      await expect(await openSort(page)).toHaveText(`排序：${label}`);
+      await page.keyboard.press("Escape");
+    }
+  } finally {
+    for (const book of books) expect((await request.post(`/api/v1/notebooks/${book.id}/trash`)).ok()).toBeTruthy();
+  }
 });

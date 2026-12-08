@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { DEFAULT_MEMO_TITLE, type MemoSummary } from "@edgeever/shared";
+import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
+import { type MemoSummary } from "@edgeever/shared";
 import { isNativeDesktopRuntime } from "./runtime";
 
 export type MemoListQueryData = {
@@ -59,61 +60,23 @@ const memoMatchesStaticListConstraints = (memo: MemoSummary, queryKey: readonly 
 const hasSearchConstraint = (queryKey: readonly unknown[]) =>
   typeof queryKey[3] === "string" && queryKey[3].trim().length > 0;
 
-// SQLite UTF-8 text follows scalar order, unlike UTF-16 for astral characters.
-// NOCASE additionally folds ASCII case and stops at NUL before comparing lengths.
-const compareDesktopText = (left: string, right: string, noCase = false) => {
-  let leftIndex = 0;
-  let rightIndex = 0;
-  while (leftIndex < left.length && rightIndex < right.length) {
-    const leftCode = left.codePointAt(leftIndex)!;
-    const rightCode = right.codePointAt(rightIndex)!;
-    const leftFolded = noCase && leftCode >= 65 && leftCode <= 90 ? leftCode + 32 : leftCode;
-    const rightFolded = noCase && rightCode >= 65 && rightCode <= 90 ? rightCode + 32 : rightCode;
-    if (leftFolded !== rightFolded) return leftFolded - rightFolded;
-    if (noCase && leftCode === 0) {
-      // SQLite NOCASE stops at NUL, then compares the original UTF-8 lengths.
-      const encoder = new TextEncoder();
-      return encoder.encode(left).length - encoder.encode(right).length;
-    }
-    leftIndex += leftCode > 0xffff ? 2 : 1;
-    rightIndex += rightCode > 0xffff ? 2 : 1;
-  }
-  return left.length - right.length;
-};
-
 const comparePinned = (left: MemoSummary, right: MemoSummary) => Number(right.isPinned) - Number(left.isPinned);
 
-const compareDesktopTitleMemoSummaries = (left: MemoSummary, right: MemoSummary, sortMode: "title-asc" | "title-desc", prioritizePinned: boolean) => {
+const compareTitleMemoSummaries = (left: MemoSummary, right: MemoSummary, sortMode: "title-asc" | "title-desc", prioritizePinned: boolean) => {
   if (prioritizePinned && left.isPinned !== right.isPinned) return comparePinned(left, right);
-  const direction = sortMode === "title-desc" ? -1 : 1;
-  const titleCompare = compareDesktopText(left.title ?? left.excerpt, right.title ?? right.excerpt, true);
-  if (titleCompare !== 0) return titleCompare * direction;
-  if (left.updatedAt !== right.updatedAt) return left.updatedAt > right.updatedAt ? -1 : 1;
-  return compareDesktopText(right.id, left.id);
+  return compareMemoTitleOrder(left, right, sortMode);
 };
 
-export const sortDesktopTitleMemoSummaries = (memos: MemoSummary[], sortMode: "title-asc" | "title-desc", prioritizePinned = true) =>
-  [...memos].sort((left, right) => compareDesktopTitleMemoSummaries(left, right, sortMode, prioritizePinned));
+export const sortTitleMemoSummaries = (memos: MemoSummary[], sortMode: "title-asc" | "title-desc", prioritizePinned = true) =>
+  [...memos].sort((left, right) => compareTitleMemoSummaries(left, right, sortMode, prioritizePinned));
 
 const sortMemoSummariesForList = (memos: MemoSummary[], queryKey: readonly unknown[]) => {
   const sortMode = queryKey[5];
   const prioritizePinned = queryKey[1] !== "trash";
-  if ((sortMode === "title-asc" || sortMode === "title-desc") && isNativeDesktopRuntime()) {
-    return sortDesktopTitleMemoSummaries(memos, sortMode, prioritizePinned);
+  if ((sortMode === "title-asc" || sortMode === "title-desc")) {
+    return sortTitleMemoSummaries(memos, sortMode, prioritizePinned);
   }
   const sorted = [...memos];
-
-  if (sortMode === "title-asc" || sortMode === "title-desc") {
-    const direction = sortMode === "title-desc" ? -1 : 1;
-    return sorted.sort((left, right) => {
-      if (prioritizePinned && left.isPinned !== right.isPinned) return comparePinned(left, right);
-      const leftTitle = left.title?.trim() || left.excerpt || DEFAULT_MEMO_TITLE;
-      const rightTitle = right.title?.trim() || right.excerpt || DEFAULT_MEMO_TITLE;
-      const titleCompare = leftTitle.localeCompare(rightTitle, "zh-CN");
-      if (titleCompare !== 0) return titleCompare * direction;
-      return left.id.localeCompare(right.id);
-    });
-  }
 
   if (sortMode === "created-desc") {
     return sorted.sort((left, right) =>
@@ -188,7 +151,7 @@ const rewindDesktopTitleCursor = (
   // The offset marks a conservative source prefix. Cached tail notes beyond
   // it must not rewind it again on each subsequent title edit.
   const prioritizePinned = queryKey[1] !== "trash";
-  const prefix = sortDesktopTitleMemoSummaries(deduplicateMemoSummaries(before), sortMode, prioritizePinned).slice(0, offset);
+  const prefix = sortTitleMemoSummaries(deduplicateMemoSummaries(before), sortMode, prioritizePinned).slice(0, offset);
   const boundary = prefix.at(-1);
   if (!boundary) return next;
   const seen = new Set<string>();
@@ -197,7 +160,7 @@ const rewindDesktopTitleCursor = (
     const memo = replacement(previous);
     if (!memo || seen.has(memo.id)) { removed++; continue; }
     seen.add(memo.id);
-    if (compareDesktopTitleMemoSummaries(memo, boundary, sortMode, prioritizePinned) > 0) removed++;
+    if (compareTitleMemoSummaries(memo, boundary, sortMode, prioritizePinned) > 0) removed++;
   }
   if (!removed) return next;
   return {
@@ -273,7 +236,7 @@ export const updateMemoSummaryInLists = (queryClient: QueryClient, summary: Memo
       const totalCount = matchesStaticConstraints ? currentTotalCount : Math.max(0, currentTotalCount - 1);
 
       const next = reflowMemoListPages(current, sortMemoSummariesForList(nextMemos, queryKey), totalCount);
-      const titleChanged = (existingMemo.title ?? existingMemo.excerpt) !== (summary.title ?? summary.excerpt);
+      const titleChanged = existingMemo.title !== summary.title;
       const becameUnpinned = queryKey[1] !== "trash" && existingMemo.isPinned && !summary.isPinned;
       queryClient.setQueryData(queryKey, titleChanged || becameUnpinned || summary.updatedAt < existingMemo.updatedAt || !matchesStaticConstraints
         ? rewindDesktopTitleCursor(next, flatMemos, queryKey, memo => memo.id === summary.id ? (matchesStaticConstraints ? summary : null) : memo)

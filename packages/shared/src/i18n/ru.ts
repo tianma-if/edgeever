@@ -1538,6 +1538,8 @@ export const ru = {
       open: "Плагины",
       empty: "Включённые плагины пока не предоставили команд или панелей.",
       manage: "Управление плагинами и темами",
+      collapseGroup: "Свернуть группу {{name}}",
+      expandGroup: "Развернуть группу {{name}}",
     },
     schedules: {
       legacyTitle: "Устаревшие ручные задачи",
@@ -3422,6 +3424,7 @@ export const ru = {
     independentHostingNotice: "Контент размещается независимо владельцем этого сайта",
     demoDisabled: "Публичный доступ отключён в демонстрационной среде.",
     readOnly: "Доступ только для чтения",
+    wideContent: "Широкая область чтения",
     publicLoading: "Загрузка общей заметки",
     publicUpdated: "Обновлено {{time}}",
     publicUnavailable: "Общая заметка недоступна",

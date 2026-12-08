@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { File as ExpoFile } from "expo-file-system";
-import { BackHandler, Platform } from "react-native";
+import { AppState, BackHandler, Platform, type AppStateStatus } from "react-native";
 import {
   DEFAULT_MEMO_TITLE,
   docToMarkdown,
@@ -16,7 +16,9 @@ import type { LocalTiptapEditorRef } from "../components/LocalTiptapEditor";
 import {
   applyMobileEditorUpload,
   cancelMobileEditorUpload,
+  ensureUploadedResourcesInEditorContent,
   flushMobileEditor,
+  type UploadedEditorResource,
 } from "../lib/mobile-editor-controller";
 import { clearMobileMemoDraft, writeMobileMemoDraft, type MobileMemoDraft } from "../lib/mobile-drafts";
 import { prepareUploadAsset } from "../lib/mobile-image-upload";
@@ -388,6 +390,7 @@ export const useMobileRichEditor = ({
 
     let uploadId: string | null = null;
     const sources: string[] = [];
+    const uploadedEntries: Array<{ fallbackFilename: string; resource: UploadedEditorResource }> = [];
     uploadingRef.current = true;
     setUploading(true);
     setError(null);
@@ -396,12 +399,14 @@ export const useMobileRichEditor = ({
         const isImage = asset.mimeType?.startsWith("image/") ?? false;
         uploadId = isImage ? createMobileImageUploadId() : null;
         if (isImage && uploadId) {
-          const previewDataUrl = await createLocalImagePreviewDataUrl(asset);
+          const previewDataUrl = await createLocalImagePreviewDataUrl(asset).catch(() => "");
           safeDomCall(() => editorRef.current?.beginImageUpload(uploadId, previewDataUrl));
         }
         const uploadAsset = await prepareUploadAsset(asset, imageCompressionEnabled);
         const { resource } = await uploadMobileResource(client, currentMemo.id, uploadAsset);
-        applyMobileEditorUpload(editorRef, resource, uploadId, uploadAsset.name || (resource.kind === "image" ? "图片" : "附件"));
+        const fallbackFilename = uploadAsset.name || (resource.kind === "image" ? "图片" : "附件");
+        applyMobileEditorUpload(editorRef, resource, uploadId, fallbackFilename);
+        uploadedEntries.push({ fallbackFilename, resource });
         if (resource.kind === "image") sources.push(resource.url);
         uploadId = null;
       }
@@ -409,9 +414,32 @@ export const useMobileRichEditor = ({
       cancelMobileEditorUpload(editorRef, uploadId);
       setError(uploadError instanceof Error ? uploadError.message : "附件上传失败");
     } finally {
-      safeDomCall(() => editorRef.current?.finishImageBatch(sources));
+      if (sources.length > 0) {
+        safeDomCall(() => editorRef.current?.finishImageBatch(sources));
+      }
+      if (uploadedEntries.length > 0) {
+        await flushEditor();
+        const ensured = ensureUploadedResourcesInEditorContent({
+          attachmentPrefix: getMobileCatalog(resolvedLocale).mobile.common.attachmentPrefix,
+          contentJson: contentJsonRef.current,
+          contentMarkdown: contentMarkdownRef.current,
+          resources: uploadedEntries,
+        });
+        if (ensured.changed) {
+          contentJsonRef.current = ensured.contentJson;
+          contentMarkdownRef.current = ensured.contentMarkdown;
+          contentSnapshotRef.current = JSON.stringify(ensured.contentJson);
+          safeDomCall(() => editorRef.current?.setContent(contentSnapshotRef.current));
+        }
+        dirtyRef.current = true;
+        setDirty(true);
+        scheduleAutosave();
+      }
       uploadingRef.current = false;
       setUploading(false);
+      if (uploadedEntries.length > 0) {
+        await save();
+      }
     }
   };
 
@@ -423,6 +451,7 @@ export const useMobileRichEditor = ({
     deleteResource,
     downloadResource,
     loadEditorResource,
+    openResourceWithApp,
     renameResource,
     saveResourceAs,
     selectResource,
@@ -475,6 +504,26 @@ export const useMobileRichEditor = ({
     return () => clearTimeout(timeout);
   }, [active, autosaveGeneration, dirty, memo, notebookId, ready, tagsText, title]);
 
+  useEffect(() => {
+    if (!active) {
+      return;
+    }
+    const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
+      if (
+        nextState === "active"
+        || !memoBaseRef.current
+        || !dirtyRef.current
+        || uploadingRef.current
+        || savingRef.current
+        || closingRef.current
+      ) {
+        return;
+      }
+      void flushEditor().then(save);
+    });
+    return () => subscription.remove();
+  }, [active]);
+
   const markDirty = () => {
     dirtyRef.current = true;
     setDirty(true);
@@ -495,6 +544,7 @@ export const useMobileRichEditor = ({
     notebookId,
     notebookLabel,
     notebookPickerOpen,
+    openResourceWithApp,
     persistDraft,
     pickAndUploadImage,
     ready,

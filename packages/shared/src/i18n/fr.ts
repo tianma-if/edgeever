@@ -1679,7 +1679,9 @@ export const fr = {
     toolbar: {
       open: "Plugins",
       empty: "Les plugins activés n'ont encore fourni aucune commande ni aucun panneau.",
-      manage: "Gérer les plugins et les thèmes"
+      manage: "Gérer les plugins et les thèmes",
+      collapseGroup: "Réduire le groupe {{name}}",
+      expandGroup: "Développer le groupe {{name}}",
     },
     schedules: {
       legacyTitle: "Tâches manuelles héritées",
@@ -3609,6 +3611,7 @@ export const fr = {
     independentHostingNotice: "Contenu hébergé de manière indépendante par ce site",
     demoDisabled: "Le partage public est désactivé dans l’environnement de démonstration.",
     readOnly: "Partage en lecture seule",
+    wideContent: "Contenu élargi",
     publicLoading: "Chargement de la note partagée…",
     publicUpdated: "Modifiée {{time}}",
     publicUnavailable: "Cette note partagée est indisponible",

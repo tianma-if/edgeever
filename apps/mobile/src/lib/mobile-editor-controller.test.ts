@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { markdownToDoc } from "@edgeever/shared/mobile-native";
 import {
   applyMobileEditorUpload,
   cancelMobileEditorUpload,
+  editorContentContainsResource,
+  ensureUploadedResourcesInEditorContent,
   flushMobileEditor,
 } from "./mobile-editor-controller";
 
@@ -41,6 +45,7 @@ describe("mobile editor controller", () => {
     } as never);
 
     applyMobileEditorUpload(editor, { kind: "image", url: "/image", filename: "photo.jpg" }, "upload-1", "fallback");
+    applyMobileEditorUpload(editor, { kind: "image", url: "/sniffed-image" }, null, "sniffed.jpg");
     applyMobileEditorUpload(editor, {
       kind: "file",
       url: "/file",
@@ -52,8 +57,92 @@ describe("mobile editor controller", () => {
 
     expect(calls).toEqual([
       "image:upload-1:/image:photo.jpg",
+      "image::/sniffed-image:sniffed.jpg",
       "attachment:/file:document.pdf:application/pdf:2048",
       "cancel:upload-2",
     ]);
+  });
+
+  test("keeps rich editor JSON untouched when uploaded resources already flushed", () => {
+    const markdown = "![shared.jpg](/api/v1/resources/res_abc123/blob)";
+    const doc = markdownToDoc(markdown);
+    expect(editorContentContainsResource(doc, markdown, {
+      id: "res_abc123",
+      url: "https://notes.example.com/api/v1/resources/res_abc123/blob",
+    })).toBe(true);
+
+    const ensured = ensureUploadedResourcesInEditorContent({
+      contentJson: doc,
+      contentMarkdown: markdown,
+      resources: [{
+        fallbackFilename: "shared.jpg",
+        resource: {
+          id: "res_abc123",
+          kind: "image",
+          url: "/api/v1/resources/res_abc123/blob",
+          filename: "shared.jpg",
+        },
+      }],
+    });
+    expect(ensured.changed).toBe(false);
+    expect(ensured.contentJson).toBe(doc);
+    expect(ensured.contentMarkdown).toBe(markdown);
+  });
+
+  test("recovers uploaded images and attachments when a backgrounded WebView flush times out empty", () => {
+    const emptyDoc = markdownToDoc("");
+    const ensured = ensureUploadedResourcesInEditorContent({
+      attachmentPrefix: "附件：",
+      contentJson: emptyDoc,
+      contentMarkdown: "",
+      resources: [
+        {
+          fallbackFilename: "wechat.jpg",
+          resource: {
+            id: "res_img_1",
+            kind: "image",
+            url: "/api/v1/resources/res_img_1/blob",
+            filename: "wechat.jpg",
+          },
+        },
+        {
+          fallbackFilename: "report.pdf",
+          resource: {
+            id: "res_file_2",
+            kind: "file",
+            url: "/api/v1/resources/res_file_2/blob",
+            filename: "report.pdf",
+          },
+        },
+      ],
+    });
+
+    expect(ensured.changed).toBe(true);
+    expect(ensured.contentMarkdown).toContain("![wechat.jpg](/api/v1/resources/res_img_1/blob)");
+    expect(ensured.contentMarkdown).toContain("[附件：report.pdf](/api/v1/resources/res_file_2/blob)");
+    expect(editorContentContainsResource(ensured.contentJson, ensured.contentMarkdown, {
+      id: "res_img_1",
+      url: "/api/v1/resources/res_img_1/blob",
+    })).toBe(true);
+    expect(editorContentContainsResource(ensured.contentJson, ensured.contentMarkdown, {
+      id: "res_file_2",
+      url: "/api/v1/resources/res_file_2/blob",
+    })).toBe(true);
+  });
+
+  test("persists materialized create-note uploads immediately instead of marking AsyncStorage drafts as saved", () => {
+    const editorsSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
+    const screenSource = readFileSync(new URL("../screens/WorkspaceScreen.tsx", import.meta.url), "utf8");
+    const createMemoSource = editorsSource.slice(
+      editorsSource.indexOf("export const CreateMemoModal ="),
+      editorsSource.indexOf("export const RichEditorModal ="),
+    );
+
+    expect(screenSource).toContain("updateMutation={localUpdateMemoMutation}");
+    expect(createMemoSource).toContain("await persistUploadedResources([entry])");
+    expect(createMemoSource).toContain("await persistUploadedResources(entries)");
+    expect(createMemoSource).toContain("await saveMaterializedMemo()");
+    expect(createMemoSource).toContain("if (materializedSavePromiseRef.current)");
+    expect(createMemoSource).not.toContain("if (written && !submitStartedRef.current && draftVersionRef.current === draftVersion) {\n          setDirty(false);");
   });
 });

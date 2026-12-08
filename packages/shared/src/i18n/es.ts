@@ -1679,7 +1679,9 @@ export const es = {
     "toolbar": {
       "open": "Plugins",
       "empty": "Los plugins activados aún no han proporcionado ningún comando ni panel.",
-      "manage": "Gestionar plugins y temas"
+      "manage": "Gestionar plugins y temas",
+      "collapseGroup": "Contraer grupo {{name}}",
+      "expandGroup": "Expandir grupo {{name}}"
     },
     "schedules": {
       "legacyTitle": "Tareas manuales heredadas",
@@ -3609,6 +3611,7 @@ export const es = {
     "independentHostingNotice": "El contenido es alojado de forma independiente por este sitio",
     "demoDisabled": "El uso compartido público está desactivado en el entorno de demostración.",
     "readOnly": "Compartido de solo lectura",
+    "wideContent": "Contenido ancho",
     "publicLoading": "Cargando nota compartida",
     "publicUpdated": "Actualizada {{time}}",
     "publicUnavailable": "Esta nota compartida no está disponible",

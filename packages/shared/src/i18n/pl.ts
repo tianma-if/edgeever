@@ -1527,6 +1527,8 @@ export const pl = {
       open: "Wtyczki",
       empty: "Włączone wtyczki nie udostępniły jeszcze żadnych poleceń ani paneli.",
       manage: "Zarządzaj wtyczkami i motywami",
+      collapseGroup: "Zwiń grupę {{name}}",
+      expandGroup: "Rozwiń grupę {{name}}",
     },
     schedules: {
       legacyTitle: "Starsze zadania ręczne",
@@ -3411,6 +3413,7 @@ export const pl = {
     independentHostingNotice: "Treść jest hostowana niezależnie przez tę witrynę",
     demoDisabled: "Publiczne udostępnianie jest wyłączone w środowisku demonstracyjnym.",
     readOnly: "Udostępnienie tylko do odczytu",
+    wideContent: "Szeroka treść",
     publicLoading: "Wczytywanie udostępnionej notatki",
     publicUpdated: "Zaktualizowano: {{time}}",
     publicUnavailable: "Ta udostępniona notatka jest niedostępna",

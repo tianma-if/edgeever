@@ -1527,6 +1527,8 @@ export const ja = {
       open: "プラグイン",
       empty: "有効なプラグインは、まだコマンドやパネルを提供していません。",
       manage: "プラグインとテーマを管理",
+      collapseGroup: "{{name}} グループを折りたたむ",
+      expandGroup: "{{name}} グループを展開",
     },
     schedules: {
       legacyTitle: "旧版の手動タスク",
@@ -3411,6 +3413,7 @@ export const ja = {
     independentHostingNotice: "コンテンツはこのサイトにより独自にホストされています",
     demoDisabled: "公開デモ環境では外部への公開共有は無効です。",
     readOnly: "読み取り専用の共有",
+    wideContent: "本文の幅を広げる",
     publicLoading: "共有ノートを読み込み中",
     publicUpdated: "更新 {{time}}",
     publicUnavailable: "この共有ノートは利用できません",

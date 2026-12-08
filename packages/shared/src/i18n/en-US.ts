@@ -1519,6 +1519,8 @@ export const enUS = {
       open: "Plugins",
       empty: "Enabled plugins have not provided any commands or panels yet.",
       manage: "Manage plugins and themes",
+      collapseGroup: "Collapse {{name}} group",
+      expandGroup: "Expand {{name}} group",
     },
     schedules: {
       legacyTitle: "Legacy manual tasks",
@@ -3404,6 +3406,7 @@ export const enUS = {
     independentHostingNotice: "Content is hosted independently by this site",
     demoDisabled: "Public sharing is disabled in the public demo environment.",
     readOnly: "Read-only share",
+    wideContent: "Wide content",
     publicLoading: "Loading shared note",
     publicUpdated: "Updated {{time}}",
     publicUnavailable: "This shared note is unavailable",

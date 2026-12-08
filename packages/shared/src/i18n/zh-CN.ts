@@ -1538,6 +1538,8 @@ export const zhCN = {
       open: "插件",
       empty: "已启用的插件还没有提供命令或面板。",
       manage: "管理插件与主题",
+      collapseGroup: "折叠 {{name}} 分组",
+      expandGroup: "展开 {{name}} 分组",
     },
     schedules: {
       legacyTitle: "旧版手动任务",
@@ -3421,6 +3423,7 @@ export const zhCN = {
     independentHostingNotice: "内容由当前站点独立托管",
     demoDisabled: "公开演示环境已禁用对外公开分享。",
     readOnly: "只读分享",
+    wideContent: "加宽正文",
     publicLoading: "正在加载分享笔记",
     publicUpdated: "更新于 {{time}}",
     publicUnavailable: "这篇分享笔记不可用",

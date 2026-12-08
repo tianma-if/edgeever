@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  getMobileCreateEditorStatusLabel,
   getMobileEditorSaveChrome,
   shouldScheduleMobileEditorAutosave,
 } from "./mobile-editor-save-chrome";
@@ -72,5 +73,39 @@ describe("shouldScheduleMobileEditorAutosave", () => {
     expect(shouldScheduleMobileEditorAutosave({ ...ready, closing: true })).toBe(false);
     expect(shouldScheduleMobileEditorAutosave({ ...ready, dirty: false })).toBe(false);
     expect(shouldScheduleMobileEditorAutosave({ ...ready, active: false })).toBe(false);
+  });
+});
+
+describe("getMobileCreateEditorStatusLabel", () => {
+  const base = {
+    createPending: false,
+    dirty: false,
+    editorReady: true,
+    imageOperation: "idle" as const,
+    importingSharedImages: false,
+    materialized: false,
+    saveError: false,
+    saving: false,
+    sharedImageImportFailed: false,
+    submitStarted: false,
+  };
+
+  test("never reports saved before a remote or local memo actually exists", () => {
+    expect(getMobileCreateEditorStatusLabel({ ...base, editorReady: false })).toBe("准备中");
+    expect(getMobileCreateEditorStatusLabel(base)).toBe("未保存");
+  });
+
+  test("reports creation, upload, and post-upload persistence before reporting saved", () => {
+    expect(getMobileCreateEditorStatusLabel({ ...base, imageOperation: "creating", importingSharedImages: true })).toBe("正在创建");
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true, imageOperation: "uploading", importingSharedImages: true })).toBe("正在上传");
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true, dirty: true, saving: true })).toBe("保存中");
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true })).toBe("已保存");
+  });
+
+  test("surfaces unsaved edits, failed shared image imports, and save errors on materialized notes", () => {
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true, dirty: true })).toBe("未保存");
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true, sharedImageImportFailed: true })).toBe("未保存");
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true, dirty: true, saveError: true })).toBe("保存失败");
+    expect(getMobileCreateEditorStatusLabel({ ...base, materialized: true, saveError: true, submitStarted: true })).toBe("保存中");
   });
 });
