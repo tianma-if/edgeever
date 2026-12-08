@@ -71,7 +71,10 @@ final class StoreScreenshotsUITests: XCTestCase {
         print("CAPTURED_SHOT=\(dest.path) bytes=\(data.count)")
     }
 
-    private func signInIfNeeded(_ app: XCUIApplication, signInLabel: String) {
+    private func signInIfNeeded(_ app: XCUIApplication, signInLabel: String, switchLabel: String) {
+        if app.buttons[switchLabel].waitForExistence(timeout: 4) {
+            return
+        }
         let signInButton = app.buttons[signInLabel]
         if !signInButton.waitForExistence(timeout: 6) {
             return
@@ -132,6 +135,62 @@ final class StoreScreenshotsUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2.0)
     }
 
+    private func tapDetailBack(_ app: XCUIApplication, backLabel: String, switchLabel: String) {
+        // MemoDetailView sets .accessibilityIdentifier("detailSafeArea") on its outer VStack,
+        // which overrides child accessibilityIdentifier in SwiftUI while preserving accessibilityLabel.
+        let byExactLabel = app.buttons[backLabel]
+        if byExactLabel.waitForExistence(timeout: 6) {
+            byExactLabel.tap()
+        } else {
+            let fallback = app.buttons.matching(
+                NSPredicate(format: "label CONTAINS %@ OR identifier == 'detailHeaderBack'", backLabel)
+            ).firstMatch
+            if fallback.waitForExistence(timeout: 3) {
+                fallback.tap()
+            } else {
+                let win = app.windows.firstMatch
+                win.coordinate(withNormalizedOffset: CGVector(dx: 0.065, dy: 0.082)).tap()
+            }
+        }
+        XCTAssertTrue(
+            app.buttons[switchLabel].waitForExistence(timeout: 12),
+            "Expected to return to workspace list (\(switchLabel))"
+        )
+        Thread.sleep(forTimeInterval: 1.0)
+    }
+
+    private func dismissKeyboardIfNeeded(_ app: XCUIApplication) {
+        guard app.keyboards.firstMatch.exists else { return }
+        for keyLabel in ["Return", "return", "换行", "确认", "Search", "搜索", "Done", "完成"] {
+            let btn = app.keyboards.buttons[keyLabel]
+            if btn.exists {
+                btn.tap()
+                Thread.sleep(forTimeInterval: 0.6)
+                if !app.keyboards.firstMatch.exists {
+                    return
+                }
+            }
+        }
+    }
+
+    private func tapBottomTab(_ app: XCUIApplication, isHome: Bool, tabLabel: String) {
+        let win = app.windows.firstMatch
+        let winFrame = win.frame
+        let minBottomY = winFrame.height - 105
+        let allButtons = app.buttons.allElementsBoundByIndex
+        for btn in allButtons where btn.exists {
+            let frame = btn.frame
+            guard frame.minY >= minBottomY, frame.width <= 160 else { continue }
+            let matchesSide = isHome ? (frame.midX < winFrame.width * 0.38) : (frame.midX > winFrame.width * 0.62)
+            if matchesSide && btn.label.contains(tabLabel) {
+                btn.tap()
+                return
+            }
+        }
+        let dx: CGFloat = isHome ? 0.21 : 0.79
+        win.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: 0.935)).tap()
+    }
+
     func testCaptureLocalizedStoreScreenshots() throws {
         let app = XCUIApplication()
 
@@ -143,7 +202,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             "-AppleLocale", "zh_CN",
         ]
         app.launch()
-        signInIfNeeded(app, signInLabel: "登录")
+        signInIfNeeded(app, signInLabel: "登录", switchLabel: "切换笔记本")
         waitForWorkspace(app, switchLabel: "切换笔记本", syncingText: "正在同步笔记")
         selectNotebook(app, targetName: "功能演示", switchLabel: "切换笔记本", searchPlaceholder: "搜索笔记本")
 
@@ -155,29 +214,23 @@ final class StoreScreenshotsUITests: XCTestCase {
         if zhTableCard.waitForExistence(timeout: 8) {
             zhTableCard.tap()
         } else {
-            let zhWelcome = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '欢迎使用 EdgeEver'")).firstMatch
-            XCTAssertTrue(zhWelcome.waitForExistence(timeout: 8))
-            zhWelcome.tap()
+            let zhTableBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '交付追踪'")).firstMatch
+            XCTAssertTrue(zhTableBtn.waitForExistence(timeout: 8))
+            zhTableBtn.tap()
         }
         XCTAssertTrue(app.otherElements["detailSafeArea"].waitForExistence(timeout: 15))
         Thread.sleep(forTimeInterval: 5.0)
         try capture("zh/iphone-6.5-2-detail.png")
 
-        let backBtn = app.buttons["detailHeaderBack"]
-        XCTAssertTrue(backBtn.waitForExistence(timeout: 8))
-        backBtn.tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        tapDetailBack(app, backLabel: "返回列表", switchLabel: "切换笔记本")
 
-        // 3. Search
+        // 3. Search (send \n so single-line TextField resigns first responder and hides keyboard)
         let zhSearch = app.textFields["搜索笔记"]
         XCTAssertTrue(zhSearch.waitForExistence(timeout: 8))
         zhSearch.tap()
-        zhSearch.typeText("AI")
-        Thread.sleep(forTimeInterval: 1.2)
-        let zhSearchingChip = app.staticTexts["正在搜索"].firstMatch
-        if zhSearchingChip.waitForExistence(timeout: 5) {
-            zhSearchingChip.tap()
-        }
+        zhSearch.typeText("AI\n")
+        Thread.sleep(forTimeInterval: 1.0)
+        dismissKeyboardIfNeeded(app)
         Thread.sleep(forTimeInterval: 1.5)
         try capture("zh/iphone-6.5-3-search.png")
 
@@ -187,30 +240,26 @@ final class StoreScreenshotsUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 1.0)
         }
 
-        // 4. Settings (Me)
-        let zhMe = app.buttons.matching(NSPredicate(format: "label CONTAINS '我的'")).firstMatch
-        if zhMe.waitForExistence(timeout: 5) {
-            zhMe.tap()
+        // 4. Settings (Me -> General preferences)
+        tapBottomTab(app, isHome: false, tabLabel: "我的")
+        let zhGeneral = app.buttons.matching(NSPredicate(format: "label CONTAINS '常规设置'")).firstMatch
+        if zhGeneral.waitForExistence(timeout: 8) {
+            zhGeneral.tap()
+            Thread.sleep(forTimeInterval: 1.2)
         } else {
-            app.staticTexts["我的"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1.5)
         }
-        Thread.sleep(forTimeInterval: 1.5)
         try capture("zh/iphone-6.5-4-settings.png")
 
         // 5. Dark Mode on 功能演示
         let zhDarkBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '深色模式'")).firstMatch
-        if zhDarkBtn.waitForExistence(timeout: 5) {
-            zhDarkBtn.tap()
-            Thread.sleep(forTimeInterval: 1.0)
-        }
-        let zhHome = app.buttons.matching(NSPredicate(format: "label CONTAINS '首页'")).firstMatch
-        if zhHome.waitForExistence(timeout: 5) {
-            zhHome.tap()
-        } else {
-            app.staticTexts["首页"].firstMatch.tap()
-        }
+        XCTAssertTrue(zhDarkBtn.waitForExistence(timeout: 6), "Expected Chinese dark-mode toggle button")
+        zhDarkBtn.tap()
+        Thread.sleep(forTimeInterval: 1.0)
+
+        tapBottomTab(app, isHome: true, tabLabel: "首页")
+        XCTAssertTrue(app.buttons["切换笔记本"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)
-        selectNotebook(app, targetName: "功能演示", switchLabel: "切换笔记本", searchPlaceholder: "搜索笔记本")
         try capture("zh/iphone-6.5-5-dark.png")
 
         app.terminate()
@@ -223,7 +272,7 @@ final class StoreScreenshotsUITests: XCTestCase {
             "-AppleLocale", "en_US",
         ]
         app.launch()
-        signInIfNeeded(app, signInLabel: "Sign in")
+        signInIfNeeded(app, signInLabel: "Sign in", switchLabel: "Switch notebook")
         waitForWorkspace(app, switchLabel: "Switch notebook", syncingText: "Syncing notes")
         selectNotebook(app, targetName: "Feature Demos", switchLabel: "Switch notebook", searchPlaceholder: "Search notebooks")
 
@@ -235,29 +284,23 @@ final class StoreScreenshotsUITests: XCTestCase {
         if enTableCard.waitForExistence(timeout: 8) {
             enTableCard.tap()
         } else {
-            let enWelcome = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Welcome to EdgeEver'")).firstMatch
-            XCTAssertTrue(enWelcome.waitForExistence(timeout: 8))
-            enWelcome.tap()
+            let enTableBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Delivery Tracking'")).firstMatch
+            XCTAssertTrue(enTableBtn.waitForExistence(timeout: 8))
+            enTableBtn.tap()
         }
         XCTAssertTrue(app.otherElements["detailSafeArea"].waitForExistence(timeout: 15))
         Thread.sleep(forTimeInterval: 5.0)
         try capture("en-US/iphone-6.5-2-detail.png")
 
-        let enBackBtn = app.buttons["detailHeaderBack"]
-        XCTAssertTrue(enBackBtn.waitForExistence(timeout: 8))
-        enBackBtn.tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        tapDetailBack(app, backLabel: "Back to list", switchLabel: "Switch notebook")
 
         // 3. Search
         let enSearch = app.textFields["Search notes"]
         XCTAssertTrue(enSearch.waitForExistence(timeout: 8))
         enSearch.tap()
-        enSearch.typeText("AI")
-        Thread.sleep(forTimeInterval: 1.2)
-        let enSearchingChip = app.staticTexts["Searching"].firstMatch
-        if enSearchingChip.waitForExistence(timeout: 5) {
-            enSearchingChip.tap()
-        }
+        enSearch.typeText("AI\n")
+        Thread.sleep(forTimeInterval: 1.0)
+        dismissKeyboardIfNeeded(app)
         Thread.sleep(forTimeInterval: 1.5)
         try capture("en-US/iphone-6.5-3-search.png")
 
@@ -267,30 +310,26 @@ final class StoreScreenshotsUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 1.0)
         }
 
-        // 4. Settings (Me)
-        let enMe = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Me'")).firstMatch
-        if enMe.waitForExistence(timeout: 5) {
-            enMe.tap()
+        // 4. Settings (Me -> General preferences)
+        tapBottomTab(app, isHome: false, tabLabel: "Me")
+        let enGeneral = app.buttons.matching(NSPredicate(format: "label CONTAINS 'General'")).firstMatch
+        if enGeneral.waitForExistence(timeout: 8) {
+            enGeneral.tap()
+            Thread.sleep(forTimeInterval: 1.2)
         } else {
-            app.staticTexts["Me"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1.5)
         }
-        Thread.sleep(forTimeInterval: 1.5)
         try capture("en-US/iphone-6.5-4-settings.png")
 
         // 5. Dark Mode on Feature Demos
         let enDarkBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Dark mode'")).firstMatch
-        if enDarkBtn.waitForExistence(timeout: 5) {
-            enDarkBtn.tap()
-            Thread.sleep(forTimeInterval: 1.0)
-        }
-        let enHome = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Home'")).firstMatch
-        if enHome.waitForExistence(timeout: 5) {
-            enHome.tap()
-        } else {
-            app.staticTexts["Home"].firstMatch.tap()
-        }
+        XCTAssertTrue(enDarkBtn.waitForExistence(timeout: 6), "Expected English dark-mode toggle button")
+        enDarkBtn.tap()
+        Thread.sleep(forTimeInterval: 1.0)
+
+        tapBottomTab(app, isHome: true, tabLabel: "Home")
+        XCTAssertTrue(app.buttons["Switch notebook"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)
-        selectNotebook(app, targetName: "Feature Demos", switchLabel: "Switch notebook", searchPlaceholder: "Search notebooks")
         try capture("en-US/iphone-6.5-5-dark.png")
     }
 }
@@ -303,7 +342,7 @@ p = Path(sys.argv[1])
 text = p.read_text(encoding="utf-8")
 text = text.replace(
     "      testTargets:\n        - EdgeEverTests",
-    "      testTargets:\n        - EdgeEverTests\n        - EdgeEverStoreScreenshotsUITests",
+    "      testTargets:\n        - EdgeEverStoreScreenshotsUITests",
 )
 text += """
   EdgeEverStoreScreenshotsUITests:
@@ -368,19 +407,18 @@ xcrun simctl status_bar "$SIM_UDID" override \
   --batteryState charged \
   --batteryLevel 100
 
-# 4. Build and run XCUITest
+# 4. Build and run XCUITest (disable index store & skip unit-test target for faster CI capture)
 cd "$WORK_DIR/apps/ios"
 xcodegen generate
-xcodebuild -project EdgeEver.xcodeproj -scheme EdgeEver \
-  -resolvePackageDependencies \
-  -destination "platform=iOS Simulator,id=$SIM_UDID"
 
 LOG_FILE="${RUNNER_TEMP:-/tmp}/edgeever-ios-uitest.log"
 xcodebuild test \
   -project EdgeEver.xcodeproj \
   -scheme EdgeEver \
   -destination "platform=iOS Simulator,id=$SIM_UDID" \
+  -parallelizeTargets \
   CODE_SIGNING_ALLOWED=NO \
+  COMPILER_INDEX_STORE_ENABLE=NO \
   -only-testing:EdgeEverStoreScreenshotsUITests/StoreScreenshotsUITests/testCaptureLocalizedStoreScreenshots \
   2>&1 | tee "$LOG_FILE"
 
