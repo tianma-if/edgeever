@@ -364,11 +364,11 @@ p.write_text(text, encoding="utf-8")
 PY
 
 # 3. Resolve matching iOS Simulator runtime (avoid booting iOS 26 runtime under Xcode 16)
-XCODE_MAJOR="$(xcodebuild -version | awk '/^Xcode / {split($2, a, "."); print a[1]}')"
-RUNTIME_ID="$(
-  XCODE_MAJOR="$XCODE_MAJOR" xcrun simctl list runtimes -j | python3 -c '
+export XCODE_MAJOR="$(xcodebuild -version | awk '/^Xcode / {split($2, a, "."); print a[1]}')"
+export RUNTIME_ID="$(
+  xcrun simctl list runtimes -j | python3 -c '
 import json, os, re, sys
-xcode_major = int(os.environ.get("XCODE_MAJOR") or "16")
+xcode_major = int(sys.argv[1] or "16")
 max_preferred_ios = 18 if xcode_major <= 16 else 99
 data = json.load(sys.stdin)
 ios = []
@@ -385,20 +385,14 @@ preferred = [item for item in ios if item[0][0] <= max_preferred_ios]
 pool = preferred if preferred else ios
 pool.sort(key=lambda item: item[0])
 print(pool[-1][1])
-'
+' "$XCODE_MAJOR"
 )"
-
-CANDIDATE_TYPES=(
-  "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus"
-  "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max"
-  "com.apple.CoreSimulator.SimDeviceType.iPhone-12-Pro-Max"
-  "com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro-Max"
-)
+echo "Selected Xcode major=$XCODE_MAJOR, Simulator runtime=$RUNTIME_ID"
 
 EXISTING_UDID="$(
-  RUNTIME_ID="$RUNTIME_ID" xcrun simctl list devices available -j | python3 -c '
-import json, os, sys
-runtime_id = os.environ["RUNTIME_ID"]
+  xcrun simctl list devices available -j | python3 -c '
+import json, sys
+runtime_id = sys.argv[1]
 candidates = [
     "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus",
     "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max",
@@ -411,7 +405,7 @@ for dt in candidates:
         if dev.get("isAvailable") and dev.get("deviceTypeIdentifier") == dt:
             print(dev["udid"])
             raise SystemExit(0)
-'
+' "$RUNTIME_ID"
 )"
 
 CREATED_SIM=0
