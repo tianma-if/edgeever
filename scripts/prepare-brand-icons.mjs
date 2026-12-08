@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { prepareDesktopIcons } from "./prepare-desktop-icons.mjs";
 import { prepareMobileIcons } from "./prepare-mobile-icons.mjs";
+import { prepareStoreFeatureGraphic } from "./prepare-store-feature-graphic.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourcePath = path.join(projectRoot, "assets/brand/edgeever-icon.svg");
@@ -72,4 +73,5 @@ icoHeader.writeUInt32LE(22, 18);
 await writeFile(path.join(projectRoot, "apps/site/public/favicon.ico"), Buffer.concat([icoHeader, faviconPng]));
 
 await prepareDesktopIcons();
+await prepareStoreFeatureGraphic();
 console.log("[prepare-brand-icons] updated shared brand icons");
