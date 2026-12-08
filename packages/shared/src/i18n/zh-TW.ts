@@ -1538,6 +1538,8 @@ export const zhTW = {
       open: "外掛",
       empty: "已啟用的外掛還沒有提供命令或面板。",
       manage: "管理外掛與主題",
+      collapseGroup: "摺疊 {{name}} 分組",
+      expandGroup: "展開 {{name}} 分組",
     },
     schedules: {
       legacyTitle: "舊版手動任務",
