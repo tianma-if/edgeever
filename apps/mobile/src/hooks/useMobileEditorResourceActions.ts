@@ -4,6 +4,7 @@ import type { createMobileEdgeEverClient } from "@edgeever/client/mobile";
 import type { LocalTiptapEditorRef } from "../components/LocalTiptapEditor";
 import {
   openMobileResource,
+  openMobileResourceWithApp,
   parseMobileResourceTargetJson,
   saveMobileResourceAs,
   type MobileResourceTarget,
@@ -56,6 +57,11 @@ export const useMobileEditorResourceActions = ({
     await openMobileResource(client, target, { baseUrl: sessionBaseUrl ?? baseUrl, token }, hooks);
   }, [baseUrl, client, sessionBaseUrl, resolvedLocale, token]);
 
+  const openResourceWithApp = useCallback(async (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => {
+    if (!client) throw new Error(getMobileCatalog(resolvedLocale).mobile.resources.attachmentUnavailable);
+    await openMobileResourceWithApp(client, target, { baseUrl: sessionBaseUrl ?? baseUrl, token }, hooks);
+  }, [baseUrl, client, sessionBaseUrl, resolvedLocale, token]);
+
   const saveResourceAs = useCallback(async (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => {
     if (!client) throw new Error(getMobileCatalog(resolvedLocale).mobile.common.resourceUnavailable);
     const result = await saveMobileResourceAs(client, target, { baseUrl: sessionBaseUrl ?? baseUrl, token }, hooks);
@@ -91,5 +97,5 @@ export const useMobileEditorResourceActions = ({
     if (target) onSelect(target);
   }, [onSelect]);
 
-  return { deleteResource, downloadResource, loadEditorResource, renameResource, saveResourceAs, selectResource };
+  return { deleteResource, downloadResource, loadEditorResource, openResourceWithApp, renameResource, saveResourceAs, selectResource };
 };

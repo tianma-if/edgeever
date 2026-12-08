@@ -658,6 +658,7 @@ export const CreateMemoModal = ({
     deleteResource,
     downloadResource,
     loadEditorResource,
+    openResourceWithApp,
     renameResource,
     saveResourceAs,
     selectResource,
@@ -823,6 +824,7 @@ export const CreateMemoModal = ({
         onClose={() => setResourceTarget(null)}
         onDelete={deleteResource}
         onDownload={downloadResource}
+        onOpenWith={openResourceWithApp}
         onRename={renameResource}
         onSaveAs={saveResourceAs}
         target={resourceTarget}
@@ -1108,6 +1110,7 @@ export const RichEditorModal = ({
     deleteResource,
     downloadResource,
     loadEditorResource,
+    openResourceWithApp,
     renameResource,
     saveResourceAs,
     selectResource,
@@ -1312,6 +1315,7 @@ export const RichEditorModal = ({
           onClose={() => setResourceTarget(null)}
           onDelete={deleteResource}
           onDownload={downloadResource}
+          onOpenWith={openResourceWithApp}
           onRename={renameResource}
           onSaveAs={saveResourceAs}
           target={resourceTarget}

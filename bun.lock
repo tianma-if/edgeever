@@ -111,7 +111,7 @@
     },
     "apps/desktop": {
       "name": "@edgeever/desktop",
-      "version": "2.42.0",
+      "version": "2.46.0",
       "dependencies": {
         "@agentclientprotocol/sdk": "^1.5.1",
         "@edgeever/connectors": "workspace:*",
@@ -131,7 +131,7 @@
     },
     "apps/extension": {
       "name": "@edgeever/extension",
-      "version": "2.42.0",
+      "version": "2.45.0",
       "dependencies": {
         "@joplin/turndown-plugin-gfm": "1.0.68",
         "@mixmark-io/domino": "2.2.0",
@@ -178,6 +178,7 @@
         "expo-font": "~57.0.4",
         "expo-image-manipulator": "~57.0.21",
         "expo-image-picker": "~57.0.20",
+        "expo-intent-launcher": "~57.0.1",
         "expo-linking": "~57.0.12",
         "expo-router": "~57.0.25",
         "expo-secure-store": "~57.0.4",
@@ -2663,6 +2664,8 @@
     "expo-image-manipulator": ["expo-image-manipulator@57.0.21", "", { "dependencies": { "expo-image-loader": "~57.0.1" }, "peerDependencies": { "expo": "*" } }, "sha512-NZeNvZxBNf/PK97Df5zORmtqRR/LovkA+lHdRLm1IJFiVKjs4xr+Ib6/jWhDxn04VOX3TJswCQyu4SCxkgMe4Q=="],
 
     "expo-image-picker": ["expo-image-picker@57.0.20", "", { "dependencies": { "expo-image-loader": "~57.0.1" }, "peerDependencies": { "expo": "*" } }, "sha512-plgcGuMZMWqDchjXQW6S/WepYLB5KqfbZOzwC6xe0+j5IhY4ipvVuRZcXeP/0NgKgU0Jiu/XoTK4Bi8crtZ+sQ=="],
+
+    "expo-intent-launcher": ["expo-intent-launcher@57.0.1", "", { "peerDependencies": { "expo": "*" } }, "sha512-BYiPEOUeW3AkW/uxEESbS2UBw9LasJ8Heb6A8kF9Ueh6pqrXQHMNJFHzfrOP8qZfv9G2e8CTzrtzpN5p0vH5fA=="],
 
     "expo-json-utils": ["expo-json-utils@57.0.2", "", {}, "sha512-9kYZECLKE3pYZQs+kt3+ggY83Lfryog9/UEo3HJKGcHUZeKKtlFBIPFjI4LzREubsvjP7AsvG0FdEX9EquIoAQ=="],
 

@@ -13,6 +13,8 @@ import {
   getParagraphAttachmentTarget,
   MOBILE_ATTACHMENT_CACHE_INDEX_FILENAME,
   MobileResourceCancelledError,
+  MobileResourceOpenWithUnavailableError,
+  openMobileResourceWithApp,
   parseMobileAttachmentTargetJson,
   parseMobileResourceTargetJson,
   readBlobAsUint8Array,
@@ -392,5 +394,135 @@ describe("mobile attachments", () => {
       message: "下载失败，请重试",
     });
     expect(Array.from(memSocketError.files.keys())).toEqual([]);
+  });
+
+  test("opens cached attachments with Android ACTION_VIEW and handles missing handler / iOS share fallback", async () => {
+    const createMemoryCacheStorage = (downloadImpl) => {
+      const files = new Map();
+      let index = [];
+      return {
+        files,
+        storage: {
+          ensureDirectory: async () => undefined,
+          listFiles: async () => Array.from(files.entries()).map(([name, entry]) => ({ name, size: entry.size })),
+          fileExists: async (name) => files.has(name),
+          getFileSize: async (name) => files.get(name)?.size ?? null,
+          readIndex: async () => [...index],
+          writeIndex: async (next) => { index = [...next]; },
+          deleteFile: async (name) => { files.delete(name); },
+          renameFile: async (fromName, toName) => {
+            const existing = files.get(fromName);
+            if (!existing) throw new Error("missing part");
+            files.set(toName, existing);
+            files.delete(fromName);
+          },
+          getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+          downloadToFile: (input) => downloadImpl(files, input),
+        },
+      };
+    };
+
+    const pdfTarget = { filename: "large-drawing.pdf", href: "/api/v1/resources/res_pdf/blob", kind: "attachment", resourceId: "res_pdf" };
+    const options = { baseUrl: "https://notes.example", token: "tok" };
+    let downloadCalls = 0;
+    const mem = createMemoryCacheStorage(async (files, input) => {
+      downloadCalls += 1;
+      files.set(input.fileName, { size: 12_000_000 });
+      return { status: 200, byteSize: 12_000_000, etag: "\"v1\"" };
+    });
+    const client = {
+      getResourceBlob: async () => new Blob([]),
+      getResourceMetadata: async () => ({ byteSize: 12_000_000, updatedAt: "2026-12-08T04:00:00Z" }),
+    };
+
+    const events = [];
+    const resultUri = await openMobileResourceWithApp(
+      client,
+      pdfTarget,
+      options,
+      {
+        beforeSystemUi: async () => {
+          events.push("beforeSystemUi");
+        },
+      },
+      {
+        platformOs: "android",
+        storage: mem.storage,
+        now: () => 2000,
+        getContentUriAsync: async (fileUri) => {
+          events.push(`getContentUri:${fileUri}`);
+          return "content://org.edgeever.mobile.FileProvider/cache/res_pdf-large-drawing.pdf";
+        },
+        startActivityAsync: async (action, params) => {
+          events.push({ action, params });
+          return { resultCode: -1 };
+        },
+      },
+    );
+
+    expect(resultUri).toBe("file:///cache/edgeever-attachments/res_pdf-large-drawing.pdf");
+    expect(downloadCalls).toBe(1);
+    expect(events).toEqual([
+      "beforeSystemUi",
+      "getContentUri:file:///cache/edgeever-attachments/res_pdf-large-drawing.pdf",
+      {
+        action: "android.intent.action.VIEW",
+        params: {
+          data: "content://org.edgeever.mobile.FileProvider/cache/res_pdf-large-drawing.pdf",
+          type: "application/pdf",
+          flags: 1,
+        },
+      },
+    ]);
+
+    // Second open reuses cache (no duplicate download) and maps ActivityNotFoundException cleanly.
+    await expect(
+      openMobileResourceWithApp(
+        client,
+        pdfTarget,
+        options,
+        undefined,
+        {
+          platformOs: "android",
+          storage: mem.storage,
+          now: () => 3000,
+          getContentUriAsync: async () => "content://org.edgeever.mobile.FileProvider/cache/res_pdf-large-drawing.pdf",
+          startActivityAsync: async () => {
+            throw new Error("android.content.ActivityNotFoundException: No Activity found to handle Intent { act=android.intent.action.VIEW }");
+          },
+        },
+      ),
+    ).rejects.toBeInstanceOf(MobileResourceOpenWithUnavailableError);
+    expect(downloadCalls).toBe(1);
+    expect(formatMobileResourceErrorMessage(new MobileResourceOpenWithUnavailableError())).toBe(
+      "没有找到可打开此文件的应用，请尝试「分享」或「下载」。",
+    );
+
+    // Non-Android (e.g. iOS) reuses share fallback.
+    const shareCalls = [];
+    await openMobileResourceWithApp(
+      client,
+      pdfTarget,
+      options,
+      undefined,
+      {
+        platformOs: "ios",
+        storage: mem.storage,
+        now: () => 4000,
+        shareFile: async (fileUri, shareOptions) => {
+          shareCalls.push({ fileUri, shareOptions });
+          return fileUri;
+        },
+      },
+    );
+    expect(shareCalls).toEqual([
+      {
+        fileUri: "file:///cache/edgeever-attachments/res_pdf-large-drawing.pdf",
+        shareOptions: {
+          dialogTitle: "large-drawing.pdf",
+          mimeType: "application/pdf",
+        },
+      },
+    ]);
   });
 });
