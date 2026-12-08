@@ -1,0 +1,139 @@
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Globe } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SETTINGS_ITEM_DESCRIPTION_CLASSNAME, SETTINGS_ITEM_ICON_CLASSNAME, SETTINGS_ITEM_TITLE_CLASSNAME } from "./settings-ui";
+
+type ProxyMode = "system" | "custom" | "direct";
+
+interface ProxyPreferenceState {
+  mode: ProxyMode;
+  address: string;
+  bypassRules: string;
+  error?: "invalid" | "saveFailed";
+}
+
+// Packaged desktop is the only place this setting changes the session. Local
+// web dev still shows the row so the layout can be previewed.
+const devPreviewState = (): ProxyPreferenceState | null => (
+  import.meta.env.DEV && typeof window !== "undefined" && !window.edgeeverDesktop?.proxyPreference
+    ? { mode: "system", address: "", bypassRules: "" }
+    : null
+);
+
+export const ProxySettingsItem = () => {
+  const { t } = useTranslation();
+  const [state, setState] = useState<ProxyPreferenceState | null>(devPreviewState);
+  const [addressDraft, setAddressDraft] = useState("");
+  const [bypassDraft, setBypassDraft] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const bridge = window.edgeeverDesktop;
+    if (!bridge?.proxyPreference) return undefined;
+    let cancelled = false;
+    void bridge.proxyPreference().then((next) => {
+      if (cancelled || !next) return;
+      setState(next);
+      setAddressDraft(next.address);
+      setBypassDraft(next.bypassRules);
+    }).catch(() => {
+      if (!cancelled) setState(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!state) return null;
+
+  const syncFromState = (next: ProxyPreferenceState) => {
+    setState(next);
+    setAddressDraft(next.address);
+    setBypassDraft(next.bypassRules);
+  };
+
+  const commit = async (mode: ProxyMode) => {
+    const bridge = window.edgeeverDesktop;
+    if (!bridge?.setProxyPreference) {
+      // Local web dev preview: accept the change without a bridge.
+      if (import.meta.env.DEV) syncFromState({ mode, address: addressDraft, bypassRules: bypassDraft });
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const next = await bridge.setProxyPreference({ mode, address: addressDraft, bypassRules: bypassDraft });
+      if (next) syncFromState(next);
+      setError(next?.error === "invalid" ? t("settings.proxy.invalidAddress") : next?.error === "saveFailed" ? t("settings.proxy.saveFailed") : "");
+    } catch {
+      setError(t("settings.proxy.saveFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const customFields = state.mode === "custom" ? (
+    <div className="grid w-full gap-3 sm:grid-cols-2">
+      <div className="grid gap-1.5">
+        <span className="px-1 text-xs leading-5 text-slate-500">{t("settings.proxy.addressLabel")}</span>
+        <Input
+          value={addressDraft}
+          disabled={busy}
+          placeholder={t("settings.proxy.addressPlaceholder")}
+          aria-label={t("settings.proxy.addressAria")}
+          onChange={(event) => setAddressDraft(event.target.value)}
+          onBlur={() => { void commit("custom"); }}
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <span className="px-1 text-xs leading-5 text-slate-500">{t("settings.proxy.bypassLabel")}</span>
+        <Input
+          value={bypassDraft}
+          disabled={busy}
+          placeholder={t("settings.proxy.bypassPlaceholder")}
+          aria-label={t("settings.proxy.bypassAria")}
+          onChange={(event) => setBypassDraft(event.target.value)}
+          onBlur={() => { void commit("custom"); }}
+        />
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3">
+      <div className="flex min-h-16 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Globe className={SETTINGS_ITEM_ICON_CLASSNAME} />
+          <div className="min-w-0">
+            <div className={SETTINGS_ITEM_TITLE_CLASSNAME}>{t("settings.proxy.title")}</div>
+            <div className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("settings.proxy.description")}</div>
+            <div className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{t("settings.proxy.tunNotice")}</div>
+            {error ? <p role="status" className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{error}</p> : null}
+          </div>
+        </div>
+        <div className="w-full shrink-0 sm:w-56">
+          <Select
+            value={state.mode}
+            disabled={busy}
+            onValueChange={(mode) => {
+              if (mode === "system" || mode === "custom" || mode === "direct") void commit(mode);
+            }}
+          >
+            <SelectTrigger aria-label={t("settings.proxy.modeAria")} className="h-9 bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="system">{t("settings.proxy.modeSystem")}</SelectItem>
+              <SelectItem value="custom">{t("settings.proxy.modeCustom")}</SelectItem>
+              <SelectItem value="direct">{t("settings.proxy.modeDirect")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {customFields}
+    </div>
+  );
+};

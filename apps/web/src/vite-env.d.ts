@@ -45,6 +45,13 @@ interface DesktopMenuBarState {
   error?: "invalid" | "saveFailed";
 }
 
+interface DesktopProxyPreferenceState {
+  mode: "system" | "custom" | "direct";
+  address: string;
+  bypassRules: string;
+  error?: "invalid" | "saveFailed";
+}
+
 /** A main-window sync result for the note shown in a note window. */
 interface DesktopNoteWindowSyncUpdate {
   failed: number;
@@ -131,6 +138,12 @@ interface EdgeEverDesktopBridge {
     autoHideMenuBar?: boolean;
     toggleShortcut?: import("@/lib/app-helpers").ShortcutBinding;
   }): Promise<DesktopMenuBarState | null>;
+  proxyPreference(): Promise<DesktopProxyPreferenceState | null>;
+  setProxyPreference(patch: {
+    mode: "system" | "custom" | "direct";
+    address?: string;
+    bypassRules?: string;
+  }): Promise<DesktopProxyPreferenceState | null>;
   captureGlobalShortcut(capturing: boolean): Promise<boolean>;
   setAccountScope(accountId: string | null): Promise<{ ready: true; scope: string }>;
   updateStatus(): Promise<DesktopUpdateStatus>;

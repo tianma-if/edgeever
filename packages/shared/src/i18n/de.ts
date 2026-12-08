@@ -1364,6 +1364,23 @@ export const de = {
       "aria": "Fenster-Menüleiste automatisch ausblenden",
       "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
     },
+    "proxy": {
+      "title": "Netzwerkproxy",
+      "description": "Legt fest, ob die Desktop-App dem Systemproxy folgt, einen eigenen Proxy verwendet oder sich direkt verbindet. Gilt für KI-Anfragen, Backups, Plugins und Update-Prüfungen. Änderungen wirken sofort und bleiben nach einem Neustart erhalten.",
+      "tunNotice": "Läuft das Proxy-Tool im TUN-/virtuellen Adapter-Modus, kann der Datenverkehr bei „Kein Proxy“ trotzdem von der Routing-Tabelle des Systems beeinflusst werden.",
+      "modeSystem": "Systemproxy folgen",
+      "modeCustom": "Eigenen Proxy verwenden",
+      "modeDirect": "Kein Proxy (direkt)",
+      "modeAria": "Netzwerkproxy-Modus wählen",
+      "addressLabel": "Proxy-Adresse",
+      "addressPlaceholder": "z. B. 127.0.0.1:7890, http://proxy.local:8080 oder socks5://proxy.local:1080",
+      "addressAria": "Adresse des eigenen Proxys",
+      "bypassLabel": "Adressen und Bereiche ohne Proxy",
+      "bypassPlaceholder": "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+      "bypassAria": "Adressen und Bereiche ohne Proxy",
+      "invalidAddress": "Ungültige Proxy-Adresse: host:port angeben, optional mit Präfix http://, https:// oder socks5://. Zugangsdaten werden nicht unterstützt.",
+      "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
+    },
     "spellcheckTitle": "Rechtschreibfehler unterstreichen",
     "spellcheckAria": "Mögliche Rechtschreibfehler im Notiz-Editor unterstreichen",
     "aiSelectionMenuTitle": "KI-Assistent bei Textauswahl anzeigen",

@@ -209,3 +209,80 @@ for (const proxy of [true, false]) {
   test(`Electron backups report HTTP 503 through ${transport}`, () => withElectron("http-503", proxy, fault("http-503")), 45000);
   test(`Electron backups cancel an in-flight request through ${transport}`, () => withElectron("cancellation", proxy, fault("cancellation")), 45000);
 }
+
+// Issue #991: the saved desktop proxy preference must drive the real session —
+// "custom" routes loopback traffic through the fixture forwarder, and live
+// updates to "direct" bypass it while "system" and invalid patches behave.
+test("Electron applies the desktop proxy preference modes to the session", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "edgeever-electron-proxy-"));
+  const cleanup = [];
+  let forwarderHits = 0;
+  let targetHits = 0;
+  try {
+    const target = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch() {
+      targetHits++;
+      return Response.json({ ok: true });
+    } });
+    cleanup.push(async () => { await target.stop(true); });
+    const forwarder = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
+      forwarderHits++;
+      const url = new URL(request.url);
+      url.hostname = "127.0.0.1";
+      url.port = String(target.port);
+      return fetch(new Request(url, request), { proxy: null });
+    } });
+    cleanup.push(async () => { await forwarder.stop(true); });
+    const settingsPath = join(directory, "desktop-proxy-settings.json");
+    await writeFile(settingsPath, JSON.stringify({
+      directory,
+      target: `http://127.0.0.1:${target.port}`,
+      proxiedTarget: "http://edgeever-proxy-fixture.invalid",
+      forwarder: `127.0.0.1:${forwarder.port}`,
+    }));
+    await writeFile(join(directory, "desktop-proxy.json"), JSON.stringify({
+      mode: "custom",
+      address: `127.0.0.1:${forwarder.port}`,
+      bypassRules: "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+    }));
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const child = spawn(electron, [fileURLToPath(new URL("./desktop-proxy-runner.mjs", import.meta.url)), settingsPath], { env, stdio: ["ignore", "pipe", "pipe"] });
+    const closed = new Promise((resolve, reject) => {
+      child.once("close", (code, signal) => resolve({ code, signal }));
+      child.once("error", reject);
+    });
+    cleanup.push(async () => {
+      if (child.exitCode === null && child.signalCode === null) child.kill();
+      await closed.catch(() => {});
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", value => { stdout += value; });
+    child.stderr.on("data", value => { stderr += value; process.stderr.write(value); });
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => { reject(new Error(`Electron desktop proxy timed out.\n${stderr}`)); }, 40000);
+    });
+    const result = await Promise.race([closed, deadline]).finally(() => clearTimeout(timer));
+    expect(result, stderr).toEqual({ code: 0, signal: null });
+    const report = JSON.parse(stdout.trim().split("\n").at(-1));
+    expect(report.loadedMode).toBe("custom");
+    expect(report.loadedAddress).toBe(`127.0.0.1:${forwarder.port}`);
+    expect(report.custom).toContain(`PROXY 127.0.0.1:${forwarder.port}`);
+    expect(report.updater).toContain(`PROXY 127.0.0.1:${forwarder.port}`);
+    expect(report.directMode).toBe("direct");
+    expect(report.direct).toBe("DIRECT");
+    expect(report.systemMode).toBe("system");
+    expect(report.invalidError).toBe("invalid");
+    expect(report.storedMode).toBe("system");
+    expect(report.storedAddress).toBe("");
+    // Exact counts are flaky: Chromium may retry a request on a freshly closed
+    // keep-alive socket, so assert the flow, not the counts — at least one
+    // request through the forwarder and both fetches reaching the target.
+    expect(forwarderHits).toBeGreaterThanOrEqual(1);
+    expect(targetHits).toBeGreaterThanOrEqual(2);
+  } finally {
+    for (const close of cleanup.reverse()) await close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 45000);

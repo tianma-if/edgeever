@@ -1364,6 +1364,23 @@ export const es = {
       "aria": "Ocultar automáticamente la barra de menú de la ventana",
       "saveFailed": "No se pudo guardar esta configuración."
     },
+    "proxy": {
+      "title": "Proxy de red",
+      "description": "Elige si la app de escritorio sigue el proxy del sistema, usa un proxy propio o se conecta directamente. Se aplica a las solicitudes de IA, copias de seguridad, plugins y comprobaciones de actualizaciones. Los cambios surten efecto de inmediato y se mantienen tras reiniciar.",
+      "tunNotice": "Cuando la herramienta de proxy usa modo TUN o adaptador virtual, el tráfico con «Sin proxy» aún puede verse afectado por la tabla de enrutamiento del sistema.",
+      "modeSystem": "Seguir el proxy del sistema",
+      "modeCustom": "Usar proxy propio",
+      "modeDirect": "Sin proxy (conexión directa)",
+      "modeAria": "Elegir el modo de proxy de red",
+      "addressLabel": "Dirección del proxy",
+      "addressPlaceholder": "p. ej. 127.0.0.1:7890, http://proxy.local:8080 o socks5://proxy.local:1080",
+      "addressAria": "Dirección del proxy propio",
+      "bypassLabel": "Direcciones o rangos que omiten el proxy",
+      "bypassPlaceholder": "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+      "bypassAria": "Direcciones o rangos que omiten el proxy",
+      "invalidAddress": "Dirección de proxy no válida: indica host:port, opcionalmente con el prefijo http://, https:// o socks5://. No se admiten credenciales.",
+      "saveFailed": "No se pudo guardar esta configuración."
+    },
     "spellcheckTitle": "Subrayar errores ortográficos",
     "spellcheckAria": "Subrayar posibles errores ortográficos en el editor de notas",
     "aiSelectionMenuTitle": "Mostrar asistente de IA al seleccionar texto",

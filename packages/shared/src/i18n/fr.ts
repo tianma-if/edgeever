@@ -1364,6 +1364,23 @@ export const fr = {
       aria: "Masquer automatiquement la barre de menus de la fenêtre",
       saveFailed: "Impossible d'enregistrer ce paramètre."
     },
+    proxy: {
+      title: "Proxy réseau",
+      description: "Choisissez si l'application de bureau suit le proxy système, utilise un proxy personnalisé ou se connecte directement. S'applique aux requêtes IA, sauvegardes, plugins et vérifications de mises à jour. Les changements prennent effet immédiatement et survivent aux redémarrages.",
+      tunNotice: "Quand l'outil de proxy fonctionne en mode TUN/carte virtuelle, le trafic en mode « Sans proxy » peut rester influencé par la table de routage du système.",
+      modeSystem: "Suivre le proxy système",
+      modeCustom: "Utiliser un proxy personnalisé",
+      modeDirect: "Sans proxy (connexion directe)",
+      modeAria: "Choisir le mode de proxy réseau",
+      addressLabel: "Adresse du proxy",
+      addressPlaceholder: "ex. 127.0.0.1:7890, http://proxy.local:8080 ou socks5://proxy.local:1080",
+      addressAria: "Adresse du proxy personnalisé",
+      bypassLabel: "Adresses ou plages exemptées du proxy",
+      bypassPlaceholder: "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+      bypassAria: "Adresses ou plages exemptées du proxy",
+      invalidAddress: "Adresse de proxy invalide : indiquez host:port, éventuellement avec un préfixe http://, https:// ou socks5://. Les identifiants ne sont pas pris en charge.",
+      saveFailed: "Impossible d'enregistrer ce paramètre."
+    },
     spellcheckTitle: "Souligner les fautes d'orthographe",
     spellcheckAria: "Souligner les fautes d'orthographe potentielles dans l'éditeur de notes",
     aiSelectionMenuTitle: "Afficher l'assistant IA lors de la sélection de texte",

@@ -97,6 +97,7 @@ import {
   shouldStartHidden,
 } from "./login-item.mjs";
 import { createMenuBarPreferenceController } from "./menu-bar-preference.mjs";
+import { createDesktopProxyController } from "./desktop-proxy.mjs";
 import {
   RENDERER_HIBERNATE_PREPARE_TIMEOUT_MS,
   createRendererHibernateController,
@@ -117,6 +118,7 @@ const { autoUpdater } = electronUpdater;
 const headingShortcutGuard = createHeadingShortcutGuard();
 const noteWindowHeadingShortcutGuards = new WeakMap();
 let menuBarPreferences = null;
+let desktopProxy = null;
 
 const linuxUpdateTestMode = process.platform === "linux"
   && process.env.GITHUB_ACTIONS === "true"
@@ -1699,6 +1701,31 @@ const startApplication = async () => {
       message: String(error?.message || error).slice(0, 500),
     });
   }
+  desktopProxy = createDesktopProxyController({
+    preferencePath: join(app.getPath("userData"), "desktop-proxy.json"),
+    readFile,
+    writeFile,
+    rename,
+    unlink,
+    // electron-updater requests its own "electron-updater" partition session
+    // (electronHttpExecutor.getNetSession), so the preference must reach both
+    // sessions or update checks would ignore the setting.
+    applyProxy: (config) => {
+      void session.defaultSession.setProxy(config);
+      try {
+        void autoUpdater.netSession.setProxy(config);
+      } catch {
+        // The updater partition stays on the system default if unavailable.
+      }
+    },
+  });
+  try {
+    await desktopProxy.load();
+  } catch (error) {
+    void writeDiagnostic("desktop-proxy.load-failed", {
+      message: String(error?.message || error).slice(0, 500),
+    });
+  }
   const loginItems = createLoginItemController({
     platform: process.platform,
     packaged: app.isPackaged,
@@ -1792,6 +1819,14 @@ const startApplication = async () => {
   ipcMain.handle("desktop:set-menu-bar", (event, patch) => {
     if (event.sender !== mainWindow?.webContents) return null;
     return menuBarPreferences?.update(patch) ?? null;
+  });
+  ipcMain.handle("desktop:proxy-preference", (event) => {
+    if (event.sender !== mainWindow?.webContents) return null;
+    return desktopProxy?.current() ?? null;
+  });
+  ipcMain.handle("desktop:set-proxy-preference", (event, patch) => {
+    if (event.sender !== mainWindow?.webContents) return null;
+    return desktopProxy?.update(patch) ?? null;
   });
   ipcMain.handle("desktop:set-global-shortcut", (event, binding) => {
     if (event.sender !== mainWindow?.webContents) return null;
