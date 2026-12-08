@@ -1679,7 +1679,9 @@ export const es = {
     "toolbar": {
       "open": "Plugins",
       "empty": "Los plugins activados aún no han proporcionado ningún comando ni panel.",
-      "manage": "Gestionar plugins y temas"
+      "manage": "Gestionar plugins y temas",
+      "collapseGroup": "Contraer grupo {{name}}",
+      "expandGroup": "Expandir grupo {{name}}"
     },
     "schedules": {
       "legacyTitle": "Tareas manuales heredadas",

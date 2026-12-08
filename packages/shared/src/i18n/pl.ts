@@ -1527,6 +1527,8 @@ export const pl = {
       open: "Wtyczki",
       empty: "Włączone wtyczki nie udostępniły jeszcze żadnych poleceń ani paneli.",
       manage: "Zarządzaj wtyczkami i motywami",
+      collapseGroup: "Zwiń grupę {{name}}",
+      expandGroup: "Rozwiń grupę {{name}}",
     },
     schedules: {
       legacyTitle: "Starsze zadania ręczne",

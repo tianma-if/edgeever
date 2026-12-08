@@ -1679,7 +1679,9 @@ export const de = {
     "toolbar": {
       "open": "Plugins",
       "empty": "Aktivierte Plugins haben bisher keine Befehle oder Panels bereitgestellt.",
-      "manage": "Plugins und Designs verwalten"
+      "manage": "Plugins und Designs verwalten",
+      "collapseGroup": "Gruppe {{name}} einklappen",
+      "expandGroup": "Gruppe {{name}} ausklappen"
     },
     "schedules": {
       "legacyTitle": "Alte manuelle Aufgaben",
