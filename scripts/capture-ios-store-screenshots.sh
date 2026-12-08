@@ -503,7 +503,9 @@ xcodebuild build-for-testing \
 echo "Booting simulator $SIM_UDID..."
 xcrun simctl boot "$SIM_UDID"
 xcrun simctl bootstatus "$SIM_UDID" -b
+open -a Simulator --args -CurrentDeviceUDID "$SIM_UDID" >/dev/null 2>&1 || true
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
+sleep 12
 xcrun simctl status_bar "$SIM_UDID" override \
   --time "9:41" \
   --dataNetwork wifi \
@@ -516,15 +518,33 @@ xcrun simctl status_bar "$SIM_UDID" override \
   --batteryLevel 100
 
 LOG_FILE="${RUNNER_TEMP:-/tmp}/edgeever-ios-uitest.log"
-xcodebuild test-without-building \
-  -project EdgeEver.xcodeproj \
-  -scheme EdgeEver \
-  -derivedDataPath "$DERIVED_DATA" \
-  -clonedSourcePackagesDirPath "$SPM_CACHE" \
-  -destination "platform=iOS Simulator,id=$SIM_UDID" \
-  CODE_SIGNING_ALLOWED=NO \
-  -only-testing:EdgeEverStoreScreenshotsUITests/StoreScreenshotsUITests/testCaptureLocalizedStoreScreenshots \
-  2>&1 | tee "$LOG_FILE"
+run_uitest() {
+  xcodebuild test-without-building \
+    -project EdgeEver.xcodeproj \
+    -scheme EdgeEver \
+    -derivedDataPath "$DERIVED_DATA" \
+    -clonedSourcePackagesDirPath "$SPM_CACHE" \
+    -destination "platform=iOS Simulator,id=$SIM_UDID" \
+    CODE_SIGNING_ALLOWED=NO \
+    -only-testing:EdgeEverStoreScreenshotsUITests/StoreScreenshotsUITests/testCaptureLocalizedStoreScreenshots \
+    2>&1 | tee "$LOG_FILE"
+}
+
+if ! run_uitest; then
+  echo "Retrying UI test once after SpringBoard accessibility warm-up..."
+  sleep 15
+  xcrun simctl status_bar "$SIM_UDID" override \
+    --time "9:41" \
+    --dataNetwork wifi \
+    --wifiMode active \
+    --wifiBars 3 \
+    --cellularMode active \
+    --cellularBars 4 \
+    --operatorName "" \
+    --batteryState charged \
+    --batteryLevel 100
+  run_uitest
+fi
 
 SHOTS_SRC="$(sed -n 's/.*EDGEEVER_SHOTS_DIR=\([^[:space:]]*\).*/\1/p' "$LOG_FILE" | tail -1)"
 if [[ -z "$SHOTS_SRC" || ! -d "$SHOTS_SRC" ]]; then
