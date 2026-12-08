@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isAiTextAttachment, type AiAttachmentMediaType } from "./ai-assistant";
-import { aiGatewayFailureMessage } from "./ai-generation";
+import { aiGatewayExtractedFailureMessage } from "./ai-generation";
 import { localeEnglishNames, matchSupportedLocale } from "./i18n/locales";
 
 export const COMPANION_MATH_FORMAT_INSTRUCTION = String.raw`In user-facing replies, write inline LaTeX as \(...\) and display LaTeX as $$...$$ on separate lines. Write monetary amounts with ordinary dollar signs, such as $5 and $10. Do not use $...$ for inline math. Preserve quoted source text and note content exactly when the task requires it.`;
@@ -461,10 +461,11 @@ export const CompanionMemoryImportSchema = z.object({
   controls: z.object({ useMemory: z.boolean(), learningEnabled: z.boolean() }).optional(),
 }).strict();
 
-/** Fixed categories, HTTP status, and the gateway's own credential-redacted error message
- * cross the UI boundary. Never forward SDK messages, raw response bodies, request bodies,
- * URLs, headers, or credentials; the gateway message is parsed, redacted and capped by
- * aiGatewayFailureMessage before it is attached here. */
+/** Fixed categories, HTTP status, and the structured gateway-authored error message cross
+ * the UI boundary. Never forward SDK messages, raw response bodies, request bodies, URLs,
+ * headers, or credentials: only the message field extracted from a JSON error body survives,
+ * redacted and capped by aiGatewayExtractedFailureMessage; plain-text and message-less
+ * response bodies attach nothing. */
 export type CompanionFailureDiagnostics = {
   reason: "http" | "timeout" | "server" | "network" | "invalidResponse" | "emptyResponse" | "responseLimit";
   status?: number;
@@ -477,7 +478,7 @@ export const companionFailureDiagnostics = (error: unknown, depth = 0): Companio
   const status = record.statusCode ?? record.status;
   if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599) {
     const gatewayMessage = typeof record.responseBody === "string"
-      ? aiGatewayFailureMessage(record.responseBody) ?? undefined
+      ? aiGatewayExtractedFailureMessage(record.responseBody) ?? undefined
       : undefined;
     const base = { status, ...(gatewayMessage ? { gatewayMessage } : {}) };
     if (status === 408 || status === 504) return { reason: "timeout", ...base };

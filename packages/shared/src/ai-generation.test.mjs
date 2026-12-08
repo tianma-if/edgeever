@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  aiGatewayExtractedFailureMessage,
   aiGatewayFailureMessage,
   buildAiDirectProviderRequest,
   createAiGenerationStreamNormalizer,
@@ -89,6 +90,13 @@ describe("describeAiProviderHttpFailure", () => {
       .toBe("HTTP 500: denied");
   });
 
+  test("redacts bare credential-shaped keys without a header prefix", () => {
+    expect(describeAiProviderHttpFailure(401, JSON.stringify({ error: { message: "Incorrect API key provided: sk-4f8a2c9e1b7d3f6a5c8b" } })))
+      .toBe("HTTP 401: Incorrect API key provided: [redacted]");
+    expect(describeAiProviderHttpFailure(400, "key AIzaCiD9a8s7df6g5h4j3k2l1m0n9p8q7r leaked"))
+      .toBe("HTTP 400: key [redacted] leaked");
+  });
+
   test("keeps the status-only sentence when the body is empty", () => {
     expect(describeAiProviderHttpFailure(503, "")).toBe("The AI provider responded with HTTP 503.");
     expect(describeAiProviderHttpFailure(503, "   ")).toBe("The AI provider responded with HTTP 503.");
@@ -110,5 +118,19 @@ describe("aiGatewayFailureMessage", () => {
   test("returns null when the body carries nothing usable", () => {
     expect(aiGatewayFailureMessage("")).toBeNull();
     expect(aiGatewayFailureMessage("   ")).toBeNull();
+  });
+});
+
+describe("aiGatewayExtractedFailureMessage", () => {
+  test("returns only structured gateway messages, redacted", () => {
+    expect(aiGatewayExtractedFailureMessage('{"error":{"message":"denied (Bearer sk-live-abc123)"}}'))
+      .toBe("denied (Bearer [redacted])");
+  });
+
+  test("returns null for plain-text and message-less bodies", () => {
+    expect(aiGatewayExtractedFailureMessage("upstream timed out")).toBeNull();
+    expect(aiGatewayExtractedFailureMessage("<html>bad gateway</html>")).toBeNull();
+    expect(aiGatewayExtractedFailureMessage('{"upstream":"one-api"}')).toBeNull();
+    expect(aiGatewayExtractedFailureMessage("")).toBeNull();
   });
 });

@@ -183,9 +183,13 @@ export const createAiGenerationStreamNormalizer = (resultBoundary: AiGenerationR
 
 export const redactAiProviderError = (value: string) =>
   // The token class stops at quotes and closing brackets so redacted bodies stay readable.
+  // Credential-shaped tokens (sk-…, AIza…) are redacted even without a header prefix,
+  // since provider auth failures echo them bare (e.g. "Incorrect API key provided: sk-…").
   value.replace(/Bearer\s+[^\s"'})\]]+/gi, "Bearer [redacted]")
     .replace(/x-api-key["'\s:=]+[^\s"'})\]]+/gi, "x-api-key [redacted]")
     .replace(/x-goog-api-key["'\s:=]+[^\s"'})\]]+/gi, "x-goog-api-key [redacted]")
+    .replace(/sk-[A-Za-z0-9_-]{16,}/gi, "[redacted]")
+    .replace(/AIza[0-9A-Za-z_-]{30,}/g, "[redacted]")
     .slice(0, 1000);
 
 const aiGatewayMessageKeys = ["message", "detail", "description"] as const;
@@ -212,13 +216,26 @@ const parseAiGatewayErrorBody = (body: string) => {
 
 /**
  * The gateway's own error message inside a failed response body, credential-redacted and
- * capped, or null when the body carries nothing usable. Shared by the settings card
- * (describeAiProviderHttpFailure) and the companion chat diagnostics.
+ * capped, or null when the body carries nothing usable. Powers describeAiProviderHttpFailure
+ * and falls back to the redacted raw body so settings and direct-request errors keep context.
  */
 export const aiGatewayFailureMessage = (body: string) => {
   const trimmed = body.trim();
   const parsed = trimmed ? parseAiGatewayErrorBody(trimmed) : null;
   return redactAiProviderError(parsed === null ? trimmed : pickAiGatewayErrorMessage(parsed, 0) ?? trimmed) || null;
+};
+
+/**
+ * Only the structured gateway-authored message extracted from a JSON error body,
+ * credential-redacted and capped, or null for plain-text and message-less bodies.
+ * Companion chat diagnostics use this variant so raw response bodies (HTML proxy
+ * pages, JSON debug payloads with upstream URLs) never cross the UI boundary.
+ */
+export const aiGatewayExtractedFailureMessage = (body: string) => {
+  const trimmed = body.trim();
+  const parsed = trimmed ? parseAiGatewayErrorBody(trimmed) : null;
+  const message = parsed === null ? null : pickAiGatewayErrorMessage(parsed, 0);
+  return message ? redactAiProviderError(message) || null : null;
 };
 
 /**

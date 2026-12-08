@@ -29,13 +29,20 @@ test("distinguishes stream validation, network, empty output, and output limit",
 
 test("distinguishes gateway timeouts and server failures from rejected requests", () => {
   for (const status of [408, 504]) {
-    expect(companionFailureDiagnostics({ statusCode: status, responseBody: "upstream timed out" }))
+    expect(companionFailureDiagnostics({ statusCode: status, responseBody: '{"error":{"message":"upstream timed out"}}' }))
       .toEqual({ reason: "timeout", status, gatewayMessage: "upstream timed out" });
   }
   for (const status of [500, 502, 503]) {
     expect(companionFailureDiagnostics({ status })).toEqual({ reason: "server", status });
   }
   expect(companionFailureDiagnostics({ status: 400 })).toEqual({ reason: "http", status: 400 });
+});
+
+test("never attaches plain-text or message-less response bodies to diagnostics", () => {
+  expect(companionFailureDiagnostics({ statusCode: 502, responseBody: "<html>bad gateway</html>" }))
+    .toEqual({ reason: "server", status: 502 });
+  expect(companionFailureDiagnostics({ statusCode: 503, responseBody: '{"upstream":"one-api"}' }))
+    .toEqual({ reason: "server", status: 503 });
 });
 
 test("keeps the gateway's own model routing reason for New API style bodies", () => {
