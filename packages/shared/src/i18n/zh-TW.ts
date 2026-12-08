@@ -3408,6 +3408,7 @@ export const zhTW = {
     independentHostingNotice: "內容由目前站點獨立託管",
     demoDisabled: "公開演示環境已停用對外公開分享。",
     readOnly: "只讀分享",
+    wideContent: "加寬內文",
     publicLoading: "正在載入分享筆記",
     publicUpdated: "更新於 {{time}}",
     publicUnavailable: "這篇分享筆記不可用",

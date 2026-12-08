@@ -223,4 +223,44 @@ for (const layout of ["standalone", "site"] as const) {
       await article.cleanup();
     }
   });
+
+  test(`${layout}: wide content uses the available space and keeps tables inside the article`, async ({ page, request }) => {
+    const cells = Array.from({ length: 16 }, (_, index) => ({
+      type: "tableCell", attrs: { colwidth: [140] }, content: [paragraph(`Station ${index + 1}`)],
+    }));
+    const article = await createArticle(request, false, [
+      heading(1, "Field observations"),
+      { type: "table", content: [{ type: "tableRow", content: cells }] },
+    ]);
+    try {
+      await page.setViewportSize({ width: 1920, height: 900 });
+      await page.goto(article.paths[layout]);
+      const card = page.locator(".edgeever-public-share article");
+      const width = () => card.evaluate(el => el.offsetWidth);
+      const toggle = page.getByRole("button", { name: "加宽正文" });
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      const standardWidth = 896; // The original 56rem reading width.
+      await expect.poll(width).toBe(standardWidth);
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(width).toBeGreaterThan(standardWidth);
+      if (layout === "site") {
+        // The site shell also has a 1600px reading cap when wide content is off.
+        const sidebar = page.locator("#notebook-site-sidebar");
+        expect(await sidebar.evaluate(el => el.parentElement!.clientWidth)).toBe(1920);
+      }
+      const fits = await card.evaluate(el => el.getBoundingClientRect().right <=
+        document.querySelector(".edgeever-public-share aside")!.getBoundingClientRect().left);
+      expect(fits).toBe(true);
+      await toggle.click();
+      await expect.poll(width).toBe(standardWidth);
+      await toggle.click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      const wrapper = card.locator(".tableWrapper");
+      expect(await wrapper.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    } finally {
+      await article.cleanup();
+    }
+  });
 }

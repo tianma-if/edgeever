@@ -3596,6 +3596,7 @@ export const de = {
     "independentHostingNotice": "Inhalte werden unabhängig von dieser Website gehostet",
     "demoDisabled": "Öffentliches Teilen ist in der Demo-Umgebung deaktiviert.",
     "readOnly": "Schreibgeschützte Freigabe",
+    "wideContent": "Breite Ansicht",
     "publicLoading": "Freigegebene Notiz wird geladen",
     "publicUpdated": "Aktualisiert {{time}}",
     "publicUnavailable": "Diese freigegebene Notiz ist nicht verfügbar",

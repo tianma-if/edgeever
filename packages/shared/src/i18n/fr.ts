@@ -3596,6 +3596,7 @@ export const fr = {
     independentHostingNotice: "Contenu hébergé de manière indépendante par ce site",
     demoDisabled: "Le partage public est désactivé dans l’environnement de démonstration.",
     readOnly: "Partage en lecture seule",
+    wideContent: "Contenu élargi",
     publicLoading: "Chargement de la note partagée…",
     publicUpdated: "Modifiée {{time}}",
     publicUnavailable: "Cette note partagée est indisponible",
