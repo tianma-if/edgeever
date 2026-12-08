@@ -1356,6 +1356,7 @@ export const WorkspaceScreen = ({
         }}
         onQueued={runForcedSync}
         syncQueueScope={syncQueueScope}
+        updateMutation={localUpdateMemoMutation}
       />
     );
   }
