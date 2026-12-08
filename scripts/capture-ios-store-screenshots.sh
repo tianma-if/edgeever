@@ -137,6 +137,54 @@ final class StoreScreenshotsUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2.0)
     }
 
+    private func openWelcomeDetailAndScrollToSection3(
+        _ app: XCUIApplication,
+        welcomeNeedle: String,
+        inNoteSearchButtonLabel: String,
+        inNoteSearchPlaceholder: String,
+        targetPhrase: String
+    ) {
+        let cardText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", welcomeNeedle)).firstMatch
+        if cardText.waitForExistence(timeout: 8) {
+            cardText.tap()
+        } else {
+            let cardBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", welcomeNeedle)).firstMatch
+            XCTAssertTrue(cardBtn.waitForExistence(timeout: 8))
+            cardBtn.tap()
+        }
+        XCTAssertTrue(app.otherElements["detailSafeArea"].waitForExistence(timeout: 15))
+
+        let searchBtn = app.buttons[inNoteSearchButtonLabel]
+        XCTAssertTrue(searchBtn.waitForExistence(timeout: 10), "Expected in-note search button \(inNoteSearchButtonLabel)")
+
+        var matched = false
+        for attempt in 1...12 {
+            if !app.textFields[inNoteSearchPlaceholder].exists {
+                searchBtn.tap()
+            }
+            let field = app.textFields[inNoteSearchPlaceholder]
+            XCTAssertTrue(field.waitForExistence(timeout: 6))
+            field.tap()
+            field.typeText("\(targetPhrase)\n")
+            Thread.sleep(forTimeInterval: 1.8)
+            if !app.staticTexts["0/0"].exists {
+                matched = true
+                break
+            }
+            print("Waiting for TipTap viewer bundle ready (attempt \(attempt)/12)...")
+            searchBtn.tap()
+            Thread.sleep(forTimeInterval: 2.0)
+        }
+        XCTAssertTrue(matched, "TipTap viewer did not match '\(targetPhrase)' within timeout")
+
+        if app.textFields[inNoteSearchPlaceholder].exists {
+            searchBtn.tap()
+        }
+        Thread.sleep(forTimeInterval: 0.8)
+        dismissKeyboardIfNeeded(app)
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
     private func tapDetailBack(_ app: XCUIApplication, backLabel: String, switchLabel: String) {
         // MemoDetailView sets .accessibilityIdentifier("detailSafeArea") on its outer VStack,
         // which overrides child accessibilityIdentifier in SwiftUI while preserving accessibilityLabel.
@@ -211,17 +259,14 @@ final class StoreScreenshotsUITests: XCTestCase {
         // 1. Notebook list
         try capture("zh/iphone-6.5-1-list.png")
 
-        // 2. Structured Table / Rich Note Detail (zero competitor names)
-        let zhTableCard = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '交付追踪'")).firstMatch
-        if zhTableCard.waitForExistence(timeout: 8) {
-            zhTableCard.tap()
-        } else {
-            let zhTableBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS '交付追踪'")).firstMatch
-            XCTAssertTrue(zhTableBtn.waitForExistence(timeout: 8))
-            zhTableBtn.tap()
-        }
-        XCTAssertTrue(app.otherElements["detailSafeArea"].waitForExistence(timeout: 15))
-        Thread.sleep(forTimeInterval: 5.0)
+        // 2. Rich Note Detail scrolled to Section 3 (zero competitor names + green Edit FAB)
+        openWelcomeDetailAndScrollToSection3(
+            app,
+            welcomeNeedle: "欢迎使用 EdgeEver",
+            inNoteSearchButtonLabel: "搜索当前笔记",
+            inNoteSearchPlaceholder: "在当前笔记内搜索",
+            targetPhrase: "Zen 专注模式"
+        )
         try capture("zh/iphone-6.5-2-detail.png")
 
         tapDetailBack(app, backLabel: "返回列表", switchLabel: "切换笔记本")
@@ -281,17 +326,14 @@ final class StoreScreenshotsUITests: XCTestCase {
         // 1. Notebook list
         try capture("en-US/iphone-6.5-1-list.png")
 
-        // 2. Structured Table / Rich Note Detail
-        let enTableCard = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Delivery Tracking'")).firstMatch
-        if enTableCard.waitForExistence(timeout: 8) {
-            enTableCard.tap()
-        } else {
-            let enTableBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Delivery Tracking'")).firstMatch
-            XCTAssertTrue(enTableBtn.waitForExistence(timeout: 8))
-            enTableBtn.tap()
-        }
-        XCTAssertTrue(app.otherElements["detailSafeArea"].waitForExistence(timeout: 15))
-        Thread.sleep(forTimeInterval: 5.0)
+        // 2. Rich Note Detail scrolled to Section 3 (zero competitor names + green Edit FAB)
+        openWelcomeDetailAndScrollToSection3(
+            app,
+            welcomeNeedle: "Welcome to EdgeEver",
+            inNoteSearchButtonLabel: "Search in note",
+            inNoteSearchPlaceholder: "Search in this note",
+            targetPhrase: "Zen Focus Mode"
+        )
         try capture("en-US/iphone-6.5-2-detail.png")
 
         tapDetailBack(app, backLabel: "Back to list", switchLabel: "Switch notebook")
