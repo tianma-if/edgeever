@@ -20,7 +20,9 @@ from pathlib import Path
 DEFAULT_APP_ID = "6792625631"
 API_ROOT = "https://api.appstoreconnect.apple.com"
 PRIMARY_DISPLAY_TYPE = "APP_IPHONE_65"
+IPAD_DISPLAY_TYPE = "APP_IPAD_PRO_3GEN_129"
 ACCEPTED_65_DIMENSIONS = {(1242, 2688), (1284, 2778)}
+ACCEPTED_IPAD_129_DIMENSIONS = {(2048, 2732)}
 EDITABLE_STATES = {
     "PREPARE_FOR_SUBMISSION",
     "DEVELOPER_REJECTED",
@@ -93,9 +95,10 @@ def inspect_image_header(file_path: Path) -> tuple[str, int, int, bool]:
 
 
 def collect_local_screenshots(app_store_dir: Path) -> dict[str, list[Path]]:
-    pattern = re.compile(r"^iphone-6\.5-\d+.*\.(?:jpe?g|png)$", re.IGNORECASE)
+    iphone_pattern = re.compile(r"^iphone-6\.5-\d+.*\.(?:jpe?g|png)$", re.IGNORECASE)
+    ipad_pattern = re.compile(r"^ipad-pro-129-\d+.*\.(?:jpe?g|png)$", re.IGNORECASE)
 
-    def scan(directory: Path) -> list[Path]:
+    def scan(directory: Path, pattern: re.Pattern[str], accepted: set[tuple[int, int]], label: str) -> list[Path]:
         if not directory.is_dir():
             return []
         files = sorted(
@@ -106,15 +109,17 @@ def collect_local_screenshots(app_store_dir: Path) -> dict[str, list[Path]]:
             fmt, width, height, has_alpha = inspect_image_header(shot)
             if has_alpha:
                 raise SystemExit(f"App Store screenshot must not have alpha channel: {shot}")
-            if (width, height) not in ACCEPTED_65_DIMENSIONS:
+            if (width, height) not in accepted:
                 raise SystemExit(
-                    f"App Store 6.5-inch screenshot {shot} has invalid dimensions {width}x{height}; "
-                    f"expected one of {sorted(ACCEPTED_65_DIMENSIONS)} ({fmt})"
+                    f"App Store {label} screenshot {shot} has invalid dimensions {width}x{height}; "
+                    f"expected one of {sorted(accepted)} ({fmt})"
                 )
         return files
 
-    zh_files = scan(app_store_dir)
-    en_files = scan(app_store_dir / "en-US")
+    zh_files = scan(app_store_dir, iphone_pattern, ACCEPTED_65_DIMENSIONS, "6.5-inch")
+    en_files = scan(app_store_dir / "en-US", iphone_pattern, ACCEPTED_65_DIMENSIONS, "6.5-inch")
+    zh_ipad = scan(app_store_dir, ipad_pattern, ACCEPTED_IPAD_129_DIMENSIONS, "iPad Pro 12.9-inch")
+    en_ipad = scan(app_store_dir / "en-US", ipad_pattern, ACCEPTED_IPAD_129_DIMENSIONS, "iPad Pro 12.9-inch")
     if not (1 <= len(zh_files) <= 10):
         raise SystemExit(f"Expected 1..10 screenshots in {app_store_dir}, found {len(zh_files)}")
     if en_files and not (1 <= len(en_files) <= 10):
@@ -122,7 +127,13 @@ def collect_local_screenshots(app_store_dir: Path) -> dict[str, list[Path]]:
     return {
         "zh": zh_files,
         "default": en_files if en_files else zh_files,
+        "zh_ipad": zh_ipad,
+        "default_ipad": en_ipad if en_ipad else zh_ipad,
     }
+
+
+def ipad_screenshots_for_locale(bundles: dict[str, list[Path]], locale: str) -> list[Path]:
+    return bundles["zh_ipad"] if locale.lower().startswith("zh") else bundles["default_ipad"]
 
 
 def screenshots_for_locale(bundles: dict[str, list[Path]], locale: str) -> list[Path]:
@@ -377,6 +388,7 @@ def sync_localization_screenshots(
     localization_id: str,
     locale: str,
     files: list[Path],
+    ipad_files: list[Path],
     dry_run: bool,
 ) -> dict:
     sets = client.collect(
@@ -385,7 +397,8 @@ def sync_localization_screenshots(
     )
     existing_sets_summary = []
     primary_set_id = None
-    extra_iphone_sets = []
+    ipad_129_set_id = None
+    extra_sets = []
     for item in sets:
         display_type = (item.get("attributes") or {}).get("screenshotDisplayType") or ""
         shots = client.collect(
@@ -400,8 +413,12 @@ def sync_localization_screenshots(
         )
         if display_type == PRIMARY_DISPLAY_TYPE:
             primary_set_id = item["id"]
-        elif display_type.startswith("APP_IPHONE_") and shots:
-            extra_iphone_sets.append((item["id"], display_type, shots))
+        elif display_type == IPAD_DISPLAY_TYPE and shots:
+            ipad_129_set_id = item["id"]
+            if not ipad_files:
+                extra_sets.append((item["id"], display_type, shots))
+        elif (display_type.startswith("APP_IPHONE_") or display_type.startswith("APP_IPAD_")) and shots:
+            extra_sets.append((item["id"], display_type, shots))
 
     if dry_run:
         return {
@@ -409,6 +426,7 @@ def sync_localization_screenshots(
             "existingSets": existing_sets_summary,
             "plannedDisplayType": PRIMARY_DISPLAY_TYPE,
             "plannedFiles": [f.name for f in files],
+            "plannedIpadFiles": [f.name for f in ipad_files] if ipad_129_set_id else [],
         }
 
     if not primary_set_id:
@@ -435,9 +453,13 @@ def sync_localization_screenshots(
     for shot in existing_primary_shots:
         client.request("DELETE", f"/v1/appScreenshots/{shot['id']}")
 
-    for _, _, extra_shots in extra_iphone_sets:
+    for extra_set_id, _, extra_shots in extra_sets:
         for shot in extra_shots:
             client.request("DELETE", f"/v1/appScreenshots/{shot['id']}")
+        try:
+            client.request("DELETE", f"/v1/appScreenshotSets/{extra_set_id}")
+        except SystemExit:
+            pass
 
     uploaded_ids = []
     for file_path in files:
@@ -449,12 +471,30 @@ def sync_localization_screenshots(
         f"/v1/appScreenshotSets/{primary_set_id}/relationships/appScreenshots",
         {"data": [{"type": "appScreenshots", "id": sid} for sid in uploaded_ids]},
     )
+
+    uploaded_ipad_ids = []
+    if ipad_129_set_id and ipad_files:
+        existing_ipad_shots = client.collect(
+            f"/v1/appScreenshotSets/{ipad_129_set_id}/appScreenshots?fields[appScreenshots]=fileName"
+        )
+        for shot in existing_ipad_shots:
+            client.request("DELETE", f"/v1/appScreenshots/{shot['id']}")
+        for file_path in ipad_files:
+            shot_id = upload_screenshot(client, ipad_129_set_id, file_path)
+            uploaded_ipad_ids.append(shot_id)
+        client.request(
+            "PATCH",
+            f"/v1/appScreenshotSets/{ipad_129_set_id}/relationships/appScreenshots",
+            {"data": [{"type": "appScreenshots", "id": sid} for sid in uploaded_ipad_ids]},
+        )
+
     return {
         "locale": locale,
         "existingSets": existing_sets_summary,
         "updatedDisplayType": PRIMARY_DISPLAY_TYPE,
         "uploadedCount": len(uploaded_ids),
         "uploadedFiles": [f.name for f in files],
+        "uploadedIpadCount": len(uploaded_ipad_ids),
     }
 
 
@@ -530,6 +570,7 @@ def main(argv: list[str] | None = None) -> None:
                 loc["id"],
                 (loc.get("attributes") or {}).get("locale") or "",
                 screenshots_for_locale(bundles, (loc.get("attributes") or {}).get("locale") or ""),
+                ipad_screenshots_for_locale(bundles, (loc.get("attributes") or {}).get("locale") or ""),
                 dry_run=True,
             )
             for loc in localizations
@@ -570,8 +611,11 @@ def main(argv: list[str] | None = None) -> None:
         for loc in localizations:
             locale = (loc.get("attributes") or {}).get("locale") or ""
             files = screenshots_for_locale(bundles, locale)
+            ipad_files = ipad_screenshots_for_locale(bundles, locale)
             locale_results.append(
-                sync_localization_screenshots(client, loc["id"], locale, files, dry_run=False)
+                sync_localization_screenshots(
+                    client, loc["id"], locale, files, ipad_files, dry_run=False
+                )
             )
     finally:
         if canceled_submission_id:

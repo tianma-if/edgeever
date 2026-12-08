@@ -106,6 +106,42 @@ export const validatePlayGraphicBuffer = async (buffer, filePath, imageType) => 
   };
 };
 
+const parseHeadingSection = (markdown, heading) => {
+  const match = markdown.match(
+    new RegExp(`^## ${heading}\\n\\n([\\s\\S]*?)(?:\\n\\n## |$)`, "m"),
+  );
+  if (!match) {
+    throw new Error(`Missing "## ${heading}" in Google Play metadata markdown.`);
+  }
+  return match[1].trim();
+};
+
+export const loadLocalPlayListingsCopy = async (assetsDir = defaultStoreAssetsDir) => {
+  const specs = [
+    ["en-US", "play/metadata.en-US.md", ["Title", "Short description", "Full description"]],
+    ["zh-CN", "play/metadata.zh-CN.md", ["标题", "简短说明", "完整说明"]],
+    ["ja-JP", "play/metadata.ja-JP.md", ["Title", "Short description", "Full description"]],
+    ["pl-PL", "play/metadata.pl-PL.md", ["Title", "Short description", "Full description"]],
+  ];
+  const entries = new Map();
+  for (const [language, relPath, [titleH, shortH, fullH]] of specs) {
+    try {
+      const text = await readFile(path.join(assetsDir, relPath), "utf8");
+      entries.set(language, {
+        fullDescription: parseHeadingSection(text, fullH),
+        language,
+        shortDescription: parseHeadingSection(text, shortH),
+        title: parseHeadingSection(text, titleH),
+      });
+    } catch (error) {
+      if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) {
+        throw error;
+      }
+    }
+  }
+  return entries;
+};
+
 export const loadLocalPlayAssets = async (assetsDir = defaultStoreAssetsDir) => {
   const iconPath = path.join(assetsDir, "play-icon-512.png");
   const featureGraphicPath = path.join(assetsDir, "feature-graphic.png");
@@ -144,9 +180,12 @@ export const loadLocalPlayAssets = async (assetsDir = defaultStoreAssetsDir) => 
         )
       : zhValidated;
 
+  const listingsCopy = await loadLocalPlayListingsCopy(assetsDir);
+
   return {
     featureGraphic,
     icon,
+    listingsCopy,
     screenshotsForLanguage(language) {
       return String(language).toLowerCase().startsWith("zh") ? zhValidated : enValidated;
     },
@@ -251,10 +290,12 @@ export const syncGooglePlayStoreAssets = async ({
       "GET",
       `${editsBase}/${encodeURIComponent(editId)}/listings`,
     );
-    const languages = (listingsPayload.listings ?? [])
-      .map((entry) => entry.language)
-      .filter(Boolean)
-      .sort(naturalSort);
+    const existingLanguageSet = new Set(
+      (listingsPayload.listings ?? []).map((entry) => entry.language).filter(Boolean),
+    );
+    const copyMap = assets.listingsCopy instanceof Map ? assets.listingsCopy : new Map();
+    const allLanguageSet = new Set([...existingLanguageSet, ...copyMap.keys()]);
+    const languages = [...allLanguageSet].sort(naturalSort);
 
     if (languages.length === 0) {
       throw new Error(`Google Play returned no active store listings for ${packageName}.`);
@@ -266,11 +307,19 @@ export const syncGooglePlayStoreAssets = async ({
       const imagesBase = `${editsBase}/${encodeURIComponent(editId)}/listings/${encodedLang}`;
       const uploadBase = `/upload${imagesBase}`;
       const screenshots = assets.screenshotsForLanguage(language);
+      const listingCopy = copyMap.get(language);
+      const createdListing = !existingLanguageSet.has(language) && Boolean(listingCopy);
 
       const existingCounts = {};
-      for (const imageType of ["icon", "featureGraphic", "phoneScreenshots", ...TABLET_SCREENSHOT_TYPES]) {
-        const current = await callJson(authorizedFetch, "GET", `${imagesBase}/${imageType}`);
-        existingCounts[imageType] = (current.images ?? []).length;
+      if (existingLanguageSet.has(language)) {
+        for (const imageType of ["icon", "featureGraphic", "phoneScreenshots", ...TABLET_SCREENSHOT_TYPES]) {
+          const current = await callJson(authorizedFetch, "GET", `${imagesBase}/${imageType}`);
+          existingCounts[imageType] = (current.images ?? []).length;
+        }
+      } else {
+        for (const imageType of ["icon", "featureGraphic", "phoneScreenshots", ...TABLET_SCREENSHOT_TYPES]) {
+          existingCounts[imageType] = 0;
+        }
       }
 
       const tabletSlotsToUpdate = TABLET_SCREENSHOT_TYPES.filter(
@@ -278,6 +327,14 @@ export const syncGooglePlayStoreAssets = async ({
       );
 
       if (!inspectOnly && !dryRun) {
+        if (listingCopy) {
+          await callJson(authorizedFetch, "PUT", imagesBase, {
+            fullDescription: listingCopy.fullDescription,
+            language,
+            shortDescription: listingCopy.shortDescription,
+            title: listingCopy.title,
+          });
+        }
         await callJson(authorizedFetch, "DELETE", `${imagesBase}/icon`);
         await uploadMedia(authorizedFetch, `${uploadBase}/icon`, assets.icon);
 
@@ -293,9 +350,11 @@ export const syncGooglePlayStoreAssets = async ({
       }
 
       localeSummaries.push({
+        createdListing,
         existingCounts,
         language,
         screenshotFiles: screenshots.map((shot) => path.basename(shot.filePath)),
+        syncedListingCopy: Boolean(listingCopy),
         updatedSlots: ["icon", "featureGraphic", "phoneScreenshots", ...tabletSlotsToUpdate],
       });
     }

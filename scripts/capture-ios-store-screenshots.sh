@@ -390,16 +390,35 @@ fi
 test -n "$SHOTS_SRC" && test -d "$SHOTS_SRC"
 
 # 5. Flatten PNGs to opaque 24-bit RGB JPEGs (App Store Connect rejects alpha channels)
+#    and also produce proportional 2048x2732 iPad compatibility-stage JPEGs for APP_IPAD_PRO_3GEN_129
 mkdir -p "$OUT_DIR" "$OUT_DIR/en-US"
-rm -f "$OUT_DIR"/iphone-6.5-*.jpg "$OUT_DIR"/en-US/iphone-6.5-*.jpg
+rm -f "$OUT_DIR"/iphone-6.5-*.jpg "$OUT_DIR"/ipad-pro-129-*.jpg \
+  "$OUT_DIR"/en-US/iphone-6.5-*.jpg "$OUT_DIR"/en-US/ipad-pro-129-*.jpg
+
+make_ipad_card() {
+  local src_png="$1"
+  local dst_jpg="$2"
+  local pad_hex="F8FAFC"
+  if [[ "$(basename "$src_png")" == *"-dark"* ]]; then
+    pad_hex="121315"
+  fi
+  local tmp_jpg="${RUNNER_TEMP:-/tmp}/ipad-card-$$.jpg"
+  sips -s format jpeg -s formatOptions 92 --resampleHeight 2440 "$src_png" --out "$tmp_jpg" >/dev/null
+  sips --padToHeightWidth 2732 2048 --padColor "$pad_hex" "$tmp_jpg" --out "$dst_jpg" >/dev/null
+  rm -f "$tmp_jpg"
+}
 
 for png in "$SHOTS_SRC"/zh/iphone-6.5-*.png; do
   base="$(basename "${png%.png}").jpg"
+  ipad_base="${base/iphone-6.5-/ipad-pro-129-}"
   sips -s format jpeg -s formatOptions 92 "$png" --out "$OUT_DIR/$base" >/dev/null
+  make_ipad_card "$png" "$OUT_DIR/$ipad_base"
 done
 for png in "$SHOTS_SRC"/en-US/iphone-6.5-*.png; do
   base="$(basename "${png%.png}").jpg"
+  ipad_base="${base/iphone-6.5-/ipad-pro-129-}"
   sips -s format jpeg -s formatOptions 92 "$png" --out "$OUT_DIR/en-US/$base" >/dev/null
+  make_ipad_card "$png" "$OUT_DIR/en-US/$ipad_base"
 done
 
 python3 "$PROJECT_ROOT/scripts/publish-app-store-screenshots.py" --app-store-dir "$OUT_DIR" --dry-run

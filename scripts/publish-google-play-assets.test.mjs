@@ -129,6 +129,7 @@ describe("publish-google-play-assets", () => {
     expect(result.committed).toBe(true);
     expect(result.locales).toEqual([
       {
+        createdListing: false,
         existingCounts: {
           featureGraphic: 1,
           icon: 1,
@@ -138,9 +139,11 @@ describe("publish-google-play-assets", () => {
         },
         language: "en-US",
         screenshotFiles: ["phone-1-en-1080x1920.png", "phone-2-en-1080x1920.png"],
+        syncedListingCopy: false,
         updatedSlots: ["icon", "featureGraphic", "phoneScreenshots", "sevenInchScreenshots"],
       },
       {
+        createdListing: false,
         existingCounts: {
           featureGraphic: 1,
           icon: 1,
@@ -150,6 +153,7 @@ describe("publish-google-play-assets", () => {
         },
         language: "zh-CN",
         screenshotFiles: ["phone-1-zh-1080x1920.png", "phone-2-zh-1080x1920.png"],
+        syncedListingCopy: false,
         updatedSlots: ["icon", "featureGraphic", "phoneScreenshots", "sevenInchScreenshots"],
       },
     ]);

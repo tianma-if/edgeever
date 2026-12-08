@@ -39,7 +39,7 @@ jobs:
   capture-ios:
     if: github.repository == 'tianma-if/edgeever' && inputs.mode == 'capture-ios'
     name: Capture 6.5-inch iOS Store Screenshots
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - name: Check out repository
