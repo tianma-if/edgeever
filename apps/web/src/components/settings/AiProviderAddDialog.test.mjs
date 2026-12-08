@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { enUS } from "@edgeever/shared/i18n/en-US";
+import { restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 
 const apiHandlers = {};
 const realApiModule = await import("@/lib/api");
@@ -235,6 +236,8 @@ const statefulGlobals = [
   "Node",
   "HTMLElement",
   "HTMLFormElement",
+  "DocumentFragment",
+  "getComputedStyle",
   "IS_REACT_ACT_ENVIRONMENT",
 ];
 const originals = new Map(
@@ -247,8 +250,9 @@ afterEach(async () => {
   root = undefined;
   for (const key of Object.keys(apiHandlers)) delete apiHandlers[key];
   for (const [key, descriptor] of originals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else delete globalThis[key];
+    // restore-test-global keeps a safe `window` stub for later editor tests
+    // instead of deleting the binding (see the helper's docs).
+    restoreTestGlobal(key, descriptor?.value);
   }
 });
 
@@ -260,6 +264,17 @@ const mountDialog = async ({ existingProviderIds = ["prov-1"], suggestedDisplayN
   globalThis.Node = window.Node;
   globalThis.HTMLElement = window.HTMLElement;
   globalThis.HTMLFormElement = window.HTMLFormElement;
+  // linkedom forbids `new DocumentFragment()` (illegal-constructor facade), but
+  // radix-select calls it inside a real useLayoutEffect as soon as any earlier
+  // bulk test leaked `document`. Expose a constructible wrapper whose instances
+  // are genuine linkedom fragments so the portal container keeps working.
+  globalThis.DocumentFragment = function DocumentFragment() {
+    return window.document.createDocumentFragment();
+  };
+  // react-presence reads animation styles off mounted nodes; linkedom ships no
+  // getComputedStyle, and an empty style object (animationName undefined)
+  // keeps its animation state machine on the deterministic no-animation path.
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -406,4 +421,57 @@ test("finish retries skip models already added by the failed attempt", async () 
   expect(updatedDefaults).toEqual(["aim-1"]);
   expect(h.settingsChangedCalls.length).toBe(2);
   expect(h.text()).not.toContain("HTTP 500: transient");
+});
+
+test("finish retry still promotes the default model when no new models need adding", async () => {
+  const settingsAfterCreate = {
+    providers: [
+      { id: "prov-1", name: "Gateway 1", models: [] },
+      {
+        id: "prov-2",
+        name: "Gateway 1",
+        models: [
+          { id: "aim-1", modelId: "m-1" },
+          { id: "aim-2", modelId: "m-2" },
+        ],
+      },
+    ],
+  };
+  apiHandlers.createAiProvider = async () => settingsAfterCreate;
+  apiHandlers.discoverAiProviderModels = async () => discoveredModelsPayload;
+  const addedModels = [];
+  apiHandlers.addAiModel = async (_providerId, add) => {
+    addedModels.push(add.modelId);
+    return settingsAfterCreate;
+  };
+  const updatedDefaults = [];
+  apiHandlers.updateDefaultAiModel = async (modelConfigId) => {
+    updatedDefaults.push(modelConfigId);
+    if (updatedDefaults.length === 1) throw new Error("HTTP 500: default failed");
+    return settingsAfterCreate;
+  };
+
+  const h = await mountDialog({ suggestedDisplayName: "Gateway 1" });
+  await h.submit();
+  expect(await h.flushUntil(() => h.text().includes(enUS.aiModel.wizardTestSelected))).toBe(true);
+  expect(
+    await h.flushUntil(() => h.text().includes(enUS.aiModel.discoveryComplete.replace("{{count}}", "2"))),
+  ).toBe(true);
+  for (const checkbox of h.document.querySelectorAll("button[role='checkbox']")) {
+    await h.click(checkbox);
+  }
+  await h.click(h.findButton(enUS.aiModel.wizardFinish.replace("{{count}}", "2")));
+  expect(await h.flushUntil(() => h.text().includes("HTTP 500: default failed"))).toBe(true);
+  expect(addedModels).toEqual(["m-1", "m-2"]);
+  expect(updatedDefaults).toEqual(["aim-1"]);
+  expect(h.openChanges).toEqual([]);
+
+  // Every selected model was already inserted, but the retry must still find
+  // the main model config from the earlier attempt and promote the default.
+  await h.click(h.findButton(enUS.aiModel.wizardFinish.replace("{{count}}", "2")));
+  expect(await h.flushUntil(() => h.openChanges.includes(false))).toBe(true);
+  expect(addedModels).toEqual(["m-1", "m-2"]);
+  expect(updatedDefaults).toEqual(["aim-1", "aim-1"]);
+  expect(h.settingsChangedCalls.length).toBe(2);
+  expect(h.text()).not.toContain("HTTP 500: default failed");
 });

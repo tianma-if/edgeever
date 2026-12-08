@@ -286,6 +286,7 @@ export const AiProviderAddDialog = ({
   const testsCancelledRef = useRef(false);
   const prevOpenRef = useRef(false);
   const addedModelIdsRef = useRef<Set<string>>(new Set());
+  const lastSettingsRef = useRef<Awaited<ReturnType<typeof api.addAiModel>> | null>(null);
 
   const createMutation = useMutation({
     mutationFn: () => api.createAiProvider({ provider, displayName, baseUrl, apiKey, isEnabled: true }),
@@ -313,6 +314,7 @@ export const AiProviderAddDialog = ({
     if (prevOpenRef.current) return;
     prevOpenRef.current = true;
     addedModelIdsRef.current = new Set();
+    lastSettingsRef.current = null;
     setStep(1);
     setProvider("openai-compatible");
     setDisplayName(suggestedDisplayName);
@@ -369,18 +371,20 @@ export const AiProviderAddDialog = ({
   };
 
   const finish = async () => {
-    if (!created || finishing || selectedIds.length === 0) return;
+    if (!created || finishing || testing || selectedIds.length === 0) return;
     setFinishing(true);
     setFinishError(null);
     try {
-      let lastSettings: Awaited<ReturnType<typeof api.addAiModel>> | null = null;
       for (const add of planModelAdds(selectedIds, discoveredModels)) {
         // Skip models added by a previous (partially failed) attempt so a retry
         // cannot insert duplicate rows for the same provider.
         if (addedModelIdsRef.current.has(add.modelId)) continue;
-        lastSettings = await api.addAiModel(created.id, add);
+        // Keep the latest settings snapshot so a retry can still locate the
+        // main model config when every model was already added earlier.
+        lastSettingsRef.current = await api.addAiModel(created.id, add);
         addedModelIdsRef.current.add(add.modelId);
       }
+      const lastSettings = lastSettingsRef.current;
       const mainId = nextMainModelId(selectedIds, mainModelId);
       const mainConfig = mainId
         ? lastSettings?.providers.find((item) => item.id === created.id)?.models.find((model) => model.modelId === mainId)
