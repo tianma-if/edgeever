@@ -1,14 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AiProvider } from "@edgeever/shared";
 import { ChevronDown, Loader2, Plus, Sparkles, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AiProviderAddDialog } from "@/components/settings/AiProviderAddDialog";
 import { AiProviderCard } from "@/components/settings/AiProviderCard";
 import {
   aiErrorMessage,
   formatProviderOrdinal,
   isLegacyProviderDisplayName,
-  providerDefaults,
 } from "@/components/settings/ai-provider-options";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,14 +19,6 @@ import {
   SETTINGS_ITEM_TITLE_CLASSNAME,
 } from "./settings-ui";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -42,52 +33,12 @@ export const AiModelCard = () => {
   });
   const [expanded, setExpanded] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
-  const [provider, setProvider] = useState<AiProvider>("openai-compatible");
-  const [displayName, setDisplayName] = useState("");
-  const [baseUrl, setBaseUrl] = useState(providerDefaults["openai-compatible"].baseUrl);
-  const [apiKey, setApiKey] = useState("");
-  const [initialModelId, setInitialModelId] = useState(providerDefaults["openai-compatible"].modelId);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["ai-settings"] });
-  const resetAddForm = (nextDisplayName = "") => {
-    setProvider("openai-compatible");
-    setDisplayName(nextDisplayName);
-    setBaseUrl(providerDefaults["openai-compatible"].baseUrl);
-    setInitialModelId(providerDefaults["openai-compatible"].modelId);
-    setApiKey("");
-    createMutation.reset();
-  };
-  const createMutation = useMutation({
-    mutationFn: () => api.createAiProvider({
-      provider,
-      displayName,
-      baseUrl,
-      apiKey,
-      isEnabled: true,
-      ...(initialModelId.trim() ? { initialModelId: initialModelId.trim() } : {}),
-    }),
-    onSuccess: async () => {
-      setShowAdd(false);
-      setApiKey("");
-      await refresh();
-    },
-  });
   const defaultMutation = useMutation({
     mutationFn: api.updateDefaultAiModel,
     onSuccess: refresh,
   });
-
-  const handleProviderChange = (next: AiProvider) => {
-    const previous = providerDefaults[provider];
-    const defaults = providerDefaults[next];
-    setProvider(next);
-    if (!baseUrl || baseUrl === previous.baseUrl) setBaseUrl(defaults.baseUrl);
-    if (!initialModelId || initialModelId === previous.modelId) setInitialModelId(defaults.modelId);
-  };
-  const handleAddDialogChange = (open: boolean) => {
-    setShowAdd(open);
-    if (!open) resetAddForm();
-  };
 
   const settings = settingsQuery.data;
   const readOnly = settings?.readOnly ?? true;
@@ -108,7 +59,6 @@ export const AiModelCard = () => {
   const error = defaultMutation.error ?? settingsQuery.error;
   const openAddDialog = () => {
     if (!canAddProvider) return;
-    resetAddForm(getDefaultProviderName(settings?.providers.length ?? 0));
     setShowAdd(true);
   };
   const addDisabledReason = !encryptionConfigured ? t("aiModel.addDisabledReason") : undefined;
@@ -204,61 +154,15 @@ export const AiModelCard = () => {
                   )}
                 </section>
 
-                <Dialog open={showAdd} onOpenChange={handleAddDialogChange}>
-                  <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl">
-                    <form className="grid gap-5" onSubmit={(event: FormEvent) => { event.preventDefault(); if (!canAddProvider) return; createMutation.mutate(); }}>
-                      <DialogHeader>
-                        <DialogTitle className="text-xs font-normal">{t("aiModel.addProvider")}</DialogTitle>
-                      </DialogHeader>
-                      {!encryptionConfigured ? (
-                        <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />{t("aiModel.encryptionKeyMissing")}
-                        </p>
-                      ) : null}
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <Field label={t("aiModel.displayName")}>
-                          <Input className="h-9 text-xs" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required maxLength={80} />
-                        </Field>
-                        <Field label={t("aiModel.provider")}>
-                          <Select value={provider} onValueChange={(value) => handleProviderChange(value as AiProvider)}>
-                            <SelectTrigger className="h-9 text-xs font-normal"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="openai-compatible">{t("aiModel.providers.openai-compatible")}</SelectItem>
-                              <SelectItem value="anthropic">{t("aiModel.providers.anthropic")}</SelectItem>
-                              <SelectItem value="google">{t("aiModel.providers.google")}</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </Field>
-                        <div className="sm:col-span-2">
-                          <Field label={t("aiModel.baseUrl")}><Input className="h-9 text-xs" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} required inputMode="url" /></Field>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <Field label={t("aiModel.apiKey")} hint={t("aiModel.apiKeyCreateHint")}>
-                            <Input className="h-9 text-xs" type="password" value={apiKey} onChange={(event) => setApiKey(event.target.value)} required autoComplete="new-password" />
-                          </Field>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <Field label={t("aiModel.initialModelId")}>
-                            <Input className="h-9 text-xs" value={initialModelId} onChange={(event) => setInitialModelId(event.target.value)} />
-                          </Field>
-                        </div>
-                      </div>
-                      {createMutation.isError ? (
-                        <p className="text-xs font-medium text-rose-600" role="alert">
-                          {aiErrorMessage(createMutation.error, t("aiModel.failed"), t("aiModel.encryptionKeyMissing"), t("aiModel.savedCredentialsUnavailable"))}
-                        </p>
-                      ) : null}
-                      <DialogFooter className="gap-2 sm:space-x-0">
-                        <Button type="button" variant="outline" className="text-xs font-normal" onClick={() => handleAddDialogChange(false)}>{t("common.cancel")}</Button>
-                        <DisabledActionTooltip label={!canAddProvider ? addDisabledReason : undefined}>
-                          <Button type="submit" variant="solid" className="text-xs font-normal" disabled={!canAddProvider || createMutation.isPending}>
-                            {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{t("aiModel.createProvider")}
-                          </Button>
-                        </DisabledActionTooltip>
-                      </DialogFooter>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+                <AiProviderAddDialog
+                  open={showAdd}
+                  onOpenChange={setShowAdd}
+                  canAddProvider={canAddProvider}
+                  encryptionConfigured={encryptionConfigured}
+                  existingProviderIds={settings?.providers.map((item) => item.id) ?? []}
+                  suggestedDisplayName={getDefaultProviderName(settings?.providers.length ?? 0)}
+                  onSettingsChanged={refresh}
+                />
 
                 {error ? <p className="text-xs font-medium text-rose-600" role="alert">{aiErrorMessage(error, t("aiModel.failed"), t("aiModel.encryptionKeyMissing"), t("aiModel.savedCredentialsUnavailable"))}</p> : null}
               </>
@@ -269,12 +173,6 @@ export const AiModelCard = () => {
     </Collapsible>
   );
 };
-
-const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
-  <label className="grid gap-1.5 text-xs font-normal leading-5 text-slate-700">
-    {label}{children}{hint ? <span className="text-xs font-normal leading-4 text-slate-500">{hint}</span> : null}
-  </label>
-);
 
 const DisabledActionTooltip = ({ label, children }: { label?: string; children: ReactNode }) => {
   if (!label) return children;
