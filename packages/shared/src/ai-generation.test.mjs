@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  aiGatewayFailureMessage,
   buildAiDirectProviderRequest,
   createAiGenerationStreamNormalizer,
   describeAiProviderHttpFailure,
@@ -96,5 +97,18 @@ describe("describeAiProviderHttpFailure", () => {
   test("truncates very long bodies and falls back to raw JSON without a message", () => {
     expect(describeAiProviderHttpFailure(502, "x".repeat(1500))).toBe(`HTTP 502: ${"x".repeat(1000)}`);
     expect(describeAiProviderHttpFailure(500, JSON.stringify({ upstream: "one-api" }))).toBe('HTTP 500: {"upstream":"one-api"}');
+  });
+});
+
+describe("aiGatewayFailureMessage", () => {
+  test("returns the message-only redacted detail for companion diagnostics", () => {
+    expect(aiGatewayFailureMessage('{"error":{"message":"分组 svip 下模型 glm-5.3-flash 无可用渠道"}}'))
+      .toBe("分组 svip 下模型 glm-5.3-flash 无可用渠道");
+    expect(aiGatewayFailureMessage("upstream timed out")).toBe("upstream timed out");
+  });
+
+  test("returns null when the body carries nothing usable", () => {
+    expect(aiGatewayFailureMessage("")).toBeNull();
+    expect(aiGatewayFailureMessage("   ")).toBeNull();
   });
 });
