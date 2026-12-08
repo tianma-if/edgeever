@@ -1,3 +1,4 @@
+import { compareMemoTitleOrder } from "@edgeever/shared/memo-title";
 import { materializeTableChanges } from "@/lib/table-sync";
 import { clearAiBodyDraftScope } from "./ai-body-draft-store";
 import { summarizeResources } from "@/lib/resource-summary-cache";
@@ -290,9 +291,7 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
     if (params.sort === "created-asc") return left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id);
     if (params.sort === "updated-asc") return left.updatedAt.localeCompare(right.updatedAt) || left.id.localeCompare(right.id);
     if (params.sort === "title-asc" || params.sort === "title-desc") {
-      const titleCompare = (left.title || left.excerpt).localeCompare(right.title || right.excerpt, "zh-CN");
-      if (titleCompare !== 0) return params.sort === "title-desc" ? -titleCompare : titleCompare;
-      return right.updatedAt.localeCompare(left.updatedAt);
+      return compareMemoTitleOrder(left, right, params.sort);
     }
     return right.updatedAt.localeCompare(left.updatedAt) || right.id.localeCompare(left.id);
   };

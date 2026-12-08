@@ -14,11 +14,12 @@ import {
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
-import type { AppContext, AppEnv } from "./api-context";
+import type { AppContext, AppEnv, Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import { audit } from "./audit";
 import { authenticateRequest } from "./auth-service";
 import { hashPassword, randomToken, verifyPassword } from "./auth-crypto";
+import { isDemoModeEnabled } from "./demo-mode";
 import { createId, isoNow } from "./entity-utils";
 import { apiError, notFound } from "./http-errors";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
@@ -207,7 +208,17 @@ const markAttachmentsUsed = async (c: AppContext, form: TableFormRow, resourceId
   ).bind(now, resourceId, form.memo_id, form.id)));
 };
 
-export const registerPublicTableFormRoutes = (app: Hono<AppEnv>) => {
+export const registerPublicTableFormRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
+  app.use("/api/public/forms/*", async (c, next) => {
+    if (checkDemoMode(c.env)) return notFound(c, "Form not found");
+    await next();
+  });
+
   app.get("/api/public/forms/:token", async (c) => {
     const token = normalizeToken(c.req.param("token"));
     if (!token) return notFound(c, "Form not found");
@@ -363,7 +374,12 @@ export const registerPublicTableFormRoutes = (app: Hono<AppEnv>) => {
   });
 };
 
-export const registerTableFormRoutes = (app: Hono<AppEnv>) => {
+export const registerTableFormRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
   app.get("/api/v1/memos/:id/form", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
@@ -376,6 +392,9 @@ export const registerTableFormRoutes = (app: Hono<AppEnv>) => {
   app.put("/api/v1/memos/:id/form", zValidator("json", TableFormUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public forms are disabled in demo mode.", 403);
+    }
     const memoId = c.req.param("id");
     const workspaceId = getWorkspaceId(c);
     const { document } = await getTableFormSource(c.env.storage.db, workspaceId, memoId);

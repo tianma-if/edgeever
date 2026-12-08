@@ -1784,3 +1784,41 @@ test("exporting retained single-row snapshots with a replacement ID at every rev
     await fixture.dispose();
   }
 }, 180_000);
+
+test("D1 title-index backfill and cursor traversal grow linearly with note count", async () => {
+  const { backfillMemoTitleFeed } = await import("./memo-title-backfill");
+  const { listMemos } = await import("./memo-list-service");
+  const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);
+  try {
+    for (const [binding, size] of [["SMALL", 100], ["LARGE", 400]]) {
+      const { db, report, reset } = await fixture.open(binding);
+      await db.batch([
+        db.prepare("INSERT INTO notebooks(id, name, workspace_id) VALUES('test-sort','Sort','ws_default')"),
+        db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
+          INSERT INTO memos(id,title,workspace_id,notebook_id) SELECT printf('ord_%05d',i),
+          CASE WHEN i%2=0 THEN 'Tie' ELSE printf('%d. Header',i) END,'ws_default','test-sort' FROM seq`).bind(size),
+        db.prepare(`INSERT INTO memo_contents(memo_id,content_json,content_text,content_markdown,content_hash)
+          SELECT id,'{}','','','' FROM memos WHERE notebook_id='test-sort'`),
+        db.prepare("DELETE FROM memo_title_feed"),
+        db.prepare("INSERT OR REPLACE INTO memo_title_backfill(id) VALUES(1)"),
+      ]);
+      reset();
+      while (await backfillMemoTitleFeed(db)) {}
+      const backfill = report();
+      expect(backfill.readRows).toBeLessThan((size + 25) * 12);
+      expect(backfill.writeRows).toBeLessThan((size + 25) * 8);
+      reset();
+      let cursor;
+      let total = 0;
+      do {
+        const page = await listMemos(db, { workspaceId: workspace, notebookId: "test-sort",
+          sort: "title-asc", limit: 10, includeTotal: false, cursor });
+        cursor = page.nextCursor;
+        total += page.memos.length;
+      } while (cursor && total <= size);
+      expect(total).toBe(size);
+      expect(report().readRows).toBeLessThan(size * 10);
+      console.log("D1 title order", {size, backfillReads: backfill.readRows, backfillWrites: backfill.writeRows, pageReads: report().readRows});
+    }
+  } finally { await fixture.dispose(); }
+}, 30_000);

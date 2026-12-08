@@ -1,4 +1,4 @@
-import { KeyRound } from "lucide-react";
+import { KeyRound, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { InstanceUser, ResourceStorageSummary } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
@@ -15,13 +15,14 @@ type UserManagementTableProps = {
   locale: string;
   onResetPassword: (user: InstanceUser) => void;
   onDisabledChange: (userId: string, isDisabled: boolean) => void;
+  onDeleteUser: (user: InstanceUser) => void;
 };
 
-export const UserManagementTable = ({ users, storageByUser, demoMode, updating, locale, onResetPassword, onDisabledChange }: UserManagementTableProps) => {
+export const UserManagementTable = ({ users, storageByUser, demoMode, updating, locale, onResetPassword, onDisabledChange, onDeleteUser }: UserManagementTableProps) => {
   const { t } = useTranslation();
   const dateFormatter = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric" });
   const accountClass = "md:sticky md:left-0 md:z-10 md:bg-card";
-  const actionsClass = "w-14 min-w-14 max-w-14 px-2 text-center md:sticky md:right-0 md:z-10 md:bg-card";
+  const actionsClass = "w-24 min-w-24 max-w-24 px-2 text-center md:sticky md:right-0 md:z-10 md:bg-card";
 
   return (
     <div className="min-w-0 overflow-hidden rounded-lg border border-slate-200">
@@ -42,6 +43,7 @@ export const UserManagementTable = ({ users, storageByUser, demoMode, updating, 
           {users.map((user) => {
             const storage = storageByUser.get(user.id);
             const resetLabel = t("users.resetTitle", { username: user.username });
+            const deleteLabel = t("users.deleteTitle", { username: user.username });
             return (
               <TableRow key={user.id} className="[&>td]:whitespace-nowrap">
                 <TableCell className={accountClass}>
@@ -70,11 +72,27 @@ export const UserManagementTable = ({ users, storageByUser, demoMode, updating, 
                 <TableCell>{user.lastLoginAt ? dateFormatter.format(new Date(user.lastLoginAt)) : t("users.noLoginRecord")}</TableCell>
                 <TableCell className={actionsClass}>
                   {demoMode && user.role === "owner" ? "—" : (
-                    <ButtonTooltip title={resetLabel}>
-                      <Button size="icon-sm" variant="ghost" aria-label={resetLabel} onClick={() => onResetPassword(user)}>
-                        <KeyRound aria-hidden="true" className="h-3.5 w-3.5" />
-                      </Button>
-                    </ButtonTooltip>
+                    <div className="flex items-center justify-center gap-1">
+                      <ButtonTooltip title={resetLabel}>
+                        <Button size="icon-sm" variant="ghost" aria-label={resetLabel} disabled={updating} onClick={() => onResetPassword(user)}>
+                          <KeyRound aria-hidden="true" className="h-3.5 w-3.5" />
+                        </Button>
+                      </ButtonTooltip>
+                      {user.role !== "owner" ? (
+                        <ButtonTooltip title={deleteLabel}>
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            className="text-slate-500 hover:bg-rose-50 hover:text-rose-700"
+                            aria-label={deleteLabel}
+                            disabled={updating}
+                            onClick={() => onDeleteUser(user)}
+                          >
+                            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                          </Button>
+                        </ButtonTooltip>
+                      ) : null}
+                    </div>
                   )}
                 </TableCell>
               </TableRow>

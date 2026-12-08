@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { hashPassword, verifyPassword } from "./auth-crypto.ts";
 import { registerAuthRoutes } from "./auth-routes.ts";
@@ -159,20 +161,26 @@ describe("instance attachment storage usage", () => {
 });
 
 const instances = [];
+const tempDirs = [];
 afterEach(() => {
   for (const sqlite of instances.splice(0)) sqlite.close();
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 // A real instance: every migration, the production auth and user routes, and
 // sessions that come from a genuine password login.
-const createInstance = async () => {
+const createInstance = async ({ demoMode = false, foreignKeys = false } = {}) => {
   const sqlite = new Database(":memory:");
   instances.push(sqlite);
+  if (foreignKeys) sqlite.exec("PRAGMA foreign_keys = ON");
   for (const path of globSync("migrations/*.sql").sort()) sqlite.exec(readFileSync(path, "utf8"));
   sqlite.query("INSERT INTO users (id, username, password_hash, display_name) VALUES (?, ?, ?, ?)")
     .run("usr_owner", "owner", await hashPassword("owner-password"), "Owner");
   sqlite.query("INSERT INTO api_tokens (id, name, token_hash, scopes_json, workspace_id) VALUES (?, ?, ?, ?, ?)")
     .run("tok_agent", "Agent", await sha256("agent-token"), JSON.stringify(["read:memos", "write:memos"]), "ws_default");
+
+  const resourcesDir = mkdtempSync(join(tmpdir(), "edgeever-user-routes-"));
+  tempDirs.push(resourcesDir);
 
   const app = new Hono();
   registerAuthRoutes(app, {
@@ -183,15 +191,20 @@ const createInstance = async () => {
     getBearerToken,
     getInstanceAuthMode,
     getLoginAttemptKeys,
-    isDemoEnvironment: () => false,
-    isDemoMode: () => false,
+    isDemoEnvironment: () => demoMode,
+    isDemoMode: () => demoMode,
     revokeSession,
     setSessionCookie,
     tooManyLoginAttempts,
     verifyLogin,
   });
   registerUserRoutes(app, { authenticateRequest, getInstanceUser });
-  const environment = { storage: createSelfHostedStorageAdapter(sqlite, "/tmp/edgeever-user-routes-unused") };
+  const storage = createSelfHostedStorageAdapter(sqlite, resourcesDir);
+  const environment = {
+    storage,
+    EDGE_EVER_DEMO_MODE: demoMode ? "true" : "false",
+    EDGE_EVER_AUTH_USERNAME: "owner",
+  };
 
   const request = (path, { token, method = "GET", body } = {}) => app.request(path, {
     method,
@@ -212,7 +225,7 @@ const createInstance = async () => {
   const owner = await login("owner", "owner-password");
   expect(owner.status).toBe(200);
   expect(owner.body.user.role).toBe("owner");
-  return { sqlite, request, login, sessionsOf, ownerToken: owner.body.sessionToken };
+  return { sqlite, storage, resourcesDir, request, login, sessionsOf, ownerToken: owner.body.sessionToken };
 };
 
 const createMember = async (instance, input = {}) => {
@@ -529,5 +542,125 @@ describe("instance user management with a real database", () => {
         attachmentCount: seeded.attachmentCount,
       },
     });
+  });
+
+  test("enforces owner-only authorization and protects owner and demo accounts on delete", async () => {
+    const instance = await createInstance({ foreignKeys: true });
+    const member = await createMember(instance);
+    const memberToken = (await instance.login("writer", "writer-password")).body.sessionToken;
+
+    expect((await instance.request(`/api/v1/users/${member.id}`, { method: "DELETE" })).status).toBe(401);
+    expect((await instance.request(`/api/v1/users/${member.id}`, { token: memberToken, method: "DELETE" })).status).toBe(403);
+    expect((await instance.request(`/api/v1/users/${member.id}`, { token: "agent-token", method: "DELETE" })).status).toBe(403);
+
+    const deleteOwner = await instance.request("/api/v1/users/usr_owner", { token: instance.ownerToken, method: "DELETE" });
+    expect(deleteOwner.status).toBe(400);
+    expect(instance.sqlite.query("SELECT id FROM users WHERE id = 'usr_owner'").get()).toBeTruthy();
+
+    const missing = await instance.request("/api/v1/users/usr_missing", { token: instance.ownerToken, method: "DELETE" });
+    expect(missing.status).toBe(404);
+
+    const demoInstance = await createInstance({ demoMode: true, foreignKeys: true });
+    const deleteDemoOwner = await demoInstance.request("/api/v1/users/usr_owner", {
+      token: demoInstance.ownerToken,
+      method: "DELETE",
+    });
+    expect(deleteDemoOwner.status).toBe(403);
+    expect(demoInstance.sqlite.query("SELECT id FROM users WHERE id = 'usr_owner'").get()).toBeTruthy();
+  });
+
+  test("cascade-deletes a member's workspace, notes, shares, tokens, and stored objects while preserving owner data", async () => {
+    const instance = await createInstance({ foreignKeys: true });
+    const member = await createMember(instance);
+    const memberLogin = await instance.login("writer", "writer-password");
+    const memberToken = memberLogin.body.sessionToken;
+    const memberWs = instance.sqlite.query("SELECT workspace_id FROM workspace_members WHERE user_id = ?")
+      .get(member.id).workspace_id;
+
+    // Provision nested notebooks, memos (including merge link), contents, revisions, tags, shares (outbound & inbound),
+    // API tokens, 2FA/recovery records, pending/publish/resource blobs, and shared table view indexes.
+    const now = "2026-12-07T00:00:00.000Z";
+    const ownerNb = instance.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = 'ws_default' LIMIT 1").get().id;
+    const memberParentNb = instance.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ? LIMIT 1").get(memberWs).id;
+    const memberChildNb = "nb_member_child";
+    instance.sqlite.query(
+      "INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    ).run(memberChildNb, memberWs, memberParentNb, "Child", "child", now, now);
+
+    instance.sqlite.query("INSERT INTO memos (id, notebook_id, workspace_id, title) VALUES (?, ?, ?, ?)").run("memo_owner_keep", ownerNb, "ws_default", "Owner Note");
+    instance.sqlite.query("INSERT INTO memos (id, notebook_id, workspace_id, title) VALUES (?, ?, ?, ?)").run("memo_m_target", memberParentNb, memberWs, "Merged Target");
+    instance.sqlite.query("INSERT INTO memos (id, notebook_id, workspace_id, title, merged_into_memo_id) VALUES (?, ?, ?, ?, ?)").run("memo_m_child", memberChildNb, memberWs, "Member Child", "memo_m_target");
+    instance.sqlite.query(
+      "INSERT INTO memo_contents (memo_id, schema_version, content_json, content_markdown, content_text, content_hash, revision, created_at, updated_at) VALUES (?, 1, '{}', 'hi', 'hi', 'h', 1, ?, ?)",
+    ).run("memo_m_child", now, now);
+    instance.sqlite.query(
+      "INSERT INTO memo_tags (memo_id, workspace_id, name, normalized_name) VALUES (?, ?, 'Work', 'work')",
+    ).run("memo_m_child", memberWs);
+    instance.sqlite.query(
+      "INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by, created_at, updated_at, slug) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("shr_m", "memo_m_child", memberWs, "tok_shr_m", member.id, now, now, "member-slug");
+    instance.sqlite.query(
+      "INSERT INTO memo_share_slug_claims (slug, workspace_id, created_at) VALUES (?, ?, ?)",
+    ).run("member-slug", memberWs, now);
+    instance.sqlite.query(
+      "INSERT INTO internal_memo_shares (id, memo_id, workspace_id, target_user_id, permission, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'read', ?, ?, ?)",
+    ).run("ishr_in", "memo_owner_keep", "ws_default", member.id, "usr_owner", now, now);
+    instance.sqlite.query(
+      "INSERT INTO internal_memo_shares (id, memo_id, workspace_id, target_user_id, permission, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'read', ?, ?, ?)",
+    ).run("ishr_out", "memo_m_child", memberWs, "usr_owner", member.id, now, now);
+    instance.sqlite.query(
+      "INSERT INTO api_tokens (id, name, token_hash, scopes_json, workspace_id) VALUES (?, ?, ?, ?, ?)",
+    ).run("tok_member", "Member Token", await sha256("member-api-tok"), "[\"read:memos\"]", memberWs);
+    instance.sqlite.query(
+      "INSERT INTO user_totp (user_id, secret_encrypted, created_at, updated_at) VALUES (?, ?, ?, ?)",
+    ).run(member.id, "enc-secret", now, now);
+
+    // Put real files in local object storage for both owner and member.
+    await instance.storage.resources.put("owner/keep.png", new Uint8Array([1, 2, 3]));
+    await instance.storage.resources.put("member/att.bin", new Uint8Array([4, 5, 6]));
+    await instance.storage.resources.put("member/pending.bin", new Uint8Array([7, 8]));
+    await instance.storage.resources.put("member/pub.png", new Uint8Array([9, 10]));
+    instance.sqlite.query(
+      "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size) VALUES (?, ?, 'local', ?, 'builtin', 'image', 'image/png', 'keep.png', 3)",
+    ).run("res_owner_keep", "memo_owner_keep", "owner/keep.png");
+    instance.sqlite.query(
+      "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size) VALUES (?, ?, 'local', ?, 'builtin', 'attachment', 'application/octet-stream', 'att.bin', 3)",
+    ).run("res_m_att", "memo_m_child", "member/att.bin");
+    instance.sqlite.query(
+      "INSERT INTO pending_resources (id, workspace_id, token_hash, state, kind, mime_type, filename, byte_size, object_key, bucket_name, storage_config_id, actor_type, actor_id, created_at, upload_expires_at, expires_at) VALUES (?, ?, ?, 'uploaded', 'attachment', 'application/octet-stream', 'pending.bin', 2, ?, 'local', 'builtin', 'user', ?, ?, ?, ?)",
+    ).run("pres_m", memberWs, "th_m", "member/pending.bin", member.id, now, now, now);
+    instance.sqlite.query(
+      "INSERT INTO publish_images (token, workspace_id, sha256, object_key, storage_config_id, mime_type, byte_size, created_at) VALUES (?, ?, 'sha_pub', ?, 'builtin', 'image/png', 2, ?)",
+    ).run("pub_m", memberWs, "member/pub.png", now);
+
+    const response = await instance.request(`/api/v1/users/${member.id}`, {
+      token: instance.ownerToken,
+      method: "DELETE",
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+
+    // Member account, workspace, notes, shares, tokens, sync log, and stored objects are gone.
+    expect(instance.sqlite.query("SELECT id FROM users WHERE id = ?").get(member.id)).toBeNull();
+    expect(instance.sqlite.query("SELECT id FROM workspaces WHERE id = ?").get(memberWs)).toBeNull();
+    expect(instance.sqlite.query("SELECT id FROM sessions WHERE user_id = ?").all(member.id)).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ?").all(memberWs)).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM memos WHERE workspace_id = ?").all(memberWs)).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM resources WHERE memo_id = 'memo_m_child'").all()).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM api_tokens WHERE workspace_id = ?").all(memberWs)).toEqual([]);
+    expect(instance.sqlite.query("SELECT slug FROM memo_share_slug_claims WHERE workspace_id = ?").all(memberWs)).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM mobile_sync_changes WHERE workspace_id = ?").all(memberWs)).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM internal_memo_shares WHERE id IN ('ishr_in', 'ishr_out')").all()).toEqual([]);
+    expect(existsSync(join(instance.resourcesDir, "member/att.bin"))).toBe(false);
+    expect(existsSync(join(instance.resourcesDir, "member/pending.bin"))).toBe(false);
+    expect(existsSync(join(instance.resourcesDir, "member/pub.png"))).toBe(false);
+
+    // Member session & login fail; owner account, workspace, memo, and object are intact; audit log recorded.
+    expect((await instance.request("/api/v1/auth/sessions", { token: memberToken })).status).toBe(401);
+    expect((await instance.login("writer", "writer-password")).status).toBe(401);
+    expect(instance.sqlite.query("SELECT id FROM memos WHERE id = 'memo_owner_keep'").get()).toBeTruthy();
+    expect(existsSync(join(instance.resourcesDir, "owner/keep.png"))).toBe(true);
+    expect(instance.sqlite.query("SELECT actor_id, entity_id FROM audit_events WHERE action = 'user.delete'").all())
+      .toEqual([{ actor_id: "usr_owner", entity_id: member.id }]);
   });
 });

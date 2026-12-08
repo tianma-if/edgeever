@@ -13,6 +13,7 @@ import { noteWindowSyncCompletedDetail } from "@/lib/desktop-note-windows";
 import { createLocalDataScope, putLocalMemo } from "@/lib/local-mirror";
 import { updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
+import { createPluginAiAdapter } from "@/lib/plugins/plugin-ai-adapter";
 import { createRepository } from "@/lib/repository";
 import { cacheMemoDetail, memoDetailQueryKey, memoToSummary } from "@/lib/workspace-memo-cache";
 import { useNoteProse } from "@/hooks/useNoteProse";
@@ -50,13 +51,14 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
     [userId],
   );
   const repository = useMemo(() => createRepository(localDataScope), [localDataScope]);
+  const pluginAiAdapter = useMemo(() => createPluginAiAdapter(api.pluginAi), []);
   // Plugins are never activated here, so no plugin code runs twice.
   const pluginHost = useMemo(() => new EdgeEverPluginHost({
     repository,
     scope: localDataScope,
-    aiAdapter: api.pluginAi,
+    aiAdapter: pluginAiAdapter,
     onWorkspaceChanged: async () => undefined,
-  }), [localDataScope, repository]);
+  }), [localDataScope, pluginAiAdapter, repository]);
   useEffect(() => pluginHost.startThemeSync(), [pluginHost]);
   const memoQuery = useQuery({
     networkMode: "offlineFirst",

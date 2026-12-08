@@ -28,6 +28,7 @@ export const UserManagementCard = ({ demoMode }: UserManagementCardProps) => {
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
   const [resetUser, setResetUser] = useState<InstanceUser | null>(null);
+  const [deleteUser, setDeleteUser] = useState<InstanceUser | null>(null);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -55,6 +56,14 @@ export const UserManagementCard = ({ demoMode }: UserManagementCardProps) => {
       api.updateUser(userId, input),
     onSuccess: () => void refresh(),
   });
+  const deleteMutation = useMutation({
+    mutationFn: (userId: string) => api.deleteUser(userId),
+    onSuccess: () => {
+      setDeleteUser(null);
+      void refresh();
+    },
+  });
+  const deleteTargetStorage = deleteUser ? storageByUser.get(deleteUser.id) : undefined;
 
   const handleCreate = (event: FormEvent) => {
     event.preventDefault();
@@ -119,10 +128,14 @@ export const UserManagementCard = ({ demoMode }: UserManagementCardProps) => {
             users={usersQuery.data.users}
             storageByUser={storageByUser}
             demoMode={demoMode}
-            updating={updateMutation.isPending}
+            updating={updateMutation.isPending || deleteMutation.isPending}
             locale={locale}
             onResetPassword={setResetUser}
             onDisabledChange={(userId, isDisabled) => updateMutation.mutate({ userId, input: { isDisabled } })}
+            onDeleteUser={(user) => {
+              deleteMutation.reset();
+              setDeleteUser(user);
+            }}
           /> : null}
           {usersQuery.isError || createMutation.isError || updateMutation.isError ? (
             <p className="text-xs font-medium text-rose-600">{t("users.failed")}</p>
@@ -209,6 +222,48 @@ export const UserManagementCard = ({ demoMode }: UserManagementCardProps) => {
               <Button type="submit" variant="solid" disabled={updateMutation.isPending}>{t("users.resetPassword")}</Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(deleteUser)} onOpenChange={(open) => { if (!open && !deleteMutation.isPending) { setDeleteUser(null); deleteMutation.reset(); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("users.deleteTitle", { username: deleteUser?.username })}</DialogTitle>
+            <DialogDescription className="leading-6">{t("users.deleteDescription")}</DialogDescription>
+          </DialogHeader>
+          {deleteUser ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs leading-5 text-slate-700">
+              <p className="font-medium text-slate-900">
+                {deleteUser.displayName || deleteUser.username} <span className="font-normal text-slate-500">@{deleteUser.username}</span>
+              </p>
+              {deleteTargetStorage ? (
+                <p className="mt-0.5 text-slate-500">
+                  {t("users.accountStorageUsage", {
+                    size: formatBytes(deleteTargetStorage.totalBytes),
+                    count: deleteTargetStorage.totalCount,
+                  })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {deleteMutation.isError ? (
+            <p className="text-xs font-medium leading-5 text-rose-600" role="alert">
+              {t("users.deleteFailed")}
+            </p>
+          ) : null}
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <DialogClose asChild>
+              <Button type="button" variant="outline" disabled={deleteMutation.isPending}>{t("common.cancel")}</Button>
+            </DialogClose>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteUser && deleteMutation.mutate(deleteUser.id)}
+            >
+              {deleteMutation.isPending ? t("users.deleting") : t("users.deleteConfirmAction")}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

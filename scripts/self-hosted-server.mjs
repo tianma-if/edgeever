@@ -1,3 +1,4 @@
+import { backfillMemoTitleFeed } from "../apps/api/src/memo-title-backfill.ts";
 import { runOnlineTableMigration } from "../apps/api/src/table-storage-migration.ts";
 import { backfillSearchDocumentsBatch } from "../apps/api/src/memo-search-index.ts";
 import { readSharedMemoMarkdown } from "../apps/api/src/table-memo-storage.ts";
@@ -8,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { hasBootstrapCredential } from "../apps/api/src/auth-bootstrap.ts";
 import { isUnauthenticatedAccessEnabled } from "../apps/api/src/auth-state.ts";
 import { isEdgeEverAppPath } from "../apps/api/src/app-paths.ts";
+import { isDemoModeEnabled } from "../apps/api/src/demo-mode.ts";
 import { fetchEdgeEverApp } from "../apps/api/src/index.ts";
 import { isNotebookSitePagePath, renderNotebookSitePage } from "../apps/api/src/notebook-site-page.ts";
 import { isPublicMemoSharePagePath, renderPublicMemoSharePage } from "../apps/api/src/share-page.ts";
@@ -131,11 +133,12 @@ const server = Bun.serve({
   async fetch(request, server) {
     const pathname = new URL(request.url).pathname;
     const loadAppShell = () => serveSelfHostedStatic(new Request(new URL("/index.html", request.url)), webDirectory);
+    const demoMode = isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE);
     if (isNotebookSitePagePath(pathname)) {
-      return renderNotebookSitePage(request, storage.db, loadAppShell);
+      return renderNotebookSitePage(request, storage.db, loadAppShell, { demoMode });
     }
     if (isPublicMemoSharePagePath(pathname)) {
-      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown);
+      const page = await renderPublicMemoSharePage(request, storage.db, loadAppShell, readSharedMemoMarkdown, { demoMode });
       if (page) return page;
     }
     if (isEdgeEverAppPath(pathname)) {
@@ -174,8 +177,8 @@ const migrateTables = () => {
   );
 };
 const backfillSearchIndex = () => {
-  searchBackfillTick = backfillSearchDocumentsBatch(storage.db).then(
-    (state) => { if (!shuttingDown && state.remaining) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
+  searchBackfillTick = Promise.all([backfillSearchDocumentsBatch(storage.db), backfillMemoTitleFeed(storage.db)]).then(
+    ([state, pendingTitles]) => { if (!shuttingDown && (state.remaining || pendingTitles)) searchBackfillTimer = setTimeout(backfillSearchIndex, 1000); },
     (error) => {
       console.warn("[self-hosted] search segmentation backfill paused", error);
       if (!shuttingDown) searchBackfillTimer = setTimeout(backfillSearchIndex, 60_000);

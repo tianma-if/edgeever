@@ -34,6 +34,7 @@ import { safeDomCall } from "../lib/safe-dom-call";
 import {
   getMobileImageTarget,
   openMobileResource,
+  openMobileResourceWithApp,
   parseMobileResourceTargetJson,
   saveMobileResourceAs,
   type MobileResourceTarget,
@@ -610,6 +611,11 @@ export const MemoDetailModal = ({
   const downloadResource = useCallback(async (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => {
     if (!client) throw new Error(getMobileCatalog(resolvedLocale).mobile.common.resourceUnavailable);
     await openMobileResource(client, target, { baseUrl, token: session?.token }, hooks);
+  }, [baseUrl, client, resolvedLocale, session?.token]);
+
+  const openResourceWithApp = useCallback(async (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => {
+    if (!client) throw new Error(getMobileCatalog(resolvedLocale).mobile.common.resourceUnavailable);
+    await openMobileResourceWithApp(client, target, { baseUrl, token: session?.token }, hooks);
   }, [baseUrl, client, resolvedLocale, session?.token]);
   const handleViewerNotebookSelect = useCallback((nextNotebookId: string) => {
     setViewerNotebookPickerOpen(false);
@@ -1967,6 +1973,7 @@ export const MemoDetailModal = ({
             await onDeleteResource(memo, target);
           }}
           onDownload={isEditing ? editor.downloadResource : downloadResource}
+          onOpenWith={isEditing ? editor.openResourceWithApp : openResourceWithApp}
           onRename={async (target, filename) => {
             if (isEditing) {
               await editor.renameResource(target, filename);

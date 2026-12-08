@@ -344,13 +344,15 @@ export const SettingsPane = ({
         );
       case "connectors":
         return (
-          <ConnectorsCard
-            demoMode={demoMode}
-            defaultNotebookId={defaultImportNotebookId}
-            onImported={refreshWorkspaceAfterImport}
-            onOpenMemo={onOpenMemo}
-            onOpenNotebook={onOpenNotebook}
-          />
+          <SettingsGroup>
+            <ConnectorsCard
+              demoMode={demoMode}
+              defaultNotebookId={defaultImportNotebookId}
+              onImported={refreshWorkspaceAfterImport}
+              onOpenMemo={onOpenMemo}
+              onOpenNotebook={onOpenNotebook}
+            />
+          </SettingsGroup>
         );
       case "advanced":
         return (

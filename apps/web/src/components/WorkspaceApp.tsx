@@ -88,7 +88,7 @@ import {
 } from "@/lib/app-helpers";
 import { useBrowserBackLayer } from "@/lib/app-hooks";
 import { createFocusFullscreen } from "@/lib/focus-fullscreen";
-import { sortDesktopTitleMemoSummaries, updateMemoSummaryInLists } from "@/lib/memo-list-cache";
+import { sortTitleMemoSummaries, updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import {
   cacheMemoDetail,
   evictIdleMemoDetails,
@@ -136,6 +136,7 @@ import { useWorkspaceQueuedSync } from "@/hooks/useWorkspaceQueuedSync";
 import { useWorkspaceMemoRemoval } from "@/hooks/useWorkspaceMemoRemoval";
 import { usePluginMarketplaceCache } from "@/hooks/usePluginMarketplaceCache";
 import { EdgeEverPluginHost, type RegisteredPluginPanel } from "@/lib/plugins/plugin-host";
+import { createPluginAiAdapter, formatPluginLocalAgentError } from "@/lib/plugins/plugin-ai-adapter";
 import { loadResolvedPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
 import { updateOfficialMarketplacePlugins } from "@/lib/plugins/plugin-updates";
 import { createPublicNetworkAdapter } from "@/lib/plugins/public-network-adapter";
@@ -308,11 +309,14 @@ export const WorkspaceApp = ({
   const pluginPublicNetworkAdapter = useMemo(() => createPublicNetworkAdapter(api.pluginNetwork, {
     desktop: window.edgeeverDesktop?.isAvailable ? window.edgeeverDesktop : undefined,
   }), []);
+  const pluginAiAdapter = useMemo(() => createPluginAiAdapter(api.pluginAi, {
+    formatError: (code, adapterId) => formatPluginLocalAgentError(code, adapterId, (key) => t(key)),
+  }), [t]);
   const pluginCatalogAdapter = useMemo(() => demoMode ? undefined : createPluginCatalogAdapter(), [demoMode]);
   const pluginHost = useMemo(() => new EdgeEverPluginHost({
     repository,
     scope: localDataScope,
-    aiAdapter: api.pluginAi,
+    aiAdapter: pluginAiAdapter,
     publicNetworkAdapter: pluginPublicNetworkAdapter,
     onNotice: (message) => setAppNoticeDialog({ title: t("plugins.noticeTitle"), description: message }),
     scheduleAdapter: pluginScheduleAdapter,
@@ -327,7 +331,7 @@ export const WorkspaceApp = ({
         queryClient.invalidateQueries({ queryKey: ["resources"] }),
       ]);
     },
-  }), [localDataScope, pluginCatalogAdapter, pluginPublicNetworkAdapter, pluginScheduleAdapter, queryClient, repository, t]);
+  }), [localDataScope, pluginAiAdapter, pluginCatalogAdapter, pluginPublicNetworkAdapter, pluginScheduleAdapter, queryClient, repository, t]);
   const [pluginHostReady, setPluginHostReady] = useState(false);
   const pluginHostSnapshot = useSyncExternalStore(pluginHost.subscribe, pluginHost.getSnapshot, pluginHost.getSnapshot);
   useEffect(() => {
@@ -597,7 +601,10 @@ export const WorkspaceApp = ({
   const [search, setSearch] = useState("");
   const [selectedSharedNotebookId, setSelectedSharedNotebookId] = useState<string | null>(null);
   const [memoFilterMode, setMemoFilterMode] = useState<MemoFilterMode>("all");
-  const [memoSortMode, setMemoSortMode] = useState<MemoSortMode>(readMemoSortPreference);
+  const sortNotebookId = memoView === "notebook" && !selectedTag ? selectedNotebookId : null;
+  const [sessionSorts, setSessionSorts] = useState(new Map<string | null, MemoSortMode>());
+  const memoSortMode = useMemo(() => sessionSorts.get(sortNotebookId) ?? readMemoSortPreference(sortNotebookId, sessionSorts.get(null)),
+    [sessionSorts, sortNotebookId]);
   const [mobileEditorReturnPreview, setMobileEditorReturnPreview] = useState<MobileEditorReturnPreview | null>(() =>
     readMobileEditorReturnPreview(route.mobileEditorReturnMemoId)
   );
@@ -1227,7 +1234,7 @@ export const WorkspaceApp = ({
 
     const loadedMemos = Array.from(memoMap.values());
     return memoView === "notebook" && window.edgeeverDesktop?.isAvailable && (memoSortMode === "title-asc" || memoSortMode === "title-desc")
-      ? sortDesktopTitleMemoSummaries(loadedMemos, memoSortMode, true)
+      ? sortTitleMemoSummaries(loadedMemos, memoSortMode, true)
       : loadedMemos;
   }, [memosQuery.data?.pages, mobileEditorReturnPreview, memoSortMode, memoView]);
   const totalMemoCount = memosQuery.data?.pages[0]?.totalCount ?? memos.length;
@@ -2586,8 +2593,8 @@ export const WorkspaceApp = ({
 
   const handleSortModeChange = (mode: MemoSortMode) => {
     if (mode !== memoSortMode) clearPendingMemoSelection();
-    setMemoSortMode(mode);
-    writeMemoSortPreference(mode);
+    setSessionSorts(previous => new Map(previous).set(sortNotebookId, mode));
+    writeMemoSortPreference(mode, sortNotebookId);
   };
 
   const clearHiddenMobileSearch = () => {
@@ -3389,6 +3396,7 @@ export const WorkspaceApp = ({
                   onOpenAssets={handleOpenAssets}
                   onOpenTags={handleOpenTags}
                   onOpenTemplates={handleOpenTemplates}
+                  onOpenImport={() => noteImport.open(undefined, createMemoNotebookId ?? defaultMemoNotebookId ?? "")}
                   pluginHost={pluginHost}
                   onOpenPluginManager={handleOpenPluginManager}
                   onOpenSettings={handleOpenSettings}

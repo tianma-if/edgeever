@@ -172,7 +172,17 @@ export const serveSharedResource = async (c: AppContext, resource: SharedResourc
   });
 };
 
-export const registerPublicShareRoutes = (app: Hono<AppEnv>) => {
+export const registerPublicShareRoutes = (
+  app: Hono<AppEnv>,
+  dependencies?: { isDemoMode?: (env: Bindings) => boolean },
+) => {
+  const checkDemoMode = dependencies?.isDemoMode ?? ((env: Bindings) => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE));
+
+  app.use("/api/public/shares/*", async (c, next) => {
+    if (checkDemoMode(c.env)) return notFound(c, "Shared note not found");
+    await next();
+  });
+
   app.get("/api/public/shares/:token", async (c) => {
     const token = await resolveShareToken(c, c.req.param("token"));
     if (!token) return notFound(c, "Shared note not found");
@@ -413,6 +423,9 @@ export const registerMemoShareRoutes = (
   app.post("/api/v1/memos/:id/share", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
 
     c.header("Cache-Control", "private, no-store");
     const memoId = c.req.param("id");
@@ -448,6 +461,9 @@ export const registerMemoShareRoutes = (
   app.patch("/api/v1/memos/:id/share", zValidator("json", MemoShareUpdateSchema), async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
+    if (checkDemoMode(c.env)) {
+      return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+    }
 
     c.header("Cache-Control", "private, no-store");
     const memoId = c.req.param("id");

@@ -1,4 +1,4 @@
-export type DesktopAcpAdapterId = "codex" | "claudeCode" | "antigravity" | "openClaw" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
+export type DesktopAcpAdapterId = "codex" | "claudeCode" | "antigravity" | "openClaw" | "openCode" | "hermesAgent" | "grokBuild" | "deepseekHarness" | "piAgent" | "workbuddyCn" | "workbuddyIntl" | "codebuddy";
 export type DesktopAcpAdapterState = "not_installed" | "not_probed" | "installing" | "needs_login" | "available" | "failed";
 export type DesktopAntigravityMode = "standalone" | "cli";
 
@@ -88,6 +88,9 @@ export type DesktopAcpPromptInput = {
   // Infographic edits apply a validated proposal in the editor. They must not
   // also grant the agent write access to the note document.
   noteAccess?: boolean;
+  // Plugin text generation processes untrusted input and must reject ACP
+  // permission prompts instead of automatically approving tool requests.
+  allowPermissions?: boolean;
 };
 
 export type DesktopAcpPromptResult = {
@@ -121,7 +124,7 @@ export const startsNewLocalAgentThread = (
 ) => next.source === "local" && (previous.source !== "local" || previous.adapterId !== next.adapterId);
 
 const AI_SIDEBAR_ADAPTER_IDS = new Set<string>([
-  "codex", "claudeCode", "antigravity", "openClaw", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy",
+  "codex", "claudeCode", "antigravity", "openClaw", "openCode", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy",
 ]);
 
 export const aiSidebarSourceFromStorage = (value: string | null, desktopAvailable: boolean): AiSidebarSource => (

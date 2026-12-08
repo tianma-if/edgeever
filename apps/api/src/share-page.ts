@@ -140,13 +140,14 @@ export const renderPublicMemoSharePage = async (
   db: DatabaseAdapter,
   loadTemplate: () => Promise<Response>,
   readSharedMarkdown?: (db: DatabaseAdapter, workspaceId: string, memoId: string, revision: number) => Promise<string>,
+  options?: { demoMode?: boolean },
 ): Promise<Response | null> => {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const target = parsePublicMemoSharePagePath(url.pathname);
   if (!target) return null;
 
-  const token = await resolveMemoShareToken(db, target.segment);
+  const token = options?.demoMode ? null : await resolveMemoShareToken(db, target.segment);
   const row = token ? await loadShare(db, token) : null;
   const expired = Boolean(row) && isMemoShareExpired(row?.expires_at);
   const locked = !expired && Boolean(row?.password_hash);
@@ -188,7 +189,7 @@ export const renderPublicMemoSharePage = async (
     ? `<p lang="en" style="font-size:.75rem;color:#64748b">Updated <time datetime="${escapeHtml(row.updated_at)}">${escapeHtml(new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(row.updated_at)))} UTC</time></p>`
     : "";
   const branding = readable && row && row.show_branding !== 0
-    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b"><a href="https://edgeever.org/" style="color:inherit">Published with EdgeEver</a></footer>`
+    ? `<footer lang="en" style="margin-top:2rem;font-size:.75rem;text-align:center;color:#64748b"><a href="https://edgeever.org/" style="color:inherit">Powered by EdgeEver</a> · Content is hosted independently by this site</footer>`
     : "";
   // The page inherits the app shell's language, which says nothing about the note.
   // The note's own title and body are marked as unknown; text generated here is English.

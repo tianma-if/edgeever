@@ -2897,6 +2897,15 @@ html[data-edgeever-extension-theme] body {
   box-shadow: 0 1px 3px rgb(var(--slate-900-rgb) / 0.03);
 }
 
+/* Keep large tables editable in the DOM without laying out off-screen cells
+   during every editor measurement. Printing needs the full table height. */
+@media screen {
+  .edgeever-note-rich-editor .tableWrapper:has(> table > tbody > tr:nth-child(100)) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 100vh;
+  }
+}
+
 .ProseMirror table,
 .markdown-content table {
   width: 100%;
@@ -2919,22 +2928,10 @@ html[data-edgeever-extension-theme] body {
 .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)),
 .markdown-content table:not(:has(colgroup)),
 .markdown-content table:has(> colgroup > col:first-child:nth-last-child(-n+8)) {
+  --mobile-table-column-width: initial;
   table-layout: auto;
   width: 100%;
   min-width: 100%;
-}
-
-.ProseMirror table:not(:has(colgroup)) th,
-.ProseMirror table:not(:has(colgroup)) td,
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)) th,
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)) td,
-.markdown-content table:not(:has(colgroup)) th,
-.markdown-content table:not(:has(colgroup)) td,
-.markdown-content table:has(> colgroup > col:first-child:nth-last-child(-n+8)) th,
-.markdown-content table:has(> colgroup > col:first-child:nth-last-child(-n+8)) td {
-  width: auto;
-  min-width: 0;
-  max-width: none;
 }
 
 /* Release colgroup columns from the fixed variable width as well */
@@ -2950,7 +2947,7 @@ html[data-edgeever-extension-theme] body {
 .markdown-content td {
   position: relative;
   width: var(--mobile-table-column-width, auto);
-  min-width: var(--mobile-table-column-width, 3.5rem);
+  min-width: var(--mobile-table-column-width, 0);
   max-width: var(--mobile-table-column-width, none);
   border: 0;
   border-right: 1px solid rgb(var(--slate-200-rgb) / 0.8);
@@ -3014,6 +3011,7 @@ html[data-edgeever-extension-theme] body {
 @media (min-width: 768px) {
   .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))),
   .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) {
+    --mobile-table-column-width: initial;
     width: 100%;
     table-layout: auto;
   }
@@ -3022,15 +3020,6 @@ html[data-edgeever-extension-theme] body {
   .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col {
     width: auto !important;
     min-width: 0 !important;
-  }
-
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) th,
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) td,
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) th,
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) td {
-    width: auto;
-    min-width: 0;
-    max-width: none;
   }
 }
 

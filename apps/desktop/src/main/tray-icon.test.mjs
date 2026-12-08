@@ -23,13 +23,19 @@ describe("trayIconPath", () => {
     })).toBe("/resources/tray/trayTemplate.png");
   });
 
-  test("keeps the existing cross-platform icon outside macOS", () => {
+  test("uses the full-frame color tray icon outside macOS", () => {
     expect(trayIconPath({
       isPackaged: true,
       platform: "win32",
       projectRoot: "/project",
       resourcesPath: "/resources",
-    })).toBe("/resources/web/pwa-192x192.png");
+    })).toBe("/resources/tray/tray.png");
+    expect(trayIconPath({
+      isPackaged: false,
+      platform: "linux",
+      projectRoot: "/project",
+      resourcesPath: "/resources",
+    })).toBe("/project/apps/desktop/assets/tray.png");
   });
 
   test("uses a heavier 22pt menu-bar cat instead of the padded brand mark", () => {
@@ -69,5 +75,43 @@ describe("trayIconPath", () => {
     expect(soft).toBe(0);
     expect(coverage).toBeGreaterThan(0.22);
     expect(coverage).toBeLessThan(0.4);
+  });
+
+  test.each([
+    ["icon.png", 1024, 100, 824],
+    ["icon-desktop.png", 1024, 32, 960],
+    ["tray.png", 192, 0, 192],
+  ])("%s matches its platform framing (%dpx canvas, %dpx inset)", async (name, size, expectedInset, expectedSpan) => {
+    const path = fileURLToPath(new URL(`../../assets/${name}`, import.meta.url));
+    const image = sharp(path);
+    const metadata = await image.metadata();
+    const { data } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+
+    let minX = size;
+    let maxX = -1;
+    let minY = size;
+    let maxY = -1;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        if (data[(y * size + x) * 4 + 3] > 10) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    expect(metadata).toMatchObject({
+      width: size,
+      height: size,
+      format: "png",
+      hasAlpha: true,
+    });
+    expect(data[3]).toBe(0);
+    expect(minX).toBe(expectedInset);
+    expect(minY).toBe(expectedInset);
+    expect(maxX - minX + 1).toBe(expectedSpan);
+    expect(maxY - minY + 1).toBe(expectedSpan);
   });
 });

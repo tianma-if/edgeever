@@ -1,11 +1,11 @@
-import { api, getConfiguredDesktopApiBaseUrl } from "./api";
+import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "./api";
 import { readPicGoPreference, uploadImageWithPicGo } from "./picgo";
 import type { PicGoFailureCopy } from "./picgo";
 import i18n from "i18next";
 import { PUBLISH_IMAGE_EXTENSIONS, isPublishImageMimeType } from "@edgeever/shared";
 
 export class PublishImageError extends Error {
-  constructor(readonly reason: "address" | "upload" | "render", options?: ErrorOptions) {
+  constructor(readonly reason: "address" | "upload" | "render" | "demo", options?: ErrorOptions) {
     super(`Publication image ${reason} failed`, options);
   }
 }
@@ -29,7 +29,11 @@ export const publicPublishImageUrl = (source: string, base: string) => {
 };
 
 export const publishImageErrorMessage = (error: unknown) => error instanceof PublishImageError
-  ? i18n.t(`editor.publishImage${error.reason === "address" ? "Address" : error.reason === "render" ? "Render" : "Upload"}Failed`)
+  ? i18n.t(
+      error.reason === "demo"
+        ? "editor.publishImageDemoDisabled"
+        : `editor.publishImage${error.reason === "address" ? "Address" : error.reason === "render" ? "Render" : "Upload"}Failed`,
+    )
   : null;
 
 type UploadDependencies = {
@@ -59,6 +63,9 @@ export const createPublishImageUploader = (dependencies: UploadDependencies) => 
           return publicPublishImageUrl(result.url, dependencies.baseUrl);
         } catch (error) {
           if (error instanceof PublishImageError) throw error;
+          if (error instanceof ApiRequestError && error.code === "demo_mode_restricted") {
+            throw new PublishImageError("demo", { cause: error });
+          }
           throw new PublishImageError("upload", { cause: error });
         }
       })();

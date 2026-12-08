@@ -1,8 +1,8 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Clock3, Eye, FileText, Link2, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { memoSharePathSegment, type ManagedMemoShare } from "@edgeever/shared";
+import { memoSharePathSegment, type AuthSession, type ManagedMemoShare } from "@edgeever/shared";
 import { ShareManagementActions } from "./ShareManagementActions";
 import { NotebookShareManagement } from "./NotebookShareManagement";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ type Props = {
 
 export const ShareManagementCard = ({ userId, onOpenMemo }: Props) => {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [managedMemoId, setManagedMemoId] = useState<string | null>(null);
   const [copyResult, setCopyResult] = useState<{ memoId: string; success: boolean } | null>(null);
   const origin = getConfiguredDesktopApiBaseUrl() || window.location.origin;
@@ -50,7 +52,7 @@ export const ShareManagementCard = ({ userId, onOpenMemo }: Props) => {
           {t("sharing.managementTitle")}
         </CardTitle>
         <CardDescription className={SETTINGS_CARD_DESCRIPTION_CLASSNAME}>
-          {t("sharing.managementDescription")}
+          {demoMode ? t("sharing.demoDisabled") : t("sharing.managementDescription")}
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">

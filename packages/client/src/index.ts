@@ -1059,6 +1059,11 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify(payload),
       }),
 
+    deleteUser: (userId: string) =>
+      request<{ ok: true }>(`/api/v1/users/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      }),
+
     logout: (options?: { signal?: AbortSignal }) =>
       request<{ ok: true }>("/api/v1/auth/logout", {
         signal: options?.signal,

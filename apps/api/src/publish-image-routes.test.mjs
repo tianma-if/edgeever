@@ -152,4 +152,21 @@ describe("publication images across schema upgrade", () => {
     const plan = sqlite.query("EXPLAIN QUERY PLAN SELECT token FROM publish_images WHERE workspace_id = ? AND sha256 = ?").all('ws_publish', 'hash-500');
     expect(plan.map((item) => item.detail).join(' ')).toContain('USING INDEX');
   });
+
+  test("blocks uploading and serving public publish images in demo mode", async () => {
+    const { app, env, upload } = await fixture();
+    const first = await (await upload()).json();
+    const demoEnv = { ...env, EDGE_EVER_DEMO_MODE: "true" };
+
+    const blockedUpload = await app.request("/api/v1/publish-images", {
+      method: "POST",
+      headers: { "Content-Type": "image/png", "X-Test-Workspace": "ws_publish" },
+      body: png,
+    }, demoEnv);
+    expect(blockedUpload.status).toBe(403);
+    expect((await blockedUpload.json()).error.code).toBe("demo_mode_restricted");
+
+    const blockedServe = await app.request(first.url, {}, demoEnv);
+    expect(blockedServe.status).toBe(404);
+  });
 });

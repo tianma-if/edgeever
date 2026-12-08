@@ -151,7 +151,7 @@ test("direct provider rejection includes safe diagnostics and completes the fail
   const log = spyOn(console, "error").mockImplementation(() => {});
   try {
     await streamDirectCompanion(preparedTurn, {
-      fetch: async () => new Response(JSON.stringify({ error: { message: "private-key-secret private-note", type: "invalid_request_error" } }), { status: 404, headers: { "content-type": "application/json" } }),
+      fetch: async () => new Response(JSON.stringify({ error: { message: "invalid api key Bearer sk-live-abc123456789 provided for model private-note", type: "invalid_request_error" } }), { status: 404, headers: { "content-type": "application/json" } }),
       onEvent: event => events.push(event),
       executeTool: async () => { throw new Error("must not execute tools"); },
       checkpoint: async () => { throw new Error("must not checkpoint"); },
@@ -159,9 +159,9 @@ test("direct provider rejection includes safe diagnostics and completes the fail
     });
     expect(completed).toHaveLength(1);
     expect(completed[0].status).toBe("failed");
-    expect(events.at(-1)).toEqual({ type: "error", code: "companion_generation_failed", diagnostics: { reason: "http", status: 404 } });
-    expect(JSON.stringify(events)).not.toContain("private-key-secret");
-    expect(JSON.stringify(events)).not.toContain("private-note");
+    expect(events.at(-1)).toEqual({ type: "error", code: "companion_generation_failed", diagnostics: { reason: "http", status: 404, gatewayMessage: "invalid api key Bearer [redacted] provided for model private-note" } });
+    expect(JSON.stringify(events)).not.toContain("sk-live-abc123456789");
+    expect(JSON.stringify(events)).not.toContain("invalid_request_error");
     expect(log).not.toHaveBeenCalled();
   } finally { log.mockRestore(); }
 });

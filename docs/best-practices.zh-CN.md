@@ -355,4 +355,4 @@ EdgeEver 内置插件扩展管理，支持通过插件市场或 GitHub 仓库一
 
 | 2. 选择来源平台与导入文件 |
 | :---: |
-| ![EdgeEver 从其他应用导入对话框支持 Notion、思源笔记、flomo、印象笔记、Obsidian 与 Joplin](assets/best-practices/original-image/import-from-other-note/import-dialog-v2.png) |
+| ![EdgeEver 导入笔记对话框支持电子表格、Markdown、Notion、思源笔记、flomo、印象笔记、Obsidian 与 Joplin](assets/best-practices/original-image/import-from-other-note/import-dialog-v3.png) |

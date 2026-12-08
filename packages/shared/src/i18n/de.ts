@@ -652,6 +652,7 @@ export const de = {
     "close": "Schließen",
     "cancel": "Abbrechen",
     "save": "Speichern",
+    "edit": "Bearbeiten",
     "delete": "Löschen",
     "loading": "Laden",
     "back": "Zurückgehen",
@@ -799,6 +800,7 @@ export const de = {
       "saving": "Wird gespeichert",
       "saved": "Formular gespeichert",
       "needField": "Wähle mindestens ein Feld aus",
+      "demoDisabled": "Öffentliche Formulare sind in der Demo-Umgebung deaktiviert.",
       "closed": "Dieses Formular ist geschlossen",
       "full": "Dieses Formular nimmt keine Antworten mehr an",
       "submitted": "Abgesendet",
@@ -1354,6 +1356,12 @@ export const de = {
       "title": "Beim Systemstart ausführen",
       "aria": "EdgeEver beim Systemstart ausführen",
       "requiresApproval": "Erlauben Sie EdgeEver in den Systemeinstellungen, um die Aktivierung abzuschließen.",
+      "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
+    },
+    "menuBar": {
+      "title": "Menüleiste automatisch ausblenden",
+      "description": "Fenster-Menüleiste standardmäßig ausblenden. Zum Ein- oder Ausblenden das Tastenkürzel (Standard: Alt + 0) verwenden.",
+      "aria": "Fenster-Menüleiste automatisch ausblenden",
       "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
     },
     "spellcheckTitle": "Rechtschreibfehler unterstreichen",
@@ -2202,7 +2210,7 @@ export const de = {
       "builtin": "Integrierter Agent",
       "builtinHint": "Verwendet die unten konfigurierten Modelldienste und Tools.",
       "local": "Lokaler Agent (ACP)",
-      "localHint": "Verbindet sich über ACP mit einem lokalen Agenten und gewährt automatisch Lese- und Schreibzugriff auf Notizen des aktuellen Kontos.",
+      "localHint": "Verbindet sich über ACP mit einem lokalen Agenten, gewährt Lese- und Schreibzugriff auf Notizen des aktuellen Kontos und übernimmt die KI-Generierung von Desktop-Plugins.",
       "adapter": "Agent",
       "codex": "Codex",
       "antigravity": "Antigravity",
@@ -2244,6 +2252,11 @@ export const de = {
       "openClawNotFound": "OpenClaw-CLI nicht gefunden",
       "openClawMissingHint": "Installieren Sie die OpenClaw-CLI und starten Sie deren Gateway. Prüfen Sie anschließend die Verbindung.",
       "openClawNoteAccessHint": "Um auf Notizen zuzugreifen, konfigurieren Sie EdgeEver MCP im OpenClaw Gateway und bestätigen Sie Instanz und Konto.",
+      "openCode": "OpenCode",
+      "openCodeNotFound": "opencode-CLI nicht gefunden",
+      "openCodeMissingHint": "opencode bringt ACP bereits mit. Installieren Sie zunächst opencode (v0.15.10 oder neuer); EdgeEver verwendet den lokalen opencode-Befehl, ein separater Adapter-Download ist nicht nötig.",
+      "openCodeCredentialsRequired": "Nicht angemeldet / Anmeldeinformationen fehlen",
+      "openCodeLoginHint": "Führen Sie im Terminal „opencode auth login“ aus, um sich beim Modellanbieter anzumelden, und prüfen Sie anschließend die Verbindung erneut.",
       "hermesAgentNotFound": "Hermes Agent-CLI nicht gefunden",
       "hermesAgentMissingHint": "Installieren Sie Hermes Agent mit dem ACP-Zusatz und stellen Sie sicher, dass hermes acp --check erfolgreich ausgeführt wird.",
       "hermesAgentSetupHint": "Konfigurieren Sie einen Modellanbieter und melden Sie sich über Hermes an (führen Sie z. B. hermes model aus). Prüfen Sie die Verbindung danach erneut.",
@@ -2737,6 +2750,9 @@ export const de = {
       },
       "toggleSidebar": {
         "label": "Seitenleiste ein-/ausblenden"
+      },
+      "toggleMenuBar": {
+        "label": "Menüleiste ein-/ausblenden"
       },
       "focusTitle": {
         "label": "Notiztitel fokussieren"
@@ -3373,6 +3389,7 @@ export const de = {
     "publishImageAddressFailed": "Der Bilderdienst muss aus dem Internet erreichbar sein. Veröffentlichungsplattformen können lokale oder private Adressen nicht abrufen.",
     "publishImageUploadFailed": "Das Bild konnte nicht geladen oder hochgeladen werden. Prüfe das Bild und den Bilderdienst und kopiere erneut.",
     "publishImageRenderFailed": "Das Diagramm konnte nicht gerendert werden. Prüfe den Mermaid-Code und kopiere erneut.",
+    "publishImageDemoDisabled": "Das integrierte öffentliche Bilder-Hosting ist in der Demo-Umgebung deaktiviert.",
     "outline": "Gliederung",
     "showOutline": "Gliederung anzeigen",
     "hideOutline": "Gliederung ausblenden",
@@ -3575,8 +3592,11 @@ export const de = {
     "passwordRateLimited": "Zu viele Versuche. Bitte versuchen Sie es später noch einmal.",
     "showUpdatedAt": "Zuletzt aktualisierte Zeit anzeigen",
     "showBranding": "EdgeEver-Branding anzeigen",
-    "publishedWith": "Veröffentlicht mit EdgeEver",
+    "publishedWith": "Bereitgestellt mit EdgeEver",
+    "independentHostingNotice": "Inhalte werden unabhängig von dieser Website gehostet",
+    "demoDisabled": "Öffentliches Teilen ist in der Demo-Umgebung deaktiviert.",
     "readOnly": "Schreibgeschützte Freigabe",
+    "wideContent": "Breite Ansicht",
     "publicLoading": "Freigegebene Notiz wird geladen",
     "publicUpdated": "Aktualisiert {{time}}",
     "publicUnavailable": "Diese freigegebene Notiz ist nicht verfügbar",
@@ -3899,6 +3919,11 @@ export const de = {
     "resetPassword": "Passwort zurücksetzen",
     "resetTitle": "Passwort für {{username}} zurücksetzen",
     "resetDescription": "Andere Sitzungen für dieses Konto werden nach dem Zurücksetzen widerrufen.",
+    "deleteTitle": "Mitglied {{username}} löschen",
+    "deleteDescription": "Beim Löschen dieses Kontos werden alle Sitzungen sofort widerrufen und der persönliche Arbeitsbereich, Notizen, Notizbücher, Tags, Freigaben und Anhänge unwiderruflich entfernt.",
+    "deleteConfirmAction": "Konto endgültig löschen",
+    "deleting": "Wird gelöscht...",
+    "deleteFailed": "Das Mitgliedskonto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
     "enabled": "Aktiviert",
     "disabled": "Deaktiviert",
     "failed": "Der Kontovorgang ist fehlgeschlagen. Überprüfen Sie die Eingabe und versuchen Sie es erneut.",

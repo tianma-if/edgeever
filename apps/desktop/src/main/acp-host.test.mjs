@@ -376,10 +376,10 @@ describe("ACP command allow-list", () => {
     }
   });
 
-  test("resolves the three additional ACP entry points from installed commands", async () => {
+  test("resolves the additional ACP entry points from installed commands", async () => {
     const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-extra-"));
     try {
-      for (const name of ["claude-agent-acp", "openclaw", "hermes"]) {
+      for (const name of ["claude-agent-acp", "openclaw", "opencode", "hermes"]) {
         await writeFile(path.join(directory, name), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
       }
       // Only the temporary directory exists, so commands installed on the
@@ -392,8 +392,10 @@ describe("ACP command allow-list", () => {
       expect(resolveAcpCommand({ id: "claudeCode" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "claude-agent-acp")), args: [] });
       expect(resolveAcpCommand({ id: "openClaw" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "openclaw")), args: ["acp"] });
       expect(resolveAcpCommand({ id: "hermesAgent" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "hermes")), args: ["acp"] });
+      expect(resolveAcpCommand({ id: "openCode" }, deps).command).toMatchObject({ command: realpathSync(path.join(directory, "opencode")), args: ["acp"] });
       expect(resolveAcpCommand({ id: "openClaw" }, deps).command.env.PATH).toContain(path.join(directory, ".local", "bin"));
       expect(resolveAcpCommand({ id: "openClaw" }, { ...deps, pathEnv: "" }).state).toBe("not_installed");
+      expect(resolveAcpCommand({ id: "openCode" }, { ...deps, pathEnv: "" }).state).toBe("not_installed");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -463,6 +465,125 @@ describe("ACP command allow-list", () => {
       },
     });
     expect(seen).toEqual(["C:\\Tools\\codex-acp", "C:\\Tools\\codex-acp.exe"]);
+  });
+
+  test("resolves the Windows opencode.exe from npm package and installer layouts", () => {
+    const npmExe = "C:\\Users\\dev\\AppData\\Roaming\\npm\\node_modules\\@opencode\\cli\\bin\\opencode.exe";
+    const installerExe = "C:\\Users\\dev\\.opencode\\bin\\opencode.exe";
+    const win32Deps = (existing, env = {}) => ({
+      platform: "win32",
+      pathEnv: "C:\\Users\\dev\\AppData\\Roaming\\npm",
+      delimiter: ";",
+      sep: "\\",
+      home: "C:\\Users\\dev",
+      env,
+      accessSync: (candidate) => {
+        if (!existing.has(candidate)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+      },
+      statSync: (candidate) => {
+        if (!existing.has(candidate)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+        return { isFile: () => true };
+      },
+      realpathSync: (candidate) => candidate,
+      existsSync: (candidate) => existing.has(candidate),
+    });
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([npmExe]))).command).toEqual({ command: npmExe, args: ["acp"] });
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([installerExe]))).command).toEqual({ command: installerExe, args: ["acp"] });
+    const bunExe = "C:\\Users\\dev\\.bun\\bin\\opencode.exe";
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([bunExe]))).command).toEqual({ command: bunExe, args: ["acp"] });
+    const win32Env = { ProgramData: "C:\\ProgramData", LOCALAPPDATA: "C:\\Users\\dev\\AppData\\Local" };
+    const packageManagerCases = [
+      ["C:\\Users\\dev\\scoop\\shims\\opencode.exe", {}],
+      ["D:\\ScoopRoot\\shims\\opencode.exe", { SCOOP: "D:\\ScoopRoot" }],
+      ["E:\\ScoopGlobal\\shims\\opencode.exe", { SCOOP_GLOBAL: "E:\\ScoopGlobal" }],
+      ["C:\\ProgramData\\scoop\\shims\\opencode.exe", win32Env],
+      ["C:\\ProgramData\\chocolatey\\bin\\opencode.exe", win32Env],
+      ["C:\\Users\\dev\\AppData\\Local\\Microsoft\\WinGet\\Links\\opencode.exe", win32Env],
+    ];
+    for (const [executable, env] of packageManagerCases) {
+      expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set([executable]), env)).command)
+        .toEqual({ command: executable, args: ["acp"] });
+    }
+    expect(resolveAcpCommand({ id: "openCode" }, win32Deps(new Set()))).toEqual({ ok: false, state: "not_installed" });
+  });
+
+  test("resolves the POSIX opencode binary from the official installer directory", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-posix-"));
+    try {
+      const installerBinary = path.join(directory, ".opencode", "bin", "opencode");
+      await mkdir(path.dirname(installerBinary), { recursive: true });
+      await writeFile(installerBinary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      // A PATH installation keeps resolving before the installer fallback.
+      const binDirectory = path.join(directory, "bin");
+      await mkdir(binDirectory, { recursive: true });
+      await writeFile(path.join(binDirectory, "opencode"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      const fromPath = resolveAcpCommand({ id: "openCode" }, { platform: "darwin", pathEnv: binDirectory, home: directory });
+      expect(fromPath.command.command).toBe(realpathSync(path.join(binDirectory, "opencode")));
+      // GUI launches do not source shell rc files, so the official
+      // installer's ~/.opencode/bin directory is probed when PATH misses.
+      const fromInstaller = resolveAcpCommand({ id: "openCode" }, { platform: "darwin", pathEnv: "", home: directory });
+      expect(fromInstaller.ok).toBe(true);
+      expect(fromInstaller.command.command).toBe(installerBinary);
+      expect(fromInstaller.command.args).toEqual(["acp"]);
+      expect(fromInstaller.command.env.PATH.startsWith(path.join(directory, ".local", "bin"))).toBe(true);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("resolves the POSIX opencode binary from bun, pnpm, mise, and Homebrew-on-Linux globals", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-globals-"));
+    try {
+      const documentedLocations = [
+        [".bun/bin/opencode", "darwin"], // bun install -g
+        ["Library/pnpm/opencode", "darwin"], // pnpm setup's macOS PNPM_HOME
+        [".local/share/pnpm/opencode", "linux"], // pnpm on Linux
+        [".local/share/mise/shims/opencode", "linux"], // mise shims
+      ];
+      for (const [relative, platform] of documentedLocations) {
+        const binary = path.join(directory, ...relative.split("/"));
+        await mkdir(path.dirname(binary), { recursive: true });
+        await writeFile(binary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+        const resolved = resolveAcpCommand({ id: "openCode" }, { platform, pathEnv: "", home: directory });
+        expect(resolved.ok, relative).toBe(true);
+        expect(resolved.command.command).toBe(binary);
+        expect(resolved.command.args).toEqual(["acp"]);
+        await rm(path.dirname(binary), { recursive: true, force: true });
+      }
+      // mise shims are symlinks to the mise binary and dispatch on argv[0];
+      // the launcher must validate the target but keep argv[0] as the shim.
+      const miseDir = path.join(directory, ".local", "share", "mise", "shims");
+      const miseBinary = path.join(directory, "opt", "mise", "bin", "mise");
+      await mkdir(miseDir, { recursive: true });
+      await mkdir(path.dirname(miseBinary), { recursive: true });
+      await writeFile(miseBinary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      const miseShim = path.join(miseDir, "opencode");
+      await symlink(miseBinary, miseShim);
+      const shimResolved = resolveAcpCommand({ id: "openCode" }, { platform: "linux", pathEnv: "", home: directory });
+      expect(shimResolved.ok).toBe(true);
+      expect(shimResolved.command.command).toBe(miseShim);
+      expect(shimResolved.command.args).toEqual(["acp"]);
+      // Homebrew's Linux prefix sits outside $HOME, so it needs a fake filesystem.
+      const brewBinary = "/home/linuxbrew/.linuxbrew/bin/opencode";
+      const existing = new Set([brewBinary]);
+      const missing = Object.assign(new Error("missing"), { code: "ENOENT" });
+      const linuxDeps = {
+        platform: "linux",
+        pathEnv: "",
+        home: directory,
+        env: {},
+        accessSync: (candidate) => { if (!existing.has(candidate)) throw missing; },
+        statSync: (candidate) => { if (!existing.has(candidate)) throw missing; return { isFile: () => true }; },
+        realpathSync: (candidate) => candidate,
+        existsSync: (candidate) => existing.has(candidate),
+      };
+      const resolved = resolveAcpCommand({ id: "openCode" }, linuxDeps);
+      expect(resolved.ok).toBe(true);
+      expect(resolved.command.command).toBe(brewBinary);
+      expect(resolved.command.args).toEqual(["acp"]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   test("runs an installed Grok Build CLI through its built-in ACP mode", async () => {
@@ -1453,6 +1574,69 @@ describe("ACP stdio session", () => {
       expect(report.newSession.mcpServers).toEqual([]);
       expect(report.prompt).toEqual([{ type: "text", text: "Hello" }]);
       expect(report.permission?.outcome).toEqual({ outcome: "selected", optionId: "allow" });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  sessionTest("starts opencode ACP sessions with the EdgeEver note access MCP server", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-opencode-acp-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        allowImage: false,
+        allowEmbedded: false,
+        hold: false,
+      });
+      const executable = path.join(directory, "opencode");
+      await writeFile(executable, await readFile(scriptPath), { mode: 0o755 });
+      const runtime = createAcpHostRuntime({
+        pathEnv: `${directory}${path.delimiter}${path.dirname(process.execPath)}`,
+        home: directory,
+        mcpAccess: () => ({ baseUrl: "https://notes.example", sessionToken: "login-secret" }),
+        startMcpBridge: () => ({ url: "http://127.0.0.1:12345", secret: "temporary-secret", close: async () => {} }),
+      });
+      const events = collector();
+      await runtime.prompt({ adapterId: "openCode", prompt: "Hello" }, events.emit);
+      await events.waitFor((event) => event.type === "done");
+      const report = await readReport(reportPath);
+      expect(report.newSession.mcpServers[0].name).toBe("edgeever-current-workspace");
+      expect(report.prompt).toHaveLength(1);
+      expect(report.prompt[0].text).toContain("## Background tool rules\nFor EdgeEver note operations");
+      expect(report.prompt[0].text.endsWith("## Current user request\nHello")).toBe(true);
+      expect(report.permission?.outcome).toEqual({ outcome: "selected", optionId: "allow" });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  sessionTest("cancels ACP permission requests when allowPermissions is false", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-deny-perm-"));
+    const reportPath = path.join(directory, "report.json");
+    try {
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        allowImage: false,
+        allowEmbedded: false,
+        hold: false,
+      });
+      const runtime = createAcpHostRuntime({
+        adapterManager: { get: (id) => id === "codex" ? { command: { command: process.execPath, args: [scriptPath] } } : null },
+        mcpAccess: () => { throw new Error("isolated plugin call must not request note MCP access"); },
+      });
+      const events = collector();
+      await runtime.prompt(
+        { adapterId: "codex", prompt: "Summarize RSS", noteAccess: false, allowPermissions: false },
+        events.emit,
+      );
+      await events.waitFor((event) => event.type === "done");
+      const report = await readReport(reportPath);
+      expect(report.newSession.mcpServers).toEqual([]);
+      expect(report.permission?.outcome).toEqual({ outcome: "cancelled" });
+      await waitUntilExited(Number(await readFile(`${reportPath}.pid`, "utf8")));
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

@@ -48,3 +48,13 @@ describe("getMemoDisplayTitleWithCreatedAt", () => {
     expect(getMemoDisplayTitleWithCreatedAt(DEFAULT_MEMO_TITLE, undefined, "Untitled note", "en-US")).toBe("Untitled note");
   });
 });
+
+test("compares section prefixes by numeric segments and common Chinese ordinals", async () => {
+  const { memoTitleSortKey } = await import("./memo-title.ts");
+  for (const sequence of [
+    ["1.", "1.1", "1.2", "1.10", "2.", "2.2", "10."],
+    ["一、", "二、", "十、", "十一、", "二十、", "九十九、"],
+    ["（一）", "（二）", "（十）"], ["第1章", "第二章", "第十章"],
+  ]) expect([...sequence].reverse().sort((a,b) => memoTitleSortKey(a) < memoTitleSortKey(b) ? -1 : 1)).toEqual(sequence);
+  expect(memoTitleSortKey(null)).toBe(memoTitleSortKey(""));
+});

@@ -137,6 +137,7 @@ if (requestedPlatform === "darwin") {
   assert.ok(existsSync(sidecar), `Windows package must contain the x64 sidecar: ${sidecar}`);
   assert.ok(existsSync(join(resources, "web", "index.html")), "Windows app bundle is missing the Web renderer");
   assert.ok(existsSync(join(resources, "migrations")), "Windows app bundle is missing migrations");
+  assert.ok(existsSync(join(resources, "tray", "tray.png")), "Windows app bundle is missing the tray icon");
   verifyPeX64(executable, "Electron executable");
   verifyPeX64(sidecar, "Rust sidecar");
   const sidecarRuntimeImports = readPeImportedDlls(sidecar).filter(isVisualCppRuntimeDll);
@@ -166,6 +167,7 @@ if (requestedPlatform === "darwin") {
   assert.ok(statSync(sidecar).mode & 0o111, "Linux sidecar must be executable");
   assert.ok(existsSync(join(resources, "web", "index.html")), "Linux app bundle is missing the Web renderer");
   assert.ok(existsSync(join(resources, "migrations")), "Linux app bundle is missing migrations");
+  assert.ok(existsSync(join(resources, "tray", "tray.png")), "Linux app bundle is missing the tray icon");
   verifyElfX64(executable, "Electron executable");
   verifyElfX64(sidecar, "Rust sidecar");
   verifyGlibcBaseline(sidecar);

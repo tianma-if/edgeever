@@ -44,6 +44,8 @@ await context.ui.openNote(noteId, { search: "New task" }); // requires ui:naviga
 
 Bulk-indexing plugins can page through `context.notes.queryContent()`. The API also exposes workspace templates, full live-editor reads and range edits, template mutation events, and programmatic opening of a plugin's own registered panels.
 
+AI plugins can call `context.ai.status()` and `context.ai.generate({ system, prompt, maxOutputTokens, signal })` without handling credentials. On Web and in built-in Agent mode, EdgeEver calls the workspace's default AI model directly. On Desktop when Local Agent (ACP) mode is selected, `status()` and `generate()` follow the selected local ACP agent using serialized, one-shot, text-only prompts (with note MCP disabled and ACP tool permission prompts rejected); local agent errors surface directly without silently falling back to the built-in model.
+
 Speech plugins can transcribe a note attachment with `context.ai.transcribeResource(noteId, resourceId)`, or pass an audio/video `Blob` or `File` to `context.ai.transcribeMedia(media)`. EdgeEver extracts audio on the client and calls the user's configured speech provider directly. Neither method accepts a media URL or returns the provider credential.
 
 Dashboard and workflow panels can ask EdgeEver to render system chrome (header actions, search, tabs, selects, empty states) through `mount` context `shell.set()`, while the plugin keeps owning the body DOM.

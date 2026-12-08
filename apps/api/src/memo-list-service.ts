@@ -24,6 +24,7 @@ export type MemoSummaryRow = {
   notebook_id: string;
   title: string | null;
   excerpt: string;
+  sort_key?: string;
   content_text?: string | null;
   is_poster?: number;
   is_whiteboard?: number;
@@ -51,6 +52,7 @@ type MemoListCursor = {
   createdAt?: string;
   deletedAt?: string | null;
   title?: string;
+  titleKey?: string;
   relaxed?: boolean;
 };
 
@@ -123,11 +125,6 @@ export const mapMemoSummary = (row: MemoSummaryRow): MemoSummary => {
   };
 };
 
-const normalizeMemoTitle = (value: string | null | undefined) => {
-  const title = value?.trim();
-  return title || DEFAULT_MEMO_TITLE;
-};
-
 const normalizeMemoListSort = (value: string | undefined): MemoListSortMode =>
   value === "updated-asc" ||
   value === "created-desc" ||
@@ -156,7 +153,8 @@ const encodeMemoListCursor = (
 
   if (sort === "created-desc" || sort === "created-asc") cursor.createdAt = memo.created_at;
   else if (isTitleSort(sort)) {
-    cursor.title = normalizeMemoTitle(memo.title).toLocaleLowerCase();
+    if (memo.sort_key !== undefined) cursor.titleKey = memo.sort_key;
+    else cursor.title = (memo.title || DEFAULT_MEMO_TITLE).replace(/[A-Z]/g, letter => letter.toLowerCase());
     cursor.updatedAt = memo.updated_at;
   } else cursor.updatedAt = memo.updated_at;
   if (relaxed) cursor.relaxed = true;
@@ -226,7 +224,14 @@ export const listMemos = async (
   const limit = clampNumber(input.limit ?? DEFAULT_MEMO_LIST_LIMIT, 1, MAX_MEMO_LIST_LIMIT);
   const cursor = decodeMemoListCursor(input.cursor, sort);
   const deletedClause = includeTrash ? "m.is_deleted = 1" : "m.is_deleted = 0";
-  const titleSortExpression = `LOWER(COALESCE(NULLIF(m.title, ''), '${DEFAULT_MEMO_TITLE}'))`;
+  // A pre-upgrade cursor finishes its original literal-order traversal.
+  const indexed = !includeTrash && isTitleSort(sort) && (cursor
+    ? cursor.titleKey !== undefined
+    : !await database.prepare("SELECT id FROM memo_title_backfill").bind().first());
+  const titleSortExpression = indexed ? "f.sort_key" : `LOWER(COALESCE(NULLIF(m.title, ''), '${DEFAULT_MEMO_TITLE}'))`;
+  const feedJoin = indexed ? "JOIN memo_title_feed f ON f.id=m.id AND f.workspace_id=m.workspace_id AND f.notebook_id=m.notebook_id" : "";
+  const titleSelect = indexed ? "f.sort_key," : "";
+  const orderTable = indexed ? "f" : "m";
   const baseConditions = ["m.workspace_id = ?", deletedClause];
   const baseBinds: unknown[] = [input.workspaceId];
 
@@ -279,7 +284,7 @@ export const listMemos = async (
     if (sort === "updated-asc") return "m.is_pinned DESC, m.updated_at ASC, m.id ASC";
     if (isTitleSort(sort)) {
       const direction = sort === "title-desc" ? "DESC" : "ASC";
-      return `m.is_pinned DESC, ${titleSortExpression} ${direction}, m.updated_at DESC, m.id DESC`;
+      return `${orderTable}.is_pinned DESC, ${titleSortExpression} ${direction}, ${orderTable}.updated_at DESC, ${orderTable}.id DESC`;
     }
     return "m.is_pinned DESC, m.updated_at DESC, m.id DESC";
   };
@@ -304,7 +309,7 @@ export const listMemos = async (
       cursorConditions.push(
         `(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${titleOperator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))))`,
       );
-      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.title ?? "", cursor.title ?? "", cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.titleKey ?? cursor.title ?? "", cursor.titleKey ?? cursor.title ?? "", cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
     } else {
       cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))");
       cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
@@ -357,7 +362,7 @@ export const listMemos = async (
                FROM raw_matches
                GROUP BY memo_id
              )
-             SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+             SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                     m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
                     mc.content_text, mc.content_markdown,
                     CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
@@ -365,7 +370,7 @@ export const listMemos = async (
                     ) END AS shared_table_count,
                     ${CONNECTOR_PROVIDERS_SELECT_SQL}
              FROM search_matches s
-             CROSS JOIN memos m ON m.id = s.memo_id
+             CROSS JOIN memos m ON m.id = s.memo_id ${feedJoin}
              INNER JOIN memo_contents mc ON mc.memo_id = m.id
              WHERE ${cursorConditions.join(" AND ")}
              ORDER BY ${getOrderBy()}
@@ -423,14 +428,14 @@ export const listMemos = async (
     const searchCursorBinds = [...cursorBinds, likeQuery, likeQuery, likeQuery, ...tableMatches.bindings];
     const [rows, totalRow] = await Promise.all([
       database.prepare(
-        `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+        `SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                 m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
                 mc.content_text, mc.content_markdown,
                   CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                     SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
                   ) END AS shared_table_count,
                   ${CONNECTOR_PROVIDERS_SELECT_SQL}
-         FROM memos m
+         FROM memos m ${feedJoin}
          INNER JOIN memo_contents mc ON mc.memo_id = m.id
          WHERE ${searchCursorConditions.join(" AND ")}
          ORDER BY ${getOrderBy()}
@@ -446,26 +451,49 @@ export const listMemos = async (
     return finish(rows.results, totalRow?.count);
   }
 
-  const [rows, totalRow] = await Promise.all([
+  const readPage = (conditions: string[], binds: unknown[], rowLimit: number) =>
     database.prepare(
-      `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+      `SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
               m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
               mc.content_text, mc.content_markdown,
                   CASE WHEN mc.shared_table_revision IS NOT NULL THEN (
                     SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
                   ) END AS shared_table_count,
                   ${CONNECTOR_PROVIDERS_SELECT_SQL}
-       FROM memos m
+       FROM memos m ${feedJoin}
        INNER JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE ${cursorConditions.join(" AND ")}
+       WHERE ${conditions.join(" AND ")}
        ORDER BY ${getOrderBy()}
        LIMIT ?`,
-    ).bind(...cursorBinds, pageLimit).all<MemoSummaryRow>(),
+    ).bind(...binds, rowLimit).all<MemoSummaryRow>();
+
+  const readRows = async () => {
+    if (!indexed || !cursor) return (await readPage(cursorConditions, cursorBinds, pageLimit)).results;
+    // Each adjacent index range starts at the cursor, including long runs
+    // of identical titles. Stop as soon as the lookahead row is present.
+    const pinned = cursor.pinned ?? 0;
+    const ranges: [string, unknown[]][] = [
+      ["f.is_pinned = ? AND f.sort_key = ? AND (f.updated_at, f.id) < (?, ?)",
+        [pinned, cursor.titleKey, cursor.updatedAt, cursor.id]],
+      [`f.is_pinned = ? AND f.sort_key ${sort === "title-desc" ? "<" : ">"} ?`, [pinned, cursor.titleKey]],
+    ];
+    if (pinned) ranges.push(["f.is_pinned = 0", []]);
+    const result: MemoSummaryRow[] = [];
+    for (const [condition, binds] of ranges) {
+      const page = await readPage([...baseConditions, condition], [...baseBinds, ...binds], pageLimit - result.length);
+      result.push(...page.results);
+      if (result.length === pageLimit) break;
+    }
+    return result;
+  };
+
+  const [rows, totalRow] = await Promise.all([
+    readRows(),
     input.includeTotal === false ? Promise.resolve(null) : database.prepare(
       `SELECT COUNT(*) AS count
        FROM memos m
        WHERE ${baseConditions.join(" AND ")}`,
     ).bind(...baseBinds).first<{ count: number }>(),
   ]);
-  return finish(rows.results, totalRow?.count);
+  return finish(rows, totalRow?.count);
 };

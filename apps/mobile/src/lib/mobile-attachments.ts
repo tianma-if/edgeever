@@ -399,9 +399,19 @@ export class MobileResourceDownloadError extends Error {
   }
 }
 
+export class MobileResourceOpenWithUnavailableError extends Error {
+  readonly code = "open_with_unavailable" as const;
+
+  constructor(message = "没有找到可打开此文件的应用，请尝试「分享」或「下载」。") {
+    super(message);
+    this.name = "MobileResourceOpenWithUnavailableError";
+  }
+}
+
 const SAFE_MOBILE_RESOURCE_ERROR_MESSAGES = new Set([
   "已取消下载",
   "下载失败，请重试",
+  "没有找到可打开此文件的应用，请尝试「分享」或「下载」。",
   "资源操作失败，请重试。",
   "当前设备无法打开系统分享面板",
   "当前无法读取资源。",
@@ -414,7 +424,11 @@ export const formatMobileResourceErrorMessage = (
   error: unknown,
   fallback = "下载失败，请重试",
 ) => {
-  if (error instanceof MobileResourceCancelledError || error instanceof MobileResourceDownloadError) {
+  if (
+    error instanceof MobileResourceCancelledError
+    || error instanceof MobileResourceDownloadError
+    || error instanceof MobileResourceOpenWithUnavailableError
+  ) {
     return error.message;
   }
   if (error instanceof Error && SAFE_MOBILE_RESOURCE_ERROR_MESSAGES.has(error.message)) {
@@ -835,6 +849,28 @@ const shareCachedResource = async (
   return fileUri;
 };
 
+const ANDROID_INTENT_ACTION_VIEW = "android.intent.action.VIEW";
+const ANDROID_FLAG_GRANT_READ_URI_PERMISSION = 1;
+
+const isNoActivityFoundError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /no activity found|activitynotfound|unable to find explicit activity|no app.*handle/i.test(message);
+};
+
+export type MobileOpenWithDeps = {
+  platformOs?: string;
+  storage?: MobileAttachmentCacheStorage;
+  now?: () => number;
+  maxBytes?: number;
+  metadataTimeoutMs?: number;
+  getContentUriAsync?: (fileUri: string) => Promise<string>;
+  startActivityAsync?: (
+    activityAction: string,
+    params: { data: string; flags: number; type: string },
+  ) => Promise<unknown>;
+  shareFile?: (fileUri: string, options: { dialogTitle: string; mimeType: string }) => Promise<string>;
+};
+
 export const openMobileResource = async (
   client: AttachmentClient,
   target: MobileResourceTarget,
@@ -845,6 +881,51 @@ export const openMobileResource = async (
   await hooks?.beforeSystemUi?.();
   const mimeType = resolveResourceMimeType(target.filename);
   return shareCachedResource(fileUri, {
+    dialogTitle: target.filename,
+    mimeType,
+  });
+};
+
+export const openMobileResourceWithApp = async (
+  client: AttachmentClient,
+  target: MobileResourceTarget,
+  options: MobileResourceDownloadOptions,
+  hooks?: MobileResourceTransferHooks,
+  deps?: MobileOpenWithDeps,
+) => {
+  const { fileUri } = await ensureCachedMobileResource(client, target, options, hooks, {
+    storage: deps?.storage,
+    now: deps?.now,
+    maxBytes: deps?.maxBytes,
+    metadataTimeoutMs: deps?.metadataTimeoutMs,
+  });
+  await hooks?.beforeSystemUi?.();
+  const mimeType = resolveResourceMimeType(target.filename);
+  const platformOs = deps?.platformOs ?? (await import("react-native")).Platform.OS;
+
+  if (platformOs === "android") {
+    const getContentUriAsync = deps?.getContentUriAsync
+      ?? (await import("expo-file-system/legacy")).getContentUriAsync;
+    const startActivityAsync = deps?.startActivityAsync
+      ?? (await import("expo-intent-launcher")).startActivityAsync;
+    const contentUri = await getContentUriAsync(fileUri);
+    try {
+      await startActivityAsync(ANDROID_INTENT_ACTION_VIEW, {
+        data: contentUri,
+        type: mimeType,
+        flags: ANDROID_FLAG_GRANT_READ_URI_PERMISSION,
+      });
+      return fileUri;
+    } catch (error) {
+      if (isNoActivityFoundError(error)) {
+        throw new MobileResourceOpenWithUnavailableError();
+      }
+      throw error;
+    }
+  }
+
+  const shareFile = deps?.shareFile ?? shareCachedResource;
+  return shareFile(fileUri, {
     dialogTitle: target.filename,
     mimeType,
   });

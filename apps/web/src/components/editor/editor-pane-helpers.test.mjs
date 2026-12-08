@@ -149,6 +149,14 @@ describe("collapsed outline entry", () => {
     expect(outlineSource).toContain("RAIL_SAFE_ZONE_PADDING");
   });
 
+  test("keeps the collapsed rail footprint clear of code-block actions inside the compact reading gutter", () => {
+    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+
+    expect(outlineSource).toContain("py-4 pl-0.5 pr-2.5");
+    expect(outlineSource).not.toContain("lg:pl-8");
+    expect(outlineSource).toContain("const RAIL_SAFE_ZONE_PADDING = { top: 8, right: 16, bottom: 8, left: 0 }");
+  });
+
   test("throttles scroll tracking with requestAnimationFrame and avoids per-frame launcher polling", () => {
     const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
     const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");

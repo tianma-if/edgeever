@@ -175,18 +175,28 @@ export const resolveObjectStorage = async (env: ObjectStorageEnvironment, config
   };
 };
 
+const OBJECT_DELETE_BATCH_SIZE = 1000;
+
 export const deleteStoredObjects = async (
   env: ObjectStorageEnvironment,
   resources: Array<{ storage_config_id?: string | null; object_key: string }>,
 ) => {
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, Set<string>>();
   for (const resource of resources) {
     const id = resource.storage_config_id || BUILTIN_STORAGE_CONFIG_ID;
-    groups.set(id, [...(groups.get(id) ?? []), resource.object_key]);
+    let keys = groups.get(id);
+    if (!keys) {
+      keys = new Set<string>();
+      groups.set(id, keys);
+    }
+    keys.add(resource.object_key);
   }
 
-  for (const [configId, objectKeys] of groups) {
+  for (const [configId, uniqueKeys] of groups) {
+    const objectKeys = Array.from(uniqueKeys);
     const { store } = await resolveObjectStorage(env, configId);
-    await store.delete(objectKeys);
+    for (let index = 0; index < objectKeys.length; index += OBJECT_DELETE_BATCH_SIZE) {
+      await store.delete(objectKeys.slice(index, index + OBJECT_DELETE_BATCH_SIZE));
+    }
   }
 };

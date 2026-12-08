@@ -35,6 +35,47 @@ export const getMobileEditorSaveChrome = ({
   return { emphasized: false, label: "加载中" };
 };
 
+export type MobileCreateEditorStatusLabel =
+  | "正在创建"
+  | "正在上传"
+  | "保存中"
+  | "保存失败"
+  | "准备中"
+  | "未保存"
+  | "已保存";
+
+export const getMobileCreateEditorStatusLabel = ({
+  createPending,
+  dirty,
+  editorReady,
+  imageOperation,
+  importingSharedImages,
+  materialized,
+  saveError,
+  saving,
+  sharedImageImportFailed,
+  submitStarted,
+}: {
+  createPending: boolean;
+  dirty: boolean;
+  editorReady: boolean;
+  imageOperation: "idle" | "creating" | "uploading";
+  importingSharedImages: boolean;
+  materialized: boolean;
+  saveError: boolean;
+  saving: boolean;
+  sharedImageImportFailed: boolean;
+  submitStarted: boolean;
+}): MobileCreateEditorStatusLabel => {
+  if (imageOperation === "creating") return "正在创建";
+  if (imageOperation === "uploading") return "正在上传";
+  if (submitStarted || createPending || saving) return "保存中";
+  if (saveError) return "保存失败";
+  if (!editorReady) return "准备中";
+  if (!materialized || dirty || importingSharedImages || sharedImageImportFailed) return "未保存";
+  return "已保存";
+};
+
 export const shouldScheduleMobileEditorAutosave = ({
   active,
   closing,

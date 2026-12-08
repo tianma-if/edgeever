@@ -952,7 +952,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     }
     replaceImageUploadPlaceholder(
       editor,
-      createMobileImageUploadPlaceholderSource(uploadIdValue),
+      uploadIdValue ? createMobileImageUploadPlaceholderSource(uploadIdValue) : "",
       resolveUrl(imageUrlValue, props.baseUrl),
       typeof altValue === "string" ? altValue : ""
     );
@@ -3068,8 +3068,18 @@ const replaceImageUploadPlaceholder = (
   imageSource: string,
   alt: string
 ) => {
-  const match = findImageUploadPlaceholder(editor, placeholderSource);
+  const match = placeholderSource ? findImageUploadPlaceholder(editor, placeholderSource) : null;
   if (!match) {
+    if (!editor.schema.nodes.image) {
+      return;
+    }
+    const tr = createImageInsertTransaction(editor.state, {
+      alt,
+      src: imageSource,
+      title: null,
+      width: NEW_IMAGE_WIDTH_PERCENT,
+    }, editor.state.selection);
+    editor.view.dispatch(tr);
     return;
   }
   editor.chain().command(({ tr, dispatch }) => {

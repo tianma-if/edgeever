@@ -759,7 +759,9 @@ function AiSidebarSession({
   const explainDiagnostics = useCallback((diagnostics?: CompanionFailureDiagnostics) => {
     if (!diagnostics) return "";
     const detail = t(`companion.failureDetails.${diagnostics.reason}`);
-    return diagnostics.status ? `${detail} (HTTP ${diagnostics.status})` : detail;
+    const status = diagnostics.status ? ` (HTTP ${diagnostics.status})` : "";
+    const gateway = diagnostics.gatewayMessage ? `: ${diagnostics.gatewayMessage}` : "";
+    return `${detail}${status}${gateway}`;
   }, [t]);
 
   const explainError = useCallback((cause: unknown) => {

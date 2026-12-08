@@ -38,7 +38,7 @@ import {
   SETTINGS_ITEM_TITLE_CLASSNAME,
 } from "./settings-ui";
 
-const adapterIds: DesktopAcpAdapterId[] = ["codex", "claudeCode", "antigravity", "openClaw", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy"];
+const adapterIds: DesktopAcpAdapterId[] = ["codex", "claudeCode", "antigravity", "openClaw", "openCode", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy"];
 
 const readSource = (): AiSidebarSource => (
   localStorage.getItem(AI_SIDEBAR_SOURCE_KEY) === "local" ? "local" : "builtin"
@@ -65,6 +65,8 @@ const statusKey = (adapter: DesktopAcpAdapter | undefined, probing: boolean, ant
   if (adapter.id === "grokBuild" && adapter.state === "not_installed") return "aiAssistant.agentSource.grokBuildNotFound";
   if (adapter.id === "claudeCode" && adapter.state === "not_installed") return "aiAssistant.agentSource.claudeCodeNotFound";
   if (adapter.id === "openClaw" && adapter.state === "not_installed") return "aiAssistant.agentSource.openClawNotFound";
+  if (adapter.id === "openCode" && adapter.state === "not_installed") return "aiAssistant.agentSource.openCodeNotFound";
+  if (adapter.id === "openCode" && adapter.state === "needs_login") return "aiAssistant.agentSource.openCodeCredentialsRequired";
   if (adapter.id === "hermesAgent" && adapter.state === "not_installed") return "aiAssistant.agentSource.hermesAgentNotFound";
   if (adapter.id === "deepseekHarness" && adapter.state === "not_installed") return "aiAssistant.agentSource.deepseekHarnessNotFound";
   if (adapter.id === "piAgent" && adapter.state === "not_installed") return adapter.detail === "adapter_missing" ? "aiAssistant.agentSource.piAgentAdapterMissing" : "aiAssistant.agentSource.piAgentNotFound";
@@ -212,7 +214,7 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
     shown?.detail === "node_missing" ||
     shown?.state === "not_installed" ||
     shown?.state === "needs_login" ||
-    (shown?.state === "available" && (isWorkBuddy || authMethods.length > 0)) ||
+    (shown?.state === "available" && (isWorkBuddy || (adapterId !== "openCode" && authMethods.length > 0))) ||
     shown?.updateError ||
     shown?.detail === "identity_status_unavailable" ||
     adapterId === "openClaw" ||
@@ -630,7 +632,7 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
                   ) : null}
                   {shown?.state === "not_installed" ? (
                     <p>
-                      {t(adapterId === "antigravity" && effectiveAntigravityMode === "cli" ? "aiAssistant.agentSource.antigravityCliMissingHint" : adapterId === "claudeCode" ? "aiAssistant.agentSource.claudeCodeMissingHint" : adapterId === "openClaw" ? "aiAssistant.agentSource.openClawMissingHint" : adapterId === "hermesAgent" ? "aiAssistant.agentSource.hermesAgentMissingHint" : adapterId === "grokBuild" ? "aiAssistant.agentSource.grokBuildMissingHint" : adapterId === "deepseekHarness" ? "aiAssistant.agentSource.deepseekHarnessMissingHint" : adapterId === "piAgent" ? shown.detail === "adapter_missing" ? "aiAssistant.agentSource.piAgentAdapterMissingHint" : "aiAssistant.agentSource.piAgentMissingHint" : adapterId === "workbuddyCn" || adapterId === "workbuddyIntl" ? "aiAssistant.agentSource.workbuddyMissingHint" : adapterId === "codebuddy" ? "aiAssistant.agentSource.codebuddyMissingHint" : "aiAssistant.agentSource.installHint")}
+                      {t(adapterId === "antigravity" && effectiveAntigravityMode === "cli" ? "aiAssistant.agentSource.antigravityCliMissingHint" : adapterId === "claudeCode" ? "aiAssistant.agentSource.claudeCodeMissingHint" : adapterId === "openClaw" ? "aiAssistant.agentSource.openClawMissingHint" : adapterId === "openCode" ? "aiAssistant.agentSource.openCodeMissingHint" : adapterId === "hermesAgent" ? "aiAssistant.agentSource.hermesAgentMissingHint" : adapterId === "grokBuild" ? "aiAssistant.agentSource.grokBuildMissingHint" : adapterId === "deepseekHarness" ? "aiAssistant.agentSource.deepseekHarnessMissingHint" : adapterId === "piAgent" ? shown.detail === "adapter_missing" ? "aiAssistant.agentSource.piAgentAdapterMissingHint" : "aiAssistant.agentSource.piAgentMissingHint" : adapterId === "workbuddyCn" || adapterId === "workbuddyIntl" ? "aiAssistant.agentSource.workbuddyMissingHint" : adapterId === "codebuddy" ? "aiAssistant.agentSource.codebuddyMissingHint" : "aiAssistant.agentSource.installHint")}
                     </p>
                   ) : null}
                   {shown?.detail === "node_missing" ? (
@@ -661,13 +663,16 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
                   {shown?.state === "needs_login" && adapterId === "piAgent" ? (
                     <p>{t("aiAssistant.agentSource.piAgentLoginHint")}</p>
                   ) : null}
+                  {shown?.state === "needs_login" && adapterId === "openCode" ? (
+                    <p>{t("aiAssistant.agentSource.openCodeLoginHint")}</p>
+                  ) : null}
                   {shown?.state === "available" && isWorkBuddy ? (
                     <p>{t("aiAssistant.agentSource.workbuddyConnectedHint")}</p>
                   ) : null}
                   {(shown?.state === "needs_login" || canRetryLogin) && isWorkBuddy ? (
                     <p>{t(adapterId === "workbuddyCn" ? "aiAssistant.agentSource.workbuddyCnLoginHint" : "aiAssistant.agentSource.workbuddyIntlLoginHint")}</p>
                   ) : null}
-                  {shown?.state === "available" && !isWorkBuddy && authMethods.length ? (
+                  {shown?.state === "available" && !isWorkBuddy && adapterId !== "openCode" && authMethods.length ? (
                     <p>{t("aiAssistant.agentSource.authAvailableHint")}</p>
                   ) : null}
                   {shown?.state === "available" && isWorkBuddy && authMethods.length ? (
@@ -680,8 +685,8 @@ const DesktopAcpAgentCardBody = ({ bridge }: { bridge: boolean }) => {
                       </CollapsibleTrigger>
                       <CollapsibleContent>{authButtons}</CollapsibleContent>
                     </Collapsible>
-                  ) : (shown?.state === "needs_login" || shown?.state === "available" || canRetryLogin) && authMethods.length ? authButtons : null}
-                  {shown?.state === "needs_login" && !authMethods.length && adapterId !== "piAgent" ? (
+                  ) : (shown?.state === "needs_login" || shown?.state === "available" || canRetryLogin) && authMethods.length && adapterId !== "openCode" ? authButtons : null}
+                  {shown?.state === "needs_login" && !authMethods.length && adapterId !== "piAgent" && adapterId !== "openCode" ? (
                     <p className="text-xs text-amber-700" role="status">{t("aiAssistant.agentSource.loginUnavailable")}</p>
                   ) : null}
                   {adapterId === "openClaw" ? (

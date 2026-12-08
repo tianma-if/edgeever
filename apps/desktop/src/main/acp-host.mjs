@@ -20,6 +20,7 @@ const ADAPTERS = {
   claudeCode: { id: "claudeCode", label: "Claude Code" },
   antigravity: { id: "antigravity", label: "Antigravity" },
   openClaw: { id: "openClaw", label: "OpenClaw" },
+  openCode: { id: "openCode", label: "OpenCode" },
   hermesAgent: { id: "hermesAgent", label: "Hermes Agent" },
   grokBuild: { id: "grokBuild", label: "Grok Build" },
   deepseekHarness: { id: "deepseekHarness", label: "DeepSeek Harness" },
@@ -147,6 +148,7 @@ export function resolveAcpCommand(input, deps = {}) {
   if (id === "claudeCode") return resolveAgentCli("claude-agent-acp", [], resolved);
   if (id === "antigravity") return resolveAntigravity(input?.path, resolved, input?.launchMode);
   if (id === "openClaw") return resolveAgentCli("openclaw", ["acp"], resolved);
+  if (id === "openCode") return resolveOpenCode(resolved);
   if (id === "hermesAgent") return resolveAgentCli("hermes", ["acp"], resolved);
   if (id === "grokBuild") return resolveGrok(input?.path, resolved);
   if (id === "deepseekHarness") return resolveLocalAcpCli("dsh", ["--profile", "acp"], resolved);
@@ -188,12 +190,77 @@ function resolveLocalAcpCli(name, args, deps) {
     : { command: executable, args } };
 }
 
-function resolveAgentCli(name, args, deps) {
-  const result = resolveLocalAcpCli(name, args, deps);
+function resolveAgentCli(name, args, deps, explicit = null) {
+  const result = explicit ? { ok: true, command: explicit } : resolveLocalAcpCli(name, args, deps);
   if (!result.ok || deps.platform === "win32") return result;
   // Desktop launchers may omit the directories containing node or agent shims.
   const paths = [path.join(deps.home, ".local", "bin"), ...(deps.platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin"] : []), deps.pathEnv];
   return { ...result, command: { ...result.command, env: { ...result.command.env, PATH: paths.join(":") } } };
+}
+
+// opencode serves ACP through its own binary (`opencode acp`). When the
+// generic PATH lookup misses, probe the documented installation locations
+// (https://opencode.ai/v2/docs): the official installer's ~/.opencode/bin,
+// the bun/pnpm/mise global bins, Homebrew's Linux prefix, and the Windows
+// npm package's real executable, because its PATH shims (.cmd/.ps1) cannot
+// spawn without a shell.
+function resolveOpenCode(deps) {
+  if (deps.platform !== "win32") {
+    const viaPath = resolveAgentCli("opencode", ["acp"], deps);
+    if (viaPath.ok) return viaPath;
+    // GUI launches do not source shell rc files, so installs that only add
+    // themselves to PATH through rc files are invisible to the generic lookup.
+    const executable = "opencode";
+    const candidates = [
+      path.join(deps.home, ".opencode", "bin", executable), // curl -fsSL https://opencode.ai/v2/install | bash
+      path.join(deps.home, ".bun", "bin", executable), // bun install -g
+      ...(deps.platform === "darwin"
+        ? [path.join(deps.home, "Library", "pnpm", executable)] // pnpm setup's macOS PNPM_HOME
+        : [path.join(deps.home, ".local", "share", "pnpm", executable), "/home/linuxbrew/.linuxbrew/bin/opencode"]), // pnpm on Linux + brew (Linux)
+      path.join(deps.home, ".local", "share", "mise", "shims", executable), // mise
+    ];
+    for (const candidate of candidates) {
+      try {
+        const actual = deps.realpath(candidate);
+        if (deps.stat(actual).isFile()) {
+          deps.access(actual, fsConstants.X_OK);
+          // Launch the probed path, not its realpath: mise shims are symlinks
+          // to the mise binary and dispatch on argv[0], so resolving the link
+          // would run "mise acp" instead of "opencode acp".
+          return resolveAgentCli("opencode", ["acp"], deps, { command: candidate, args: ["acp"] });
+        }
+      } catch { /* Try another installation. */ }
+    }
+    return viaPath;
+  }
+  // The win32 branch runs with host-independent joins so the Windows path
+  // layout resolves identically on every host (the suite runs on Linux CI).
+  const join = path.win32.join;
+  const name = "opencode.exe";
+  const packageCandidates = (dirs) => dirs.filter(Boolean).map((dir) => join(dir, "node_modules", "@opencode", "cli", "bin", name));
+  const candidates = [
+    findOnPath([name], deps),
+    join(deps.home, ".opencode", "bin", name),
+    join(deps.home, ".bun", "bin", name), // bun install -g hard-links the real .exe
+    // Scoop, Chocolatey, and winget portable links spawn real .exe shims or
+    // links without a shell (unlike npm's .cmd/.ps1 shims).
+    join(deps.home, "scoop", "shims", name), // scoop (per-user install)
+    deps.env.SCOOP && join(deps.env.SCOOP, "shims", name), // scoop (custom root)
+    deps.env.SCOOP_GLOBAL && join(deps.env.SCOOP_GLOBAL, "shims", name), // scoop (custom global root)
+    deps.env.ProgramData && join(deps.env.ProgramData, "scoop", "shims", name), // scoop (global install)
+    deps.env.ProgramData && join(deps.env.ProgramData, "chocolatey", "bin", name), // chocolatey
+    deps.env.LOCALAPPDATA && join(deps.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", name), // winget portable (Anomaly.OpenCode)
+    ...packageCandidates(desktopToolDirectories("win32", deps.home, deps.env)),
+    ...packageCandidates(String(deps.pathEnv).split(deps.delimiter)),
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      const actual = deps.realpath(candidate);
+      if (deps.stat(actual).isFile()) { deps.access(actual, fsConstants.X_OK); return { ok: true, command: { command: actual, args: ["acp"] } }; }
+    } catch { /* Try another installation. */ }
+  }
+  return { ok: false, state: "not_installed" };
 }
 
 function withPiPath(command, deps) {
@@ -1235,7 +1302,7 @@ export function createAcpHostRuntime(options = {}) {
         const sink = { emit: (event) => { if (requestRef.open) requestRef.notify(event); } };
         const connected = await withHandshakeTimeout((signal) => connect(
           spec.command, () => requestRef.id, sink, signal, undefined,
-          mcpBridge ? [mcpServerFor(mcpBridge)] : [], true, null, spec.accountCheck,
+          mcpBridge ? [mcpServerFor(mcpBridge)] : [], spec.allowPermissions !== false, null, spec.accountCheck,
         ));
         spec.rememberPromptStatus({
           state: "available",
@@ -1285,7 +1352,7 @@ export function createAcpHostRuntime(options = {}) {
     },
     clearAdapterStatus(id) { latestStatus.delete(id); },
     listAdapters(configuredPaths = {}, configuredModes = {}) {
-      return ["codex", "claudeCode", "antigravity", "openClaw", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy"].map((id) => {
+      return ["codex", "claudeCode", "antigravity", "openClaw", "openCode", "hermesAgent", "grokBuild", "deepseekHarness", "piAgent", "workbuddyCn", "workbuddyIntl", "codebuddy"].map((id) => {
         const launchMode = id === "antigravity" ? normalizeAntigravityMode(configuredModes[id]) : undefined;
         const modeField = id === "antigravity" ? { antigravityMode: launchMode } : {};
         if (installingIds.has(id) && (id !== "antigravity" || launchMode === "standalone")) {
@@ -1471,6 +1538,7 @@ export function createAcpHostRuntime(options = {}) {
         ...(customPath ? { customPath } : {}),
       });
       const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
+      const allowPermissions = input.allowPermissions !== false;
       let access = null;
       if (wantsNotes) {
         try { access = await options.mcpAccess(); } catch { return { ready: false }; }
@@ -1480,6 +1548,7 @@ export function createAcpHostRuntime(options = {}) {
         commandFingerprint(resolved.command),
         customPath,
         wantsNotes ? "notes" : "isolated",
+        allowPermissions ? "allow-permissions" : "deny-permissions",
         wantsNotes ? `${access?.baseUrl ?? ""}\0${access?.accountId ?? ""}` : "",
         sessionKey,
       ].join("\0");
@@ -1496,6 +1565,7 @@ export function createAcpHostRuntime(options = {}) {
         await (preparing.get(key) ?? startWarmSession(key, {
           command: resolved.command,
           wantsNotes,
+          allowPermissions,
           access,
           accountCheck: accountCheckFor(input.adapterId),
           rememberPromptStatus,
@@ -1534,7 +1604,9 @@ export function createAcpHostRuntime(options = {}) {
         ...(customPath ? { customPath } : {}),
       });
       // OpenClaw's ACP Gateway bridge rejects session-scoped MCP servers.
+      // OpenCode accepts stdio MCP servers over ACP (verified against v2.4.4).
       const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
+      const allowPermissions = input.allowPermissions !== false;
       let access = null;
       if (wantsNotes) {
         try {
@@ -1549,6 +1621,7 @@ export function createAcpHostRuntime(options = {}) {
         commandFingerprint(resolved.command),
         customPath,
         wantsNotes ? "notes" : "isolated",
+        allowPermissions ? "allow-permissions" : "deny-permissions",
         accountKey,
         sessionKey,
       ].join("\0") : null;
@@ -1572,7 +1645,7 @@ export function createAcpHostRuntime(options = {}) {
       };
       if (!warm && key) {
         const pending = preparing.get(key) ?? startWarmSession(key, {
-          command: resolved.command, wantsNotes, access, accountCheck, rememberPromptStatus,
+          command: resolved.command, wantsNotes, allowPermissions, access, accountCheck, rememberPromptStatus,
         });
         try {
           warm = await pending;
@@ -1604,7 +1677,7 @@ export function createAcpHostRuntime(options = {}) {
         try {
           connected = await withHandshakeTimeout((signal) => connect(
             resolved.command, () => spawnedRequest.id, sink, signal, undefined,
-            mcpBridge ? [mcpServerFor(mcpBridge)] : [], true, null, accountCheck,
+            mcpBridge ? [mcpServerFor(mcpBridge)] : [], allowPermissions, null, accountCheck,
           ));
           rememberPromptStatus({
             state: "available",
