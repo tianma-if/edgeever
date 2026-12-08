@@ -1,6 +1,6 @@
 {
   "name": "@edgeever/extension",
-  "version": "2.45.0",
+  "version": "2.47.0",
   "private": true,
   "type": "module",
   "scripts": {
