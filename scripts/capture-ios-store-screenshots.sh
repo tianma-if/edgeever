@@ -20,17 +20,18 @@ trap cleanup EXIT
 # 1. Reset public demo server so screenshots have pristine curated notes
 python3 - <<'PY'
 import json, urllib.request
+UA = "EdgeEver-iOS/2.47.0"
 login_req = urllib.request.Request(
     "https://demo.edgeever.org/api/v1/auth/login",
     data=json.dumps({"username": "ee-demo", "password": "demo#dZ6Q29Zjfor%"}).encode(),
-    headers={"Content-Type": "application/json"},
+    headers={"Content-Type": "application/json", "User-Agent": UA},
     method="POST",
 )
 with urllib.request.urlopen(login_req, timeout=30) as resp:
     cookie = resp.headers.get("Set-Cookie", "")
     body = json.loads(resp.read().decode())
 token = body.get("token") or (body.get("session") or {}).get("token") or ""
-headers = {"Content-Type": "application/json"}
+headers = {"Content-Type": "application/json", "User-Agent": UA}
 if cookie:
     headers["Cookie"] = cookie
 if token:
