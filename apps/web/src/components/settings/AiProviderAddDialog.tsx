@@ -177,7 +177,7 @@ export const AiProviderAddModelsStep = ({
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 bg-card text-xs font-normal" disabled={refreshing} onClick={onRefresh}>
+          <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 bg-card text-xs font-normal" disabled={refreshing || disabledByBusy} onClick={onRefresh}>
             <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />{t("aiModel.refreshModels")}
           </Button>
           <Button type="button" variant="outline" size="sm" className="h-8 bg-card text-xs font-normal" disabled={selectedIds.length === 0 || disabledByBusy} onClick={onRunTests}>
@@ -185,7 +185,7 @@ export const AiProviderAddModelsStep = ({
           </Button>
         </div>
       </div>
-      {discoveryState === "complete" && models.length === 0 ? (
+      {discoveryState !== "complete" ? null : models.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">{t("aiModel.wizardEmptyModels")}</p>
       ) : (
         <div className="overflow-hidden rounded-lg border border-slate-200 divide-y divide-slate-100 bg-card">
@@ -198,7 +198,7 @@ export const AiProviderAddModelsStep = ({
                   <Checkbox
                     className="mt-0.5"
                     checked={checked}
-                    disabled={finishing}
+                    disabled={disabledByBusy}
                     aria-label={model.displayName}
                     onCheckedChange={(value) => onToggleModel(model.modelId, value === true)}
                   />
@@ -228,7 +228,7 @@ export const AiProviderAddModelsStep = ({
                     name="ai-provider-add-main-model"
                     className="h-3.5 w-3.5 accent-slate-900"
                     checked={mainModelId === model.modelId}
-                    disabled={!checked || finishing}
+                    disabled={!checked || disabledByBusy}
                     onChange={() => onMainModelChange(model.modelId)}
                     aria-label={t("aiModel.wizardMainModel")}
                   />
@@ -243,7 +243,7 @@ export const AiProviderAddModelsStep = ({
       <p className="text-xs leading-4 text-slate-400">{t("aiModel.wizardSkipHint")}</p>
       <DialogFooter className="gap-2 sm:space-x-0">
         <Button type="button" variant="outline" className="text-xs font-normal" disabled={finishing} onClick={onSkip}>{t("aiModel.wizardSkip")}</Button>
-        <Button type="button" variant="solid" className="text-xs font-normal" disabled={finishing || selectedIds.length === 0} onClick={onFinish}>
+        <Button type="button" variant="solid" className="text-xs font-normal" disabled={disabledByBusy || selectedIds.length === 0} onClick={onFinish}>
           {finishing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {finishing ? t("aiModel.wizardFinishing") : t("aiModel.wizardFinish", { count: selectedIds.length })}
         </Button>
@@ -284,6 +284,8 @@ export const AiProviderAddDialog = ({
   const [finishError, setFinishError] = useState<string | null>(null);
   const [discoveryRevision, setDiscoveryRevision] = useState(0);
   const testsCancelledRef = useRef(false);
+  const prevOpenRef = useRef(false);
+  const addedModelIdsRef = useRef<Set<string>>(new Set());
 
   const createMutation = useMutation({
     mutationFn: () => api.createAiProvider({ provider, displayName, baseUrl, apiKey, isEnabled: true }),
@@ -303,8 +305,14 @@ export const AiProviderAddDialog = ({
   useEffect(() => {
     if (!open) {
       testsCancelledRef.current = true;
+      prevOpenRef.current = false;
       return;
     }
+    // Reset only on the open false→true transition so that suggestedDisplayName
+    // updates (e.g. after onSettingsChanged) cannot reset an in-flight wizard.
+    if (prevOpenRef.current) return;
+    prevOpenRef.current = true;
+    addedModelIdsRef.current = new Set();
     setStep(1);
     setProvider("openai-compatible");
     setDisplayName(suggestedDisplayName);
@@ -367,7 +375,11 @@ export const AiProviderAddDialog = ({
     try {
       let lastSettings: Awaited<ReturnType<typeof api.addAiModel>> | null = null;
       for (const add of planModelAdds(selectedIds, discoveredModels)) {
+        // Skip models added by a previous (partially failed) attempt so a retry
+        // cannot insert duplicate rows for the same provider.
+        if (addedModelIdsRef.current.has(add.modelId)) continue;
         lastSettings = await api.addAiModel(created.id, add);
+        addedModelIdsRef.current.add(add.modelId);
       }
       const mainId = nextMainModelId(selectedIds, mainModelId);
       const mainConfig = mainId
