@@ -11,7 +11,9 @@ cleanup() {
   if [[ -n "${SIM_UDID:-}" ]]; then
     xcrun simctl status_bar "$SIM_UDID" clear >/dev/null 2>&1 || true
     xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
-    xcrun simctl delete "$SIM_UDID" >/dev/null 2>&1 || true
+    if [[ "${CREATED_SIM:-0}" == "1" ]]; then
+      xcrun simctl delete "$SIM_UDID" >/dev/null 2>&1 || true
+    fi
   fi
   git -C "$PROJECT_ROOT" worktree remove --force "$WORK_DIR" >/dev/null 2>&1 || rm -rf "$WORK_DIR"
 }
@@ -361,20 +363,65 @@ text += """
 p.write_text(text, encoding="utf-8")
 PY
 
-# 3. Create exact 6.5-inch iPhone Simulator (iPhone 14 Plus = 1284x2778 or iPhone 11 Pro Max = 1242x2688)
+# 3. Resolve matching iOS Simulator runtime (avoid booting iOS 26 runtime under Xcode 16)
+XCODE_MAJOR="$(xcodebuild -version | awk '/^Xcode / {split($2, a, "."); print a[1]}')"
 RUNTIME_ID="$(
-  xcrun simctl list runtimes -j | python3 -c '
-import json, sys
+  XCODE_MAJOR="$XCODE_MAJOR" xcrun simctl list runtimes -j | python3 -c '
+import json, os, re, sys
+xcode_major = int(os.environ.get("XCODE_MAJOR") or "16")
+max_preferred_ios = 18 if xcode_major <= 16 else 99
 data = json.load(sys.stdin)
-ios = [r for r in data.get("runtimes", []) if r.get("isAvailable") and "iOS" in (r.get("name") or "")]
+ios = []
+for r in data.get("runtimes", []):
+    if not r.get("isAvailable") or "iOS" not in (r.get("name") or ""):
+        continue
+    ver_str = r.get("version") or "0"
+    parts = [int(p) for p in re.findall(r"\d+", ver_str)]
+    ver_tuple = tuple(parts) if parts else (0,)
+    ios.append((ver_tuple, r["identifier"]))
 if not ios:
     raise SystemExit("No available iOS Simulator runtime found")
-ios.sort(key=lambda r: r.get("version", ""))
-print(ios[-1]["identifier"])
+preferred = [item for item in ios if item[0][0] <= max_preferred_ios]
+pool = preferred if preferred else ios
+pool.sort(key=lambda item: item[0])
+print(pool[-1][1])
 '
 )"
-DEVICE_TYPE="$(
-  xcrun simctl list devicetypes -j | python3 -c '
+
+CANDIDATE_TYPES=(
+  "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus"
+  "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max"
+  "com.apple.CoreSimulator.SimDeviceType.iPhone-12-Pro-Max"
+  "com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro-Max"
+)
+
+EXISTING_UDID="$(
+  RUNTIME_ID="$RUNTIME_ID" xcrun simctl list devices available -j | python3 -c '
+import json, os, sys
+runtime_id = os.environ["RUNTIME_ID"]
+candidates = [
+    "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus",
+    "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max",
+    "com.apple.CoreSimulator.SimDeviceType.iPhone-12-Pro-Max",
+    "com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro-Max",
+]
+devices = (json.load(sys.stdin).get("devices") or {}).get(runtime_id) or []
+for dt in candidates:
+    for dev in devices:
+        if dev.get("isAvailable") and dev.get("deviceTypeIdentifier") == dt:
+            print(dev["udid"])
+            raise SystemExit(0)
+'
+)"
+
+CREATED_SIM=0
+if [[ -n "$EXISTING_UDID" ]]; then
+  SIM_UDID="$EXISTING_UDID"
+  echo "Reusing pre-created 6.5-inch simulator $SIM_UDID on $RUNTIME_ID..."
+  xcrun simctl shutdown "$SIM_UDID" >/dev/null 2>&1 || true
+else
+  DEVICE_TYPE="$(
+    xcrun simctl list devicetypes -j | python3 -c '
 import json, sys
 data = json.load(sys.stdin)
 types = {d.get("identifier") for d in data.get("devicetypes", [])}
@@ -390,9 +437,34 @@ for candidate in (
 else:
     raise SystemExit("No 6.5-inch iPhone SimDeviceType found")
 '
-)"
-echo "Creating 6.5-inch simulator ($DEVICE_TYPE) on $RUNTIME_ID..."
-SIM_UDID="$(xcrun simctl create "EdgeEver-Store-65" "$DEVICE_TYPE" "$RUNTIME_ID")"
+  )"
+  echo "Creating 6.5-inch simulator ($DEVICE_TYPE) on $RUNTIME_ID..."
+  SIM_UDID="$(xcrun simctl create "EdgeEver-Store-65" "$DEVICE_TYPE" "$RUNTIME_ID")"
+  CREATED_SIM=1
+fi
+
+# 4. Build while simulator is SHUT DOWN so 100% of runner CPU goes to compilation
+cd "$WORK_DIR/apps/ios"
+xcodegen generate
+
+DERIVED_DATA="${RUNNER_TEMP:-/tmp}/edgeever-ios-derived"
+SPM_CACHE="${EDGEEVER_SPM_CACHE_DIR:-${RUNNER_TEMP:-/tmp}/edgeever-spm-packages}"
+rm -rf "$DERIVED_DATA"
+
+echo "Building EdgeEver for testing (simulator shut down)..."
+xcodebuild build-for-testing \
+  -project EdgeEver.xcodeproj \
+  -scheme EdgeEver \
+  -derivedDataPath "$DERIVED_DATA" \
+  -clonedSourcePackagesDirPath "$SPM_CACHE" \
+  -destination "platform=iOS Simulator,id=$SIM_UDID" \
+  -parallelizeTargets \
+  ONLY_ACTIVE_ARCH=YES \
+  CODE_SIGNING_ALLOWED=NO \
+  COMPILER_INDEX_STORE_ENABLE=NO
+
+# 5. Now boot simulator, set clean 9:41 status bar, and run UI tests without rebuilding
+echo "Booting simulator $SIM_UDID..."
 xcrun simctl boot "$SIM_UDID"
 xcrun simctl bootstatus "$SIM_UDID" -b
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
@@ -407,18 +479,14 @@ xcrun simctl status_bar "$SIM_UDID" override \
   --batteryState charged \
   --batteryLevel 100
 
-# 4. Build and run XCUITest (disable index store & skip unit-test target for faster CI capture)
-cd "$WORK_DIR/apps/ios"
-xcodegen generate
-
 LOG_FILE="${RUNNER_TEMP:-/tmp}/edgeever-ios-uitest.log"
-xcodebuild test \
+xcodebuild test-without-building \
   -project EdgeEver.xcodeproj \
   -scheme EdgeEver \
+  -derivedDataPath "$DERIVED_DATA" \
+  -clonedSourcePackagesDirPath "$SPM_CACHE" \
   -destination "platform=iOS Simulator,id=$SIM_UDID" \
-  -parallelizeTargets \
   CODE_SIGNING_ALLOWED=NO \
-  COMPILER_INDEX_STORE_ENABLE=NO \
   -only-testing:EdgeEverStoreScreenshotsUITests/StoreScreenshotsUITests/testCaptureLocalizedStoreScreenshots \
   2>&1 | tee "$LOG_FILE"
 

@@ -40,7 +40,7 @@ jobs:
     if: github.repository == 'tianma-if/edgeever' && inputs.mode == 'capture-ios'
     name: Capture 6.5-inch iOS Store Screenshots
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
@@ -51,10 +51,20 @@ jobs:
           sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           xcodebuild -version
 
+      - name: Cache SwiftPM source packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/edgeever-spm-packages
+          key: ios-store-spm-${{ runner.os }}-${{ hashFiles('apps/ios/project.yml') }}
+          restore-keys: |
+            ios-store-spm-${{ runner.os }}-
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
       - name: Capture localized native SwiftUI screenshots
+        env:
+          EDGEEVER_SPM_CACHE_DIR: ${{ runner.temp }}/edgeever-spm-packages
         run: bash scripts/capture-ios-store-screenshots.sh "$RUNNER_TEMP/ios-store-assets"
 
       - name: Upload captured iOS store screenshots
