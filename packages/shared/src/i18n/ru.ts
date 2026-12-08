@@ -3409,6 +3409,7 @@ export const ru = {
     independentHostingNotice: "Контент размещается независимо владельцем этого сайта",
     demoDisabled: "Публичный доступ отключён в демонстрационной среде.",
     readOnly: "Доступ только для чтения",
+    wideContent: "Широкая область чтения",
     publicLoading: "Загрузка общей заметки",
     publicUpdated: "Обновлено {{time}}",
     publicUnavailable: "Общая заметка недоступна",

@@ -3596,6 +3596,7 @@ export const es = {
     "independentHostingNotice": "El contenido es alojado de forma independiente por este sitio",
     "demoDisabled": "El uso compartido público está desactivado en el entorno de demostración.",
     "readOnly": "Compartido de solo lectura",
+    "wideContent": "Contenido ancho",
     "publicLoading": "Cargando nota compartida",
     "publicUpdated": "Actualizada {{time}}",
     "publicUnavailable": "Esta nota compartida no está disponible",

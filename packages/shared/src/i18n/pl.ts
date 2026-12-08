@@ -3398,6 +3398,7 @@ export const pl = {
     independentHostingNotice: "Treść jest hostowana niezależnie przez tę witrynę",
     demoDisabled: "Publiczne udostępnianie jest wyłączone w środowisku demonstracyjnym.",
     readOnly: "Udostępnienie tylko do odczytu",
+    wideContent: "Szeroka treść",
     publicLoading: "Wczytywanie udostępnionej notatki",
     publicUpdated: "Zaktualizowano: {{time}}",
     publicUnavailable: "Ta udostępniona notatka jest niedostępna",

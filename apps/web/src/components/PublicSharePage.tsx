@@ -3,7 +3,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import Image from "@tiptap/extension-image";
 import { EditorContent, useEditor, ReactNodeViewRenderer } from "@tiptap/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Clock3, FileText, LoaderCircle, LockKeyhole } from "lucide-react";
+import { ChevronsLeftRight, Clock3, FileText, LoaderCircle, LockKeyhole } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
@@ -340,6 +340,7 @@ export const PublicShareArticle = ({
 }) => {
   const { t, i18n } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
+  const [wideContent, setWideContent] = useState(false);
   const [outlineAvailable, setOutlineAvailable] = useState(false);
   const openSearch = useContext(NotebookSiteSearchContext);
   const publishedBodyFont = parsePublishedNoteBodyFont(share.bodyFont);
@@ -373,10 +374,12 @@ export const PublicShareArticle = ({
       )}
     >
       <article
+        data-wide-content={wideContent || undefined}
         className={cn(
-          "mx-auto max-w-4xl overflow-hidden",
+          "mx-auto max-w-4xl overflow-hidden motion-safe:transition-[max-width]",
           layout === "standalone" &&
             "rounded-2xl border border-slate-200 bg-card shadow-sm",
+          wideContent && "max-w-full print:max-w-4xl",
         )}
       >
         <header
@@ -387,14 +390,23 @@ export const PublicShareArticle = ({
               : "border-b border-slate-200 py-6 sm:py-8",
           )}
         >
-          <h1
-            className={cn(
-              "break-words text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl",
-              layout === "site" && "order-1",
-            )}
-          >
-            {getMemoDisplayTitle(share.title, t("common.untitledMemo"))}
-          </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="min-w-0 break-words text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+              {getMemoDisplayTitle(share.title, t("common.untitledMemo"))}
+            </h1>
+            <Button
+              type="button"
+              variant={wideContent ? "solid" : "ghost"}
+              size="icon"
+              className="print:hidden"
+              aria-label={t("sharing.wideContent")}
+              title={t("sharing.wideContent")}
+              aria-pressed={wideContent}
+              onClick={() => setWideContent(current => !current)}
+            >
+              <ChevronsLeftRight className="size-4" />
+            </Button>
+          </div>
           {showUpdatedAt ? (
             <div
               className={cn(
