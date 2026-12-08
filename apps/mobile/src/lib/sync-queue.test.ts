@@ -23,6 +23,7 @@ const {
   discardMobileMemoConflict,
   getMobileConflictDraftClipboardText,
   listMobileSyncQueueItems,
+  markMobileMemoUpdateConflict,
   markMobileMemoUpdateError,
   queueMobileMemoCreate,
   queueMobileMemoUpdate,
@@ -237,6 +238,44 @@ test("cancels queue items for a memo", async () => {
   const remaining = await listMobileSyncQueueItems(scope);
   expect(remaining).toHaveLength(1);
   expect(remaining[0]?.memoId).toBe("memo-2");
+});
+
+test("retries a legacy conflict row that has no error code", async () => {
+  const scope = "https://one.example";
+  await queueMobileMemoUpdate(scope, basePayload);
+  await markMobileMemoUpdateConflict(scope, "memo-1", "Table storage is incomplete.");
+
+  const legacyKey = `edgeever.mobile.syncQueue.v2:${encodeURIComponent(scope)}`;
+  const rows = JSON.parse(storage.get(legacyKey) ?? "[]").map((row: Record<string, unknown>) => {
+    delete row.lastErrorCode;
+    return row;
+  });
+  storage.set(legacyKey, JSON.stringify(rows));
+
+  const items = await listMobileSyncQueueItems(scope);
+  expect(items[0]?.status).toBe("error");
+});
+
+test("treats a shared-storage rejection as an error, not as a conflict", async () => {
+  const { isMobileSyncConflictError } = await import("./sync-queue");
+  expect(
+    isMobileSyncConflictError(new ApiRequestError("missing table", 409, "table_storage_incomplete")),
+  ).toBe(false);
+  expect(
+    isMobileSyncConflictError(new ApiRequestError("other note", 409, "table_ownership_conflict")),
+  ).toBe(false);
+  expect(
+    isMobileSyncConflictError(new ApiRequestError("stale", 409, "revision_conflict")),
+  ).toBe(true);
+});
+
+test("records the server error code next to the message", async () => {
+  const scope = "https://one.example";
+  await queueMobileMemoUpdate(scope, basePayload);
+  await markMobileMemoUpdateError(scope, "memo-1", "Shared storage is missing part of this base", "table_storage_incomplete");
+
+  const items = await listMobileSyncQueueItems(scope);
+  expect(items[0]?.lastErrorCode).toBe("table_storage_incomplete");
 });
 
 test("force sync ignores backoff and retries errored items immediately", async () => {

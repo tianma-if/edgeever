@@ -28,8 +28,11 @@ export async function dropSavedIndexesForMemos(
   memoPredicate: string,
   bindings: unknown[] = [],
 ) {
+  // A note owns its own head (`h.table_id = m.id`) and, for a structured base,
+  // the heads of its sub-tables (`h.memo_id = m.id`). Matching only the first
+  // form leaves every base sub-table's indexes behind.
   const indexedMemos = `SELECT h.table_id, h.indexes_json FROM memos m
-    JOIN ee_table_heads h ON h.table_id = m.id AND h.workspace_id = m.workspace_id
+    JOIN ee_table_heads h ON (h.memo_id = m.id OR h.table_id = m.id) AND h.workspace_id = m.workspace_id
     WHERE (${memoPredicate}) AND h.indexes_json <> '[]' ORDER BY h.table_id`;
   const { results } = await db.prepare(indexedMemos).bind(...bindings).all<{ table_id: string; indexes_json: string }>();
   const expected = JSON.stringify(results.map(({ table_id, indexes_json }) => [table_id, indexes_json]));

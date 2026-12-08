@@ -291,6 +291,14 @@ test("ordinary marker mentions stay writable and table markers following a NUL s
 test("already-active 0106 databases backfill missed NUL tables across restart and concurrent saves", async () => {
   const { runOnlineTableMigration } = await import("./table-storage-migration");
   const installation = await seededInstallation("migrations/0107");
+  // 0113 adds the container column; stage it here so the fixture can write the
+  // heads rows with current code before the remaining migrations are applied.
+  installation.sqlite.exec("ALTER TABLE ee_table_heads ADD COLUMN memo_id TEXT REFERENCES memos(id) ON DELETE CASCADE");
+  // 0115 adds the record timestamps, which current code always writes. A plain
+  // ADD COLUMN cannot be replayed over a column that already exists, so stage
+  // them here; the loop below drops them before the record tables are rebuilt.
+  for (const table of ["ee_table_records", "ee_table_versions"])
+    installation.sqlite.exec(`ALTER TABLE ${table} ADD COLUMN created_at TEXT; ALTER TABLE ${table} ADD COLUMN updated_at TEXT`);
   let connection = installation;
   const table = structuredClone(tables[0]);
   table.records[0].cells.name = "before\0after";
@@ -326,8 +334,15 @@ test("already-active 0106 databases backfill missed NUL tables across restart an
       await connection.db.batch(batch.statements);
     }
     connection.sqlite.exec("INSERT INTO ee_table_activation VALUES(1,'original-run',2,119)");
-    for (const file of globSync("migrations/*.sql").sort().filter(file => file >= "migrations/0107"))
+    for (const file of globSync("migrations/*.sql").sort().filter(file => file >= "migrations/0107")) {
+      // 0113 and 0114 rebuild the record tables with `SELECT *`, so the staged
+      // timestamp columns have to go before the first rebuild; 0115 adds them
+      // back.
+      if (file === "migrations/0113_base_table_container.sql")
+        for (const table of ["ee_table_records", "ee_table_versions"])
+          connection.sqlite.exec(`ALTER TABLE ${table} DROP COLUMN created_at; ALTER TABLE ${table} DROP COLUMN updated_at`);
       connection.sqlite.exec(readFileSync(file, "utf8"));
+    }
     expect((await detail(ids[0])).sharedTableRevision).toBeUndefined();
     await waitForRows(ids[0], 25);
     expect((await detail(ids[0])).sharedTableRevision).toBeUndefined();

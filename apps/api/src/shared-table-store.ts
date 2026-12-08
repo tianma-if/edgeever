@@ -1,5 +1,6 @@
 import { tableStatement, readStoredRecord } from "./table-query-sql";
 import {
+  cleanTableRecordTimestamp,
   coerceTableCell,
   parseTableDocumentJson,
   tableFallbackMarkdown,
@@ -7,7 +8,8 @@ import {
   type TableDocument,
   type TableRecord,
 } from "../../../packages/shared/src/table";
-import { docToText, markdownToDoc } from "@edgeever/shared";
+import {
+  tableAttachments, docToText, markdownToDoc } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import { indexStatements, type SharedFieldIndex } from "./shared-table-index";
 import { SharedTableQuery } from "./shared-table-query";
@@ -19,6 +21,8 @@ import type {
 export type SharedHead = {
   workspace_id: string;
   table_id: string;
+  /** Owning memo for multi-table bases; NULL for one-table-per-note rows. */
+  memo_id?: string | null;
   revision: number;
   schema_revision: number;
   row_count: number;
@@ -30,6 +34,9 @@ export type StoredSharedRecord = {
   record_id: string;
   position: number;
   cells_json: string;
+  /** NULL for rows written before 0115 and for rows saved without a timestamp. */
+  created_at?: string | null;
+  updated_at?: string | null;
 };
 type SharedCommit = Pick<
   SharedHead,
@@ -56,6 +63,13 @@ export const tableConflict = () =>
   new AppError(
     "revision_conflict",
     "The table changed; retain the draft and refresh",
+    409,
+  );
+/** A sub-table id already points at another note; never take it over silently. */
+export const tableOwnershipConflict = () =>
+  new AppError(
+    "table_ownership_conflict",
+    "This table belongs to another note.",
     409,
   );
 const bad = () =>
@@ -85,6 +99,12 @@ export function normalizeSharedRecord(
     typeof record.cells !== "object"
   )
     throw bad();
+  // Record timestamps are client supplied (they back the system createdTime /
+  // updatedTime fields) and must survive storage, or a base rebuilt from shared
+  // storage reads empty system fields. Invalid values are dropped rather than
+  // rejected, matching how the body parses them.
+  const createdAt = cleanTableRecordTimestamp(record.createdAt);
+  const updatedAt = cleanTableRecordTimestamp(record.updatedAt);
   return {
     id: record.id,
     cells: Object.fromEntries(
@@ -95,6 +115,8 @@ export function normalizeSharedRecord(
         return [f.id, value === null ? null : coerceTableCell(f, value)];
       }),
     ),
+    ...(createdAt ? { createdAt } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
   };
 }
 export function recordProjection(header: TableDocument, record: TableRecord) {
@@ -107,9 +129,7 @@ export function recordProjection(header: TableDocument, record: TableRecord) {
           return [
             f.id,
             f.type === "attachment"
-              ? Array.isArray(v)
-                ? v.map((a) => a.filename.toLocaleLowerCase())
-                : []
+              ? tableAttachments(v).map((a) => a.filename.toLocaleLowerCase())
               : String(v ?? "").toLocaleLowerCase(),
           ];
         }),
@@ -123,6 +143,62 @@ const recordSearchText = (header: TableDocument, record: TableRecord) =>
     markdownToDoc(tableFallbackMarkdown({ ...header, records: [record] })),
   );
 
+/**
+ * Index names a head still holds. Identifiers cannot be bound, so a name that
+ * does not look like one this store generates is skipped rather than inlined.
+ */
+const savedIndexNames = (indexesJson: string) => {
+  try {
+    const parsed: unknown = JSON.parse(indexesJson);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((entry) => {
+      const name = (entry as { name?: unknown }).name;
+      return typeof name === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? [name] : [];
+    });
+  } catch {
+    return [];
+  }
+};
+
+/** Ids of the attachment fields a stored head declares. */
+const attachmentFieldIds = (headerJson: string): string[] => {
+  try {
+    const parsed: unknown = JSON.parse(headerJson);
+    const fields = (parsed as { fields?: unknown } | null)?.fields;
+    if (!Array.isArray(fields)) return [];
+    return fields.flatMap((field) => {
+      const { id, type } = field as { id?: unknown; type?: unknown };
+      return type === "attachment" && typeof id === "string" && id ? [id] : [];
+    });
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Attachment ids a stored record row references. Cells are keyed by field id, so
+ * only fields the head declares as attachments are read; a multi-select array
+ * that happens to hold objects is never mistaken for a file.
+ */
+const recordAttachmentIds = (cellsJson: string, fieldIds: string[]): string[] => {
+  if (fieldIds.length === 0) return [];
+  let cells: unknown;
+  try {
+    cells = JSON.parse(cellsJson);
+  } catch {
+    return [];
+  }
+  if (!cells || typeof cells !== "object" || Array.isArray(cells)) return [];
+  const ids: string[] = [];
+  for (const fieldId of fieldIds) {
+    const cell = (cells as Record<string, unknown>)[fieldId] as Parameters<typeof tableAttachments>[0];
+    for (const attachment of tableAttachments(cell)) {
+      if (typeof attachment.resourceId === "string" && attachment.resourceId) ids.push(attachment.resourceId);
+    }
+  }
+  return ids;
+};
+
 type PreparedSnapshot = { header: TableDocument; records: TableRecord[] };
 const prepareSnapshot = (document: TableDocument): PreparedSnapshot => {
   const header = tableHeader(document);
@@ -134,6 +210,29 @@ const prepareSnapshot = (document: TableDocument): PreparedSnapshot => {
 };
 
 /** Stores current records and the changes needed to reconstruct earlier revisions. */
+type MemoIdProbeDb = { prepare: (sql: string) => { all: <T>() => Promise<{ results: T[] }> } };
+
+// Bases add `ee_table_heads.memo_id` in migration 0113. Search runs before that
+// migration on a database that is still upgrading, so attribute a match through
+// `table_id` until the column exists instead of failing the whole query.
+const memoIdSupport = new WeakMap<object, Promise<boolean>>();
+export const sharedTableHeadsHaveMemoId = (db: MemoIdProbeDb): Promise<boolean> => {
+  const cached = memoIdSupport.get(db as object);
+  if (cached) return cached;
+  return Promise.resolve()
+    .then(() => db
+      .prepare("SELECT COUNT(*) AS found FROM pragma_table_info('ee_table_heads') WHERE name = 'memo_id'")
+      .all<{ found: number }>())
+    .then((result) => {
+      const found = Number(result?.results?.[0]?.found ?? 0) > 0;
+      // Only remember a positive answer: a long-lived instance can be probed
+      // before 0113 runs, and it has to see the column once the migration lands.
+      if (found) memoIdSupport.set(db as object, Promise.resolve(true));
+      return found;
+    })
+    .catch(() => false);
+};
+
 export class SharedTableStore {
   private readonly sql: ReturnType<typeof tableStatement>;
   constructor(readonly db: DatabaseAdapter) {
@@ -141,15 +240,69 @@ export class SharedTableStore {
   }
   async head(workspace: string, id: string) {
     const h = await this
-      .sql`SELECT h.* FROM ee_table_heads h JOIN memos m ON m.id=h.table_id AND m.workspace_id=h.workspace_id
+      .sql`SELECT h.* FROM ee_table_heads h JOIN memos m ON m.id=COALESCE(h.memo_id,h.table_id) AND m.workspace_id=h.workspace_id
    JOIN notebooks n ON n.id=m.notebook_id AND n.workspace_id=m.workspace_id
    WHERE h.workspace_id=${workspace} AND h.table_id=${id} AND m.is_deleted=0 AND n.is_deleted=0`.first<SharedHead>();
     if (!h) throw new AppError("not_found", "Table not found", 404);
     return { ...h, workspace_id: workspace, table_id: id };
   }
+  /**
+   * The memo a table head belongs to, or null when this workspace has no head
+   * for the id. A create has to know this before it accepts a client supplied
+   * sub-table id: a head another note owns is re-keyed, never taken over.
+   * Unlike `head()`, no join filters the row out, so a soft-deleted owner still
+   * counts as the owner.
+   */
+  async tableOwner(workspace: string, tableId: string): Promise<string | null> {
+    const row = await this
+      .sql`SELECT memo_id FROM ee_table_heads WHERE workspace_id=${workspace} AND table_id=${tableId}`.first<{ memo_id: string | null }>();
+    return row?.memo_id ?? null;
+  }
+  /**
+   * Container rows keep the note's table list. They use a namespaced id so a
+   * note that used to hold a single table keeps its own head untouched.
+   */
+  static baseContainerId(memoId: string) {
+    return `base:${memoId}`;
+  }
+  /** Every table head owned by a memo; the base container row is excluded. */
+  async memoHeads(workspace: string, memoId: string) {
+    const rows = (await this
+      .sql`SELECT h.* FROM ee_table_heads h JOIN memos m ON m.id=COALESCE(h.memo_id,h.table_id) AND m.workspace_id=h.workspace_id
+   JOIN notebooks n ON n.id=m.notebook_id AND n.workspace_id=m.workspace_id
+   WHERE h.workspace_id=${workspace} AND COALESCE(h.memo_id,h.table_id)=${memoId} AND h.table_id<>${SharedTableStore.baseContainerId(memoId)} AND m.is_deleted=0 AND n.is_deleted=0
+   ORDER BY h.table_id`.all<SharedHead>()).results;
+    return rows;
+  }
+  /**
+   * Attachment resource ids referenced by the stored rows of every sub-table a
+   * memo owns. Attachment cells live in the rows, not in the container payload,
+   * so this is the only complete list a save can diff against: a body read that
+   * came back incomplete still leaves the rows intact, and a file another table
+   * of the same note still shows must never be released.
+   */
+  async attachmentResourceIds(workspace: string, memoId: string) {
+    const rows = (await this
+      .sql`SELECT h.header_json AS header_json, r.cells_json AS cells_json
+   FROM ee_table_heads h
+   JOIN ee_table_records r ON r.workspace_id=h.workspace_id AND r.table_id=h.table_id
+   WHERE h.workspace_id=${workspace} AND h.memo_id=${memoId}`.all<{ header_json: string; cells_json: string }>()).results;
+    const ids = new Set<string>();
+    for (const row of rows) {
+      for (const resourceId of recordAttachmentIds(row.cells_json, attachmentFieldIds(row.header_json))) {
+        ids.add(resourceId);
+      }
+    }
+    return ids;
+  }
+  /** Raw head row, without the note join `head()` performs. */
+  private async headRow(workspace: string, id: string) {
+    return this
+      .sql`SELECT * FROM ee_table_heads WHERE workspace_id=${workspace} AND table_id=${id}`.first<SharedHead>();
+  }
   private guard(h: SharedHead) {
     return this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS(
-   SELECT 1 FROM ee_table_heads h JOIN memos m ON m.id=h.table_id AND m.workspace_id=h.workspace_id
+   SELECT 1 FROM ee_table_heads h JOIN memos m ON m.id=COALESCE(h.memo_id,h.table_id) AND m.workspace_id=h.workspace_id
    JOIN notebooks n ON n.id=m.notebook_id AND n.workspace_id=m.workspace_id
    WHERE h.workspace_id=${h.workspace_id} AND h.table_id=${h.table_id} AND h.revision=${h.revision} AND m.is_deleted=0 AND n.is_deleted=0
    )`;
@@ -192,9 +345,10 @@ export class SharedTableStore {
   ) {
     const p = recordProjection(header, record);
     return this
-      .sql`INSERT INTO ee_table_records(workspace_id,table_id,record_id,position,created_revision,cells_json,normalized_json,search_text)
-   VALUES(${workspace},${id},${record.id},${position},${revision},${p.cells},${p.normalized},${p.search}) ON CONFLICT(workspace_id,table_id,record_id) DO UPDATE SET
-   position=excluded.position,created_revision=excluded.created_revision,cells_json=excluded.cells_json,normalized_json=excluded.normalized_json,search_text=excluded.search_text`;
+      .sql`INSERT INTO ee_table_records(workspace_id,table_id,record_id,position,created_revision,cells_json,normalized_json,search_text,created_at,updated_at)
+   VALUES(${workspace},${id},${record.id},${position},${revision},${p.cells},${p.normalized},${p.search},${record.createdAt ?? null},${record.updatedAt ?? null}) ON CONFLICT(workspace_id,table_id,record_id) DO UPDATE SET
+   position=excluded.position,created_revision=excluded.created_revision,cells_json=excluded.cells_json,normalized_json=excluded.normalized_json,search_text=excluded.search_text,
+   created_at=COALESCE(ee_table_records.created_at,excluded.created_at),updated_at=COALESCE(excluded.updated_at,ee_table_records.updated_at)`;
   }
   private versionStatement(
     workspace: string,
@@ -205,13 +359,15 @@ export class SharedTableStore {
     deleted = 0,
   ) {
     return this
-      .sql`INSERT INTO ee_table_versions(workspace_id,table_id,record_id,revision,position,deleted,cells_json)
-   VALUES(${workspace},${id},${record.id},${revision},${position},${deleted},${JSON.stringify(record.cells)})`;
+      .sql`INSERT INTO ee_table_versions(workspace_id,table_id,record_id,revision,position,deleted,cells_json,created_at,updated_at)
+   VALUES(${workspace},${id},${record.id},${revision},${position},${deleted},${JSON.stringify(record.cells)},${record.createdAt ?? null},${record.updatedAt ?? null})`;
   }
   private initialPlan(
     workspace: string,
     id: string,
     prepared: PreparedSnapshot,
+    /** Owning note; sub-tables of a base are not keyed by their own id. */
+    memoId = id,
   ) {
     const { header, records } = prepared,
       plan = indexStatements(this.db, workspace, id, header, []),
@@ -219,6 +375,7 @@ export class SharedTableStore {
     const head: SharedHead = {
       workspace_id: workspace,
       table_id: id,
+      memo_id: memoId,
       revision: 1,
       schema_revision: 1,
       row_count: records.length,
@@ -228,8 +385,8 @@ export class SharedTableStore {
     };
     const statements = [
       this
-        .sql`INSERT INTO ee_table_heads(workspace_id,table_id,revision,schema_revision,row_count,max_position,header_json,indexes_json)
-   VALUES(${workspace},${id},1,1,${records.length},${records.length},${json},${head.indexes_json})`,
+        .sql`INSERT INTO ee_table_heads(workspace_id,table_id,memo_id,revision,schema_revision,row_count,max_position,header_json,indexes_json)
+   VALUES(${workspace},${id},${memoId},1,1,${records.length},${records.length},${json},${head.indexes_json})`,
       this.initialCommit(head),
       ...plan.statements,
       ...this.initialRows(workspace, id, header, records, 0),
@@ -273,8 +430,8 @@ export class SharedTableStore {
     if (after === 0) {
       const json = JSON.stringify(header);
       statements.push(this
-        .sql`INSERT INTO ee_table_heads(workspace_id,table_id,revision,schema_revision,row_count,max_position,header_json,migration_run_id)
-    VALUES(${workspace},${id},1,1,${document.records.length},${document.records.length},${json},${migrationRunId})`);
+        .sql`INSERT INTO ee_table_heads(workspace_id,table_id,memo_id,revision,schema_revision,row_count,max_position,header_json,migration_run_id)
+    VALUES(${workspace},${id},${id},1,1,${document.records.length},${document.records.length},${json},${migrationRunId})`);
     }
     statements.push(...this.initialRows(workspace, id, header, records, after));
     for (const [index, record] of records.entries()) {
@@ -380,6 +537,22 @@ export class SharedTableStore {
     related: PreparedStatementAdapter[] = [],
     previousRecords?: TableRecord[],
   ): Promise<MutationReceipt> {
+    const plan = await this.planApply(workspace, id, input, related, previousRecords);
+    await this.batch(plan.head, plan.statements);
+    return plan.receipt;
+  }
+
+  /**
+   * The work of `apply`, returned as statements instead of being committed, so a
+   * caller can put a table change and the note body in the same batch.
+   */
+  private async planApply(
+    workspace: string,
+    id: string,
+    input: MutationInput,
+    related: PreparedStatementAdapter[] = [],
+    previousRecords?: TableRecord[],
+  ) {
     const h = await this.head(workspace, id);
     if (h.revision !== input.expectedRevision) throw tableConflict();
     const old = JSON.parse(h.header_json) as TableDocument,
@@ -400,7 +573,7 @@ export class SharedTableStore {
     const rows = ids.length
       ? (
           await this
-            .sql`SELECT hex(record_id) AS record_id,position,cells_json FROM ee_table_records WHERE workspace_id=${workspace} AND table_id=${id}
+            .sql`SELECT hex(record_id) AS record_id,position,cells_json,created_at,updated_at FROM ee_table_records WHERE workspace_id=${workspace} AND table_id=${id}
    AND record_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`.all<StoredSharedRecord>()
         ).results.map(readStoredRecord)
       : [];
@@ -412,10 +585,19 @@ export class SharedTableStore {
     for (const record of puts) {
       const previous = byId.get(record.id),
         position = previous?.position ?? ++max;
+      // A single-record PUT carries no timestamps, but its version row still has
+      // to describe the record it snapshots, so fall back to the stored values.
+      const versioned = previous
+        ? {
+            ...record,
+            createdAt: record.createdAt ?? previous.created_at ?? undefined,
+            updatedAt: record.updatedAt ?? previous.updated_at ?? undefined,
+          }
+        : record;
       if (!previous) count++;
       statements.push(
         this.rowStatement(workspace, id, record, position, revision, header),
-        this.versionStatement(workspace, id, record, position, revision),
+        this.versionStatement(workspace, id, versioned, position, revision),
       );
     }
     for (const recordId of deletes) {
@@ -513,15 +695,18 @@ export class SharedTableStore {
       header,
       JSON.parse(h.indexes_json),
     );
-    await this.batch(h, [
-      ...statements,
-      ...plan.statements,
-      ...this.commitStatements(h, header, count, max, plan.next, schema),
-      ...related,
-    ]);
-    return receipt(
-      this.committedHead(h, header, count, max, plan.next, schema),
-    );
+    return {
+      head: h,
+      statements: [
+        ...statements,
+        ...plan.statements,
+        ...this.commitStatements(h, header, count, max, plan.next, schema),
+        ...related,
+      ],
+      receipt: receipt(
+        this.committedHead(h, header, count, max, plan.next, schema),
+      ),
+    };
   }
   planMemoInitialization(
     workspace: string,
@@ -545,11 +730,33 @@ export class SharedTableStore {
     next: TableDocument,
     related: PreparedStatementAdapter[],
   ) {
+    const plan = await this.planMemoDocument(
+      workspace,
+      id,
+      expectedRevision,
+      current,
+      next,
+      related,
+    );
+    await this.batch(plan.head, plan.statements);
+  }
+
+  /**
+   * `saveMemoDocument` as statements, so the note body and its table commit in
+   * one batch instead of two sequential writes.
+   */
+  private async planMemoDocument(
+    workspace: string,
+    id: string,
+    expectedRevision: number,
+    current: TableDocument | null,
+    next: TableDocument,
+    related: PreparedStatementAdapter[],
+  ) {
     if (!current) {
       const head = await this.head(workspace, id);
       if (head.revision !== expectedRevision) throw tableConflict();
-      await this.replaceSnapshot(head, next, related);
-      return;
+      return this.planReplaceSnapshot(head, next, related);
     }
     const oldById = new Map(
       current.records.map((record) => [record.id, record]),
@@ -567,8 +774,7 @@ export class SharedTableStore {
     ) {
       const head = await this.head(workspace, id);
       if (head.revision !== expectedRevision) throw tableConflict();
-      await this.replaceSnapshot(head, next, related);
-      return;
+      return this.planReplaceSnapshot(head, next, related);
     }
     const puts = next.records.filter((record) => {
       const previous = oldById.get(record.id);
@@ -583,13 +789,115 @@ export class SharedTableStore {
         )
       );
     });
-    await this.apply(
+    return this.planApply(
       workspace,
       id,
       { expectedRevision, puts, deletes, header: tableHeader(next) },
       related,
       current.records,
     );
+  }
+
+  /** Container row for a multi-table base: the table list lives in header_json.base. */
+  async readBaseContainer(workspace: string, memoId: string) {
+    const head = await this.sql`SELECT * FROM ee_table_heads
+      WHERE workspace_id=${workspace} AND table_id=${SharedTableStore.baseContainerId(memoId)}`.first<SharedHead>();
+    if (!head) return null;
+    try {
+      const parsed = JSON.parse(head.header_json) as { base?: unknown };
+      return parsed.base ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async planBaseContainer(workspace: string, memoId: string, base: unknown) {
+    const header = JSON.stringify({ schemaVersion: 1, fields: [], records: [], views: [], base });
+    const containerId = SharedTableStore.baseContainerId(memoId);
+    const head = await this
+      .sql`SELECT memo_id FROM ee_table_heads WHERE workspace_id=${workspace} AND table_id=${containerId}`.first<{ memo_id: string | null }>();
+    if (!head) {
+      return [this.sql`INSERT INTO ee_table_heads(workspace_id,table_id,memo_id,revision,schema_revision,row_count,max_position,header_json,indexes_json)
+        VALUES(${workspace},${containerId},${memoId},1,1,0,0,${header},'[]')`];
+    }
+    if (head.memo_id != null && head.memo_id !== memoId) throw tableOwnershipConflict();
+    return [this.sql`UPDATE ee_table_heads SET memo_id=${memoId}, header_json=${header}
+      WHERE workspace_id=${workspace} AND table_id=${containerId}`];
+  }
+
+  /**
+   * Every statement a base save needs, so the note body and all of its tables can
+   * commit in one batch. A sub-table id is client supplied, so a head that is
+   * already owned by a different note is a conflict instead of being taken over.
+   * The container row is planned last: a failed save never publishes a table list
+   * pointing at content that was not stored.
+   */
+  async planMemoBase(
+    workspace: string,
+    memoId: string,
+    tables: { id: string; document: TableDocument }[],
+    base: unknown,
+  ): Promise<PreparedStatementAdapter[]> {
+    const heads = await this.memoHeads(workspace, memoId);
+    const owned = new Map(heads.map((head) => [head.table_id, head]));
+    const statements: PreparedStatementAdapter[] = [];
+    for (const table of tables) {
+      const head = owned.get(table.id) ?? (await this.headRow(workspace, table.id));
+      if (head?.memo_id != null && head.memo_id !== memoId) throw tableOwnershipConflict();
+      if (!head) {
+        // A sub-table id is not a note id, so the head has to be created with the
+        // owning note up front; the generic initializer would key it by table id.
+        statements.push(
+          ...this.initialPlan(workspace, table.id, prepareSnapshot(table.document), memoId).statements,
+        );
+        continue;
+      }
+      if (head.memo_id == null) {
+        // Legacy rows keyed a table by its note id and have no separate owner;
+        // adopting the note keeps `memo_id` the single source of ownership.
+        statements.push(
+          this.sql`UPDATE ee_table_heads SET memo_id=${memoId} WHERE workspace_id=${workspace} AND table_id=${table.id}`,
+        );
+      }
+      // A head whose row_count disagrees with the rows actually stored is a
+      // half-written table (an interrupted save). It cannot be diffed, so the
+      // submitted document rewrites it instead of failing the whole save.
+      const current = await this.snapshotFromHead(head).catch((error: unknown) => {
+        if (error instanceof AppError && error.code === "table_history_incomplete") return null;
+        throw error;
+      });
+      statements.push(
+        ...(
+          await this.planMemoDocument(workspace, table.id, head.revision, current, table.document, [])
+        ).statements,
+      );
+    }
+    const keep = new Set(tables.map((table) => table.id));
+    for (const head of heads) {
+      // Legacy single-table rows (memo_id NULL, keyed by the note id) are left
+      // alone; only sub-tables this note owns are dropped when they leave the base.
+      if (keep.has(head.table_id) || head.memo_id !== memoId) continue;
+      // The head's indexes are not cascaded with it, and a leftover index would
+      // keep pointing at rows this delete removes.
+      for (const name of savedIndexNames(head.indexes_json)) {
+        statements.push(this.db.prepare(`DROP INDEX IF EXISTS ${name}`));
+      }
+      statements.push(
+        this.sql`DELETE FROM ee_table_heads WHERE workspace_id=${workspace} AND table_id=${head.table_id}`,
+      );
+    }
+    statements.push(...(await this.planBaseContainer(workspace, memoId, base)));
+    return statements;
+  }
+
+  /** Commits `planMemoBase` on its own; callers that also write a note body batch it instead. */
+  async saveMemoBase(
+    workspace: string,
+    memoId: string,
+    tables: { id: string; document: TableDocument }[],
+    base: unknown,
+  ) {
+    await this.db.batch(await this.planMemoBase(workspace, memoId, tables, base));
   }
 
   async changes(
@@ -671,6 +979,8 @@ export class SharedTableStore {
       records: visible.map((r) => ({
         id: r.record_id,
         cells: JSON.parse(r.cells_json),
+        ...(r.created_at ? { createdAt: r.created_at } : {}),
+        ...(r.updated_at ? { updatedAt: r.updated_at } : {}),
       })),
       next: rows.length > limit ? visible.at(-1)!.position : null,
     };
@@ -684,11 +994,11 @@ export class SharedTableStore {
     // Read the page and check visibility/revision in the same statement. The
     // LEFT JOIN distinguishes an empty page from a changed or deleted table.
     const page = await this
-      .sql`SELECT hex(p.record_id) AS record_id,p.position,p.cells_json
-   FROM ee_table_heads h JOIN memos m ON m.id=h.table_id AND m.workspace_id=h.workspace_id
+      .sql`SELECT hex(p.record_id) AS record_id,p.position,p.cells_json,p.created_at,p.updated_at
+   FROM ee_table_heads h JOIN memos m ON m.id=COALESCE(h.memo_id,h.table_id) AND m.workspace_id=h.workspace_id
    LEFT JOIN notebooks n ON n.id=m.notebook_id AND n.workspace_id=m.workspace_id
    LEFT JOIN (
-     SELECT record_id,position,cells_json FROM ee_table_records
+     SELECT record_id,position,cells_json,created_at,updated_at FROM ee_table_records
      WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND position>${after} AND position<=${h.max_position}
      ORDER BY position LIMIT ${limit + 1}
    ) p ON 1=1
@@ -711,7 +1021,7 @@ export class SharedTableStore {
     const { workspace_id: workspace, table_id: id, revision } = commit;
     const rows = (
       await this
-        .sql`SELECT hex(v.record_id) AS record_id,v.position,v.cells_json FROM ee_table_versions v
+        .sql`SELECT hex(v.record_id) AS record_id,v.position,v.cells_json,v.created_at,v.updated_at FROM ee_table_versions v
    WHERE v.workspace_id=${workspace} AND v.table_id=${id} AND v.position>${after} AND v.revision<=${revision} AND v.deleted=0
    AND v.revision=(SELECT max(latest.revision) FROM ee_table_versions latest
     WHERE latest.workspace_id=v.workspace_id AND latest.table_id=v.table_id AND latest.record_id=v.record_id AND latest.revision<=${revision})
@@ -758,6 +1068,13 @@ export class SharedTableStore {
     return this.collectSnapshot((after) =>
       this.historicalSnapshotPage(commit, after),
     );
+  }
+  /**
+   * Snapshot of a head that was already resolved, including one owned by a base
+   * note whose `table_id` is not a note id (so `head()` would not find it).
+   */
+  private snapshotFromHead(h: SharedHead) {
+    return this.collectSnapshot((after) => this.currentSnapshotPage(h, after));
   }
   // Callers have already scoped and authorized the memo, including trash and history reads.
   async memoSnapshot(
@@ -911,6 +1228,16 @@ export class SharedTableStore {
     document: TableDocument,
     related: PreparedStatementAdapter[] = [],
   ) {
+    const plan = await this.planReplaceSnapshot(h, document, related);
+    await this.batch(h, plan.statements);
+    return plan.head;
+  }
+  /** `replaceSnapshot` as statements, so a caller can batch it with a note body. */
+  private async planReplaceSnapshot(
+    h: SharedHead,
+    document: TableDocument,
+    related: PreparedStatementAdapter[] = [],
+  ) {
     const prepared = prepareSnapshot(document),
       current = (
         await this
@@ -918,7 +1245,6 @@ export class SharedTableStore {
    WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id}`.all<StoredSharedRecord>()
       ).results.map(readStoredRecord);
     const plan = this.replacementPlan(h, prepared, current);
-    await this.batch(h, [...plan.statements, ...related]);
-    return plan.head;
+    return { head: plan.head, statements: [...plan.statements, ...related] };
   }
 }
