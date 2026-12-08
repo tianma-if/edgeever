@@ -120,17 +120,28 @@ describe("Store listing graphic assets", () => {
     }
   });
 
-  test("validates App Store 6.5-inch screenshots are opaque and use Apple-accepted dimensions", async () => {
-    const accepted = new Set(["1242x2688", "1284x2778"]);
-    for (const rel of [
-      "apps/mobile/store-assets/app-store/iphone-6.5-1-list.jpg",
-      "apps/mobile/store-assets/app-store/iphone-6.5-2-detail.jpg",
-      "apps/mobile/store-assets/app-store/iphone-6.5-3-search.jpg",
-      "apps/mobile/store-assets/app-store/iphone-6.5-4-settings.jpg",
+  test("validates App Store 6.5-inch and 12.9-inch iPad screenshots are opaque and use Apple-accepted dimensions", async () => {
+    const accepted65 = new Set(["1242x2688", "1284x2778"]);
+    const suffixes = ["1-list", "2-detail", "3-search", "4-settings", "5-dark"];
+    for (const prefix of [
+      "apps/mobile/store-assets/app-store/iphone-6.5",
+      "apps/mobile/store-assets/app-store/en-US/iphone-6.5",
     ]) {
-      const meta = await sharp(new URL(`../${rel}`, import.meta.url).pathname).metadata();
-      expect(meta.hasAlpha).toBe(false);
-      expect(accepted.has(`${meta.width}x${meta.height}`)).toBe(true);
+      for (const suffix of suffixes) {
+        const meta = await sharp(new URL(`../${prefix}-${suffix}.jpg`, import.meta.url).pathname).metadata();
+        expect(meta.hasAlpha).toBe(false);
+        expect(accepted65.has(`${meta.width}x${meta.height}`)).toBe(true);
+      }
+    }
+    for (const prefix of [
+      "apps/mobile/store-assets/app-store/ipad-pro-129",
+      "apps/mobile/store-assets/app-store/en-US/ipad-pro-129",
+    ]) {
+      for (const suffix of suffixes) {
+        const meta = await sharp(new URL(`../${prefix}-${suffix}.jpg`, import.meta.url).pathname).metadata();
+        expect(meta.hasAlpha).toBe(false);
+        expect(`${meta.width}x${meta.height}`).toBe("2048x2732");
+      }
     }
   });
 });

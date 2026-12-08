@@ -16,7 +16,8 @@ Listing text copy is pasted in App Store Connect and Play Console (`bun run publ
 ## App Store metadata and screenshots
 
 - `app-store/iphone-6.5-*.jpg`: Simplified Chinese (`zh-Hans`) 6.5-inch iPhone (`APP_IPHONE_65`, 1284 × 2778 / 1242 × 2688, no alpha) native SwiftUI (`apps/ios`) screenshots.
-- `app-store/en-US/iphone-6.5-*.jpg`: English (`en-US`) 6.5-inch iPhone native SwiftUI (`apps/ios`) screenshots, used for `en-US` and international non-Chinese App Store localizations (`ja`).
+- `app-store/ipad-pro-129-*.jpg`: Simplified Chinese (`zh-Hans`) 12.9-inch iPad (`APP_IPAD_PRO_3GEN_129`, 2048 × 2732, no alpha) proportional compatibility-stage screenshots replacing legacy stretched iPad slots.
+- `app-store/en-US/iphone-6.5-*.jpg` and `app-store/en-US/ipad-pro-129-*.jpg`: English (`en-US`) 6.5-inch iPhone and 12.9-inch iPad native SwiftUI (`apps/ios`) screenshots, used for `en-US` and international non-Chinese App Store localizations (`ja`).
 - `app-store/metadata.*.md`: App Store metadata source of truth for English, Simplified Chinese, and Japanese. Keep all three aligned when changing listing content.
 
 ## Publish a Japanese listing
