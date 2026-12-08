@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isAiTextAttachment, type AiAttachmentMediaType } from "./ai-assistant";
+import { aiGatewayExtractedFailureMessage } from "./ai-generation";
 import { localeEnglishNames, matchSupportedLocale } from "./i18n/locales";
 
 export const COMPANION_MATH_FORMAT_INSTRUCTION = String.raw`In user-facing replies, write inline LaTeX as \(...\) and display LaTeX as $$...$$ on separate lines. Write monetary amounts with ordinary dollar signs, such as $5 and $10. Do not use $...$ for inline math. Preserve quoted source text and note content exactly when the task requires it.`;
@@ -460,21 +461,29 @@ export const CompanionMemoryImportSchema = z.object({
   controls: z.object({ useMemory: z.boolean(), learningEnabled: z.boolean() }).optional(),
 }).strict();
 
-/** Only fixed categories and HTTP status cross the UI boundary. Never forward SDK
- * messages, request bodies, response bodies, URLs, headers, or credentials. */
+/** Fixed categories, HTTP status, and the structured gateway-authored error message cross
+ * the UI boundary. Never forward SDK messages, raw response bodies, request bodies, URLs,
+ * headers, or credentials: only the message field extracted from a JSON error body survives,
+ * redacted and capped by aiGatewayExtractedFailureMessage; plain-text and message-less
+ * response bodies attach nothing. */
 export type CompanionFailureDiagnostics = {
   reason: "http" | "timeout" | "server" | "network" | "invalidResponse" | "emptyResponse" | "responseLimit";
   status?: number;
+  gatewayMessage?: string;
 };
 
 export const companionFailureDiagnostics = (error: unknown, depth = 0): CompanionFailureDiagnostics | undefined => {
   if (!error || typeof error !== "object" || depth >= 3) return undefined;
-  const record = error as { statusCode?: unknown; status?: unknown; name?: unknown; message?: unknown; cause?: unknown };
+  const record = error as { statusCode?: unknown; status?: unknown; responseBody?: unknown; name?: unknown; message?: unknown; cause?: unknown };
   const status = record.statusCode ?? record.status;
   if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599) {
-    if (status === 408 || status === 504) return { reason: "timeout", status };
-    if (status >= 500) return { reason: "server", status };
-    return { reason: "http", status };
+    const gatewayMessage = typeof record.responseBody === "string"
+      ? aiGatewayExtractedFailureMessage(record.responseBody) ?? undefined
+      : undefined;
+    const base = { status, ...(gatewayMessage ? { gatewayMessage } : {}) };
+    if (status === 408 || status === 504) return { reason: "timeout", ...base };
+    if (status >= 500) return { reason: "server", ...base };
+    return { reason: "http", ...base };
   }
   if (record.name === "AI_InvalidResponseDataError" || record.name === "AI_JSONParseError"
     || record.name === "AI_TypeValidationError") return { reason: "invalidResponse" };

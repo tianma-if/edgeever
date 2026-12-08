@@ -487,7 +487,16 @@ export const AiProviderCard = ({ provider: saved, defaultDisplayName, defaultMod
               <p className="text-xs font-medium text-rose-600" role="alert">
                 {addModelMutation.error
                   ? aiErrorMessage(addModelMutation.error, t("aiModel.failed"), t("aiModel.encryptionKeyMissing"), t("aiModel.savedCredentialsUnavailable"))
-                  : t("aiModel.discoveryFailed")}
+                  : (
+                    // Keep the fixed copy, but also surface the gateway's own reason
+                    // (e.g. New API answers "分组 svip 下模型 xx 无可用渠道" on HTTP 503).
+                    <span className="grid gap-1">
+                      <span>{t("aiModel.discoveryFailed")}</span>
+                      {discoveryQuery.error instanceof Error && discoveryQuery.error.message ? (
+                        <span className="break-all font-normal text-rose-500">{discoveryQuery.error.message}</span>
+                      ) : null}
+                    </span>
+                  )}
               </p>
             ) : null}
             <DialogFooter className="gap-2 sm:space-x-0 sm:justify-between">

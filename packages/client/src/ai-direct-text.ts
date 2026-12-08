@@ -1,5 +1,5 @@
 import type { AiPreparedTagSuggestions, AiPreparedTextGeneration } from "@edgeever/shared";
-import { redactAiProviderError } from "@edgeever/shared/ai-generation";
+import { describeAiProviderHttpFailure } from "@edgeever/shared/ai-generation";
 import { finalizeAiTagSuggestions, parseAiTagSuggestionNames } from "@edgeever/shared/ai-tag-suggestions";
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -161,7 +161,7 @@ export const generateDirectAiTextFetch = async (
 
   if (!response.ok) {
     const raw = await response.text().catch(() => "");
-    throw new Error(redactAiProviderError(raw || `The AI provider responded with HTTP ${response.status}.`));
+    throw new Error(describeAiProviderHttpFailure(response.status, raw));
   }
 
   return extractProviderText(prepared.provider, await response.json());

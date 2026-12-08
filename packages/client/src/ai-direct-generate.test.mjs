@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createEdgeEverClient } from "./index.ts";
-import { parsePreparedTagSuggestions, suggestionsFromDirectText } from "./ai-direct-generate.ts";
+import { enrichAiProviderCallError, parsePreparedTagSuggestions, suggestionsFromDirectText } from "./ai-direct-generate.ts";
 
 describe("direct tag suggestions", () => {
   test("prepares on the instance then calls the model provider", async () => {
@@ -61,6 +61,51 @@ describe("direct tag suggestions", () => {
     });
     expect(suggestionsFromDirectText("<edgeever-tags>\nreact\nCurrent\nfresh\n</edgeever-tags>", prepared))
       .toEqual([{ name: "React", existing: true }, { name: "fresh", existing: false }]);
+  });
+});
+
+describe("enrichAiProviderCallError", () => {
+  test("rewraps gateway errors with the full response body detail", () => {
+    const original = Object.assign(new Error("Service Unavailable"), {
+      statusCode: 503,
+      responseBody: '{"error":{"message":"分组 svip 下模型 GLM-5.3-Flash 无可用渠道","type":"new_api_error"}}',
+    });
+    const enriched = enrichAiProviderCallError(original);
+    expect(enriched).toBeInstanceOf(Error);
+    expect(enriched.message).toBe("HTTP 503: 分组 svip 下模型 GLM-5.3-Flash 无可用渠道");
+    expect(enriched.cause).toBe(original);
+  });
+
+  test("falls back to the redacted body and keeps unrelated errors untouched", () => {
+    const rawBody = Object.assign(new Error("Bad Request"), { statusCode: 400, responseBody: '{"upstream key":"Bearer sk-secret-token-123"}' });
+    expect(enrichAiProviderCallError(rawBody).message).toBe("HTTP 400: {\"upstream key\":\"Bearer [redacted]\"}");
+    const plain = new Error("This operation was aborted");
+    expect(enrichAiProviderCallError(plain)).toBe(plain);
+    const missingBody = Object.assign(new Error("x"), { statusCode: 503 });
+    expect(enrichAiProviderCallError(missingBody)).toBe(missingBody);
+  });
+
+  test("provider generation failures surface the gateway reason end to end", async () => {
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      directAiGeneration: true,
+      fetch: async () => Response.json({
+        provider: "anthropic",
+        baseUrl: "https://ai.example:91",
+        apiKey: "gw-key",
+        modelId: "GLM-5.3-Flash",
+        system: "Suggest tags",
+        prompt: "Body",
+        maxOutputTokens: 32,
+        currentTags: [],
+        canonicalTags: {},
+      }),
+      providerFetch: async () => new Response(JSON.stringify({
+        error: { message: "分组 svip 下模型 GLM-5.3-Flash 无可用渠道", type: "new_api_error" },
+      }), { status: 503, headers: { "content-type": "application/json" } }),
+    });
+    await expect(client.suggestAiTags({ title: "Note", contentMarkdown: "Body", currentTags: [] }))
+      .rejects.toThrow("HTTP 503: 分组 svip 下模型 GLM-5.3-Flash 无可用渠道");
   });
 });
 

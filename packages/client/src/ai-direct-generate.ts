@@ -1,9 +1,25 @@
 import type { AiPreparedTagSuggestions, AiPreparedTextGeneration, CompanionDiscoveryItem, CompanionPreparedDiscovery } from "@edgeever/shared";
+import { describeAiProviderHttpFailure } from "@edgeever/shared/ai-generation";
 import { finalizeAiTagSuggestions, parseAiTagSuggestionNames } from "@edgeever/shared/ai-tag-suggestions";
 import { createClientAiModel } from "./ai-model";
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" ? value as Record<string, unknown> : null;
+
+/**
+ * The Vercel AI SDK reports gateway failures as `APICallError` whose `message` only carries
+ * the gateway's text when the body matches the official vendor schema. Gateways such as New
+ * API answer `{"error":{"message":"..."}}` bodies (e.g. "无可用渠道" on HTTP 503) that fall
+ * through to a bare status text, so rewrap the error with the full redacted detail while
+ * keeping the original as `cause`.
+ */
+export const enrichAiProviderCallError = (error: unknown) => {
+  const record = asRecord(error);
+  const status = record && typeof record.statusCode === "number" ? record.statusCode : null;
+  const responseBody = record && typeof record.responseBody === "string" ? record.responseBody : null;
+  if (status === null || responseBody === null) return error;
+  return new Error(describeAiProviderHttpFailure(status, responseBody), { cause: error });
+};
 
 const isProvider = (value: unknown): value is AiPreparedTextGeneration["provider"] =>
   value === "openai-compatible" || value === "anthropic" || value === "google";
@@ -83,22 +99,26 @@ export const generateDirectAiText = async (
   options: { fetch: typeof fetch; signal?: AbortSignal },
 ) => {
   const { generateText } = await import("ai");
-  const result = await generateText({
-    maxRetries: 0,
-    model: createClientAiModel({
-      provider: prepared.provider,
-      baseUrl: prepared.baseUrl,
-      apiKey: prepared.apiKey,
-      modelId: prepared.modelId,
-      fetch: options.fetch,
-    }),
-    system: prepared.system,
-    prompt: prepared.prompt,
-    maxOutputTokens: prepared.maxOutputTokens,
-    ...(prepared.temperature == null ? {} : { temperature: prepared.temperature }),
-    abortSignal: options.signal,
-  });
-  return result.text;
+  try {
+    const result = await generateText({
+      maxRetries: 0,
+      model: createClientAiModel({
+        provider: prepared.provider,
+        baseUrl: prepared.baseUrl,
+        apiKey: prepared.apiKey,
+        modelId: prepared.modelId,
+        fetch: options.fetch,
+      }),
+      system: prepared.system,
+      prompt: prepared.prompt,
+      maxOutputTokens: prepared.maxOutputTokens,
+      ...(prepared.temperature == null ? {} : { temperature: prepared.temperature }),
+      abortSignal: options.signal,
+    });
+    return result.text;
+  } catch (error) {
+    throw enrichAiProviderCallError(error);
+  }
 };
 
 export const generateDirectDiscoveryOutput = async (
@@ -120,7 +140,9 @@ export const generateDirectDiscoveryOutput = async (
     output: Output.object({ schema: CompanionDiscoveryOutputSchema }),
     instructions: prepared.instructions,
   });
-  const result = await agent.generate({ prompt: prepared.prompt, abortSignal: options.signal });
+  const result = await agent.generate({ prompt: prepared.prompt, abortSignal: options.signal }).catch((error) => {
+    throw enrichAiProviderCallError(error);
+  });
   return result.output;
 };
 
