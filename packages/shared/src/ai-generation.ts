@@ -182,10 +182,47 @@ export const createAiGenerationStreamNormalizer = (resultBoundary: AiGenerationR
 };
 
 export const redactAiProviderError = (value: string) =>
-  value.replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+  // `[^\s"']+` stops at JSON quotes/braces so redacted bodies stay readable.
+  value.replace(/Bearer\s+[^\s"']+/gi, "Bearer [redacted]")
     .replace(/x-api-key["'\s:=]+[^\s"']+/gi, "x-api-key [redacted]")
     .replace(/x-goog-api-key["'\s:=]+[^\s"']+/gi, "x-goog-api-key [redacted]")
     .slice(0, 1000);
+
+const aiGatewayMessageKeys = ["message", "detail", "description"] as const;
+
+const pickAiGatewayErrorMessage = (value: unknown, depth: number): string | null => {
+  if (depth > 3) return null;
+  if (typeof value === "string") return value.trim() || null;
+  if (!value || typeof value !== "object") return null;
+  const record = value as Record<string, unknown>;
+  for (const key of aiGatewayMessageKeys) {
+    if (typeof record[key] === "string" && (record[key] as string).trim()) return record[key] as string;
+  }
+  if ("error" in record) return pickAiGatewayErrorMessage(record.error, depth + 1);
+  return null;
+};
+
+const parseAiGatewayErrorBody = (body: string) => {
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Turns a failed gateway response body into a user-facing detail string. Gateways ahead of
+ * Anthropic-compatible endpoints (e.g. New API / One API) answer errors such as
+ * `{"error":{"message":"分组 svip 下模型 xx 无可用渠道"}}` on HTTP 503; surfacing only the
+ * status code hides the actionable reason. Falls back to the redacted raw body, and never
+ * returns credentials that appeared in the response.
+ */
+export const describeAiProviderHttpFailure = (status: number, body: string) => {
+  const trimmed = body.trim();
+  const parsed = trimmed ? parseAiGatewayErrorBody(trimmed) : null;
+  const detail = redactAiProviderError(parsed === null ? trimmed : pickAiGatewayErrorMessage(parsed, 0) ?? trimmed);
+  return detail ? `HTTP ${status}: ${detail}` : `The AI provider responded with HTTP ${status}.`;
+};
 
 export type AiDirectProviderRequest = {
   url: string;

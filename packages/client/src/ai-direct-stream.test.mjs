@@ -51,6 +51,37 @@ describe("direct AI generation client", () => {
     expect(events.at(-1)).toMatchObject({ type: "finish", outputTokens: 2 });
   });
 
+  test("gateway rejection events carry the response body reason, not just the status", async () => {
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      directAiGeneration: true,
+      fetch: async () => Response.json({
+        provider: "anthropic",
+        baseUrl: "https://ai.example:91/v1",
+        apiKey: "gw-key",
+        modelId: "GLM-5.3-Flash",
+        system: "Summarize",
+        prompt: "Body",
+        maxOutputTokens: 32,
+        resultBoundary: { start: "<r>", end: "</r>" },
+      }),
+      providerFetch: async () => new Response(
+        JSON.stringify({ error: { code: "", message: "分组 svip 下模型 GLM-5.3-Flash 无可用渠道", type: "new_api_error" } }),
+        { status: 503, headers: { "content-type": "application/json" } },
+      ),
+    });
+    const events = [];
+    await client.streamAiGeneration(
+      { action: "summarize", title: "Note", contentMarkdown: "Body" },
+      { onEvent: (event) => events.push(event) },
+    );
+    const failure = events.find((event) => event.type === "error");
+    expect(failure).toMatchObject({
+      code: "ai_generation_failed",
+      message: "HTTP 503: 分组 svip 下模型 GLM-5.3-Flash 无可用渠道",
+    });
+  });
+
   test("browser network failures never call instance generation or probe the model twice", async () => {
  const paths=[];let modelCalls=0;
  const client=createEdgeEverClient({tryDirectAiGeneration:true,fetch:async url=>{paths.push(String(url));return Response.json({provider:"openai-compatible",baseUrl:"https://model.example/v1",apiKey:"key",modelId:"model",system:"Summarize",prompt:"Body",maxOutputTokens:32,resultBoundary:{start:"<r>",end:"</r>"}});},providerFetch:async()=>{modelCalls++;throw new TypeError("Failed to fetch");}});

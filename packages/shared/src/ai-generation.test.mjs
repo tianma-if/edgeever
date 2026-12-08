@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   buildAiDirectProviderRequest,
   createAiGenerationStreamNormalizer,
+  describeAiProviderHttpFailure,
   extractAiDirectStreamDelta,
 } from "./ai-generation.ts";
 
@@ -64,5 +65,36 @@ describe("direct AI provider requests", () => {
       normalizer.finish(),
     ].join("");
     expect(output).toBe("Visible text");
+  });
+});
+
+describe("describeAiProviderHttpFailure", () => {
+  test("extracts the gateway message from New API and official vendor shapes", () => {
+    expect(describeAiProviderHttpFailure(503, JSON.stringify({
+      error: { code: "", message: "分组 svip 下模型 GLM-5.3-Flash 无可用渠道", type: "new_api_error" },
+    }))).toBe("HTTP 503: 分组 svip 下模型 GLM-5.3-Flash 无可用渠道");
+    expect(describeAiProviderHttpFailure(400, JSON.stringify({
+      type: "error",
+      error: { type: "invalid_request_error", message: "max_tokens: Field required" },
+    }))).toBe("HTTP 400: max_tokens: Field required");
+    expect(describeAiProviderHttpFailure(429, JSON.stringify({ detail: "rate limited" }))).toBe("HTTP 429: rate limited");
+  });
+
+  test("falls back to the redacted body and redacts keys in JSON strings", () => {
+    expect(describeAiProviderHttpFailure(502, "<html>bad gateway</html>")).toBe("HTTP 502: <html>bad gateway</html>");
+    expect(describeAiProviderHttpFailure(500, '{"note":"Authorization: Bearer sk-secret-1"}'))
+      .toBe('HTTP 500: {"note":"Authorization: Bearer [redacted]"}');
+    expect(describeAiProviderHttpFailure(500, JSON.stringify({ error: { message: "denied", token: "Bearer sk-secret-2" } })))
+      .toBe("HTTP 500: denied");
+  });
+
+  test("keeps the status-only sentence when the body is empty", () => {
+    expect(describeAiProviderHttpFailure(503, "")).toBe("The AI provider responded with HTTP 503.");
+    expect(describeAiProviderHttpFailure(503, "   ")).toBe("The AI provider responded with HTTP 503.");
+  });
+
+  test("truncates very long bodies and falls back to raw JSON without a message", () => {
+    expect(describeAiProviderHttpFailure(502, "x".repeat(1500))).toBe(`HTTP 502: ${"x".repeat(1000)}`);
+    expect(describeAiProviderHttpFailure(500, JSON.stringify({ upstream: "one-api" }))).toBe('HTTP 500: {"upstream":"one-api"}');
   });
 });
