@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { MemoSummary } from "@edgeever/shared";
-import { remapMemoIdsInLists, sortDesktopTitleMemoSummaries, updateMemoSummaryInLists, type MemoListQueryData } from "../apps/web/src/lib/memo-list-cache";
+import { remapMemoIdsInLists, sortTitleMemoSummaries, updateMemoSummaryInLists, type MemoListQueryData } from "../apps/web/src/lib/memo-list-cache";
 
 const memo = (overrides: Partial<MemoSummary> = {}): MemoSummary => ({
   id: "memo-apple",
@@ -107,7 +107,7 @@ describe("memo list cache updates", () => {
     updateMemoSummaryInLists(queryClient, memo({ id: "memo-z", title: "Zulu", revision: 2 }));
 
     const titles = queryClient.getQueryData<MemoListQueryData>(queryKey)?.pages[0]?.memos.map((item) => item.id);
-    expect(titles).toEqual(["memo-z", "memo-a", "memo-b"]);
+    expect(titles).toEqual(["memo-z", "memo-b", "memo-a"]);
   });
 
   test("removes a note when an edit no longer matches the selected exact tag", () => {
@@ -147,6 +147,7 @@ describe("desktop title list cache ordering (#750)", () => {
     const database = new Database(":memory:");
     try {
       database.exec("CREATE TABLE memos (id TEXT, title TEXT, excerpt TEXT, updated_at TEXT, is_pinned INTEGER)");
+      database.exec(readFileSync(new URL("../migrations/0113_memo_title_keys.sql", import.meta.url), "utf8"));
       const insert = database.prepare("INSERT INTO memos VALUES (?, ?, ?, ?, ?)");
       for (const item of memos) insert.run(item.id, item.title, item.excerpt, item.updatedAt, Number(item.isPinned));
       const byId = new Map(memos.map((item) => [item.id, item]));
@@ -246,12 +247,12 @@ describe("desktop title list cache ordering (#750)", () => {
       const ordered = desktopOrder(notes, sort);
       const tail = { ...ordered[10]!, title: sort === "title-asc" ? "龥 changed tail" : "A changed tail" };
       const changed = notes.map(item => item.id === tail.id ? tail : item);
-      const cached = sortDesktopTitleMemoSummaries(ordered.slice(0, 50).map(item => item.id === tail.id ? tail : item), sort);
+      const cached = sortTitleMemoSummaries(ordered.slice(0, 50).map(item => item.id === tail.id ? tail : item), sort);
       const incoming = desktopOrder(changed, sort).slice(50, 100);
       const displayed = [...new Map([...cached, ...incoming].map(item => [item.id, item])).values()];
       const previousIds = displayed.map(item => item.id);
 
-      const sorted = sortDesktopTitleMemoSummaries(displayed, sort);
+      const sorted = sortTitleMemoSummaries(displayed, sort);
 
       expect(sorted.map(item => item.id)).toEqual(desktopOrder(displayed, sort).map(item => item.id));
       expect(sorted.at(-1)?.id).toBe(tail.id);
@@ -307,7 +308,7 @@ describe("desktop title list cache ordering (#750)", () => {
         }
         const completed = queryClient.getQueryData<MemoListQueryData>(queryKey)!;
         const unique = [...new Map(completed.pages.flatMap(page => page.memos).map(item => [item.id, item])).values()];
-        expect(sortDesktopTitleMemoSummaries(unique, sort).map(item => item.id)).toEqual(expected.map(item => item.id));
+        expect(sortTitleMemoSummaries(unique, sort).map(item => item.id)).toEqual(expected.map(item => item.id));
         expect(completed.pages.at(-1)!.nextCursor).toBeNull();
         expect(loadedPages).toBe(2);
         expect(returnedRows).toBe(51);

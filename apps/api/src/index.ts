@@ -1,3 +1,4 @@
+import { backfillMemoTitleFeed } from "./memo-title-backfill";
 import { D1_MIGRATION_DAILY_ALLOWANCE, runOnlineTableMigration } from "./table-storage-migration";
 import { compactSharedMemo, readActiveTableStorage, readSharedMemoMarkdown } from "./table-memo-storage";
 import { SharedTableStore } from "./shared-table-store";
@@ -597,6 +598,7 @@ const worker = {
 
     if (controller.cron === "*/5 * * * *") {
       ctx.waitUntil(runOnlineTableMigration(runtimeEnv.storage.db, 4, D1_MIGRATION_DAILY_ALLOWANCE));
+      ctx.waitUntil(backfillMemoTitleFeed(runtimeEnv.storage.db));
       ctx.waitUntil(backfillSearchDocumentsBatch(runtimeEnv.storage.db).catch((error) => {
         console.warn("[search] scheduled segmentation backfill failed", error);
       }));

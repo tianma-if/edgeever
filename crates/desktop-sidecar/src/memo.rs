@@ -742,10 +742,10 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         Some("created-desc") => "m.created_at DESC, m.id DESC",
         Some("created-asc") => "m.created_at ASC, m.id ASC",
         Some("title-asc") => {
-            "COALESCE(m.title, m.excerpt) COLLATE NOCASE ASC, m.updated_at DESC, m.id DESC"
+            "(SELECT sort_key FROM memo_title_keys WHERE id=m.id) ASC, m.updated_at DESC, m.id DESC"
         }
         Some("title-desc") => {
-            "COALESCE(m.title, m.excerpt) COLLATE NOCASE DESC, m.updated_at DESC, m.id DESC"
+            "(SELECT sort_key FROM memo_title_keys WHERE id=m.id) DESC, m.updated_at DESC, m.id DESC"
         }
         _ if trash => "m.deleted_at DESC, m.id DESC",
         _ => "m.updated_at DESC, m.id DESC",
@@ -1258,6 +1258,34 @@ mod search_tests {
             .iter()
             .map(|item| item["id"].as_str().expect("id").to_owned())
             .collect()
+    }
+
+    #[test]
+    fn pages_natural_titles_in_both_directions() {
+        let conn = create_search_test_db();
+        conn.execute_batch(include_str!("../../../migrations/0113_memo_title_keys.sql"))
+            .unwrap();
+        for (id, title) in [
+            ("a", "1.2"),
+            ("b", "1.10"),
+            ("c", "（二）"),
+            ("d", "第十章"),
+        ] {
+            insert_test_memo(&conn, id, Some(title), "", "[]", "2026");
+        }
+        for (sort, expected) in [
+            ("title-asc", ["a", "b", "c", "d"]),
+            ("title-desc", ["d", "c", "b", "a"]),
+        ] {
+            let mut ids = Vec::new();
+            for offset in [0, 2] {
+                ids.extend(result_ids(
+                    &list_memos(&conn, &json!({"sort": sort, "offset": offset, "limit": 2}))
+                        .unwrap(),
+                ));
+            }
+            assert_eq!(ids, expected);
+        }
     }
 
     #[test]

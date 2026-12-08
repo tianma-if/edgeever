@@ -1216,6 +1216,17 @@ describe("memo list density preference", () => {
 });
 
 describe("memo sort preference", () => {
+  test("remembers each notebook independently and inherits the global sort", () => {
+    installLocalStorage();
+    writeMemoSortPreference("created-desc");
+    writeMemoSortPreference("title-asc", "recipes");
+    expect(readMemoSortPreference("journal")).toBe("created-desc");
+    writeMemoSortPreference("title-desc", "journal");
+    expect(readMemoSortPreference("recipes")).toBe("title-asc");
+    expect(readMemoSortPreference("journal")).toBe("title-desc");
+    expect(readMemoSortPreference()).toBe("created-desc");
+  });
+
   test("round-trips supported sort modes and rejects unknown ones", () => {
     const values = installLocalStorage();
     expect(readMemoSortPreference()).toBe("updated-desc");
