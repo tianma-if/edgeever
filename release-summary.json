@@ -1,12 +1,12 @@
 {
-  "version": "2.48.0",
+  "version": "2.49.0",
   "changes": {
     "en-US": [
       "Added due dates/times and reminder scheduling for note TODO items with a dedicated 'TODO Reminders' view, desktop system notifications while running or in the tray, and in-app/browser reminder alerts on Web.",
       "Redesigned adding an AI model service into a two-step wizard that creates the connection first, discovers available models, supports batch selection and main-model promotion, and runs sequential per-model connection tests. Thanks to @springeye (#1015).",
       "Made the workspace plugin menu independently scrollable with a pinned bottom management action and collapsible per-plugin groups whose folded state persists locally.",
       "Exposed the source template ID via an optional origin field on note.created plugin events when notes are created from a template. Thanks to @sivdead (#1021).",
-      "Improved opening responsiveness for heavy notes by speeding up multi-table Markdown parsing, deferring offscreen table layout on multi-table notes, and lazy-rendering Mermaid diagrams as they enter the viewport.",
+      "Improved opening responsiveness for heavy notes by speeding up multi-table Markdown parsing, deferring offscreen table layout on multi-table notes, and lazy-rendering Mermaid diagrams and editor dialogs on demand.",
       "Fixed attachment uploads via one-time upload URLs (PUT /api/public/resource-uploads) failing with HTTP 500 under Bun 1.3.x in self-hosted Docker deployments."
     ],
     "zh-CN": [
@@ -14,7 +14,7 @@
       "将添加 AI 模型服务重构为两步向导：先保存连接凭据，再自动拉取可用模型列表，支持批量勾选添加、指定主模型及按模型逐一执行连通性测试。感谢 @springeye（#1015）。",
       "工作区插件菜单新增分组列表独立滚动与底部管理入口固定布局，并支持按插件分组折叠/展开及本地状态记忆。",
       "从模板新建笔记时向插件 note.created 事件透传可选的模板来源字段（origin.templateId），便于插件按模板应用自定义命名或分类规则。感谢 @sivdead（#1021）。",
-      "大幅提升打开复杂长笔记时的响应速度：优化含大量表格的 Markdown 分块解析与离屏表格延迟排版，并将 Mermaid 图表改为接近视口时按需懒渲染。",
+      "大幅提升打开复杂长笔记时的响应速度：优化含大量表格的 Markdown 分块解析与离屏表格延迟排版，并将 Mermaid 图表及编辑器弹窗改为按需懒加载。",
       "修复自托管 Docker（Bun 1.3.x）环境下通过一次性上传地址（PUT /api/public/resource-uploads）上传附件时返回 HTTP 500 的问题。"
     ],
     "ja": [
@@ -22,7 +22,7 @@
       "AI モデルサービスの追加を2ステップのウィザードに刷新し、接続作成後に利用可能なモデル一覧を自動取得して一括選択・メインモデル指定・モデル別の順次接続テストを行えるようにしました。@springeye（#1015）に感謝します。",
       "ワークスペースのプラグインメニューでグループ一覧を個別にスクロール可能にして下部の管理メニューを固定表示とし、プラグインごとの折りたたみと状態のローカル保持に対応しました。",
       "テンプレートからノートを新規作成した際、プラグインの note.created イベントにテンプレート元情報（origin.templateId）を渡すようにしました。@sivdead（#1021）に感謝します。",
-      "多数のテーブルを含む Markdown の分割解析高速化と画面外テーブルの遅延レイアウト、および Mermaid 図のビューポート連動遅延レンダリングにより、大規模ノートを開く際の応答速度を改善しました。",
+      "多数のテーブルを含む Markdown の分割解析高速化と画面外テーブルの遅延レイアウト、および Mermaid 図・エディターダイアログのオンデマンド遅延読み込みにより、大規模ノートを開く際の応答速度を改善しました。",
       "セルフホスト Docker（Bun 1.3.x）環境でワンタイムアップロード URL（PUT /api/public/resource-uploads）経由の添付ファイルアップロードが HTTP 500 エラーになる問題を修正しました。"
     ]
   }
