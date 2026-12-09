@@ -27,19 +27,39 @@ app.whenReady().then(async () => {
   };
   const resolve = (url) => session.defaultSession.resolveProxy(url);
   const resolveUpdater = (url) => session.fromPartition("electron-updater", { cache: false }).resolveProxy(url);
+  // Electron's setProxy promise can resolve before the network service applies
+  // the new config (observed on macOS CI): an immediate resolveProxy evaluated
+  // the previous configuration ("DIRECT") while net.fetch already used the new
+  // proxy. Poll until the verdict reflects the applied config; the final
+  // verdict is returned so upstream assertions stay exact.
+  const resolveEventually = async (fetcher, url, expected) => {
+    const verdicts = [];
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      const verdict = String(await fetcher(url));
+      if (verdict === expected) return verdict;
+      verdicts.push(verdict);
+      await new Promise((timer) => setTimeout(timer, 100));
+    }
+    const verdict = String(await fetcher(url));
+    console.error(`resolveProxy did not converge to "${expected}": ${[...verdicts, verdict].join(" | ")}`);
+    return verdict;
+  };
   try {
     const state = await controller.load();
     await sync();
     // Chromium implicitly bypasses loopback hosts, so the "custom" phase
     // resolves and fetches a non-loopback fixture host that the parent's
     // forwarder rewrites onto the loopback target.
-    const custom = await resolve(settings.proxiedTarget);
-    const updater = await resolveUpdater(settings.proxiedTarget);
+    const custom = await resolveEventually(resolve, settings.proxiedTarget, `PROXY ${settings.forwarder}`);
+    const updater = await resolveEventually(resolveUpdater, settings.proxiedTarget, `PROXY ${settings.forwarder}`);
     await net.fetch(`${settings.proxiedTarget}/__fixture/ping`, { cache: "no-store" });
 
     const direct = await controller.update({ mode: "direct" });
     await sync();
-    const directProxy = await resolve(settings.target);
+    // Resolve the non-loopback host here too: the loopback target sits in the
+    // bypass rules, so a "DIRECT" verdict for it cannot distinguish an applied
+    // "direct" mode from a stale "custom" config.
+    const directProxy = await resolveEventually(resolve, settings.proxiedTarget, "DIRECT");
     await net.fetch(`${settings.target}/__fixture/ping`, { cache: "no-store" });
 
     const system = await controller.update({ mode: "system" });
