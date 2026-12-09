@@ -189,6 +189,7 @@ interface EdgeEverDesktopBridge {
   onHeadingShortcut?(callback: (level: number) => void): () => void;
   onHibernatePrepare?(callback: () => void | Promise<void>): () => void;
   syncScheduledTasks(tasks: import("@edgeever/shared").ScheduledTask[]): Promise<{ scheduled: number }>;
+  showTodoReminder?(payload: { title: string; body: string; memoId?: string | null }): Promise<{ shown: boolean }>;
   onScheduledTask(callback: (payload: {
     task: import("@edgeever/shared").ScheduledTask;
     scheduledFor: string;

@@ -10,6 +10,7 @@ export type InlineFieldMatch = {
 
 const FIELD_LABEL_KEYS = new Set([
   "due",
+  "remind",
   "scheduled",
   "start",
   "completion",

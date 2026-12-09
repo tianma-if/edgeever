@@ -191,6 +191,7 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
     return () => ipcRenderer.removeListener("desktop:hibernate-prepare", listener);
   },
   syncScheduledTasks: (tasks) => ipcRenderer.invoke("desktop:sync-scheduled-tasks", tasks),
+  showTodoReminder: (payload) => ipcRenderer.invoke("desktop:show-todo-reminder", payload),
   onScheduledTask: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("desktop:scheduled-task", listener);

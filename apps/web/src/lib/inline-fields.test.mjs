@@ -18,8 +18,10 @@ describe("inline fields", () => {
 
   test("formats quiet chips instead of raw syntax", () => {
     expect(formatInlineFieldChip("due", "2026-09-10", translatorFor(zhCN))).toBe("截止 2026-09-10");
+    expect(formatInlineFieldChip("remind", "2026-09-10 09:00", translatorFor(zhCN))).toBe("提醒 2026-09-10 09:00");
     expect(formatInlineFieldChip("priority", "highest", translatorFor(zhCN))).toBe("优先级 最高");
     expect(formatInlineFieldChip("due", "2026-09-10", translatorFor(enUS))).toBe("Due 2026-09-10");
+    expect(formatInlineFieldChip("remind", "2026-09-10 09:00", translatorFor(enUS))).toBe("Remind 2026-09-10 09:00");
   });
 
   test("reads chip labels from the active locale catalog instead of falling back to English", () => {

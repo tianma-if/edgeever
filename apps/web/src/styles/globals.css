@@ -1740,6 +1740,68 @@ html[data-edgeever-extension-theme] body {
   color: rgb(148 163 184);
 }
 
+.ProseMirror .ee-inline-field[data-field-key="due"],
+.ProseMirror .ee-inline-field[data-field-key="remind"] {
+  cursor: pointer;
+}
+
+.ProseMirror .ee-inline-field[data-field-key="remind"] {
+  border-color: rgb(16 185 129 / 0.35);
+  background: rgb(236 253 245);
+  color: rgb(4 120 87);
+}
+
+:root.dark .ProseMirror .ee-inline-field[data-field-key="remind"] {
+  border-color: rgb(16 185 129 / 0.35);
+  background: rgb(6 78 59 / 0.45);
+  color: rgb(110 231 183);
+}
+
+.ProseMirror .ee-task-schedule-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-left: 0.3rem;
+  border-radius: 0.375rem;
+  color: rgb(var(--slate-400-rgb, 148 163 184));
+  vertical-align: text-bottom;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+  cursor: pointer;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked]:hover .ee-task-schedule-trigger,
+.ProseMirror ul[data-type="taskList"] li[data-checked]:focus-within .ee-task-schedule-trigger,
+.ProseMirror .ee-task-schedule-trigger:hover,
+.ProseMirror .ee-task-schedule-trigger:focus-visible {
+  opacity: 1;
+}
+
+.ProseMirror .ee-task-schedule-trigger:hover,
+.ProseMirror .ee-task-schedule-trigger:focus-visible {
+  background: rgb(var(--slate-100-rgb, 241 245 249));
+  color: rgb(var(--slate-700-rgb, 51 65 85));
+}
+
+:root.dark .ProseMirror .ee-task-schedule-trigger:hover,
+:root.dark .ProseMirror .ee-task-schedule-trigger:focus-visible {
+  background: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+
+.ProseMirror .ee-task-schedule-trigger-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+@media (hover: none) {
+  .ProseMirror .ee-task-schedule-trigger {
+    opacity: 0.65;
+  }
+}
+
 .ProseMirror blockquote {
   margin: 0 0 1rem;
   border: 0;

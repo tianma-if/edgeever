@@ -63,6 +63,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EditorToolbar } from "./EditorToolbar";
 import { EditorOutline } from "./EditorOutline";
+import { TodoSchedulePopover } from "./editor/TodoSchedulePopover";
+import {
+  buildTaskScheduleTransaction,
+  findTaskItemAtPos,
+  readTaskScheduleFromDoc,
+} from "./editor/todo-schedule-editor";
+import { createInlineFieldExtension, type TodoScheduleEditTarget } from "./editor/InlineField";
+import { TextSelection } from "@tiptap/pm/state";
 import { SelectionAiActions } from "./editor/SelectionAiActions";
 import { EditorMagazineHeader } from "./editor/EditorMagazineHeader";
 import { useAiBubbleMenu } from "./editor/useAiBubbleMenu";
@@ -286,7 +294,6 @@ import { imageSelectionKey } from "./editor/image-selection";
 import { ImageViewer } from "./editor/ImageViewer";
 import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
-import { createInlineFieldExtension } from "./editor/InlineField";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
 import { useEditorDocumentActions } from "./editor/useEditorDocumentActions";
 import { useEditorSaveStatus } from "./editor/useEditorSaveStatus";
@@ -1405,8 +1412,18 @@ const RichEditorPane = ({
     return true;
   }, [markDirtyStatus, queryClient, resourceInsertionLimit, t, uploadEditorResource]);
 
+  const [todoScheduleTarget, setTodoScheduleTarget] = useState<TodoScheduleEditTarget | null>(null);
+  useEffect(() => {
+    setTodoScheduleTarget(null);
+  }, [memo?.id, effectiveReadOnly]);
   const pluginEmbedExtension = useMemo(() => createPluginEmbedExtension(pluginHost), [pluginHost]);
-  const inlineFieldExtension = useMemo(() => createInlineFieldExtension(i18n.getFixedT(i18n.language)), [i18n, i18n.language]);
+  const inlineFieldExtension = useMemo(
+    () => createInlineFieldExtension(i18n.getFixedT(i18n.language), {
+      onEditTodoSchedule: (target) => setTodoScheduleTarget(target),
+      scheduleTriggerLabel: i18n.getFixedT(i18n.language)("todoReminders.inlineTriggerLabel"),
+    }),
+    [i18n, i18n.language],
+  );
   const editor = useEditor({
     extensions: [
       ...createEdgeEverDocumentExtensions({
@@ -4947,6 +4964,16 @@ const RichEditorPane = ({
             externalLinkActive={externalLinkActive}
             onPickNoteLink={() => setNoteLinkPickerOpen(true)}
             onPickMathFormula={() => openMathFormula()}
+            onPickTodoSchedule={() => {
+              if (!isEditorReady(editor) || effectiveReadOnly) return;
+              const target = findTaskItemAtPos(editor.state.doc, editor.state.selection.from);
+              if (!target) return;
+              const coords = editor.view.coordsAtPos(target.paragraphPos + 1);
+              setTodoScheduleTarget({
+                taskPos: target.taskPos,
+                rect: new DOMRect(coords.left, coords.top, 0, Math.max(18, coords.bottom - coords.top)),
+              });
+            }}
           />
         )}
         {readingStyleSaveError === memo.id && (
@@ -5378,6 +5405,33 @@ const RichEditorPane = ({
       )}
 
       {imgBedFailureDialog}
+      {todoScheduleTarget && !effectiveReadOnly && isEditorReady(editor) && (() => {
+        const currentSchedule = readTaskScheduleFromDoc(editor.state.doc, todoScheduleTarget.taskPos);
+        return (
+          <TodoSchedulePopover
+            anchorRect={todoScheduleTarget.rect}
+            initialDue={currentSchedule.due}
+            initialRemind={currentSchedule.remind}
+            canEditRaw={typeof todoScheduleTarget.focusRawPos === "number"}
+            onClose={() => setTodoScheduleTarget(null)}
+            onEditRaw={() => {
+              const rawPos = todoScheduleTarget.focusRawPos;
+              setTodoScheduleTarget(null);
+              if (typeof rawPos !== "number" || !isEditorReady(editor)) return;
+              const clamped = Math.max(0, Math.min(rawPos, editor.state.doc.content.size));
+              editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, clamped)));
+              editor.view.focus();
+            }}
+            onSave={(schedule) => {
+              if (!isEditorReady(editor)) return;
+              const tr = buildTaskScheduleTransaction(editor.state, todoScheduleTarget.taskPos, schedule);
+              if (tr) editor.view.dispatch(tr);
+              setTodoScheduleTarget(null);
+              editor.view.focus();
+            }}
+          />
+        );
+      })()}
       {shareOpen && (
         <Suspense fallback={<DeferredToolLoading />}>
           <ShareMemoDialog memoId={memo.id} open={shareOpen} onOpenChange={setShareOpen} />

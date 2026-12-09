@@ -68,6 +68,7 @@ import { readDesktopDeviceModel } from "./desktop-device-model.mjs";
 import { createRendererStartupGuard } from "./renderer-startup-guard.mjs";
 import { waitForChildProcessSpawn } from "./child-process-start.mjs";
 import { ScheduledTaskScheduler } from "./scheduled-task-scheduler.mjs";
+import { registerTodoReminderIpc } from "./todo-reminder-ipc.mjs";
 import { createDesktopConnectorExecutor, registerConnectorIpc } from "./connector-executor.mjs";
 import { desktopMenuCopy, screenshotRegionCopy } from "./desktop-menu.mjs";
 import { desktopDialogCopy, formatDesktopCopy } from "./desktop-copy.mjs";
@@ -2010,6 +2011,14 @@ const startApplication = async () => {
     if (!Array.isArray(tasks) || tasks.length > 1_000) throw new Error("Invalid scheduled task list");
     await scheduledTaskScheduler.reconcile(tasks);
     return { scheduled: scheduledTaskScheduler.entries.size };
+  });
+  registerTodoReminderIpc(ipcMain, {
+    isAllowedSender: (event) => event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame,
+    isValidMemoId: isValidNoteWindowMemoId,
+    isSupported: () => Notification.isSupported(),
+    createNotification: (options) => new Notification(options),
+    showMainWindow: () => showWindow(mainWindow),
+    sendCommand: (command) => sendDesktopCommand(command),
   });
   registerConnectorIpc(ipcMain, desktopConnectorExecutor, {
     isAllowedSender: (event) => event.sender === mainWindow?.webContents,
