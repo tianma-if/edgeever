@@ -8,7 +8,7 @@ The change is limited to local preferences, workspace startup selection and Gene
 
 Verify the three modes, delayed catalog readiness, deleted targets, virtual views, account isolation, desktop refresh and deep-link precedence, and per-notebook sort. Run the focused tests, i18n checks, Web and Android typechecks, lint and Web build. Capture settings and exercise the launch flow with synthetic data in a local browser. Android interaction requires a USB device.
 
-The sidebar uses the workspace notebook query directly. On an in-app remount, this keeps the sidebar from starting a second observer that could select the ordinary fetch before the startup lookup is registered. A startup fetch returns its reconciled catalog from the same transaction so a concurrent bootstrap cannot substitute an older notebook snapshot.
+The sidebar uses the workspace notebook query directly. On an in-app remount, this keeps the sidebar from starting a second observer that could select the ordinary fetch before the startup lookup is registered. A startup fetch returns its reconciled catalog from the same transaction so a concurrent bootstrap cannot substitute an older notebook snapshot. Offline notebook creation and deletion tests read the workspace query configuration.
 
 ## Verification
 
