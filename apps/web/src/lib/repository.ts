@@ -62,7 +62,7 @@ import { cacheLocalResourceBytes, getCachedLocalResourceBytes } from "@/lib/loca
 import { withRepositoryMutationEvents } from "@/lib/repository-events";
 
 export type EdgeEverRepository = {
-  listNotebooks(): Promise<{ notebooks: Notebook[] }>;
+  listNotebooks(startupTarget?: string | null): Promise<{ notebooks: Notebook[] }>;
   createNotebook(input: { name: string; parentId?: string | null }): Promise<{ notebook: Notebook }>;
   updateNotebook(notebookId: string, input: NotebookUpdateInput): Promise<{ notebook: Notebook }>;
   deleteNotebook(notebookId: string): Promise<{ ok: true }>;
@@ -218,12 +218,12 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   const isOffline = isBrowserOffline;
 
   return ({
-  async listNotebooks() {
+  async listNotebooks(startupTarget) {
     const generation = beginNotebookListRefresh(scope);
     const local = await listLocalNotebooks(scope);
     if (local.notebooks.length > 0 || isOffline()) {
       if (!isOffline()) {
-        void api.listNotebooks()
+        const refresh = api.listNotebooks()
           .then(async (remote) => {
             if (!await applyRemoteNotebookList(scope, remote.notebooks, generation)) return;
             const refreshed = await listLocalNotebooks(scope);
@@ -233,15 +233,20 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
             window.dispatchEvent(new CustomEvent<NotebookListRefresh>(NOTEBOOK_LIST_REFRESHED_EVENT, {
               detail: { scope, notebooks: refreshed.notebooks },
             }));
+            return refreshed;
           })
-          .catch(() => {});
+          .catch(() => undefined);
+        // A saved startup target may have reached the server since the last local read.
+        if (startupTarget && !local.notebooks.some(({ id }) => id === startupTarget)) {
+          return await refresh ?? await listLocalNotebooks(scope);
+        }
       }
       return local;
     }
 
     const remote = await api.listNotebooks();
     await applyRemoteNotebookList(scope, remote.notebooks, generation);
-    return remote;
+    return startupTarget ? listLocalNotebooks(scope) : remote;
   },
 
   async createNotebook(input) {

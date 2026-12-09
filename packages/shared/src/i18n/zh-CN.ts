@@ -1211,6 +1211,15 @@ export const zhCN = {
     imageCompressionTitle: "压缩笔记内图片",
     imageCompressionDescription: "上传前将大图转为 WebP 以节省空间，自动保护长截图宽度并跳过小图与动图；关闭可始终保留原图。",
     imageCompressionAria: "是否压缩笔记内图片",
+    startupNotebook: {
+      title: "启动默认笔记本",
+      all: "全部笔记",
+      last: "上次打开的笔记本",
+      specific: "指定笔记本",
+      chooseNotebook: "选择笔记本",
+      missing: "原笔记本已不可用，下次启动将打开全部笔记。",
+      saveFailed: "无法保存启动默认笔记本设置。",
+    },
     showDescendantNotesTitle: "父笔记本中显示子笔记本笔记",
     showDescendantNotesAria: "是否在父笔记本中显示子笔记本中的笔记",
     loginItem: {

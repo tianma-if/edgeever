@@ -34,6 +34,16 @@ describe("desktop workspace restore", () => {
     expect(storage.data[DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY]).toContain("memo_1");
   });
 
+  test("keeps renderer refresh snapshots in their account and instance scope", () => {
+    const storage = createStorage();
+    const snapshot = { selectedMemoId: "memo_1", selectedNotebookId: "nb_1", memoView: "notebook" };
+    writeDesktopWorkspaceRestoreState(snapshot, storage, "https://test.example|one");
+
+    expect(readDesktopWorkspaceRestoreState(storage, "https://test.example|one")).toEqual(snapshot);
+    expect(readDesktopWorkspaceRestoreState(storage, "https://test.example|two")).toBeNull();
+    expect(readDesktopWorkspaceRestoreState(storage, "https://other.example|one")).toBeNull();
+  });
+
   test("ignores malformed session snapshots", () => {
     expect(readDesktopWorkspaceRestoreState(createStorage({
       [DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY]: "{",

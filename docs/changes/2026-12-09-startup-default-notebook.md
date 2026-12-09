@@ -1,0 +1,15 @@
+# Startup default notebook (#986)
+
+General settings on Web, Electron desktop, and Android let users start with All notes (the default), the last opened notebook, or a specific notebook. Store preferences locally per account and instance. The history covers ordinary notebook browsing and explicit All notes selections. Trash, tags, and shared views do not replace it.
+
+Resolve a saved target against the available notebook catalog after startup loading. Fall back to All notes when the target is unavailable and show the status of a missing fixed target in settings. Keep any higher-priority desktop session restore or note navigation. A settings change takes effect at the next cold start. The existing demo default is preserved when the default mode is selected.
+
+The change is limited to local preferences, workspace startup selection and General settings. A bad resolution can open the wrong notebook view and can be recovered by switching to All notes. Reverting the patch leaves local preference keys unused. No data format, API, sync, release or iOS changes are required.
+
+Verify the three modes, delayed catalog readiness, deleted targets, virtual views, account isolation, desktop refresh and deep-link precedence, and per-notebook sort. Run the focused tests, i18n checks, Web and Android typechecks, lint and Web build. Capture settings and exercise the launch flow with synthetic data in a local browser. Android interaction requires a USB device.
+
+## Verification
+
+- 92 focused tests passed, including all nine catalogs, persisted scopes, and notebook catalog reconciliation. All 10 Chromium startup and per-notebook sort E2E tests passed. Web and mobile typechecks, lint, and the Web build passed.
+- The local Web UI restored each mode, preserved the most recent notebook after visiting Trash, and showed the missing-target message after deleting the fixed selection. [Mode options](evidence/2026-12-09-startup-default-notebook/startup-modes.png) and [a selected nested notebook](evidence/2026-12-09-startup-default-notebook/specific-notebook.png) use synthetic data.
+- Windows Electron restart and Android USB-device interaction were not run. Desktop session snapshot isolation was checked in unit tests.

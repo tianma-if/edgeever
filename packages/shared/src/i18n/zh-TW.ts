@@ -1211,6 +1211,15 @@ export const zhTW = {
     imageCompressionTitle: "壓縮筆記內圖片",
     imageCompressionDescription: "上傳前將大圖轉為 WebP 以節省空間，自動保護長截圖寬度並跳過小圖與動圖；關閉可始終保留原圖。",
     imageCompressionAria: "是否壓縮筆記內圖片",
+    startupNotebook: {
+      title: "啟動預設筆記本",
+      all: "全部筆記",
+      last: "上次開啟的筆記本",
+      specific: "指定筆記本",
+      chooseNotebook: "選擇筆記本",
+      missing: "原筆記本已無法使用，下次啟動將開啟全部筆記。",
+      saveFailed: "無法儲存啟動預設筆記本設定。",
+    },
     showDescendantNotesTitle: "父筆記本中顯示子筆記本筆記",
     showDescendantNotesAria: "是否在父筆記本中顯示子筆記本中的筆記",
     loginItem: {
