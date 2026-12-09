@@ -1,0 +1,9 @@
+# Adding a model service walks through connection, then model selection
+
+Adding a model service mixed both concerns into one form: along with the connection fields it asked for an "initial model ID" that had to be typed from memory — most users pasted the wrong case (gateways treat `GLM-5.3-Flash` and `glm-5.3-flash` as different models), and discovery was only reachable after the service already existed, from the per-service card.
+
+The add dialog is now a two-step wizard. Step 1 collects display name, protocol, base URL, and API key and creates the service exactly as before. Step 2 fetches the model list with the stored credentials, lets the user check the models to add in a batch, marks one as the main model (the radio follows the selection), and offers a one-click sequential connection test of every checked model with per-row "Testing/Passed/Test failed" outcomes. Finishing adds the models one by one and promotes the main model to the instance default; skipping leaves the service configured with no models, and models can still be added later from the service card. Discovery failures keep the existing fixed copy plus the redacted gateway detail; the inline "initial model ID" field is gone from step 1.
+
+The step forms and the orchestration live in `AiProviderAddDialog.tsx`, the pure helpers (`pickCreatedProviderId`, `nextMainModelId`, `planModelAdds`, `runSequentialModelTests`) in `ai-provider-wizard.ts`, and `AiModelCard.tsx` renders the dialog instead of its inline form. Copy is added to all nine locales under the `aiModel` namespace. The edit-connection flow and the per-service add-model dialog are unchanged; mobile has no model-service settings UI. Revert the three files plus the locale lines to roll back.
+
+Lint, `bun run typecheck` and the new focused tests (wizard helpers, static renders of both steps) pass.
