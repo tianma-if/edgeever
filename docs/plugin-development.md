@@ -114,12 +114,15 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | Event | Payload | Description |
 | :--- | :--- | :--- |
 | `settings.changed` | `{ key: string }` | Current plugin setting changed |
-| `note.created` / `note.updated` / `note.deleted` | `{ note }` / `{ noteId }` | Note created, updated, or deleted |
+| `note.created` | `{ note, origin?: { kind: "template", templateId: string } }` | Note created in the current client |
+| `note.updated` / `note.deleted` | `{ note }` / `{ noteId }` | Note updated or deleted |
 | `tag.changed` | `{ previousName?, name?, deleted? }` | Tag renamed or deleted |
 | `template.created` / `template.updated` / `template.deleted` | `{ template }` / `{ templateId }` | Template created, updated, or deleted |
 | `resource.created` / `resource.updated` / `resource.deleted` | `{ resource }` / `{ resourceId }` | Resource uploaded, updated, renamed, or deleted |
 | `workspace.sync-queue-changed` / `workspace.synced` | `{}` / `{ bootstrapped, changed }` | Sync queue state or completed sync cycle |
 | `theme.changed` | `{ appearance, activeThemeId, applied, tokens }` | Host light/dark mode or active extension theme changed |
+
+`note.created` includes `origin` when the current client creates a note from a template, including through `context.templates.use`. Existing handlers can continue to read `{ note }`. Plain creation, duplication, and merging leave `origin` absent. Notes that arrive through sync, including those created by external MCP or API calls, do not receive a local `note.created` event with template origin.
 
 ### 5. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
 

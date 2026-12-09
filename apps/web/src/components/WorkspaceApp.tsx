@@ -1627,7 +1627,11 @@ export const WorkspaceApp = ({
       const data = requiresRemoteMemo
         ? await api.useTemplate(input.templateId, input.notebookId, input.locale, timeZone)
         : await repository.useTemplate(input.templateId, input.notebookId, input.locale, timeZone);
-      if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, { type: "note.created", note: data.memo });
+      if (requiresRemoteMemo) notifyRepositoryMutation(localDataScope, {
+        type: "note.created",
+        note: data.memo,
+        origin: { kind: "template", templateId: input.templateId },
+      });
       await putLocalMemo(localDataScope, data.memo);
       return data;
     },
