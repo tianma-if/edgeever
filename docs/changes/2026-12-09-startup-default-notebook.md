@@ -18,6 +18,8 @@ The sidebar uses the workspace notebook query directly. On an in-app remount, th
 
 ## CI follow-up
 
-Keep the sidebar count badge on the existing theme tokens. In the editor sync tests, position edits at the end of the paragraph regardless of viewport wrapping and use the built Web assets when CI requests them. Preserve the caret, draft, rebase, and readback assertions and exercise them against the local API. No API, database, or editor behavior changes. Reverting the follow-up restores the earlier badge style and test setup.
+Keep the sidebar count badge on the existing theme tokens. In the editor sync tests, position edits at the end of the paragraph regardless of viewport wrapping and use the built Web assets when CI requests them. Preserve the caret, draft, rebase, and readback assertions and exercise them against the local API. No API, database, or editor behavior changes. The sort suite also uses the built assets after a CI run exhausted the same 45-second budget in its two-notebook reload case. The infographic sync suite uses the same setup for its reloads and intercepted writes. Reverting the follow-up restores the earlier badge style and test setup.
 
 The baseline caret test reproduced twice with a 56/68 offset, and the CI trace exhausted its 45-second test budget after reaching the final mind-map workflow. After the change, the dark theme contract passed all 10 checks, and all eight Chromium editor sync tests passed with the CI bundle setting.
+
+The two-notebook sort trace reached its first list assertion after 42.6 seconds. With the shared built-asset setup its complete local scenario passed in 6.1 seconds.

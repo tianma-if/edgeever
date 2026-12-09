@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { infographicFallbackMarkdown, serializeInfographicDocument } from "../../packages/shared/src/infographic";
 import { markdownToDoc } from "../../packages/shared/src/content";
+import { serveBuiltWeb } from "./fixtures/built-web";
+
+test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveBuiltWeb(page));
 
 const syntax = (heading: string) => `infographic list-row-simple-horizontal-arrow\ndata\n  title ${heading}\n  lists\n    - label First\n    - label Second`;
 const content = (heading: string) => {
