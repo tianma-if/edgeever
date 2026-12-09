@@ -1379,7 +1379,8 @@ export const es = {
       "bypassPlaceholder": "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
       "bypassAria": "Direcciones o rangos que omiten el proxy",
       "invalidAddress": "Dirección de proxy no válida: indica host:port, opcionalmente con el prefijo http://, https:// o socks5://. No se admiten credenciales.",
-      "saveFailed": "No se pudo guardar esta configuración."
+      "saveFailed": "No se pudo guardar esta configuración.",
+      "save": "Guardar",
     },
     "spellcheckTitle": "Subrayar errores ortográficos",
     "spellcheckAria": "Subrayar posibles errores ortográficos en el editor de notas",

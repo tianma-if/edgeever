@@ -24,8 +24,19 @@ const withElectron = async (stage, proxy, run) => {
     const forwarder = proxy ? Bun.serve({
       hostname: "127.0.0.1", port: 0,
       fetch(request, server) {
+        let url;
+        try { url = new URL(request.url); } catch { url = null; }
+        const loopback = url ? new Set(["127.0.0.1", "localhost", "[::1]"]).has(url.hostname) : false;
+        if (!url || request.method === "CONNECT" || url.protocol !== "http:" || (url.hostname !== "backup-fixture.invalid" && !loopback)) {
+          // Chromium background traffic (component/update requests) also uses
+          // the session proxy; refusing it keeps the fixture loopback-only
+          // instead of forwarding CONNECTs to unrelated hosts on CI. Fixture
+          // requests use backup-fixture.invalid; the runner's control polls
+          // intentionally ride the proxy with loopback hosts.
+          trace("proxy", "rejected", request.method, url?.hostname);
+          return new Response("fixture forwarder only serves the backup fixture host", { status: 502 });
+        }
         proxyRequests++;
-        const url = new URL(request.url);
         url.hostname = "127.0.0.1";
         if (stage === "cancellation" && url.pathname !== "/__fixture/status") server.timeout(request, 0);
         trace("proxy", request.method, url.pathname);
@@ -225,8 +236,15 @@ test("Electron applies the desktop proxy preference modes to the session", async
     } });
     cleanup.push(async () => { await target.stop(true); });
     const forwarder = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch(request) {
+      let url;
+      try { url = new URL(request.url); } catch { url = null; }
+      if (!url || request.method === "CONNECT" || url.protocol !== "http:" || url.hostname !== "edgeever-proxy-fixture.invalid") {
+        // Chromium background traffic (component/update requests) uses the
+        // session proxy too; refusing it keeps the fixture loopback-only
+        // instead of forwarding CONNECTs to unrelated hosts on CI.
+        return new Response("fixture forwarder only serves the proxy fixture host", { status: 502 });
+      }
       forwarderHits++;
-      const url = new URL(request.url);
       url.hostname = "127.0.0.1";
       url.port = String(target.port);
       return fetch(new Request(url, request), { proxy: null });

@@ -1230,6 +1230,7 @@ export const ja = {
       bypassAria: "プロキシを使わないアドレスや範囲",
       invalidAddress: "プロキシアドレスが無効です。host:port の形式で、必要なら http://、https://、socks5:// の接頭辞を付けてください。認証情報には対応していません。",
       saveFailed: "この設定を保存できませんでした。",
+      save: "保存",
     },
     spellcheckTitle: "スペルミスに下線を表示",
     spellcheckAria: "ノートエディタでスペルミスの可能性がある語に下線を表示する",

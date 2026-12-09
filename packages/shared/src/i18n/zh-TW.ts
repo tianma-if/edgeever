@@ -1241,6 +1241,7 @@ export const zhTW = {
       bypassAria: "不走代理的位址或網段",
       invalidAddress: "代理位址無效：請填寫 host:port，可加 http://、https:// 或 socks5:// 前綴，不支援帳號密碼。",
       saveFailed: "無法儲存這項設定。",
+      save: "儲存",
     },
     spellcheckTitle: "標記拼寫錯誤",
     spellcheckAria: "是否在筆記編輯器中用波浪線標記可能的拼寫錯誤",

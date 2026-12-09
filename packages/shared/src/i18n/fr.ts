@@ -1379,7 +1379,8 @@ export const fr = {
       bypassPlaceholder: "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
       bypassAria: "Adresses ou plages exemptées du proxy",
       invalidAddress: "Adresse de proxy invalide : indiquez host:port, éventuellement avec un préfixe http://, https:// ou socks5://. Les identifiants ne sont pas pris en charge.",
-      saveFailed: "Impossible d'enregistrer ce paramètre."
+      saveFailed: "Impossible d'enregistrer ce paramètre.",
+      save: "Enregistrer",
     },
     spellcheckTitle: "Souligner les fautes d'orthographe",
     spellcheckAria: "Souligner les fautes d'orthographe potentielles dans l'éditeur de notes",

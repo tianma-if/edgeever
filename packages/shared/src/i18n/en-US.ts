@@ -1222,6 +1222,7 @@ export const enUS = {
       bypassAria: "Addresses or ranges that bypass the proxy",
       invalidAddress: "Invalid proxy address: use host:port, optionally with an http://, https://, or socks5:// prefix. Credentials are not supported.",
       saveFailed: "Could not save this setting.",
+      save: "Save",
     },
     spellcheckTitle: "Underline spelling mistakes",
     spellcheckAria: "Underline possible spelling mistakes in the note editor",

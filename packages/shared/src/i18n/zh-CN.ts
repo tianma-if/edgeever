@@ -1241,6 +1241,7 @@ export const zhCN = {
       bypassAria: "不走代理的地址或网段",
       invalidAddress: "代理地址无效：请填写 host:port，可加 http://、https:// 或 socks5:// 前缀，不支持账号密码。",
       saveFailed: "无法保存这项设置。",
+      save: "保存",
     },
     spellcheckTitle: "标记拼写错误",
     spellcheckAria: "是否在笔记编辑器中用波浪线标记可能的拼写错误",

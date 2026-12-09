@@ -1710,10 +1710,10 @@ const startApplication = async () => {
     // electron-updater requests its own "electron-updater" partition session
     // (electronHttpExecutor.getNetSession), so the preference must reach both
     // sessions or update checks would ignore the setting.
-    applyProxy: (config) => {
-      void session.defaultSession.setProxy(config);
+    applyProxy: async (config) => {
+      await session.defaultSession.setProxy(config);
       try {
-        void autoUpdater.netSession.setProxy(config);
+        await autoUpdater.netSession.setProxy(config);
       } catch {
         // The updater partition stays on the system default if unavailable.
       }

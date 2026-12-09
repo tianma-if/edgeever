@@ -1230,6 +1230,7 @@ export const pl = {
       bypassAria: "Adresy i zakresy omijające serwer proxy",
       invalidAddress: "Nieprawidłowy adres serwera proxy: podaj host:port, opcjonalnie z prefiksem http://, https:// lub socks5://. Dane logowania nie są obsługiwane.",
       saveFailed: "Nie udało się zapisać tego ustawienia.",
+      save: "Zapisz",
     },
     spellcheckTitle: "Podkreślaj błędy pisowni",
     spellcheckAria: "Podkreślaj możliwe błędy pisowni w edytorze notatek",

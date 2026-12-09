@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Globe } from "lucide-react";
+import { Globe, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SETTINGS_ITEM_DESCRIPTION_CLASSNAME, SETTINGS_ITEM_ICON_CLASSNAME, SETTINGS_ITEM_TITLE_CLASSNAME } from "./settings-ui";
@@ -25,6 +26,7 @@ const devPreviewState = (): ProxyPreferenceState | null => (
 export const ProxySettingsItem = () => {
   const { t } = useTranslation();
   const [state, setState] = useState<ProxyPreferenceState | null>(devPreviewState);
+  const [modeDraft, setModeDraft] = useState<ProxyMode | null>(null);
   const [addressDraft, setAddressDraft] = useState("");
   const [bypassDraft, setBypassDraft] = useState("");
   const [error, setError] = useState("");
@@ -37,6 +39,7 @@ export const ProxySettingsItem = () => {
     void bridge.proxyPreference().then((next) => {
       if (cancelled || !next) return;
       setState(next);
+      setModeDraft(null);
       setAddressDraft(next.address);
       setBypassDraft(next.bypassRules);
     }).catch(() => {
@@ -49,23 +52,30 @@ export const ProxySettingsItem = () => {
 
   if (!state) return null;
 
+  // Mode and inputs stay in drafts; nothing reaches the desktop session until
+  // the save button is clicked, so a half-typed address is never committed
+  // just because the user switched modes or left an input.
+  const mode = modeDraft ?? state.mode;
+  const dirty = mode !== state.mode || addressDraft !== state.address || bypassDraft !== state.bypassRules;
+
   const syncFromState = (next: ProxyPreferenceState) => {
     setState(next);
+    setModeDraft(null);
     setAddressDraft(next.address);
     setBypassDraft(next.bypassRules);
   };
 
-  const commit = async (mode: ProxyMode) => {
+  const commit = async (nextMode: ProxyMode) => {
     const bridge = window.edgeeverDesktop;
     if (!bridge?.setProxyPreference) {
       // Local web dev preview: accept the change without a bridge.
-      if (import.meta.env.DEV) syncFromState({ mode, address: addressDraft, bypassRules: bypassDraft });
+      if (import.meta.env.DEV) syncFromState({ mode: nextMode, address: addressDraft, bypassRules: bypassDraft });
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const next = await bridge.setProxyPreference({ mode, address: addressDraft, bypassRules: bypassDraft });
+      const next = await bridge.setProxyPreference({ mode: nextMode, address: addressDraft, bypassRules: bypassDraft });
       if (next) syncFromState(next);
       setError(next?.error === "invalid" ? t("settings.proxy.invalidAddress") : next?.error === "saveFailed" ? t("settings.proxy.saveFailed") : "");
     } catch {
@@ -75,7 +85,7 @@ export const ProxySettingsItem = () => {
     }
   };
 
-  const customFields = state.mode === "custom" ? (
+  const customFields = mode === "custom" ? (
     <div className="grid w-full gap-3 sm:grid-cols-2">
       <div className="grid gap-1.5">
         <span className="px-1 text-xs leading-5 text-slate-500">{t("settings.proxy.addressLabel")}</span>
@@ -85,7 +95,6 @@ export const ProxySettingsItem = () => {
           placeholder={t("settings.proxy.addressPlaceholder")}
           aria-label={t("settings.proxy.addressAria")}
           onChange={(event) => setAddressDraft(event.target.value)}
-          onBlur={() => { void commit("custom"); }}
         />
       </div>
       <div className="grid gap-1.5">
@@ -96,7 +105,6 @@ export const ProxySettingsItem = () => {
           placeholder={t("settings.proxy.bypassPlaceholder")}
           aria-label={t("settings.proxy.bypassAria")}
           onChange={(event) => setBypassDraft(event.target.value)}
-          onBlur={() => { void commit("custom"); }}
         />
       </div>
     </div>
@@ -114,15 +122,15 @@ export const ProxySettingsItem = () => {
             {error ? <p role="status" className={SETTINGS_ITEM_DESCRIPTION_CLASSNAME}>{error}</p> : null}
           </div>
         </div>
-        <div className="w-full shrink-0 sm:w-56">
+        <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
           <Select
-            value={state.mode}
+            value={mode}
             disabled={busy}
-            onValueChange={(mode) => {
-              if (mode === "system" || mode === "custom" || mode === "direct") void commit(mode);
+            onValueChange={(next) => {
+              if (next === "system" || next === "custom" || next === "direct") setModeDraft(next);
             }}
           >
-            <SelectTrigger aria-label={t("settings.proxy.modeAria")} className="h-9 bg-card">
+            <SelectTrigger aria-label={t("settings.proxy.modeAria")} className="h-9 w-full min-w-36 bg-card sm:w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -131,6 +139,16 @@ export const ProxySettingsItem = () => {
               <SelectItem value="direct">{t("settings.proxy.modeDirect")}</SelectItem>
             </SelectContent>
           </Select>
+          <Button
+            type="button"
+            size="sm"
+            className="bg-foreground text-background hover:bg-foreground/90"
+            disabled={busy || !dirty}
+            onClick={() => void commit(mode)}
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {t("settings.proxy.save")}
+          </Button>
         </div>
       </div>
       {customFields}

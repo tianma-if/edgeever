@@ -5,7 +5,9 @@ const DESKTOP_PROXY_MODES = new Set(["system", "custom", "direct"]);
 const DESKTOP_PROXY_HOST_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.-]*$/;
 
 // Accepts "host:port" (treated as an HTTP proxy for all schemes), with optional
-// "http://", "https://", or "socks5://" prefixes. Credentials ("user:pass@host")
+// "http://", "https://", or "socks5://" prefixes. The "https://" and "socks5://"
+// prefixes are kept in the resulting rule so Chromium treats the proxy itself as
+// a TLS or SOCKS5 endpoint instead of plain HTTP. Credentials ("user:pass@host")
 // are rejected on purpose: the desktop never stores proxy secrets in plain text.
 export const normalizeDesktopProxyAddress = (value) => {
   if (typeof value !== "string") return null;
@@ -27,7 +29,9 @@ export const normalizeDesktopProxyAddress = (value) => {
   if (!/^\d{1,5}$/.test(port)) return null;
   const portNumber = Number(port);
   if (!Number.isInteger(portNumber) || portNumber < 1 || portNumber > 65535) return null;
-  return scheme === "socks5" ? `socks5://${host}:${portNumber}` : `${host}:${portNumber}`;
+  if (scheme === "socks5") return `socks5://${host}:${portNumber}`;
+  if (scheme === "https") return `https://${host}:${portNumber}`;
+  return `${host}:${portNumber}`;
 };
 
 // Comma-separated Electron proxyBypassRules. Only trims and drops empties; the
@@ -132,7 +136,10 @@ export const createDesktopProxyController = ({
         } catch {
           saved = parseDesktopProxyPreference(null);
         }
-        applyProxy(desktopProxyConfig(saved));
+        // Awaiting the session changes keeps load()/update() callers in sync
+        // with Chromium: resolveProxy immediately after must observe the new
+        // proxy, or the desktop would answer with a stale configuration.
+        await applyProxy(desktopProxyConfig(saved));
         return state();
       });
     },
@@ -148,7 +155,7 @@ export const createDesktopProxyController = ({
         } catch {
           return state("saveFailed");
         }
-        applyProxy(desktopProxyConfig(saved));
+        await applyProxy(desktopProxyConfig(saved));
         return state();
       });
     },

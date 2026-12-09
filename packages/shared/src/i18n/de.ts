@@ -1379,7 +1379,8 @@ export const de = {
       "bypassPlaceholder": "localhost,127.0.0.1,<local>,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
       "bypassAria": "Adressen und Bereiche ohne Proxy",
       "invalidAddress": "Ungültige Proxy-Adresse: host:port angeben, optional mit Präfix http://, https:// oder socks5://. Zugangsdaten werden nicht unterstützt.",
-      "saveFailed": "Diese Einstellung konnte nicht gespeichert werden."
+      "saveFailed": "Diese Einstellung konnte nicht gespeichert werden.",
+      "save": "Speichern",
     },
     "spellcheckTitle": "Rechtschreibfehler unterstreichen",
     "spellcheckAria": "Mögliche Rechtschreibfehler im Notiz-Editor unterstreichen",

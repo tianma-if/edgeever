@@ -40,7 +40,7 @@ describe("desktop proxy preference", () => {
     expect(normalizeDesktopProxyAddress("127.0.0.1:7890")).toBe("127.0.0.1:7890");
     expect(normalizeDesktopProxyAddress("  proxy.local:8080 ")).toBe("proxy.local:8080");
     expect(normalizeDesktopProxyAddress("http://proxy.local:8080")).toBe("proxy.local:8080");
-    expect(normalizeDesktopProxyAddress("https://proxy.local:8443")).toBe("proxy.local:8443");
+    expect(normalizeDesktopProxyAddress("https://proxy.local:8443")).toBe("https://proxy.local:8443");
     expect(normalizeDesktopProxyAddress("socks5://10.0.0.2:1080")).toBe("socks5://10.0.0.2:1080");
     expect(normalizeDesktopProxyAddress("")).toBeNull();
     expect(normalizeDesktopProxyAddress("host")).toBeNull();
@@ -108,6 +108,18 @@ describe("desktop proxy preference", () => {
       mode: "fixed_servers",
       proxyRules: "127.0.0.1:7890",
       proxyBypassRules: "localhost",
+    });
+    // The https:// and socks5:// prefixes must survive into proxyRules so
+    // Chromium treats the proxy itself as a TLS or SOCKS5 endpoint.
+    expect(desktopProxyConfig({ mode: "custom", address: "https://proxy.local:8443", bypassRules: "" })).toEqual({
+      mode: "fixed_servers",
+      proxyRules: "https://proxy.local:8443",
+      proxyBypassRules: "",
+    });
+    expect(desktopProxyConfig({ mode: "custom", address: "socks5://10.0.0.2:1080", bypassRules: "" })).toEqual({
+      mode: "fixed_servers",
+      proxyRules: "socks5://10.0.0.2:1080",
+      proxyBypassRules: "",
     });
   });
 
@@ -200,6 +212,69 @@ describe("desktop proxy preference", () => {
     expect(files.has("/user/desktop-proxy.json.tmp")).toBe(false);
     expect(applied).toEqual([{ mode: "system" }]);
   });
+
+  test("waits for session.setProxy before load and update resolve", async () => {
+    const files = new Map();
+    const applied = [];
+    // Two one-shot gates: each applyProxy call blocks until its gate is
+    // released, letting the test observe that load()/update() stay pending.
+    const releases = [];
+    const gate = () => new Promise((resolve) => releases.push(resolve));
+    const gates = [gate(), gate()];
+    let call = 0;
+    const controller = createDesktopProxyController({
+      preferencePath: "/user/desktop-proxy.json",
+      readFile: async (path) => {
+        if (!files.has(path)) throw new Error("ENOENT");
+        return files.get(path);
+      },
+      writeFile: async (path, content) => {
+        files.set(path, content);
+      },
+      rename: async (from, to) => {
+        files.set(to, files.get(from));
+        files.delete(from);
+      },
+      unlink: async (path) => {
+        files.delete(path);
+      },
+      applyProxy: async (config) => {
+        await gates[Math.min(call++, gates.length - 1)];
+        applied.push(config);
+      },
+    });
+
+    const loadPromise = controller.load();
+    let loadResolved = false;
+    void loadPromise.then(() => {
+      loadResolved = true;
+    });
+    await Promise.resolve();
+    expect(loadResolved).toBe(false);
+    releases.shift()();
+    await loadPromise;
+    expect(applied).toEqual([{ mode: "system" }]);
+
+    const updatePromise = controller.update({
+      mode: "custom",
+      address: "https://proxy.local:8443",
+      bypassRules: "",
+    });
+    let updateResolved = false;
+    void updatePromise.then(() => {
+      updateResolved = true;
+    });
+    await Promise.resolve();
+    expect(updateResolved).toBe(false);
+    releases.shift()();
+    const updated = await updatePromise;
+    expect(updated.mode).toBe("custom");
+    expect(files.get("/user/desktop-proxy.json")).toContain("https://proxy.local:8443");
+    expect(applied).toEqual([
+      { mode: "system" },
+      { mode: "fixed_servers", proxyRules: "https://proxy.local:8443", proxyBypassRules: "" },
+    ]);
+  });
 });
 
 describe("desktop proxy wiring", () => {
@@ -223,7 +298,7 @@ describe("desktop proxy wiring", () => {
     expect(preload).toContain('setProxyPreference: (patch) => ipcRenderer.invoke("desktop:set-proxy-preference", patch)');
     expect(settings).toContain('t("settings.proxy.title")');
     expect(settings).toContain("window.edgeeverDesktop?.proxyPreference");
-    expect(settings).toContain("bridge.setProxyPreference({ mode, address: addressDraft, bypassRules: bypassDraft })");
+    expect(settings).toContain("bridge.setProxyPreference({ mode: nextMode, address: addressDraft, bypassRules: bypassDraft })");
     expect(settings).toContain('t("settings.proxy.modeSystem")');
     expect(settings).toContain('t("settings.proxy.modeCustom")');
     expect(settings).toContain('t("settings.proxy.modeDirect")');

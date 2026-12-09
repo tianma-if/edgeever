@@ -21,8 +21,16 @@ describe("proxy settings item", () => {
     expect(source).toContain('t("settings.proxy.bypassAria")');
     expect(source).toContain('t("settings.proxy.invalidAddress")');
     expect(source).toContain('t("settings.proxy.saveFailed")');
+    expect(source).toContain('t("settings.proxy.save")');
     expect(source).toContain("window.edgeeverDesktop?.proxyPreference");
-    expect(source).toContain("bridge.setProxyPreference({ mode, address: addressDraft, bypassRules: bypassDraft })");
+    expect(source).toContain("bridge.setProxyPreference({ mode: nextMode, address: addressDraft, bypassRules: bypassDraft })");
+    // Mode changes and typing stay in drafts; only the save button commits,
+    // so a half-typed address is never sent when the mode changes or an
+    // input loses focus.
+    expect(source).toContain("disabled={busy || !dirty}");
+    expect(source).toContain("if (next === \"system\" || next === \"custom\" || next === \"direct\") setModeDraft(next)");
+    expect(source).not.toContain("onBlur");
+    expect(source).not.toContain("void commit(mode); });");
     expect(source).toContain('role="status"');
     expect(source).toContain("SETTINGS_ITEM_ICON_CLASSNAME");
     expect(source).toContain("SETTINGS_ITEM_TITLE_CLASSNAME");
@@ -49,6 +57,7 @@ describe("proxy settings item", () => {
       "bypassAria",
       "invalidAddress",
       "saveFailed",
+      "save",
     ];
     for (const locale of locales) {
       const source = readFileSync(new URL(`../../../../../packages/shared/src/i18n/${locale}.ts`, import.meta.url), "utf8");

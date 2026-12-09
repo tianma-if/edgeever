@@ -15,15 +15,15 @@ app.whenReady().then(async () => {
   const controller = createDesktopProxyController({
     preferencePath: join(settings.directory, "desktop-proxy.json"),
     readFile, writeFile, rename, unlink,
-    applyProxy: (config) => {
-      void session.defaultSession.setProxy(config);
-      void session.fromPartition("electron-updater", { cache: false }).setProxy(config);
+    applyProxy: async (config) => {
+      await session.defaultSession.setProxy(config);
+      await session.fromPartition("electron-updater", { cache: false }).setProxy(config);
     },
   });
   const sync = async () => {
     const config = desktopProxyConfig(controller.current());
-    void session.defaultSession.setProxy(config);
-    void session.fromPartition("electron-updater", { cache: false }).setProxy(config);
+    await session.defaultSession.setProxy(config);
+    await session.fromPartition("electron-updater", { cache: false }).setProxy(config);
   };
   const resolve = (url) => session.defaultSession.resolveProxy(url);
   const resolveUpdater = (url) => session.fromPartition("electron-updater", { cache: false }).resolveProxy(url);
