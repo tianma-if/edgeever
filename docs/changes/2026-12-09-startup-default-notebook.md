@@ -8,8 +8,10 @@ The change is limited to local preferences, workspace startup selection and Gene
 
 Verify the three modes, delayed catalog readiness, deleted targets, virtual views, account isolation, desktop refresh and deep-link precedence, and per-notebook sort. Run the focused tests, i18n checks, Web and Android typechecks, lint and Web build. Capture settings and exercise the launch flow with synthetic data in a local browser. Android interaction requires a USB device.
 
+The sidebar uses the workspace notebook query directly. On an in-app remount, this keeps the sidebar from starting a second observer that could select the ordinary fetch before the startup lookup is registered. A startup fetch returns its reconciled catalog from the same transaction so a concurrent bootstrap cannot substitute an older notebook snapshot.
+
 ## Verification
 
-- 92 focused tests passed, including all nine catalogs, persisted scopes, and notebook catalog reconciliation. All 10 Chromium startup and per-notebook sort E2E tests passed. Web and mobile typechecks, lint, and the Web build passed.
+- 105 focused tests passed, including all nine catalogs, persisted scopes, and notebook catalog reconciliation. All 10 Chromium startup and per-notebook sort E2E tests passed. Web and mobile typechecks, lint, and the Web build passed.
 - The local Web UI restored each mode, preserved the most recent notebook after visiting Trash, and showed the missing-target message after deleting the fixed selection. [Mode options](evidence/2026-12-09-startup-default-notebook/startup-modes.png) and [a selected nested notebook](evidence/2026-12-09-startup-default-notebook/specific-notebook.png) use synthetic data.
 - Windows Electron restart and Android USB-device interaction were not run. Desktop session snapshot isolation was checked in unit tests.
