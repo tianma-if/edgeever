@@ -1,16 +1,112 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { parseHTML } from "linkedom";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { enUS } from "@edgeever/shared/i18n";
+import { restoreTestGlobal } from "../../lib/restore-test-global.mjs";
 
-// Radix packages pick their useLayoutEffect once, when the module is first
-// imported (`Boolean(globalThis?.document) ? React.useLayoutEffect : noop`),
-// and react-dom captures `isInputEventSupported` the same way — so the
-// linkedom globals must exist BEFORE react-dom and the component (which
-// pulls the Radix Select chain) are imported. Otherwise every Radix layout
-// effect is a noop and React's ChangeEventPlugin is permanently disabled.
+// Snapshot the true pre-file globals BEFORE this module installs its bootstrap
+// stubs, so afterEach restores the process to exactly the state it found —
+// never to the bootstrap linkedom objects (a leftover document is what breaks
+// the no-DOM tests in a full `bun test` process).
+const statefulGlobals = [
+  "window",
+  "document",
+  "Event",
+  "CustomEvent",
+  "Node",
+  "HTMLElement",
+  "Element",
+  "IS_REACT_ACT_ENVIRONMENT",
+];
+const originals = new Map(statefulGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+let root;
+
+// Bulk-safety rules (same pattern as the AiProviderAddDialog.test.mjs fix in
+// 6270094b): react-dom captures `isInputEventSupported` once at first import
+// (`"oninput" in document`), and Radix picks `useLayoutEffect` from the
+// globalThis.document seen at first import. Whichever test file loads
+// react-dom first in a full `bun test` process decides those constants for
+// every later file, so this file must not depend on the real Radix Select
+// chain nor on react-dom's module-load-time `document.oninput` detection:
+//
+// - The Radix Select chain is replaced via
+//   `mock.module("@/components/ui/select")` with a portal-free stub (a
+//   selected-value span plus one option button per item), so mode changes are
+//   plain clicks without Radix's portal/FocusScope/layout-effect machinery.
+// - Input events are driven along BOTH react-dom change paths: the "input"
+//   event when `isInputEventSupported` was captured as true, and the IE-era
+//   focusin/keydown value-tracker polyfill when an earlier test file captured
+//   it as false. Extra events are no-ops on the other path, so the draft
+//   assertions hold in single-file runs and in the full process alike.
+mock.module("@/components/ui/select", () => {
+  function StubSelectItem() {
+    return null;
+  }
+  const Select = ({ value, onValueChange, children }) => {
+    const options = [];
+    let ariaLabel;
+    const walk = (node) => {
+      if (!node) return;
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+        return;
+      }
+      if (typeof node !== "object" || !node.props) return;
+      if (node.type === StubSelectItem) {
+        options.push(node.props);
+        return;
+      }
+      if (ariaLabel === undefined && node.props["aria-label"]) ariaLabel = node.props["aria-label"];
+      walk(node.props.children);
+    };
+    walk(children);
+    const selected = options.find((item) => item.value === value);
+    return createElement(
+      "div",
+      { "data-testid": "proxy-mode-select" },
+      createElement(
+        "span",
+        { "aria-label": ariaLabel, "data-testid": "proxy-mode-value" },
+        selected ? selected.children : "",
+      ),
+      options.map((item) =>
+        createElement(
+          "button",
+          {
+            key: item.value,
+            type: "button",
+            "data-testid": "proxy-mode-option",
+            "data-value": item.value,
+            "aria-pressed": item.value === value ? "true" : "false",
+            onClick: () => onValueChange(item.value),
+          },
+          item.children,
+        ),
+      ),
+    );
+  };
+  return {
+    Select,
+    SelectTrigger: ({ children }) => children ?? null,
+    SelectValue: ({ children }) => children ?? null,
+    SelectContent: ({ children }) => children ?? null,
+    SelectItem: StubSelectItem,
+    SelectGroup: ({ children }) => children ?? null,
+    SelectLabel: ({ children }) => children ?? null,
+    SelectSeparator: () => null,
+    SelectScrollUpButton: () => null,
+    SelectScrollDownButton: () => null,
+  };
+});
+
+// Radix is gone (see the mock above), but react-dom still captures DOM
+// capabilities once at first import. In a single-file run this file loads
+// react-dom, so install the linkedom globals first and predefine `oninput`
+// (`"oninput" in document` decides isInputEventSupported). In a full `bun
+// test` process somebody else may load react-dom first — the dual-path
+// event driving in `type()` keeps the behavior tests correct either way.
 const bootstrap = parseHTML("<!DOCTYPE html><html><body></body></html>");
 globalThis.window = bootstrap.window;
 globalThis.document = bootstrap.window.document;
@@ -20,10 +116,6 @@ globalThis.Node = bootstrap.window.Node;
 globalThis.HTMLElement = bootstrap.window.HTMLElement;
 globalThis.Element = bootstrap.window.Element;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-// React feature-detects input events once, when react-dom loads
-// (`"oninput" in document`); linkedom documents define no on* properties, so
-// predefine one before the dynamic imports or React permanently falls back
-// to its legacy change-event polyfill and onChange never fires.
 Object.defineProperty(globalThis.document, "oninput", { value: null, configurable: true });
 
 const { act, createElement } = await import("react");
@@ -102,33 +194,13 @@ describe("proxy settings item", () => {
   });
 });
 
-const globals = [
-  "window",
-  "document",
-  "Event",
-  "CustomEvent",
-  "Node",
-  "HTMLElement",
-  "Element",
-  "HTMLFormElement",
-  "KeyboardEvent",
-  "ResizeObserver",
-  "MutationObserver",
-  "DocumentFragment",
-  "IS_REACT_ACT_ENVIRONMENT",
-  "getComputedStyle",
-  "requestAnimationFrame",
-  "cancelAnimationFrame",
-];
-const originals = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-let root;
-
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   root = undefined;
   for (const [key, descriptor] of originals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else delete globalThis[key];
+    // restore-test-global keeps a safe `window` stub for later editor tests
+    // instead of deleting the binding (see the helper's docs).
+    restoreTestGlobal(key, descriptor?.value);
   }
 });
 
@@ -153,20 +225,7 @@ const mountProxy = async ({ initialState, setProxyPreference } = {}) => {
   globalThis.Node = window.Node;
   globalThis.HTMLElement = window.HTMLElement;
   globalThis.Element = window.Element;
-  // Radix Select does `instanceof HTMLFormElement` on its trigger; linkedom
-  // exposes the class on its window, fall back to a stand-in when absent.
-  globalThis.HTMLFormElement = window.HTMLFormElement ?? class HTMLFormElement {};
-  globalThis.KeyboardEvent = window.KeyboardEvent;
-  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
-  // Radix FocusScope tracks focus-inside state with a MutationObserver.
-  globalThis.MutationObserver = class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  };
-  // Radix Select scrolls the highlighted option into view; linkedom elements
-  // have no viewport implementation.
-  window.Element.prototype.scrollIntoView = () => {};
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   // React's ChangeEventPlugin classifies inputs with
   // `supportedInputTypes[elem.type]`; linkedom returns null for a missing
   // type attribute, which reads as unsupported and drops onChange. Default
@@ -178,32 +237,6 @@ const mountProxy = async ({ initialState, setProxyPreference } = {}) => {
       get() { return inputTypeGetter.call(this) || "text"; },
     });
   }
-  // Radix SelectContent builds a DocumentFragment inside a layout effect and
-  // later portals content into it; linkedom exposes a facade class that
-  // throws on `new`, so hand React a real fragment (with ownerDocument so
-  // react-dom can create elements inside it) from a stand-in constructor.
-  globalThis.DocumentFragment = class DocumentFragment {
-    constructor() {
-      const fragment = window.document.createDocumentFragment();
-      if (!fragment.ownerDocument) {
-        Object.defineProperty(fragment, "ownerDocument", { value: window.document, configurable: true });
-      }
-      return fragment;
-    }
-  };
-  globalThis.getComputedStyle = () => ({
-    animationName: "none",
-    animationDuration: "0s",
-    animationFillMode: "none",
-    animationPlayState: "running",
-    animationIterationCount: "0",
-    display: "block",
-    opacity: "1",
-    getPropertyValue: () => "",
-  });
-  globalThis.requestAnimationFrame = (callback) => setTimeout(() => callback(Date.now()), 16);
-  globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
   const i18n = createInstance();
   await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
@@ -217,7 +250,7 @@ const mountProxy = async ({ initialState, setProxyPreference } = {}) => {
   });
 
   const statusEl = () => container.querySelector('[role="status"]');
-  const modeTrigger = () => container.querySelector(`button[aria-label="${enUS.settings.proxy.modeAria}"]`);
+  const modeValue = () => container.querySelector('[data-testid="proxy-mode-value"]');
   const addressInput = () => container.querySelector(`input[aria-label="${enUS.settings.proxy.addressAria}"]`);
   const bypassInput = () => container.querySelector(`input[aria-label="${enUS.settings.proxy.bypassAria}"]`);
   const saveButton = () => [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === enUS.settings.proxy.save);
@@ -231,43 +264,40 @@ const mountProxy = async ({ initialState, setProxyPreference } = {}) => {
     const nativeSetter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set;
     if (nativeSetter) nativeSetter.call(input, value);
     else input.value = value;
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  };
-  // linkedom ships no KeyboardEvent constructor; Radix Select only reads
-  // `event.key`, so a plain Event with `key` attached drives it.
-  const keydown = (element, key) => {
-    const event = new window.Event("keydown", { bubbles: true, cancelable: true });
-    event.key = key;
-    element.dispatchEvent(event);
-  };
-  // Radix Select in linkedom: open with ArrowDown on the trigger (the
-  // highlighted option starts at the selected one), walk the highlight to the
-  // wanted option, then commit it with Enter.
-  const chooseMode = async (mode) => {
-    const order = ["system", "custom", "direct"];
-    const trigger = modeTrigger();
-    if (!trigger) throw new Error("mode trigger not rendered");
-    await act(async () => {
-      keydown(trigger, "ArrowDown");
-      await tick();
-    });
-    const options = [...globalThis.document.querySelectorAll('[role="option"]')];
-    if (options.length === 0) {
-      throw new Error(`select did not open; body=${globalThis.document.body.innerHTML.slice(0, 300)}`);
+    // Drive BOTH react-dom change paths (see the bulk-safety note at the
+    // top): the "input" event serves isInputEventSupported=true; focusin
+    // arms the IE-era value watcher on this input and keydown makes React
+    // compare the tracker against the new value when the flag is false.
+    // linkedom ships no attachEvent, so provide a minimal stand-in for the
+    // watcher registration; the keydown dispatch is what actually drives
+    // the change dispatch on that path. The prototypes are per-window, so
+    // nothing leaks across tests.
+    if (!window.HTMLInputElement.prototype.attachEvent) {
+      window.HTMLInputElement.prototype.attachEvent = function attachEvent(_type, handler) {
+        this._propertyChangeHandler = handler;
+      };
+      window.HTMLInputElement.prototype.detachEvent = function detachEvent() {
+        this._propertyChangeHandler = null;
+      };
     }
-    const labels = { system: enUS.settings.proxy.modeSystem, custom: enUS.settings.proxy.modeCustom, direct: enUS.settings.proxy.modeDirect };
-    const target = options.find((option) => option.textContent?.trim() === labels[mode]);
-    if (!target) throw new Error(`option ${mode} not rendered`);
-    await act(async () => {
-      for (let step = 0; step < order.indexOf(mode); step += 1) {
-        keydown(target, "ArrowDown");
-        await tick();
-      }
-      keydown(target, "Enter");
+    return act(async () => {
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+      input.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+      input.dispatchEvent(new window.Event("keydown", { bubbles: true, cancelable: true }));
       await tick();
     });
   };
-  return { container, saves, statusEl, modeTrigger, addressInput, bypassInput, saveButton, type, chooseMode };
+  // The stubbed Select renders one option button per item; choosing a mode
+  // is a plain click, with no portal, keyboard dance, or layout effects.
+  const chooseMode = async (mode) => {
+    const option = container.querySelector(`button[data-testid="proxy-mode-option"][data-value="${mode}"]`);
+    if (!option) throw new Error(`mode option ${mode} not rendered`);
+    await act(async () => {
+      option.click();
+      await tick();
+    });
+  };
+  return { container, saves, statusEl, modeValue, addressInput, bypassInput, saveButton, type, chooseMode };
 };
 
 describe("proxy settings item behavior", () => {
@@ -281,7 +311,7 @@ describe("proxy settings item behavior", () => {
 
     expect(ui.addressInput()).not.toBeNull();
     expect(ui.bypassInput()).not.toBeNull();
-    expect(ui.modeTrigger()?.textContent).toContain(enUS.settings.proxy.modeCustom);
+    expect(ui.modeValue()?.textContent).toContain(enUS.settings.proxy.modeCustom);
     expect(ui.saves).toHaveLength(0);
     expect(ui.saveButton()?.disabled).toBe(false);
     expect(ui.statusEl()).toBeNull();
@@ -291,8 +321,8 @@ describe("proxy settings item behavior", () => {
     const ui = await mountProxy({ initialState: { mode: "system", address: "", bypassRules: "" } });
 
     await ui.chooseMode("custom");
-    ui.type(ui.addressInput(), "127.0.0.1:7890");
-    ui.type(ui.bypassInput(), "localhost");
+    await ui.type(ui.addressInput(), "127.0.0.1:7890");
+    await ui.type(ui.bypassInput(), "localhost");
     await act(async () => {
       ui.saveButton().click();
       await tick();
@@ -316,7 +346,7 @@ describe("proxy settings item behavior", () => {
     });
 
     await ui.chooseMode("custom");
-    ui.type(ui.addressInput(), "not-a-proxy");
+    await ui.type(ui.addressInput(), "not-a-proxy");
     await act(async () => {
       ui.saveButton().click();
       await tick();
@@ -325,13 +355,13 @@ describe("proxy settings item behavior", () => {
     // The failed save must not collapse the form or overwrite the drafts.
     expect(ui.saves).toHaveLength(1);
     expect(ui.statusEl()?.textContent).toBe(enUS.settings.proxy.invalidAddress);
-    expect(ui.modeTrigger()?.textContent).toContain(enUS.settings.proxy.modeCustom);
+    expect(ui.modeValue()?.textContent).toContain(enUS.settings.proxy.modeCustom);
     expect(ui.addressInput()).not.toBeNull();
     expect(ui.addressInput()?.value).toBe("not-a-proxy");
     expect(ui.saveButton()?.disabled).toBe(false);
 
     // Fixing the address on the kept draft and saving again succeeds.
-    ui.type(ui.addressInput(), "127.0.0.1:7890");
+    await ui.type(ui.addressInput(), "127.0.0.1:7890");
     await act(async () => {
       ui.saveButton().click();
       await tick();
@@ -352,7 +382,7 @@ describe("proxy settings item behavior", () => {
       },
     });
 
-    ui.type(ui.addressInput(), "10.0.0.1:7890");
+    await ui.type(ui.addressInput(), "10.0.0.1:7890");
     await act(async () => {
       ui.saveButton().click();
       await tick();
@@ -360,7 +390,7 @@ describe("proxy settings item behavior", () => {
 
     expect(ui.saves).toHaveLength(1);
     expect(ui.statusEl()?.textContent).toBe(enUS.settings.proxy.saveFailed);
-    expect(ui.modeTrigger()?.textContent).toContain(enUS.settings.proxy.modeCustom);
+    expect(ui.modeValue()?.textContent).toContain(enUS.settings.proxy.modeCustom);
     expect(ui.addressInput()?.value).toBe("10.0.0.1:7890");
 
     // A thrown bridge error reports the same message and keeps the draft.
@@ -373,6 +403,6 @@ describe("proxy settings item behavior", () => {
     expect(ui.saves).toHaveLength(2);
     expect(ui.statusEl()?.textContent).toBe(enUS.settings.proxy.saveFailed);
     expect(ui.addressInput()?.value).toBe("10.0.0.1:7890");
-    expect(ui.modeTrigger()?.textContent).toContain(enUS.settings.proxy.modeCustom);
+    expect(ui.modeValue()?.textContent).toContain(enUS.settings.proxy.modeCustom);
   });
 });

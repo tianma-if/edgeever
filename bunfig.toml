@@ -1,8 +1,4 @@
 [test]
-# Install the linkedom window/document before any test file loads. react-dom
-# and Radix capture DOM capabilities once at first import, and test files
-# import react-dom statically — see tests/test-dom-globals.mjs.
-preload = ["./tests/test-dom-globals.mjs"]
 pathIgnorePatterns = [
   "tests/e2e/**",
   # Local build trees. Bun keeps a file descriptor for every scanned file, and
