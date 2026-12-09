@@ -7,14 +7,11 @@ describe("native release planning", () => {
       expect(planNativeRelease("desktop", [file])).toEqual({ rebuild: true, relevantChanges: [file] });
     }
   });
-  test("does not rebuild Android for root scripts, store listing assets, versions, or documentation", () => {
+  test("does not rebuild Android for root scripts, versions, or documentation", () => {
     expect(
       planNativeRelease("mobile", [
         "package.json",
         "AGENTS.md",
-        "apps/mobile/store-assets/feature-graphic.png",
-        "apps/mobile/store-assets/phone-1-list-1080x1920.jpg",
-        "apps/mobile/store-assets/app-store/iphone-6.5-1-list.jpg",
         "apps/web/src/app/App.tsx",
         "apps/desktop/package.json",
       ]),

@@ -148,24 +148,8 @@ reuse an already uploaded build. Missing metadata, agreements, review
 information, or credentials cause the workflow to fail without submitting a
 different build.
 
-Store listing copy lives in `apps/mobile/store-assets/` and is pasted in App Store Connect and Play Console. Do not add a new locale to Fastlane `submit_review` until that locale is complete in the console. An incomplete localization can fail App Review without changing the binary.
-
-### Syncing Store Graphics and Screenshots
-
-Binary delivery (`bun run publish:stores`) skips screenshot uploads by default. After refreshing the icon, feature graphic (`feature-graphic.png`), or screenshots under `apps/mobile/store-assets/`, run the dedicated store-listing workflow (`store-listing.yml`):
-
-```sh
-# Sync updated artwork and localized screenshots to both Google Play and App Store Connect
-bun run publish:store-assets
-
-# Sync Google Play only (updates icon, feature graphic, phone screenshots, and populated tablet slots across all active locales without uploading a new AAB)
-bun run publish:store-assets -- --platform android
-
-# Sync App Store Connect only (updates 6.5-inch localized screenshots on the target version; if WAITING_FOR_REVIEW, safely pauses the waiting submission, replaces screenshots, and re-submits the same build)
-bun run publish:store-assets -- --platform ios --ios-version 2.47.0
-
-# Inspect remote store image slots without modifying anything
-bun run publish:store-assets -- --inspect
-```
-
-Running `bun run prepare:brand:icons` after a brand logo update refreshes both `apps/mobile/store-assets/play-icon-512.png` and `apps/mobile/store-assets/feature-graphic.png`. To recapture native SwiftUI iOS (`apps/ios`) 6.5-inch screenshots, dispatch `store-listing.yml` with `mode=capture-ios` in GitHub Actions or run `bash scripts/capture-ios-store-screenshots.sh` on a macOS host with an iOS Simulator runtime installed.
+Store listing localizations (including Japanese) live in
+`apps/mobile/store-assets/` and are pasted in App Store Connect and Play
+Console. Do not add a new locale to Fastlane `submit_review` until that
+locale is complete in the console. An incomplete localization can fail
+App Review without changing the binary.

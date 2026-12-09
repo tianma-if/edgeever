@@ -1519,8 +1519,6 @@ export const enUS = {
       open: "Plugins",
       empty: "Enabled plugins have not provided any commands or panels yet.",
       manage: "Manage plugins and themes",
-      collapseGroup: "Collapse {{name}} group",
-      expandGroup: "Expand {{name}} group",
     },
     schedules: {
       legacyTitle: "Legacy manual tasks",

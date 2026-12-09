@@ -131,24 +131,7 @@ App Review，并设置为审核通过后自动发布。只有复用已经上传�
 `--ios-build-number`。元数据、协议、审核信息或凭据不完整时
 工作流会失败，不会改为提交其他构建。
 
-商店列表文案存放在 `apps/mobile/store-assets/`，需在 App Store Connect 和 Play Console 中粘贴发布。在控制台补齐新语言的必填字段之前，不要把新语言加入 Fastlane `submit_review`——不完整的本地化会在不改二进制的情况下让 App Review 失败。
-
-### 商店图像与示例截图同步
-
-二进制交付工作流（`bun run publish:stores`）默认跳过截图上传；当 `apps/mobile/store-assets/` 下的图标、置顶大图（`feature-graphic.png`）或示例截图更新后，可单独触发商店图像同步工作流（`store-listing.yml`）：
-
-```sh
-# 同时将最新图像与多语言示例截图同步到 Google Play 和 App Store Connect
-bun run publish:store-assets
-
-# 仅同步 Google Play（无需发新 AAB，直接更新所有已启用语言的图标、Feature Graphic、手机及平板截图位）
-bun run publish:store-assets -- --platform android
-
-# 仅同步 App Store Connect（更新目标版本的 6.5 英寸多语言截图；若该版本处于 WAITING_FOR_REVIEW，会自动撤回待审提交、替换截图并立即重新提交同一构建）
-bun run publish:store-assets -- --platform ios --ios-version 2.47.0
-
-# 仅检查远端各语言的截图槽位现状，不修改商店内容
-bun run publish:store-assets -- --inspect
-```
-
-修改品牌 Logo 后执行 `bun run prepare:brand:icons` 会同步更新 `apps/mobile/store-assets/play-icon-512.png` 与 `apps/mobile/store-assets/feature-graphic.png`。需要重新采集原生 SwiftUI iOS 客户端（`apps/ios`）的 6.5 英寸商店截图时，可在 GitHub Actions 中以 `mode=capture-ios` 手动运行 `store-listing.yml`，或在安装了 iOS Simulator 运行时的 macOS 上运行 `bash scripts/capture-ios-store-screenshots.sh`。
+商店列表本地化（含日文）存放在 `apps/mobile/store-assets/`，需在 App Store
+Connect 和 Play Console 中粘贴发布。在控制台补齐该语言的必填字段之前，不要把
+新语言加入 Fastlane `submit_review`。不完整的本地化会在不改二进制的情况下让
+App Review 失败。

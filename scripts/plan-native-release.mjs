@@ -3,10 +3,6 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SHARED_EXTENSION_SOURCE_FILES } from "./publish-web-clipper.mjs";
 
-const MOBILE_NON_RUNTIME_PATTERNS = [
-  /^apps\/mobile\/store-assets\//,
-];
-
 const EXTENSION_NON_RUNTIME_PATTERNS = [
   /^apps\/extension\/.*\.test\.[cm]?[jt]sx?$/,
   /^apps\/extension\/fixtures\//,
@@ -102,8 +98,6 @@ export const planNativeRelease = (platform, changedFiles) => {
       relevantFiles.has(file),
   ).filter((file) =>
     !(platform === "desktop" && file === "bun.lock" && lockfileIsMobileOnly),
-  ).filter((file) =>
-    !(platform === "mobile" && MOBILE_NON_RUNTIME_PATTERNS.some((pattern) => pattern.test(file))),
   ).filter((file) =>
     !(platform === "extension" && EXTENSION_NON_RUNTIME_PATTERNS.some((pattern) => pattern.test(file))),
   );

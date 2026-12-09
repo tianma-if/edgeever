@@ -1,7 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import sharp from "sharp";
-import { loadLocalPlayAssets } from "../scripts/publish-google-play-assets.mjs";
 
 const read = (relativePath: string) =>
   readFileSync(new URL(`../${relativePath}`, import.meta.url), "utf8");
@@ -99,38 +97,5 @@ describe("Google Play listing copy", () => {
   test("tells Japanese Play users that a self-hosted instance is required", () => {
     expect(headingBlock(japanese, "Full description")).toContain("セルフホスト");
     expect(headingBlock(japanese, "Full description")).toContain("edgeever.org");
-  });
-});
-
-describe("Store listing graphic assets", () => {
-  test("validates Google Play icon, feature graphic, and localized portrait screenshots", async () => {
-    const assets = await loadLocalPlayAssets();
-    expect(assets.icon.width).toBe(512);
-    expect(assets.icon.height).toBe(512);
-    expect(assets.featureGraphic.width).toBe(1024);
-    expect(assets.featureGraphic.height).toBe(500);
-
-    const zhShots = assets.screenshotsForLanguage("zh-CN");
-    const enShots = assets.screenshotsForLanguage("en-US");
-    expect(zhShots.length).toBeGreaterThanOrEqual(4);
-    expect(enShots.length).toBeGreaterThanOrEqual(4);
-    for (const shot of [...zhShots, ...enShots]) {
-      expect(shot.width).toBe(1080);
-      expect(shot.height).toBe(1920);
-    }
-  });
-
-  test("validates App Store 6.5-inch screenshots are opaque and use Apple-accepted dimensions", async () => {
-    const accepted = new Set(["1242x2688", "1284x2778"]);
-    for (const rel of [
-      "apps/mobile/store-assets/app-store/iphone-6.5-1-list.jpg",
-      "apps/mobile/store-assets/app-store/iphone-6.5-2-detail.jpg",
-      "apps/mobile/store-assets/app-store/iphone-6.5-3-search.jpg",
-      "apps/mobile/store-assets/app-store/iphone-6.5-4-settings.jpg",
-    ]) {
-      const meta = await sharp(new URL(`../${rel}`, import.meta.url).pathname).metadata();
-      expect(meta.hasAlpha).toBe(false);
-      expect(accepted.has(`${meta.width}x${meta.height}`)).toBe(true);
-    }
   });
 });

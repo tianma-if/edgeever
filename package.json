@@ -67,7 +67,6 @@
     "sync:contributors": "bun scripts/sync-readme-contributors.mjs",
     "release": "bun scripts/release.mjs",
     "publish:stores": "bun scripts/store-delivery.mjs",
-    "publish:store-assets": "bun scripts/publish-store-listings.mjs",
     "publish:extension": "bun scripts/publish-web-clipper.mjs",
     "test:plugin-sync": "bun tests/plugin-structured-sync.integration.mjs",
     "test:webdav": "bun tests/desktop-webdav-backup.integration.mjs",

@@ -1527,8 +1527,6 @@ export const ja = {
       open: "プラグイン",
       empty: "有効なプラグインは、まだコマンドやパネルを提供していません。",
       manage: "プラグインとテーマを管理",
-      collapseGroup: "{{name}} グループを折りたたむ",
-      expandGroup: "{{name}} グループを展開",
     },
     schedules: {
       legacyTitle: "旧版の手動タスク",

@@ -1538,8 +1538,6 @@ export const zhCN = {
       open: "插件",
       empty: "已启用的插件还没有提供命令或面板。",
       manage: "管理插件与主题",
-      collapseGroup: "折叠 {{name}} 分组",
-      expandGroup: "展开 {{name}} 分组",
     },
     schedules: {
       legacyTitle: "旧版手动任务",
