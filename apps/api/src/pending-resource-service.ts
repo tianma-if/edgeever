@@ -290,7 +290,11 @@ const readBoundedBody = async (body: ReadableStream<Uint8Array>, limit: number) 
       length += value.byteLength;
     }
   } finally {
-    reader.releaseLock();
+    try {
+      reader.releaseLock();
+    } catch {
+      // Bun 1.3.x throws TypeError when releasing a buffered native stream reader (oven-sh/bun#28952).
+    }
   }
   return { bytes, length };
 };
