@@ -118,8 +118,8 @@ const SidebarNavButton = ({
         className={cn(
           "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
           badgeTone === "danger"
-            ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+            ? "bg-rose-100 text-rose-700"
+            : "bg-slate-100 text-slate-600",
         )}
       >
         {badge > 99 ? "99+" : badge}
