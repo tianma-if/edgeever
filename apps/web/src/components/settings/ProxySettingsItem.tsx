@@ -76,7 +76,10 @@ export const ProxySettingsItem = () => {
     setError("");
     try {
       const next = await bridge.setProxyPreference({ mode: nextMode, address: addressDraft, bypassRules: bypassDraft });
-      if (next) syncFromState(next);
+      // A failed save must not overwrite the drafts the user is still
+      // editing: keep modeDraft/addressDraft/bypassDraft untouched so the
+      // error stays visible and the next attempt starts from those values.
+      if (next && !next.error) syncFromState(next);
       setError(next?.error === "invalid" ? t("settings.proxy.invalidAddress") : next?.error === "saveFailed" ? t("settings.proxy.saveFailed") : "");
     } catch {
       setError(t("settings.proxy.saveFailed"));
