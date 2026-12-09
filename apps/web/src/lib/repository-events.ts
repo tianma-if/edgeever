@@ -1,8 +1,9 @@
+import type { PluginEventMap } from "@edgeever/plugin-api";
 import type { MemoDetail, MemoTemplate, Resource } from "@edgeever/shared";
 import type { EdgeEverRepository } from "@/lib/repository";
 
 export type RepositoryMutationEvent =
-  | { type: "note.created"; note: MemoDetail }
+  | { type: "note.created"; note: MemoDetail; origin?: PluginEventMap["note.created"]["origin"] }
   | { type: "note.updated"; note: MemoDetail }
   | { type: "note.deleted"; noteId: string }
   | { type: "tag.changed"; previousName?: string; name?: string; deleted?: boolean }
@@ -61,7 +62,11 @@ export const withRepositoryMutationEvents = (repository: EdgeEverRepository, sco
   },
   async useTemplate(templateId, notebookId, locale, timeZone) {
     const result = await repository.useTemplate(templateId, notebookId, locale, timeZone);
-    notifyRepositoryMutation(scope, { type: "note.created", note: result.memo });
+    notifyRepositoryMutation(scope, {
+      type: "note.created",
+      note: result.memo,
+      origin: { kind: "template", templateId },
+    });
     return result;
   },
   async uploadMemoResource(memoId, file, options) {

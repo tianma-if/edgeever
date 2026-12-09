@@ -9,6 +9,12 @@ const searchControllerSource = readFileSync(new URL("./editor/useEditorNoteSearc
 const queuedSyncSource = readFileSync(new URL("../hooks/useWorkspaceQueuedSync.ts", import.meta.url), "utf8");
 const desktopSyncSource = readFileSync(new URL("../lib/desktop-sync.ts", import.meta.url), "utf8");
 
+test("publishes the selected template ID when standalone mobile Web creates a note directly via API", () => {
+  const mutation = workspaceSource.match(/const useTemplateMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1] ?? "";
+  expect(mutation).toMatch(/requiresRemoteMemo\s*\? await api\.useTemplate\(input\.templateId,[^\n]+\)\s*:\s*await repository\.useTemplate\(input\.templateId,/);
+  expect(mutation).toMatch(/if \(requiresRemoteMemo\) notifyRepositoryMutation\(localDataScope, \{\s*type: "note.created",\s*note: data.memo,\s*origin: \{ kind: "template", templateId: input.templateId \}/);
+});
+
 describe("desktop create-note wiring", () => {
   test("creates a notebook offline once and refreshes the local notebook list", async () => {
     const createOptions = workspaceSource.match(/const createNotebookMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1];

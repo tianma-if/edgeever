@@ -300,6 +300,10 @@ export type PluginEventMap = {
     };
     "note.created": {
         note: PluginNote;
+        origin?: {
+            kind: "template";
+            templateId: string;
+        };
     };
     "note.updated": {
         note: PluginNote;
