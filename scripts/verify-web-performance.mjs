@@ -63,7 +63,7 @@ assert.ok(!settingsGraph.initialJavaScriptFiles.some(file => /vendor-codemirror|
 
 // Audit the actual module graph of each main screen, including shared chunks.
 const screenGraphs = { workspace: workspaceGraph, editor: readWebStartupGraph(distDirectory, [`assets/${assets.find(name => /^EditorPane-.*\.js$/.test(name))}`]), assets: readWebStartupGraph(distDirectory, [`assets/${assets.find(name => /^AssetsPane-.*\.js$/.test(name))}`]) };
-const deferredTools = /(?:^|\/)(?:wechat-copy|selected-markdown-export|QuickMemoSwitcher|NotebookAppearanceDialog|PluginPanelDialog|EditorPhonePreview|ShareMemoDialog|ShareNoteImageDialog|RevisionHistoryDialog|AssetLightbox)-/;
+const deferredTools = /(?:^|\/)(?:wechat-copy|selected-markdown-export|QuickMemoSwitcher|NotebookAppearanceDialog|PluginPanelDialog|EditorPhonePreview|ShareMemoDialog|ShareNoteImageDialog|RevisionHistoryDialog|AssetLightbox|TodoSchedulePopover|ExternalLinkDialog|MathFormulaDialog)-/;
 for (const [name, graph] of Object.entries(screenGraphs)) {
   assert.ok(!graph.initialJavaScriptFiles.some(file => deferredTools.test(file)), `${name} eagerly loads an optional tool`);
 }
