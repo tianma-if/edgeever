@@ -15,3 +15,9 @@ The sidebar uses the workspace notebook query directly. On an in-app remount, th
 - 105 focused tests passed, including all nine catalogs, persisted scopes, and notebook catalog reconciliation. All 10 Chromium startup and per-notebook sort E2E tests passed. Web and mobile typechecks, lint, and the Web build passed.
 - The local Web UI restored each mode, preserved the most recent notebook after visiting Trash, and showed the missing-target message after deleting the fixed selection. [Mode options](evidence/2026-12-09-startup-default-notebook/startup-modes.png) and [a selected nested notebook](evidence/2026-12-09-startup-default-notebook/specific-notebook.png) use synthetic data.
 - Windows Electron restart and Android USB-device interaction were not run. Desktop session snapshot isolation was checked in unit tests.
+
+## CI follow-up
+
+Keep the sidebar count badge on the existing theme tokens. In the editor sync tests, position edits at the end of the paragraph regardless of viewport wrapping and use the built Web assets when CI requests them. Preserve the caret, draft, rebase, and readback assertions and exercise them against the local API. No API, database, or editor behavior changes. Reverting the follow-up restores the earlier badge style and test setup.
+
+The baseline caret test reproduced twice with a 56/68 offset, and the CI trace exhausted its 45-second test budget after reaching the final mind-map workflow. After the change, the dark theme contract passed all 10 checks, and all eight Chromium editor sync tests passed with the CI bundle setting.

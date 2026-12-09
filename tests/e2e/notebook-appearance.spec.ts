@@ -1,6 +1,6 @@
 import { expect, test as base, type Page } from "@playwright/test";
 import type { Notebook } from "@edgeever/shared";
-import { fileURLToPath } from "node:url";
+import { serveBuiltWeb } from "./fixtures/built-web";
 
 type CreateNotebook = (data: { name: string; parentId?: string }) => Promise<Notebook>;
 
@@ -25,16 +25,7 @@ const test = base.extend<{ createNotebook: CreateNotebook }>({
 test.use({ serviceWorkers: "block" });
 
 test.beforeEach(async ({ page }) => {
-  if (process.env.EDGE_EVER_E2E_BUILT_WEB === "1") {
-    // Serve the built UI while keeping the same origin, real API and local
-    // authentication. Chromium otherwise transforms hundreds of Vite modules
-    // per navigation when Playwright request routing disables the HTTP cache.
-    await page.route((url) => url.pathname === "/" || /^\/assets\/[\w.~\-]+$/.test(url.pathname), (route) => {
-      const path = new URL(route.request().url()).pathname;
-      const file = path === "/" ? "index.html" : path.slice(1);
-      return route.fulfill({ path: fileURLToPath(new URL(`../../apps/web/dist/${file}`, import.meta.url)) });
-    });
-  }
+  await serveBuiltWeb(page);
   // Plugin discovery is unrelated to notebook appearance and can contact GitHub.
   await page.route("**/extensions/registry.json", (route) => route.fulfill({
     json: { registryVersion: "1", updatedAt: "2026-01-01T00:00:00.000Z", entries: [] },
