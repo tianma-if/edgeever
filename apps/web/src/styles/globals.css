@@ -2959,9 +2959,14 @@ html[data-edgeever-extension-theme] body {
   box-shadow: 0 1px 3px rgb(var(--slate-900-rgb) / 0.03);
 }
 
-/* Keep large tables editable in the DOM without laying out off-screen cells
-   during every editor measurement. Printing needs the full table height. */
+/* Keep large or numerous tables editable in the DOM without laying out off-screen
+   cells during every editor measurement. Printing needs the full table height. */
 @media screen {
+  .edgeever-note-rich-editor:has(.tableWrapper ~ .tableWrapper ~ .tableWrapper ~ .tableWrapper) .tableWrapper {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 16rem;
+  }
+
   .edgeever-note-rich-editor .tableWrapper:has(> table > tbody > tr:nth-child(100)) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 100vh;

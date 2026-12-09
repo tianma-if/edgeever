@@ -56,4 +56,10 @@ describe("responsive table layout contracts", () => {
     expect(globals).toMatch(/\.tableWrapper \{[\s\S]*?overflow-x: auto;/);
     expect(globals).toContain("min-width: 0;");
   });
+
+  test("globals.css defers off-screen layout for large tables and multi-table notes on screen only", () => {
+    expect(globals).toContain(".edgeever-note-rich-editor .tableWrapper:has(> table > tbody > tr:nth-child(100))");
+    expect(globals).toContain(".edgeever-note-rich-editor:has(.tableWrapper ~ .tableWrapper ~ .tableWrapper ~ .tableWrapper) .tableWrapper");
+    expect(globals).toContain("content-visibility: auto;");
+  });
 });
