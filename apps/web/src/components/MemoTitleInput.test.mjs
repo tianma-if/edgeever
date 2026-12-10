@@ -12,6 +12,9 @@ describe("shared memo title input", () => {
     expect(componentSource).toContain("sm:text-base");
     expect(componentSource).not.toContain("lg:text-[26px]");
     expect(componentSource).toContain("focus-visible:bg-muted");
+    expect(componentSource).toContain("focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-slate-300");
+    expect(componentSource).toContain("read-only:focus-visible:ring-0");
+    expect(componentSource).not.toContain("inset_3px_0_0");
     expect(componentSource).toContain("maxLength={160}");
     expect(componentSource).toContain("readOnly={readOnly}");
     expect(componentSource).toContain("input.scrollWidth > input.clientWidth");
