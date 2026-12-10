@@ -47,7 +47,7 @@ globalThis.MutationObserver = StubMutationObserver;
 const { EdgeEverPluginHost, applyPluginMarkdownEdits } = await import("./plugin-host.ts");
 const { createMemoryCommunityRegistryStorage } = await import("./community-registry-store.ts");
 const { sha256Hex } = await import("./github-plugin-distribution.ts");
-const { withRepositoryMutationEvents } = await import("../repository-events.ts");
+const { subscribeRepositoryMutations, withRepositoryMutationEvents } = await import("../repository-events.ts");
 const { results: capabilityResults } = await import('./plugin-capabilities.fixture.mjs');
 
 afterAll(() => {
@@ -726,6 +726,8 @@ describe("EdgeEverPluginHost", () => {
     };
     const repositoryWithEvents = withRepositoryMutationEvents({
       ...repository,
+      createMemo: async () => ({ memo: { ...updatedMemo, id: "plain-note" } }),
+      useTemplate: async () => ({ memo: { ...updatedMemo, id: "templated-note" } }),
       updateMemo: async () => ({ memo: updatedMemo, queued: true }),
       createTemplate: async () => ({ template: createdTemplate, queued: true }),
       updateResource: async () => ({ resource: updatedResource }),
@@ -763,6 +765,27 @@ describe("EdgeEverPluginHost", () => {
     await host.setEnabled("org.edgeever.events-other", true);
     await host.setSettingValue("org.edgeever.events", "mode", "weekly");
     await host.removeSettingValue("org.edgeever.events", "mode");
+
+    globalThis.edgeeverPluginCreatedNotes = [];
+    const repositoryOrigins = [];
+    const unsubscribe = subscribeRepositoryMutations("event-workspace", (event) => {
+      if (event.type === "note.created") repositoryOrigins.push(event.origin);
+    });
+    try {
+      await repositoryWithEvents.createMemo({ notebookId: "notebook-1" });
+      await host.runCommand("org.edgeever.events", "use-template");
+      const [plain, templated] = globalThis.edgeeverPluginCreatedNotes;
+      expect(globalThis.edgeeverPluginCreatedNotes).toHaveLength(2);
+      expect(Object.keys(plain)).toEqual(["note"]);
+      expect(plain.note.id).toBe("plain-note");
+      expect(plain.origin).toBeUndefined();
+      expect(templated.note.id).toBe("templated-note");
+      expect(templated.origin).toEqual({ kind: "template", templateId: "template-events" });
+      expect(templated.origin).not.toBe(repositoryOrigins[1]);
+    } finally {
+      unsubscribe();
+      delete globalThis.edgeeverPluginCreatedNotes;
+    }
 
     await repositoryWithEvents.updateMemo(updatedMemo, {});
     await repositoryWithEvents.createTemplate({ name: "Event template" });

@@ -5,18 +5,40 @@ let officialModule: Promise<typeof import("mermaid")["default"]> | undefined;
 let officialQueue: Promise<unknown> = Promise.resolve();
 let renderSequence = 0;
 
+const yieldAfterQueuedRender = () => new Promise<void>((resolve) => {
+  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(() => window.setTimeout(resolve, 0));
+    return;
+  }
+  setTimeout(resolve, 0);
+});
+
+export class MermaidRenderSkippedError extends Error {
+  constructor() {
+    super("Mermaid render skipped because the diagram is no longer active");
+    this.name = "MermaidRenderSkippedError";
+  }
+}
+
 export const renderThemedMermaidSvg = (
   source: string,
-  { palette, font, padding }: {
+  { palette, font, padding, shouldStart }: {
     palette: MermaidThemePalette;
     font: string;
     padding: number;
+    shouldStart?: () => boolean;
   },
 ) => {
   // Mermaid configuration is global. Serialize initialization and rendering
   // so concurrent previews and exports keep their own appearance.
   const result = officialQueue.then(async () => {
+    if (shouldStart && !shouldStart()) {
+      throw new MermaidRenderSkippedError();
+    }
     const mermaid = await (officialModule ??= import("mermaid").then(({ default: module }) => module));
+    if (shouldStart && !shouldStart()) {
+      throw new MermaidRenderSkippedError();
+    }
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: "strict",
@@ -56,6 +78,8 @@ export const renderThemedMermaidSvg = (
       host.remove();
     }
   });
-  officialQueue = result.catch(() => undefined);
+  // Yield a frame between queued renders so newly mounted diagrams can expand
+  // and off-screen observers can update before the next diagram starts.
+  officialQueue = result.catch(() => undefined).then(yieldAfterQueuedRender);
   return result;
 };

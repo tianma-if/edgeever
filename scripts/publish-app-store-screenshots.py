@@ -413,9 +413,9 @@ def sync_localization_screenshots(
         )
         if display_type == PRIMARY_DISPLAY_TYPE:
             primary_set_id = item["id"]
-        elif display_type == IPAD_DISPLAY_TYPE and shots:
+        elif display_type == IPAD_DISPLAY_TYPE:
             ipad_129_set_id = item["id"]
-            if not ipad_files:
+            if not ipad_files and shots:
                 extra_sets.append((item["id"], display_type, shots))
         elif (display_type.startswith("APP_IPHONE_") or display_type.startswith("APP_IPAD_")) and shots:
             extra_sets.append((item["id"], display_type, shots))
@@ -652,6 +652,11 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"App Store version {version_string} is WAITING_FOR_REVIEW without a linked build")
         canceled_submission_id = cancel_waiting_review_submission(client, version_id, version_string)
     elif initial_state == "READY_FOR_SALE" and not args.no_stage_next_if_live:
+        expected_locales = {
+            (loc.get("attributes") or {}).get("locale") or ""
+            for loc in localizations
+            if (loc.get("attributes") or {}).get("locale")
+        }
         draft_id, draft_ver, created_new = ensure_editable_draft_version(client, version_string)
         target_version_id = draft_id
         target_version_string = draft_ver
@@ -661,14 +666,25 @@ def main(argv: list[str] | None = None) -> None:
             "createdNewDraft": created_new,
             "liveVersionAlreadyReadyForSale": version_string,
         }
-        for _ in range(10):
+        for _ in range(15):
             localizations = client.collect(
                 f"/v1/appStoreVersions/{target_version_id}/appStoreVersionLocalizations"
                 "?fields[appStoreVersionLocalizations]=locale"
             )
-            if localizations:
+            found_locales = {
+                (loc.get("attributes") or {}).get("locale") or ""
+                for loc in localizations
+                if (loc.get("attributes") or {}).get("locale")
+            }
+            if expected_locales and expected_locales.issubset(found_locales):
+                break
+            if not expected_locales and localizations:
                 break
             time.sleep(2)
+        if created_new:
+            # Give App Store Connect background cloning a moment to finish copying old screenshot sets
+            # so sync_localization_screenshots replaces every cloned screenshot cleanly.
+            time.sleep(6)
         localizations.sort(key=lambda item: (item.get("attributes") or {}).get("locale") or "")
     elif initial_state not in EDITABLE_STATES:
         raise SystemExit(

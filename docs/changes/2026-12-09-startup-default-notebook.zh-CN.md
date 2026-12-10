@@ -23,3 +23,12 @@ Web、Electron 桌面端和 Android 在常规设置中提供全部笔记（默�
 修复前光标用例连续两次复现 56/68 的偏移。CI 轨迹显示思维导图最后一个流程耗尽了 45 秒预算。修复后暗色主题检查 10 项通过，使用 CI 的构建产物设置运行 Chromium 编辑器同步测试，8 项全部通过。
 
 双笔记本排序在 CI 的轨迹中直到 42.6 秒才执行首条列表断言。复用构建产物后，本地完整用例在 6.1 秒内通过。
+
+## PR #1022 同步上游
+
+将上游 `main`（`881445c1`）合入 PR 分支（`5e9689b9`）。`SidebarNavButton` 唯一的冲突采用上游为两种徽标定义的浅色和暗色主题变量。逾期计数优先于待办计数，计数为零时隐藏，大于 99 时显示 `99+`。保留由工作区管理的笔记本查询和启动目标选择。冲突涉及徽标外观，选错变量会降低可读性或使逾期提示不明显。合并提交保留两个父提交，可从合并前的提交恢复分支。
+
+- Chromium 和 WebKit 各自在浅色、暗色下通过六个徽标场景。使用工作区的计数绑定渲染 `SidebarNavButton`，基于 Web 构建产物校验实际显示文字和颜色。
+- 115 项 Bun 相关测试通过，覆盖暗色主题契约、侧栏、待办索引、启动偏好和笔记本列表校验。`bun run typecheck`、`bun run typecheck:mobile`、`bun run lint` 和 `bun run build:web` 均通过。
+- 使用 `EDGE_EVER_E2E_BUILT_WEB=1` 和 `--retries=0` 运行 `memo-startup-selection.spec.ts`、`memo-sort-preference.spec.ts` 与 `notebook-appearance.spec.ts`，26 项 Playwright 测试全部通过，覆盖列表延迟、启动目标删除、排序持久化和笔记本外观。Windows Electron 重启与 Android USB 真机交互仍待验证。
+- 已核对相对两个父提交的差异，手动解决的代码仅为两种徽标的样式。与上游 `main` 相比，侧栏差异只包含 PR 原有的笔记本查询改动。推送后按新提交核对 GitHub CI 与合并状态。

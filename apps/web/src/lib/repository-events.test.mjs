@@ -27,6 +27,7 @@ describe("repository mutation events", () => {
   test("publishes successful host mutations once within the matching workspace", async () => {
     const base = {
       createMemo: async () => ({ memo }),
+      useTemplate: async () => ({ memo }),
       updateMemo: async () => ({ memo: { ...memo, revision: 2 }, queued: true }),
       deleteMemo: async () => ({ ok: true }),
       renameTag: async () => ({ ok: true, updated: 1 }),
@@ -40,6 +41,7 @@ describe("repository mutation events", () => {
     const disposeOther = subscribeRepositoryMutations("workspace-b", (event) => otherWorkspace.push(event));
 
     await repository.createMemo({ notebookId: "notebook-1" });
+    await repository.useTemplate("template-1", "notebook-1");
     await repository.updateMemo(memo, {});
     await repository.deleteMemo(memo.id);
     await repository.renameTag("old", "new");
@@ -48,12 +50,21 @@ describe("repository mutation events", () => {
 
     expect(received.map((event) => event.type)).toEqual([
       "note.created",
+      "note.created",
       "note.updated",
       "note.deleted",
       "tag.changed",
       "tag.changed",
       "workspace.synced",
     ]);
+    expect(received[0]).toEqual({ type: "note.created", note: memo });
+    expect(received[0].origin).toBeUndefined();
+    expect(received[1]).toEqual({
+      type: "note.created",
+      note: memo,
+      origin: { kind: "template", templateId: "template-1" },
+    });
+    expect(received.at(-1)).toEqual({ type: "workspace.synced", bootstrapped: false, changed: 3 });
     expect(otherWorkspace).toEqual([]);
     dispose();
     disposeOther();

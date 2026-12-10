@@ -1094,7 +1094,10 @@ export class EdgeEverPluginHost {
   };
 
   private readonly handleRepositoryMutation = (event: RepositoryMutationEvent) => {
-    if (event.type === "note.created") return this.emit(event.type, { note: toPluginNote(event.note) });
+    if (event.type === "note.created") return this.emit(event.type, {
+      note: toPluginNote(event.note),
+      ...(event.origin ? { origin: { ...event.origin } } : {}),
+    });
     if (event.type === "note.updated") return this.emit(event.type, { note: toPluginNote(event.note) });
     if (event.type === "note.deleted") return this.emit(event.type, { noteId: event.noteId });
     if (event.type === "tag.changed") return this.emit(event.type, {

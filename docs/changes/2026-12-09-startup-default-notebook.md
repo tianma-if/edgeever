@@ -23,3 +23,12 @@ Keep the sidebar count badge on the existing theme tokens. In the editor sync te
 The baseline caret test reproduced twice with a 56/68 offset, and the CI trace exhausted its 45-second test budget after reaching the final mind-map workflow. After the change, the dark theme contract passed all 10 checks, and all eight Chromium editor sync tests passed with the CI bundle setting.
 
 The two-notebook sort trace reached its first list assertion after 42.6 seconds. With the shared built-asset setup its complete local scenario passed in 6.1 seconds.
+
+## Upstream merge for PR #1022
+
+Merge upstream `main` (`881445c1`) into the PR branch at `5e9689b9`. Resolve the single `SidebarNavButton` conflict by retaining upstream's light and dark theme tokens for the two badge tones. Keep overdue counts ahead of pending counts, hide zero counts, and display counts above 99 as `99+`. Preserve the workspace-owned notebook query and the startup target selection. The conflict concerns badge appearance. A wrong token would reduce legibility or obscure the overdue indication. The merge commit records both parents so the branch can be recovered from the pre-merge head.
+
+- Chromium and WebKit each passed six badge cases in both light and dark mode. The check rendered `SidebarNavButton` with the workspace count binding and verified the text and computed colors against the built Web stylesheet.
+- 115 focused Bun tests passed, including the dark theme contract, sidebar, TODO index, startup preferences, and notebook catalog reconciliation. `bun run typecheck`, `bun run typecheck:mobile`, `bun run lint`, and `bun run build:web` passed.
+- All 26 Playwright tests in `memo-startup-selection.spec.ts`, `memo-sort-preference.spec.ts`, and `notebook-appearance.spec.ts` passed with `EDGE_EVER_E2E_BUILT_WEB=1` and `--retries=0`. They cover delayed catalog readiness, a deleted startup target, sorting persistence, and notebook appearance. Windows Electron restart and Android USB-device interaction remain unverified.
+- The diff against both parents shows that the only manual code resolution is the badge class pair. Relative to upstream `main`, the sidebar diff contains only the existing notebook-query changes from the PR. Check GitHub CI and mergeability on the pushed head.

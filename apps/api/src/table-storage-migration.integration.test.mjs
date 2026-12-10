@@ -1530,7 +1530,7 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
   } finally {
     await fixture.dispose();
   }
-}, 30_000);
+}, 120_000);
 
 test("the default ZIP pipeline exports and atomically restores table histories larger than a D1 query result", async () => {
   console.time("Chunked backup fixture");

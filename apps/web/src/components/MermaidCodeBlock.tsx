@@ -14,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
-import { renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
+import { MermaidRenderSkippedError, renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 
 export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
@@ -27,10 +27,44 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
   const [sourceVisible, setSourceVisible] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [renderState, setRenderState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [isInViewport, setIsInViewport] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTooltipOpen, setCopyTooltipOpen] = useState(false);
   const copyLabel = t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode");
   const previewRef = useRef<HTMLDivElement>(null);
+  const isInViewportRef = useRef(isInViewport);
+  const renderedKeyRef = useRef<string | null>(null);
+  isInViewportRef.current = isInViewport;
+
+  useEffect(() => {
+    if (!isMermaid || !source) {
+      const fallback = typeof IntersectionObserver === "undefined";
+      isInViewportRef.current = fallback;
+      setIsInViewport(fallback);
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      isInViewportRef.current = true;
+      setIsInViewport(true);
+      return;
+    }
+    const preview = previewRef.current;
+    if (!preview) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const latest = entries.at(-1);
+        if (!latest) return;
+        isInViewportRef.current = latest.isIntersecting;
+        setIsInViewport(latest.isIntersecting);
+      },
+      { rootMargin: "160px 0px" },
+    );
+    observer.observe(preview);
+    return () => observer.disconnect();
+  }, [isMermaid, source]);
 
   useEffect(() => {
     const preview = previewRef.current;
@@ -72,13 +106,19 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
 
   useEffect(() => {
     if (!isMermaid || !source) {
+      renderedKeyRef.current = null;
       setSvg("");
       setRenderState("idle");
+      return;
+    }
+    const renderKey = `${mermaidTheme}\n${source}`;
+    if (!isInViewport || renderedKeyRef.current === renderKey) {
       return;
     }
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
+      if (!isInViewportRef.current) return;
       setRenderState("loading");
       const palette = MERMAID_THEME_PALETTES[mermaidTheme];
 
@@ -86,17 +126,24 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
         palette,
         font: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
         padding: 24,
+        shouldStart: () => !cancelled && isInViewportRef.current,
       });
 
       void renderPromise
         .then((nextSvg) => {
           if (!cancelled) {
+            renderedKeyRef.current = renderKey;
             setSvg(nextSvg);
             setRenderState("ready");
           }
         })
-        .catch(() => {
+        .catch((error) => {
           if (!cancelled) {
+            if (error instanceof MermaidRenderSkippedError) {
+              setRenderState((current) => (current === "loading" ? "idle" : current));
+              return;
+            }
+            renderedKeyRef.current = renderKey;
             setSvg("");
             setRenderState("error");
           }
@@ -107,7 +154,7 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isMermaid, mermaidTheme, source]);
+  }, [isInViewport, isMermaid, mermaidTheme, source]);
 
   return (
     <NodeViewWrapper
@@ -258,7 +305,7 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
           style={{ backgroundColor: MERMAID_THEME_PALETTES[mermaidTheme].bg }}
         >
           {!source && <p className="edgeever-mermaid-message">{t("editorToolbar.mermaidEmpty")}</p>}
-          {source && renderState === "loading" && !svg && (
+          {source && renderState !== "error" && !svg && (
             <p className="edgeever-mermaid-message">{t("editorToolbar.mermaidRendering")}</p>
           )}
           {renderState === "error" && (

@@ -161,7 +161,7 @@ export const TodoSchedulePopover = ({
         maxHeight: `${layout.maxHeight}px`,
         width: `${PANEL_WIDTH}px`,
       }}
-      className="z-50 overflow-y-auto rounded-xl border border-slate-200 bg-card p-3.5 text-slate-900 shadow-xl dark:border-slate-700 dark:text-slate-100"
+      className="z-50 overflow-y-auto rounded-xl border border-slate-200 bg-card p-3.5 text-slate-900 shadow-xl"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold">
@@ -172,7 +172,7 @@ export const TodoSchedulePopover = ({
           type="button"
           aria-label={t("common.close")}
           onClick={onClose}
-          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -274,7 +274,7 @@ export const TodoSchedulePopover = ({
         )}
       </div>
 
-      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
         <div className="flex items-center gap-1">
           <Button
             type="button"

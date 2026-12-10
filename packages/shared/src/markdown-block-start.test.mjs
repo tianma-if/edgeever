@@ -34,6 +34,36 @@ describe("open block marker scan", () => {
     expect(splitMarkdownParseChunks("<details>\n<summary>T</summary>\n\nbody\n\n</details>", 1)).toEqual([
       "<details>\n<summary>T</summary>\n\nbody\n\n</details>",
     ]);
+    expect(splitMarkdownParseChunks("- item\n\n### Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n### Next", 1)).toEqual([
+      "- item",
+      "\n### Heading\n\n| A | B |\n| --- | --- |\n| 1 | 2 |",
+      "\n### Next",
+    ]);
+    expect(splitMarkdownParseChunks("- item\n\n| A | B |\n| --- | --- |\n| 1 | 2 |", 1)).toEqual([
+      "- item",
+      "\n| A | B |\n| --- | --- |\n| 1 | 2 |",
+    ]);
+  });
+
+  test("splits multi-table dictionary markdown cleanly without changing parsed AST", () => {
+    const sections = Array.from({ length: 120 }, (_, i) => [
+      `#### table_${i}`,
+      "- primary: `id`",
+      "",
+      "| col | type | note |",
+      "| --- | --- | --- |",
+      "| id | bigint | primary key |",
+      "| name | varchar | display name |",
+    ].join("\n"));
+    const markdown = sections.join("\n\n");
+    const chunks = splitMarkdownParseChunks(markdown);
+    expect(chunks.length).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...chunks.map((chunk) => chunk.length))).toBeLessThan(6000);
+    const started = performance.now();
+    const doc = markdownToDoc(markdown);
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(doc.content.filter((node) => node.type === "table")).toHaveLength(120);
+    expect(doc.content.filter((node) => node.type === "heading")).toHaveLength(120);
   });
 
   test("keeps empty paragraphs when a long note is parsed in pieces", () => {
