@@ -13,13 +13,10 @@ import { getPendingResourceBlobRow } from "./pending-resource-service";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
   createResourceBlobResponse,
+  listWorkspaceResources,
   mapResource,
-  mapResourceListItem,
-  mapResourceStorageSummary,
   normalizeFilename,
-  type ResourceListRow,
   type ResourceRow,
-  type ResourceStatsRow,
 } from "./resource-service";
 import {
   getResourceUploadStatus as getResourceUploadStatusService,
@@ -28,8 +25,6 @@ import {
 import { getAuditActor, getWorkspaceId, requireAnyScopes, requireScopes } from "./request-auth";
 import {
   assertNotebookAccess,
-  memoNotebookAccessSql,
-  notebookAccessBinds,
   resolveRequestNotebookAccess,
   type NotebookAccess,
 } from "./token-notebook-access";
@@ -159,39 +154,9 @@ export const registerResourceRoutes = (
     const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 500), 1, 500);
     const workspaceId = getWorkspaceId(context);
     const notebookAccess = await resolveRequestNotebookAccess(context);
-    const accessFilter = notebookAccess.restricted
-      ? `AND ${memoNotebookAccessSql("m.notebook_id", notebookAccess, "read")}`
-      : "";
-    const accessBinds = notebookAccess.restricted
-      ? notebookAccessBinds(notebookAccess, "read")
-      : [];
-    const [rows, stats] = await Promise.all([
-      context.env.storage.db.prepare(
-        `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind,
-                r.mime_type, r.filename, r.byte_size, r.sha256, r.width, r.height,
-                r.created_at, r.updated_at, m.title AS memo_title, m.excerpt AS memo_excerpt,
-                m.is_deleted AS memo_is_deleted
-         FROM resources r
-         INNER JOIN memos m ON m.id = r.memo_id
-         WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter}
-         ORDER BY r.created_at DESC
-         LIMIT ?`,
-      ).bind(workspaceId, ...accessBinds, limit).all<ResourceListRow>(),
-      context.env.storage.db.prepare(
-        `SELECT COUNT(*) AS total_count,
-                COALESCE(SUM(byte_size), 0) AS total_bytes,
-                COALESCE(SUM(CASE WHEN kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
-                COALESCE(SUM(CASE WHEN kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
-         FROM resources r
-         INNER JOIN memos m ON m.id = r.memo_id
-         WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter}`,
-      ).bind(workspaceId, ...accessBinds).first<ResourceStatsRow>(),
-    ]);
-
-    return context.json({
-      resources: rows.results.map(mapResourceListItem),
-      summary: mapResourceStorageSummary(stats),
-    });
+    return context.json(
+      await listWorkspaceResources(context.env.storage.db, workspaceId, limit, notebookAccess),
+    );
   });
 
   app.post("/api/v1/memos/:id/resources", async (context) => {

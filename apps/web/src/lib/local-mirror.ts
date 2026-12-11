@@ -16,6 +16,8 @@ import {
   getInfographicSummary,
   getPosterSummary,
   getWhiteboardSummary,
+  hasWhiteboardDocumentMarker,
+  isWhiteboardInternalResourceFilename,
   getTableSummary,
   getNotebookDescendantIds,
   resolveMemoContentDoc,
@@ -507,9 +509,35 @@ export const putLocalMemoRevisions = async (scope: string, revisions: MemoRevisi
   await localDb.revisions.bulkPut(revisions.map((revision): LocalRevision => ({ ...revision, scope })));
 };
 
+export const getLocalResource = async (scope: string, resourceId: string): Promise<ResourceListItem | null> => {
+  const stored = await localDb.resources.get([scope, resourceId]);
+  if (!stored) return null;
+  const { scope: _scope, ...resource } = stored;
+  return resource;
+};
+
 export const listLocalResources = async (scope: string): Promise<{ resources: ResourceListItem[]; summary: ReturnType<typeof summarizeResources> }> => {
   const stored = await localDb.resources.where("scope").equals(scope).sortBy("updatedAt");
-  const resources = stored.reverse().map(({ scope: _scope, ...resource }) => resource);
+  const rawResources = stored.reverse().map(({ scope: _scope, ...resource }) => resource);
+  const candidateMemoIds = [...new Set(
+    rawResources
+      .filter((resource) => isWhiteboardInternalResourceFilename(resource.filename))
+      .map((resource) => resource.memoId),
+  )];
+  const whiteboardMemoIds = new Set<string>();
+  if (candidateMemoIds.length > 0) {
+    const memos = await localDb.memos.bulkGet(candidateMemoIds.map((id) => [scope, id]));
+    for (const memo of memos) {
+      if (memo && (memo.whiteboard || hasWhiteboardDocumentMarker(memo.contentMarkdown))) {
+        whiteboardMemoIds.add(memo.id);
+      }
+    }
+  }
+  const resources = whiteboardMemoIds.size > 0
+    ? rawResources.filter(
+      (resource) => !(isWhiteboardInternalResourceFilename(resource.filename) && whiteboardMemoIds.has(resource.memoId)),
+    )
+    : rawResources;
   return { resources, summary: summarizeResources(resources) };
 };
 

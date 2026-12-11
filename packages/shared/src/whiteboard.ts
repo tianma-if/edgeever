@@ -2,6 +2,8 @@ import { Base64 } from "js-base64";
 import { z } from "zod";
 
 export const WHITEBOARD_SCHEMA_VERSION = 1 as const;
+export const WHITEBOARD_SCENE_FILENAME = "whiteboard.excalidraw" as const;
+export const WHITEBOARD_PREVIEW_FILENAME = "whiteboard-preview.png" as const;
 const MARKER = "edgeever-whiteboard-v1";
 const COMMENT = /<!--\s*edgeever-whiteboard-v1:([A-Za-z0-9_-]+)\s*-->/;
 const RESOURCE_ID = z.string().min(1).max(200).regex(/^[\w-]+$/);
@@ -86,3 +88,9 @@ export const serializeWhiteboardDocument = (document: WhiteboardDocument) => {
 export const getWhiteboardSummary = (markdown: string | null | undefined) => ({
   whiteboard: hasWhiteboardDocumentMarker(markdown),
 });
+
+export const isWhiteboardInternalResourceFilename = (filename: string | null | undefined) =>
+  filename === WHITEBOARD_SCENE_FILENAME || filename === WHITEBOARD_PREVIEW_FILENAME;
+
+export const listWhiteboardResourceIds = (document: WhiteboardDocument | null | undefined): string[] =>
+  [document?.sceneResourceId, document?.previewResourceId].filter((id): id is string => Boolean(id));

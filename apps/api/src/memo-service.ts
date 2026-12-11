@@ -1,4 +1,13 @@
-import { hasPosterDocumentMarker, parsePosterDocument, hasWhiteboardDocumentMarker, parseWhiteboardDocument } from "@edgeever/shared";
+import {
+  hasPosterDocumentMarker,
+  parsePosterDocument,
+  hasWhiteboardDocumentMarker,
+  listWhiteboardResourceIds,
+  parseWhiteboardDocument,
+  WHITEBOARD_PREVIEW_FILENAME,
+  WHITEBOARD_SCENE_FILENAME,
+  type WhiteboardDocument,
+} from "@edgeever/shared";
 import {
   createExcerpt,
   DEFAULT_MEMO_TITLE,
@@ -1622,25 +1631,8 @@ export const updateMemoRecord = retryAtTableCutover(async (
     };
   }
   const activeTable = hasDocumentUpdate && nextTable ? await readActiveTableStorage(db, workspaceId, id) : null;
-  // Shared revisions can still reference a removed attachment after the current row changes.
-  const removedAttachmentIds = !activeTable && current.shared_table_revision == null && currentTable && nextTable
-    ? [...listTableAttachmentResourceIds(currentTable)].filter((resourceId) => !listTableAttachmentResourceIds(nextTable).has(resourceId))
-    : [];
-  const releasedResources = removedAttachmentIds.length
-    ? await db.prepare(
-      `SELECT id, object_key, storage_config_id
-       FROM resources
-       WHERE memo_id = ? AND is_deleted = 0 AND id IN (${removedAttachmentIds.map(() => "?").join(", ")})`,
-    ).bind(id, ...removedAttachmentIds).all<ReleasedTableResource & { object_key: string; storage_config_id: string }>()
-    : { results: [] };
-  const releasedResourceRows = (releasedResources.results ?? []).map((row) => ({
-    id: row.id,
-    objectKey: row.object_key,
-    storageConfigId: row.storage_config_id,
-  }));
-  const releaseResourceStatements = releasedResourceRows.map((resource) => db.prepare(
-    `UPDATE resources SET is_deleted = 1, deleted_at = ?, updated_at = ? WHERE id = ? AND memo_id = ? AND is_deleted = 0`,
-  ).bind(updatedAt, updatedAt, resource.id, id));
+  const currentWhiteboard = parseWhiteboardDocument(current.content_markdown);
+  const nextWhiteboard = parseWhiteboardDocument(contentMarkdown);
   const contentHash = hasDocumentUpdate ? await sha256(contentMarkdown + JSON.stringify(contentJson)) : current.content_hash;
   const unchanged =
     notebookId === current.notebook_id
@@ -1669,6 +1661,39 @@ export const updateMemoRecord = retryAtTableCutover(async (
     await shouldSnapshotMemoRevisionService(db, current, title, JSON.stringify(tags), contentHash, updatedAt))
     ? [createMemoRevisionStatementService(db, historySource, actorLabel, updatedAt)]
     : [];
+
+  // Shared revisions can still reference a removed attachment after the current row changes.
+  const removedAttachmentIds = !activeTable && current.shared_table_revision == null && currentTable && nextTable
+    ? [...listTableAttachmentResourceIds(currentTable)].filter((resourceId) => !listTableAttachmentResourceIds(nextTable).has(resourceId))
+    : [];
+  const releasedResources = removedAttachmentIds.length
+    ? await db.prepare(
+      `SELECT id, object_key, storage_config_id
+       FROM resources
+       WHERE memo_id = ? AND is_deleted = 0 AND id IN (${removedAttachmentIds.map(() => "?").join(", ")})`,
+    ).bind(id, ...removedAttachmentIds).all<ReleasedTableResource & { object_key: string; storage_config_id: string }>()
+    : { results: [] };
+  const releasedWhiteboardRows = hasDocumentUpdate && nextWhiteboard
+    ? await collectReleasedWhiteboardResources(
+      db,
+      id,
+      current.updated_at,
+      currentWhiteboard,
+      nextWhiteboard,
+      revisionStatements.length > 0,
+    )
+    : [];
+  const releasedResourceRows = [
+    ...(releasedResources.results ?? []).map((row) => ({
+      id: row.id,
+      objectKey: row.object_key,
+      storageConfigId: row.storage_config_id,
+    })),
+    ...releasedWhiteboardRows,
+  ];
+  const releaseResourceStatements = releasedResourceRows.map((resource) => db.prepare(
+    `UPDATE resources SET is_deleted = 1, deleted_at = ?, updated_at = ? WHERE id = ? AND memo_id = ? AND is_deleted = 0`,
+  ).bind(updatedAt, updatedAt, resource.id, id));
   const editSessionStatements = editSession
     ? [
         db.prepare(
@@ -1791,4 +1816,55 @@ const parseDoc = (json: string): TiptapDoc => {
 const normalizeMemoTitle = (value: string | null | undefined) => {
   const title = value?.trim();
   return title || DEFAULT_MEMO_TITLE;
+};
+
+/**
+ * Releases unreferenced internal whiteboard snapshots (`whiteboard.excalidraw` and
+ * `whiteboard-preview.png`) while keeping active resources, retained `memo_revisions`
+ * snapshots, and any concurrent uploads started after the latest known boundary.
+ */
+const collectReleasedWhiteboardResources = async (
+  db: DatabaseAdapter,
+  memoId: string,
+  currentUpdatedAt: string,
+  currentWhiteboard: WhiteboardDocument | null,
+  nextWhiteboard: WhiteboardDocument,
+  keepsCurrentRevision: boolean,
+): Promise<ReleasedTableResource[]> => {
+  const [{ results: candidates }, { results: revisions }] = await Promise.all([
+    db.prepare(
+      `SELECT id, object_key, storage_config_id, created_at
+       FROM resources
+       WHERE memo_id = ? AND is_deleted = 0 AND filename IN (?, ?)`,
+    ).bind(memoId, WHITEBOARD_SCENE_FILENAME, WHITEBOARD_PREVIEW_FILENAME)
+      .all<ReleasedTableResource & { object_key: string; storage_config_id: string; created_at: string }>(),
+    db.prepare(
+      `SELECT content_markdown
+       FROM memo_revisions
+       WHERE memo_id = ?`,
+    ).bind(memoId).all<{ content_markdown: string }>(),
+  ]);
+  if (!candidates.length) return [];
+
+  const protectedIds = new Set<string>(listWhiteboardResourceIds(nextWhiteboard));
+  const currentIds = new Set<string>(listWhiteboardResourceIds(currentWhiteboard));
+  if (keepsCurrentRevision) {
+    for (const resourceId of currentIds) protectedIds.add(resourceId);
+  }
+  for (const revision of revisions) {
+    for (const resourceId of listWhiteboardResourceIds(parseWhiteboardDocument(revision.content_markdown))) {
+      protectedIds.add(resourceId);
+    }
+  }
+
+  let releaseCutoff = currentUpdatedAt;
+  for (const row of candidates) {
+    if (protectedIds.has(row.id) && row.created_at > releaseCutoff) {
+      releaseCutoff = row.created_at;
+    }
+  }
+
+  return candidates
+    .filter((row) => !protectedIds.has(row.id) && (row.created_at <= releaseCutoff || currentIds.has(row.id)))
+    .map((row) => ({ id: row.id, objectKey: row.object_key, storageConfigId: row.storage_config_id }));
 };

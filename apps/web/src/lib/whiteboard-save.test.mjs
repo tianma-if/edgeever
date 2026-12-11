@@ -13,6 +13,8 @@ import {
   readWhiteboardDraft,
   saveWhiteboardMemo,
   shouldRestoreWhiteboardDraft,
+  shouldScheduleWhiteboardAutoSave,
+  shouldUploadWhiteboardScene,
   validateWhiteboardSceneBlob,
   writeWhiteboardDraft,
 } from "./whiteboard-save";
@@ -235,5 +237,52 @@ describe("whiteboard save helpers", () => {
 
     clearWhiteboardDraft(storage, "memo_real_1", { fingerprint: "fp_1", title: "Draft Board", tagsText: "design" });
     expect(readWhiteboardDraft(storage, "memo_real_1")).toBeNull();
+  });
+
+  test("skips uploading empty unpersisted or unchanged scenes and pauses auto-save on error", () => {
+    expect(shouldUploadWhiteboardScene({
+      hasSceneChange: true,
+      existingSceneResourceId: undefined,
+      nonDeletedCount: 0,
+      fileCount: 0,
+      sceneJson: '{"type":"excalidraw","elements":[]}',
+      lastSavedSceneJson: null,
+    })).toBe(false);
+
+    // Clearing a previously persisted whiteboard must still save the new empty scene.
+    expect(shouldUploadWhiteboardScene({
+      hasSceneChange: true,
+      existingSceneResourceId: "res_prev",
+      nonDeletedCount: 0,
+      fileCount: 0,
+      sceneJson: '{"type":"excalidraw","elements":[]}',
+      lastSavedSceneJson: '{"type":"excalidraw","elements":[{"id":"1"}]}',
+    })).toBe(true);
+
+    // Identical serialized scene must not re-upload.
+    expect(shouldUploadWhiteboardScene({
+      hasSceneChange: true,
+      existingSceneResourceId: "res_prev",
+      nonDeletedCount: 1,
+      fileCount: 0,
+      sceneJson: '{"type":"excalidraw","elements":[{"id":"1"}]}',
+      lastSavedSceneJson: '{"type":"excalidraw","elements":[{"id":"1"}]}',
+    })).toBe(false);
+
+    expect(shouldScheduleWhiteboardAutoSave({
+      editable: true,
+      dirty: true,
+      saving: false,
+      hasConflict: false,
+      hasError: false,
+    })).toBe(true);
+
+    expect(shouldScheduleWhiteboardAutoSave({
+      editable: true,
+      dirty: true,
+      saving: false,
+      hasConflict: false,
+      hasError: true,
+    })).toBe(false);
   });
 });

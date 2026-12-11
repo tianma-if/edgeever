@@ -61,6 +61,8 @@ import {
   readWhiteboardDraft,
   saveWhiteboardMemo,
   shouldRestoreWhiteboardDraft,
+  shouldScheduleWhiteboardAutoSave,
+  shouldUploadWhiteboardScene,
   validateWhiteboardSceneBlob,
   writeWhiteboardDraft,
 } from "@/lib/whiteboard-save";
@@ -209,6 +211,7 @@ export default function WhiteboardEditorPane({
   const loadRequestIdRef = useRef(0);
   const remapWaitersRef = useRef<Array<(memoId: string) => void>>([]);
   const savedFingerprintRef = useRef<string | null>(null);
+  const lastSavedSceneJsonRef = useRef<string | null>(null);
   const latestSceneRef = useRef<{
     elements: ExcalidrawElements;
     appState: ExcalidrawAppState;
@@ -225,6 +228,8 @@ export default function WhiteboardEditorPane({
   editableRef.current = editable;
   const sceneDirtyRef = useRef(sceneDirty);
   sceneDirtyRef.current = sceneDirty;
+  const errorRef = useRef(error);
+  errorRef.current = error;
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
 
@@ -285,6 +290,7 @@ export default function WhiteboardEditorPane({
     async (sceneResourceId: string | undefined, targetDocument?: WhiteboardDocument) => {
       const requestId = ++loadRequestIdRef.current;
       savedFingerprintRef.current = null;
+      lastSavedSceneJsonRef.current = null;
       latestSceneRef.current = null;
       setSceneDirty(false);
       setSceneLoadError(null);
@@ -339,8 +345,10 @@ export default function WhiteboardEditorPane({
           await repository.readResource(sceneResourceId),
           t("whiteboard.loadError"),
         );
+        const persistedSceneJson = await blob.text();
         const restored = await loadFromBlob(blob, null, null);
         if (requestId !== loadRequestIdRef.current) return;
+        lastSavedSceneJsonRef.current = persistedSceneJson;
 
         if (matchingDraft) {
           try {
@@ -531,23 +539,45 @@ export default function WhiteboardEditorPane({
   const runSingleSavePass = useCallback(async (options?: { flushSync?: boolean }): Promise<boolean> => {
     if (!editableRef.current) return false;
     flushDraftToStorage();
-    const currentTitle = titleRef.current.trim() || t("whiteboard.name");
-    const currentTags = parseTagsText(tagsTextRef.current);
+    const rawTitleBeforeSave = titleRef.current;
+    const rawTagsBeforeSave = tagsTextRef.current;
+    const currentTitle = rawTitleBeforeSave.trim() || t("whiteboard.name");
+    const currentTags = parseTagsText(rawTagsBeforeSave);
     const liveScene = getCurrentScene();
     if (liveScene) latestSceneRef.current = liveScene;
 
     const baseMemoSnapshot = currentMemoRef.current;
     const baseTags = baseMemoSnapshot.tags.join(", ");
     const hasMetaChange =
-      titleRef.current !== (baseMemoSnapshot.title ?? "") || tagsTextRef.current !== baseTags;
+      rawTitleBeforeSave !== (baseMemoSnapshot.title ?? "") || rawTagsBeforeSave !== baseTags;
     const hasSceneChange = Boolean(
       liveScene &&
       (sceneDirtyRef.current ||
         (savedFingerprintRef.current !== null && liveScene.fingerprint !== savedFingerprintRef.current)),
     );
-    if (!hasMetaChange && !hasSceneChange) return true;
+    const nonDeleted = liveScene ? getNonDeletedElements(liveScene.elements) : [];
+    const candidateSceneJson = hasSceneChange && liveScene
+      ? serializeAsJSON(liveScene.elements, liveScene.appState, liveScene.files, "local")
+      : undefined;
+    const shouldUploadScene = shouldUploadWhiteboardScene({
+      hasSceneChange,
+      existingSceneResourceId: documentRef.current.sceneResourceId,
+      nonDeletedCount: nonDeleted.length,
+      fileCount: liveScene ? Object.keys(liveScene.files).length : 0,
+      sceneJson: candidateSceneJson,
+      lastSavedSceneJson: lastSavedSceneJsonRef.current,
+    });
+    if (!hasMetaChange && !shouldUploadScene) {
+      if (hasSceneChange && liveScene) {
+        savedFingerprintRef.current = liveScene.fingerprint;
+        if (mountedRef.current) {
+          setSceneDirty(false);
+        }
+      }
+      return true;
+    }
 
-    if (hasSceneChange && isLocalMemoId(currentMemoRef.current.id)) {
+    if (shouldUploadScene && isLocalMemoId(currentMemoRef.current.id)) {
       const resolvedId = await waitForMappedMemoId();
       if (isLocalMemoId(resolvedId)) {
         if (mountedRef.current) {
@@ -572,14 +602,8 @@ export default function WhiteboardEditorPane({
       let texts: string[] | undefined;
       let savedFingerprint: string | null = null;
 
-      if (hasSceneChange && liveScene) {
-        const nonDeleted = getNonDeletedElements(liveScene.elements);
-        sceneJson = serializeAsJSON(
-          liveScene.elements,
-          liveScene.appState,
-          liveScene.files,
-          "local",
-        );
+      if (shouldUploadScene && liveScene && candidateSceneJson !== undefined) {
+        sceneJson = candidateSceneJson;
         elementCount = nonDeleted.length;
         texts = extractWhiteboardTexts(liveScene.elements);
         savedFingerprint = liveScene.fingerprint;
@@ -622,14 +646,31 @@ export default function WhiteboardEditorPane({
       const mergedMemo = retainNewerStructuredMemoSyncBase(result.memo, currentMemoRef.current);
       currentMemoRef.current = mergedMemo;
       documentRef.current = result.document;
+      if (sceneJson !== undefined) {
+        lastSavedSceneJsonRef.current = sceneJson;
+      }
       if (savedFingerprint !== null) {
         savedFingerprintRef.current = savedFingerprint;
+      } else if (hasSceneChange && liveScene) {
+        savedFingerprintRef.current = liveScene.fingerprint;
+      }
+      const nextNormalizedTitle = mergedMemo.title ?? "";
+      const nextNormalizedTags = mergedMemo.tags.join(", ");
+      if (titleRef.current === rawTitleBeforeSave && titleRef.current !== nextNormalizedTitle) {
+        titleRef.current = nextNormalizedTitle;
+        if (mountedRef.current) setTitle(nextNormalizedTitle);
+      }
+      if (tagsTextRef.current === rawTagsBeforeSave && tagsTextRef.current !== nextNormalizedTags) {
+        tagsTextRef.current = nextNormalizedTags;
+        if (mountedRef.current) setTagsText(nextNormalizedTags);
       }
       const newestScene = getCurrentScene();
       const sceneStillMatches =
-        savedFingerprint === null || !newestScene || newestScene.fingerprint === savedFingerprint;
+        savedFingerprint !== null
+          ? !newestScene || newestScene.fingerprint === savedFingerprint
+          : !hasSceneChange || !liveScene || !newestScene || newestScene.fingerprint === liveScene.fingerprint;
       const metaStillMatches =
-        titleRef.current === (mergedMemo.title ?? "") && tagsTextRef.current === mergedMemo.tags.join(", ");
+        titleRef.current === nextNormalizedTitle && tagsTextRef.current === nextNormalizedTags;
 
       if (sceneStillMatches && metaStillMatches) {
         clearWhiteboardDraft(safeLocalStorage(), mergedMemo.id, {
@@ -641,7 +682,7 @@ export default function WhiteboardEditorPane({
       if (mountedRef.current) {
         setDocument(result.document);
         setConflictMemo(null);
-        if (savedFingerprint !== null && sceneStillMatches) {
+        if ((savedFingerprint !== null || hasSceneChange) && sceneStillMatches) {
           setSceneDirty(false);
         }
       }
@@ -737,7 +778,13 @@ export default function WhiteboardEditorPane({
 
   // Debounced auto-save for smooth whiteboard editing.
   useEffect(() => {
-    if (!editable || !dirty || saving || conflictMemo) return;
+    if (!shouldScheduleWhiteboardAutoSave({
+      editable,
+      dirty,
+      saving,
+      hasConflict: Boolean(conflictMemo),
+      hasError: Boolean(error),
+    })) return;
     const timer = window.setTimeout(() => {
       if (typeof navigator !== "undefined" && navigator.onLine === false && sceneDirty) {
         return;
@@ -745,7 +792,7 @@ export default function WhiteboardEditorPane({
       void saveRef.current();
     }, 2500);
     return () => window.clearTimeout(timer);
-  }, [editable, dirty, saving, conflictMemo, sceneDirty, title, tagsText]);
+  }, [editable, dirty, saving, conflictMemo, error, sceneDirty, title, tagsText]);
 
   // Keep Excalidraw canvas dimensions synced when EdgeEver sidebars or focus mode resize the pane.
   useEffect(() => {
@@ -786,6 +833,11 @@ export default function WhiteboardEditorPane({
         return;
       }
       if (fingerprint !== savedFingerprintRef.current) {
+        if (!documentRef.current.sceneResourceId && getNonDeletedElements(elements).length === 0 && Object.keys(files).length === 0) {
+          savedFingerprintRef.current = fingerprint;
+          return;
+        }
+        if (errorRef.current) setError(null);
         setSceneDirty(true);
       }
     },
@@ -953,7 +1005,10 @@ export default function WhiteboardEditorPane({
               titleInput={
                 <MemoTitleInput
                   value={title}
-                  onValueChange={setTitle}
+                  onValueChange={(value) => {
+                    if (errorRef.current) setError(null);
+                    setTitle(value);
+                  }}
                   readOnly={!editable}
                   placeholder={t("whiteboard.name")}
                   ariaLabel={t("whiteboard.title")}
@@ -972,7 +1027,10 @@ export default function WhiteboardEditorPane({
               tagsText={tagsText}
               title={title}
               onMobileNotebookPickerOpenChange={setMobileNotebookPickerOpen}
-              onTagsChange={setTagsText}
+              onTagsChange={(value) => {
+                if (errorRef.current) setError(null);
+                setTagsText(value);
+              }}
               onNotebookChange={(notebookId) => {
                 if (
                   !editable ||

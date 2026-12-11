@@ -1,5 +1,7 @@
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
+  WHITEBOARD_PREVIEW_FILENAME,
+  WHITEBOARD_SCENE_FILENAME,
   isPdfAttachment,
   resolvePlayableMediaMimeType,
   setSvgResourceSecurityHeaders,
@@ -235,7 +237,12 @@ export const listResourcesForMemo = async (
   return rows.results.map(mapResource);
 };
 
-export const listResourcesForMcp = async (
+const INTERNAL_WHITEBOARD_RESOURCE_FILTER = `AND NOT (
+  instr(COALESCE(mc.content_markdown, ''), '<!-- edgeever-whiteboard-v1:') > 0
+  AND COALESCE(r.filename, '') IN (?, ?)
+)`;
+
+export const listWorkspaceResources = async (
   database: DatabaseAdapter,
   workspaceId: string,
   limit: number,
@@ -247,6 +254,7 @@ export const listResourcesForMcp = async (
   const accessBinds = notebookAccess?.restricted
     ? notebookAccessBinds(notebookAccess, "read")
     : [];
+  const internalResourceBinds = [WHITEBOARD_SCENE_FILENAME, WHITEBOARD_PREVIEW_FILENAME];
   const [rows, stats] = await Promise.all([
     database.prepare(
       `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind,
@@ -255,19 +263,21 @@ export const listResourcesForMcp = async (
               m.is_deleted AS memo_is_deleted
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter}
+       LEFT JOIN memo_contents mc ON mc.memo_id = m.id
+       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}
        ORDER BY r.created_at DESC
        LIMIT ?`,
-    ).bind(workspaceId, ...accessBinds, limit).all<ResourceListRow>(),
+    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds, limit).all<ResourceListRow>(),
     database.prepare(
       `SELECT COUNT(*) AS total_count,
-              COALESCE(SUM(byte_size), 0) AS total_bytes,
-              COALESCE(SUM(CASE WHEN kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
-              COALESCE(SUM(CASE WHEN kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
+              COALESCE(SUM(r.byte_size), 0) AS total_bytes,
+              COALESCE(SUM(CASE WHEN r.kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
+              COALESCE(SUM(CASE WHEN r.kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter}`,
-    ).bind(workspaceId, ...accessBinds).first<ResourceStatsRow>(),
+       LEFT JOIN memo_contents mc ON mc.memo_id = m.id
+       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}`,
+    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds).first<ResourceStatsRow>(),
   ]);
 
   return {
@@ -275,6 +285,13 @@ export const listResourcesForMcp = async (
     summary: mapResourceStorageSummary(stats),
   };
 };
+
+export const listResourcesForMcp = (
+  database: DatabaseAdapter,
+  workspaceId: string,
+  limit: number,
+  notebookAccess?: NotebookAccess,
+) => listWorkspaceResources(database, workspaceId, limit, notebookAccess);
 
 type ResourceCreateInput = {
   memoId: string;

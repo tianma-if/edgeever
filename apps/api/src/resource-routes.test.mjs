@@ -736,4 +736,126 @@ describe("self-hosted HTTP range and validator headers", () => {
     expect(response.headers.get("content-length")).toBe(String(payload.byteLength));
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(payload);
   });
+
+  test("excludes internal whiteboard resources from resource list and cleans up unreferenced snapshots while preserving revisions", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "edgeever-1037-test-"));
+    const database = new Database(":memory:");
+    try {
+      database.exec("PRAGMA foreign_keys = ON");
+      const migrations = new URL("../../../migrations/", import.meta.url);
+      for (const name of (await readdir(migrations)).filter((item) => item.endsWith(".sql")).sort()) {
+        database.exec(await readFile(new URL(name, migrations), "utf8"));
+      }
+      database.run("INSERT OR IGNORE INTO workspaces (id, name, is_personal) VALUES ('ws_default', 'Personal', 1)");
+      const storage = createSelfHostedStorageAdapter(database, directory);
+      const environment = {
+        storage,
+        EDGE_EVER_ALLOW_UNAUTHENTICATED: "true",
+        EDGE_EVER_RUNTIME: "self-hosted-bun",
+      };
+      const executionContext = { waitUntil() {}, passThroughOnException() {} };
+      const { createWhiteboardDocument, serializeWhiteboardDocument, markdownToDoc, whiteboardFallbackMarkdown } =
+        await import("@edgeever/shared");
+      const { updateMemoRecord } = await import("./memo-service.ts");
+
+      database.run("INSERT INTO notebooks (id, workspace_id, name, created_at, updated_at) VALUES ('nb_1', 'ws_default', 'NB', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+
+      const docV1 = { ...createWhiteboardDocument(), sceneResourceId: "res_wb_rev1", previewResourceId: "res_wb_rev1_png" };
+      const docV2 = { ...createWhiteboardDocument(), sceneResourceId: "res_wb_cur", previewResourceId: "res_wb_cur_png" };
+      const docV3 = { ...createWhiteboardDocument(), sceneResourceId: "res_wb_next", previewResourceId: "res_wb_next_png" };
+
+      const wbMarkdownV1 = serializeWhiteboardDocument(docV1);
+      const wbMarkdownV2 = serializeWhiteboardDocument(docV2);
+      const wbMarkdownV3 = serializeWhiteboardDocument(docV3);
+
+      database.run(
+        "INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, created_at, updated_at) VALUES ('memo_wb', 'ws_default', 'nb_1', 'WB', '', '2026-01-01T00:00:00Z', '2026-01-01T00:10:00Z')",
+      );
+      database.run(
+        "INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, created_at, updated_at) VALUES ('memo_wb', ?, ?, '', 'hash_v2', 2, '2026-01-01T00:00:00Z', '2026-01-01T00:10:00Z')",
+        [JSON.stringify(markdownToDoc(whiteboardFallbackMarkdown(docV2))), wbMarkdownV2],
+      );
+      // Historical revision referencing docV1
+      database.run(
+        "INSERT INTO memo_revisions (id, memo_id, revision, title, content_json, content_markdown, content_hash, created_by, created_at) VALUES ('rev_1', 'memo_wb', 1, 'WB', ?, ?, 'hash_v1', 'user', '2026-01-01T00:00:00Z')",
+        [JSON.stringify(markdownToDoc(whiteboardFallbackMarkdown(docV1))), wbMarkdownV1],
+      );
+
+      // Regular note with a user-uploaded .excalidraw attachment (must stay visible)
+      database.run(
+        "INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, created_at, updated_at) VALUES ('memo_note', 'ws_default', 'nb_1', 'Note', '', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+      );
+      database.run(
+        "INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, created_at, updated_at) VALUES ('memo_note', '{\"type\":\"doc\",\"content\":[]}', 'hello', 'hello', 'hash_note', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+      );
+
+      const putRes = async (id, memoId, filename, mimeType, kind, createdAt) => {
+        const key = `workspaces/ws_default/memos/${memoId}/${id}`;
+        await storage.resources.put(key, new TextEncoder().encode("payload"));
+        database.run(
+          "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, created_at, updated_at) VALUES (?, ?, 'builtin', ?, 'builtin', ?, ?, ?, 7, ?, ?)",
+          [id, memoId, key, kind, mimeType, filename, createdAt, createdAt],
+        );
+      };
+
+      await putRes("res_wb_rev1", "memo_wb", "whiteboard.excalidraw", "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:00:00Z");
+      await putRes("res_wb_rev1_png", "memo_wb", "whiteboard-preview.png", "image/png", "image", "2026-01-01T00:00:01Z");
+      await putRes("res_wb_orphan_1", "memo_wb", "whiteboard.excalidraw", "application/octet-stream", "attachment", "2026-01-01T00:02:00Z");
+      await putRes("res_wb_orphan_2", "memo_wb", "whiteboard.excalidraw", "application/octet-stream", "attachment", "2026-01-01T00:03:00Z");
+      await putRes("res_wb_cur", "memo_wb", "whiteboard.excalidraw", "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:10:00Z");
+      await putRes("res_wb_cur_png", "memo_wb", "whiteboard-preview.png", "image/png", "image", "2026-01-01T00:10:00Z");
+      await putRes("res_wb_next", "memo_wb", "whiteboard.excalidraw", "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:11:00Z");
+      await putRes("res_wb_next_png", "memo_wb", "whiteboard-preview.png", "image/png", "image", "2026-01-01T00:11:00Z");
+      await putRes("res_wb_concurrent", "memo_wb", "whiteboard.excalidraw", "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:12:00Z");
+      await putRes("res_user_excalidraw", "memo_note", "whiteboard.excalidraw", "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:05:00Z");
+
+      // 1. GET /api/v1/resources hides internal whiteboard resources but keeps regular note attachments
+      const listResponse = await fetchEdgeEverApp(new Request("http://localhost/api/v1/resources"), environment, executionContext);
+      expect(listResponse.status).toBe(200);
+      const listBody = await listResponse.json();
+      expect(listBody.resources.map((item) => item.id)).toEqual(["res_user_excalidraw"]);
+      expect(listBody.summary).toEqual({ totalCount: 1, totalBytes: 7, imageCount: 0, attachmentCount: 1 });
+
+      // 2. Updating whiteboard within revision snapshot throttle (at 00:11:05Z < 5min after rev_1? Wait: rev_1 was 00:00:00Z so use updatedAt 00:02:00Z or update rev_1 to 00:10:00Z)
+      database.run("UPDATE memo_revisions SET created_at = '2026-01-01T00:10:00Z' WHERE id = 'rev_1'");
+      const updated = await updateMemoRecord(
+        storage.db,
+        "ws_default",
+        "memo_wb",
+        {
+          expectedRevision: 2,
+          contentMarkdown: wbMarkdownV3,
+          contentJson: markdownToDoc(whiteboardFallbackMarkdown(docV3)),
+          updatedAt: "2026-01-01T00:11:05Z",
+        },
+        { actorType: "user", actorId: "user_1" },
+        "user:user_1",
+      );
+      expect("memo" in updated).toBe(true);
+      expect(updated.releasedResources.map((item) => item.id).sort()).toEqual([
+        "res_wb_cur",
+        "res_wb_cur_png",
+        "res_wb_orphan_1",
+        "res_wb_orphan_2",
+      ]);
+
+      const remaining = database.query(
+        "SELECT id, is_deleted FROM resources WHERE memo_id = 'memo_wb' ORDER BY id",
+      ).all();
+      expect(remaining).toEqual([
+        { id: "res_wb_concurrent", is_deleted: 0 },
+        { id: "res_wb_cur", is_deleted: 1 },
+        { id: "res_wb_cur_png", is_deleted: 1 },
+        { id: "res_wb_next", is_deleted: 0 },
+        { id: "res_wb_next_png", is_deleted: 0 },
+        { id: "res_wb_orphan_1", is_deleted: 1 },
+        { id: "res_wb_orphan_2", is_deleted: 1 },
+        { id: "res_wb_rev1", is_deleted: 0 },
+        { id: "res_wb_rev1_png", is_deleted: 0 },
+      ]);
+    } finally {
+      database.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

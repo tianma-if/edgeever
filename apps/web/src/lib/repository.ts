@@ -37,6 +37,7 @@ import {
   listLocalMemoRevisions,
   getLocalMemoRevision,
   putLocalMemoRevisions,
+  getLocalResource,
   listLocalResources,
   replaceLocalResources,
   putLocalResource,
@@ -402,7 +403,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     return result;
   },
   async readResource(resourceId) {
-    const local = (await listLocalResources(scope)).resources.find((resource) => resource.id === resourceId);
+    const local = await getLocalResource(scope, resourceId);
     if (isOffline()) {
       if (!local?.url) throw new Error("The resource is not available offline.");
       const cached = await getCachedLocalResourceBytes(local.url);
@@ -418,7 +419,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     if (isOffline() || resourceId.startsWith("local_resource_")) {
       throw new Error("Attachments can only be updated after they are synced.");
     }
-    const existing = (await listLocalResources(scope)).resources.find((resource) => resource.id === resourceId);
+    const existing = await getLocalResource(scope, resourceId);
     const result = await api.updateResourceContent(resourceId, file, expectedContentHash);
     await putLocalResource(scope, {
       ...result.resource,

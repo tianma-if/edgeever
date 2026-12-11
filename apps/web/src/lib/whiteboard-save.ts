@@ -4,6 +4,8 @@ import {
   parseWhiteboardDocument,
   serializeWhiteboardDocument,
   whiteboardFallbackMarkdown,
+  WHITEBOARD_PREVIEW_FILENAME,
+  WHITEBOARD_SCENE_FILENAME,
   type MemoDetail,
   type WhiteboardDocument,
 } from "@edgeever/shared";
@@ -126,6 +128,41 @@ export const shouldRestoreWhiteboardDraft = (
   document: WhiteboardDocument | null | undefined,
 ) => Boolean(draft.sceneJson && (draft.baseSceneResourceId ?? "") === (document?.sceneResourceId ?? ""));
 
+export const shouldUploadWhiteboardScene = ({
+  hasSceneChange,
+  existingSceneResourceId,
+  nonDeletedCount,
+  fileCount,
+  sceneJson,
+  lastSavedSceneJson,
+}: {
+  hasSceneChange: boolean;
+  existingSceneResourceId?: string | null;
+  nonDeletedCount: number;
+  fileCount: number;
+  sceneJson?: string | null;
+  lastSavedSceneJson?: string | null;
+}) => {
+  if (!hasSceneChange) return false;
+  if (!existingSceneResourceId && nonDeletedCount === 0 && fileCount === 0) return false;
+  if (sceneJson != null && lastSavedSceneJson != null && sceneJson === lastSavedSceneJson) return false;
+  return true;
+};
+
+export const shouldScheduleWhiteboardAutoSave = ({
+  editable,
+  dirty,
+  saving,
+  hasConflict,
+  hasError,
+}: {
+  editable: boolean;
+  dirty: boolean;
+  saving: boolean;
+  hasConflict: boolean;
+  hasError: boolean;
+}) => editable && dirty && !saving && !hasConflict && !hasError;
+
 /** Reject empty, HTML redirect, or non-Excalidraw blobs before Excalidraw throws a generic error. */
 export const validateWhiteboardSceneBlob = async (blob: Blob, fallbackMessage: string) => {
   if (blob.size === 0) throw new Error(fallbackMessage);
@@ -184,14 +221,14 @@ export const saveWhiteboardMemo = async (
         );
       }
       if (options.sceneJson !== undefined) {
-        const sceneFile = new File([options.sceneJson], "whiteboard.excalidraw", {
+        const sceneFile = new File([options.sceneJson], WHITEBOARD_SCENE_FILENAME, {
           type: "application/vnd.excalidraw+json",
         });
         const { resource } = await repository.uploadMemoResource(uploadTargetMemo.id, sceneFile);
         uploadedSceneId = resource.id;
       }
       if (options.previewPng instanceof Blob) {
-        const previewFile = new File([options.previewPng], "whiteboard-preview.png", {
+        const previewFile = new File([options.previewPng], WHITEBOARD_PREVIEW_FILENAME, {
           type: "image/png",
         });
         const { resource } = await repository.uploadMemoResource(uploadTargetMemo.id, previewFile);

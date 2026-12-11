@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { createWhiteboardDocument, serializeWhiteboardDocument } from "@edgeever/shared";
 import { NotebookNotEmptyError } from "./notebook-delete.ts";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 
@@ -34,6 +35,7 @@ const {
   getLocalMemoRevision,
   putLocalResource,
   createLocalResource,
+  getLocalResource,
   listLocalResources,
   listLocalMemoIdMappings,
   observeLocalMemoIdMappings,
@@ -597,5 +599,112 @@ describe("local mirror", () => {
     } finally {
       globalThis.caches = previousCaches;
     }
+  });
+
+  test("excludes internal whiteboard resources from listLocalResources while keeping getLocalResource lookup", async () => {
+    const scope = createLocalDataScope("https://demo.edgeever.org", "user-1");
+    const wbDoc = { ...createWhiteboardDocument(), sceneResourceId: "res-wb-scene", previewResourceId: "res-wb-preview" };
+    await putLocalMemo(scope, {
+      id: "memo-wb",
+      notebookId: "nb-1",
+      title: "Whiteboard",
+      excerpt: "",
+      whiteboard: true,
+      tags: [],
+      isPinned: false,
+      isArchived: false,
+      isDeleted: false,
+      revision: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      deletedAt: null,
+      contentJson: { type: "doc", content: [] },
+      contentMarkdown: serializeWhiteboardDocument(wbDoc),
+      contentText: "",
+      contentHash: "hash-wb",
+      sourceMemoIds: [],
+      mergeSourceCount: 0,
+      mergedIntoMemoId: null,
+    });
+    await putLocalMemo(scope, {
+      id: "memo-note",
+      notebookId: "nb-1",
+      title: "Regular Note",
+      excerpt: "body",
+      tags: [],
+      isPinned: false,
+      isArchived: false,
+      isDeleted: false,
+      revision: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      deletedAt: null,
+      contentJson: { type: "doc", content: [] },
+      contentMarkdown: "body",
+      contentText: "body",
+      contentHash: "hash-note",
+      sourceMemoIds: [],
+      mergeSourceCount: 0,
+      mergedIntoMemoId: null,
+    });
+    await putLocalResource(scope, {
+      id: "res-wb-scene",
+      memoId: "memo-wb",
+      originalMemoId: null,
+      kind: "attachment",
+      mimeType: "application/vnd.excalidraw+json",
+      filename: "whiteboard.excalidraw",
+      byteSize: 256,
+      sha256: "h1",
+      width: null,
+      height: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      url: "/api/v1/resources/res-wb-scene/blob",
+      memoTitle: "Whiteboard",
+      memoExcerpt: "",
+      memoDeleted: false,
+    });
+    await putLocalResource(scope, {
+      id: "res-wb-preview",
+      memoId: "memo-wb",
+      originalMemoId: null,
+      kind: "image",
+      mimeType: "image/png",
+      filename: "whiteboard-preview.png",
+      byteSize: 1024,
+      sha256: "h2",
+      width: 100,
+      height: 100,
+      createdAt: "2026-01-01T00:00:01.000Z",
+      updatedAt: "2026-01-01T00:00:01.000Z",
+      url: "/api/v1/resources/res-wb-preview/blob",
+      memoTitle: "Whiteboard",
+      memoExcerpt: "",
+      memoDeleted: false,
+    });
+    await putLocalResource(scope, {
+      id: "res-note-attachment",
+      memoId: "memo-note",
+      originalMemoId: null,
+      kind: "attachment",
+      mimeType: "application/vnd.excalidraw+json",
+      filename: "whiteboard.excalidraw",
+      byteSize: 512,
+      sha256: "h3",
+      width: null,
+      height: null,
+      createdAt: "2026-01-01T00:00:02.000Z",
+      updatedAt: "2026-01-01T00:00:02.000Z",
+      url: "/api/v1/resources/res-note-attachment/blob",
+      memoTitle: "Regular Note",
+      memoExcerpt: "body",
+      memoDeleted: false,
+    });
+
+    const listed = await listLocalResources(scope);
+    expect(listed.resources.map((item) => item.id)).toEqual(["res-note-attachment"]);
+    expect(listed.summary).toEqual({ totalCount: 1, totalBytes: 512, imageCount: 0, attachmentCount: 1 });
+    expect((await getLocalResource(scope, "res-wb-scene"))?.id).toBe("res-wb-scene");
   });
 });
