@@ -1,5 +1,5 @@
 {
-  "version": "2.50.0",
+  "version": "2.51.0",
   "changes": {
     "en-US": [
       "Render standalone note links as visual reference cards in the editor, with automatic target validity checks on insertion and load.",
