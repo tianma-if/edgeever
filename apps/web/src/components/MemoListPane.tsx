@@ -67,7 +67,9 @@ import { MemoCard } from "./MemoCard";
 import { preopenNotePrintWindow } from "@/lib/note-print-window";
 import { MemoNotebookSites } from "./MemoNotebookSites";
 import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
-import { WeChatCopyProgress } from "./WeChatCopyProgress";
+const WeChatCopyProgress = lazy(() =>
+  import("./WeChatCopyProgress").then((module) => ({ default: module.WeChatCopyProgress })),
+);
 import { cn } from "@/lib/utils";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
 import type { Notebook, MemoSummary, SharedWithMeMemoSummary, SharedWithMeNotebook } from "@edgeever/shared";
@@ -1809,7 +1811,11 @@ export const MemoListPane = ({
         </ClipboardCopyNotice>
       )}
 
-      {wechatCopyPending && <WeChatCopyProgress />}
+      {wechatCopyPending && (
+        <Suspense fallback={null}>
+          <WeChatCopyProgress />
+        </Suspense>
+      )}
 
       {wechatCopyNotice && (
         <ClipboardCopyNotice status={wechatCopyNotice}>

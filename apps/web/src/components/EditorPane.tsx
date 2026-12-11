@@ -41,7 +41,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
-import { WeChatCopyProgress } from "@/components/WeChatCopyProgress";
 import { MemoEditorHeaderActions } from "@/components/MemoEditorHeaderActions";
 import { MemoEditorMetadataRow } from "@/components/MemoEditorMetadataRow";
 import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
@@ -311,11 +310,20 @@ import { getEditorSaveChrome } from "./editor/editor-save-chrome";
 import { classifyEditorSaveFailure, shouldLeaveEditorAfterSaveError } from "./editor/editor-save-failure";
 import { useEditorSaveConflictActions } from "./editor/useEditorSaveConflictActions";
 import { useEditorNoteSearchController } from "./editor/useEditorNoteSearchController";
-import { EditorNoteLinkPicker } from "./editor/EditorNoteLinkPicker";
 import { useBrowserImgBedFailure } from "./editor/useBrowserImgBedFailure";
-import { EditorResourceDialogs } from "./editor/EditorResourceDialogs";
-import { EditorNoteSearchBar } from "./editor/EditorNoteSearchBar";
 import { EditorSaveRecoveryBanner } from "./editor/EditorSaveRecoveryBanner";
+const EditorResourceDialogs = lazy(() =>
+  import("./editor/EditorResourceDialogs").then((module) => ({ default: module.EditorResourceDialogs })),
+);
+const EditorNoteLinkPicker = lazy(() =>
+  import("./editor/EditorNoteLinkPicker").then((module) => ({ default: module.EditorNoteLinkPicker })),
+);
+const EditorNoteSearchBar = lazy(() =>
+  import("./editor/EditorNoteSearchBar").then((module) => ({ default: module.EditorNoteSearchBar })),
+);
+const WeChatCopyProgress = lazy(() =>
+  import("@/components/WeChatCopyProgress").then((module) => ({ default: module.WeChatCopyProgress })),
+);
 import {
   EmptyEditorHeader,
   IconTooltip,
@@ -4526,26 +4534,28 @@ const RichEditorPane = ({
         </div>
       )}
       {noteLinkPickerOpen && (
-        <EditorNoteLinkPicker
-          query={noteLinkQuery}
-          isLoading={noteLinkResultsQuery.isLoading}
-          memos={noteLinkResultsQuery.data?.memos ?? []}
-          currentMemoId={memo.id}
-          validatingMemoId={noteLinkValidatingMemoId}
-          errorMessage={noteLinkPickerError}
-          onQueryChange={(nextQuery) => {
-            setNoteLinkPickerError(null);
-            setNoteLinkQuery(nextQuery);
-          }}
-          onClose={() => {
-            setNoteLinkPickerOpen(false);
-            setNoteLinkPickerError(null);
-            setNoteLinkValidatingMemoId(null);
-          }}
-          onInsert={(target) => {
-            void insertMemoLink(target);
-          }}
-        />
+        <Suspense fallback={<DeferredToolLoading />}>
+          <EditorNoteLinkPicker
+            query={noteLinkQuery}
+            isLoading={noteLinkResultsQuery.isLoading}
+            memos={noteLinkResultsQuery.data?.memos ?? []}
+            currentMemoId={memo.id}
+            validatingMemoId={noteLinkValidatingMemoId}
+            errorMessage={noteLinkPickerError}
+            onQueryChange={(nextQuery) => {
+              setNoteLinkPickerError(null);
+              setNoteLinkQuery(nextQuery);
+            }}
+            onClose={() => {
+              setNoteLinkPickerOpen(false);
+              setNoteLinkPickerError(null);
+              setNoteLinkValidatingMemoId(null);
+            }}
+            onInsert={(target) => {
+              void insertMemoLink(target);
+            }}
+          />
+        </Suspense>
       )}
       <header className="shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
         <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
@@ -5120,20 +5130,22 @@ const RichEditorPane = ({
           </div>
         ) : null}
         {noteSearchOpen ? (
-          <EditorNoteSearchBar
-            inputRef={noteSearchInputRef}
-            query={noteSearchQuery}
-            replacement={noteSearchReplacement}
-            replaceOpen={noteSearchReplaceOpen}
-            readOnly={effectiveReadOnly}
-            matchCount={noteSearchMatches.length}
-            matchLabel={noteSearchMatchLabel}
-            onQueryChange={setNoteSearchQuery}
-            onReplacementChange={setNoteSearchReplacement}
-            onMoveMatch={moveNoteSearchMatch}
-            onReplaceAll={replaceAllNoteSearchMatches}
-            onClose={closeNoteSearch}
-          />
+          <Suspense fallback={null}>
+            <EditorNoteSearchBar
+              inputRef={noteSearchInputRef}
+              query={noteSearchQuery}
+              replacement={noteSearchReplacement}
+              replaceOpen={noteSearchReplaceOpen}
+              readOnly={effectiveReadOnly}
+              matchCount={noteSearchMatches.length}
+              matchLabel={noteSearchMatchLabel}
+              onQueryChange={setNoteSearchQuery}
+              onReplacementChange={setNoteSearchReplacement}
+              onMoveMatch={moveNoteSearchMatch}
+              onReplaceAll={replaceAllNoteSearchMatches}
+              onClose={closeNoteSearch}
+            />
+          </Suspense>
         ) : null}
         {(!isMobileViewport || (mobileToolbarOpen && !useMobilePlainTextEditor)) && (
           <EditorToolbar
@@ -5484,17 +5496,21 @@ const RichEditorPane = ({
         />
       )}
 
-      <EditorResourceDialogs
-        dialog={resourceDialog}
-        labels={resourceDialogLabels}
-        filename={resourceFilename}
-        pending={resourceActionPending}
-        error={resourceActionError}
-        onFilenameChange={setResourceFilename}
-        onClose={closeResourceDialog}
-        onRename={handleResourceRename}
-        onDelete={handleResourceDelete}
-      />
+      {resourceDialog && (
+        <Suspense fallback={null}>
+          <EditorResourceDialogs
+            dialog={resourceDialog}
+            labels={resourceDialogLabels}
+            filename={resourceFilename}
+            pending={resourceActionPending}
+            error={resourceActionError}
+            onFilenameChange={setResourceFilename}
+            onClose={closeResourceDialog}
+            onRename={handleResourceRename}
+            onDelete={handleResourceDelete}
+          />
+        </Suspense>
+      )}
 
       {memoIdCopyNotice && (
         <ClipboardCopyNotice status={memoIdCopyNotice.status}>
@@ -5508,7 +5524,11 @@ const RichEditorPane = ({
         </ClipboardCopyNotice>
       )}
 
-      {wechatCopyState === "copying" && <WeChatCopyProgress />}
+      {wechatCopyState === "copying" && (
+        <Suspense fallback={null}>
+          <WeChatCopyProgress />
+        </Suspense>
+      )}
 
       {(wechatCopyState === "copied" || wechatCopyState === "error") && (
         <ClipboardCopyNotice status={wechatCopyState === "copied" ? "copied" : "error"}>
