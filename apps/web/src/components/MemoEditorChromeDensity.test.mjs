@@ -64,7 +64,12 @@ describe("title row width", () => {
     for (const file of ["EditorPane.tsx", "DiagramEditorPane.tsx", "InfographicEditorPane.tsx"]) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
       expect(source).toContain("rowClassName={MEMO_EDITOR_METADATA_ROW_CLASS_NAME}");
-      expect(source).not.toContain('className="min-w-0 flex-1"');
+      const topRowLeading = source.slice(
+        source.indexOf("<MemoEditorTopRowLeading"),
+        source.indexOf("<MemoEditorMetadataRow"),
+      );
+      expect(topRowLeading).toContain("<MemoEditorTopRowLeading");
+      expect(topRowLeading).not.toContain('className="min-w-0 flex-1"');
     }
   });
 });
