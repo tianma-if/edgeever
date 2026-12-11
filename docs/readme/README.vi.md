@@ -311,7 +311,7 @@ Chào mừng đến với cộng đồng EdgeEver, nơi quy tụ các lập trì
 
 ## Dự án liên quan
 
-- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Trình đọc sách điện tử cùng tác giả, có thể tự động đồng bộ các đoạn đánh dấu và trích dẫn sách về EdgeEver.
+- [Leeef Reader](https://github.com/tianma-if/leeef-reader) — Trình đọc sách điện tử đa nền tảng mã nguồn mở cùng tác giả, hỗ trợ MCP gốc và tự động đồng bộ trích dẫn cùng thống kê đọc sách về EdgeEver.
 
 ## Liên kết hữu ích
 

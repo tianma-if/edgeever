@@ -312,7 +312,7 @@ Zapraszamy do społeczności EdgeEver, skupiającej twórców i pasjonatów vibe
 
 ## Powiązane projekty
 
-- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Czytnik e-booków tego samego autora, który automatycznie synchronizuje wybrane fragmenty książek z EdgeEver.
+- [Leeef Reader](https://github.com/tianma-if/leeef-reader) — Wieloplatformowy czytnik e-booków open source tego samego autora z natywną obsługą MCP, automatycznie synchronizujący fragmenty książek i statystyki czytania z EdgeEver.
 
 ## Przyjazne linki
 

@@ -309,7 +309,7 @@ content_text      全文搜尋、摘要與快速索引使用
 
 <h3 id="wechat-group">微信交流群</h3>
 
-歡迎加入 EdgeEver AI 交流群，這裡聚集了大量 Vibe Coding 與 AI 玩家。一起交流前沿 AI 生產力與個人知識庫的最佳實踐。
+歡迎加入 **天馬 AI 交流群**，這裡聚集了大量 Vibe Coding 與 AI 玩家，一起交流前沿 AI 生產力、個人知識管理與內容創作實踐。
 
 > 掃描下方 QR Code 或加入微信 `m1245207870`（備註「EdgeEver 進群」），群主將手動邀請入群。
 
@@ -319,7 +319,7 @@ content_text      全文搜尋、摘要與快速索引使用
 
 ## 相關專案
 
-- [LeeeFReader](https://github.com/tianma-if/leeef-reader) —— 同作者開發的電子書閱讀軟體，支援將書摘自動同步到 EdgeEver。
+- [Leeef Reader](https://github.com/tianma-if/leeef-reader) —— 同作者開發的開源跨平台電子書閱讀器，支援原生 MCP，可將書摘與閱讀統計自動同步到 EdgeEver。
 
 ## 友情連結
 

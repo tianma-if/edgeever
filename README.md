@@ -311,7 +311,7 @@ Welcome to the EdgeEver community, bringing together developers and creators exp
 
 ## Related Projects
 
-- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — An e-book reader by the same author that can automatically sync your book highlights and excerpts to EdgeEver.
+- [Leeef Reader](https://github.com/tianma-if/leeef-reader) — An open-source cross-platform e-book reader by the same author with native MCP support that automatically syncs book excerpts and reading stats to EdgeEver.
 
 ## Friendly Links
 

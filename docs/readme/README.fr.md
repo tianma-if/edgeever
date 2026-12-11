@@ -312,7 +312,7 @@ Bienvenue dans la communauté EdgeEver, réunissant développeurs et créateurs 
 
 ## Projets associés
 
-- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — Un lecteur de livres numériques du même auteur permettant de synchroniser automatiquement vos extraits de lecture vers EdgeEver.
+- [Leeef Reader](https://github.com/tianma-if/leeef-reader) — Un lecteur de livres numériques open source et multiplateforme du même auteur, doté du support MCP natif et de la synchronisation automatique des extraits et statistiques de lecture vers EdgeEver.
 
 ## Liens partenaires
 

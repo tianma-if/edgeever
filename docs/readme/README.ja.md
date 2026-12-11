@@ -312,7 +312,7 @@ EdgeEver コミュニティへようこそ。Vibe Coding や AI を探求する�
 
 ## 関連プロジェクト
 
-- [LeeeFReader](https://github.com/tianma-if/leeef-reader) — 同じ作者による電子書籍リーダー。読書ハイライトや抜粋を EdgeEver へ自動同期できます。
+- [Leeef Reader](https://github.com/tianma-if/leeef-reader) — 同じ作者によるオープンソースのクロスプラットフォーム電子書籍リーダー。ネイティブ MCP に対応し、抜粋や読書統計を EdgeEver へ自動同期できます。
 
 ## 関連リンク
 
