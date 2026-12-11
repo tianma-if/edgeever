@@ -148,7 +148,7 @@ export const mapWithConcurrency = async <T, R>(
   worker: (item: T) => Promise<R>,
 ): Promise<R[]> => {
   if (items.length === 0) return [];
-  const results = new Array<R>(items.length);
+  const results = Array.from({ length: items.length }) as R[];
   let cursor = 0;
   const runWorker = async () => {
     while (cursor < items.length) {
