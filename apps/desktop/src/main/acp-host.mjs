@@ -11,7 +11,7 @@ import { ClientSideConnection, ndJsonStream, PROTOCOL_VERSION, RequestError } fr
 import { waitForChildProcessSpawn } from "./child-process-start.mjs";
 import { createAcpAdapterManager } from "./acp-adapter-manager.mjs";
 import { startAcpMcpBridge } from "./acp-mcp-bridge.mjs";
-import { withAntigravityMacProxy } from "./antigravity-proxy.mjs";
+import { withAntigravityProxy } from "./antigravity-proxy.mjs";
 import { authenticateWorkBuddy, prepareWorkBuddyAuth } from "./workbuddy-auth.mjs";
 import { codeBuddyLoginUrl, resolveCodeBuddyCli } from "./codebuddy-cli.mjs";
 
@@ -1027,7 +1027,7 @@ export function createAcpHostRuntime(options = {}) {
 
   const resolveCommand = (input, { prepareProxy = true } = {}) => {
     const adapt = (resolution) => prepareProxy && input?.id === "antigravity" && resolution.ok
-      ? { ...resolution, command: withAntigravityMacProxy(resolution.command, commandDeps) }
+      ? { ...resolution, command: withAntigravityProxy(resolution.command, commandDeps) }
       : resolution;
     if (input?.id === "antigravity") {
       const launchMode = normalizeAntigravityMode(input.launchMode);
@@ -1379,7 +1379,7 @@ export function createAcpHostRuntime(options = {}) {
           let connected;
           try {
             const prepared = id === "piAgent" ? withPiPath(command, resolutionDeps(commandDeps))
-              : id === "antigravity" ? withAntigravityMacProxy(command, commandDeps) : command;
+              : id === "antigravity" ? withAntigravityProxy(command, commandDeps) : command;
             connected = await withHandshakeTimeout((signal) => connect(prepared, `install-${id}`, () => {}, signal), 90_000);
             return { ...adapterShell(id), state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods };
           } catch (error) {

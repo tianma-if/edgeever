@@ -1280,6 +1280,54 @@ describe("ACP stdio session", () => {
     }
   }, 15_000);
 
+  sessionTest("forwards Linux GNOME manual system proxy env when probing Antigravity ACP", async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-linux-proxy-"));
+    try {
+      const reportPath = path.join(directory, "report.json");
+      const scriptPath = await writeFakeAgent(directory, {
+        reportPath,
+        secretPath: path.join(directory, "secret.txt"),
+        allowImage: true,
+        allowEmbedded: true,
+        hold: false,
+      });
+      const wrapper = path.join(directory, "wrap.sh");
+      await writeFile(wrapper, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(scriptPath)}\n`);
+      await chmod(wrapper, 0o755);
+      const { spawn } = await import("node:child_process");
+      const spawned = [];
+      const runtime = createAcpHostRuntime({
+        platform: "linux",
+        env: {},
+        readLinuxProxy: () => [
+          "org.gnome.system.proxy mode 'manual'",
+          "org.gnome.system.proxy use-same-proxy true",
+          "org.gnome.system.proxy ignore-hosts ['localhost', '127.0.0.1', '::1']",
+          "org.gnome.system.proxy.http host '127.0.0.1'",
+          "org.gnome.system.proxy.http port 12334",
+          "org.gnome.system.proxy.http use-authentication false",
+        ].join("\n"),
+        spawnImpl(command, args, options) {
+          spawned.push({
+            httpProxy: options.env?.HTTP_PROXY,
+            httpsProxy: options.env?.HTTPS_PROXY,
+            noProxy: options.env?.NO_PROXY,
+          });
+          return spawn(command, args, options);
+        },
+      });
+      const probed = await runtime.probeAdapter({ id: "antigravity", path: wrapper });
+      expect(probed.state).toBe("available");
+      expect(spawned[0]).toEqual({
+        httpProxy: "http://127.0.0.1:12334",
+        httpsProxy: "http://127.0.0.1:12334",
+        noProxy: "localhost,127.0.0.1,::1",
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 15_000);
+
   for (const kind of ["none", "account", "api_key", "gateway", "external", undefined]) {
     sessionTest(`handles delayed auth identity ${kind ?? "not reported"} with successful session/new`, async () => {
       const directory = await mkdtemp(path.join(tmpdir(), "edgeever-acp-identity-"));
