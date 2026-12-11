@@ -48,10 +48,51 @@ export const selectCurrentCodeBlockContent = (editor: Editor) => {
   return editor.commands.setTextSelection({ from: blockFrom, to: blockTo });
 };
 
+/**
+ * Preserves the current line's leading spaces/tabs up to the cursor when
+ * pressing Enter inside a non-frontmatter code block.
+ */
+export const insertCodeBlockIndentedNewline = (editor: Editor): boolean => {
+  if (!editor.isEditable) {
+    return false;
+  }
+
+  const { state } = editor;
+  const { $from, $to, from, to } = state.selection;
+  if (
+    $from.parent !== $to.parent
+    || $from.parent.type.name !== "codeBlock"
+    || $from.parent.attrs.language === FRONT_MATTER_LANGUAGE
+  ) {
+    return false;
+  }
+
+  const beforeCursor = $from.parent.textContent.slice(0, $from.parentOffset);
+  const lineStart = Math.max(beforeCursor.lastIndexOf("\n"), beforeCursor.lastIndexOf("\r")) + 1;
+  const indent = /^[ \t]*/.exec(beforeCursor.slice(lineStart))?.[0] ?? "";
+  if (!indent) {
+    return false;
+  }
+
+  return editor.commands.command(({ tr, dispatch }) => {
+    if (dispatch) {
+      tr.insertText(`\n${indent}`, from, to).scrollIntoView();
+    }
+    return true;
+  });
+};
+
 export const EdgeEverCodeBlock = CodeBlockLowlight.extend({
   addKeyboardShortcuts() {
+    const parentShortcuts = this.parent?.() ?? {};
     return {
-      ...this.parent?.(),
+      ...parentShortcuts,
+      Enter: (props) => {
+        if (parentShortcuts.Enter?.(props)) {
+          return true;
+        }
+        return insertCodeBlockIndentedNewline(props.editor);
+      },
       "Mod-a": () => selectCurrentCodeBlockContent(this.editor),
     };
   },
