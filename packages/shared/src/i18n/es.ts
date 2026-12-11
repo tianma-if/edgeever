@@ -2976,7 +2976,18 @@ export const es = {
     "openInNewWindow": "Abrir en una ventana nueva",
     "deleteTitle": "Eliminar archivo adjunto",
     "deleteDescription": "El archivo adjunto se eliminará permanentemente del almacenamiento. Los enlaces relacionados en la nota ya no se abrirán. Esta acción no se puede deshacer.",
-    "deleteAria": "Eliminar archivo adjunto {{filename}}"
+    "deleteAria": "Eliminar archivo adjunto {{filename}}",
+    "select": "Seleccionar",
+    "exitSelection": "Listo",
+    "selectAll": "Seleccionar todo",
+    "deselectAll": "Deseleccionar todo",
+    "selectedCount": "{{count}} seleccionados",
+    "deleteSelected": "Eliminar seleccionados ({{count}})",
+    "selectAria": "Seleccionar archivo adjunto {{filename}}",
+    "batchDeleteTitle": "Eliminar {{count}} archivos adjuntos",
+    "batchDeleteDescription": "Los {{count}} archivos adjuntos seleccionados se eliminarán permanentemente del almacenamiento. Los enlaces relacionados en las notas ya no se abrirán. Esta acción no se puede deshacer.",
+    "batchDeletePartial": "Se eliminaron {{deleted}} archivos adjuntos, pero fallaron {{failed}}. Los elementos con error siguen seleccionados para reintentar.",
+    "batchDeleteFailed": "No se pudieron eliminar {{failed}} archivos adjuntos seleccionados. Inténtalo de nuevo."
   },
   "tagsDialog": {
     "title": "Etiquetas",

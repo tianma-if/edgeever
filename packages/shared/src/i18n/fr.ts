@@ -2976,7 +2976,18 @@ export const fr = {
     openInNewWindow: "Ouvrir dans une nouvelle fenêtre",
     deleteTitle: "Supprimer la pièce jointe",
     deleteDescription: "La pièce jointe sera définitivement supprimée du stockage. Les liens associés dans la note ne s'ouvriront plus. Cette action est irréversible.",
-    deleteAria: "Supprimer la pièce jointe {{filename}}"
+    deleteAria: "Supprimer la pièce jointe {{filename}}",
+    select: "Sélectionner",
+    exitSelection: "Terminer",
+    selectAll: "Tout sélectionner",
+    deselectAll: "Tout désélectionner",
+    selectedCount: "{{count}} sélectionné(s)",
+    deleteSelected: "Supprimer la sélection ({{count}})",
+    selectAria: "Sélectionner la pièce jointe {{filename}}",
+    batchDeleteTitle: "Supprimer {{count}} pièces jointes",
+    batchDeleteDescription: "Les {{count}} pièces jointes sélectionnées seront définitivement supprimées du stockage. Les liens associés dans les notes ne s'ouvriront plus. Cette action est irréversible.",
+    batchDeletePartial: "{{deleted}} pièces jointes supprimées, mais {{failed}} ont échoué. Les éléments en échec restent sélectionnés pour réessayer.",
+    batchDeleteFailed: "Impossible de supprimer {{failed}} pièces jointes sélectionnées. Veuillez réessayer."
   },
   tagsDialog: {
     title: "Étiquettes",
