@@ -1,6 +1,7 @@
 import { parsePosterDocument, type PosterDocument } from '@edgeever/shared';
 import { api, ApiRequestError, openPosterRenderEvents } from './api';
 import { subscribeToPosterRenders } from './poster-render-subscription';
+import { POSTER_PREVIEW_MAX_BYTES, renderBoundedPosterPreview } from './poster-save';
 
 export async function applyClientPosterTemplate(document: PosterDocument, templateId: string, zh: boolean) {
   const { applyPosterDesign } = await import('./poster-design/templates');
@@ -26,8 +27,10 @@ export function startPosterClientRenderer(onSaved: () => Promise<void>, zh: bool
         if (stopped) throw new Error('Workspace closed');
         const document = job.templateId ? await applyClientPosterTemplate(source, job.templateId, zh) : source;
         const { renderPosterBlob } = await import('./poster-canvas');
-        const preview = await renderPosterBlob(document, id => client.getResourceBlob(`/api/v1/resources/${encodeURIComponent(id)}/blob`), 'png', false, Math.min(1, 1600 / Math.max(document.width, document.height)));
-        if (preview.size > 4 * 1024 * 1024) throw new Error('Preview exceeds 4 MiB');
+        const preview = await renderBoundedPosterPreview(document, scale =>
+          renderPosterBlob(document, id => client.getResourceBlob(`/api/v1/resources/${encodeURIComponent(id)}/blob`), 'png', false, scale),
+        );
+        if (preview.size > POSTER_PREVIEW_MAX_BYTES) throw new Error('Preview exceeds 4 MiB');
         if (stopped || Date.now() >= Date.parse(job.expiresAt)) throw new Error('Render lease expired');
         const { resource } = await client.uploadMemoResource(memo.id, new File([preview], 'poster-preview.png', { type: 'image/png' }));
         previewId = resource.id;

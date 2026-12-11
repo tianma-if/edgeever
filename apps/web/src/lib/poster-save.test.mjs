@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { createPosterDocument, parsePosterDocument, serializePosterDocument } from "@edgeever/shared";
-import { canRestorePosterDraft, classifyPosterUpdate, posterMemoContent, savePosterMemo } from "./poster-save";
+import { canRestorePosterDraft, classifyPosterUpdate, posterMemoContent, posterPreviewScale, renderBoundedPosterPreview, savePosterMemo } from "./poster-save";
 const memo = { id: "memo", title: "Poster", revision: 3, contentHash: "old", tags: ["design"] };
 test("saves source with optimistic revision/hash checks and immutable preview", async () => {
   let payload;
@@ -88,5 +88,53 @@ describe("poster sync updates", () => {
   });
   test("invalid remote source cannot silently rebase a dirty draft", () => {
     expect(classifyPosterUpdate({ ...acknowledged, contentMarkdown: "invalid" }, base, true, false)).toBe("conflict");
+  });
+});
+
+describe("poster preview sizing", () => {
+  test("renders standard canvases at 1:1 full resolution instead of 480px thumbnails", async () => {
+    for (const dimensions of [{ width: 1080, height: 1440 }, { width: 1080, height: 1920 }, { width: 1410, height: 600 }]) {
+      const scales = [];
+      const result = await renderBoundedPosterPreview(dimensions, async (scale) => {
+        scales.push(scale);
+        return new Blob([new Uint8Array(1024)], { type: "image/png" });
+      });
+      expect(scales).toEqual([1]);
+      expect(result.size).toBe(1024);
+    }
+  });
+
+  test("caps oversized canvases at 1920px on the longest edge", () => {
+    expect(posterPreviewScale({ width: 2400, height: 3200 }, 1920)).toBeCloseTo(0.6, 5);
+    expect(posterPreviewScale({ width: 3840, height: 2160 }, 1920)).toBeCloseTo(0.5, 5);
+  });
+
+  test("steps down without duplicating identical scales when a PNG exceeds the byte budget", async () => {
+    const scales = [];
+    const blob = await renderBoundedPosterPreview(
+      { width: 1080, height: 1440 },
+      async (scale) => {
+        scales.push(scale);
+        const size = scale > 0.7 ? 200 : 80;
+        return new Blob([new Uint8Array(size)], { type: "image/png" });
+      },
+      100,
+    );
+    expect(scales).toEqual([1, 1280 / 1440, 960 / 1440]);
+    expect(blob.size).toBe(80);
+  });
+
+  test("returns the smallest attempted preview when every step still exceeds the budget", async () => {
+    const scales = [];
+    const blob = await renderBoundedPosterPreview(
+      { width: 1080, height: 1440 },
+      async (scale) => {
+        scales.push(scale);
+        return new Blob([new Uint8Array(Math.round(scale * 300))], { type: "image/png" });
+      },
+      50,
+    );
+    expect(scales).toEqual([1, 1280 / 1440, 960 / 1440, 640 / 1440]);
+    expect(blob.size).toBe(Math.round((640 / 1440) * 300));
   });
 });

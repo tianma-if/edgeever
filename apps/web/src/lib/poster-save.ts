@@ -1,6 +1,31 @@
 import { markdownToDoc, posterFallbackMarkdown, parsePosterDocument, serializePosterDocument, type MemoDetail, type PosterDocument } from "@edgeever/shared";
 import type { EdgeEverRepository } from "./repository";
 
+export const POSTER_PREVIEW_MAX_BYTES = 4 * 1024 * 1024;
+export const POSTER_PREVIEW_MAX_DIMENSIONS = [1920, 1600, 1280, 960, 640] as const;
+
+export const posterPreviewScale = (document: Pick<PosterDocument, "width" | "height">, maxDimension: number) =>
+  Math.min(1, maxDimension / Math.max(1, document.width, document.height));
+
+// Keep standard poster canvases crisp (1:1 up to 1920px on the longest edge)
+// while stepping down automatically if a photo-heavy PNG exceeds the 4 MiB budget.
+export const renderBoundedPosterPreview = async (
+  document: Pick<PosterDocument, "width" | "height">,
+  renderAtScale: (scale: number) => Promise<Blob>,
+  maxBytes = POSTER_PREVIEW_MAX_BYTES,
+) => {
+  const tried = new Set<number>();
+  let latest: Blob | undefined;
+  for (const maxDimension of POSTER_PREVIEW_MAX_DIMENSIONS) {
+    const scale = posterPreviewScale(document, maxDimension);
+    if (tried.has(scale)) continue;
+    tried.add(scale);
+    latest = await renderAtScale(scale);
+    if (latest.size <= maxBytes) return latest;
+  }
+  return latest!;
+};
+
 // Immutable previews keep revision restores and concurrent drafts independent.
 // Only artwork changes upload a new, bounded-size preview; metadata edits reuse it.
 export const savePosterMemo = async (repository: EdgeEverRepository, memo: MemoDetail, document: PosterDocument, title: string, editSessionId: string, preview?: Blob, tags: string[] = memo.tags) => {
