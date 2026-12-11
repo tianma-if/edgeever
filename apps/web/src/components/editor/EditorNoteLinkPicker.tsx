@@ -1,4 +1,4 @@
-import { Link2, X } from "lucide-react";
+import { AlertCircle, Link2, Loader2, X } from "lucide-react";
 import { getMemoDisplayTitleWithCreatedAt } from "@edgeever/shared";
 import { useTranslation } from "react-i18next";
 import type { MemoSummary } from "@edgeever/shared";
@@ -16,6 +16,8 @@ export const EditorNoteLinkPicker = ({
   isLoading,
   memos,
   currentMemoId,
+  validatingMemoId = null,
+  errorMessage = null,
   onQueryChange,
   onClose,
   onInsert,
@@ -24,6 +26,8 @@ export const EditorNoteLinkPicker = ({
   isLoading: boolean;
   memos: MemoSummary[];
   currentMemoId: string;
+  validatingMemoId?: string | null;
+  errorMessage?: string | null;
   onQueryChange: (query: string) => void;
   onClose: () => void;
   onInsert: (memo: MemoSummary) => void;
@@ -57,6 +61,15 @@ export const EditorNoteLinkPicker = ({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {errorMessage ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2 border-b border-amber-200/80 bg-amber-50/90 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
+          >
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 leading-snug">{errorMessage}</span>
+          </div>
+        ) : null}
         <CommandList>
           {isLoading ? (
             <div className="p-6 text-center text-sm text-slate-500">{t("noteLinkPicker.loading")}</div>
@@ -64,13 +77,29 @@ export const EditorNoteLinkPicker = ({
             <>
               <CommandEmpty>{t("noteLinkPicker.empty")}</CommandEmpty>
               <CommandGroup>
-                {candidates.map((candidate) => (
-                  <CommandItem key={candidate.id} value={candidate.id} onSelect={() => onInsert(candidate)}>
-                    <Link2 className="h-4 w-4 shrink-0 text-slate-600" />
-                    <span className="min-w-0 flex-1 truncate">{getMemoDisplayTitleWithCreatedAt(candidate.title, candidate.createdAt, t("common.untitledMemo"), i18n.resolvedLanguage ?? i18n.language)}</span>
-                    <span className="max-w-40 truncate text-xs text-slate-400">{candidate.excerpt}</span>
-                  </CommandItem>
-                ))}
+                {candidates.map((candidate) => {
+                  const isValidating = validatingMemoId === candidate.id;
+                  return (
+                    <CommandItem
+                      key={candidate.id}
+                      value={candidate.id}
+                      disabled={Boolean(validatingMemoId)}
+                      onSelect={() => {
+                        if (!validatingMemoId) onInsert(candidate);
+                      }}
+                    >
+                      {isValidating ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-slate-500" aria-hidden="true" />
+                      ) : (
+                        <Link2 className="h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{getMemoDisplayTitleWithCreatedAt(candidate.title, candidate.createdAt, t("common.untitledMemo"), i18n.resolvedLanguage ?? i18n.language)}</span>
+                      <span className="max-w-40 truncate text-xs text-slate-400">
+                        {isValidating ? t("noteLinkPicker.validating") : candidate.excerpt}
+                      </span>
+                    </CommandItem>
+                  );
+                })}
               </CommandGroup>
             </>
           )}

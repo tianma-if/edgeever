@@ -50,6 +50,16 @@ export const getNoteLinkFromEventTarget = (target: EventTarget | null) =>
     ? target.closest<HTMLAnchorElement>('a.edgeever-note-link, a[href^="#memo="]')
     : null;
 
+export const getNoteReferenceCardFromEventTarget = (target: EventTarget | null) =>
+  target instanceof Element
+    ? target.closest<HTMLElement>('p[data-note-card="true"]')
+    : null;
+
+export const getNoteReferenceCardActionFromEventTarget = (target: EventTarget | null) =>
+  target instanceof Element
+    ? target.closest<HTMLButtonElement>("button[data-note-card-action]")
+    : null;
+
 /** Any navigable editor link (external or note). Attachment chips have their own menu. */
 export const getEditorNavigableLinkFromEventTarget = (target: EventTarget | null) => {
   if (!(target instanceof Element)) {

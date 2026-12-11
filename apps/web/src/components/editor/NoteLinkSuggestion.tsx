@@ -108,10 +108,12 @@ export const createNoteLinkSuggestionExtension = ({
   getCurrentMemoId,
   getLabels,
   searchMemos,
+  validateTarget,
 }: {
   getCurrentMemoId: () => string | null;
   getLabels: () => NoteLinkSuggestionLabels;
   searchMemos: (query: string) => Promise<MemoSummary[]>;
+  validateTarget?: (item: MemoSummary) => Promise<boolean>;
 }) => Extension.create({
   name: "edgeeverNoteLinkSuggestion",
   addProseMirrorPlugins() {
@@ -139,12 +141,30 @@ export const createNoteLinkSuggestionExtension = ({
         const memos = await searchMemos(query);
         return filterNoteLinkSuggestions(memos, currentMemoId);
       },
-      command: ({ editor, range, props }) => insertSuggestedNoteLink({
-        editor,
-        item: props,
-        labels: getLabels(),
-        range,
-      }),
+      command: ({ editor, range, props }) => {
+        if (!validateTarget) {
+          insertSuggestedNoteLink({
+            editor,
+            item: props,
+            labels: getLabels(),
+            range,
+          });
+          return;
+        }
+        const memoIdAtSelection = getCurrentMemoId();
+        const docAtSelection = editor.state.doc;
+        void validateTarget(props).then((allowed) => {
+          if (!allowed || editor.isDestroyed || !editor.isEditable) return;
+          if (getCurrentMemoId() !== memoIdAtSelection) return;
+          if (editor.state.doc !== docAtSelection) return;
+          insertSuggestedNoteLink({
+            editor,
+            item: props,
+            labels: getLabels(),
+            range,
+          });
+        });
+      },
       render: () => {
         let renderer: ReactRenderer<NoteLinkSuggestionHandle, NoteLinkSuggestionProps> | null = null;
         let unmount: (() => void) | null = null;

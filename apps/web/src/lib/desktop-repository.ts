@@ -43,6 +43,12 @@ import {
 } from "@/lib/staged-resource-repair";
 import type { ResourceListItem, ResourceStorageSummary } from "@edgeever/shared";
 import { notifySyncQueueDeferred } from "@/lib/sync-events";
+import {
+  classifyNoteLinkLookupError,
+  mapWithConcurrency,
+  resolutionFromMemo,
+  type NoteLinkResolution,
+} from "@/lib/note-link-validation";
 
 const resolveResourceUrls = <T extends { resources: Array<{ url: string }> }>(result: T): T => {
   const baseUrl = getConfiguredDesktopApiBaseUrl();
@@ -460,6 +466,21 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
   getMemo: async (memoId, includeDeleted = false) => {
     const result = await request("memo.get", { memoId, includeDeleted });
     return { memo: await repairDisplayedMemo(result.memo) };
+  },
+
+  resolveMemoLinks: async (memoIds) => {
+    const uniqueIds = [...new Set(memoIds.filter((id) => typeof id === "string" && id.length > 0))];
+    if (uniqueIds.length === 0) return {};
+    const results: Record<string, NoteLinkResolution> = {};
+    await mapWithConcurrency(uniqueIds, 4, async (memoId) => {
+      try {
+        const result = await request("memo.get", { memoId, includeDeleted: true });
+        results[memoId] = resolutionFromMemo(result.memo);
+      } catch (error) {
+        results[memoId] = classifyNoteLinkLookupError(error);
+      }
+    });
+    return results;
   },
 
   createMemo: (input) => {

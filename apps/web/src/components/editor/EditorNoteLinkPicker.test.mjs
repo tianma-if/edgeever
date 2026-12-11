@@ -17,7 +17,7 @@ const memo = (overrides) => ({
   ...overrides,
 });
 
-async function render(memos, lng = "en-US") {
+async function render(memos, lng = "en-US", extraProps = {}) {
   const i18n = createInstance();
   await i18n.init({ lng, resources: { "zh-CN": { translation: zhCN }, "en-US": { translation: enUS } } });
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(EditorNoteLinkPicker, {
@@ -28,6 +28,7 @@ async function render(memos, lng = "en-US") {
     onQueryChange: () => {},
     onClose: () => {},
     onInsert: () => {},
+    ...extraProps,
   })));
 }
 
@@ -50,5 +51,15 @@ describe("editor note link picker", () => {
   test("falls back to the untitled label when the creation time is unusable", async () => {
     const html = await render([memo({ id: "nodate", title: "", createdAt: "" })]);
     expect(html).toContain("Untitled note");
+  });
+
+  test("renders pre-insert validation alert and validating indicator", async () => {
+    const html = await render([memo({ id: "memo-1", title: "项目笔记" })], "zh-CN", {
+      validatingMemoId: "memo-1",
+      errorMessage: "无法插入引用：目标笔记已移入回收站。",
+    });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("无法插入引用：目标笔记已移入回收站。");
+    expect(html).toContain("正在校验目标笔记...");
   });
 });

@@ -3812,7 +3812,20 @@ export const es = {
     "empty": "No se encontraron notas",
     "loading": "Buscando notas...",
     "close": "Cerrar selector de notas",
-    "openHint": "Mantén presionado {{modifier}} y haz clic para abrir el enlace. Para abrir enlaces con un solo clic, desactiva esta opción en Perfil → Editor"
+    "openHint": "Mantén presionado {{modifier}} y haz clic para abrir el enlace. Para abrir enlaces con un solo clic, desactiva esta opción en Perfil → Editor",
+    "validating": "Comprobando la nota de destino...",
+    "insertFailedDeleted": "No se puede insertar la referencia: esta nota está en la papelera.",
+    "insertFailedUnavailable": "No se puede insertar la referencia: la nota de destino no existe o no es accesible.",
+    "insertFailedForbidden": "No se puede insertar la referencia: no tienes permiso para acceder a esta nota.",
+    "insertFailedOffline": "Estás sin conexión y no se pudo verificar esta nota localmente.",
+    "cardFallback": "Nota vinculada",
+    "cardLoading": "Comprobando enlace de nota...",
+    "cardUnavailable": "La nota de destino no es accesible",
+    "cardDeleted": "La nota de destino está en la papelera y no es accesible",
+    "cardForbidden": "No tienes permiso para acceder a la nota de destino",
+    "cardOffline": "Sin conexión · no se puede verificar el enlace",
+    "cardRetry": "Reintentar comprobación",
+    "cardRemove": "Eliminar referencia de nota"
   },
   "mobileNotebookPicker": {
     "title": "Cambiar de libreta",

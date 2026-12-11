@@ -3812,7 +3812,20 @@ export const de = {
     "empty": "Keine Notizen gefunden",
     "loading": "Notizen werden gesucht...",
     "close": "Notizauswahl schließen",
-    "openHint": "Halten Sie {{modifier}} gedrückt und klicken Sie, um den Link zu öffnen. Um Links mit einem Klick zu öffnen, deaktivieren Sie diese Option unter Profil → Editor"
+    "openHint": "Halten Sie {{modifier}} gedrückt und klicken Sie, um den Link zu öffnen. Um Links mit einem Klick zu öffnen, deaktivieren Sie diese Option unter Profil → Editor",
+    "validating": "Zielnotiz wird geprüft...",
+    "insertFailedDeleted": "Verweis kann nicht eingefügt werden: Diese Notiz befindet sich im Papierkorb.",
+    "insertFailedUnavailable": "Verweis kann nicht eingefügt werden: Die Zielnotiz existiert nicht mehr oder ist nicht zugänglich.",
+    "insertFailedForbidden": "Verweis kann nicht eingefügt werden: Keine Berechtigung für den Zugriff auf diese Notiz.",
+    "insertFailedOffline": "Sie sind offline und diese Notiz konnte lokal nicht überprüft werden.",
+    "cardFallback": "Verlinkte Notiz",
+    "cardLoading": "Notizlink wird geprüft...",
+    "cardUnavailable": "Zielnotiz ist nicht zugänglich",
+    "cardDeleted": "Zielnotiz ist im Papierkorb und nicht zugänglich",
+    "cardForbidden": "Kein Zugriff auf die Zielnotiz",
+    "cardOffline": "Offline · Link kann derzeit nicht geprüft werden",
+    "cardRetry": "Erneut prüfen",
+    "cardRemove": "Notizverweis entfernen"
   },
   "mobileNotebookPicker": {
     "title": "Notizbuch wechseln",

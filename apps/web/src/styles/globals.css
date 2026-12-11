@@ -1539,6 +1539,199 @@ html[data-edgeever-extension-theme] body {
   box-shadow: none;
 }
 
+.ProseMirror p.edgeever-note-card-paragraph {
+  display: grid;
+  grid-template-columns: 2.35rem minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
+  align-items: center;
+  max-width: min(100%, 36rem);
+  min-height: 4rem;
+  margin: 0.7rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgb(var(--slate-200-rgb));
+  border-radius: 0.75rem;
+  background: rgb(var(--slate-50-rgb));
+  box-shadow: 0 1px 2px rgb(var(--slate-950-rgb) / 0.04);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph:hover:not(.edgeever-note-card-invalid) {
+  border-color: rgb(var(--slate-300-rgb));
+  background: rgb(var(--slate-100-rgb) / 0.72);
+  box-shadow: 0 2px 6px rgb(var(--slate-950-rgb) / 0.06);
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-icon {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgb(var(--slate-200-rgb));
+  background: hsl(var(--card));
+  color: rgb(var(--slate-700-rgb));
+  user-select: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph > a.edgeever-note-link,
+.ProseMirror p.edgeever-note-card-paragraph > a[href^="#memo="] {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgb(var(--slate-900-rgb));
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph > a.edgeever-note-link::before,
+.ProseMirror p.edgeever-note-card-paragraph > a[href^="#memo="]::before {
+  content: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph > a.edgeever-note-link:hover,
+.ProseMirror p.edgeever-note-card-paragraph > a[href^="#memo="]:hover {
+  border: 0;
+  background: transparent;
+  color: rgb(var(--slate-950-rgb));
+  text-decoration: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-meta {
+  grid-column: 2;
+  grid-row: 2;
+  display: block;
+  min-width: 0;
+  color: rgb(var(--slate-500-rgb));
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-actions {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: rgb(var(--slate-400-rgb));
+  user-select: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.4rem;
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph:hover:not(.edgeever-note-card-invalid) .edgeever-note-card-arrow {
+  color: rgb(var(--slate-700-rgb));
+  transform: translate(1px, -1px);
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-arrow svg,
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: rgb(var(--slate-500-rgb));
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn:hover,
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn:focus-visible {
+  border-color: rgb(var(--slate-200-rgb));
+  background: hsl(var(--card));
+  color: rgb(var(--slate-800-rgb));
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-remove-btn {
+  opacity: 0;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph:hover .edgeever-note-card-remove-btn,
+.ProseMirror p.edgeever-note-card-paragraph:focus-within .edgeever-note-card-remove-btn,
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid .edgeever-note-card-remove-btn {
+  opacity: 1;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid {
+  border-style: dashed;
+  border-color: rgb(var(--slate-300-rgb) / 0.85);
+  background: rgb(var(--slate-100-rgb) / 0.72);
+  box-shadow: none;
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid .edgeever-note-card-icon {
+  border-color: rgb(var(--slate-200-rgb));
+  background: rgb(var(--slate-100-rgb));
+  color: rgb(var(--slate-400-rgb));
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid > a.edgeever-note-link,
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid > a[href^="#memo="] {
+  color: rgb(var(--slate-500-rgb));
+  text-decoration: line-through;
+  text-decoration-color: rgb(var(--slate-400-rgb) / 0.7);
+  cursor: not-allowed;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid .edgeever-note-card-meta {
+  color: rgb(var(--slate-500-rgb));
+  font-weight: 500;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-offline {
+  border-color: rgb(var(--slate-200-rgb));
+  background: rgb(var(--slate-50-rgb) / 0.9);
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-offline .edgeever-note-card-icon {
+  color: rgb(var(--slate-500-rgb));
+}
+
 .ProseMirror a.edgeever-attachment-link,
 .ProseMirror a[href*="/api/v1/resources/"] {
   display: inline-flex;

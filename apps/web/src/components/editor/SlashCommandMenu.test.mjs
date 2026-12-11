@@ -104,6 +104,8 @@ describe("slash command menu", () => {
     expect(filterSlashCommandItems(items, "task").map((item) => item.id)).toEqual(["task-list"]);
     expect(filterSlashCommandItems(items, "公式").map((item) => item.id)).toEqual(["inline-math", "block-math"]);
     expect(filterSlashCommandItems(items, "equation").map((item) => item.id)).toEqual(["block-math"]);
+    expect(filterSlashCommandItems(items, "卡片").map((item) => item.id)).toEqual(["note-link"]);
+    expect(filterSlashCommandItems(items, "card").map((item) => item.id)).toEqual(["note-link"]);
   });
 
   test("formats local date and time as stable static text", () => {

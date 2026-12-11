@@ -36,6 +36,7 @@ import {
   Lock,
   LockOpen,
   Plug,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
@@ -112,6 +113,15 @@ import {
   createNoteLinkSuggestionExtension,
   type NoteLinkSuggestionLabels,
 } from "./editor/NoteLinkSuggestion";
+import {
+  resolveInvalidReasonLabel,
+  type NoteReferenceCardLabels,
+} from "./editor/NoteReferenceCardExtension";
+import {
+  useNoteReferenceCardExtension,
+  useNoteReferenceCardSync,
+} from "./editor/useNoteReferenceCards";
+import type { NoteLinkInvalidReason, NoteLinkResolution } from "@/lib/note-link-validation";
 import { useMarkdownTheme } from "./ThemeProvider";
 const EditorPhonePreview = lazy(() => import("./EditorPhonePreview").then((module) => ({ default: module.EditorPhonePreview })));
 
@@ -340,6 +350,8 @@ import {
   getMobilePlainTextElementValue,
   getNoteLinkFromEventTarget,
   getNoteLinkHintPosition,
+  getNoteReferenceCardActionFromEventTarget,
+  getNoteReferenceCardFromEventTarget,
   getResourceFilesFromDataTransfer,
   handleResourceFileDrop,
   isCreatedMemoEditorFocused,
@@ -563,6 +575,31 @@ const RichEditorPane = ({
   const closeNoteReplaceRef = useRef<() => void>(() => undefined);
   const [noteLinkPickerOpen, setNoteLinkPickerOpen] = useState(false);
   const [noteLinkQuery, setNoteLinkQuery] = useState("");
+  const [noteLinkValidatingMemoId, setNoteLinkValidatingMemoId] = useState<string | null>(null);
+  const [noteLinkPickerError, setNoteLinkPickerError] = useState<string | null>(null);
+  const [noteLinkNotice, setNoteLinkNotice] = useState<string | null>(null);
+  const noteLinkNoticeTimerRef = useRef<number | null>(null);
+  const showNoteLinkNotice = useCallback((message: string) => {
+    setNoteLinkNotice(message);
+    if (noteLinkNoticeTimerRef.current !== null) {
+      window.clearTimeout(noteLinkNoticeTimerRef.current);
+    }
+    noteLinkNoticeTimerRef.current = window.setTimeout(() => {
+      noteLinkNoticeTimerRef.current = null;
+      setNoteLinkNotice(null);
+    }, 4000);
+  }, []);
+  useEffect(() => () => {
+    if (noteLinkNoticeTimerRef.current !== null) {
+      window.clearTimeout(noteLinkNoticeTimerRef.current);
+    }
+  }, []);
+  const getNoteLinkInsertBlockedMessage = useCallback((resolution: Exclude<NoteLinkResolution, { status: "valid" }>) => {
+    if (resolution.status === "offline") return t("noteLinkPicker.insertFailedOffline");
+    if (resolution.reason === "deleted") return t("noteLinkPicker.insertFailedDeleted");
+    if (resolution.reason === "forbidden") return t("noteLinkPicker.insertFailedForbidden");
+    return t("noteLinkPicker.insertFailedUnavailable");
+  }, [t]);
   const [noteLinkHintPosition, setNoteLinkHintPosition] = useState<NoteLinkHintPosition | null>(null);
   const noteLinkHintVisibleRef = useRef(false);
   noteLinkHintVisibleRef.current = noteLinkHintPosition !== null;
@@ -796,6 +833,8 @@ const RichEditorPane = ({
     setExternalLinkDialogOpen(false);
     setMathFormulaOpen(false);
     setNoteLinkPickerOpen(false);
+    setNoteLinkPickerError(null);
+    setNoteLinkValidatingMemoId(null);
   }, [desktopReadingProtection, setAiSidebarOpen]);
 
   const memoRef = useRef<MemoDetail | null>(memo);
@@ -896,7 +935,11 @@ const RichEditorPane = ({
       openAi: () => openAiAssistantRef.current(),
       openAttachmentPicker: () => fileInputRef.current?.click(),
       openExternalLinkPicker: () => openExternalLinkDialogRef.current(),
-      openNoteLinkPicker: () => setNoteLinkPickerOpen(true),
+      openNoteLinkPicker: () => {
+        setNoteLinkPickerError(null);
+        setNoteLinkValidatingMemoId(null);
+        setNoteLinkPickerOpen(true);
+      },
       openMathFormula: (kind, range) => openMathFormulaRef.current(kind, range),
     };
   }
@@ -921,15 +964,33 @@ const RichEditorPane = ({
     untitled: t("common.untitledMemo"),
     locale: i18n.resolvedLanguage ?? i18n.language,
   };
+  const repositoryRef = useRef(repository);
+  repositoryRef.current = repository;
+  const validateSuggestedNoteTargetRef = useRef<(item: MemoSummary) => Promise<boolean>>(async () => true);
+  const noteReferenceCardLabels = useMemo<NoteReferenceCardLabels>(() => ({
+    linkedNoteFallback: t("noteLinkPicker.cardFallback"),
+    loading: t("noteLinkPicker.cardLoading"),
+    unavailable: t("noteLinkPicker.cardUnavailable"),
+    deleted: t("noteLinkPicker.cardDeleted"),
+    forbidden: t("noteLinkPicker.cardForbidden"),
+    offline: t("noteLinkPicker.cardOffline"),
+    retry: t("noteLinkPicker.cardRetry"),
+    remove: t("noteLinkPicker.cardRemove"),
+  }), [t]);
+  const {
+    extension: noteReferenceCardExtension,
+    snapshotRef: noteReferenceCardSnapshotRef,
+  } = useNoteReferenceCardExtension(noteReferenceCardLabels);
   const noteLinkSuggestionExtensionRef = useRef<ReturnType<typeof createNoteLinkSuggestionExtension> | null>(null);
   if (!noteLinkSuggestionExtensionRef.current) {
     noteLinkSuggestionExtensionRef.current = createNoteLinkSuggestionExtension({
       getCurrentMemoId: () => memoRef.current?.id ?? null,
       getLabels: () => noteLinkSuggestionLabelsRef.current,
       searchMemos: async (query) => {
-        const result = await repository.listMemos({ q: query, limit: 20, includeTotal: false });
+        const result = await repositoryRef.current.listMemos({ q: query, limit: 20, includeTotal: false });
         return result.memos;
       },
+      validateTarget: (item) => validateSuggestedNoteTargetRef.current(item),
     });
   }
   const hydratingRef = useRef(false);
@@ -1457,6 +1518,7 @@ const RichEditorPane = ({
       }),
       slashCommandExtensionRef.current,
       noteLinkSuggestionExtensionRef.current,
+      noteReferenceCardExtension,
     ],
     content: memo
       ? resolveMemoContentDoc(memo.contentJson, memo.contentMarkdown)
@@ -1632,6 +1694,29 @@ const RichEditorPane = ({
     onUnsafeRichTableEdit: setRichTableEditBlocked,
   });
   const useMarkdownSourceEditor = !useMobilePlainTextEditor && isMarkdownMode;
+  const {
+    retryNoteCard,
+    validateTargetForInsert,
+  } = useNoteReferenceCardSync({
+    editor,
+    snapshotRef: noteReferenceCardSnapshotRef,
+    memoId: memo?.id ?? null,
+    hydratedEditorMemoId,
+    editorStateVersion,
+    repository,
+    localDataScope,
+    notebooks,
+    editable: Boolean(memo && !effectiveReadOnly && editorIsHydratedForCurrentMemo),
+    labels: noteReferenceCardLabels,
+  });
+  validateSuggestedNoteTargetRef.current = async (target: MemoSummary) => {
+    const validation = await validateTargetForInsert(target);
+    if (validation.status !== "valid") {
+      showNoteLinkNotice(getNoteLinkInsertBlockedMessage(validation));
+      return false;
+    }
+    return true;
+  };
   headingShortcutSurfaceRef.current = {
     markdown: useMarkdownSourceEditor,
     plainText: useMobilePlainTextEditor,
@@ -1716,25 +1801,41 @@ const RichEditorPane = ({
     };
   }, [editor]);
 
-  const insertMemoLink = useCallback((target: MemoSummary) => {
+  const insertMemoLink = useCallback(async (target: MemoSummary) => {
     if (!isEditorReady(editor) || effectiveReadOnly || target.id === memo?.id) {
+      return;
+    }
+
+    const activeMemoId = memo?.id ?? null;
+    setNoteLinkPickerError(null);
+    setNoteLinkValidatingMemoId(target.id);
+    const validation = await validateTargetForInsert(target);
+    setNoteLinkValidatingMemoId((current) => (current === target.id ? null : current));
+
+    if (!isEditorReady(editor) || memoRef.current?.id !== activeMemoId) {
+      return;
+    }
+    if (validation.status !== "valid") {
+      setNoteLinkPickerError(getNoteLinkInsertBlockedMessage(validation));
       return;
     }
 
     const { from, to } = editor.state.selection;
     const selectedText = editor.state.doc.textBetween(from, to, " ").trim();
+    const displayTitle = validation.memo.title ?? target.title;
     editor
       .chain()
       .focus()
       .insertContent({
         type: "text",
-        text: selectedText || getMemoDisplayTitle(target.title, t("common.untitledMemo")),
-        marks: [{ type: "link", attrs: { href: createMemoLinkHref(target.id), class: "edgeever-note-link" } }],
+        text: selectedText || getMemoDisplayTitle(displayTitle, t("common.untitledMemo")),
+        marks: [{ type: "link", attrs: { href: createMemoLinkHref(validation.memo.id), class: "edgeever-note-link" } }],
       })
       .run();
     setNoteLinkPickerOpen(false);
+    setNoteLinkPickerError(null);
     setNoteLinkQuery("");
-  }, [editor, effectiveReadOnly, memo?.id, t]);
+  }, [editor, effectiveReadOnly, getNoteLinkInsertBlockedMessage, memo?.id, t, validateTargetForInsert]);
 
   const openExternalLinkDialog = useCallback(() => {
     if (effectiveReadOnly || !memo) {
@@ -2039,6 +2140,55 @@ const RichEditorPane = ({
   }, [clearNoteLinkHint, scheduleResourceMenuHide]);
 
   const handleEditorClickCapture = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    const noteCardAction = getNoteReferenceCardActionFromEventTarget(event.target);
+    if (noteCardAction) {
+      event.preventDefault();
+      event.stopPropagation();
+      setNoteLinkHintPosition(null);
+      if (noteCardAction.dataset.noteCardAction === "retry") {
+        const targetMemoId = noteCardAction.dataset.noteCardMemoId;
+        if (targetMemoId) void retryNoteCard(targetMemoId);
+      } else if (noteCardAction.dataset.noteCardAction === "remove") {
+        const pos = Number(noteCardAction.dataset.noteCardPos);
+        const size = Number(noteCardAction.dataset.noteCardSize);
+        if (
+          Number.isInteger(pos)
+          && Number.isInteger(size)
+          && pos >= 0
+          && size > 0
+          && isEditorReady(editor)
+          && !effectiveReadOnly
+        ) {
+          const node = editor.state.doc.nodeAt(pos);
+          if (node && node.type.name === "paragraph" && node.nodeSize === size) {
+            editor.chain().focus().deleteRange({ from: pos, to: pos + size }).run();
+          }
+        }
+      }
+      return;
+    }
+
+    const noteCard = getNoteReferenceCardFromEventTarget(event.target);
+    if (noteCard) {
+      const cardMemoId = noteCard.dataset.noteCardMemoId ?? null;
+      const cardStatus = noteCard.dataset.noteCardStatus;
+      if (cardStatus === "invalid") {
+        event.preventDefault();
+        event.stopPropagation();
+        setNoteLinkHintPosition(null);
+        const reason = (noteCard.dataset.noteCardReason ?? null) as NoteLinkInvalidReason | null;
+        showNoteLinkNotice(resolveInvalidReasonLabel(reason, noteReferenceCardLabels));
+        return;
+      }
+      if (shouldOpenInternalNoteLink(event, cardMemoId)) {
+        event.preventDefault();
+        event.stopPropagation();
+        setNoteLinkHintPosition(null);
+        onOpenMemo?.(cardMemoId as string);
+        return;
+      }
+    }
+
     const noteLink = getNoteLinkFromEventTarget(event.target);
     const memoId = parseMemoLinkHref(noteLink?.getAttribute("href"));
     if (shouldOpenInternalNoteLink(event, memoId)) {
@@ -2095,7 +2245,7 @@ const RichEditorPane = ({
         });
       }
     }
-  }, [editor, effectiveReadOnly, isMobileViewport, onOpenMemo, showEditorLinkOpenHint]);
+  }, [editor, effectiveReadOnly, isMobileViewport, noteReferenceCardLabels, onOpenMemo, retryNoteCard, showEditorLinkOpenHint, showNoteLinkNotice]);
 
   const handleEditorFocusCapture = useCallback((event: ReactFocusEvent<HTMLDivElement>) => {
     if (showAttachmentMenu(event.target)) return;
@@ -4358,15 +4508,43 @@ const RichEditorPane = ({
           />
         </Suspense>
       )}
+      {noteLinkNotice && (
+        <div
+          role="alert"
+          className="absolute left-3 right-3 top-14 z-30 flex max-w-xl items-center gap-2 rounded-lg border border-amber-200/90 bg-amber-50/95 px-3 py-2 text-xs font-medium text-amber-900 shadow-lg backdrop-blur sm:left-5 sm:right-auto dark:border-amber-900/70 dark:bg-amber-950/90 dark:text-amber-200"
+        >
+          <CircleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{noteLinkNotice}</span>
+          <button
+            type="button"
+            className="rounded p-0.5 text-amber-700 hover:bg-amber-200/50 dark:text-amber-300 dark:hover:bg-amber-900/50"
+            aria-label={t("noteLinkPicker.close")}
+            onClick={() => setNoteLinkNotice(null)}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {noteLinkPickerOpen && (
         <EditorNoteLinkPicker
           query={noteLinkQuery}
           isLoading={noteLinkResultsQuery.isLoading}
           memos={noteLinkResultsQuery.data?.memos ?? []}
           currentMemoId={memo.id}
-          onQueryChange={setNoteLinkQuery}
-          onClose={() => setNoteLinkPickerOpen(false)}
-          onInsert={insertMemoLink}
+          validatingMemoId={noteLinkValidatingMemoId}
+          errorMessage={noteLinkPickerError}
+          onQueryChange={(nextQuery) => {
+            setNoteLinkPickerError(null);
+            setNoteLinkQuery(nextQuery);
+          }}
+          onClose={() => {
+            setNoteLinkPickerOpen(false);
+            setNoteLinkPickerError(null);
+            setNoteLinkValidatingMemoId(null);
+          }}
+          onInsert={(target) => {
+            void insertMemoLink(target);
+          }}
         />
       )}
       <header className="shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
@@ -4970,7 +5148,11 @@ const RichEditorPane = ({
             onPickAttachment={() => fileInputRef.current?.click()}
             onPickExternalLink={openExternalLinkDialog}
             externalLinkActive={externalLinkActive}
-            onPickNoteLink={() => setNoteLinkPickerOpen(true)}
+            onPickNoteLink={() => {
+              setNoteLinkPickerError(null);
+              setNoteLinkValidatingMemoId(null);
+              setNoteLinkPickerOpen(true);
+            }}
             onPickMathFormula={() => openMathFormula()}
             onPickTodoSchedule={() => {
               if (!isEditorReady(editor) || effectiveReadOnly) return;

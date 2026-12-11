@@ -3812,7 +3812,20 @@ export const fr = {
     empty: "Aucune note trouvée",
     loading: "Recherche de notes en cours...",
     close: "Fermer le sélecteur de notes",
-    openHint: "Maintenez {{modifier}} et cliquez pour ouvrir le lien. Pour ouvrir les liens d'un simple clic, désactivez cette option dans Profil → Éditeur"
+    openHint: "Maintenez {{modifier}} et cliquez pour ouvrir le lien. Pour ouvrir les liens d'un simple clic, désactivez cette option dans Profil → Éditeur",
+    validating: "Vérification de la note cible...",
+    insertFailedDeleted: "Impossible d'insérer la référence : cette note est dans la corbeille.",
+    insertFailedUnavailable: "Impossible d'insérer la référence : la note cible n'existe plus ou est inaccessible.",
+    insertFailedForbidden: "Impossible d'insérer la référence : vous n'avez pas l'autorisation d'accéder à cette note.",
+    insertFailedOffline: "Vous êtes hors ligne et cette note n'a pas pu être vérifiée localement.",
+    cardFallback: "Note liée",
+    cardLoading: "Vérification du lien de note...",
+    cardUnavailable: "La note cible est inaccessible",
+    cardDeleted: "La note cible est dans la corbeille et inaccessible",
+    cardForbidden: "Accès refusé à la note cible",
+    cardOffline: "Hors ligne · vérification du lien impossible",
+    cardRetry: "Réessayer la vérification",
+    cardRemove: "Supprimer la référence de note"
   },
   mobileNotebookPicker: {
     title: "Changer de carnet",
