@@ -52,6 +52,7 @@ export const DESKTOP_RPC_METHODS = [
   "memo.pinBatch",
   "memo.merge",
   "memo.list",
+  "memo.listTodoMemos",
   "memo.get",
   "memo.create",
   "memo.update",
@@ -123,6 +124,7 @@ export type DesktopRpcResponses = {
   "memo.pinBatch": { ok: true; updated: number };
   "memo.merge": { memo: MemoDetail };
   "memo.list": { memos: MemoSummary[]; totalCount: number; nextCursor: string | null };
+  "memo.listTodoMemos": { memos: MemoDetail[] };
   "memo.get": { memo: MemoDetail };
   "memo.create": { memo: MemoDetail };
   "memo.update": { memo: MemoDetail };
@@ -185,6 +187,7 @@ export type DesktopRpcParams = {
     };
   };
   "memo.list": DesktopMemoListParams;
+  "memo.listTodoMemos": Record<string, never>;
   "memo.get": { memoId: string; includeDeleted?: boolean };
   "memo.create": DesktopMemoCreateParams;
   "memo.update": DesktopMemoUpdateParams;

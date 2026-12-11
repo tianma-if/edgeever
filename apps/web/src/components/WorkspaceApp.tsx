@@ -1188,6 +1188,10 @@ export const WorkspaceApp = ({
   useEffect(() => {
     setTodoItems(getCachedTodoItems(localDataScope));
     void reloadTodoItems();
+    const handleSyncCompleted = () => {
+      void reloadTodoItems();
+    };
+    window.addEventListener("edgeever:sync-completed", handleSyncCompleted);
     const unsubscribe = subscribeRepositoryMutations(localDataScope, (event) => {
       if (event.type === "workspace.synced") {
         void reloadTodoItems();
@@ -1207,7 +1211,10 @@ export const WorkspaceApp = ({
         });
       }
     });
-    return unsubscribe;
+    return () => {
+      window.removeEventListener("edgeever:sync-completed", handleSyncCompleted);
+      unsubscribe();
+    };
   }, [localDataScope, reloadTodoItems]);
 
   const todoCounts = useMemo(() => {
@@ -1885,6 +1892,7 @@ export const WorkspaceApp = ({
     }
     if (command.startsWith("note-window-saved:")) {
       const memoId = command.slice("note-window-saved:".length);
+      void reloadTodoItems();
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memo", memoId] }),
         queryClient.invalidateQueries({ queryKey: ["memos"] }),

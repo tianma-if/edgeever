@@ -882,4 +882,36 @@ describe("desktop repository notes", () => {
   test("reports a no-op sync because the desktop host synchronizes on its own", async () => {
     expect(await createDesktopRepository().sync()).toEqual({ bootstrapped: false, changed: 0 });
   });
+
+  test("lists todo memos via the sidecar fast path and falls back cleanly on older sidecars", async () => {
+    const fastMemo = {
+      id: "memo-todo-1",
+      notebookId: "nb-1",
+      title: "Todo",
+      contentJson: { type: "doc", content: [{ type: "taskList", content: [{ type: "taskItem", attrs: { checked: false } }] }] },
+      contentMarkdown: "- [ ] Task",
+      isDeleted: false,
+      revision: 1,
+      updatedAt: "2026-12-11T00:00:00Z",
+    };
+    await withSidecar({
+      "memo.listTodoMemos": () => ({ memos: [fastMemo] }),
+    }, async ({ calls }) => {
+      const result = await createDesktopRepository().listTodoMemos();
+      expect(result.memos).toEqual([fastMemo]);
+      expect(calls).toEqual([{ method: "memo.listTodoMemos", params: {} }]);
+    });
+
+    await withSidecar({
+      "memo.listTodoMemos": () => {
+        throw new Error("Unknown sidecar method: memo.listTodoMemos");
+      },
+      "memo.list": () => ({ memos: [{ id: "memo-legacy-1" }], totalCount: 1, nextCursor: null }),
+      "memo.get": ({ memoId }) => ({ memo: { ...fastMemo, id: memoId } }),
+    }, async ({ calls }) => {
+      const result = await createDesktopRepository().listTodoMemos();
+      expect(result.memos.map((m) => m.id)).toEqual(["memo-legacy-1"]);
+      expect(calls.map((c) => c.method)).toEqual(["memo.listTodoMemos", "memo.list", "memo.get"]);
+    });
+  });
 });

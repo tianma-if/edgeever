@@ -164,4 +164,79 @@ describe("todo index", () => {
     expect(items).toHaveLength(1);
     expect(items[0].memoId).toBe("memo-local");
   });
+
+  test("prefers repository.listTodoMemos over stale localDb mirror records (regression for #1033)", async () => {
+    const staleMemo = makeMemo({ id: "memo-stale-idb", contentMarkdown: "- [ ] Stale task" });
+    await localDb.memos.put({ ...staleMemo, scope: SCOPE });
+
+    const sqliteMemo = makeMemo({
+      id: "memo-sqlite",
+      contentJson: {
+        type: "doc",
+        content: [
+          {
+            type: "taskList",
+            content: [
+              {
+                type: "taskItem",
+                attrs: { checked: false },
+                content: [{ type: "paragraph", content: [{ type: "text", text: "Unscheduled SQLite task" }] }],
+              },
+              {
+                type: "taskItem",
+                attrs: { checked: true },
+                content: [{ type: "paragraph", content: [{ type: "text", text: "Completed SQLite task" }] }],
+              },
+            ],
+          },
+        ],
+      },
+      contentMarkdown: "- [ ] Unscheduled SQLite task\n- [x] Completed SQLite task",
+    });
+
+    const repository = {
+      listMemos: async () => {
+        throw new Error("should not fall back to listMemos when listTodoMemos is available");
+      },
+      getMemo: async () => {
+        throw new Error("should not call getMemo when listTodoMemos returns full memo details");
+      },
+      listTodoMemos: async () => ({ memos: [sqliteMemo] }),
+    };
+
+    const items = await refreshTodoIndex(repository, SCOPE);
+    expect(items).toHaveLength(2);
+    expect(items.map((item) => item.memoId)).toEqual(["memo-sqlite", "memo-sqlite"]);
+    expect(items.map((item) => item.cleanText)).toEqual(["Unscheduled SQLite task", "Completed SQLite task"]);
+    expect(getCachedTodoItems(SCOPE)).toHaveLength(2);
+  });
+
+  test("ignores localDb mirror records when running inside the desktop runtime", async () => {
+    const staleMemo = makeMemo({ id: "memo-stale-idb", contentMarkdown: "- [ ] Stale task" });
+    await localDb.memos.put({ ...staleMemo, scope: SCOPE });
+
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    globalThis.window = { edgeeverDesktop: { isAvailable: true } };
+    try {
+      const desktopMemo = makeMemo({ id: "memo-desktop", contentMarkdown: "- [ ] Desktop task [due:: 2026-12-10 15:00]" });
+      const repository = {
+        listMemos: async (params) => (
+          params.q === "due::"
+            ? { memos: [desktopMemo], totalCount: 0, nextCursor: null }
+            : { memos: [], totalCount: 0, nextCursor: null }
+        ),
+        getMemo: async () => ({ memo: desktopMemo }),
+      };
+
+      const items = await refreshTodoIndex(repository, SCOPE);
+      expect(items).toHaveLength(1);
+      expect(items[0].memoId).toBe("memo-desktop");
+    } finally {
+      if (originalWindow) {
+        Object.defineProperty(globalThis, "window", originalWindow);
+      } else {
+        delete globalThis.window;
+      }
+    }
+  });
 });

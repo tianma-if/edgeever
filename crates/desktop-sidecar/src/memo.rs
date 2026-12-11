@@ -33,6 +33,24 @@ fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
     Ok(summary)
 }
 
+fn memo_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
+    let tags: String = row.get("tags_json")?;
+    let source_ids: String = row.get("source_memo_ids")?;
+    let content_json: String = row.get("content_json")?;
+    Ok(json!({
+        "id": row.get::<_, String>("id")?, "notebookId": row.get::<_, String>("notebook_id")?,
+        "title": row.get::<_, Option<String>>("title")?, "excerpt": row.get::<_, String>("excerpt")?,
+        "tags": tags_from_json(&tags), "isPinned": row.get::<_, i64>("is_pinned")? != 0,
+        "isArchived": row.get::<_, i64>("is_archived")? != 0, "isDeleted": row.get::<_, i64>("is_deleted")? != 0,
+        "revision": row.get::<_, i64>("revision")?, "sharedTableRevision": row.get::<_, Option<i64>>("shared_table_revision")?, "createdAt": row.get::<_, String>("created_at")?,
+        "updatedAt": row.get::<_, String>("updated_at")?, "deletedAt": row.get::<_, Option<String>>("deleted_at")?,
+        "contentJson": serde_json::from_str::<Value>(&content_json).unwrap_or_else(|_| json!({"type":"doc","content":[]})),
+        "contentMarkdown": row.get::<_, String>("content_markdown")?, "contentText": row.get::<_, String>("content_text")?,
+        "contentHash": row.get::<_, String>("content_hash")?, "sourceMemoIds": tags_from_json(&source_ids),
+        "mergeSourceCount": row.get::<_, i64>("merge_source_count")?, "mergedIntoMemoId": row.get::<_, Option<String>>("merged_into_memo_id")?,
+    }))
+}
+
 pub(crate) fn memo_value(
     database: &Connection,
     memo_id: &str,
@@ -45,23 +63,32 @@ pub(crate) fn memo_value(
            FROM memos m JOIN memo_contents c ON c.memo_id = m.id
           WHERE m.id = ?1 AND (?2 OR m.is_deleted = 0)",
     ).map_err(|e| e.to_string())?;
-    statement.query_row(rusqlite::params![memo_id, include_deleted as i64], |row| {
-        let tags: String = row.get("tags_json")?;
-        let source_ids: String = row.get("source_memo_ids")?;
-        let content_json: String = row.get("content_json")?;
-        Ok(json!({
-            "id": row.get::<_, String>("id")?, "notebookId": row.get::<_, String>("notebook_id")?,
-            "title": row.get::<_, Option<String>>("title")?, "excerpt": row.get::<_, String>("excerpt")?,
-            "tags": tags_from_json(&tags), "isPinned": row.get::<_, i64>("is_pinned")? != 0,
-            "isArchived": row.get::<_, i64>("is_archived")? != 0, "isDeleted": row.get::<_, i64>("is_deleted")? != 0,
-            "revision": row.get::<_, i64>("revision")?, "sharedTableRevision": row.get::<_, Option<i64>>("shared_table_revision")?, "createdAt": row.get::<_, String>("created_at")?,
-            "updatedAt": row.get::<_, String>("updated_at")?, "deletedAt": row.get::<_, Option<String>>("deleted_at")?,
-            "contentJson": serde_json::from_str::<Value>(&content_json).unwrap_or_else(|_| json!({"type":"doc","content":[]})),
-            "contentMarkdown": row.get::<_, String>("content_markdown")?, "contentText": row.get::<_, String>("content_text")?,
-            "contentHash": row.get::<_, String>("content_hash")?, "sourceMemoIds": tags_from_json(&source_ids),
-            "mergeSourceCount": row.get::<_, i64>("merge_source_count")?, "mergedIntoMemoId": row.get::<_, Option<String>>("merged_into_memo_id")?,
-        }))
-    }).map_err(|e| e.to_string())
+    statement
+        .query_row(rusqlite::params![memo_id, include_deleted as i64], memo_from_row)
+        .map_err(|e| e.to_string())
+}
+
+pub(crate) fn list_todo_memos(database: &Connection) -> Result<Value, String> {
+    let mut statement = database
+        .prepare(
+            r#"SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
+                      m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.created_at, m.updated_at, m.deleted_at,
+                      c.content_json, c.content_markdown, c.content_text, c.content_hash, c.revision, c.shared_table_revision
+                 FROM memos m JOIN memo_contents c ON c.memo_id = m.id
+                WHERE m.is_deleted = 0
+                  AND (
+                      instr(c.content_json, '"taskItem"') > 0
+                      OR instr(c.content_markdown, '[ ]') > 0
+                      OR instr(lower(c.content_markdown), '[x]') > 0
+                  )
+                ORDER BY m.updated_at DESC, m.id DESC"#,
+        )
+        .map_err(|e| e.to_string())?;
+    let rows = statement
+        .query_map([], memo_from_row)
+        .map_err(|e| e.to_string())?;
+    let memos: Result<Vec<_>, _> = rows.collect();
+    Ok(json!({ "memos": memos.map_err(|e| e.to_string())? }))
 }
 
 fn insert_revision(
@@ -1416,5 +1443,35 @@ mod search_tests {
         // 5) Direct RPC caller without searchPlan still finds "谷歌账号密码" via CJK 2-gram fallback
         let fallback = list_memos(&conn, &json!({ "q": "谷歌密码" })).expect("fallback");
         assert_eq!(result_ids(&fallback), vec!["m_google_pwd", "m_google_only"]);
+    }
+
+    #[test]
+    fn lists_only_non_deleted_memos_containing_task_items() {
+        let conn = create_search_test_db();
+        conn.execute_batch(
+            "ALTER TABLE memos ADD COLUMN source_memo_ids TEXT NOT NULL DEFAULT '[]';
+             ALTER TABLE memos ADD COLUMN merge_source_count INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE memos ADD COLUMN merged_into_memo_id TEXT;
+             ALTER TABLE memo_contents ADD COLUMN content_json TEXT NOT NULL DEFAULT '{\"type\":\"doc\",\"content\":[]}';
+             ALTER TABLE memo_contents ADD COLUMN content_hash TEXT NOT NULL DEFAULT '';
+             ALTER TABLE memo_contents ADD COLUMN shared_table_revision INTEGER;",
+        )
+        .expect("extend test schema");
+
+        insert_test_memo(&conn, "m_plain", Some("Plain"), "普通笔记", "[]", "2026-01-01T00:00:00Z");
+        insert_test_memo(&conn, "m_unchecked", Some("Open"), "- [ ] 待办", "[]", "2026-01-02T00:00:00Z");
+        insert_test_memo(&conn, "m_checked_upper", Some("Done"), "- [X] 已完成", "[]", "2026-01-03T00:00:00Z");
+        insert_test_memo(&conn, "m_json_only", Some("Json"), "无标记文本", "[]", "2026-01-04T00:00:00Z");
+        conn.execute(
+            "UPDATE memo_contents SET content_json = ?1 WHERE memo_id = 'm_json_only'",
+            rusqlite::params![r#"{"type":"doc","content":[{"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":false}}]}]}"#],
+        )
+        .expect("update json");
+        insert_test_memo(&conn, "m_deleted", Some("Trash"), "- [ ] 已删除", "[]", "2026-01-05T00:00:00Z");
+        conn.execute("UPDATE memos SET is_deleted = 1 WHERE id = 'm_deleted'", [])
+            .expect("delete memo");
+
+        let listed = list_todo_memos(&conn).expect("list_todo_memos");
+        assert_eq!(result_ids(&listed), vec!["m_json_only", "m_checked_upper", "m_unchecked"]);
     }
 }
