@@ -72,6 +72,7 @@ import { useShowDescendantNotesPreference, writeShowDescendantNotesPreference } 
 import { LoginItemSettingsItem } from "./LoginItemSettingsItem";
 import { MenuBarSettingsItem } from "./MenuBarSettingsItem";
 import { PicGoSettingsItem } from "./PicGoSettingsItem";
+import { StartupNotebookSettingsItem, type StartupNotebookSettingsProps } from "./StartupNotebookSettingsItem";
 import { NoteProseCssPreview } from "./NoteProseCssPreview";
 
 const NoteProseCssEditor = lazy(() => import("./NoteProseCssEditor").then((module) => ({ default: module.NoteProseCssEditor })));
@@ -109,6 +110,7 @@ export type PreferenceSectionKey = "general" | "reading" | "editing";
 
 interface PreferenceCardProps {
   section: PreferenceSectionKey;
+  startupNotebook: StartupNotebookSettingsProps;
   demoMode?: boolean;
   imageCompressionEnabled: boolean;
   onImageCompressionChange: (enabled: boolean) => void;
@@ -118,6 +120,7 @@ interface PreferenceCardProps {
 
 export const PreferenceCard = ({
   section,
+  startupNotebook,
   demoMode = false,
   imageCompressionEnabled,
   onImageCompressionChange,
@@ -234,6 +237,7 @@ export const PreferenceCard = ({
         <PreferenceSection title={t("settings.groups.interface")}>
           <LoginItemSettingsItem />
           <MenuBarSettingsItem />
+          <StartupNotebookSettingsItem {...startupNotebook} />
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">
               <Languages className="h-4 w-4 shrink-0 text-slate-500" />

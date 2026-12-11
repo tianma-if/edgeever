@@ -1,3 +1,5 @@
+import { STARTUP_NOTEBOOK_MODES, type Notebook, type StartupNotebookPreference } from "@edgeever/shared/mobile-native";
+import { NotebookPickerModal } from "./WorkspacePickers";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
@@ -107,6 +109,7 @@ export const SettingsView = ({
   onSignOut,
   showDescendantNotes,
   showDescendantNotesSaveFailed,
+  startupNotebook,
 }: {
   currentUser: AuthUser | null;
   imageCompressionEnabled: boolean;
@@ -118,9 +121,21 @@ export const SettingsView = ({
   onSignOut: () => void;
   showDescendantNotes: boolean;
   showDescendantNotesSaveFailed: boolean;
+  startupNotebook: {
+    preference: StartupNotebookPreference | null;
+    notebooks: Notebook[] | undefined;
+    onChange: (preference: StartupNotebookPreference) => void;
+    saveFailed: boolean;
+    saving: boolean;
+  };
 }) => {
   const { resolvedTheme, toggleTheme } = useMobileTheme();
-  const { translate } = useMobileLocale();
+  const { resolvedLocale, translate } = useMobileLocale();
+  const startupCopy = getMobileCatalog(resolvedLocale).settings.startupNotebook;
+  const [startupPicker, setStartupPicker] = useState<"mode" | "notebook" | null>(null);
+  const startupPreference = startupNotebook.preference;
+  const startupNotebookOptions = startupNotebook.notebooks ?? [];
+  const fixedNotebook = startupNotebookOptions.find(({ id }) => id === startupPreference?.notebookId);
   const { hasUpdate } = useMobileUpdate();
   const { client, session } = useSession();
   const [activeTab, setActiveTab] = useState<SettingsTab | null>(null);
@@ -248,6 +263,41 @@ export const SettingsView = ({
       return (
         <View style={styles.settingsDetailList}>
           <SettingsGroup title="偏好设置" icon={<ImageIcon color="#047857" size={16} />}>
+            <View style={styles.settingsContentRow}>
+              <View style={styles.preferenceStack}>
+                <Text style={styles.settingsRowTitle}>{startupCopy.title}</Text>
+                <Pressable
+                  accessibilityLabel={startupCopy.title}
+                  accessibilityRole="button"
+                  disabled={!startupPreference || startupNotebook.saving}
+                  onPress={() => setStartupPicker("mode")}
+                  style={styles.settingsSelect}
+                >
+                  <Text style={styles.settingsSelectText}>{startupCopy[startupPreference?.mode ?? "all"]}</Text>
+                  <ChevronDown color="#64748b" size={18} />
+                </Pressable>
+                {startupPreference?.mode === "specific" && (
+                  <>
+                    <Pressable
+                      accessibilityLabel={startupCopy.chooseNotebook}
+                      accessibilityRole="button"
+                      disabled={!startupNotebookOptions.length || startupNotebook.saving}
+                      onPress={() => setStartupPicker("notebook")}
+                      style={styles.settingsSelect}
+                    >
+                      <Text numberOfLines={1} style={[styles.settingsSelectText, { flexShrink: 1 }]}>
+                        {fixedNotebook?.name ?? startupCopy.chooseNotebook}
+                      </Text>
+                      <ChevronDown color="#64748b" size={18} />
+                    </Pressable>
+                    {startupNotebook.notebooks && startupPreference.notebookId && !fixedNotebook && (
+                      <Text style={styles.settingsRowDescription}>{startupCopy.missing}</Text>
+                    )}
+                  </>
+                )}
+                {startupNotebook.saveFailed && <Text accessibilityRole="alert" style={styles.errorText}>{startupCopy.saveFailed}</Text>}
+              </View>
+            </View>
             <View style={styles.settingsContentRow}>
               <View style={styles.preferenceStack}>
                 <View style={styles.preferenceText}>
@@ -417,6 +467,43 @@ export const SettingsView = ({
         ) : renderContent()}
       </ScrollView>
       </KeyboardAvoidingView>
+      {startupPicker === "mode" && startupPreference && (
+        <Modal animationType="fade" onRequestClose={() => setStartupPicker(null)} transparent visible>
+          <Pressable onPress={() => setStartupPicker(null)} style={styles.actionSheetBackdrop}>
+            <Pressable style={styles.actionSheet}>
+              <Text style={styles.actionSheetTitle}>{startupCopy.title}</Text>
+              {STARTUP_NOTEBOOK_MODES.map((mode) => (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: startupPreference.mode === mode }}
+                  key={mode}
+                  onPress={() => {
+                    setStartupPicker(null);
+                    startupNotebook.onChange({ ...startupPreference, mode });
+                  }}
+                  style={[styles.localePickerOption, startupPreference.mode === mode && styles.localePickerOptionActive]}
+                >
+                  <Text style={styles.localePickerOptionText}>{startupCopy[mode]}</Text>
+                </Pressable>
+              ))}
+            </Pressable>
+          </Pressable>
+        </Modal>
+      )}
+      {startupPicker === "notebook" && startupPreference && (
+        <NotebookPickerModal
+          activeNotebookId={fixedNotebook?.id ?? ""}
+          includeAllNotes={false}
+          notebooks={startupNotebookOptions}
+          onClose={() => setStartupPicker(null)}
+          onSelect={(notebookId) => {
+            setStartupPicker(null);
+            startupNotebook.onChange({ ...startupPreference, notebookId });
+          }}
+          title={startupCopy.chooseNotebook}
+          visible
+        />
+      )}
       <Modal animationType="fade" onRequestClose={() => setLocalePickerOpen(false)} statusBarTranslucent transparent visible={localePickerOpen && Boolean(localePickerAnchor)}>
         <Pressable onPress={() => setLocalePickerOpen(false)} style={styles.localePickerBackdrop}>
           {localePickerAnchor ? (

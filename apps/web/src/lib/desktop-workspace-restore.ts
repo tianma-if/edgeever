@@ -2,6 +2,10 @@ import type { MemoView } from "@/lib/app-helpers";
 
 export const DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY = "edgeever.desktop.workspace-restore";
 
+const workspaceRestoreKey = (scope?: string) => scope
+  ? `${DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY}:${scope}`
+  : DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY;
+
 export type DesktopWorkspaceRestoreState = {
   selectedMemoId: string | null;
   selectedNotebookId: string | null;
@@ -12,10 +16,11 @@ const isMemoView = (value: unknown): value is MemoView => value === "notebook" |
 
 export const readDesktopWorkspaceRestoreState = (
   storage: Pick<Storage, "getItem"> | null = typeof window === "undefined" ? null : window.sessionStorage,
+  scope?: string,
 ): DesktopWorkspaceRestoreState | null => {
   if (!storage) return null;
   try {
-    const raw = storage.getItem(DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY);
+    const raw = storage.getItem(workspaceRestoreKey(scope));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<DesktopWorkspaceRestoreState>;
     return {
@@ -31,10 +36,11 @@ export const readDesktopWorkspaceRestoreState = (
 export const writeDesktopWorkspaceRestoreState = (
   state: DesktopWorkspaceRestoreState,
   storage: Pick<Storage, "setItem"> | null = typeof window === "undefined" ? null : window.sessionStorage,
+  scope?: string,
 ) => {
   if (!storage) return false;
   try {
-    storage.setItem(DESKTOP_WORKSPACE_RESTORE_STORAGE_KEY, JSON.stringify({
+    storage.setItem(workspaceRestoreKey(scope), JSON.stringify({
       selectedMemoId: state.selectedMemoId,
       selectedNotebookId: state.selectedNotebookId,
       memoView: state.memoView,

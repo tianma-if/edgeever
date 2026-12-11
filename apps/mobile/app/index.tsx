@@ -55,6 +55,7 @@ export default function IndexScreen() {
   return session ? (
     <Suspense fallback={<StartupPlaceholder showBrand />}>
       <WorkspaceScreen
+        key={JSON.stringify([session.baseUrl, session.user?.id])}
         incomingShareError={incomingShareError}
         incomingShareIsResolving={isResolvingIncomingShare || isWaitingForBinaryShareResolution}
         incomingSharePayloads={incomingSharePayloads}

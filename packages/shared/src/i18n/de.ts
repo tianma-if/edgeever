@@ -1350,6 +1350,15 @@ export const de = {
     "imageCompressionTitle": "Notizbilder komprimieren",
     "imageCompressionDescription": "Große Bilder vor dem Hochladen in WebP umwandeln, dabei die Breite langer Screenshots erhalten und kleine oder animierte Bilder überspringen. Deaktivieren, um Originale zu behalten.",
     "imageCompressionAria": "Notizbilder komprimieren",
+    "startupNotebook": {
+      "title": "Standardnotizbuch beim Start",
+      "all": "Alle Notizen",
+      "last": "Zuletzt geöffnetes Notizbuch",
+      "specific": "Bestimmtes Notizbuch",
+      "chooseNotebook": "Notizbuch auswählen",
+      "missing": "Dieses Notizbuch ist nicht verfügbar. Beim Start werden alle Notizen geöffnet.",
+      "saveFailed": "Die Einstellung für das Startnotizbuch konnte nicht gespeichert werden.",
+    },
     "showDescendantNotesTitle": "Notizen aus Unter-Notizbüchern anzeigen",
     "showDescendantNotesAria": "Notizen aus Unter-Notizbüchern in übergeordneten Notizbüchern anzeigen",
     "loginItem": {

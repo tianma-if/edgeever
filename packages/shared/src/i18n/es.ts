@@ -1350,6 +1350,15 @@ export const es = {
     "imageCompressionTitle": "Comprimir imágenes de notas",
     "imageCompressionDescription": "Convierte imágenes grandes a WebP antes de subirlas, conservando el ancho de capturas largas y omitiendo imágenes pequeñas o animadas. Desactívalo para conservar siempre los originales.",
     "imageCompressionAria": "Comprimir imágenes de notas",
+    "startupNotebook": {
+      "title": "Cuaderno predeterminado al iniciar",
+      "all": "Todas las notas",
+      "last": "Último cuaderno abierto",
+      "specific": "Cuaderno específico",
+      "chooseNotebook": "Seleccionar un cuaderno",
+      "missing": "Ese cuaderno no está disponible. Al iniciar se abrirán todas las notas.",
+      "saveFailed": "No se pudo guardar la configuración del cuaderno de inicio.",
+    },
     "showDescendantNotesTitle": "Mostrar notas de subcuadernos",
     "showDescendantNotesAria": "Mostrar notas de subcuadernos en los cuadernos superiores",
     "loginItem": {

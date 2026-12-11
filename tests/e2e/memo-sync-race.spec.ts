@@ -1,6 +1,10 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { createDefaultDiagramDocument, diagramFallbackMarkdown, parseDiagramDocument, serializeDiagramDocument } from "../../packages/shared/src/diagram";
 import { markdownToDoc } from "../../packages/shared/src/content";
+import { serveBuiltWeb } from "./fixtures/built-web";
+
+test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveBuiltWeb(page));
 
 type StoredQueueItem = {
   kind?: string;
@@ -47,6 +51,19 @@ const waitForPendingQueuedContent = (page: Page, memoId: string, marker: string)
 const waitForSyncCompleted = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => {
   window.addEventListener("edgeever:sync-completed", () => resolve(), { once: true });
 }));
+
+const focusParagraphEnd = async (paragraph: Locator) => {
+  await paragraph.click();
+  // End moves to the end of a visual line, which can wrap on CI.
+  await paragraph.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+};
 
 const readEditorSelection = (page: Page) => page.evaluate(() => {
   const selection = window.getSelection();
@@ -111,16 +128,14 @@ test("keeps the caret and rebases edits made while autosave sync is in flight", 
     const editor = page.locator(".ProseMirror[contenteditable='true']");
     const firstParagraph = editor.locator("p").first();
     await expect(firstParagraph).toContainText(`First paragraph ${marker}`);
-    await firstParagraph.click();
-    await page.keyboard.press("End");
+    await focusParagraphEnd(firstParagraph);
     await page.keyboard.insertText(" first-save");
     await waitForQueuedContent(page, memoId, "first-save");
 
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
     await firstUpdateStarted;
 
-    await firstParagraph.click();
-    await page.keyboard.press("End");
+    await focusParagraphEnd(firstParagraph);
     await page.keyboard.insertText(" typed-during-sync");
     await waitForPendingQueuedContent(page, memoId, "typed-during-sync");
 
@@ -162,6 +177,7 @@ test("keeps the caret and rebases edits made while autosave sync is in flight", 
       return JSON.stringify(body.memo.contentJson);
     }).toContain("typed-during-sync after-ack");
   } finally {
+    releaseFirstUpdate();
     await page.unroute(`**/api/v1/memos/${memoId}`);
     await page.request.delete(`/api/v1/memos/${memoId}`);
     await page.request.delete(`/api/v1/memos/${memoId}?permanent=1`);

@@ -3,7 +3,8 @@ import { MutationObserver, QueryClient, onlineManager } from "@tanstack/react-qu
 import { readFileSync } from "node:fs";
 
 const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
-const notebookPaneSource = readFileSync(new URL("./NotebookPane.tsx", import.meta.url), "utf8");
+const notebookListOptions = workspaceSource.match(/const notebooksQueryOptions = \{([\s\S]*?)\};/)?.[1];
+const notebookListNetworkMode = notebookListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
 const editorSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
 const searchControllerSource = readFileSync(new URL("./editor/useEditorNoteSearchController.ts", import.meta.url), "utf8");
 const queuedSyncSource = readFileSync(new URL("../hooks/useWorkspaceQueuedSync.ts", import.meta.url), "utf8");
@@ -18,9 +19,8 @@ test("publishes the selected template ID when standalone mobile Web creates a no
 describe("desktop create-note wiring", () => {
   test("creates a notebook offline once and refreshes the local notebook list", async () => {
     const createOptions = workspaceSource.match(/const createNotebookMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1];
-    const listOptions = notebookPaneSource.match(/const notebooksQuery = useQuery\(\{([\s\S]*?)\}\);/)?.[1];
     const mutationNetworkMode = createOptions?.match(/networkMode: "([^"]+)"/)?.[1];
-    const queryNetworkMode = listOptions?.match(/networkMode: "([^"]+)"/)?.[1];
+    expect(notebookListNetworkMode).toBe("offlineFirst");
     const client = new QueryClient();
     const queryKey = ["notebooks"];
     const notebooks = [{ id: "parent" }];
@@ -35,7 +35,7 @@ describe("desktop create-note wiring", () => {
       },
       onSuccess: () => client.fetchQuery({
         queryKey,
-        networkMode: queryNetworkMode,
+        networkMode: notebookListNetworkMode,
         queryFn: () => ({ notebooks: [...notebooks] }),
       }),
     });
@@ -117,11 +117,9 @@ describe("desktop create-note wiring", () => {
   test("trashes a notebook tree and saves an open draft offline once without pausing for reconnect", async () => {
     const deleteOptions = workspaceSource.match(/const deleteNotebookMutation = useMutation\(\{([\s\S]*?)onSuccess:/)?.[1];
     const saveOptions = editorSource.match(/const saveMutation = useMutation\(\{([\s\S]*?)onMutate:/)?.[1];
-    const notebooksListOptions = notebookPaneSource.match(/const notebooksQuery = useQuery\(\{([\s\S]*?)\}\);/)?.[1];
     const memosListOptions = workspaceSource.match(/const memosQuery = useInfiniteQuery\(\{([\s\S]*?)initialPageParam:/)?.[1];
     const deleteNetworkMode = deleteOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
     const saveNetworkMode = saveOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
-    const notebooksQueryMode = notebooksListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
     const memosQueryMode =
       memosListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1]
       ?? memosListOptions?.match(/networkMode:\s*memoView === "shared"\s*\?\s*"online"\s*:\s*"([^"]+)"/)?.[1];
@@ -129,6 +127,7 @@ describe("desktop create-note wiring", () => {
     expect(deleteNetworkMode).toBe("always");
     expect(saveNetworkMode).toBe("always");
     expect(memosQueryMode).toBe("offlineFirst");
+    expect(notebookListNetworkMode).toBe("offlineFirst");
 
     const client = new QueryClient();
     const notebooksKey = ["notebooks"];
@@ -162,7 +161,7 @@ describe("desktop create-note wiring", () => {
         await Promise.all([
           client.fetchQuery({
             queryKey: notebooksKey,
-            networkMode: notebooksQueryMode,
+            networkMode: notebookListNetworkMode,
             queryFn: () => ({ notebooks: [...notebooks] }),
           }),
           client.fetchQuery({

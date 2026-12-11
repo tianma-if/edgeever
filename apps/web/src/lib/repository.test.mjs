@@ -717,6 +717,30 @@ describe("web repository notebooks", () => {
     }
   });
 
+  test("waits for the background refresh if the startup target is absent from a warm cache", async () => {
+    const restoreNetwork = installNetwork({ online: true });
+    const cached = notebookFixture("nb-cached");
+    const target = notebookFixture("nb-startup");
+    await localDb.notebooks.put({ ...cached, scope: SCOPE });
+    let resolveRemote;
+    const remote = new Promise((resolve) => { resolveRemote = resolve; });
+    const listNotebooks = mock(() => remote);
+    const restoreApi = stubApi({ listNotebooks });
+    try {
+      const pending = createWebRepository(SCOPE).listNotebooks(target.id);
+      let finished = false;
+      void pending.then(() => { finished = true; });
+      await tick(20);
+      expect(finished).toBe(false);
+      resolveRemote({ notebooks: [cached, target] });
+      expect((await pending).notebooks.map(({ id }) => id)).toContain(target.id);
+      expect(listNotebooks).toHaveBeenCalledTimes(1);
+    } finally {
+      restoreApi();
+      restoreNetwork();
+    }
+  });
+
   test("loads notebooks from the server on a cold mirror without resurrecting a pending delete", async () => {
     const restoreNetwork = installNetwork({ online: true });
     await localDb.syncQueue.put({
@@ -730,6 +754,9 @@ describe("web repository notebooks", () => {
       expect(result.notebooks.map((notebook) => notebook.id)).toEqual(["nb-kept", "nb-deleted"]);
       expect(await localDb.notebooks.get([SCOPE, "nb-kept"])).toBeDefined();
       expect(await localDb.notebooks.get([SCOPE, "nb-deleted"])).toBeUndefined();
+      await localDb.notebooks.delete([SCOPE, "nb-kept"]);
+      const startupCatalog = await createWebRepository(SCOPE).listNotebooks("nb-deleted");
+      expect(startupCatalog.notebooks.map(({ id }) => id)).toEqual(["nb-kept"]);
     } finally {
       restoreApi();
       restoreNetwork();

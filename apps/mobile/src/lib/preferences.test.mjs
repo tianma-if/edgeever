@@ -44,3 +44,28 @@ test("descendant preference keeps the stored value when saving fails", () => {
   `], { stdout: "pipe", stderr: "pipe" });
   expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
 });
+
+test("startup setting and history stay independent across mobile accounts and instances", () => {
+  const result = Bun.spawnSync([process.execPath, "--eval", `
+    import { mock } from "bun:test";
+    import { strict as assert } from "node:assert";
+    const data = new Map();
+    mock.module("@react-native-async-storage/async-storage", () => ({ default: {
+      getItem: async (key) => data.get(key) ?? null,
+      setItem: async (key, value) => { data.set(key, value); },
+    } }));
+    const { readMobileStartupNotebookState, writeMobileStartupNotebookPreference, rememberMobileNotebook } =
+      await import(${JSON.stringify(new URL("./preferences.ts", import.meta.url).href)});
+    const scope = "https://sample.example|user-one";
+    const preference = { mode: "specific", notebookId: "fixed" };
+    await writeMobileStartupNotebookPreference(scope, preference);
+    await rememberMobileNotebook(scope, "recent");
+    assert.deepEqual(await readMobileStartupNotebookState(scope), { preference, recent: "recent" });
+    await rememberMobileNotebook(scope, null);
+    assert.deepEqual(await readMobileStartupNotebookState(scope), { preference, recent: null });
+    for (const isolated of ["https://sample.example|user-two", "https://other.example|user-one"]) {
+      assert.deepEqual(await readMobileStartupNotebookState(isolated), { preference: { mode: "all", notebookId: null }, recent: null });
+    }
+  `], { stdout: "pipe", stderr: "pipe" });
+  expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
+});

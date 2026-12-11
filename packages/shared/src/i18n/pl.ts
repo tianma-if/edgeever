@@ -1200,6 +1200,15 @@ export const pl = {
     imageCompressionTitle: "Kompresuj obrazy w notatkach",
     imageCompressionDescription: "Konwertuj duże obrazy do WebP przed przesłaniem, zachowując szerokość długich zrzutów ekranu i pomijając małe lub animowane obrazy. Wyłącz, aby zawsze zachowywać oryginały.",
     imageCompressionAria: "Kompresuj obrazy w notatkach",
+    startupNotebook: {
+      title: "Domyślny notatnik przy uruchomieniu",
+      all: "Wszystkie notatki",
+      last: "Ostatnio otwarty notatnik",
+      specific: "Wybrany notatnik",
+      chooseNotebook: "Wybierz notatnik",
+      missing: "Ten notatnik jest niedostępny. Po uruchomieniu otworzą się wszystkie notatki.",
+      saveFailed: "Nie udało się zapisać ustawienia notatnika startowego.",
+    },
     showDescendantNotesTitle: "Pokazuj notatki z podnotatników",
     showDescendantNotesAria: "Pokazuj notatki z podnotatników w notatnikach nadrzędnych",
     loginItem: {

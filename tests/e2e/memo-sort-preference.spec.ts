@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { serveBuiltWeb } from "./fixtures/built-web";
+
+test.use({ serviceWorkers: "block" });
+test.beforeEach(async ({ page }) => serveBuiltWeb(page));
 
 const storageKey = "edgeever.memoSort";
 const modes = [
