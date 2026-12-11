@@ -64,7 +64,10 @@ pub(crate) fn memo_value(
           WHERE m.id = ?1 AND (?2 OR m.is_deleted = 0)",
     ).map_err(|e| e.to_string())?;
     statement
-        .query_row(rusqlite::params![memo_id, include_deleted as i64], memo_from_row)
+        .query_row(
+            rusqlite::params![memo_id, include_deleted as i64],
+            memo_from_row,
+        )
         .map_err(|e| e.to_string())
 }
 
@@ -1458,20 +1461,58 @@ mod search_tests {
         )
         .expect("extend test schema");
 
-        insert_test_memo(&conn, "m_plain", Some("Plain"), "普通笔记", "[]", "2026-01-01T00:00:00Z");
-        insert_test_memo(&conn, "m_unchecked", Some("Open"), "- [ ] 待办", "[]", "2026-01-02T00:00:00Z");
-        insert_test_memo(&conn, "m_checked_upper", Some("Done"), "- [X] 已完成", "[]", "2026-01-03T00:00:00Z");
-        insert_test_memo(&conn, "m_json_only", Some("Json"), "无标记文本", "[]", "2026-01-04T00:00:00Z");
+        insert_test_memo(
+            &conn,
+            "m_plain",
+            Some("Plain"),
+            "普通笔记",
+            "[]",
+            "2026-01-01T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_unchecked",
+            Some("Open"),
+            "- [ ] 待办",
+            "[]",
+            "2026-01-02T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_checked_upper",
+            Some("Done"),
+            "- [X] 已完成",
+            "[]",
+            "2026-01-03T00:00:00Z",
+        );
+        insert_test_memo(
+            &conn,
+            "m_json_only",
+            Some("Json"),
+            "无标记文本",
+            "[]",
+            "2026-01-04T00:00:00Z",
+        );
         conn.execute(
             "UPDATE memo_contents SET content_json = ?1 WHERE memo_id = 'm_json_only'",
             rusqlite::params![r#"{"type":"doc","content":[{"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":false}}]}]}"#],
         )
         .expect("update json");
-        insert_test_memo(&conn, "m_deleted", Some("Trash"), "- [ ] 已删除", "[]", "2026-01-05T00:00:00Z");
+        insert_test_memo(
+            &conn,
+            "m_deleted",
+            Some("Trash"),
+            "- [ ] 已删除",
+            "[]",
+            "2026-01-05T00:00:00Z",
+        );
         conn.execute("UPDATE memos SET is_deleted = 1 WHERE id = 'm_deleted'", [])
             .expect("delete memo");
 
         let listed = list_todo_memos(&conn).expect("list_todo_memos");
-        assert_eq!(result_ids(&listed), vec!["m_json_only", "m_checked_upper", "m_unchecked"]);
+        assert_eq!(
+            result_ids(&listed),
+            vec!["m_json_only", "m_checked_upper", "m_unchecked"]
+        );
     }
 }
