@@ -331,7 +331,8 @@ export const putLocalMemo = async (scope: string, memo: MemoDetail) => {
   await localDb.memos.put({ ...memo, scope });
 };
 
-export const isLocalMemoId = (memoId: string) => memoId.startsWith("local_");
+export const isLocalMemoId = (memoId: string) =>
+  memoId.startsWith("local_") || memoId.startsWith("memo_local_");
 
 export const createLocalMemo = async (
   scope: string,
