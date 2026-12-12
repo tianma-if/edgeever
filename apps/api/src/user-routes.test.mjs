@@ -278,6 +278,9 @@ describe("instance user management with a real database", () => {
     }]);
     const workspaceId = membership[0].workspace_id;
     expect(workspaceId).not.toBe("ws_default");
+    expect(instance.sqlite.query(
+      "SELECT COUNT(*) AS count FROM resource_folders WHERE workspace_id = ? AND parent_id IS NULL",
+    ).get(workspaceId).count).toBe(1);
     expect(instance.sqlite.query("SELECT COUNT(*) AS count FROM notebooks WHERE workspace_id = ?").get(workspaceId).count)
       .toBeGreaterThan(0);
     expect(instance.sqlite.query("SELECT COUNT(*) AS count FROM workspace_seed_localizations WHERE workspace_id = ?")

@@ -3498,7 +3498,7 @@ export const zhCN = {
     memoManagementTitle: "笔记分享",
     notebookManagementTitle: "笔记本分享",
     notebookManagementEmpty: "当前没有正在分享的笔记本。",
-    assetManagementTitle: "分享的附件",
+    assetManagementTitle: "附件分享",
     assetManagementEmpty: "暂无分享的文件或文件夹。",
 
     managementTitle: "分享管理",
@@ -3543,6 +3543,8 @@ export const zhCN = {
     error: "分享状态更新失败，请稍后重试。",
     passwordToggle: "访问密码",
     passwordLabel: "访问密码",
+    passwordReveal: "显示密码",
+    passwordHide: "隐藏密码",
     passwordCopy: "复制密码",
     copyLinkAndPassword: "复制链接和密码",
     regeneratePassword: "重新生成",

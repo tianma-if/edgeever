@@ -3498,7 +3498,7 @@ export const zhTW = {
     memoManagementTitle: "筆記分享",
     notebookManagementTitle: "筆記本分享",
     notebookManagementEmpty: "當前沒有正在分享的筆記本。",
-    assetManagementTitle: "分享的附件",
+    assetManagementTitle: "附件分享",
     assetManagementEmpty: "暫無分享的檔案或資料夾。",
 
     managementTitle: "分享管理",
@@ -3543,6 +3543,8 @@ export const zhTW = {
     error: "分享狀態更新失敗，請稍後重試。",
     passwordToggle: "訪問密碼",
     passwordLabel: "訪問密碼",
+    passwordReveal: "顯示密碼",
+    passwordHide: "隱藏密碼",
     passwordCopy: "複製密碼",
     copyLinkAndPassword: "複製連結和密碼",
     regeneratePassword: "重新生成",

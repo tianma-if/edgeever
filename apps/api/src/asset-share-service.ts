@@ -12,7 +12,7 @@ import { AppError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
 import { hashPassword, randomToken, verifyPassword } from "./auth-crypto";
 import { getResourceFolderBreadcrumb, getResourceFolderRow } from "./asset-library-service";
-import { encryptSharePassword } from "./share-password-encryption";
+import { encryptSharePassword, readSharePassword } from "./share-password-encryption";
 import { getResourceRow, mapResource, type ResourceRow } from "./resource-service";
 import type { DatabaseAdapter } from "./storage-contract";
 
@@ -206,6 +206,18 @@ export const getAssetShare = async (
   `SELECT ${assetShareColumns} FROM asset_shares sh WHERE sh.id = ? AND sh.workspace_id = ?`,
 ).bind(shareId, workspaceId).first<AssetShareRow>();
 
+export const getAssetShareForManagement = async (
+  context: AppContext,
+  shareId: string,
+): Promise<AssetShare> => {
+  const row = await getAssetShare(context.env.storage.db, context.get("auth").workspaceId, shareId);
+  if (!row) throw new AppError("not_found", "Asset share not found", 404);
+  const password = row.password_hash
+    ? await readSharePassword(row.password_encrypted, row.token, context.env, row.password_hash)
+    : undefined;
+  return { ...mapAssetShare(row), ...(password ? { password } : {}) };
+};
+
 export const getAssetShareByToken = async (
   db: DatabaseAdapter,
   token: string,
@@ -261,7 +273,7 @@ export const updateAssetShare = async (
     passwordHash = null;
     passwordEncrypted = null;
   } else if (input.password !== undefined || input.passwordProtected === true) {
-    password = input.password ?? (existing.password_hash ? undefined : randomToken(6));
+    password = input.password ?? randomToken(6);
     if (password) {
       passwordHash = await hashPassword(password);
       passwordEncrypted = await encryptSharePassword(password, existing.token, context.env);

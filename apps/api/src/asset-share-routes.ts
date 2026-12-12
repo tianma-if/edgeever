@@ -10,6 +10,7 @@ import type { AppContext, AppEnv } from "./api-context";
 import { AppError } from "./app-error";
 import {
   createAssetShare,
+  getAssetShareForManagement,
   getAssetShareByToken,
   getPublicAssetResource,
   getPublicAssetShare,
@@ -71,6 +72,18 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     const result = await listAssetShares(c.env.storage.db, getWorkspaceId(c), limit, offset);
     c.header("Cache-Control", "private, no-store");
     return c.json(result);
+  });
+
+  app.get("/api/v1/asset-shares/:id", async (c) => {
+    const denied = requireUser(c);
+    if (denied) return denied;
+    try {
+      const share = await getAssetShareForManagement(c, c.req.param("id"));
+      c.header("Cache-Control", "private, no-store");
+      return c.json({ share });
+    } catch (error) {
+      return handleError(c, error);
+    }
   });
 
   app.post(

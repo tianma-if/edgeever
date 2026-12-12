@@ -24,7 +24,7 @@ export type AssetShareTarget = {
 
 type AssetShareRepository = Pick<
   EdgeEverRepository,
-  "listAssetShares" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
+  "listAssetShares" | "getAssetShare" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
 >;
 
 export const getPublicAssetShareUrl = (share: Pick<AssetShare, "token" | "slug">) => {
@@ -61,18 +61,43 @@ export const AssetShareDialog = ({
   const share = sharesQuery.data?.shares.find((item) => (
     targetResourceId ? item.resourceId === targetResourceId : item.folderId === targetFolderId
   )) ?? null;
+  const shareDetailQuery = useQuery({
+    queryKey: ["asset-share", share?.id],
+    queryFn: () => repository.getAssetShare(share!.id),
+    enabled: open && activeTab === "public" && Boolean(share?.passwordProtected) && !demoMode,
+    retry: false,
+    refetchOnMount: "always",
+  });
+  const effectiveShare = share && shareDetailQuery.data?.share
+    ? { ...share, ...shareDetailQuery.data.share }
+    : share;
   const createMutation = useMutation({
     mutationFn: () => {
       if (targetResourceId) return repository.createAssetShare({ resourceId: targetResourceId });
       if (targetFolderId) return repository.createAssetShare({ folderId: targetFolderId });
       throw new Error("An asset share target is required.");
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["asset-shares"] }),
+    onSuccess: ({ share: updated }) => {
+      queryClient.setQueryData<{ share: AssetShare } | undefined>(["asset-share", updated.id], (current) => {
+        const password = updated.password ?? current?.share.password;
+        return { share: updated.passwordProtected && password ? { ...updated, password } : updated };
+      });
+      void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
+    },
   });
   const updateMutation = useMutation({
     mutationFn: (input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null }) =>
       repository.updateAssetShare(share!.id, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["asset-shares"] }),
+    onSuccess: ({ share: updated }, input) => {
+      queryClient.setQueryData<{ share: AssetShare } | undefined>(["asset-share", updated.id], (current) => {
+        const passwordChanged = input.passwordProtected === true || input.password !== undefined;
+        const password = updated.passwordProtected
+          ? updated.password ?? (passwordChanged ? undefined : current?.share.password)
+          : undefined;
+        return { share: updated.passwordProtected && password ? { ...updated, password } : updated };
+      });
+      void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
+    },
   });
   const revokeMutation = useMutation({
     mutationFn: () => repository.revokeAssetShare(share!.id),
@@ -91,16 +116,16 @@ export const AssetShareDialog = ({
   }, [open, targetResourceId, targetFolderId]);
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
-  const busy = sharesQuery.isFetching || createMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
+  const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
   const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
-  const error = sharesQuery.error || createMutation.error || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
+  const error = sharesQuery.error || shareDetailQuery.error || createMutation.error || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
   const copyLink = async () => {
     if (!shareUrl) return;
-    const copied = await copyTextToClipboard(share?.password && share.passwordProtected
-      ? `${shareUrl}\n${t("sharing.passwordPrefix")}${share.password}`
+    const copied = await copyTextToClipboard(effectiveShare?.password && effectiveShare.passwordProtected
+      ? `${shareUrl}\n${t("sharing.passwordPrefix")}${effectiveShare.password}`
       : shareUrl);
     setCopyState(copied ? "copied" : "error");
     if (copied) window.setTimeout(() => setCopyState("idle"), 2500);
@@ -182,7 +207,7 @@ export const AssetShareDialog = ({
 
             <SharePasswordControls
               passwordProtected={share.passwordProtected}
-              password={share.password ?? ""}
+              password={effectiveShare?.password ?? ""}
               busy={busy}
               shareUrl={shareUrl}
               hideCopyBoth

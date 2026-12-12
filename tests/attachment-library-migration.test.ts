@@ -57,4 +57,20 @@ describe("attachment library migration", () => {
       { memo_id: "memo_assets", resource_id: "res_two" },
     ]);
   });
+
+  test("backfills attachment roots for workspaces created after the library migration", () => {
+    const database = new Database(":memory:");
+    for (const path of migrations.filter((path) => path < "migrations/0117")) apply(database, path);
+
+    database.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_after_library', 'After library', 1)").run();
+    expect(database.query(
+      "SELECT COUNT(*) AS count FROM resource_folders WHERE workspace_id = 'ws_after_library' AND parent_id IS NULL",
+    ).get()).toEqual({ count: 0 });
+
+    apply(database, "migrations/0117_backfill_attachment_roots.sql");
+
+    expect(database.query(
+      "SELECT id, name FROM resource_folders WHERE workspace_id = 'ws_after_library' AND parent_id IS NULL",
+    ).get()).toEqual({ id: "rf_root_ws_after_library", name: "附件" });
+  });
 });

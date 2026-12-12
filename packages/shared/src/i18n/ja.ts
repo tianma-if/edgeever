@@ -3488,7 +3488,7 @@ export const ja = {
     memoManagementTitle: "ノートの共有",
     notebookManagementTitle: "ノートブックの共有",
     notebookManagementEmpty: "共有中のノートブックはありません。",
-    assetManagementTitle: "共有添付",
+    assetManagementTitle: "添付ファイル共有",
     assetManagementEmpty: "共有中のファイルやフォルダーはまだありません。",
 
     managementTitle: "共有の管理",
@@ -3533,6 +3533,8 @@ export const ja = {
     error: "共有を更新できませんでした。再試行してください。",
     passwordToggle: "アクセスパスワード",
     passwordLabel: "アクセスパスワード",
+    passwordReveal: "パスワードを表示",
+    passwordHide: "パスワードを隠す",
     passwordCopy: "パスワードをコピー",
     copyLinkAndPassword: "リンクとパスワードをコピー",
     regeneratePassword: "再生成",

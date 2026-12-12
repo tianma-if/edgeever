@@ -16,6 +16,7 @@ import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contra
 import { markWorkspaceExampleSeedPendingStatement } from "./workspace-example-seed";
 import {
   DEFAULT_WORKSPACE_ID,
+  createWorkspaceRootFolderStatement,
   createDefaultNotebookRows,
   markWorkspaceSeedLocalizationPendingStatement,
 } from "./workspace-provisioning";
@@ -137,6 +138,7 @@ export const registerUserRoutes = (
       context.env.storage.db.prepare(
         `INSERT INTO workspace_members (workspace_id, user_id, role, created_at) VALUES (?, ?, 'member', ?)`,
       ).bind(workspaceId, userId, now),
+      createWorkspaceRootFolderStatement(context.env.storage.db, workspaceId, now),
       ...notebooks.map((notebook) => context.env.storage.db.prepare(
         `INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, icon, color, sort_order, created_at, updated_at)
          VALUES (?, ?, NULL, ?, ?, 'notebook', ?, ?, ?, ?)`,

@@ -405,6 +405,7 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
     return { ...result, resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
   },
   listAssetShares: (offset, limit) => api.listAssetShares(offset, limit),
+  getAssetShare: (shareId) => api.getAssetShare(shareId),
   createAssetShare: (input) => api.createAssetShare(input),
   updateAssetShare: (shareId, input) => api.updateAssetShare(shareId, input),
   revokeAssetShare: (shareId) => api.revokeAssetShare(shareId),

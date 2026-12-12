@@ -705,6 +705,9 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         `/api/v1/asset-shares?offset=${offset}&limit=${limit}`,
       ),
 
+    getAssetShare: (shareId: string) =>
+      request<{ share: AssetShare }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`),
+
     createAssetShare: (input: { resourceId?: string; folderId?: string }) =>
       request<{ share: AssetShare }>("/api/v1/asset-shares", {
         method: "POST",

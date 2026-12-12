@@ -26,8 +26,33 @@ import type {
 
 export const DEFAULT_WORKSPACE_ID = "ws_default";
 export const LEGACY_INBOX_NOTEBOOK_ID = "nb_inbox";
+export const ATTACHMENT_ROOT_FOLDER_NAME = "附件";
 
 export const workspaceInboxId = (workspaceId: string) => `${workspaceId}_inbox`;
+export const workspaceAttachmentRootFolderId = (workspaceId: string) => `rf_root_${workspaceId}`;
+
+export const createWorkspaceRootFolderStatement = (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  now = isoNow(),
+): PreparedStatementAdapter => db.prepare(
+  `INSERT OR IGNORE INTO resource_folders (
+     id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at
+   )
+   SELECT ?, ?, NULL, ?, ?, 1, ?, ?
+   WHERE NOT EXISTS (
+     SELECT 1 FROM resource_folders
+     WHERE workspace_id = ? AND parent_id IS NULL AND deleted_at IS NULL
+   )`,
+).bind(
+  workspaceAttachmentRootFolderId(workspaceId),
+  workspaceId,
+  ATTACHMENT_ROOT_FOLDER_NAME,
+  ATTACHMENT_ROOT_FOLDER_NAME,
+  now,
+  now,
+  workspaceId,
+);
 
 export const isInboxNotebookId = (id: string, workspaceId: string) =>
   id === LEGACY_INBOX_NOTEBOOK_ID || id === workspaceInboxId(workspaceId);
@@ -282,6 +307,7 @@ export const ensureUserWorkspace = async (
     `SELECT workspace_id, role FROM workspace_members WHERE user_id = ? LIMIT 1`,
   ).bind(userId).first<{ workspace_id: string; role: "owner" | "member" }>();
   if (existing) {
+    await createWorkspaceRootFolderStatement(db, existing.workspace_id).run();
     await localizePendingWorkspaceSeeds(db, existing.workspace_id, locale);
     return { workspaceId: existing.workspace_id, role: existing.role };
   }
@@ -297,6 +323,7 @@ export const ensureUserWorkspace = async (
       `SELECT workspace_id, role FROM workspace_members WHERE user_id = ? LIMIT 1`,
     ).bind(userId).first<{ workspace_id: string; role: "owner" | "member" }>();
     if (claimed) {
+      await createWorkspaceRootFolderStatement(db, claimed.workspace_id).run();
       if (!await localizePendingWorkspaceSeeds(db, claimed.workspace_id, locale)) {
         await db.batch(createWorkspaceDefaultSeedStatements(db, claimed.workspace_id, isoNow(), locale));
       }
@@ -314,6 +341,7 @@ export const ensureUserWorkspace = async (
     db.prepare(
       `INSERT INTO workspace_members (workspace_id, user_id, role, created_at) VALUES (?, ?, 'member', ?)`,
     ).bind(workspaceId, userId, now),
+    createWorkspaceRootFolderStatement(db, workspaceId, now),
     ...notebooks.map((notebook) => db.prepare(
       `INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, icon, color, sort_order, created_at, updated_at)
        VALUES (?, ?, NULL, ?, ?, 'notebook', ?, ?, ?, ?)`,

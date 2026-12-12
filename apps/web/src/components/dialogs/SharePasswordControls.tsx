@@ -1,4 +1,4 @@
-import { Check, Copy, LoaderCircle, RefreshCw } from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -31,8 +31,12 @@ export const SharePasswordControls = ({
   const [customMode, setCustomMode] = useState(false);
   const [customPassword, setCustomPassword] = useState("");
   const [customError, setCustomError] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const resetTimer = useRef<number | null>(null);
   useEffect(() => () => { if (resetTimer.current !== null) window.clearTimeout(resetTimer.current); }, []);
+  useEffect(() => {
+    if (!passwordProtected || !password) setPasswordVisible(false);
+  }, [password, passwordProtected]);
   const copyValue = async (target: "password" | "both", value: string) => {
     const copied = await copyTextToClipboard(value);
     setCopyTarget(target);
@@ -78,12 +82,31 @@ export const SharePasswordControls = ({
         <div className="space-y-1.5 pt-0.5">
           <div className="flex items-center gap-1.5">
             <Input
+              type={passwordVisible ? "text" : "password"}
               value={password}
               readOnly
+              autoComplete="off"
               placeholder={t("sharing.passwordSet")}
               aria-label={t("sharing.passwordLabel")}
               className="min-w-0 font-mono text-xs tracking-wider"
             />
+            {password ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-9 w-9 shrink-0"
+                    aria-label={t(passwordVisible ? "sharing.passwordHide" : "sharing.passwordReveal")}
+                    aria-pressed={passwordVisible}
+                    onClick={() => setPasswordVisible((visible) => !visible)}
+                  >
+                    {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t(passwordVisible ? "sharing.passwordHide" : "sharing.passwordReveal")}</TooltipContent>
+              </Tooltip>
+            ) : null}
             {password ? (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -168,14 +191,16 @@ export const SharePasswordControls = ({
       ) : allowCustomPassword ? (
         <Button
           type="button"
-          variant="ghost"
-          className="h-7 px-0 text-xs text-slate-600 hover:bg-transparent hover:text-slate-900"
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 self-start text-xs"
           disabled={busy}
           onClick={() => {
             setCustomMode(true);
             setCustomError(false);
           }}
         >
+          <KeyRound className="h-3.5 w-3.5" />
           {t("sharing.passwordCustomAction")}
         </Button>
       ) : null}

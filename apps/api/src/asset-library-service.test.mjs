@@ -15,8 +15,10 @@ import {
 } from "./asset-library-service.ts";
 import {
   createAssetShare,
+  getAssetShareForManagement,
   getPublicAssetResource,
   getPublicAssetShare,
+  listAssetShares,
   updateAssetShare,
 } from "./asset-share-service.ts";
 import {
@@ -271,6 +273,33 @@ describe("attachment library service", () => {
     const folderShare = await createAssetShare(context(), { folderId: folder.id });
     await expect(updateAssetShare(context(), folderShare.id, { slug: "folder-download" }))
       .rejects.toMatchObject({ code: "asset_share_slug_unsupported" });
+  });
+  test("recovers a managed share password without exposing it in share lists", async () => {
+    const { context } = createFixture();
+    const managedContext = () => {
+      const value = context();
+      return {
+        ...value,
+        env: { ...value.env, EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY: "managed-share-test-key" },
+      };
+    };
+    const resource = await createTextResource(managedContext(), {
+      folderId: "rf_root_ws_assets",
+      filename: "protected.txt",
+      bytes: new TextEncoder().encode("protected"),
+    });
+    const share = await createAssetShare(managedContext(), { resourceId: resource.id });
+    const generated = await updateAssetShare(managedContext(), share.id, { passwordProtected: true });
+    expect(generated.password).toBeTruthy();
+    const rotated = await updateAssetShare(managedContext(), share.id, { passwordProtected: true });
+    expect(rotated.password).toBeTruthy();
+    expect(rotated.password).not.toBe(generated.password);
+
+    const listed = await listAssetShares(managedContext().env.storage.db, "ws_assets", 10, 0);
+    expect(listed.shares.find((item) => item.id === share.id)?.password).toBeUndefined();
+
+    const managed = await getAssetShareForManagement(managedContext(), share.id);
+    expect(managed.password).toBe(rotated.password);
   });
   test("keeps released file addresses bound to their workspace", async () => {
     const { context, sqlite, userAuth } = createFixture();

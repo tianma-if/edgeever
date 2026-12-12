@@ -21,6 +21,7 @@ import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/format-bytes";
+import { isKnownEmptyFolderDeleteError } from "@/lib/asset-errors";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resource-summary-cache";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -597,12 +598,6 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <ButtonTooltip title={t("nav.sharedWithMe")}>
-            <Button size="sm" variant="outline" aria-label={t("nav.sharedWithMe")} onClick={() => setSharedAssetsOpen(true)}>
-              <Users className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("nav.sharedWithMe")}</span>
-            </Button>
-          </ButtonTooltip>
           <ExecutionCenterButton onClick={onOpenExecutionCenter} />
         </div>
       </header>
@@ -610,12 +605,20 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
       <div className="shrink-0 border-b border-slate-100 bg-card px-4 py-3 sm:px-6">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 overflow-x-auto rounded-md bg-slate-100 p-0.5" role="tablist" aria-label={t("assets.categories")}>
-              {(["all", "image", "document", "other"] as const).map((item) => (
-                <button key={item} type="button" role="tab" aria-selected={tab === item}
-                  className={cn("h-8 shrink-0 rounded px-2.5 text-xs font-medium transition-colors", tab === item ? "bg-card text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-950")}
-                  onClick={() => setTab(item)}>{t(`assets.filters.${item}`)}</button>
-              ))}
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex items-center gap-1 overflow-x-auto rounded-md bg-slate-100 p-0.5" role="tablist" aria-label={t("assets.categories")}>
+                {(["all", "image", "document", "other"] as const).map((item) => (
+                  <button key={item} type="button" role="tab" aria-selected={tab === item}
+                    className={cn("h-8 shrink-0 rounded px-2.5 text-xs font-medium transition-colors", tab === item ? "bg-card text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-950")}
+                    onClick={() => setTab(item)}>{t(`assets.filters.${item}`)}</button>
+                ))}
+              </div>
+              <ButtonTooltip title={t("nav.sharedWithMe")}>
+                <Button size="sm" variant="outline" aria-label={t("nav.sharedWithMe")} onClick={() => setSharedAssetsOpen(true)}>
+                  <Users className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{t("nav.sharedWithMe")}</span>
+                </Button>
+              </ButtonTooltip>
             </div>
             <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 xl:flex-nowrap">
               <nav className="flex min-w-0 max-w-52 shrink-0 items-center gap-1 overflow-x-auto text-xs text-slate-500" aria-label={t("assets.breadcrumb")}>
@@ -765,7 +768,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
         <AppConfirmDialog title={deleteTarget.type === "folder" ? t("assets.deleteFolderTitle") : t("assets.deleteTitle")}
           description={deleteTarget.type === "folder" ? t("assets.deleteFolderDescription") : t("assets.deleteDescription")}
           confirmLabel={t("common.delete")} isWorking={deleteMutation.isPending}
-          error={deleteMutation.error instanceof Error ? deleteMutation.error.message : null}
+          error={isKnownEmptyFolderDeleteError(deleteMutation.error) ? null : deleteMutation.error instanceof Error ? deleteMutation.error.message : null}
           onCancel={() => { deleteMutation.reset(); setDeleteTarget(null); }} onConfirm={() => deleteMutation.mutate(deleteTarget)} />
       ) : null}
       {bulkDeleteOpen ? (
