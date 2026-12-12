@@ -1,7 +1,7 @@
 import { FONT_IDS } from "./font-catalog";
 import type { TiptapDoc, TiptapNode, TiptapTextNode } from "./content";
 import type { PublicNoteProse } from "./note-prose";
-import { parseMemoLinkHref } from "./note-links";
+import { parseMemoLinkHref, parseMemoLinkTarget } from "./note-links";
 import type { NotebookSiteSettings } from "./notebook-site";
 import { getImageLink } from "./image-link";
 
@@ -110,10 +110,16 @@ const rewriteAttributeValue = (
     return `${access?.resourceBasePath ?? `/api/public/shares/${encodeURIComponent(token)}/resources`}/${encodeURIComponent(match[1])}/blob${match[2] ?? ""}`;
   }
 
-  const memoId = parseMemoLinkHref(value);
-  if (memoId && access) return access.memoUrls[memoId] ?? "#";
-  const shareToken = memoId ? memoShareTokens[memoId] : null;
-  return shareToken ? `/share/${encodeURIComponent(shareToken)}` : value;
+  const target = parseMemoLinkTarget(value);
+  if (target && access) {
+    const base = access.memoUrls[target.memoId];
+    if (!base) return "#";
+    return target.heading ? `${base}#${encodeURIComponent(target.heading)}` : base;
+  }
+  const shareToken = target ? memoShareTokens[target.memoId] : null;
+  if (!shareToken) return value;
+  const suffix = target?.heading ? `#${encodeURIComponent(target.heading)}` : "";
+  return `/share/${encodeURIComponent(shareToken)}${suffix}`;
 };
 
 /** Rewrites EdgeEver-owned resources and publicly shared memo links for anonymous viewers. */

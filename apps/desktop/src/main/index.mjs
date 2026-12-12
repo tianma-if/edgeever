@@ -2070,10 +2070,14 @@ const startApplication = async () => {
     const memoId = isAppRendererSender(event) ? noteWindows.memoIdForContents(event.sender) : null;
     if (memoId) sendDesktopCommand(`note-window-saved:${memoId}`);
   });
-  ipcMain.handle("desktop:open-memo-in-main-window", (event, memoId) => {
+  ipcMain.handle("desktop:open-memo-in-main-window", (event, memoId, heading) => {
     if (!isAppRendererSender(event) || !noteWindows.isNoteWindowContents(event.sender) || !isValidNoteWindowMemoId(memoId)) return false;
     showWindow(mainWindow);
-    sendDesktopCommand(`open-memo:${memoId}`);
+    const trimmedHeading = typeof heading === "string" ? heading.trim() : "";
+    const command = trimmedHeading && trimmedHeading.length <= 512
+      ? `open-memo:${memoId}#${encodeURIComponent(trimmedHeading)}`
+      : `open-memo:${memoId}`;
+    sendDesktopCommand(command);
     return true;
   });
   ipcMain.handle("desktop:open-renderer-issue", async (event, details) => {

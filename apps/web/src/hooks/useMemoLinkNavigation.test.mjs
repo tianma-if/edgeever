@@ -45,7 +45,7 @@ const mount = async () => {
     openLink = useMemoLinkNavigation({
       repository: repo,
       navigationScope: scope,
-      onOpen: (memo) => opened.push(memo),
+      onOpen: (memo, options) => opened.push({ ...memo, ...(options?.heading ? { heading: options.heading } : {}) }),
       onError: () => { errors += 1; },
     });
     return null;
@@ -54,21 +54,21 @@ const mount = async () => {
     await act(async () => root.render(createElement(Harness, { scope, repo })));
   };
   await render();
-  return { render, requests, opened, errors: () => errors, open: (id) => openLink(id) };
+  return { render, requests, opened, errors: () => errors, open: (id, options) => openLink(id, options) };
 };
 
 describe("internal memo link navigation", () => {
   test("resolves a target outside the current notebook/list before opening it", async () => {
     const h = await mount();
     const target = { id: "target", notebookId: "other-notebook", isDeleted: false };
-    const opening = h.open(target.id);
+    const opening = h.open(target.id, { heading: "Install" });
     expect(h.requests.map((r) => r.id)).toEqual(["target"]);
     expect(h.opened).toEqual([]);
     await act(async () => {
       h.requests[0].resolve({ memo: target });
       await opening;
     });
-    expect(h.opened).toEqual([target]);
+    expect(h.opened).toEqual([{ ...target, heading: "Install" }]);
     expect(h.errors()).toBe(0);
   });
 

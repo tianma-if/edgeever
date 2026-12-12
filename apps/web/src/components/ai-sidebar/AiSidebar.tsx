@@ -87,7 +87,7 @@ import { AiSidebarLocalProcess } from "./AiSidebarLocalProcess";
 import { AiAgentSelector } from "./AiAgentSelector";
 import { AiSidebarThreadMenu } from "./AiSidebarThreadMenu";
 import { InfographicSidebarSession, type InfographicSidebarController } from "./InfographicSidebarSession";
-import { memoIdFromSidebarLinkEvent } from "./sidebar-note-links";
+import { memoTargetFromSidebarLinkEvent } from "./sidebar-note-links";
 
 const SIDEBAR_DEFAULT_WIDTH = 380;
 const sidebarThreadClassName = cn(
@@ -183,7 +183,7 @@ type AiSidebarProps = AiSidebarFocus & {
   localDataScope?: string;
   beforeCompanionApply?: () => Promise<void>;
   onCompanionNotesChanged?: () => Promise<void>;
-  onOpenCompanionNote?: (id: string, notebookId: string) => void;
+  onOpenCompanionNote?: (id: string, notebookId: string, options?: { search?: string; heading?: string | null }) => void;
   infographic?: InfographicSidebarController | null;
 };
 
@@ -1470,9 +1470,13 @@ function AiSidebarSession({
 
   const openLinkedNote = (event: MouseEvent<HTMLElement>, sources: Array<{ id: string; notebookId?: string }>) => {
     if (!onOpenCompanionNote) return;
-    const linkedId = memoIdFromSidebarLinkEvent(event);
-    if (!linkedId) return;
-    onOpenCompanionNote(linkedId, sources.find((item) => item.id === linkedId)?.notebookId ?? "");
+    const linked = memoTargetFromSidebarLinkEvent(event);
+    if (!linked) return;
+    onOpenCompanionNote(
+      linked.memoId,
+      sources.find((item) => item.id === linked.memoId)?.notebookId ?? "",
+      linked.heading ? { heading: linked.heading } : undefined,
+    );
   };
 
   const companionThreads = useMemo(() => chatThreadsFromTurns(turns), [turns]);

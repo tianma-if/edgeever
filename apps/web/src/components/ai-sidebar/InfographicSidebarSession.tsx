@@ -17,7 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { infographicTurnSessionId, resolveInfographicSessionId } from "@/lib/infographic-sessions";
 import { SidebarAgentModeStatus } from "./SidebarAgentModeStatus";
-import { memoIdFromSidebarLinkEvent, rewriteSidebarNoteLinks, sidebarNoteLinkAllowedTags, sidebarNoteLinkComponents } from "./sidebar-note-links";
+import { memoTargetFromSidebarLinkEvent, rewriteSidebarNoteLinks, sidebarNoteLinkAllowedTags, sidebarNoteLinkComponents } from "./sidebar-note-links";
 
 const threadClassName = cn(
   "gap-3 p-3 text-[13px] leading-[1.6]",
@@ -119,16 +119,16 @@ export function InfographicSidebarSession({
   onOpenNote,
 }: {
   session: InfographicSidebarController;
-  onOpenNote?: (memoId: string, notebookId: string) => void;
+  onOpenNote?: (memoId: string, notebookId: string, options?: { search?: string; heading?: string | null }) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [selectionPending, setSelectionPending] = useState(false);
   const viewingId = resolveInfographicSessionId(session.turns, session.activeSessionId);
   const visibleTurns = session.turns.filter((turn) => infographicTurnSessionId(turn) === viewingId);
   const openLinkedNote = (event: MouseEvent<HTMLElement>) => {
-    const linkedId = memoIdFromSidebarLinkEvent(event);
-    if (!linkedId || !onOpenNote) return;
-    onOpenNote(linkedId, "");
+    const linked = memoTargetFromSidebarLinkEvent(event);
+    if (!linked || !onOpenNote) return;
+    onOpenNote(linked.memoId, "", linked.heading ? { heading: linked.heading } : undefined);
   };
   const reply = (turn: InfographicConversationTurn) => turn.response
     || (turn.kind === "clarified"

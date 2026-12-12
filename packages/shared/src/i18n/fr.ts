@@ -3826,7 +3826,15 @@ export const fr = {
     cardForbidden: "Accès refusé à la note cible",
     cardOffline: "Hors ligne · vérification du lien impossible",
     cardRetry: "Réessayer la vérification",
-    cardRemove: "Supprimer la référence de note"
+    cardRemove: "Supprimer la référence de note",
+    chooseSection: "Choisir une section",
+    searchSectionPlaceholder: "Filtrer les titres de cette note",
+    wholeNote: "Note entière (début)",
+    wholeNoteHint: "Ouvrir depuis le début",
+    loadingHeadings: "Chargement des titres...",
+    noHeadings: "Cette note ne contient aucun titre",
+    emptyHeadings: "Aucun titre correspondant",
+    backToNotes: "Retour aux notes"
   },
   mobileNotebookPicker: {
     title: "Changer de carnet",

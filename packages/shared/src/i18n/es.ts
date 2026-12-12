@@ -3826,7 +3826,15 @@ export const es = {
     "cardForbidden": "No tienes permiso para acceder a la nota de destino",
     "cardOffline": "Sin conexión · no se puede verificar el enlace",
     "cardRetry": "Reintentar comprobación",
-    "cardRemove": "Eliminar referencia de nota"
+    "cardRemove": "Eliminar referencia de nota",
+    "chooseSection": "Elegir sección",
+    "searchSectionPlaceholder": "Filtrar encabezados de esta nota",
+    "wholeNote": "Nota completa (inicio)",
+    "wholeNoteHint": "Abrir desde el principio",
+    "loadingHeadings": "Cargando encabezados...",
+    "noHeadings": "Esta nota aún no tiene encabezados",
+    "emptyHeadings": "No hay encabezados coincidentes",
+    "backToNotes": "Volver a las notas"
   },
   "mobileNotebookPicker": {
     "title": "Cambiar de libreta",

@@ -170,7 +170,7 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
     ipcRenderer.on("desktop:note-window-sync", listener);
     return () => ipcRenderer.removeListener("desktop:note-window-sync", listener);
   },
-  openMemoInMainWindow: (memoId) => ipcRenderer.invoke("desktop:open-memo-in-main-window", memoId),
+  openMemoInMainWindow: (memoId, heading) => ipcRenderer.invoke("desktop:open-memo-in-main-window", memoId, heading),
   setRichTextHeadingShortcutActive: (active) => {
     ipcRenderer.sendSync("desktop:rich-text-heading-shortcut", active === true);
   },

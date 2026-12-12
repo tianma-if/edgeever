@@ -3826,7 +3826,15 @@ export const de = {
     "cardForbidden": "Kein Zugriff auf die Zielnotiz",
     "cardOffline": "Offline · Link kann derzeit nicht geprüft werden",
     "cardRetry": "Erneut prüfen",
-    "cardRemove": "Notizverweis entfernen"
+    "cardRemove": "Notizverweis entfernen",
+    "chooseSection": "Abschnitt wählen",
+    "searchSectionPlaceholder": "Überschriften in dieser Notiz filtern",
+    "wholeNote": "Ganze Notiz (Anfang)",
+    "wholeNoteHint": "Vom Anfang öffnen",
+    "loadingHeadings": "Überschriften werden geladen...",
+    "noHeadings": "Diese Notiz enthält noch keine Überschriften",
+    "emptyHeadings": "Keine passenden Überschriften",
+    "backToNotes": "Zurück zu den Notizen"
   },
   "mobileNotebookPicker": {
     "title": "Notizbuch wechseln",

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { headingAnchorKey } from "@/lib/editor-heading-anchor";
 import { buildPublicOutlineTree, collectPublicOutlineParentIds, type PublicOutlineFlatHeading, type PublicOutlineHeading } from "@/lib/public-article-outline";
 
 const HEADING_SELECTOR = ".tiptap h1, .tiptap h2, .tiptap h3, .tiptap h4, .tiptap h5, .tiptap h6";
@@ -153,7 +154,21 @@ export const PublicArticleOutline = ({
 
     let restoring = true;
     let target: HTMLElement | null = null;
-    try { target = document.getElementById(decodeURIComponent(window.location.hash.slice(1))); } catch { /* Ignore malformed fragments. */ }
+    try {
+      const rawFragment = decodeURIComponent(window.location.hash.slice(1)).trim();
+      if (rawFragment) {
+        target = document.getElementById(rawFragment);
+        if (!target) {
+          const targetKey = headingAnchorKey(rawFragment);
+          const matchedHeading = targetKey
+            ? headings.find((heading) => headingAnchorKey(heading.text) === targetKey)
+            : undefined;
+          if (matchedHeading) {
+            target = document.getElementById(matchedHeading.id);
+          }
+        }
+      }
+    } catch { /* Ignore malformed fragments. */ }
     if (target && container.contains(target)) jumpTargetRef.current = target.id;
     const stopRestoring = () => { restoring = false; };
     const resumeTracking = (event: Event) => {
