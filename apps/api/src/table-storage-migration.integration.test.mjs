@@ -8,6 +8,7 @@ import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  DEFAULT_MEMO_TITLE,
   docToText,
   markdownToDoc,
   parseTableDocument,
@@ -1283,6 +1284,52 @@ test("legacy sync and the default backup entry read current shared records and r
   }
 });
 
+for (const storage of ["legacy", "shared"]) {
+  test(`${storage} row pages only write back explicit changes to the normalized title`, async () => {
+    const { db, sqlite, cleanup } = await seededInstallation();
+    try {
+      const row = { id: "task", cells: { name: "Task 1" } };
+      const table = { ...tables[1], fields: [{ ...fields[0], page: true }], records: [row] };
+      const { id } = await seedLegacyMemo(db, table, "row_titles");
+      if (storage === "shared") {
+        const migration = new SharedTableMigration(db);
+        let state = await migration.start();
+        while (state.phase === "copying") state = await migration.advance();
+        await migration.activate();
+      }
+      const note = await createMemoRecord(db, workspace, { notebookId: "nb_inbox" }, actor, "test");
+      const save = input => updateMemoRecord(db, workspace, note.id, input, actor, "test");
+      const readTable = () => getMemoDetail(db, workspace, id);
+      const before = await readTable();
+      expect(before.sharedTableRevision != null).toBe(storage === "shared");
+      for (const [stored, change] of [
+        ["", { tags: ["tag-only"] }],
+        [null, { contentMarkdown: "Body only" }],
+        ["  ", { title: "", contentMarkdown: "Same default title" }],
+        ["  Task 1  ", { title: "Task 1", tags: ["same-title"] }],
+        ["Task 1", { title: "Task 1", contentMarkdown: "Same title" }],
+      ]) {
+        sqlite.query("UPDATE memos SET row_table_id = ?, row_record_id = ?, title = ? WHERE id = ?")
+          .run(id, row.id, stored, note.id);
+        const { memo } = await save(change);
+        if (change.tags) expect(memo.tags).toEqual(change.tags);
+        if (change.contentMarkdown) expect(memo.contentMarkdown).toBe(change.contentMarkdown);
+        const after = await readTable();
+        expect(after.contentMarkdown).toBe(before.contentMarkdown);
+        expect(after.revision).toBe(before.revision);
+        expect(after.sharedTableRevision).toBe(before.sharedTableRevision);
+      }
+      const cell = async () => parseTableDocument((await readTable()).contentMarkdown).records[0].cells.name;
+      expect((await save({ title: "  Renamed  " })).memo.title).toBe("Renamed");
+      expect(await cell()).toBe("Renamed");
+      expect((await save({ title: "" })).memo.title).toBe(DEFAULT_MEMO_TITLE);
+      expect(await cell()).toBe("");
+    } finally {
+      sqlite.close();
+      cleanup();
+    }
+  });
+}
 
 test("0115 upgrades active tables, opens a row once and restores the same note through the default ZIP", async () => {
   const source = await seededInstallation("migrations/0115");

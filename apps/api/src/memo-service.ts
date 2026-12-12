@@ -1613,8 +1613,9 @@ export const updateMemoRecord = retryAtTableCutover(async (
         ? docToMarkdown(contentJson)
         : current.content_markdown;
   const contentText = hasDocumentUpdate ? docToText(contentJson) : current.content_text;
-  const title =
-    input.title !== undefined ? normalizeMemoTitle(input.title) : normalizeMemoTitle(current.title);
+  const currentTitle = normalizeMemoTitle(current.title);
+  const title = input.title === undefined ? currentTitle : normalizeMemoTitle(input.title);
+  const titleChanged = input.title !== undefined && title !== currentTitle;
   if (
     !input.allowDestructiveOverwrite &&
     isSuspiciousMemoOverwrite(current.title, current.content_text, title, contentText)
@@ -1668,7 +1669,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
   const contentHash = hasDocumentUpdate ? await sha256(contentMarkdown + JSON.stringify(contentJson)) : current.content_hash;
   const unchanged =
     notebookId === current.notebook_id
-    && title === normalizeMemoTitle(current.title)
+    && !titleChanged
     && JSON.stringify(tags) === current.tags_json
     && isPinned === Boolean(current.is_pinned)
     && contentHash === current.content_hash
@@ -1791,7 +1792,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
     statements.push(...await rowPageWrites(db, workspaceId, id, nextTable ?? currentTable,
       nextTable?.records ?? [], deleted, actor, actorLabel, updatedAt));
   }
-  const page = current.row_table_id && current.row_record_id && title !== current.title && !currentTable
+  const page = current.row_table_id && current.row_record_id && titleChanged && !currentTable
     ? await readPageRow(db, workspaceId, current.row_table_id, current.row_record_id) : null;
   const guardedTableMutation = !!current.row_table_id || sharedRevision !== null || current.shared_table_revision != null || !!currentTable || !!nextTable;
   if (guardedTableMutation) {

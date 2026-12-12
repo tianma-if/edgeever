@@ -32,3 +32,17 @@ Key the association by workspace, table ID and record ID. For single tables the 
 - `bun run test` passed 6,555 tests and skipped one Windows file-lock case. `bun run lint`, `bun run typecheck`, `bun run typecheck:mobile` and `bun run build:web` passed.
 - The 500-row virtual grid case on legacy storage initially exceeded the default 45 seconds. `bun run test:e2e --project=chromium tests/e2e/structured-table-virtual-grid.spec.ts --timeout=120000` passed in about 1.1 minutes with unchanged assertions. A local workerd pipe disconnected during an additional run and the D1 title-index case timed out. The isolated rerun of all 31 table integration cases passed.
 - Remote D1, production instances, native clients and #896 subtables remain unverified.
+
+## Row title updates on 2026-12-13
+
+The [review](https://github.com/tianma-if/edgeever/pull/1051#pullrequestreview-6312103081) identified a comparison between a normalized title and the raw stored value in `7fd39b37`. A body or tag save can overwrite the first cell when the stored title is NULL, empty or padded with whitespace.
+
+Limit the fix to deciding when a note save updates its row. The request must supply a title that changes after applying the ordinary trimming and default title rules. Preserve explicit renames, clearing and renaming from the grid. Storage formats, backups and sharing are unchanged. A rollback would reintroduce the risk. The fix does not reconstruct previously overwritten cells.
+
+Reproduce on real SQLite and check both legacy tables and shared records. Saving the body, tags or an equivalent title must leave the row and table versions intact. Explicit renames and clearing must update the first cell, and grid renames must reach the note. Rerun the Web row page scenario, table integration tests and static checks.
+
+- On `7fd39b37`, a body-only save with a NULL title or a tag-only save with an empty title cleared `Task 1` in both storage modes. The fix uses one title comparison for change detection and row updates in `updateMemoRecord`.
+- Both cases in `bun test apps/api/src/table-storage-migration.integration.test.mjs -t 'row pages only'` passed with 50 assertions. They cover the two reproductions, whitespace-only titles, equivalent trimmed titles and identical titles. They check saved bodies and tags, unchanged table content and revisions, explicit renames and clearing.
+- Chromium passed `table-row-pages.spec.ts` on isolated Wrangler D1 with legacy and shared storage, plus `shared-table-record-sync.spec.ts` on shared storage. An isolated merge with upstream `864ed692` also passed the row page scenario. Both orders of the two 0115 migrations passed SQLite integrity and foreign key checks. Health output shows only the number. Check the migration log to distinguish the files.
+- All 53 related memo, revision, sync, table and backup checks passed. The desktop backup timing case from the previous CI failure passed locally in isolation with its original timeout. Lint, Web and mobile type checks, and the Web build passed.
+- All 33 table integration tests with 452 assertions passed on the branch and the isolated merge. During one additional run on the branch the large ZIP case timed out at 300 seconds during setup. It passed in isolation and on a full suite rerun. Backup code and timeouts were unchanged.
