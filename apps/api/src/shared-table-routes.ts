@@ -8,9 +8,10 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import type { AppContext, AppEnv } from "./api-context";
 import { notFound } from "./http-errors";
-import { applySharedMemoRecords, getSharedMemoWriteState } from "./memo-service";
+import { rowPageTitle } from "./table-row-pages";
+import { applySharedMemoRecords, createMemoRecord, getMemoDetail, readPageRow, getSharedMemoWriteState } from "./memo-service";
 import { getActorLabel, getAuditActor, getWorkspaceId, requireOwner, requireScopes } from "./request-auth";
-import { SharedTableStore } from "./shared-table-store";
+import { SharedTableStore, tableConflict } from "./shared-table-store";
 import {
   assertNotebookAccess,
   resolveRequestNotebookAccess,
@@ -121,6 +122,51 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
       );
     },
   );
+  app.post("/api/v1/memos/:id/table/page", zValidator("json", z.object({ recordId: idSchema })), async (c) => {
+    const denied = requireScopes(c, "read:memos", "write:memos");
+    if (denied) return denied;
+    const db = c.env.storage.db;
+    const workspace = getWorkspaceId(c);
+    const tableId = c.req.param("id");
+    const { recordId } = c.req.valid("json");
+    const access = await resolveRequestNotebookAccess(c);
+    const row = await readPageRow(db, workspace, tableId, recordId);
+    if (!row) return notFound(c, "Table row not found");
+    assertNotebookAccess(access, "write", row.notebookId, "open a table row");
+    const linked = async () => {
+      const page = await db.prepare(`SELECT m.id, m.notebook_id, m.is_deleted, n.is_deleted AS notebook_deleted
+        FROM memos m JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+        WHERE m.workspace_id = ? AND m.row_table_id = ? AND m.row_record_id = ?`)
+        .bind(workspace, tableId, recordId).first<{ id: string; notebook_id: string; is_deleted: number; notebook_deleted: number }>();
+      if (!page) return null;
+      assertNotebookAccess(access, "read", page.notebook_id, "read the linked note");
+      if (page.is_deleted || page.notebook_deleted) throw new AppError("row_page_trashed", "Restore the note from trash to reopen it.", 409);
+      const memo = await getMemoDetail(db, workspace, page.id);
+      if (!memo) throw new AppError("not_found", "Note not found", 404);
+      return memo;
+    };
+    const existing = await linked();
+    if (existing) return c.json({ memo: existing });
+    const title = rowPageTitle(row.record.cells[row.document.fields[0]!.id]);
+    try {
+      const memo = await createMemoRecord(db, workspace, { notebookId: row.notebookId, title }, getAuditActor(c), getActorLabel(c), id => [
+        db.prepare(`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
+          SELECT 1 FROM memos m JOIN memo_contents mc ON mc.memo_id = m.id
+          WHERE m.workspace_id = ? AND m.id = ? AND m.notebook_id = ? AND m.is_deleted = 0 AND mc.revision = ?)`)
+          .bind(workspace, tableId, row.notebookId, row.revision),
+        db.prepare("UPDATE memos SET row_table_id = ?, row_record_id = ? WHERE workspace_id = ? AND id = ?")
+          .bind(tableId, recordId, workspace, id),
+      ]);
+      return c.json({ memo }, 201);
+    } catch (error) {
+      const winner = await linked();
+      if (winner) return c.json({ memo: winner });
+      const latest = await readPageRow(db, workspace, tableId, recordId);
+      if (!latest || latest.revision !== row.revision || latest.notebookId !== row.notebookId) throw tableConflict();
+      throw error;
+    }
+  });
+
   app.patch("/api/v1/memos/:id/table/records", zValidator("json", mutationSchema), async (c) => {
     const denied = requireScopes(c, "write:memos");
     if (denied) return denied;

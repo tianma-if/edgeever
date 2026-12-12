@@ -50,6 +50,7 @@ const createSyncIntegrationFixture = () => {
       is_pinned INTEGER NOT NULL DEFAULT 0, is_archived INTEGER NOT NULL DEFAULT 0,
       is_deleted INTEGER NOT NULL DEFAULT 0, source_memo_ids TEXT NOT NULL DEFAULT '[]',
       merge_source_count INTEGER NOT NULL DEFAULT 0, merged_into_memo_id TEXT,
+      row_table_id TEXT, row_record_id TEXT,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
     );
     CREATE TABLE memo_contents (
@@ -162,6 +163,7 @@ describe("sync route contracts", () => {
         is_pinned INTEGER NOT NULL DEFAULT 0, is_archived INTEGER NOT NULL DEFAULT 0,
         is_deleted INTEGER NOT NULL DEFAULT 0, source_memo_ids TEXT NOT NULL DEFAULT '[]',
         merge_source_count INTEGER NOT NULL DEFAULT 0, merged_into_memo_id TEXT,
+        row_table_id TEXT, row_record_id TEXT,
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
       );
       CREATE TABLE memo_contents (

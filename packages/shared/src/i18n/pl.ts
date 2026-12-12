@@ -630,6 +630,12 @@ export const pl = {
     openUrl: "Otwórz link {{url}}",
     openUrlTooltip: "Otwórz link",
     editUrl: "Edytuj adres URL w {{name}}",
+    enablePages: "Włącz strony wierszy",
+    disablePages: "Wyłącz strony wierszy",
+    editPageTitle: "Edytuj tytuł wiersza",
+    pageProperties: "Właściwości wiersza",
+    pageTrashed: "Przywróć notatkę z kosza, aby ją otworzyć.",
+    pageTitleLimit: "Skróć tytuł do 160 znaków, aby otworzyć notatkę.",
     editUrlTooltip: "Edytuj adres URL",
     form: {
       title: "Zbieranie przez formularz",

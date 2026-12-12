@@ -195,7 +195,7 @@ describe("cross-platform Wrangler runner", () => {
       .split("\n")
       .filter((line) => line.startsWith("CREATE TRIGGER "));
 
-    expect(triggerLines).toHaveLength(57);
+    expect(triggerLines).toHaveLength(58);
     for (const triggerLine of triggerLines) {
       expect(triggerLine).toEndWith(" END;");
     }

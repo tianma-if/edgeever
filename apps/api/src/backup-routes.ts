@@ -148,7 +148,7 @@ const sharedBackupBody = (alias: string, compact: boolean) => ["content_json", "
 const memoExportSelectSql = (compact = false) => `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
             m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
             ${sharedBackupBody("mc", compact)}, mc.content_hash, mc.shared_table_revision,
-            m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id${compact ? ", EXISTS(SELECT 1 FROM memo_revisions r WHERE r.memo_id = m.id) AS has_history" : ""}
+            m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id${compact ? ", EXISTS(SELECT 1 FROM memo_revisions r WHERE r.memo_id = m.id) AS has_history" : ""}
      FROM memos m
      INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id`;
 const MEMO_EXPORT_SELECT_SQL = memoExportSelectSql();

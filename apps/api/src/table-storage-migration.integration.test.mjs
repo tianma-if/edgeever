@@ -35,6 +35,9 @@ import { sha256 } from "./hash-utils";
 import { appendTableFormSubmission } from "./table-form-service";
 import { registerSharedTableRoutes } from "./shared-table-routes";
 import { registerSyncRoutes } from "./sync-routes";
+import { clampNumber } from "./entity-utils";
+import { isDemoModeEnabled } from "./demo-mode";
+import { registerAiPromptRoutes } from "./ai-prompt-routes";
 import { registerBackupRoutes } from "./backup-routes";
 import { restoreJsonMemos, restoreJsonNotebooks } from "./backup-service";
 import { SharedTableMigration } from "./table-storage-migration";
@@ -1280,6 +1283,126 @@ test("legacy sync and the default backup entry read current shared records and r
   }
 });
 
+
+test("0115 upgrades active tables, opens a row once and restores the same note through the default ZIP", async () => {
+  const source = await seededInstallation("migrations/0115");
+  const target = await seededInstallation();
+  try {
+    const id = "legacy_pages";
+    const longTitle = "长".repeat(161);
+    await seedLegacyMemo(source.db, { ...tables[1], records: [
+      { ...records[0], cells: { name: longTitle, files: [] } }, records[1],
+    ] }, id);
+    for (const { db } of [source, target]) {
+      const migration = new SharedTableMigration(db);
+      await migration.start();
+      while ((await migration.advance()).phase === "copying") {}
+      await migration.activate();
+    }
+    const before = await getMemoDetail(source.db, workspace, id);
+    source.sqlite.exec(readFileSync("migrations/0115_table_row_pages.sql", "utf8"));
+    source.sqlite.close();
+    Object.assign(source, source.open());
+    const { db, sqlite } = source;
+    expect(await getMemoDetail(db, workspace, id)).toEqual(before);
+    const makeClient = (database) => {
+      const app = new Hono();
+      app.use("*", async (c, next) => {
+        c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" });
+        await next();
+      });
+      app.onError((error, c) => c.json({ error: { code: error.code, message: error.message } }, error.status ?? 500));
+      registerSharedTableRoutes(app);
+      registerAiPromptRoutes(app, { isDemoMode: env => isDemoModeEnabled(env.EDGE_EVER_DEMO_MODE) });
+      registerBackupRoutes(app, {
+        clampNumber, mapMemoDetail, getMemoDetail, restoreJsonMemos, restoreJsonNotebooks,
+      });
+      return createEdgeEverClient({
+        baseUrl: "https://backup.local",
+        fetch: (input, init) => app.fetch(new Request(input, init), { storage: { db: database } }),
+      });
+    };
+    const client = makeClient(db);
+    const destination = makeClient(target.db);
+    const record = records[1];
+    const open = () => client.openTablePage(id, record.id);
+    await expect(open()).rejects.toMatchObject({ status: 404 });
+    const table = parseTableDocument(before.contentMarkdown);
+    expect(table.records[0].cells.name).toBe(longTitle);
+    table.fields[0].page = true;
+    const enabled = await updateMemoRecord(db, workspace, id, {
+      expectedRevision: before.revision, contentMarkdown: serializeTableDocument(table),
+    }, actor, "test");
+    expect(enabled.memo.sharedTableRevision).toBeGreaterThan(before.sharedTableRevision);
+    const count = () => sqlite.query("SELECT count(*) AS n FROM memos").get().n;
+    const start = count();
+    await expect(client.openTablePage(id, table.records[0].id)).rejects.toMatchObject({ code: "row_page_title_invalid" });
+    expect(count()).toBe(start);
+    const [first, second] = await Promise.all([open(), open()]);
+    expect(first.memo.id).toBe(second.memo.id);
+    expect(count()).toBe(start + 1);
+    expect(first.memo.rowPage).toEqual({ tableId: id, recordId: record.id });
+    expect(first.memo.title).toBe(record.cells.name);
+    const edit = await updateMemoRecord(db, workspace, first.memo.id, {
+      expectedRevision: first.memo.revision, title: "Edited in note", contentMarkdown: "Independent body",
+    }, actor, "test");
+    expect(edit.memo.contentText).toBe("Independent body");
+    const getTable = async (database) => parseTableDocument((await getMemoDetail(database, workspace, id)).contentMarkdown);
+    expect((await getTable(db)).records[1].cells.name).toBe("Edited in note");
+    const stale = await updateMemoRecord(db, workspace, id, {
+      expectedRevision: enabled.memo.revision, contentMarkdown: serializeTableDocument(table),
+    }, actor, "test");
+    expect(stale.error).toBe("revision_conflict");
+    expect((await client.getJsonBackupPage()).memos.find(memo => memo.id === first.memo.id).rowPage).toEqual(first.memo.rowPage);
+    const version = await client.getJsonBackupState();
+    const read = query => client.getJsonBackupData(version, query);
+    const archive = await createEdgeEverZip({
+      listNotebooks: () => read({ kind: "notebooks" }),
+      listPrompts: () => read({ kind: "prompts" }),
+      getPage: async (offset, _limit, cursor) => {
+        const page = await read({ kind: "memos", tableChunks: "1", after: cursor ?? "" });
+        return { ...page, tableChunks: true, totalCount: version.counts.memos, nextOffset: page.nextCursor == null ? null : offset + page.memos.length };
+      },
+      readRevisions: (memoId, after) => read({ kind: "revisions", memoId, after }),
+      ...createBackupTableReaders(read),
+      verifyVersion: () => read({ kind: "check" }),
+    }, { edgeeverVersion: "2.52.0", buildId: "row-page-test" });
+    await restoreEdgeEverZip(await parseEdgeEverZip(archive), {
+      restoreMemos: destination.restoreJsonMemos,
+      restoreNotebooks: destination.restoreJsonNotebooks,
+      restorePrompts: destination.restoreJsonAiPrompts,
+      tableRestore: destination.jsonTableRestore,
+    });
+    const restored = (await destination.openTablePage(id, record.id)).memo;
+    expect(restored.id).toBe(first.memo.id);
+    expect(restored.contentText).toBe("Independent body");
+    const renamed = await getTable(target.db);
+    expect(renamed.records[0].cells.name).toBe(longTitle);
+    delete renamed.fields[0].page;
+    renamed.records[1].cells.name = "After restore";
+    await updateMemoRecord(target.db, workspace, id, { contentMarkdown: serializeTableDocument(renamed) }, actor, "test");
+    const reopened = (await destination.openTablePage(id, record.id)).memo;
+    expect(reopened.title).toBe("After restore");
+    expect((await getTable(target.db)).fields[0].page).toBe(true);
+    expect(reopened.contentText).toBe("Independent body");
+    const atLimit = longTitle.slice(0, 160);
+    renamed.records[0].cells.name = atLimit;
+    await updateMemoRecord(target.db, workspace, id, { contentMarkdown: serializeTableDocument(renamed) }, actor, "test");
+    expect((await destination.openTablePage(id, renamed.records[0].id)).memo.title).toBe(atLimit);
+    const env = { storage: { db: target.db } };
+    await deleteMemosRecord(env, workspace, [id], false, actor);
+    await deleteMemosRecord(env, workspace, [id], true, actor);
+    const detached = await getMemoDetail(target.db, workspace, reopened.id);
+    expect(detached.rowPage).toBeUndefined();
+    expect(detached.contentText).toBe("Independent body");
+    expect(target.sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    for (const installation of [source, target]) {
+      installation.sqlite.close();
+      installation.cleanup();
+    }
+  }
+});
 
 test("bound row writes replay a lost response and reject stale drafts without changing the successor", async () => {
   const installation = await seededInstallation();
