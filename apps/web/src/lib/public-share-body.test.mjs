@@ -9,7 +9,8 @@ import {
   serializeTableDocument,
   tableFallbackMarkdown,
 } from "@edgeever/shared";
-import { resolvePublicShareBody } from "./public-share-body";
+import { FRONT_MATTER_LANGUAGE } from "@edgeever/shared";
+import { hasCollapsibleCodeBlock, resolvePublicShareBody } from "./public-share-body";
 
 const shareOf = (contentMarkdown, contentJson = markdownToDoc(contentMarkdown)) => ({
   title: "Shared",
@@ -83,5 +84,37 @@ describe("public share body", () => {
       expect(JSON.stringify(body.content)).not.toContain("edgeever-diagram-v1");
       expect(body.content.content?.some((node) => node.type === "codeBlock" && node.attrs?.language === "mermaid")).toBe(true);
     }
+  });
+});
+
+describe("hasCollapsibleCodeBlock", () => {
+  test("returns false for plain text without code blocks", () => {
+    expect(hasCollapsibleCodeBlock(markdownToDoc("# Title\n\nJust a paragraph."), 0)).toBe(false);
+  });
+
+  test("checks line counts strictly against minLines", () => {
+    const fourLines = markdownToDoc("```ts\n1\n2\n3\n4\n```");
+    const fiveLines = markdownToDoc("```ts\n1\n2\n3\n4\n5\n```");
+    expect(hasCollapsibleCodeBlock(fourLines, 4)).toBe(false);
+    expect(hasCollapsibleCodeBlock(fiveLines, 4)).toBe(true);
+    expect(hasCollapsibleCodeBlock(markdownToDoc("```ts\nsingle line\n```"), 0)).toBe(true);
+  });
+
+  test("detects nested code blocks inside blockquotes and lists", () => {
+    const nested = markdownToDoc("> - item\n>\n>   ```js\n>   a\n>   b\n>   c\n>   ```");
+    expect(hasCollapsibleCodeBlock(nested, 2)).toBe(true);
+    expect(hasCollapsibleCodeBlock(nested, 4)).toBe(false);
+  });
+
+  test("skips mermaid, mmd alias, and front-matter blocks", () => {
+    const doc = {
+      type: "doc",
+      content: [
+        { type: "codeBlock", attrs: { language: "mermaid" }, content: [{ type: "text", text: "a\nb\nc\nd\ne" }] },
+        { type: "codeBlock", attrs: { language: "mmd" }, content: [{ type: "text", text: "a\nb\nc\nd\ne" }] },
+        { type: "codeBlock", attrs: { language: FRONT_MATTER_LANGUAGE }, content: [{ type: "text", text: "a\nb\nc\nd\ne" }] },
+      ],
+    };
+    expect(hasCollapsibleCodeBlock(doc, 0)).toBe(false);
   });
 });

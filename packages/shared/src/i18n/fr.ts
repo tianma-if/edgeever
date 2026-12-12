@@ -1438,6 +1438,23 @@ export const fr = {
       default: "Par défaut",
       marker: "Soulignement au marqueur"
     },
+    editorBodyCodeCollapseStyleTitle: "Style de bloc replié",
+    editorBodyCodeCollapseStyleDescription: "Afficher quelques lignes en dégradé, ou ne garder que l'en-tête",
+    editorBodyCodeCollapseStyles: {
+      peek: "Afficher 3 lignes avec un dégradé",
+      hidden: "Masquer le bloc"
+    },
+    editorBodyCodeCollapseMinLinesTitle: "Blocs de code repliables à partir de",
+    editorBodyCodeCollapseMinLinesDescription: "Les blocs plus courts n'ont pas de bouton de repli ; « Tous les blocs de code » leur en donne un",
+    editorBodyCodeCollapseMinLines: {
+      0: "Tous les blocs de code",
+      4: "Plus de 4 lignes",
+      8: "Plus de 8 lignes",
+      12: "Plus de 12 lignes"
+    },
+    editorCodeBlockCollapseTitle: "Replier les blocs de code par défaut",
+    editorCodeBlockCollapseDescription: "Les blocs de code repliables s'ouvrent repliés à l'ouverture d'une note",
+    editorCodeBlockCollapseAria: "Replier les blocs de code par défaut",
     editorBodyCssTitle: "CSS personnalisé",
     editorBodyCssDescription: "Feuille de style unique. Les règles du mode clair définissent l'espacement et la couleur, et les règles :root.dark suivantes redéfinissent uniquement la couleur. La taille et la hauteur de ligne se règlent avec les contrôles ci-dessus.",
     editorBodyCssPreviewLabel: "Aperçu",
@@ -3633,6 +3650,8 @@ export const fr = {
     demoDisabled: "Le partage public est désactivé dans l’environnement de démonstration.",
     readOnly: "Partage en lecture seule",
     wideContent: "Contenu élargi",
+    collapseAllCode: "Réduire tout le code",
+    expandAllCode: "Développer tout le code",
     publicLoading: "Chargement de la note partagée…",
     publicUpdated: "Modifiée {{time}}",
     publicUnavailable: "Cette note partagée est indisponible",

@@ -229,6 +229,8 @@ describe("public memo shares", () => {
       palette: "native",
       customCss: "",
       customColors: null,
+      codeCollapseStyle: "peek",
+      codeCollapseMinLines: 4,
     });
 
     const saved = await app.request("/api/v1/me/note-prose", {
@@ -239,6 +241,8 @@ describe("public memo shares", () => {
         lineHeight: 2,
         palette: "clay",
         customCss: "p { color: red; font-size: 40px; line-height: 3; background: url(https://evil.test/a.png); }",
+        codeCollapseStyle: "hidden",
+        codeCollapseMinLines: 8,
       }),
     }, environment);
     expect(saved.status).toBe(200);
@@ -246,6 +250,8 @@ describe("public memo shares", () => {
     expect(body.fontSize).toBe(18);
     expect(body.lineHeight).toBe(2);
     expect(body.palette).toBe("clay");
+    expect(body.codeCollapseStyle).toBe("hidden");
+    expect(body.codeCollapseMinLines).toBe(8);
     expect(body.customCss).toContain("color: red");
     expect(body.customCss).not.toContain("font-size");
     expect(body.customCss).not.toContain("line-height");
@@ -256,6 +262,8 @@ describe("public memo shares", () => {
       fontSize: 18,
       lineHeight: 2,
       palette: "clay",
+      codeCollapseStyle: "hidden",
+      codeCollapseMinLines: 8,
     });
     expect(published.share.prose.customCss).not.toContain("font-size");
     sqlite.close();

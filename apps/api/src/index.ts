@@ -1098,6 +1098,8 @@ const resetDemoData = async (
              note_prose_palette = NULL,
              note_prose_custom_css = NULL,
              note_prose_custom_colors = NULL,
+             note_prose_code_collapse_style = NULL,
+             note_prose_code_collapse_min_lines = NULL,
              updated_at = ?`
       ).bind(now),
     ];

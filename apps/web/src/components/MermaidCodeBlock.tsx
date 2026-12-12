@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
-import { Check, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
+import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
 import { MermaidViewer } from "./MermaidViewer";
 import {
@@ -13,16 +13,25 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAppleShortcutPlatform } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-preference";
+import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
+import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { MermaidRenderSkippedError, renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
 
-export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
+export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
   const { t } = useTranslation();
   const { mermaidTheme } = useMermaidTheme();
   const language = getCodeBlockLanguageValue(node.attrs.language);
   const source = node.textContent.trim();
   const isMermaid = language === "mermaid";
+  // setEditable() does not re-render React node views, so reading editor.isEditable during
+  // render leaves these controls stuck on the value captured when the view was created.
+  const isEditable = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) => activeEditor?.isEditable ?? false,
+  });
   const [svg, setSvg] = useState("");
   const [sourceVisible, setSourceVisible] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -32,11 +41,51 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
   );
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTooltipOpen, setCopyTooltipOpen] = useState(false);
+  const [caretInside, setCaretInside] = useState(false);
+  const collapseByDefault = useCodeBlockCollapsePreference();
+  // Readers can't change the setting, and a shared note should open with its code readable.
+  const defaultCollapsed = isEditable && collapseByDefault;
+  const allCodeBlocksCollapse = useContext(AllCodeBlocksCollapseContext);
+  const collapseMinLines = useContext(CodeCollapseMinLinesContext);
+  const [collapsed, setCollapsed] = useState(() => (allCodeBlocksCollapse ? allCodeBlocksCollapse.collapsed : defaultCollapsed));
+  // shortcut: counts source lines, so a single very long wrapped line is not collapsible, upgrade to a scrollHeight probe if that matters.
+  const collapsible = !isMermaid && node.textContent.split("\n").length > collapseMinLines;
+  // The rendered state, not the stored intent: a caret inside a collapsed block shows it
+  // expanded, and the button has to describe and toggle what the reader actually sees.
+  const isCollapsed = collapsible && collapsed && !caretInside;
   const copyLabel = t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode");
   const previewRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const isInViewportRef = useRef(isInViewport);
   const renderedKeyRef = useRef<string | null>(null);
   isInViewportRef.current = isInViewport;
+
+  // One effect owns both inputs: the setting has to re-apply to blocks already on screen,
+  // and a share page batch action has to reach them too. Reading both here keeps the
+  // result independent of which effect happens to be declared first.
+  useEffect(() => {
+    setCollapsed(allCodeBlocksCollapse ? allCodeBlocksCollapse.collapsed : defaultCollapsed);
+    if (allCodeBlocksCollapse) setCaretInside(false);
+  }, [allCodeBlocksCollapse, defaultCollapsed]);
+
+  // ProseMirror keeps DOM focus on its root, so :focus-within never matches inside
+  // a node view; track the document selection instead or typing could land in
+  // clipped lines. Only a caret strictly inside counts: a selection whose edge sits
+  // on the node boundary (e.g. the paragraph right after the block) is not in it.
+  useEffect(() => {
+    if (!collapsible || !isEditable) return;
+    const update = () => {
+      const position = typeof getPos === "function" ? getPos() : null;
+      if (typeof position !== "number") return;
+      const { from, to } = editor.state.selection;
+      setCaretInside(from > position && to < position + node.nodeSize);
+    };
+    update();
+    editor.on("selectionUpdate", update);
+    return () => {
+      editor.off("selectionUpdate", update);
+    };
+  }, [collapsible, editor, getPos, isEditable, node.nodeSize]);
 
   useEffect(() => {
     if (!isMermaid || !source) {
@@ -104,6 +153,31 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
     setCopyState(copied ? "copied" : "error");
   };
 
+  // The hidden style drops the source from the DOM, and ProseMirror can no longer map
+  // a caret inside it to a DOM position, so the next keystroke falls back to the start
+  // of the document and lands in unrelated content. Checked against the rendered
+  // display rather than the style name, so peek (which keeps the source, merely
+  // clipped) is untouched, and enforced here rather than in the button so every way a
+  // block collapses — this button, the share-page batch action, the stored setting —
+  // is covered.
+  useEffect(() => {
+    if (!isCollapsed || !isEditable) return;
+    const source = wrapperRef.current?.querySelector(".edgeever-code-source");
+    if (!source || getComputedStyle(source).display !== "none") return;
+    const position = typeof getPos === "function" ? getPos() : null;
+    if (typeof position !== "number") return;
+    const { from, to } = editor.state.selection;
+    if (from <= position || to >= position + node.nodeSize) return;
+    const after = position + node.nodeSize;
+    // A block that ends the document has no position after it that takes a caret,
+    // so give it a paragraph to land in.
+    if (after < editor.state.doc.content.size) {
+      editor.commands.setTextSelection(after);
+    } else {
+      editor.chain().insertContentAt(after, { type: "paragraph" }, { updateSelection: true }).run();
+    }
+  }, [editor, getPos, isCollapsed, isEditable, node.nodeSize]);
+
   useEffect(() => {
     if (!isMermaid || !source) {
       renderedKeyRef.current = null;
@@ -158,9 +232,10 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
 
   return (
     <NodeViewWrapper
+      ref={wrapperRef}
       className={isMermaid
         ? `edgeever-mermaid-code-block${sourceVisible ? " is-source-visible" : ""}`
-        : "edgeever-code-block"}
+        : `edgeever-code-block${isCollapsed ? " is-collapsed" : ""}`}
       data-language={language}
     >
       {isMermaid ? (
@@ -191,7 +266,7 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
                 {t(copyState === "copied" ? "editorToolbar.codeCopied" : copyState === "error" ? "editorToolbar.codeCopyFailed" : "editorToolbar.copyCode")}
               </TooltipContent>
             </Tooltip>
-            {editor.isEditable && (
+            {isEditable && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -238,61 +313,101 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
         </TooltipProvider>
       ) : (
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-          <div className="edgeever-code-actions" contentEditable={false}>
-            <Tooltip open={copyTooltipOpen} onOpenChange={setCopyTooltipOpen}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="edgeever-code-copy-button"
-                  aria-label={copyLabel}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    void handleCopy();
-                  }}
-                  onMouseDown={(event) => event.preventDefault()}
-                >
-                  {copyLabel}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {copyState === "idle" && editor.isEditable
-                  ? t("editorToolbar.copyCodeLineHint", { shortcut: isAppleShortcutPlatform() ? "⌘C" : "Ctrl+C" })
-                  : copyLabel}
-              </TooltipContent>
-            </Tooltip>
-            {editor.isEditable && (
-              <DropdownMenu>
+          {/* Same bar the notebook site renders: the language plus the actions. It is
+              what keeps a collapsed block on screen, so it never collapses itself. */}
+          <div className="edgeever-code-header" contentEditable={false}>
+            <span aria-label={t("notebookSite.language")}>{language}</span>
+            <div className="edgeever-code-actions">
+              {collapsible && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="edgeever-code-menu-button"
-                        aria-label={t("editorToolbar.codeBlockActions")}
-                        onMouseDown={(event) => event.preventDefault()}
-                      >
-                        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </DropdownMenuTrigger>
+                    <button
+                      type="button"
+                      className="edgeever-code-menu-button"
+                      aria-label={t(isCollapsed ? "notebookSite.expand" : "notebookSite.collapse")}
+                      aria-expanded={!isCollapsed}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (isCollapsed) {
+                          setCollapsed(false);
+                          return;
+                        }
+                        // onMouseDown keeps focus in the editor, so a caret inside the block
+                        // would re-expand it on the next selection change; clear it and toggle
+                        // what is shown.
+                        setCaretInside(false);
+                        setCollapsed(true);
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                    >
+                      {isCollapsed
+                        ? <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        : <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden="true" />}
+                    </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom">
-                    {t("editorToolbar.codeBlockActions")}
+                    {t(isCollapsed ? "notebookSite.expand" : "notebookSite.collapse")}
                   </TooltipContent>
                 </Tooltip>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => syncNoteCodeBlockLanguages(editor, language, "all")}>
-                    {t("editorToolbar.syncCodeLanguageAll")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={language === "plaintext"}
-                    onSelect={() => syncNoteCodeBlockLanguages(editor, language, "plaintext")}
+              )}
+              <Tooltip open={copyTooltipOpen} onOpenChange={setCopyTooltipOpen}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="edgeever-code-copy-button"
+                    aria-label={copyLabel}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void handleCopy();
+                    }}
+                    onMouseDown={(event) => event.preventDefault()}
                   >
-                    {t("editorToolbar.syncCodeLanguagePlaintext")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                    {copyLabel}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {copyState === "idle" && isEditable
+                    ? t("editorToolbar.copyCodeLineHint", { shortcut: isAppleShortcutPlatform() ? "⌘C" : "Ctrl+C" })
+                    : copyLabel}
+                </TooltipContent>
+              </Tooltip>
+              {isEditable && (
+                // Without modal={false} the menu's Radix layer blocks the next outside
+                // click, so clicking collapse right after the menu does nothing.
+                <DropdownMenu modal={false}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="edgeever-code-menu-button"
+                          aria-label={t("editorToolbar.codeBlockActions")}
+                          onMouseDown={(event) => event.preventDefault()}
+                        >
+                          <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      {t("editorToolbar.codeBlockActions")}
+                    </TooltipContent>
+                  </Tooltip>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => syncNoteCodeBlockLanguages(editor, language, "all")}>
+                      {t("editorToolbar.syncCodeLanguageAll")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={language === "plaintext"}
+                      onSelect={() => syncNoteCodeBlockLanguages(editor, language, "plaintext")}
+                    >
+                      {t("editorToolbar.syncCodeLanguagePlaintext")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
           </div>
         </TooltipProvider>
       )}
@@ -331,7 +446,7 @@ export const MermaidCodeBlock = ({ editor, node }: NodeViewProps) => {
         spellCheck={false}
         aria-label={isMermaid ? t("editorToolbar.mermaidSource") : undefined}
         aria-multiline="true"
-        aria-readonly={!editor.isEditable}
+        aria-readonly={!isEditable}
       />
       {isMermaid && svg && (
         <MermaidViewer
