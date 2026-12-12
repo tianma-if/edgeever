@@ -1,38 +1,35 @@
 {
-  "version": "2.52.0",
+  "version": "2.53.0",
   "changes": {
     "en-US": [
-      "Render standalone note links as visual reference cards in the editor, with automatic target validity checks on insertion and load.",
-      "Added multi-select mode and batch delete to the attachment manager, including select-all for the current filter and clear completion feedback.",
-      "Added a startup default notebook setting in General settings on Web, desktop, and Android to open All Notes, the last opened notebook, or a specific notebook. Thanks to @sivdead (#1022).",
-      "Preserved leading indentation when pressing Enter inside code blocks for smoother multi-line code editing.",
-      "Fixed whiteboard saves creating redundant whiteboard.excalidraw files in the attachment manager by hiding internal snapshots and pruning unreferenced history.",
-      "Fixed desktop TODO Reminders reading stale IndexedDB caches instead of the desktop SQLite database, restoring full task lists and completion toggles.",
-      "Improved poster preview image rendering to save crisp previews up to 1920px on the longest edge while staying within the 4 MiB size limit.",
-      "Fixed Antigravity ACP login timeouts on Linux GNOME desktops by forwarding GNOME manual system proxy settings. Thanks to @renduoduo0725 (#1032).",
-      "Fixed a visual focus artifact on the left edge of the rounded note title input."
+      "Added configurable code block folding across the editor, public shares, and published notebook sites with peek/hidden styles and line thresholds in Reading settings, a unified code block header bar, and collapse/expand-all controls on shared and published pages. Thanks to @he-can (#1057).",
+      "Added heading anchor support for internal note links and reference cards, allowing you to pick specific headings via `@note#heading` or the nested heading picker and jump directly to the target section.",
+      "Added standard, wide, and full-width page presets in focus mode, and improved table header and cell wrapping so multi-column tables stay readable instead of squeezing into narrow columns.",
+      "Markdown import now recognizes styled HTML `<img>` tags while preserving image width scaling, and in-note find and replace now supports regular expressions.",
+      "Removed the dialog animation when adding tags on desktop and Web and anchored the tag picker directly below the add-tag button for faster consecutive tagging. Thanks to @pingshengyanyuren-a11y (#1048).",
+      "Fixed rich-text inline Markdown formatting when typing inside paired delimiters (such as backticks) before moving the caret out, and fixed mark boundary handling so typing after inline code or marks no longer extends the formatting.",
+      "Fixed blank image layers when previewing scanned PDFs containing CCITT G4 / JBIG2 images by bundling the minimal PDF.js WASM decoder, and added a non-blocking banner with download and external-open actions if image decoding fails.",
+      "Fixed false sync conflicts when saving poster notes and ensured pending poster preview image uploads flush reliably."
     ],
     "zh-CN": [
-      "编辑器支持将独立成行的笔记链接渲染为可视化引用卡片，并在插入与加载时自动校验目标笔记的有效性。",
-      "附件管理新增多选模式与批量删除功能，支持全选当前筛选结果并在删除后给出清晰的状态反馈。",
-      "Web、桌面端和 Android 的「设置 → 常规」新增启动默认笔记本选项，支持默认打开全部笔记、上次打开的笔记本或指定笔记本。感谢 @sivdead（#1022）。",
-      "代码块编辑支持按回车自动延续上一行的前导缩进，提升多行代码输入体验。",
-      "修复白板保存产生大量重复 whiteboard.excalidraw 并在附件管理中刷屏的问题，隐藏白板内部快照并自动清理未引用的旧快照。",
-      "修复桌面端「待办提醒」误读陈旧 IndexedDB 缓存导致待办数量不完整且无法勾选完成的问题，改为直接扫描桌面端 SQLite 笔记库。",
-      "优化海报预览图保存策略，在不超过 4 MiB 体积上限的前提下优先生成最高 1920px 的高清预览图。",
-      "修复 Linux GNOME 桌面环境下 Antigravity ACP 无法读取系统手动代理配置导致登录超时的问题。感谢 @renduoduo0725（#1032）。",
-      "修复点击笔记标题栏聚焦时圆角左侧出现黑色竖条伪影的样式问题。"
+      "编辑器、公开分享页与发布站点新增代码块折叠功能，可在「阅读」设置中配置折叠样式与折叠行数阈值，统一三端代码块头部栏并在分享页与发布站点支持一键折叠或展开全部代码。感谢 @he-can（#1057）。",
+      "笔记内链引用与引用卡片支持关联到目标笔记的具体标题章节，可通过 `@笔记名#章节名` 或二级章节列表选择，点击后自动滚动定位到对应标题。",
+      "专注模式新增标准、宽幅与全宽三档页面宽度切换，并优化正文表格断词与表头布局，避免多列表格被挤压折行。",
+      "Markdown 导入支持识别带缩放样式的 HTML `<img>` 标签并保留图片宽度比例，编辑器内查找与替换新增正则表达式模式支持。",
+      "桌面端与 Web 端点击「添加标签」时去掉弹窗动画，标签输入面板直接锚定在触发按钮下方展开，方便连续添加标签。感谢 @pingshengyanyuren-a11y（#1048）。",
+      "修复富文本编辑器先输入成对反引号等行内定界符再于中间输入内容时无法转换为行内样式的问题，并修复在行内样式右边界继续输入时样式异常向外扩散的光标定位问题。",
+      "修复 PDF 内嵌预览打开含 CCITT G4 / JBIG2 扫描图像页面时图像层白页的问题，并在图像解码失败时提供非阻塞提示条及下载、外部打开快捷入口。",
+      "修复海报笔记保存时因预览图上传未完成或本地镜像竞态引发的误报同步冲突，确保海报预览图可靠上传。"
     ],
     "ja": [
-      "エディターで独立した行のノートリンクを視覚的な参照カードとして表示し、挿入時および読み込み時にリンク先の有効性を自動検証するようになりました。",
-      "添付ファイル管理に複数選択モードと一括削除機能を追加し、現在のフィルター結果の全選択や明確な完了フィードバックに対応しました。",
-      "Web・デスクトップ・Android の一般設定に起動時のデフォルトノートブック設定を追加し、すべてのノート・前回開いたノートブック・指定ノートブックから選べるようになりました。@sivdead（#1022）に感謝します。",
-      "コードブロック内で Enter キーを押した際に前の行のインデントを自動で引き継ぐようになり、複数行コードの編集が快適になりました。",
-      "ホワイトボードの保存時に重複した whiteboard.excalidraw が添付ファイル管理に表示される問題を修正し、内部スナップショットの非表示化と未参照履歴の自動クリーンアップに対応しました。",
-      "デスクトップ版の TODO リマインダーが古い IndexedDB キャッシュを参照して件数不足や完了チェック不可になる問題を修正し、SQLite データベースを直接スキャンするようにしました。",
-      "ポスターのプレビュー画像保存処理を改善し、4 MiB の上限内で長辺最大 1920px の高解像度プレビューを優先生成するようにしました。",
-      "Linux GNOME デスクトップ環境で GNOME の手動システムプロキシ設定を Antigravity ACP に引き継ぐようにし、ログインタイムアウトを修正しました。@renduoduo0725（#1032）に感謝します。",
-      "ノートタイトル欄にフォーカスした際、角丸の左端に黒い縦線が表示される表示崩れを修正しました。"
+      "エディタ、公開共有ページ、公開ノートブックサイトにコードブロックの折りたたみ機能を追加し、「閲覧」設定で折りたたみスタイルや行数しきい値を設定できるようになりました。またヘッダーバーを統一し、共有・公開ページに一括折りたたみ・展開ボタンを追加しました。@he-can（#1057）に感謝します。",
+      "ノート内部リンクおよび参照カードで見出しアンカーを指定できるようになり、`@ノート名#見出し名` や見出しピッカーから対象セクションを選んで直接ジャンプできます。",
+      "フォーカスモードに標準・ワイド・全幅のページ幅プリセットを追加し、複数列の表見出しやセルが窮屈に折り返されないようレイアウトを改善しました。",
+      "Markdown インポートでスタイル付き HTML `<img>` タグと幅の拡大縮小比率を認識できるようになり、エディタ内の検索・置換で正規表現に対応しました。",
+      "デスクトップおよび Web 版で「タグを追加」時のアニメーションをなくし、タグ入力パネルをボタン直下に固定表示して連続入力しやすくしました。@pingshengyanyuren-a11y（#1048）に感謝します。",
+      "リッチテキストエディタでバッククォートなどの対になる記号を先に入力してから中身を書いた際に書式変換されない問題と、インライン書式の右端で追加入力すると書式が広がってしまう問題を修正しました。",
+      "CCITT G4 / JBIG2 スキャン画像を含む PDF のプレビューで画像レイヤーが白紙になる問題を修正し、デコード失敗時にダウンロードや外部アプリで開くための案内バナーを表示するようにしました。",
+      "ポスターノートの保存時にプレビュー画像のアップロード未完了や競合によって誤った同期競合が発生する問題を修正し、プレビュー画像を確実に保存できるようにしました。"
     ]
   }
 }
