@@ -5,12 +5,8 @@ import { docToMarkdown, markdownToDoc, type MemoDetail, type ResolvedNoteProse, 
 import { useMermaidTheme } from "@/components/ThemeProvider";
 import type { MemoDocumentActionRequest } from "@/lib/app-helpers";
 import { notePrintAppearanceFromProse } from "@/lib/note-print-appearance";
-import { buildSingleNoteMarkdown, downloadMarkdownFile } from "@/lib/note-markdown-export";
-import { downloadNoteHtmlFile, getHtmlImageEmbedNoticeKind } from "@/lib/note-html-export";
-import { NOTE_HTML_FULL_STYLES } from "@/lib/note-html-export-assets";
 import { openNotePrintPreview, serializeNoteDocumentForPrint } from "@/lib/note-print";
 import type { NoteImageFormat } from "@/lib/note-image-export";
-import { publishImageErrorMessage } from "@/lib/publish-image-host";
 import { formatDateTime, parseTagsText } from "@/lib/utils";
 import type { ShareNoteImageSource } from "@/components/dialogs/ShareNoteImageDialog";
 import { dispatchMemoDocumentAction, resolveEditorExportContent } from "./editor-document-actions";
@@ -101,6 +97,7 @@ export const useEditorDocumentActions = ({
       setWechatCopyState("copied");
       wechatCopyResetTimerRef.current = window.setTimeout(() => setWechatCopyState("idle"), 2200);
     } catch (error) {
+      const { publishImageErrorMessage } = await import("@/lib/publish-image-host");
       setWechatCopyError(publishImageErrorMessage(error));
       setWechatCopyState("error");
       wechatCopyResetTimerRef.current = window.setTimeout(() => setWechatCopyState("idle"), 8000);
@@ -152,7 +149,9 @@ export const useEditorDocumentActions = ({
       return;
     }
 
-    downloadMarkdownFile(buildSingleNoteMarkdown(content.markdown, title, parseTagsText(tagsText)), title, t("common.untitledMemo"));
+    void import("@/lib/note-markdown-export").then(({ buildSingleNoteMarkdown, downloadMarkdownFile }) => {
+      downloadMarkdownFile(buildSingleNoteMarkdown(content.markdown, title, parseTagsText(tagsText)), title, t("common.untitledMemo"));
+    });
   }, [memo, notebookName, resolveExportContent, t, tagsText, title]);
 
   const handleExportHtml = useCallback(async () => {
@@ -162,6 +161,10 @@ export const useEditorDocumentActions = ({
     }
 
     try {
+      const [{ downloadNoteHtmlFile, getHtmlImageEmbedNoticeKind }, { NOTE_HTML_FULL_STYLES }] = await Promise.all([
+        import("@/lib/note-html-export"),
+        import("@/lib/note-html-export-assets"),
+      ]);
       const { images } = await downloadNoteHtmlFile({
         bodyHtml: serializeNoteDocumentForPrint(editor, content.document),
         title: title.trim() || t("common.untitledMemo"),
@@ -190,9 +193,10 @@ export const useEditorDocumentActions = ({
     }
   }, [editor, i18n.language, i18n.resolvedLanguage, memo, notebookName, resolveExportContent, t, tagsText, title]);
 
-  const buildImageExportOptions = useCallback((format: NoteImageFormat) => {
+  const buildImageExportOptions = useCallback(async (format: NoteImageFormat) => {
     const content = resolveExportContent();
     if (!isEditorReady(editor) || !content || !memo) return;
+    const { NOTE_HTML_FULL_STYLES } = await import("@/lib/note-html-export-assets");
     return {
       bodyHtml: serializeNoteDocumentForPrint(editor, content.document),
       title: title.trim() || t("common.untitledMemo"),
@@ -207,11 +211,12 @@ export const useEditorDocumentActions = ({
   }, [editor, i18n.language, i18n.resolvedLanguage, memo, notebookName, resolveExportContent, t, tagsText, title]);
 
   const handleOpenImageShare = useCallback(() => {
-    const options = buildImageExportOptions("png");
-    if (!options) return;
-    const { format: _format, ...source } = options;
-    setImageShareSource(source);
-    setImageShareOpen(true);
+    void buildImageExportOptions("png").then((options) => {
+      if (!options) return;
+      const { format: _format, ...source } = options;
+      setImageShareSource(source);
+      setImageShareOpen(true);
+    });
   }, [buildImageExportOptions]);
 
   const handleSaveAsTemplate = useCallback(() => {

@@ -1,9 +1,8 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
 import { MERMAID_THEME_PALETTES, useMermaidTheme } from "./ThemeProvider";
-import { MermaidViewer } from "./MermaidViewer";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,8 +16,11 @@ import { useCodeBlockCollapsePreference } from "@/lib/code-block-collapse-prefer
 import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
-import { MermaidRenderSkippedError, renderThemedMermaidSvg } from "@/lib/mermaid-renderer";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
+
+const MermaidViewer = lazy(() =>
+  import("./MermaidViewer").then((module) => ({ default: module.MermaidViewer })),
+);
 
 export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
   const { t } = useTranslation();
@@ -196,27 +198,35 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
       setRenderState("loading");
       const palette = MERMAID_THEME_PALETTES[mermaidTheme];
 
-      const renderPromise = renderThemedMermaidSvg(source, {
-        palette,
-        font: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-        padding: 24,
-        shouldStart: () => !cancelled && isInViewportRef.current,
-      });
-
-      void renderPromise
-        .then((nextSvg) => {
+      void import("@/lib/mermaid-renderer")
+        .then(({ MermaidRenderSkippedError, renderThemedMermaidSvg }) =>
+          renderThemedMermaidSvg(source, {
+            palette,
+            font: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+            padding: 24,
+            shouldStart: () => !cancelled && isInViewportRef.current,
+          })
+            .then((nextSvg) => {
+              if (!cancelled) {
+                renderedKeyRef.current = renderKey;
+                setSvg(nextSvg);
+                setRenderState("ready");
+              }
+            })
+            .catch((error) => {
+              if (!cancelled) {
+                if (error instanceof MermaidRenderSkippedError) {
+                  setRenderState((current) => (current === "loading" ? "idle" : current));
+                  return;
+                }
+                renderedKeyRef.current = renderKey;
+                setSvg("");
+                setRenderState("error");
+              }
+            }),
+        )
+        .catch(() => {
           if (!cancelled) {
-            renderedKeyRef.current = renderKey;
-            setSvg(nextSvg);
-            setRenderState("ready");
-          }
-        })
-        .catch((error) => {
-          if (!cancelled) {
-            if (error instanceof MermaidRenderSkippedError) {
-              setRenderState((current) => (current === "loading" ? "idle" : current));
-              return;
-            }
             renderedKeyRef.current = renderKey;
             setSvg("");
             setRenderState("error");
@@ -448,18 +458,20 @@ export const MermaidCodeBlock = ({ editor, getPos, node }: NodeViewProps) => {
         aria-multiline="true"
         aria-readonly={!isEditable}
       />
-      {isMermaid && svg && (
-        <MermaidViewer
-          closeLabel={t("editorToolbar.mermaidCloseViewer")}
-          fallbackBackgroundColor={MERMAID_THEME_PALETTES[mermaidTheme].bg}
-          open={viewerOpen}
-          resetZoomLabel={t("editorToolbar.mermaidResetZoom")}
-          svg={svg}
-          viewerLabel={t("editorToolbar.mermaidViewer")}
-          zoomInLabel={t("editorToolbar.mermaidZoomIn")}
-          zoomOutLabel={t("editorToolbar.mermaidZoomOut")}
-          onClose={() => setViewerOpen(false)}
-        />
+      {isMermaid && svg && viewerOpen && (
+        <Suspense fallback={null}>
+          <MermaidViewer
+            closeLabel={t("editorToolbar.mermaidCloseViewer")}
+            fallbackBackgroundColor={MERMAID_THEME_PALETTES[mermaidTheme].bg}
+            open={viewerOpen}
+            resetZoomLabel={t("editorToolbar.mermaidResetZoom")}
+            svg={svg}
+            viewerLabel={t("editorToolbar.mermaidViewer")}
+            zoomInLabel={t("editorToolbar.mermaidZoomIn")}
+            zoomOutLabel={t("editorToolbar.mermaidZoomOut")}
+            onClose={() => setViewerOpen(false)}
+          />
+        </Suspense>
       )}
     </NodeViewWrapper>
   );

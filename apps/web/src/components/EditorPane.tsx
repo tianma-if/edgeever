@@ -316,7 +316,6 @@ import {
 } from "./editor/ResizableImage";
 import { EditableImageGallery } from "./editor/ImageGallery";
 import { imageSelectionKey } from "./editor/image-selection";
-import { ImageViewer } from "./editor/ImageViewer";
 import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
@@ -339,6 +338,9 @@ const EditorNoteSearchBar = lazy(() =>
 );
 const WeChatCopyProgress = lazy(() =>
   import("@/components/WeChatCopyProgress").then((module) => ({ default: module.WeChatCopyProgress })),
+);
+const ImageViewer = lazy(() =>
+  import("./editor/ImageViewer").then((module) => ({ default: module.ImageViewer })),
 );
 import {
   EmptyEditorHeader,
@@ -5554,16 +5556,20 @@ const RichEditorPane = ({
         />
       )}
 
-      <ImageViewer
-        alt={imagePreview?.alt ?? ""}
-        closeLabel={t("editor.closeImagePreview")}
-        open={Boolean(imagePreview)}
-        src={imagePreview?.url ?? ""}
-        viewerLabel={t("editor.imageViewer")}
-        zoomInLabel={t("editor.imageZoomIn")}
-        zoomOutLabel={t("editor.imageZoomOut")}
-        onClose={() => setImagePreview(null)}
-      />
+      {imagePreview ? (
+        <Suspense fallback={null}>
+          <ImageViewer
+            alt={imagePreview.alt}
+            closeLabel={t("editor.closeImagePreview")}
+            open
+            src={imagePreview.url}
+            viewerLabel={t("editor.imageViewer")}
+            zoomInLabel={t("editor.imageZoomIn")}
+            zoomOutLabel={t("editor.imageZoomOut")}
+            onClose={() => setImagePreview(null)}
+          />
+        </Suspense>
+      ) : null}
 
       {resourceMenuTarget && (
         <ResourceActionMenu
