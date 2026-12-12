@@ -16,6 +16,44 @@ export const EDITOR_ARTICLE_ROW_GAP_PX = 32;
 /** Focus mode caps the article row. Matches `max-w-[1400px]` on that row. */
 export const EDITOR_FOCUS_ROW_MAX_PX = 1400;
 
+/** Wide focus-mode page preset width in pixels. */
+export const EDITOR_FOCUS_WIDE_MAX_WIDTH_PX = 1200;
+
+export type DesktopFocusWidthLayout = {
+  /** Explicit CSS max-width for focus mode, or null to inherit `--editor-content-max-width`. */
+  contentMaxWidth: string | null;
+  articleMaxWidthPx: number;
+  constrainRow: boolean;
+  forceCompactGutter: boolean;
+};
+
+export const resolveDesktopFocusWidthLayout = (
+  width: "standard" | "wide" | "full" = "standard",
+): DesktopFocusWidthLayout => {
+  if (width === "wide") {
+    return {
+      contentMaxWidth: `${EDITOR_FOCUS_WIDE_MAX_WIDTH_PX}px`,
+      articleMaxWidthPx: EDITOR_FOCUS_WIDE_MAX_WIDTH_PX,
+      constrainRow: false,
+      forceCompactGutter: false,
+    };
+  }
+  if (width === "full") {
+    return {
+      contentMaxWidth: "none",
+      articleMaxWidthPx: EDITOR_FOCUS_WIDE_MAX_WIDTH_PX,
+      constrainRow: false,
+      forceCompactGutter: true,
+    };
+  }
+  return {
+    contentMaxWidth: null,
+    articleMaxWidthPx: 880,
+    constrainRow: true,
+    forceCompactGutter: false,
+  };
+};
+
 export const editorColumnFitsDesktopReadingGutters = ({
   columnWidth,
   articleMaxWidth,

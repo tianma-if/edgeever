@@ -3216,8 +3216,8 @@ html[data-edgeever-extension-theme] body {
   text-align: left;
   vertical-align: top;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
   letter-spacing: normal;
   line-height: 1.45;
   transition: background-color 120ms ease;
@@ -3230,6 +3230,7 @@ html[data-edgeever-extension-theme] body {
   font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  word-break: keep-all;
 }
 
 .ProseMirror th strong,

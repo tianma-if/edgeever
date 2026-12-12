@@ -62,4 +62,10 @@ describe("responsive table layout contracts", () => {
     expect(globals).toContain(".edgeever-note-rich-editor:has(.tableWrapper ~ .tableWrapper ~ .tableWrapper ~ .tableWrapper) .tableWrapper");
     expect(globals).toContain("content-visibility: auto;");
   });
+
+  test("table cells avoid collapsing CJK headers into single-character wraps", () => {
+    expect(globals).toContain("overflow-wrap: break-word;\n  word-break: normal;");
+    expect(globals).not.toContain("overflow-wrap: anywhere;");
+    expect(globals).toMatch(/\.ProseMirror th,\s*\.markdown-content th\s*\{[\s\S]*?word-break:\s*keep-all;/);
+  });
 });

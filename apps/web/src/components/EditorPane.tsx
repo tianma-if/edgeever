@@ -43,7 +43,7 @@ import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { MemoEditorHeaderActions } from "@/components/MemoEditorHeaderActions";
 import { MemoEditorMetadataRow } from "@/components/MemoEditorMetadataRow";
-import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
+import { MemoEditorFocusModeButton, MemoEditorFocusWidthMenu, MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
 import { MemoEditorToolbarDivider } from "@/components/MemoEditorToolbarChrome";
 import {
   MEMO_EDITOR_METADATA_ROW_CLASS_NAME,
@@ -169,6 +169,7 @@ import {
   EDITOR_ARTICLE_ROW_GAP_PX,
   EDITOR_COMPACT_READING_GUTTER,
   EDITOR_PANE_TIGHT_PX,
+  resolveDesktopFocusWidthLayout,
   shouldCompactEditorReadingGutter,
 } from "@/lib/editor-reading-gutter";
 import { EDITOR_CONTENT_MAX_WIDTH, EDITOR_OUTLINE_WIDTH } from "@/lib/workspace-ui";
@@ -237,6 +238,7 @@ import {
   writeDesktopReadingProtectionPreference,
   writeEditorOutlineCollapsedPreference,
   writeEditorPhonePreviewPreference,
+  type DesktopFocusWidth,
   type MemoDocumentActionRequest,
   type ShortcutSettings,
 } from "@/lib/app-helpers";
@@ -398,6 +400,8 @@ type EditorPaneProps = {
   localDataScope: string;
   desktopFocusMode: boolean;
   onToggleDesktopFocusMode: () => void;
+  desktopFocusWidth?: DesktopFocusWidth;
+  onChangeDesktopFocusWidth?: (width: DesktopFocusWidth) => void;
   noteProse: ResolvedNoteProse;
   mobileDefaultEditMemoId: string | null;
   pendingInsertFiles?: { memoId: string; files: File[] } | null;
@@ -487,6 +491,8 @@ const RichEditorPane = ({
   localDataScope,
   desktopFocusMode,
   onToggleDesktopFocusMode,
+  desktopFocusWidth = "standard",
+  onChangeDesktopFocusWidth,
   noteProse,
   mobileDefaultEditMemoId,
   pendingInsertFiles = null,
@@ -4518,14 +4524,18 @@ const RichEditorPane = ({
     && !useMarkdownSourceEditor
     && !phonePreviewOpen;
   const outlineReservesSpace = showDocumentOutline && !editorOutlineCollapsed;
-  const compactEditorReadingGutter = shouldCompactEditorReadingGutter({
+  const focusWidthLayout = resolveDesktopFocusWidthLayout(desktopFocusWidth);
+  const focusContentMaxWidth = focusWidthLayout.contentMaxWidth ?? `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})`;
+  const compactEditorReadingGutter = (desktopFocusMode && focusWidthLayout.forceCompactGutter) || shouldCompactEditorReadingGutter({
     desktopColumn: isDesktopColumn,
     columnWidth: Math.max(0, editorColumnWidth - editorScrollbarGutter * 2),
-    articleMaxWidth: Number.parseInt(EDITOR_CONTENT_MAX_WIDTH, 10),
+    articleMaxWidth: desktopFocusMode
+      ? focusWidthLayout.articleMaxWidthPx
+      : Number.parseInt(EDITOR_CONTENT_MAX_WIDTH, 10),
     reservedBesideArticle: outlineReservesSpace
       ? Number.parseInt(EDITOR_OUTLINE_WIDTH, 10) + EDITOR_ARTICLE_ROW_GAP_PX
       : 0,
-    focusRow: desktopFocusMode,
+    focusRow: desktopFocusMode && focusWidthLayout.constrainRow,
   });
   const savedQuietly = saveState !== "saving"
     && saveState !== "error"
@@ -4633,7 +4643,7 @@ const RichEditorPane = ({
           <div
             className={cn(
               "flex min-w-0 flex-1",
-              desktopFocusMode && "mx-auto w-full max-w-[1400px]",
+              desktopFocusMode && (focusWidthLayout.constrainRow ? "mx-auto w-full max-w-[1400px]" : "mx-auto w-full"),
             )}
             style={editorColumnMatchesArticle && editorScrollbarGutter > 0 ? { paddingRight: editorScrollbarGutter } : undefined}
           >
@@ -4644,7 +4654,9 @@ const RichEditorPane = ({
               isDesktopColumn && desktopFocusMode && "mx-auto",
             )}
             style={{
-              ...(isDesktopColumn && desktopFocusMode ? { maxWidth: `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : {}),
+              ...(isDesktopColumn && desktopFocusMode && focusContentMaxWidth !== "none"
+                ? { maxWidth: focusContentMaxWidth }
+                : {}),
               ...(titleStatusClearancePx > 0 ? { paddingRight: titleStatusClearancePx } : {}),
             }}
           >
@@ -4882,6 +4894,12 @@ const RichEditorPane = ({
               desktopFocusMode={desktopFocusMode}
               onToggleDesktopFocusMode={onToggleDesktopFocusMode}
             />
+            {desktopFocusMode && onChangeDesktopFocusWidth && (
+              <MemoEditorFocusWidthMenu
+                value={desktopFocusWidth}
+                onChange={onChangeDesktopFocusWidth}
+              />
+            )}
             {!readOnly && editorColumnWidth >= 960 && (!mobileEditingActive || isMemoShared) && (
               <IconTooltip label={t(isLocalMemoId(memo.id) ? "sharing.afterSync" : isMemoShared ? "sharing.manage" : "sharing.action")}>
                 <Button
@@ -5332,7 +5350,9 @@ const RichEditorPane = ({
               ? "h-full min-h-0 flex-1 items-stretch px-0 py-0"
               : cn("min-h-full items-start py-2", MEMO_EDITOR_READING_GUTTER_CLASS_NAME),
             desktopFocusMode
-              ? "mx-auto w-full max-w-[1400px] justify-center"
+              ? focusWidthLayout.constrainRow
+                ? "mx-auto w-full max-w-[1400px] justify-center"
+                : "mx-auto w-full justify-center"
               : isDesktopColumn
                 ? "w-full justify-center"
                 : "w-full"
@@ -5347,7 +5367,7 @@ const RichEditorPane = ({
               useMarkdownSourceEditor && "flex h-full min-h-0 flex-col",
               isDesktopColumn && "mx-auto",
             )}
-            style={isDesktopColumn ? { maxWidth: `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : undefined}
+            style={isDesktopColumn ? { maxWidth: desktopFocusMode ? focusContentMaxWidth : `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : undefined}
           >
             {useMobilePlainTextEditor ? (
               <>
