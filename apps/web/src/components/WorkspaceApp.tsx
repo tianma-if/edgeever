@@ -114,6 +114,7 @@ import {
   putLocalNotebook,
 } from "@/lib/local-mirror";
 import { getPersistentDataScopeOrigin } from "@/lib/app-page-path";
+import { localDb } from "@/lib/local-db";
 import { createRepository } from "@/lib/repository";
 import { notifyRepositoryMutation, subscribeRepositoryMutations } from "@/lib/repository-events";
 import { classifyTodoStatus, type TodoItemRecord } from "@edgeever/shared/todo-reminders";
@@ -1854,6 +1855,41 @@ export const WorkspaceApp = ({
     ? queryClient.getQueryData<{ memo: MemoDetail }>(memoDetailQueryKey(detailMemoId, memoView))?.memo ?? null
     : null;
   const selectedMemo = memoQuery.data?.memo ?? cachedSelectedMemo;
+  const rowPage = memoView === "notebook" && !window.edgeeverDesktop?.isAvailable ? selectedMemo?.rowPage : undefined;
+  const parentTable = useQuery({
+    queryKey: rowPage ? memoDetailQueryKey(rowPage.tableId, "notebook") : ["no-parent-table"],
+    queryFn: () => repository.getMemo(rowPage!.tableId),
+    enabled: !!rowPage,
+    retry: false,
+  });
+  const saveTableSnapshot = async (memo: MemoDetail, syncPages?: boolean) => {
+    await putLocalMemo(localDataScope, memo);
+    cacheMemoDetail(queryClient, memo, "notebook");
+    updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
+      queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
+    ]);
+    if (syncPages) await runQueuedSync();
+  };
+  const openRowPage = async (tableId: string, recordId: string) => {
+    await runQueuedSync();
+    const mapping = await localDb.idMappings.get([localDataScope, tableId]);
+    const id = mapping?.remoteId ?? tableId;
+    const pendingChange = (memoId: string) => localDb.syncQueue.where("memoId").equals(memoId)
+      .filter(item => !item.scope || item.scope === localDataScope).first();
+    const pending = await pendingChange(id);
+    if (pending) throw new Error(t("structuredTable.unsaved"));
+    const { memo } = await api.openTablePage(id, recordId);
+    if (selectedMemoIdRef.current !== tableId && selectedMemoIdRef.current !== id) return;
+    const draft = await pendingChange(memo.id);
+    if (draft) {
+      await handleOpenLinkedMemo(memo.id);
+      return;
+    }
+    await putLocalMemo(localDataScope, memo);
+    revealCreatedMemo(memo);
+  };
   const selectedDiagram = parseDiagramDocument(selectedMemo?.contentMarkdown);
   const selectedTableNote = hasTableDocumentMarker(selectedMemo?.contentMarkdown);
   const selectedMemoDetached = Boolean(selectedMemo && detachedMemoIds.has(selectedMemo.id));
@@ -4194,18 +4230,26 @@ export const WorkspaceApp = ({
                             clearPendingCreatedMemo();
                             setActivePane("memos");
                           }}
-                          onSaved={async (memo) => {
-                            await putLocalMemo(localDataScope, memo);
-                            cacheMemoDetail(queryClient, memo, memoView);
-                            updateMemoSummaryInLists(queryClient, memoToSummary(memo));
-                            await Promise.all([
-                              queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
-                              queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
-                            ]);
-                          }}
+                          onSaved={saveTableSnapshot}
+                          onOpenPage={window.edgeeverDesktop?.isAvailable ? undefined : openRowPage}
                         />
                       ) : (
                       <EditorPane
+                      rowProperties={(readOnly) => rowPage && parentTable.data?.memo && !parentTable.data.memo.isDeleted && (
+                        <TableEditorPane
+                          key={selectedMemo?.id}
+                          memo={parentTable.data.memo}
+                          pageRecordId={rowPage.recordId}
+                          notebooks={notebooks}
+                          repository={repository}
+                          readOnly={readOnly}
+                          shortcutSettings={shortcutSettings}
+                          aiAssistantOpenToken={0}
+                          companionAvailable={false}
+                          onBackToList={() => void handleOpenLinkedMemo(rowPage.tableId)}
+                          onSaved={saveTableSnapshot}
+                        />
+                      )}
                       onCreatePoster={async (source, text) => {
                         const { buildPosterDesign } = await import("@/lib/poster-design/templates");
                         const poster = { ...await buildPosterDesign({ id: "folio", title: (source.title ?? t("poster.defaultHeading")).slice(0, 160), subtitle: text.slice(0, 240), width: 1080, height: 1440, zh: prefersChineseContent(i18n.language) }), sourceMemoId: source.id };
@@ -4278,6 +4322,7 @@ export const WorkspaceApp = ({
                       await putLocalMemo(localDataScope, memo);
                       cacheMemoDetail(queryClient, memo, memoView);
                       updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+                      if (memo.rowPage && memo.title !== selectedMemo?.title) await runQueuedSync();
                       await Promise.all([
                         queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
                         ...(search.trim()

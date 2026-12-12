@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import type { MemoDetail, MemoTemplate, Notebook, Resource } from "@edgeever/shared";
+import { parseTableDocumentMetadata, type MemoDetail, type MemoTemplate, type Notebook, type Resource } from "@edgeever/shared";
 import { isBrowserOffline } from "@/lib/network-status";
 import { localDb } from "@/lib/local-db";
 import { emptySyncQueueSummary, type SyncQueueSummary } from "@/lib/sync-queue";
@@ -128,6 +128,7 @@ export const useWorkspaceQueuedSync = ({
 
       const { syncQueuedChanges } = await import("@/lib/sync-queue");
       let trashedNotebook = false;
+      let linkedChanges = false;
       const result = await syncQueuedChanges({
         scope: localDataScope,
         onMemoAcknowledged: async (memo) => {
@@ -137,6 +138,9 @@ export const useWorkspaceQueuedSync = ({
           notifyMemoSyncAcknowledged(memo);
         },
         onSynced: async (memo, item) => {
+          if (item.kind === "memo.update" && (memo.rowPage || (memo.structuredTable && parseTableDocumentMetadata(memo.contentMarkdown)?.fields[0]?.page))) {
+            linkedChanges = true;
+          }
           if (item.kind === "memo.create") {
             const remappedMemo = await replaceLocalMemoId(localDataScope, item.memoId, memo);
             applyMemoIdMappings(new Map([[item.memoId, memo.id]]));
@@ -193,14 +197,14 @@ export const useWorkspaceQueuedSync = ({
           await invalidateSyncQueries();
         },
       });
-      if (trashedNotebook) {
+      if (trashedNotebook || linkedChanges) {
         // Pull server-only notes after pushing the rest of the queue so an
         // earlier snapshot cannot overwrite outstanding local changes.
         const remaining = await localDb.syncQueue.filter((item) => !item.scope || item.scope === localDataScope).first();
         if (!remaining) await syncLocalMirror(localDataScope).catch(() => undefined);
       }
       window.dispatchEvent(new CustomEvent("edgeever:sync-completed", { detail: result }));
-      if (trashedNotebook || result.failed > 0) await invalidateSyncQueries();
+      if (trashedNotebook || linkedChanges || result.failed > 0) await invalidateSyncQueries();
     } finally {
       setIsSyncingQueuedChanges(false);
     }

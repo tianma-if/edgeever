@@ -442,6 +442,7 @@ type EditorPaneProps = {
   documentActionRequest?: MemoDocumentActionRequest | null;
   onDocumentActionConsumed?: (requestId: number) => void;
   selectionActionBar?: ReactNode;
+  rowProperties?: (readOnly: boolean) => ReactNode;
   onOpenMemo?: (memoId: string, options?: { heading?: string | null }) => void;
   onOpenAiPrompts?: () => void;
   companionAvailable?: boolean;
@@ -535,6 +536,7 @@ const RichEditorPane = ({
   documentActionRequest,
   onDocumentActionConsumed,
   selectionActionBar,
+  rowProperties,
   onOpenMemo,
   companionAvailable = false,
   beforeCompanionApply,
@@ -5246,6 +5248,7 @@ const RichEditorPane = ({
             />
           </Suspense>
         ) : null}
+        {rowProperties?.(effectiveReadOnly)}
         {(!isMobileViewport || (mobileToolbarOpen && !useMobilePlainTextEditor)) && (
           <EditorToolbar
             editor={editor}

@@ -140,7 +140,7 @@ export const registerSyncRoutes = (
         `SELECT m.id, ${syncMemoNotebookIdSql} AS notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                 m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
                 mc.content_json, mc.content_markdown, mc.content_text, mc.content_hash, mc.shared_table_revision,
-                m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id
+                m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id
          FROM memos m
          INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id
          WHERE m.workspace_id = ? AND m.id > ?
@@ -234,7 +234,7 @@ export const registerSyncRoutes = (
           `SELECT m.id, ${syncMemoNotebookIdSql} AS notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                   m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
                   mc.content_json, mc.content_markdown, mc.content_text, mc.content_hash, mc.shared_table_revision,
-                  m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id
+                  m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id
            FROM memos m
            INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id
            WHERE m.workspace_id = ? AND m.id IN (${placeholders})`,

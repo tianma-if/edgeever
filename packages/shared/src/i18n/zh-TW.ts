@@ -641,6 +641,12 @@ export const zhTW = {
     openUrl: "開啟連結 {{url}}",
     openUrlTooltip: "開啟連結",
     editUrl: "編輯 {{name}} 位址",
+    enablePages: "設為列頁面",
+    disablePages: "取消列頁面",
+    editPageTitle: "編輯列標題",
+    pageProperties: "列屬性",
+    pageTrashed: "請先從資源回收筒還原這篇筆記。",
+    pageTitleLimit: "請將標題縮短至 160 個字元以內再開啟筆記。",
     editUrlTooltip: "編輯位址",
     form: {
       title: "表單收集",
