@@ -367,6 +367,7 @@ import {
 } from "./editor/useEditorResourceActions";
 import { insertTranscriptAfterAttachment, removeAttachmentAt, renameAttachmentAt } from "./editor/attachment-editor-range";
 import { AttachmentTranscriptContext, type AttachmentTranscript, type AttachmentTranscriptContextValue } from "./editor/AttachmentTranscriptContext";
+import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import {
   createLocalEditSession,
   focusMobilePlainTextElement,
@@ -5314,6 +5315,7 @@ const RichEditorPane = ({
         data-note-heading-style={noteProseStyle.headingStyle}
         data-note-quote-style={noteProseStyle.quoteStyle}
         data-note-emphasis-style={noteProseStyle.emphasisStyle}
+        data-code-collapse-style={noteProse.codeCollapseStyle}
         data-note-magazine-cover={showMagazineCover ? "true" : "false"}
         data-note-chapter-navigation={showChapterNavigation ? "true" : "false"}
         data-note-tags={JSON.stringify(parseTagsText(tagsText))}
@@ -5498,7 +5500,9 @@ const RichEditorPane = ({
                 ) : null}
                 <EditorTableContextMenu editor={editor} readOnly={effectiveReadOnly}>
                   <AttachmentTranscriptContext.Provider value={attachmentTranscriptContext}>
-                    <EditorContent editor={editor} />
+                    <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
+                      <EditorContent editor={editor} />
+                    </CodeCollapseMinLinesContext.Provider>
                   </AttachmentTranscriptContext.Provider>
                 </EditorTableContextMenu>
               </div>

@@ -41,4 +41,13 @@ describe("rich-text code highlight themes", () => {
     expect(globals).toContain("border: 1px solid var(--edgeever-theme-code-block-border, #d9eadf);");
     expect(globals).toContain("background-color: var(--edgeever-theme-code-block-background, #f7fbf8);");
   });
+
+  test("defines shared code block header and peek/hidden collapse styles in light and dark mode", () => {
+    expect(globals).toContain(".ProseMirror :is(.edgeever-code-block, .edgeever-notebook-code) .edgeever-code-header");
+    expect(globals).toContain('[data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source');
+    expect(globals).toContain('[data-code-collapse-style="hidden"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source');
+    expect(globals).toContain('[data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre');
+    expect(globals).toContain('[data-code-collapse-style="hidden"] .edgeever-notebook-code.is-collapsed pre');
+    expect(globals).toContain(':root.dark [data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source::after');
+  });
 });

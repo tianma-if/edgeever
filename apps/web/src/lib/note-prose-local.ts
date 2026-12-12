@@ -1,5 +1,7 @@
 import {
   paletteForLegacyEditorTheme,
+  parseNoteProseCodeCollapseMinLines,
+  parseNoteProseCodeCollapseStyle,
   parseNoteProseCustomColors,
   parseNoteProseFontSize,
   parseNoteProseLineHeight,
@@ -22,6 +24,8 @@ export const EMPTY_ACCOUNT_NOTE_PROSE: AccountNoteProse = {
   palette: null,
   customCss: null,
   customColors: null,
+  codeCollapseStyle: null,
+  codeCollapseMinLines: null,
 };
 
 let unsavedDemoNoteProse: AccountNoteProse | null = null;
@@ -50,6 +54,8 @@ export const resolveStoredDemoNoteProse = (stored: string | null): AccountNotePr
       palette?: unknown;
       customCss?: unknown;
       customColors?: unknown;
+      codeCollapseStyle?: unknown;
+      codeCollapseMinLines?: unknown;
     } | null;
     if (typeof parsed !== "object" || parsed === null) {
       return { ...EMPTY_ACCOUNT_NOTE_PROSE };
@@ -60,6 +66,8 @@ export const resolveStoredDemoNoteProse = (stored: string | null): AccountNotePr
       palette: parseNoteProsePalette(parsed.palette),
       customCss: typeof parsed.customCss === "string" ? sanitizeNoteProseCss(parsed.customCss) : null,
       customColors: parseNoteProseCustomColors(parsed.customColors),
+      codeCollapseStyle: parseNoteProseCodeCollapseStyle(parsed.codeCollapseStyle),
+      codeCollapseMinLines: parseNoteProseCodeCollapseMinLines(parsed.codeCollapseMinLines),
     };
   } catch {
     return { ...EMPTY_ACCOUNT_NOTE_PROSE };
@@ -83,6 +91,12 @@ export const writeDemoNoteProse = (patch: NoteProsePatch): AccountNoteProse => {
     customColors: patch.customColors !== undefined
       ? parseNoteProseCustomColors(patch.customColors)
       : current.customColors,
+    codeCollapseStyle: patch.codeCollapseStyle !== undefined
+      ? parseNoteProseCodeCollapseStyle(patch.codeCollapseStyle)
+      : current.codeCollapseStyle,
+    codeCollapseMinLines: patch.codeCollapseMinLines !== undefined
+      ? parseNoteProseCodeCollapseMinLines(patch.codeCollapseMinLines)
+      : current.codeCollapseMinLines,
   };
   if (typeof window === "undefined") {
     unsavedDemoNoteProse = next;

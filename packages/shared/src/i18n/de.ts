@@ -1438,6 +1438,23 @@ export const de = {
       "default": "Standard",
       "marker": "Textmarker-Unterstreichung"
     },
+    "editorBodyCodeCollapseStyleTitle": "Stil eingeklappter Codeblöcke",
+    "editorBodyCodeCollapseStyleDescription": "Einige Zeilen mit Verlauf zeigen oder nur die Kopfzeile lassen",
+    "editorBodyCodeCollapseStyles": {
+      "peek": "3 Zeilen mit Verlauf anzeigen",
+      "hidden": "Block ausblenden"
+    },
+    "editorBodyCodeCollapseMinLinesTitle": "Einklappbare Codeblöcke ab",
+    "editorBodyCodeCollapseMinLinesDescription": "Kürzere Blöcke bekommen keine Einklapp-Schaltfläche; „Alle Codeblöcke“ gibt jedem eine",
+    "editorBodyCodeCollapseMinLines": {
+      "0": "Alle Codeblöcke",
+      "4": "Mehr als 4 Zeilen",
+      "8": "Mehr als 8 Zeilen",
+      "12": "Mehr als 12 Zeilen"
+    },
+    "editorCodeBlockCollapseTitle": "Codeblöcke standardmäßig einklappen",
+    "editorCodeBlockCollapseDescription": "Einklappbare Codeblöcke starten beim Öffnen einer Notiz eingeklappt",
+    "editorCodeBlockCollapseAria": "Codeblöcke standardmäßig einklappen",
     "editorBodyCssTitle": "Benutzerdefiniertes CSS",
     "editorBodyCssDescription": "Ein einziges Stylesheet. Helle Regeln legen Abstände und Farben fest, und die nachfolgenden :root.dark-Regeln überschreiben lediglich Farben. Größe und Zeilenhöhe bleiben bei den obigen Steuerelementen.",
     "editorBodyCssPreviewLabel": "Vorschau",
@@ -3638,6 +3655,8 @@ export const de = {
     "demoDisabled": "Öffentliches Teilen ist in der Demo-Umgebung deaktiviert.",
     "readOnly": "Schreibgeschützte Freigabe",
     "wideContent": "Breite Ansicht",
+    "collapseAllCode": "Gesamten Code einklappen",
+    "expandAllCode": "Gesamten Code ausklappen",
     "publicLoading": "Freigegebene Notiz wird geladen",
     "publicUpdated": "Aktualisiert {{time}}",
     "publicUnavailable": "Diese freigegebene Notiz ist nicht verfügbar",

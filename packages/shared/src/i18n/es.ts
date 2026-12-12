@@ -1438,6 +1438,23 @@ export const es = {
       "default": "Predeterminado",
       "marker": "Subrayado de rotulador"
     },
+    "editorBodyCodeCollapseStyleTitle": "Estilo de bloque contraído",
+    "editorBodyCodeCollapseStyleDescription": "Mostrar unas líneas con desvanecido o dejar solo el encabezado",
+    "editorBodyCodeCollapseStyles": {
+      "peek": "Mostrar 3 líneas con desvanecido",
+      "hidden": "Ocultar el bloque"
+    },
+    "editorBodyCodeCollapseMinLinesTitle": "Bloques de código que se pueden contraer",
+    "editorBodyCodeCollapseMinLinesDescription": "Los bloques más cortos no muestran el botón de contraer; «Todos los bloques de código» se lo da a todos",
+    "editorBodyCodeCollapseMinLines": {
+      "0": "Todos los bloques de código",
+      "4": "Más de 4 líneas",
+      "8": "Más de 8 líneas",
+      "12": "Más de 12 líneas"
+    },
+    "editorCodeBlockCollapseTitle": "Contraer bloques de código por defecto",
+    "editorCodeBlockCollapseDescription": "Los bloques de código contraíbles se abren contraídos al abrir una nota",
+    "editorCodeBlockCollapseAria": "Contraer bloques de código por defecto",
     "editorBodyCssTitle": "CSS personalizado",
     "editorBodyCssDescription": "Una única hoja de estilos. Las reglas claras establecen espaciado y color, y las reglas siguientes :root.dark solo anulan el color. El tamaño y el interlineado se mantienen en los controles anteriores.",
     "editorBodyCssPreviewLabel": "Vista previa",
@@ -3638,6 +3655,8 @@ export const es = {
     "demoDisabled": "El uso compartido público está desactivado en el entorno de demostración.",
     "readOnly": "Compartido de solo lectura",
     "wideContent": "Contenido ancho",
+    "collapseAllCode": "Contraer todo el código",
+    "expandAllCode": "Expandir todo el código",
     "publicLoading": "Cargando nota compartida",
     "publicUpdated": "Actualizada {{time}}",
     "publicUnavailable": "Esta nota compartida no está disponible",
