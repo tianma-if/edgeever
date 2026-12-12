@@ -195,12 +195,13 @@ export const registerAssetLibraryRoutes = (
         folderId,
         "upload a file here",
       );
+      const bytes = new Uint8Array(await file.arrayBuffer());
       const input = {
         workspaceId,
         folderId,
         filename: file.name,
-        mimeType: resolveResourceUploadMimeType(file.name, file.type),
-        bytes: new Uint8Array(await file.arrayBuffer()),
+        mimeType: resolveResourceUploadMimeType(file.name, file.type, bytes),
+        bytes,
         actor: getAuditActor(context),
       };
       const resource = SUPPORTED_IMAGE_MIME_TYPES.has(input.mimeType)

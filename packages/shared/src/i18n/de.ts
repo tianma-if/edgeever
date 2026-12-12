@@ -3075,6 +3075,13 @@ export const de = {
     },
     "share": {
       "action": "Teilen",
+      "batchCopyAll": "Alle Links kopieren",
+      "batchDescription": "Öffentliche Freigabelinks für die ausgewählten Dateien und Ordner erstellen.",
+      "batchReady": "{{count}} Freigabelinks vorbereitet.",
+      "batchTitle": "Ausgewählte Anhänge teilen",
+      "copyRaw": "Originallink kopieren",
+      "openRaw": "Originalinhalt anzeigen",
+      "rawLabel": "Originaltext",
       "title": "Anhang teilen",
       "description": "Einen öffentlichen Link zu dieser Datei oder diesem Ordner erstellen. Ordnerlinks enthalten den aktuellen Unterbaum.",
       "create": "Freigabelink erstellen"

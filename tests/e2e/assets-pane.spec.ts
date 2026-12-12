@@ -13,6 +13,18 @@ const getResourceFolders = async (request: APIRequestContext) => {
   return (await response.json() as { folders: FolderNode[] }).folders;
 };
 
+const deleteAssetSharesForResources = async (request: APIRequestContext, resourceIds: string[]) => {
+  const response = await request.get("/api/v1/asset-shares?limit=100");
+  if (!response.ok()) return;
+  const shares = (await response.json() as {
+    shares: Array<{ id: string; resourceId: string | null }>;
+  }).shares;
+  const selected = new Set(resourceIds);
+  for (const share of shares.filter((item) => item.resourceId && selected.has(item.resourceId))) {
+    await request.delete(`/api/v1/asset-shares/${share.id}`);
+  }
+};
+
 test("keeps the global attachment manager independent from the selected note", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "附件", exact: true }).click();
@@ -54,6 +66,7 @@ test("deletes a standalone attachment from the manager and accepts an idempotent
     await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
     await expect(page.getByText(filename, { exact: true })).toBeVisible();
 
+    await page.locator("article").filter({ hasText: filename }).hover();
     await page.getByRole("button", { name: `删除附件 ${filename}`, exact: true }).click();
     const confirmation = page.getByRole("dialog");
     await expect(confirmation.getByRole("heading", { name: "删除附件", exact: true })).toBeVisible();
@@ -70,6 +83,128 @@ test("deletes a standalone attachment from the manager and accepts an idempotent
     resourceId = null;
   } finally {
     if (resourceId) await request.delete(`/api/v1/resources/${resourceId}`);
+  }
+});
+
+test("selects from the grid checkbox and opens batch sharing", async ({ page, request }) => {
+  const rootFolder = (await getResourceFolders(request))[0];
+  expect(rootFolder).toBeTruthy();
+  const suffix = Date.now();
+  const filenames = [`selected-a-${suffix}.txt`, `selected-b-${suffix}.txt`];
+  const resourceIds: string[] = [];
+
+  try {
+    for (const filename of filenames) {
+      const response = await request.post("/api/v1/resource-folders/text", {
+        data: { folderId: rootFolder!.id, filename, content: `${filename}\n` },
+      });
+      expect(response.status(), await response.text()).toBe(201);
+      resourceIds.push((await response.json() as { resource: { id: string } }).resource.id);
+    }
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "附件", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "多选", exact: true }).click();
+
+    const firstCard = page.locator("article").filter({ hasText: filenames[0] });
+    const secondCard = page.locator("article").filter({ hasText: filenames[1] });
+    const firstCheckbox = firstCard.getByRole("checkbox", { name: `选择附件 ${filenames[0]}`, exact: true });
+
+    await firstCheckbox.click();
+    await expect(page.getByText("已选 1 项", { exact: true })).toBeVisible();
+    await firstCheckbox.click();
+    await expect(page.getByText("已选 0 项", { exact: true })).toBeVisible();
+    await firstCheckbox.click();
+    await secondCard.getByRole("checkbox", { name: `选择附件 ${filenames[1]}`, exact: true }).click();
+    await expect(page.getByText("已选 2 项", { exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "分享", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "分享所选附件", exact: true });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "创建分享链接", exact: true }).click();
+    await expect(dialog.getByText("已准备 2 个分享链接。", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "复制全部链接", exact: true })).toBeVisible();
+  } finally {
+    await deleteAssetSharesForResources(request, resourceIds);
+    for (const resourceId of resourceIds) await request.delete(`/api/v1/resources/${resourceId}`);
+  }
+});
+
+test("shows raw content only for unprotected text shares and copies the upstream label", async ({ page, request }) => {
+  const rootFolder = (await getResourceFolders(request))[0];
+  expect(rootFolder).toBeTruthy();
+  const suffix = Date.now();
+  const folderName = `Raw text ${suffix}`;
+  let folderId: string | null = null;
+  let resourceId: string | null = null;
+  let shareId: string | null = null;
+  let shareToken: string | null = null;
+
+  try {
+    const folderResponse = await request.post("/api/v1/resource-folders", {
+      data: { name: folderName, parentId: rootFolder!.id },
+    });
+    expect(folderResponse.status(), await folderResponse.text()).toBe(201);
+    folderId = (await folderResponse.json() as { folder: { id: string } }).folder.id;
+
+    const uploadResponse = await request.post(`/api/v1/resource-folders/${folderId}/resources`, {
+      multipart: {
+        file: {
+          name: "Dockerfile",
+          mimeType: "application/octet-stream",
+          buffer: Buffer.from("FROM oven/bun:1\nWORKDIR /app\n"),
+        },
+      },
+    });
+    expect(uploadResponse.status(), await uploadResponse.text()).toBe(201);
+    const uploaded = (await uploadResponse.json() as {
+      resource: { id: string; mimeType: string | null; editable: boolean };
+    }).resource;
+    resourceId = uploaded.id;
+    expect(uploaded.mimeType).toBe("text/plain");
+    expect(uploaded.editable).toBe(true);
+
+    const shareResponse = await request.post("/api/v1/asset-shares", { data: { resourceId } });
+    expect(shareResponse.status(), await shareResponse.text()).toBe(201);
+    const share = (await shareResponse.json() as { share: { id: string; token: string } }).share;
+    shareId = share.id;
+    shareToken = share.token;
+
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/");
+    await page.getByRole("button", { name: "附件", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: `打开文件夹 ${folderName}`, exact: true }).click();
+
+    const card = page.locator("article").filter({ hasText: "Dockerfile" });
+    await card.hover();
+    await card.getByRole("button", { name: "分享", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Dockerfile", exact: true });
+    await expect(dialog.getByRole("button", { name: "查看原始内容", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "复制链接", exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "复制原始链接", exact: true }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      `${new URL(page.url()).origin}/api/public/asset-shares/${encodeURIComponent(shareToken!)}/resources/${encodeURIComponent(resourceId!)}/content`,
+    );
+
+    const passwordResponsePromise = page.waitForResponse((response) => (
+      response.request().method() === "PATCH"
+      && new URL(response.url()).pathname === `/api/v1/asset-shares/${shareId}`
+    ));
+    await dialog.getByRole("switch", { name: "访问密码", exact: true }).click();
+    expect((await passwordResponsePromise).status()).toBe(200);
+    await expect(dialog.getByRole("button", { name: "查看原始内容", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "复制原始链接", exact: true })).toHaveCount(0);
+    const copyBoth = dialog.getByRole("button", { name: "复制链接和密码", exact: true });
+    await expect(copyBoth).toBeVisible();
+    await copyBoth.click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied.startsWith(`http://127.0.0.1:5173/share/asset/${encodeURIComponent(shareToken!)} 密码：`)).toBe(true);
+  } finally {
+    if (shareId) await request.delete(`/api/v1/asset-shares/${shareId}`);
+    if (resourceId) await request.delete(`/api/v1/resources/${resourceId}`);
+    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
   }
 });
 

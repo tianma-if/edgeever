@@ -30,7 +30,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
   const shareUrl = (share: ManagedAssetShare) => {
     const url = getPublicAssetShareUrl(share);
     return share.passwordProtected && share.password
-      ? `${url}\n${t("sharing.passwordPrefix")}${share.password}`
+      ? `${url} ${t("sharing.passwordPrefix")}${share.password}`
       : url;
   };
 
@@ -67,6 +67,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
               resourceId: share.resourceId ?? undefined,
               folderId: share.folderId ?? undefined,
               name: share.name,
+              textResource: share.resource?.editable === true,
             };
             return (
               <div key={share.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">

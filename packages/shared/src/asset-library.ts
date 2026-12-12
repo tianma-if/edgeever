@@ -9,6 +9,9 @@ export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
 const extensionOf = (filename: string | null | undefined) =>
   filename?.trim().toLowerCase().match(/\.([a-z0-9]+)(?:[?#].*)?$/)?.[1] ?? "";
 
+const basenameOf = (filename: string | null | undefined) =>
+  filename?.trim().replace(/\\/g, "/").split("/").at(-1)?.toLowerCase() ?? "";
+
 export const normalizeAssetName = (name: string) => name
   .trim()
   .replace(/[\\/]/g, "-")
@@ -79,8 +82,36 @@ const TEXT_APPLICATION_MIME_TYPES = new Set([
   "application/sql",
   "application/javascript",
   "application/typescript",
+  "application/x-ndjson",
+  "application/jsonl",
   "application/x-httpd-php",
   "application/x-sh",
+]);
+
+const TEXT_FILENAMES = new Set([
+  "authors",
+  "brewfile",
+  "caddyfile",
+  "changelog",
+  "containerfile",
+  "copying",
+  "dockerfile",
+  "gemfile",
+  "gnumakefile",
+  "jenkinsfile",
+  "justfile",
+  "license",
+  "makefile",
+  "notice",
+  "procfile",
+  "rakefile",
+  "readme",
+  "vagrantfile",
+]);
+
+const BINARY_DOTFILES = new Set([
+  ".ds_store",
+  ".localized",
 ]);
 
 const EDITABLE_TEXT_EXTENSIONS = new Set([
@@ -103,6 +134,9 @@ export const isEditableTextResource = (
   if (mime.startsWith("text/")) return true;
   if (TEXT_APPLICATION_MIME_TYPES.has(mime)) return true;
   if (mime.includes("+json") || mime.includes("+xml") || mime.includes("+yaml")) return true;
+  const basename = basenameOf(filename);
+  if (TEXT_FILENAMES.has(basename) || basename.startsWith("dockerfile.")) return true;
+  if (basename.startsWith(".") && !BINARY_DOTFILES.has(basename)) return true;
   return EDITABLE_TEXT_EXTENSIONS.has(extensionOf(filename));
 };
 

@@ -3075,6 +3075,13 @@ export const es = {
     },
     "share": {
       "action": "Compartir",
+      "batchCopyAll": "Copiar todos los enlaces",
+      "batchDescription": "Crear enlaces públicos para los archivos y carpetas seleccionados.",
+      "batchReady": "{{count}} enlaces para compartir preparados.",
+      "batchTitle": "Compartir archivos adjuntos seleccionados",
+      "copyRaw": "Copiar enlace original",
+      "openRaw": "Ver contenido original",
+      "rawLabel": "Texto original",
       "title": "Compartir archivo adjunto",
       "description": "Crear un enlace público a este archivo o carpeta. Los enlaces de carpeta incluyen el subárbol actual.",
       "create": "Crear enlace para compartir"

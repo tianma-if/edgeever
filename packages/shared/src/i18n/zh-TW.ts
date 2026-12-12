@@ -2887,6 +2887,13 @@ export const zhTW = {
     },
     share: {
       action: "分享",
+      batchCopyAll: "複製全部連結",
+      batchDescription: "為所選檔案和資料夾建立公開分享連結。",
+      batchReady: "已準備 {{count}} 個分享連結。",
+      batchTitle: "分享所選附件",
+      copyRaw: "複製原始連結",
+      openRaw: "檢視原始內容",
+      rawLabel: "原始文字",
       title: "分享附件",
       description: "為此檔案或資料夾建立公開連結；資料夾連結包含目前子樹。",
       create: "建立分享連結",

@@ -36,7 +36,15 @@ describe("asset library contracts", () => {
     expect(isEditableTextResource("text/plain", "notes.txt")).toBe(true);
     expect(isEditableTextResource("application/octet-stream", "worker.ts")).toBe(true);
     expect(isEditableTextResource("application/json", "config.json")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", "Dockerfile")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", "Dockerfile.production")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", "server.log")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", ".env")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", ".env.local")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", ".dockerignore")).toBe(true);
     expect(isEditableTextResource("image/svg+xml", "diagram.svg")).toBe(false);
+    expect(isEditableTextResource("application/octet-stream", ".DS_Store")).toBe(false);
+    expect(isEditableTextResource("application/octet-stream", ".localized")).toBe(false);
     expect(resolveCodeLanguage("src/worker.ts", "application/octet-stream")).toBe("typescript");
     expect(resolveCodeLanguage("README.md", "text/markdown")).toBe("markdown");
   });

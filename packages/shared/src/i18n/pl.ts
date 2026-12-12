@@ -2876,6 +2876,13 @@ export const pl = {
     },
     share: {
       action: "Udostępnij",
+      batchCopyAll: "Kopiuj wszystkie linki",
+      batchDescription: "Utwórz publiczne linki do wybranych plików i folderów.",
+      batchReady: "Przygotowano {{count}} linków udostępniania.",
+      batchTitle: "Udostępnij wybrane załączniki",
+      copyRaw: "Kopiuj link źródłowy",
+      openRaw: "Wyświetl oryginalną treść",
+      rawLabel: "Oryginalny tekst",
       title: "Udostępnij załącznik",
       description: "Utwórz publiczny link do tego pliku lub folderu. Linki folderów obejmują bieżące poddrzewo.",
       create: "Utwórz link udostępniania",

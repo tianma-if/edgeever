@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Eye, Folder, Globe, LoaderCircle, Share2, Trash2, Users } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, FileCode2, Folder, Globe, LoaderCircle, Share2, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssetShare, AuthSession } from "@edgeever/shared";
@@ -20,6 +20,7 @@ export type AssetShareTarget = {
   resourceId?: string;
   folderId?: string;
   name: string;
+  textResource?: boolean;
 };
 
 type AssetShareRepository = Pick<
@@ -27,10 +28,16 @@ type AssetShareRepository = Pick<
   "listAssetShares" | "getAssetShare" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
 >;
 
-export const getPublicAssetShareUrl = (share: Pick<AssetShare, "token" | "slug">) => {
-  const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${baseUrl.replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.slug ?? share.token)}`;
-};
+const getPublicAssetShareBaseUrl = () =>
+  getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
+
+export const getPublicAssetShareUrl = (share: Pick<AssetShare, "token" | "slug">) =>
+  `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.slug ?? share.token)}`;
+
+export const getPublicAssetResourceContentUrl = (
+  share: Pick<AssetShare, "token" | "slug">,
+  resourceId: string,
+) => `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/api/public/asset-shares/${encodeURIComponent(share.slug ?? share.token)}/resources/${encodeURIComponent(resourceId)}/content`;
 
 export const AssetShareDialog = ({
   repository,
@@ -48,6 +55,7 @@ export const AssetShareDialog = ({
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const [rawCopyState, setRawCopyState] = useState<"idle" | "copied" | "error">("idle");
   const targetResourceId = target?.resourceId ?? null;
   const targetFolderId = target?.folderId ?? null;
   const queryKey = ["asset-shares", targetResourceId, targetFolderId];
@@ -109,6 +117,7 @@ export const AssetShareDialog = ({
 
   useEffect(() => {
     setCopyState("idle");
+    setRawCopyState("idle");
     setActiveTab("public");
     createMutation.reset();
     updateMutation.reset();
@@ -116,6 +125,9 @@ export const AssetShareDialog = ({
   }, [open, targetResourceId, targetFolderId]);
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
+  const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share, targetResourceId) : "";
+  const rawContentAvailable = Boolean(targetResourceId && target?.textResource && !share?.passwordProtected);
+  const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
   const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
   const error = sharesQuery.error || shareDetailQuery.error || createMutation.error || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
@@ -124,11 +136,18 @@ export const AssetShareDialog = ({
 
   const copyLink = async () => {
     if (!shareUrl) return;
-    const copied = await copyTextToClipboard(effectiveShare?.password && effectiveShare.passwordProtected
-      ? `${shareUrl}\n${t("sharing.passwordPrefix")}${effectiveShare.password}`
+    const copied = await copyTextToClipboard(hasCopyablePassword
+      ? `${shareUrl} ${t("sharing.passwordPrefix")}${effectiveShare?.password}`
       : shareUrl);
     setCopyState(copied ? "copied" : "error");
     if (copied) window.setTimeout(() => setCopyState("idle"), 2500);
+  };
+
+  const copyRawContent = async () => {
+    if (!rawContentUrl) return;
+    const copied = await copyTextToClipboard(rawContentUrl);
+    setRawCopyState(copied ? "copied" : "error");
+    if (copied) window.setTimeout(() => setRawCopyState("idle"), 2500);
   };
 
   return (
@@ -191,7 +210,13 @@ export const AssetShareDialog = ({
                 onClick={() => void copyLink()}
               >
                 {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {t(copyState === "copied" ? "sharing.copied" : copyState === "error" ? "sharing.copyFailed" : "sharing.copy")}
+                {t(copyState === "copied"
+                  ? "sharing.copied"
+                  : copyState === "error"
+                    ? "sharing.copyFailed"
+                    : hasCopyablePassword
+                      ? "sharing.copyLinkAndPassword"
+                      : "sharing.copy")}
               </Button>
             </div>
 
@@ -231,14 +256,44 @@ export const AssetShareDialog = ({
                   .filter(Boolean).join(" · ")
                 : t("sharing.viewsNone")}
             </p>
+            {rawContentAvailable ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
+                  <FileCode2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate font-medium">{t("assets.share.rawLabel")}</span>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={rawCopyState === "copied" ? "solid" : rawCopyState === "error" ? "danger" : "outline"}
+                  aria-live="polite"
+                  className="h-7 shrink-0 px-2.5 text-xs"
+                  onClick={() => void copyRawContent()}
+                >
+                  {rawCopyState === "copied" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {t(rawCopyState === "copied"
+                    ? "sharing.copied"
+                    : rawCopyState === "error"
+                      ? "sharing.copyFailed"
+                      : "assets.share.copyRaw")}
+                </Button>
+              </div>
+            ) : null}
             {!share.passwordProtected ? <ShareQrCode url={shareUrl} hint={t("sharing.qrCodeHint")} /> : null}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
               <Button variant="danger" disabled={busy} onClick={() => revokeMutation.mutate()}>
                 <Trash2 className="h-4 w-4" />{t("sharing.revoke")}
               </Button>
-              <Button variant="outline" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>
-                <ExternalLink className="h-4 w-4" />{t("sharing.open")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {rawContentAvailable ? (
+                  <Button variant="outline" onClick={() => window.open(rawContentUrl, "_blank", "noopener,noreferrer")}>
+                    <FileCode2 className="h-4 w-4" />{t("assets.share.openRaw")}
+                  </Button>
+                ) : null}
+                <Button variant="outline" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>
+                  <ExternalLink className="h-4 w-4" />{t("sharing.open")}
+                </Button>
+              </div>
             </div>
           </div>
         ) : (

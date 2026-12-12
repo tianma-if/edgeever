@@ -2876,6 +2876,13 @@ export const ja = {
     },
     share: {
       action: "共有",
+      batchCopyAll: "すべてのリンクをコピー",
+      batchDescription: "選択したファイルとフォルダーの公開共有リンクを作成します。",
+      batchReady: "{{count}} 件の共有リンクを準備しました。",
+      batchTitle: "選択した添付を共有",
+      copyRaw: "元のリンクをコピー",
+      openRaw: "元の内容を表示",
+      rawLabel: "元のテキスト",
       title: "添付を共有",
       description: "このファイルまたはフォルダーへの公開リンクを作成します。フォルダーのリンクには現在のサブツリーが含まれます。",
       create: "共有リンクを作成",

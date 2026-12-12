@@ -2862,6 +2862,13 @@ export const enUS = {
     },
     share: {
       action: "Share",
+      batchCopyAll: "Copy all links",
+      batchDescription: "Create public share links for the selected files and folders.",
+      batchReady: "Prepared {{count}} share links.",
+      batchTitle: "Share selected attachments",
+      copyRaw: "Copy original link",
+      openRaw: "View original content",
+      rawLabel: "Original text",
       title: "Share attachment",
       description: "Create a public link to this file or folder. Folder links include the current subtree.",
       create: "Create share link",

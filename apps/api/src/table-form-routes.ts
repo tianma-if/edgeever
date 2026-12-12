@@ -308,14 +308,15 @@ export const registerPublicTableFormRoutes = (
       return apiError(c, "table_form_rate_limited", "Too many uploads. Try again later.", 429);
     }
     const actor = { actorType: "user" as const, actorId: form.created_by };
+    const bytes = new Uint8Array(await file.arrayBuffer());
     const input = {
       // Public form visitors are not signed in, so the note's workspace
       // comes from the form.
       workspaceId: form.workspace_id,
       memoId: form.memo_id,
       filename: file.name,
-      mimeType: resolveResourceUploadMimeType(file.name, file.type),
-      bytes: new Uint8Array(await file.arrayBuffer()),
+      mimeType: resolveResourceUploadMimeType(file.name, file.type, bytes),
+      bytes,
       actor,
       metadata: { tableFormId: form.id, pending: 1 },
     };

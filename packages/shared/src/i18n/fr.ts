@@ -3075,6 +3075,13 @@ export const fr = {
     },
     share: {
       action: "Partager",
+      batchCopyAll: "Copier tous les liens",
+      batchDescription: "Créer des liens publics pour les fichiers et dossiers sélectionnés.",
+      batchReady: "{{count}} liens de partage préparés.",
+      batchTitle: "Partager les pièces jointes sélectionnées",
+      copyRaw: "Copier le lien d'origine",
+      openRaw: "Afficher le contenu d'origine",
+      rawLabel: "Texte d'origine",
       title: "Partager la pièce jointe",
       description: "Créer un lien public vers ce fichier ou dossier. Les liens de dossier incluent le sous-arbre actuel.",
       create: "Créer un lien de partage"

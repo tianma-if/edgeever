@@ -28,6 +28,7 @@ import { cn, formatDateTime } from "@/lib/utils";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
 import { AssetFolderTreeSelect, collectAssetFolderDescendantIds, flattenAssetFolderTree } from "./assets/AssetFolderTreeSelect";
 import { AssetShareDialog, type AssetShareTarget } from "./dialogs/AssetShareDialog";
+import { BulkAssetShareDialog } from "./dialogs/BulkAssetShareDialog";
 import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog";
 
 const AssetLightbox = lazy(() => import("./AssetLightbox").then((module) => ({ default: module.AssetLightbox })));
@@ -99,7 +100,7 @@ const AssetListItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSel
   return (
     <div className={cn("group flex min-h-16 items-center gap-3 border-b border-slate-100 px-3 py-2.5 last:border-b-0", selected && "bg-slate-50")}>
       {selectionMode ? (
-        <button type="button" aria-label={t("assets.selectAria", { filename: name })} aria-pressed={selected}
+        <button type="button" role="checkbox" aria-label={t("assets.selectAria", { filename: name })} aria-checked={selected}
           className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded border", selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent")}
           onClick={onToggle}><Check className="h-3.5 w-3.5" /></button>
       ) : null}
@@ -194,7 +195,9 @@ const AssetGridItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSel
   return (
     <article className={cn("group relative flex min-w-0 flex-col overflow-hidden rounded-lg border transition-colors", selected ? "border-slate-900 bg-card ring-2 ring-slate-900/10" : "border-transparent bg-transparent hover:border-slate-200 hover:bg-card")}>
       {selectionMode ? (
-        <span aria-hidden="true" className={cn("absolute left-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded border", selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent")}><Check className="h-3.5 w-3.5" /></span>
+        <button type="button" role="checkbox" aria-label={t("assets.selectAria", { filename: name })} aria-checked={selected}
+          className={cn("absolute left-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400", selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent")}
+          onClick={(event) => { event.stopPropagation(); onToggle(); }}><Check className="h-3.5 w-3.5" /></button>
       ) : null}
       {!selectionMode ? (
         <div className="pointer-events-none absolute right-1.5 top-1.5 z-10 rounded-md bg-card/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
@@ -330,6 +333,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
   const [moveOpen, setMoveOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AssetEntry | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkShareOpen, setBulkShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<AssetShareTarget | null>(null);
   const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false);
   const [editorResource, setEditorResource] = useState<ResourceListItem | null>(null);
@@ -673,6 +677,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setMoveOpen(true)}><MoveRight className="h-3.5 w-3.5" />{t("assets.move.action")}</Button>
+                <Button size="sm" variant="outline" disabled={selected.length === 0} onClick={() => setBulkShareOpen(true)}><Share2 className="h-3.5 w-3.5" />{t("assets.share.action")}</Button>
                 <Button size="sm" variant="danger" disabled={selected.length === 0} onClick={() => setBulkDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" />{t("assets.deleteSelected", { count: selected.length })}</Button>
                 <Button size="sm" variant="ghost" onClick={() => setSelectionMode(false)}>{t("common.cancel")}</Button>
               </div>
@@ -723,7 +728,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
                   onSelect={() => beginSelection(entry)}
                   onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setEditorResource(entry.resource) : undefined}
                   onRename={() => setNameDialog(entry.type === "folder" ? { mode: "rename-folder", folder: entry.folder } : { mode: "rename-resource", resource: entry.resource })}
-                  onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id })}
+                  onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id, textResource: entry.resource.editable })}
                   onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }}
                 />
               ))}
@@ -736,7 +741,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
                   onSelect={() => beginSelection(entry)}
                   onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setEditorResource(entry.resource) : undefined}
                   onRename={() => setNameDialog(entry.type === "folder" ? { mode: "rename-folder", folder: entry.folder } : { mode: "rename-resource", resource: entry.resource })}
-                  onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id })}
+                  onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id, textResource: entry.resource.editable })}
                   onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }}
                 />
               ))}
@@ -777,6 +782,13 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
           confirmLabel={t("assets.deleteSelected", { count: selected.length })} isWorking={bulkDeleteMutation.isPending}
           error={bulkDeleteMutation.error instanceof Error ? bulkDeleteMutation.error.message : null}
           onCancel={() => { bulkDeleteMutation.reset(); setBulkDeleteOpen(false); }} onConfirm={() => bulkDeleteMutation.mutate(selected)} />
+      ) : null}
+      {bulkShareOpen ? (
+        <BulkAssetShareDialog repository={repository} onOpenChange={setBulkShareOpen} targets={selected.map((entry) => ({
+          key: entryKey(entry),
+          name: entry.type === "folder" ? entry.folder.name : entry.resource.filename || entry.resource.id,
+          ...(entry.type === "folder" ? { folderId: entry.folder.id } : { resourceId: entry.resource.id }),
+        }))} />
       ) : null}
       {shareTarget ? <AssetShareDialog repository={repository} target={shareTarget} open onOpenChange={(open) => { if (!open) setShareTarget(null); }} /> : null}
       <SharedAssetsDialog open={sharedAssetsOpen} onOpenChange={setSharedAssetsOpen} />

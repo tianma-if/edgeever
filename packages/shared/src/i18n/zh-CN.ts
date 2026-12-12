@@ -2887,6 +2887,13 @@ export const zhCN = {
     },
     share: {
       action: "分享",
+      batchCopyAll: "复制全部链接",
+      batchDescription: "为所选文件和文件夹创建公开分享链接。",
+      batchReady: "已准备 {{count}} 个分享链接。",
+      batchTitle: "分享所选附件",
+      copyRaw: "复制原始链接",
+      openRaw: "查看原始内容",
+      rawLabel: "原始文本",
       title: "分享附件",
       description: "为此文件或文件夹创建公开链接；文件夹链接包含当前子树。",
       create: "创建分享链接",
