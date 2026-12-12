@@ -3,8 +3,8 @@ import { EditorState } from "@codemirror/state";
 import { history, isolateHistory, undo, redo } from "@codemirror/commands";
 import { getMarkdownSearchMatches, getMarkdownReplacementChanges } from "./markdown-source-search";
 
-const replace = (source, query, replacement) => EditorState.create({ doc: source }).update({
-  changes: getMarkdownReplacementChanges(source, query, replacement),
+const replace = (source, query, replacement, options) => EditorState.create({ doc: source }).update({
+  changes: getMarkdownReplacementChanges(source, query, replacement, options),
 }).state.doc.toString();
 
 describe("Markdown source search", () => {
@@ -46,5 +46,19 @@ describe("Markdown source search", () => {
     expect(undo({ state, dispatch })).toBe(true);
     expect(undo({ state, dispatch })).toBe(true);
     expect(state.doc.toString()).toBe("a\\b\\c");
+  });
+
+  test("supports regex matching and capture-group replacement in Markdown source mode", () => {
+    const source = '<img src="https://example.com/a.png" alt="pic" style="zoom:67%;" />\n<img src="https://example.com/b.png" alt="two" />';
+    expect(
+      replace(
+        source,
+        String.raw`<img\s+src="([^"]+)"\s+alt="([^"]+)"[^>]*>`,
+        "![$2]($1)",
+        { regex: true },
+      ),
+    ).toBe("![pic](https://example.com/a.png)\n![two](https://example.com/b.png)");
+    expect(getMarkdownSearchMatches("hello", "[invalid", { regex: true })).toEqual([]);
+    expect(getMarkdownSearchMatches("bb", "a*", { regex: true })).toEqual([]);
   });
 });

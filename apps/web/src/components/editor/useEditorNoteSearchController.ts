@@ -9,7 +9,9 @@ import {
 import type { Editor } from "@tiptap/react";
 import {
   CLOSED_NOTE_SEARCH_STATE,
+  compileNoteSearchRegex,
   createNoteSearchHighlightPlugin,
+  expandSearchReplacement,
   formatNoteSearchMatchLabel,
   getNextSearchMatchIndex,
   getSearchMatchesFromDocument,
@@ -17,6 +19,7 @@ import {
   NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY,
   shouldResetNoteSearchForMemoChange,
   type NoteSearchMatch,
+  type NoteSearchOptions,
 } from "./note-search";
 
 import type { MarkdownSourceEditorRef } from "./MarkdownSourceEditor";
@@ -40,12 +43,16 @@ type EditorNoteSearchControllerOptions = {
 const isEditorReady = (editor: Editor | null | undefined): editor is Editor =>
   Boolean(editor && !editor.isDestroyed && (editor as { extensionManager?: unknown }).extensionManager);
 
-const getEditorSearchMatches = (editor: Editor | null, query: string): NoteSearchMatch[] => {
+const getEditorSearchMatches = (
+  editor: Editor | null,
+  query: string,
+  options?: NoteSearchOptions,
+): NoteSearchMatch[] => {
   if (!isEditorReady(editor)) {
     return [];
   }
 
-  return getSearchMatchesFromDocument(editor.state.doc, query);
+  return getSearchMatchesFromDocument(editor.state.doc, query, options);
 };
 
 export const useEditorNoteSearchController = ({
@@ -66,6 +73,7 @@ export const useEditorNoteSearchController = ({
   const [noteSearchQuery, setNoteSearchQuery] = useState("");
   const [noteSearchReplaceOpen, setNoteSearchReplaceOpen] = useState(false);
   const [noteSearchReplacement, setNoteSearchReplacement] = useState("");
+  const [noteSearchRegex, setNoteSearchRegex] = useState(false);
   const [noteSearchIndex, setNoteSearchIndex] = useState(0);
   const noteSearchInputRef = useRef<HTMLInputElement | null>(null);
   const automaticSelectionRef = useRef<{ editor: Editor; identity: string } | null>(null);
@@ -78,12 +86,21 @@ export const useEditorNoteSearchController = ({
     setNoteSearchQuery(CLOSED_NOTE_SEARCH_STATE.query);
     setNoteSearchReplaceOpen(CLOSED_NOTE_SEARCH_STATE.replaceOpen);
     setNoteSearchReplacement(CLOSED_NOTE_SEARCH_STATE.replacement);
+    setNoteSearchRegex(false);
     setNoteSearchIndex(CLOSED_NOTE_SEARCH_STATE.index);
   }
 
+  const regexValidation = useMemo(
+    () => (noteSearchOpen && noteSearchRegex ? compileNoteSearchRegex(noteSearchQuery) : { regex: null, error: null }),
+    [noteSearchOpen, noteSearchQuery, noteSearchRegex],
+  );
+  const noteSearchRegexInvalid = Boolean(noteSearchOpen && noteSearchRegex && noteSearchQuery.length > 0 && regexValidation.error);
+
   const noteSearchMatches = useMemo(
-    () => markdownMode ? getMarkdownSearchMatches(markdownSource, noteSearchQuery) : getEditorSearchMatches(editor, noteSearchQuery),
-    [dirtyVersion, editor, markdownMode, markdownSource, memoId, noteSearchQuery],
+    () => markdownMode
+      ? getMarkdownSearchMatches(markdownSource, noteSearchQuery, { regex: noteSearchRegex })
+      : getEditorSearchMatches(editor, noteSearchQuery, { regex: noteSearchRegex }),
+    [dirtyVersion, editor, markdownMode, markdownSource, memoId, noteSearchQuery, noteSearchRegex],
   );
   const contentSearchMatches = useMemo(
     () => markdownMode ? getMarkdownSearchMatches(markdownSource, contentSearchQuery) : getEditorSearchMatches(editor, contentSearchQuery),
@@ -141,6 +158,7 @@ export const useEditorNoteSearchController = ({
     const searchHighlightPlugin = createNoteSearchHighlightPlugin({
       getQuery: () => noteSearchOpen ? noteSearchQuery : contentSearchQuery,
       getActiveIndex: () => noteSearchOpen ? noteSearchIndex : 0,
+      getRegexEnabled: () => noteSearchOpen && noteSearchRegex,
     });
 
     editor.registerPlugin(searchHighlightPlugin);
@@ -150,7 +168,7 @@ export const useEditorNoteSearchController = ({
         editor.unregisterPlugin(NOTE_SEARCH_HIGHLIGHT_PLUGIN_KEY);
       }
     };
-  }, [contentSearchQuery, editor, markdownMode, noteSearchIndex, noteSearchOpen, noteSearchQuery]);
+  }, [contentSearchQuery, editor, markdownMode, noteSearchIndex, noteSearchOpen, noteSearchQuery, noteSearchRegex]);
 
   const focusSearchInput = useCallback(() => {
     window.requestAnimationFrame(() => {
@@ -249,7 +267,7 @@ export const useEditorNoteSearchController = ({
     const source = noteSearchOpen ? "note" : "content";
     const query = noteSearchOpen ? noteSearchQuery : contentSearchQuery;
     const matches = noteSearchOpen ? noteSearchMatches : contentSearchMatches;
-    const identity = JSON.stringify([markdownMode, getSearchNavigationIdentity(memoId, source, query)]);
+    const identity = JSON.stringify([markdownMode, noteSearchOpen && noteSearchRegex, getSearchNavigationIdentity(memoId, source, query)]);
     const previousSelection = automaticSelectionRef.current;
 
     if (previousSelection?.editor === editor && previousSelection.identity === identity) {
@@ -271,6 +289,7 @@ export const useEditorNoteSearchController = ({
     noteSearchMatches,
     noteSearchOpen,
     noteSearchQuery,
+    noteSearchRegex,
     selectMatch,
     setNoteSearchIndex,
   ]);
@@ -284,7 +303,7 @@ export const useEditorNoteSearchController = ({
   const replaceAllMatches = useCallback(() => {
     if (readOnly || noteSearchMatches.length === 0) return;
     if (markdownMode) {
-      markdownSourceEditorRef.current?.replaceSearchMatches(noteSearchQuery, noteSearchReplacement);
+      markdownSourceEditorRef.current?.replaceSearchMatches(noteSearchQuery, noteSearchReplacement, { regex: noteSearchRegex });
       setNoteSearchIndex(0);
       return;
     }
@@ -296,7 +315,10 @@ export const useEditorNoteSearchController = ({
       .chain()
       .command(({ tr, dispatch }) => {
         for (const match of [...noteSearchMatches].reverse()) {
-          tr.insertText(noteSearchReplacement, match.from, match.to);
+          const insertText = noteSearchRegex
+            ? expandSearchReplacement(match, noteSearchReplacement)
+            : noteSearchReplacement;
+          tr.insertText(insertText, match.from, match.to);
         }
 
         dispatch?.(tr);
@@ -311,14 +333,24 @@ export const useEditorNoteSearchController = ({
     markdownSourceEditorRef,
     noteSearchQuery,
     noteSearchMatches,
+    noteSearchRegex,
     noteSearchReplacement,
     readOnly,
     setNoteSearchIndex,
   ]);
 
+  const toggleRegex = useCallback(() => {
+    setNoteSearchRegex((current) => !current);
+    setNoteSearchIndex(0);
+  }, []);
+
   return {
     highlightQuery: noteSearchOpen ? noteSearchQuery : contentSearchQuery,
     highlightIndex: noteSearchOpen ? noteSearchIndex : 0,
+    highlightRegex: noteSearchOpen && noteSearchRegex,
+    regexEnabled: noteSearchRegex,
+    regexInvalid: noteSearchRegexInvalid,
+    toggleRegex,
     closeReplace,
     closeSearch,
     inputRef: noteSearchInputRef,

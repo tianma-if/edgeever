@@ -2434,6 +2434,10 @@ const RichEditorPane = ({
     closeReplace: closeNoteReplace,
     highlightQuery: noteSearchHighlightQuery,
     highlightIndex: noteSearchHighlightIndex,
+    highlightRegex: noteSearchHighlightRegex,
+    regexEnabled: noteSearchRegexEnabled,
+    regexInvalid: noteSearchRegexInvalid,
+    toggleRegex: toggleNoteSearchRegex,
     closeSearch: closeNoteSearch,
     inputRef: noteSearchInputRef,
     matchLabel: noteSearchMatchLabel,
@@ -5226,10 +5230,13 @@ const RichEditorPane = ({
               replacement={noteSearchReplacement}
               replaceOpen={noteSearchReplaceOpen}
               readOnly={effectiveReadOnly}
+              regexEnabled={noteSearchRegexEnabled}
+              regexInvalid={noteSearchRegexInvalid}
               matchCount={noteSearchMatches.length}
               matchLabel={noteSearchMatchLabel}
               onQueryChange={setNoteSearchQuery}
               onReplacementChange={setNoteSearchReplacement}
+              onToggleRegex={toggleNoteSearchRegex}
               onMoveMatch={moveNoteSearchMatch}
               onReplaceAll={replaceAllNoteSearchMatches}
               onClose={closeNoteSearch}
@@ -5425,6 +5432,7 @@ const RichEditorPane = ({
                     memoId={memo?.id ?? ""}
                     searchQuery={noteSearchHighlightQuery}
                     searchIndex={noteSearchHighlightIndex}
+                    searchRegex={noteSearchHighlightRegex}
                     value={markdownSource}
                     onChange={handleMarkdownSourceChange}
                     onPasteFiles={uploadMarkdownPasteFiles}

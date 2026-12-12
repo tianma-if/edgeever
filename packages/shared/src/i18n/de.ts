@@ -3405,6 +3405,7 @@ export const de = {
     },
     "searchPlaceholder": "In aktueller Notiz suchen",
     "replacePlaceholder": "Ersetzen durch",
+    "searchRegex": "Regulären Ausdruck verwenden",
     "previousSearchResult": "Vorheriges Suchergebnis",
     "nextSearchResult": "Nächstes Suchergebnis",
     "replaceAll": "Alle ersetzen",

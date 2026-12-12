@@ -3405,6 +3405,7 @@ export const fr = {
     },
     searchPlaceholder: "Rechercher dans la note actuelle",
     replacePlaceholder: "Remplacer par",
+    searchRegex: "Utiliser une expression régulière",
     previousSearchResult: "Résultat de recherche précédent",
     nextSearchResult: "Résultat de recherche suivant",
     replaceAll: "Tout remplacer",

@@ -3214,6 +3214,7 @@ export const zhTW = {
     },
     searchPlaceholder: "在當前筆記內搜尋",
     replacePlaceholder: "替換為",
+    searchRegex: "使用正規表示式",
     previousSearchResult: "上一個搜尋結果",
     nextSearchResult: "下一個搜尋結果",
     replaceAll: "全部替換",

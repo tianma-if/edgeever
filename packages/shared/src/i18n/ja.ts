@@ -3204,6 +3204,7 @@ export const ja = {
     },
     searchPlaceholder: "現在のノート内を検索",
     replacePlaceholder: "置換後の文字",
+    searchRegex: "正規表現を使用",
     previousSearchResult: "前の検索結果",
     nextSearchResult: "次の検索結果",
     replaceAll: "すべて置換",

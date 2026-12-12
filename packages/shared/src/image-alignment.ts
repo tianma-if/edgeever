@@ -80,6 +80,31 @@ const supportedImageSource = (source: string) => {
 };
 const LINKED_IMAGE_HTML = /<a\b((?:[^"'>]|"[^"]*"|'[^']*')*)>\s*(<img\b(?:[^"'>]|"[^"]*"|'[^']*')*\/?>)\s*<\/a>[ \t]*(?:\n|$)/i;
 
+export const parseHtmlImageWidth = (tag: string): number | null => {
+  const dataWidth = readImageHtmlAttribute(tag, "data-width").trim();
+  if (dataWidth) {
+    const parsed = parseImageWidth(dataWidth);
+    if (parsed !== null) return parsed;
+  }
+
+  const style = readImageHtmlAttribute(tag, "style");
+  if (style) {
+    const zoomPercent = /(?:^|;)\s*zoom\s*:\s*(\d+(?:\.\d+)?)\s*%/i.exec(style);
+    if (zoomPercent?.[1]) return parseImageWidth(zoomPercent[1]);
+    const zoomFactor = /(?:^|;)\s*zoom\s*:\s*(0?\.\d+|1(?:\.0+)?)\s*(?:;|$)/i.exec(style);
+    if (zoomFactor?.[1]) return parseImageWidth(Number(zoomFactor[1]) * 100);
+    const styleWidthPercent = /(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)\s*%/i.exec(style);
+    if (styleWidthPercent?.[1]) return parseImageWidth(styleWidthPercent[1]);
+  }
+
+  const widthAttr = readImageHtmlAttribute(tag, "width").trim();
+  if (/^\d+(?:\.\d+)?\s*%$/.test(widthAttr)) {
+    return parseImageWidth(widthAttr);
+  }
+
+  return null;
+};
+
 /** HTML keeps the alignment useful in exports outside EdgeEver, too. */
 export const alignedImageToHtml = (node: JSONContent): string => {
   const attrs = node.attrs ?? {};
@@ -141,13 +166,13 @@ export const EdgeEverImage = Image.extend({
         href: readImageHtmlAttribute(tag, "data-image-link-href") || (wrapped ? readImageHtmlAttribute(wrapped[1]!, "href") : ""),
         title: readImageHtmlAttribute(tag, "data-image-link-title") || (wrapped ? readImageHtmlAttribute(wrapped[1]!, "title") : "") || null,
       });
-      if ((!alignment && !link) || !supportedImageSource(src)) return undefined;
+      if (!supportedImageSource(src)) return undefined;
       return { type: "image", raw: match[0], imageAttributes: {
         src, alignment,
         ...(link ? { link } : {}),
         alt: readImageHtmlAttribute(tag, "alt") || null,
         title: readImageHtmlAttribute(tag, "title") || null,
-        width: parseImageWidth(readImageHtmlAttribute(tag, "width")),
+        width: parseHtmlImageWidth(tag),
       } };
     },
   },

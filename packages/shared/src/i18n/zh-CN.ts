@@ -3214,6 +3214,7 @@ export const zhCN = {
     },
     searchPlaceholder: "在当前笔记内搜索",
     replacePlaceholder: "替换为",
+    searchRegex: "使用正则表达式",
     previousSearchResult: "上一个搜索结果",
     nextSearchResult: "下一个搜索结果",
     replaceAll: "全部替换",

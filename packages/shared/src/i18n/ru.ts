@@ -3215,6 +3215,7 @@ export const ru = {
     },
     searchPlaceholder: "Поиск в текущей заметке",
     replacePlaceholder: "Заменить на",
+    searchRegex: "Использовать регулярное выражение",
     previousSearchResult: "Предыдущий результат",
     nextSearchResult: "Следующий результат",
     replaceAll: "Заменить все",

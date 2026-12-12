@@ -3204,6 +3204,7 @@ export const pl = {
     },
     searchPlaceholder: "Szukaj w bieżącej notatce",
     replacePlaceholder: "Zamień na",
+    searchRegex: "Użyj wyrażenia regularnego",
     previousSearchResult: "Poprzedni wynik wyszukiwania",
     nextSearchResult: "Następny wynik wyszukiwania",
     replaceAll: "Zamień wszystko",

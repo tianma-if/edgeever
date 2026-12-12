@@ -3197,6 +3197,7 @@ export const enUS = {
     },
     searchPlaceholder: "Search in current note",
     replacePlaceholder: "Replace with",
+    searchRegex: "Use regular expression",
     previousSearchResult: "Previous search result",
     nextSearchResult: "Next search result",
     replaceAll: "Replace all",

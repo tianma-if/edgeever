@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { Schema } from "@tiptap/pm/model";
 import {
+  compileNoteSearchRegex,
+  expandSearchReplacement,
   formatNoteSearchMatchLabel,
   getNextSearchMatchIndex,
   getSearchNavigationIdentity,
@@ -100,5 +102,30 @@ describe("note search", () => {
     expect(matchesAfterEdit).not.toEqual(matchesBeforeEdit);
     expect(identityAfterEdit).toBe(identityBeforeEdit);
     expect(getSearchNavigationIdentity("memo-1", "note", "beta")).not.toBe(identityBeforeEdit);
+  });
+
+  test("supports regular expression matching, capture groups, and safe invalid/zero-length guards", () => {
+    const doc = documentWithParagraphs("item-12 and item-34", "next-56");
+    const matches = getSearchMatchesFromDocument(doc, String.raw`(\w+)-(\d+)`, { regex: true });
+    expect(matches.map(({ from, to, matchText }) => ({ from, to, matchText }))).toEqual([
+      { from: 1, to: 8, matchText: "item-12" },
+      { from: 13, to: 20, matchText: "item-34" },
+      { from: 22, to: 29, matchText: "next-56" },
+    ]);
+    expect(matches.map((match) => expandSearchReplacement(match, "$2:$1:$&"))).toEqual([
+      "12:item:item-12",
+      "34:item:item-34",
+      "56:next:next-56",
+    ]);
+
+    expect(compileNoteSearchRegex("[unclosed").regex).toBeNull();
+    expect(getSearchMatchesFromDocument(doc, "[unclosed", { regex: true })).toEqual([]);
+    expect(getSearchMatchesFromDocument(doc, "a*", { regex: true })).toEqual([
+      { from: 9, to: 10, matchText: "a", captures: [], groups: undefined },
+    ]);
+    expect(getSearchMatchesFromDocument(doc, ".*", { regex: true }).map((m) => m.matchText)).toEqual([
+      "item-12 and item-34",
+      "next-56",
+    ]);
   });
 });
