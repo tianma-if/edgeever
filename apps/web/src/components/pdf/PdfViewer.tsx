@@ -1,5 +1,6 @@
 import { formatAttachmentMetadata } from "@edgeever/shared";
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -25,6 +26,11 @@ import { useAttachmentByteSize } from "@/hooks/useAttachmentByteSize";
 import { isDesktopResourceRuntime, toApiResourceUrl, toDesktopResourceDownloadUrl } from "@/lib/desktop-resources";
 import { cn } from "@/lib/utils";
 import { loadPdfJs } from "./pdfjs-loader";
+import {
+  collectPageImageObjectIds,
+  createPdfDocumentOptions,
+  hasFailedPdfPageImages,
+} from "./pdf-wasm-options";
 import { canPreviewPdfInline, loadPdfDocumentSource } from "./pdf-document-source";
 
 const MIN_ZOOM = 0.5;
@@ -36,11 +42,21 @@ type PdfPageProps = {
   pageNumber: number;
   fitWidth: boolean;
   zoom: number;
+  paintImageXObjectOp: number;
+  onImageDecodeError: () => void;
 };
 
-const PdfPage = ({ document, pageNumber, fitWidth, zoom }: PdfPageProps) => {
+const PdfPage = ({
+  document,
+  pageNumber,
+  fitWidth,
+  zoom,
+  paintImageXObjectOp,
+  onImageDecodeError,
+}: PdfPageProps) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const checkedPageRef = useRef<PDFPageProxy | null>(null);
   const [visible, setVisible] = useState(false);
   const [hostWidth, setHostWidth] = useState(0);
   const [page, setPage] = useState<PDFPageProxy | null>(null);
@@ -89,9 +105,28 @@ const PdfPage = ({ document, pageNumber, fitWidth, zoom }: PdfPageProps) => {
     canvas.height = Math.floor(viewport.height);
     canvas.style.width = `${Math.floor(viewport.width / outputScale)}px`;
     canvas.style.height = `${Math.floor(viewport.height / outputScale)}px`;
+    let cancelled = false;
     const task = page.render({ canvas, canvasContext: context, viewport });
-    return () => task.cancel();
-  }, [fitWidth, hostWidth, page, visible, zoom]);
+    void task.promise.then(async () => {
+      if (cancelled || checkedPageRef.current === page) return;
+      checkedPageRef.current = page;
+      const opList = await page.getOperatorList();
+      if (cancelled) return;
+      const imageObjectIds = collectPageImageObjectIds(opList, paintImageXObjectOp);
+      if (imageObjectIds.length === 0) return;
+      if (await hasFailedPdfPageImages(page, imageObjectIds) && !cancelled) {
+        onImageDecodeError();
+      }
+    }).catch((error: { name?: string }) => {
+      if (!cancelled && error?.name !== "RenderingCancelledException") {
+        onImageDecodeError();
+      }
+    });
+    return () => {
+      cancelled = true;
+      task.cancel();
+    };
+  }, [fitWidth, hostWidth, onImageDecodeError, page, paintImageXObjectOp, visible, zoom]);
 
   const placeholderHeight = 640;
 
@@ -108,11 +143,13 @@ type PdfDocumentProps = {
   fitWidth: boolean;
   zoom: number;
   onError: () => void;
+  onImageDecodeError: () => void;
 };
 
-const PdfDocument = ({ url, active, fitWidth, zoom, onError }: PdfDocumentProps) => {
+const PdfDocument = ({ url, active, fitWidth, zoom, onError, onImageDecodeError }: PdfDocumentProps) => {
   const { t } = useTranslation();
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
+  const [paintImageXObjectOp, setPaintImageXObjectOp] = useState<number>(85);
 
   useEffect(() => {
     if (!active) return;
@@ -122,9 +159,10 @@ const PdfDocument = ({ url, active, fitWidth, zoom, onError }: PdfDocumentProps)
 
     void loadPdfJs().then(async (pdfjs) => {
       if (cancelled) return;
+      setPaintImageXObjectOp(pdfjs.OPS.paintImageXObject);
       const source = await loadPdfDocumentSource(url);
       if (cancelled) return;
-      loadingTask = pdfjs.getDocument(source);
+      loadingTask = pdfjs.getDocument(createPdfDocumentOptions(source));
       const loadedDocument = await loadingTask.promise;
       if (cancelled) return;
       setDocument(loadedDocument);
@@ -150,7 +188,15 @@ const PdfDocument = ({ url, active, fitWidth, zoom, onError }: PdfDocumentProps)
   return (
     <span className="flex flex-col items-center gap-3 p-3">
       {Array.from({ length: document.numPages }, (_, index) => (
-        <PdfPage key={index + 1} document={document} pageNumber={index + 1} fitWidth={fitWidth} zoom={zoom} />
+        <PdfPage
+          key={index + 1}
+          document={document}
+          pageNumber={index + 1}
+          fitWidth={fitWidth}
+          zoom={zoom}
+          paintImageXObjectOp={paintImageXObjectOp}
+          onImageDecodeError={onImageDecodeError}
+        />
       ))}
     </span>
   );
@@ -193,6 +239,7 @@ export const PdfViewer = ({
   const [fitWidth, setFitWidth] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [failed, setFailed] = useState(false);
+  const [imageDecodeFailed, setImageDecodeFailed] = useState(false);
   const [internalFullscreen, setInternalFullscreen] = useState(false);
   const isFullscreen = fullscreen || internalFullscreen;
   const resolvedByteSize = useAttachmentByteSize(resolvedUrl, byteSize);
@@ -238,7 +285,13 @@ export const PdfViewer = ({
     };
   }, [fullscreen, isFullscreen, onNext, onPrevious, onRequestClose]);
 
+  useEffect(() => {
+    setFailed(false);
+    setImageDecodeFailed(false);
+  }, [resolvedUrl]);
+
   const handleError = useCallback(() => setFailed(true), []);
+  const handleImageDecodeError = useCallback(() => setImageDecodeFailed(true), []);
   const closeFullscreen = () => fullscreen ? onRequestClose?.() : setInternalFullscreen(false);
   const setExpanded = (nextExpanded: boolean) => {
     if (!previewAllowed) return;
@@ -342,9 +395,45 @@ export const PdfViewer = ({
             {t("pdfViewer.unavailable")}
           </span>
         ) : expanded ? (
-          <span className={cn("block overflow-auto bg-slate-100", isFullscreen ? "min-h-0 flex-1" : "h-[min(72vh,52rem)]")}>
-            <PdfDocument url={resolvedUrl} active={active} fitWidth={fitWidth} zoom={zoom} onError={handleError} />
-          </span>
+          <>
+            {imageDecodeFailed ? (
+              <span
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 bg-amber-50/90 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t("pdfViewer.imageDecodeWarning")}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3">
+                  <a
+                    className="font-medium underline underline-offset-2 hover:opacity-80"
+                    href={toDesktopResourceDownloadUrl(resolvedUrl, filename || label)}
+                    download={filename || label}
+                  >
+                    {t("pdfViewer.download")}
+                  </a>
+                  <AttachmentExternalLink
+                    className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:opacity-80"
+                    href={resolvedUrl}
+                    filename={filename || label}
+                  >
+                    {t("pdfViewer.openExternal")}
+                  </AttachmentExternalLink>
+                </span>
+              </span>
+            ) : null}
+            <span className={cn("block overflow-auto bg-slate-100", isFullscreen ? "min-h-0 flex-1" : "h-[min(72vh,52rem)]")}>
+              <PdfDocument
+                url={resolvedUrl}
+                active={active}
+                fitWidth={fitWidth}
+                zoom={zoom}
+                onError={handleError}
+                onImageDecodeError={handleImageDecodeError}
+              />
+            </span>
+          </>
         ) : null}
       </span>
     </span>

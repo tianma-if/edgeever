@@ -3052,6 +3052,7 @@ export const fr = {
   pdfViewer: {
     loading: "Chargement du PDF…",
     unavailable: "Ce PDF ne peut pas être prévisualisé. Vous pouvez toujours le télécharger ou l'ouvrir en externe.",
+    imageDecodeWarning: "Certaines images intégrées n’ont pas pu être décodées (le texte reste lisible). Téléchargez le fichier ou ouvrez-le en externe.",
     previewTooLarge: "Aperçu désactivé au-delà de 50 Mio",
     fullscreenLabel: "Visionneuse PDF : {{filename}}",
     zoomIn: "Zoom avant",

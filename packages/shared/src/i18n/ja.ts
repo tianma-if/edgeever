@@ -2853,6 +2853,7 @@ export const ja = {
   pdfViewer: {
     loading: "PDF を読み込み中…",
     unavailable: "この PDF はプレビューできません。ダウンロードするか、外部で開くことはできます。",
+    imageDecodeWarning: "一部の埋め込み画像をデコードできませんでした（テキストは閲覧できます）。ダウンロードまたは外部アプリで開いてください。",
     previewTooLarge: "50 MiB 超のためプレビューしません",
     fullscreenLabel: "PDF ビューア：{{filename}}",
     zoomIn: "拡大",

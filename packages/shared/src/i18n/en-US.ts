@@ -2846,6 +2846,7 @@ export const enUS = {
   pdfViewer: {
     loading: "Loading PDF…",
     unavailable: "This PDF cannot be previewed. You can still download it or open it externally.",
+    imageDecodeWarning: "Some embedded images couldn’t be decoded (text remains readable). Download or open externally to view them.",
     previewTooLarge: "Preview disabled over 50 MiB",
     fullscreenLabel: "PDF viewer: {{filename}}",
     zoomIn: "Zoom in",

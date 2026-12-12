@@ -2865,6 +2865,7 @@ export const zhTW = {
   pdfViewer: {
     loading: "正在載入 PDF…",
     unavailable: "無法預覽此 PDF，你仍可下載或在外部開啟。",
+    imageDecodeWarning: "部分掃描影像未能解碼（文字層仍可正常瀏覽），請下載或使用外部應用程式開啟。",
     previewTooLarge: "超過 50 MiB，不自動預覽",
     fullscreenLabel: "PDF 檢視器：{{filename}}",
     zoomIn: "放大",

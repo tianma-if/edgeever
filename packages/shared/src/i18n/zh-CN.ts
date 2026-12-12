@@ -2865,6 +2865,7 @@ export const zhCN = {
   pdfViewer: {
     loading: "正在加载 PDF…",
     unavailable: "无法预览此 PDF，你仍可下载或在外部打开。",
+    imageDecodeWarning: "部分扫描图像未能解码（文字层仍可正常浏览），请下载或使用外部应用打开。",
     previewTooLarge: "超过 50 MiB，不自动预览",
     fullscreenLabel: "PDF 查看器：{{filename}}",
     zoomIn: "放大",
