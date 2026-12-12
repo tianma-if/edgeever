@@ -28,7 +28,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatDate = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
   const shareUrl = (share: ManagedAssetShare) => {
-    const url = getPublicAssetShareUrl(share.token);
+    const url = getPublicAssetShareUrl(share);
     return share.passwordProtected && share.password
       ? `${url}\n${t("sharing.passwordPrefix")}${share.password}`
       : url;
@@ -112,7 +112,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                   copyLabel={copyResult?.shareId === share.id
                     ? t(copyResult.success ? "sharing.copied" : "sharing.copyFailed")
                     : undefined}
-                  onOpen={() => window.open(getPublicAssetShareUrl(share.token), "_blank", "noopener,noreferrer")}
+                  onOpen={() => window.open(getPublicAssetShareUrl(share), "_blank", "noopener,noreferrer")}
                   onManage={() => setManaged(target)}
                 />
               </div>

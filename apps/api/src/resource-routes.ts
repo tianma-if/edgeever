@@ -1,21 +1,16 @@
 import { resolveResourceUploadMimeType, ResourceUpdateSchema, type MemoDetail, type Resource } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
 import type { Context, Hono } from "hono";
-import { auditStatement } from "./audit";
 import type { AppContext, AppEnv, AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
-import { isoNow } from "./entity-utils";
 import { apiError, badRequest, notFound } from "./http-errors";
 import { resolveObjectStorage } from "./object-storage";
-import { getSharedWithMeResourceRow } from "./internal-share-service";
+import { getSharedWithMeAssetResourceRow, getSharedWithMeResourceRow } from "./internal-share-service";
 import { getPendingResourceBlobRow } from "./pending-resource-service";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
   createResourceBlobResponse,
-  listWorkspaceResources,
-  mapResource,
-  normalizeFilename,
   type ResourceRow,
 } from "./resource-service";
 import {
@@ -409,33 +404,43 @@ export const registerResourceRoutes = (
   app.get("/api/v1/resources/:id/metadata", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
-    const resource = await dependencies.getResourceRow(
-      context.env.storage.db, getWorkspaceId(context), context.req.param("id"),
-    ) ?? await getPendingResourceBlobRow(context.env.storage.db, getWorkspaceId(context), context.req.param("id"));
+    const resourceId = context.req.param("id");
+    const ownResource = await dependencies.getResourceRow(
+      context.env.storage.db, getWorkspaceId(context), resourceId,
+    ) ?? await getPendingResourceBlobRow(context.env.storage.db, getWorkspaceId(context), resourceId);
+    const auth = context.get("auth");
+    const resource = ownResource ?? (
+      auth.kind === "user" && auth.actorId
+        ? await getSharedWithMeAssetResourceRow(
+          context.env.storage.db,
+          auth.actorId,
+          getWorkspaceId(context),
+          resourceId,
+        )
+        : null
+    );
     if (!resource) return apiError(context, "resource_not_found", "Resource not found", 404);
-    // Metadata exposes the same owning-notebook boundary as the blob itself:
-    // a notebook-restricted token must not learn the existence/size of a
-    // resource outside its whitelist. Reuse the owning-memo read guard on the
-    // row already fetched (no second resource lookup). Pending (unbound)
-    // resources have no memo/notebook owner and stay workspace-readable,
-    // exactly as for /blob.
+    // Only workspace-owned rows pass through token folder/notebook guards.
+    // Internally shared rows were already narrowed to the authenticated user.
     try {
-      if ("folder_id" in resource) {
-        assertResourceFolderAccess(
-          await resolveRequestResourceAccess(context),
-          "read",
-          resource.folder_id,
-          "read this resource's metadata",
-        );
-      }
-      if ("memo_id" in resource && resource.memo_id) {
-        await assertResourceMemoAccess(
-          context,
-          resource.memo_id,
-          "read",
-          await resolveRequestNotebookAccess(context),
-          "read this resource's metadata",
-        );
+      if (ownResource) {
+        if ("folder_id" in resource) {
+          assertResourceFolderAccess(
+            await resolveRequestResourceAccess(context),
+            "read",
+            resource.folder_id,
+            "read this resource's metadata",
+          );
+        }
+        if ("memo_id" in resource && resource.memo_id) {
+          await assertResourceMemoAccess(
+            context,
+            resource.memo_id,
+            "read",
+            await resolveRequestNotebookAccess(context),
+            "read this resource's metadata",
+          );
+        }
       }
     } catch (error) {
       return appErrorResponse(context, error);
@@ -443,7 +448,6 @@ export const registerResourceRoutes = (
     context.header("Cache-Control", "no-store");
     return context.json({ byteSize: resource.byte_size, updatedAt: "updated_at" in resource ? resource.updated_at : null });
   });
-
   app.get("/api/v1/resources/:id/blob", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
@@ -461,16 +465,20 @@ export const registerResourceRoutes = (
       resourceId,
     );
     const auth = context.get("auth");
-    const resource = ownResource ?? (
-      auth.kind === "user" && auth.actorId
-        ? await getSharedWithMeResourceRow(
-          context.env.storage.db,
-          auth.actorId,
-          getWorkspaceId(context),
-          resourceId,
-        )
-        : null
-    );
+    const sharedResource = ownResource || auth.kind !== "user" || !auth.actorId
+      ? null
+      : (await getSharedWithMeResourceRow(
+        context.env.storage.db,
+        auth.actorId,
+        getWorkspaceId(context),
+        resourceId,
+      )) ?? (await getSharedWithMeAssetResourceRow(
+        context.env.storage.db,
+        auth.actorId,
+        getWorkspaceId(context),
+        resourceId,
+      ));
+    const resource = ownResource ?? sharedResource;
     if (!resource) return notFound(context, "Resource not found");
     if (ownResource) {
       try {

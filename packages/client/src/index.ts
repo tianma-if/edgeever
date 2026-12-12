@@ -714,6 +714,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     updateAssetShare: (shareId: string, input: {
       passwordProtected?: boolean;
       password?: string;
+      slug?: string | null;
       expiresAt?: string | null;
     }) => request<{ share: AssetShare }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`, {
       method: "PATCH",

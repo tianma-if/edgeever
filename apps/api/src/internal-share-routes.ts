@@ -7,13 +7,18 @@ import { apiError, badRequest, notFound } from "./http-errors";
 import {
   getSharedWithMeMemoDetail,
   getSharedWithMeSummary,
+  grantAssetInternalShare,
   grantMemoInternalShare,
   grantNotebookInternalShare,
+  listAssetInternalShares,
   listInternalShareRecipients,
   listMemoInternalShares,
   listNotebookInternalShares,
+  listSharedWithMeAssetFolderItems,
+  listSharedWithMeAssets,
   listSharedWithMeMemos,
   listSharedWithMeNotebooks,
+  revokeAssetInternalShare,
   revokeMemoInternalShare,
   revokeNotebookInternalShare,
 } from "./internal-share-service";
@@ -169,6 +174,107 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     return c.json(summary);
   });
 
+  const registerInternalAssetShareRoutes = (
+    path: string,
+    kind: "resource" | "folder",
+  ) => {
+    app.get(path, async (c) => {
+      const user = requireAuthenticatedUserId(c);
+      if (user instanceof Response) return user;
+      const shares = await listAssetInternalShares(
+        c.env.storage.db,
+        getWorkspaceId(c),
+        kind,
+        String(c.req.param("id") ?? ""),
+      );
+      if (!shares) return notFound(c, kind === "resource" ? "Resource not found" : "Attachment folder not found");
+      c.header("Cache-Control", "private, no-store");
+      return c.json({ shares });
+    });
+
+    app.post(
+      path,
+      zValidator("json", InternalShareCreateSchema),
+      async (c) => {
+        const user = requireAuthenticatedUserId(c);
+        if (user instanceof Response) return user;
+        try {
+          const share = await grantAssetInternalShare(
+            c.env.storage.db,
+            getWorkspaceId(c),
+            user.userId,
+            kind,
+            String(c.req.param("id") ?? ""),
+            c.req.valid("json"),
+            getAuditActor(c),
+          );
+          c.header("Cache-Control", "private, no-store");
+          return c.json({ share }, 201);
+        } catch (error) {
+          return handleServiceError(c, error);
+        }
+      },
+    );
+
+    app.delete(`${path}/:userId`, async (c) => {
+      const user = requireAuthenticatedUserId(c);
+      if (user instanceof Response) return user;
+      try {
+        const removed = await revokeAssetInternalShare(
+          c.env.storage.db,
+          getWorkspaceId(c),
+          kind,
+          String(c.req.param("id") ?? ""),
+          String(c.req.param("userId") ?? ""),
+          getAuditActor(c),
+        );
+        if (!removed) return notFound(c, "Internal share not found");
+        return c.json({ ok: true });
+      } catch (error) {
+        return handleServiceError(c, error);
+      }
+    });
+  };
+
+  registerInternalAssetShareRoutes("/api/v1/resources/:id/internal-shares", "resource");
+  registerInternalAssetShareRoutes("/api/v1/resource-folders/:id/internal-shares", "folder");
+  app.get("/api/v1/shared-with-me/assets", async (c) => {
+    const user = requireAuthenticatedUserId(c);
+    if (user instanceof Response) return user;
+    const assets = await listSharedWithMeAssets(
+      c.env.storage.db,
+      user.userId,
+      getWorkspaceId(c),
+    );
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ assets });
+  });
+
+  app.get("/api/v1/shared-with-me/asset-folders/:id/items", async (c) => {
+    const user = requireAuthenticatedUserId(c);
+    if (user instanceof Response) return user;
+    const categoryParam = c.req.query("category");
+    const category = categoryParam === "image" || categoryParam === "document" || categoryParam === "other"
+      ? categoryParam
+      : null;
+    const limitParam = c.req.query("limit");
+    const limit = limitParam !== undefined ? Number(limitParam) : undefined;
+    try {
+      const result = await listSharedWithMeAssetFolderItems(c.env.storage.db, {
+        userId: user.userId,
+        viewerWorkspaceId: getWorkspaceId(c),
+        folderId: String(c.req.param("id") ?? ""),
+        category,
+        query: c.req.query("query") || undefined,
+        cursor: c.req.query("cursor") || undefined,
+        limit: Number.isFinite(limit) ? limit : undefined,
+      });
+      c.header("Cache-Control", "private, no-store");
+      return c.json(result);
+    } catch (error) {
+      return handleServiceError(c, error);
+    }
+  });
   app.get("/api/v1/shared-with-me/notebooks", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
@@ -205,7 +311,7 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
       c.env.storage.db,
       user.userId,
       getWorkspaceId(c),
-      c.req.param("id"),
+      String(c.req.param("id") ?? ""),
     );
     if (!memo) return notFound(c, "Shared memo not found");
     c.header("Cache-Control", "private, no-store");

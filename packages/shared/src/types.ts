@@ -245,6 +245,8 @@ export type AssetShare = {
   resourceId: string | null;
   folderId: string | null;
   token: string;
+  /** Owner-chosen public address for single files. The token link keeps working alongside it. */
+  slug: string | null;
   passwordProtected: boolean;
   password?: string;
   expiresAt: string | null;
@@ -538,6 +540,18 @@ export type InternalNotebookShare = {
   updatedAt: string;
 };
 
+export type InternalAssetShare = {
+  id: string;
+  resourceId: string | null;
+  folderId: string | null;
+  targetUserId: string;
+  targetUsername: string;
+  targetDisplayName: string | null;
+  permission: InternalSharePermission;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type SharedWithMeOwner = {
   id: string;
   username: string;
@@ -572,6 +586,20 @@ export type SharedWithMeMemoDetail = MemoDetail & {
   shareSource: "memo" | "notebook";
   sharedAt: string;
   permission: InternalSharePermission;
+};
+
+export type SharedWithMeAsset = {
+  id: string;
+  targetType: AssetShareTarget;
+  resourceId: string | null;
+  folderId: string | null;
+  name: string;
+  path: ResourceFolderBreadcrumbItem[];
+  owner: SharedWithMeOwner;
+  sharedAt: string;
+  permission: InternalSharePermission;
+  resource: Resource | null;
+  folder: ResourceFolder | null;
 };
 
 export type ApiError = {

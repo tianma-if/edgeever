@@ -22,6 +22,7 @@ export type AssetShareRow = {
   resource_id: string | null;
   folder_id: string | null;
   token: string;
+  slug: string | null;
   created_by: string | null;
   password_hash: string | null;
   password_encrypted: string | null;
@@ -40,7 +41,7 @@ type AssetShareTargetRow = AssetShareRow & {
   target_kind: AssetShareTarget;
 };
 
-const assetShareColumns = `sh.id, sh.workspace_id, sh.resource_id, sh.folder_id, sh.token,
+const assetShareColumns = `sh.id, sh.workspace_id, sh.resource_id, sh.folder_id, sh.token, sh.slug,
   sh.created_by, sh.password_hash, sh.password_encrypted, sh.unlock_failed_count,
   sh.unlock_window_started_at, sh.unlock_blocked_until, sh.expires_at, sh.view_count,
   sh.last_viewed_at, sh.created_at, sh.updated_at`;
@@ -59,6 +60,7 @@ export const mapAssetShare = (row: AssetShareRow): AssetShare => ({
   resourceId: row.resource_id,
   folderId: row.folder_id,
   token: row.token,
+  slug: row.slug,
   passwordProtected: Boolean(row.password_hash),
   expiresAt: row.expires_at,
   expired: isAssetShareExpired(row.expires_at),
@@ -212,16 +214,16 @@ export const getAssetShareByToken = async (
    FROM asset_shares sh
    LEFT JOIN resources r ON r.id = sh.resource_id AND r.is_deleted = 0
    LEFT JOIN resource_folders f ON f.id = sh.folder_id AND f.deleted_at IS NULL
-   WHERE sh.token = ?
+   WHERE (sh.token = ? OR sh.slug = ?)
      AND ((sh.resource_id IS NOT NULL AND r.id IS NOT NULL)
        OR (sh.folder_id IS NOT NULL AND f.id IS NOT NULL))
    LIMIT 1`,
-).bind(token).first<AssetShareRow>();
+).bind(token, token).first<AssetShareRow>();
 
 export const updateAssetShare = async (
   context: AppContext,
   shareId: string,
-  input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null },
+  input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null },
 ): Promise<AssetShare> => {
   const db = context.env.storage.db;
   const workspaceId = context.get("auth").workspaceId;
@@ -231,6 +233,29 @@ export const updateAssetShare = async (
   let passwordHash = existing.password_hash;
   let passwordEncrypted = existing.password_encrypted;
   let password: string | undefined;
+  const slug = input.slug !== undefined ? input.slug : existing.slug;
+  if (existing.folder_id && input.slug !== undefined) {
+    throw new AppError("asset_share_slug_unsupported", "Custom public addresses are only available for files.", 400);
+  }
+
+  if (slug !== null && slug !== existing.slug) {
+    await db.prepare(
+      `INSERT OR IGNORE INTO asset_share_slug_claims (slug, workspace_id, created_at)
+       VALUES (?, ?, ?)`,
+    ).bind(slug, workspaceId, now).run();
+    const claim = await db.prepare(
+      `SELECT workspace_id FROM asset_share_slug_claims WHERE slug = ?`,
+    ).bind(slug).first<{ workspace_id: string }>();
+    if (claim?.workspace_id !== workspaceId) {
+      throw new AppError("share_slug_taken", "This share address is already in use", 409);
+    }
+    const owner = await db.prepare(
+      `SELECT id FROM asset_shares WHERE slug = ? AND id <> ? LIMIT 1`,
+    ).bind(slug, shareId).first<{ id: string }>();
+    if (owner) {
+      throw new AppError("share_slug_taken", "This share address is already in use", 409);
+    }
+  }
 
   if (input.passwordProtected === false) {
     passwordHash = null;
@@ -243,20 +268,29 @@ export const updateAssetShare = async (
     }
   }
 
-  await db.prepare(
+  const updateStatement = db.prepare(
     `UPDATE asset_shares
-     SET password_hash = ?, password_encrypted = ?, expires_at = ?,
+     SET password_hash = ?, password_encrypted = ?, slug = ?, expires_at = ?,
          unlock_failed_count = 0, unlock_window_started_at = NULL, unlock_blocked_until = NULL,
          updated_at = ?
      WHERE id = ? AND workspace_id = ?`,
-  ).bind(
-    passwordHash,
-    passwordEncrypted,
-    input.expiresAt !== undefined ? input.expiresAt : existing.expires_at,
-    now,
-    shareId,
-    workspaceId,
-  ).run();
+  );
+  try {
+    await updateStatement.bind(
+      passwordHash,
+      passwordEncrypted,
+      slug,
+      input.expiresAt !== undefined ? input.expiresAt : existing.expires_at,
+      now,
+      shareId,
+      workspaceId,
+    ).run();
+  } catch (error) {
+    if (String(error).includes("UNIQUE") || String(error).includes("duplicate key")) {
+      throw new AppError("share_slug_taken", "This share address is already in use", 409);
+    }
+    throw error;
+  }
   const updated = await getAssetShare(db, workspaceId, shareId);
   if (!updated) throw new AppError("internal_error", "Failed to update asset share.", 500);
   return { ...mapAssetShare(updated), ...(password ? { password } : {}) };
@@ -294,11 +328,11 @@ export const getPublicAssetShare = async (
      FROM asset_shares sh
      LEFT JOIN resources r ON r.id = sh.resource_id AND r.is_deleted = 0
      LEFT JOIN resource_folders f ON f.id = sh.folder_id AND f.deleted_at IS NULL
-     WHERE sh.token = ?
+     WHERE (sh.token = ? OR sh.slug = ?)
        AND ((sh.resource_id IS NOT NULL AND r.id IS NOT NULL)
          OR (sh.folder_id IS NOT NULL AND f.id IS NOT NULL))
      LIMIT 1`,
-  ).bind(token).first<AssetShareTargetRow>();
+  ).bind(token, token).first<AssetShareTargetRow>();
   if (!row) return null;
 
   if (row.resource_id) {
@@ -382,7 +416,7 @@ export const getPublicAssetResource = async (
   `SELECT ${resourceSelect}
    FROM asset_shares sh
    JOIN resources r ON r.workspace_id = sh.workspace_id
-   WHERE sh.token = ? AND r.id = ? AND r.is_deleted = 0
+   WHERE (sh.token = ? OR sh.slug = ?) AND r.id = ? AND r.is_deleted = 0
      AND (
        (sh.resource_id IS NOT NULL AND sh.resource_id = r.id)
        OR (sh.folder_id IS NOT NULL AND r.folder_id IN (
@@ -397,12 +431,12 @@ export const getPublicAssetResource = async (
        ))
      )
    LIMIT 1`,
-).bind(token, resourceId).first<ResourceRow>();
+).bind(token, token, resourceId).first<ResourceRow>();
 
-export const incrementAssetShareView = async (db: DatabaseAdapter, token: string) => {
+export const incrementAssetShareView = async (db: DatabaseAdapter, shareId: string) => {
   await db.prepare(
-    `UPDATE asset_shares SET view_count = view_count + 1, last_viewed_at = ? WHERE token = ?`,
-  ).bind(isoNow(), token).run();
+    `UPDATE asset_shares SET view_count = view_count + 1, last_viewed_at = ? WHERE id = ?`,
+  ).bind(isoNow(), shareId).run();
 };
 
 export const verifyAssetSharePassword = async (row: AssetShareRow, password: string) =>

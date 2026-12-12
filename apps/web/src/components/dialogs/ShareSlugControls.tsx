@@ -10,11 +10,13 @@ export const ShareSlugControls = ({
   slug,
   busy,
   taken,
+  prefix = "/share/",
   onChange,
 }: {
   slug: string | null;
   busy: boolean;
   taken: boolean;
+  prefix?: string;
   onChange: (slug: string | null) => void;
 }) => {
   const { t } = useTranslation();
@@ -43,7 +45,7 @@ export const ShareSlugControls = ({
         {t("sharing.customSlugLabel")}
       </label>
       <div className="flex items-center gap-1.5">
-        <span className="shrink-0 font-mono text-xs text-slate-500">/share/</span>
+        <span className="shrink-0 font-mono text-xs text-slate-500">{prefix}</span>
         <Input
           id={inputId}
           value={draft}

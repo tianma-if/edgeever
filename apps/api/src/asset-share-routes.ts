@@ -10,7 +10,6 @@ import type { AppContext, AppEnv } from "./api-context";
 import { AppError } from "./app-error";
 import {
   createAssetShare,
-  getAssetShare,
   getAssetShareByToken,
   getPublicAssetResource,
   getPublicAssetShare,
@@ -33,7 +32,6 @@ import {
   setShareAccessCookie,
 } from "./share-http-access";
 import { serveSharedResource } from "./share-routes";
-import { isoNow } from "./entity-utils";
 import { isDemoModeEnabled } from "./demo-mode";
 
 const assetShareCookiePath = (token: string) => `/api/public/asset-shares/${encodeURIComponent(token)}`;
@@ -167,7 +165,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     const limit = Math.max(1, Math.min(200, Math.floor(Number(c.req.query("limit") ?? 200) || 200)));
     const result = await getPublicAssetShare(c.env.storage.db, token, c.req.query("cursor") ?? null, limit);
     if (!result) return notFound(c, "Shared item not found");
-    if (c.req.method === "GET") await incrementAssetShareView(c.env.storage.db, token);
+    if (c.req.method === "GET") await incrementAssetShareView(c.env.storage.db, row.id);
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     const publicResources = result.resources.map((resource) => ({

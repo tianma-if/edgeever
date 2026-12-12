@@ -13,7 +13,20 @@ import {
   renameResource,
   saveEditableResourceContent,
 } from "./asset-library-service.ts";
-import { getPublicAssetShare } from "./asset-share-service.ts";
+import {
+  createAssetShare,
+  getPublicAssetResource,
+  getPublicAssetShare,
+  updateAssetShare,
+} from "./asset-share-service.ts";
+import {
+  getSharedWithMeAssetResourceRow,
+  grantAssetInternalShare,
+  listAssetInternalShares,
+  listSharedWithMeAssetFolderItems,
+  listSharedWithMeAssets,
+  revokeAssetInternalShare,
+} from "./internal-share-service.ts";
 
 const cleanups = [];
 
@@ -226,6 +239,142 @@ describe("attachment library service", () => {
     }
   });
 
+  test("resolves single-file shares by token or custom address", async () => {
+    const { context } = createFixture();
+    const folder = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "Public files",
+    });
+    const first = await createTextResource(context(), {
+      folderId: folder.id,
+      filename: "guide.txt",
+      bytes: new TextEncoder().encode("guide"),
+    });
+    const second = await createTextResource(context(), {
+      folderId: folder.id,
+      filename: "other.txt",
+      bytes: new TextEncoder().encode("other"),
+    });
+    const db = context().env.storage.db;
+    const share = await createAssetShare(context(), { resourceId: first.id });
+    const updated = await updateAssetShare(context(), share.id, { slug: "download-guide" });
+    expect(updated.slug).toBe("download-guide");
+
+    expect((await getPublicAssetShare(db, share.token))?.resource?.id).toBe(first.id);
+    expect((await getPublicAssetShare(db, "download-guide"))?.resource?.id).toBe(first.id);
+    expect((await getPublicAssetResource(db, "download-guide", first.id))?.id).toBe(first.id);
+
+    const secondShare = await createAssetShare(context(), { resourceId: second.id });
+    await expect(updateAssetShare(context(), secondShare.id, { slug: "download-guide" }))
+      .rejects.toMatchObject({ code: "share_slug_taken" });
+
+    const folderShare = await createAssetShare(context(), { folderId: folder.id });
+    await expect(updateAssetShare(context(), folderShare.id, { slug: "folder-download" }))
+      .rejects.toMatchObject({ code: "asset_share_slug_unsupported" });
+  });
+  test("keeps released file addresses bound to their workspace", async () => {
+    const { context, sqlite, userAuth } = createFixture();
+    const firstFolder = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "First workspace",
+    });
+    const first = await createTextResource(context(), {
+      folderId: firstFolder.id,
+      filename: "first.txt",
+      bytes: new TextEncoder().encode("first"),
+    });
+    const firstShare = await createAssetShare(context(), { resourceId: first.id });
+    await updateAssetShare(context(), firstShare.id, { slug: "released-file" });
+    await updateAssetShare(context(), firstShare.id, { slug: null });
+
+    sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_other', 'Other workspace', 1)").run();
+    sqlite.query(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES ('rf_root_ws_other', 'ws_other', NULL, 'Attachments', 'attachments')`,
+    ).run();
+    const otherContext = context({ ...userAuth, workspaceId: "ws_other" });
+    const second = await createTextResource(otherContext, {
+      folderId: "rf_root_ws_other",
+      filename: "second.txt",
+      bytes: new TextEncoder().encode("second"),
+    });
+    const secondShare = await createAssetShare(otherContext, { resourceId: second.id });
+    await expect(updateAssetShare(otherContext, secondShare.id, { slug: "released-file" }))
+      .rejects.toMatchObject({ code: "share_slug_taken" });
+  });
+  test("shares attachment folders across workspaces without exposing sibling files", async () => {
+    const { context, sqlite } = createFixture();
+    sqlite.query("INSERT INTO users (id, username, password_hash, display_name) VALUES ('usr_owner', 'owner', 'unused', 'Owner')").run();
+    sqlite.query("INSERT INTO users (id, username, password_hash, display_name) VALUES ('usr_viewer', 'viewer', 'unused', 'Viewer')").run();
+    sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_viewer', 'Viewer', 1)").run();
+    sqlite.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_assets', 'usr_owner', 'owner')").run();
+    sqlite.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_viewer', 'usr_viewer', 'member')").run();
+
+    const shared = await createResourceFolder(context(), { parentId: "rf_root_ws_assets", name: "Shared" });
+    const child = await createResourceFolder(context(), { parentId: shared.id, name: "Child" });
+    const sibling = await createResourceFolder(context(), { parentId: "rf_root_ws_assets", name: "Sibling" });
+    const nested = await createTextResource(context(), {
+      folderId: child.id,
+      filename: "visible.txt",
+      bytes: new TextEncoder().encode("visible"),
+    });
+    const outside = await createTextResource(context(), {
+      folderId: sibling.id,
+      filename: "outside.txt",
+      bytes: new TextEncoder().encode("outside"),
+    });
+    const db = context().env.storage.db;
+    const actor = { actorType: "user", actorId: "usr_owner" };
+
+    const granted = await grantAssetInternalShare(
+      db,
+      "ws_assets",
+      "usr_owner",
+      "folder",
+      shared.id,
+      { userId: "usr_viewer" },
+      actor,
+    );
+    expect(granted.folderId).toBe(shared.id);
+    expect(await listAssetInternalShares(db, "ws_assets", "folder", shared.id)).toHaveLength(1);
+    expect(await listSharedWithMeAssets(db, "usr_viewer", "ws_viewer")).toMatchObject([
+      { targetType: "folder", folderId: shared.id },
+    ]);
+    const sharedRoot = await listSharedWithMeAssetFolderItems(db, {
+      userId: "usr_viewer",
+      viewerWorkspaceId: "ws_viewer",
+      folderId: shared.id,
+    });
+    expect(sharedRoot.folders.map((folder) => folder.id)).toContain(child.id);
+    const sharedChild = await listSharedWithMeAssetFolderItems(db, {
+      userId: "usr_viewer",
+      viewerWorkspaceId: "ws_viewer",
+      folderId: child.id,
+    });
+    expect(sharedChild.resources.map((resource) => resource.id)).toEqual([nested.id]);
+    expect((await getSharedWithMeAssetResourceRow(db, "usr_viewer", "ws_viewer", nested.id))?.id).toBe(nested.id);
+    expect(await getSharedWithMeAssetResourceRow(db, "usr_viewer", "ws_viewer", outside.id)).toBeNull();
+
+    await revokeAssetInternalShare(db, "ws_assets", "folder", shared.id, "usr_viewer", actor);
+    expect(await listSharedWithMeAssets(db, "usr_viewer", "ws_viewer")).toEqual([]);
+    expect(await getSharedWithMeAssetResourceRow(db, "usr_viewer", "ws_viewer", nested.id)).toBeNull();
+
+    await grantAssetInternalShare(
+      db,
+      "ws_assets",
+      "usr_owner",
+      "resource",
+      outside.id,
+      { userId: "usr_viewer" },
+      actor,
+    );
+    expect((await getSharedWithMeAssetResourceRow(db, "usr_viewer", "ws_viewer", outside.id))?.id).toBe(outside.id);
+    expect((await listSharedWithMeAssets(db, "usr_viewer", "ws_viewer")).map((asset) => asset.resourceId)).toEqual([outside.id]);
+
+    sqlite.query("UPDATE users SET is_disabled = 1 WHERE id = 'usr_viewer'").run();
+    expect(await listSharedWithMeAssets(db, "usr_viewer", "ws_viewer")).toEqual([]);
+    expect(await getSharedWithMeAssetResourceRow(db, "usr_viewer", "ws_viewer", outside.id)).toBeNull();
+  });
   test("paginates recursive folder shares without truncating later files", async () => {
     const { context, sqlite } = createFixture();
     const folder = await createResourceFolder(context(), {

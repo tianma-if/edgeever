@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Eye, Folder, LoaderCircle, Share2, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, Folder, Globe, LoaderCircle, Share2, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AuthSession } from "@edgeever/shared";
+import type { AssetShare, AuthSession } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { EdgeEverRepository } from "@/lib/repository";
-import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { InternalShareSection } from "./InternalShareSection";
 import { SharePasswordControls } from "./SharePasswordControls";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { ShareQrCode } from "./ShareQrCode";
+import { ShareSlugControls } from "./ShareSlugControls";
 import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME, SHARE_DIALOG_WIDTH_CLASS_NAME } from "./share-dialog-layout";
 
 export type AssetShareTarget = {
@@ -25,9 +27,9 @@ type AssetShareRepository = Pick<
   "listAssetShares" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
 >;
 
-export const getPublicAssetShareUrl = (token: string) => {
+export const getPublicAssetShareUrl = (share: Pick<AssetShare, "token" | "slug">) => {
   const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${baseUrl.replace(/\/$/, "")}/share/asset/${encodeURIComponent(token)}`;
+  return `${baseUrl.replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.slug ?? share.token)}`;
 };
 
 export const AssetShareDialog = ({
@@ -44,6 +46,7 @@ export const AssetShareDialog = ({
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
+  const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const targetResourceId = target?.resourceId ?? null;
   const targetFolderId = target?.folderId ?? null;
@@ -51,7 +54,7 @@ export const AssetShareDialog = ({
   const sharesQuery = useQuery({
     queryKey,
     queryFn: () => repository.listAssetShares(0, 100),
-    enabled: open && Boolean(target) && !demoMode,
+    enabled: open && activeTab === "public" && Boolean(target) && !demoMode,
     retry: false,
     refetchOnMount: "always",
   });
@@ -67,7 +70,7 @@ export const AssetShareDialog = ({
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["asset-shares"] }),
   });
   const updateMutation = useMutation({
-    mutationFn: (input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null }) =>
+    mutationFn: (input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null }) =>
       repository.updateAssetShare(share!.id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["asset-shares"] }),
   });
@@ -81,15 +84,16 @@ export const AssetShareDialog = ({
 
   useEffect(() => {
     setCopyState("idle");
+    setActiveTab("public");
     createMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
   }, [open, targetResourceId, targetFolderId]);
 
-  const origin = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  const shareUrl = share ? `${origin.replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.token)}` : "";
+  const shareUrl = share ? getPublicAssetShareUrl(share) : "";
   const busy = sharesQuery.isFetching || createMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
-  const error = sharesQuery.error || createMutation.error || updateMutation.error || revokeMutation.error;
+  const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
+  const error = sharesQuery.error || createMutation.error || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 
@@ -107,13 +111,44 @@ export const AssetShareDialog = ({
       <DialogContent className={`${SHARE_DIALOG_WIDTH_CLASS_NAME} max-h-[85dvh] overflow-y-auto`} aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-            <Share2 className="h-5 w-5 text-slate-700" />
+            {activeTab === "internal" ? <Users className="h-5 w-5 text-slate-700" /> : share ? <Globe className="h-5 w-5 text-slate-700" /> : <Share2 className="h-5 w-5 text-slate-700" />}
             {target?.folderId ? <Folder className="h-4 w-4 text-slate-500" /> : null}
             <span className="truncate">{target?.name || t("assets.share.title")}</span>
           </DialogTitle>
         </DialogHeader>
 
-        {demoMode ? (
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1" role="tablist" aria-label={t("sharing.title")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "public"}
+            onClick={() => setActiveTab("public")}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${activeTab === "public" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {t("sharing.publicTab")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "internal"}
+            onClick={() => setActiveTab("internal")}
+            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${activeTab === "internal" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            {t("sharing.internalTab")}
+          </button>
+        </div>
+
+        {activeTab === "internal" ? (
+          target ? (
+            <InternalShareSection
+              kind={targetResourceId ? "resource" : "folder"}
+              targetId={targetResourceId ?? targetFolderId ?? ""}
+              enabled={open && activeTab === "internal"}
+            />
+          ) : null
+        ) : demoMode ? (
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             {t("sharing.demoDisabled")}
           </p>
@@ -134,6 +169,16 @@ export const AssetShareDialog = ({
                 {t(copyState === "copied" ? "sharing.copied" : copyState === "error" ? "sharing.copyFailed" : "sharing.copy")}
               </Button>
             </div>
+
+            {targetResourceId ? (
+              <ShareSlugControls
+                slug={share.slug}
+                busy={busy}
+                taken={slugTaken}
+                prefix="/share/asset/"
+                onChange={(slug) => updateMutation.mutate({ slug })}
+              />
+            ) : null}
 
             <SharePasswordControls
               passwordProtected={share.passwordProtected}

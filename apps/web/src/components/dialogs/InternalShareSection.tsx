@@ -1,4 +1,4 @@
-import type { InternalMemoShare, InternalNotebookShare } from "@edgeever/shared";
+import type { InternalAssetShare, InternalMemoShare, InternalNotebookShare } from "@edgeever/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Search, Trash2, UserPlus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -7,14 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 
-type InternalShareEntry = InternalMemoShare | InternalNotebookShare;
+type InternalShareEntry = InternalMemoShare | InternalNotebookShare | InternalAssetShare;
+type InternalShareKind = "memo" | "notebook" | "resource" | "folder";
 
 export const InternalShareSection = ({
   kind,
   targetId,
   enabled,
 }: {
-  kind: "memo" | "notebook";
+  kind: InternalShareKind;
   targetId: string;
   enabled: boolean;
 }) => {
@@ -26,16 +27,39 @@ export const InternalShareSection = ({
     [kind, targetId],
   );
 
+  const listShares = () => {
+    switch (kind) {
+      case "memo": return api.listMemoInternalShares(targetId);
+      case "notebook": return api.listNotebookInternalShares(targetId);
+      case "resource": return api.listResourceInternalShares(targetId);
+      case "folder": return api.listFolderInternalShares(targetId);
+    }
+  };
+
+  const grantShare = (userId: string) => {
+    switch (kind) {
+      case "memo": return api.createMemoInternalShare(targetId, { userId });
+      case "notebook": return api.createNotebookInternalShare(targetId, { userId });
+      case "resource": return api.createResourceInternalShare(targetId, { userId });
+      case "folder": return api.createFolderInternalShare(targetId, { userId });
+    }
+  };
+
+  const revokeShare = (userId: string) => {
+    switch (kind) {
+      case "memo": return api.revokeMemoInternalShare(targetId, userId);
+      case "notebook": return api.revokeNotebookInternalShare(targetId, userId);
+      case "resource": return api.revokeResourceInternalShare(targetId, userId);
+      case "folder": return api.revokeFolderInternalShare(targetId, userId);
+    }
+  };
+
   const sharesQuery = useQuery<{ shares: InternalShareEntry[] }>({
     queryKey: sharesQueryKey,
-    queryFn: async () =>
-      kind === "memo"
-        ? api.listMemoInternalShares(targetId)
-        : api.listNotebookInternalShares(targetId),
+    queryFn: listShares,
     enabled,
     retry: false,
   });
-
   const recipientsQuery = useQuery({
     queryKey: ["internal-share-recipients"] as const,
     queryFn: () => api.listInternalShareRecipients(),
@@ -44,20 +68,14 @@ export const InternalShareSection = ({
   });
 
   const grantMutation = useMutation<{ share: InternalShareEntry }, Error, string>({
-    mutationFn: async (userId: string) =>
-      kind === "memo"
-        ? api.createMemoInternalShare(targetId, { userId })
-        : api.createNotebookInternalShare(targetId, { userId }),
+    mutationFn: grantShare,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sharesQueryKey });
     },
   });
 
   const revokeMutation = useMutation({
-    mutationFn: (userId: string) =>
-      kind === "memo"
-        ? api.revokeMemoInternalShare(targetId, userId)
-        : api.revokeNotebookInternalShare(targetId, userId),
+    mutationFn: revokeShare,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: sharesQueryKey });
     },
@@ -97,7 +115,11 @@ export const InternalShareSection = ({
   return (
     <div className="space-y-4">
       <p className="text-xs leading-5 text-slate-600">
-        {t(kind === "memo" ? "sharing.internalMemoHint" : "sharing.internalNotebookHint")}
+        {t(kind === "memo"
+          ? "sharing.internalMemoHint"
+          : kind === "notebook"
+            ? "sharing.internalNotebookHint"
+            : "sharing.internalAssetHint")}
       </p>
 
       <div className="space-y-2">

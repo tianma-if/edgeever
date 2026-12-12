@@ -382,10 +382,12 @@ export const AssetShareCreateSchema = z.object({
 export const AssetShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
   password: z.string().trim().min(4).max(64).optional(),
+  slug: z.string().trim().toLowerCase().refine(isValidMemoShareSlug).nullable().optional(),
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
 }).refine(
   (input) => input.passwordProtected !== undefined
     || input.password !== undefined
+    || input.slug !== undefined
     || input.expiresAt !== undefined,
   "At least one field is required.",
 );
