@@ -61,6 +61,25 @@ var THEME_TOKEN_NAMES = [
   "editor.codeBlockHighlight"
 ];
 var MARKETPLACE_REGISTRY_VERSION = "1";
+var PLUGIN_SIDEBAR_ICONS = [
+  "list-todo",
+  "calendar",
+  "bell",
+  "inbox",
+  "sparkles",
+  "bookmark",
+  "compass",
+  "puzzle",
+  "rss",
+  "network"
+];
+var PLUGIN_EDITOR_ACTION_ICONS = [
+  "calendar-clock",
+  "list-todo",
+  "bell",
+  "sparkles",
+  "puzzle"
+];
 var definePlugin = (plugin) => plugin;
 var defineTheme = (theme) => theme;
 var ID_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)+$/;
@@ -795,7 +814,9 @@ export {
   definePlugin,
   THEME_TOKEN_NAMES,
   THEME_API_VERSION,
+  PLUGIN_SIDEBAR_ICONS,
   PLUGIN_PERMISSIONS,
+  PLUGIN_EDITOR_ACTION_ICONS,
   PLUGIN_API_VERSION,
   PLUGIN_API_ERROR_CODES,
   MARKETPLACE_REGISTRY_VERSION

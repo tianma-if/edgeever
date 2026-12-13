@@ -64,6 +64,12 @@ document.head.append(detailsStyle);
 
 Graph.registerConnector(MIND_MAP_CONNECTOR_NAME, mindMapConnector, true);
 
+type OutlineItem = {
+  level: number;
+  pos: number;
+  text: string;
+};
+
 type BridgeMessage =
   | { type: "ready"; startupMs: number }
   | { type: "change"; contentMarkdown: string; contentJson: string }
@@ -73,6 +79,7 @@ type BridgeMessage =
   | { type: "doubleTap" }
   | { type: "pickImage" }
   | { type: "searchResult"; count: number; index: number }
+  | { type: "outline"; items: OutlineItem[]; activePos: number | null }
   | { type: "readerScroll"; collapsed: boolean }
   | { type: "imageExportFontStatus"; requestId: string; status: "loading" | "fallback" | "ready" }
   | { type: "imageExportFontsReady"; requestId: string }
@@ -777,7 +784,7 @@ function buildExtensions(placeholder: string) {
       pdf: false,
       file: false,
       pluginEmbed: false,
-      table: { table: { resizable: false } },
+      table: { table: { resizable: false, renderWrapper: true } },
       markdown: true,
     }),
     NativeAttachmentMetadata,
@@ -794,13 +801,130 @@ function buildExtensions(placeholder: string) {
 const editorEl = document.getElementById("editor")!;
 const toolbarEl = document.getElementById("toolbar")!;
 let readerCollapsed = false;
+let outlineItems: OutlineItem[] = [];
+let outlineActivePos: number | null = null;
+let outlineScrollPausedUntil = 0;
+let outlineScrollFrame: number | null = null;
+
+function sameOutlineItems(left: OutlineItem[], right: OutlineItem[]): boolean {
+  return left.length === right.length && left.every((item, index) => {
+    const other = right[index];
+    return other?.level === item.level && other.pos === item.pos && other.text === item.text;
+  });
+}
+
+function collectOutlineItems(): OutlineItem[] {
+  if (mode !== "viewer" || viewerDiagram) return [];
+  const next: OutlineItem[] = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name !== "heading") return;
+    const text = node.textContent.trim();
+    if (!text) return;
+    next.push({ level: Number(node.attrs.level) || 1, pos, text });
+  });
+  return next;
+}
+
+function resolveHeadingDomElement(pos: number): HTMLElement | null {
+  const domNode = editor.view.nodeDOM(pos);
+  if (domNode instanceof HTMLElement) return domNode;
+  try {
+    const domAtPos = editor.view.domAtPos(pos);
+    if (domAtPos.node instanceof HTMLElement) return domAtPos.node;
+    if (domAtPos.node.parentElement instanceof HTMLElement) return domAtPos.node.parentElement;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function computeActiveOutlinePos(items: OutlineItem[]): number | null {
+  if (items.length === 0) return null;
+  const threshold = editorEl.getBoundingClientRect().top + 96;
+  let low = 0;
+  let high = items.length - 1;
+  let active: OutlineItem | null = null;
+
+  const getTop = (item: OutlineItem): number | null => {
+    const element = resolveHeadingDomElement(item.pos);
+    if (!element || element.getClientRects().length === 0) return null;
+    return element.getBoundingClientRect().top;
+  };
+
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    let probe = mid;
+    let top = getTop(items[probe]!);
+    if (top === null) {
+      let left = mid - 1;
+      let right = mid + 1;
+      while (left >= low || right <= high) {
+        if (right <= high) {
+          const rightTop = getTop(items[right]!);
+          if (rightTop !== null) {
+            probe = right;
+            top = rightTop;
+            break;
+          }
+          right += 1;
+        }
+        if (left >= low) {
+          const leftTop = getTop(items[left]!);
+          if (leftTop !== null) {
+            probe = left;
+            top = leftTop;
+            break;
+          }
+          left -= 1;
+        }
+      }
+      if (top === null) break;
+    }
+
+    if (top <= threshold) {
+      active = items[probe]!;
+      low = probe + 1;
+    } else {
+      high = probe - 1;
+    }
+  }
+
+  return active?.pos ?? items[0]?.pos ?? null;
+}
+
+function syncOutline(forceEmit = false) {
+  const nextItems = collectOutlineItems();
+  const itemsChanged = !sameOutlineItems(outlineItems, nextItems);
+  if (itemsChanged) {
+    outlineItems = nextItems;
+  }
+  const nextActivePos = Date.now() < outlineScrollPausedUntil && !itemsChanged
+    ? outlineActivePos
+    : computeActiveOutlinePos(nextItems);
+  const activeChanged = outlineActivePos !== nextActivePos;
+  if (itemsChanged || activeChanged || forceEmit) {
+    outlineActivePos = nextActivePos;
+    post({ type: "outline", items: nextItems, activePos: nextActivePos });
+  }
+}
 
 editorEl.addEventListener("scroll", () => {
   if (mode !== "viewer") return;
   const collapsed = editorEl.scrollTop > (readerCollapsed ? 4 : 24);
-  if (collapsed === readerCollapsed) return;
-  readerCollapsed = collapsed;
-  post({ type: "readerScroll", collapsed });
+  if (collapsed !== readerCollapsed) {
+    readerCollapsed = collapsed;
+    post({ type: "readerScroll", collapsed });
+  }
+  if (outlineItems.length === 0 || outlineScrollFrame !== null) return;
+  outlineScrollFrame = requestAnimationFrame(() => {
+    outlineScrollFrame = null;
+    if (mode !== "viewer" || Date.now() < outlineScrollPausedUntil) return;
+    const nextActivePos = computeActiveOutlinePos(outlineItems);
+    if (nextActivePos !== outlineActivePos) {
+      outlineActivePos = nextActivePos;
+      post({ type: "outline", items: outlineItems, activePos: nextActivePos });
+    }
+  });
 }, { passive: true });
 
 function resetReaderScroll() {
@@ -808,6 +932,7 @@ function resetReaderScroll() {
   editorEl.scrollTop = 0;
   readerCollapsed = false;
   post({ type: "readerScroll", collapsed: false });
+  syncOutline(true);
 }
 
 const editor = new Editor({
@@ -1436,6 +1561,7 @@ export type EdgeEverEditorAPI = {
   groupImages: (sources: string[]) => boolean;
   cancelImageUpload: (uploadId: string) => void;
   search: (query: string, requestedIndex: number) => void;
+  scrollToHeading: (pos: number) => void;
   exportImage: (request: ImageExportRequest) => void;
 };
 
@@ -1480,6 +1606,7 @@ const api: EdgeEverEditorAPI = {
       });
     }
     void afterContentSet(opts.theme || "light");
+    syncOutline(true);
   },
 
   setMarkdown(md) {
@@ -1516,6 +1643,7 @@ const api: EdgeEverEditorAPI = {
     refreshToolbarState();
     suppressChange = false;
     void afterContentSet((document.documentElement.dataset.theme as "light" | "dark") || "light");
+    syncOutline(true);
   },
 
   setDocumentFromJSON(json) {
@@ -1536,6 +1664,7 @@ const api: EdgeEverEditorAPI = {
     refreshToolbarState();
     suppressChange = false;
     void afterContentSet((document.documentElement.dataset.theme as "light" | "dark") || "light");
+    syncOutline(true);
   },
 
   resolveResource(requestId, dataUrl) {
@@ -1695,6 +1824,28 @@ const api: EdgeEverEditorAPI = {
       }
     }
     post({ type: "searchResult", count: matches.length, index });
+  },
+
+  scrollToHeading(pos) {
+    if (!Number.isFinite(pos) || pos < 0) return;
+    const headingEl = resolveHeadingDomElement(pos);
+    if (!headingEl) return;
+    for (let parent = headingEl.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches('[data-type="details"]:not(.is-open)')) {
+        parent.querySelector<HTMLButtonElement>(":scope > button")?.click();
+      }
+    }
+    outlineScrollPausedUntil = Date.now() + 800;
+    outlineActivePos = pos;
+    post({ type: "outline", items: outlineItems, activePos: pos });
+    requestAnimationFrame(() => {
+      const targetEl = headingEl.isConnected ? headingEl : resolveHeadingDomElement(pos);
+      if (!targetEl) return;
+      const containerRect = editorEl.getBoundingClientRect();
+      const headingRect = targetEl.getBoundingClientRect();
+      const targetTop = Math.max(0, editorEl.scrollTop + headingRect.top - containerRect.top - 16);
+      editorEl.scrollTo({ top: targetTop, behavior: "smooth" });
+    });
   },
 };
 

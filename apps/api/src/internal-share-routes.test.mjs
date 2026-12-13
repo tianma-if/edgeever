@@ -507,4 +507,52 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(collected.some((id) => id.startsWith("memo_unshared_"))).toBe(false);
     expect(db.query("SELECT COUNT(*) AS count FROM memos WHERE workspace_id = 'ws_alice'").get().count).toBe(68);
   });
+
+  test("shared-with-me summary reports active shares in a single SQL read and ignores deleted/disabled items", async () => {
+    const { db, requestAs, getSqlPrepareCount, resetSqlPrepareCount } = createFixture();
+
+    resetSqlPrepareCount();
+    const initialRes = await requestAs("bob", "/api/v1/shared-with-me/summary");
+    expect(initialRes.status).toBe(200);
+    expect(await initialRes.json()).toEqual({ hasShared: false });
+    expect(getSqlPrepareCount()).toBe(1);
+
+    // Agent tokens cannot read shared-with-me summary.
+    expect((await requestAs("bobAgent", "/api/v1/shared-with-me/summary")).status).toBe(403);
+
+    // Granting a memo share flips summary to true for the recipient only.
+    const memoGrant = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    expect(memoGrant.status).toBe(201);
+
+    resetSqlPrepareCount();
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: true });
+    expect(getSqlPrepareCount()).toBe(1);
+    expect(await (await requestAs("carol", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+
+    // Trashing the shared memo makes summary false again.
+    db.run("UPDATE memos SET is_deleted = 1 WHERE id = 'memo_alice_child'");
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+
+    // Granting a notebook share flips summary to true.
+    const nbGrant = await requestAs("alice", "/api/v1/notebooks/nb_alice_root/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    expect(nbGrant.status).toBe(201);
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: true });
+
+    // Disabling the owner hides the share from summary.
+    db.run("UPDATE users SET is_disabled = 1 WHERE id = 'usr_alice'");
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+
+    // Re-enabling owner restores it; deleting the shared notebook hides it again.
+    db.run("UPDATE users SET is_disabled = 0 WHERE id = 'usr_alice'");
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: true });
+
+    db.run("UPDATE notebooks SET is_deleted = 1 WHERE id = 'nb_alice_root'");
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+  });
 });

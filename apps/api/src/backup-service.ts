@@ -186,9 +186,11 @@ export const restoreJsonMemos = async (
         `INSERT INTO memos (
           id, workspace_id, notebook_id, title, excerpt, tags_json, is_pinned, is_archived, is_deleted,
           source_memo_ids, merge_source_count, merged_into_memo_id,
-          created_by, updated_by, created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, 'restore', 'restore', ?, ?, NULL)
+          created_by, updated_by, created_at, updated_at, deleted_at, row_table_id, row_record_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, 'restore', 'restore', ?, ?, NULL, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
+          row_table_id = excluded.row_table_id,
+          row_record_id = excluded.row_record_id,
           notebook_id = excluded.notebook_id,
           title = excluded.title,
           excerpt = excluded.excerpt,
@@ -215,6 +217,8 @@ export const restoreJsonMemos = async (
         memo.mergeSourceCount,
         memo.createdAt,
         memo.updatedAt,
+        memo.rowPage?.tableId ?? null,
+        memo.rowPage?.recordId ?? null,
       ),
       db.prepare(
         `INSERT INTO memo_contents (

@@ -2,7 +2,7 @@ import { autoUpdate } from "@floating-ui/react-dom";
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { editorClipboardTextSerializer } from "@/lib/editor-clipboard";
 import { normalizeWheelDelta } from "@/lib/editor-outline";
-import { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo, lazy, Suspense, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useRef, useState, useEffect, useLayoutEffect, useCallback, useMemo, useSyncExternalStore, lazy, Suspense, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -62,14 +62,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EditorToolbar } from "./EditorToolbar";
-import { EditorOutline } from "./EditorOutline";
-import {
-  buildTaskScheduleTransaction,
-  findTaskItemAtPos,
-  readTaskScheduleFromDoc,
-} from "./editor/todo-schedule-editor";
-import { createInlineFieldExtension, type TodoScheduleEditTarget } from "./editor/InlineField";
-import { TextSelection } from "@tiptap/pm/state";
+import { EditorOutline, EditorOutlineDrawer } from "./EditorOutline";
+import { createInlineFieldExtension } from "./editor/InlineField";
 import { SelectionAiActions } from "./editor/SelectionAiActions";
 import { EditorMagazineHeader } from "./editor/EditorMagazineHeader";
 import { useAiBubbleMenu } from "./editor/useAiBubbleMenu";
@@ -138,7 +132,6 @@ const RevisionHistoryDialog = lazy(() => import("./dialogs/RevisionHistoryDialog
 
 const ShareMemoDialog = lazy(() => import("./dialogs/ShareMemoDialog").then((module) => ({ default: module.ShareMemoDialog })));
 const ConnectorPushDialog = lazy(() => import("./ConnectorPushDialog").then((module) => ({ default: module.ConnectorPushDialog })));
-const TodoSchedulePopover = lazy(() => import("./editor/TodoSchedulePopover").then((module) => ({ default: module.TodoSchedulePopover })));
 import { ConnectorProviderIcon, formatConnectorProviderShortName } from "./settings/ConnectorProviderIcon";
 
 const MarkdownSourceEditor = lazy(() =>
@@ -442,6 +435,7 @@ type EditorPaneProps = {
   documentActionRequest?: MemoDocumentActionRequest | null;
   onDocumentActionConsumed?: (requestId: number) => void;
   selectionActionBar?: ReactNode;
+  rowProperties?: (readOnly: boolean) => ReactNode;
   onOpenMemo?: (memoId: string, options?: { heading?: string | null }) => void;
   onOpenAiPrompts?: () => void;
   companionAvailable?: boolean;
@@ -535,6 +529,7 @@ const RichEditorPane = ({
   documentActionRequest,
   onDocumentActionConsumed,
   selectionActionBar,
+  rowProperties,
   onOpenMemo,
   companionAvailable = false,
   beforeCompanionApply,
@@ -1514,17 +1509,31 @@ const RichEditorPane = ({
     return true;
   }, [markDirtyStatus, queryClient, resourceInsertionLimit, t, uploadEditorResource]);
 
-  const [todoScheduleTarget, setTodoScheduleTarget] = useState<TodoScheduleEditTarget | null>(null);
-  useEffect(() => {
-    setTodoScheduleTarget(null);
-  }, [memo?.id, effectiveReadOnly]);
+  const pluginSnapshot = useSyncExternalStore(pluginHost.subscribe, pluginHost.getSnapshot, pluginHost.getSnapshot);
+  const pluginTaskActions = useMemo(
+    () => pluginSnapshot.editorActions
+      .filter((action) => action.scope === "task-item")
+      .map((action) => ({
+        key: `${action.pluginId}:${action.id}`,
+        title: action.title,
+        icon: action.icon,
+        onRun: () => {
+          void pluginHost.runEditorAction(action.pluginId, action.id).catch((error) => {
+            console.error("Plugin editor action failed", error);
+          });
+        },
+      })),
+    [pluginHost, pluginSnapshot.editorActions],
+  );
+  const currentNoteIdRef = useRef<string | null>(memo?.id ?? null);
+  currentNoteIdRef.current = memo?.id ?? null;
   const pluginEmbedExtension = useMemo(() => createPluginEmbedExtension(pluginHost), [pluginHost]);
   const inlineFieldExtension = useMemo(
     () => createInlineFieldExtension(i18n.getFixedT(i18n.language), {
-      onEditTodoSchedule: (target) => setTodoScheduleTarget(target),
-      scheduleTriggerLabel: i18n.getFixedT(i18n.language)("todoReminders.inlineTriggerLabel"),
+      pluginHost,
+      getNoteId: () => currentNoteIdRef.current,
     }),
-    [i18n, i18n.language],
+    [i18n, i18n.language, pluginHost],
   );
   const editor = useEditor({
     extensions: [
@@ -4530,6 +4539,10 @@ const RichEditorPane = ({
     && !useMobilePlainTextEditor
     && !useMarkdownSourceEditor
     && !phonePreviewOpen;
+  const showCompactDocumentOutline = !showDocumentOutline
+    && !useMobilePlainTextEditor
+    && !useMarkdownSourceEditor
+    && !phonePreviewOpen;
   const outlineReservesSpace = showDocumentOutline && !editorOutlineCollapsed;
   const focusWidthLayout = resolveDesktopFocusWidthLayout(desktopFocusWidth);
   const focusContentMaxWidth = focusWidthLayout.contentMaxWidth ?? `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})`;
@@ -4817,6 +4830,15 @@ const RichEditorPane = ({
             </div>
             <MemoEditorToolbarDivider className="mx-0.5 hidden h-4 sm:block" />
             <div className="flex items-center gap-0.5">
+            {showCompactDocumentOutline && memo && hydratedEditorMemoId === memo.id && (
+              <EditorOutlineDrawer
+                key={`drawer-${memo.id}`}
+                memoId={memo.id}
+                editingMemoIdRef={editingMemoIdRef}
+                editor={editor}
+                scrollContainer={editorScrollContainer}
+              />
+            )}
             {!readOnly && !useMarkdownSourceEditor && !useMobilePlainTextEditor && (
               <DropdownMenu>
                 <IconTooltip label={t("editor.readingStyle")}>
@@ -5246,6 +5268,7 @@ const RichEditorPane = ({
             />
           </Suspense>
         ) : null}
+        {rowProperties?.(effectiveReadOnly)}
         {(!isMobileViewport || (mobileToolbarOpen && !useMobilePlainTextEditor)) && (
           <EditorToolbar
             editor={editor}
@@ -5265,16 +5288,7 @@ const RichEditorPane = ({
               setNoteLinkPickerOpen(true);
             }}
             onPickMathFormula={() => openMathFormula()}
-            onPickTodoSchedule={() => {
-              if (!isEditorReady(editor) || effectiveReadOnly) return;
-              const target = findTaskItemAtPos(editor.state.doc, editor.state.selection.from);
-              if (!target) return;
-              const coords = editor.view.coordsAtPos(target.paragraphPos + 1);
-              setTodoScheduleTarget({
-                taskPos: target.taskPos,
-                rect: new DOMRect(coords.left, coords.top, 0, Math.max(18, coords.bottom - coords.top)),
-              });
-            }}
+            pluginTaskActions={pluginTaskActions}
           />
         )}
         {readingStyleSaveError === memo.id && (
@@ -5724,35 +5738,6 @@ const RichEditorPane = ({
       )}
 
       {imgBedFailureDialog}
-      {todoScheduleTarget && !effectiveReadOnly && isEditorReady(editor) && (() => {
-        const currentSchedule = readTaskScheduleFromDoc(editor.state.doc, todoScheduleTarget.taskPos);
-        return (
-          <Suspense fallback={null}>
-            <TodoSchedulePopover
-              anchorRect={todoScheduleTarget.rect}
-              initialDue={currentSchedule.due}
-              initialRemind={currentSchedule.remind}
-              canEditRaw={typeof todoScheduleTarget.focusRawPos === "number"}
-              onClose={() => setTodoScheduleTarget(null)}
-              onEditRaw={() => {
-                const rawPos = todoScheduleTarget.focusRawPos;
-                setTodoScheduleTarget(null);
-                if (typeof rawPos !== "number" || !isEditorReady(editor)) return;
-                const clamped = Math.max(0, Math.min(rawPos, editor.state.doc.content.size));
-                editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, clamped)));
-                editor.view.focus();
-              }}
-              onSave={(schedule) => {
-                if (!isEditorReady(editor)) return;
-                const tr = buildTaskScheduleTransaction(editor.state, todoScheduleTarget.taskPos, schedule);
-                if (tr) editor.view.dispatch(tr);
-                setTodoScheduleTarget(null);
-                editor.view.focus();
-              }}
-            />
-          </Suspense>
-        );
-      })()}
       {shareOpen && (
         <Suspense fallback={<DeferredToolLoading />}>
           <ShareMemoDialog memoId={memo.id} open={shareOpen} onOpenChange={setShareOpen} />

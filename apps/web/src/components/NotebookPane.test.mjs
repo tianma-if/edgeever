@@ -10,6 +10,8 @@ test("keeps proactive AI out of primary navigation", () => {
   expect(primaryNav).toContain('t("demo.resetButton")');
   expect(primaryNav).not.toContain('label={t("companion.navTitle")}');
   expect(primaryNav).not.toContain("onClick={onOpenCompanion}");
+  expect(primaryNav).not.toContain('label={t("todoReminders.navTitle")}');
+  expect(primaryNav).toContain("pluginSnapshot.sidebarItems.map");
 });
 
 test("keeps the desktop create-note control compact with one neutral outline", () => {
@@ -210,5 +212,18 @@ describe("SidebarTrashShortcut", () => {
     expect(trashShortcut).toBeDefined();
     expect(trashShortcut).toContain('t("notebookPane.emptyTrash")');
     expect(trashShortcut).not.toContain("{!active && (");
+  });
+});
+
+describe("Shared-with-me sidebar visibility", () => {
+  test("hides the shared-with-me sidebar entry unless active shares exist or the shared view is open", () => {
+    const workspace = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+
+    expect(workspace).toContain('queryKey: ["shared-with-me-summary", user?.id]');
+    expect(workspace).toContain("api.getSharedWithMeSummary()");
+    expect(workspace).toContain("error instanceof ApiRequestError && error.status === 404");
+    expect(workspace).toContain("Boolean(sharedWithMeSummaryQuery.data?.hasShared) || memoView === \"shared\"");
+    expect(workspace).toContain("showSharedWithMe={showSharedWithMeEntry}");
+    expect(workspace).toContain('queryClient.invalidateQueries({ queryKey: ["shared-with-me-summary"] })');
   });
 });

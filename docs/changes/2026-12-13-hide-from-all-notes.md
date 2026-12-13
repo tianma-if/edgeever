@@ -47,3 +47,9 @@ bun run lint
 bun run build:web
 git diff --check
 ```
+
+## Upstream integration
+
+Integrate `28ebe64d` without changing scope. Check row note compatibility, rerun targeted tests, type checks and the Web build, and track existing upstream CI failures separately.
+
+125 Bun tests and 23 Rust tests passed. The Chromium row page test passed with the target notebook hidden before navigation, covering search, editing, title sync and sharing. Lint on changed files, type checking and the Web build passed. Desktop UI evidence predates this integration.

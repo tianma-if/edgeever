@@ -735,6 +735,7 @@ const jsonEndpointCases = [
   ["getNotebookShare", ["nb"], "GET", "/api/v1/notebooks/nb/share", undefined],
   ["createNotebookShare", ["nb"], "POST", "/api/v1/notebooks/nb/share", undefined],
   ["revokeNotebookShare", ["nb"], "DELETE", "/api/v1/notebooks/nb/share", undefined],
+  ["getSharedWithMeSummary", [], "GET", "/api/v1/shared-with-me/summary", undefined],
   ["getPublicMemoShare", ["t?x"], "GET", "/api/public/shares/t%3Fx", undefined],
   ["updatePublishedNoteBodyFont", ["serif"], "PUT", "/api/v1/me/note-body-font", { bodyFont: "serif" }],
   ["getNoteProse", [], "GET", "/api/v1/me/note-prose", undefined],
