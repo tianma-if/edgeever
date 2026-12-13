@@ -1,4 +1,4 @@
-import { BlobReader, Reader, ZipReader, type Entry, type FileEntry } from "@zip.js/zip.js/index-native.js";
+import { BlobReader, Reader, ZipReader, type FileEntry } from "@zip.js/zip.js/index-native.js";
 import { extract } from "it-tar";
 import type { ImportFile, ImportIndex, ImportIssue, SourceEntry } from "./types";
 import { IMPORT_CHUNK_BYTES } from "./types";
@@ -26,7 +26,7 @@ export const addIssue = async (index: ImportIndex, code: string, path: string, s
   await index.put("issue", key, { key, code, path, severity, ...(detail ? { detail } : {}) });
 };
 
-async function* zipEntryBytes(entry: FileEntry, signal?: AbortSignal, checkSignature = false): AsyncGenerator<Uint8Array<ArrayBuffer>> {
+export async function* zipEntryBytes(entry: FileEntry, signal?: AbortSignal, checkSignature = false): AsyncGenerator<Uint8Array<ArrayBuffer>> {
   signal?.throwIfAborted();
   let output!: TransformStreamDefaultController<Uint8Array>;
   const stream = new TransformStream<Uint8Array, Uint8Array>({ start(controller) { output = controller; } });
@@ -64,9 +64,9 @@ class StagedZipReader extends Reader<null> {
 }
 
 export class ImportSources {
-  private zips = new Map<number, { reader: ZipReader<unknown>; entries: Map<string, Entry> }>();
+  private zips = new Map<number, { reader: ZipReader<unknown>; entries: Map<string, FileEntry> }>();
   private zipRoots = new Map<number, string>();
-  constructor(private files: ImportFile[], private index: ImportIndex, private exactPathsOnly: boolean) {}
+  constructor(readonly files: ImportFile[], private index: ImportIndex, private exactPathsOnly: boolean) {}
   private async add(entry: SourceEntry) {
     let path: string;
     try { path = normalPath(entry.path); } catch { await addIssue(this.index, "outsideRoot", entry.path); return; }
@@ -85,10 +85,13 @@ export class ImportSources {
     return path;
   }
   archiveRoot(entry: SourceEntry) { return this.zipRoots.get(entry.fileIndex) ?? ""; }
+  openZip(input: Reader<unknown>, fileIndex: number) {
+    const zip = { reader: new ZipReader(input, { useWebWorkers: false }), entries: new Map<string, FileEntry>() };
+    this.zips.set(fileIndex, zip);
+    return zip;
+  }
   private async scanZip(input: Reader<unknown>, fileIndex: number, signal?: AbortSignal, expandNotionParts = false) {
-    const reader = new ZipReader(input, { useWebWorkers: false });
-    const entries = new Map<string, Entry>();
-    this.zips.set(fileIndex, { reader, entries });
+    const { reader, entries } = this.openZip(input, fileIndex);
     const partNames = new Set<string>();
     let root: string | undefined;
     for await (const entry of reader.getEntriesGenerator()) {
@@ -167,7 +170,7 @@ export class ImportSources {
     signal?.throwIfAborted();
     if (entry.archivePath !== undefined) {
       const found = this.zips.get(entry.fileIndex)?.entries.get(entry.archivePath);
-      if (!found || found.directory) throw new Error("missingResource");
+      if (!found) throw new Error("missingResource");
       yield* zipEntryBytes(found, signal);
     } else {
       const file = this.files[entry.fileIndex]!.file;

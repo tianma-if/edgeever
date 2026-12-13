@@ -5,6 +5,7 @@ export const noteImportEs = {
   "fileSources": "Archivos locales",
   "appSources": "Aplicaciones de notas",
   "markdownImport": "Importar Markdown",
+  "docxHint": "Elige uno o varios archivos .docx. Cada archivo se convertirá en una nota editable con títulos, texto, imágenes incrustadas y tablas básicas. Los diseños complejos pueden cambiar.",
   "markdownHint": "Elige un archivo .md o .markdown, o una carpeta.",
   "chooseMarkdownFile": "Elegir archivo Markdown",
   "keepMarkdownRoot": "Conservar la carpeta seleccionada como cuaderno",
@@ -50,6 +51,10 @@ export const noteImportEs = {
   "siyuanHint": "Exporta Markdown con assets. No se admiten copias .sy ni se reconstruyen referencias a bloques.",
   "flomoHint": "Cada nueva importación crea notas nuevas, incluso con el mismo ZIP. Se usa la zona horaria del sistema.",
   "issues": {
+    "invalidDocx": "No se pudo leer el documento de Word. Comprueba si está dañado o cifrado y guárdalo como .docx.",
+    "invalidDocxImage": "No se pudo leer una imagen incrustada. Revísala o conviértela a PNG, JPEG, GIF, WebP o AVIF.",
+    "docxExternalImage": "Se omitirán las imágenes externas. Incrústalas en Word antes de importar para conservarlas.",
+    "docxComplex": "Se pueden omitir algunos objetos y simplificar los niveles de título o el diseño de las tablas.",
     "markdownExportRequired": "Elige una exportación Markdown. Descomprime los ZIP anidados antes de seleccionar la carpeta.",
     "notionCsv": "CSV se conserva como adjunto; no se recrean relaciones, fórmulas ni vistas de base de datos.",
     "missingAttachment": "Este adjunto no está incluido en la exportación. Puedes continuar la importación; se conservará el enlace original.",

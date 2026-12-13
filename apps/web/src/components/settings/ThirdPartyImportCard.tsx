@@ -68,7 +68,7 @@ export const ThirdPartyImportCard = ({ controller, defaultNotebookId }: { contro
                 <p className="text-[11px] font-medium text-muted-foreground">
                   {t(group === "file" ? "noteImport.fileSources" : "noteImport.appSources")}
                 </p>
-                <div className={group === "file" ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {sources.map((source) => (
                     <button
                       key={source.format}

@@ -5,6 +5,7 @@ export const noteImportFr = {
   "fileSources": "Fichiers locaux",
   "appSources": "Applications de notes",
   "markdownImport": "Importer du Markdown",
+  "docxHint": "Choisissez un ou plusieurs fichiers .docx. Chaque fichier devient une note modifiable avec titres, texte, images intégrées et tableaux simples. Les mises en page complexes peuvent changer.",
   "markdownHint": "Choisissez un fichier .md ou .markdown, ou un dossier.",
   "chooseMarkdownFile": "Choisir un fichier Markdown",
   "keepMarkdownRoot": "Conserver le dossier sélectionné comme carnet",
@@ -50,6 +51,10 @@ export const noteImportFr = {
   "siyuanHint": "Exportez Markdown avec assets. Les sauvegardes .sy et la reconstruction des références de blocs ne sont pas prises en charge.",
   "flomoHint": "Chaque nouvel import crée de nouvelles notes, même avec le même ZIP. Les dates utilisent le fuseau du système.",
   "issues": {
+    "invalidDocx": "Impossible de lire le document Word. Vérifiez qu’il est intact et non chiffré, puis enregistrez-le au format .docx.",
+    "invalidDocxImage": "Impossible de lire une image intégrée. Vérifiez-la ou convertissez-la au format PNG, JPEG, GIF, WebP ou AVIF.",
+    "docxExternalImage": "Les images externes seront ignorées. Intégrez-les dans Word avant l’import pour les conserver.",
+    "docxComplex": "Certains objets peuvent être omis et les niveaux de titre ou la mise en page des tableaux peuvent être simplifiés.",
     "markdownExportRequired": "Choisissez un export Markdown. Décompressez les ZIP imbriqués avant de sélectionner le dossier.",
     "notionCsv": "Le CSV est conservé en pièce jointe ; les relations, formules et vues de base de données ne sont pas recréées.",
     "missingAttachment": "Cette pièce jointe est absente de l’export. Vous pouvez poursuivre l’import ; le lien d’origine sera conservé.",

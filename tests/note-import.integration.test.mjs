@@ -64,6 +64,62 @@ const target = async () => {
 };
 
 describe("native third-party import through the real API", () => {
+  test("DOCX imports each document into the selected notebook with editable text, tables and persistent images", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Word import" });
+    const [fixture] = await fixtureFiles("docx");
+    const files = [fixture, { ...fixture, path: "Copy.DOCX" }];
+    const index = new MemoryImportIndex();
+    const reader = new NoteImportSession("docx", files, index);
+    try {
+      expect(await reader.scan()).toMatchObject({ notes: 2, notebooks: 0, resources: 2, errors: 0, warnings: 0 });
+      const run = { reader, index, client, parentId: notebook.id };
+      await expect(executeNoteImport({ ...run, parentId: null })).rejects.toThrow("chooseMarkdownDestination");
+      await expect(executeNoteImport({ ...run, parentId: "missing" })).rejects.toThrow("missingParent");
+      const stop = new AbortController();
+      const cancelled = await executeNoteImport({ ...run, signal: stop.signal, onProgress(progress) {
+        if (progress.phase === "resources" && progress.unit !== "bytes") stop.abort();
+      } });
+      expect(cancelled).toMatchObject({ completed: 0, cancelled: true });
+      expect(await executeNoteImport(run)).toMatchObject({ completed: 2, resources: 2, failed: 0 });
+      expect(await index.count("chunk")).toBe(0);
+      expect(await executeNoteImport(run)).toMatchObject({ completed: 2, resources: 2, failed: 0 });
+      expect(db.query("SELECT count(*) AS n FROM memos WHERE notebook_id = ?").get(notebook.id).n).toBe(2);
+      const results = await index.page("result");
+      const urls = results.map(result => Object.values(result.urls)[0]);
+      expect(new Set(urls).size).toBe(2);
+      for (const [i, result] of results.entries()) {
+        const { memo } = await client.getMemo(result.memo.id);
+        expect(memo).toMatchObject({ title: i === 0 ? "温室记录" : "Copy", notebookId: notebook.id });
+        expect(memo.contentMarkdown).toContain("每日上午复核温度和湿度。");
+        expect(memo.contentMarkdown).not.toContain("docx:");
+        const blocks = memo.contentJson.content;
+        expect(blocks.filter(node => node.type === "heading").map(node => node.attrs.level)).toEqual([1, 2, 2]);
+        const table = blocks.find(node => node.type === "table");
+        expect(table.content.map(row => row.content.length)).toEqual([3, 3, 3]);
+        expect(table.content[1].content[0].content[0].content[0].text).toBe("东区 | 01");
+        expect(blocks.find(node => node.type === "image").attrs.src).toBe(urls[i]);
+        const blob = await client.getResourceBlob(urls[i]);
+        expect(new Bun.CryptoHasher("sha256").update(await blob.arrayBuffer()).digest("hex")).toBe("fcee4f1264b769a22e9bb78a37f5a6b8ea2cddbce78bf3b0e33ba9b9d3997d76");
+      }
+    } finally { await reader.close(); db.close(); }
+    expect(await index.count("entry")).toBe(0);
+  });
+
+  test("a corrupt DOCX blocks the whole batch before any writes", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Preflight" });
+    const [fixture] = await fixtureFiles("docx");
+    const index = new MemoryImportIndex();
+    const reader = new NoteImportSession("docx", [fixture, { path: "broken.docx", file: fixture.file.slice(0, 200) }], index);
+    try {
+      expect(await reader.scan()).toMatchObject({ notes: 1, errors: 1 });
+      expect(await index.page("issue")).toMatchObject([{ code: "invalidDocx", path: "broken.docx" }]);
+      await expect(executeNoteImport({ reader, index, client, parentId: notebook.id })).rejects.toThrow("preflightErrors");
+      expect(db.query("SELECT count(*) AS n FROM memos WHERE notebook_id = ?").get(notebook.id).n).toBe(0);
+    } finally { await reader.close(); db.close(); }
+  });
+
   test("a lost spreadsheet create response resumes with the same shared records and completes the remaining sheets", async () => {
     const { client, db, intercept } = await target();
     db.exec("INSERT INTO ee_table_activation VALUES (1, 'sheet-import', 0, 0)");

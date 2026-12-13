@@ -1,6 +1,7 @@
 import type { MemoDetail } from "../types";
 
-export type ImportFormat = "evernote" | "obsidian" | "joplin" | "flomo" | "notion" | "siyuan" | "markdown" | "spreadsheet";
+export type ImportFormat = "evernote" | "obsidian" | "joplin" | "flomo" | "notion" | "siyuan" | "markdown" | "spreadsheet" | "docx";
+export const importsIntoNotebook = (format: ImportFormat) => format === "markdown" || format === "spreadsheet" || format === "docx";
 export type ImportOptions = { includeUnreferencedAttachments?: boolean; skipInvalidEvernoteAttachments?: boolean; markdownRootName?: string };
 export const MARKDOWN_DESTINATION_REQUIRED = "markdown:destinationRequired";
 export const IMPORT_DESTINATION_RESULT_KEY = "__destination";

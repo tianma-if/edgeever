@@ -1,6 +1,6 @@
 import { ApiRequestError, type createEdgeEverClient } from "@edgeever/client";
 import { DEFAULT_MEMO_TITLE, createMemoLinkHref, type MemoDetail } from "@edgeever/shared";
-import { IMPORT_DESTINATION_RESULT_KEY, MARKDOWN_DESTINATION_REQUIRED, type ImportIndex, type ImportNotebook, type ImportNote, type ImportNoteResult, type ImportReader, type ImportRunResult, type ImportIssue } from "@edgeever/shared/note-import/types";
+import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, MARKDOWN_DESTINATION_REQUIRED, type ImportIndex, type ImportNotebook, type ImportNote, type ImportNoteResult, type ImportReader, type ImportRunResult, type ImportIssue } from "@edgeever/shared/note-import/types";
 import { indexItems } from "../../../../../packages/shared/src/note-import/index-store";
 import { findImportReferences, rewriteImportMarkdown } from "../../../../../packages/shared/src/note-import/references";
 import { resourceLinkToMarkdown } from "../../../../../packages/shared/src/resource-links";
@@ -37,7 +37,8 @@ export const executeNoteImport = async (input: {
   signal?.throwIfAborted();
   const capabilities = await client.getImportCapabilities();
   if (capabilities.protocolVersion !== 1 || !capabilities.formats.includes(reader.format)) throw new Error("unsupportedImportServer");
-  if (reader.format === "markdown" && !input.parentId && await index.get("alias", MARKDOWN_DESTINATION_REQUIRED)) throw new Error("chooseMarkdownDestination");
+  const directToNotebook = importsIntoNotebook(reader.format);
+  if (directToNotebook && !input.parentId && (reader.format !== "markdown" || await index.get("alias", MARKDOWN_DESTINATION_REQUIRED))) throw new Error("chooseMarkdownDestination");
   if (input.parentId && !(await client.listNotebooks()).notebooks.some(nb => nb.id === input.parentId)) throw new Error("missingParent");
   let boundDestination = await index.get<{ id: string | null }>("folderResult", IMPORT_DESTINATION_RESULT_KEY);
   if (boundDestination && boundDestination.id !== (input.parentId ?? null)) throw new Error("destinationChanged");
@@ -47,7 +48,6 @@ export const executeNoteImport = async (input: {
     await index.put("folderResult", IMPORT_DESTINATION_RESULT_KEY, destination);
     boundDestination = destination;
   };
-  const directToNotebook = reader.format === "markdown" || reader.format === "spreadsheet";
   if (!directToNotebook) await bindDestination();
   const folders = await index.count("notebook");
   let foldersDone = 0;

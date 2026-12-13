@@ -14,6 +14,7 @@ const IMPORT_FILE_ACCEPT: Record<ImportFormat, string> = {
   joplin: ".zip,.jex",
   obsidian: ".zip",
   spreadsheet: ".xlsx,.csv",
+  docx: ".docx",
   markdown: ".md,.markdown",
 };
 
