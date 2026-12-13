@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { syntaxTree } from "@codemirror/language";
 import {
   canRenderAssetMarkdown,
   createAssetTextEditorState,
   isAssetTextDocumentDirty,
   isMarkdownAssetLanguage,
   isSafeAssetMarkdownHref,
+  loadAssetTextLanguageExtension,
   MAX_MARKDOWN_PREVIEW_BYTES,
   resolveAssetTextMode,
   setAssetTextEditorMode,
@@ -89,6 +91,23 @@ describe("asset text document", () => {
     expect(editorSource).not.toContain("dangerouslySetInnerHTML");
     expect(editorSource).not.toContain("defaultValue=\"\"");
     expect(editorSource).toContain("createAssetTextEditorState");
+  });
+
+  test("loads syntax parsers for code documents", async () => {
+    for (const [language, source] of [
+      ["json", "{\"enabled\": true}"],
+      ["typescript", "const enabled: boolean = true;"],
+      ["python", "def enabled():\n    return True"],
+    ]) {
+      const extension = await loadAssetTextLanguageExtension(language);
+      const state = createAssetTextEditorState({
+        text: source,
+        mode: "preview",
+        extensions: [extension],
+      });
+
+      expect(syntaxTree(state).resolveInner(1).name).not.toBe("");
+    }
   });
 
   test("rendered Markdown stays read-only and never becomes the save source", () => {

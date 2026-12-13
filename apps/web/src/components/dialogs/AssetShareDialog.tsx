@@ -56,7 +56,7 @@ export const getPublicAssetShareUrl = (share: Pick<AssetShare, "token" | "slug">
 export const getPublicAssetResourceContentUrl = (
   share: Pick<AssetShare, "token" | "slug">,
   resourceId: string,
-) => `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/api/public/asset-shares/${encodeURIComponent(share.slug ?? share.token)}/resources/${encodeURIComponent(resourceId)}/content`;
+) => `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/api/public/asset-shares/${encodeURIComponent(share.slug ?? share.token)}/resources/${encodeURIComponent(resourceId)}/raw`;
 
 const createTargetInput = (target: AssetShareTarget) =>
   target.resourceId ? { resourceId: target.resourceId } : { folderId: target.folderId };
@@ -164,28 +164,6 @@ export const AssetShareDialog = ({
       if (!isBatch) onOpenChange(false);
     },
   });
-  const createAllMutation = useMutation({
-    mutationFn: async () => {
-      const prepared: Record<string, AssetShare> = {};
-      for (const item of resolvedTargets) {
-        const key = getAssetShareTargetKey(item);
-        let created = (await repository.createAssetShare(createTargetInput(item))).share;
-        if (created.passwordProtected) {
-          created = (await repository.getAssetShare(created.id)).share;
-        }
-        prepared[key] = created;
-      }
-      return prepared;
-    },
-    onSuccess: (prepared) => {
-      setBatchShares(prepared);
-      for (const preparedShare of Object.values(prepared)) {
-        queryClient.setQueryData(["asset-share", preparedShare.id], { share: preparedShare });
-      }
-      void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
-    },
-  });
-
   useEffect(() => {
     setCopyState("idle");
     setRawCopyState("idle");
@@ -196,7 +174,6 @@ export const AssetShareDialog = ({
     createMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
-    createAllMutation.reset();
   }, [open, targetSignature]);
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
@@ -204,10 +181,10 @@ export const AssetShareDialog = ({
   const rawContentAvailable = Boolean(targetResourceId && activeTarget?.textResource && !share?.passwordProtected);
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createMutation.isPending
-    || updateMutation.isPending || revokeMutation.isPending || createAllMutation.isPending;
+    || updateMutation.isPending || revokeMutation.isPending;
   const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
   const error = sharesQuery.error || shareDetailQuery.error || createMutation.error
-    || (slugTaken ? null : updateMutation.error) || revokeMutation.error || createAllMutation.error;
+    || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const preparedShares = resolvedTargets
@@ -338,18 +315,7 @@ export const AssetShareDialog = ({
                         ? "sharing.copyFailed"
                         : "assets.share.batchCopyAll")}
                   </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="solid"
-                    className={`shrink-0 ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
-                    disabled={busy}
-                    onClick={() => createAllMutation.mutate()}
-                  >
-                    {createAllMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-                    {t("assets.share.batchCreateAll")}
-                  </Button>
-                )}
+                ) : null}
               </div>
             ) : null}
           </div>

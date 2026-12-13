@@ -465,7 +465,10 @@ export default defineConfig({
             },
             {
               name: "vendor-codemirror",
-              test: /[\\/]node_modules[\\/](?:@codemirror|@lezer|@uiw[\\/](?:react-)?codemirror|@uiw[\\/]codemirror-themes|codemirror)[\\/]/,
+              // Keep the editor core shared, but leave language parsers in
+              // their dynamic chunks so opening a text file loads only the
+              // syntax support that file actually needs.
+              test: /[\\/]node_modules[\\/](?:@codemirror[\\/](?!lang-|legacy-modes)|@lezer[\\/](?!css|html|javascript|json|markdown|php)|@uiw[\\/](?:react-)?codemirror|@uiw[\\/]codemirror-themes|codemirror)[\\/]/,
               priority: 37,
             },
             {

@@ -30,10 +30,10 @@ import { useMarkdownTheme } from "./ThemeProvider";
 import {
   canRenderAssetMarkdown,
   createAssetTextEditorState,
-  getAssetTextLanguageExtension,
   getAssetTextModeEffect,
   isAssetTextDocumentDirty,
   isMarkdownAssetLanguage,
+  loadAssetTextLanguageExtension,
   resolveAssetTextMode,
   type AssetTextMode,
 } from "./asset-text-document";
@@ -103,6 +103,7 @@ export const AssetTextEditor = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const themeCompartmentRef = useRef(new Compartment());
+  const languageCompartmentRef = useRef(new Compartment());
   const savedDocumentRef = useRef<Text | null>(null);
   const etagRef = useRef("");
   const dirtyRef = useRef(false);
@@ -139,7 +140,7 @@ export const AssetTextEditor = ({
     setDirty(next);
   }, []);
 
-  const mountDocument = useCallback((text: string, language: string) => {
+  const mountDocument = useCallback((text: string) => {
     const container = containerRef.current;
     if (!container) return false;
 
@@ -151,7 +152,7 @@ export const AssetTextEditor = ({
       mode: modeRef.current,
       extensions: [
         themeCompartmentRef.current.of(themeRef.current),
-        getAssetTextLanguageExtension(language),
+        languageCompartmentRef.current.of([]),
         editorTheme,
         EditorView.contentAttributes.of({
           "aria-label": translateRef.current("assets.editor.textareaLabel", {
@@ -208,7 +209,7 @@ export const AssetTextEditor = ({
       });
       modeRef.current = nextMode;
       setMode(nextMode);
-      if (!mountDocument(result.text, result.language)) {
+      if (!mountDocument(result.text)) {
         throw new Error(translateRef.current("assets.editor.loadFailed"));
       }
       setMetadata({
@@ -256,6 +257,20 @@ export const AssetTextEditor = ({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [mode]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    const language = metadata?.language;
+    if (!view || !language || mode === "read") return;
+    let cancelled = false;
+    void loadAssetTextLanguageExtension(language).then((extension) => {
+      if (cancelled || !mountedRef.current || viewRef.current !== view) return;
+      view.dispatch({ effects: languageCompartmentRef.current.reconfigure(extension) });
+    }).catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [metadata?.language, mode]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -399,7 +414,7 @@ export const AssetTextEditor = ({
           </ButtonTooltip>
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold text-slate-950">{filename}</h2>
-            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-slate-500">
               <span className="truncate">{languageLabel}</span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0">{formatBytes(byteSize)}</span>
@@ -407,7 +422,29 @@ export const AssetTextEditor = ({
               <span className="shrink-0">UTF-8</span>
               <span className="hidden truncate lg:inline" aria-hidden="true">·</span>
               <span className="hidden truncate lg:inline">{t("assets.editor.limit", { size: formatBytes(MAX_EDITABLE_TEXT_BYTES) })}</span>
-            </p>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-slate-600">{modeStatus}</span>
+              {previewFallback ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-amber-700">{previewFallback}</span>
+                </>
+              ) : null}
+              {saveError ? (
+                <span className="basis-full text-rose-600" role="status" aria-live="polite">{saveError}</span>
+              ) : saved ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700" role="status" aria-live="polite">
+                  <span aria-hidden="true">·</span>
+                  <Check className="h-3 w-3" />
+                  {t("assets.editor.saved")}
+                </span>
+              ) : dirty ? (
+                <span className="text-amber-700" role="status" aria-live="polite">
+                  <span aria-hidden="true">·</span>
+                  {t("assets.editor.unsaved")}
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -488,22 +525,6 @@ export const AssetTextEditor = ({
           </Button>
         </div>
       </header>
-
-      <div className="flex min-h-7 shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-3 text-[11px] text-slate-500 sm:px-5">
-        <span className="min-w-0 truncate">
-          {modeStatus}
-          {previewFallback ? ` · ${previewFallback}` : null}
-        </span>
-        <span className="min-w-0 truncate text-right" role="status" aria-live="polite">
-          {saveError ? (
-            <span className="text-rose-600">{saveError}</span>
-          ) : saved ? (
-            <span className="inline-flex items-center gap-1 text-emerald-700"><Check className="h-3 w-3" />{t("assets.editor.saved")}</span>
-          ) : dirty ? (
-            <span className="text-amber-700">{t("assets.editor.unsaved")}</span>
-          ) : null}
-        </span>
-      </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden bg-card" aria-busy={loading}>
         <div ref={containerRef} className={cn("asset-text-editor h-full w-full", mode === "read" && "hidden")} />

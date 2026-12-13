@@ -32,7 +32,10 @@ describe("Internal share UI integration", () => {
     expect(bulkAssetDialogSource).not.toContain("useMutation");
     expect(bulkAssetDialogSource).not.toContain("repository.createAssetShare");
     expect(assetDialogSource).toContain("targets");
-    expect(assetDialogSource).toContain("createAllMutation");
+    expect(assetDialogSource).not.toContain("createAllMutation");
+    expect(assetDialogSource).not.toContain("batchCreateAll");
+    expect(assetDialogSource).toContain("onValueChange={setActiveTargetKey}");
+    expect(assetDialogSource).toContain('"assets.share.batchCopyAll"');
   });
 
   test("AssetsPane exposes attachments shared by other users", () => {

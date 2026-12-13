@@ -3,7 +3,9 @@ import { Database } from "bun:sqlite";
 import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Hono } from "hono";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
+import { registerAssetShareRoutes } from "./asset-share-routes.ts";
 import {
   createResourceFolder,
   createTextResource,
@@ -437,5 +439,33 @@ describe("attachment library service", () => {
     expect(second.nextCursor).toBeNull();
     expect([...first.resources, ...second.resources].map((resource) => resource.id).sort())
       .toEqual(created.map((resource) => resource.id).sort());
+  });
+
+  test("serves shared text source inline without changing attachment content", async () => {
+    const { context, storage } = createFixture();
+    const source = "{\n  \"enabled\": true\n}\n";
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "config.json",
+      bytes: new TextEncoder().encode(source),
+    });
+    const share = await createAssetShare(context(), { resourceId: resource.id });
+    const app = new Hono();
+    registerAssetShareRoutes(app);
+    const basePath = `/api/public/asset-shares/${share.token}/resources/${resource.id}`;
+
+    const raw = await app.request(`${basePath}/raw`, {}, { storage });
+    expect(raw.status).toBe(200);
+    expect(raw.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(raw.headers.get("Content-Disposition")).toBe("inline");
+    expect(raw.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(raw.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(raw.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
+    expect(await raw.text()).toBe(source);
+
+    const content = await app.request(`${basePath}/content`, {}, { storage });
+    expect(content.status).toBe(200);
+    expect(content.headers.get("Content-Disposition")).toStartWith("attachment;");
+    expect(await content.text()).toBe(source);
   });
 });

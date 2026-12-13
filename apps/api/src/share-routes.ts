@@ -148,7 +148,11 @@ const loadAccountNoteProse = async (c: AppContext, actorId: string) => {
 };
 
 /** The caller must authorize the resource against its live share scope first. */
-export const serveSharedResource = async (c: AppContext, resource: SharedResourceRow) => {
+export const serveSharedResource = async (
+  c: AppContext,
+  resource: SharedResourceRow,
+  options?: { plainText?: boolean },
+) => {
   const byteRange = parseByteRange(c.req.header("Range"), resource.byte_size);
   if (byteRange.kind === "invalid") {
     const response = rangeNotSatisfiable(resource.byte_size);
@@ -164,11 +168,21 @@ export const serveSharedResource = async (c: AppContext, resource: SharedResourc
   );
   if (!object) return notFound(c, "Shared resource not found");
 
-  return createResourceBlobResponse(resource, object, byteRange, {
+  const response = createResourceBlobResponse(resource, object, byteRange, {
     extraHeaders: {
       "Cache-Control": "private, no-store",
       "X-Robots-Tag": "noindex, nofollow, noarchive",
     },
+  });
+  if (!options?.plainText) return response;
+
+  const headers = new Headers(response.headers);
+  headers.set("Content-Type", "text/plain; charset=utf-8");
+  headers.set("Content-Disposition", "inline");
+  return new Response(response.body, {
+    headers,
+    status: response.status,
+    statusText: response.statusText,
   });
 };
 

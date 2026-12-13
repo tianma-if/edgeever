@@ -2,6 +2,7 @@ import {
   AssetShareCreateSchema,
   AssetShareUpdateSchema,
   PublicShareUnlockSchema,
+  isEditableTextResource,
   type PublicAssetShare,
 } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
@@ -200,7 +201,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     return c.json({ share });
   });
 
-  const serveAssetContent = async (c: AppContext) => {
+  const serveAssetContent = (plainText = false) => async (c: AppContext) => {
     const token = c.req.param("token");
     const resourceId = c.req.param("resourceId");
     if (!token || !resourceId) return notFound(c, "Shared resource not found");
@@ -212,6 +213,9 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     }
     const resource = await getPublicAssetResource(c.env.storage.db, token, resourceId);
     if (!resource) return notFound(c, "Shared resource not found");
+    if (plainText && !isEditableTextResource(resource.mime_type, resource.filename)) {
+      return notFound(c, "Shared resource not found");
+    }
     return serveSharedResource(c, {
       object_key: resource.object_key,
       storage_config_id: resource.storage_config_id,
@@ -222,9 +226,10 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
       workspace_id: resource.workspace_id,
       password_hash: row.password_hash,
       expires_at: row.expires_at,
-    });
+    }, { plainText });
   };
 
-  app.get("/api/public/asset-shares/:token/resources/:resourceId/content", serveAssetContent);
-  app.get("/api/public/asset-shares/:token/resources/:resourceId/blob", serveAssetContent);
+  app.get("/api/public/asset-shares/:token/resources/:resourceId/content", serveAssetContent());
+  app.get("/api/public/asset-shares/:token/resources/:resourceId/blob", serveAssetContent());
+  app.get("/api/public/asset-shares/:token/resources/:resourceId/raw", serveAssetContent(true));
 };
