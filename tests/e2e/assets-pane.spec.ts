@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { BlobReader, BlobWriter, ZipReader } from "@zip.js/zip.js";
+import { readFile } from "node:fs/promises";
 
 type FolderNode = { id: string; name: string; children?: FolderNode[] };
 
@@ -25,11 +27,26 @@ const deleteAssetSharesForResources = async (request: APIRequestContext, resourc
   }
 };
 
+const listZipEntries = async (path: string) => {
+  const reader = new ZipReader(new BlobReader(new Blob([await readFile(path)])));
+  const entries = await reader.getEntries();
+  return {
+    names: entries.map((entry) => entry.filename).sort(),
+    text: async (name: string) => {
+      const entry = entries.find((candidate) => candidate.filename === name);
+      if (!entry?.getData) throw new Error(`Missing ZIP entry: ${name}`);
+      return entry.getData(new BlobWriter("text/plain")).then((blob) => blob.text());
+    },
+    close: () => reader.close(),
+  };
+};
+
 test("keeps the global attachment manager independent from the selected note", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "附件", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
+  await expect(page.getByTestId("assets-toolbar")).toHaveAttribute("data-layout", "upstream");
   await expect(page.getByText("当前关联笔记")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "上传附件", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "新建文件夹", exact: true })).toBeVisible();
@@ -38,6 +55,91 @@ test("keeps the global attachment manager independent from the selected note", a
   await expect(page.getByRole("tab", { name: "图片", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "文档", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "其他", exact: true })).toBeVisible();
+});
+
+test("downloads files, folders, and the current multi-selection", async ({ page, request }) => {
+  const rootFolder = (await getResourceFolders(request))[0];
+  expect(rootFolder).toBeTruthy();
+  const suffix = Date.now();
+  const folderName = `Download folder ${suffix}`;
+  const nestedFolderName = "Nested";
+  const rootFilename = `root-${suffix}.txt`;
+  const childFilename = `child-${suffix}.txt`;
+  const nestedFilename = `nested-${suffix}.txt`;
+  const resourceIds: string[] = [];
+  let folderId: string | null = null;
+  let nestedFolderId: string | null = null;
+
+  try {
+    const createResource = async (parentId: string, filename: string, content: string) => {
+      const response = await request.post("/api/v1/resource-folders/text", {
+        data: { folderId: parentId, filename, content },
+      });
+      expect(response.status(), await response.text()).toBe(201);
+      resourceIds.push((await response.json() as { resource: { id: string } }).resource.id);
+    };
+
+    const folderResponse = await request.post("/api/v1/resource-folders", {
+      data: { name: folderName, parentId: rootFolder!.id },
+    });
+    expect(folderResponse.status(), await folderResponse.text()).toBe(201);
+    folderId = (await folderResponse.json() as { folder: { id: string } }).folder.id;
+
+    const nestedResponse = await request.post("/api/v1/resource-folders", {
+      data: { name: nestedFolderName, parentId: folderId },
+    });
+    expect(nestedResponse.status(), await nestedResponse.text()).toBe(201);
+    nestedFolderId = (await nestedResponse.json() as { folder: { id: string } }).folder.id;
+
+    await createResource(rootFolder!.id, rootFilename, "root download");
+    await createResource(folderId, childFilename, "child download");
+    await createResource(nestedFolderId, nestedFilename, "nested download");
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "附件", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
+
+    const rootCard = page.locator("article").filter({ hasText: rootFilename });
+    await rootCard.hover();
+    const fileDownload = page.waitForEvent("download");
+    await rootCard.getByRole("button", { name: `下载文件 ${rootFilename}`, exact: true }).click();
+    const downloadedFile = await fileDownload;
+    expect(downloadedFile.suggestedFilename()).toBe(rootFilename);
+    expect(await readFile((await downloadedFile.path())!, "utf8")).toBe("root download");
+
+    const folderCard = page.locator("article").filter({ hasText: folderName });
+    await folderCard.hover();
+    const folderDownload = page.waitForEvent("download");
+    await folderCard.getByRole("button", { name: `打包下载文件夹 ${folderName}`, exact: true }).click();
+    const downloadedFolder = await folderDownload;
+    expect(downloadedFolder.suggestedFilename()).toBe(`${folderName}.zip`);
+    const folderZip = await listZipEntries((await downloadedFolder.path())!);
+    expect(folderZip.names).toContain(`${folderName}/${childFilename}`);
+    expect(folderZip.names).toContain(`${folderName}/${nestedFolderName}/${nestedFilename}`);
+    expect(await folderZip.text(`${folderName}/${childFilename}`)).toBe("child download");
+    await folderZip.close();
+
+    await page.getByRole("button", { name: "多选", exact: true }).click();
+    await page.locator("article").filter({ hasText: rootFilename })
+      .getByRole("checkbox", { name: `选择附件 ${rootFilename}`, exact: true }).click();
+    await page.locator("article").filter({ hasText: folderName })
+      .getByRole("checkbox", { name: `选择附件 ${folderName}`, exact: true }).click();
+    await expect(page.getByText("已选 2 项", { exact: true })).toBeVisible();
+
+    const selectionDownload = page.waitForEvent("download");
+    await page.getByRole("button", { name: "下载所选 (2)", exact: true }).click();
+    const downloadedSelection = await selectionDownload;
+    expect(downloadedSelection.suggestedFilename()).toMatch(/^attachments-\d{8}\.zip$/);
+    const selectionZip = await listZipEntries((await downloadedSelection.path())!);
+    expect(selectionZip.names).toContain(rootFilename);
+    expect(selectionZip.names).toContain(`${folderName}/${nestedFolderName}/${nestedFilename}`);
+    expect(await selectionZip.text(rootFilename)).toBe("root download");
+    await selectionZip.close();
+  } finally {
+    for (const resourceId of resourceIds) await request.delete(`/api/v1/resources/${resourceId}`);
+    if (nestedFolderId) await request.delete(`/api/v1/resource-folders/${nestedFolderId}`);
+    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
+  }
 });
 
 test("deletes a standalone attachment from the manager and accepts an idempotent retry", async ({ page, request }) => {
@@ -253,7 +355,7 @@ test("shows raw content only for unprotected text shares and copies the upstream
     await expect(dialog.getByRole("button", { name: "复制链接", exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "复制原始链接", exact: true }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      `${new URL(page.url()).origin}/api/public/asset-shares/${encodeURIComponent(shareToken!)}/resources/${encodeURIComponent(resourceId!)}/content`,
+      `${new URL(page.url()).origin}/api/public/asset-shares/${encodeURIComponent(shareToken!)}/resources/${encodeURIComponent(resourceId!)}/raw`,
     );
 
     const passwordResponsePromise = page.waitForResponse((response) => (
@@ -332,7 +434,7 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     expect(createResourceResponse.status()).toBe(201);
     resourceId = (await createResourceResponse.json() as { resource: { id: string } }).resource.id;
 
-    const editor = page.getByRole("dialog", { name: `编辑 ${filename}`, exact: true });
+    const editor = page.getByRole("dialog", { name: filename, exact: true });
     await expect(editor).toBeVisible();
     await editor.getByLabel(`${filename} 的文本内容`, { exact: true }).fill("const version = 2;\n");
     const saveResponsePromise = page.waitForResponse((response) => (
@@ -342,7 +444,7 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     await editor.getByRole("button", { name: "保存", exact: true }).click();
     const saveResponse = await saveResponsePromise;
     expect(saveResponse.status(), await saveResponse.text()).toBe(200);
-    await expect(editor.getByText("已保存", { exact: true })).toBeVisible();
+    await expect(editor.getByRole("status").filter({ hasText: "已保存" })).toBeVisible();
     await editor.getByRole("button", { name: "返回上一页", exact: true }).click();
 
     await page.getByText(filename, { exact: true }).hover();

@@ -232,12 +232,15 @@ export const AssetTextEditor = ({
     void load();
   }, [load]);
 
-  useEffect(() => () => {
-    mountedRef.current = false;
-    loadVersionRef.current += 1;
-    viewRef.current?.destroy();
-    viewRef.current = null;
-    if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadVersionRef.current += 1;
+      viewRef.current?.destroy();
+      viewRef.current = null;
+      if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
