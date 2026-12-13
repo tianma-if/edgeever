@@ -313,7 +313,7 @@ The internal-sharing UI supports both grant and revoke; no add-only intermediate
 
 ## Migration
 
-Apply the attachment-share URL changes directly in `migrations/0115_attachment_library.sql`. Do not add a migration or preserve pre-release attachment share links that have never been used.
+Apply the attachment-share URL changes directly in the unreleased `migrations/0117_attachment_library.sql`. Do not add a compatibility migration or preserve pre-release attachment share links that have never been used.
 
 1. Create `resource_folders` and one root per workspace.
 2. Create `memo_resource_references`, `asset_shares`, and `internal_asset_shares`, and assign `public_code` to resources and public shares.
@@ -352,7 +352,7 @@ Public folder-share reads use cursor pagination:
 
 ### 1. Model and Migration
 
-- Extend the existing `0115_attachment_library.sql` for the attachment library and share URLs; do not add a separate migration for unused pre-release share links.
+- Extend the unreleased `0117_attachment_library.sql` for the attachment library and share URLs; do not add a separate migration for unused pre-release share links.
 - Add old-database migration tests.
 - Completion: existing resources remain readable and old notes still load attachments.
 

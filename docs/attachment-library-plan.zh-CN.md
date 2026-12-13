@@ -320,7 +320,7 @@
 
 ## Migration
 
-附件分享 URL 调整直接修改 `migrations/0115_attachment_library.sql`，不新增 migration，也不兼容尚未投入使用的旧附件分享链接。
+附件分享 URL 调整直接修改尚未发布的 `migrations/0117_attachment_library.sql`，不为尚未投入使用的旧附件分享链接另加兼容 migration。
 
 迁移步骤：
 
@@ -361,7 +361,7 @@
 
 ### 阶段 1: 数据模型和迁移
 
-- 在现有的 `0115_attachment_library.sql` 中完成附件库和分享 URL 所需结构，不为未启用的附件分享另加 migration。
+- 在尚未发布的 `0117_attachment_library.sql` 中完成附件库和分享 URL 所需结构，不为未启用的附件分享另加 migration。
 - 更新共享类型、schema 和映射。
 - 补旧库迁移测试。
 - 完成标准：现有附件仍能按 ID 读取，旧笔记仍能加载附件。

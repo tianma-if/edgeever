@@ -15,7 +15,7 @@ describe("attachment library migration", () => {
   test("backfills folders, categories, and memo references without changing resource identity", () => {
     const database = new Database(":memory:");
     database.exec("PRAGMA foreign_keys = ON");
-    for (const path of migrations.filter((path) => path < "migrations/0115")) apply(database, path);
+    for (const path of migrations.filter((path) => path < "migrations/0117")) apply(database, path);
 
     database.prepare(`INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)`)
       .run("nb_assets", "ws_default", "Assets");
@@ -30,7 +30,7 @@ describe("attachment library migration", () => {
     insertResource.run("res_two", "memo_assets", "objects/two", "attachment", "text/plain", "photo.png", 8, "hash-two", "2026-01-02T00:00:00.000Z", "2026-01-02T00:00:00.000Z");
     insertResource.run("res_three", "memo_assets", "objects/three", "attachment", "application/zip", "archive.zip", 16, "hash-three", "2026-01-03T00:00:00.000Z", "2026-01-03T00:00:00.000Z");
 
-    apply(database, "migrations/0115_attachment_library.sql");
+    apply(database, "migrations/0117_attachment_library.sql");
 
     const root = database.query("SELECT * FROM resource_folders WHERE workspace_id = 'ws_default' AND parent_id IS NULL").get() as Record<string, unknown>;
     expect(root.name).toBe("附件");
@@ -57,19 +57,16 @@ describe("attachment library migration", () => {
     ]);
   });
 
-  test("backfills attachment roots for workspaces created after the library migration", () => {
+  test("backfills attachment roots for workspaces that exist when the library migration runs", () => {
     const database = new Database(":memory:");
     for (const path of migrations.filter((path) => path < "migrations/0117")) apply(database, path);
 
-    database.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_after_library', 'After library', 1)").run();
-    expect(database.query(
-      "SELECT COUNT(*) AS count FROM resource_folders WHERE workspace_id = 'ws_after_library' AND parent_id IS NULL",
-    ).get()).toEqual({ count: 0 });
+    database.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_before_library', 'Before library', 1)").run();
 
-    apply(database, "migrations/0117_backfill_attachment_roots.sql");
+    apply(database, "migrations/0117_attachment_library.sql");
 
     expect(database.query(
-      "SELECT id, name FROM resource_folders WHERE workspace_id = 'ws_after_library' AND parent_id IS NULL",
-    ).get()).toEqual({ id: "rf_root_ws_after_library", name: "附件" });
+      "SELECT id, name FROM resource_folders WHERE workspace_id = 'ws_before_library' AND parent_id IS NULL",
+    ).get()).toEqual({ id: "rf_root_ws_before_library", name: "附件" });
   });
 });
