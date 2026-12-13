@@ -648,7 +648,7 @@ export const getSharedWithMeResourceRow = async (
   resourceId: string,
 ): Promise<ResourceRow | null> => {
   const row = await db.prepare(
-    `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+    `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
             r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
             r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
             r.created_at, r.updated_at, r.is_deleted

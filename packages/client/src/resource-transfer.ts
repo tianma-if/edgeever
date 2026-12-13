@@ -117,6 +117,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
       return {
         resource: {
           id: resourceId,
+          publicCode: "",
           workspaceId: "",
           folderId: "",
           memoId,
@@ -270,7 +271,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
     uploadResourceParts(memoId, null, source, `/api/v1/memos/${encodeURIComponent(memoId)}/resource-uploads`);
 
   const uploadFolderResourceParts = (folderId: string, source: MultipartResourceUploadSource) =>
-    uploadResourceParts(null, folderId, source, `/api/v1/resource-folders/${encodeURIComponent(folderId)}/resource-uploads`);
+    uploadResourceParts(null, folderId, source, `/api/v1/assets/folders/${encodeURIComponent(folderId)}/uploads`);
 
   const uploadMemoResourceMultipart = (
     memoId: string,
@@ -465,7 +466,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
           : "attachment";
         form.append("file", file, filename);
       }
-      return request<ResourceResponse>(`/api/v1/resource-folders/${encodeURIComponent(folderId)}/resources`, {
+      return request<ResourceResponse>(`/api/v1/assets/folders/${encodeURIComponent(folderId)}/files`, {
         method: "POST",
         body: form,
       });
@@ -477,7 +478,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
       form.append("expectedContentHash", expectedContentHash);
       form.append("mimeType", file.type || "application/octet-stream");
       if (file instanceof File) form.append("filename", file.name);
-      return request<ResourceResponse>(`/api/v1/resources/${encodeURIComponent(resourceId)}/blob`, {
+      return request<ResourceResponse>(`/api/v1/assets/files/${encodeURIComponent(resourceId)}/content`, {
         method: "PUT",
         body: form,
       });

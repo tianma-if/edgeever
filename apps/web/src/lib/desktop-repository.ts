@@ -409,6 +409,16 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
   createAssetShare: (input) => api.createAssetShare(input),
   updateAssetShare: (shareId, input) => api.updateAssetShare(shareId, input),
   revokeAssetShare: (shareId) => api.revokeAssetShare(shareId),
+  renameAssetFile: async (resourceId, filename) => {
+    const result = await api.renameAssetFile(resourceId, filename);
+    await request("resource.cache", { resource: result.resource });
+    return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
+  },
+  deleteAssetFile: async (resourceId) => {
+    const result = await api.deleteAssetFile(resourceId);
+    await request("resource.delete", { resourceId });
+    return result;
+  },
   renameResource: async (resourceId, filename) => {
     const result = await api.renameResource(resourceId, filename);
     await request("resource.cache", { resource: result.resource });

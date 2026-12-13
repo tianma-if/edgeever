@@ -1,6 +1,14 @@
 import { isValidMemoShareSlug, PUBLISHED_NOTE_BODY_FONTS } from "./sharing";
 import { z } from "zod";
-import { MAX_ASSET_NAME_LENGTH, MAX_EDITABLE_TEXT_BYTES } from "./asset-library";
+import {
+  ASSET_SHARE_CODE_DEFAULT_LENGTH,
+  ASSET_SHARE_CODE_MAX_LENGTH,
+  ASSET_SHARE_CODE_MIN_LENGTH,
+  ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH,
+  isValidAssetShareCode,
+  MAX_ASSET_NAME_LENGTH,
+  MAX_EDITABLE_TEXT_BYTES,
+} from "./asset-library";
 import type { TableSelectColor } from "./table-select-color";
 import {
   MAX_NOTE_PROSE_CSS_BYTES,
@@ -374,6 +382,10 @@ export const ResourceMoveSchema = z.object({
 export const AssetShareCreateSchema = z.object({
   resourceId: z.string().trim().min(1).max(160).optional(),
   folderId: z.string().trim().min(1).max(160).optional(),
+  codeLength: z.number().int()
+    .min(ASSET_SHARE_CODE_MIN_LENGTH)
+    .max(ASSET_SHARE_CODE_MAX_LENGTH)
+    .default(ASSET_SHARE_CODE_DEFAULT_LENGTH),
 }).refine(
   (input) => Boolean(input.resourceId) !== Boolean(input.folderId),
   "Exactly one of resourceId or folderId is required.",
@@ -382,12 +394,15 @@ export const AssetShareCreateSchema = z.object({
 export const AssetShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
   password: z.string().trim().min(4).max(64).optional(),
-  slug: z.string().trim().toLowerCase().refine(isValidMemoShareSlug).nullable().optional(),
+  code: z.string().trim().toLowerCase()
+    .refine((value) => isValidAssetShareCode(value, ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH))
+    .nullable()
+    .optional(),
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
 }).refine(
   (input) => input.passwordProtected !== undefined
     || input.password !== undefined
-    || input.slug !== undefined
+    || input.code !== undefined
     || input.expiresAt !== undefined,
   "At least one field is required.",
 );

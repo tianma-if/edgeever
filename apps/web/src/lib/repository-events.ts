@@ -89,8 +89,18 @@ export const withRepositoryMutationEvents = (repository: EdgeEverRepository, sco
     notifyRepositoryMutation(scope, { type: "resource.updated", resource: result.resource });
     return result;
   },
+  async renameAssetFile(resourceId, filename) {
+    const result = await repository.renameAssetFile(resourceId, filename);
+    notifyRepositoryMutation(scope, { type: "resource.updated", resource: result.resource });
+    return result;
+  },
   async deleteResource(resourceId) {
     const result = await repository.deleteResource(resourceId);
+    notifyRepositoryMutation(scope, { type: "resource.deleted", resourceId });
+    return result;
+  },
+  async deleteAssetFile(resourceId) {
+    const result = await repository.deleteAssetFile(resourceId);
     notifyRepositoryMutation(scope, { type: "resource.deleted", resourceId });
     return result;
   },

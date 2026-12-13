@@ -25,6 +25,11 @@
 - 不同目录允许同名。上传或移动发生重名时自动编号，例如 `报告 (2).pdf`。
 - 空文件不能上传、保存或替换。新建文件先进入客户端草稿，首次保存非空内容后才创建资源。
 - 文件夹分享代表动态递归子树，移动资源后访问范围随之变化。
+- 附件公开链接使用 `/share/asset/{code}`，单文件原文使用 `/share/asset/{code}/raw`。
+- 新增附件路由每一级使用语义明确的单个英文单词，不使用连字符拼接路径，例如使用 `grants`、`received`、`recipients`。
+- 随机 code 仅使用 `[a-z0-9]`，创建时可选 8–32 位，默认 16 位；自定义 code 为 3–32 位并直接替换随机 code。
+- 笔记短链仍匹配单段 `/share/{slug}`，因此 `/share/asset` 仍是合法笔记地址，不需要把 `asset` 设为保留字。
+- 附件站内共享必须支持撤销；公开分享和站内共享都具备完整生命周期。
 - 首版目录写操作要求在线。离线仅提供已缓存目录和文件读取。
 - 首版删除文件夹只允许空目录，避免隐式递归删除。
 
@@ -46,6 +51,7 @@
 
 新增字段：
 
+- `public_code`: 文件夹分享中的单文件定位码；8–32 位 `[a-z0-9]`，默认 32 位随机值。
 - `workspace_id`: 资源所属工作区。
 - `folder_id`: 当前目录。
 - `name_key`: 规范化后的名称键。
@@ -92,7 +98,8 @@
 - `id`
 - `workspace_id`
 - `resource_id` 或 `folder_id`
-- `token`
+- `public_code`: 公开 URL 中的 code，3–32 位 `[a-z0-9]`
+- `token`: 仅用于密码加密和 Cookie 签名，不暴露在公开 URL 中
 - `password_hash`
 - `password_encrypted`
 - `expires_at`
@@ -174,41 +181,59 @@
 
 ### 目录
 
-- `GET /api/v1/resource-folders/tree`
-- `GET /api/v1/resource-folders/:id/breadcrumb`
-- `GET /api/v1/resource-folders/:id/items?cursor=&limit=`
-- `POST /api/v1/resource-folders`
-- `PATCH /api/v1/resource-folders/:id`
-- `DELETE /api/v1/resource-folders/:id`
+- `GET /api/v1/assets?category=&folderId=&query=&cursor=&limit=`
+- `GET /api/v1/assets/tree`
+- `GET /api/v1/assets/folders/:id/breadcrumb`
+- `GET /api/v1/assets/folders/:id/items?cursor=&limit=`
+- `POST /api/v1/assets/folders`
+- `PATCH /api/v1/assets/folders/:id`
+- `DELETE /api/v1/assets/folders/:id`
 
 ### 资源
 
-- `GET /api/v1/resources?category=&folderId=&query=&cursor=&limit=`
-- `POST /api/v1/resource-folders/:id/resources`
-- `PATCH /api/v1/resources/:id`
-- `DELETE /api/v1/resources/:id`
-- `GET /api/v1/resources/:id/content`
-- `PUT /api/v1/resources/:id/content`
+- `POST /api/v1/assets/folders/:id/files`
+- `POST /api/v1/assets/folders/:id/uploads`
+- `POST /api/v1/assets/folders/:id/text`
+- `PATCH /api/v1/assets/files/:id`
+- `DELETE /api/v1/assets/files/:id`
+- `GET /api/v1/assets/files/:id/content`
+- `PUT /api/v1/assets/files/:id/content`
 
 内容更新使用 `If-Match`。兼容现有 `PUT /api/v1/resources/:id/blob` 和笔记绑定上传接口。
 
 ### 批量移动
 
-`POST /api/v1/resource-entries/move`
+`POST /api/v1/assets/move`
 
 请求包含文件 ID、文件夹 ID 和目标文件夹 ID。一个批次在一个事务中完成，任何权限或循环目录错误都会使整批失败。
 
 ### 分享
 
-- `GET /api/v1/asset-shares`
-- `POST /api/v1/asset-shares`
-- `PATCH /api/v1/asset-shares/:id`
-- `DELETE /api/v1/asset-shares/:id`
-- `POST /api/public/asset-shares/:token/unlock`
-- `GET /api/public/asset-shares/:token`
-- `GET /api/public/asset-shares/:token/resources/:resourceId/content`
+- `GET /api/v1/assets/shares`
+- `POST /api/v1/assets/shares`
+- `PATCH /api/v1/assets/shares/:id`
+- `DELETE /api/v1/assets/shares/:id`
+- `POST /share/asset/:code/unlock`
+- `GET /share/asset/:code/data?cursor=&limit=`
+- `GET /share/asset/:code/raw`
+- `GET /share/asset/:code/raw/:fileCode`
+- `GET /share/asset/:code/files/:fileCode`
 
-密码、过期、Cookie、限流、二维码和撤销逻辑复用现有分享代码。
+公开页面为 `/share/asset/{code}`。密码、过期、Cookie、限流、二维码和撤销逻辑复用现有分享代码。未设密码的公开链接和原文链接无需登录；受密码保护的原文请求会先跳转到分享页并携带 `next`，解锁成功后返回原请求。Cookie 只用于在当前浏览器记住该分享已通过密码验证，不是公开访问的前置登录条件。
+
+### 站内共享
+
+- `GET /api/v1/share/recipients?q=`
+- `GET /api/v1/assets/files/:id/grants`
+- `POST /api/v1/assets/files/:id/grants`
+- `DELETE /api/v1/assets/files/:id/grants/:userId`
+- `GET /api/v1/assets/folders/:id/grants`
+- `POST /api/v1/assets/folders/:id/grants`
+- `DELETE /api/v1/assets/folders/:id/grants/:userId`
+- `GET /api/v1/assets/received`
+- `GET /api/v1/assets/received/folders/:id/items?category=&query=&cursor=&limit=`
+
+站内共享 UI 同时提供授权和撤销，不保留只能添加、不能取消的中间状态。
 
 ## API 流程
 
@@ -280,6 +305,11 @@
 ### 分享
 
 - 文件和文件夹共用分享管理列表。
+- 创建公开链接时用滑杆选择 8–32 位随机 code，默认 16 位；批量创建时每个目标使用当前选择长度。
+- 自定义 code 为 3–32 位小写字母或数字，不允许 `-`、`_`；保存后直接替换当前 code，清除后按当前长度重新生成随机 code。
+- 文件夹分享只有一个分享 code，不同文件通过 `resource.publicCode` 组成 `/raw/{fileCode}` 与 `/files/{fileCode}`。
+- 公开页区分原始内容与下载地址；图片预览使用 raw，下载按钮使用 files 路由。
+- 站内共享标签页展示每位接收人的覆盖数量，并允许直接取消已有共享。
 - 复用现有密码、过期、二维码和撤销组件。
 
 ### API Token
@@ -290,12 +320,12 @@
 
 ## Migration
 
-新增 `migrations/0115_attachment_library.sql`。
+附件分享 URL 调整直接修改 `migrations/0115_attachment_library.sql`，不新增 migration，也不兼容尚未投入使用的旧附件分享链接。
 
 迁移步骤：
 
 1. 创建 `resource_folders` 和每工作区根目录。
-2. 创建 `memo_resource_references`、`asset_shares`。
+2. 创建 `memo_resource_references`、`asset_shares`、`internal_asset_shares`，并为资源和公开分享写入 `public_code`。
 3. 为 `api_tokens` 增加目录授权字段。
 4. 为资源增加 `workspace_id`、`folder_id`、`name_key`、`asset_category`、`revision`。
 5. 把现有资源回填到工作区根目录，并按现有 `memo_id` 建立引用。
@@ -304,7 +334,7 @@
 8. 重建资源备份触发器，使其按 `workspace_id` 工作。
 9. 增加目录、类别、引用和分享索引。
 
-迁移不删除对象存储文件，不改变资源 ID 和对象键。
+`resources.public_code` 使用数据库随机默认值，避免 `INSERT ... RETURNING` 在触发器补值前返回 `NULL`。`asset_shares.public_code` 由服务端生成或接收用户自定义值；`token` 继续只作为密码加密与 Cookie 签名材料。迁移不删除对象存储文件，不改变资源 ID 和对象键。
 
 ## ZIP v4 备份兼容
 
@@ -322,15 +352,16 @@
 
 文件夹分享的公开读取接口使用游标分页：
 
-- `GET /api/public/asset-shares/:token?cursor=&limit=`
+- `GET /share/asset/:code/data?cursor=&limit=`
 - 每次返回完整目录树元数据，以及对当前分享子树中资源的分页结果。
 - `nextCursor` 为 `null` 表示加载完成；移动资源进出分享子树后，后续读取按最新目录关系生效。
+- 每个资源返回 `publicCode`，用于构造该文件的 raw 和 download 地址。
 
 ## 实施顺序
 
 ### 阶段 1: 数据模型和迁移
 
-- 新增 migration。
+- 在现有的 `0115_attachment_library.sql` 中完成附件库和分享 URL 所需结构，不为未启用的附件分享另加 migration。
 - 更新共享类型、schema 和映射。
 - 补旧库迁移测试。
 - 完成标准：现有附件仍能按 ID 读取，旧笔记仍能加载附件。
@@ -391,6 +422,7 @@
 
 - 所有新增表和字段保持向后兼容。
 - 资源 ID、对象键和原 blob URL 不变。
+- 不保留尚未启用的旧附件分享 URL 契约，最终契约从 `/share/asset/{code}` 开始。
 - 新 UI 和路由使用功能开关。
 - 迁移期间不删除旧资源。
 - 应用回滚时旧接口仍能读取已迁移资源。

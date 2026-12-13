@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, File, Folder, Image as ImageIcon, LoaderCircle, LockKeyhole } from "lucide-react";
+import { ArrowLeft, Download, File, Folder, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { api, ApiRequestError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format-bytes";
@@ -15,14 +15,16 @@ const isPasswordRequired = (error: unknown) =>
 
 export const PublicAssetSharePage = () => {
   const { t } = useTranslation();
-  const { token = "" } = useParams();
+  const { code = "" } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const shareQuery = useInfiniteQuery({
-    queryKey: ["public-asset-share", token],
-    queryFn: ({ pageParam }) => api.getPublicAssetShare(token, pageParam),
+    queryKey: ["public-asset-share", code],
+    queryFn: ({ pageParam }) => api.getPublicAssetShare(code, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.share.nextCursor,
-    enabled: Boolean(token),
+    enabled: Boolean(code),
     retry: false,
   });
   const share = shareQuery.data?.pages[0]?.share;
@@ -68,6 +70,29 @@ export const PublicAssetSharePage = () => {
       .filter((resource) => rootFolder ? resource.folderId === activeFolderId : true),
     [activeFolderId, rootFolder, shareQuery.data?.pages],
   );
+  const shareBasePath = `/share/asset/${encodeURIComponent(code)}`;
+  const rawResourceUrl = (resource: { publicCode: string }) => rootFolder
+    ? `${shareBasePath}/raw/${encodeURIComponent(resource.publicCode)}`
+    : `${shareBasePath}/raw`;
+  const downloadResourceUrl = (resource: { publicCode: string }) => rootFolder
+    ? `${shareBasePath}/files/${encodeURIComponent(resource.publicCode)}`
+    : `${shareBasePath}/raw`;
+  const resumeAfterUnlock = async () => {
+    const next = new URLSearchParams(location.search).get("next");
+    if (next) {
+      try {
+        const target = new URL(next, window.location.origin);
+        const allowedPrefix = `${shareBasePath}/`;
+        if (target.origin === window.location.origin && target.pathname.startsWith(allowedPrefix)) {
+          navigate(`${target.pathname}${target.search}${target.hash}`, { replace: true });
+          return;
+        }
+      } catch {
+        // Fall through and refresh the share page when `next` is malformed.
+      }
+    }
+    await shareQuery.refetch();
+  };
 
   if (shareQuery.isLoading) {
     return (
@@ -80,9 +105,9 @@ export const PublicAssetSharePage = () => {
   if (isPasswordRequired(shareQuery.error)) {
     return (
       <PublicSharePasswordForm
-        token={token}
-        unlock={(password) => api.unlockPublicAssetShare(token, password)}
-        onUnlocked={() => shareQuery.refetch()}
+        token={code}
+        unlock={(password) => api.unlockPublicAssetShare(code, password)}
+        onUnlocked={resumeAfterUnlock}
       />
     );
   }
@@ -159,26 +184,30 @@ export const PublicAssetSharePage = () => {
                   <ArrowLeft className="h-4 w-4 rotate-180 text-slate-400" />
                 </button>
               ))}
-              {resources.map((resource) => (
-                <div key={resource.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
-                    {resource.kind === "image" && !isPdfAttachment(resource.mimeType, resource.filename) ? (
-                      <img src={resource.url} alt="" className="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-5 w-5 text-slate-600" />
-                    )}
-                  </span>
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openResource(resource.url)}>
-                    <span className="block truncate text-sm font-medium text-slate-900">{resource.filename || resource.id}</span>
-                    <span className="mt-0.5 block truncate text-xs text-slate-500">
-                      {formatBytes(resource.byteSize)} · {resource.mimeType || t("assets.public.file")}
+              {resources.map((resource) => {
+                const rawUrl = rawResourceUrl(resource);
+                const downloadUrl = downloadResourceUrl(resource);
+                return (
+                  <div key={resource.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+                      {resource.kind === "image" && !isPdfAttachment(resource.mimeType, resource.filename) ? (
+                        <img src={rawUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      ) : (
+                        <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-5 w-5 text-slate-600" />
+                      )}
                     </span>
-                  </button>
-                  <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label={t("assets.public.download", { filename: resource.filename || resource.id })} onClick={() => openResource(resource.url)}>
-                    {resource.kind === "image" ? <ImageIcon className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-                  </Button>
-                </div>
-              ))}
+                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openResource(rawUrl)}>
+                      <span className="block truncate text-sm font-medium text-slate-900">{resource.filename || resource.id}</span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-500">
+                        {formatBytes(resource.byteSize)} · {resource.mimeType || t("assets.public.file")}
+                      </span>
+                    </button>
+                    <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label={t("assets.public.download", { filename: resource.filename || resource.id })} onClick={() => openResource(downloadUrl)}>
+                      <Download className="h-4 w-4" />
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

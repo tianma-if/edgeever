@@ -306,7 +306,7 @@ describe("attachment library service", () => {
     }
   });
 
-  test("resolves single-file shares by token or custom address", async () => {
+  test("resolves single-file shares by their public code", async () => {
     const { context } = createFixture();
     const folder = await createResourceFolder(context(), {
       parentId: "rf_root_ws_assets",
@@ -324,20 +324,21 @@ describe("attachment library service", () => {
     });
     const db = context().env.storage.db;
     const share = await createAssetShare(context(), { resourceId: first.id });
-    const updated = await updateAssetShare(context(), share.id, { slug: "download-guide" });
-    expect(updated.slug).toBe("download-guide");
+    expect(share.code).toMatch(/^[a-z0-9]{16}$/);
+    const updated = await updateAssetShare(context(), share.id, { code: "downloadguide" });
+    expect(updated.code).toBe("downloadguide");
 
-    expect((await getPublicAssetShare(db, share.token))?.resource?.id).toBe(first.id);
-    expect((await getPublicAssetShare(db, "download-guide"))?.resource?.id).toBe(first.id);
-    expect((await getPublicAssetResource(db, "download-guide", first.id))?.id).toBe(first.id);
+    expect(await getPublicAssetShare(db, share.code)).toBeNull();
+    expect((await getPublicAssetShare(db, "downloadguide"))?.resource?.id).toBe(first.id);
+    expect((await getPublicAssetResource(db, "downloadguide", first.publicCode))?.id).toBe(first.id);
 
     const secondShare = await createAssetShare(context(), { resourceId: second.id });
-    await expect(updateAssetShare(context(), secondShare.id, { slug: "download-guide" }))
-      .rejects.toMatchObject({ code: "share_slug_taken" });
+    await expect(updateAssetShare(context(), secondShare.id, { code: "downloadguide" }))
+      .rejects.toMatchObject({ code: "asset_share_code_taken" });
 
     const folderShare = await createAssetShare(context(), { folderId: folder.id });
-    await expect(updateAssetShare(context(), folderShare.id, { slug: "folder-download" }))
-      .rejects.toMatchObject({ code: "asset_share_slug_unsupported" });
+    const updatedFolder = await updateAssetShare(context(), folderShare.id, { code: "folderdownload" });
+    expect(updatedFolder.code).toBe("folderdownload");
   });
   test("recovers a managed share password without exposing it in share lists", async () => {
     const { context } = createFixture();
@@ -366,7 +367,7 @@ describe("attachment library service", () => {
     const managed = await getAssetShareForManagement(managedContext(), share.id);
     expect(managed.password).toBe(rotated.password);
   });
-  test("keeps released file addresses bound to their workspace", async () => {
+  test("regenerates a random code when a custom code is cleared", async () => {
     const { context, sqlite, userAuth } = createFixture();
     const firstFolder = await createResourceFolder(context(), {
       parentId: "rf_root_ws_assets",
@@ -378,8 +379,10 @@ describe("attachment library service", () => {
       bytes: new TextEncoder().encode("first"),
     });
     const firstShare = await createAssetShare(context(), { resourceId: first.id });
-    await updateAssetShare(context(), firstShare.id, { slug: "released-file" });
-    await updateAssetShare(context(), firstShare.id, { slug: null });
+    await updateAssetShare(context(), firstShare.id, { code: "releasedfile" });
+    const regenerated = await updateAssetShare(context(), firstShare.id, { code: null });
+    expect(regenerated.code).toMatch(/^[a-z0-9]{12}$/);
+    expect(regenerated.code).not.toBe("releasedfile");
 
     sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_other', 'Other workspace', 1)").run();
     sqlite.query(
@@ -393,8 +396,8 @@ describe("attachment library service", () => {
       bytes: new TextEncoder().encode("second"),
     });
     const secondShare = await createAssetShare(otherContext, { resourceId: second.id });
-    await expect(updateAssetShare(otherContext, secondShare.id, { slug: "released-file" }))
-      .rejects.toMatchObject({ code: "share_slug_taken" });
+    expect((await updateAssetShare(otherContext, secondShare.id, { code: "releasedfile" })).code)
+      .toBe("releasedfile");
   });
   test("shares attachment folders across workspaces without exposing sibling files", async () => {
     const { context, sqlite } = createFixture();
@@ -485,16 +488,16 @@ describe("attachment library service", () => {
       }));
     }
     sqlite.query(
-      `INSERT INTO asset_shares (id, workspace_id, folder_id, token)
-       VALUES ('share_paged', 'ws_assets', ?, 'public-share-token')`,
+      `INSERT INTO asset_shares (id, workspace_id, folder_id, token, public_code)
+       VALUES ('share_paged', 'ws_assets', ?, 'public-share-token', 'pagedshare')`,
     ).run(folder.id);
 
-    const first = await getPublicAssetShare(context().env.storage.db, "public-share-token", null, 2);
+    const first = await getPublicAssetShare(context().env.storage.db, "pagedshare", null, 2);
     expect(first.resources).toHaveLength(2);
     expect(first.nextCursor).toBeTruthy();
     const second = await getPublicAssetShare(
       context().env.storage.db,
-      "public-share-token",
+      "pagedshare",
       first.nextCursor,
       2,
     );
@@ -515,7 +518,7 @@ describe("attachment library service", () => {
     const share = await createAssetShare(context(), { resourceId: resource.id });
     const app = new Hono();
     registerAssetShareRoutes(app);
-    const basePath = `/api/public/asset-shares/${share.token}/resources/${resource.id}`;
+    const basePath = `/share/asset/${share.code}`;
 
     const raw = await app.request(`${basePath}/raw`, {}, { storage });
     expect(raw.status).toBe(200);
@@ -526,9 +529,12 @@ describe("attachment library service", () => {
     expect(raw.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
     expect(await raw.text()).toBe(source);
 
-    const content = await app.request(`${basePath}/content`, {}, { storage });
-    expect(content.status).toBe(200);
-    expect(content.headers.get("Content-Disposition")).toStartWith("attachment;");
-    expect(await content.text()).toBe(source);
+    const data = await app.request(`${basePath}/data`, {}, { storage });
+    expect(data.status).toBe(200);
+    expect((await data.json()).share.resources[0]).toMatchObject({
+      id: resource.id,
+      publicCode: resource.publicCode,
+      url: `${basePath}/raw`,
+    });
   });
 });

@@ -1,10 +1,11 @@
 import type { InternalAssetShare } from "@edgeever/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, LoaderCircle, Search, UserPlus } from "lucide-react";
+import { Check, LoaderCircle, Search, Trash2, UserPlus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import {
   BulkAssetSharePreview,
@@ -32,6 +33,14 @@ const grantTargetShare = async (target: BulkInternalShareTarget, userId: string)
   }
 };
 
+const revokeTargetShare = async (target: BulkInternalShareTarget, userId: string) => {
+  if (target.kind === "resource") {
+    await api.revokeResourceInternalShare(target.targetId, userId);
+  } else {
+    await api.revokeFolderInternalShare(target.targetId, userId);
+  }
+};
+
 export const BulkInternalShareSection = ({
   repository,
   targets,
@@ -45,6 +54,7 @@ export const BulkInternalShareSection = ({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [lastResult, setLastResult] = useState<{ added: number; skipped: number } | null>(null);
+  const [lastRevokedCount, setLastRevokedCount] = useState<number | null>(null);
   const targetSignature = targets.map((target) => target.key).join("|");
 
   const sharesQuery = useQuery({
@@ -87,9 +97,36 @@ export const BulkInternalShareSection = ({
       }
       return { added, skipped };
     },
-    onMutate: () => setLastResult(null),
+    onMutate: () => {
+      setLastResult(null);
+      setLastRevokedCount(null);
+    },
     onSuccess: (result) => {
       setLastResult(result);
+      void queryClient.invalidateQueries({ queryKey: ["internal-shares"] });
+    },
+  });
+  const revokeMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      const currentShares = await Promise.all(targets.map(async (target) => (
+        [target.key, await listTargetShares(target)] as const
+      )));
+      let removed = 0;
+      for (const [targetKey, shares] of currentShares) {
+        if (!shares.some((share) => share.targetUserId === userId)) continue;
+        const target = targets.find((item) => item.key === targetKey);
+        if (!target) continue;
+        await revokeTargetShare(target, userId);
+        removed += 1;
+      }
+      return removed;
+    },
+    onMutate: () => {
+      setLastResult(null);
+      setLastRevokedCount(null);
+    },
+    onSuccess: (removed) => {
+      setLastRevokedCount(removed);
       void queryClient.invalidateQueries({ queryKey: ["internal-shares"] });
     },
   });
@@ -111,8 +148,8 @@ export const BulkInternalShareSection = ({
     return recipient.username.toLocaleLowerCase().includes(normalizedSearch)
       || (recipient.displayName ?? "").toLocaleLowerCase().includes(normalizedSearch);
   });
-  const busy = sharesQuery.isPending || recipientsQuery.isPending || grantMutation.isPending;
-  const error = sharesQuery.error || recipientsQuery.error || grantMutation.error;
+  const busy = sharesQuery.isPending || recipientsQuery.isPending || grantMutation.isPending || revokeMutation.isPending;
+  const error = sharesQuery.error || recipientsQuery.error || grantMutation.error || revokeMutation.error;
 
   return (
     <div className="space-y-4">
@@ -154,6 +191,7 @@ export const BulkInternalShareSection = ({
             const sharedCount = coverageByUser.get(recipient.id) ?? 0;
             const fullyShared = sharedCount === targets.length;
             const sharingThisRecipient = grantMutation.isPending && grantMutation.variables === recipient.id;
+            const revokingThisRecipient = revokeMutation.isPending && revokeMutation.variables === recipient.id;
             return (
               <div
                 key={recipient.id}
@@ -184,6 +222,26 @@ export const BulkInternalShareSection = ({
                     : fullyShared ? <Check className="h-3.5 w-3.5" /> : <UserPlus className="h-3.5 w-3.5" />}
                   {t("sharing.internalAddAction")}
                 </Button>
+                {sharedCount > 0 ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        disabled={busy}
+                        aria-label={`${t("sharing.internalRevoke")} ${recipient.displayName || recipient.username}`}
+                        onClick={() => revokeMutation.mutate(recipient.id)}
+                        className="h-7 w-7 shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        {revokingThisRecipient
+                          ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                          : <Trash2 className="h-3.5 w-3.5" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t("sharing.internalRevoke")}</TooltipContent>
+                  </Tooltip>
+                ) : null}
               </div>
             );
           })}
@@ -193,6 +251,11 @@ export const BulkInternalShareSection = ({
       {lastResult ? (
         <p className="text-xs leading-5 text-emerald-700" role="status">
           {t("sharing.internalBatchResult", { added: lastResult.added, skipped: lastResult.skipped })}
+        </p>
+      ) : null}
+      {lastRevokedCount !== null ? (
+        <p className="text-xs leading-5 text-emerald-700" role="status">
+          {t("sharing.internalBatchRevokeResult", { count: lastRevokedCount })}
         </p>
       ) : null}
       {error ? (

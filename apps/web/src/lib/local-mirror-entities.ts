@@ -286,6 +286,7 @@ export const createLocalResource = async (scope: string, memoId: string, file: F
   await cacheLocalResourceBytes(url, file);
   const resource: ResourceListItem = {
     id,
+    publicCode: "",
     workspaceId: scope,
     folderId: "",
     memoId,

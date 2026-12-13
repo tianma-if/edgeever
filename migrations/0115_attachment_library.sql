@@ -80,6 +80,8 @@ ALTER TABLE resources RENAME TO resources_legacy;
 
 CREATE TABLE resources (
   id TEXT PRIMARY KEY,
+  public_code TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
+    CHECK (length(public_code) BETWEEN 8 AND 32 AND public_code NOT GLOB '*[^a-z0-9]*'),
   workspace_id TEXT NOT NULL,
   folder_id TEXT NOT NULL,
   memo_id TEXT,
@@ -207,8 +209,10 @@ SELECT
   updated_at,
   deleted_at
 FROM named;
-
 DROP TABLE resources_legacy;
+CREATE UNIQUE INDEX idx_resources_public_code
+  ON resources(public_code);
+
 
 CREATE UNIQUE INDEX idx_resources_active_name
   ON resources(workspace_id, folder_id, name_key)
@@ -259,6 +263,7 @@ CREATE TABLE asset_shares (
   resource_id TEXT,
   folder_id TEXT,
   token TEXT NOT NULL UNIQUE,
+  public_code TEXT NOT NULL UNIQUE CHECK (length(public_code) BETWEEN 3 AND 32 AND public_code NOT GLOB '*[^a-z0-9]*'),
   created_by TEXT,
   password_hash TEXT,
   password_encrypted TEXT,
@@ -292,6 +297,48 @@ CREATE UNIQUE INDEX idx_asset_shares_folder
 
 CREATE INDEX idx_asset_shares_workspace
   ON asset_shares(workspace_id, updated_at DESC);
+
+CREATE TABLE internal_asset_shares (
+  id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  resource_id TEXT,
+  folder_id TEXT,
+  target_user_id TEXT NOT NULL,
+  permission TEXT NOT NULL DEFAULT 'read' CHECK (permission IN ('read')),
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  CHECK ((resource_id IS NOT NULL) <> (folder_id IS NOT NULL)),
+  FOREIGN KEY (workspace_id) REFERENCES workspaces(id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE,
+  FOREIGN KEY (resource_id) REFERENCES resources(id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE,
+  FOREIGN KEY (folder_id) REFERENCES resource_folders(id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE,
+  FOREIGN KEY (target_user_id) REFERENCES users(id)
+    ON UPDATE CASCADE
+    ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX idx_internal_asset_shares_resource_target
+  ON internal_asset_shares(resource_id, target_user_id)
+  WHERE resource_id IS NOT NULL;
+
+CREATE UNIQUE INDEX idx_internal_asset_shares_folder_target
+  ON internal_asset_shares(folder_id, target_user_id)
+  WHERE folder_id IS NOT NULL;
+
+CREATE INDEX idx_internal_asset_shares_target
+  ON internal_asset_shares(target_user_id, updated_at DESC, id);
+
+CREATE INDEX idx_internal_asset_shares_workspace_resource
+  ON internal_asset_shares(workspace_id, resource_id, updated_at DESC);
+
+CREATE INDEX idx_internal_asset_shares_workspace_folder
+  ON internal_asset_shares(workspace_id, folder_id, updated_at DESC);
 
 ALTER TABLE api_tokens ADD COLUMN resource_access_json TEXT;
 ALTER TABLE api_tokens ADD COLUMN resource_access_level TEXT
@@ -383,3 +430,21 @@ CREATE TRIGGER trg_backup_resource_folders_update AFTER UPDATE ON resource_folde
 CREATE TRIGGER trg_backup_resource_folders_delete BEFORE DELETE ON resource_folders BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id = OLD.workspace_id; END;
 CREATE TRIGGER trg_backup_memo_resource_references_insert AFTER INSERT ON memo_resource_references BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id IN (SELECT workspace_id FROM memos WHERE id = NEW.memo_id); END;
 CREATE TRIGGER trg_backup_memo_resource_references_delete BEFORE DELETE ON memo_resource_references BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id IN (SELECT workspace_id FROM memos WHERE id = OLD.memo_id); END;
+
+INSERT OR IGNORE INTO resource_folders (
+  id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at
+)
+SELECT
+  'rf_root_' || w.id,
+  w.id,
+  NULL,
+  '附件',
+  '附件',
+  1,
+  COALESCE(w.created_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  COALESCE(w.updated_at, w.created_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+FROM workspaces w
+WHERE NOT EXISTS (
+  SELECT 1 FROM resource_folders f
+  WHERE f.workspace_id = w.id AND f.parent_id IS NULL AND f.deleted_at IS NULL
+);

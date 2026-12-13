@@ -159,6 +159,7 @@ export type ResourceKind = "image" | "attachment";
 
 export type Resource = {
   id: string;
+  publicCode: string;
   workspaceId: string;
   folderId: string;
   memoId: string | null;
@@ -244,9 +245,8 @@ export type AssetShare = {
   targetType: AssetShareTarget;
   resourceId: string | null;
   folderId: string | null;
-  token: string;
-  /** Owner-chosen public address for single files. The token link keeps working alongside it. */
-  slug: string | null;
+  /** The public `/share/asset/{code}` segment. */
+  code: string;
   passwordProtected: boolean;
   password?: string;
   expiresAt: string | null;

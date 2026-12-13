@@ -5,6 +5,7 @@ import { servePublicDemoRequest } from "./public-demo-page";
 import { isEdgeEverAppPath } from "./app-paths";
 import { isDatabaseDailyQuotaError, isTableMigrationPausedError } from "./database-errors";
 import {
+  isPublicAssetShareApiPath,
   TABLE_ENGINE_SCHEMA_VERSION,
   TABLE_SUPPORTED_CAPABILITIES,
   TABLE_VIEW_SUPPORTED_LAYOUTS,
@@ -564,7 +565,7 @@ const worker = {
       }
       // `/share/*` runs the worker first. Unknown share paths still fall through
       // to the asset shell so a typo does not become a JSON 404.
-      if (pathname.startsWith("/share/")) {
+      if (pathname.startsWith("/share/") && !isPublicAssetShareApiPath(pathname)) {
         if (isPublicMemoSharePagePath(pathname)) {
           const page = await renderPublicMemoSharePage(
             request,

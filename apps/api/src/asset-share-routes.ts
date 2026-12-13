@@ -12,8 +12,9 @@ import { AppError } from "./app-error";
 import {
   createAssetShare,
   getAssetShareForManagement,
-  getAssetShareByToken,
+  getAssetShareByCode,
   getPublicAssetResource,
+  getPublicAssetTargetResource,
   getPublicAssetShare,
   incrementAssetShareView,
   isAssetShareExpired,
@@ -36,7 +37,9 @@ import {
 import { serveSharedResource } from "./share-routes";
 import { isDemoModeEnabled } from "./demo-mode";
 
-const assetShareCookiePath = (token: string) => `/api/public/asset-shares/${encodeURIComponent(token)}`;
+const assetSharePagePath = (code: string) => `/share/asset/${encodeURIComponent(code)}`;
+
+const assetShareCookiePath = (code: string) => assetSharePagePath(code);
 
 const sharePasswordRequired = (c: AppContext) =>
   apiError(c, "share_password_required", "Password required to view this shared item", 403);
@@ -59,13 +62,13 @@ const handleError = (c: AppContext, error: unknown) => {
 };
 
 export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
-  app.use("/api/public/asset-shares/*", async (c, next) => {
+  app.use("/share/asset/*", async (c, next) => {
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     if (isDemoModeEnabled(c.env.EDGE_EVER_DEMO_MODE)) return notFound(c, "Shared item not found");
     await next();
   });
 
-  app.get("/api/v1/asset-shares", async (c) => {
+  app.get("/api/v1/assets/shares", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
     const limit = Math.max(1, Math.min(100, Math.floor(Number(c.req.query("limit") ?? 50) || 50)));
@@ -75,7 +78,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     return c.json(result);
   });
 
-  app.get("/api/v1/asset-shares/:id", async (c) => {
+  app.get("/api/v1/assets/shares/:id", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
     try {
@@ -88,7 +91,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
   });
 
   app.post(
-    "/api/v1/asset-shares",
+    "/api/v1/assets/shares",
     zValidator("json", AssetShareCreateSchema),
     async (c) => {
       const denied = requireUser(c);
@@ -107,7 +110,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
   );
 
   app.patch(
-    "/api/v1/asset-shares/:id",
+    "/api/v1/assets/shares/:id",
     zValidator("json", AssetShareUpdateSchema),
     async (c) => {
       const denied = requireUser(c);
@@ -122,7 +125,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     },
   );
 
-  app.delete("/api/v1/asset-shares/:id", async (c) => {
+  app.delete("/api/v1/assets/shares/:id", async (c) => {
     const denied = requireUser(c);
     if (denied) return denied;
     const removed = await revokeAssetShare(c.env.storage.db, getWorkspaceId(c), c.req.param("id"));
@@ -131,11 +134,11 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
   });
 
   app.post(
-    "/api/public/asset-shares/:token/unlock",
+    "/share/asset/:code/unlock",
     zValidator("json", PublicShareUnlockSchema),
     async (c) => {
-      const token = c.req.param("token");
-      const row = await getAssetShareByToken(c.env.storage.db, token);
+      const code = c.req.param("code");
+      const row = await getAssetShareByCode(c.env.storage.db, code);
       if (!row) return notFound(c, "Shared item not found");
       if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
       if (!row.password_hash) {
@@ -158,9 +161,9 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
       ).bind(row.id).run();
       await setShareAccessCookie(
         c,
-        token,
+        row.token,
         row.password_hash,
-        assetShareCookiePath(token),
+        assetShareCookiePath(code),
       );
       c.header("Cache-Control", "private, no-store");
       c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -168,23 +171,25 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     },
   );
 
-  app.get("/api/public/asset-shares/:token", async (c) => {
-    const token = c.req.param("token");
-    const row = await getAssetShareByToken(c.env.storage.db, token);
+  app.get("/share/asset/:code/data", async (c) => {
+    const code = c.req.param("code");
+    const row = await getAssetShareByCode(c.env.storage.db, code);
     if (!row) return notFound(c, "Shared item not found");
     if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
-    if (row.password_hash && !(await allowPasswordProtectedShare(c, token, row.password_hash))) {
+    if (row.password_hash && !(await allowPasswordProtectedShare(c, row.token, row.password_hash))) {
       return sharePasswordRequired(c);
     }
     const limit = Math.max(1, Math.min(200, Math.floor(Number(c.req.query("limit") ?? 200) || 200)));
-    const result = await getPublicAssetShare(c.env.storage.db, token, c.req.query("cursor") ?? null, limit);
+    const result = await getPublicAssetShare(c.env.storage.db, code, c.req.query("cursor") ?? null, limit);
     if (!result) return notFound(c, "Shared item not found");
     if (c.req.method === "GET") await incrementAssetShareView(c.env.storage.db, row.id);
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     const publicResources = result.resources.map((resource) => ({
       ...resource,
-      url: `/api/public/asset-shares/${encodeURIComponent(token)}/resources/${encodeURIComponent(resource.id)}/content`,
+      url: result.resource
+        ? `${assetSharePagePath(code)}/raw`
+        : `${assetSharePagePath(code)}/raw/${encodeURIComponent(resource.publicCode)}`,
     }));
     const share: PublicAssetShare = {
       share: mapAssetShare(result.row),
@@ -201,35 +206,51 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     return c.json({ share });
   });
 
-  const serveAssetContent = (plainText = false) => async (c: AppContext) => {
-    const token = c.req.param("token");
-    const resourceId = c.req.param("resourceId");
-    if (!token || !resourceId) return notFound(c, "Shared resource not found");
-    const row = await getAssetShareByToken(c.env.storage.db, token);
+  const redirectToAssetShareUnlock = (c: AppContext, code: string) => {
+    const requestUrl = new URL(c.req.url);
+    const target = new URL(assetSharePagePath(code), requestUrl);
+    target.searchParams.set("next", `${requestUrl.pathname}${requestUrl.search}`);
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return c.redirect(target.toString(), 302);
+  };
+
+  const serveAssetContent = (
+    mode: "singleRaw" | "fileRaw" | "fileDownload",
+  ) => async (c: AppContext) => {
+    const code = c.req.param("code");
+    if (!code) return notFound(c, "Shared resource not found");
+    const row = await getAssetShareByCode(c.env.storage.db, code);
     if (!row) return notFound(c, "Shared resource not found");
     if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
-    if (row.password_hash && !(await allowPasswordProtectedShare(c, token, row.password_hash))) {
-      return sharePasswordRequired(c);
+    if (row.password_hash && !(await allowPasswordProtectedShare(c, row.token, row.password_hash))) {
+      return redirectToAssetShareUnlock(c, code);
     }
-    const resource = await getPublicAssetResource(c.env.storage.db, token, resourceId);
+
+    const resource = mode === "singleRaw"
+      ? await getPublicAssetTargetResource(c.env.storage.db, code)
+      : await getPublicAssetResource(
+          c.env.storage.db,
+          code,
+          c.req.param("fileCode") ?? "",
+        );
     if (!resource) return notFound(c, "Shared resource not found");
-    if (plainText && !isEditableTextResource(resource.mime_type, resource.filename)) {
-      return notFound(c, "Shared resource not found");
-    }
+
+    const editableText = isEditableTextResource(resource.mime_type, resource.filename);
     return serveSharedResource(c, {
       object_key: resource.object_key,
       storage_config_id: resource.storage_config_id,
-      kind: resource.kind,
+      kind: mode === "fileDownload" ? "attachment" : resource.kind,
       mime_type: resource.mime_type,
       filename: resource.filename,
       byte_size: resource.byte_size,
       workspace_id: resource.workspace_id,
       password_hash: row.password_hash,
       expires_at: row.expires_at,
-    }, { plainText });
+    }, mode !== "fileDownload" && editableText ? { plainText: true } : undefined);
   };
 
-  app.get("/api/public/asset-shares/:token/resources/:resourceId/content", serveAssetContent());
-  app.get("/api/public/asset-shares/:token/resources/:resourceId/blob", serveAssetContent());
-  app.get("/api/public/asset-shares/:token/resources/:resourceId/raw", serveAssetContent(true));
+  app.get("/share/asset/:code/raw", serveAssetContent("singleRaw"));
+  app.get("/share/asset/:code/raw/:fileCode", serveAssetContent("fileRaw"));
+  app.get("/share/asset/:code/files/:fileCode", serveAssetContent("fileDownload"));
 };

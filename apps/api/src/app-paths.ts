@@ -1,3 +1,5 @@
+import { isPublicAssetShareApiPath } from "@edgeever/shared";
+
 // OAuth discovery documents that MCP clients request before they connect.
 // EdgeEver authenticates MCP with API tokens and publishes none of them, so
 // the app must answer with a JSON 404 instead of the web app shell.
@@ -17,4 +19,5 @@ const matchesPathPrefix = (pathname: string, prefix: string) =>
 export const isEdgeEverAppPath = (pathname: string) =>
   pathname.startsWith("/api/")
   || matchesPathPrefix(pathname, "/mcp")
+  || isPublicAssetShareApiPath(pathname)
   || OAUTH_DISCOVERY_PATH_PREFIXES.some((prefix) => matchesPathPrefix(pathname, prefix));

@@ -124,9 +124,11 @@ export type EdgeEverRepository = {
   saveEditableResourceContent(resourceId: string, content: string | Uint8Array, etag: string): Promise<{ resource: Resource; etag: string }>;
   listAssetShares(offset?: number, limit?: number): Promise<{ shares: ManagedAssetShare[]; nextOffset: number | null }>;
   getAssetShare(shareId: string): Promise<{ share: AssetShare }>;
-  createAssetShare(input: { resourceId?: string; folderId?: string }): Promise<{ share: AssetShare }>;
-  updateAssetShare(shareId: string, input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null }): Promise<{ share: AssetShare }>;
+  createAssetShare(input: { resourceId?: string; folderId?: string; codeLength?: number }): Promise<{ share: AssetShare }>;
+  updateAssetShare(shareId: string, input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null }): Promise<{ share: AssetShare }>;
   revokeAssetShare(shareId: string): Promise<{ ok: true }>;
+  renameAssetFile(resourceId: string, filename: string): Promise<{ resource: Resource }>;
+  deleteAssetFile(resourceId: string): Promise<{ ok: true }>;
   renameResource(resourceId: string, filename: string): Promise<{ resource: Resource }>;
   deleteResource(resourceId: string): Promise<{ ok: true }>;
   listTags(): Promise<{ tags: TagSummary[] }>;
@@ -585,6 +587,18 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   revokeAssetShare: async (shareId) => {
     if (isOffline()) throw new Error("Share management requires a connection.");
     return api.revokeAssetShare(shareId);
+  },
+  async renameAssetFile(resourceId, filename) {
+    if (isOffline()) throw new Error("Attachments can only be renamed while connected.");
+    const result = await api.renameAssetFile(resourceId, filename);
+    await renameLocalResource(scope, resourceId, result.resource.filename || filename);
+    return result;
+  },
+  async deleteAssetFile(resourceId) {
+    if (isOffline()) throw new Error("Attachments can only be deleted while connected.");
+    const result = await api.deleteAssetFile(resourceId);
+    await deleteLocalResource(scope, resourceId);
+    return result;
   },
   async renameResource(resourceId, filename) {
     if (isOffline() || resourceId.startsWith("local_resource_")) {

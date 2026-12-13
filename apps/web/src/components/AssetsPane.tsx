@@ -537,7 +537,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     mutationFn: async ({ dialog, name }: { dialog: NameDialogState; name: string }) => {
       if (dialog.mode === "create-folder") return repository.createResourceFolder({ name, parentId: dialog.parentId });
       if (dialog.mode === "rename-folder") return repository.renameResourceFolder(dialog.folder.id, name);
-      return repository.renameResource(dialog.resource.id, name);
+      return repository.renameAssetFile(dialog.resource.id, name);
     },
     onSuccess: async () => {
       setNameDialog(null);
@@ -558,7 +558,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const deleteMutation = useMutation({
     mutationFn: async (entry: AssetEntry) => entry.type === "folder"
       ? repository.deleteResourceFolder(entry.folder.id)
-      : repository.deleteResource(entry.resource.id),
+      : repository.deleteAssetFile(entry.resource.id),
     onSuccess: async () => {
       setDeleteTarget(null);
       await refresh();
@@ -571,7 +571,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       for (const entry of items) {
         try {
           if (entry.type === "folder") await repository.deleteResourceFolder(entry.folder.id);
-          else await repository.deleteResource(entry.resource.id);
+          else await repository.deleteAssetFile(entry.resource.id);
           deleted += 1;
         } catch (error) {
           failed.push({ entry, error });

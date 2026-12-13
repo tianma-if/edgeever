@@ -47,6 +47,7 @@ export { SUPPORTED_IMAGE_MIME_TYPES } from "@edgeever/shared";
 
 export type ResourceRow = {
   id: string;
+  public_code: string;
   workspace_id: string;
   folder_id: string;
   memo_id: string | null;
@@ -95,6 +96,7 @@ type PreparedImage = {
 };
 
 export const mapResource = (row: ResourceRow): Resource => ({
+  publicCode: row.public_code,
   id: row.id,
   workspaceId: row.workspace_id,
   folderId: row.folder_id,
@@ -237,7 +239,7 @@ export const getResourceRow = async (
 ): Promise<ResourceRow | null> =>
   database
     .prepare(
-      `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+      `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
               r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
               r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
               r.created_at, r.updated_at, r.is_deleted
@@ -254,7 +256,7 @@ export const listResourcesForMemo = async (
 ): Promise<Resource[]> => {
   const rows = await database
     .prepare(
-      `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+      `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
               r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
               r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
               r.created_at, r.updated_at
@@ -306,7 +308,7 @@ export const listWorkspaceResources = async (
   ];
   const [rows, stats] = await Promise.all([
     database.prepare(
-      `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+      `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
               r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
               r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
               r.created_at, r.updated_at, m.title AS memo_title, m.excerpt AS memo_excerpt,
@@ -598,7 +600,7 @@ export const replaceResourceContent = async (
            name_key = ?, byte_size = ?, sha256 = ?, width = NULL, height = NULL,
            revision = revision + 1, updated_at = ?
        WHERE id = ? AND sha256 = ? AND is_deleted = 0
-       RETURNING id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name,
+       RETURNING id, public_code, workspace_id, folder_id, memo_id, original_memo_id, bucket_name,
                  object_key, storage_config_id, kind, asset_category, mime_type, filename,
                  name_key, byte_size, sha256, width, height, revision, created_at, updated_at`,
     ).bind(

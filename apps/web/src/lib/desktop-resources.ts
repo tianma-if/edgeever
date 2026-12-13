@@ -108,6 +108,7 @@ export const createStagedResourceListItem = (
   const mimeType = item.type || null;
   return {
     id: `staged_${item.id}`,
+    publicCode: "",
     workspaceId: "",
     folderId: "",
     memoId: item.memoId,

@@ -1,4 +1,5 @@
 import {
+  normalizeAssetShareCodeLength,
   type AssetShare,
   type AssetShareTarget,
   type ManagedAssetShare,
@@ -22,7 +23,7 @@ export type AssetShareRow = {
   resource_id: string | null;
   folder_id: string | null;
   token: string;
-  slug: string | null;
+  public_code: string;
   created_by: string | null;
   password_hash: string | null;
   password_encrypted: string | null;
@@ -41,12 +42,12 @@ type AssetShareTargetRow = AssetShareRow & {
   target_kind: AssetShareTarget;
 };
 
-const assetShareColumns = `sh.id, sh.workspace_id, sh.resource_id, sh.folder_id, sh.token, sh.slug,
+const assetShareColumns = `sh.id, sh.workspace_id, sh.resource_id, sh.folder_id, sh.token, sh.public_code,
   sh.created_by, sh.password_hash, sh.password_encrypted, sh.unlock_failed_count,
   sh.unlock_window_started_at, sh.unlock_blocked_until, sh.expires_at, sh.view_count,
   sh.last_viewed_at, sh.created_at, sh.updated_at`;
 
-const resourceSelect = `r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id,
+const resourceSelect = `r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id,
   r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
   r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
   r.created_at, r.updated_at, r.is_deleted`;
@@ -59,8 +60,7 @@ export const mapAssetShare = (row: AssetShareRow): AssetShare => ({
   targetType: row.resource_id ? "resource" : "folder",
   resourceId: row.resource_id,
   folderId: row.folder_id,
-  token: row.token,
-  slug: row.slug,
+  code: row.public_code,
   passwordProtected: Boolean(row.password_hash),
   expiresAt: row.expires_at,
   expired: isAssetShareExpired(row.expires_at),
@@ -69,6 +69,37 @@ export const mapAssetShare = (row: AssetShareRow): AssetShare => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
+
+const ASSET_SHARE_CODE_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+const ASSET_SHARE_CODE_RANDOM_LIMIT =
+  Math.floor(256 / ASSET_SHARE_CODE_ALPHABET.length) * ASSET_SHARE_CODE_ALPHABET.length;
+
+/** Cryptographically secure, unbiased base36 code generation. */
+export const generateAssetShareCode = (length: unknown) => {
+  const normalizedLength = normalizeAssetShareCodeLength(length);
+  const result: string[] = [];
+  const bytes = new Uint8Array(Math.max(16, normalizedLength * 2));
+  while (result.length < normalizedLength) {
+    globalThis.crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      if (byte >= ASSET_SHARE_CODE_RANDOM_LIMIT) continue;
+      result.push(ASSET_SHARE_CODE_ALPHABET[byte % ASSET_SHARE_CODE_ALPHABET.length]);
+      if (result.length === normalizedLength) break;
+    }
+  }
+  return result.join("");
+};
+
+const createUniqueAssetShareCode = async (db: DatabaseAdapter, length: unknown) => {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const code = generateAssetShareCode(length);
+    const existing = await db.prepare(
+      "SELECT id FROM asset_shares WHERE public_code = ? LIMIT 1",
+    ).bind(code).first<{ id: string }>();
+    if (!existing) return code;
+  }
+  throw new AppError("internal_error", "Failed to generate a unique asset share code.", 500);
+};
 
 const toResourceFolder = (row: {
   id: string;
@@ -162,7 +193,7 @@ export const listAssetShares = async (
 
 export const createAssetShare = async (
   context: AppContext,
-  input: { resourceId?: string; folderId?: string },
+  input: { resourceId?: string; folderId?: string; codeLength?: number },
 ): Promise<AssetShare> => {
   const db = context.env.storage.db;
   const workspaceId = context.get("auth").workspaceId;
@@ -179,16 +210,18 @@ export const createAssetShare = async (
   const now = isoNow();
   const id = createId("ash");
   const token = randomToken(32);
+  const publicCode = await createUniqueAssetShareCode(db, input.codeLength);
   await db.prepare(
     `INSERT INTO asset_shares (
-       id, workspace_id, resource_id, folder_id, token, created_by, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       id, workspace_id, resource_id, folder_id, token, public_code, created_by, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(
     id,
     workspaceId,
     target.resource?.id ?? null,
     target.folder?.id ?? null,
     token,
+    publicCode,
     context.get("auth").actorId,
     now,
     now,
@@ -218,24 +251,24 @@ export const getAssetShareForManagement = async (
   return { ...mapAssetShare(row), ...(password ? { password } : {}) };
 };
 
-export const getAssetShareByToken = async (
+export const getAssetShareByCode = async (
   db: DatabaseAdapter,
-  token: string,
+  code: string,
 ): Promise<AssetShareRow | null> => db.prepare(
   `SELECT ${assetShareColumns}
    FROM asset_shares sh
    LEFT JOIN resources r ON r.id = sh.resource_id AND r.is_deleted = 0
    LEFT JOIN resource_folders f ON f.id = sh.folder_id AND f.deleted_at IS NULL
-   WHERE (sh.token = ? OR sh.slug = ?)
+   WHERE sh.public_code = ?
      AND ((sh.resource_id IS NOT NULL AND r.id IS NOT NULL)
        OR (sh.folder_id IS NOT NULL AND f.id IS NOT NULL))
    LIMIT 1`,
-).bind(token, token).first<AssetShareRow>();
+).bind(code).first<AssetShareRow>();
 
 export const updateAssetShare = async (
   context: AppContext,
   shareId: string,
-  input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null },
+  input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null },
 ): Promise<AssetShare> => {
   const db = context.env.storage.db;
   const workspaceId = context.get("auth").workspaceId;
@@ -245,27 +278,18 @@ export const updateAssetShare = async (
   let passwordHash = existing.password_hash;
   let passwordEncrypted = existing.password_encrypted;
   let password: string | undefined;
-  const slug = input.slug !== undefined ? input.slug : existing.slug;
-  if (existing.folder_id && input.slug !== undefined) {
-    throw new AppError("asset_share_slug_unsupported", "Custom public addresses are only available for files.", 400);
+  let publicCode = existing.public_code;
+  if (input.code !== undefined) {
+    publicCode = input.code === null
+      ? await createUniqueAssetShareCode(db, existing.public_code.length)
+      : input.code;
   }
-
-  if (slug !== null && slug !== existing.slug) {
-    await db.prepare(
-      `INSERT OR IGNORE INTO asset_share_slug_claims (slug, workspace_id, created_at)
-       VALUES (?, ?, ?)`,
-    ).bind(slug, workspaceId, now).run();
-    const claim = await db.prepare(
-      `SELECT workspace_id FROM asset_share_slug_claims WHERE slug = ?`,
-    ).bind(slug).first<{ workspace_id: string }>();
-    if (claim?.workspace_id !== workspaceId) {
-      throw new AppError("share_slug_taken", "This share address is already in use", 409);
-    }
+  if (publicCode !== existing.public_code) {
     const owner = await db.prepare(
-      `SELECT id FROM asset_shares WHERE slug = ? AND id <> ? LIMIT 1`,
-    ).bind(slug, shareId).first<{ id: string }>();
+      `SELECT id FROM asset_shares WHERE public_code = ? AND id <> ? LIMIT 1`,
+    ).bind(publicCode, shareId).first<{ id: string }>();
     if (owner) {
-      throw new AppError("share_slug_taken", "This share address is already in use", 409);
+      throw new AppError("asset_share_code_taken", "This share address is already in use", 409);
     }
   }
 
@@ -282,7 +306,7 @@ export const updateAssetShare = async (
 
   const updateStatement = db.prepare(
     `UPDATE asset_shares
-     SET password_hash = ?, password_encrypted = ?, slug = ?, expires_at = ?,
+     SET password_hash = ?, password_encrypted = ?, public_code = ?, expires_at = ?,
          unlock_failed_count = 0, unlock_window_started_at = NULL, unlock_blocked_until = NULL,
          updated_at = ?
      WHERE id = ? AND workspace_id = ?`,
@@ -291,7 +315,7 @@ export const updateAssetShare = async (
     await updateStatement.bind(
       passwordHash,
       passwordEncrypted,
-      slug,
+      publicCode,
       input.expiresAt !== undefined ? input.expiresAt : existing.expires_at,
       now,
       shareId,
@@ -299,7 +323,7 @@ export const updateAssetShare = async (
     ).run();
   } catch (error) {
     if (String(error).includes("UNIQUE") || String(error).includes("duplicate key")) {
-      throw new AppError("share_slug_taken", "This share address is already in use", 409);
+      throw new AppError("asset_share_code_taken", "This share address is already in use", 409);
     }
     throw error;
   }
@@ -321,7 +345,7 @@ export const revokeAssetShare = async (
 
 export const getPublicAssetShare = async (
   db: DatabaseAdapter,
-  token: string,
+  code: string,
   cursor: string | null = null,
   limit = 200,
 ): Promise<{
@@ -340,11 +364,11 @@ export const getPublicAssetShare = async (
      FROM asset_shares sh
      LEFT JOIN resources r ON r.id = sh.resource_id AND r.is_deleted = 0
      LEFT JOIN resource_folders f ON f.id = sh.folder_id AND f.deleted_at IS NULL
-     WHERE (sh.token = ? OR sh.slug = ?)
+     WHERE sh.public_code = ?
        AND ((sh.resource_id IS NOT NULL AND r.id IS NOT NULL)
          OR (sh.folder_id IS NOT NULL AND f.id IS NOT NULL))
      LIMIT 1`,
-  ).bind(token, token).first<AssetShareTargetRow>();
+  ).bind(code).first<AssetShareTargetRow>();
   if (!row) return null;
 
   if (row.resource_id) {
@@ -422,13 +446,13 @@ export const getPublicAssetShare = async (
 
 export const getPublicAssetResource = async (
   db: DatabaseAdapter,
-  token: string,
-  resourceId: string,
+  code: string,
+  publicCode: string,
 ): Promise<ResourceRow | null> => db.prepare(
   `SELECT ${resourceSelect}
    FROM asset_shares sh
    JOIN resources r ON r.workspace_id = sh.workspace_id
-   WHERE (sh.token = ? OR sh.slug = ?) AND r.id = ? AND r.is_deleted = 0
+   WHERE sh.public_code = ? AND r.public_code = ? AND r.is_deleted = 0
      AND (
        (sh.resource_id IS NOT NULL AND sh.resource_id = r.id)
        OR (sh.folder_id IS NOT NULL AND r.folder_id IN (
@@ -443,7 +467,19 @@ export const getPublicAssetResource = async (
        ))
      )
    LIMIT 1`,
-).bind(token, token, resourceId).first<ResourceRow>();
+).bind(code, publicCode).first<ResourceRow>();
+
+
+export const getPublicAssetTargetResource = async (
+  db: DatabaseAdapter,
+  code: string,
+): Promise<ResourceRow | null> => db.prepare(
+  `SELECT ${resourceSelect}
+   FROM asset_shares sh
+   JOIN resources r ON r.id = sh.resource_id AND r.workspace_id = sh.workspace_id
+   WHERE sh.public_code = ? AND r.is_deleted = 0
+   LIMIT 1`,
+).bind(code).first<ResourceRow>();
 
 export const incrementAssetShareView = async (db: DatabaseAdapter, shareId: string) => {
   await db.prepare(

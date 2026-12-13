@@ -323,18 +323,18 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
 describe("internal read-only sharing (Phase 1)", () => {
   test("lists active recipients excluding self and disabled users, and blocks agent tokens", async () => {
     const { requestAs } = createFixture();
-    const res = await requestAs("bob", "/api/v1/internal-shares/recipients");
+    const res = await requestAs("bob", "/api/v1/share/recipients");
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.recipients.map((r) => r.username)).toEqual(["alice", "carol"]);
     expect(body.recipients[0]).not.toHaveProperty("role");
     expect(body.recipients[0]).not.toHaveProperty("password_hash");
 
-    const filtered = await requestAs("bob", "/api/v1/internal-shares/recipients?q=car");
+    const filtered = await requestAs("bob", "/api/v1/share/recipients?q=car");
     expect(filtered.status).toBe(200);
     expect((await filtered.json()).recipients.map((r) => r.username)).toEqual(["carol"]);
 
-    const agentRes = await requestAs("bobAgent", "/api/v1/internal-shares/recipients");
+    const agentRes = await requestAs("bobAgent", "/api/v1/share/recipients");
     expect(agentRes.status).toBe(403);
   });
 
@@ -469,7 +469,7 @@ describe("internal read-only sharing (Phase 1)", () => {
   test("asset shares expose only the granted file or folder subtree to the recipient", async () => {
     const { requestAs } = createFixture();
 
-    const directGrant = await requestAs("alice", "/api/v1/resources/res_private/internal-shares", {
+    const directGrant = await requestAs("alice", "/api/v1/assets/files/res_private/grants", {
       method: "POST",
       body: JSON.stringify({ userId: "usr_bob" }),
     });
@@ -478,37 +478,37 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect((await requestAs("bob", "/api/v1/resources/res_private/blob")).status).toBe(200);
     expect((await requestAs("carol", "/api/v1/resources/res_private/blob")).status).toBe(404);
 
-    const directShares = await (await requestAs("bob", "/api/v1/shared-with-me/assets")).json();
+    const directShares = await (await requestAs("bob", "/api/v1/assets/received")).json();
     expect(directShares.assets).toMatchObject([
       { targetType: "resource", resourceId: "res_private", owner: { username: "alice" } },
     ]);
 
-    await requestAs("alice", "/api/v1/resources/res_private/internal-shares/usr_bob", {
+    await requestAs("alice", "/api/v1/assets/files/res_private/grants/usr_bob", {
       method: "DELETE",
     });
     expect((await requestAs("bob", "/api/v1/resources/res_private/blob")).status).toBe(404);
 
-    const folderGrant = await requestAs("alice", "/api/v1/resource-folders/rf_alice_shared/internal-shares", {
+    const folderGrant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
       method: "POST",
       body: JSON.stringify({ userId: "usr_bob" }),
     });
     expect(folderGrant.status).toBe(201);
-    const folderShares = await (await requestAs("bob", "/api/v1/shared-with-me/assets")).json();
+    const folderShares = await (await requestAs("bob", "/api/v1/assets/received")).json();
     expect(folderShares.assets).toMatchObject([
       { targetType: "folder", folderId: "rf_alice_shared", owner: { username: "alice" } },
     ]);
 
-    const rootItems = await requestAs("bob", "/api/v1/shared-with-me/asset-folders/rf_alice_shared/items");
+    const rootItems = await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared/items");
     expect(rootItems.status).toBe(200);
     expect((await rootItems.json()).folders.map((folder) => folder.id)).toEqual(["rf_alice_shared_child"]);
-    const childItems = await requestAs("bob", "/api/v1/shared-with-me/asset-folders/rf_alice_shared_child/items");
+    const childItems = await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared_child/items");
     expect(childItems.status).toBe(200);
     expect((await childItems.json()).resources.map((resource) => resource.id)).toEqual(["res_shared"]);
     expect((await requestAs("bob", "/api/v1/resources/res_shared/blob")).status).toBe(200);
     expect((await requestAs("bob", "/api/v1/resources/res_private/blob")).status).toBe(404);
     expect((await requestAs("carol", "/api/v1/resources/res_shared/blob")).status).toBe(404);
 
-    await requestAs("alice", "/api/v1/resource-folders/rf_alice_shared/internal-shares/usr_bob", {
+    await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants/usr_bob", {
       method: "DELETE",
     });
     expect((await requestAs("bob", "/api/v1/resources/res_shared/blob")).status).toBe(404);

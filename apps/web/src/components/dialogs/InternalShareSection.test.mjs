@@ -9,6 +9,9 @@ const bulkInternalShareSource = readFileSync(new URL("./BulkInternalShareSection
 const bulkAssetSharePreviewSource = readFileSync(new URL("./BulkAssetSharePreview.tsx", import.meta.url), "utf8");
 const bulkAssetDialogSource = readFileSync(new URL("./BulkAssetShareDialog.tsx", import.meta.url), "utf8");
 const assetsPaneSource = readFileSync(new URL("../AssetsPane.tsx", import.meta.url), "utf8");
+const appSource = readFileSync(new URL("../../app/App.tsx", import.meta.url), "utf8");
+const publicAssetShareSource = readFileSync(new URL("../PublicAssetSharePage.tsx", import.meta.url), "utf8");
+const viteConfigSource = readFileSync(new URL("../../../vite.config.ts", import.meta.url), "utf8");
 
 describe("Internal share UI integration", () => {
   test("ShareMemoDialog only auto-creates public link on the public tab", () => {
@@ -27,7 +30,11 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).not.toContain("<InternalShareSection");
     expect(assetDialogSource).toContain("<BulkInternalShareSection");
     expect(assetDialogSource).toContain('prefix="/share/asset/"');
-    expect(assetDialogSource).toContain('onChange={(slug) => updateMutation.mutate({ slug })}');
+    expect(assetDialogSource).toContain('validation="asset"');
+    expect(assetDialogSource).toContain('onChange={(code) => updateMutation.mutate({ code })}');
+    expect(assetDialogSource).toContain('type="range"');
+    expect(assetDialogSource).toContain("ASSET_SHARE_CODE_DEFAULT_LENGTH");
+    expect(assetDialogSource).toContain("codeLength");
   });
 
   test("single and bulk sharing use the same target overview and public-link creation flow", () => {
@@ -58,6 +65,10 @@ describe("Internal share UI integration", () => {
     expect(bulkInternalShareSource).toContain("createFolderInternalShare");
     expect(bulkInternalShareSource).toContain("existingPairs");
     expect(bulkInternalShareSource).toContain("grantMutation.mutate(recipient.id)");
+    expect(bulkInternalShareSource).toContain("revokeMutation.mutate(recipient.id)");
+    expect(bulkInternalShareSource).toContain("api.revokeResourceInternalShare");
+    expect(bulkInternalShareSource).toContain("api.revokeFolderInternalShare");
+    expect(bulkInternalShareSource).toContain('t("sharing.internalRevoke")');
     expect(bulkInternalShareSource).toContain('t("sharing.internalAddAction")');
     expect(bulkInternalShareSource).toContain("<BulkAssetSharePreview");
     expect(bulkInternalShareSource).not.toContain("Checkbox");
@@ -82,5 +93,15 @@ describe("Internal share UI integration", () => {
     expect(sectionSource).toContain('t("sharing.internalReadOnlyBadge")');
     expect(sectionSource).toContain('t("sharing.internalRevoke")');
     expect(sectionSource).toContain("api.listInternalShareRecipients()");
+  });
+
+  test("asset sharing uses public code routes without colliding with note short links", () => {
+    expect(appSource).toContain('path="/share/asset/:code"');
+    expect(appSource).toContain('path="/share/:token"');
+    expect(publicAssetShareSource).toContain('const { code = "" } = useParams()');
+    expect(publicAssetShareSource).toContain("location.search");
+    expect(publicAssetShareSource).toContain("navigate(`${target.pathname}${target.search}${target.hash}`, { replace: true })");
+    expect(viteConfigSource).toContain("isPublicAssetShareApiPath(pathname)");
+    expect(viteConfigSource).toContain('"^/share/asset/"');
   });
 });

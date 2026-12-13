@@ -44,7 +44,7 @@ const handleServiceError = (c: AppContext, error: unknown) => {
 };
 
 export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
-  app.get("/api/v1/internal-shares/recipients", async (c) => {
+  app.get("/api/v1/share/recipients", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const recipients = await listInternalShareRecipients(
@@ -238,9 +238,9 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     });
   };
 
-  registerInternalAssetShareRoutes("/api/v1/resources/:id/internal-shares", "resource");
-  registerInternalAssetShareRoutes("/api/v1/resource-folders/:id/internal-shares", "folder");
-  app.get("/api/v1/shared-with-me/assets", async (c) => {
+  registerInternalAssetShareRoutes("/api/v1/assets/files/:id/grants", "resource");
+  registerInternalAssetShareRoutes("/api/v1/assets/folders/:id/grants", "folder");
+  app.get("/api/v1/assets/received", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const assets = await listSharedWithMeAssets(
@@ -252,7 +252,7 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     return c.json({ assets });
   });
 
-  app.get("/api/v1/shared-with-me/asset-folders/:id/items", async (c) => {
+  app.get("/api/v1/assets/received/folders/:id/items", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const categoryParam = c.req.query("category");

@@ -17,6 +17,7 @@ import {
   createResourceFolder,
   createTextResource,
   deleteResourceFolder,
+  deleteResourceEntry,
   getResourceFolderBreadcrumb,
   listAssetLibrary,
   listResourceFolderItems,
@@ -78,7 +79,30 @@ export const registerAssetLibraryRoutes = (
   app: Hono<AppEnv>,
   dependencies: AssetLibraryRouteDependencies,
 ) => {
-  app.get("/api/v1/resource-folders/tree", async (context) => {
+  app.get("/api/v1/assets", async (context) => {
+    const denied = requireScopes(context, "read:resources");
+    if (denied) return denied;
+    const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 100), 1, 200);
+    const category = getAssetCategory(context.req.query("category"));
+    if (context.req.query("category") && !category) {
+      return badRequest(context, "category must be image, document, or other.");
+    }
+    const result = await listAssetLibrary(
+      context.env.storage.db,
+      getWorkspaceId(context),
+      await resolveRequestResourceAccess(context),
+      {
+        folderId: context.req.query("folderId") ?? null,
+        category,
+        query: context.req.query("query") ?? null,
+        cursor: context.req.query("cursor") ?? null,
+        limit,
+      },
+    );
+    return context.json(result);
+  });
+
+  app.get("/api/v1/assets/tree", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
     const access = await resolveRequestResourceAccess(context);
@@ -86,7 +110,7 @@ export const registerAssetLibraryRoutes = (
     return context.json({ folders });
   });
 
-  app.get("/api/v1/resource-folders/:id/items", async (context) => {
+  app.get("/api/v1/assets/folders/:id/items", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
     const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 100), 1, 200);
@@ -113,7 +137,7 @@ export const registerAssetLibraryRoutes = (
     }
   });
 
-  app.get("/api/v1/resource-folders/:id/breadcrumb", async (context) => {
+  app.get("/api/v1/assets/folders/:id/breadcrumb", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
     try {
@@ -135,7 +159,7 @@ export const registerAssetLibraryRoutes = (
   });
 
   app.post(
-    "/api/v1/resource-folders",
+    "/api/v1/assets/folders",
     zValidator("json", ResourceFolderCreateSchema),
     async (context) => {
       const denied = requireScopes(context, "write:resources");
@@ -150,7 +174,7 @@ export const registerAssetLibraryRoutes = (
   );
 
   app.patch(
-    "/api/v1/resource-folders/:id",
+    "/api/v1/assets/folders/:id",
     zValidator("json", ResourceFolderUpdateSchema),
     async (context) => {
       const denied = requireScopes(context, "write:resources");
@@ -164,7 +188,7 @@ export const registerAssetLibraryRoutes = (
     },
   );
 
-  app.delete("/api/v1/resource-folders/:id", async (context) => {
+  app.delete("/api/v1/assets/folders/:id", async (context) => {
     const denied = requireScopes(context, "write:resources");
     if (denied) return denied;
     try {
@@ -175,7 +199,7 @@ export const registerAssetLibraryRoutes = (
     }
   });
 
-  app.post("/api/v1/resource-folders/:id/resources", async (context) => {
+  app.post("/api/v1/assets/folders/:id/files", async (context) => {
     const denied = requireScopes(context, "write:resources");
     if (denied) return denied;
     const declared = Number(context.req.header("Content-Length"));
@@ -215,7 +239,7 @@ export const registerAssetLibraryRoutes = (
     }
   });
 
-  app.post("/api/v1/resource-folders/:id/resource-uploads", async (context) => {
+  app.post("/api/v1/assets/folders/:id/uploads", async (context) => {
     const denied = requireScopes(context, "write:resources");
     if (denied) return denied;
     const payload = await context.req.json().catch(() => null) as Record<string, unknown> | null;
@@ -248,7 +272,7 @@ export const registerAssetLibraryRoutes = (
   });
 
   app.post(
-    "/api/v1/resource-folders/text",
+    "/api/v1/assets/folders/:id/text",
     zValidator("json", ResourceTextCreateSchema),
     async (context) => {
       const denied = requireScopes(context, "write:resources");
@@ -268,7 +292,7 @@ export const registerAssetLibraryRoutes = (
   );
 
   app.post(
-    "/api/v1/resource-entries/move",
+    "/api/v1/assets/move",
     zValidator("json", ResourceMoveSchema),
     async (context) => {
       const denied = requireScopes(context, "write:resources");
@@ -283,13 +307,13 @@ export const registerAssetLibraryRoutes = (
   );
 
   app.patch(
-    "/api/v1/resource-folders/:id/resources/:resourceId",
+    "/api/v1/assets/files/:id",
     zValidator("json", ResourceUpdateSchema),
     async (context) => {
       const denied = requireScopes(context, "write:resources");
       if (denied) return denied;
       try {
-        const resource = await renameResource(context, context.req.param("resourceId"), context.req.valid("json").filename);
+        const resource = await renameResource(context, context.req.param("id"), context.req.valid("json").filename);
         return context.json({ resource });
       } catch (error) {
         return appErrorResponse(context, error);
@@ -297,7 +321,18 @@ export const registerAssetLibraryRoutes = (
     },
   );
 
-  app.get("/api/v1/resources/:id/content", async (context) => {
+  app.delete("/api/v1/assets/files/:id", async (context) => {
+    const denied = requireScopes(context, "write:resources");
+    if (denied) return denied;
+    try {
+      await deleteResourceEntry(context, context.req.param("id"));
+      return context.json({ ok: true });
+    } catch (error) {
+      return appErrorResponse(context, error);
+    }
+  });
+
+  app.get("/api/v1/assets/files/:id/content", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
     try {
@@ -310,7 +345,7 @@ export const registerAssetLibraryRoutes = (
     }
   });
 
-  app.put("/api/v1/resources/:id/content", async (context) => {
+  app.put("/api/v1/assets/files/:id/content", async (context) => {
     const denied = requireScopes(context, "write:resources");
     if (denied) return denied;
     const ifMatch = context.req.header("If-Match")?.trim().replace(/^W\//, "").replace(/^"|"$/g, "") ?? "";

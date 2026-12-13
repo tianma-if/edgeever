@@ -1,4 +1,10 @@
-import { isValidMemoShareSlug, MEMO_SHARE_SLUG_MAX_LENGTH } from "@edgeever/shared";
+import {
+  ASSET_SHARE_CODE_MAX_LENGTH,
+  ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH,
+  isValidAssetShareCode,
+  isValidMemoShareSlug,
+  MEMO_SHARE_SLUG_MAX_LENGTH,
+} from "@edgeever/shared";
 import { Check, LoaderCircle, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,12 +17,16 @@ export const ShareSlugControls = ({
   busy,
   taken,
   prefix = "/share/",
+  validation = "memo",
+  resetLabelKey = "sharing.customSlugClear",
   onChange,
 }: {
   slug: string | null;
   busy: boolean;
   taken: boolean;
   prefix?: string;
+  validation?: "memo" | "asset";
+  resetLabelKey?: string;
   onChange: (slug: string | null) => void;
 }) => {
   const { t } = useTranslation();
@@ -26,10 +36,15 @@ export const ShareSlugControls = ({
   useEffect(() => setDraft(slug ?? ""), [slug]);
 
   const normalized = draft.trim().toLowerCase();
-  const invalid = normalized !== "" && !isValidMemoShareSlug(normalized);
+  const assetValidation = validation === "asset";
+  const invalid = normalized !== "" && (assetValidation
+    ? !isValidAssetShareCode(normalized, ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH)
+    : !isValidMemoShareSlug(normalized));
   // A taken address only describes the value that was sent; editing the field clears it.
   const showTaken = taken && normalized === submitted;
   const canSave = !busy && normalized !== "" && !invalid && normalized !== slug;
+  const hintKey = assetValidation ? "sharing.assetCodeHint" : "sharing.customSlugHint";
+  const invalidKey = assetValidation ? "sharing.assetCodeInvalid" : "sharing.customSlugInvalid";
 
   return (
     <form
@@ -49,7 +64,7 @@ export const ShareSlugControls = ({
         <Input
           id={inputId}
           value={draft}
-          maxLength={MEMO_SHARE_SLUG_MAX_LENGTH}
+          maxLength={assetValidation ? ASSET_SHARE_CODE_MAX_LENGTH : MEMO_SHARE_SLUG_MAX_LENGTH}
           autoCapitalize="off"
           autoComplete="off"
           spellCheck={false}
@@ -81,22 +96,22 @@ export const ShareSlugControls = ({
                 size="icon"
                 className="h-9 w-9 shrink-0"
                 disabled={busy}
-                aria-label={t("sharing.customSlugClear")}
+                aria-label={t(resetLabelKey)}
                 onClick={() => onChange(null)}
               >
                 <X className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{t("sharing.customSlugClear")}</TooltipContent>
+            <TooltipContent>{t(resetLabelKey)}</TooltipContent>
           </Tooltip>
         ) : null}
       </div>
       {invalid || showTaken ? (
         <p className="text-xs leading-5 text-rose-600" role="alert">
-          {t(invalid ? "sharing.customSlugInvalid" : "sharing.customSlugTaken")}
+          {t(invalid ? invalidKey : "sharing.customSlugTaken")}
         </p>
       ) : (
-        <p className="text-xs leading-5 text-slate-500">{t("sharing.customSlugHint")}</p>
+        <p className="text-xs leading-5 text-slate-500">{t(hintKey)}</p>
       )}
     </form>
   );

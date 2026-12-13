@@ -16,7 +16,14 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AssetShare, AuthSession } from "@edgeever/shared";
+import {
+  ASSET_SHARE_CODE_DEFAULT_LENGTH,
+  ASSET_SHARE_CODE_MAX_LENGTH,
+  ASSET_SHARE_CODE_MIN_LENGTH,
+  normalizeAssetShareCodeLength,
+  type AssetShare,
+  type AuthSession,
+} from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -56,13 +63,12 @@ export const getAssetShareTargetKey = (target: AssetShareTarget) =>
 const getPublicAssetShareBaseUrl = () =>
   getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
 
-export const getPublicAssetShareUrl = (share: Pick<AssetShare, "token" | "slug">) =>
-  `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.slug ?? share.token)}`;
+export const getPublicAssetShareUrl = (share: Pick<AssetShare, "code">) =>
+  `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.code)}`;
 
 export const getPublicAssetResourceContentUrl = (
-  share: Pick<AssetShare, "token" | "slug">,
-  resourceId: string,
-) => `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/api/public/asset-shares/${encodeURIComponent(share.slug ?? share.token)}/resources/${encodeURIComponent(resourceId)}/raw`;
+  share: Pick<AssetShare, "code">,
+) => `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.code)}/raw`;
 
 const createTargetInput = (target: AssetShareTarget) =>
   target.resourceId ? { resourceId: target.resourceId } : { folderId: target.folderId };
@@ -90,6 +96,7 @@ export const AssetShareDialog = ({
   const [rawCopyState, setRawCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [batchCopyState, setBatchCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [batchShares, setBatchShares] = useState<Record<string, AssetShare>>({});
+  const [codeLength, setCodeLength] = useState(ASSET_SHARE_CODE_DEFAULT_LENGTH);
   const resolvedTargets = useMemo(
     () => targets?.length ? targets : target ? [target] : [],
     [target, targets],
@@ -129,7 +136,10 @@ export const AssetShareDialog = ({
       const prepared: Record<string, AssetShare> = {};
       for (const item of resolvedTargets) {
         const key = getAssetShareTargetKey(item);
-        let created = (await repository.createAssetShare(createTargetInput(item))).share;
+        let created = (await repository.createAssetShare({
+          ...createTargetInput(item),
+          codeLength,
+        })).share;
         if (created.passwordProtected) {
           created = (await repository.getAssetShare(created.id)).share;
         }
@@ -147,7 +157,7 @@ export const AssetShareDialog = ({
     },
   });
   const updateMutation = useMutation({
-    mutationFn: (input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null }) =>
+    mutationFn: (input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null }) =>
       repository.updateAssetShare(share!.id, input),
     onSuccess: ({ share: updated }, input) => {
       setBatchShares((current) => ({ ...current, [selectedTargetKey]: updated }));
@@ -187,20 +197,21 @@ export const AssetShareDialog = ({
     setBatchView("overview");
     setActiveTargetKey(resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "");
     setBatchShares({});
+    setCodeLength(ASSET_SHARE_CODE_DEFAULT_LENGTH);
     createAllMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
   }, [open, targetSignature]);
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
-  const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share, targetResourceId) : "";
-  const rawContentAvailable = Boolean(targetResourceId && activeTarget?.textResource && !share?.passwordProtected);
+  const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share) : "";
+  const rawContentAvailable = Boolean(targetResourceId && activeTarget?.textResource);
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createAllMutation.isPending
     || updateMutation.isPending || revokeMutation.isPending;
-  const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
+  const codeTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "asset_share_code_taken";
   const error = sharesQuery.error || shareDetailQuery.error || createAllMutation.error
-    || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
+    || (codeTaken ? null : updateMutation.error) || revokeMutation.error;
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const preparedShares = resolvedTargets
@@ -310,6 +321,35 @@ export const AssetShareDialog = ({
               </span>
             </p>
             <BulkAssetSharePreview repository={repository} targets={resolvedTargets} showTitle={false} />
+            {!allPrepared ? (
+              <div className="space-y-1.5 rounded-md border border-slate-200 bg-card px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="asset-share-code-length" className="text-xs font-medium text-slate-800">
+                    {t("assets.share.codeLength")}
+                  </label>
+                  <span className="shrink-0 text-xs font-medium tabular-nums text-slate-600">
+                    {t("assets.share.codeLengthValue", { length: codeLength })}
+                  </span>
+                </div>
+                <input
+                  id="asset-share-code-length"
+                  type="range"
+                  min={ASSET_SHARE_CODE_MIN_LENGTH}
+                  max={ASSET_SHARE_CODE_MAX_LENGTH}
+                  step={1}
+                  value={codeLength}
+                  aria-label={t("assets.share.codeLength")}
+                  aria-valuetext={t("assets.share.codeLengthValue", { length: codeLength })}
+                  onChange={(event) => setCodeLength(normalizeAssetShareCodeLength(event.target.value))}
+                  className="h-1.5 w-full cursor-pointer accent-emerald-600"
+                />
+                <div className="flex justify-between text-[10px] tabular-nums text-slate-400" aria-hidden="true">
+                  <span>{ASSET_SHARE_CODE_MIN_LENGTH}</span>
+                  <span>{ASSET_SHARE_CODE_MAX_LENGTH}</span>
+                </div>
+                <p className="text-[11px] leading-4 text-slate-500">{t("assets.share.codeLengthHint")}</p>
+              </div>
+            ) : null}
             <Button
               size="sm"
               variant="solid"
@@ -415,11 +455,13 @@ export const AssetShareDialog = ({
 
             {targetResourceId ? (
               <ShareSlugControls
-                slug={share.slug}
+                slug={share.code}
                 busy={busy}
-                taken={slugTaken}
+                taken={codeTaken}
                 prefix="/share/asset/"
-                onChange={(slug) => updateMutation.mutate({ slug })}
+                validation="asset"
+                resetLabelKey="sharing.assetCodeRegenerate"
+                onChange={(code) => updateMutation.mutate({ code })}
               />
             ) : null}
 

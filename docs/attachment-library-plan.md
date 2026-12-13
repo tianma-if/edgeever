@@ -27,6 +27,11 @@ Users must be able to:
 - Empty files cannot be uploaded, saved, or used as replacement content.
 - A new file starts as a client-side draft and is created only after its first non-empty save.
 - A folder share represents a dynamic recursive subtree.
+- Public attachment links use `/share/asset/{code}`, and single-file raw content uses `/share/asset/{code}/raw`.
+- New attachment routes use semantic single-word path segments instead of hyphenated words, such as `grants`, `received`, and `recipients`.
+- Random codes use only `[a-z0-9]`; creation offers 8–32 characters with a default of 16. A custom code is 3–32 characters and directly replaces the random code.
+- Note short links still match the single-segment `/share/{slug}`, so `/share/asset` remains a valid note address and `asset` does not need to be reserved.
+- Internal attachment sharing must support revocation; both public and internal sharing have a complete lifecycle.
 - Folder write operations require an online connection in the first release.
 - Folder deletion is limited to empty folders in the first release.
 
@@ -48,6 +53,7 @@ Users must be able to:
 
 New fields:
 
+- `public_code`: per-file locator used inside folder shares; 8–32 `[a-z0-9]` characters and a random 32-character default.
 - `workspace_id`: owning workspace.
 - `folder_id`: current folder.
 - `name_key`: normalized name key.
@@ -92,7 +98,8 @@ Add `asset_shares`:
 - `id`
 - `workspace_id`
 - `resource_id` or `folder_id`
-- `token`
+- `public_code`: public URL code, 3–32 `[a-z0-9]` characters
+- `token`: used only for password encryption and cookie signing, never exposed in public URLs
 - password and encryption fields
 - `expires_at`
 - `view_count`
@@ -172,41 +179,59 @@ Unsupported resources do not show an edit action.
 
 ### Folders
 
-- `GET /api/v1/resource-folders/tree`
-- `GET /api/v1/resource-folders/:id/breadcrumb`
-- `GET /api/v1/resource-folders/:id/items?cursor=&limit=`
-- `POST /api/v1/resource-folders`
-- `PATCH /api/v1/resource-folders/:id`
-- `DELETE /api/v1/resource-folders/:id`
+- `GET /api/v1/assets?category=&folderId=&query=&cursor=&limit=`
+- `GET /api/v1/assets/tree`
+- `GET /api/v1/assets/folders/:id/breadcrumb`
+- `GET /api/v1/assets/folders/:id/items?cursor=&limit=`
+- `POST /api/v1/assets/folders`
+- `PATCH /api/v1/assets/folders/:id`
+- `DELETE /api/v1/assets/folders/:id`
 
 ### Resources
 
-- `GET /api/v1/resources?category=&folderId=&query=&cursor=&limit=`
-- `POST /api/v1/resource-folders/:id/resources`
-- `PATCH /api/v1/resources/:id`
-- `DELETE /api/v1/resources/:id`
-- `GET /api/v1/resources/:id/content`
-- `PUT /api/v1/resources/:id/content`
+- `POST /api/v1/assets/folders/:id/files`
+- `POST /api/v1/assets/folders/:id/uploads`
+- `POST /api/v1/assets/folders/:id/text`
+- `PATCH /api/v1/assets/files/:id`
+- `DELETE /api/v1/assets/files/:id`
+- `GET /api/v1/assets/files/:id/content`
+- `PUT /api/v1/assets/files/:id/content`
 
 Content updates use `If-Match`. Existing blob replacement and memo-bound upload routes remain compatible.
 
 ### Batch Move
 
-`POST /api/v1/resource-entries/move`
+`POST /api/v1/assets/move`
 
 The request contains file IDs, folder IDs, and a destination folder. A batch completes in one transaction. Permission and folder-cycle failures reject the entire batch.
 
 ### Sharing
 
-- `GET /api/v1/asset-shares`
-- `POST /api/v1/asset-shares`
-- `PATCH /api/v1/asset-shares/:id`
-- `DELETE /api/v1/asset-shares/:id`
-- `POST /api/public/asset-shares/:token/unlock`
-- `GET /api/public/asset-shares/:token`
-- `GET /api/public/asset-shares/:token/resources/:resourceId/content`
+- `GET /api/v1/assets/shares`
+- `POST /api/v1/assets/shares`
+- `PATCH /api/v1/assets/shares/:id`
+- `DELETE /api/v1/assets/shares/:id`
+- `POST /share/asset/:code/unlock`
+- `GET /share/asset/:code/data?cursor=&limit=`
+- `GET /share/asset/:code/raw`
+- `GET /share/asset/:code/raw/:fileCode`
+- `GET /share/asset/:code/files/:fileCode`
 
-Reuse password, expiry, cookie, rate limit, QR code, and revocation behavior from existing sharing code.
+The public page is `/share/asset/{code}`. Reuse password, expiry, cookie, rate limit, QR code, and revocation behavior from existing sharing code. Public links and raw links do not require sign-in unless they are password protected. A protected raw request first redirects to the share page with `next`, then returns to the original request after unlock. The cookie only remembers that this browser unlocked this share; it is not an account login requirement.
+
+### Internal Sharing
+
+- `GET /api/v1/share/recipients?q=`
+- `GET /api/v1/assets/files/:id/grants`
+- `POST /api/v1/assets/files/:id/grants`
+- `DELETE /api/v1/assets/files/:id/grants/:userId`
+- `GET /api/v1/assets/folders/:id/grants`
+- `POST /api/v1/assets/folders/:id/grants`
+- `DELETE /api/v1/assets/folders/:id/grants/:userId`
+- `GET /api/v1/assets/received`
+- `GET /api/v1/assets/received/folders/:id/items?category=&query=&cursor=&limit=`
+
+The internal-sharing UI supports both grant and revoke; no add-only intermediate state remains.
 
 ## API Flows
 
@@ -278,15 +303,20 @@ Reuse password, expiry, cookie, rate limit, QR code, and revocation behavior fro
 ### Sharing and Tokens
 
 - Files and folders share one management flow.
+- Public-link creation uses a slider to choose an 8–32 character random code with a default of 16; batch creation applies the current length to each new target.
+- Custom codes are 3–32 lowercase letters or digits, with no `-` or `_`; saving replaces the current code, and clearing it generates a new random code at the current length.
+- A folder share has one share code. Each file is identified by `resource.publicCode` in `/raw/{fileCode}` and `/files/{fileCode}`.
+- The public page separates raw content and download URLs; image previews use raw and download buttons use files.
+- The internal-sharing tab shows each recipient's coverage count and allows existing grants to be revoked directly.
 - Reuse password, expiry, QR code, and revocation components.
 - Add a folder tree and read/write selector to API Token editing.
 
 ## Migration
 
-Add `migrations/0115_attachment_library.sql`.
+Apply the attachment-share URL changes directly in `migrations/0115_attachment_library.sql`. Do not add a migration or preserve pre-release attachment share links that have never been used.
 
 1. Create `resource_folders` and one root per workspace.
-2. Create `memo_resource_references` and `asset_shares`.
+2. Create `memo_resource_references`, `asset_shares`, and `internal_asset_shares`, and assign `public_code` to resources and public shares.
 3. Add folder authorization fields to `api_tokens`.
 4. Add workspace, folder, name key, category, and revision to resources.
 5. Move existing resources to the workspace root and create references from `memo_id`.
@@ -295,7 +325,7 @@ Add `migrations/0115_attachment_library.sql`.
 8. Rebuild resource backup triggers around `workspace_id`.
 9. Add folder, category, reference, and share indexes.
 
-The migration does not delete object bytes, change object keys, or change resource IDs.
+`resources.public_code` uses a random database default so `INSERT ... RETURNING` cannot observe `NULL` before a trigger fills it. `asset_shares.public_code` is generated by the service or supplied as a custom code; `token` remains only as password-encryption and cookie-signing material. The migration does not delete object bytes, change object keys, or change resource IDs.
 
 ## ZIP v4 Backup Compatibility
 
@@ -313,15 +343,16 @@ The attachment library must be fully represented in backup and restore rather th
 
 Public folder-share reads use cursor pagination:
 
-- `GET /api/public/asset-shares/:token?cursor=&limit=`
+- `GET /share/asset/:code/data?cursor=&limit=`
 - Each response contains complete folder-tree metadata and one page of resources under the current shared subtree.
 - `nextCursor` is `null` after the final page. Resources moved into or out of the shared subtree are reflected by subsequent reads.
+- Every resource includes `publicCode`, which builds its raw and download URLs.
 
 ## Delivery Order
 
 ### 1. Model and Migration
 
-- Add migration and shared types.
+- Extend the existing `0115_attachment_library.sql` for the attachment library and share URLs; do not add a separate migration for unused pre-release share links.
 - Add old-database migration tests.
 - Completion: existing resources remain readable and old notes still load attachments.
 
@@ -383,6 +414,7 @@ Rollback strategy:
 
 - Keep all schema additions backward-compatible.
 - Preserve resource IDs, object keys, and blob URLs.
+- Do not preserve the unused pre-release attachment share URL contract; the final contract starts at `/share/asset/{code}`.
 - Gate new UI and routes with a feature flag.
 - Do not delete old resources during migration.
 - Keep old routes able to read migrated resources after an app rollback.
