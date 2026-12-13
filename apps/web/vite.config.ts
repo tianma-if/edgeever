@@ -1,4 +1,5 @@
 import { automaticPosterThumbnails } from "./poster-thumbnails.ts";
+import { pdfjsWasmAssets } from "./pdfjs-wasm.ts";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { resolveDeploymentBuildMetadata } from "@edgeever/shared/deployment-metadata";
@@ -160,6 +161,7 @@ export default defineConfig({
   plugins: [
     stripLegacyKatexFonts,
     automaticPosterThumbnails(),
+    pdfjsWasmAssets(),
     tailwindcss(),
     localDevelopmentAuth(),
     publicShareMarkdownDev(),
@@ -261,12 +263,12 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url }) => /\/assets\/(?:vendor~pdf-|pdf\.worker\.min-)/.test(url.pathname),
+            urlPattern: ({ url }) => /\/assets\/(?:vendor~pdf-|pdf\.worker\.min-)|\/pdfjs-wasm\/(?:jbig2\.wasm|jbig2_nowasm_fallback\.js)$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
               cacheName: "edgeever-optional-pdf",
               expiration: {
-                maxEntries: 4,
+                maxEntries: 8,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
               },
             },

@@ -152,6 +152,41 @@ describe("note link suggestion", () => {
     editor.destroy();
   });
 
+  test("inserts a section link with formatted title and heading anchor", () => {
+    ensureTestWindowDom();
+    const editor = new Editor({
+      extensions: [StarterKit],
+      content: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "@项目#部署" }] }],
+      },
+    });
+
+    insertSuggestedNoteLink({
+      editor,
+      item: memo({ id: "target" }),
+      heading: "部署步骤",
+      labels,
+      range: { from: 1, to: 7 },
+    });
+
+    expect(editor.getJSON().content[0].content).toEqual([{
+      type: "text",
+      marks: [{
+        type: "link",
+        attrs: {
+          href: "#memo=target&heading=%E9%83%A8%E7%BD%B2%E6%AD%A5%E9%AA%A4",
+          target: "_blank",
+          rel: "noopener noreferrer nofollow",
+          class: "edgeever-note-link",
+          title: null,
+        },
+      }],
+      text: "项目笔记 · 部署步骤",
+    }]);
+    editor.destroy();
+  });
+
   test("shows the creation-time label for untitled notes in the @ suggestion list", () => {
     const first = formatMemoCreatedAtLabel("2026-11-06T16:03:05.000Z", "en-US");
     const second = formatMemoCreatedAtLabel("2026-11-06T16:03:47.000Z", "en-US");
@@ -268,6 +303,104 @@ describe("note link suggestion", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
       });
       expect(picked).toEqual(["memo-8"]);
+    });
+
+    test("drills into target note headings via ArrowRight / # and selects a heading", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      window.Element.prototype.scrollIntoView = () => {};
+
+      const items = [memo({ id: "memo-guide", title: "安装手册" })];
+      const menuRef = createRef();
+      const picked = [];
+      const container = window.document.getElementById("root");
+      root = createRoot(container);
+
+      const loadHeadings = async () => ({
+        ok: true,
+        headings: [
+          { level: 1, text: "环境准备" },
+          { level: 2, text: "启动服务" },
+        ],
+      });
+
+      const flush = () => act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      await act(async () => {
+        root.render(createElement(NoteLinkSuggestion, {
+          ref: menuRef,
+          items,
+          query: "安装",
+          onLoadHeadings: loadHeadings,
+          command: (item) => picked.push({ id: item.id, heading: item.__headingAnchor ?? null }),
+          labels,
+        }));
+      });
+      await flush();
+
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowRight" } })).toBe(true);
+      });
+      await flush();
+      expect(container.textContent).toContain("环境准备");
+      expect(container.textContent).toContain("启动服务");
+
+      // Move past "Whole note (top)" and "环境准备" to "启动服务"
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowDown" } })).toBe(true);
+      });
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowDown" } })).toBe(true);
+      });
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
+      });
+      expect(picked).toEqual([{ id: "memo-guide", heading: "启动服务" }]);
+
+      // Escape returns to note list
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "Escape" } })).toBe(true);
+      });
+      await flush();
+
+      // Inline @note#heading query filters headings directly
+      picked.length = 0;
+      await act(async () => {
+        root.render(createElement(NoteLinkSuggestion, {
+          ref: menuRef,
+          items,
+          query: "安装#",
+          onLoadHeadings: loadHeadings,
+          command: (item) => picked.push({ id: item.id, heading: item.__headingAnchor ?? null }),
+          labels,
+        }));
+      });
+      await flush();
+      await act(async () => {
+        root.render(createElement(NoteLinkSuggestion, {
+          ref: menuRef,
+          items,
+          query: "安装#准备",
+          onLoadHeadings: loadHeadings,
+          command: (item) => picked.push({ id: item.id, heading: item.__headingAnchor ?? null }),
+          labels,
+        }));
+      });
+      await flush();
+      expect(container.textContent).toContain("环境准备");
+      expect(container.textContent).not.toContain("启动服务");
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
+      });
+      expect(picked).toEqual([{ id: "memo-guide", heading: "环境准备" }]);
     });
   });
 });

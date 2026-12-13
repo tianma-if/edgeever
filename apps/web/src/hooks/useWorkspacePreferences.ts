@@ -5,23 +5,27 @@ import {
   clampMemoListWidth,
   clampNotebookSidebarWidth,
   readDesktopFocusModePreference,
+  readDesktopFocusWidthPreference,
   readImageCompressionPreference,
   readMemoListWidthPreference,
   readNotebookSidebarCollapsedPreference,
   readNotebookSidebarWidthPreference,
   readShortcutSettingsPreference,
   writeDesktopFocusModePreference,
+  writeDesktopFocusWidthPreference,
   writeImageCompressionPreference,
   writeMemoListWidthPreference,
   writeNotebookSidebarCollapsedPreference,
   writeNotebookSidebarWidthPreference,
   writeShortcutSettingsPreference,
+  type DesktopFocusWidth,
   type ShortcutSettings,
 } from "@/lib/app-helpers";
 
 export const useWorkspacePreferences = () => {
   const [imageCompressionEnabled, setImageCompressionEnabled] = useState(readImageCompressionPreference);
   const [desktopFocusMode, setDesktopFocusModeState] = useState(readDesktopFocusModePreference);
+  const [desktopFocusWidth, setDesktopFocusWidthState] = useState(readDesktopFocusWidthPreference);
   const [notebookSidebarCollapsed, setNotebookSidebarCollapsedState] = useState(readNotebookSidebarCollapsedPreference);
   const [notebookSidebarWidth, setNotebookSidebarWidthState] = useState(readNotebookSidebarWidthPreference);
   const [shortcutSettings, setShortcutSettings] = useState<ShortcutSettings>(readShortcutSettingsPreference);
@@ -37,6 +41,11 @@ export const useWorkspacePreferences = () => {
   const setDesktopFocusMode = useCallback((enabled: boolean) => {
     setDesktopFocusModeState(enabled);
     writeDesktopFocusModePreference(enabled);
+  }, []);
+
+  const setDesktopFocusWidth = useCallback((width: DesktopFocusWidth) => {
+    setDesktopFocusWidthState(width);
+    writeDesktopFocusWidthPreference(width);
   }, []);
 
   const setNotebookSidebarCollapsed = useCallback((collapsed: boolean) => {
@@ -66,6 +75,7 @@ export const useWorkspacePreferences = () => {
 
   return {
     desktopFocusMode,
+    desktopFocusWidth,
     imageCompressionEnabled,
     memoListWidth,
     notebookSidebarCollapsed,
@@ -73,6 +83,7 @@ export const useWorkspacePreferences = () => {
     resetMemoListWidth,
     resetNotebookSidebarWidth,
     setDesktopFocusMode,
+    setDesktopFocusWidth,
     setNotebookSidebarCollapsed,
     setImageCompressionEnabled,
     setMemoListWidth,

@@ -184,7 +184,7 @@ interface EdgeEverDesktopBridge {
   notifyNoteWindowLoadFailed?(): void;
   sendNoteWindowSync?(memoId: string, update: DesktopNoteWindowSyncUpdate): void;
   onNoteWindowSync?(callback: (update: DesktopNoteWindowSyncUpdate) => void): () => void;
-  openMemoInMainWindow?(memoId: string): Promise<boolean>;
+  openMemoInMainWindow?(memoId: string, heading?: string): Promise<boolean>;
   setRichTextHeadingShortcutActive?(active: boolean): void;
   onHeadingShortcut?(callback: (level: number) => void): () => void;
   onHibernatePrepare?(callback: () => void | Promise<void>): () => void;

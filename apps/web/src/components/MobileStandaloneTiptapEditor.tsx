@@ -989,6 +989,7 @@ export const MobileStandaloneTiptapEditor = ({
             contentMarkdown={fallbackMarkdown}
             disabled={!memo || saveState === "loading"}
             loadTags={loadTags}
+            presentation="dialog"
             title={title}
             value={tagsText}
             onChange={handleTagsChange}

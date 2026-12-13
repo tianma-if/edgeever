@@ -1438,6 +1438,23 @@ export const fr = {
       default: "Par défaut",
       marker: "Soulignement au marqueur"
     },
+    editorBodyCodeCollapseStyleTitle: "Style de bloc replié",
+    editorBodyCodeCollapseStyleDescription: "Afficher quelques lignes en dégradé, ou ne garder que l'en-tête",
+    editorBodyCodeCollapseStyles: {
+      peek: "Afficher 3 lignes avec un dégradé",
+      hidden: "Masquer le bloc"
+    },
+    editorBodyCodeCollapseMinLinesTitle: "Blocs de code repliables à partir de",
+    editorBodyCodeCollapseMinLinesDescription: "Les blocs plus courts n'ont pas de bouton de repli ; « Tous les blocs de code » leur en donne un",
+    editorBodyCodeCollapseMinLines: {
+      0: "Tous les blocs de code",
+      4: "Plus de 4 lignes",
+      8: "Plus de 8 lignes",
+      12: "Plus de 12 lignes"
+    },
+    editorCodeBlockCollapseTitle: "Replier les blocs de code par défaut",
+    editorCodeBlockCollapseDescription: "Les blocs de code repliables s'ouvrent repliés à l'ouverture d'une note",
+    editorCodeBlockCollapseAria: "Replier les blocs de code par défaut",
     editorBodyCssTitle: "CSS personnalisé",
     editorBodyCssDescription: "Feuille de style unique. Les règles du mode clair définissent l'espacement et la couleur, et les règles :root.dark suivantes redéfinissent uniquement la couleur. La taille et la hauteur de ligne se règlent avec les contrôles ci-dessus.",
     editorBodyCssPreviewLabel: "Aperçu",
@@ -3052,6 +3069,7 @@ export const fr = {
   pdfViewer: {
     loading: "Chargement du PDF…",
     unavailable: "Ce PDF ne peut pas être prévisualisé. Vous pouvez toujours le télécharger ou l'ouvrir en externe.",
+    imageDecodeWarning: "Certaines images intégrées n’ont pas pu être décodées (le texte reste lisible). Téléchargez le fichier ou ouvrez-le en externe.",
     previewTooLarge: "Aperçu désactivé au-delà de 50 Mio",
     fullscreenLabel: "Visionneuse PDF : {{filename}}",
     zoomIn: "Zoom avant",
@@ -3203,6 +3221,10 @@ export const fr = {
     focusMode: "Mode concentration",
     enterFocusMode: "Activer le mode concentration",
     exitFocusMode: "Quitter le mode concentration",
+    focusWidth: "Largeur de page",
+    focusWidthStandard: "Standard (880px)",
+    focusWidthWide: "Large (1200px)",
+    focusWidthFull: "Pleine largeur (100%)",
     readingStyle: "Couverture et navigation",
     magazineCover: "Couverture de magazine",
     chapterNavigation: "Navigation par chapitre",
@@ -3400,6 +3422,7 @@ export const fr = {
     },
     searchPlaceholder: "Rechercher dans la note actuelle",
     replacePlaceholder: "Remplacer par",
+    searchRegex: "Utiliser une expression régulière",
     previousSearchResult: "Résultat de recherche précédent",
     nextSearchResult: "Résultat de recherche suivant",
     replaceAll: "Tout remplacer",
@@ -3632,6 +3655,8 @@ export const fr = {
     demoDisabled: "Le partage public est désactivé dans l’environnement de démonstration.",
     readOnly: "Partage en lecture seule",
     wideContent: "Contenu élargi",
+    collapseAllCode: "Réduire tout le code",
+    expandAllCode: "Développer tout le code",
     publicLoading: "Chargement de la note partagée…",
     publicUpdated: "Modifiée {{time}}",
     publicUnavailable: "Cette note partagée est indisponible",
@@ -3825,7 +3850,15 @@ export const fr = {
     cardForbidden: "Accès refusé à la note cible",
     cardOffline: "Hors ligne · vérification du lien impossible",
     cardRetry: "Réessayer la vérification",
-    cardRemove: "Supprimer la référence de note"
+    cardRemove: "Supprimer la référence de note",
+    chooseSection: "Choisir une section",
+    searchSectionPlaceholder: "Filtrer les titres de cette note",
+    wholeNote: "Note entière (début)",
+    wholeNoteHint: "Ouvrir depuis le début",
+    loadingHeadings: "Chargement des titres...",
+    noHeadings: "Cette note ne contient aucun titre",
+    emptyHeadings: "Aucun titre correspondant",
+    backToNotes: "Retour aux notes"
   },
   mobileNotebookPicker: {
     title: "Changer de carnet",

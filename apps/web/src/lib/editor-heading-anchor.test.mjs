@@ -5,6 +5,7 @@ import {
   collectHeadingAnchors,
   findHeadingAnchor,
   parseHeadingAnchorHref,
+  scrollEditorToHeadingAnchor,
 } from "./editor-heading-anchor.ts";
 
 // Bun runs later editor tests in the same worker. Install linkedom as `window`
@@ -151,5 +152,27 @@ describe("activateHeadingAnchorClick", () => {
       expect(activateHeadingAnchorClick(event, view)).toBe(false);
       expect(event.prevented).toBe(false);
     }
+  });
+});
+
+describe("scrollEditorToHeadingAnchor", () => {
+  test("scrolls to a matching heading and returns false when missing", () => {
+    const element = document.createElement("h2");
+    const scrolled = [];
+    let focused = false;
+    element.scrollIntoView = (options) => scrolled.push(options);
+    const view = {
+      editable: false,
+      state: { doc: docWith([heading("快速开始", 4)]) },
+      nodeDOM: () => element,
+      domAtPos: () => ({ node: element }),
+      dispatch() {},
+      focus() { focused = true; },
+    };
+
+    expect(scrollEditorToHeadingAnchor(view, "快速开始")).toBe(true);
+    expect(scrolled).toEqual([{ behavior: "smooth", block: "start" }]);
+    expect(focused).toBe(false);
+    expect(scrollEditorToHeadingAnchor(view, "已删除的章节")).toBe(false);
   });
 });

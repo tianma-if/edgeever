@@ -12,6 +12,7 @@ export type MemoView = "notebook" | "trash" | "shared";
 export type { MemoFilterMode, MemoSortMode } from "@edgeever/client";
 export type NotebookSortMode = "custom" | "name-asc" | "memo-count-desc" | "updated-desc";
 export type EditorContentAlignment = "start" | "center";
+export type DesktopFocusWidth = "standard" | "wide" | "full";
 export type MemoListDensity = "preview" | "compact";
 export type ShortcutAction =
   | "createMemo"
@@ -149,6 +150,8 @@ export { DEFAULT_MEMO_TITLE };
 
 export const IMAGE_COMPRESSION_STORAGE_KEY = "edgeever.imageCompressionEnabled";
 export const DESKTOP_FOCUS_MODE_STORAGE_KEY = "edgeever.desktopFocusMode";
+export const DESKTOP_FOCUS_WIDTH_STORAGE_KEY = "edgeever.desktopFocusWidth";
+export const DEFAULT_DESKTOP_FOCUS_WIDTH: DesktopFocusWidth = "standard";
 export const NOTEBOOK_SIDEBAR_COLLAPSED_STORAGE_KEY = "edgeever.notebookSidebarCollapsed";
 export const NOTEBOOK_SIDEBAR_WIDTH_STORAGE_KEY = "edgeever.notebookSidebarWidth";
 export const DESKTOP_READING_PROTECTION_STORAGE_KEY = "edgeever.desktopReadingProtection";
@@ -357,6 +360,25 @@ export const readDesktopFocusModePreference = () => {
 export const writeDesktopFocusModePreference = (enabled: boolean) => {
   try {
     window.localStorage.setItem(DESKTOP_FOCUS_MODE_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    // Local storage can be unavailable in private or restricted browser contexts.
+  }
+};
+
+export const normalizeDesktopFocusWidth = (value: unknown): DesktopFocusWidth =>
+  value === "wide" || value === "full" ? value : DEFAULT_DESKTOP_FOCUS_WIDTH;
+
+export const readDesktopFocusWidthPreference = (): DesktopFocusWidth => {
+  try {
+    return normalizeDesktopFocusWidth(window.localStorage.getItem(DESKTOP_FOCUS_WIDTH_STORAGE_KEY));
+  } catch {
+    return DEFAULT_DESKTOP_FOCUS_WIDTH;
+  }
+};
+
+export const writeDesktopFocusWidthPreference = (width: DesktopFocusWidth) => {
+  try {
+    window.localStorage.setItem(DESKTOP_FOCUS_WIDTH_STORAGE_KEY, normalizeDesktopFocusWidth(width));
   } catch {
     // Local storage can be unavailable in private or restricted browser contexts.
   }

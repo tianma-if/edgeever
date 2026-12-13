@@ -62,4 +62,11 @@ describe("editor note link picker", () => {
     expect(html).toContain("无法插入引用：目标笔记已移入回收站。");
     expect(html).toContain("正在校验目标笔记...");
   });
+
+  test("renders section-selection trigger when onLoadHeadings is provided", async () => {
+    const html = await render([memo({ id: "memo-1", title: "项目笔记" })], "zh-CN", {
+      onLoadHeadings: async () => ({ ok: true, headings: [] }),
+    });
+    expect(html).toContain('aria-label="选择章节"');
+  });
 });

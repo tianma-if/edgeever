@@ -42,6 +42,7 @@ const {
   replaceLocalResources,
   remapLocalDraftMemoId,
   replaceLocalMemoId,
+  isLocalMemoId,
   hasLocalSyncCursorRewound,
   syncLocalMirror,
 } = await import("./local-mirror.ts");
@@ -706,5 +707,11 @@ describe("local mirror", () => {
     expect(listed.resources.map((item) => item.id)).toEqual(["res-note-attachment"]);
     expect(listed.summary).toEqual({ totalCount: 1, totalBytes: 512, imageCount: 0, attachmentCount: 1 });
     expect((await getLocalResource(scope, "res-wb-scene"))?.id).toBe("res-wb-scene");
+  });
+
+  test("identifies both Web local_ and Desktop memo_local_ temporary IDs", () => {
+    expect(isLocalMemoId("local_123")).toBe(true);
+    expect(isLocalMemoId("memo_local_456")).toBe(true);
+    expect(isLocalMemoId("memo_durable_789")).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
-import { createMemoLinkHref } from "@edgeever/shared";
+import { createMemoLinkHref, type MemoLinkTarget } from "@edgeever/shared";
 import type { ComponentProps, ReactNode } from "react";
-import { parseAssistantNoteLinkHref } from "@/lib/assistant-note-links";
+import { parseAssistantNoteLinkTarget } from "@/lib/assistant-note-links";
 
 const CODE_REGION = /(```[\s\S]*?```|```[\s\S]*$|~~~[\s\S]*?~~~|~~~[\s\S]*$|``[^`\n]*``|`[^`\n]*`)/g;
 const MARKDOWN_LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
@@ -34,19 +34,25 @@ export function rewriteSidebarNoteLinks(markdown: string): string {
       return memoId ? `<edgeever-note data-memo-id="${memoId}">${memoId}</edgeever-note>` : part;
     }
     return part.replace(MARKDOWN_LINK, (match, label: string, href: string) => {
-      const memoId = parseAssistantNoteLinkHref(href);
-      if (!memoId) return match;
-      return `<edgeever-note data-memo-id="${escapeAttr(memoId)}">${escapeAttr(label)}</edgeever-note>`;
+      const target = parseAssistantNoteLinkTarget(href);
+      if (!target) return match;
+      const headingAttr = target.heading ? ` data-heading="${escapeAttr(target.heading)}"` : "";
+      return `<edgeever-note data-memo-id="${escapeAttr(target.memoId)}"${headingAttr}>${escapeAttr(label)}</edgeever-note>`;
     });
   }).join("");
 }
 
 // hast-util-sanitize matches property names, so this is `dataMemoId`, not the HTML attribute.
-export const sidebarNoteLinkAllowedTags = { "edgeever-note": ["dataMemoId"] };
+export const sidebarNoteLinkAllowedTags = { "edgeever-note": ["dataMemoId", "dataHeading"] };
 
 const memoIdFromProps = (props: Record<string, unknown>) => {
   const value = props["data-memo-id"] ?? props.dataMemoId;
   return typeof value === "string" ? value : "";
+};
+
+const headingFromProps = (props: Record<string, unknown>) => {
+  const value = props["data-heading"] ?? props.dataHeading;
+  return typeof value === "string" && value.trim() ? value.trim() : null;
 };
 
 export function SidebarNoteLink({
@@ -56,11 +62,12 @@ export function SidebarNoteLink({
 }: { children?: ReactNode; node?: unknown } & Record<string, unknown>) {
   const memoId = memoIdFromProps(props);
   if (!memoId) return <>{children}</>;
+  const heading = headingFromProps(props);
   return (
     <a
       className="wrap-anywhere rounded-sm font-medium text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
       data-streamdown="link"
-      href={createMemoLinkHref(memoId)}
+      href={createMemoLinkHref(memoId, heading)}
       onClick={(event) => event.preventDefault()}
     >
       {children}
@@ -73,18 +80,25 @@ export const sidebarNoteLinkComponents = {
 } satisfies Record<string, (props: ComponentProps<typeof SidebarNoteLink>) => ReactNode>;
 
 /** Read a clicked in-app note link. Other anchors stay untouched. */
+export function memoTargetFromSidebarLinkEvent(event: {
+  target: EventTarget | null;
+  preventDefault: () => void;
+}): MemoLinkTarget | null {
+  const target = event.target;
+  if (!(target instanceof Element)) return null;
+  const link = target.closest("a");
+  if (!(link instanceof HTMLAnchorElement)) return null;
+  const linkedTarget = parseAssistantNoteLinkTarget(link.getAttribute("href"))
+    ?? parseAssistantNoteLinkTarget(link.hash)
+    ?? parseAssistantNoteLinkTarget(link.href);
+  if (!linkedTarget) return null;
+  event.preventDefault();
+  return linkedTarget;
+}
+
 export function memoIdFromSidebarLinkEvent(event: {
   target: EventTarget | null;
   preventDefault: () => void;
 }): string {
-  const target = event.target;
-  if (!(target instanceof Element)) return "";
-  const link = target.closest("a");
-  if (!(link instanceof HTMLAnchorElement)) return "";
-  const linkedId = parseAssistantNoteLinkHref(link.getAttribute("href"))
-    ?? parseAssistantNoteLinkHref(link.hash)
-    ?? parseAssistantNoteLinkHref(link.href);
-  if (!linkedId) return "";
-  event.preventDefault();
-  return linkedId;
+  return memoTargetFromSidebarLinkEvent(event)?.memoId ?? "";
 }

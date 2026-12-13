@@ -1438,6 +1438,23 @@ export const de = {
       "default": "Standard",
       "marker": "Textmarker-Unterstreichung"
     },
+    "editorBodyCodeCollapseStyleTitle": "Stil eingeklappter Codeblöcke",
+    "editorBodyCodeCollapseStyleDescription": "Einige Zeilen mit Verlauf zeigen oder nur die Kopfzeile lassen",
+    "editorBodyCodeCollapseStyles": {
+      "peek": "3 Zeilen mit Verlauf anzeigen",
+      "hidden": "Block ausblenden"
+    },
+    "editorBodyCodeCollapseMinLinesTitle": "Einklappbare Codeblöcke ab",
+    "editorBodyCodeCollapseMinLinesDescription": "Kürzere Blöcke bekommen keine Einklapp-Schaltfläche; „Alle Codeblöcke“ gibt jedem eine",
+    "editorBodyCodeCollapseMinLines": {
+      "0": "Alle Codeblöcke",
+      "4": "Mehr als 4 Zeilen",
+      "8": "Mehr als 8 Zeilen",
+      "12": "Mehr als 12 Zeilen"
+    },
+    "editorCodeBlockCollapseTitle": "Codeblöcke standardmäßig einklappen",
+    "editorCodeBlockCollapseDescription": "Einklappbare Codeblöcke starten beim Öffnen einer Notiz eingeklappt",
+    "editorCodeBlockCollapseAria": "Codeblöcke standardmäßig einklappen",
     "editorBodyCssTitle": "Benutzerdefiniertes CSS",
     "editorBodyCssDescription": "Ein einziges Stylesheet. Helle Regeln legen Abstände und Farben fest, und die nachfolgenden :root.dark-Regeln überschreiben lediglich Farben. Größe und Zeilenhöhe bleiben bei den obigen Steuerelementen.",
     "editorBodyCssPreviewLabel": "Vorschau",
@@ -3052,6 +3069,7 @@ export const de = {
   "pdfViewer": {
     "loading": "PDF wird geladen…",
     "unavailable": "Diese PDF kann nicht in der Vorschau angezeigt werden. Sie können sie weiterhin herunterladen oder extern öffnen.",
+    "imageDecodeWarning": "Einige eingebettete Bilder konnten nicht dekodiert werden (Text bleibt lesbar). Laden Sie die Datei herunter oder öffnen Sie sie extern.",
     "previewTooLarge": "Vorschau über 50 MiB deaktiviert",
     "fullscreenLabel": "PDF-Betrachter: {{filename}}",
     "zoomIn": "Vergrößern",
@@ -3203,6 +3221,10 @@ export const de = {
     "focusMode": "Fokusmodus",
     "enterFocusMode": "Fokusmodus aktivieren",
     "exitFocusMode": "Fokusmodus beenden",
+    "focusWidth": "Seitenbreite",
+    "focusWidthStandard": "Standard (880px)",
+    "focusWidthWide": "Breit (1200px)",
+    "focusWidthFull": "Volle Breite (100%)",
     "readingStyle": "Titelbild & Navigation",
     "magazineCover": "Magazin-Titelbild",
     "chapterNavigation": "Kapitelnavigation",
@@ -3400,6 +3422,7 @@ export const de = {
     },
     "searchPlaceholder": "In aktueller Notiz suchen",
     "replacePlaceholder": "Ersetzen durch",
+    "searchRegex": "Regulären Ausdruck verwenden",
     "previousSearchResult": "Vorheriges Suchergebnis",
     "nextSearchResult": "Nächstes Suchergebnis",
     "replaceAll": "Alle ersetzen",
@@ -3632,6 +3655,8 @@ export const de = {
     "demoDisabled": "Öffentliches Teilen ist in der Demo-Umgebung deaktiviert.",
     "readOnly": "Schreibgeschützte Freigabe",
     "wideContent": "Breite Ansicht",
+    "collapseAllCode": "Gesamten Code einklappen",
+    "expandAllCode": "Gesamten Code ausklappen",
     "publicLoading": "Freigegebene Notiz wird geladen",
     "publicUpdated": "Aktualisiert {{time}}",
     "publicUnavailable": "Diese freigegebene Notiz ist nicht verfügbar",
@@ -3825,7 +3850,15 @@ export const de = {
     "cardForbidden": "Kein Zugriff auf die Zielnotiz",
     "cardOffline": "Offline · Link kann derzeit nicht geprüft werden",
     "cardRetry": "Erneut prüfen",
-    "cardRemove": "Notizverweis entfernen"
+    "cardRemove": "Notizverweis entfernen",
+    "chooseSection": "Abschnitt wählen",
+    "searchSectionPlaceholder": "Überschriften in dieser Notiz filtern",
+    "wholeNote": "Ganze Notiz (Anfang)",
+    "wholeNoteHint": "Vom Anfang öffnen",
+    "loadingHeadings": "Überschriften werden geladen...",
+    "noHeadings": "Diese Notiz enthält noch keine Überschriften",
+    "emptyHeadings": "Keine passenden Überschriften",
+    "backToNotes": "Zurück zu den Notizen"
   },
   "mobileNotebookPicker": {
     "title": "Notizbuch wechseln",

@@ -76,4 +76,11 @@ describe("sidebar note links", () => {
     expect(markup).not.toContain("Open external link");
     expect(markup).not.toContain("https://edgeever.ai/memo/");
   });
+
+  test("preserves heading anchor data on sidebar note links", () => {
+    const markdown = "参考 [安装说明](#memo=memo_guide&heading=%E5%AE%89%E8%A3%85)。";
+    const rewritten = rewriteSidebarNoteLinks(markdown);
+    expect(rewritten).toContain('<edgeever-note data-memo-id="memo_guide" data-heading="安装">安装说明</edgeever-note>');
+    expect(render(markdown)).toContain('href="#memo=memo_guide&amp;heading=%E5%AE%89%E8%A3%85"');
+  });
 });

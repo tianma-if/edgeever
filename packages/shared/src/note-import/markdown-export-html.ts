@@ -16,11 +16,20 @@ const isLocalImage = (node: Element) => {
   return Boolean(src && (!/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src) || /^(?:file:|[a-z]:)/i.test(src)));
 };
 
-const convertMedia = (html: string, localImagesOnly: boolean) => {
+const isStandaloneImageBlock = (node: ReturnType<typeof parseDocument>["children"][number]) => {
+  if (node.type !== "tag") return false;
+  if (node.name === "img") return true;
+  if (node.name !== "a") return false;
+  const meaningful = node.children.filter((child) => !(child.type === "text" && !child.data.trim()));
+  return meaningful.length === 1 && meaningful[0]!.type === "tag" && meaningful[0]!.name === "img";
+};
+
+const convertMedia = (html: string, localImagesOnly: boolean, preserveStandaloneRemoteImage = false) => {
   const document = createDocument(html);
   const root = document.body;
   const media = Array.from(root.querySelectorAll("img[src],audio,video,source[src]"));
-  if (!media.length || localImagesOnly && !media.some(isLocalImage)) return;
+  if (!media.length) return;
+  if (localImagesOnly && preserveStandaloneRemoteImage && !media.some(isLocalImage)) return;
   for (const node of Array.from(root.querySelectorAll("script,style,iframe,object,embed"))) node.remove();
   for (const node of media) {
     const href = node.getAttribute("src");
@@ -92,7 +101,8 @@ export const normalizeExportMedia = (markdown: string, mode: "all" | "local-imag
           const htmlEnd = Math.min(node.endIndex + 1, html.length);
           const end = sourceOffset(htmlEnd);
           if (!tagStarts.has(start)) continue;
-          const text = convertMedia(html.slice(node.startIndex, htmlEnd), localImagesOnly);
+          const snippet = html.slice(node.startIndex, htmlEnd);
+          const text = convertMedia(snippet, localImagesOnly, isStandaloneImageBlock(node));
           if (text === undefined) continue;
           const lineStart = Math.max(body.lastIndexOf("\n", start - 1), body.lastIndexOf("\r", start - 1)) + 1;
           const indent = body.slice(lineStart, start).replace(/[^>\t ]/g, " ");
@@ -111,7 +121,17 @@ export const normalizeExportMedia = (markdown: string, mode: "all" | "local-imag
     const block = blocks[blockIndex];
     if (block && start >= block.start) continue;
     const html = context.sliceSerialize(token);
-    const text = !localImagesOnly && closingMediaTag.test(html) ? "" : openingTag.test(html) ? convertMedia(html, localImagesOnly) : undefined;
+    const lineStart = Math.max(body.lastIndexOf("\n", start - 1), body.lastIndexOf("\r", start - 1)) + 1;
+    const nextLf = body.indexOf("\n", end);
+    const nextCr = body.indexOf("\r", end);
+    const lineEnd = nextLf === -1 ? (nextCr === -1 ? body.length : nextCr) : (nextCr === -1 ? nextLf : Math.min(nextLf, nextCr));
+    const standaloneOnLine = /^[ \t]*(?:<a\b[^>]*>[ \t]*)?$/i.test(body.slice(lineStart, start))
+      && /^[ \t]*(?:<\/a>[ \t]*)?$/i.test(body.slice(end, lineEnd));
+    const text = !localImagesOnly && closingMediaTag.test(html)
+      ? ""
+      : openingTag.test(html)
+        ? convertMedia(html, localImagesOnly, standaloneOnLine)
+        : undefined;
     if (text !== undefined) replacements.push({ start, end, text });
   }
   for (const { start, end, text } of replacements.sort((a, b) => b.start - a.start)) {

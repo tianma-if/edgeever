@@ -3,6 +3,7 @@ import {
   EDITOR_ARTICLE_ROW_GAP_PX,
   EDITOR_DESKTOP_READING_GUTTER_PX,
   EDITOR_PANE_TIGHT_PX,
+  resolveDesktopFocusWidthLayout,
   shouldCompactEditorReadingGutter,
 } from "./editor-reading-gutter.ts";
 
@@ -83,5 +84,26 @@ describe("editor reading gutter", () => {
       reservedBesideArticle: 0,
       focusRow: true,
     })).toBe(false);
+  });
+
+  test("resolves focus mode page width presets cleanly", () => {
+    expect(resolveDesktopFocusWidthLayout("standard")).toEqual({
+      contentMaxWidth: null,
+      articleMaxWidthPx: 880,
+      constrainRow: true,
+      forceCompactGutter: false,
+    });
+    expect(resolveDesktopFocusWidthLayout("wide")).toEqual({
+      contentMaxWidth: "1200px",
+      articleMaxWidthPx: 1200,
+      constrainRow: false,
+      forceCompactGutter: false,
+    });
+    expect(resolveDesktopFocusWidthLayout("full")).toEqual({
+      contentMaxWidth: "none",
+      articleMaxWidthPx: 1200,
+      constrainRow: false,
+      forceCompactGutter: true,
+    });
   });
 });

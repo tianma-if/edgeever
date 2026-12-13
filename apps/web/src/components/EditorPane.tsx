@@ -43,7 +43,7 @@ import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { MemoEditorHeaderActions } from "@/components/MemoEditorHeaderActions";
 import { MemoEditorMetadataRow } from "@/components/MemoEditorMetadataRow";
-import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
+import { MemoEditorFocusModeButton, MemoEditorFocusWidthMenu, MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
 import { MemoEditorToolbarDivider } from "@/components/MemoEditorToolbarChrome";
 import {
   MEMO_EDITOR_METADATA_ROW_CLASS_NAME,
@@ -109,6 +109,10 @@ import {
   type SlashCommandLabels,
 } from "./editor/SlashCommandMenu";
 import {
+  formatNoteHeadingLinkText,
+  type LoadTargetMemoHeadings,
+} from "./editor/note-link-headings";
+import {
   createNoteLinkSuggestionExtension,
   type NoteLinkSuggestionLabels,
 } from "./editor/NoteLinkSuggestion";
@@ -120,7 +124,11 @@ import {
   useNoteReferenceCardExtension,
   useNoteReferenceCardSync,
 } from "./editor/useNoteReferenceCards";
-import type { NoteLinkInvalidReason, NoteLinkResolution } from "@/lib/note-link-validation";
+import {
+  classifyNoteLinkLookupError,
+  type NoteLinkInvalidReason,
+  type NoteLinkResolution,
+} from "@/lib/note-link-validation";
 import { useMarkdownTheme } from "./ThemeProvider";
 const EditorPhonePreview = lazy(() => import("./EditorPhonePreview").then((module) => ({ default: module.EditorPhonePreview })));
 
@@ -161,6 +169,7 @@ import {
   EDITOR_ARTICLE_ROW_GAP_PX,
   EDITOR_COMPACT_READING_GUTTER,
   EDITOR_PANE_TIGHT_PX,
+  resolveDesktopFocusWidthLayout,
   shouldCompactEditorReadingGutter,
 } from "@/lib/editor-reading-gutter";
 import { EDITOR_CONTENT_MAX_WIDTH, EDITOR_OUTLINE_WIDTH } from "@/lib/workspace-ui";
@@ -191,9 +200,11 @@ import {
   type MemoEditSession,
   type TiptapDoc,
   createMemoLinkHref,
+  extractDocHeadingAnchors,
   getAiDocumentFingerprint,
   isAiSelectionSnapshotCurrent,
   parseMemoLinkHref,
+  parseMemoLinkTarget,
   getMemoDisplayTitle,
 } from "@edgeever/shared";
 import { NEW_IMAGE_WIDTH_PERCENT } from "@edgeever/shared/image-display";
@@ -227,6 +238,7 @@ import {
   writeDesktopReadingProtectionPreference,
   writeEditorOutlineCollapsedPreference,
   writeEditorPhonePreviewPreference,
+  type DesktopFocusWidth,
   type MemoDocumentActionRequest,
   type ShortcutSettings,
 } from "@/lib/app-helpers";
@@ -255,7 +267,11 @@ import {
   shouldShowEditorLinkOpenHint,
   type EditorLinkOpenMode,
 } from "@/lib/editor-link-click";
-import { activateHeadingAnchorClick, parseHeadingAnchorHref } from "@/lib/editor-heading-anchor";
+import {
+  activateHeadingAnchorClick,
+  parseHeadingAnchorHref,
+  scrollEditorToHeadingAnchor,
+} from "@/lib/editor-heading-anchor";
 import {
   formatMarkdownLink,
   insertMarkdownSnippet,
@@ -300,7 +316,6 @@ import {
 } from "./editor/ResizableImage";
 import { EditableImageGallery } from "./editor/ImageGallery";
 import { imageSelectionKey } from "./editor/image-selection";
-import { ImageViewer } from "./editor/ImageViewer";
 import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
@@ -323,6 +338,9 @@ const EditorNoteSearchBar = lazy(() =>
 );
 const WeChatCopyProgress = lazy(() =>
   import("@/components/WeChatCopyProgress").then((module) => ({ default: module.WeChatCopyProgress })),
+);
+const ImageViewer = lazy(() =>
+  import("./editor/ImageViewer").then((module) => ({ default: module.ImageViewer })),
 );
 import {
   EmptyEditorHeader,
@@ -351,6 +369,7 @@ import {
 } from "./editor/useEditorResourceActions";
 import { insertTranscriptAfterAttachment, removeAttachmentAt, renameAttachmentAt } from "./editor/attachment-editor-range";
 import { AttachmentTranscriptContext, type AttachmentTranscript, type AttachmentTranscriptContextValue } from "./editor/AttachmentTranscriptContext";
+import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import {
   createLocalEditSession,
   focusMobilePlainTextElement,
@@ -384,6 +403,8 @@ type EditorPaneProps = {
   localDataScope: string;
   desktopFocusMode: boolean;
   onToggleDesktopFocusMode: () => void;
+  desktopFocusWidth?: DesktopFocusWidth;
+  onChangeDesktopFocusWidth?: (width: DesktopFocusWidth) => void;
   noteProse: ResolvedNoteProse;
   mobileDefaultEditMemoId: string | null;
   pendingInsertFiles?: { memoId: string; files: File[] } | null;
@@ -421,14 +442,14 @@ type EditorPaneProps = {
   documentActionRequest?: MemoDocumentActionRequest | null;
   onDocumentActionConsumed?: (requestId: number) => void;
   selectionActionBar?: ReactNode;
-  onOpenMemo?: (memoId: string) => void;
+  onOpenMemo?: (memoId: string, options?: { heading?: string | null }) => void;
   onOpenAiPrompts?: () => void;
   companionAvailable?: boolean;
   beforeCompanionApply?: () => Promise<void>;
   onCompanionNotesChanged?: () => Promise<void>;
-  onOpenCompanionNote?: (id: string, notebookId: string) => void;
+  onOpenCompanionNote?: (id: string, notebookId: string, options?: { search?: string; heading?: string | null }) => void;
   pluginHost: EdgeEverPluginHost;
-  pluginNavigationRequest?: { id: number; noteId: string; search: string } | null;
+  pluginNavigationRequest?: { id: number; noteId: string; search?: string; heading?: string | null } | null;
   onOpenExecutionCenter: () => void;
   demoMode?: boolean;
   readOnly?: boolean;
@@ -473,6 +494,8 @@ const RichEditorPane = ({
   localDataScope,
   desktopFocusMode,
   onToggleDesktopFocusMode,
+  desktopFocusWidth = "standard",
+  onChangeDesktopFocusWidth,
   noteProse,
   mobileDefaultEditMemoId,
   pendingInsertFiles = null,
@@ -971,10 +994,19 @@ const RichEditorPane = ({
     close: t("noteLinkPicker.close"),
     untitled: t("common.untitledMemo"),
     locale: i18n.resolvedLanguage ?? i18n.language,
+    chooseSection: t("noteLinkPicker.chooseSection"),
+    searchSectionPlaceholder: t("noteLinkPicker.searchSectionPlaceholder"),
+    wholeNote: t("noteLinkPicker.wholeNote"),
+    wholeNoteHint: t("noteLinkPicker.wholeNoteHint"),
+    loadingHeadings: t("noteLinkPicker.loadingHeadings"),
+    noHeadings: t("noteLinkPicker.noHeadings"),
+    emptyHeadings: t("noteLinkPicker.emptyHeadings"),
+    backToNotes: t("noteLinkPicker.backToNotes"),
   };
   const repositoryRef = useRef(repository);
   repositoryRef.current = repository;
   const validateSuggestedNoteTargetRef = useRef<(item: MemoSummary) => Promise<boolean>>(async () => true);
+  const loadTargetMemoHeadingsRef = useRef<LoadTargetMemoHeadings>(async () => ({ ok: true, headings: [] }));
   const noteReferenceCardLabels = useMemo<NoteReferenceCardLabels>(() => ({
     linkedNoteFallback: t("noteLinkPicker.cardFallback"),
     loading: t("noteLinkPicker.cardLoading"),
@@ -999,6 +1031,7 @@ const RichEditorPane = ({
         return result.memos;
       },
       validateTarget: (item) => validateSuggestedNoteTargetRef.current(item),
+      loadTargetHeadings: (item) => loadTargetMemoHeadingsRef.current(item),
     });
   }
   const hydratingRef = useRef(false);
@@ -1651,10 +1684,10 @@ const RichEditorPane = ({
         }
 
         const href = target.getAttribute("href");
-        const memoId = parseMemoLinkHref(href);
+        const memoTarget = parseMemoLinkTarget(href);
         event.preventDefault();
-        if (memoId) {
-          onOpenMemo?.(memoId);
+        if (memoTarget) {
+          onOpenMemo?.(memoTarget.memoId, memoTarget.heading ? { heading: memoTarget.heading } : undefined);
         } else if (href) {
           window.open(target.href, "_blank", "noopener,noreferrer");
         }
@@ -1724,6 +1757,34 @@ const RichEditorPane = ({
       return false;
     }
     return true;
+  };
+  loadTargetMemoHeadingsRef.current = async (target: MemoSummary) => {
+    try {
+      const { memo: detail } = await repositoryRef.current.getMemo(target.id, true);
+      if (detail.isDeleted) {
+        return {
+          ok: false,
+          error: getNoteLinkInsertBlockedMessage({ status: "invalid", reason: "deleted" }),
+        };
+      }
+      if (
+        detail.structuredTable
+        || detail.diagramKind
+        || detail.infographic
+        || detail.poster
+        || detail.whiteboard
+        || detail.videoNote
+      ) {
+        return { ok: true, headings: [] };
+      }
+      const doc = resolveMemoContentDoc(detail.contentJson, detail.contentMarkdown);
+      return { ok: true, headings: extractDocHeadingAnchors(doc) };
+    } catch (error) {
+      return {
+        ok: false,
+        error: getNoteLinkInsertBlockedMessage(classifyNoteLinkLookupError(error)),
+      };
+    }
   };
   headingShortcutSurfaceRef.current = {
     markdown: useMarkdownSourceEditor,
@@ -1809,7 +1870,7 @@ const RichEditorPane = ({
     };
   }, [editor]);
 
-  const insertMemoLink = useCallback(async (target: MemoSummary) => {
+  const insertMemoLink = useCallback(async (target: MemoSummary, heading?: string | null) => {
     if (!isEditorReady(editor) || effectiveReadOnly || target.id === memo?.id) {
       return;
     }
@@ -1830,14 +1891,14 @@ const RichEditorPane = ({
 
     const { from, to } = editor.state.selection;
     const selectedText = editor.state.doc.textBetween(from, to, " ").trim();
-    const displayTitle = validation.memo.title ?? target.title;
+    const displayTitle = getMemoDisplayTitle(validation.memo.title ?? target.title, t("common.untitledMemo"));
     editor
       .chain()
       .focus()
       .insertContent({
         type: "text",
-        text: selectedText || getMemoDisplayTitle(displayTitle, t("common.untitledMemo")),
-        marks: [{ type: "link", attrs: { href: createMemoLinkHref(validation.memo.id), class: "edgeever-note-link" } }],
+        text: selectedText || formatNoteHeadingLinkText(displayTitle, heading),
+        marks: [{ type: "link", attrs: { href: createMemoLinkHref(validation.memo.id, heading), class: "edgeever-note-link" } }],
       })
       .run();
     setNoteLinkPickerOpen(false);
@@ -2192,18 +2253,19 @@ const RichEditorPane = ({
         event.preventDefault();
         event.stopPropagation();
         setNoteLinkHintPosition(null);
-        onOpenMemo?.(cardMemoId as string);
+        const cardHeading = noteCard.dataset.noteCardHeading ?? null;
+        onOpenMemo?.(cardMemoId as string, cardHeading ? { heading: cardHeading } : undefined);
         return;
       }
     }
 
     const noteLink = getNoteLinkFromEventTarget(event.target);
-    const memoId = parseMemoLinkHref(noteLink?.getAttribute("href"));
-    if (shouldOpenInternalNoteLink(event, memoId)) {
+    const memoTarget = parseMemoLinkTarget(noteLink?.getAttribute("href"));
+    if (shouldOpenInternalNoteLink(event, memoTarget?.memoId ?? null)) {
       event.preventDefault();
       event.stopPropagation();
       setNoteLinkHintPosition(null);
-      onOpenMemo?.(memoId as string);
+      onOpenMemo?.(memoTarget!.memoId, memoTarget?.heading ? { heading: memoTarget.heading } : undefined);
       return;
     }
 
@@ -2375,6 +2437,10 @@ const RichEditorPane = ({
     closeReplace: closeNoteReplace,
     highlightQuery: noteSearchHighlightQuery,
     highlightIndex: noteSearchHighlightIndex,
+    highlightRegex: noteSearchHighlightRegex,
+    regexEnabled: noteSearchRegexEnabled,
+    regexInvalid: noteSearchRegexInvalid,
+    toggleRegex: toggleNoteSearchRegex,
     closeSearch: closeNoteSearch,
     inputRef: noteSearchInputRef,
     matchLabel: noteSearchMatchLabel,
@@ -2418,8 +2484,25 @@ const RichEditorPane = ({
       || !isEditorReady(editor)
     ) return;
     handledPluginNavigationRequestRef.current = pluginNavigationRequest.id;
-    openNoteSearchWithQuery(pluginNavigationRequest.search);
-  }, [editor, hydratedEditorMemoId, memo?.id, openNoteSearchWithQuery, pluginNavigationRequest]);
+    if (pluginNavigationRequest.search) {
+      openNoteSearchWithQuery(pluginNavigationRequest.search);
+    }
+    const targetHeading = pluginNavigationRequest.heading?.trim();
+    if (!targetHeading || useMarkdownSourceEditor) return;
+    const targetMemoId = memo.id;
+    const frame = requestAnimationFrame(() => {
+      if (memoRef.current?.id !== targetMemoId || !isEditorReady(editor)) return;
+      if (!scrollEditorToHeadingAnchor(editor.view, targetHeading)) {
+        const prefersReducedMotion = typeof window.matchMedia === "function"
+          && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        editorScrollContainerRef.current?.scrollTo({
+          top: 0,
+          behavior: prefersReducedMotion ? "instant" : "smooth",
+        });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, hydratedEditorMemoId, memo?.id, openNoteSearchWithQuery, pluginNavigationRequest, useMarkdownSourceEditor]);
 
   useEffect(() => {
     if (!isEditorReady(editor)) {
@@ -4448,14 +4531,18 @@ const RichEditorPane = ({
     && !useMarkdownSourceEditor
     && !phonePreviewOpen;
   const outlineReservesSpace = showDocumentOutline && !editorOutlineCollapsed;
-  const compactEditorReadingGutter = shouldCompactEditorReadingGutter({
+  const focusWidthLayout = resolveDesktopFocusWidthLayout(desktopFocusWidth);
+  const focusContentMaxWidth = focusWidthLayout.contentMaxWidth ?? `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})`;
+  const compactEditorReadingGutter = (desktopFocusMode && focusWidthLayout.forceCompactGutter) || shouldCompactEditorReadingGutter({
     desktopColumn: isDesktopColumn,
     columnWidth: Math.max(0, editorColumnWidth - editorScrollbarGutter * 2),
-    articleMaxWidth: Number.parseInt(EDITOR_CONTENT_MAX_WIDTH, 10),
+    articleMaxWidth: desktopFocusMode
+      ? focusWidthLayout.articleMaxWidthPx
+      : Number.parseInt(EDITOR_CONTENT_MAX_WIDTH, 10),
     reservedBesideArticle: outlineReservesSpace
       ? Number.parseInt(EDITOR_OUTLINE_WIDTH, 10) + EDITOR_ARTICLE_ROW_GAP_PX
       : 0,
-    focusRow: desktopFocusMode,
+    focusRow: desktopFocusMode && focusWidthLayout.constrainRow,
   });
   const savedQuietly = saveState !== "saving"
     && saveState !== "error"
@@ -4551,9 +4638,10 @@ const RichEditorPane = ({
               setNoteLinkPickerError(null);
               setNoteLinkValidatingMemoId(null);
             }}
-            onInsert={(target) => {
-              void insertMemoLink(target);
+            onInsert={(target, heading) => {
+              void insertMemoLink(target, heading);
             }}
+            onLoadHeadings={(target) => loadTargetMemoHeadingsRef.current(target)}
           />
         </Suspense>
       )}
@@ -4562,7 +4650,7 @@ const RichEditorPane = ({
           <div
             className={cn(
               "flex min-w-0 flex-1",
-              desktopFocusMode && "mx-auto w-full max-w-[1400px]",
+              desktopFocusMode && (focusWidthLayout.constrainRow ? "mx-auto w-full max-w-[1400px]" : "mx-auto w-full"),
             )}
             style={editorColumnMatchesArticle && editorScrollbarGutter > 0 ? { paddingRight: editorScrollbarGutter } : undefined}
           >
@@ -4573,7 +4661,9 @@ const RichEditorPane = ({
               isDesktopColumn && desktopFocusMode && "mx-auto",
             )}
             style={{
-              ...(isDesktopColumn && desktopFocusMode ? { maxWidth: `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : {}),
+              ...(isDesktopColumn && desktopFocusMode && focusContentMaxWidth !== "none"
+                ? { maxWidth: focusContentMaxWidth }
+                : {}),
               ...(titleStatusClearancePx > 0 ? { paddingRight: titleStatusClearancePx } : {}),
             }}
           >
@@ -4811,6 +4901,12 @@ const RichEditorPane = ({
               desktopFocusMode={desktopFocusMode}
               onToggleDesktopFocusMode={onToggleDesktopFocusMode}
             />
+            {desktopFocusMode && onChangeDesktopFocusWidth && (
+              <MemoEditorFocusWidthMenu
+                value={desktopFocusWidth}
+                onChange={onChangeDesktopFocusWidth}
+              />
+            )}
             {!readOnly && editorColumnWidth >= 960 && (!mobileEditingActive || isMemoShared) && (
               <IconTooltip label={t(isLocalMemoId(memo.id) ? "sharing.afterSync" : isMemoShared ? "sharing.manage" : "sharing.action")}>
                 <Button
@@ -5137,10 +5233,13 @@ const RichEditorPane = ({
               replacement={noteSearchReplacement}
               replaceOpen={noteSearchReplaceOpen}
               readOnly={effectiveReadOnly}
+              regexEnabled={noteSearchRegexEnabled}
+              regexInvalid={noteSearchRegexInvalid}
               matchCount={noteSearchMatches.length}
               matchLabel={noteSearchMatchLabel}
               onQueryChange={setNoteSearchQuery}
               onReplacementChange={setNoteSearchReplacement}
+              onToggleRegex={toggleNoteSearchRegex}
               onMoveMatch={moveNoteSearchMatch}
               onReplaceAll={replaceAllNoteSearchMatches}
               onClose={closeNoteSearch}
@@ -5218,6 +5317,7 @@ const RichEditorPane = ({
         data-note-heading-style={noteProseStyle.headingStyle}
         data-note-quote-style={noteProseStyle.quoteStyle}
         data-note-emphasis-style={noteProseStyle.emphasisStyle}
+        data-code-collapse-style={noteProse.codeCollapseStyle}
         data-note-magazine-cover={showMagazineCover ? "true" : "false"}
         data-note-chapter-navigation={showChapterNavigation ? "true" : "false"}
         data-note-tags={JSON.stringify(parseTagsText(tagsText))}
@@ -5261,7 +5361,9 @@ const RichEditorPane = ({
               ? "h-full min-h-0 flex-1 items-stretch px-0 py-0"
               : cn("min-h-full items-start py-2", MEMO_EDITOR_READING_GUTTER_CLASS_NAME),
             desktopFocusMode
-              ? "mx-auto w-full max-w-[1400px] justify-center"
+              ? focusWidthLayout.constrainRow
+                ? "mx-auto w-full max-w-[1400px] justify-center"
+                : "mx-auto w-full justify-center"
               : isDesktopColumn
                 ? "w-full justify-center"
                 : "w-full"
@@ -5276,7 +5378,7 @@ const RichEditorPane = ({
               useMarkdownSourceEditor && "flex h-full min-h-0 flex-col",
               isDesktopColumn && "mx-auto",
             )}
-            style={isDesktopColumn ? { maxWidth: `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : undefined}
+            style={isDesktopColumn ? { maxWidth: desktopFocusMode ? focusContentMaxWidth : `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : undefined}
           >
             {useMobilePlainTextEditor ? (
               <>
@@ -5334,6 +5436,7 @@ const RichEditorPane = ({
                     memoId={memo?.id ?? ""}
                     searchQuery={noteSearchHighlightQuery}
                     searchIndex={noteSearchHighlightIndex}
+                    searchRegex={noteSearchHighlightRegex}
                     value={markdownSource}
                     onChange={handleMarkdownSourceChange}
                     onPasteFiles={uploadMarkdownPasteFiles}
@@ -5399,7 +5502,9 @@ const RichEditorPane = ({
                 ) : null}
                 <EditorTableContextMenu editor={editor} readOnly={effectiveReadOnly}>
                   <AttachmentTranscriptContext.Provider value={attachmentTranscriptContext}>
-                    <EditorContent editor={editor} />
+                    <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
+                      <EditorContent editor={editor} />
+                    </CodeCollapseMinLinesContext.Provider>
                   </AttachmentTranscriptContext.Provider>
                 </EditorTableContextMenu>
               </div>
@@ -5451,16 +5556,20 @@ const RichEditorPane = ({
         />
       )}
 
-      <ImageViewer
-        alt={imagePreview?.alt ?? ""}
-        closeLabel={t("editor.closeImagePreview")}
-        open={Boolean(imagePreview)}
-        src={imagePreview?.url ?? ""}
-        viewerLabel={t("editor.imageViewer")}
-        zoomInLabel={t("editor.imageZoomIn")}
-        zoomOutLabel={t("editor.imageZoomOut")}
-        onClose={() => setImagePreview(null)}
-      />
+      {imagePreview ? (
+        <Suspense fallback={null}>
+          <ImageViewer
+            alt={imagePreview.alt}
+            closeLabel={t("editor.closeImagePreview")}
+            open
+            src={imagePreview.url}
+            viewerLabel={t("editor.imageViewer")}
+            zoomInLabel={t("editor.imageZoomIn")}
+            zoomOutLabel={t("editor.imageZoomOut")}
+            onClose={() => setImagePreview(null)}
+          />
+        </Suspense>
+      ) : null}
 
       {resourceMenuTarget && (
         <ResourceActionMenu

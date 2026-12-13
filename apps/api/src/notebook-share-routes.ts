@@ -602,7 +602,8 @@ export const registerPublicNotebookShareRoutes = (
         `${publicTreeSql}
       SELECT m.workspace_id, m.title, mc.content_json, mc.content_markdown, mc.content_text, mc.shared_table_revision,
         m.tags_json, m.updated_at, u.note_body_font,
-        u.note_prose_font_size, u.note_prose_line_height, u.note_prose_palette, u.note_prose_custom_css, u.note_prose_custom_colors
+        u.note_prose_font_size, u.note_prose_line_height, u.note_prose_palette, u.note_prose_custom_css, u.note_prose_custom_colors,
+        u.note_prose_code_collapse_style, u.note_prose_code_collapse_min_lines
       FROM visible_memos m
       JOIN memo_contents_for_read mc ON mc.memo_id = m.id
       JOIN notebook_shares ns ON ns.token = ?

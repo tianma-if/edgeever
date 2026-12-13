@@ -24,6 +24,8 @@ describe("demo note prose local storage", () => {
       palette: "violet",
       customCss: "p { color: purple; }",
       customColors: null,
+      codeCollapseStyle: null,
+      codeCollapseMinLines: null,
     });
     expect(resolveStoredDemoNoteProse(JSON.stringify({
       fontSize: 999,

@@ -1438,6 +1438,23 @@ export const es = {
       "default": "Predeterminado",
       "marker": "Subrayado de rotulador"
     },
+    "editorBodyCodeCollapseStyleTitle": "Estilo de bloque contraído",
+    "editorBodyCodeCollapseStyleDescription": "Mostrar unas líneas con desvanecido o dejar solo el encabezado",
+    "editorBodyCodeCollapseStyles": {
+      "peek": "Mostrar 3 líneas con desvanecido",
+      "hidden": "Ocultar el bloque"
+    },
+    "editorBodyCodeCollapseMinLinesTitle": "Bloques de código que se pueden contraer",
+    "editorBodyCodeCollapseMinLinesDescription": "Los bloques más cortos no muestran el botón de contraer; «Todos los bloques de código» se lo da a todos",
+    "editorBodyCodeCollapseMinLines": {
+      "0": "Todos los bloques de código",
+      "4": "Más de 4 líneas",
+      "8": "Más de 8 líneas",
+      "12": "Más de 12 líneas"
+    },
+    "editorCodeBlockCollapseTitle": "Contraer bloques de código por defecto",
+    "editorCodeBlockCollapseDescription": "Los bloques de código contraíbles se abren contraídos al abrir una nota",
+    "editorCodeBlockCollapseAria": "Contraer bloques de código por defecto",
     "editorBodyCssTitle": "CSS personalizado",
     "editorBodyCssDescription": "Una única hoja de estilos. Las reglas claras establecen espaciado y color, y las reglas siguientes :root.dark solo anulan el color. El tamaño y el interlineado se mantienen en los controles anteriores.",
     "editorBodyCssPreviewLabel": "Vista previa",
@@ -3052,6 +3069,7 @@ export const es = {
   "pdfViewer": {
     "loading": "Cargando PDF…",
     "unavailable": "Este PDF no se puede previsualizar. Aún puedes descargarlo o abrirlo externamente.",
+    "imageDecodeWarning": "No se pudieron decodificar algunas imágenes incrustadas (el texto sigue siendo legible). Descárgalo o ábrelo externamente.",
     "previewTooLarge": "Vista previa desactivada para más de 50 MiB",
     "fullscreenLabel": "Visor de PDF: {{filename}}",
     "zoomIn": "Acercar",
@@ -3203,6 +3221,10 @@ export const es = {
     "focusMode": "Modo de enfoque",
     "enterFocusMode": "Entrar en modo de enfoque",
     "exitFocusMode": "Salir del modo de enfoque",
+    "focusWidth": "Ancho de página",
+    "focusWidthStandard": "Estándar (880px)",
+    "focusWidthWide": "Ancho (1200px)",
+    "focusWidthFull": "Ancho completo (100%)",
     "readingStyle": "Portada y navegación",
     "magazineCover": "Portada de revista",
     "chapterNavigation": "Navegación por capítulos",
@@ -3400,6 +3422,7 @@ export const es = {
     },
     "searchPlaceholder": "Buscar en la nota actual",
     "replacePlaceholder": "Reemplazar por",
+    "searchRegex": "Usar expresión regular",
     "previousSearchResult": "Resultado de búsqueda anterior",
     "nextSearchResult": "Resultado de búsqueda siguiente",
     "replaceAll": "Reemplazar todo",
@@ -3632,6 +3655,8 @@ export const es = {
     "demoDisabled": "El uso compartido público está desactivado en el entorno de demostración.",
     "readOnly": "Compartido de solo lectura",
     "wideContent": "Contenido ancho",
+    "collapseAllCode": "Contraer todo el código",
+    "expandAllCode": "Expandir todo el código",
     "publicLoading": "Cargando nota compartida",
     "publicUpdated": "Actualizada {{time}}",
     "publicUnavailable": "Esta nota compartida no está disponible",
@@ -3825,7 +3850,15 @@ export const es = {
     "cardForbidden": "No tienes permiso para acceder a la nota de destino",
     "cardOffline": "Sin conexión · no se puede verificar el enlace",
     "cardRetry": "Reintentar comprobación",
-    "cardRemove": "Eliminar referencia de nota"
+    "cardRemove": "Eliminar referencia de nota",
+    "chooseSection": "Elegir sección",
+    "searchSectionPlaceholder": "Filtrar encabezados de esta nota",
+    "wholeNote": "Nota completa (inicio)",
+    "wholeNoteHint": "Abrir desde el principio",
+    "loadingHeadings": "Cargando encabezados...",
+    "noHeadings": "Esta nota aún no tiene encabezados",
+    "emptyHeadings": "No hay encabezados coincidentes",
+    "backToNotes": "Volver a las notas"
   },
   "mobileNotebookPicker": {
     "title": "Cambiar de libreta",

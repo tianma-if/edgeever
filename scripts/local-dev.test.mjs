@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   buildLocalAiSeed,
   buildReadyBanner,
+  findLocalD1DatabasePaths,
   getLocalDevelopmentProfile,
   inspectLocalD1,
   parseEnvironmentFile,
@@ -82,6 +83,30 @@ describe("local development environment", () => {
         migrationCount: 1,
         providerCount: 0,
         modelCount: 0,
+      });
+    } finally {
+      rmSync(statePath, { recursive: true, force: true });
+    }
+  });
+
+  test("excludes metadata.sqlite when locating and inspecting local D1 databases", () => {
+    const statePath = mkdtempSync(join(tmpdir(), "edgeever-local-dev-"));
+    const directory = join(statePath, "v3/d1/miniflare-D1DatabaseObject");
+    mkdirSync(directory, { recursive: true });
+    const database = new Database(join(directory, "test.sqlite"), { create: true });
+    database.exec("CREATE TABLE d1_migrations (id INTEGER PRIMARY KEY)");
+    database.exec("INSERT INTO d1_migrations (id) VALUES (1)");
+    database.close();
+    const metadata = new Database(join(directory, "metadata.sqlite"), { create: true });
+    metadata.close();
+
+    try {
+      expect(findLocalD1DatabasePaths(statePath)).toEqual([resolve(directory, "test.sqlite")]);
+      expect(inspectLocalD1(statePath)).toEqual({
+        databaseCount: 1,
+        migrationCount: 1,
+        providerCount: null,
+        modelCount: null,
       });
     } finally {
       rmSync(statePath, { recursive: true, force: true });

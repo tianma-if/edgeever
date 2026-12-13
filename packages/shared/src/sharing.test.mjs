@@ -66,6 +66,7 @@ describe("shared memo resources", () => {
         type: "paragraph",
         content: [
           { type: "text", text: "Public", marks: [{ type: "link", attrs: { href: "#memo=memo_public" } }] },
+          { type: "text", text: "Section", marks: [{ type: "link", attrs: { href: "#memo=memo_public&heading=%E7%AE%80%E4%BB%8B" } }] },
           { type: "text", text: "Private", marks: [{ type: "link", attrs: { href: "#memo=memo_private" } }] },
         ],
       }],
@@ -74,7 +75,8 @@ describe("shared memo resources", () => {
     const rewritten = rewriteMemoResourcesForShare(source, "source_token", { memo_public: "target_token" });
 
     expect(rewritten.content[0].content[0].marks[0].attrs.href).toBe("/share/target_token");
-    expect(rewritten.content[0].content[1].marks[0].attrs.href).toBe("#memo=memo_private");
+    expect(rewritten.content[0].content[1].marks[0].attrs.href).toBe("/share/target_token#%E7%AE%80%E4%BB%8B");
+    expect(rewritten.content[0].content[2].marks[0].attrs.href).toBe("#memo=memo_private");
   });
 });
 

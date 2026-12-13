@@ -46,6 +46,15 @@ export const NOTE_PROSE_EMPHASIS_STYLES = [
 export type NoteProseEmphasisStyle = (typeof NOTE_PROSE_EMPHASIS_STYLES)[number];
 export const DEFAULT_NOTE_PROSE_EMPHASIS_STYLE: NoteProseEmphasisStyle = "default";
 
+export const NOTE_PROSE_CODE_COLLAPSE_STYLES = ["peek", "hidden"] as const;
+export type NoteProseCodeCollapseStyle = (typeof NOTE_PROSE_CODE_COLLAPSE_STYLES)[number];
+export const DEFAULT_NOTE_PROSE_CODE_COLLAPSE_STYLE: NoteProseCodeCollapseStyle = "peek";
+
+// 0 means every code block offers the collapse control, however few lines it has.
+export const NOTE_PROSE_CODE_COLLAPSE_MIN_LINES = [0, 4, 8, 12] as const;
+export type NoteProseCodeCollapseMinLines = (typeof NOTE_PROSE_CODE_COLLAPSE_MIN_LINES)[number];
+export const DEFAULT_NOTE_PROSE_CODE_COLLAPSE_MIN_LINES: NoteProseCodeCollapseMinLines = 4;
+
 export const NOTE_PROSE_PARAGRAPH_SPACINGS = [8, 12, 16] as const;
 export type NoteProseParagraphSpacing = (typeof NOTE_PROSE_PARAGRAPH_SPACINGS)[number];
 export const NOTE_PROSE_TEXT_ALIGNS = ["left", "justify"] as const;
@@ -62,6 +71,12 @@ export const parseNoteProseTextAlign = (value: unknown): NoteProseTextAlign | nu
 export const parseNoteProseLetterSpacing = (value: unknown): NoteProseLetterSpacing | null =>
   typeof value === "string" && (NOTE_PROSE_LETTER_SPACINGS as readonly string[]).includes(value)
     ? value as NoteProseLetterSpacing : null;
+export const parseNoteProseCodeCollapseStyle = (value: unknown): NoteProseCodeCollapseStyle | null =>
+  typeof value === "string" && (NOTE_PROSE_CODE_COLLAPSE_STYLES as readonly string[]).includes(value)
+    ? value as NoteProseCodeCollapseStyle : null;
+export const parseNoteProseCodeCollapseMinLines = (value: unknown): NoteProseCodeCollapseMinLines | null =>
+  typeof value === "number" && (NOTE_PROSE_CODE_COLLAPSE_MIN_LINES as readonly number[]).includes(value)
+    ? value as NoteProseCodeCollapseMinLines : null;
 
 export type NoteProseStylePreferences = {
   paragraphSpacing: NoteProseParagraphSpacing;
@@ -120,6 +135,8 @@ export type AccountNoteProse = {
   palette: NoteProsePaletteChoice | null;
   customCss: string | null;
   customColors: NoteProseCustomColors | null;
+  codeCollapseStyle: NoteProseCodeCollapseStyle | null;
+  codeCollapseMinLines: NoteProseCodeCollapseMinLines | null;
 };
 
 export type ResolvedNoteProse = {
@@ -128,6 +145,8 @@ export type ResolvedNoteProse = {
   palette: NoteProsePaletteChoice;
   customCss: string;
   customColors: NoteProseCustomColors | null;
+  codeCollapseStyle: NoteProseCodeCollapseStyle;
+  codeCollapseMinLines: NoteProseCodeCollapseMinLines;
 };
 
 export type PublicNoteProse = {
@@ -136,6 +155,8 @@ export type PublicNoteProse = {
   palette: NoteProsePaletteChoice;
   customCss: string;
   customColors: NoteProseCustomColors | null;
+  codeCollapseStyle: NoteProseCodeCollapseStyle;
+  codeCollapseMinLines: NoteProseCodeCollapseMinLines;
 };
 
 export type NoteProsePatch = {
@@ -144,6 +165,8 @@ export type NoteProsePatch = {
   palette?: NoteProsePaletteChoice | null;
   customCss?: string | null;
   customColors?: NoteProseCustomColors | null;
+  codeCollapseStyle?: NoteProseCodeCollapseStyle | null;
+  codeCollapseMinLines?: NoteProseCodeCollapseMinLines | null;
 };
 
 const CUSTOM_COLOR_FIELDS = [
@@ -391,6 +414,8 @@ export const resolveNoteProse = (account: Partial<AccountNoteProse> | null | und
   palette: parseNoteProsePalette(account?.palette) ?? "native",
   customCss: account?.customCss ?? "",
   customColors: account?.customColors ?? null,
+  codeCollapseStyle: parseNoteProseCodeCollapseStyle(account?.codeCollapseStyle) ?? DEFAULT_NOTE_PROSE_CODE_COLLAPSE_STYLE,
+  codeCollapseMinLines: parseNoteProseCodeCollapseMinLines(account?.codeCollapseMinLines) ?? DEFAULT_NOTE_PROSE_CODE_COLLAPSE_MIN_LINES,
 });
 
 export const publicNoteProseFromAccount = (account: Partial<AccountNoteProse> | null | undefined): PublicNoteProse => {
@@ -401,6 +426,8 @@ export const publicNoteProseFromAccount = (account: Partial<AccountNoteProse> | 
     palette: resolved.palette,
     customCss: resolved.customCss,
     customColors: null,
+    codeCollapseStyle: resolved.codeCollapseStyle,
+    codeCollapseMinLines: resolved.codeCollapseMinLines,
   };
 };
 
@@ -410,6 +437,8 @@ export type NoteProseAccountRow = {
   note_prose_palette: string | null;
   note_prose_custom_css: string | null;
   note_prose_custom_colors: string | null;
+  note_prose_code_collapse_style: string | null;
+  note_prose_code_collapse_min_lines: number | null;
 };
 
 export const accountNoteProseFromRow = (row: NoteProseAccountRow | null | undefined): AccountNoteProse => ({
@@ -418,6 +447,8 @@ export const accountNoteProseFromRow = (row: NoteProseAccountRow | null | undefi
   palette: parseNoteProsePalette(row?.note_prose_palette),
   customCss: row?.note_prose_custom_css ?? null,
   customColors: parseNoteProseCustomColors(row?.note_prose_custom_colors),
+  codeCollapseStyle: parseNoteProseCodeCollapseStyle(row?.note_prose_code_collapse_style),
+  codeCollapseMinLines: parseNoteProseCodeCollapseMinLines(row?.note_prose_code_collapse_min_lines),
 });
 
 export const noteProseMigrationPatch = (

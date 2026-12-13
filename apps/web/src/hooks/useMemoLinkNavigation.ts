@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef } from "react";
 import type { MemoDetail } from "@edgeever/shared";
 import type { EdgeEverRepository } from "@/lib/repository";
 
+export type MemoLinkNavigationOptions = {
+  heading?: string | null;
+};
+
 // Resolve the notebook through the repository, not through the current (possibly
 // filtered or paginated) list. Keep the current editor until the target is ready.
 export const useMemoLinkNavigation = ({
@@ -12,7 +16,7 @@ export const useMemoLinkNavigation = ({
 }: {
   repository: Pick<EdgeEverRepository, "getMemo">;
   navigationScope: string;
-  onOpen: (memo: MemoDetail) => void;
+  onOpen: (memo: MemoDetail, options?: MemoLinkNavigationOptions) => void;
   onError: () => void;
 }) => {
   const requestIdRef = useRef(0);
@@ -23,7 +27,7 @@ export const useMemoLinkNavigation = ({
   // link so a late response cannot navigate away from the user's newer choice.
   useEffect(() => () => { requestIdRef.current += 1; }, [repository, navigationScope]);
 
-  return useCallback(async (memoId: string) => {
+  return useCallback(async (memoId: string, options?: MemoLinkNavigationOptions) => {
     const requestId = ++requestIdRef.current;
     const origin = latestRef.current;
     const isCurrent = () => requestId === requestIdRef.current
@@ -37,7 +41,7 @@ export const useMemoLinkNavigation = ({
         latestRef.current.onError();
         return;
       }
-      latestRef.current.onOpen(memo);
+      latestRef.current.onOpen(memo, options);
     } catch {
       if (isCurrent()) latestRef.current.onError();
     }

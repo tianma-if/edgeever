@@ -174,4 +174,62 @@ describe("note reference card extension", () => {
       editor.destroy();
     }
   });
+
+  test("preserves heading anchor metadata on standalone section reference cards", async () => {
+    const editor = createEditorWithDoc({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "Handbook · Deployment",
+              marks: [{ type: "link", attrs: { href: "#memo=memo_book&heading=Deployment" } }],
+            },
+          ],
+        },
+      ],
+    });
+
+    try {
+      const matches = findStandaloneNoteLinkParagraphs(editor.state.doc);
+      expect(matches).toHaveLength(1);
+      expect(matches[0]).toMatchObject({ memoId: "memo_book", heading: "Deployment" });
+
+      const decorations = buildNoteReferenceCardDecorations(editor.state.doc, {
+        resolutions: {
+          memo_book: {
+            status: "valid",
+            memo: {
+              id: "memo_book",
+              notebookId: "nb_docs",
+              title: "Handbook",
+              excerpt: "Server manual",
+              updatedAt: "2026-12-10T00:00:00.000Z",
+            },
+          },
+        },
+        notebookNames: new Map([["nb_docs", "Docs"]]),
+        labels,
+        editable: false,
+        validationEnabled: true,
+      });
+
+      const found = decorations.find();
+      const nodeDecoration = found.find((item) => item.type?.attrs?.["data-note-card"] === "true");
+      expect(nodeDecoration.type.attrs["data-note-card-heading"]).toBe("Deployment");
+
+      const { parseHTML } = await import("linkedom");
+      const { document: fakeDoc } = parseHTML("<!doctype html><html><body></body></html>");
+      const fakeView = { dom: { ownerDocument: fakeDoc } };
+      const html = found
+        .filter((item) => typeof item.type?.toDOM === "function")
+        .map((item) => item.type.toDOM(fakeView, () => 0).outerHTML)
+        .join("\n");
+      expect(html).toContain("# Deployment · Docs · Server manual");
+    } finally {
+      editor.destroy();
+    }
+  });
 });
