@@ -116,12 +116,13 @@ export const BulkInternalShareSection = ({
 
   return (
     <div className="space-y-4">
-      <p className="text-xs leading-5 text-slate-600">{t("sharing.internalBatchHint")}</p>
+      <p className="truncate text-xs leading-4 text-slate-600">{t("sharing.internalBatchHint")}</p>
       <BulkAssetSharePreview
         repository={repository}
         targets={targets.map((target) => target.kind === "resource"
           ? { resourceId: target.targetId, name: target.name }
           : { folderId: target.targetId, name: target.name })}
+        showTitle={false}
       />
 
       <div className="relative">

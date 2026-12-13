@@ -124,11 +124,11 @@ test("selects from the grid checkbox and opens batch sharing", async ({ page, re
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("combobox")).toHaveCount(0);
     await expect(dialog.getByText("已选 2 项", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("即将分享的文件和文件夹", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("待创建 2 个公开链接", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("tree", { name: "即将分享的文件和文件夹", exact: true })).toBeVisible();
     await expect(dialog.getByText(filenames[0], { exact: true })).toBeVisible();
     await expect(dialog.getByText(filenames[1], { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "创建全部链接", exact: true }).click();
-    await expect(dialog.getByText("已准备 2 个分享链接。", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "复制全部链接", exact: true })).toBeVisible();
     const secondTarget = dialog.getByRole("button").filter({ hasText: filenames[1] });
     await expect(secondTarget).toBeVisible();
@@ -137,6 +137,65 @@ test("selects from the grid checkbox and opens batch sharing", async ({ page, re
   } finally {
     await deleteAssetSharesForResources(request, resourceIds);
     for (const resourceId of resourceIds) await request.delete(`/api/v1/resources/${resourceId}`);
+  }
+});
+
+test("single files and folders use the unified share picker", async ({ page, request }) => {
+  const rootFolder = (await getResourceFolders(request))[0];
+  expect(rootFolder).toBeTruthy();
+  const suffix = Date.now();
+  const folderName = `Shared folder ${suffix}`;
+  const filename = `shared-file-${suffix}.txt`;
+  let folderId: string | null = null;
+  let resourceId: string | null = null;
+
+  try {
+    const folderResponse = await request.post("/api/v1/resource-folders", {
+      data: { name: folderName, parentId: rootFolder!.id },
+    });
+    expect(folderResponse.status(), await folderResponse.text()).toBe(201);
+    folderId = (await folderResponse.json() as { folder: { id: string } }).folder.id;
+
+    const resourceResponse = await request.post("/api/v1/resource-folders/text", {
+      data: { folderId, filename, content: `${filename}\n` },
+    });
+    expect(resourceResponse.status(), await resourceResponse.text()).toBe(201);
+    resourceId = (await resourceResponse.json() as { resource: { id: string } }).resource.id;
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "附件", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
+
+    const folderCard = page.locator("article").filter({ hasText: folderName });
+    await folderCard.hover();
+    await folderCard.getByRole("button", { name: "分享", exact: true }).click();
+
+    const folderDialog = page.getByRole("dialog", { name: folderName, exact: true });
+    await expect(folderDialog.getByText("已选 1 项", { exact: true })).toBeVisible();
+    await expect(folderDialog.getByText("待创建 1 个公开链接", { exact: true })).toBeVisible();
+    await expect(folderDialog.getByRole("tree", { name: "即将分享的文件和文件夹", exact: true })).toBeVisible();
+    await expect(folderDialog.getByRole("button", { name: "创建分享链接", exact: true })).toBeVisible();
+    await folderDialog.getByRole("tab", { name: "站内共享", exact: true }).click();
+    await expect(folderDialog.getByText("选择用户共享只读访问；已有共享将自动跳过。", { exact: true })).toBeVisible();
+    await expect(folderDialog.getByRole("tree", { name: "即将分享的文件和文件夹", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: `打开文件夹 ${folderName}`, exact: true }).click();
+    const fileCard = page.locator("article").filter({ hasText: filename });
+    await fileCard.hover();
+    await fileCard.getByRole("button", { name: "分享", exact: true }).click();
+
+    const fileDialog = page.getByRole("dialog", { name: filename, exact: true });
+    await expect(fileDialog.getByText("已选 1 项", { exact: true })).toBeVisible();
+    await expect(fileDialog.getByText("待创建 1 个公开链接", { exact: true })).toBeVisible();
+    await expect(fileDialog.getByRole("tree", { name: "即将分享的文件和文件夹", exact: true })).toBeVisible();
+    await expect(fileDialog.getByRole("button", { name: "创建分享链接", exact: true })).toBeVisible();
+    await fileDialog.getByRole("tab", { name: "站内共享", exact: true }).click();
+    await expect(fileDialog.getByText("选择用户共享只读访问；已有共享将自动跳过。", { exact: true })).toBeVisible();
+    await expect(fileDialog.getByRole("tree", { name: "即将分享的文件和文件夹", exact: true })).toBeVisible();
+  } finally {
+    if (resourceId) await request.delete(`/api/v1/resources/${resourceId}`);
+    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
   }
 });
 

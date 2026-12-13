@@ -24,18 +24,22 @@ describe("Internal share UI integration", () => {
 
   test("AssetShareDialog switches between public links and internal sharing", () => {
     expect(assetDialogSource).toContain('enabled: open && activeTab === "public"');
-    expect(assetDialogSource).toContain('<InternalShareSection');
+    expect(assetDialogSource).not.toContain("<InternalShareSection");
+    expect(assetDialogSource).toContain("<BulkInternalShareSection");
     expect(assetDialogSource).toContain('prefix="/share/asset/"');
     expect(assetDialogSource).toContain('onChange={(slug) => updateMutation.mutate({ slug })}');
   });
 
-  test("bulk sharing creates all public links and supports per-target management", () => {
+  test("single and bulk sharing use the same target overview and public-link creation flow", () => {
     expect(bulkAssetDialogSource).toContain("<AssetShareDialog");
     expect(bulkAssetDialogSource).not.toContain("useMutation");
     expect(bulkAssetDialogSource).not.toContain("repository.createAssetShare");
     expect(assetDialogSource).toContain("targets");
     expect(assetDialogSource).toContain("createAllMutation");
     expect(assetDialogSource).toContain("batchCreateAll");
+    expect(assetDialogSource).toContain("batchPending");
+    expect(assetDialogSource).toContain("showPublicOverview");
+    expect(assetDialogSource).toContain('(isBatch ? batchView === "overview" : sharesQuery.isSuccess && !share)');
     expect(assetDialogSource).toContain('t("assets.selectedCount"');
     expect(assetDialogSource).not.toContain('t("assets.selected",');
     expect(assetDialogSource).toContain('setBatchView("manage")');
@@ -43,6 +47,7 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).not.toContain("@/components/ui/select");
     expect(assetDialogSource).toContain('"assets.share.batchCopyAll"');
     expect(assetDialogSource).toContain("<BulkAssetSharePreview");
+    expect(assetDialogSource).toContain("showTitle={false}");
     expect(assetDialogSource).toContain("className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}");
   });
 

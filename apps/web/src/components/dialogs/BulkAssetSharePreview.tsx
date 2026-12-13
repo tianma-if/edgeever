@@ -194,15 +194,19 @@ const PreviewFolder = ({
 export const BulkAssetSharePreview = ({
   repository,
   targets,
+  showTitle = true,
 }: {
   repository: BulkAssetSharePreviewRepository;
   targets: BulkAssetSharePreviewTarget[];
+  showTitle?: boolean;
 }) => {
   const { t } = useTranslation();
 
   return (
-    <section className="space-y-2">
-      <p className="text-xs font-medium text-slate-700">{t("assets.share.batchPreviewTitle")}</p>
+    <section className={showTitle ? "space-y-2" : undefined}>
+      {showTitle ? (
+        <p className="text-xs font-medium text-slate-700">{t("assets.share.batchPreviewTitle")}</p>
+      ) : null}
       <div
         role="tree"
         aria-label={t("assets.share.batchPreviewTitle")}
