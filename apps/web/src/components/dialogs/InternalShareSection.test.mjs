@@ -5,6 +5,7 @@ const sectionSource = readFileSync(new URL("./InternalShareSection.tsx", import.
 const memoDialogSource = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8");
 const notebookDialogSource = readFileSync(new URL("./ShareNotebookDialog.tsx", import.meta.url), "utf8");
 const assetDialogSource = readFileSync(new URL("./AssetShareDialog.tsx", import.meta.url), "utf8");
+const bulkInternalShareSource = readFileSync(new URL("./BulkInternalShareSection.tsx", import.meta.url), "utf8");
 const bulkAssetDialogSource = readFileSync(new URL("./BulkAssetShareDialog.tsx", import.meta.url), "utf8");
 const assetsPaneSource = readFileSync(new URL("../AssetsPane.tsx", import.meta.url), "utf8");
 
@@ -27,15 +28,29 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).toContain('onChange={(slug) => updateMutation.mutate({ slug })}');
   });
 
-  test("bulk sharing delegates to the same single-target dialog", () => {
+  test("bulk sharing creates all public links and supports per-target management", () => {
     expect(bulkAssetDialogSource).toContain("<AssetShareDialog");
     expect(bulkAssetDialogSource).not.toContain("useMutation");
     expect(bulkAssetDialogSource).not.toContain("repository.createAssetShare");
     expect(assetDialogSource).toContain("targets");
-    expect(assetDialogSource).not.toContain("createAllMutation");
-    expect(assetDialogSource).not.toContain("batchCreateAll");
-    expect(assetDialogSource).toContain("onValueChange={setActiveTargetKey}");
+    expect(assetDialogSource).toContain("createAllMutation");
+    expect(assetDialogSource).toContain("batchCreateAll");
+    expect(assetDialogSource).toContain('setBatchView("manage")');
+    expect(assetDialogSource).toContain('batchView === "overview"');
+    expect(assetDialogSource).not.toContain("@/components/ui/select");
     expect(assetDialogSource).toContain('"assets.share.batchCopyAll"');
+  });
+
+  test("bulk internal sharing grants every selected target to one user per button click", () => {
+    expect(assetDialogSource).toContain("<BulkInternalShareSection");
+    expect(assetDialogSource).not.toContain("assets.share.batchTargetLabel");
+    expect(bulkInternalShareSource).toContain("createResourceInternalShare");
+    expect(bulkInternalShareSource).toContain("createFolderInternalShare");
+    expect(bulkInternalShareSource).toContain("existingPairs");
+    expect(bulkInternalShareSource).toContain("grantMutation.mutate(recipient.id)");
+    expect(bulkInternalShareSource).toContain('t("sharing.internalAddAction")');
+    expect(bulkInternalShareSource).not.toContain("Checkbox");
+    expect(bulkInternalShareSource).not.toContain("selectedUserIds");
   });
 
   test("AssetsPane exposes attachments shared by other users", () => {

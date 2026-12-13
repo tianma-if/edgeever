@@ -122,9 +122,14 @@ test("selects from the grid checkbox and opens batch sharing", async ({ page, re
     await page.getByRole("button", { name: "分享", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "分享所选附件", exact: true });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "创建分享链接", exact: true }).click();
+    await expect(dialog.getByRole("combobox")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "创建全部链接", exact: true }).click();
     await expect(dialog.getByText("已准备 2 个分享链接。", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "复制全部链接", exact: true })).toBeVisible();
+    const secondTarget = dialog.getByRole("button").filter({ hasText: filenames[1] });
+    await expect(secondTarget).toBeVisible();
+    await secondTarget.click();
+    await expect(secondTarget).toHaveAttribute("aria-pressed", "true");
   } finally {
     await deleteAssetSharesForResources(request, resourceIds);
     for (const resourceId of resourceIds) await request.delete(`/api/v1/resources/${resourceId}`);

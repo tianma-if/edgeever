@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   Check,
   Copy,
   ExternalLink,
@@ -19,10 +20,10 @@ import type { AssetShare, AuthSession } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { BulkInternalShareSection } from "./BulkInternalShareSection";
 import { InternalShareSection } from "./InternalShareSection";
 import { SharePasswordControls } from "./SharePasswordControls";
 import { ShareExpiryControls } from "./ShareExpiryControls";
@@ -78,6 +79,7 @@ export const AssetShareDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
+  const [batchView, setBatchView] = useState<"overview" | "manage">("overview");
   const [activeTargetKey, setActiveTargetKey] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [rawCopyState, setRawCopyState] = useState<"idle" | "copied" | "error">("idle");
@@ -131,6 +133,28 @@ export const AssetShareDialog = ({
       void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
     },
   });
+  const createAllMutation = useMutation({
+    mutationFn: async () => {
+      const prepared: Record<string, AssetShare> = {};
+      for (const item of resolvedTargets) {
+        const key = getAssetShareTargetKey(item);
+        let created = (await repository.createAssetShare(createTargetInput(item))).share;
+        if (created.passwordProtected) {
+          created = (await repository.getAssetShare(created.id)).share;
+        }
+        prepared[key] = created;
+      }
+      return prepared;
+    },
+    onSuccess: (prepared) => {
+      setBatchShares((current) => ({ ...current, ...prepared }));
+      setBatchView("manage");
+      for (const preparedShare of Object.values(prepared)) {
+        queryClient.setQueryData(["asset-share", preparedShare.id], { share: preparedShare });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
+    },
+  });
   const updateMutation = useMutation({
     mutationFn: (input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null }) =>
       repository.updateAssetShare(share!.id, input),
@@ -169,9 +193,11 @@ export const AssetShareDialog = ({
     setRawCopyState("idle");
     setBatchCopyState("idle");
     setActiveTab("public");
+    setBatchView("overview");
     setActiveTargetKey(resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "");
     setBatchShares({});
     createMutation.reset();
+    createAllMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
   }, [open, targetSignature]);
@@ -181,10 +207,10 @@ export const AssetShareDialog = ({
   const rawContentAvailable = Boolean(targetResourceId && activeTarget?.textResource && !share?.passwordProtected);
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createMutation.isPending
-    || updateMutation.isPending || revokeMutation.isPending;
+    || createAllMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
   const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
   const error = sharesQuery.error || shareDetailQuery.error || createMutation.error
-    || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
+    || createAllMutation.error || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const preparedShares = resolvedTargets
@@ -197,6 +223,7 @@ export const AssetShareDialog = ({
     })
     .filter((item): item is { target: AssetShareTarget; share: AssetShare } => Boolean(item.share));
   const allPrepared = isBatch && preparedShares.length === resolvedTargets.length;
+  const preparedShareKeys = new Set(preparedShares.map(({ target }) => getAssetShareTargetKey(target)));
 
   const copyLink = async () => {
     if (!shareUrl) return;
@@ -276,53 +303,89 @@ export const AssetShareDialog = ({
           </button>
         </div>
 
-        {isBatch ? (
-          <div className="space-y-3">
-            <Select value={selectedTargetKey} onValueChange={setActiveTargetKey}>
-              <SelectTrigger className="w-full" aria-label={t("assets.share.batchTargetLabel")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {resolvedTargets.map((item) => (
-                  <SelectItem key={getAssetShareTargetKey(item)} value={getAssetShareTargetKey(item)}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      {item.folderId ? <Folder className="h-3.5 w-3.5 shrink-0 text-amber-600" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
-                      <span className="truncate">{item.name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {activeTab === "public" ? (
-              <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="min-w-0 text-xs leading-5 text-slate-600">
+        {isBatch && activeTab === "public" ? (
+          batchView === "overview" ? (
+            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-800">{t("assets.selected", { count: resolvedTargets.length })}</p>
+                <p className="mt-1 text-xs leading-5 text-slate-600">
                   {allPrepared
                     ? t("assets.share.batchReady", { count: preparedShares.length })
                     : t("assets.share.batchDescription")}
                 </p>
-                {allPrepared ? (
-                  <Button
-                    size="sm"
-                    variant={batchCopyState === "copied" ? "solid" : batchCopyState === "error" ? "danger" : "outline"}
-                    className={`shrink-0 ${batchCopyState === "copied" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
-                    onClick={() => void copyAll()}
-                  >
-                    {batchCopyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                    {t(batchCopyState === "copied"
-                      ? "sharing.copied"
-                      : batchCopyState === "error"
-                        ? "sharing.copyFailed"
-                        : "assets.share.batchCopyAll")}
-                  </Button>
-                ) : null}
               </div>
-            ) : null}
-          </div>
+              <Button
+                size="sm"
+                variant="solid"
+                className={`shrink-0 ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
+                disabled={busy || demoMode}
+                onClick={() => {
+                  if (allPrepared) setBatchView("manage");
+                  else createAllMutation.mutate();
+                }}
+              >
+                {createAllMutation.isPending
+                  ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                  : allPrepared ? <Eye className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+                {t(allPrepared ? "sharing.manage" : "assets.share.batchCreateAll")}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={() => setBatchView("overview")}>
+                  <ArrowLeft className="h-4 w-4" />
+                  {t("common.back")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant={batchCopyState === "copied" ? "solid" : batchCopyState === "error" ? "danger" : "outline"}
+                  className={`shrink-0 ${batchCopyState === "copied" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
+                  onClick={() => void copyAll()}
+                >
+                  {batchCopyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {t(batchCopyState === "copied"
+                    ? "sharing.copied"
+                    : batchCopyState === "error"
+                      ? "sharing.copyFailed"
+                      : "assets.share.batchCopyAll")}
+                </Button>
+              </div>
+              <div className="max-h-44 overflow-y-auto rounded-md border border-slate-200 bg-card">
+                {resolvedTargets.map((item) => {
+                  const key = getAssetShareTargetKey(item);
+                  const selected = key === selectedTargetKey;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setActiveTargetKey(key)}
+                      className={`flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left text-xs last:border-b-0 ${selected ? "bg-slate-100 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                    >
+                      {item.folderId ? <Folder className="h-3.5 w-3.5 shrink-0 text-amber-600" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
+                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                      {preparedShareKeys.has(key) ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )
         ) : null}
 
         {activeTab === "internal" ? (
-          activeTarget ? (
+          isBatch ? (
+            <BulkInternalShareSection
+              key={targetSignature}
+              targets={resolvedTargets.map((item) => ({
+                key: getAssetShareTargetKey(item),
+                kind: item.resourceId ? "resource" : "folder",
+                targetId: item.resourceId ?? item.folderId ?? "",
+              }))}
+              enabled={open && activeTab === "internal"}
+            />
+          ) : activeTarget ? (
             <InternalShareSection
               key={selectedTargetKey}
               kind={targetResourceId ? "resource" : "folder"}
@@ -334,7 +397,7 @@ export const AssetShareDialog = ({
           <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
             {t("sharing.demoDisabled")}
           </p>
-        ) : sharesQuery.isLoading ? (
+        ) : isBatch && batchView === "overview" ? null : sharesQuery.isLoading ? (
           <div className="flex min-h-24 items-center justify-center text-slate-500" role="status">
             <LoaderCircle className="h-5 w-5 animate-spin" />
           </div>
@@ -437,9 +500,16 @@ export const AssetShareDialog = ({
         ) : (
           <div className="space-y-3">
             <p className="text-xs leading-5 text-slate-500">{t("assets.share.description")}</p>
-            <Button className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`} variant="solid" disabled={busy} onClick={() => createMutation.mutate()}>
-              {createMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-              {t("assets.share.create")}
+            <Button
+              className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
+              variant="solid"
+              disabled={busy}
+              onClick={() => (isBatch ? createAllMutation.mutate() : createMutation.mutate())}
+            >
+              {(isBatch ? createAllMutation.isPending : createMutation.isPending)
+                ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                : <Share2 className="h-4 w-4" />}
+              {t(isBatch ? "assets.share.batchCreateAll" : "assets.share.create")}
             </Button>
           </div>
         )}
