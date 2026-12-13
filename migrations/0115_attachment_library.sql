@@ -72,10 +72,6 @@ INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
 SELECT 'rf_root_' || id, id, NULL, '附件', '附件'
 FROM workspaces;
 
-INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
-SELECT 'rf_legacy_' || id, id, 'rf_root_' || id, '旧附件', '旧附件'
-FROM workspaces;
-
 DROP TRIGGER IF EXISTS trg_backup_resources_insert;
 DROP TRIGGER IF EXISTS trg_backup_resources_update;
 DROP TRIGGER IF EXISTS trg_backup_resources_delete;
@@ -149,7 +145,7 @@ INSERT INTO resources (
 SELECT
   id,
   resource_workspace_id,
-  'rf_legacy_' || resource_workspace_id,
+  'rf_root_' || resource_workspace_id,
   memo_id,
   original_memo_id,
   bucket_name,

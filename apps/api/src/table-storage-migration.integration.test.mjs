@@ -2199,7 +2199,7 @@ test("the default ZIP pipeline exports and atomically restores table histories l
     await source.db.batch([
       source.db.prepare(`INSERT INTO resources(id,workspace_id,folder_id,memo_id,bucket_name,object_key,kind,asset_category,mime_type,filename,name_key,byte_size)
         VALUES(?,?,?,?,'edgeever-resources','fixture-object','attachment','document','text/plain','local.txt','local.txt',4)`)
-        .bind(file.resourceId, workspace, `rf_legacy_${workspace}`, memo.id),
+        .bind(file.resourceId, workspace, `rf_root_${workspace}`, memo.id),
       source.db.prepare("INSERT INTO memo_resource_references(memo_id,resource_id) VALUES(?,?)")
         .bind(memo.id, file.resourceId),
     ]);

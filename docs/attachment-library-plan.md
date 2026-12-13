@@ -289,8 +289,8 @@ Add `migrations/0115_attachment_library.sql`.
 2. Create `memo_resource_references` and `asset_shares`.
 3. Add folder authorization fields to `api_tokens`.
 4. Add workspace, folder, name key, category, and revision to resources.
-5. Move existing resources into a legacy folder and create references from `memo_id`.
-6. Rename duplicate legacy names deterministically.
+5. Move existing resources to the workspace root and create references from `memo_id`.
+6. Rename duplicate root names deterministically.
 7. Backfill name keys and categories.
 8. Rebuild resource backup triggers around `workspace_id`.
 9. Add folder, category, reference, and share indexes.

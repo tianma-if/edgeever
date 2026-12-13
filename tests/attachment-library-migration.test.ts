@@ -33,16 +33,15 @@ describe("attachment library migration", () => {
     apply(database, "migrations/0115_attachment_library.sql");
 
     const root = database.query("SELECT * FROM resource_folders WHERE workspace_id = 'ws_default' AND parent_id IS NULL").get() as Record<string, unknown>;
-    const legacy = database.query("SELECT * FROM resource_folders WHERE workspace_id = 'ws_default' AND parent_id = ?").get(root.id) as Record<string, unknown>;
     expect(root.name).toBe("附件");
-    expect(legacy.name).toBe("旧附件");
+    expect(database.query("SELECT id FROM resource_folders WHERE workspace_id = 'ws_default' AND parent_id IS NOT NULL").all()).toEqual([]);
 
     const rows = database.query("SELECT id, workspace_id, folder_id, filename, name_key, asset_category FROM resources ORDER BY created_at").all() as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({
       id: "res_one",
       workspace_id: "ws_default",
-      folder_id: legacy.id,
+      folder_id: root.id,
       asset_category: "image",
     });
     expect(rows[1]).toMatchObject({ id: "res_two", asset_category: "image" });

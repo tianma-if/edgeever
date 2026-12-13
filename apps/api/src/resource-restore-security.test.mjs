@@ -131,7 +131,7 @@ describe("restored resource security", () => {
       };
       f.database.run(`INSERT INTO resources (
         id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size
-      ) VALUES ('res_security', 'ws_default', 'rf_legacy_ws_default', ?, 'legacy-attachment', 'attachment', 'other', NULL, 'untitled.bin', 'untitled.bin', 2)`, [f.memo.id]);
+      ) VALUES ('res_security', 'ws_default', 'rf_root_ws_default', ?, 'legacy-attachment', 'attachment', 'other', NULL, 'untitled.bin', 'untitled.bin', 2)`, [f.memo.id]);
       f.database.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, 'res_security')", [f.memo.id]);
       expect(f.resourceRow()).toMatchObject({
         id: "res_security",
@@ -190,7 +190,7 @@ describe("restored resource security", () => {
       };
       f.database.run(`INSERT INTO resources (
         id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size
-      ) VALUES ('res_security', 'ws_default', 'rf_legacy_ws_default', ?, 'legacy-html', 'image', 'image', ?, 'resource.html', 'resource.html', ?)`, [f.memo.id, mimeType, html.length]);
+      ) VALUES ('res_security', 'ws_default', 'rf_root_ws_default', ?, 'legacy-html', 'image', 'image', ?, 'resource.html', 'resource.html', ?)`, [f.memo.id, mimeType, html.length]);
       f.database.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, 'res_security')", [f.memo.id]);
       for (const path of [
         "/api/v1/resources/res_security/blob",
@@ -338,7 +338,7 @@ const seedSharedResource = async (f, { kind, mimeType, filename = "resource.bin"
   };
   f.database.run(`INSERT INTO resources (
     id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size
-  ) VALUES ('res_security', 'ws_default', 'rf_legacy_ws_default', ?, 'header-regression', ?, ?, ?, ?, lower(?), ?)`, [
+  ) VALUES ('res_security', 'ws_default', 'rf_root_ws_default', ?, 'header-regression', ?, ?, ?, ?, lower(?), ?)`, [
     f.memo.id,
     kind,
     kind === "image" ? "image" : "other",

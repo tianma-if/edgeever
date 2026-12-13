@@ -298,8 +298,8 @@
 2. 创建 `memo_resource_references`、`asset_shares`。
 3. 为 `api_tokens` 增加目录授权字段。
 4. 为资源增加 `workspace_id`、`folder_id`、`name_key`、`asset_category`、`revision`。
-5. 把现有资源回填到“旧附件”目录，并按现有 `memo_id` 建立引用。
-6. 对同名旧资源按稳定顺序自动编号。
+5. 把现有资源回填到工作区根目录，并按现有 `memo_id` 建立引用。
+6. 对根目录中的同名资源按稳定顺序自动编号。
 7. 回填 `name_key` 和 `asset_category`。
 8. 重建资源备份触发器，使其按 `workspace_id` 工作。
 9. 增加目录、类别、引用和分享索引。

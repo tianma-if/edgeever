@@ -125,33 +125,33 @@ describe("instance attachment storage usage", () => {
         CREATE TABLE users (id TEXT PRIMARY KEY, is_disabled INTEGER);
         CREATE TABLE workspace_members (workspace_id TEXT, user_id TEXT);
         CREATE TABLE memos (id TEXT PRIMARY KEY, workspace_id TEXT, is_deleted INTEGER);
-        CREATE TABLE resources (memo_id TEXT, kind TEXT, byte_size INTEGER, is_deleted INTEGER);
+        CREATE TABLE resources (id TEXT, workspace_id TEXT, memo_id TEXT, kind TEXT, byte_size INTEGER, is_deleted INTEGER);
         INSERT INTO users VALUES ('owner', 0), ('disabled_member', 1), ('empty_member', 0);
         INSERT INTO workspace_members VALUES ('ws_owner', 'owner'), ('ws_member', 'disabled_member'), ('ws_empty', 'empty_member');
         INSERT INTO memos VALUES ('owner_note', 'ws_owner', 0), ('member_note', 'ws_member', 0), ('trash_note', 'ws_member', 1);
-        INSERT INTO resources VALUES ('member_note', 'attachment', 2048, 0), ('trash_note', 'image', 8192, 1), ('owner_note', 'attachment', 4096, 1);
+        INSERT INTO resources VALUES ('res_member_note', 'ws_member', 'member_note', 'attachment', 2048, 0), ('res_trash_note', 'ws_member', 'trash_note', 'image', 8192, 1), ('res_owner_deleted', 'ws_owner', 'owner_note', 'attachment', 4096, 1);
       `);
-      const insert = sqlite.query("INSERT INTO resources VALUES ('owner_note', 'image', 1024, 0)");
-      for (let index = 0; index < 501; index++) insert.run();
+      const insert = sqlite.query("INSERT INTO resources VALUES (?, 'ws_owner', 'owner_note', 'image', 1024, 0)");
+      for (let index = 0; index < 501; index++) insert.run("res_owner_" + index);
       const env = { storage: { db: { prepare: (sql) => ({ first: async () => sqlite.query(sql).get(), all: async () => ({ results: sqlite.query(sql).all() }) }) } } };
       const app = createApp(async () => ownerAuth);
       const response = await app.request("/api/v1/instance/storage-usage", {}, env);
       expect(response.status).toBe(200);
       const result = await response.json();
       expect(result.summary).toEqual({
-        totalCount: 502, totalBytes: 501 * 1024 + 2048, imageCount: 501, attachmentCount: 1,
+        totalCount: 502, totalBytes: 501 * 1024 + 2048, imageCount: 501, attachmentCount: 1, documentCount: 0, otherCount: 0,
       });
       expect(result.users.sort((a, b) => a.userId.localeCompare(b.userId))).toEqual([
-        { userId: "disabled_member", summary: { totalCount: 1, totalBytes: 2048, imageCount: 0, attachmentCount: 1 } },
-        { userId: "empty_member", summary: { totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0 } },
-        { userId: "owner", summary: { totalCount: 501, totalBytes: 501 * 1024, imageCount: 501, attachmentCount: 0 } },
+        { userId: "disabled_member", summary: { totalCount: 1, totalBytes: 2048, imageCount: 0, attachmentCount: 1, documentCount: 0, otherCount: 0 } },
+        { userId: "empty_member", summary: { totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0, documentCount: 0, otherCount: 0 } },
+        { userId: "owner", summary: { totalCount: 501, totalBytes: 501 * 1024, imageCount: 501, attachmentCount: 0, documentCount: 0, otherCount: 0 } },
       ]);
       expect(result.users.reduce((sum, user) => sum + user.summary.totalBytes, 0)).toBe(result.summary.totalBytes);
       sqlite.exec("DELETE FROM resources");
       const empty = await app.request("/api/v1/instance/storage-usage", {}, env);
       const emptyResult = await empty.json();
       expect(emptyResult.summary).toEqual({
-        totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0,
+        totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0, documentCount: 0, otherCount: 0,
       });
       expect(emptyResult.users).toHaveLength(3);
       for (const user of emptyResult.users) expect(user.summary).toEqual(emptyResult.summary);
@@ -634,12 +634,12 @@ describe("instance user management with a real database", () => {
     insertMemo.run("memo_owner", notebookIn("ws_default"), "ws_default");
     insertMemo.run("memo_member", notebookIn(memberWorkspace), memberWorkspace);
     const insertResource = instance.sqlite.query(
-      "INSERT INTO resources (id, memo_id, object_key, kind, byte_size, is_deleted) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, byte_size, name_key, is_deleted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
-    insertResource.run("res_owner_image", "memo_owner", "owner/image", "image", 1000, 0);
-    insertResource.run("res_member_file", "memo_member", "member/file", "attachment", 300, 0);
-    insertResource.run("res_member_image", "memo_member", "member/image", "image", 20, 0);
-    insertResource.run("res_member_deleted", "memo_member", "member/deleted", "attachment", 5000, 1);
+    insertResource.run("res_owner_image", "ws_default", "rf_root_ws_default", "memo_owner", "owner/image", "image", "image", 1000, "owner-image", 0);
+    insertResource.run("res_member_file", memberWorkspace, "rf_root_" + memberWorkspace, "memo_member", "member/file", "attachment", "other", 300, "member-file", 0);
+    insertResource.run("res_member_image", memberWorkspace, "rf_root_" + memberWorkspace, "memo_member", "member/image", "image", "image", 20, "member-image", 0);
+    insertResource.run("res_member_deleted", memberWorkspace, "rf_root_" + memberWorkspace, "memo_member", "member/deleted", "attachment", "other", 5000, "member-deleted", 1);
 
     const response = await instance.request("/api/v1/instance/storage-usage", { token: instance.ownerToken });
 
@@ -659,15 +659,19 @@ describe("instance user management with a real database", () => {
       totalBytes: 1320 + seeded.totalBytes,
       imageCount: 2 + seeded.imageCount,
       attachmentCount: 1 + seeded.attachmentCount,
+      documentCount: 0,
+      otherCount: 0,
     });
     const byUser = Object.fromEntries(usage.users.map((entry) => [entry.userId, entry.summary]));
     expect(byUser).toEqual({
-      [member.id]: { totalCount: 2, totalBytes: 320, imageCount: 1, attachmentCount: 1 },
+      [member.id]: { totalCount: 2, totalBytes: 320, imageCount: 1, attachmentCount: 1, documentCount: 0, otherCount: 0 },
       usr_owner: {
         totalCount: 1 + seeded.totalCount,
         totalBytes: 1000 + seeded.totalBytes,
         imageCount: 1 + seeded.imageCount,
         attachmentCount: seeded.attachmentCount,
+        documentCount: 0,
+        otherCount: 0,
       },
     });
   });
@@ -697,6 +701,25 @@ describe("instance user management with a real database", () => {
     expect(demoInstance.sqlite.query("SELECT id FROM users WHERE id = 'usr_owner'").get()).toBeTruthy();
   });
 
+  test("cascade-deletes a member's nested attachment folders", async () => {
+    const instance = await createInstance({ foreignKeys: true });
+    const member = await createMember(instance);
+    const memberWs = instance.sqlite.query("SELECT workspace_id FROM workspace_members WHERE user_id = ?")
+      .get(member.id).workspace_id;
+    const now = "2026-12-07T00:00:00.000Z";
+    instance.sqlite.query(
+      "INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key, created_at, updated_at) VALUES (?, ?, ?, 'Docs', 'docs', ?, ?)",
+    ).run("rf_member_docs", memberWs, "rf_root_" + memberWs, now, now);
+
+    const response = await instance.request("/api/v1/users/" + member.id, {
+      token: instance.ownerToken,
+      method: "DELETE",
+    });
+
+    expect(response.status).toBe(200);
+    expect(instance.sqlite.query("SELECT id FROM resource_folders WHERE workspace_id = ?").all(memberWs)).toEqual([]);
+  });
+
   test("cascade-deletes a member's workspace, notes, shares, tokens, and stored objects while preserving owner data", async () => {
     const instance = await createInstance({ foreignKeys: true });
     const member = await createMember(instance);
@@ -711,6 +734,9 @@ describe("instance user management with a real database", () => {
     const ownerNb = instance.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = 'ws_default' LIMIT 1").get().id;
     const memberParentNb = instance.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ? LIMIT 1").get(memberWs).id;
     const memberChildNb = "nb_member_child";
+    instance.sqlite.query(
+      "INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key, created_at, updated_at) VALUES (?, ?, ?, 'Docs', 'docs', ?, ?)",
+    ).run("rf_member_docs", memberWs, "rf_root_" + memberWs, now, now);
     instance.sqlite.query(
       "INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
     ).run(memberChildNb, memberWs, memberParentNb, "Child", "child", now, now);
@@ -749,11 +775,11 @@ describe("instance user management with a real database", () => {
     await instance.storage.resources.put("member/pending.bin", new Uint8Array([7, 8]));
     await instance.storage.resources.put("member/pub.png", new Uint8Array([9, 10]));
     instance.sqlite.query(
-      "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size) VALUES (?, ?, 'local', ?, 'builtin', 'image', 'image/png', 'keep.png', 3)",
+      "INSERT INTO resources (id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size) VALUES (?, 'ws_default', 'rf_root_ws_default', ?, 'local', ?, 'builtin', 'image', 'image', 'image/png', 'keep.png', 'keep.png', 3)",
     ).run("res_owner_keep", "memo_owner_keep", "owner/keep.png");
     instance.sqlite.query(
-      "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size) VALUES (?, ?, 'local', ?, 'builtin', 'attachment', 'application/octet-stream', 'att.bin', 3)",
-    ).run("res_m_att", "memo_m_child", "member/att.bin");
+      "INSERT INTO resources (id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size) VALUES (?, ?, ?, ?, 'local', ?, 'builtin', 'attachment', 'other', 'application/octet-stream', 'att.bin', 'att.bin', 3)",
+    ).run("res_m_att", memberWs, "rf_member_docs", "memo_m_child", "member/att.bin");
     instance.sqlite.query(
       "INSERT INTO pending_resources (id, workspace_id, token_hash, state, kind, mime_type, filename, byte_size, object_key, bucket_name, storage_config_id, actor_type, actor_id, created_at, upload_expires_at, expires_at) VALUES (?, ?, ?, 'uploaded', 'attachment', 'application/octet-stream', 'pending.bin', 2, ?, 'local', 'builtin', 'user', ?, ?, ?, ?)",
     ).run("pres_m", memberWs, "th_m", "member/pending.bin", member.id, now, now, now);
@@ -772,6 +798,7 @@ describe("instance user management with a real database", () => {
     expect(instance.sqlite.query("SELECT id FROM users WHERE id = ?").get(member.id)).toBeNull();
     expect(instance.sqlite.query("SELECT id FROM workspaces WHERE id = ?").get(memberWs)).toBeNull();
     expect(instance.sqlite.query("SELECT id FROM sessions WHERE user_id = ?").all(member.id)).toEqual([]);
+    expect(instance.sqlite.query("SELECT id FROM resource_folders WHERE workspace_id = ?").all(memberWs)).toEqual([]);
     expect(instance.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ?").all(memberWs)).toEqual([]);
     expect(instance.sqlite.query("SELECT id FROM memos WHERE workspace_id = ?").all(memberWs)).toEqual([]);
     expect(instance.sqlite.query("SELECT id FROM resources WHERE memo_id = 'memo_m_child'").all()).toEqual([]);

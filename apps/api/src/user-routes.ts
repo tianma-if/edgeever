@@ -302,6 +302,13 @@ export const registerUserRoutes = (
         db.prepare(`DELETE FROM memo_share_slug_claims WHERE workspace_id = ?`).bind(workspaceId),
         db.prepare(`DELETE FROM companion_turn_attachments WHERE workspace_id = ?`).bind(workspaceId),
         db.prepare(`DELETE FROM mobile_sync_changes WHERE workspace_id = ?`).bind(workspaceId),
+        // SQLite checks the self-referencing RESTRICT constraint row by row,
+        // so detach the subtree before deleting the workspace's folders.
+        db.prepare(
+          `UPDATE resource_folders SET parent_id = NULL, deleted_at = COALESCE(deleted_at, ?)
+           WHERE workspace_id = ? AND parent_id IS NOT NULL`,
+        ).bind(isoNow(), workspaceId),
+        db.prepare(`DELETE FROM resource_folders WHERE workspace_id = ?`).bind(workspaceId),
         db.prepare(`DELETE FROM workspaces WHERE id = ?`).bind(workspaceId),
       );
     }
