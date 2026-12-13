@@ -20,7 +20,6 @@ import {
   type BackupTableRow,
   type MemoDetail,
   type Resource,
-  type ResourceFolder,
   type TiptapDoc,
 } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
@@ -492,15 +491,23 @@ export const registerBackupRoutes = (
       const rows = await database.prepare(
         `SELECT ${RESOURCE_BACKUP_COLUMNS}
          FROM resources r
-         WHERE r.workspace_id = ? AND r.is_deleted = 0 AND r.memo_id IS NULL AND r.id > ?
+         WHERE r.workspace_id = ? AND r.is_deleted = 0
+           AND (
+             r.memo_id IS NULL
+             OR NOT EXISTS (
+               SELECT 1 FROM memos m
+               WHERE m.id = r.memo_id AND m.workspace_id = ? AND m.is_deleted = 0
+             )
+           )
+           AND r.id > ?
          ORDER BY r.id ASC LIMIT ?`,
-      ).bind(workspaceId, after, limit + 1).all<ResourceRow>();
+      ).bind(workspaceId, workspaceId, after, limit + 1).all<ResourceRow>();
       ids = rows.results.map((row) => row.id);
       result = {
         resources: await hydrateResourceMemoIds(
           database,
           workspaceId,
-          rows.results.slice(0, limit).map(mapResource),
+          rows.results.slice(0, limit).map((row) => ({ ...mapResource(row), memoId: null })),
         ),
       };
     } else {
@@ -546,13 +553,27 @@ export const registerBackupRoutes = (
     if (memoIds.length > 0) {
       const placeholders = memoIds.map(() => "?").join(", ");
       const resourceRows = await context.env.storage.db.prepare(
-        `SELECT r.id, r.public_code, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-                r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at
+        `SELECT ${RESOURCE_BACKUP_COLUMNS}, COALESCE(ref.memo_id, r.memo_id) AS referenced_memo_id
          FROM resources r
-         WHERE r.is_deleted = 0 AND r.memo_id IN (${placeholders})
-         ORDER BY r.memo_id ASC, r.created_at ASC, r.id ASC`,
-      ).bind(...memoIds).all<ResourceRow>();
-      resources = resourceRows.results.map(mapResource);
+         LEFT JOIN memo_resource_references ref
+           ON ref.resource_id = r.id AND ref.memo_id IN (${placeholders})
+         WHERE r.workspace_id = ? AND r.is_deleted = 0
+           AND (
+             ref.memo_id IS NOT NULL
+             OR (
+               r.memo_id IN (${placeholders})
+               AND NOT EXISTS (
+                 SELECT 1 FROM memo_resource_references existing_ref
+                 WHERE existing_ref.resource_id = r.id
+               )
+             )
+           )
+         ORDER BY referenced_memo_id ASC, r.created_at ASC, r.id ASC`,
+      ).bind(...memoIds, workspaceId, ...memoIds).all<ResourceRow & { referenced_memo_id: string }>();
+      resources = resourceRows.results.map((row) => ({
+        ...mapResource(row),
+        memoId: row.referenced_memo_id,
+      }));
     }
 
     const totalCount = totalRow?.count ?? page.length;
@@ -723,7 +744,7 @@ export const registerBackupRoutes = (
          WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL LIMIT 1`,
       ).bind(metadata.folderId, workspaceId).first<{ id: string }>()
       : null;
-    if (metadata.memoId === null && !folder) {
+    if (metadata.memoId === null && metadata.folderId !== null && !folder) {
       return notFound(context, "Restore target attachment folder not found.");
     }
     const folderId = folder?.id ?? await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);

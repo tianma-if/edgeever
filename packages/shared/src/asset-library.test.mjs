@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   MAX_EDITABLE_TEXT_BYTES,
+  MAX_ASSET_NAME_LENGTH,
   classifyAssetCategory,
   decodeEditableText,
   isEditableTextResource,
@@ -8,17 +9,29 @@ import {
   normalizeAssetName,
   resolveCodeLanguage,
   resourceNameKey,
+  validateAssetName,
 } from "./asset-library.ts";
 
 const encoder = new TextEncoder();
 
 describe("asset library contracts", () => {
   test("normalizes names and derives a case-insensitive key", () => {
-    expect(normalizeAssetName("  reports/Quarter\u0000.TXT  ")).toBe("reports-Quarter.TXT");
-    expect(resourceNameKey("  Reports/Quarter.TXT  ")).toBe("reports-quarter.txt");
+    expect(normalizeAssetName("  Reports.TXT  ")).toBe("Reports.TXT");
+    expect(resourceNameKey("  Reports.TXT  ")).toBe("reports.txt");
     expect(resourceNameKey("ＡＩ 笔记")).toBe("ai 笔记");
     expect(nextAvailableAssetName("Report.PDF", new Set(["report.pdf"]))).toBe("Report (2).PDF");
     expect(nextAvailableAssetName("README", new Set(["readme"]))).toBe("README (2)");
+    expect(validateAssetName("reports/Quarter.txt")).toContain("path separators");
+    expect(validateAssetName("reports\u0000.txt")).toContain("control characters");
+
+    const longest = `${"a".repeat(MAX_ASSET_NAME_LENGTH - 4)}.txt`;
+    const allocated = nextAvailableAssetName(longest, new Set([resourceNameKey(longest)]));
+    expect(allocated).toHaveLength(MAX_ASSET_NAME_LENGTH);
+    expect(allocated).toEndWith(".txt");
+
+    const longExtension = `.${"x".repeat(MAX_ASSET_NAME_LENGTH - 1)}`;
+    expect(nextAvailableAssetName(`a${longExtension}`, new Set([resourceNameKey(`a${longExtension}`)])))
+      .toBe("a (2)");
   });
 
   test("classifies image, document, and other resources", () => {

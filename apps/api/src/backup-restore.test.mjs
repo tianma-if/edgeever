@@ -492,6 +492,49 @@ describe("restoring a file of a backup", () => {
     expect(target.storedFiles()).toEqual([]);
   });
 
+  test("backs up live resources whose source note is in the trash", async () => {
+    const target = installation();
+    const inbox = target.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ? AND slug = 'inbox'").get(WORKSPACE_ID).id;
+    const source = await createMemoRecord(target.storage.db, WORKSPACE_ID, {
+      notebookId: inbox, title: "Source note", contentMarkdown: "Source",
+    }, actor, "admin");
+    const active = await createMemoRecord(target.storage.db, WORKSPACE_ID, {
+      notebookId: inbox, title: "Active reference", contentMarkdown: "Still referenced",
+    }, actor, "admin");
+    const image = await createImageResource(target.context, {
+      memoId: source.id,
+      filename: "trashed-source.png",
+      mimeType: "image/png",
+      bytes: PNG,
+      actor,
+      source: "upload",
+    });
+    target.sqlite.query(
+      "INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, ?)",
+    ).run(active.id, image.id);
+    target.sqlite.query(
+      "UPDATE memos SET is_deleted = 1, deleted_at = ? WHERE id = ?",
+    ).run("2026-02-03T00:00:00.000Z", source.id);
+
+    const state = (await target.request("/api/v1/backups/state")).body;
+    const library = (await target.request(`/api/v1/backups/data?${new URLSearchParams({
+      kind: "resourceLibrary", identity: state.identity, revision: state.backupRevision, after: "",
+    })}`)).body;
+    const memoPage = (await target.request(`/api/v1/backups/data?${new URLSearchParams({
+      kind: "memos", identity: state.identity, revision: state.backupRevision, after: "",
+    })}`)).body;
+    expect(library.resources.find((resource) => resource.id === image.id)).toMatchObject({
+      memoId: null,
+      memoIds: [active.id],
+    });
+    expect(memoPage.resources.some((resource) => resource.id === image.id)).toBe(false);
+
+    const markdown = (await target.request("/api/v1/exports/markdown?limit=50&offset=0")).body;
+    expect(markdown.resources.find((resource) => resource.id === image.id)).toMatchObject({
+      memoId: active.id,
+    });
+  });
+
   test("restores attachment folders, independent files and every memo reference", async () => {
     const target = installation();
     const inbox = target.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ? AND slug = 'inbox'").get(WORKSPACE_ID).id;
@@ -554,6 +597,23 @@ describe("restoring a file of a backup", () => {
     expect(target.sqlite.query(
       "SELECT memo_id FROM memo_resource_references WHERE resource_id = 'res_backup_shared' ORDER BY memo_id",
     ).all().map((row) => row.memo_id)).toEqual([firstMemo.id, secondMemo.id].sort());
+
+    const rootBytes = new TextEncoder().encode("root standalone file\n");
+    const rootResource = {
+      ...resource,
+      id: "res_backup_root",
+      memoIds: [],
+      folderId: null,
+      filename: "root.txt",
+      byteSize: rootBytes.byteLength,
+      createdAt: "2026-02-02T00:00:00.000Z",
+      updatedAt: "2026-02-02T00:00:00.000Z",
+      archivePath: "attachments/Library/root.txt",
+    };
+    expect((await restoreResource(target, rootResource, rootBytes)).status).toBe(200);
+    expect(target.sqlite.query(
+      "SELECT memo_id, folder_id, filename FROM resources WHERE id = 'res_backup_root'",
+    ).get()).toEqual({ memo_id: null, folder_id: root.id, filename: "root.txt" });
 
     const state = (await target.request("/api/v1/backups/state")).body;
     expect(state.counts.resources).toBe(target.sqlite.query("SELECT COUNT(*) AS count FROM resources WHERE is_deleted = 0").get().count);

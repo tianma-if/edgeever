@@ -235,7 +235,7 @@ const AssetGridItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSel
         ) : resource && isPdfAttachment(resource.mimeType, resource.filename) ? (
           <PdfThumbnail url={resource.url} label={resource.filename || resource.id} byteSize={resource.byteSize} className="p-2" />
         ) : resource ? (
-          <span className="flex flex-col items-center gap-2 p-3 text-center"><AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-11 w-11 text-slate-700" /><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">{(resource.filename || "").split(".").pop() || "FILE"}</span></span>
+          <span className="flex flex-col items-center gap-2 p-3 text-center"><AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-11 w-11 text-slate-700" /><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">{(resource.filename || "").split(".").pop() || t("assets.file")}</span></span>
         ) : null}
       </button>
       <div className="min-w-0 px-3 py-2.5">
@@ -334,12 +334,35 @@ const NewTextDialog = ({ busy, error, onCancel, onSubmit }: {
   const { t } = useTranslation();
   const [filename, setFilename] = useState(() => t("assets.newText.defaultName"));
   const [content, setContent] = useState("");
-  const contentBytes = useMemo(() => new TextEncoder().encode(content).byteLength, [content]);
-  const invalid = !filename.trim() || !content.trim() || contentBytes > MAX_EDITABLE_TEXT_BYTES;
+  const [contentBytes, setContentBytes] = useState(0);
+  useEffect(() => {
+    if (!content) {
+      setContentBytes(0);
+      return;
+    }
+    if (content.length > MAX_EDITABLE_TEXT_BYTES) {
+      setContentBytes(MAX_EDITABLE_TEXT_BYTES + 1);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setContentBytes(new TextEncoder().encode(content).byteLength);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [content]);
+  const invalid = !filename.trim() || content.length === 0 || contentBytes > MAX_EDITABLE_TEXT_BYTES;
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent className="max-w-3xl gap-0 overflow-hidden p-0" aria-describedby={undefined}>
-        <form onSubmit={(event) => { event.preventDefault(); if (!invalid && !busy) onSubmit({ filename: filename.trim(), content }); }}>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          if (busy || !filename.trim() || content.length === 0) return;
+          const exactBytes = new TextEncoder().encode(content).byteLength;
+          if (exactBytes > MAX_EDITABLE_TEXT_BYTES) {
+            setContentBytes(exactBytes);
+            return;
+          }
+          onSubmit({ filename: filename.trim(), content });
+        }}>
           <DialogHeader className="border-b border-slate-200 px-5 py-4 text-left">
             <DialogTitle>{t("assets.newText.title")}</DialogTitle>
             <DialogDescription>{t("assets.newText.description", { size: formatBytes(MAX_EDITABLE_TEXT_BYTES) })}</DialogDescription>
@@ -356,7 +379,7 @@ const NewTextDialog = ({ busy, error, onCancel, onSubmit }: {
               </div>
               <textarea id="new-asset-text-content" value={content} disabled={busy} spellCheck={false} className="mt-2 min-h-72 w-full resize-y rounded-lg border border-slate-200 bg-card px-3 py-2 font-mono text-[13px] leading-6 text-slate-900 outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400/30" onChange={(event) => setContent(event.target.value)} />
             </div>
-            {!content.trim() ? <p className="text-xs text-slate-500">{t("assets.newText.nonEmpty")}</p> : null}
+            {content.length === 0 ? <p className="text-xs text-slate-500">{t("assets.newText.nonEmpty")}</p> : null}
             {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{error}</p> : null}
           </div>
           <DialogFooter className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">
@@ -857,14 +880,14 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
                 <span className="text-xs font-medium text-slate-600">{t("assets.selectedCount", { count: selected.length })}</span>
               </div>
               <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:flex-none sm:gap-2">
-                <Button size="sm" variant="outline" className="px-2 sm:px-2.5" title={t("assets.move.action")} aria-label={t("assets.move.action")} disabled={selected.length === 0} onClick={() => setMoveOpen(true)}><MoveRight className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.move.action")}</span></Button>
-                <Button size="sm" variant="outline" className="px-2 sm:px-2.5" title={t("assets.share.action")} aria-label={t("assets.share.action")} disabled={selected.length === 0} onClick={() => setBulkShareOpen(true)}><Share2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.share.action")}</span></Button>
-                <Button size="sm" variant="outline" className="px-2 sm:px-2.5" title={t("assets.downloadSelected", { count: selected.length })} aria-label={t("assets.downloadSelected", { count: selected.length })} disabled={selected.length === 0 || downloadPending} onClick={() => void downloadSelected()}>
+                <ButtonTooltip title={t("assets.move.action")}><Button size="sm" variant="outline" className="px-2 sm:px-2.5" aria-label={t("assets.move.action")} disabled={selected.length === 0} onClick={() => setMoveOpen(true)}><MoveRight className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.move.action")}</span></Button></ButtonTooltip>
+                <ButtonTooltip title={t("assets.share.action")}><Button size="sm" variant="outline" className="px-2 sm:px-2.5" aria-label={t("assets.share.action")} disabled={selected.length === 0} onClick={() => setBulkShareOpen(true)}><Share2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.share.action")}</span></Button></ButtonTooltip>
+                <ButtonTooltip title={t("assets.downloadSelected", { count: selected.length })}><Button size="sm" variant="outline" className="px-2 sm:px-2.5" aria-label={t("assets.downloadSelected", { count: selected.length })} disabled={selected.length === 0 || downloadPending} onClick={() => void downloadSelected()}>
                   {downloadPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
                   <span className="hidden sm:inline">{t("assets.downloadSelected", { count: selected.length })}</span>
-                </Button>
-                <Button size="sm" variant="danger" className="px-2 sm:px-2.5" title={t("assets.deleteSelected", { count: selected.length })} aria-label={t("assets.deleteSelected", { count: selected.length })} disabled={selected.length === 0} onClick={() => setBulkDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.deleteSelected", { count: selected.length })}</span></Button>
-                <Button size="sm" variant="ghost" className="px-2 sm:px-2.5" title={t("common.cancel")} aria-label={t("common.cancel")} onClick={() => setSelectionMode(false)}><X className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("common.cancel")}</span></Button>
+                </Button></ButtonTooltip>
+                <ButtonTooltip title={t("assets.deleteSelected", { count: selected.length })}><Button size="sm" variant="danger" className="px-2 sm:px-2.5" aria-label={t("assets.deleteSelected", { count: selected.length })} disabled={selected.length === 0} onClick={() => setBulkDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.deleteSelected", { count: selected.length })}</span></Button></ButtonTooltip>
+                <ButtonTooltip title={t("common.cancel")}><Button size="sm" variant="ghost" className="px-2 sm:px-2.5" aria-label={t("common.cancel")} onClick={() => setSelectionMode(false)}><X className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("common.cancel")}</span></Button></ButtonTooltip>
               </div>
             </div>
           ) : null}

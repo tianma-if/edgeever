@@ -1,13 +1,16 @@
 import type {
   InternalAssetShare,
   InternalShareCreateInput,
-  ResourceFolder,
   ResourceFolderItemsResponse,
   SharedWithMeAsset,
 } from "@edgeever/shared";
 import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
-import { getResourceFolderBreadcrumb } from "./asset-library-service";
+import {
+  getResourceFolderBreadcrumb,
+  getResourceFolderBreadcrumbs,
+  mapResourceFolder,
+} from "./asset-library-service";
 import { audit } from "./audit";
 import { clampNumber, createId, isoNow } from "./entity-utils";
 import {
@@ -25,6 +28,10 @@ import {
 import type { DatabaseAdapter } from "./storage-contract";
 
 export type InternalAssetTargetKind = "resource" | "folder";
+
+const internalAssetTarget = (kind: InternalAssetTargetKind) => kind === "resource"
+  ? { column: "resource_id", entityType: "resource", auditPrefix: "internal_resource_share" }
+  : { column: "folder_id", entityType: "resource_folder", auditPrefix: "internal_folder_share" };
 
 type InternalAssetShareRow = InternalShareRow & {
   resource_id: string | null;
@@ -81,7 +88,7 @@ export const listAssetInternalShares = async (
   targetId: string,
 ): Promise<InternalAssetShare[] | null> => {
   await requireAssetTarget(db, workspaceId, kind, targetId);
-  const column = kind === "resource" ? "resource_id" : "folder_id";
+  const { column } = internalAssetTarget(kind);
   const rows = await db.prepare(
     `${internalAssetShareSelect}
      WHERE s.${column} = ? AND s.workspace_id = ? AND u.is_disabled = 0
@@ -100,6 +107,7 @@ export const grantAssetInternalShare = async (
   actor: AuditActor,
 ): Promise<InternalAssetShare> => {
   await requireAssetTarget(db, workspaceId, kind, targetId);
+  const target = internalAssetTarget(kind);
   const recipient = await resolveInternalShareRecipient(db, currentUserId, workspaceId, input);
   const now = isoNow();
   const id = createId("ias");
@@ -129,16 +137,15 @@ export const grantAssetInternalShare = async (
     db,
     actor.actorType,
     actor.actorId,
-    kind === "resource" ? "internal_resource_share.grant" : "internal_folder_share.grant",
-    kind === "resource" ? "resource" : "resource_folder",
+    `${target.auditPrefix}.grant`,
+    target.entityType,
     targetId,
     { targetUserId: recipient.id, permission: "read" },
   );
 
-  const column = kind === "resource" ? "resource_id" : "folder_id";
   const saved = await db.prepare(
     `${internalAssetShareSelect}
-     WHERE s.${column} = ? AND s.workspace_id = ? AND s.target_user_id = ?`,
+     WHERE s.${target.column} = ? AND s.workspace_id = ? AND s.target_user_id = ?`,
   ).bind(targetId, workspaceId, recipient.id).first<InternalAssetShareRow>();
   if (!saved) throw new AppError("internal_error", "Failed to read saved share", 500);
   return mapInternalAssetShare(saved);
@@ -153,10 +160,10 @@ export const revokeAssetInternalShare = async (
   actor: AuditActor,
 ): Promise<boolean> => {
   await requireAssetTarget(db, workspaceId, kind, targetId);
-  const column = kind === "resource" ? "resource_id" : "folder_id";
+  const target = internalAssetTarget(kind);
   const deleted = await db.prepare(
     `DELETE FROM internal_asset_shares
-     WHERE ${column} = ? AND workspace_id = ? AND target_user_id = ?`,
+     WHERE ${target.column} = ? AND workspace_id = ? AND target_user_id = ?`,
   ).bind(targetId, workspaceId, targetUserId).run();
   if ((deleted.meta?.changes ?? 0) === 0) return false;
 
@@ -164,8 +171,8 @@ export const revokeAssetInternalShare = async (
     db,
     actor.actorType,
     actor.actorId,
-    kind === "resource" ? "internal_resource_share.revoke" : "internal_folder_share.revoke",
-    kind === "resource" ? "resource" : "resource_folder",
+    `${target.auditPrefix}.revoke`,
+    target.entityType,
     targetId,
     { targetUserId },
   );
@@ -246,16 +253,6 @@ type SharedAssetFolderShareRow = SharedAssetFolderRow & {
   shared_at: string;
 };
 
-const mapSharedAssetFolder = (row: SharedAssetFolderRow): ResourceFolder => ({
-  id: row.id,
-  workspaceId: row.workspace_id,
-  parentId: row.parent_id,
-  name: row.name,
-  revision: row.revision,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
-
 const sharedAssetFolderAccessSql = `EXISTS (
   WITH RECURSIVE ancestors(id, parent_id, workspace_id, depth) AS (
     SELECT f0.id, f0.parent_id, f0.workspace_id, 0
@@ -293,11 +290,18 @@ export const listSharedWithMeAssets = async (
   db: DatabaseAdapter,
   targetUserId: string,
   viewerWorkspaceId: string,
-): Promise<SharedWithMeAsset[]> => {
-  const resourceRows = await db.prepare(
+  input: { cursor?: string | null; limit?: number } = {},
+): Promise<{ assets: SharedWithMeAsset[]; nextCursor: string | null }> => {
+  const limit = clampNumber(input.limit ?? 60, 1, 100);
+  const cursor = decodeInternalShareCursor(input.cursor ?? undefined);
+  const cursorClause = cursor
+    ? "AND (s.updated_at < ? OR (s.updated_at = ? AND s.id < ?))"
+    : "";
+  const cursorBinds = cursor ? [cursor.updatedAt, cursor.updatedAt, cursor.id] : [];
+  const [resourceRows, folderRows] = await Promise.all([db.prepare(
     `SELECT s.id AS share_id, s.updated_at AS shared_at,
             u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
-            r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+            r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
             r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
             r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
             r.created_at, r.updated_at, r.is_deleted
@@ -307,10 +311,10 @@ export const listSharedWithMeAssets = async (
      INNER JOIN resources r
        ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
      WHERE s.target_user_id = ? AND s.workspace_id <> ? AND s.resource_id IS NOT NULL
+       ${cursorClause}
      ORDER BY s.updated_at DESC, s.id DESC
-     LIMIT 100`,
-  ).bind(targetUserId, viewerWorkspaceId).all<SharedAssetResourceRow>();
-  const folderRows = await db.prepare(
+     LIMIT ?`,
+  ).bind(targetUserId, viewerWorkspaceId, ...cursorBinds, limit + 1).all<SharedAssetResourceRow>(), db.prepare(
     `SELECT s.id AS share_id, s.updated_at AS shared_at,
             u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
             f.id, f.workspace_id, f.parent_id, f.name, f.revision, f.created_at, f.updated_at
@@ -320,40 +324,53 @@ export const listSharedWithMeAssets = async (
      INNER JOIN resource_folders f
        ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
      WHERE s.target_user_id = ? AND s.workspace_id <> ? AND s.folder_id IS NOT NULL
+       ${cursorClause}
      ORDER BY s.updated_at DESC, s.id DESC
-     LIMIT 100`,
-  ).bind(targetUserId, viewerWorkspaceId).all<SharedAssetFolderShareRow>();
+     LIMIT ?`,
+  ).bind(targetUserId, viewerWorkspaceId, ...cursorBinds, limit + 1).all<SharedAssetFolderShareRow>()]);
+
+  const rows = [
+    ...resourceRows.results.map((row) => ({ kind: "resource" as const, row })),
+    ...folderRows.results.map((row) => ({ kind: "folder" as const, row })),
+  ].sort((left, right) => right.row.shared_at.localeCompare(left.row.shared_at)
+    || right.row.share_id.localeCompare(left.row.share_id));
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  const paths = await getResourceFolderBreadcrumbs(db, page.map((item) => (
+    item.kind === "resource" ? (item.row as SharedAssetResourceRow).folder_id : item.row.id
+  )));
 
   const assets: SharedWithMeAsset[] = [];
-  for (const row of resourceRows.results) {
-    const path = await getResourceFolderBreadcrumb(db, row.workspace_id, row.folder_id);
-    assets.push({
-      id: row.share_id,
-      targetType: "resource",
-      resourceId: row.id,
-      folderId: null,
-      name: row.filename ?? row.id,
-      path,
-      owner: {
-        id: row.owner_user_id,
-        username: row.owner_username,
-        displayName: row.owner_display_name,
-      },
-      sharedAt: row.shared_at,
-      permission: "read",
-      resource: mapResource(row),
-      folder: null,
-    });
-  }
-  for (const row of folderRows.results) {
-    const path = await getResourceFolderBreadcrumb(db, row.workspace_id, row.id);
+  for (const item of page) {
+    if (item.kind === "resource") {
+      const row = item.row as SharedAssetResourceRow;
+      assets.push({
+        id: row.share_id,
+        targetType: "resource",
+        resourceId: row.id,
+        folderId: null,
+        name: row.filename ?? row.id,
+        path: paths.get(row.folder_id) ?? [],
+        owner: {
+          id: row.owner_user_id,
+          username: row.owner_username,
+          displayName: row.owner_display_name,
+        },
+        sharedAt: row.shared_at,
+        permission: "read",
+        resource: mapResource(row),
+        folder: null,
+      });
+      continue;
+    }
+    const row = item.row as SharedAssetFolderShareRow;
     assets.push({
       id: row.share_id,
       targetType: "folder",
       resourceId: null,
       folderId: row.id,
       name: row.name,
-      path,
+      path: paths.get(row.id) ?? [],
       owner: {
         id: row.owner_user_id,
         username: row.owner_username,
@@ -362,10 +379,15 @@ export const listSharedWithMeAssets = async (
       sharedAt: row.shared_at,
       permission: "read",
       resource: null,
-      folder: mapSharedAssetFolder(row),
+      folder: mapResourceFolder(row),
     });
   }
-  return assets.sort((left, right) => right.sharedAt.localeCompare(left.sharedAt));
+  return {
+    assets,
+    nextCursor: rows.length > limit && last
+      ? encodeInternalShareCursor(last.row.shared_at, last.row.share_id)
+      : null,
+  };
 };
 
 export const listSharedWithMeAssetFolderItems = async (
@@ -429,9 +451,9 @@ export const listSharedWithMeAssetFolderItems = async (
   const page = rows.results.slice(0, limit);
   const last = page[page.length - 1];
   return {
-    folder: mapSharedAssetFolder(folder),
+    folder: mapResourceFolder(folder),
     breadcrumb,
-    folders: folders.results.map(mapSharedAssetFolder),
+    folders: folders.results.map(mapResourceFolder),
     resources: page.map(mapResourceListItem),
     nextCursor: rows.results.length > limit && last
       ? encodeInternalShareCursor(last.created_at, last.id)

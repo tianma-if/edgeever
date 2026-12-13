@@ -28,7 +28,7 @@ import {
   renameResourceFolder,
   saveEditableResourceContent,
 } from "./asset-library-service";
-import { apiError, badRequest, notFound } from "./http-errors";
+import { apiError, badRequest } from "./http-errors";
 import { getAuditActor, getWorkspaceId, requireScopes } from "./request-auth";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,

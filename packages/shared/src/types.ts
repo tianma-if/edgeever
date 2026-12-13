@@ -225,7 +225,7 @@ export type ResourceFolderItemsResponse = {
 
 export type ResourceLibraryResponse = {
   resources: ResourceListItem[];
-  summary: ResourceStorageSummary;
+  summary?: ResourceStorageSummary;
   nextCursor: string | null;
 };
 

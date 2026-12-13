@@ -182,7 +182,9 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     const limit = Math.max(1, Math.min(200, Math.floor(Number(c.req.query("limit") ?? 200) || 200)));
     const result = await getPublicAssetShare(c.env.storage.db, code, c.req.query("cursor") ?? null, limit);
     if (!result) return notFound(c, "Shared item not found");
-    if (c.req.method === "GET") await incrementAssetShareView(c.env.storage.db, row.id);
+    if (c.req.method === "GET" && c.req.query("cursor") === undefined) {
+      await incrementAssetShareView(c.env.storage.db, row.id);
+    }
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     const publicResources = result.resources.map((resource) => ({

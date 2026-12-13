@@ -75,7 +75,8 @@ export type BackupState = BackupVersion & {
   counts: Required<JsonBackupManifest["counts"]>;
 };
 
-export type JsonBackupResource = Omit<Resource, "url" | "workspaceId"> & {
+export type JsonBackupResource = Omit<Resource, "url" | "workspaceId" | "folderId"> & {
+  folderId?: string | null;
   archivePath: string;
   workspaceId?: string;
   memoIds?: string[];
@@ -176,7 +177,7 @@ const JsonBackupResourceSchema = z.object({
     id: z.string().trim().min(1),
     memoId: z.string().trim().min(1).nullable(),
     originalMemoId: z.string().nullable(),
-    folderId: z.string().trim().min(1).optional(),
+    folderId: z.string().trim().min(1).nullable().optional(),
     kind: z.enum(["image", "attachment"]),
     assetCategory: z.enum(["image", "document", "other"]).optional(),
     mimeType: z.string().nullable(),

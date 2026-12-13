@@ -58,7 +58,7 @@ import { PUBLIC_PAGE_HEADERS } from "@edgeever/shared/public-page-headers";
 import { INSTANCE_BUILD_ID } from "./instance-build";
 import { resolveDeploymentVersionCreatedAt, resolveImageBuildMetadata, resolveInstanceDeploymentMetadata } from "./instance-deployment";
 import type { AppContext, AppEnv, AuthContext, Bindings, WorkerBindings } from "./api-context";
-import { AppError } from "./app-error";
+import { AppError, isAssetNameConflictError } from "./app-error";
 import {
   apiError,
   authNotConfigured,
@@ -627,6 +627,10 @@ app.notFound((c) =>
 app.onError((error, c) => {
   if (error instanceof AppError) {
     return apiError(c, error.code, error.message, error.status, error.details);
+  }
+
+  if (isAssetNameConflictError(error)) {
+    return apiError(c, "asset_name_conflict", "A file or folder with this name already exists here.", 409);
   }
 
   const requestError = httpExceptionError(c, error);

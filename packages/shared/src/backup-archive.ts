@@ -381,7 +381,7 @@ export const createEdgeEverZipStream = async (
         const folderPaths = resourceFolderPaths(resourceFolders);
         const namesByFolder = new Map<string, Set<string>>();
         for (const resource of libraryResources) {
-          const folderPath = folderPaths.get(resource.folderId) ?? "Unfiled";
+      const folderPath = resource.folderId ? folderPaths.get(resource.folderId) ?? "Unfiled" : "Unfiled";
           const usedNames = namesByFolder.get(folderPath) ?? new Set<string>();
           namesByFolder.set(folderPath, usedNames);
           const fallback = `${resource.kind}-${resource.id}.${getExportResourceExtension(resource)}`;
@@ -1051,9 +1051,17 @@ export const restoreEdgeEverZip = async (
   const increment = (count: number) => { completed += count; onProgress?.({ completed, total }); };
   await restoreBackupMemos(backup, target, increment);
 
+  const rootFolderIds = new Set(
+    resourceFolders.filter((folder) => folder.parentId === null).map((folder) => folder.id),
+  );
   const resourcesByPath = new Map(
     [...backup.memos.flatMap((memo) => memo.resources), ...libraryResources]
-      .map((resource) => [resource.archivePath, resource]),
+      .map((resource) => [
+        resource.archivePath,
+        resource.memoId === null && resource.folderId && rootFolderIds.has(resource.folderId)
+          ? { ...resource, folderId: null }
+          : resource,
+      ] as const),
   );
   if (!resourcesByPath.size) return;
   const restoredPaths = new Set<string>();

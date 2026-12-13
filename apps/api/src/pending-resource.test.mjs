@@ -156,6 +156,20 @@ const errorText = (result) => result.content?.map((item) => item.text).join("\n"
 const fileExists = (path) => stat(path).then(() => true, () => false);
 
 describe("pending resource uploads", () => {
+  test("rejects path separators and control characters in uploaded names", async () => {
+    const { callTool } = await createInstance();
+    for (const filename of ["folder/file.png", "folder\\file.png", "file\u0000.png"]) {
+      const result = await callTool("create_resource_upload_url", {
+        kind: "attachment",
+        mimeType: "text/plain",
+        byteSize: PNG.byteLength,
+        filename,
+      });
+      expect(result.isError).toBe(true);
+      expect(errorText(result)).toContain("Name cannot contain");
+    }
+  });
+
   test("uploads a file without a memo, then creates the memo and binds it in one operation", async () => {
     const { sqlite, resourcesDirectory, fetchApp, callTool, issue, count } = await createInstance();
     const ticket = await issue({ kind: "image", mimeType: "image/png", byteSize: PNG.byteLength, filename: "pixel.png", label: "A pixel" });
@@ -389,6 +403,69 @@ describe("pending resource upload requests", () => {
     const ticket = await issue();
     sqlite.query("UPDATE api_tokens SET scopes_json = ? WHERE id = 'tok_agent'").run(JSON.stringify(["read:resources"]));
     expect((await put(fetchApp, ticket, PNG)).status).toBe(401);
+  });
+
+  test("rejects a pending file read after the token loses the target folder", async () => {
+    const { fetchApp, issue, sqlite } = await createInstance();
+    const ticket = await issue();
+    const uploaded = await (await put(fetchApp, ticket, PNG)).json();
+    sqlite.query(
+      "UPDATE api_tokens SET resource_access_json = '[]', resource_access_level = 'read' WHERE id = 'tok_agent'",
+    ).run();
+
+    const response = await fetchApp(uploaded.url, {
+      headers: { Authorization: `Bearer ${MCP_TOKEN}` },
+    });
+    expect(response.status).toBe(403);
+  });
+
+  test("rejects legacy and multipart uploads outside the token folder ACL", async () => {
+    const { fetchApp, sqlite, callTool } = await createInstance();
+    const created = await callTool("create_memo", { notebookId: "nb_uploads", title: "ACL upload" });
+    expect(created.isError).toBe(false);
+    const memoId = created.structuredContent.memo.id;
+    sqlite.query(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES ('rf_allowed', 'ws_default', 'rf_root_ws_default', 'Allowed', 'allowed')`,
+    ).run();
+    sqlite.query(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES ('rf_denied', 'ws_default', 'rf_root_ws_default', 'Denied', 'denied')`,
+    ).run();
+    sqlite.query(
+      `UPDATE api_tokens SET
+         notebook_access_json = ?, notebook_access_level = 'write',
+         resource_access_json = ?, resource_access_level = 'write'
+       WHERE id = 'tok_agent'`,
+    ).run(
+      JSON.stringify([{ notebookId: "nb_uploads", read: true, write: true }]),
+      JSON.stringify(["rf_allowed"]),
+    );
+
+    const form = () => {
+      const body = new FormData();
+      body.set("file", new Blob([PNG], { type: "image/png" }), "pixel.png");
+      return body;
+    };
+    const legacy = await fetchApp(`/api/v1/memos/${memoId}/resources`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${MCP_TOKEN}` },
+      body: form(),
+    });
+    expect(legacy.status).toBe(403);
+
+    const multipart = await fetchApp("/api/v1/assets/folders/rf_denied/uploads", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${MCP_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filename: "pixel.png",
+        mimeType: "image/png",
+        byteSize: PNG.byteLength,
+      }),
+    });
+    expect(multipart.status).toBe(403);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM resources WHERE memo_id = ?").get(memoId).count).toBe(0);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM resource_uploads").get().count).toBe(0);
   });
 
   test("rejects a pending upload when the token's workspace user is disabled before commit", async () => {

@@ -9,7 +9,6 @@ import {
   isEditableTextResource,
   isPdfAttachment,
   nextAvailableAssetName,
-  normalizeAssetName,
   resourceNameKey,
   resolvePlayableMediaMimeType,
   setSvgResourceSecurityHeaders,
@@ -21,10 +20,11 @@ import {
 import { format as formatContentType, parse as parseContentType } from "content-type";
 import { auditStatement } from "./audit";
 import type { AppContext, AuditActor, Bindings } from "./api-context";
-import { AppError } from "./app-error";
+import { AppError, isAssetNameConflictError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
 import { sha256Bytes } from "./hash-utils";
 import { resolveObjectStorage } from "./object-storage";
+import { assertResourceFolderAccess, resolveResourceAccess } from "./token-resource-access";
 import { getWorkspaceId } from "./request-auth";
 import {
   memoNotebookAccessSql,
@@ -190,6 +190,7 @@ export const validateAttachmentUpload = (size: number) => {
 
 export const normalizeFilename = (filename: string) => filename
   .trim()
+  .normalize("NFKC")
   .replace(/[\\/]/g, "-")
   // oxlint-disable-next-line no-control-regex -- strips control characters from resource filenames
   .replace(/[\u0000-\u001f\u007f]/g, "")
@@ -420,14 +421,16 @@ const storeResource = async (
      LIMIT 1`,
   ).bind(requestedFolderId, workspaceId).first<{ id: string }>();
   if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
+  const auth = context.get("auth");
+  assertResourceFolderAccess(
+    await resolveResourceAccess(context.env.storage.db, workspaceId, auth.resourceAccess, auth.resourceAccessLevel),
+    "write",
+    folder.id,
+    "store a resource",
+  );
   const requestedName = normalizeFilename(input.filename) || `${resourceId}${input.objectKeyExtension ?? ""}`;
-  const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
-  const filename = nextAvailableAssetName(requestedName, usedNames);
-  const nameKey = resourceNameKey(filename);
-  const assetCategory = classifyAssetCategory(input.mimeType, filename);
-  const metadata = input.kind === "attachment"
-    ? { ...input.metadata, originalFilename: filename }
-    : input.metadata;
+  let usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
+  let filename = nextAvailableAssetName(requestedName, usedNames);
   const objectKey = input.memoId
     ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${input.objectKeyExtension ?? ""}`
     : `workspaces/${workspaceId}/library/${folder.id}/${resourceId}${input.objectKeyExtension ?? ""}`;
@@ -444,61 +447,76 @@ const storeResource = async (
     customMetadata,
   });
 
-  try {
-    const statements = [
-      context.env.storage.db.prepare(
-        `INSERT INTO resources (
-          id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
-          kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
-          height, revision, metadata_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-      ).bind(
-        resourceId,
-        workspaceId,
-        folder.id,
-        input.memoId ?? null,
-        destination.bucketName,
-        objectKey,
-        destination.configId,
-        input.kind,
-        assetCategory,
-        input.mimeType,
-        filename,
-        nameKey,
-        input.bytes.byteLength,
-        checksum,
-        input.width,
-        input.height,
-        JSON.stringify(metadata),
-        now,
-        now,
-      ),
-      auditStatement(
-        context.env.storage.db,
-        input.actor.actorType,
-        input.actor.actorId,
-        "resource.create",
-        "resource",
-        resourceId,
-        {
-          memoId: input.memoId ?? null,
-          folderId: folder.id,
-          mimeType: input.mimeType,
-          byteSize: input.bytes.byteLength,
-          ...input.auditMetadata,
-        },
-      ),
-    ];
-    if (input.memoId) {
-      statements.splice(1, 0, context.env.storage.db.prepare(
-        `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
-         VALUES (?, ?, ?)`,
-      ).bind(input.memoId, resourceId, now));
+  for (let attempt = 0; ; attempt += 1) {
+    const nameKey = resourceNameKey(filename);
+    const assetCategory = classifyAssetCategory(input.mimeType, filename);
+    const metadata = input.kind === "attachment"
+      ? { ...input.metadata, originalFilename: filename }
+      : input.metadata;
+    try {
+      const statements = [
+        context.env.storage.db.prepare(
+          `INSERT INTO resources (
+            id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+            kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+            height, revision, metadata_json, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        ).bind(
+          resourceId,
+          workspaceId,
+          folder.id,
+          input.memoId ?? null,
+          destination.bucketName,
+          objectKey,
+          destination.configId,
+          input.kind,
+          assetCategory,
+          input.mimeType,
+          filename,
+          nameKey,
+          input.bytes.byteLength,
+          checksum,
+          input.width,
+          input.height,
+          JSON.stringify(metadata),
+          now,
+          now,
+        ),
+        auditStatement(
+          context.env.storage.db,
+          input.actor.actorType,
+          input.actor.actorId,
+          "resource.create",
+          "resource",
+          resourceId,
+          {
+            memoId: input.memoId ?? null,
+            folderId: folder.id,
+            mimeType: input.mimeType,
+            byteSize: input.bytes.byteLength,
+            ...input.auditMetadata,
+          },
+        ),
+      ];
+      if (input.memoId) {
+        statements.splice(1, 0, context.env.storage.db.prepare(
+          `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+           VALUES (?, ?, ?)`,
+        ).bind(input.memoId, resourceId, now));
+      }
+      await context.env.storage.db.batch(statements);
+      break;
+    } catch (error) {
+      if (!isAssetNameConflictError(error) || attempt >= 4) {
+        await destination.store.delete(objectKey);
+        if (isAssetNameConflictError(error)) {
+          throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
+        }
+        throw error;
+      }
+      usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
+      filename = nextAvailableAssetName(requestedName, usedNames);
     }
-    await context.env.storage.db.batch(statements);
-  } catch (error) {
-    await destination.store.delete(objectKey);
-    throw error;
   }
 
   const resource = await getResourceRow(context.env.storage.db, workspaceId, resourceId);

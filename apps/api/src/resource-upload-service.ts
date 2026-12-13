@@ -2,14 +2,16 @@ import {
   resolveResourceUploadMimeType,
   classifyAssetCategory,
   JsonBackupResourceMetadataSchema,
+  normalizeAssetName,
   nextAvailableAssetName,
   resourceNameKey,
+  validateAssetName,
   type JsonBackupResource,
   type Resource,
 } from "@edgeever/shared";
 import { auditStatement } from "./audit";
 import type { AppContext, AuditActor } from "./api-context";
-import { AppError } from "./app-error";
+import { AppError, isAssetNameConflictError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
 import { resolveObjectStorage } from "./object-storage";
 import {
@@ -28,6 +30,7 @@ import {
 } from "./resource-service";
 import { getWorkspaceId } from "./request-auth";
 import type { BlobUploadedPart } from "./storage-contract";
+import { assertResourceFolderAccess, resolveResourceAccess } from "./token-resource-access";
 
 export const RESOURCE_UPLOAD_PART_BYTES = 5 * 1024 * 1024;
 export const RESOURCE_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
@@ -148,6 +151,10 @@ export const initiateResourceUpload = async (
   },
 ) => {
   await cleanupExpiredResourceUploads(context);
+  const hasFilename = input.filename.trim().length > 0;
+  const filenameError = hasFilename ? validateAssetName(input.filename) : null;
+  if (filenameError) throw new AppError("invalid_asset_name", filenameError, 400);
+  input = { ...input, filename: hasFilename ? normalizeAssetName(input.filename) : "" };
   input = { ...input, mimeType: resolveResourceUploadMimeType(input.filename, input.mimeType) };
   const kind = SUPPORTED_IMAGE_MIME_TYPES.has(input.mimeType) ? "image" : "attachment";
   if (kind === "image") validateImageUpload(input.mimeType, input.byteSize);
@@ -163,7 +170,14 @@ export const initiateResourceUpload = async (
      WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL LIMIT 1`,
   ).bind(folderId, workspaceId).first<{ id: string }>();
   if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
-  const filename = normalizeFilename(input.filename) || resourceId;
+  const auth = context.get("auth");
+  assertResourceFolderAccess(
+    await resolveResourceAccess(context.env.storage.db, workspaceId, auth.resourceAccess, auth.resourceAccessLevel),
+    "write",
+    folder.id,
+    "start a resource upload",
+  );
+  const filename = input.filename || resourceId;
   const extension = kind === "image" ? inferImageExtension(filename, input.mimeType) : "";
   const objectKey = input.memoId
     ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${extension}`
@@ -543,73 +557,87 @@ export const completeResourceUpload = async (
 
   const now = isoNow();
   const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
-  const filename = nextAvailableAssetName(upload.filename, usedNames);
-  const assetCategory = classifyAssetCategory(upload.mime_type, filename);
-  const metadata = upload.kind === "image"
-    ? {
-        source: "upload",
-        originalFilename: filename,
-        originalMimeType: upload.mime_type,
-        originalByteSize: upload.byte_size,
-        compression: "disabled",
+  let filename = nextAvailableAssetName(upload.filename, usedNames);
+  for (let attempt = 0; ; attempt += 1) {
+    const assetCategory = classifyAssetCategory(upload.mime_type, filename);
+    const metadata = upload.kind === "image"
+      ? {
+          source: "upload",
+          originalFilename: filename,
+          originalMimeType: upload.mime_type,
+          originalByteSize: upload.byte_size,
+          compression: "disabled",
+        }
+      : { originalFilename: filename };
+    try {
+      const statements = [
+        context.env.storage.db.prepare(
+          `INSERT INTO resources (
+            id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+            kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+            height, revision, metadata_json, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        ).bind(
+          upload.resource_id,
+          upload.workspace_id,
+          upload.folder_id,
+          upload.memo_id,
+          upload.bucket_name,
+          upload.object_key,
+          upload.storage_config_id,
+          upload.kind,
+          assetCategory,
+          upload.mime_type,
+          filename,
+          resourceNameKey(filename),
+          upload.byte_size,
+          null,
+          null,
+          null,
+          JSON.stringify(metadata),
+          now,
+          now,
+        ),
+        auditStatement(
+          context.env.storage.db,
+          actor.actorType,
+          actor.actorId,
+          "resource.create",
+          "resource",
+          upload.resource_id,
+          {
+            memoId: upload.memo_id,
+            folderId: upload.folder_id,
+            mimeType: upload.mime_type,
+            byteSize: upload.byte_size,
+            multipart: true,
+          },
+        ),
+        context.env.storage.db.prepare("DELETE FROM resource_uploads WHERE id = ?").bind(upload.id),
+      ];
+      if (upload.memo_id) {
+        statements.splice(1, 0, context.env.storage.db.prepare(
+          `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+           VALUES (?, ?, ?)`,
+        ).bind(upload.memo_id, upload.resource_id, now));
       }
-    : { originalFilename: filename };
-  try {
-    const statements = [
-      context.env.storage.db.prepare(
-        `INSERT INTO resources (
-          id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
-          kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
-          height, revision, metadata_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-      ).bind(
-        upload.resource_id,
+      await context.env.storage.db.batch(statements);
+      break;
+    } catch (error) {
+      if (!isAssetNameConflictError(error) || attempt >= 4) {
+        await destination.store.delete(upload.object_key).catch(() => undefined);
+        if (isAssetNameConflictError(error)) {
+          throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
+        }
+        throw error;
+      }
+      const retryNames = await listUsedAssetNameKeys(
+        context.env.storage.db,
         upload.workspace_id,
         upload.folder_id,
-        upload.memo_id,
-        upload.bucket_name,
-        upload.object_key,
-        upload.storage_config_id,
-        upload.kind,
-        assetCategory,
-        upload.mime_type,
-        filename,
-        resourceNameKey(filename),
-        upload.byte_size,
-        null,
-        null,
-        null,
-        JSON.stringify(metadata),
-        now,
-        now,
-      ),
-      auditStatement(
-        context.env.storage.db,
-        actor.actorType,
-        actor.actorId,
-        "resource.create",
-        "resource",
-        upload.resource_id,
-        {
-          memoId: upload.memo_id,
-          folderId: upload.folder_id,
-          mimeType: upload.mime_type,
-          byteSize: upload.byte_size,
-          multipart: true,
-        },
-      ),
-      context.env.storage.db.prepare("DELETE FROM resource_uploads WHERE id = ?").bind(upload.id),
-    ];
-    if (upload.memo_id) {
-      statements.splice(1, 0, context.env.storage.db.prepare(
-        `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
-         VALUES (?, ?, ?)`,
-      ).bind(upload.memo_id, upload.resource_id, now));
+      );
+      filename = nextAvailableAssetName(upload.filename, retryNames);
     }
-    await context.env.storage.db.batch(statements);
-  } catch (error) {
-    await destination.store.delete(upload.object_key).catch(() => undefined);
-    throw error;
   }
 
   const resource = await getResourceRow(context.env.storage.db, upload.workspace_id, upload.resource_id);

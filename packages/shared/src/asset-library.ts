@@ -36,20 +36,19 @@ const extensionOf = (filename: string | null | undefined) =>
 const basenameOf = (filename: string | null | undefined) =>
   filename?.trim().replace(/\\/g, "/").split("/").at(-1)?.toLowerCase() ?? "";
 
-export const normalizeAssetName = (name: string) => name
-  .trim()
-  .replace(/[\\/]/g, "-")
-  // oxlint-disable-next-line no-control-regex -- names cannot contain terminal control bytes
-  .replace(/[\u0000-\u001f\u007f]/g, "")
-  .slice(0, MAX_ASSET_NAME_LENGTH);
+export const normalizeAssetName = (name: string) =>
+  name.trim().normalize("NFKC").slice(0, MAX_ASSET_NAME_LENGTH);
 
 export const resourceNameKey = (name: string) =>
   normalizeAssetName(name).normalize("NFKC").toLowerCase();
 
 export const validateAssetName = (name: string): string | null => {
-  const normalized = normalizeAssetName(name);
-  if (!normalized) return "Name cannot be empty.";
-  if (normalized === "." || normalized === "..") return "Name cannot be . or ..";
+  const trimmed = name.trim().normalize("NFKC");
+  if (!trimmed) return "Name cannot be empty.";
+  if (trimmed === "." || trimmed === "..") return "Name cannot be . or ..";
+  if (/[\\/]/.test(trimmed)) return "Name cannot contain path separators.";
+  // oxlint-disable-next-line no-control-regex -- names cannot contain terminal control bytes
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "Name cannot contain control characters.";
   return null;
 };
 
@@ -70,7 +69,11 @@ export const nextAvailableAssetName = (
   const stem = hasExtension ? normalized.slice(0, dot) : normalized;
   const extension = hasExtension ? normalized.slice(dot) : "";
   for (let index = 2; index < 10_000; index += 1) {
-    const candidate = `${stem} (${index})${extension}`;
+    const suffix = ` (${index})`;
+    const stemLength = MAX_ASSET_NAME_LENGTH - suffix.length - extension.length;
+    const candidate = stemLength >= 1
+      ? `${stem.slice(0, stemLength)}${suffix}${extension}`
+      : `${stem.slice(0, Math.max(1, MAX_ASSET_NAME_LENGTH - suffix.length))}${suffix}`;
     if (!usedNameKeys.has(resourceNameKey(candidate))) return candidate;
   }
   throw new Error("Could not allocate a unique attachment name.");

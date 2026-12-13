@@ -13,27 +13,23 @@ import {
   type ResourceFolderBreadcrumbItem,
   type ResourceFolderItemsResponse,
   type ResourceFolderTreeItem,
-  type ResourceListItem,
   type ResourceLibraryResponse,
 } from "@edgeever/shared";
 import { auditStatement } from "./audit";
-import type { AppContext, AuditActor } from "./api-context";
-import { AppError } from "./app-error";
+import type { AppContext } from "./api-context";
+import { AppError, isAssetNameConflictError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
 import { sha256Bytes } from "./hash-utils";
 import { getAuditActor, getWorkspaceId, hasScopes } from "./request-auth";
 import {
   createAttachmentResource,
   getResourceRow,
-  getWorkspaceRootFolderId,
   listUsedAssetNameKeys,
   mapResource,
   mapResourceListItem,
   mapResourceStorageSummary,
-  normalizeFilename,
   replaceResourceContent,
   type ResourceListRow,
-  type ResourceRow,
   type ResourceStatsRow,
 } from "./resource-service";
 import {
@@ -57,7 +53,9 @@ type ResourceFolderRow = {
   updated_at: string;
   deleted_at: string | null;
 };
-const mapFolder = (row: ResourceFolderRow): ResourceFolder => ({
+export const mapResourceFolder = (
+  row: Pick<ResourceFolderRow, "id" | "workspace_id" | "parent_id" | "name" | "revision" | "created_at" | "updated_at">,
+): ResourceFolder => ({
   id: row.id,
   workspaceId: row.workspace_id,
   parentId: row.parent_id,
@@ -109,6 +107,34 @@ export const getResourceFolderBreadcrumb = async (
   return rows.results;
 };
 
+export const getResourceFolderBreadcrumbs = async (
+  database: DatabaseAdapter,
+  folderIds: string[],
+): Promise<Map<string, ResourceFolderBreadcrumbItem[]>> => {
+  const uniqueIds = [...new Set(folderIds.filter(Boolean))];
+  const result = new Map<string, ResourceFolderBreadcrumbItem[]>();
+  for (const id of uniqueIds) result.set(id, []);
+  if (uniqueIds.length === 0) return result;
+
+  const placeholders = uniqueIds.map(() => "?").join(", ");
+  const rows = await database.prepare(
+    `WITH RECURSIVE path(target_id, workspace_id, id, parent_id, name, depth) AS (
+       SELECT id, workspace_id, id, parent_id, name, 0 FROM resource_folders
+       WHERE id IN (${placeholders}) AND deleted_at IS NULL
+       UNION ALL
+       SELECT path.target_id, parent.workspace_id, parent.id, parent.parent_id, parent.name, path.depth + 1
+       FROM resource_folders parent
+       INNER JOIN path ON path.parent_id = parent.id AND parent.workspace_id = path.workspace_id
+       WHERE parent.deleted_at IS NULL
+     )
+     SELECT target_id, id, name FROM path ORDER BY target_id ASC, depth DESC`,
+  ).bind(...uniqueIds).all<ResourceFolderBreadcrumbItem & { target_id: string }>();
+  for (const row of rows.results) {
+    result.get(row.target_id)?.push({ id: row.id, name: row.name });
+  }
+  return result;
+};
+
 export const listResourceFolderTree = async (
   database: DatabaseAdapter,
   workspaceId: string,
@@ -125,7 +151,7 @@ export const listResourceFolderTree = async (
   const byParent = new Map<string | null, ResourceFolderTreeItem[]>();
   const byId = new Map<string, ResourceFolderTreeItem>();
   for (const row of visible) {
-    const item = { ...mapFolder(row), children: [] };
+    const item = { ...mapResourceFolder(row), children: [] };
     byId.set(row.id, item);
     const siblings = byParent.get(row.parent_id) ?? [];
     siblings.push(item);
@@ -242,11 +268,9 @@ export const listAssetLibrary = async (
   access: ResourceAccess,
   filters: ResourceListFilters,
 ): Promise<ResourceLibraryResponse> => {
-  const [page, summary] = await Promise.all([
-    listResourcesInternal(database, workspaceId, access, filters),
-    getSummary(database, workspaceId, access),
-  ]);
-  return { ...page, summary };
+  const page = await listResourcesInternal(database, workspaceId, access, filters);
+  if (filters.cursor) return page;
+  return { ...page, summary: await getSummary(database, workspaceId, access) };
 };
 
 export const listResourceFolderItems = async (
@@ -270,11 +294,11 @@ export const listResourceFolderItems = async (
     getResourceFolderBreadcrumb(database, workspaceId, folder.id),
   ]);
   return {
-    folder: mapFolder(folder),
+    folder: mapResourceFolder(folder),
     breadcrumb,
     folders: folders.results
       .filter((item) => !access.restricted || access.browseFolderIds.includes(item.id))
-      .map(mapFolder),
+      .map(mapResourceFolder),
     resources: page.resources,
     nextCursor: page.nextCursor,
   };
@@ -303,6 +327,39 @@ const assertNameAvailable = async (
   return !folder && !resource;
 };
 
+const nameConflictError = async (
+  database: DatabaseAdapter,
+  workspaceId: string,
+  parentId: string,
+  name: string,
+  currentName?: string | null,
+) => {
+  const usedNames = await listUsedAssetNameKeys(database, workspaceId, parentId);
+  if (currentName) usedNames.delete(resourceNameKey(currentName));
+  return new AppError(
+    "asset_name_conflict",
+    "A file or folder with this name already exists here.",
+    409,
+    { suggestedName: nextAvailableAssetName(name, usedNames) },
+  );
+};
+
+const mutateAssetName = async <T>(
+  database: DatabaseAdapter,
+  workspaceId: string,
+  parentId: string,
+  name: string,
+  mutation: () => Promise<T>,
+  currentName?: string | null,
+): Promise<T> => {
+  try {
+    return await mutation();
+  } catch (error) {
+    if (!isAssetNameConflictError(error)) throw error;
+    throw await nameConflictError(database, workspaceId, parentId, name, currentName);
+  }
+};
+
 export const createResourceFolder = async (
   context: AppContext,
   input: { name: string; parentId: string },
@@ -321,11 +378,11 @@ export const createResourceFolder = async (
   if (nameError) throw new AppError("invalid_asset_name", nameError, 400);
   const name = normalizeAssetName(input.name);
   if (!await assertNameAvailable(database, workspaceId, parent.id, name)) {
-    throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
+    throw await nameConflictError(database, workspaceId, parent.id, name);
   }
   const now = isoNow();
   const id = createId("rf");
-  await database.batch([
+  await mutateAssetName(database, workspaceId, parent.id, name, () => database.batch([
     database.prepare(
       `INSERT INTO resource_folders (
          id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at
@@ -333,8 +390,8 @@ export const createResourceFolder = async (
     ).bind(id, workspaceId, parent.id, name, resourceNameKey(name), now, now),
     auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
       "resource_folder.create", "resource_folder", id, { parentId: parent.id, name }),
-  ]);
-  return mapFolder(await requireFolder(database, workspaceId, id));
+  ]));
+  return mapResourceFolder(await requireFolder(database, workspaceId, id));
 };
 
 export const renameResourceFolder = async (
@@ -353,18 +410,18 @@ export const renameResourceFolder = async (
   if (nameError) throw new AppError("invalid_asset_name", nameError, 400);
   const name = normalizeAssetName(requestedName);
   if (!await assertNameAvailable(database, workspaceId, folder.parent_id, name, { folderId })) {
-    throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
+    throw await nameConflictError(database, workspaceId, folder.parent_id, name, folder.name);
   }
   const now = isoNow();
-  await database.batch([
+  await mutateAssetName(database, workspaceId, folder.parent_id, name, () => database.batch([
     database.prepare(
       `UPDATE resource_folders SET name = ?, name_key = ?, revision = revision + 1, updated_at = ?
        WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL`,
     ).bind(name, resourceNameKey(name), now, folderId, workspaceId),
     auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
       "resource_folder.rename", "resource_folder", folderId, { previousName: folder.name, name }),
-  ]);
-  return mapFolder(await requireFolder(database, workspaceId, folderId));
+  ]), folder.name);
+  return mapResourceFolder(await requireFolder(database, workspaceId, folderId));
 };
 
 export const deleteResourceFolder = async (context: AppContext, folderId: string) => {
@@ -393,6 +450,7 @@ export const deleteResourceFolder = async (context: AppContext, folderId: string
        WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL`,
     ).bind(now, now, folderId, workspaceId),
     database.prepare("DELETE FROM asset_shares WHERE folder_id = ? AND workspace_id = ?").bind(folderId, workspaceId),
+    database.prepare("DELETE FROM internal_asset_shares WHERE folder_id = ? AND workspace_id = ?").bind(folderId, workspaceId),
     auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
       "resource_folder.delete", "resource_folder", folderId, { name: folder.name }),
   ]);
@@ -412,19 +470,25 @@ export const renameResource = async (
   assertResourceFolderAccess(access, "write", resource.folder_id, "rename this resource");
   const nameError = validateAssetName(requestedName);
   if (nameError) throw new AppError("invalid_asset_name", nameError, 400);
-  const filename = normalizeFilename(requestedName);
+  const filename = normalizeAssetName(requestedName);
   if (!await assertNameAvailable(database, workspaceId, resource.folder_id, filename, { resourceId })) {
-    throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
+    throw await nameConflictError(
+      database,
+      workspaceId,
+      resource.folder_id,
+      filename,
+      resource.filename,
+    );
   }
   const now = isoNow();
-  await database.batch([
+  await mutateAssetName(database, workspaceId, resource.folder_id, filename, () => database.batch([
     database.prepare(
       `UPDATE resources SET filename = ?, name_key = ?, asset_category = ?, revision = revision + 1, updated_at = ?
        WHERE id = ? AND workspace_id = ? AND is_deleted = 0`,
     ).bind(filename, resourceNameKey(filename), classifyAssetCategory(resource.mime_type, filename), now, resourceId, workspaceId),
     auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
       "resource.rename", "resource", resourceId, { previousFilename: resource.filename, filename }),
-  ]);
+  ]), resource.filename);
   await synchronizeRenamedResourceLabels(database, resourceId, filename);
   const updated = await getResourceRow(database, workspaceId, resourceId);
   if (!updated) throw new AppError("not_found", "Resource not found", 404);
@@ -441,9 +505,9 @@ export const deleteResourceEntry = async (context: AppContext, resourceId: strin
     context.get("auth").resourceAccess, context.get("auth").resourceAccessLevel);
   assertResourceFolderAccess(access, "write", resource.folder_id, "delete this resource");
   const references = await database.prepare(
-    `SELECT m.id, m.title, m.notebook_id, m.updated_at
+    `SELECT m.id, m.title, m.notebook_id, m.updated_at, m.is_deleted
      FROM memo_resource_references ref
-     INNER JOIN memos m ON m.id = ref.memo_id AND m.is_deleted = 0
+     INNER JOIN memos m ON m.id = ref.memo_id
      WHERE ref.resource_id = ? AND m.workspace_id = ?
      ORDER BY m.updated_at DESC, m.id`,
   ).bind(resourceId, workspaceId).all<{
@@ -451,9 +515,11 @@ export const deleteResourceEntry = async (context: AppContext, resourceId: strin
     title: string | null;
     notebook_id: string;
     updated_at: string;
+    is_deleted: number;
   }>();
   if (references.results.length > 0) {
     const auth = context.get("auth");
+    const activeReferences = references.results.filter((memo) => memo.is_deleted === 0);
     const canRevealMemoReferences =
       auth.kind === "user"
       || (auth.notebookAccess == null && hasScopes(auth, ["read:memos"]));
@@ -464,8 +530,8 @@ export const deleteResourceEntry = async (context: AppContext, resourceId: strin
       {
         resourceId,
         memoReferenceCount: references.results.length,
-        ...(canRevealMemoReferences ? {
-          memoReferences: references.results.map((memo) => ({
+        ...(canRevealMemoReferences && activeReferences.length > 0 ? {
+          memoReferences: activeReferences.map((memo) => ({
             id: memo.id,
             title: memo.title,
             notebookId: memo.notebook_id,
@@ -481,6 +547,7 @@ export const deleteResourceEntry = async (context: AppContext, resourceId: strin
        WHERE id = ? AND workspace_id = ? AND is_deleted = 0`,
     ).bind(now, now, resourceId, workspaceId),
     database.prepare("DELETE FROM asset_shares WHERE resource_id = ? AND workspace_id = ?").bind(resourceId, workspaceId),
+    database.prepare("DELETE FROM internal_asset_shares WHERE resource_id = ? AND workspace_id = ?").bind(resourceId, workspaceId),
     auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
       "resource.delete", "resource", resourceId, { filename: resource.filename, byteSize: resource.byte_size }),
   ]);
@@ -533,6 +600,7 @@ export const moveAssetEntries = async (
     const resource = await getResourceRow(database, workspaceId, resourceId);
     if (!resource) throw new AppError("not_found", `Resource ${resourceId} not found`, 404);
     assertResourceFolderAccess(access, "write", resource.folder_id, "move this resource");
+    if (resource.folder_id === target.id) continue;
     const name = nextAvailableAssetName(resource.filename || resourceId, usedNames);
     usedNames.add(resourceNameKey(name));
     statements.push(database.prepare(
@@ -547,6 +615,7 @@ export const moveAssetEntries = async (
       throw new AppError("resource_folder_cycle", "A folder cannot be moved into itself or a descendant.", 409);
     }
     assertResourceFolderAccess(access, "write", folder.id, "move this folder");
+    if (folder.parent_id === target.id) continue;
     const name = nextAvailableAssetName(folder.name, usedNames);
     usedNames.add(resourceNameKey(name));
     statements.push(database.prepare(
@@ -559,7 +628,12 @@ export const moveAssetEntries = async (
       resourceIds: input.resourceIds,
       folderIds: input.folderIds,
     }));
-  await database.batch(statements);
+  try {
+    await database.batch(statements);
+  } catch (error) {
+    if (!isAssetNameConflictError(error)) throw error;
+    throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
+  }
 };
 
 export const readEditableResourceContent = async (context: AppContext, resourceId: string) => {
@@ -632,6 +706,8 @@ export const createTextResource = async (
   input: { folderId: string; filename: string; bytes: Uint8Array },
 ) => {
   const workspaceId = getWorkspaceId(context);
+  const nameError = validateAssetName(input.filename);
+  if (nameError) throw new AppError("invalid_asset_name", nameError, 400);
   const access = await resolveResourceAccess(context.env.storage.db, workspaceId,
     context.get("auth").resourceAccess, context.get("auth").resourceAccessLevel);
   assertResourceFolderAccess(access, "write", input.folderId, "create a text file");

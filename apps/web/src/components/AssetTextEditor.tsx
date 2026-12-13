@@ -290,7 +290,7 @@ export const AssetTextEditor = ({
     if (!view || savingRef.current || modeRef.current !== "edit") return;
     const snapshot = view.state.doc;
     const value = snapshot.toString();
-    if (!value.trim()) {
+    if (value.length === 0) {
       setSaveError(translateRef.current("assets.editor.empty"));
       return;
     }

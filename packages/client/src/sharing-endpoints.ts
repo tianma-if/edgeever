@@ -129,8 +129,14 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       const query = params.toString();
       return request<{ memos: SharedWithMeMemoSummary[]; nextCursor: string | null }>(`/api/v1/shared-with-me/memos${query ? `?${query}` : ""}`);
     },
-    listSharedWithMeAssets: () =>
-      request<{ assets: SharedWithMeAsset[] }>("/api/v1/assets/received"),
+    listSharedWithMeAssets: (options: { cursor?: string | null; limit?: number } = {}) => {
+      const search = new URLSearchParams();
+      if (options.cursor) search.set("cursor", options.cursor);
+      if (options.limit) search.set("limit", String(options.limit));
+      return request<{ assets: SharedWithMeAsset[]; nextCursor: string | null }>(
+        `/api/v1/assets/received${search.size ? `?${search}` : ""}`,
+      );
+    },
     listSharedWithMeAssetFolderItems: (folderId: string, options: {
       category?: "image" | "document" | "other" | null;
       query?: string | null;

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronRight, Download, File, Folder, LoaderCircle, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -29,9 +29,14 @@ export const SharedAssetsDialog = ({
     }
   }, [open]);
 
-  const assetsQuery = useQuery({
+  const assetsQuery = useInfiniteQuery({
     queryKey: ["shared-with-me-assets"],
-    queryFn: () => api.listSharedWithMeAssets(),
+    queryFn: ({ pageParam }) => api.listSharedWithMeAssets({
+      cursor: pageParam as string | null,
+      limit: 60,
+    }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
     enabled: open && !folderId,
     retry: false,
   });
@@ -47,7 +52,10 @@ export const SharedAssetsDialog = ({
     retry: false,
   });
 
-  const assets = assetsQuery.data?.assets ?? [];
+  const assets = useMemo(
+    () => assetsQuery.data?.pages.flatMap((page) => page.assets) ?? [],
+    [assetsQuery.data?.pages],
+  );
   const rootFolderId = activeShare?.folderId ?? null;
   const firstFolderPage = folderQuery.data?.pages[0];
   const folders = firstFolderPage?.folders ?? [];
@@ -207,31 +215,41 @@ export const SharedAssetsDialog = ({
                 <p className="mt-3 text-sm font-medium">{t("assets.empty")}</p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
-                {assets.map((asset) => (
-                  <button
-                    key={asset.id}
-                    type="button"
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
-                    onClick={() => openAsset(asset)}
-                  >
-                    <span className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
-                      asset.targetType === "folder" ? "bg-amber-50 text-amber-700" : "border border-slate-100 bg-slate-50 text-slate-600",
-                    )}>
-                      {asset.targetType === "folder" ? <Folder className="h-5 w-5" /> : <AttachmentFileIcon mimeType={asset.resource?.mimeType ?? null} filename={asset.name} className="h-5 w-5" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-slate-900">{asset.name}</span>
-                      <span className="mt-0.5 block truncate text-xs text-slate-500">
-                        {t("sharing.sharedWithMeOwner", { owner: asset.owner.displayName || asset.owner.username })}
-                        {asset.path.length > 0 ? ` · ${asset.path.map((item) => item.name).join(" / ")}` : ""}
+              <>
+                <div className="divide-y divide-slate-100">
+                  {assets.map((asset) => (
+                    <button
+                      key={asset.id}
+                      type="button"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+                      onClick={() => openAsset(asset)}
+                    >
+                      <span className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-md",
+                        asset.targetType === "folder" ? "bg-amber-50 text-amber-700" : "border border-slate-100 bg-slate-50 text-slate-600",
+                      )}>
+                        {asset.targetType === "folder" ? <Folder className="h-5 w-5" /> : <AttachmentFileIcon mimeType={asset.resource?.mimeType ?? null} filename={asset.name} className="h-5 w-5" />}
                       </span>
-                    </span>
-                    {asset.targetType === "folder" ? <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /> : <Download className="h-4 w-4 shrink-0 text-slate-400" />}
-                  </button>
-                ))}
-              </div>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-slate-900">{asset.name}</span>
+                        <span className="mt-0.5 block truncate text-xs text-slate-500">
+                          {t("sharing.sharedWithMeOwner", { owner: asset.owner.displayName || asset.owner.username })}
+                          {asset.path.length > 0 ? ` · ${asset.path.map((item) => item.name).join(" / ")}` : ""}
+                        </span>
+                      </span>
+                      {asset.targetType === "folder" ? <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /> : <Download className="h-4 w-4 shrink-0 text-slate-400" />}
+                    </button>
+                  ))}
+                </div>
+                {assetsQuery.hasNextPage ? (
+                  <div className="flex justify-center border-t border-slate-100 p-4">
+                    <Button size="sm" variant="outline" disabled={assetsQuery.isFetchingNextPage} onClick={() => void assetsQuery.fetchNextPage()}>
+                      {assetsQuery.isFetchingNextPage ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+                      {t("assets.loadMore")}
+                    </Button>
+                  </div>
+                ) : null}
+              </>
             )}
           </div>
         )}

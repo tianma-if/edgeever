@@ -512,19 +512,22 @@ describe("instance user management with a real database", () => {
       EDGE_EVER_AUTH_USERNAME: "owner",
     };
     const executionContext = { waitUntil: () => undefined, passThroughOnException: () => undefined };
-    const fetchApp = (path, { token, method = "GET", body, headers = {} } = {}) => fetchEdgeEverApp(
-      new Request(`https://notes.example.com${path}`, {
+    const fetchApp = (path, { token, method = "GET", body, headers = {} } = {}) => {
+      const requestInit = {
         method,
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
           ...headers,
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-      env,
-      executionContext,
-    );
+      };
+      if (body !== undefined) requestInit.body = JSON.stringify(body);
+      return fetchEdgeEverApp(
+        new Request(`https://notes.example.com${path}`, requestInit),
+        env,
+        executionContext,
+      );
+    };
     const mcpSearch = (token) => fetchApp("/mcp", {
       token,
       method: "POST",

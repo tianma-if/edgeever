@@ -174,10 +174,13 @@ SELECT
       OR lower(COALESCE(mime_type, '')) LIKE '%spreadsheet%'
       OR lower(COALESCE(mime_type, '')) LIKE '%presentation%'
       OR lower(COALESCE(mime_type, '')) LIKE '%powerpoint%'
+      OR lower(COALESCE(mime_type, '')) LIKE '%keynote%'
       OR lower(COALESCE(mime_type, '')) LIKE '%json%'
       OR lower(COALESCE(mime_type, '')) LIKE '%xml%'
       OR lower(COALESCE(mime_type, '')) LIKE '%javascript%'
       OR lower(COALESCE(mime_type, '')) LIKE '%typescript%'
+      OR lower(COALESCE(mime_type, '')) LIKE '%yaml%'
+      OR lower(COALESCE(mime_type, '')) LIKE '%mobipocket%'
       OR lower(COALESCE(filename, '')) GLOB '*.pdf'
       OR lower(COALESCE(filename, '')) GLOB '*.md'
       OR lower(COALESCE(filename, '')) GLOB '*.txt'
@@ -185,12 +188,56 @@ SELECT
       OR lower(COALESCE(filename, '')) GLOB '*.doc*'
       OR lower(COALESCE(filename, '')) GLOB '*.xls*'
       OR lower(COALESCE(filename, '')) GLOB '*.ppt*'
+      OR lower(COALESCE(filename, '')) GLOB '*.odt'
+      OR lower(COALESCE(filename, '')) GLOB '*.rtf'
+      OR lower(COALESCE(filename, '')) GLOB '*.odp'
+      OR lower(COALESCE(filename, '')) GLOB '*.keynote'
+      OR lower(COALESCE(filename, '')) GLOB '*.mobi'
+      OR lower(COALESCE(filename, '')) GLOB '*.azw'
+      OR lower(COALESCE(filename, '')) GLOB '*.azw3'
+      OR lower(COALESCE(filename, '')) GLOB '*.fb2'
+      OR lower(COALESCE(filename, '')) GLOB '*.djvu'
       OR lower(COALESCE(filename, '')) GLOB '*.js'
+      OR lower(COALESCE(filename, '')) GLOB '*.jsx'
       OR lower(COALESCE(filename, '')) GLOB '*.ts'
+      OR lower(COALESCE(filename, '')) GLOB '*.tsx'
       OR lower(COALESCE(filename, '')) GLOB '*.py'
+      OR lower(COALESCE(filename, '')) GLOB '*.java'
       OR lower(COALESCE(filename, '')) GLOB '*.go'
       OR lower(COALESCE(filename, '')) GLOB '*.rs'
+      OR lower(COALESCE(filename, '')) GLOB '*.c'
+      OR lower(COALESCE(filename, '')) GLOB '*.cpp'
+      OR lower(COALESCE(filename, '')) GLOB '*.h'
+      OR lower(COALESCE(filename, '')) GLOB '*.hpp'
+      OR lower(COALESCE(filename, '')) GLOB '*.cs'
+      OR lower(COALESCE(filename, '')) GLOB '*.swift'
+      OR lower(COALESCE(filename, '')) GLOB '*.kt'
+      OR lower(COALESCE(filename, '')) GLOB '*.kts'
+      OR lower(COALESCE(filename, '')) GLOB '*.rb'
+      OR lower(COALESCE(filename, '')) GLOB '*.php'
+      OR lower(COALESCE(filename, '')) GLOB '*.lua'
+      OR lower(COALESCE(filename, '')) GLOB '*.sql'
+      OR lower(COALESCE(filename, '')) GLOB '*.toml'
+      OR lower(COALESCE(filename, '')) GLOB '*.ini'
+      OR lower(COALESCE(filename, '')) GLOB '*.conf'
+      OR lower(COALESCE(filename, '')) GLOB '*.env'
+      OR lower(COALESCE(filename, '')) GLOB '*.yaml'
+      OR lower(COALESCE(filename, '')) GLOB '*.yml'
+      OR lower(COALESCE(filename, '')) GLOB '*.html'
+      OR lower(COALESCE(filename, '')) GLOB '*.css'
+      OR lower(COALESCE(filename, '')) GLOB '*.scss'
+      OR lower(COALESCE(filename, '')) GLOB '*.less'
       OR lower(COALESCE(filename, '')) GLOB '*.log'
+      OR lower(COALESCE(filename, '')) GLOB '*.crash'
+      OR lower(COALESCE(filename, '')) GLOB '*.out'
+      OR lower(COALESCE(filename, '')) GLOB '*.trace'
+      OR lower(COALESCE(filename, '')) GLOB '*.sh'
+      OR lower(COALESCE(filename, '')) GLOB '*.bash'
+      OR lower(COALESCE(filename, '')) GLOB '*.zsh'
+      OR lower(COALESCE(filename, '')) GLOB '*.fish'
+      OR lower(COALESCE(filename, '')) GLOB '*.bat'
+      OR lower(COALESCE(filename, '')) GLOB '*.cmd'
+      OR lower(COALESCE(filename, '')) GLOB '*.ps1'
       OR lower(COALESCE(filename, '')) GLOB '*.epub'
     THEN 'document'
     ELSE 'other'
@@ -421,6 +468,53 @@ WHERE folder_id IS NULL;
 
 CREATE INDEX idx_pending_resources_folder
   ON pending_resources(workspace_id, folder_id, expires_at);
+
+-- Files and folders share one namespace. The partial indexes above enforce
+-- uniqueness within each table; these guards cover the cross-table case that
+-- a read-before-write check alone cannot serialize.
+CREATE TRIGGER trg_resource_folders_name_namespace_insert
+BEFORE INSERT ON resource_folders
+WHEN NEW.deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM resources r
+  WHERE r.workspace_id = NEW.workspace_id AND r.folder_id = NEW.parent_id
+    AND r.name_key = NEW.name_key AND r.is_deleted = 0
+)
+BEGIN
+  SELECT RAISE(ABORT, 'asset_name_conflict');
+END;
+
+CREATE TRIGGER trg_resource_folders_name_namespace_update
+BEFORE UPDATE OF workspace_id, parent_id, name_key, deleted_at ON resource_folders
+WHEN NEW.deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM resources r
+  WHERE r.workspace_id = NEW.workspace_id AND r.folder_id = NEW.parent_id
+    AND r.name_key = NEW.name_key AND r.is_deleted = 0
+)
+BEGIN
+  SELECT RAISE(ABORT, 'asset_name_conflict');
+END;
+
+CREATE TRIGGER trg_resources_name_namespace_insert
+BEFORE INSERT ON resources
+WHEN NEW.is_deleted = 0 AND EXISTS (
+  SELECT 1 FROM resource_folders f
+  WHERE f.workspace_id = NEW.workspace_id AND f.parent_id = NEW.folder_id
+    AND f.name_key = NEW.name_key AND f.deleted_at IS NULL
+)
+BEGIN
+  SELECT RAISE(ABORT, 'asset_name_conflict');
+END;
+
+CREATE TRIGGER trg_resources_name_namespace_update
+BEFORE UPDATE OF workspace_id, folder_id, name_key, is_deleted ON resources
+WHEN NEW.is_deleted = 0 AND EXISTS (
+  SELECT 1 FROM resource_folders f
+  WHERE f.workspace_id = NEW.workspace_id AND f.parent_id = NEW.folder_id
+    AND f.name_key = NEW.name_key AND f.deleted_at IS NULL
+)
+BEGIN
+  SELECT RAISE(ABORT, 'asset_name_conflict');
+END;
 
 CREATE TRIGGER trg_backup_resources_insert AFTER INSERT ON resources BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id = NEW.workspace_id; END;
 CREATE TRIGGER trg_backup_resources_update AFTER UPDATE ON resources BEGIN UPDATE workspaces SET backup_revision = backup_revision + 1 WHERE id IN (OLD.workspace_id, NEW.workspace_id); END;

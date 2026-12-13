@@ -79,6 +79,9 @@ const createDatabase = () => {
         return {
           all: async () => {
             if (sql.includes("FROM memos m")) return { results: [memoRow] };
+            if (sql.includes("referenced_memo_id")) {
+              return { results: [{ ...resourceRow, referenced_memo_id: "memo_1" }] };
+            }
             if (sql.includes("FROM resources")) return { results: [resourceRow] };
             return { results: [] };
           },

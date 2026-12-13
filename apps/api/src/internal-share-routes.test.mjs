@@ -616,5 +616,76 @@ describe("internal read-only sharing (Phase 1)", () => {
 
     db.run("UPDATE notebooks SET is_deleted = 1 WHERE id = 'nb_alice_root'");
     expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+
+    // A direct attachment grant also exposes the shared-with-me entry.
+    const assetGrant = await requestAs("alice", "/api/v1/assets/files/res_private/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    expect(assetGrant.status).toBe(201);
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: true });
+    expect(await (await requestAs("carol", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+
+    db.run("UPDATE resources SET is_deleted = 1 WHERE id = 'res_private'");
+    expect(await (await requestAs("bob", "/api/v1/shared-with-me/summary")).json()).toEqual({ hasShared: false });
+  });
+
+  test("shared asset cursor pages include interleaved files and folders without truncation", async () => {
+    const { db, requestAs } = createFixture();
+    for (let i = 0; i < 4; i += 1) {
+      const resourceSuffix = String(i * 2).padStart(2, "0");
+      const folderSuffix = String(i * 2 + 1).padStart(2, "0");
+      db.run(
+        `INSERT INTO resources (
+          id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+          kind, asset_category, mime_type, filename, name_key, byte_size, sha256
+        ) VALUES (?, 'ws_alice', 'rf_alice_shared', NULL, 'builtin', ?, 'builtin',
+          'attachment', 'other', 'application/octet-stream', ?, ?, 1, ?)`,
+        `res_page_${resourceSuffix}`,
+        `obj_page_${resourceSuffix}`,
+        `file_${resourceSuffix}.bin`,
+        `file_${resourceSuffix}.bin`,
+        `hash_page_${resourceSuffix}`,
+      );
+      db.run(
+        `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+         VALUES (?, 'ws_alice', 'rf_alice_shared', ?, ?)`,
+        `rf_page_${folderSuffix}`,
+        `folder_${folderSuffix}`,
+        `folder_${folderSuffix}`,
+      );
+      db.run(
+        `INSERT INTO internal_asset_shares (
+          id, workspace_id, resource_id, folder_id, target_user_id, permission,
+          created_by, created_at, updated_at
+        ) VALUES (?, 'ws_alice', ?, NULL, 'usr_bob', 'read', 'usr_alice', ?, ?)`,
+        `ias_page_${resourceSuffix}`,
+        `res_page_${resourceSuffix}`,
+        `2026-12-04T12:${resourceSuffix}:00.000Z`,
+        `2026-12-04T12:${resourceSuffix}:00.000Z`,
+      );
+      db.run(
+        `INSERT INTO internal_asset_shares (
+          id, workspace_id, resource_id, folder_id, target_user_id, permission,
+          created_by, created_at, updated_at
+        ) VALUES (?, 'ws_alice', NULL, ?, 'usr_bob', 'read', 'usr_alice', ?, ?)`,
+        `ias_page_${folderSuffix}`,
+        `rf_page_${folderSuffix}`,
+        `2026-12-04T12:${folderSuffix}:00.000Z`,
+        `2026-12-04T12:${folderSuffix}:00.000Z`,
+      );
+    }
+
+    const collected = [];
+    let cursor = null;
+    do {
+      const query = cursor ? `?limit=2&cursor=${encodeURIComponent(cursor)}` : "?limit=2";
+      const page = await (await requestAs("bob", `/api/v1/assets/received${query}`)).json();
+      collected.push(...page.assets.map((asset) => asset.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    expect(collected).toHaveLength(8);
+    expect(new Set(collected).size).toBe(8);
   });
 });

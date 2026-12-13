@@ -1,8 +1,10 @@
 import {
   classifyAssetCategory,
   nextAvailableAssetName,
+  normalizeAssetName,
   resolveResourceUploadMimeType,
   resourceNameKey,
+  validateAssetName,
 } from "@edgeever/shared";
 import { audit, auditStatement } from "./audit";
 import type { AppContext, AuditActor, AuthContext, Bindings } from "./api-context";
@@ -162,7 +164,10 @@ export const createPendingResourceUpload = async (
     );
   }
 
-  const requestedFilename = normalizeFilename(input.filename ?? "");
+  const rawFilename = input.filename;
+  const filenameError = rawFilename == null ? null : validateAssetName(rawFilename);
+  if (filenameError) throw new AppError("invalid_asset_name", filenameError, 400);
+  const requestedFilename = rawFilename == null ? "" : normalizeAssetName(rawFilename);
   const mimeType = resolveResourceUploadMimeType(requestedFilename, input.mimeType);
   if (input.kind === "image") validateImageUpload(mimeType, input.byteSize);
   else validateAttachmentUpload(input.byteSize);
@@ -539,11 +544,12 @@ export const consumePendingResourceUpload = async (
 /** Pending upload readable through the authenticated resource URL. */
 export const getPendingResourceBlobRow = (db: DatabaseAdapter, workspaceId: string, id: string) =>
   db.prepare(
-    `SELECT id, kind, mime_type, filename, byte_size, object_key, storage_config_id
+    `SELECT id, folder_id, kind, mime_type, filename, byte_size, object_key, storage_config_id
      FROM pending_resources
      WHERE id = ? AND workspace_id = ? AND state = 'uploaded' AND expires_at > ?`,
   ).bind(id, workspaceId, isoNow()).first<{
     id: string;
+    folder_id: string;
     kind: "image" | "attachment";
     mime_type: string;
     filename: string;

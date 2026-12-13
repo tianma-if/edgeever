@@ -151,18 +151,19 @@ export const registerResourceRoutes = (
     notebookAccess: NotebookAccess,
     action: string,
   ) => {
-    if (!notebookAccess.restricted) return;
+    const resourceAccess = await resolveRequestResourceAccess(context);
+    if (!notebookAccess.restricted && !resourceAccess.restricted) return;
     const upload = await context.env.storage.db.prepare(
       `SELECT memo_id, folder_id FROM resource_uploads WHERE id = ? AND workspace_id = ?`,
     ).bind(uploadId, getWorkspaceId(context)).first<{ memo_id: string | null; folder_id: string }>();
     if (upload) {
       assertResourceFolderAccess(
-        await resolveRequestResourceAccess(context),
+        resourceAccess,
         "write",
         upload.folder_id,
         action,
       );
-      if (upload.memo_id) {
+      if (upload.memo_id && notebookAccess.restricted) {
         await assertResourceMemoAccess(context, upload.memo_id, "write", notebookAccess, action);
       }
     }
@@ -484,13 +485,22 @@ export const registerResourceRoutes = (
     if (!resource) return notFound(context, "Resource not found");
     if (ownResource) {
       try {
-        await assertResourceRowAccess(
-          context,
-          resource.id,
-          "read",
-          await resolveRequestNotebookAccess(context),
-          "read this resource",
-        );
+        if ("memo_id" in ownResource) {
+          await assertResourceRowAccess(
+            context,
+            resource.id,
+            "read",
+            await resolveRequestNotebookAccess(context),
+            "read this resource",
+          );
+        } else {
+          assertResourceFolderAccess(
+            await resolveRequestResourceAccess(context),
+            "read",
+            ownResource.folder_id,
+            "read this pending resource",
+          );
+        }
       } catch (error) {
         return appErrorResponse(context, error);
       }

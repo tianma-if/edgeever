@@ -29,6 +29,8 @@ describe("attachment library migration", () => {
     insertResource.run("res_one", "memo_assets", "objects/one", "image", "image/png", "Photo.PNG", 12, "hash-one", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
     insertResource.run("res_two", "memo_assets", "objects/two", "attachment", "text/plain", "photo.png", 8, "hash-two", "2026-01-02T00:00:00.000Z", "2026-01-02T00:00:00.000Z");
     insertResource.run("res_three", "memo_assets", "objects/three", "attachment", "application/zip", "archive.zip", 16, "hash-three", "2026-01-03T00:00:00.000Z", "2026-01-03T00:00:00.000Z");
+    insertResource.run("res_four", "memo_assets", "objects/four", "attachment", "application/octet-stream", "worker.rb", 24, "hash-four", "2026-01-04T00:00:00.000Z", "2026-01-04T00:00:00.000Z");
+    insertResource.run("res_five", "memo_assets", "objects/five", "attachment", "application/octet-stream", "manual.mobi", 32, "hash-five", "2026-01-05T00:00:00.000Z", "2026-01-05T00:00:00.000Z");
 
     apply(database, "migrations/0117_attachment_library.sql");
 
@@ -37,7 +39,7 @@ describe("attachment library migration", () => {
     expect(database.query("SELECT id FROM resource_folders WHERE workspace_id = 'ws_default' AND parent_id IS NOT NULL").all()).toEqual([]);
 
     const rows = database.query("SELECT id, workspace_id, folder_id, filename, name_key, asset_category FROM resources ORDER BY created_at").all() as Array<Record<string, unknown>>;
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(5);
     expect(rows[0]).toMatchObject({
       id: "res_one",
       workspace_id: "ws_default",
@@ -46,11 +48,15 @@ describe("attachment library migration", () => {
     });
     expect(rows[1]).toMatchObject({ id: "res_two", asset_category: "image" });
     expect(rows[2]).toMatchObject({ id: "res_three", asset_category: "other" });
+    expect(rows[3]).toMatchObject({ id: "res_four", asset_category: "document" });
+    expect(rows[4]).toMatchObject({ id: "res_five", asset_category: "document" });
     expect(rows[1].name_key).not.toBe(rows[0].name_key);
     expect(database.query("SELECT object_key FROM resources WHERE id = 'res_one'").get()).toEqual({ object_key: "objects/one" });
 
     const references = database.query("SELECT memo_id, resource_id FROM memo_resource_references ORDER BY resource_id").all();
     expect(references).toEqual([
+      { memo_id: "memo_assets", resource_id: "res_five" },
+      { memo_id: "memo_assets", resource_id: "res_four" },
       { memo_id: "memo_assets", resource_id: "res_one" },
       { memo_id: "memo_assets", resource_id: "res_three" },
       { memo_id: "memo_assets", resource_id: "res_two" },
@@ -68,5 +74,44 @@ describe("attachment library migration", () => {
     expect(database.query(
       "SELECT id, name FROM resource_folders WHERE workspace_id = 'ws_before_library' AND parent_id IS NULL",
     ).get()).toEqual({ id: "rf_root_ws_before_library", name: "附件" });
+  });
+
+  test("enforces one file and folder name namespace across both tables", () => {
+    const database = new Database(":memory:");
+    database.exec("PRAGMA foreign_keys = ON");
+    for (const path of migrations) apply(database, path);
+    const rootId = `rf_root_${"ws_default"}`;
+    database.run(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+         storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+         sha256, revision, metadata_json, is_deleted, created_at, updated_at
+       ) VALUES ('res_namespace', 'ws_default', ?, NULL, NULL, 'test', 'namespace.txt', 'builtin',
+         'attachment', 'document', 'text/plain', 'shared.txt', 'shared.txt', 1, NULL, 1, '{}', 0,
+         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      [rootId],
+    );
+
+    expect(() => database.run(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES ('rf_namespace_conflict', 'ws_default', ?, 'Shared.txt', 'shared.txt')`,
+      [rootId],
+    )).toThrow("asset_name_conflict");
+
+    database.run(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES ('rf_namespace_owner', 'ws_default', ?, 'Folder', 'folder')`,
+      [rootId],
+    );
+    expect(() => database.run(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+         storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+         sha256, revision, metadata_json, is_deleted, created_at, updated_at
+       ) VALUES ('res_namespace_conflict', 'ws_default', ?, NULL, NULL, 'test', 'namespace-2.txt',
+         'builtin', 'attachment', 'document', 'text/plain', 'Folder', 'folder', 1, NULL, 1, '{}', 0,
+         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+      [rootId],
+    )).toThrow("asset_name_conflict");
   });
 });

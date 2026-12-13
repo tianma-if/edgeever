@@ -12,7 +12,12 @@ import type { AppContext } from "./api-context";
 import { AppError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
 import { hashPassword, randomToken, verifyPassword } from "./auth-crypto";
-import { getResourceFolderBreadcrumb, getResourceFolderRow } from "./asset-library-service";
+import {
+  getResourceFolderBreadcrumb,
+  getResourceFolderBreadcrumbs,
+  getResourceFolderRow,
+  mapResourceFolder,
+} from "./asset-library-service";
 import { encryptSharePassword, readSharePassword } from "./share-password-encryption";
 import { getResourceRow, mapResource, type ResourceRow } from "./resource-service";
 import type { DatabaseAdapter } from "./storage-contract";
@@ -101,24 +106,6 @@ const createUniqueAssetShareCode = async (db: DatabaseAdapter, length: unknown) 
   throw new AppError("internal_error", "Failed to generate a unique asset share code.", 500);
 };
 
-const toResourceFolder = (row: {
-  id: string;
-  workspace_id: string;
-  parent_id: string | null;
-  name: string;
-  revision: number;
-  created_at: string;
-  updated_at: string;
-}): ResourceFolder => ({
-  id: row.id,
-  workspaceId: row.workspace_id,
-  parentId: row.parent_id,
-  name: row.name,
-  revision: row.revision,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
-});
-
 const mapListItem = (row: ResourceRow, path: ResourceFolderBreadcrumbItem[] = []): ResourceListItem => ({
   ...mapResource(row),
   memoTitle: null,
@@ -165,7 +152,12 @@ export const listAssetShares = async (
      LIMIT ? OFFSET ?`,
   ).bind(workspaceId, limit + 1, offset).all<AssetShareTargetRow>();
 
-  const shares: ManagedAssetShare[] = [];
+  const entries: Array<{
+    row: AssetShareTargetRow;
+    resource: ResourceRow | null;
+    folder: Awaited<ReturnType<typeof getResourceFolderRow>>;
+    pathFolderId: string | null;
+  }> = [];
   for (const row of rows.results.slice(0, limit)) {
     const resource = row.resource_id
       ? await getResourceRow(db, workspaceId, row.resource_id)
@@ -173,18 +165,19 @@ export const listAssetShares = async (
     const folder = row.folder_id
       ? await getResourceFolderRow(db, workspaceId, row.folder_id)
       : null;
-    const pathFolderId = folder?.id ?? resource?.folder_id;
-    const path = pathFolderId
-      ? await getResourceFolderBreadcrumb(db, workspaceId, pathFolderId)
-      : [];
-    shares.push({
+    entries.push({ row, resource, folder, pathFolderId: folder?.id ?? resource?.folder_id ?? null });
+  }
+  const paths = await getResourceFolderBreadcrumbs(
+    db,
+    entries.flatMap((entry) => entry.pathFolderId ? [entry.pathFolderId] : []),
+  );
+  const shares: ManagedAssetShare[] = entries.map(({ row, resource, folder, pathFolderId }) => ({
       ...mapAssetShare(row),
       name: row.target_name ?? resource?.filename ?? folder?.name ?? row.id,
-      path,
+      path: pathFolderId ? paths.get(pathFolderId) ?? [] : [],
       resource: resource ? mapResource(resource) : null,
-      folder: folder ? toResourceFolder(folder) : null,
-    });
-  }
+      folder: folder ? mapResourceFolder(folder) : null,
+    }));
   return {
     shares,
     nextOffset: rows.results.length > limit ? offset + limit : null,
@@ -389,7 +382,7 @@ export const getPublicAssetShare = async (
   const folder = await getResourceFolderRow(db, row.workspace_id, row.folder_id!);
   if (!folder) return null;
   const path = await getResourceFolderBreadcrumb(db, row.workspace_id, folder.id);
-  const folderRows = await db.prepare(
+  const folderRows = cursor ? [] : (await db.prepare(
     `WITH RECURSIVE subtree(id) AS (
        SELECT id FROM resource_folders WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL
        UNION
@@ -403,7 +396,7 @@ export const getPublicAssetShare = async (
   ).bind(folder.id, row.workspace_id, row.workspace_id, folder.id).all<{
     id: string; workspace_id: string; parent_id: string | null; name: string;
     name_key: string; revision: number; created_at: string; updated_at: string; deleted_at: string | null;
-  }>();
+  }>()).results;
   const cursorParts = cursor?.split("~") ?? [];
   const cursorCreatedAt = cursorParts.length === 2 ? cursorParts[0] : null;
   const cursorId = cursorParts.length === 2 ? cursorParts[1] : null;
@@ -434,9 +427,9 @@ export const getPublicAssetShare = async (
   return {
     row: { ...row, target_name: row.target_name ?? folder.name },
     resource: null,
-    folder: toResourceFolder(folder),
+    folder: mapResourceFolder(folder),
     path,
-    folders: folderRows.results.map(toResourceFolder),
+    folders: folderRows.map(mapResourceFolder),
     resources,
     nextCursor: resourceRows.results.length > limit && last
       ? `${last.created_at}~${last.id}`

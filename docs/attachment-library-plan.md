@@ -25,14 +25,14 @@ Users must be able to:
 - Different directories may contain the same name.
 - Upload and move collisions are automatically renamed, for example `Report (2).pdf`.
 - Empty files cannot be uploaded, saved, or used as replacement content.
-- A new file starts as a client-side draft and is created only after its first non-empty save.
+- A new text file is composed in a client-side dialog; the resource is created only after non-empty content is submitted.
 - A folder share represents a dynamic recursive subtree.
 - Public attachment links use `/share/asset/{code}`, and single-file raw content uses `/share/asset/{code}/raw`.
 - New attachment routes use semantic single-word path segments instead of hyphenated words, such as `grants`, `received`, and `recipients`.
 - Random codes use only `[a-z0-9]`; creation offers 8–32 characters with a default of 16. A custom code is 3–32 characters and directly replaces the random code.
 - Note short links still match the single-segment `/share/{slug}`, so `/share/asset` remains a valid note address and `asset` does not need to be reserved.
 - Internal attachment sharing must support revocation; both public and internal sharing have a complete lifecycle.
-- Folder write operations require an online connection in the first release.
+- Attachment folder browsing and write operations require an online connection in the first release. Cached resource bytes can still be read offline when available.
 - Folder deletion is limited to empty folders in the first release.
 
 ## Current Facts
@@ -43,7 +43,7 @@ Users must be able to:
 - Resource filenames have no uniqueness constraint, and resources have no workspace or folder fields.
 - The attachment page loads at most 500 records and filters them in the browser.
 - The current other tab cannot match regular attachments because every attachment is classified as a document.
-- The note editor already uses CodeMirror, highlight.js, and lowlight. The first asset text editor reuses highlight.js with a lightweight textarea overlay to bound memory use at 20 MiB.
+- The note editor uses CodeMirror. The attachment text editor also uses CodeMirror, keeps language packages in lazy chunks, and renders Markdown previews only for documents up to 1 MiB.
 
 ## Domain Model
 
@@ -166,14 +166,14 @@ Unsupported resources do not show an edit action.
 ### Performance
 
 - Load the editor on demand.
-- Keep language packages out of the attachment page's initial chunk.
-- Use a textarea for input and render a highlight.js overlay only for content up to 512 KiB.
-- Do not recompute UTF-8 Blob sizes on every input event; use exact byte sizes on load/save and a low-cost character threshold while typing.
-- Hide the overlay for large content and show the textarea text directly instead of escaping the full document.
-- Disable expensive wrapping and extensions for large documents.
+- Keep CodeMirror and language packages out of the attachment page's initial chunk; load language extensions by file type.
+- Use CodeMirror for source editing, including line numbers, folding, active-line highlighting, and line wrapping.
+- Do not recompute UTF-8 Blob sizes on every input event; use exact byte sizes on load/save and a debounced byte count in the new-file dialog.
+- Render Markdown with the read-only Tiptap preview only up to 1 MiB; larger Markdown stays in source mode.
 - Keep the 20 MiB body outside React Query caches.
 - Keep editor state only for the open file.
 - Save raw bytes instead of JSON-escaped text.
+- Desktop Web editing at the 20 MiB limit has been exercised and performs acceptably.
 
 ## REST API
 
@@ -255,7 +255,7 @@ The internal-sharing UI supports both grant and revoke; no add-only intermediate
 ### Upload New Attachment in a Note
 
 1. Reuse the current upload flow.
-2. Record the current memo as source and place the resource in the chosen folder.
+2. Record the current memo as source; note-editor uploads default to the workspace root and can be moved from the attachment library.
 3. Save a reference after inserting the node.
 
 ### Rename
@@ -291,7 +291,6 @@ The internal-sharing UI supports both grant and revoke; no add-only intermediate
 - Category filters.
 - Multi-select.
 - Name, type, size, and path metadata.
-- An existing-reference hint that still allows insertion.
 
 ### Text Editor
 
@@ -339,12 +338,13 @@ The attachment library must be fully represented in backup and restore rather th
 - v4 requires standalone attachments to reference an archived folder, and every `memoIds` entry to reference an archived note.
 - Resource counts include note attachments and standalone attachments. A resource referenced by multiple notes still stores one file body.
 - Restore order is prompts, notebooks, attachment folders, notes, and file bodies. A standalone attachment with a missing target folder fails explicitly instead of falling back to the root.
+- The archived root folder maps to the target workspace root. Standalone files stored directly under that archived root use a null folder ID during restore, while non-root missing folders still fail explicitly.
 - Same-name files are restored with generated names while every related note keeps referencing the same restored resource.
 
 Public folder-share reads use cursor pagination:
 
 - `GET /share/asset/:code/data?cursor=&limit=`
-- Each response contains complete folder-tree metadata and one page of resources under the current shared subtree.
+- The first response contains the complete folder tree and the first resource page under the shared subtree. Continuation responses contain the next resource page without re-reading the folder tree.
 - `nextCursor` is `null` after the final page. Resources moved into or out of the shared subtree are reflected by subsequent reads.
 - Every resource includes `publicCode`, which builds its raw and download URLs.
 
@@ -378,7 +378,7 @@ Public folder-share reads use cursor pagination:
 
 ### 5. Online Text Editing
 
-- 20 MiB guard, text detection, textarea + highlight.js editor, ETag save, and conflicts.
+- 20 MiB guard, text detection, CodeMirror editor with lazy language support, ETag save, and conflicts.
 - Completion: common code files can load, edit, and save.
 
 ### 6. Sharing and Token ACL
@@ -400,8 +400,14 @@ Public folder-share reads use cursor pagination:
 - A 20 MiB text file opens; an oversized file is rejected.
 - Concurrent content updates return `409`.
 - Multiple referencing notes display the latest name after rename.
-- Referenced resources cannot be deleted.
+- Referenced resources cannot be deleted, including while the referencing note is in the trash.
+- Backup and Markdown export retain live resources whose source note was moved to the trash.
 - Folder shares cannot escape their descendant tree.
+- Public-share pagination counts one view per first-page visit.
+- Public folder-share continuation pages do not re-read the descendant folder list.
+- Internal attachment grants are removed when their target is deleted.
+- Received-asset pages batch folder-path reads instead of issuing one recursive query per item.
+- Concurrent cross-table name collisions return `409` with a usable suggested name.
 - Token folder ACL applies to list, read, upload, rename, and move.
 - Category queries do not traverse folders.
 - Cursor pagination remains stable.
@@ -415,7 +421,7 @@ Rollback strategy:
 - Keep all schema additions backward-compatible.
 - Preserve resource IDs, object keys, and blob URLs.
 - Do not preserve the unused pre-release attachment share URL contract; the final contract starts at `/share/asset/{code}`.
-- Gate new UI and routes with a feature flag.
+- Roll out the migration, routes, and UI together; application rollback relies on the backward-compatible schema and preserved legacy routes.
 - Do not delete old resources during migration.
 - Keep old routes able to read migrated resources after an app rollback.
 - Test the migration against a real old database copy and restore a snapshot on failure.
@@ -424,5 +430,3 @@ Unverified:
 
 - D1 query plans for realistic directory and category volumes.
 - Rename cost when one resource has many note references.
-- 20 MiB editor performance on low-end mobile and desktop runtimes.
-- Conflict merging for future offline folder writes.

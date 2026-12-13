@@ -394,8 +394,33 @@ export const getSharedWithMeSummary = async (
          INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
          WHERE ins.target_user_id = ? AND ins.workspace_id <> ?
        )
+       OR EXISTS (
+         SELECT 1
+         FROM internal_asset_shares ias
+         INNER JOIN users tu ON tu.id = ias.target_user_id AND tu.is_disabled = 0
+         INNER JOIN workspace_members wm ON wm.workspace_id = ias.workspace_id
+         INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
+         WHERE ias.target_user_id = ? AND ias.workspace_id <> ?
+           AND (
+             EXISTS (
+               SELECT 1 FROM resources r
+               WHERE r.id = ias.resource_id AND r.workspace_id = ias.workspace_id AND r.is_deleted = 0
+             )
+             OR EXISTS (
+               SELECT 1 FROM resource_folders f
+               WHERE f.id = ias.folder_id AND f.workspace_id = ias.workspace_id AND f.deleted_at IS NULL
+             )
+           )
+       )
      ) AS has_shared`,
-  ).bind(targetUserId, viewerWorkspaceId, targetUserId, viewerWorkspaceId).first<{ has_shared: number }>();
+  ).bind(
+    targetUserId,
+    viewerWorkspaceId,
+    targetUserId,
+    viewerWorkspaceId,
+    targetUserId,
+    viewerWorkspaceId,
+  ).first<{ has_shared: number }>();
 
   return {
     hasShared: Boolean(row?.has_shared),

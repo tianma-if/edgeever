@@ -494,6 +494,7 @@ describe("EdgeEver ZIP", () => {
 
   test("exports and restores v4 attachment folders and multi-note library files", async () => {
     const bytes = strToU8("shared attachment\n");
+    const rootBytes = strToU8("root attachment\n");
     const secondMemo: MemoDetail = {
       ...memo,
       id: "memo_second",
@@ -536,6 +537,15 @@ describe("EdgeEver ZIP", () => {
       memoIds: [memo.id, secondMemo.id],
       url: "/api/v1/resources/res_shared/blob",
     };
+    const rootLibraryResource = {
+      ...libraryResource,
+      id: "res_root",
+      folderId: "folder_root",
+      filename: "root.txt",
+      byteSize: rootBytes.byteLength,
+      memoIds: [],
+      url: "/api/v1/resources/res_root/blob",
+    };
     const blob = await createEdgeEverZip({
       listNotebooks: async () => ({ notebooks: [notebook("nb_child", "Child")] }),
       listPrompts: async () => ({ prompts: [] }),
@@ -547,13 +557,13 @@ describe("EdgeEver ZIP", () => {
         nextOffset: null,
       }),
       readResourceFolders: async () => ({ folders, nextCursor: null }),
-      readResourceLibrary: async () => ({ resources: [libraryResource], nextCursor: null }),
-      getResourceResponse: async () => new Response(bytes),
+      readResourceLibrary: async () => ({ resources: [libraryResource, rootLibraryResource], nextCursor: null }),
+      getResourceResponse: async (url) => new Response(url.includes("res_root") ? rootBytes : bytes),
     }, { edgeeverVersion: "2.40.0", buildId: "library-v4" });
 
     const parsed = await parseEdgeEverZip(blob);
     expect(parsed.manifest.formatVersion).toBe(4);
-    expect(parsed.manifest.counts.resources).toBe(1);
+    expect(parsed.manifest.counts.resources).toBe(2);
     expect(parsed.resourceFolders).toEqual(folders);
     expect(parsed.libraryResources[0]).toMatchObject({
       id: "res_shared",
@@ -565,12 +575,14 @@ describe("EdgeEver ZIP", () => {
 
     const calls: string[] = [];
     const restored = new Map<string, Uint8Array>();
+    const restoredMetadata = new Map<string, { folderId?: string | null }>();
     await restoreEdgeEverZip(parsed, {
       restoreNotebooks: async () => { calls.push("notebooks"); },
       restoreMemos: async () => { calls.push("memos"); },
       restoreResourceFolders: async (items) => { calls.push(`folders:${items.length}`); },
       restorePrompts: async () => { calls.push("prompts"); },
-      createResourceRestoreSink: async (resourceId) => {
+      createResourceRestoreSink: async (resourceId, metadata) => {
+        restoredMetadata.set(resourceId, metadata);
         const chunks: Uint8Array[] = [];
         return {
           write: async (chunk) => { chunks.push(new Uint8Array(chunk)); },
@@ -585,8 +597,10 @@ describe("EdgeEver ZIP", () => {
         };
       },
     });
-    expect(calls).toEqual(["notebooks", "folders:2", "memos", "resource:res_shared"]);
+    expect(calls).toEqual(["notebooks", "folders:2", "memos", "resource:res_shared", "resource:res_root"]);
     expect(restored.get("res_shared")).toEqual(bytes);
+    expect(restored.get("res_root")).toEqual(rootBytes);
+    expect(restoredMetadata.get("res_root")?.folderId).toBeNull();
 
     const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
     files["resource-folders.json"] = strToU8(JSON.stringify([

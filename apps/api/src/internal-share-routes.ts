@@ -243,13 +243,19 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
   app.get("/api/v1/assets/received", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
-    const assets = await listSharedWithMeAssets(
+    const limitParam = c.req.query("limit");
+    const limit = limitParam === undefined ? undefined : Number(limitParam);
+    const result = await listSharedWithMeAssets(
       c.env.storage.db,
       user.userId,
       getWorkspaceId(c),
+      {
+        cursor: c.req.query("cursor") || undefined,
+        limit: Number.isFinite(limit) ? limit : undefined,
+      },
     );
     c.header("Cache-Control", "private, no-store");
-    return c.json({ assets });
+    return c.json(result);
   });
 
   app.get("/api/v1/assets/received/folders/:id/items", async (c) => {
