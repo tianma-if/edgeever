@@ -3,7 +3,8 @@ import type { TiptapDoc } from "./content";
 import type { AiAction, AiPromptParameterKind, AiPromptResultMode } from "./ai-assistant";
 import type { DiagramKind, DiagramSummaryPreview } from "./diagram";
 import type { TableSummaryPreview } from "./table";
-import type { TokenNotebookAccess, TokenNotebookAccessLevel } from "./schemas";
+import type { TokenNotebookAccess, TokenNotebookAccessLevel, TokenResourceAccessLevel } from "./schemas";
+import type { AssetCategory } from "./asset-library";
 
 export type NoteCreateKind = DiagramKind | "infographic" | "table" | "poster" | "whiteboard";
 
@@ -158,24 +159,31 @@ export type ResourceKind = "image" | "attachment";
 
 export type Resource = {
   id: string;
-  memoId: string;
+  workspaceId: string;
+  folderId: string;
+  memoId: string | null;
   originalMemoId: string | null;
   kind: ResourceKind;
+  assetCategory: AssetCategory;
   mimeType: string | null;
   filename: string | null;
   byteSize: number;
   sha256: string | null;
   width: number | null;
   height: number | null;
+  revision: number;
   createdAt: string;
   updatedAt: string;
   url: string;
+  editable: boolean;
+  memoIds?: string[];
 };
 
 export type ResourceListItem = Resource & {
   memoTitle: string | null;
   memoExcerpt: string | null;
   memoDeleted: boolean;
+  folderPath?: ResourceFolderBreadcrumbItem[];
 };
 
 export type ResourceStorageSummary = {
@@ -183,6 +191,88 @@ export type ResourceStorageSummary = {
   totalBytes: number;
   imageCount: number;
   attachmentCount: number;
+  documentCount?: number;
+  otherCount?: number;
+};
+
+export type ResourceFolder = {
+  id: string;
+  workspaceId: string;
+  parentId: string | null;
+  name: string;
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ResourceFolderBreadcrumbItem = {
+  id: string;
+  name: string;
+};
+
+export type ResourceFolderTreeItem = ResourceFolder & {
+  children: ResourceFolderTreeItem[];
+};
+
+export type ResourceFolderItemsResponse = {
+  folder: ResourceFolder;
+  breadcrumb: ResourceFolderBreadcrumbItem[];
+  folders: ResourceFolder[];
+  resources: ResourceListItem[];
+  nextCursor: string | null;
+};
+
+export type ResourceLibraryResponse = {
+  resources: ResourceListItem[];
+  summary: ResourceStorageSummary;
+  nextCursor: string | null;
+};
+
+export type ResourceContent = {
+  resource: Resource;
+  text: string;
+  language: string;
+  byteSize: number;
+  maxBytes: number;
+  etag: string;
+};
+
+export type AssetShareTarget = "resource" | "folder";
+
+export type AssetShare = {
+  id: string;
+  targetType: AssetShareTarget;
+  resourceId: string | null;
+  folderId: string | null;
+  token: string;
+  passwordProtected: boolean;
+  password?: string;
+  expiresAt: string | null;
+  expired: boolean;
+  viewCount: number;
+  lastViewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ManagedAssetShare = AssetShare & {
+  name: string;
+  path: ResourceFolderBreadcrumbItem[];
+  resource: Resource | null;
+  folder: ResourceFolder | null;
+};
+
+export type PublicAssetShare = {
+  share: AssetShare;
+  target: {
+    type: AssetShareTarget;
+    name: string;
+    path: ResourceFolderBreadcrumbItem[];
+  };
+  folder: ResourceFolder | null;
+  folders: ResourceFolder[];
+  resources: ResourceListItem[];
+  nextCursor: string | null;
 };
 
 export type ObjectStorageSettings = {
@@ -319,6 +409,10 @@ export type ApiToken = {
   notebookAccess: TokenNotebookAccess[] | null;
   /** The single access level applied to the whole whitelist. */
   notebookAccessLevel: TokenNotebookAccessLevel;
+  resourceAccess: string[] | null;
+  resourceAccessLevel: TokenResourceAccessLevel;
+  /** False only for tokens created before directory-scoped attachment ACLs existed. */
+  resourceAccessConfigured: boolean;
   lastUsedAt: string | null;
   expiresAt: string | null;
   isRevoked: boolean;

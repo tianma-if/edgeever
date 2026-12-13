@@ -6,7 +6,7 @@ import { createEdgeEverClient } from "../../../packages/client/src/index.ts";
 import { createBackupTableReaders, createEdgeEverZip, parseEdgeEverZip, restoreEdgeEverZip, streamZipEntries } from "@edgeever/shared/backup-archive";
 import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import {
   addTableRecord, clearTableDocumentHistory, setTableHistoryTracking, tableFieldHistory, updateTableCell,
   DEFAULT_MEMO_TITLE,
@@ -44,7 +44,7 @@ import { clampNumber } from "./entity-utils";
 import { isDemoModeEnabled } from "./demo-mode";
 import { registerAiPromptRoutes } from "./ai-prompt-routes";
 import { registerBackupRoutes } from "./backup-routes";
-import { restoreJsonMemos, restoreJsonNotebooks } from "./backup-service";
+import { restoreJsonMemos, restoreJsonNotebooks, restoreJsonResourceFolders } from "./backup-service";
 import { SharedTableMigration } from "./table-storage-migration";
 import { hydrateSharedMemoRows } from "./table-memo-storage";
 
@@ -83,6 +83,11 @@ const tables = [
   },
 ];
 
+const migrationFiles = () =>
+  globSync("migrations/*.sql")
+    .map((file) => file.split(sep).join("/"))
+    .sort();
+
 async function seedLegacyMemo(db, document, id) {
   const contentMarkdown = typeof document === "string" ? document : serializeTableDocument(document);
   const doc = markdownToDoc(contentMarkdown);
@@ -112,7 +117,7 @@ async function seededInstallation(beforeMigration) {
     return { sqlite, db: createSelfHostedStorageAdapter(sqlite, directory).db };
   };
   const first = open();
-  const files = globSync("migrations/*.sql").map(file => file.replaceAll("\\", "/")).sort();
+  const files = migrationFiles();
   // Fixture setup is atomic, avoiding a physical fsync per seed statement.
   first.sqlite.transaction(() => {
     for (const file of files.filter((file) => file < "migrations/0100"))
@@ -519,7 +524,7 @@ test("already-active 0106 databases backfill missed NUL tables across restart an
       await connection.db.batch(batch.statements);
     }
     connection.sqlite.exec("INSERT INTO ee_table_activation VALUES(1,'original-run',2,119)");
-    for (const file of globSync("migrations/*.sql").map(file => file.replaceAll("\\", "/")).sort().filter(file => file >= "migrations/0107"))
+    for (const file of migrationFiles().filter(file => file >= "migrations/0107"))
       connection.sqlite.exec(readFileSync(file, "utf8"));
     expect((await detail(ids[0])).sharedTableRevision).toBeUndefined();
     await waitForRows(ids[0], 25);
@@ -747,7 +752,7 @@ test("D1 applies the schema and resumes guarded batches with saved-view indexes"
   });
   try {
     const db = await miniflare.getD1Database("DB");
-    const files = globSync("migrations/*.sql").map(file => file.replaceAll("\\", "/")).sort();
+    const files = migrationFiles();
     const apply = (file) =>
       db.batch(
         unstable_splitSqlQuery(readFileSync(file, "utf8")).map((sql) =>
@@ -1040,7 +1045,7 @@ test("backup reads current and historical shared rows in version-bound chunks", 
     await migration.activate();
     const app = new Hono();
     app.use("*", async (c, next) => { c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" }); await next(); });
-    registerBackupRoutes(app, { clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail });
+    registerBackupRoutes(app, { clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail, restoreJsonResourceFolders });
     const env = { storage: { db } };
     const id = memos[0].id;
     const before = await getMemoDetail(db, workspace, id);
@@ -1088,7 +1093,7 @@ test("publishes a chunked restore only when every snapshot is complete and the d
     const app = new Hono();
     app.use("*", async (c, next) => { c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" }); await next(); });
     app.onError((error, c) => c.json({ error: { code: error.code, message: error.message } }, error.status ?? 500));
-    registerBackupRoutes(app, { clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail });
+    registerBackupRoutes(app, { clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail, restoreJsonResourceFolders });
     const env = { storage: { db } };
     const id = memos[0].id;
     const before = await getMemoDetail(db, workspace, id);
@@ -1189,7 +1194,7 @@ test("chunked backup round-trips legacy data beyond the table editor's add-recor
     app.onError((error, c) => c.json({ error: { code: error.code, message: error.message } }, error.status ?? 500));
     registerBackupRoutes(app, {
       clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail,
-      restoreJsonMemos, restoreJsonNotebooks,
+      restoreJsonMemos, restoreJsonNotebooks, restoreJsonResourceFolders,
     });
     const client = createEdgeEverClient({
       baseUrl: "https://backup.local",
@@ -1452,6 +1457,7 @@ test("legacy sync and the default backup entry read current shared records and r
       clampNumber: (n, min, max) =>
         Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min,
       mapMemoDetail,
+      restoreJsonResourceFolders,
     };
     registerSyncRoutes(app, common);
     registerSharedTableRoutes(app);
@@ -1961,7 +1967,7 @@ test("active D1 backfill scans sparse legacy memos once and stops after publishi
     entryPoints: [join(import.meta.dir, "test-fixtures/table-backfill-worker.mjs")],
     bundle: true, write: false, platform: "browser", format: "esm", conditions: ["workerd", "worker", "browser"],
   });
-  const files = globSync("migrations/*.sql").map(file => file.replaceAll("\\", "/")).sort();
+  const files = migrationFiles();
   const sql = file => unstable_splitSqlQuery(readFileSync(file, "utf8"));
   const table = structuredClone(tables[0]);
   table.records[0].cells.name = "before\0after";
@@ -1998,7 +2004,7 @@ async function meteredD1Fixture(d1Databases) {
     modules: true, scriptPath: join(import.meta.dir, "test-fixtures/metered-d1.mjs"),
     compatibilityDate: "2026-07-14", host: "127.0.0.1", d1Databases,
   });
-  const migrations = globSync("migrations/*.sql").map(file => file.replaceAll("\\", "/")).sort().map(file => unstable_splitSqlQuery(readFileSync(file, "utf8")));
+  const migrations = migrationFiles().map(file => unstable_splitSqlQuery(readFileSync(file, "utf8")));
   return {
     async open(binding) {
       const raw = fixtureDatabase(worker, binding);
@@ -2068,7 +2074,7 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
       reset();
       const app = new Hono();
       app.use("*", async (c, next) => { c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" }); await next(); });
-      registerBackupRoutes(app, { clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail });
+      registerBackupRoutes(app, { clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail, restoreJsonResourceFolders });
       const env = { storage: { db } };
       const backupState = await (await app.request("/api/v1/backups/state", {}, env)).json();
       const response = await app.request(`/api/v1/backups/data?kind=memos&limit=1&identity=${encodeURIComponent(backupState.identity)}&revision=${backupState.backupRevision}`, {}, env);
@@ -2141,7 +2147,7 @@ test("the default ZIP pipeline exports and atomically restores table histories l
       app.onError((error, c) => c.json({ error: { code: error.code, message: error.message } }, error.status ?? 500));
       registerBackupRoutes(app, {
         clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)), mapMemoDetail, getMemoDetail,
-        restoreJsonMemos, restoreJsonNotebooks,
+        restoreJsonMemos, restoreJsonNotebooks, restoreJsonResourceFolders,
       });
       const transport = { responses: 0, maxResponse: 0, maxRequest: 0, maxCurrentRequest: 0, rowChunks: 0, archiveCellBytes: 0 };
       const archivedPages = new Set();
@@ -2190,8 +2196,13 @@ test("the default ZIP pipeline exports and atomically restores table histories l
     const memo = await createMemoRecord(source.db, workspace, {
       notebookId: "nb_inbox", title: "Wide synthetic table", contentMarkdown: serializeTableDocument(table),
     }, actor, "test");
-    await source.db.prepare(`INSERT INTO resources(id,memo_id,bucket_name,object_key,kind,mime_type,filename,byte_size)
-      VALUES(?,?, 'edgeever-resources','fixture-object','attachment','text/plain','local.txt',4)`).bind(file.resourceId, memo.id).run();
+    await source.db.batch([
+      source.db.prepare(`INSERT INTO resources(id,workspace_id,folder_id,memo_id,bucket_name,object_key,kind,asset_category,mime_type,filename,name_key,byte_size)
+        VALUES(?,?,?,?,'edgeever-resources','fixture-object','attachment','document','text/plain','local.txt','local.txt',4)`)
+        .bind(file.resourceId, workspace, `rf_legacy_${workspace}`, memo.id),
+      source.db.prepare("INSERT INTO memo_resource_references(memo_id,resource_id) VALUES(?,?)")
+        .bind(memo.id, file.resourceId),
+    ]);
     // A long-lived table can have many snapshot references to mostly unchanged rows.
     // Give each historical revision its own commit and a distinct value in the first row.
     for (let revision = 1; revision <= 7; revision++) {
@@ -2327,7 +2338,7 @@ test("exporting retained single-row snapshots with a replacement ID at every rev
     const store = new SharedTableStore(db);
     const app = new Hono();
     app.use("*", async (c, next) => { c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" }); await next(); });
-    registerBackupRoutes(app, { clampNumber: (v, min, max) => Math.min(max, Math.max(min, v)), mapMemoDetail, getMemoDetail });
+    registerBackupRoutes(app, { clampNumber: (v, min, max) => Math.min(max, Math.max(min, v)), mapMemoDetail, getMemoDetail, restoreJsonResourceFolders });
     const client = createEdgeEverClient({ baseUrl: "https://backup.local", fetch: (input, init) => app.fetch(new Request(input, init), { storage: { db } }) });
     let previous = 0;
     const costs = [];

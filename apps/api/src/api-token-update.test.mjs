@@ -65,6 +65,12 @@ const createFixture = (auth = userAuth) => {
     .run("ws_owner", "Owner workspace");
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_a', 'ws_owner', 'A')").run();
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_b', 'ws_owner', 'B')").run();
+  sqlite.query(`INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+    VALUES ('rf_root_ws_owner', 'ws_owner', NULL, 'Attachments', 'attachments')`).run();
+  sqlite.query(`INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+    VALUES ('rf_project', 'ws_owner', 'rf_root_ws_owner', 'Project', 'project')`).run();
+  sqlite.query(`INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+    VALUES ('rf_archive', 'ws_owner', 'rf_root_ws_owner', 'Archive', 'archive')`).run();
 
   const app = new Hono();
   app.use("/api/v1/*", async (context, next) => {
@@ -224,6 +230,70 @@ describe("API token notebook access management", () => {
     const { app, environment } = createFixture(agentAuth);
     const response = await patch(app, environment, "tok_1", { name: "x" });
     expect(response.status).toBe(403);
+  });
+});
+
+describe("API token attachment folder access management", () => {
+  test("creates, edits, clears, and unrestricts resource grants without changing the token value", async () => {
+    const { app, environment } = createFixture();
+    const created = await post(app, environment, {
+      name: "Attachment scoped",
+      scopes: ["read:resources", "write:resources"],
+      resourceAccess: ["rf_project"],
+      resourceAccessLevel: "write",
+    });
+    expect(created.status).toBe(201);
+    const createdBody = await created.json();
+    expect(createdBody.apiToken.resourceAccess).toEqual(["rf_project"]);
+    expect(createdBody.apiToken.resourceAccessLevel).toBe("write");
+    expect(createdBody.apiToken.resourceAccessConfigured).toBe(true);
+
+    const renamed = await patch(app, environment, createdBody.apiToken.id, { name: "Renamed only" });
+    expect(renamed.status).toBe(200);
+    const renamedBody = await renamed.json();
+    expect(renamedBody.apiToken.resourceAccess).toEqual(["rf_project"]);
+    expect(renamedBody.apiToken.resourceAccessLevel).toBe("write");
+    expect(renamedBody.apiToken.token).toBe(createdBody.token);
+
+    const changed = await patch(app, environment, createdBody.apiToken.id, {
+      resourceAccess: ["rf_archive"],
+      resourceAccessLevel: "read",
+    });
+    const changedBody = await changed.json();
+    expect(changedBody.apiToken.resourceAccess).toEqual(["rf_archive"]);
+    expect(changedBody.apiToken.resourceAccessLevel).toBe("read");
+
+    const empty = await patch(app, environment, createdBody.apiToken.id, { resourceAccess: [] });
+    expect((await empty.json()).apiToken.resourceAccess).toEqual([]);
+
+    const unrestricted = await patch(app, environment, createdBody.apiToken.id, { resourceAccess: null });
+    const unrestrictedBody = await unrestricted.json();
+    expect(unrestrictedBody.apiToken.resourceAccess).toBeNull();
+    expect(unrestrictedBody.apiToken.resourceAccessLevel).toBe("read");
+  });
+
+  test("rejects deleted or cross-workspace attachment folders", async () => {
+    const { app, environment, sqlite } = createFixture();
+    sqlite.query(`INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_other', 'Other', 1)`).run();
+    sqlite.query(`INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+      VALUES ('rf_other', 'ws_other', NULL, 'Other', 'other')`).run();
+
+    const unknown = await post(app, environment, {
+      name: "Unknown",
+      scopes: ["read:resources"],
+      resourceAccess: ["rf_missing"],
+    });
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toMatchObject({
+      error: { message: expect.stringContaining("unknown attachment folders") },
+    });
+
+    const foreign = await post(app, environment, {
+      name: "Foreign",
+      scopes: ["read:resources"],
+      resourceAccess: ["rf_other"],
+    });
+    expect(foreign.status).toBe(400);
   });
 });
 

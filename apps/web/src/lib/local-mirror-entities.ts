@@ -1,7 +1,9 @@
 import { summarizeResources } from "@/lib/resource-summary-cache";
 import {
+  classifyAssetCategory,
   getNotebookDescendantIds,
   hasWhiteboardDocumentMarker,
+  isEditableTextResource,
   isEmbeddedCanvasInternalResourceFilename,
   isWhiteboardInternalResourceFilename,
   listEmbeddedCanvasResourceIds,
@@ -220,11 +222,10 @@ export const listLocalResources = async (scope: string): Promise<{ resources: Re
   const rawResources = stored.reverse().map(({ scope: _scope, ...resource }) => resource);
   const candidateMemoIds = [...new Set(
     rawResources
-      .filter((resource) => (
+      .flatMap((resource) => resource.memoId && (
         isWhiteboardInternalResourceFilename(resource.filename)
         || isEmbeddedCanvasInternalResourceFilename(resource.filename)
-      ))
-      .map((resource) => resource.memoId),
+      ) ? [resource.memoId] : []),
   )];
   const whiteboardMemoIds = new Set<string>();
   const embeddedCanvasMemoIds = new Set<string>();
@@ -242,8 +243,8 @@ export const listLocalResources = async (scope: string): Promise<{ resources: Re
   const resources = whiteboardMemoIds.size > 0 || embeddedCanvasMemoIds.size > 0
     ? rawResources.filter(
       (resource) =>
-        !(isWhiteboardInternalResourceFilename(resource.filename) && whiteboardMemoIds.has(resource.memoId))
-        && !(isEmbeddedCanvasInternalResourceFilename(resource.filename) && embeddedCanvasMemoIds.has(resource.memoId)),
+        !(resource.memoId && isWhiteboardInternalResourceFilename(resource.filename) && whiteboardMemoIds.has(resource.memoId))
+        && !(resource.memoId && isEmbeddedCanvasInternalResourceFilename(resource.filename) && embeddedCanvasMemoIds.has(resource.memoId)),
     )
     : rawResources;
   return { resources, summary: summarizeResources(resources) };
@@ -285,18 +286,23 @@ export const createLocalResource = async (scope: string, memoId: string, file: F
   await cacheLocalResourceBytes(url, file);
   const resource: ResourceListItem = {
     id,
+    workspaceId: scope,
+    folderId: "",
     memoId,
     originalMemoId: null,
     kind: file.type.startsWith("image/") ? "image" : "attachment",
+    assetCategory: classifyAssetCategory(file.type, file.name),
     mimeType: file.type || null,
     filename: file.name,
     byteSize: file.size,
     sha256: null,
     width: null,
     height: null,
+    revision: 0,
     createdAt: now,
     updatedAt: now,
     url,
+    editable: isEditableTextResource(file.type, file.name),
     memoTitle: null,
     memoExcerpt: null,
     memoDeleted: false,

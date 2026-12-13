@@ -1,4 +1,10 @@
-import { resolveResourceUploadMimeType, type ResourceListItem, type TiptapDoc } from "@edgeever/shared";
+import {
+  classifyAssetCategory,
+  isEditableTextResource,
+  resolveResourceUploadMimeType,
+  type ResourceListItem,
+  type TiptapDoc,
+} from "@edgeever/shared";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 
 export const isDesktopResourceRuntime = () => Boolean(typeof window !== "undefined" && window.edgeeverDesktop?.isAvailable);
@@ -98,21 +104,29 @@ export const stageDesktopResource = async (memoId: string, file: File) => {
 export const createStagedResourceListItem = (
   item: { id: string; memoId: string; name: string; type: string; size: number },
   now = new Date().toISOString(),
-): ResourceListItem => ({
-  id: `staged_${item.id}`,
-  memoId: item.memoId,
-  originalMemoId: null,
-  kind: item.type.startsWith("image/") ? "image" : "attachment",
-  mimeType: item.type || null,
-  filename: item.name,
-  byteSize: item.size,
-  sha256: null,
-  width: null,
-  height: null,
-  createdAt: now,
-  updatedAt: now,
-  url: `edgeever-staged://${item.id}`,
-  memoTitle: null,
-  memoExcerpt: null,
-  memoDeleted: false,
-});
+): ResourceListItem => {
+  const mimeType = item.type || null;
+  return {
+    id: `staged_${item.id}`,
+    workspaceId: "",
+    folderId: "",
+    memoId: item.memoId,
+    originalMemoId: null,
+    kind: item.type.startsWith("image/") ? "image" : "attachment",
+    assetCategory: classifyAssetCategory(mimeType, item.name),
+    mimeType,
+    filename: item.name,
+    byteSize: item.size,
+    sha256: null,
+    width: null,
+    height: null,
+    revision: 0,
+    createdAt: now,
+    updatedAt: now,
+    url: `edgeever-staged://${item.id}`,
+    editable: isEditableTextResource(mimeType, item.name),
+    memoTitle: null,
+    memoExcerpt: null,
+    memoDeleted: false,
+  };
+};

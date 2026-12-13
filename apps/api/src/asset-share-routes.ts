@@ -1,0 +1,219 @@
+import {
+  AssetShareCreateSchema,
+  AssetShareUpdateSchema,
+  PublicShareUnlockSchema,
+  type PublicAssetShare,
+} from "@edgeever/shared";
+import { zValidator } from "@hono/zod-validator";
+import type { Hono } from "hono";
+import type { AppContext, AppEnv } from "./api-context";
+import { AppError } from "./app-error";
+import {
+  createAssetShare,
+  getAssetShare,
+  getAssetShareByToken,
+  getPublicAssetResource,
+  getPublicAssetShare,
+  incrementAssetShareView,
+  isAssetShareExpired,
+  listAssetShares,
+  mapAssetShare,
+  revokeAssetShare,
+  updateAssetShare,
+  verifyAssetSharePassword,
+} from "./asset-share-service";
+import { apiError, notFound } from "./http-errors";
+import { getWorkspaceId, requireUser } from "./request-auth";
+import {
+  isShareUnlockBlocked,
+  nextShareUnlockFailure,
+} from "./share-access";
+import {
+  allowPasswordProtectedShare,
+  setShareAccessCookie,
+} from "./share-http-access";
+import { serveSharedResource } from "./share-routes";
+import { isoNow } from "./entity-utils";
+import { isDemoModeEnabled } from "./demo-mode";
+
+const assetShareCookiePath = (token: string) => `/api/public/asset-shares/${encodeURIComponent(token)}`;
+
+const sharePasswordRequired = (c: AppContext) =>
+  apiError(c, "share_password_required", "Password required to view this shared item", 403);
+
+const sharePasswordInvalid = (c: AppContext) =>
+  apiError(c, "share_password_invalid", "Incorrect share password", 403);
+
+const shareUnlockRateLimited = (c: AppContext) =>
+  apiError(c, "share_unlock_rate_limited", "Too many share password attempts. Try again later.", 429);
+
+const shareExpired = (c: AppContext) => {
+  c.header("Cache-Control", "private, no-store");
+  c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+  return apiError(c, "share_expired", "This shared link has expired", 410);
+};
+
+const handleError = (c: AppContext, error: unknown) => {
+  if (error instanceof AppError) return apiError(c, error.code, error.message, error.status);
+  throw error;
+};
+
+export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
+  app.use("/api/public/asset-shares/*", async (c, next) => {
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    if (isDemoModeEnabled(c.env.EDGE_EVER_DEMO_MODE)) return notFound(c, "Shared item not found");
+    await next();
+  });
+
+  app.get("/api/v1/asset-shares", async (c) => {
+    const denied = requireUser(c);
+    if (denied) return denied;
+    const limit = Math.max(1, Math.min(100, Math.floor(Number(c.req.query("limit") ?? 50) || 50)));
+    const offset = Math.max(0, Math.floor(Number(c.req.query("offset") ?? 0) || 0));
+    const result = await listAssetShares(c.env.storage.db, getWorkspaceId(c), limit, offset);
+    c.header("Cache-Control", "private, no-store");
+    return c.json(result);
+  });
+
+  app.post(
+    "/api/v1/asset-shares",
+    zValidator("json", AssetShareCreateSchema),
+    async (c) => {
+      const denied = requireUser(c);
+      if (denied) return denied;
+      if (isDemoModeEnabled(c.env.EDGE_EVER_DEMO_MODE)) {
+        return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
+      }
+      try {
+        const share = await createAssetShare(c, c.req.valid("json"));
+        c.header("Cache-Control", "private, no-store");
+        return c.json({ share }, 201);
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  );
+
+  app.patch(
+    "/api/v1/asset-shares/:id",
+    zValidator("json", AssetShareUpdateSchema),
+    async (c) => {
+      const denied = requireUser(c);
+      if (denied) return denied;
+      try {
+        const share = await updateAssetShare(c, c.req.param("id"), c.req.valid("json"));
+        c.header("Cache-Control", "private, no-store");
+        return c.json({ share });
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  );
+
+  app.delete("/api/v1/asset-shares/:id", async (c) => {
+    const denied = requireUser(c);
+    if (denied) return denied;
+    const removed = await revokeAssetShare(c.env.storage.db, getWorkspaceId(c), c.req.param("id"));
+    if (!removed) return notFound(c, "Asset share not found");
+    return c.json({ ok: true });
+  });
+
+  app.post(
+    "/api/public/asset-shares/:token/unlock",
+    zValidator("json", PublicShareUnlockSchema),
+    async (c) => {
+      const token = c.req.param("token");
+      const row = await getAssetShareByToken(c.env.storage.db, token);
+      if (!row) return notFound(c, "Shared item not found");
+      if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
+      if (!row.password_hash) {
+        return apiError(c, "share_password_not_required", "This link does not require a password", 400);
+      }
+      if (isShareUnlockBlocked(row.unlock_blocked_until)) return shareUnlockRateLimited(c);
+      if (!await verifyAssetSharePassword(row, c.req.valid("json").password)) {
+        const failure = nextShareUnlockFailure(row);
+        await c.env.storage.db.prepare(
+          `UPDATE asset_shares
+           SET unlock_failed_count = ?, unlock_window_started_at = ?, unlock_blocked_until = ?
+           WHERE id = ?`,
+        ).bind(failure.failureCount, failure.windowStartedAt, failure.blockedUntil, row.id).run();
+        return failure.blockedUntil ? shareUnlockRateLimited(c) : sharePasswordInvalid(c);
+      }
+      await c.env.storage.db.prepare(
+        `UPDATE asset_shares
+         SET unlock_failed_count = 0, unlock_window_started_at = NULL, unlock_blocked_until = NULL
+         WHERE id = ?`,
+      ).bind(row.id).run();
+      await setShareAccessCookie(
+        c,
+        token,
+        row.password_hash,
+        assetShareCookiePath(token),
+      );
+      c.header("Cache-Control", "private, no-store");
+      c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+      return c.json({ ok: true });
+    },
+  );
+
+  app.get("/api/public/asset-shares/:token", async (c) => {
+    const token = c.req.param("token");
+    const row = await getAssetShareByToken(c.env.storage.db, token);
+    if (!row) return notFound(c, "Shared item not found");
+    if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
+    if (row.password_hash && !(await allowPasswordProtectedShare(c, token, row.password_hash))) {
+      return sharePasswordRequired(c);
+    }
+    const limit = Math.max(1, Math.min(200, Math.floor(Number(c.req.query("limit") ?? 200) || 200)));
+    const result = await getPublicAssetShare(c.env.storage.db, token, c.req.query("cursor") ?? null, limit);
+    if (!result) return notFound(c, "Shared item not found");
+    if (c.req.method === "GET") await incrementAssetShareView(c.env.storage.db, token);
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    const publicResources = result.resources.map((resource) => ({
+      ...resource,
+      url: `/api/public/asset-shares/${encodeURIComponent(token)}/resources/${encodeURIComponent(resource.id)}/content`,
+    }));
+    const share: PublicAssetShare = {
+      share: mapAssetShare(result.row),
+      target: {
+        type: result.resource ? "resource" : "folder",
+        name: result.resource?.filename ?? result.folder?.name ?? result.row.target_name ?? "",
+        path: result.path,
+      },
+      folder: result.folder,
+      folders: result.folders,
+      resources: publicResources,
+      nextCursor: result.nextCursor,
+    };
+    return c.json({ share });
+  });
+
+  const serveAssetContent = async (c: AppContext) => {
+    const token = c.req.param("token");
+    const resourceId = c.req.param("resourceId");
+    if (!token || !resourceId) return notFound(c, "Shared resource not found");
+    const row = await getAssetShareByToken(c.env.storage.db, token);
+    if (!row) return notFound(c, "Shared resource not found");
+    if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
+    if (row.password_hash && !(await allowPasswordProtectedShare(c, token, row.password_hash))) {
+      return sharePasswordRequired(c);
+    }
+    const resource = await getPublicAssetResource(c.env.storage.db, token, resourceId);
+    if (!resource) return notFound(c, "Shared resource not found");
+    return serveSharedResource(c, {
+      object_key: resource.object_key,
+      storage_config_id: resource.storage_config_id,
+      kind: resource.kind,
+      mime_type: resource.mime_type,
+      filename: resource.filename,
+      byte_size: resource.byte_size,
+      workspace_id: resource.workspace_id,
+      password_hash: row.password_hash,
+      expires_at: row.expires_at,
+    });
+  };
+
+  app.get("/api/public/asset-shares/:token/resources/:resourceId/content", serveAssetContent);
+  app.get("/api/public/asset-shares/:token/resources/:resourceId/blob", serveAssetContent);
+};

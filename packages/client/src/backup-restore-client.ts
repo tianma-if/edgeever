@@ -5,6 +5,7 @@ import type {
   JsonBackupAiPrompt,
   JsonBackupMemo,
   JsonBackupNotebook,
+  JsonBackupResourceFolder,
 } from "@edgeever/shared/backup";
 import type { EdgeEverClientOptions } from "./index";
 import { ApiRequestError, createRequestTransport } from "./request-transport";
@@ -58,6 +59,12 @@ export const createBackupRestoreEndpoints = (
       request<{ ok: true }>("/api/v1/restores/json/notebooks", {
         method: "POST",
         body: JSON.stringify({ notebooks }),
+      }),
+
+    restoreJsonResourceFolders: (folders: JsonBackupResourceFolder[]) =>
+      request<{ ok: true }>("/api/v1/restores/json/resource-folders", {
+        method: "POST",
+        body: JSON.stringify({ folders }),
       }),
 
     restoreJsonMemos: (memos: JsonBackupMemo[]) =>

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { memoSharePathSegment, type AuthSession, type ManagedMemoShare } from "@edgeever/shared";
 import { ShareManagementActions } from "./ShareManagementActions";
 import { NotebookShareManagement } from "./NotebookShareManagement";
+import { AssetShareManagement } from "./AssetShareManagement";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPublicShareUrl, ShareMemoDialog } from "@/components/dialogs/ShareMemoDialog";
@@ -133,6 +134,7 @@ export const ShareManagementCard = ({ userId, onOpenMemo }: Props) => {
           )}
         </section>
         <NotebookShareManagement userId={userId} />
+        <AssetShareManagement userId={userId} />
       </CardContent>
       {managedMemoId ? (
         <ShareMemoDialog memoId={managedMemoId} open onOpenChange={(open) => { if (!open) setManagedMemoId(null); }} />

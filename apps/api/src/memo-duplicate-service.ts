@@ -1,4 +1,19 @@
-import { buildTableDocumentMarkdown, createExcerpt, diagramFallbackMarkdown, docToText, emptyDoc, markdownToDoc, parseDiagramDocument, parseTableDocument, serializeDiagramDocument, type MemoDetail, type TiptapDoc } from "@edgeever/shared";
+import {
+  buildTableDocumentMarkdown,
+  classifyAssetCategory,
+  createExcerpt,
+  diagramFallbackMarkdown,
+  docToText,
+  emptyDoc,
+  markdownToDoc,
+  nextAvailableAssetName,
+  parseDiagramDocument,
+  parseTableDocument,
+  resourceNameKey,
+  serializeDiagramDocument,
+  type MemoDetail,
+  type TiptapDoc,
+} from "@edgeever/shared";
 import { auditStatement } from "./audit";
 import type { AppContext, AuditActor } from "./api-context";
 import { AppError } from "./app-error";
@@ -8,7 +23,7 @@ import { getMemoDetail, getMemoDetailRow } from "./memo-service";
 import { upsertMemoSearchDocumentStatement } from "./memo-search-index";
 import { notebookExists } from "./notebook-service";
 import { resolveObjectStorage } from "./object-storage";
-import { inferImageExtension } from "./resource-service";
+import { inferImageExtension, listUsedAssetNameKeys } from "./resource-service";
 import { getWorkspaceId } from "./request-auth";
 import { SharedTableStore } from "./shared-table-store";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
@@ -27,6 +42,8 @@ const COPYABLE_RESOURCE_ID = /^[A-Za-z0-9_-]{8,}$/;
 
 type DuplicateResourceRow = {
   id: string;
+  workspace_id: string;
+  folder_id: string;
   object_key: string;
   storage_config_id: string;
   kind: "image" | "attachment";
@@ -95,12 +112,14 @@ export const duplicateMemoRecord = async (
   }
 
   const resources = (await db.prepare(
-    `SELECT id, object_key, storage_config_id, kind, mime_type, filename, byte_size, sha256, width, height, metadata_json
-     FROM resources
-     WHERE memo_id = ? AND is_deleted = 0
+    `SELECT id, workspace_id, folder_id, object_key, storage_config_id, kind, mime_type, filename,
+            byte_size, sha256, width, height, metadata_json
+     FROM memo_resource_references ref
+     INNER JOIN resources r ON r.id = ref.resource_id
+     WHERE ref.memo_id = ? AND r.workspace_id = ? AND r.is_deleted = 0
        AND COALESCE(json_extract(metadata_json, '$.pending'), 0) <> 1
-     ORDER BY created_at ASC, id ASC`,
-  ).bind(memoId).all<DuplicateResourceRow>()).results;
+     ORDER BY r.created_at ASC, r.id ASC`,
+  ).bind(memoId, workspaceId).all<DuplicateResourceRow>()).results;
   const totalBytes = resources.reduce((sum, resource) => sum + resource.byte_size, 0);
   if (totalBytes > MAX_DUPLICATE_RESOURCE_BYTES || resources.length > MAX_DUPLICATE_RESOURCE_COUNT) {
     throw new AppError(
@@ -117,6 +136,7 @@ export const duplicateMemoRecord = async (
   const now = isoNow();
   const destination = await resolveObjectStorage(context.env);
   const copies: (DuplicateResourceRow & { newId: string; newObjectKey: string })[] = [];
+  const usedNamesByFolder = new Map<string, Set<string>>();
   const writtenKeys: string[] = [];
   const deleteWrittenObjects = async () => {
     if (!writtenKeys.length) return;
@@ -146,6 +166,13 @@ export const duplicateMemoRecord = async (
         );
       }
       const newId = createId("res");
+      let usedNames = usedNamesByFolder.get(resource.folder_id);
+      if (!usedNames) {
+        usedNames = await listUsedAssetNameKeys(db, workspaceId, resource.folder_id);
+        usedNamesByFolder.set(resource.folder_id, usedNames);
+      }
+      const filename = nextAvailableAssetName(resource.filename || newId, usedNames);
+      usedNames.add(resourceNameKey(filename));
       const extension = resource.kind === "image"
         ? inferImageExtension(resource.filename ?? "", resource.mime_type ?? "")
         : "";
@@ -155,10 +182,10 @@ export const duplicateMemoRecord = async (
           contentType: resource.mime_type ?? "application/octet-stream",
           cacheControl: "private, max-age=3600",
         },
-        customMetadata: { memoId: newMemoId, resourceId: newId, filename: resource.filename ?? newId },
+        customMetadata: { memoId: newMemoId, resourceId: newId, filename },
       });
       writtenKeys.push(newObjectKey);
-      copies.push({ ...resource, newId, newObjectKey });
+      copies.push({ ...resource, filename, newId, newObjectKey });
     }
 
     const idReplacements = new Map(copies.map((copy) => [copy.id, copy.newId]));
@@ -230,18 +257,23 @@ export const duplicateMemoRecord = async (
       upsertMemoSearchDocumentStatement(db, newMemoId, title, stored.content_text, tags.join(" ")),
       ...copies.map((copy) => db.prepare(
         `INSERT INTO resources (
-          id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+          kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+          height, revision, metadata_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       ).bind(
         copy.newId,
+        workspaceId,
+        copy.folder_id,
         newMemoId,
         destination.bucketName,
         copy.newObjectKey,
         destination.configId,
         copy.kind,
+        classifyAssetCategory(copy.mime_type, copy.filename),
         copy.mime_type,
         copy.filename,
+        resourceNameKey(copy.filename || copy.newId),
         copy.byte_size,
         copy.sha256,
         copy.width,
@@ -250,6 +282,10 @@ export const duplicateMemoRecord = async (
         now,
         now,
       )),
+      ...copies.map((copy) => db.prepare(
+        `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+         VALUES (?, ?, ?)`,
+      ).bind(newMemoId, copy.newId, now)),
       auditStatement(db, actor.actorType, actor.actorId, "memo.duplicate", "memo", newMemoId, {
         sourceMemoId: memoId,
         notebookId,

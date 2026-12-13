@@ -8,7 +8,7 @@ import { registerBackupRoutes } from "./backup-routes.ts";
 import { registerSyncRoutes } from "./sync-routes.ts";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { createMemoRecord, getMemoDetail, mapMemoDetail } from "./memo-service.ts";
-import { restoreJsonMemos, restoreJsonNotebooks } from "./backup-service.ts";
+import { restoreJsonMemos, restoreJsonNotebooks, restoreJsonResourceFolders } from "./backup-service.ts";
 import { sha256Bytes } from "./hash-utils.ts";
 
 const cleanups = [];
@@ -18,20 +18,33 @@ const auth = { kind: "user", actorType: "user", actorId: "backup-test-user", use
 const installation = async ({ includeExportIndex = true, includeMemoIdIndex = true } = {}) => {
   const sqlite = new Database(":memory:");
   const migrations = globSync("migrations/*.sql").sort();
+  const libraryMigration = migrations.find((file) => file.endsWith("0115_attachment_library.sql"));
+  const librarySql = libraryMigration ? readFileSync(libraryMigration, "utf8") : "";
+  const libraryBackupTriggersOffset = librarySql.indexOf("CREATE TRIGGER trg_backup_resources_insert");
+  const librarySchemaSql = libraryBackupTriggersOffset >= 0 ? librarySql.slice(0, libraryBackupTriggersOffset) : librarySql;
+  const libraryBackupTriggerSql = libraryBackupTriggersOffset >= 0
+    ? `DROP TRIGGER IF EXISTS trg_backup_resources_insert;
+DROP TRIGGER IF EXISTS trg_backup_resources_update;
+DROP TRIGGER IF EXISTS trg_backup_resources_delete;
+${librarySql.slice(libraryBackupTriggersOffset)}`
+    : "";
   // Start with the existing schema and data, then upgrade it in place.
   for (const file of migrations.filter((file) => !file.endsWith("0080_backup_revision.sql")
+    && file !== libraryMigration
     && (includeExportIndex || !file.endsWith("0085_export_cursor_index.sql"))
     && (includeMemoIdIndex || !file.endsWith("0086_memo_id_paging_index.sql")))) sqlite.exec(readFileSync(file, "utf8"));
   const directory = mkdtempSync(join(tmpdir(), "edgeever-backup-protocol-"));
   cleanups.push(() => { sqlite.close(); rmSync(directory, { recursive: true, force: true }); });
+  if (librarySchemaSql) sqlite.exec(librarySchemaSql);
   const storage = createSelfHostedStorageAdapter(sqlite, directory);
   const inbox = sqlite.query("SELECT id FROM notebooks WHERE workspace_id = 'ws_default' AND slug = 'inbox'").get().id;
   const note = await createMemoRecord(storage.db, "ws_default", { notebookId: inbox, title: "Before upgrade", contentMarkdown: "original body", tags: ["backup"] }, auth, "owner");
   sqlite.exec(readFileSync("migrations/0080_backup_revision.sql", "utf8"));
+  if (libraryBackupTriggerSql) sqlite.exec(libraryBackupTriggerSql);
   let activeAuth = auth;
   const app = new Hono();
   app.use("/api/v1/*", async (c, next) => { c.set("auth", activeAuth); await next(); });
-  registerBackupRoutes(app, { clampNumber: (v, min, max) => Math.min(Math.max(Number.isFinite(v) ? v : min, min), max), getMemoDetail, mapMemoDetail, restoreJsonMemos, restoreJsonNotebooks, sha256Bytes, initiateResourceRestoreUpload: async () => { throw new Error("unused"); } });
+  registerBackupRoutes(app, { clampNumber: (v, min, max) => Math.min(Math.max(Number.isFinite(v) ? v : min, min), max), getMemoDetail, mapMemoDetail, restoreJsonMemos, restoreJsonNotebooks, restoreJsonResourceFolders, sha256Bytes, initiateResourceRestoreUpload: async () => { throw new Error("unused"); } });
   registerSyncRoutes(app, { clampNumber: (v, min, max) => Math.min(Math.max(v, min), max), mapMemoDetail });
   return {
     sqlite, storage, note, inbox,
@@ -46,7 +59,7 @@ const pageUrl = (state, kind = "memos", after = "") => `/api/v1/backups/data?${n
 describe("consistent backup reads across a real schema upgrade", () => {
   test("upgrades populated backup and bootstrap pages to workspace-scoped ID seeks without changing their data", async () => {
     const db = await installation({ includeMemoIdIndex: false });
-    db.sqlite.exec("INSERT INTO workspaces(id,name) VALUES('ws_other','Other'); INSERT INTO notebooks(id,workspace_id,name) VALUES('nb_other','ws_other','Other');");
+    db.sqlite.exec("INSERT INTO workspaces(id,name) VALUES('ws_other','Other'); INSERT INTO resource_folders(id,workspace_id,parent_id,name,name_key) VALUES('rf_root_ws_other','ws_other',NULL,'Attachments','Attachments'); INSERT INTO notebooks(id,workspace_id,name) VALUES('nb_other','ws_other','Other');");
     const addMemo = db.sqlite.query(`INSERT INTO memos
       (id,workspace_id,notebook_id,title,tags_json,is_deleted,deleted_at,created_at,updated_at)
       VALUES(?,?,?,?,?,?,?,?,?)`);
@@ -60,7 +73,9 @@ describe("consistent backup reads across a real schema upgrade", () => {
         addMemo.run(id, workspaceId, workspaceId === "ws_default" ? db.inbox : "nb_other", `Title ${index}`, '["paging"]',
           Number(deleted), deleted ? "2021-02-03T00:00:00.000Z" : null, "2020-01-01T00:00:00.000Z", "2021-02-03T00:00:00.000Z");
         addContent.run(id, JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: body }] }] }), body, body, `hash-${id}`);
-        db.sqlite.query("INSERT INTO resources(id,memo_id,object_key,kind,byte_size,filename) VALUES(?,?,?,'attachment',4,'sample.txt')").run(`resource_${id}`, id, `object_${id}`);
+        const filename = `sample-${id}.txt`;
+        db.sqlite.query("INSERT INTO resources(id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,byte_size,filename,name_key) VALUES(?,?,?,?,?,'attachment','other',4,?,?)")
+          .run(`resource_${id}`, workspaceId, `rf_root_${workspaceId}`, id, `object_${id}`, filename, filename);
         db.sqlite.query("INSERT INTO memo_revisions(id,memo_id,revision,content_json,content_markdown,content_text,content_hash,created_by) VALUES(?,?,1,'{\"type\":\"doc\",\"content\":[]}','Previous','Previous','previous','user')").run(`revision_${id}`, id);
       }
     })();
@@ -278,7 +293,7 @@ describe("consistent backup reads across a real schema upgrade", () => {
     const db = await installation();
     const memos = db.sqlite.query("SELECT id FROM memos WHERE workspace_id = 'ws_default' AND is_deleted = 0 ORDER BY created_at, id").all();
     for (const [index, memo] of memos.entries()) {
-      db.sqlite.query("INSERT INTO resources (id,memo_id,object_key,kind,byte_size) VALUES (?,?,?,'attachment',4)").run(`resource-${index}`, memo.id, `object-${index}`);
+      db.sqlite.query("INSERT INTO resources (id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,byte_size,name_key) VALUES (?,'ws_default','rf_root_ws_default',?,?,'attachment','other',4,?)").run(`resource-${index}`, memo.id, `object-${index}`, `resource-${index}`);
     }
     const queries = [];
     const prepare = db.storage.db.prepare.bind(db.storage.db);
@@ -340,7 +355,7 @@ describe("consistent backup reads across a real schema upgrade", () => {
       () => db.sqlite.query("UPDATE memo_contents SET content_markdown = 'changed' WHERE memo_id = ?").run(db.note.id),
       () => db.sqlite.query("INSERT INTO memo_revisions (id,memo_id,revision,content_json,content_hash,created_by) VALUES ('backup-revision',?,1,'{\"type\":\"doc\",\"content\":[]}','test','user')").run(db.note.id),
       () => db.sqlite.exec("DELETE FROM memo_revisions WHERE id = 'backup-revision'"),
-      () => db.sqlite.query("INSERT INTO resources (id,memo_id,object_key,kind,byte_size) VALUES ('backup-resource',?,'backup-object','attachment',4)").run(db.note.id),
+      () => db.sqlite.query("INSERT INTO resources (id,workspace_id,folder_id,memo_id,object_key,kind,asset_category,byte_size,name_key) VALUES ('backup-resource','ws_default','rf_root_ws_default',?,'backup-object','attachment','other',4,'backup-resource')").run(db.note.id),
       () => db.sqlite.exec("UPDATE resources SET filename = 'changed.txt' WHERE id = 'backup-resource'"),
       () => db.sqlite.exec("DELETE FROM resources WHERE id = 'backup-resource'"),
       () => db.sqlite.exec("UPDATE ai_prompt_templates SET description = 'changed' WHERE workspace_id = 'ws_default'"),

@@ -129,14 +129,22 @@ describe("restored resource security", () => {
         object.writeHttpMetadata = (headers) => headers.set("Content-Type", mimeType);
         return object;
       };
-      f.database.run("INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size) VALUES ('res_security', ?, 'legacy-attachment', 'attachment', NULL, 'untitled.bin', 2)", [f.memo.id]);
+      f.database.run(`INSERT INTO resources (
+        id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size
+      ) VALUES ('res_security', 'ws_default', 'rf_legacy_ws_default', ?, 'legacy-attachment', 'attachment', 'other', NULL, 'untitled.bin', 'untitled.bin', 2)`, [f.memo.id]);
+      f.database.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, 'res_security')", [f.memo.id]);
+      expect(f.resourceRow()).toMatchObject({
+        id: "res_security",
+        workspace_id: "ws_default",
+        memo_id: f.memo.id,
+      });
       for (const path of [
         "/api/v1/resources/res_security/blob",
         `/api/public/shares/${token}/resources/res_security/blob`,
         `/api/public/notebook-shares/${notebookToken}/resources/res_security/blob`,
       ]) {
         const response = await f.request(path);
-        expect(response.status).toBe(200);
+        expect(response.status, await response.clone().text()).toBe(200);
         expect(response.headers.get("Content-Type")).toBe(mimeType);
         expect(response.headers.get("Content-Disposition")).toStartWith("attachment;");
         expect(new Uint8Array(await response.arrayBuffer())).toEqual(Uint8Array.of(65, 66));
@@ -180,7 +188,10 @@ describe("restored resource security", () => {
         object.writeHttpMetadata = (headers) => headers.set("Content-Type", "text/html");
         return object;
       };
-      f.database.run("INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size) VALUES ('res_security', ?, 'legacy-html', 'image', ?, 'resource.html', ?)", [f.memo.id, mimeType, html.length]);
+      f.database.run(`INSERT INTO resources (
+        id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size
+      ) VALUES ('res_security', 'ws_default', 'rf_legacy_ws_default', ?, 'legacy-html', 'image', 'image', ?, 'resource.html', 'resource.html', ?)`, [f.memo.id, mimeType, html.length]);
+      f.database.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, 'res_security')", [f.memo.id]);
       for (const path of [
         "/api/v1/resources/res_security/blob",
         `/api/public/shares/${token}/resources/res_security/blob`,
@@ -325,7 +336,18 @@ const seedSharedResource = async (f, { kind, mimeType, filename = "resource.bin"
     object.writeHttpMetadata = (headers) => headers.set("Content-Type", objectMimeType);
     return object;
   };
-  f.database.run("INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size) VALUES ('res_security', ?, 'header-regression', ?, ?, ?, ?)", [f.memo.id, kind, mimeType, filename, bytes.length]);
+  f.database.run(`INSERT INTO resources (
+    id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size
+  ) VALUES ('res_security', 'ws_default', 'rf_legacy_ws_default', ?, 'header-regression', ?, ?, ?, ?, lower(?), ?)`, [
+    f.memo.id,
+    kind,
+    kind === "image" ? "image" : "other",
+    mimeType,
+    filename,
+    filename,
+    bytes.length,
+  ]);
+  f.database.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, 'res_security')", [f.memo.id]);
   return [
     "/api/v1/resources/res_security/blob",
     `/api/public/shares/${token}/resources/res_security/blob`,

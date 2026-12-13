@@ -1,4 +1,4 @@
-import { applyTableOperations as sharedTableOperations, tableFieldInput as fieldInput, ensureUniqueTableFieldName as unique, applyTableSchemaOperations as schema, StructuredNoteError,
+import { applyTableOperations as sharedTableOperations, validateTableCells, tableFieldInput as fieldInput, ensureUniqueTableFieldName as unique, applyTableSchemaOperations as schema, StructuredNoteError,
   docToText, formatTableFormula, markdownToDoc, stripTableDocumentMarker, type MemoDetail, type TableDocument,
 } from "@edgeever/shared";
 import { AppError } from "./app-error";
@@ -28,9 +28,18 @@ export const requiredTableRevision = (value: unknown) => {
 };
 
 const tableAttachmentResolver = (db: DatabaseAdapter, memoId: string) => async (resourceId: string) => {
-  const resource = await db.prepare(`SELECT id, filename, mime_type, byte_size FROM resources WHERE id = ? AND memo_id = ? AND kind = 'attachment' AND is_deleted = 0`)
+  const resource = await db.prepare(`SELECT r.id, r.filename, r.mime_type, r.byte_size
+    FROM resources r
+    INNER JOIN memo_resource_references ref ON ref.resource_id = r.id
+    WHERE r.id = ? AND ref.memo_id = ? AND r.kind = 'attachment' AND r.is_deleted = 0`)
     .bind(resourceId, memoId).first<{ id: string; filename: string | null; mime_type: string | null; byte_size: number }>();
   return resource ? { resourceId: resource.id, filename: resource.filename ?? "attachment", mimeType: resource.mime_type ?? "application/octet-stream", byteSize: resource.byte_size } : null;
+};
+
+export const tableCellPatch = async (db: DatabaseAdapter, memoId: string, document: TableDocument, value: unknown, allowEmpty: boolean) => {
+  try {
+    return await validateTableCells(tableAttachmentResolver(db, memoId), document, value, allowEmpty);
+  } catch (error) { return translate(error); }
 };
 
 export const tableFieldInput: typeof fieldInput = (...args) => { try { return fieldInput(...args); } catch (error) { return translate(error); } };

@@ -1,6 +1,10 @@
 import type { Context } from "hono";
 import type { ConnectorRegistry } from "@edgeever/connectors";
-import type { TokenNotebookAccess, TokenNotebookAccessLevel } from "@edgeever/shared";
+import type {
+  TokenNotebookAccess,
+  TokenNotebookAccessLevel,
+  TokenResourceAccessLevel,
+} from "@edgeever/shared";
 import type { CloudflareStorageBindings } from "./cloudflare-storage-adapter";
 import type { StorageAdapter } from "./storage-contract";
 import type { PosterRenderRequest, requestPosterRender } from "./poster-render-service";
@@ -75,6 +79,12 @@ export type AuthContext = {
   notebookAccess?: TokenNotebookAccess[] | null;
   /** The single access level applied to the whole notebook whitelist. */
   notebookAccessLevel?: TokenNotebookAccessLevel;
+  /** Folder ids granted to an API token. `null` stays workspace-wide. */
+  resourceAccess?: string[] | null;
+  /** The single read/write level applied to the attachment folder whitelist. */
+  resourceAccessLevel?: TokenResourceAccessLevel;
+  /** Whether the directory ACL was explicitly configured after the migration. */
+  resourceAccessConfigured?: boolean;
   /** Recovery-code session that must rebind TOTP before any other access. */
   mfaRestricted?: boolean;
 };

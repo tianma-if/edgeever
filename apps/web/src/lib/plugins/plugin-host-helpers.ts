@@ -129,7 +129,7 @@ export const toPluginRevision = (revision: Awaited<ReturnType<EdgeEverRepository
 
 export const toPluginResource = (resource: Awaited<ReturnType<EdgeEverRepository["uploadMemoResource"]>>["resource"]): PluginResource => ({
   id: resource.id,
-  noteId: resource.memoId,
+  noteId: resource.memoId ?? "",
   kind: resource.kind,
   mimeType: resource.mimeType,
   filename: resource.filename,

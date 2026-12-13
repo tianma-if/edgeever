@@ -26,7 +26,7 @@ import {
 } from "./memo-search-index";
 import { softDeleteMemoStatements } from "./memo-trash-statements";
 import { notebookExists, workspaceInboxId } from "./notebook-service";
-import { deleteStoredObjects } from "./object-storage";
+import { buildMemoResourceReferenceStatements } from "./resource-reference-service";
 import { dropSavedIndexesForMemos } from "./shared-table-index";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import { hydrateSharedMemoRows } from "./table-memo-storage";
@@ -69,22 +69,8 @@ export const deleteMemosRecord = async (
   const statements: PreparedStatementAdapter[] = [];
 
   if (permanent) {
-    const resourceRows = await db
-      .prepare(
-        `SELECT object_key, storage_config_id
-         FROM resources
-         WHERE memo_id IN (${placeholders})`,
-      )
-      .bind(...uniqueMemoIds)
-      .all<{ object_key: string; storage_config_id: string }>();
-
-    if (resourceRows.results.length > 0) {
-      await deleteStoredObjects(env, resourceRows.results);
-    }
-
     statements.push(
       ...await dropSavedIndexesForMemos(db, `m.workspace_id = ? AND m.is_deleted = 1 AND m.id IN (${placeholders})`, [workspaceId, ...uniqueMemoIds]),
-      db.prepare(`DELETE FROM resources WHERE memo_id IN (${placeholders})`).bind(...uniqueMemoIds),
       db.prepare(`DELETE FROM memo_revisions WHERE memo_id IN (${placeholders})`).bind(...uniqueMemoIds),
       db.prepare(`DELETE FROM memo_contents WHERE memo_id IN (${placeholders})`).bind(...uniqueMemoIds),
       db.prepare(`DELETE FROM memos WHERE workspace_id = ? AND is_deleted = 1 AND id IN (${placeholders})`).bind(workspaceId, ...uniqueMemoIds),
@@ -192,13 +178,6 @@ export const restoreMemosRecord = async (
            WHERE id = ? AND workspace_id = ? AND is_deleted = 1`,
         )
         .bind(restoreNotebookId, now, row.id, workspaceId),
-      db
-        .prepare(
-          `UPDATE resources
-           SET is_deleted = 0, deleted_at = NULL, updated_at = ?
-           WHERE memo_id = ? AND is_deleted = 1`,
-        )
-        .bind(now, row.id),
       upsertMemoSearchDocumentStatement(db, row.id, row.title, row.content_text, tags.join(" ")),
       auditStatement(db, actor.actorType, actor.actorId, "memo.restore", "memo", row.id, {
         fromNotebookId: row.notebook_id,
@@ -247,23 +226,9 @@ export const emptyTrashMemosRecord = async (
     return 0;
   }
 
-  const resourceRows = await db
-    .prepare(
-      `SELECT r.object_key, r.storage_config_id
-       FROM resources r
-       INNER JOIN memos m ON m.id = r.memo_id
-       WHERE m.workspace_id = ? AND m.is_deleted = 1`,
-    )
-    .bind(workspaceId).all<{ object_key: string; storage_config_id: string }>();
-
-  if (resourceRows.results.length > 0) {
-    await deleteStoredObjects(env, resourceRows.results);
-  }
-
   await db.batch([
     ...await dropSavedIndexesForMemos(db, `m.workspace_id = ? AND m.is_deleted = 1`, [workspaceId]),
     db.prepare(`UPDATE resources SET original_memo_id = NULL WHERE original_memo_id IN (SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1)`).bind(workspaceId),
-    db.prepare(`DELETE FROM resources WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1)`).bind(workspaceId),
     db.prepare(`DELETE FROM memo_revisions WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1)`).bind(workspaceId),
     db.prepare(`DELETE FROM memo_contents WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ? AND is_deleted = 1)`).bind(workspaceId),
     db.prepare(`DELETE FROM memos WHERE workspace_id = ? AND is_deleted = 1`).bind(workspaceId),
@@ -471,15 +436,7 @@ export const mergeMemosRecord = async (
       .bind(now, newMemoId, now, now, workspaceId, ...uniqueMemoIds),
     db.prepare(`DELETE FROM memo_shares WHERE workspace_id = ? AND memo_id IN (${placeholders})`).bind(workspaceId, ...uniqueMemoIds),
     deleteMemoSearchDocumentsStatement(db, uniqueMemoIds),
-    db
-      .prepare(
-        `UPDATE resources
-         SET original_memo_id = COALESCE(original_memo_id, memo_id),
-             memo_id = ?,
-             updated_at = ?
-         WHERE memo_id IN (${placeholders})`,
-      )
-      .bind(newMemoId, now, ...uniqueMemoIds),
+    ...buildMemoResourceReferenceStatements(db, newMemoId, contentJson, mergedMarkdown, now),
     auditStatement(db, actor.actorType, actor.actorId, "memo.merge", "memo", newMemoId, {
       sourceMemoIds: uniqueMemoIds,
     }),

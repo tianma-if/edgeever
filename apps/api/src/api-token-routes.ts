@@ -13,6 +13,7 @@ import { randomToken } from "./auth-crypto";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, badRequest, notFound } from "./http-errors";
 import { notebookIdsBind, parseNotebookAccessJson, parseNotebookAccessLevel } from "./token-notebook-access";
+import { parseResourceAccessJson, parseResourceAccessLevel } from "./token-resource-access";
 import {
   ALL_TOKEN_SCOPES,
   getAuditActor,
@@ -32,6 +33,9 @@ export type ApiTokenRow = {
   scopes_json: string;
   notebook_access_json: string | null;
   notebook_access_level: string | null;
+  resource_access_json: string | null;
+  resource_access_level: string | null;
+  resource_access_configured: number;
   last_used_at: string | null;
   expires_at: string | null;
   is_revoked: number;
@@ -50,6 +54,9 @@ export const mapApiToken = (row: ApiTokenRow): ApiToken => ({
   scopes: parseJsonArray(row.scopes_json),
   notebookAccess: parseNotebookAccessJson(row.notebook_access_json),
   notebookAccessLevel: parseNotebookAccessLevel(row.notebook_access_level),
+  resourceAccess: parseResourceAccessJson(row.resource_access_json),
+  resourceAccessLevel: parseResourceAccessLevel(row.resource_access_level),
+  resourceAccessConfigured: Boolean(row.resource_access_configured),
   lastUsedAt: row.last_used_at,
   expiresAt: row.expires_at,
   isRevoked: Boolean(row.is_revoked),
@@ -61,7 +68,8 @@ const getApiTokenRow = (
   id: string,
   workspaceId: string,
 ) => database.prepare(
-  `SELECT id, name, token_value, scopes_json, notebook_access_json, notebook_access_level, last_used_at, expires_at, is_revoked, created_at, workspace_id
+  `SELECT id, name, token_value, scopes_json, notebook_access_json, notebook_access_level,
+          resource_access_json, resource_access_level, resource_access_configured, last_used_at, expires_at, is_revoked, created_at, workspace_id
    FROM api_tokens
    WHERE id = ? AND workspace_id = ?`,
 ).bind(id, workspaceId).first<ApiTokenRow>();
@@ -95,6 +103,29 @@ const validateNotebookAccess = async (
   );
 };
 
+const validateResourceAccess = async (
+  context: AppContext,
+  workspaceId: string,
+  folderIds: string[],
+): Promise<Response | null> => {
+  if (folderIds.length === 0) return null;
+  const ids = Array.from(new Set(folderIds));
+  const rows = await context.env.storage.db.prepare(
+    `SELECT id FROM resource_folders
+     WHERE workspace_id = ? AND deleted_at IS NULL
+       AND id IN (SELECT value FROM json_each(?))`,
+  ).bind(workspaceId, JSON.stringify(ids)).all<{ id: string }>();
+  const known = new Set(rows.results.map((row) => row.id));
+  const unknown = ids.filter((id) => !known.has(id));
+  if (unknown.length === 0) return null;
+  return apiError(
+    context,
+    "unknown_resource_folder",
+    `resourceAccess references unknown attachment folders: ${unknown.join(", ")}`,
+    400,
+  );
+};
+
 export const registerApiTokenRoutes = (
   app: Hono<AppEnv>,
   dependencies: ApiTokenRouteDependencies,
@@ -104,7 +135,8 @@ export const registerApiTokenRoutes = (
     if (userOnly) return userOnly;
 
     const rows = await context.env.storage.db.prepare(
-      `SELECT id, name, token_value, scopes_json, notebook_access_json, notebook_access_level, last_used_at, expires_at, is_revoked, created_at, workspace_id
+      `SELECT id, name, token_value, scopes_json, notebook_access_json, notebook_access_level,
+              resource_access_json, resource_access_level, resource_access_configured, last_used_at, expires_at, is_revoked, created_at, workspace_id
        FROM api_tokens
        WHERE workspace_id = ?
        ORDER BY is_revoked ASC, created_at DESC
@@ -140,6 +172,15 @@ export const registerApiTokenRoutes = (
         input.notebookAccess ?? [],
       );
       if (notebookDenied) return notebookDenied;
+      const resourceAccessJson = input.resourceAccess === null
+        ? null
+        : JSON.stringify(input.resourceAccess ?? []);
+      const resourceDenied = await validateResourceAccess(
+        context,
+        getWorkspaceId(context),
+        input.resourceAccess ?? [],
+      );
+      if (resourceDenied) return resourceDenied;
 
       const id = createId("tok");
       const token = `${API_TOKEN_PREFIX}_${randomToken(API_TOKEN_BYTES)}`;
@@ -148,8 +189,11 @@ export const registerApiTokenRoutes = (
       const workspaceId = getWorkspaceId(context);
       await context.env.storage.db.batch([
         context.env.storage.db.prepare(
-          `INSERT INTO api_tokens (id, workspace_id, name, token_hash, token_value, scopes_json, notebook_access_json, notebook_access_level, expires_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO api_tokens (
+             id, workspace_id, name, token_hash, token_value, scopes_json,
+             notebook_access_json, notebook_access_level, resource_access_json,
+             resource_access_level, resource_access_configured, expires_at, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).bind(
           id,
           workspaceId,
@@ -159,6 +203,9 @@ export const registerApiTokenRoutes = (
           JSON.stringify(scopes),
           notebookAccessJson,
           input.notebookAccessLevel ?? null,
+          resourceAccessJson,
+          input.resourceAccessLevel ?? null,
+          input.resourceAccess === undefined ? 0 : 1,
           input.expiresAt ?? null,
           now,
         ),
@@ -169,7 +216,15 @@ export const registerApiTokenRoutes = (
           "api_token.create",
           "api_token",
           id,
-          { name: input.name, scopes, expiresAt: input.expiresAt ?? null, notebookAccess: input.notebookAccess === undefined ? [] : input.notebookAccess, notebookAccessLevel: input.notebookAccessLevel ?? null },
+          {
+            name: input.name,
+            scopes,
+            expiresAt: input.expiresAt ?? null,
+            notebookAccess: input.notebookAccess === undefined ? [] : input.notebookAccess,
+            notebookAccessLevel: input.notebookAccessLevel ?? null,
+            resourceAccess: input.resourceAccess === undefined ? [] : input.resourceAccess,
+            resourceAccessLevel: input.resourceAccessLevel ?? null,
+          },
         ),
       ]);
 
@@ -214,6 +269,17 @@ export const registerApiTokenRoutes = (
         const notebookDenied = await validateNotebookAccess(context, workspaceId, input.notebookAccess ?? []);
         if (notebookDenied) return notebookDenied;
       }
+      const resourceAccessJson = Object.hasOwn(input, "resourceAccess")
+        ? (input.resourceAccess === null ? "__UNRESTRICT__" : JSON.stringify(input.resourceAccess))
+        : null;
+      if (resourceAccessJson !== null && resourceAccessJson !== "__UNRESTRICT__") {
+        const resourceDenied = await validateResourceAccess(
+          context,
+          workspaceId,
+          input.resourceAccess ?? [],
+        );
+        if (resourceDenied) return resourceDenied;
+      }
 
       const name = input.name ?? current.name;
       // expires_at only changes when the request carries the field; a
@@ -225,6 +291,9 @@ export const registerApiTokenRoutes = (
       // removed. A grant-only PATCH keeps the stored default.
       const notebookAccessLevel = input.notebookAccessLevel !== undefined
         ? input.notebookAccessLevel
+        : null;
+      const resourceAccessLevel = input.resourceAccessLevel !== undefined
+        ? input.resourceAccessLevel
         : null;
       const actor = getAuditActor(context);
       await context.env.storage.db.batch([
@@ -242,6 +311,19 @@ export const registerApiTokenRoutes = (
                  WHEN ? IS NOT NULL THEN ?
                  ELSE notebook_access_level
                END,
+               resource_access_json = CASE
+                 WHEN ? = '__UNRESTRICT__' THEN NULL
+                 WHEN ? IS NULL THEN resource_access_json
+                 ELSE ?
+               END,
+               resource_access_level = CASE
+                 WHEN ? = '__UNRESTRICT__' THEN NULL
+                 WHEN ? IS NOT NULL THEN ?
+                 ELSE resource_access_level
+               END,
+               resource_access_configured = CASE
+                 WHEN ? THEN 1 ELSE resource_access_configured
+               END,
                expires_at = CASE WHEN ? THEN ? ELSE expires_at END
            WHERE id = ? AND workspace_id = ?`,
         ).bind(
@@ -254,6 +336,13 @@ export const registerApiTokenRoutes = (
           notebookAccessJson,
           notebookAccessLevel,
           notebookAccessLevel,
+          resourceAccessJson,
+          resourceAccessJson,
+          resourceAccessJson,
+          resourceAccessJson,
+          resourceAccessLevel,
+          resourceAccessLevel,
+          Object.hasOwn(input, "resourceAccess") ? 1 : 0,
           expiresAtChanged ? 1 : 0,
           expiresAt,
           id,
@@ -279,12 +368,23 @@ export const registerApiTokenRoutes = (
               ?? (notebookAccessJson === "__UNRESTRICT__"
                 ? null
                 : parseNotebookAccessLevel(current.notebook_access_level)),
+            resourceAccess: parseResourceAccessJson(
+              resourceAccessJson === "__UNRESTRICT__"
+                ? null
+                : resourceAccessJson ?? current.resource_access_json,
+            ),
+            resourceAccessLevel: resourceAccessLevel
+              ?? (resourceAccessJson === "__UNRESTRICT__"
+                ? null
+                : parseResourceAccessLevel(current.resource_access_level)),
             previous: {
               name: current.name,
               scopes: parseJsonArray(current.scopes_json),
               expiresAt: current.expires_at,
               notebookAccess: parseNotebookAccessJson(current.notebook_access_json),
               notebookAccessLevel: parseNotebookAccessLevel(current.notebook_access_level),
+              resourceAccess: parseResourceAccessJson(current.resource_access_json),
+              resourceAccessLevel: parseResourceAccessLevel(current.resource_access_level),
             },
           },
         ),

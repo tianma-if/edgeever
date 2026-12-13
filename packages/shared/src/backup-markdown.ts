@@ -88,7 +88,7 @@ export const buildNoteMarkdown = (markdown: string, memo: MemoDetail, notebookPa
 export const buildMarkdownFrontMatter = (memo: MemoDetail, notebookPath: string) =>
   buildNoteMarkdown("", memo, notebookPath);
 
-export const getExportResourceExtension = (resource: Resource) => {
+export const getExportResourceExtension = (resource: Pick<Resource, "filename" | "mimeType">) => {
   const filenameExtension = resource.filename?.match(/\.([a-z0-9]{1,12})$/i)?.[1];
   if (filenameExtension) {
     return filenameExtension.toLowerCase();

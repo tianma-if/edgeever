@@ -715,10 +715,13 @@ export const getSharedWithMeResourceRow = async (
   resourceId: string,
 ): Promise<ResourceRow | null> => {
   const row = await db.prepare(
-    `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-            r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.is_deleted
+    `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+            r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
+            r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
+            r.created_at, r.updated_at, r.is_deleted
      FROM resources r
-     INNER JOIN memos m ON m.id = r.memo_id
+     INNER JOIN memo_resource_references ref ON ref.resource_id = r.id
+     INNER JOIN memos m ON m.id = ref.memo_id
      INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
      INNER JOIN workspace_members wm ON wm.workspace_id = m.workspace_id
      INNER JOIN users u ON u.id = wm.user_id

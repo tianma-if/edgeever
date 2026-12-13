@@ -8,7 +8,7 @@ import { DEFAULT_MEMO_TITLE, emptyDoc } from "@edgeever/shared";
 import { AppError } from "./app-error.ts";
 import { registerBackupRoutes } from "./backup-routes.ts";
 import { apiError } from "./http-errors.ts";
-import { restoreJsonMemos, restoreJsonNotebooks } from "./backup-service.ts";
+import { restoreJsonMemos, restoreJsonNotebooks, restoreJsonResourceFolders } from "./backup-service.ts";
 import { sha256, sha256Bytes } from "./hash-utils.ts";
 import { createMemoRecord, getMemoDetail, mapMemoDetail } from "./memo-service.ts";
 import { createImageResource } from "./resource-service.ts";
@@ -52,6 +52,7 @@ const installation = () => {
     mapMemoDetail,
     restoreJsonMemos,
     restoreJsonNotebooks,
+    restoreJsonResourceFolders,
     sha256Bytes,
     initiateResourceRestoreUpload: async () => { throw new Error("not used"); },
   });
@@ -474,17 +475,102 @@ describe("restoring a file of a backup", () => {
 
     target.sqlite.exec(`
       INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_other', 'Other', 1);
+      INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+        VALUES ('rf_root_ws_other', 'ws_other', NULL, 'Attachments', 'Attachments');
       INSERT INTO notebooks (id, workspace_id, parent_id, name, slug, sort_order) VALUES ('nb_other', 'ws_other', NULL, 'Theirs', 'theirs', 0);
       INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, tags_json, created_by, updated_by)
         VALUES ('memo_other', 'ws_other', 'nb_other', 'Theirs', '', '[]', 'other', 'other');
     `);
     target.sqlite.query(
-      `INSERT INTO resources (id, memo_id, object_key, kind, byte_size) VALUES ('res_theirs', 'memo_other', 'theirs/key', 'image', 1)`,
+      `INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, byte_size, name_key)
+       VALUES ('res_theirs', 'ws_other', 'rf_root_ws_other', 'memo_other', 'theirs/key', 'image', 'image', 1, 'res_theirs')`,
     ).run();
     const foreign = await restoreResource(target, { ...resource, id: "res_theirs" }, bytes);
     expect(foreign.status).toBe(409);
     expect(target.sqlite.query("SELECT memo_id, object_key FROM resources WHERE id = 'res_theirs'").get())
       .toEqual({ memo_id: "memo_other", object_key: "theirs/key" });
     expect(target.storedFiles()).toEqual([]);
+  });
+
+  test("restores attachment folders, independent files and every memo reference", async () => {
+    const target = installation();
+    const inbox = target.sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ? AND slug = 'inbox'").get(WORKSPACE_ID).id;
+    const firstMemo = await createMemoRecord(target.storage.db, WORKSPACE_ID, {
+      notebookId: inbox, title: "First reference", contentMarkdown: "See the shared file.",
+    }, actor, "admin");
+    const secondMemo = await createMemoRecord(target.storage.db, WORKSPACE_ID, {
+      notebookId: inbox, title: "Second reference", contentMarkdown: "See the shared file too.",
+    }, actor, "admin");
+    const root = target.sqlite.query("SELECT id FROM resource_folders WHERE workspace_id = ? AND parent_id IS NULL").get(WORKSPACE_ID);
+    target.sqlite.query(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES ('rf_existing_docs', ?, ?, 'Docs', 'docs')`,
+    ).run(WORKSPACE_ID, root.id);
+
+    const folders = [
+      { id: "rf_backup_root", parentId: null, name: "Library", revision: 1, createdAt: "2026-02-01T00:00:00.000Z", updatedAt: "2026-02-01T00:00:00.000Z" },
+      { id: "rf_backup_docs", parentId: "rf_backup_root", name: "Docs", revision: 1, createdAt: "2026-02-01T00:00:00.000Z", updatedAt: "2026-02-01T00:00:00.000Z" },
+    ];
+    expect((await target.postJson("/api/v1/restores/json/resource-folders", { folders })).status).toBe(200);
+    const restoredFolder = target.sqlite.query(
+      "SELECT parent_id, name FROM resource_folders WHERE id = 'rf_backup_docs'",
+    ).get();
+    expect(restoredFolder).toEqual({ parent_id: root.id, name: "Docs (2)" });
+
+    target.sqlite.query(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+         storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+         sha256, revision, metadata_json, is_deleted, created_at, updated_at
+       ) VALUES ('res_existing_shared', ?, 'rf_backup_docs', NULL, NULL, 'edgeever-resources', 'existing/shared.txt',
+         'builtin', 'attachment', 'document', 'text/plain', 'shared.txt', 'shared.txt', 4, NULL, 1, '{}', 0,
+         '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z')`,
+    ).run(WORKSPACE_ID);
+
+    const bytes = new TextEncoder().encode("shared attachment\n");
+    const resource = {
+      id: "res_backup_shared",
+      memoId: null,
+      memoIds: [firstMemo.id, secondMemo.id],
+      originalMemoId: null,
+      folderId: "rf_backup_docs",
+      kind: "attachment",
+      assetCategory: "document",
+      mimeType: "text/plain",
+      filename: "shared.txt",
+      byteSize: bytes.byteLength,
+      sha256: null,
+      width: null,
+      height: null,
+      revision: 1,
+      createdAt: "2026-02-01T00:00:00.000Z",
+      updatedAt: "2026-02-01T00:00:00.000Z",
+      archivePath: "attachments/Library/Docs/shared.txt",
+    };
+    expect((await restoreResource(target, resource, bytes)).status).toBe(200);
+    expect(target.sqlite.query(
+      "SELECT memo_id, folder_id, filename FROM resources WHERE id = 'res_backup_shared'",
+    ).get()).toEqual({ memo_id: null, folder_id: "rf_backup_docs", filename: "shared (2).txt" });
+    expect(target.sqlite.query(
+      "SELECT memo_id FROM memo_resource_references WHERE resource_id = 'res_backup_shared' ORDER BY memo_id",
+    ).all().map((row) => row.memo_id)).toEqual([firstMemo.id, secondMemo.id].sort());
+
+    const state = (await target.request("/api/v1/backups/state")).body;
+    expect(state.counts.resources).toBe(target.sqlite.query("SELECT COUNT(*) AS count FROM resources WHERE is_deleted = 0").get().count);
+    const read = async (kind) => (await target.request(`/api/v1/backups/data?${new URLSearchParams({
+      kind, identity: state.identity, revision: state.backupRevision, after: "",
+    })}`)).body;
+    const library = await read("resourceLibrary");
+    expect(library.resources.find((item) => item.id === "res_backup_shared")).toMatchObject({
+      memoId: null,
+      folderId: "rf_backup_docs",
+      filename: "shared (2).txt",
+      memoIds: [firstMemo.id, secondMemo.id].sort(),
+    });
+    const folderPage = await read("resourceFolders");
+    expect(folderPage.folders.find((item) => item.id === "rf_backup_docs")).toMatchObject({
+      parentId: root.id,
+      name: "Docs (2)",
+    });
   });
 });

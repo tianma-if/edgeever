@@ -682,10 +682,11 @@ export const registerPublicNotebookShareRoutes = (
         .prepare(
           `${publicTreeSql}
       SELECT r.object_key, r.storage_config_id, r.kind, r.mime_type, r.filename, r.byte_size,
-        m.workspace_id, NULL AS password_hash
-      FROM resources r JOIN memos m ON r.memo_id = m.id
-      JOIN visible_memos visible ON visible.id = m.id
-      WHERE r.id = ? AND r.is_deleted = 0 AND m.is_deleted = 0`,
+        visible.workspace_id, NULL AS password_hash
+        FROM resources r
+      JOIN memo_resource_references ref ON ref.resource_id = r.id
+      JOIN visible_memos visible ON visible.id = ref.memo_id
+      WHERE r.id = ? AND r.is_deleted = 0`,
         )
         .bind(token, c.req.param("resourceId"))
         .first<Parameters<typeof serveSharedResource>[1]>();

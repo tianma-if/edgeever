@@ -24,6 +24,15 @@ import {
 } from "./resource-upload-service";
 import { getAuditActor, getWorkspaceId, requireAnyScopes, requireScopes } from "./request-auth";
 import {
+  assertResourceFolderAccess,
+  resolveRequestResourceAccess,
+} from "./token-resource-access";
+import {
+  deleteResourceEntry,
+  listAssetLibrary,
+  renameResource as renameResourceEntry,
+} from "./asset-library-service";
+import {
   assertNotebookAccess,
   resolveRequestNotebookAccess,
   type NotebookAccess,
@@ -128,7 +137,15 @@ export const registerResourceRoutes = (
       includeDeleted,
     );
     if (resource) {
-      await assertResourceMemoAccess(context, resource.memo_id, kind, notebookAccess, action);
+      assertResourceFolderAccess(
+        await resolveRequestResourceAccess(context),
+        kind,
+        resource.folder_id,
+        action,
+      );
+      if (resource.memo_id) {
+        await assertResourceMemoAccess(context, resource.memo_id, kind, notebookAccess, action);
+      }
     }
   };
 
@@ -140,10 +157,18 @@ export const registerResourceRoutes = (
   ) => {
     if (!notebookAccess.restricted) return;
     const upload = await context.env.storage.db.prepare(
-      `SELECT memo_id FROM resource_uploads WHERE id = ? AND workspace_id = ?`,
-    ).bind(uploadId, getWorkspaceId(context)).first<{ memo_id: string }>();
+      `SELECT memo_id, folder_id FROM resource_uploads WHERE id = ? AND workspace_id = ?`,
+    ).bind(uploadId, getWorkspaceId(context)).first<{ memo_id: string | null; folder_id: string }>();
     if (upload) {
-      await assertResourceMemoAccess(context, upload.memo_id, "write", notebookAccess, action);
+      assertResourceFolderAccess(
+        await resolveRequestResourceAccess(context),
+        "write",
+        upload.folder_id,
+        action,
+      );
+      if (upload.memo_id) {
+        await assertResourceMemoAccess(context, upload.memo_id, "write", notebookAccess, action);
+      }
     }
   };
 
@@ -151,12 +176,23 @@ export const registerResourceRoutes = (
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
 
-    const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 500), 1, 500);
-    const workspaceId = getWorkspaceId(context);
-    const notebookAccess = await resolveRequestNotebookAccess(context);
-    return context.json(
-      await listWorkspaceResources(context.env.storage.db, workspaceId, limit, notebookAccess),
-    );
+    const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 100), 1, 200);
+    const category = context.req.query("category");
+    if (category && !["image", "document", "other"].includes(category)) {
+      return badRequest(context, "category must be image, document, or other.");
+    }
+    return context.json(await listAssetLibrary(
+      context.env.storage.db,
+      getWorkspaceId(context),
+      await resolveRequestResourceAccess(context),
+      {
+        folderId: context.req.query("folderId") ?? null,
+        category: category as "image" | "document" | "other" | null,
+        query: context.req.query("query") ?? null,
+        cursor: context.req.query("cursor") ?? null,
+        limit,
+      },
+    ));
   });
 
   app.post("/api/v1/memos/:id/resources", async (context) => {
@@ -384,7 +420,15 @@ export const registerResourceRoutes = (
     // resources have no memo/notebook owner and stay workspace-readable,
     // exactly as for /blob.
     try {
-      if ("memo_id" in resource) {
+      if ("folder_id" in resource) {
+        assertResourceFolderAccess(
+          await resolveRequestResourceAccess(context),
+          "read",
+          resource.folder_id,
+          "read this resource's metadata",
+        );
+      }
+      if ("memo_id" in resource && resource.memo_id) {
         await assertResourceMemoAccess(
           context,
           resource.memo_id,
@@ -547,29 +591,16 @@ export const registerResourceRoutes = (
         return appErrorResponse(context, error);
       }
 
-      const filename = normalizeFilename(context.req.valid("json").filename);
-      if (!filename) return badRequest(context, "Resource filename is required.");
-
-      const now = isoNow();
-      const actor = getAuditActor(context);
-      await context.env.storage.db.batch([
-        context.env.storage.db.prepare(
-          `UPDATE resources SET filename = ?, updated_at = ? WHERE id = ?`,
-        ).bind(filename, now, resourceId),
-        auditStatement(context.env.storage.db, actor.actorType, actor.actorId, "resource.rename", "resource", resourceId, {
-          memoId: resource.memo_id,
-          previousFilename: resource.filename,
-          filename,
-        }),
-      ]);
-
-      const updated = await dependencies.getResourceRow(
-        context.env.storage.db,
-        workspaceId,
-        resourceId,
-      );
-      if (!updated) return notFound(context, "Resource not found");
-      return context.json({ resource: mapResource(updated) });
+      try {
+        const updated = await renameResourceEntry(
+          context,
+          resourceId,
+          context.req.valid("json").filename,
+        );
+        return context.json({ resource: updated });
+      } catch (error) {
+        return appErrorResponse(context, error);
+      }
     },
   );
 
@@ -598,22 +629,10 @@ export const registerResourceRoutes = (
       return appErrorResponse(context, error);
     }
 
-    const source = await resolveObjectStorage(context.env, resource.storage_config_id);
-    await source.store.delete(resource.object_key);
-
-    if (!resource.is_deleted) {
-      const now = isoNow();
-      const actor = getAuditActor(context);
-      await context.env.storage.db.batch([
-        context.env.storage.db.prepare(
-          `UPDATE resources SET is_deleted = 1, deleted_at = ?, updated_at = ? WHERE id = ?`,
-        ).bind(now, now, resourceId),
-        auditStatement(context.env.storage.db, actor.actorType, actor.actorId, "resource.delete", "resource", resourceId, {
-          memoId: resource.memo_id,
-          filename: resource.filename,
-          byteSize: resource.byte_size,
-        }),
-      ]);
+    try {
+      await deleteResourceEntry(context, resourceId);
+    } catch (error) {
+      return appErrorResponse(context, error);
     }
     return context.json({ ok: true });
   });

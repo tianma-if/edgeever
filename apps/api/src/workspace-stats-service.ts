@@ -51,9 +51,8 @@ export const getWorkspaceStats = async (
               COALESCE(SUM(CASE WHEN kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
               COALESCE(SUM(CASE WHEN kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
        FROM resources r
-       INNER JOIN memos m ON m.id = r.memo_id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${joinedMemoFilter}`,
-    ).bind(workspaceId, ...memoAccessBinds).first<ResourceStatsRow>(),
+       WHERE r.workspace_id = ? AND r.is_deleted = 0`,
+    ).bind(workspaceId).first<ResourceStatsRow>(),
   ]);
 
   return {

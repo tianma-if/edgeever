@@ -5,17 +5,18 @@ import {
   AI_PROMPT_PARAMETER_KINDS,
   AI_PROMPT_RESULT_MODES,
 } from "./ai-assistant";
-import type { AiPromptTemplate, MemoDetail, Notebook, Resource } from "./types";
+import type { AiPromptTemplate, MemoDetail, Notebook, Resource, ResourceFolder } from "./types";
 import type { TableDocument, TableRecord } from "./table";
 
 export const EDGEEVER_ZIP_FORMAT = "edgeever-zip";
 export const EDGEEVER_ZIP_FORMAT_VERSION = 2;
 export const EDGEEVER_TABLE_ZIP_FORMAT_VERSION = 3;
+export const EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION = 4;
 export const BACKUP_TABLE_ROW_BATCH = 25;
 
 export type JsonBackupManifest = {
   format: typeof EDGEEVER_ZIP_FORMAT;
-  formatVersion: 1 | typeof EDGEEVER_ZIP_FORMAT_VERSION | typeof EDGEEVER_TABLE_ZIP_FORMAT_VERSION;
+  formatVersion: 1 | typeof EDGEEVER_ZIP_FORMAT_VERSION | typeof EDGEEVER_TABLE_ZIP_FORMAT_VERSION | typeof EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION;
   schemaVersion: number;
   edgeeverVersion: string;
   buildId: string;
@@ -74,9 +75,14 @@ export type BackupState = BackupVersion & {
   counts: Required<JsonBackupManifest["counts"]>;
 };
 
-export type JsonBackupResource = Omit<Resource, "url"> & {
+export type JsonBackupResource = Omit<Resource, "url" | "workspaceId"> & {
   archivePath: string;
+  workspaceId?: string;
+  memoIds?: string[];
 };
+
+export type JsonBackupResourceFolder = Omit<ResourceFolder, "workspaceId">;
+export type JsonBackupLibraryResource = JsonBackupResource & { memoId: null };
 
 export type JsonBackupMemo = {
   memo: MemoDetail;
@@ -90,7 +96,12 @@ const DateTimeSchema = z.string().datetime();
 
 export const JsonBackupManifestSchema = z.object({
   format: z.literal(EDGEEVER_ZIP_FORMAT),
-  formatVersion: z.union([z.literal(1), z.literal(EDGEEVER_ZIP_FORMAT_VERSION), z.literal(EDGEEVER_TABLE_ZIP_FORMAT_VERSION)]),
+  formatVersion: z.union([
+    z.literal(1),
+    z.literal(EDGEEVER_ZIP_FORMAT_VERSION),
+    z.literal(EDGEEVER_TABLE_ZIP_FORMAT_VERSION),
+    z.literal(EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION),
+  ]),
   schemaVersion: z.number().int().positive(),
   edgeeverVersion: z.string().trim().min(1),
   buildId: z.string().trim().min(1),
@@ -161,25 +172,43 @@ export const BackupMemoDetailSchema = z.object({
   sharedTableRevision: z.number().int().positive().optional(),
 });
 
-export const JsonBackupMemoSchema = z.object({
-  memo: BackupMemoDetailSchema,
-  revisions: z.array(JsonBackupRevisionSchema),
-  resources: z.array(z.object({
+const JsonBackupResourceSchema = z.object({
     id: z.string().trim().min(1),
-    memoId: z.string().trim().min(1),
+    memoId: z.string().trim().min(1).nullable(),
     originalMemoId: z.string().nullable(),
+    folderId: z.string().trim().min(1).optional(),
     kind: z.enum(["image", "attachment"]),
+    assetCategory: z.enum(["image", "document", "other"]).optional(),
     mimeType: z.string().nullable(),
     filename: z.string().nullable(),
     byteSize: z.number().int().min(0),
     sha256: z.string().nullable(),
     width: z.number().int().positive().nullable(),
     height: z.number().int().positive().nullable(),
+    revision: z.number().int().positive().optional(),
     createdAt: DateTimeSchema,
     updatedAt: DateTimeSchema,
     archivePath: z.string().trim().min(1),
-  })),
+    workspaceId: z.string().trim().min(1).optional(),
+    memoIds: z.array(z.string().trim().min(1)).optional(),
 });
+
+export const JsonBackupMemoSchema = z.object({
+  memo: BackupMemoDetailSchema,
+  revisions: z.array(JsonBackupRevisionSchema),
+  resources: z.array(JsonBackupResourceSchema.extend({ memoId: z.string().trim().min(1) })),
+});
+
+export const JsonBackupResourceFolderSchema = z.object({
+  id: z.string().trim().min(1),
+  parentId: z.string().trim().min(1).nullable(),
+  name: z.string().trim().min(1),
+  revision: z.number().int().positive(),
+  createdAt: DateTimeSchema,
+  updatedAt: DateTimeSchema,
+});
+
+export const JsonBackupLibraryResourcesSchema = z.array(JsonBackupResourceSchema.extend({ memoId: z.null() }));
 
 export const RestoreJsonNotebooksSchema = z.object({
   notebooks: z.array(JsonBackupNotebookSchema).min(1).max(100),
@@ -235,7 +264,7 @@ export const RestoreJsonAiPromptsSchema = z.object({
   prompts: z.array(JsonBackupAiPromptSchema).max(100),
 });
 
-export const JsonBackupResourceMetadataSchema = JsonBackupMemoSchema.shape.resources.element;
+export const JsonBackupResourceMetadataSchema = JsonBackupResourceSchema;
 
 // Desktop-only IPC metadata. Archive bytes and saved passwords never cross this interface.
 export type DesktopBackupConfig = {

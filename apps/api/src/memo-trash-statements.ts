@@ -14,10 +14,6 @@ export const softDeleteMemoStatements = (
      WHERE memo_id IN (${memoIdsSql}) AND workspace_id = ?`
   )
     .bind(...memoIdsBindings, workspaceId),
-  db.prepare(
-    `UPDATE resources SET is_deleted = 1, deleted_at = ?, updated_at = ?
-     WHERE memo_id IN (${memoIdsSql}) AND is_deleted = 0`
-  ).bind(now, now, ...memoIdsBindings),
   db.prepare(`DELETE FROM memo_search_documents WHERE memo_id IN (${memoIdsSql})`)
     .bind(...memoIdsBindings),
   db.prepare(

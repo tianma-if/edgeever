@@ -4,10 +4,13 @@ import {
   docToMarkdown,
   docToText,
   emptyDoc,
+  nextAvailableAssetName,
   normalizeTags,
   parseTableDocument,
+  resourceNameKey,
   type JsonBackupMemo,
   type JsonBackupNotebook,
+  type JsonBackupResourceFolder,
   type TiptapDoc,
 } from "@edgeever/shared";
 import { AppError } from "./app-error";
@@ -18,6 +21,7 @@ import { upsertMemoSearchDocumentStatement } from "./memo-search-index";
 import type { DatabaseAdapter } from "./storage-contract";
 import { SharedTableStore } from "./shared-table-store";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
+import { getWorkspaceRootFolderId, listUsedAssetNameKeys, normalizeFilename } from "./resource-service";
 
 const parseBackupDoc = (value: unknown): TiptapDoc => {
   try {
@@ -111,6 +115,81 @@ export const restoreJsonNotebooks = async (
     notebook.createdAt,
     notebook.updatedAt,
   )));
+};
+
+export const restoreJsonResourceFolders = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  folders: JsonBackupResourceFolder[],
+) => {
+  if (!folders.length) return;
+  if (new Set(folders.map((folder) => folder.id)).size !== folders.length) {
+    throw new AppError("invalid_backup", "Backup contains duplicate attachment folder IDs.", 400);
+  }
+  const collision = await db.prepare(
+    `SELECT id FROM resource_folders
+     WHERE workspace_id <> ? AND id IN (SELECT value FROM json_each(?)) LIMIT 1`,
+  ).bind(workspaceId, JSON.stringify(folders.map((folder) => folder.id))).first<{ id: string }>();
+  if (collision) {
+    throw new AppError("cross_workspace_id_conflict", "Backup contains an ID already used by another user.", 409);
+  }
+
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const ordered: JsonBackupResourceFolder[] = [];
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (folder: JsonBackupResourceFolder) => {
+    if (visited.has(folder.id)) return;
+    if (visiting.has(folder.id)) throw new AppError("invalid_backup", "Backup contains a cyclic attachment folder.", 400);
+    visiting.add(folder.id);
+    if (folder.parentId && byId.has(folder.parentId)) visit(byId.get(folder.parentId)!);
+    visiting.delete(folder.id);
+    visited.add(folder.id);
+    ordered.push(folder);
+  };
+  for (const folder of folders) visit(folder);
+
+  const targetRootId = await getWorkspaceRootFolderId(db, workspaceId);
+  const rootMappings = new Map<string, string>();
+  for (const folder of ordered) {
+    if (!folder.parentId) {
+      rootMappings.set(folder.id, targetRootId);
+      continue;
+    }
+    const parentId = rootMappings.get(folder.parentId) ?? folder.parentId;
+    const parent = await db.prepare(
+      `SELECT id FROM resource_folders WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL`,
+    ).bind(parentId, workspaceId).first<{ id: string }>();
+    if (!parent) throw new AppError("invalid_backup_workspace", "Backup references an attachment folder outside the current workspace.", 400);
+    const usedNames = await listUsedAssetNameKeys(db, workspaceId, parent.id);
+    const current = await db.prepare(
+      `SELECT name_key FROM resource_folders WHERE id = ? AND workspace_id = ?`,
+    ).bind(folder.id, workspaceId).first<{ name_key: string }>();
+    if (current) usedNames.delete(current.name_key);
+    const requestedName = normalizeFilename(folder.name) || "Folder";
+    const name = nextAvailableAssetName(requestedName, usedNames);
+    await db.prepare(
+      `INSERT INTO resource_folders (
+        id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at, deleted_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+      ON CONFLICT(id) DO UPDATE SET
+        parent_id = excluded.parent_id,
+        name = excluded.name,
+        name_key = excluded.name_key,
+        revision = excluded.revision,
+        updated_at = excluded.updated_at,
+        deleted_at = NULL`,
+    ).bind(
+      folder.id,
+      workspaceId,
+      parent.id,
+      name,
+      resourceNameKey(name),
+      folder.revision,
+      folder.createdAt,
+      folder.updatedAt,
+    ).run();
+  }
 };
 
 export const restoreJsonMemos = async (

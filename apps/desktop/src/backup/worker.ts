@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createBackupRestoreClient } from "../../../../packages/client/src/backup-restore-client";
 import { createBackupTableReaders, createEdgeEverZipStream, parseEdgeEverZip, restoreEdgeEverZip, validateBackupRelationships, type JsonBackupSource } from "../../../../packages/shared/src/backup-archive";
-import type { BackupState, JsonBackupManifest, JsonBackupRevision } from "../../../../packages/shared/src/backup";
+import type { BackupState, JsonBackupLibraryResource, JsonBackupManifest, JsonBackupResourceFolder, JsonBackupRevision } from "../../../../packages/shared/src/backup";
 import type { AuthSession, Notebook, Resource, AiPromptTemplate } from "../../../../packages/shared/src/types";
 import { encryptArchive, decryptArchive } from "./encrypted-archive.mjs";
 
@@ -116,7 +116,7 @@ const runExport = async () => {
       after = result.nextCursor;
     }
   };
-  const resourceByUrl = new Map<string, Resource>();
+  const resourceByUrl = new Map<string, Pick<Resource, "id" | "byteSize" | "sha256" | "mimeType"> & { url: string }>();
   let cursor = "";
   let manifest: JsonBackupManifest | undefined;
   const source: JsonBackupSource = {
@@ -131,6 +131,12 @@ const runExport = async () => {
       return { ...result, tableChunks: state.tableChunks, totalCount: state.counts.memos, nextOffset: result.nextCursor === null ? null : offset + result.memos.length };
     },
     readRevisions: (memoId, after) => page<{ revisions: JsonBackupRevision[]; nextCursor: string | null }>("revisions", after, { memoId }),
+    readResourceFolders: (after) => page<{ folders: JsonBackupResourceFolder[]; nextCursor: string | null }>("resourceFolders", after),
+    readResourceLibrary: async (after) => {
+      const result = await page<{ resources: Array<JsonBackupLibraryResource & { url: string }>; nextCursor: string | null }>("resourceLibrary", after);
+      for (const resource of result.resources) resourceByUrl.set(resource.url, resource);
+      return result;
+    },
     ...createBackupTableReaders(({ kind, after, ...options }) => page(kind, after, options)),
     getResourceResponse: async (url) => {
       const resource = resourceByUrl.get(url) ?? fail("incompleteResources", "A backup resource is missing from its page.");
@@ -242,6 +248,7 @@ const runImport = async () => {
     });
     await restoreEdgeEverZip(backup, {
       restoreNotebooks: client.restoreJsonNotebooks, restoreMemos: client.restoreJsonMemos,
+      restoreResourceFolders: client.restoreJsonResourceFolders,
       tableRestore: { ...client.jsonTableRestore, cancel: cleanupClient.jsonTableRestore.cancel },
       restorePrompts: client.restoreJsonAiPrompts, createResourceRestoreSink: client.createJsonResourceRestoreSink,
     }, (progress) => send("progress", { stage: "restoring", ...progress }));

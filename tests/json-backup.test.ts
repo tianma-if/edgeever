@@ -492,6 +492,112 @@ describe("EdgeEver ZIP", () => {
     expect(calls).toEqual(["prompts", "notebooks", "memos", "resource:3"]);
   });
 
+  test("exports and restores v4 attachment folders and multi-note library files", async () => {
+    const bytes = strToU8("shared attachment\n");
+    const secondMemo: MemoDetail = {
+      ...memo,
+      id: "memo_second",
+      title: "Second reference",
+      contentMarkdown: "See the shared attachment.",
+    };
+    const folders = [
+      {
+        id: "folder_root",
+        parentId: null,
+        name: "Library",
+        revision: 1,
+        createdAt: memo.createdAt,
+        updatedAt: memo.updatedAt,
+      },
+      {
+        id: "folder_docs",
+        parentId: "folder_root",
+        name: "Docs",
+        revision: 1,
+        createdAt: memo.createdAt,
+        updatedAt: memo.updatedAt,
+      },
+    ];
+    const libraryResource = {
+      ...resource,
+      id: "res_shared",
+      memoId: null,
+      folderId: "folder_docs",
+      kind: "attachment" as const,
+      assetCategory: "document" as const,
+      mimeType: "text/plain",
+      filename: "shared.txt",
+      byteSize: bytes.byteLength,
+      sha256: null,
+      width: null,
+      height: null,
+      revision: 1,
+      editable: true,
+      memoIds: [memo.id, secondMemo.id],
+      url: "/api/v1/resources/res_shared/blob",
+    };
+    const blob = await createEdgeEverZip({
+      listNotebooks: async () => ({ notebooks: [notebook("nb_child", "Child")] }),
+      listPrompts: async () => ({ prompts: [] }),
+      getPage: async () => ({
+        memos: [memo, secondMemo],
+        resources: [],
+        revisions: [],
+        totalCount: 2,
+        nextOffset: null,
+      }),
+      readResourceFolders: async () => ({ folders, nextCursor: null }),
+      readResourceLibrary: async () => ({ resources: [libraryResource], nextCursor: null }),
+      getResourceResponse: async () => new Response(bytes),
+    }, { edgeeverVersion: "2.40.0", buildId: "library-v4" });
+
+    const parsed = await parseEdgeEverZip(blob);
+    expect(parsed.manifest.formatVersion).toBe(4);
+    expect(parsed.manifest.counts.resources).toBe(1);
+    expect(parsed.resourceFolders).toEqual(folders);
+    expect(parsed.libraryResources[0]).toMatchObject({
+      id: "res_shared",
+      memoId: null,
+      folderId: "folder_docs",
+      memoIds: [memo.id, secondMemo.id],
+      archivePath: "attachments/Library/Docs/shared.txt",
+    });
+
+    const calls: string[] = [];
+    const restored = new Map<string, Uint8Array>();
+    await restoreEdgeEverZip(parsed, {
+      restoreNotebooks: async () => { calls.push("notebooks"); },
+      restoreMemos: async () => { calls.push("memos"); },
+      restoreResourceFolders: async (items) => { calls.push(`folders:${items.length}`); },
+      restorePrompts: async () => { calls.push("prompts"); },
+      createResourceRestoreSink: async (resourceId) => {
+        const chunks: Uint8Array[] = [];
+        return {
+          write: async (chunk) => { chunks.push(new Uint8Array(chunk)); },
+          close: async () => {
+            const value = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.byteLength, 0));
+            let offset = 0;
+            for (const chunk of chunks) { value.set(chunk, offset); offset += chunk.byteLength; }
+            restored.set(resourceId, value);
+            calls.push(`resource:${resourceId}`);
+          },
+          abort: async () => {},
+        };
+      },
+    });
+    expect(calls).toEqual(["notebooks", "folders:2", "memos", "resource:res_shared"]);
+    expect(restored.get("res_shared")).toEqual(bytes);
+
+    const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+    files["resource-folders.json"] = strToU8(JSON.stringify([
+      folders[0],
+      { ...folders[1], parentId: null },
+    ]));
+    await expect(parseEdgeEverZip(new Blob([zipSync(files)]))).rejects.toEqual(
+      expect.objectContaining({ code: "invalidData" }),
+    );
+  });
+
   test("refreshes the workspace after all imported data is restored", async () => {
     const calls: string[] = [];
     const backup = {

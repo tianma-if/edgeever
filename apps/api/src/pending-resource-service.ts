@@ -1,4 +1,9 @@
-import { resolveResourceUploadMimeType } from "@edgeever/shared";
+import {
+  classifyAssetCategory,
+  nextAvailableAssetName,
+  resolveResourceUploadMimeType,
+  resourceNameKey,
+} from "@edgeever/shared";
 import { audit, auditStatement } from "./audit";
 import type { AppContext, AuditActor, AuthContext, Bindings } from "./api-context";
 import { AppError } from "./app-error";
@@ -12,10 +17,13 @@ import { resolvePublicRequestOrigin } from "./request-origin";
 import {
   inferImageExtension,
   normalizeFilename,
+  getWorkspaceRootFolderId,
+  listUsedAssetNameKeys,
   prepareImageForStorage,
   validateAttachmentUpload,
   validateImageUpload,
 } from "./resource-service";
+import { assertResourceFolderAccess, resolveResourceAccess } from "./token-resource-access";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 
 /**
@@ -49,6 +57,7 @@ const TOKEN_PATTERN = /^eeu_[A-Za-z0-9_-]{43}$/;
 type PendingResourceRow = {
   id: string;
   workspace_id: string;
+  folder_id: string;
   state: "awaiting_upload" | "uploading" | "uploaded";
   kind: "image" | "attachment";
   mime_type: string;
@@ -70,7 +79,7 @@ type PendingResourceRow = {
   expires_at: string;
 };
 
-const PENDING_COLUMNS = `id, workspace_id, state, kind, mime_type, filename, byte_size, label, object_key,
+const PENDING_COLUMNS = `id, workspace_id, folder_id, state, kind, mime_type, filename, byte_size, label, object_key,
   bucket_name, storage_config_id, sha256, metadata_json, actor_type, actor_id, api_token_id, session_id,
   claim_id, upload_expires_at, uploaded_at, expires_at`;
 
@@ -80,6 +89,7 @@ export type PendingResourceUploadInput = {
   filename?: string | null;
   byteSize: number;
   label?: string | null;
+  folderId?: string | null;
 };
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
@@ -159,6 +169,20 @@ export const createPendingResourceUpload = async (
   const extension = input.kind === "image" ? inferImageExtension(requestedFilename, mimeType) : "";
   const filename = requestedFilename || (input.kind === "image" ? `image${extension}` : "attachment");
 
+  const folderId = input.folderId?.trim()
+    || await getWorkspaceRootFolderId(db, auth.workspaceId);
+  const folder = await db.prepare(
+    `SELECT id FROM resource_folders
+     WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL LIMIT 1`,
+  ).bind(folderId, auth.workspaceId).first<{ id: string }>();
+  if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
+  assertResourceFolderAccess(
+    await resolveResourceAccess(db, auth.workspaceId, auth.resourceAccess, auth.resourceAccessLevel),
+    "write",
+    folder.id,
+    "start a resource upload",
+  );
+
   await cleanupExpiredPendingResources(context.env);
 
   const id = createId("res");
@@ -173,10 +197,10 @@ export const createPendingResourceUpload = async (
   // requests cannot each pass the check before any of them has inserted.
   const inserted = await db.prepare(
     `INSERT INTO pending_resources (
-      id, workspace_id, token_hash, state, kind, mime_type, filename, byte_size, label, object_key,
+      id, workspace_id, folder_id, token_hash, state, kind, mime_type, filename, byte_size, label, object_key,
       actor_type, actor_id, api_token_id, session_id, created_at, upload_expires_at, expires_at
     )
-    SELECT ?, ?, ?, 'awaiting_upload', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    SELECT ?, ?, ?, ?, 'awaiting_upload', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     FROM (
       SELECT COUNT(*) AS total_count,
              COALESCE(SUM(byte_size), 0) AS total_bytes,
@@ -187,6 +211,7 @@ export const createPendingResourceUpload = async (
   ).bind(
     id,
     auth.workspaceId,
+    folder.id,
     await sha256(token),
     input.kind,
     mimeType,
@@ -562,9 +587,24 @@ export const preparePendingResourceBinding = async (
   const placeholders = resourceIds.map(() => "?").join(", ");
   const now = isoNow();
   const rows = await db.prepare(
-    `SELECT id, state, expires_at FROM pending_resources
+    `SELECT id, state, expires_at, folder_id, kind, mime_type, filename, byte_size, sha256,
+            bucket_name, storage_config_id, metadata_json
+     FROM pending_resources
      WHERE workspace_id = ? AND id IN (${placeholders})`,
-  ).bind(auth.workspaceId, ...resourceIds).all<{ id: string; state: string; expires_at: string }>();
+  ).bind(auth.workspaceId, ...resourceIds).all<{
+    id: string;
+    state: string;
+    expires_at: string;
+    folder_id: string;
+    kind: "image" | "attachment";
+    mime_type: string;
+    filename: string;
+    byte_size: number;
+    sha256: string | null;
+    bucket_name: string | null;
+    storage_config_id: string | null;
+    metadata_json: string;
+  }>();
   const byId = new Map((rows.results ?? []).map((row) => [row.id, row]));
   for (const id of resourceIds) {
     const row = byId.get(id);
@@ -580,6 +620,24 @@ export const preparePendingResourceBinding = async (
     }
   }
 
+  const usedNamesByFolder = new Map<string, Set<string>>();
+  const prepared = new Map<string, { filename: string; folderId: string; assetCategory: ReturnType<typeof classifyAssetCategory> }>();
+  for (const id of resourceIds) {
+    const row = byId.get(id)!;
+    let usedNames = usedNamesByFolder.get(row.folder_id);
+    if (!usedNames) {
+      usedNames = await listUsedAssetNameKeys(db, auth.workspaceId, row.folder_id);
+      usedNamesByFolder.set(row.folder_id, usedNames);
+    }
+    const filename = nextAvailableAssetName(row.filename, usedNames);
+    usedNames.add(resourceNameKey(filename));
+    prepared.set(id, {
+      filename,
+      folderId: row.folder_id,
+      assetCategory: classifyAssetCategory(row.mime_type, filename),
+    });
+  }
+
   return (memoId) => resourceIds.flatMap((id) => [
     // Exactly one row is always selected. If the pending file is gone, expired
     // or of another workspace, or the memo is not this workspace's, the NOT
@@ -587,17 +645,38 @@ export const preparePendingResourceBinding = async (
     // bound by a concurrent call fails on the primary key.
     db.prepare(
       `INSERT INTO resources (
-        id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-        byte_size, sha256, width, height, metadata_json, created_at, updated_at
+        id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+        kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+        height, revision, metadata_json, created_at, updated_at
       )
-      SELECT ?, m.id, p.bucket_name, p.object_key, p.storage_config_id, p.kind, p.mime_type, p.filename,
-             p.byte_size, p.sha256, NULL, NULL, p.metadata_json, ?, ?
+      SELECT ?, p.workspace_id, ?, m.id, p.bucket_name, p.object_key, p.storage_config_id,
+             p.kind, ?, p.mime_type, ?, ?, p.byte_size, p.sha256, NULL, NULL, 1, p.metadata_json, ?, ?
       FROM (SELECT 1) AS one
       LEFT JOIN pending_resources p
         ON p.id = ? AND p.workspace_id = ? AND p.state = 'uploaded' AND p.expires_at > ?
       LEFT JOIN memos m ON m.id = ? AND m.workspace_id = ? AND m.is_deleted = 0`,
-    ).bind(id, now, now, id, auth.workspaceId, now, memoId, auth.workspaceId),
+    ).bind(
+      id,
+      prepared.get(id)!.folderId,
+      prepared.get(id)!.assetCategory,
+      prepared.get(id)!.filename,
+      resourceNameKey(prepared.get(id)!.filename),
+      now,
+      now,
+      id,
+      auth.workspaceId,
+      now,
+      memoId,
+      auth.workspaceId,
+    ),
+    db.prepare(
+      `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+       VALUES (?, ?, ?)`,
+    ).bind(memoId, id, now),
     db.prepare("DELETE FROM pending_resources WHERE id = ? AND workspace_id = ?").bind(id, auth.workspaceId),
-    auditStatement(db, actor.actorType, actor.actorId, "resource.bind", "resource", id, { memoId }),
+    auditStatement(db, actor.actorType, actor.actorId, "resource.bind", "resource", id, {
+      memoId,
+      folderId: prepared.get(id)!.folderId,
+    }),
   ]);
 };

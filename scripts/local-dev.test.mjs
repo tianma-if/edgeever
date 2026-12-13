@@ -76,6 +76,9 @@ describe("local development environment", () => {
     database.exec("CREATE TABLE ai_models (id TEXT PRIMARY KEY)");
     database.exec("INSERT INTO d1_migrations (id) VALUES (1)");
     database.close();
+    const metadata = new Database(join(directory, "metadata.sqlite"), { create: true });
+    metadata.exec("CREATE TABLE metadata (id INTEGER PRIMARY KEY)");
+    metadata.close();
 
     try {
       expect(inspectLocalD1(statePath)).toEqual({

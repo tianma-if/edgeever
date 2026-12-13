@@ -1,0 +1,58 @@
+import { describe, expect, test } from "bun:test";
+import {
+  MAX_EDITABLE_TEXT_BYTES,
+  classifyAssetCategory,
+  decodeEditableText,
+  isEditableTextResource,
+  nextAvailableAssetName,
+  normalizeAssetName,
+  resolveCodeLanguage,
+  resourceNameKey,
+} from "./asset-library.ts";
+
+const encoder = new TextEncoder();
+
+describe("asset library contracts", () => {
+  test("normalizes names and derives a case-insensitive key", () => {
+    expect(normalizeAssetName("  reports/Quarter\u0000.TXT  ")).toBe("reports-Quarter.TXT");
+    expect(resourceNameKey("  Reports/Quarter.TXT  ")).toBe("reports-quarter.txt");
+    expect(resourceNameKey("ＡＩ 笔记")).toBe("ai 笔记");
+    expect(nextAvailableAssetName("Report.PDF", new Set(["report.pdf"]))).toBe("Report (2).PDF");
+    expect(nextAvailableAssetName("README", new Set(["readme"]))).toBe("README (2)");
+  });
+
+  test("classifies image, document, and other resources", () => {
+    expect(classifyAssetCategory("image/png", "photo.png")).toBe("image");
+    expect(classifyAssetCategory("application/pdf", "brief.pdf")).toBe("document");
+    expect(classifyAssetCategory("text/markdown", "README.md")).toBe("document");
+    expect(classifyAssetCategory("text/plain", "server.log")).toBe("document");
+    expect(classifyAssetCategory("application/zip", "bundle.zip")).toBe("other");
+    expect(classifyAssetCategory("video/mp4", "clip.mp4")).toBe("other");
+    expect(classifyAssetCategory("application/octet-stream", "unknown.bin")).toBe("other");
+  });
+
+  test("recognizes editable UTF-8 text and maps common code languages", () => {
+    expect(MAX_EDITABLE_TEXT_BYTES).toBe(20 * 1024 * 1024);
+    expect(isEditableTextResource("text/plain", "notes.txt")).toBe(true);
+    expect(isEditableTextResource("application/octet-stream", "worker.ts")).toBe(true);
+    expect(isEditableTextResource("application/json", "config.json")).toBe(true);
+    expect(isEditableTextResource("image/svg+xml", "diagram.svg")).toBe(false);
+    expect(resolveCodeLanguage("src/worker.ts", "application/octet-stream")).toBe("typescript");
+    expect(resolveCodeLanguage("README.md", "text/markdown")).toBe("markdown");
+  });
+
+  test("decodes non-empty UTF-8 text and rejects binary or oversized bodies", () => {
+    expect(decodeEditableText(encoder.encode("hello\nworld"), "a.txt")).toEqual({
+      text: "hello\nworld",
+      language: "text",
+      byteSize: 11,
+    });
+    expect(() => decodeEditableText(new Uint8Array(), "empty.txt")).toThrow("empty");
+    expect(() => decodeEditableText(new Uint8Array([0x61, 0x00, 0x62]), "binary.txt")).toThrow("Binary");
+    expect(() => decodeEditableText(new Uint8Array([0xff]), "invalid.txt")).toThrow("UTF-8");
+
+    const oversized = new Uint8Array(MAX_EDITABLE_TEXT_BYTES + 1);
+    oversized.fill(0x61);
+    expect(() => decodeEditableText(oversized, "large.txt")).toThrow("20 MiB");
+  });
+});

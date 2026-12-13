@@ -9,6 +9,7 @@ const workers = Number.isInteger(parsedWorkers) && parsedWorkers > 0
   : process.env.CI
     ? 1
     : 3;
+const chromiumExecutablePath = process.env.EDGE_EVER_E2E_CHROMIUM_EXECUTABLE?.trim();
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -29,7 +30,10 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
+      use: {
+        ...devices["Desktop Chrome"],
+        ...(chromiumExecutablePath ? { launchOptions: { executablePath: chromiumExecutablePath } } : {}),
+      },
     },
     {
       name: "webkit",

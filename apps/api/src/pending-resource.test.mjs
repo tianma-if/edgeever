@@ -20,15 +20,28 @@ const ALL_SCOPES = ["read:memos", "write:memos", "read:resources", "write:resour
 const UPLOADED_RESOURCES = "SELECT COUNT(*) AS count FROM resources WHERE object_key LIKE 'workspaces/%/uploads/%'";
 const executionContext = { waitUntil: () => undefined, passThroughOnException: () => undefined };
 
-const temporaryDirectories = [];
+const temporaryInstances = [];
 afterEach(async () => {
-  await Promise.all(temporaryDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
+  const instances = temporaryInstances.splice(0);
+  for (const { sqlite } of instances) {
+    try {
+      sqlite.close();
+    } catch {
+      // The test may already have closed the database after stopping its server.
+    }
+  }
+  await Promise.all(instances.map(({ directory }) => rm(directory, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  })));
 });
 
 const createInstance = async (scopes = ALL_SCOPES) => {
   const directory = await mkdtemp(`${tmpdir()}/edgeever-pending-resource-`);
-  temporaryDirectories.push(directory);
   const sqlite = new Database(join(directory, "edgeever.sqlite"), { create: true });
+  temporaryInstances.push({ directory, sqlite });
   sqlite.exec("PRAGMA foreign_keys = ON");
   const migrationDirectory = new URL("../../../migrations/", import.meta.url);
   for (const name of (await readdir(migrationDirectory)).filter((value) => value.endsWith(".sql")).sort()) {

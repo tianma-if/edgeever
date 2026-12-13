@@ -1,8 +1,15 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Copy, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import type { ApiToken, Notebook, TokenNotebookAccess, TokenNotebookAccessLevel } from "@edgeever/shared";
+import { Copy, FolderTree, KeyRound, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import type {
+  ApiToken,
+  Notebook,
+  ResourceFolderTreeItem,
+  TokenNotebookAccess,
+  TokenNotebookAccessLevel,
+  TokenResourceAccessLevel,
+} from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -17,6 +24,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { api } from "@/lib/api";
 import { cn, formatDateTime } from "@/lib/utils";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { flattenAssetFolderTree } from "@/components/assets/AssetFolderTreeSelect";
 import {
   ALL_TOKEN_SCOPES,
   buildMcpRemoteConfig,
@@ -25,14 +33,20 @@ import {
   createDefaultTokenName,
   DEFAULT_TOKEN_ACCESS_LEVEL,
   describeNotebookAccess,
+  describeResourceAccess,
+  draftToResourceAccess,
   draftToNotebookAccess,
+  emptyResourceGrantDraft,
   getMcpRemoteServerUrl,
   getStoredTokenAccessLevel,
   getTokenScopesForAccessLevel,
   getTokenScopeLabel,
   notebookAccessToDraft,
   notebookGrantChanges,
+  resourceAccessToDraft,
+  resourceGrantChanges,
   type NotebookGrantDraft,
+  type ResourceGrantDraft,
   type TokenAccessLevel,
 } from "./settings-utils";
 
@@ -298,10 +312,175 @@ const NotebookGrantEditor = ({ notebooks, draft, onChange, idPrefix }: NotebookG
   );
 };
 
+interface ResourceGrantEditorProps {
+  folders: ResourceFolderTreeItem[];
+  draft: ResourceGrantDraft;
+  onChange: (draft: ResourceGrantDraft) => void;
+  idPrefix: string;
+}
+
+const ResourceGrantEditor = ({ folders, draft, onChange, idPrefix }: ResourceGrantEditorProps) => {
+  const { t } = useTranslation();
+  const rows = useMemo(() => flattenAssetFolderTree(folders), [folders]);
+  const byId = useMemo(() => new Map(rows.map(({ folder }) => [folder.id, folder])), [rows]);
+  const granted = new Set(draft.grantedIds);
+
+  const toggleFolder = (folderId: string, checked: boolean) => {
+    const next = new Set(granted);
+    if (checked) next.add(folderId);
+    else next.delete(folderId);
+    onChange({ ...draft, mode: "selected", grantedIds: [...next] });
+  };
+
+  const setAll = (checked: boolean) => {
+    onChange({
+      ...draft,
+      mode: "selected",
+      grantedIds: checked ? rows.map(({ folder }) => folder.id) : [],
+    });
+  };
+
+  return (
+    <div className="grid gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs font-normal text-slate-600">
+          <FolderTree className="h-3.5 w-3.5 text-slate-500" />
+          {t("mcp.resourceAccessTitle")}
+        </span>
+        <div
+          role="radiogroup"
+          aria-label={t("mcp.resourceAccessTitle")}
+          className="inline-flex h-8 items-center rounded-md bg-slate-200/70 p-0.5"
+        >
+          {(["all", "selected"] as const).map((mode) => {
+            const checked = draft.mode === mode;
+            const inputId = `${idPrefix}-resource-mode-${mode}`;
+            return (
+              <label
+                key={mode}
+                htmlFor={inputId}
+                className={cn(
+                  "flex h-7 cursor-pointer select-none items-center rounded-[5px] px-2.5 text-xs transition-colors",
+                  checked ? "bg-card text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-900",
+                )}
+              >
+                <input
+                  id={inputId}
+                  className="sr-only"
+                  type="radio"
+                  name={`${idPrefix}-resource-mode`}
+                  checked={checked}
+                  onChange={() => onChange({ ...draft, mode })}
+                />
+                {t(mode === "all" ? "mcp.resourceAccessAll" : "mcp.resourceAccessSelected")}
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      {draft.mode === "all" ? (
+        <p className="rounded-md bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-500">
+          {t("mcp.resourceAccessAllDescription")}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-slate-500">
+              {t("mcp.resourceAccessHint", { count: draft.grantedIds.length })}
+            </p>
+            <span className="flex-1" />
+            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" type="button" onClick={() => setAll(true)}>
+              {t("mcp.notebookBulkSelect")}
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" type="button" onClick={() => setAll(false)}>
+              {t("mcp.notebookBulkClear")}
+            </Button>
+          </div>
+
+          <div className="max-h-56 overflow-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-card">
+            {rows.map(({ folder, depth }) => {
+              const checked = granted.has(folder.id);
+              let inherited = false;
+              let cursor = folder.parentId;
+              while (cursor) {
+                if (granted.has(cursor)) {
+                  inherited = true;
+                  break;
+                }
+                cursor = byId.get(cursor)?.parentId ?? null;
+              }
+              return (
+                <label
+                  key={folder.id}
+                  className="flex cursor-pointer items-center gap-2 py-2 pr-3 text-xs"
+                  style={{ paddingLeft: `${12 + depth * 18}px` }}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 rounded border-slate-300 accent-slate-900"
+                    checked={checked || inherited}
+                    disabled={inherited}
+                    onChange={(event) => toggleFolder(folder.id, event.target.checked)}
+                  />
+                  <span className={cn("min-w-0 flex-1 truncate", inherited ? "text-slate-500" : "text-slate-800")}>
+                    {folder.name}
+                  </span>
+                  {inherited ? <span className="shrink-0 text-xs text-slate-400">{t("mcp.notebookInherited")}</span> : null}
+                </label>
+              );
+            })}
+            {rows.length === 0 ? (
+              <p className="p-4 text-center text-xs text-slate-400">{t("mcp.resourceAccessEmpty")}</p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-1.5">
+            <span className="text-xs font-normal text-slate-600">{t("mcp.resourceAccessLevelTitle")}</span>
+            <div
+              role="radiogroup"
+              aria-label={t("mcp.resourceAccessLevelTitle")}
+              className="inline-flex h-9 shrink-0 items-center self-start rounded-md bg-slate-200/70 p-0.5"
+            >
+              {(["read", "write"] as const).map((level: TokenResourceAccessLevel) => {
+                const checked = draft.level === level;
+                const inputId = `${idPrefix}-resource-level-${level}`;
+                return (
+                  <label
+                    key={level}
+                    htmlFor={inputId}
+                    className={cn(
+                      "flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-[5px] px-2.5 text-xs transition-all",
+                      checked ? "bg-card text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-900",
+                    )}
+                  >
+                    <input
+                      id={inputId}
+                      className="sr-only"
+                      type="radio"
+                      name={`${idPrefix}-resource-level`}
+                      checked={checked}
+                      onChange={() => onChange({ ...draft, mode: "selected", level })}
+                    />
+                    <span className={cn("h-1.5 w-1.5 rounded-full", checked ? "bg-slate-950" : "bg-slate-400")} />
+                    {t(`mcp.notebookAccessLevel.${level}.label`)}
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-500">{t("mcp.resourceAccessLevelDescription")}</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
 interface TokenListProps {
   tokens: ApiToken[];
   availableScopes: string[];
   notebooksById: ReadonlyMap<string, Notebook>;
+  resourceFoldersById: ReadonlyMap<string, string>;
   newlyCreatedTokenId: string | null;
   isLoading: boolean;
   isDeleting: boolean;
@@ -309,7 +488,7 @@ interface TokenListProps {
   onEdit: (token: ApiToken) => void;
 }
 
-const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId, isLoading, isDeleting, onDelete, onEdit }: TokenListProps) => {
+const TokenList = ({ tokens, availableScopes, notebooksById, resourceFoldersById, newlyCreatedTokenId, isLoading, isDeleting, onDelete, onEdit }: TokenListProps) => {
   const { t } = useTranslation();
   const [copiedAction, setCopiedAction] = useState<{ tokenId: string; action: "token" | "config" } | null>(null);
 
@@ -346,11 +525,12 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 divide-y divide-slate-100 bg-card">
       {tokens.map((token) => {
-        const accessLevel = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess);
+        const accessLevel = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess, token.resourceAccess);
         const accessLabel = accessLevel === "legacy-custom"
           ? t("mcp.accessLevels.legacy-custom.label")
           : t(`mcp.accessLevels.${accessLevel}.label`);
         const grantSummary = describeNotebookAccess(token.notebookAccess, notebooksById);
+        const resourceGrantSummary = describeResourceAccess(token.resourceAccess, resourceFoldersById);
 
         return (
           <div
@@ -402,6 +582,12 @@ const TokenList = ({ tokens, availableScopes, notebooksById, newlyCreatedTokenId
                 ) : null}
                 {token.notebookAccess && token.notebookAccess.length > 0 ? (
                   <span className="text-slate-500">· {t("mcp.notebookAccessLevelSummary", { access: t(`mcp.notebookAccessLevel.${token.notebookAccessLevel}.label`) })}</span>
+                ) : null}
+                {resourceGrantSummary.length > 0 ? (
+                  <span className="text-slate-500">· {t("mcp.resourceAccessSummary", { folders: resourceGrantSummary.join("、") })}</span>
+                ) : null}
+                {token.resourceAccess && token.resourceAccess.length > 0 ? (
+                  <span className="text-slate-500">· {t("mcp.resourceAccessLevelSummary", { access: t(`mcp.notebookAccessLevel.${token.resourceAccessLevel}.label`) })}</span>
                 ) : null}
                 {!token.token ? (
                   <span className="text-amber-600">· {t("mcp.legacyTokenHint")}</span>
@@ -507,6 +693,7 @@ interface TokenEditDialogProps {
   token: ApiToken;
   availableScopes: string[];
   notebooks: Notebook[];
+  resourceFolders: ResourceFolderTreeItem[];
   isSaving: boolean;
   onCancel: () => void;
   onSave: (tokenId: string, payload: {
@@ -515,14 +702,16 @@ interface TokenEditDialogProps {
     /** Omitted = keep stored grants; [] = restrict to nothing; null = remove the restriction. */
     notebookAccess?: TokenNotebookAccess[] | null;
     notebookAccessLevel?: TokenNotebookAccessLevel;
+    resourceAccess?: string[] | null;
+    resourceAccessLevel?: TokenResourceAccessLevel;
   }) => void;
 }
 
-const TokenEditDialog = ({ token, availableScopes, notebooks, isSaving, onCancel, onSave }: TokenEditDialogProps) => {
+const TokenEditDialog = ({ token, availableScopes, notebooks, resourceFolders, isSaving, onCancel, onSave }: TokenEditDialogProps) => {
   const { t } = useTranslation();
   const [name, setName] = useState(token.name);
   const [accessLevel, setAccessLevel] = useState<TokenAccessLevel>(() => {
-    const stored = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess);
+    const stored = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess, token.resourceAccess);
     return stored === "legacy-custom" ? "custom" : stored;
   });
   const [draft, setDraft] = useState<NotebookGrantDraft>(() => {
@@ -531,6 +720,11 @@ const TokenEditDialog = ({ token, availableScopes, notebooks, isSaving, onCancel
     // from an empty whitelist so the first checkbox commits to selected.
     return initial.mode === "all" ? { mode: "selected", grantedIds: [], level: initial.level } : initial;
   });
+  const [resourceDraft, setResourceDraft] = useState<ResourceGrantDraft>(() =>
+    resourceAccessToDraft(token.resourceAccess, token.resourceAccessLevel)
+  );
+  const [notebookDraftTouched, setNotebookDraftTouched] = useState(false);
+  const [resourceDraftTouched, setResourceDraftTouched] = useState(false);
   const notebookAccess = accessLevel === "custom" ? draftToNotebookAccess(draft) : undefined;
   // An empty whitelist is a valid save (zero access).
   const notebookValid = accessLevel !== "custom" || notebookAccess !== undefined;
@@ -547,33 +741,56 @@ const TokenEditDialog = ({ token, availableScopes, notebooks, isSaving, onCancel
       scopes?: string[];
       notebookAccess?: TokenNotebookAccess[] | null;
       notebookAccessLevel?: TokenNotebookAccessLevel;
+      resourceAccess?: string[] | null;
+      resourceAccessLevel?: TokenResourceAccessLevel;
     } = { name: name.trim() };
 
     if (name.trim() !== token.name) payload.name = name.trim();
 
-    const currentLevel = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess);
-    const wasRestricted = token.notebookAccess != null;
+    const currentLevel = getStoredTokenAccessLevel(token.scopes, availableScopes, token.notebookAccess, token.resourceAccess);
+    const notebookWasRestricted = token.notebookAccess != null;
+    const resourceWasRestricted = token.resourceAccess != null;
 
     if (accessLevel === "custom") {
       // Send only the authorization fields the user actually edited, comparing
       // the unified whitelist semantics (id set + level) rather than raw flags.
       // A name-only visit changes neither, so it omits every grant field and
       // cannot overwrite a concurrent narrowing made in another window.
-      const { idsChanged, levelChanged } = notebookGrantChanges(
-        token.notebookAccess, token.notebookAccessLevel, draft,
-      );
-      if (idsChanged) payload.notebookAccess = notebookAccess ?? [];
-      if (levelChanged) payload.notebookAccessLevel = draft.level;
+      const switchingToCustom = currentLevel !== "custom";
+      if (notebookDraftTouched || switchingToCustom) {
+        const { idsChanged, levelChanged } = notebookGrantChanges(
+          token.notebookAccess, token.notebookAccessLevel, draft,
+        );
+        if (idsChanged || switchingToCustom) payload.notebookAccess = notebookAccess ?? [];
+        if (levelChanged || switchingToCustom) payload.notebookAccessLevel = draft.level;
+      }
+      if (resourceDraftTouched || switchingToCustom) {
+        const { idsChanged, levelChanged } = resourceGrantChanges(
+          token.resourceAccess, token.resourceAccessLevel, resourceDraft,
+        );
+        if (idsChanged || switchingToCustom) {
+          payload.resourceAccess = resourceDraft.mode === "selected" ? draftToResourceAccess(resourceDraft) ?? [] : null;
+        }
+        if (levelChanged || (switchingToCustom && resourceDraft.mode === "selected")) {
+          payload.resourceAccessLevel = resourceDraft.level;
+        }
+      }
       // Switching a read-only token to custom read/write must also widen
       // the global scopes, or every write still 403s.
       if (currentLevel === "read-only") {
         payload.scopes = getTokenScopesForAccessLevel("full", availableScopes);
       }
-    } else if (wasRestricted) {
+    } else if (notebookWasRestricted || resourceWasRestricted) {
       // Removing the restriction entirely (full/read-only on a restricted
       // token); null is the explicit unrestrict marker.
-      payload.notebookAccess = null;
-      payload.notebookAccessLevel = undefined;
+      if (notebookWasRestricted) {
+        payload.notebookAccess = null;
+        payload.notebookAccessLevel = undefined;
+      }
+      if (resourceWasRestricted) {
+        payload.resourceAccess = null;
+        payload.resourceAccessLevel = undefined;
+      }
       if (accessLevel !== currentLevel) {
         payload.scopes = getTokenScopesForAccessLevel(accessLevel, availableScopes);
       }
@@ -587,7 +804,7 @@ const TokenEditDialog = ({ token, availableScopes, notebooks, isSaving, onCancel
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onCancel(); }}>
-      <DialogContent className="max-w-lg gap-3 p-4 sm:p-5">
+      <DialogContent className="max-h-[88dvh] max-w-2xl gap-3 overflow-y-auto p-4 sm:p-5">
         <DialogHeader>
           <DialogTitle>{t("mcp.editTokenTitle", { name: token.name })}</DialogTitle>
         </DialogHeader>
@@ -605,7 +822,28 @@ const TokenEditDialog = ({ token, availableScopes, notebooks, isSaving, onCancel
           </div>
           <p className="text-xs text-slate-500">{t(`mcp.accessLevels.${accessLevel}.description`)}</p>
           {accessLevel === "custom" ? (
-            <NotebookGrantEditor notebooks={notebooks} draft={draft} onChange={setDraft} idPrefix="token-edit" />
+            <div className="grid gap-4">
+              <NotebookGrantEditor
+                notebooks={notebooks}
+                draft={draft}
+                onChange={(next) => {
+                  setNotebookDraftTouched(true);
+                  setDraft(next);
+                }}
+                idPrefix="token-edit"
+              />
+              <div className="border-t border-slate-200/70 pt-4">
+                <ResourceGrantEditor
+                  folders={resourceFolders}
+                  draft={resourceDraft}
+                  onChange={(next) => {
+                    setResourceDraftTouched(true);
+                    setResourceDraft(next);
+                  }}
+                  idPrefix="token-edit"
+                />
+              </div>
+            </div>
           ) : null}
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" type="button" onClick={onCancel}>
@@ -632,6 +870,7 @@ export const McpConfigCard = () => {
   const [name, setName] = useState(() => createDefaultTokenName());
   const [accessLevel, setAccessLevel] = useState<TokenAccessLevel>(DEFAULT_TOKEN_ACCESS_LEVEL);
   const [grantDraft, setGrantDraft] = useState<NotebookGrantDraft>(() => ({ mode: "selected", grantedIds: [], level: "read" }));
+  const [resourceGrantDraft, setResourceGrantDraft] = useState<ResourceGrantDraft>(emptyResourceGrantDraft);
   const [newlyCreatedTokenId, setNewlyCreatedTokenId] = useState<string | null>(null);
   const [tokenDeleteConfirmation, setTokenDeleteConfirmation] = useState<ApiToken | null>(null);
   const [tokenToEdit, setTokenToEdit] = useState<ApiToken | null>(null);
@@ -646,8 +885,19 @@ export const McpConfigCard = () => {
     queryFn: () => api.listNotebooks(),
   });
 
+  const resourceFoldersQuery = useQuery({
+    queryKey: ["resource-folder-tree", "api-token-access"],
+    queryFn: () => api.listResourceFolderTree(),
+    retry: false,
+  });
+
   const notebooks = notebooksQuery.data?.notebooks ?? [];
   const notebooksById = useMemo(() => new Map(notebooks.map((notebook) => [notebook.id, notebook])), [notebooks]);
+  const resourceFolders = resourceFoldersQuery.data?.folders ?? [];
+  const resourceFoldersById = useMemo(() => {
+    const rows = flattenAssetFolderTree(resourceFolders);
+    return new Map(rows.map(({ folder }) => [folder.id, folder.name]));
+  }, [resourceFolders]);
 
   const availableScopes = tokensQuery.data?.availableScopes ?? ALL_TOKEN_SCOPES;
   const tokens = tokensQuery.data?.apiTokens ?? [];
@@ -659,12 +909,20 @@ export const McpConfigCard = () => {
       setName(createDefaultTokenName());
       setAccessLevel(DEFAULT_TOKEN_ACCESS_LEVEL);
       setGrantDraft({ mode: "selected", grantedIds: [], level: "read" });
+      setResourceGrantDraft(emptyResourceGrantDraft());
       await queryClient.invalidateQueries({ queryKey: ["api-tokens"] });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: (input: { tokenId: string; payload: { name: string; scopes?: string[]; notebookAccess?: TokenNotebookAccess[] | null; notebookAccessLevel?: TokenNotebookAccessLevel } }) =>
+    mutationFn: (input: { tokenId: string; payload: {
+      name: string;
+      scopes?: string[];
+      notebookAccess?: TokenNotebookAccess[] | null;
+      notebookAccessLevel?: TokenNotebookAccessLevel;
+      resourceAccess?: string[] | null;
+      resourceAccessLevel?: TokenResourceAccessLevel;
+    } }) =>
       api.updateApiToken(input.tokenId, input.payload),
     onSuccess: async () => {
       setTokenToEdit(null);
@@ -683,6 +941,9 @@ export const McpConfigCard = () => {
   // creates a whitelist token. Sending null (not omitting) is what tells the
   // API to leave the token unrestricted — omitting would default to no access.
   const createNotebookAccess = accessLevel === "custom" ? draftToNotebookAccess(grantDraft) : null;
+  const createResourceAccess = accessLevel === "custom" && resourceGrantDraft.mode === "selected"
+    ? draftToResourceAccess(resourceGrantDraft) ?? []
+    : null;
   // A custom token needs a whitelist; an empty whitelist is valid (zero
   // access) and must stay savable.
   const createNotebookValid = accessLevel !== "custom" || createNotebookAccess !== undefined;
@@ -700,6 +961,10 @@ export const McpConfigCard = () => {
       scopes,
       notebookAccess: createNotebookAccess,
       notebookAccessLevel: accessLevel === "custom" ? grantDraft.level : undefined,
+      resourceAccess: createResourceAccess,
+      resourceAccessLevel: accessLevel === "custom" && resourceGrantDraft.mode === "selected"
+        ? resourceGrantDraft.level
+        : undefined,
     });
   };
 
@@ -745,8 +1010,16 @@ export const McpConfigCard = () => {
               </div>
             </form>
             {accessLevel === "custom" ? (
-              <div className="mt-3 border-t border-slate-200/70 pt-3">
+              <div className="mt-3 grid gap-4 border-t border-slate-200/70 pt-3">
                 <NotebookGrantEditor notebooks={notebooks} draft={grantDraft} onChange={setGrantDraft} idPrefix="token-create" />
+                <div className="border-t border-slate-200/70 pt-4">
+                  <ResourceGrantEditor
+                    folders={resourceFolders}
+                    draft={resourceGrantDraft}
+                    onChange={setResourceGrantDraft}
+                    idPrefix="token-create"
+                  />
+                </div>
               </div>
             ) : null}
           </div>
@@ -766,6 +1039,7 @@ export const McpConfigCard = () => {
               tokens={tokens}
               availableScopes={availableScopes}
               notebooksById={notebooksById}
+              resourceFoldersById={resourceFoldersById}
               newlyCreatedTokenId={newlyCreatedTokenId}
               isLoading={tokensQuery.isLoading}
               isDeleting={deleteTokenMutation.isPending}
@@ -797,6 +1071,7 @@ export const McpConfigCard = () => {
           token={tokenToEdit}
           availableScopes={availableScopes}
           notebooks={notebooks}
+          resourceFolders={resourceFolders}
           isSaving={updateMutation.isPending}
           onCancel={() => setTokenToEdit(null)}
           onSave={(tokenId, payload) => updateMutation.mutate({ tokenId, payload })}

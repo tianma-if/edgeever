@@ -18,6 +18,7 @@ import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { sha256 } from "./hash-utils";
 import { apiError } from "./http-errors";
 import { isCorruptedNotebookAccess, parseNotebookAccessJson, parseNotebookAccessLevel } from "./token-notebook-access";
+import { parseResourceAccessJson, parseResourceAccessLevel } from "./token-resource-access";
 import type { DatabaseAdapter } from "./storage-contract";
 import type { InstanceUserRow } from "./user-routes";
 import { DEFAULT_WORKSPACE_ID, ensureUserWorkspace } from "./workspace-provisioning";
@@ -343,7 +344,9 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
   }
 
   const row = await c.env.storage.db.prepare(
-    `SELECT t.id, t.name, t.token_value, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
+    `SELECT t.id, t.name, t.token_value, t.scopes_json, t.notebook_access_json, t.notebook_access_level,
+            t.resource_access_json, t.resource_access_level, t.resource_access_configured,
+            t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
      FROM api_tokens t
      WHERE t.token_hash = ?
        AND t.is_revoked = 0
@@ -393,6 +396,9 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
     notebookAccessLevel: isCorruptedNotebookAccess(row.notebook_access_json)
       ? "read"
       : parseNotebookAccessLevel(row.notebook_access_level),
+    resourceAccess: parseResourceAccessJson(row.resource_access_json),
+    resourceAccessLevel: parseResourceAccessLevel(row.resource_access_level),
+    resourceAccessConfigured: Boolean(row.resource_access_configured),
   };
 };
 

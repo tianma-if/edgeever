@@ -865,6 +865,7 @@ const jsonEndpointCases = [
   ["renameResource", ["res 1", "a.png"], "PATCH", "/api/v1/resources/res%201", { filename: "a.png" }],
   ["deleteResource", ["res_1"], "DELETE", "/api/v1/resources/res_1", undefined],
   ["restoreJsonNotebooks", [[{ id: "nb" }]], "POST", "/api/v1/restores/json/notebooks", { notebooks: [{ id: "nb" }] }],
+  ["restoreJsonResourceFolders", [[{ id: "folder" }]], "POST", "/api/v1/restores/json/resource-folders", { folders: [{ id: "folder" }] }],
   ["restoreJsonMemos", [[{ id: "m" }]], "POST", "/api/v1/restores/json/memos", { memos: [{ id: "m" }] }],
   ["restoreJsonAiPrompts", [[{ id: "p" }]], "POST", "/api/v1/restores/json/ai-prompts", { prompts: [{ id: "p" }] }],
   ["claimPosterRender", [], "POST", "/api/v1/poster-render/claim", {}],

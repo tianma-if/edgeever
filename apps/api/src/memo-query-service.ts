@@ -248,8 +248,16 @@ export const searchMemoSummaries = async (
   if (options.hasResources !== null && options.hasResources !== undefined) {
     filters.push(
       options.hasResources
-        ? "EXISTS (SELECT 1 FROM resources r WHERE r.memo_id = m.id AND r.is_deleted = 0)"
-        : "NOT EXISTS (SELECT 1 FROM resources r WHERE r.memo_id = m.id AND r.is_deleted = 0)",
+        ? `EXISTS (
+             SELECT 1 FROM memo_resource_references ref
+             INNER JOIN resources r ON r.id = ref.resource_id AND r.is_deleted = 0
+             WHERE ref.memo_id = m.id
+           )`
+        : `NOT EXISTS (
+             SELECT 1 FROM memo_resource_references ref
+             INNER JOIN resources r ON r.id = ref.resource_id AND r.is_deleted = 0
+             WHERE ref.memo_id = m.id
+           )`,
     );
   }
 

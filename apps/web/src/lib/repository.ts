@@ -1,4 +1,14 @@
 import type { NotebookUpdateInput } from "@edgeever/shared";
+import type {
+  AssetShare,
+  ManagedAssetShare,
+  ResourceContent,
+  ResourceFolder,
+  ResourceFolderBreadcrumbItem,
+  ResourceFolderItemsResponse,
+  ResourceFolderTreeItem,
+  ResourceLibraryResponse,
+} from "@edgeever/shared";
 import { assertLocalMemoSnapshot } from "./local-memo-guard";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
 import { getBrowserTimeZone, markdownToDoc, renderTemplateTitle, type MemoDetail, type MemoRevision, type MemoTemplate, type Notebook, type Resource, type ResourceListItem, type ResourceStorageSummary, type TagSummary, type TiptapDoc } from "@edgeever/shared";
@@ -86,9 +96,36 @@ export type EdgeEverRepository = {
   /** With `locale`, an unedited default template is used in that UI language. */
   useTemplate(templateId: string, notebookId: string, locale?: string, timeZone?: string): Promise<{ memo: MemoDetail }>;
   uploadMemoResource(memoId: string, file: File, options?: ResourceUploadProgressOptions): Promise<{ resource: Resource }>;
+  uploadFolderResource(folderId: string, file: File, options?: ResourceUploadProgressOptions): Promise<{ resource: Resource }>;
   readResource(resourceId: string): Promise<Blob>;
   updateResource(resourceId: string, file: File, expectedContentHash: string): Promise<{ resource: Resource }>;
   listResources(): Promise<{ resources: ResourceListItem[]; summary: ResourceStorageSummary }>;
+  listResourceFolderTree(): Promise<{ folders: ResourceFolderTreeItem[] }>;
+  getResourceFolderBreadcrumb(folderId: string): Promise<{ breadcrumb: ResourceFolderBreadcrumbItem[] }>;
+  listResourceFolderItems(folderId: string, options?: {
+    category?: "image" | "document" | "other" | null;
+    query?: string | null;
+    cursor?: string | null;
+    limit?: number;
+  }): Promise<ResourceFolderItemsResponse>;
+  listAssetLibrary(options?: {
+    category?: "image" | "document" | "other" | null;
+    folderId?: string | null;
+    query?: string | null;
+    cursor?: string | null;
+    limit?: number;
+  }): Promise<ResourceLibraryResponse>;
+  createResourceFolder(input: { name: string; parentId: string }): Promise<{ folder: ResourceFolder }>;
+  renameResourceFolder(folderId: string, name: string): Promise<{ folder: ResourceFolder }>;
+  deleteResourceFolder(folderId: string): Promise<{ ok: true }>;
+  createTextResource(input: { folderId: string; filename: string; content: string }): Promise<{ resource: Resource }>;
+  moveAssetEntries(input: { resourceIds: string[]; folderIds: string[]; targetFolderId: string }): Promise<{ ok: true }>;
+  getEditableResourceContent(resourceId: string): Promise<ResourceContent>;
+  saveEditableResourceContent(resourceId: string, content: string | Uint8Array, etag: string): Promise<{ resource: Resource; etag: string }>;
+  listAssetShares(offset?: number, limit?: number): Promise<{ shares: ManagedAssetShare[]; nextOffset: number | null }>;
+  createAssetShare(input: { resourceId?: string; folderId?: string }): Promise<{ share: AssetShare }>;
+  updateAssetShare(shareId: string, input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null }): Promise<{ share: AssetShare }>;
+  revokeAssetShare(shareId: string): Promise<{ ok: true }>;
   renameResource(resourceId: string, filename: string): Promise<{ resource: Resource }>;
   deleteResource(resourceId: string): Promise<{ ok: true }>;
   listTags(): Promise<{ tags: TagSummary[] }>;
@@ -415,6 +452,12 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     await putLocalResource(scope, { ...result.resource, memoTitle: null, memoExcerpt: null, memoDeleted: false });
     return result;
   },
+  uploadFolderResource: async (folderId, file, options) => {
+    if (isOffline()) throw new Error("Attachment library uploads require a connection.");
+    const result = await api.uploadFolderResource(folderId, file, options);
+    await putLocalResource(scope, { ...result.resource, memoTitle: null, memoExcerpt: null, memoDeleted: false });
+    return result;
+  },
   async readResource(resourceId) {
     const local = await getLocalResource(scope, resourceId);
     if (isOffline()) {
@@ -451,8 +494,9 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
       ? {
         ...local,
         summary: combineResourceSummaries(cachedRemoteSummary, summarizeResources(pendingLocal)),
+        nextCursor: null,
       }
-      : local;
+      : { ...local, nextCursor: null };
     if (local.resources.length > 0 || isOffline()) {
       if (!isOffline()) {
         void api.listResources().then(async (remote) => {
@@ -472,6 +516,70 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     writeCachedResourceSummary(scope, remote.summary);
     await replaceLocalResources(scope, remote.resources);
     return remote;
+  },
+  listResourceFolderTree: async () => {
+    if (isOffline()) throw new Error("Attachment folder navigation requires a connection.");
+    return api.listResourceFolderTree();
+  },
+  getResourceFolderBreadcrumb: async (folderId) => {
+    if (isOffline()) throw new Error("Attachment folder navigation requires a connection.");
+    return api.getResourceFolderBreadcrumb(folderId);
+  },
+  listResourceFolderItems: async (folderId, options) => {
+    if (isOffline()) throw new Error("Attachment folder navigation requires a connection.");
+    return api.listResourceFolderItems(folderId, options);
+  },
+  listAssetLibrary: async (options) => {
+    if (isOffline()) throw new Error("Attachment category browsing requires a connection.");
+    return api.listAssetLibrary(options);
+  },
+  createResourceFolder: async (input) => {
+    if (isOffline()) throw new Error("Attachment folders can only be created online.");
+    return api.createResourceFolder(input);
+  },
+  renameResourceFolder: async (folderId, name) => {
+    if (isOffline()) throw new Error("Attachment folders can only be renamed online.");
+    return api.renameResourceFolder(folderId, name);
+  },
+  deleteResourceFolder: async (folderId) => {
+    if (isOffline()) throw new Error("Attachment folders can only be deleted online.");
+    return api.deleteResourceFolder(folderId);
+  },
+  createTextResource: async (input) => {
+    if (isOffline()) throw new Error("Text files can only be created online.");
+    const result = await api.createTextResource(input);
+    await putLocalResource(scope, { ...result.resource, memoTitle: null, memoExcerpt: null, memoDeleted: false });
+    return result;
+  },
+  moveAssetEntries: async (input) => {
+    if (isOffline()) throw new Error("Attachment items can only be moved online.");
+    return api.moveAssetEntries(input);
+  },
+  getEditableResourceContent: async (resourceId) => {
+    if (isOffline()) throw new Error("Online text editing requires a connection.");
+    return api.getEditableResourceContent(resourceId);
+  },
+  saveEditableResourceContent: async (resourceId, content, etag) => {
+    if (isOffline()) throw new Error("Online text editing requires a connection.");
+    const result = await api.saveEditableResourceContent(resourceId, content, etag);
+    await putLocalResource(scope, { ...result.resource, memoTitle: null, memoExcerpt: null, memoDeleted: false });
+    return result;
+  },
+  listAssetShares: async (offset, limit) => {
+    if (isOffline()) throw new Error("Share management requires a connection.");
+    return api.listAssetShares(offset, limit);
+  },
+  createAssetShare: async (input) => {
+    if (isOffline()) throw new Error("Sharing requires a connection.");
+    return api.createAssetShare(input);
+  },
+  updateAssetShare: async (shareId, input) => {
+    if (isOffline()) throw new Error("Share management requires a connection.");
+    return api.updateAssetShare(shareId, input);
+  },
+  revokeAssetShare: async (shareId) => {
+    if (isOffline()) throw new Error("Share management requires a connection.");
+    return api.revokeAssetShare(shareId);
   },
   async renameResource(resourceId, filename) {
     if (isOffline() || resourceId.startsWith("local_resource_")) {

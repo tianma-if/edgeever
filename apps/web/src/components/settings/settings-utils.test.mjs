@@ -11,10 +11,14 @@ import {
   getMcpRemoteServerUrl,
   createDefaultTokenName,
   DEFAULT_TOKEN_ACCESS_LEVEL,
+  describeResourceAccess,
+  draftToResourceAccess,
   getStoredTokenAccessLevel,
   getTokenScopesForAccessLevel,
   notebookAccessToDraft,
   notebookGrantChanges,
+  resourceAccessToDraft,
+  resourceGrantChanges,
 } from "./settings-utils.ts";
 
 const READ_ONLY_SCOPES = [
@@ -206,6 +210,59 @@ describe("notebook tree rows and whitelist summary", () => {
       .toEqual(["Name-nb_a", "nb_z"]);
     expect(describeNotebookAccess([], byId)).toEqual([]);
     expect(describeNotebookAccess(null, byId)).toEqual([]);
+  });
+});
+
+describe("resource folder access editor draft", () => {
+  test("classifies any resource restriction as custom regardless of token scopes", () => {
+    expect(getStoredTokenAccessLevel(ALL_TOKEN_SCOPES, ALL_TOKEN_SCOPES, null, [])).toBe("custom");
+    expect(getStoredTokenAccessLevel(ALL_TOKEN_SCOPES, ALL_TOKEN_SCOPES, null, ["folder_a"])).toBe("custom");
+    expect(getStoredTokenAccessLevel(ALL_TOKEN_SCOPES, ALL_TOKEN_SCOPES, null, null)).toBe("full");
+  });
+
+  test("round-trips a selected resource folder list and access level", () => {
+    const draft = resourceAccessToDraft(["folder_a", "folder_b"], "write");
+    expect(draft).toEqual({
+      mode: "selected",
+      grantedIds: ["folder_a", "folder_b"],
+      level: "write",
+    });
+    expect(draftToResourceAccess(draft)).toEqual(["folder_a", "folder_b"]);
+    expect(resourceAccessToDraft([], "read")).toEqual({
+      mode: "selected",
+      grantedIds: [],
+      level: "read",
+    });
+  });
+
+  test("all-mode serializes to null, while selected mode keeps an empty whitelist", () => {
+    expect(draftToResourceAccess({ mode: "all", grantedIds: ["folder_a"], level: "write" })).toBeNull();
+    expect(draftToResourceAccess({ mode: "selected", grantedIds: [], level: "read" })).toEqual([]);
+  });
+
+  test("detects folder additions, removals, level changes, and unrestricted-to-empty transitions", () => {
+    const selected = (grantedIds, level) => ({ mode: "selected", grantedIds, level });
+
+    expect(resourceGrantChanges(["folder_a"], "read", selected(["folder_a", "folder_b"], "read")))
+      .toEqual({ idsChanged: true, levelChanged: false });
+    expect(resourceGrantChanges(["folder_a", "folder_b"], "read", selected(["folder_b"], "read")))
+      .toEqual({ idsChanged: true, levelChanged: false });
+    expect(resourceGrantChanges(["folder_a"], "read", selected(["folder_a"], "write")))
+      .toEqual({ idsChanged: false, levelChanged: true });
+    expect(resourceGrantChanges(null, undefined, selected([], "read")))
+      .toEqual({ idsChanged: true, levelChanged: false });
+    expect(resourceGrantChanges([], "read", selected([], "read")))
+      .toEqual({ idsChanged: false, levelChanged: false });
+  });
+
+  test("describes folders by name and falls back to the folder id", () => {
+    const byId = new Map([
+      ["folder_a", "Projects"],
+    ]);
+    expect(describeResourceAccess(["folder_a", "folder_missing"], byId))
+      .toEqual(["Projects", "folder_missing"]);
+    expect(describeResourceAccess([], byId)).toEqual([]);
+    expect(describeResourceAccess(null, byId)).toEqual([]);
   });
 });
 

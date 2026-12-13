@@ -319,7 +319,9 @@ export async function completeDiscoveryGeneration(db: DatabaseAdapter, scope: Co
         if (notes.length !== 2 || !target || !source || source.id !== candidates[0].id || !notes.every(note => plainText(note.contentJson))) throw changed();
         // Resource associations are not copied by update_memo; defer these cases
         // to merge_memos instead of creating broken attachment ownership.
-        if (await db.prepare("SELECT id FROM resources WHERE memo_id = ? AND is_deleted = 0 LIMIT 1")
+        if (await db.prepare(`SELECT r.id FROM resources r
+          INNER JOIN memo_resource_references ref ON ref.resource_id = r.id
+          WHERE ref.memo_id = ? AND r.is_deleted = 0 LIMIT 1`)
           .bind(source.id).first()) throw changed();
         toolName = "update_memo";
         args = { memoId: target.id, contentMarkdown: `${target.contentMarkdown}\n\n---\n\n${source.contentMarkdown}` };

@@ -315,6 +315,11 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
     await request("resource.cache", { resource: result.resource });
     return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
   },
+  uploadFolderResource: async (folderId, file, options) => {
+    const result = await api.uploadFolderResource(folderId, file, options);
+    await request("resource.cache", { resource: result.resource });
+    return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
+  },
 
   readResource: async (resourceId) => {
     const desktopRead = typeof window !== "undefined" ? window.edgeeverDesktop?.readResource : undefined;
@@ -377,6 +382,32 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
       throw error;
     }
   },
+  listResourceFolderTree: () => api.listResourceFolderTree(),
+  getResourceFolderBreadcrumb: (folderId) => api.getResourceFolderBreadcrumb(folderId),
+  listResourceFolderItems: async (folderId, options) => resolveResourceUrls(
+    await api.listResourceFolderItems(folderId, options),
+  ),
+  listAssetLibrary: async (options) => resolveResourceUrls(await api.listAssetLibrary(options)),
+  createResourceFolder: (input) => api.createResourceFolder(input),
+  renameResourceFolder: (folderId, name) => api.renameResourceFolder(folderId, name),
+  deleteResourceFolder: (folderId) => api.deleteResourceFolder(folderId),
+  createTextResource: async (input) => {
+    const result = await api.createTextResource(input);
+    await request("resource.cache", { resource: result.resource });
+    return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
+  },
+  moveAssetEntries: (input) => api.moveAssetEntries(input),
+  getEditableResourceContent: (resourceId) => api.getEditableResourceContent(resourceId),
+  saveEditableResourceContent: async (resourceId, content, etag) => {
+    const result = await api.saveEditableResourceContent(resourceId, content, etag);
+    await request("resource.delete", { resourceId });
+    await request("resource.cache", { resource: result.resource });
+    return { ...result, resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
+  },
+  listAssetShares: (offset, limit) => api.listAssetShares(offset, limit),
+  createAssetShare: (input) => api.createAssetShare(input),
+  updateAssetShare: (shareId, input) => api.updateAssetShare(shareId, input),
+  revokeAssetShare: (shareId) => api.revokeAssetShare(shareId),
   renameResource: async (resourceId, filename) => {
     const result = await api.renameResource(resourceId, filename);
     await request("resource.cache", { resource: result.resource });

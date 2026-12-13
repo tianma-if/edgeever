@@ -13,18 +13,23 @@ import {
 
 const resourceRow = {
   id: "res_1",
+  workspace_id: "ws_1",
+  folder_id: "rf_root_ws_1",
   memo_id: "memo_1",
   original_memo_id: null,
   bucket_name: "resources",
   object_key: "workspaces/ws/memos/memo_1/res_1",
   storage_config_id: "builtin",
   kind: "image",
+  asset_category: "image",
   mime_type: "image/png",
   filename: "diagram.png",
+  name_key: "diagram.png",
   byte_size: 128,
   sha256: "checksum",
   width: 640,
   height: 480,
+  revision: 1,
   created_at: "2026-08-08T00:00:00.000Z",
   updated_at: "2026-08-08T01:00:00.000Z",
   memo_title: "Architecture",
@@ -36,18 +41,23 @@ describe("resource service contracts", () => {
   test("maps storage-only fields out of public resource responses", () => {
     expect(mapResourceListItem(resourceRow)).toEqual({
       id: "res_1",
+      workspaceId: "ws_1",
+      folderId: "rf_root_ws_1",
       memoId: "memo_1",
       originalMemoId: null,
       kind: "image",
+      assetCategory: "image",
       mimeType: "image/png",
       filename: "diagram.png",
       byteSize: 128,
       sha256: "checksum",
       width: 640,
       height: 480,
+      revision: 1,
       createdAt: "2026-08-08T00:00:00.000Z",
       updatedAt: "2026-08-08T01:00:00.000Z",
       url: "/api/v1/resources/res_1/blob",
+      editable: false,
       memoTitle: "Architecture",
       memoExcerpt: "System overview",
       memoDeleted: false,
@@ -93,25 +103,34 @@ describe("resource service contracts", () => {
                   region: null, bucket: null, access_key_id: null, secret_access_key_encrypted: null,
                   force_path_style: 0, object_prefix: "", is_active: 1,
                 };
-                if (sql.includes("FROM resources")) return current;
-                return null;
-              },
-              run: async () => {
-                if (sql.startsWith("UPDATE resources") && current.sha256 === values[7]) {
+                if (sql.startsWith("UPDATE resources") && current.sha256 === values[9]) {
                   current = {
                     ...current,
                     object_key: values[0],
                     mime_type: values[1],
-                    filename: values[2],
-                    byte_size: values[3],
-                    sha256: values[4],
+                    asset_category: values[2],
+                    filename: values[3] ?? current.filename,
+                    name_key: values[4],
+                    byte_size: values[5],
+                    sha256: values[6],
                     width: null,
                     height: null,
-                    updated_at: values[5],
+                    revision: current.revision + 1,
+                    updated_at: values[7],
                   };
+                  return current;
+                }
+                if (sql.startsWith("UPDATE resources")) return null;
+                if (sql.includes("FROM resources")) return current;
+                return null;
+              },
+              all: async () => {
+                if (sql.includes("FROM memo_resource_references")) {
+                  return { success: true, results: [], meta: {} };
                 }
                 return { success: true, results: [], meta: {} };
               },
+              run: async () => ({ success: true, results: [], meta: {} }),
             };
           },
           first: async () => null,

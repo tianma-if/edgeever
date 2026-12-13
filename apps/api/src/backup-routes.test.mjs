@@ -95,6 +95,7 @@ const createDependencies = (overrides = {}) => ({
   mapMemoDetail: (row) => ({ id: row.id, title: row.title }),
   restoreJsonMemos: async () => {},
   restoreJsonNotebooks: async () => {},
+  restoreJsonResourceFolders: async () => {},
   sha256Bytes: async () => "checksum",
   initiateResourceRestoreUpload: async () => { throw new Error("Unexpected restore upload"); },
   ...overrides,

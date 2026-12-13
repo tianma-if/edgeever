@@ -21,6 +21,7 @@ import {
   Minus,
   Mic,
   Paperclip,
+  FolderOpen,
   Link,
   Link2,
   Sigma,
@@ -192,6 +193,7 @@ export const EditorToolbar = ({
   onPickAttachment,
   onRecordAudio,
   recordingAudio = false,
+  onPickAttachmentLibrary,
   onPickExternalLink,
   onPickNoteLink,
   onPickMathFormula,
@@ -211,6 +213,7 @@ export const EditorToolbar = ({
   onPickAttachment?: () => void;
   onRecordAudio?: () => void;
   recordingAudio?: boolean;
+  onPickAttachmentLibrary?: () => void;
   /** Insert or edit an external hyperlink (not a note reference). */
   onPickExternalLink?: () => void;
   onPickNoteLink?: () => void;
@@ -398,6 +401,18 @@ export const EditorToolbar = ({
                   <Mic className={cn("h-4 w-4", recordingAudio && "text-rose-600")} />
                 </EditorToolbarButton>
               )}
+              <MemoEditorToolbarDivider className="hidden sm:block" />
+            </>
+          )}
+          {onPickAttachmentLibrary && (
+            <>
+              <EditorToolbarButton
+                title={t("editorToolbar.attachmentLibrary")}
+                disabled={readOnly}
+                onClick={onPickAttachmentLibrary}
+              >
+                <FolderOpen className="h-4 w-4" />
+              </EditorToolbarButton>
               <MemoEditorToolbarDivider className="hidden sm:block" />
             </>
           )}

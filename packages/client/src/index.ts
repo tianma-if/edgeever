@@ -1,6 +1,7 @@
 import type { ImportMemosInput, ImportMemosResponse } from "@edgeever/shared/note-import/types";
 import type {
   AccountNoteProse,
+  AssetShare,
   AuthSession,
   BackupState,
   BackupVersion,
@@ -9,14 +10,23 @@ import type {
   LoginMfaInput,
   MemoDetail,
   MemoEditSession,
+  ManagedAssetShare,
   MemoListScope,
   MfaChallenge,
   NotebookUpdateInput,
   NoteProsePatch,
+  PublicAssetShare,
   PublicMemoShare,
+  ResourceContent,
+  ResourceFolder,
+  ResourceFolderBreadcrumbItem,
+  ResourceFolderItemsResponse,
+  ResourceFolderTreeItem,
+  ResourceLibraryResponse,
   TiptapDoc,
   TokenNotebookAccess,
   TokenNotebookAccessLevel,
+  TokenResourceAccessLevel,
   TotpBatchConfirmInput,
   TotpConfirmResponse,
   TotpReauthInput,
@@ -136,7 +146,7 @@ export const isMfaRebindRequiredError = (error: unknown) =>
 
 export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
   const transport = createRequestTransport(options);
-  const { request } = transport;
+  const { request, send, throwRequestError } = transport;
   const resources = createResourceTransfer(transport);
   const backupRestore = createBackupRestoreEndpoints(transport, resources);
   const pluginsAndTasks = createPluginAndTaskEndpoints(transport);
@@ -382,13 +392,29 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     listApiTokens: () => request<ListApiTokensResponse>("/api/v1/api-tokens"),
 
-    createApiToken: (payload: { name: string; scopes: string[]; expiresAt?: string | null; notebookAccess?: TokenNotebookAccess[] | null; notebookAccessLevel?: TokenNotebookAccessLevel }) =>
+    createApiToken: (payload: {
+      name: string;
+      scopes: string[];
+      expiresAt?: string | null;
+      notebookAccess?: TokenNotebookAccess[] | null;
+      notebookAccessLevel?: TokenNotebookAccessLevel;
+      resourceAccess?: string[] | null;
+      resourceAccessLevel?: TokenResourceAccessLevel;
+    }) =>
       request<CreatedApiToken>("/api/v1/api-tokens", {
         method: "POST",
         body: JSON.stringify(payload),
       }),
 
-    updateApiToken: (tokenId: string, payload: { name?: string; scopes?: string[]; expiresAt?: string | null; notebookAccess?: TokenNotebookAccess[] | null; notebookAccessLevel?: TokenNotebookAccessLevel }) =>
+    updateApiToken: (tokenId: string, payload: {
+      name?: string;
+      scopes?: string[];
+      expiresAt?: string | null;
+      notebookAccess?: TokenNotebookAccess[] | null;
+      notebookAccessLevel?: TokenNotebookAccessLevel;
+      resourceAccess?: string[] | null;
+      resourceAccessLevel?: TokenResourceAccessLevel;
+    }) =>
       request<ApiTokenUpdateResponse>(`/api/v1/api-tokens/${encodeURIComponent(tokenId)}`, {
         method: "PATCH",
         body: JSON.stringify(payload),
@@ -581,6 +607,135 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       }),
 
     listResources: () => request<ListResourcesResponse>("/api/v1/resources"),
+
+    listAssetLibrary: (options: {
+      category?: "image" | "document" | "other" | null;
+      folderId?: string | null;
+      query?: string | null;
+      cursor?: string | null;
+      limit?: number;
+    } = {}) => {
+      const search = new URLSearchParams();
+      if (options.category) search.set("category", options.category);
+      if (options.folderId) search.set("folderId", options.folderId);
+      if (options.query?.trim()) search.set("query", options.query.trim());
+      if (options.cursor) search.set("cursor", options.cursor);
+      if (options.limit) search.set("limit", String(options.limit));
+      return request<ResourceLibraryResponse>(`/api/v1/resources${search.size ? `?${search}` : ""}`);
+    },
+
+    listResourceFolderTree: () => request<{ folders: ResourceFolderTreeItem[] }>("/api/v1/resource-folders/tree"),
+
+    getResourceFolderBreadcrumb: (folderId: string) =>
+      request<{ breadcrumb: ResourceFolderBreadcrumbItem[] }>(
+        `/api/v1/resource-folders/${encodeURIComponent(folderId)}/breadcrumb`,
+      ),
+
+    listResourceFolderItems: (folderId: string, options: {
+      category?: "image" | "document" | "other" | null;
+      query?: string | null;
+      cursor?: string | null;
+      limit?: number;
+    } = {}) => {
+      const search = new URLSearchParams();
+      if (options.category) search.set("category", options.category);
+      if (options.query?.trim()) search.set("query", options.query.trim());
+      if (options.cursor) search.set("cursor", options.cursor);
+      if (options.limit) search.set("limit", String(options.limit));
+      return request<ResourceFolderItemsResponse>(
+        `/api/v1/resource-folders/${encodeURIComponent(folderId)}/items${search.size ? `?${search}` : ""}`,
+      );
+    },
+
+    createResourceFolder: (input: { name: string; parentId: string }) =>
+      request<{ folder: ResourceFolder }>("/api/v1/resource-folders", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+
+    renameResourceFolder: (folderId: string, name: string) =>
+      request<{ folder: ResourceFolder }>(`/api/v1/resource-folders/${encodeURIComponent(folderId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      }),
+
+    deleteResourceFolder: (folderId: string) =>
+      request<{ ok: true }>(`/api/v1/resource-folders/${encodeURIComponent(folderId)}`, {
+        method: "DELETE",
+      }),
+
+    createTextResource: (input: { folderId: string; filename: string; content: string }) =>
+      request<ResourceResponse>("/api/v1/resource-folders/text", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+
+    uploadFolderResource: resources.uploadFolderResource,
+
+    moveAssetEntries: (input: { resourceIds: string[]; folderIds: string[]; targetFolderId: string }) =>
+      request<{ ok: true }>("/api/v1/resource-entries/move", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+
+    getEditableResourceContent: (resourceId: string) =>
+      request<ResourceContent>(`/api/v1/resources/${encodeURIComponent(resourceId)}/content`),
+
+    saveEditableResourceContent: async (resourceId: string, content: string | Uint8Array, etag: string) => {
+      const normalizedEtag = etag.trim().replace(/^W\//, "").replace(/^"|"$/g, "");
+      const bytes = typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content);
+      const { context, response } = await send(
+        `/api/v1/resources/${encodeURIComponent(resourceId)}/content`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "If-Match": `"${normalizedEtag}"`,
+          },
+          body: new Blob([bytes]),
+        },
+        { setJsonContentType: false },
+      );
+      if (!response.ok) await throwRequestError(context, response, "Resource content save failed");
+      return response.json() as Promise<ResourceResponse & { etag: string }>;
+    },
+
+    listAssetShares: (offset = 0, limit = 50) =>
+      request<{ shares: ManagedAssetShare[]; nextOffset: number | null }>(
+        `/api/v1/asset-shares?offset=${offset}&limit=${limit}`,
+      ),
+
+    createAssetShare: (input: { resourceId?: string; folderId?: string }) =>
+      request<{ share: AssetShare }>("/api/v1/asset-shares", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+
+    updateAssetShare: (shareId: string, input: {
+      passwordProtected?: boolean;
+      password?: string;
+      expiresAt?: string | null;
+    }) => request<{ share: AssetShare }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+
+    revokeAssetShare: (shareId: string) =>
+      request<{ ok: true }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`, { method: "DELETE" }),
+
+    getPublicAssetShare: (token: string, cursor?: string | null, limit = 200) => {
+      const search = new URLSearchParams({ limit: String(limit) });
+      if (cursor) search.set("cursor", cursor);
+      return request<{ share: PublicAssetShare }>(
+        `/api/public/asset-shares/${encodeURIComponent(token)}?${search}`,
+      );
+    },
+
+    unlockPublicAssetShare: (token: string, password: string) =>
+      request<{ ok: true }>(`/api/public/asset-shares/${encodeURIComponent(token)}/unlock`, {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
 
     renameResource: (resourceId: string, filename: string) =>
       request<ResourceResponse>(`/api/v1/resources/${encodeURIComponent(resourceId)}`, {

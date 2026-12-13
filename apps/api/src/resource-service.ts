@@ -5,9 +5,15 @@ import {
   SUPPORTED_IMAGE_MIME_TYPES,
   WHITEBOARD_PREVIEW_FILENAME,
   WHITEBOARD_SCENE_FILENAME,
+  classifyAssetCategory,
+  isEditableTextResource,
   isPdfAttachment,
+  nextAvailableAssetName,
+  normalizeAssetName,
+  resourceNameKey,
   resolvePlayableMediaMimeType,
   setSvgResourceSecurityHeaders,
+  type AssetCategory,
   type Resource,
   type ResourceListItem,
   type ResourceStorageSummary,
@@ -25,8 +31,14 @@ import {
   notebookAccessBinds,
   type NotebookAccess,
 } from "./token-notebook-access";
+import {
+  resourceFolderAccessBinds,
+  resourceFolderAccessSql,
+  type ResourceAccess,
+} from "./token-resource-access";
 import type { ByteRangeResult } from "./byte-range";
 import type { BlobObjectAdapter, DatabaseAdapter } from "./storage-contract";
+import { synchronizeRenamedResourceLabels } from "./resource-reference-service";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_ATTACHMENT_UPLOAD_BYTES = 1024 * 1024 * 1024;
@@ -35,18 +47,23 @@ export { SUPPORTED_IMAGE_MIME_TYPES } from "@edgeever/shared";
 
 export type ResourceRow = {
   id: string;
-  memo_id: string;
+  workspace_id: string;
+  folder_id: string;
+  memo_id: string | null;
   original_memo_id: string | null;
   bucket_name: string;
   object_key: string;
   storage_config_id: string;
   kind: "image" | "attachment";
+  asset_category: AssetCategory;
   mime_type: string | null;
   filename: string | null;
+  name_key: string;
   byte_size: number;
   sha256: string | null;
   width: number | null;
   height: number | null;
+  revision: number;
   created_at: string;
   updated_at: string;
   is_deleted?: number;
@@ -63,6 +80,8 @@ export type ResourceStatsRow = {
   total_bytes: number;
   image_count: number;
   attachment_count: number;
+  document_count?: number;
+  other_count?: number;
 };
 
 type PreparedImage = {
@@ -77,18 +96,23 @@ type PreparedImage = {
 
 export const mapResource = (row: ResourceRow): Resource => ({
   id: row.id,
+  workspaceId: row.workspace_id,
+  folderId: row.folder_id,
   memoId: row.memo_id,
   originalMemoId: row.original_memo_id,
   kind: row.kind,
+  assetCategory: row.asset_category,
   mimeType: row.mime_type,
   filename: row.filename,
   byteSize: row.byte_size,
   sha256: row.sha256,
   width: row.width,
   height: row.height,
+  revision: row.revision,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   url: `/api/v1/resources/${row.id}/blob`,
+  editable: isEditableTextResource(row.mime_type, row.filename),
 });
 
 export const mapResourceListItem = (row: ResourceListRow): ResourceListItem => ({
@@ -105,6 +129,8 @@ export const mapResourceStorageSummary = (
   totalBytes: row?.total_bytes ?? 0,
   imageCount: row?.image_count ?? 0,
   attachmentCount: row?.attachment_count ?? 0,
+  documentCount: row?.document_count ?? 0,
+  otherCount: row?.other_count ?? 0,
 });
 
 export const validateImageUpload = (mimeType: string, size: number) => {
@@ -211,11 +237,12 @@ export const getResourceRow = async (
 ): Promise<ResourceRow | null> =>
   database
     .prepare(
-      `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-              r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at, r.is_deleted
+      `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+              r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
+              r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
+              r.created_at, r.updated_at, r.is_deleted
        FROM resources r
-       INNER JOIN memos m ON m.id = r.memo_id
-       WHERE r.id = ? AND m.workspace_id = ?${includeDeleted ? "" : " AND r.is_deleted = 0"}`,
+       WHERE r.id = ? AND r.workspace_id = ?${includeDeleted ? "" : " AND r.is_deleted = 0"}`,
     )
     .bind(resourceId, workspaceId)
     .first<ResourceRow>();
@@ -227,11 +254,13 @@ export const listResourcesForMemo = async (
 ): Promise<Resource[]> => {
   const rows = await database
     .prepare(
-      `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.mime_type,
-              r.filename, r.byte_size, r.sha256, r.width, r.height, r.created_at, r.updated_at
+      `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+              r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
+              r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
+              r.created_at, r.updated_at
        FROM resources r
-       INNER JOIN memos m ON m.id = r.memo_id
-       WHERE r.memo_id = ? AND m.workspace_id = ? AND r.is_deleted = 0
+       INNER JOIN memo_resource_references ref ON ref.resource_id = r.id
+       WHERE ref.memo_id = ? AND r.workspace_id = ? AND r.is_deleted = 0
        ORDER BY r.created_at ASC, r.id ASC`,
     )
     .bind(memoId, workspaceId)
@@ -253,13 +282,22 @@ export const listWorkspaceResources = async (
   workspaceId: string,
   limit: number,
   notebookAccess?: NotebookAccess,
+  resourceAccess?: ResourceAccess,
 ) => {
-  const accessFilter = notebookAccess?.restricted
+  const notebookFilter = notebookAccess?.restricted
     ? `AND ${memoNotebookAccessSql("m.notebook_id", notebookAccess, "read")}`
     : "";
-  const accessBinds = notebookAccess?.restricted
+  const notebookBinds = notebookAccess?.restricted
     ? notebookAccessBinds(notebookAccess, "read")
     : [];
+  const folderFilter = resourceAccess?.restricted
+    ? `AND ${resourceFolderAccessSql("r.folder_id", resourceAccess, "read")}`
+    : "";
+  const folderBinds = resourceAccess?.restricted
+    ? resourceFolderAccessBinds(resourceAccess, "read")
+    : [];
+  const accessFilter = `${notebookFilter} ${folderFilter}`;
+  const accessBinds = [...notebookBinds, ...folderBinds];
   const internalResourceBinds = [
     WHITEBOARD_SCENE_FILENAME,
     WHITEBOARD_PREVIEW_FILENAME,
@@ -268,26 +306,29 @@ export const listWorkspaceResources = async (
   ];
   const [rows, stats] = await Promise.all([
     database.prepare(
-      `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind,
-              r.mime_type, r.filename, r.byte_size, r.sha256, r.width, r.height,
+      `SELECT r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+              r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
+              r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
               r.created_at, r.updated_at, m.title AS memo_title, m.excerpt AS memo_excerpt,
               m.is_deleted AS memo_is_deleted
        FROM resources r
-       INNER JOIN memos m ON m.id = r.memo_id
+       LEFT JOIN memos m ON m.id = r.memo_id
        LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}
+       WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}
        ORDER BY r.created_at DESC
        LIMIT ?`,
     ).bind(workspaceId, ...accessBinds, ...internalResourceBinds, limit).all<ResourceListRow>(),
     database.prepare(
       `SELECT COUNT(*) AS total_count,
               COALESCE(SUM(r.byte_size), 0) AS total_bytes,
-              COALESCE(SUM(CASE WHEN r.kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
-              COALESCE(SUM(CASE WHEN r.kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
+              COALESCE(SUM(CASE WHEN r.asset_category = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
+              COALESCE(SUM(CASE WHEN r.kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count,
+              COALESCE(SUM(CASE WHEN r.asset_category = 'document' THEN 1 ELSE 0 END), 0) AS document_count,
+              COALESCE(SUM(CASE WHEN r.asset_category = 'other' THEN 1 ELSE 0 END), 0) AS other_count
        FROM resources r
-       INNER JOIN memos m ON m.id = r.memo_id
+       LEFT JOIN memos m ON m.id = r.memo_id
        LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}`,
+       WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}`,
     ).bind(workspaceId, ...accessBinds, ...internalResourceBinds).first<ResourceStatsRow>(),
   ]);
 
@@ -302,10 +343,12 @@ export const listResourcesForMcp = (
   workspaceId: string,
   limit: number,
   notebookAccess?: NotebookAccess,
-) => listWorkspaceResources(database, workspaceId, limit, notebookAccess);
+  resourceAccess?: ResourceAccess,
+) => listWorkspaceResources(database, workspaceId, limit, notebookAccess, resourceAccess);
 
 type ResourceCreateInput = {
-  memoId: string;
+  memoId?: string | null;
+  folderId?: string | null;
   resourceId?: string;
   filename: string;
   mimeType: string;
@@ -317,6 +360,40 @@ type ResourceCreateInput = {
    * as public table forms; otherwise the caller's workspace is used.
    */
   workspaceId?: string;
+};
+
+export const getWorkspaceRootFolderId = async (
+  database: DatabaseAdapter,
+  workspaceId: string,
+): Promise<string> => {
+  const row = await database.prepare(
+    `SELECT id FROM resource_folders
+     WHERE workspace_id = ? AND parent_id IS NULL AND deleted_at IS NULL
+     LIMIT 1`,
+  ).bind(workspaceId).first<{ id: string }>();
+  if (!row) throw new AppError("resource_root_missing", "Attachment root folder not found.", 500);
+  return row.id;
+};
+
+export const listUsedAssetNameKeys = async (
+  database: DatabaseAdapter,
+  workspaceId: string,
+  folderId: string,
+): Promise<Set<string>> => {
+  const [folders, resources] = await Promise.all([
+    database.prepare(
+      `SELECT name_key FROM resource_folders
+       WHERE workspace_id = ? AND parent_id = ? AND deleted_at IS NULL`,
+    ).bind(workspaceId, folderId).all<{ name_key: string }>(),
+    database.prepare(
+      `SELECT name_key FROM resources
+       WHERE workspace_id = ? AND folder_id = ? AND is_deleted = 0`,
+    ).bind(workspaceId, folderId).all<{ name_key: string }>(),
+  ]);
+  return new Set([
+    ...folders.results.map((row) => row.name_key),
+    ...resources.results.map((row) => row.name_key),
+  ]);
 };
 
 const storeResource = async (
@@ -333,42 +410,59 @@ const storeResource = async (
   const resourceId = input.resourceId?.trim() || createId("res");
   const now = isoNow();
   const workspaceId = input.workspaceId ?? getWorkspaceId(context);
-  const filename = normalizeFilename(input.filename) || `${resourceId}${input.objectKeyExtension ?? ""}`;
+  const requestedFolderId = input.folderId?.trim()
+    || await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);
+  const folder = await context.env.storage.db.prepare(
+    `SELECT id FROM resource_folders
+     WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL
+     LIMIT 1`,
+  ).bind(requestedFolderId, workspaceId).first<{ id: string }>();
+  if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
+  const requestedName = normalizeFilename(input.filename) || `${resourceId}${input.objectKeyExtension ?? ""}`;
+  const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
+  const filename = nextAvailableAssetName(requestedName, usedNames);
+  const nameKey = resourceNameKey(filename);
+  const assetCategory = classifyAssetCategory(input.mimeType, filename);
   const metadata = input.kind === "attachment"
     ? { ...input.metadata, originalFilename: filename }
     : input.metadata;
-  const objectKey = `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${input.objectKeyExtension ?? ""}`;
+  const objectKey = input.memoId
+    ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${input.objectKeyExtension ?? ""}`
+    : `workspaces/${workspaceId}/library/${folder.id}/${resourceId}${input.objectKeyExtension ?? ""}`;
   const destination = await resolveObjectStorage(context.env);
   const checksum = await sha256Bytes(input.bytes);
+  const customMetadata: Record<string, string> = { resourceId, filename };
+  if (input.memoId) customMetadata.memoId = input.memoId;
 
   await destination.store.put(objectKey, input.bytes, {
     httpMetadata: {
       contentType: input.mimeType,
       cacheControl: "private, max-age=3600",
     },
-    customMetadata: {
-      memoId: input.memoId,
-      resourceId,
-      filename,
-    },
+    customMetadata,
   });
 
   try {
-    await context.env.storage.db.batch([
+    const statements = [
       context.env.storage.db.prepare(
         `INSERT INTO resources (
-          id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+          kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+          height, revision, metadata_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       ).bind(
         resourceId,
-        input.memoId,
+        workspaceId,
+        folder.id,
+        input.memoId ?? null,
         destination.bucketName,
         objectKey,
         destination.configId,
         input.kind,
+        assetCategory,
         input.mimeType,
         filename,
+        nameKey,
         input.bytes.byteLength,
         checksum,
         input.width,
@@ -384,9 +478,22 @@ const storeResource = async (
         "resource.create",
         "resource",
         resourceId,
-        { memoId: input.memoId, mimeType: input.mimeType, byteSize: input.bytes.byteLength, ...input.auditMetadata },
+        {
+          memoId: input.memoId ?? null,
+          folderId: folder.id,
+          mimeType: input.mimeType,
+          byteSize: input.bytes.byteLength,
+          ...input.auditMetadata,
+        },
       ),
-    ]);
+    ];
+    if (input.memoId) {
+      statements.splice(1, 0, context.env.storage.db.prepare(
+        `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+         VALUES (?, ?, ?)`,
+      ).bind(input.memoId, resourceId, now));
+    }
+    await context.env.storage.db.batch(statements);
   } catch (error) {
     await destination.store.delete(objectKey);
     throw error;
@@ -459,6 +566,8 @@ export const replaceResourceContent = async (
 
   const filename = (input.preserveFilename ? current.filename : normalizeFilename(input.filename)) || current.filename || input.resourceId;
   const mimeType = input.mimeType || "application/octet-stream";
+  const assetCategory = classifyAssetCategory(mimeType, filename);
+  const nameKey = resourceNameKey(filename);
   const contentHash = await sha256Bytes(input.bytes);
   if (
     contentHash === current.sha256
@@ -473,34 +582,45 @@ export const replaceResourceContent = async (
   const nextObjectKey = `${objectDirectory}${current.id}.version-${createId("blob")}`;
   let candidateMayBeLive = false;
   try {
+    const customMetadata: Record<string, string> = { resourceId: current.id, filename };
+    if (current.memo_id) customMetadata.memoId = current.memo_id;
     await source.store.put(nextObjectKey, input.bytes, {
       httpMetadata: { contentType: mimeType, cacheControl: "private, max-age=3600" },
-      customMetadata: { memoId: current.memo_id, resourceId: current.id, filename },
+      customMetadata,
     });
     const now = isoNow();
     // A failed database response does not prove that its write failed. Retain
     // bytes once the pointer update is submitted unless it is confirmed unused.
     candidateMayBeLive = true;
-    await context.env.storage.db.prepare(
+    const updated = await context.env.storage.db.prepare(
       `UPDATE resources
-       SET object_key = ?, mime_type = ?, filename = COALESCE(?, filename), byte_size = ?, sha256 = ?, width = NULL, height = NULL, updated_at = ?
-       WHERE id = ? AND sha256 = ? AND is_deleted = 0`,
+       SET object_key = ?, mime_type = ?, asset_category = ?, filename = COALESCE(?, filename),
+           name_key = ?, byte_size = ?, sha256 = ?, width = NULL, height = NULL,
+           revision = revision + 1, updated_at = ?
+       WHERE id = ? AND sha256 = ? AND is_deleted = 0
+       RETURNING id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name,
+                 object_key, storage_config_id, kind, asset_category, mime_type, filename,
+                 name_key, byte_size, sha256, width, height, revision, created_at, updated_at`,
     ).bind(
       nextObjectKey,
       mimeType,
+      assetCategory,
       // NULL preserves the value held by this UPDATE, not the earlier read.
       input.preserveFilename ? null : filename,
+      nameKey,
       input.bytes.byteLength,
       contentHash,
       now,
       current.id,
       input.expectedContentHash,
-    ).run();
-
-    const updated = await getResourceRow(context.env.storage.db, workspaceId, current.id);
-    if (!updated || updated.object_key !== nextObjectKey) {
+    ).first<ResourceRow>();
+    if (!updated) {
       candidateMayBeLive = false;
       throw new AppError("resource_conflict", "The resource changed while it was being saved.", 409);
+    }
+
+    if (!input.preserveFilename && updated.filename && updated.filename !== current.filename) {
+      await synchronizeRenamedResourceLabels(context.env.storage.db, current.id, updated.filename);
     }
 
     await auditStatement(

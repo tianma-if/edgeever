@@ -2,7 +2,7 @@ import { lazy, Suspense, type ComponentProps, type MutableRefObject, type ReactN
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { Pencil, Sparkles } from "lucide-react";
-import { docToMarkdown, type MemoDetail, type TiptapDoc } from "@edgeever/shared";
+import { docToMarkdown, type MemoDetail, type ResourceListItem, type TiptapDoc } from "@edgeever/shared";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { DeferredToolLoading } from "@/components/DeferredToolLoading";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,9 @@ const ShareMemoDialog = lazy(() =>
 );
 const ConnectorPushDialog = lazy(() =>
   import("@/components/ConnectorPushDialog").then((module) => ({ default: module.ConnectorPushDialog })),
+);
+const AssetPickerDialog = lazy(() =>
+  import("@/components/assets/AssetPickerDialog").then((module) => ({ default: module.AssetPickerDialog })),
 );
 const EditorResourceDialogs = lazy(() =>
   import("./EditorResourceDialogs").then((module) => ({ default: module.EditorResourceDialogs })),
@@ -94,6 +97,9 @@ export type EditorPaneOverlaysProps = {
   onCloseHistory: () => void;
   onHistoryRestored: (restoredMemo: MemoDetail) => Promise<void>;
   imgBedFailureDialog: ReactNode;
+  assetLibraryOpen: boolean;
+  onAssetLibraryOpenChange: (open: boolean) => void;
+  onSelectAssetLibraryResources: (resources: ResourceListItem[]) => void | Promise<void>;
   shareOpen: boolean;
   onShareOpenChange: (open: boolean) => void;
   connectorPushOpen: boolean;
@@ -151,6 +157,9 @@ export const EditorPaneOverlays = ({
   onCloseHistory,
   onHistoryRestored,
   imgBedFailureDialog,
+  assetLibraryOpen,
+  onAssetLibraryOpenChange,
+  onSelectAssetLibraryResources,
   shareOpen,
   onShareOpenChange,
   connectorPushOpen,
@@ -336,6 +345,17 @@ export const EditorPaneOverlays = ({
       )}
 
       {imgBedFailureDialog}
+      {assetLibraryOpen && (
+        <Suspense fallback={<DeferredToolLoading />}>
+          <AssetPickerDialog
+            open
+            repository={repository}
+            readOnly={effectiveReadOnly}
+            onOpenChange={onAssetLibraryOpenChange}
+            onSelect={onSelectAssetLibraryResources}
+          />
+        </Suspense>
+      )}
       {shareOpen && (
         <Suspense fallback={<DeferredToolLoading />}>
           <ShareMemoDialog memoId={memo.id} open={shareOpen} onOpenChange={onShareOpenChange} />

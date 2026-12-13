@@ -1,5 +1,6 @@
 import { isValidMemoShareSlug, PUBLISHED_NOTE_BODY_FONTS } from "./sharing";
 import { z } from "zod";
+import { MAX_ASSET_NAME_LENGTH, MAX_EDITABLE_TEXT_BYTES } from "./asset-library";
 import type { TableSelectColor } from "./table-select-color";
 import {
   MAX_NOTE_PROSE_CSS_BYTES,
@@ -292,6 +293,16 @@ export const TokenNotebookAccessLevelSchema = z.enum(["read", "write"]);
 
 export type TokenNotebookAccessLevel = z.infer<typeof TokenNotebookAccessLevelSchema>;
 
+export const TokenResourceAccessListSchema = z
+  .array(z.string().trim().min(1).max(160))
+  .max(200)
+  .refine(
+    (entries) => new Set(entries).size === entries.length,
+    "resourceAccess folder ids must be unique.",
+  );
+
+export type TokenResourceAccessLevel = TokenNotebookAccessLevel;
+
 export const ApiTokenCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
   scopes: z.array(z.string().trim().min(1).max(80)).min(1).max(32),
@@ -304,6 +315,8 @@ export const ApiTokenCreateSchema = z.object({
    */
   notebookAccess: TokenNotebookAccessListSchema.nullable().optional(),
   notebookAccessLevel: TokenNotebookAccessLevelSchema.optional(),
+  resourceAccess: TokenResourceAccessListSchema.nullable().optional(),
+  resourceAccessLevel: TokenNotebookAccessLevelSchema.optional(),
 });
 
 export const ApiTokenUpdateSchema = z
@@ -317,6 +330,8 @@ export const ApiTokenUpdateSchema = z
      */
     notebookAccess: TokenNotebookAccessListSchema.nullable().optional(),
     notebookAccessLevel: TokenNotebookAccessLevelSchema.optional(),
+    resourceAccess: TokenResourceAccessListSchema.nullable().optional(),
+    resourceAccessLevel: TokenNotebookAccessLevelSchema.optional(),
   })
   .refine((input) => Object.keys(input).length > 0, "At least one field is required.");
 
@@ -325,8 +340,55 @@ export const TagRenameSchema = z.object({
 });
 
 export const ResourceUpdateSchema = z.object({
-  filename: z.string().trim().min(1).max(160),
+  filename: z.string().trim().min(1).max(MAX_ASSET_NAME_LENGTH),
 });
+
+export const ResourceFolderCreateSchema = z.object({
+  name: z.string().trim().min(1).max(MAX_ASSET_NAME_LENGTH),
+  parentId: z.string().trim().min(1).max(160),
+});
+
+export const ResourceFolderUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(MAX_ASSET_NAME_LENGTH),
+});
+
+export const ResourceTextCreateSchema = z.object({
+  folderId: z.string().trim().min(1).max(160),
+  filename: z.string().trim().min(1).max(MAX_ASSET_NAME_LENGTH),
+  content: z.string().max(MAX_EDITABLE_TEXT_BYTES),
+});
+
+export const ResourceMoveSchema = z.object({
+  resourceIds: z.array(z.string().trim().min(1).max(160)).max(200).default([]),
+  folderIds: z.array(z.string().trim().min(1).max(160)).max(200).default([]),
+  targetFolderId: z.string().trim().min(1).max(160),
+}).refine(
+  (input) => input.resourceIds.length + input.folderIds.length > 0,
+  "At least one resource or folder is required.",
+).refine(
+  (input) => new Set(input.resourceIds).size === input.resourceIds.length
+    && new Set(input.folderIds).size === input.folderIds.length,
+  "Move ids must be unique.",
+);
+
+export const AssetShareCreateSchema = z.object({
+  resourceId: z.string().trim().min(1).max(160).optional(),
+  folderId: z.string().trim().min(1).max(160).optional(),
+}).refine(
+  (input) => Boolean(input.resourceId) !== Boolean(input.folderId),
+  "Exactly one of resourceId or folderId is required.",
+);
+
+export const AssetShareUpdateSchema = z.object({
+  passwordProtected: z.boolean().optional(),
+  password: z.string().trim().min(4).max(64).optional(),
+  expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+}).refine(
+  (input) => input.passwordProtected !== undefined
+    || input.password !== undefined
+    || input.expiresAt !== undefined,
+  "At least one field is required.",
+);
 
 const ObjectStorageEndpointSchema = z.string().trim().url().max(500).refine(
   (value) => value.startsWith("https://") || value.startsWith("http://"),
@@ -746,6 +808,12 @@ export type ApiTokenCreateInput = z.infer<typeof ApiTokenCreateSchema>;
 export type ApiTokenUpdateInput = z.infer<typeof ApiTokenUpdateSchema>;
 export type TagRenameInput = z.infer<typeof TagRenameSchema>;
 export type ResourceUpdateInput = z.infer<typeof ResourceUpdateSchema>;
+export type ResourceFolderCreateInput = z.infer<typeof ResourceFolderCreateSchema>;
+export type ResourceFolderUpdateInput = z.infer<typeof ResourceFolderUpdateSchema>;
+export type ResourceTextCreateInput = z.infer<typeof ResourceTextCreateSchema>;
+export type ResourceMoveInput = z.infer<typeof ResourceMoveSchema>;
+export type AssetShareCreateInput = z.infer<typeof AssetShareCreateSchema>;
+export type AssetShareUpdateInput = z.infer<typeof AssetShareUpdateSchema>;
 export type ObjectStorageSettingsUpdateInput = z.infer<typeof ObjectStorageSettingsUpdateSchema>;
 export type ObjectStorageConnectionTestInput = z.infer<typeof ObjectStorageConnectionTestSchema>;
 export type AiProviderConfigCreateInput = z.infer<typeof AiProviderConfigCreateSchema>;

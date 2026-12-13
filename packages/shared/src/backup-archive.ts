@@ -1,6 +1,6 @@
 import { parseTableHistory, type TableHistory } from "./table-history";
 import type { TableHistoryCursor, TableHistoryPage } from "./table-sync";
-import { BACKUP_TABLE_ROW_BATCH, EDGEEVER_ZIP_FORMAT, EDGEEVER_ZIP_FORMAT_VERSION, EDGEEVER_TABLE_ZIP_FORMAT_VERSION, JsonBackupManifestSchema, JsonBackupAiPromptSchema, JsonBackupMemoSchema, JsonBackupNotebookSchema, JsonBackupRevisionSchema, type BackupTableChangesPage, type BackupTablePage, type BackupTableRestoreSnapshot, type BackupTableRestoreStart, type BackupTableRow, type BackupTableSnapshot, type JsonBackupManifest, type JsonBackupAiPrompt, type JsonBackupMemo, type JsonBackupNotebook, type JsonBackupResource, type JsonBackupRevision } from "./backup";
+import { BACKUP_TABLE_ROW_BATCH, EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION, EDGEEVER_ZIP_FORMAT, EDGEEVER_ZIP_FORMAT_VERSION, EDGEEVER_TABLE_ZIP_FORMAT_VERSION, JsonBackupLibraryResourcesSchema, JsonBackupManifestSchema, JsonBackupAiPromptSchema, JsonBackupMemoSchema, JsonBackupNotebookSchema, JsonBackupResourceFolderSchema, JsonBackupRevisionSchema, type BackupTableChangesPage, type BackupTablePage, type BackupTableRestoreSnapshot, type BackupTableRestoreStart, type BackupTableRow, type BackupTableSnapshot, type JsonBackupLibraryResource, type JsonBackupManifest, type JsonBackupAiPrompt, type JsonBackupMemo, type JsonBackupNotebook, type JsonBackupResource, type JsonBackupResourceFolder, type JsonBackupRevision } from "./backup";
 import type { MemoDetail, Notebook, Resource } from "./types";
 import { Reader, ZipReader, ZipWriter, Uint8ArrayReader, Uint8ArrayWriter, type CreateReadableOptions } from "@zip.js/zip.js/index-native.js";
 import { buildMarkdownFrontMatter, buildNoteMarkdown, buildNotebookExportPaths, encodeRelativePath, getExportResourceExtension, replaceExportResourceUrl, sanitizeExportPathSegment, uniqueExportName } from "./backup-markdown";
@@ -62,6 +62,8 @@ export type JsonBackupSource = {
   readTable?: (memoId: string, revisionId: string | null, after: string, versions?: [number, number][]) => Promise<BackupTablePage>;
   readTableChanges?: (memoId: string, revisionId: string, after: string) => Promise<BackupTableChangesPage>;
   readPropertyHistory?: (memoId: string, since: number, through: number, after?: TableHistoryCursor) => Promise<TableHistoryPage>;
+  readResourceFolders?: (after: string) => Promise<{ folders: JsonBackupResourceFolder[]; nextCursor: string | null }>;
+  readResourceLibrary?: (after: string) => Promise<{ resources: Array<JsonBackupLibraryResource & { url: string }>; nextCursor: string | null }>;
   verifyVersion?: () => Promise<unknown>;
 };
 
@@ -84,6 +86,7 @@ type JsonResourceRestoreSink = {
 type JsonRestoreTarget = {
   restoreNotebooks: (notebooks: JsonBackupNotebook[]) => Promise<unknown>;
   restoreMemos: (memos: JsonBackupMemo[]) => Promise<unknown>;
+  restoreResourceFolders?: (folders: JsonBackupResourceFolder[]) => Promise<unknown>;
   createResourceRestoreSink: (
     resourceId: string,
     metadata: JsonBackupResource,
@@ -105,6 +108,8 @@ export type ParsedEdgeEverZip = {
   notebooks: JsonBackupNotebook[];
   memos: JsonBackupMemo[];
   prompts: JsonBackupAiPrompt[];
+  resourceFolders: JsonBackupResourceFolder[];
+  libraryResources: JsonBackupLibraryResource[];
   archive: Blob;
   tableSnapshots?: Map<string, ArchivedTableSnapshot[]>;
 };
@@ -213,6 +218,50 @@ function historicalTablePages(
   };
 }
 
+const collectResourceFolders = async (source: JsonBackupSource) => {
+  if (!source.readResourceFolders) return [];
+  const folders: JsonBackupResourceFolder[] = [];
+  let after = "";
+  while (true) {
+    const page = await source.readResourceFolders(after);
+    folders.push(...page.folders);
+    if (page.nextCursor === null) return folders;
+    if (page.nextCursor === after) throw new EdgeEverZipImportError("incompleteData");
+    after = page.nextCursor;
+  }
+};
+
+const collectResourceLibrary = async (source: JsonBackupSource) => {
+  if (!source.readResourceLibrary) return [];
+  const resources: Array<JsonBackupLibraryResource & { url: string }> = [];
+  let after = "";
+  while (true) {
+    const page = await source.readResourceLibrary(after);
+    resources.push(...page.resources);
+    if (page.nextCursor === null) return resources;
+    if (page.nextCursor === after) throw new EdgeEverZipImportError("incompleteData");
+    after = page.nextCursor;
+  }
+};
+
+const resourceFolderPaths = (folders: JsonBackupResourceFolder[]) => {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const paths = new Map<string, string>();
+  const resolve = (id: string, seen = new Set<string>()): string => {
+    const cached = paths.get(id);
+    if (cached) return cached;
+    const folder = byId.get(id);
+    if (!folder || seen.has(id)) throw new EdgeEverZipImportError("invalidData");
+    seen.add(id);
+    const name = sanitizeExportPathSegment(folder.name, "Untitled folder");
+    const path = folder.parentId ? `${resolve(folder.parentId, seen)}/${name}` : name;
+    paths.set(id, path);
+    return path;
+  };
+  for (const folder of folders) resolve(folder.id);
+  return paths;
+};
+
 const writeTableSnapshot = async (
   pages: AsyncIterable<BackupTablePage>, add: (path: string, value: unknown) => Promise<unknown>,
   memoId: string, revisionId: string | null,
@@ -286,6 +335,10 @@ export const createEdgeEverZipStream = async (
   onProgress?: (progress: EdgeEverZipProgress) => void,
 ) => {
   const [{ notebooks }, { prompts }] = await Promise.all([source.listNotebooks(), source.listPrompts()]);
+  const hasLibraryMetadata = Boolean(source.readResourceFolders && source.readResourceLibrary);
+  const [resourceFolders, libraryResources] = hasLibraryMetadata
+    ? await Promise.all([collectResourceFolders(source), collectResourceLibrary(source)])
+    : [[], []];
   const output = new TransformStream<Uint8Array, Uint8Array>();
   const reader = output.readable.getReader();
   const abort = new AbortController();
@@ -313,6 +366,9 @@ export const createEdgeEverZipStream = async (
       const backupNotebooks = notebooks.map(toBackupNotebook);
       await addJson("notebooks.json", backupNotebooks);
       await addJson("prompts.json", prompts);
+      if (hasLibraryMetadata) {
+        await addJson("resource-folders.json", resourceFolders);
+      }
       let offset = 0;
       let cursor: string | undefined;
       let completed = 0;
@@ -320,6 +376,28 @@ export const createEdgeEverZipStream = async (
       let revisionCount = 0;
       let resourceCount = 0;
       let hasTableChunks = false;
+      const libraryResourcesWithPaths: JsonBackupLibraryResource[] = [];
+      if (hasLibraryMetadata) {
+        const folderPaths = resourceFolderPaths(resourceFolders);
+        const namesByFolder = new Map<string, Set<string>>();
+        for (const resource of libraryResources) {
+          const folderPath = folderPaths.get(resource.folderId) ?? "Unfiled";
+          const usedNames = namesByFolder.get(folderPath) ?? new Set<string>();
+          namesByFolder.set(folderPath, usedNames);
+          const fallback = `${resource.kind}-${resource.id}.${getExportResourceExtension(resource)}`;
+          const filename = uniqueExportName(sanitizeExportPathSegment(resource.filename || fallback, fallback), usedNames);
+          const archivePath = `attachments/${folderPath}/${filename}`;
+          const response = source.getResourceResponse
+            ? await source.getResourceResponse(resource.url)
+            : new Response(await source.getResourceBlob!(resource.url));
+          if (!response.ok) throw new Error(`Resource download failed (${response.status})`);
+          await zip.add(archivePath, { readable: response.body ?? new Blob().stream(), size: resource.byteSize }, { level: 0, signal: abort.signal });
+          const { url: _url, ...metadata } = resource;
+          libraryResourcesWithPaths.push({ ...metadata, archivePath });
+          resourceCount++;
+        }
+        await addJson("resource-library.json", libraryResourcesWithPaths);
+      }
       while (true) {
         abort.signal.throwIfAborted();
         const page = await source.getPage(offset, 25, cursor);
@@ -374,7 +452,7 @@ export const createEdgeEverZipStream = async (
             // Declaring the known size keeps small streams compatible with ordinary ZIP.
             await zip.add(archivePath, { readable: response.body ?? new Blob().stream(), size: resource.byteSize }, { level: 0, signal: abort.signal });
             const { url: _url, ...metadata } = resource;
-            resources.push({ ...metadata, archivePath });
+            resources.push({ ...metadata, memoIds: resource.memoIds ?? [memo.id], archivePath });
             if (currentTable) attachmentPaths.set(resource.url, encodeRelativePath(relative));
             else markdown = replaceExportResourceUrl(markdown, resource.url, relative, source.resourceOrigin);
             resourceCount++;
@@ -394,7 +472,9 @@ export const createEdgeEverZipStream = async (
       }
       await source.verifyVersion?.();
       const manifest: JsonBackupManifest = {
-        format: EDGEEVER_ZIP_FORMAT, formatVersion: hasTableChunks ? EDGEEVER_TABLE_ZIP_FORMAT_VERSION : EDGEEVER_ZIP_FORMAT_VERSION, schemaVersion: 1,
+        format: EDGEEVER_ZIP_FORMAT,
+        formatVersion: hasLibraryMetadata ? EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION : hasTableChunks ? EDGEEVER_TABLE_ZIP_FORMAT_VERSION : EDGEEVER_ZIP_FORMAT_VERSION,
+        schemaVersion: 1,
         ...version, exportedAt: new Date().toISOString(), includesTrash: false,
         counts: { notebooks: backupNotebooks.length, memos: source.onManifest ? completed : total, revisions: revisionCount, resources: resourceCount, prompts: prompts.length },
       };
@@ -494,6 +574,8 @@ const tableRowsEntry = /^(tables\/[^/]+\/[^/]+\/)\d{6}\.json$/;
 const isStructuredZipEntry = (path: string) => path === "manifest.json"
   || path === "notebooks.json"
   || path === "prompts.json"
+  || path === "resource-folders.json"
+  || path === "resource-library.json"
   || memoEntry.test(path) || revisionEntry.test(path) || tableSnapshotEntry.test(path) || tableRowsEntry.test(path) || propertyHistoryEntry.test(path);
 
 const parseTableRows = (bytes: Uint8Array): BackupTableRow[] => {
@@ -626,7 +708,10 @@ export const parseEdgeEverZip = async (
   if (manifestRecord.format !== EDGEEVER_ZIP_FORMAT) {
     throw new EdgeEverZipImportError("unsupportedFormat");
   }
-  if (manifestRecord.formatVersion !== 1 && manifestRecord.formatVersion !== EDGEEVER_ZIP_FORMAT_VERSION && manifestRecord.formatVersion !== EDGEEVER_TABLE_ZIP_FORMAT_VERSION) {
+  if (manifestRecord.formatVersion !== 1
+    && manifestRecord.formatVersion !== EDGEEVER_ZIP_FORMAT_VERSION
+    && manifestRecord.formatVersion !== EDGEEVER_TABLE_ZIP_FORMAT_VERSION
+    && manifestRecord.formatVersion !== EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION) {
     throw new EdgeEverZipImportError("unsupportedVersion");
   }
   const manifestResult = JsonBackupManifestSchema.safeParse(manifestValue);
@@ -651,6 +736,32 @@ export const parseEdgeEverZip = async (
     throw new EdgeEverZipImportError("invalidData", promptsResult.error);
   }
   const prompts = promptsResult.data as JsonBackupAiPrompt[];
+  const resourceFoldersValue = manifest.formatVersion === EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION
+    ? parseJsonEntry(structuredEntries, "resource-folders.json")
+    : [];
+  const resourceFoldersResult = JsonBackupResourceFolderSchema.array().safeParse(resourceFoldersValue);
+  if (!resourceFoldersResult.success) {
+    throw new EdgeEverZipImportError("invalidData", resourceFoldersResult.error);
+  }
+  const resourceFolders = resourceFoldersResult.data as JsonBackupResourceFolder[];
+  if (new Set(resourceFolders.map((folder) => folder.id)).size !== resourceFolders.length) {
+    throw new EdgeEverZipImportError("invalidData");
+  }
+  if (
+    manifest.formatVersion === EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION
+    && resourceFolders.length
+    && resourceFolders.filter((folder) => folder.parentId === null).length !== 1
+  ) {
+    throw new EdgeEverZipImportError("invalidData");
+  }
+  const libraryResourcesValue = manifest.formatVersion === EDGEEVER_LIBRARY_ZIP_FORMAT_VERSION
+    ? parseJsonEntry(structuredEntries, "resource-library.json")
+    : [];
+  const libraryResourcesResult = JsonBackupLibraryResourcesSchema.safeParse(libraryResourcesValue);
+  if (!libraryResourcesResult.success) {
+    throw new EdgeEverZipImportError("invalidData", libraryResourcesResult.error);
+  }
+  const libraryResources = libraryResourcesResult.data as JsonBackupLibraryResource[];
   const memoPaths = [...structuredEntries.keys()].filter((path) => memoEntry.test(path)).sort();
   const memos: JsonBackupMemo[] = [];
   for (const path of memoPaths) {
@@ -661,7 +772,7 @@ export const parseEdgeEverZip = async (
     memos.push(memoResult.data as JsonBackupMemo);
   }
   const tableSnapshots = new Map<string, ArchivedTableSnapshot[]>();
-  if (manifest.formatVersion === EDGEEVER_TABLE_ZIP_FORMAT_VERSION) {
+  if (manifest.formatVersion >= EDGEEVER_TABLE_ZIP_FORMAT_VERSION) {
     const memosById = new Map(memos.map((item) => [item.memo.id, item]));
     const looseRevisions = new Map<string, JsonBackupRevision[]>();
     for (const path of structuredEntries.keys()) {
@@ -707,11 +818,13 @@ export const parseEdgeEverZip = async (
       });
       tableSnapshots.set(memo.id, snapshots);
     }
-    if (rowGroups.size || [...structuredEntries.keys()].some((path) => (tableSnapshotEntry.test(path) || propertyHistoryEntry.test(path)) && !usedPaths.has(path)) || !tableSnapshots.size) {
+    if (rowGroups.size
+      || [...structuredEntries.keys()].some((path) => (tableSnapshotEntry.test(path) || propertyHistoryEntry.test(path)) && !usedPaths.has(path))
+      || (manifest.formatVersion === EDGEEVER_TABLE_ZIP_FORMAT_VERSION && !tableSnapshots.size)) {
       throw new EdgeEverZipImportError("invalidData");
     }
   }
-  const resources = memos.flatMap((memo) => memo.resources);
+  const resources = [...memos.flatMap((memo) => memo.resources), ...libraryResources];
   const resourcePaths = new Set(resources.map((resource) => resource.archivePath));
   // Markdown attachments live under notes/ too. Only count readable note copies,
   // excluding the exact resource paths recorded in the recovery metadata.
@@ -746,7 +859,16 @@ export const parseEdgeEverZip = async (
     throw new EdgeEverZipImportError("incompleteResources");
   }
 
-  return { manifest, notebooks, memos, prompts, archive: blob, ...(tableSnapshots.size ? { tableSnapshots } : {}) };
+  return {
+    manifest,
+    notebooks,
+    memos,
+    prompts,
+    resourceFolders,
+    libraryResources,
+    archive: blob,
+    ...(tableSnapshots.size ? { tableSnapshots } : {}),
+  };
 };
 
 /** The new desktop path validates relationships before any target write. */
@@ -755,6 +877,9 @@ export const validateBackupRelationships = (backup: ParsedEdgeEverZip) => {
   const memos = new Set(backup.memos.map((item) => item.memo.id));
   const revisions = new Set<string>();
   const resources = new Set<string>();
+  const resourceFolders = backup.resourceFolders ?? [];
+  const libraryResources = backup.libraryResources ?? [];
+  const folders = new Map(resourceFolders.map((folder) => [folder.id, folder]));
   const invalid = () => { throw new EdgeEverZipImportError("invalidData"); };
   if (notebooks.size !== backup.notebooks.length || memos.size !== backup.memos.length) invalid();
   for (const notebook of backup.notebooks) {
@@ -775,6 +900,26 @@ export const validateBackupRelationships = (backup: ParsedEdgeEverZip) => {
     for (const resource of item.resources) {
       if (resource.memoId !== item.memo.id || resources.has(resource.id)) invalid();
       resources.add(resource.id);
+    }
+  }
+  if (folders.size !== resourceFolders.length) invalid();
+  for (const folder of resourceFolders) {
+    let parent = folder.parentId;
+    const ancestors = new Set([folder.id]);
+    while (parent) {
+      if (ancestors.has(parent) || !folders.has(parent)) invalid();
+      ancestors.add(parent);
+      parent = folders.get(parent)!.parentId;
+    }
+  }
+  for (const resource of libraryResources) {
+    if (resource.memoId !== null || !resource.folderId || !folders.has(resource.folderId) || resources.has(resource.id)) invalid();
+    for (const memoId of resource.memoIds ?? []) if (!memos.has(memoId)) invalid();
+    resources.add(resource.id);
+  }
+  for (const item of backup.memos) {
+    for (const resource of item.resources) {
+      for (const memoId of resource.memoIds ?? []) if (!memos.has(memoId)) invalid();
     }
   }
 };
@@ -863,15 +1008,18 @@ export const restoreEdgeEverZip = async (
   target: JsonRestoreTarget,
   onProgress?: (progress: EdgeEverZipProgress) => void
 ) => {
+  validateBackupRelationships(backup);
+  const resourceFolders = backup.resourceFolders ?? [];
+  const libraryResources = backup.libraryResources ?? [];
   if (backup.tableSnapshots?.size) {
     if (!target.tableRestore) throw new EdgeEverZipImportError("unsupportedVersion");
     // Check the target before restoring prompts, notebooks, or memos.
-    validateBackupRelationships(backup);
     await target.tableRestore.check();
   }
   const total = backup.notebooks.length
     + backup.memos.length
     + backup.prompts.length
+    + resourceFolders.length
     + backup.manifest.counts.resources;
   let completed = 0;
   onProgress?.({ completed, total });
@@ -890,11 +1038,22 @@ export const restoreEdgeEverZip = async (
     onProgress?.({ completed, total });
   }
 
+  if (resourceFolders.length) {
+    if (!target.restoreResourceFolders) throw new EdgeEverZipImportError("unsupportedVersion");
+    for (let index = 0; index < resourceFolders.length; index += 100) {
+      const batch = resourceFolders.slice(index, index + 100);
+      await target.restoreResourceFolders(batch);
+      completed += batch.length;
+      onProgress?.({ completed, total });
+    }
+  }
+
   const increment = (count: number) => { completed += count; onProgress?.({ completed, total }); };
   await restoreBackupMemos(backup, target, increment);
 
   const resourcesByPath = new Map(
-    backup.memos.flatMap((memo) => memo.resources).map((resource) => [resource.archivePath, resource]),
+    [...backup.memos.flatMap((memo) => memo.resources), ...libraryResources]
+      .map((resource) => [resource.archivePath, resource]),
   );
   if (!resourcesByPath.size) return;
   const restoredPaths = new Set<string>();

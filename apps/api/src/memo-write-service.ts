@@ -11,7 +11,6 @@ import {
   isMemoEditBindingValid,
   isSuspiciousMemoOverwrite,
   listEmbeddedCanvasResourceIds,
-  listTableAttachmentResourceIds,
   listWhiteboardResourceIds,
   markdownToDoc,
   MemoCreateSchema,
@@ -59,6 +58,7 @@ import {
 import { upsertMemoSearchDocumentStatement } from "./memo-search-index";
 import { notebookExists } from "./notebook-service";
 import { getAuditActor, getWorkspaceId } from "./request-auth";
+import { buildMemoResourceReferenceStatements } from "./resource-reference-service";
 import { SharedTableStore } from "./shared-table-store";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import { compactSharedMemo, readActiveTableStorage } from "./table-memo-storage";
@@ -289,6 +289,10 @@ export const createMemoRecord = retryAtTableCutover(async (
     auditStatement(db, actor.actorType, actor.actorId, "memo.create", "memo", id, {
       notebookId: input.notebookId,
     }),
+    // Rebuild content-derived references first. An explicit pending-resource
+    // binding then inserts its resource and reference after this delete, so a
+    // resource bound by id is not lost when its URL is absent from the body.
+    ...buildMemoResourceReferenceStatements(db, id, contentJson, contentMarkdown, createdAt),
     ...(after?.(id) ?? []),
   ]);
 
@@ -643,7 +647,13 @@ export const updateMemoRecord = retryAtTableCutover(async (
     && input.updatedAt === undefined;
 
   if (unchanged) {
-    if (commit) await db.batch([...commit.before, ...commit.after(id)]);
+    if (commit) {
+      await db.batch([
+        ...commit.before,
+        ...buildMemoResourceReferenceStatements(db, id, contentJson, contentMarkdown, updatedAt),
+        ...commit.after(id),
+      ]);
+    }
     return { memo: mapMemoDetail(current) };
   }
 
@@ -661,17 +671,6 @@ export const updateMemoRecord = retryAtTableCutover(async (
     ? [createMemoRevisionStatementService(db, historySource, actorLabel, updatedAt)]
     : [];
 
-  // Shared revisions can still reference a removed attachment after the current row changes.
-  const removedAttachmentIds = !activeTable && current.shared_table_revision == null && currentTable && nextTable
-    ? [...listTableAttachmentResourceIds(currentTable)].filter((resourceId) => !listTableAttachmentResourceIds(nextTable).has(resourceId))
-    : [];
-  const releasedResources = removedAttachmentIds.length
-    ? await db.prepare(
-      `SELECT id, object_key, storage_config_id
-       FROM resources
-       WHERE memo_id = ? AND is_deleted = 0 AND id IN (${removedAttachmentIds.map(() => "?").join(", ")})`,
-    ).bind(id, ...removedAttachmentIds).all<ReleasedTableResource & { object_key: string; storage_config_id: string }>()
-    : { results: [] };
   const currentDoc = parseDoc(current.content_json);
   const nextEmbeddedCanvasIds = hasDocumentUpdate && !nextTable && !nextWhiteboard
     ? listEmbeddedCanvasResourceIds(contentJson)
@@ -701,11 +700,6 @@ export const updateMemoRecord = retryAtTableCutover(async (
     )
     : [];
   const releasedResourceRows = [
-    ...(releasedResources.results ?? []).map((row) => ({
-      id: row.id,
-      objectKey: row.object_key,
-      storageConfigId: row.storage_config_id,
-    })),
     ...releasedWhiteboardRows,
     ...releasedEmbeddedCanvasRows,
   ];
@@ -775,6 +769,9 @@ export const updateMemoRecord = retryAtTableCutover(async (
         afterTags: tags,
       },
     }),
+    // Pending uploads are inserted by `after`; keep their explicit references
+    // instead of letting the content-derived rebuild delete them afterwards.
+    ...buildMemoResourceReferenceStatements(db, id, contentJson, contentMarkdown, updatedAt),
     ...(commit?.after(id) ?? []),
   ];
   if (currentTable && !commit?.fromRowPage) {

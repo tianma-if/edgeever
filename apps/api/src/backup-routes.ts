@@ -4,18 +4,23 @@ import { readBackupTableChanges, readBackupTablePage } from "./backup-table-expo
 import { ChunkedTableRestore, tableRestoreActionSchema } from "./backup-table-restore";
 import {
   emptyDoc,
+  JsonBackupResourceFolderSchema,
   JsonBackupResourceMetadataSchema,
+  classifyAssetCategory,
+  nextAvailableAssetName,
+  resourceNameKey,
   RestoreJsonMemosSchema,
   RestoreJsonNotebooksSchema,
   type JsonBackupMemo,
   type JsonBackupNotebook,
-  type JsonBackupResource,
   type JsonBackupRevision,
+  type JsonBackupResourceFolder,
   type BackupTableRestoreSnapshot,
   type BackupTableRestoreStart,
   type BackupTableRow,
   type MemoDetail,
   type Resource,
+  type ResourceFolder,
   type TiptapDoc,
 } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
@@ -33,6 +38,8 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   mapResource,
   normalizeFilename,
+  getWorkspaceRootFolderId,
+  listUsedAssetNameKeys,
   validateRestoredResourceMimeType,
   type ResourceRow,
 } from "./resource-service";
@@ -98,11 +105,37 @@ type BackupRouteDependencies = {
     workspaceId: string,
     notebooks: JsonBackupNotebook[],
   ) => Promise<void>;
+  restoreJsonResourceFolders: (
+    database: DatabaseAdapter,
+    workspaceId: string,
+    folders: JsonBackupResourceFolder[],
+  ) => Promise<void>;
   sha256Bytes: (bytes: Uint8Array) => Promise<string>;
   initiateResourceRestoreUpload: typeof initiateResourceRestoreUploadService;
 };
 
 const MAX_LEGACY_RESTORE_BYTES = 100 * 1024 * 1024;
+
+type BackupResourceFolderRow = {
+  id: string;
+  workspace_id: string;
+  parent_id: string | null;
+  name: string;
+  name_key: string;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+};
+
+const mapBackupResourceFolder = (row: BackupResourceFolderRow): JsonBackupResourceFolder => ({
+  id: row.id,
+  parentId: row.parent_id,
+  name: row.name,
+  revision: row.revision,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
 
 const parseRevisionDoc = (json: string): TiptapDoc => {
   try {
@@ -177,29 +210,62 @@ const readBackupState = (database: DatabaseAdapter, workspaceId: string) => data
      (SELECT COUNT(*) FROM notebooks WHERE workspace_id = w.id AND is_deleted = 0) AS notebooks,
      (SELECT COUNT(*) FROM memos WHERE workspace_id = w.id AND is_deleted = 0) AS memos,
      (SELECT COUNT(*) FROM memo_revisions r JOIN memos m ON m.id = r.memo_id WHERE m.workspace_id = w.id AND m.is_deleted = 0) AS revisions,
-     (SELECT COUNT(*) FROM resources r JOIN memos m ON m.id = r.memo_id WHERE m.workspace_id = w.id AND m.is_deleted = 0 AND r.is_deleted = 0) AS resources,
+     (SELECT COUNT(*) FROM resources r WHERE r.workspace_id = w.id AND r.is_deleted = 0) AS resources,
      (SELECT COUNT(*) FROM ai_prompt_templates WHERE workspace_id = w.id) AS prompts,
      EXISTS(SELECT 1 FROM ee_table_activation WHERE id = 1) AS table_active
    FROM workspaces w WHERE w.id = ?`,
 ).bind(workspaceId).first<BackupStateRow>();
+
+const RESOURCE_BACKUP_COLUMNS = `r.id, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id,
+  r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
+  r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
+  r.created_at, r.updated_at`;
+
+const hydrateResourceMemoIds = async (
+  database: DatabaseAdapter,
+  workspaceId: string,
+  resources: Resource[],
+) => {
+  if (!resources.length) return resources;
+  const refs = await database.prepare(
+    `SELECT ref.resource_id, ref.memo_id
+     FROM memo_resource_references ref
+     INNER JOIN memos m ON m.id = ref.memo_id AND m.workspace_id = ? AND m.is_deleted = 0
+     WHERE ref.resource_id IN (SELECT value FROM json_each(?))
+     ORDER BY ref.resource_id ASC, ref.memo_id ASC`,
+  ).bind(workspaceId, JSON.stringify(resources.map((resource) => resource.id))).all<{
+    resource_id: string;
+    memo_id: string;
+  }>();
+  const byResource = new Map<string, string[]>();
+  for (const row of refs.results) {
+    const memoIds = byResource.get(row.resource_id) ?? [];
+    memoIds.push(row.memo_id);
+    byResource.set(row.resource_id, memoIds);
+  }
+  return resources.map((resource) => ({ ...resource, memoIds: byResource.get(resource.id) ?? [] }));
+};
 
 const readBackupRelations = async (database: DatabaseAdapter, workspaceId: string, memoIds: string[], includeRevisions = true) => {
   if (memoIds.length === 0) return { resources: [] as Resource[], revisions: [] as JsonBackupRevision[] };
   const placeholders = memoIds.map(() => "?").join(", ");
   const [resources, revisions] = await Promise.all([
     database.prepare(
-      `SELECT id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id, kind, mime_type,
-              filename, byte_size, sha256, width, height, created_at, updated_at
-       FROM resources WHERE is_deleted = 0 AND memo_id IN (${placeholders})
-       ORDER BY memo_id ASC, created_at ASC, id ASC`,
-    ).bind(...memoIds).all<ResourceRow>(),
+      `SELECT ${RESOURCE_BACKUP_COLUMNS}
+       FROM resources r
+       WHERE r.workspace_id = ? AND r.is_deleted = 0 AND r.memo_id IN (${placeholders})
+       ORDER BY r.memo_id ASC, r.created_at ASC, r.id ASC`,
+    ).bind(workspaceId, ...memoIds).all<ResourceRow>(),
     includeRevisions ? database.prepare(
       `SELECT id, memo_id, revision, title, tags_json, content_json, content_markdown,
               content_text, content_hash, created_by, created_at, shared_table_revision FROM memo_revisions
        WHERE memo_id IN (${placeholders}) ORDER BY memo_id ASC, revision ASC, created_at ASC`,
     ).bind(...memoIds).all<BackupRevisionRow>() : Promise.resolve({ results: [] as BackupRevisionRow[] }),
   ]);
-  return { resources: resources.results.map(mapResource), revisions: (await hydrateSharedMemoRows(database, workspaceId, revisions.results, true)).map((row) => mapJsonBackupRevision(row)) };
+  return {
+    resources: await hydrateResourceMemoIds(database, workspaceId, resources.results.map(mapResource)),
+    revisions: (await hydrateSharedMemoRows(database, workspaceId, revisions.results, true)).map((row) => mapJsonBackupRevision(row)),
+  };
 };
 
 const exportCursorSchema = z.object({
@@ -337,7 +403,7 @@ export const registerBackupRoutes = (
     if (restricted) return restricted;
     context.header("Cache-Control", "private, no-store");
     const kind = context.req.query("kind");
-    if (!["memos", "notebooks", "prompts", "revisions", "table", "tableChanges", "tablePropertyHistory", "check"].includes(kind ?? "")) return badRequest(context, "Unknown backup data kind.");
+    if (!["memos", "notebooks", "prompts", "revisions", "resourceFolders", "resourceLibrary", "table", "tableChanges", "tablePropertyHistory", "check"].includes(kind ?? "")) return badRequest(context, "Unknown backup data kind.");
     if (kind === "notebooks") {
       const notebookDenied = requireScopes(context, "read:notebooks");
       if (notebookDenied) return notebookDenied;
@@ -413,6 +479,30 @@ export const registerBackupRoutes = (
       )).bind(workspaceId, after, limit + 1).all<NotebookRow>();
       ids = rows.results.map((row) => row.id);
       result = { notebooks: rows.results.slice(0, limit).map(mapNotebook) };
+    } else if (kind === "resourceFolders") {
+      const rows = await database.prepare(
+        `SELECT id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at, deleted_at
+         FROM resource_folders
+         WHERE workspace_id = ? AND deleted_at IS NULL AND id > ?
+         ORDER BY id ASC LIMIT ?`,
+      ).bind(workspaceId, after, limit + 1).all<BackupResourceFolderRow>();
+      ids = rows.results.map((row) => row.id);
+      result = { folders: rows.results.slice(0, limit).map(mapBackupResourceFolder) };
+    } else if (kind === "resourceLibrary") {
+      const rows = await database.prepare(
+        `SELECT ${RESOURCE_BACKUP_COLUMNS}
+         FROM resources r
+         WHERE r.workspace_id = ? AND r.is_deleted = 0 AND r.memo_id IS NULL AND r.id > ?
+         ORDER BY r.id ASC LIMIT ?`,
+      ).bind(workspaceId, after, limit + 1).all<ResourceRow>();
+      ids = rows.results.map((row) => row.id);
+      result = {
+        resources: await hydrateResourceMemoIds(
+          database,
+          workspaceId,
+          rows.results.slice(0, limit).map(mapResource),
+        ),
+      };
     } else {
       const rows = await database.prepare(
         `SELECT ${AI_PROMPT_SELECT_COLUMNS} FROM ai_prompt_templates WHERE workspace_id = ? AND id > ? ORDER BY id ASC LIMIT ?`,
@@ -517,6 +607,21 @@ export const registerBackupRoutes = (
   );
 
   app.post(
+    "/api/v1/restores/json/resource-folders",
+    zValidator("json", z.object({ folders: JsonBackupResourceFolderSchema.array().min(1).max(100) })),
+    async (context) => {
+      const denied = requireUser(context);
+      if (denied) return denied;
+      await dependencies.restoreJsonResourceFolders(
+        context.env.storage.db,
+        getWorkspaceId(context),
+        context.req.valid("json").folders as JsonBackupResourceFolder[],
+      );
+      return context.json({ ok: true });
+    },
+  );
+
+  app.post(
     "/api/v1/restores/json/memos",
     zValidator("json", RestoreJsonMemosSchema),
     async (context) => {
@@ -606,11 +711,26 @@ export const registerBackupRoutes = (
       return badRequest(context, "Restore resource metadata is invalid.");
     }
 
-    const metadata = parsed.data as JsonBackupResource;
+    const metadata = parsed.data;
     const workspaceId = getWorkspaceId(context);
-    if (!(await dependencies.getMemoDetail(context.env.storage.db, workspaceId, metadata.memoId))) {
+    if (metadata.memoId && !(await dependencies.getMemoDetail(context.env.storage.db, workspaceId, metadata.memoId))) {
       return notFound(context, "Restore target memo not found.");
     }
+
+    const folder = metadata.folderId
+      ? await context.env.storage.db.prepare(
+        `SELECT id FROM resource_folders
+         WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL LIMIT 1`,
+      ).bind(metadata.folderId, workspaceId).first<{ id: string }>()
+      : null;
+    if (metadata.memoId === null && !folder) {
+      return notFound(context, "Restore target attachment folder not found.");
+    }
+    const folderId = folder?.id ?? await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);
+    const previous = await context.env.storage.db.prepare(
+      `SELECT object_key, storage_config_id, name_key FROM resources
+       WHERE id = ? AND workspace_id = ?`,
+    ).bind(metadata.id, workspaceId).first<{ object_key: string; storage_config_id: string; name_key: string }>();
 
     const maxBytes = metadata.kind === "image" ? MAX_IMAGE_UPLOAD_BYTES : MAX_ATTACHMENT_UPLOAD_BYTES;
     if (file.size <= 0 || file.size > Math.min(maxBytes, MAX_LEGACY_RESTORE_BYTES)) {
@@ -620,74 +740,105 @@ export const registerBackupRoutes = (
     const mimeType = metadata.mimeType ?? file.type ?? "application/octet-stream";
     validateRestoredResourceMimeType(metadata.kind, mimeType, file.size);
 
-    const filename = normalizeFilename(metadata.filename || file.name) || `${metadata.kind}-${metadata.id}`;
-    const objectKey = `workspaces/${workspaceId}/restores/${metadata.memoId}/${metadata.id}/${Date.now()}-${filename}`;
+    const requestedFilename = normalizeFilename(metadata.filename || file.name) || `${metadata.kind}-${metadata.id}`;
+    const usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folderId);
+    if (previous) usedNames.delete(previous.name_key);
+    const filename = nextAvailableAssetName(requestedFilename, usedNames);
+    const assetCategory = metadata.assetCategory ?? classifyAssetCategory(mimeType, filename);
+    const objectKey = `workspaces/${workspaceId}/restores/${metadata.memoId ?? "library"}/${metadata.id}/${Date.now()}-${filename}`;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const foreignResource = await context.env.storage.db.prepare(
-      `SELECT r.id FROM resources r INNER JOIN memos m ON m.id = r.memo_id
-       WHERE r.id = ? AND m.workspace_id <> ? LIMIT 1`,
+      `SELECT id FROM resources WHERE id = ? AND workspace_id <> ? LIMIT 1`,
     ).bind(metadata.id, workspaceId).first<{ id: string }>();
     if (foreignResource) {
       return conflict(context, "cross_workspace_id_conflict", "Backup resource ID is already used by another user.");
     }
 
-    const previous = await context.env.storage.db.prepare(
-      `SELECT r.object_key, r.storage_config_id FROM resources r INNER JOIN memos m ON m.id = r.memo_id WHERE r.id = ? AND m.workspace_id = ?`,
-    ).bind(metadata.id, workspaceId).first<{ object_key: string; storage_config_id: string }>();
     const originalMemo = metadata.originalMemoId
       ? await context.env.storage.db.prepare(
         `SELECT id FROM memos WHERE id = ? AND workspace_id = ?`,
       ).bind(metadata.originalMemoId, workspaceId).first<{ id: string }>()
       : null;
+    const memoIds = [...new Set([...(metadata.memoIds ?? []), ...(metadata.memoId ? [metadata.memoId] : [])])];
+    if (memoIds.length) {
+      const existingMemos = await context.env.storage.db.prepare(
+        `SELECT id FROM memos
+         WHERE workspace_id = ? AND is_deleted = 0 AND id IN (SELECT value FROM json_each(?))`,
+      ).bind(workspaceId, JSON.stringify(memoIds)).all<{ id: string }>();
+      if (existingMemos.results.length !== memoIds.length) {
+        return badRequest(context, "Backup resource references a memo outside the current workspace.");
+      }
+    }
 
     const destination = await resolveObjectStorage(context.env);
     await destination.store.put(objectKey, bytes, {
       httpMetadata: { contentType: mimeType },
-      customMetadata: { memoId: metadata.memoId, resourceId: metadata.id, restored: "true" },
+      customMetadata: {
+        ...(metadata.memoId ? { memoId: metadata.memoId } : {}),
+        resourceId: metadata.id,
+        restored: "true",
+      },
     });
 
     try {
       const now = isoNow();
-      await context.env.storage.db.prepare(
+      await context.env.storage.db.batch([
+        context.env.storage.db.prepare(
         `INSERT INTO resources (
-          id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
+          id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+          storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+          sha256, width, height, revision, metadata_json, is_deleted, created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
         ON CONFLICT(id) DO UPDATE SET
+          workspace_id = excluded.workspace_id,
+          folder_id = excluded.folder_id,
           memo_id = excluded.memo_id,
           original_memo_id = excluded.original_memo_id,
           bucket_name = excluded.bucket_name,
           object_key = excluded.object_key,
           storage_config_id = excluded.storage_config_id,
           kind = excluded.kind,
+          asset_category = excluded.asset_category,
           mime_type = excluded.mime_type,
           filename = excluded.filename,
+          name_key = excluded.name_key,
           byte_size = excluded.byte_size,
           sha256 = excluded.sha256,
           width = excluded.width,
           height = excluded.height,
+          revision = excluded.revision,
           metadata_json = excluded.metadata_json,
           is_deleted = 0,
           updated_at = excluded.updated_at,
           deleted_at = NULL`,
       ).bind(
         metadata.id,
+        workspaceId,
+        folderId,
         metadata.memoId,
         originalMemo?.id ?? null,
         destination.bucketName,
         objectKey,
         destination.configId,
         metadata.kind,
+        assetCategory,
         mimeType,
         filename,
+        resourceNameKey(filename),
         bytes.byteLength,
         await dependencies.sha256Bytes(bytes),
         metadata.width,
         metadata.height,
+        metadata.revision ?? 1,
         JSON.stringify({ source: "edgeever-zip-import" }),
         metadata.createdAt,
         now,
-      ).run();
+      ),
+        context.env.storage.db.prepare("DELETE FROM memo_resource_references WHERE resource_id = ?").bind(metadata.id),
+        ...memoIds.map((memoId) => context.env.storage.db.prepare(
+          `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at) VALUES (?, ?, ?)`,
+        ).bind(memoId, metadata.id, now)),
+      ]);
     } catch (error) {
       await destination.store.delete(objectKey);
       throw error;

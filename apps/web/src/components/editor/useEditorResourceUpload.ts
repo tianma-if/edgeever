@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import type { QueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
 import type { TFunction } from "i18next";
-import { getResourceIdFromUrl, isPdfAttachment, resolveResourceUploadMimeType, type MemoDetail } from "@edgeever/shared";
+import {
+  getResourceIdFromUrl,
+  isPdfAttachment,
+  resolveResourceUploadMimeType,
+  type MemoDetail,
+  type ResourceListItem,
+} from "@edgeever/shared";
 import { NEW_IMAGE_WIDTH_PERCENT } from "@edgeever/shared/image-display";
 import { MAX_SINGLE_REQUEST_UPLOAD_BYTES, type ResourceUploadProgressOptions } from "@/lib/api";
 import { formatTransferBytes, isDesktopResourceRuntime, stageDesktopResource, toDesktopResourceUrl } from "@/lib/desktop-resources";
@@ -15,6 +21,7 @@ import {
   getResourceInsertionTarget,
   mapResourceInsertionTarget,
   shouldSelectInsertedResources,
+  type ResourceInsertionTarget,
 } from "@/lib/resource-insertion-target";
 import { findMatchingMemoResource } from "@/lib/staged-resource-repair";
 import { getWritableEditorMemoFields, type EditorMemoFields } from "./editor-draft-state";
@@ -51,6 +58,7 @@ type UseEditorResourceUploadOptions = {
   queryClient: QueryClient;
   t: TFunction;
   effectiveReadOnly: boolean;
+  useMobilePlainTextEditor: boolean;
   editorInstanceMemoKey: string | null;
   chooseImgBedFailure: () => Promise<BrowserImgBedFailureChoice>;
   markDirtyStatus: () => void;
@@ -71,6 +79,7 @@ export const useEditorResourceUpload = ({
   queryClient,
   t,
   effectiveReadOnly,
+  useMobilePlainTextEditor,
   editorInstanceMemoKey,
   chooseImgBedFailure,
   markDirtyStatus,
@@ -89,13 +98,21 @@ export const useEditorResourceUpload = ({
   const [imageUploadState, setImageUploadState] = useState<EditorImageUploadState>("idle");
   const [uploadProgressText, setUploadProgressText] = useState<string | null>(null);
   const [uploadConfirmedLabel, setUploadConfirmedLabel] = useState<string | null>(null);
+  const [assetLibraryOpen, setAssetLibraryOpen] = useState(false);
+  const assetPickerTargetRef = useRef<ResourceInsertionTarget | null>(null);
   const uploadConfirmedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setImageUploadState("idle");
     setUploadProgressText(null);
     setUploadConfirmedLabel(null);
+    setAssetLibraryOpen(false);
+    assetPickerTargetRef.current = null;
   }, [editorInstanceMemoKey]);
+
+  useEffect(() => {
+    if (!assetLibraryOpen) assetPickerTargetRef.current = null;
+  }, [assetLibraryOpen]);
 
   useEffect(() => () => {
     if (uploadConfirmedTimerRef.current !== null) {
@@ -458,6 +475,99 @@ export const useEditorResourceUpload = ({
     uploadEditorResource,
   ]);
 
+  const openAssetLibraryPicker = useCallback(() => {
+    const currentEditor = editorRef.current;
+    if (effectiveReadOnly || useMobilePlainTextEditor || !isEditorReady(currentEditor) || !currentEditor.isEditable) {
+      return;
+    }
+    assetPickerTargetRef.current = getResourceInsertionTarget(currentEditor.state.selection);
+    setAssetLibraryOpen(true);
+  }, [effectiveReadOnly, editorRef, useMobilePlainTextEditor]);
+
+  const insertLibraryResources = useCallback(async (resources: ResourceListItem[]) => {
+    const activeEditor = editorRef.current;
+    const activeMemoId = memoRef.current?.id;
+    if (effectiveReadOnly || !activeMemoId || !isEditorReady(activeEditor) || !activeEditor.isEditable || resources.length === 0) {
+      throw new Error("The note changed before the attachment could be inserted");
+    }
+
+    const content = resources.map((resource) => {
+      const filename = resource.filename || resource.id;
+      if (resource.kind === "image") {
+        return {
+          type: "image",
+          attrs: {
+            src: resource.url,
+            alt: filename,
+            title: filename,
+            width: NEW_IMAGE_WIDTH_PERCENT,
+          },
+        };
+      }
+      if (isPdfAttachment(resource.mimeType, filename)) {
+        return {
+          type: "paragraph",
+          content: [{
+            type: "edgeeverPdfAttachment",
+            attrs: {
+              url: resource.url,
+              label: t("editor.attachmentLabel", { filename }),
+              filename,
+              mimeType: resource.mimeType || "application/pdf",
+              byteSize: resource.byteSize,
+              displayMode: "compact",
+            },
+          }],
+        };
+      }
+      return {
+        type: "paragraph",
+        content: [{
+          type: "edgeeverFileAttachment",
+          attrs: {
+            url: resource.url,
+            label: t("editor.attachmentLabel", { filename }),
+            filename,
+            mimeType: resource.mimeType || "application/octet-stream",
+            byteSize: resource.byteSize,
+          },
+        }],
+      };
+    });
+
+    const insertionTarget = clampResourceInsertionTarget(
+      assetPickerTargetRef.current ?? getResourceInsertionTarget(activeEditor.state.selection),
+      activeEditor.state.doc.content.size,
+    );
+    const { insertUploadedResources } = await import("@/lib/resource-insertion");
+    const inserted = activeEditor.chain()
+      .focus()
+      .command(insertUploadedResources(insertionTarget, content, true))
+      .run();
+    if (!inserted) throw new Error("The attachment could not be inserted into the note");
+    if (!getWritableEditorMemoFields(
+      memoFieldsRef.current,
+      activeMemoId,
+      hydratedMemoIdRef.current,
+      hydratingRef.current,
+    )) {
+      throw new Error("The attachment was inserted before the note finished loading");
+    }
+    await persistResourceInsertionDraftRef.current();
+    if (!hasUnsavedChangesRef.current) markDirtyStatus();
+  }, [
+    effectiveReadOnly,
+    editorRef,
+    hasUnsavedChangesRef,
+    hydratedMemoIdRef,
+    hydratingRef,
+    markDirtyStatus,
+    memoFieldsRef,
+    memoRef,
+    persistResourceInsertionDraftRef,
+    t,
+  ]);
+
   const uploadMarkdownPasteFiles = useCallback(async (files: File[]) => {
     const targetMemoId = memoRef.current?.id;
     if (!targetMemoId || effectiveReadOnly) return "";
@@ -494,5 +604,9 @@ export const useEditorResourceUpload = ({
     uploadEditorResource,
     insertResourceFiles,
     uploadMarkdownPasteFiles,
+    assetLibraryOpen,
+    setAssetLibraryOpen,
+    openAssetLibraryPicker,
+    insertLibraryResources,
   };
 };

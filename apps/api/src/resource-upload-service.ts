@@ -1,6 +1,9 @@
 import {
   resolveResourceUploadMimeType,
+  classifyAssetCategory,
   JsonBackupResourceMetadataSchema,
+  nextAvailableAssetName,
+  resourceNameKey,
   type JsonBackupResource,
   type Resource,
 } from "@edgeever/shared";
@@ -14,6 +17,8 @@ import {
   getResourceRow,
   inferImageExtension,
   mapResource,
+  getWorkspaceRootFolderId,
+  listUsedAssetNameKeys,
   MAX_ATTACHMENT_UPLOAD_BYTES,
   MAX_IMAGE_UPLOAD_BYTES,
   normalizeFilename,
@@ -30,7 +35,8 @@ export const RESOURCE_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 export type ResourceUploadRow = {
   id: string;
   workspace_id: string;
-  memo_id: string;
+  memo_id: string | null;
+  folder_id: string;
   resource_id: string;
   storage_config_id: string;
   bucket_name: string;
@@ -73,7 +79,7 @@ const uploadHttpMetadata = (mimeType: string) => ({
 
 const cleanupExpiredResourceUploads = async (context: AppContext) => {
   const expired = await context.env.storage.db.prepare(
-    `SELECT id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
+    `SELECT id, workspace_id, memo_id, folder_id, resource_id, storage_config_id, bucket_name, object_key,
             provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
             created_at, updated_at, expires_at
      FROM resource_uploads
@@ -99,7 +105,7 @@ export const getResourceUpload = (
   context: AppContext,
   uploadId: string,
 ) => context.env.storage.db.prepare(
-  `SELECT id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
+  `SELECT id, workspace_id, memo_id, folder_id, resource_id, storage_config_id, bucket_name, object_key,
           provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
           created_at, updated_at, expires_at
    FROM resource_uploads WHERE id = ? AND workspace_id = ?`,
@@ -121,6 +127,7 @@ export const getResourceUploadStatus = async (
     id: upload.id,
     resourceId: upload.resource_id,
     memoId: upload.memo_id,
+    folderId: upload.folder_id,
     partSize: upload.part_size,
     partCount: upload.part_count,
     byteSize: upload.byte_size,
@@ -132,7 +139,13 @@ export const getResourceUploadStatus = async (
 
 export const initiateResourceUpload = async (
   context: AppContext,
-  input: { memoId: string; filename: string; mimeType: string; byteSize: number },
+  input: {
+    memoId?: string | null;
+    folderId?: string | null;
+    filename: string;
+    mimeType: string;
+    byteSize: number;
+  },
 ) => {
   await cleanupExpiredResourceUploads(context);
   input = { ...input, mimeType: resolveResourceUploadMimeType(input.filename, input.mimeType) };
@@ -143,9 +156,18 @@ export const initiateResourceUpload = async (
   const uploadId = createId("upload");
   const resourceId = createId("res");
   const workspaceId = getWorkspaceId(context);
+  const folderId = input.folderId?.trim()
+    || await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);
+  const folder = await context.env.storage.db.prepare(
+    `SELECT id FROM resource_folders
+     WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL LIMIT 1`,
+  ).bind(folderId, workspaceId).first<{ id: string }>();
+  if (!folder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
   const filename = normalizeFilename(input.filename) || resourceId;
   const extension = kind === "image" ? inferImageExtension(filename, input.mimeType) : "";
-  const objectKey = `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${extension}`;
+  const objectKey = input.memoId
+    ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${extension}`
+    : `workspaces/${workspaceId}/library/${folder.id}/${resourceId}${extension}`;
   const destination = await resolveObjectStorage(context.env);
   const multipart = await destination.store.createMultipartUpload(
     objectKey,
@@ -158,14 +180,15 @@ export const initiateResourceUpload = async (
   try {
     await context.env.storage.db.prepare(
       `INSERT INTO resource_uploads (
-        id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
+        id, workspace_id, memo_id, folder_id, resource_id, storage_config_id, bucket_name, object_key,
         provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
         created_at, updated_at, expires_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       uploadId,
       workspaceId,
-      input.memoId,
+      input.memoId ?? null,
+      folder.id,
       resourceId,
       destination.configId,
       destination.bucketName,
@@ -190,6 +213,7 @@ export const initiateResourceUpload = async (
   return {
     id: uploadId,
     resourceId,
+    folderId: folder.id,
     partSize: RESOURCE_UPLOAD_PART_BYTES,
     partCount,
     byteSize: input.byteSize,
@@ -215,15 +239,14 @@ export const initiateResourceRestoreUpload = async (
   validateRestoredResourceMimeType(metadata.kind, metadata.mimeType ?? mimeType, metadata.byteSize);
 
   const workspaceId = getWorkspaceId(context);
-  const memo = await context.env.storage.db.prepare(
-    "SELECT id FROM memos WHERE id = ? AND workspace_id = ? LIMIT 1",
-  ).bind(metadata.memoId, workspaceId).first<{ id: string }>();
-  if (!memo) {
+  const memo = metadata.memoId ? await context.env.storage.db.prepare(
+    "SELECT id FROM memos WHERE id = ? AND workspace_id = ? AND is_deleted = 0 LIMIT 1",
+  ).bind(metadata.memoId, workspaceId).first<{ id: string }>() : null;
+  if (metadata.memoId && !memo) {
     throw new AppError("not_found", "Restore target memo not found.", 404);
   }
   const foreignResource = await context.env.storage.db.prepare(
-    `SELECT r.id FROM resources r INNER JOIN memos m ON m.id = r.memo_id
-     WHERE r.id = ? AND m.workspace_id <> ? LIMIT 1`,
+    `SELECT id FROM resources WHERE id = ? AND workspace_id <> ? LIMIT 1`,
   ).bind(metadata.id, workspaceId).first<{ id: string }>();
   if (foreignResource) {
     throw new AppError(
@@ -234,8 +257,18 @@ export const initiateResourceRestoreUpload = async (
   }
 
   const uploadId = createId("upload");
+  const requestedFolder = metadata.folderId
+    ? await context.env.storage.db.prepare(
+      `SELECT id FROM resource_folders
+       WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL LIMIT 1`,
+    ).bind(metadata.folderId, workspaceId).first<{ id: string }>()
+    : null;
+  if (metadata.memoId === null && !requestedFolder) {
+    throw new AppError("resource_folder_not_found", "Restore target attachment folder not found.", 404);
+  }
+  const folderId = requestedFolder?.id ?? await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);
   const filename = normalizeFilename(metadata.filename || "") || `${metadata.kind}-${metadata.id}`;
-  const objectKey = `workspaces/${workspaceId}/restores/${metadata.memoId}/${metadata.id}/${Date.now()}-${filename}`;
+  const objectKey = `workspaces/${workspaceId}/restores/${metadata.memoId ?? "library"}/${metadata.id}/${Date.now()}-${filename}`;
   const destination = await resolveObjectStorage(context.env);
   const multipart = await destination.store.createMultipartUpload(
     objectKey,
@@ -248,14 +281,15 @@ export const initiateResourceRestoreUpload = async (
   try {
     await context.env.storage.db.prepare(
       `INSERT INTO resource_uploads (
-        id, workspace_id, memo_id, resource_id, storage_config_id, bucket_name, object_key,
+        id, workspace_id, memo_id, folder_id, resource_id, storage_config_id, bucket_name, object_key,
         provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
         created_at, updated_at, expires_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       uploadId,
       workspaceId,
       metadata.memoId,
+      folderId,
       metadata.id,
       destination.configId,
       destination.bucketName,
@@ -357,49 +391,73 @@ const completeRestoredResourceUpload = async (
     ).bind(metadata.originalMemoId, upload.workspace_id).first<{ id: string }>()
     : null;
   const previous = await context.env.storage.db.prepare(
-    `SELECT r.object_key, r.storage_config_id FROM resources r
-     INNER JOIN memos m ON m.id = r.memo_id
-     WHERE r.id = ? AND m.workspace_id = ? LIMIT 1`,
+    `SELECT object_key, storage_config_id, name_key FROM resources
+     WHERE id = ? AND workspace_id = ? LIMIT 1`,
   ).bind(upload.resource_id, upload.workspace_id).first<{
     object_key: string;
     storage_config_id: string;
+    name_key: string;
   }>();
   const now = isoNow();
+  const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
+  if (previous) usedNames.delete(previous.name_key);
+  const filename = nextAvailableAssetName(upload.filename, usedNames);
+  const assetCategory = metadata.assetCategory ?? classifyAssetCategory(metadata.mimeType ?? upload.mime_type, filename);
+  const memoIds = [...new Set([...(metadata.memoIds ?? []), ...(metadata.memoId ? [metadata.memoId] : [])])];
+  if (memoIds.length) {
+    const existingMemos = await context.env.storage.db.prepare(
+      `SELECT id FROM memos
+       WHERE workspace_id = ? AND is_deleted = 0 AND id IN (SELECT value FROM json_each(?))`,
+    ).bind(upload.workspace_id, JSON.stringify(memoIds)).all<{ id: string }>();
+    if (existingMemos.results.length !== memoIds.length) {
+      throw new AppError("invalid_backup", "Backup resource references a memo outside the current workspace.", 400);
+    }
+  }
 
   try {
-    await context.env.storage.db.batch([
+    const statements = [
       context.env.storage.db.prepare(
         `INSERT INTO resources (
-          id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, deleted_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
+          id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
+          storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
+          sha256, width, height, revision, metadata_json, is_deleted, created_at, updated_at, deleted_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 0, ?, ?, NULL)
         ON CONFLICT(id) DO UPDATE SET
+          workspace_id = excluded.workspace_id,
+          folder_id = excluded.folder_id,
           memo_id = excluded.memo_id,
           original_memo_id = excluded.original_memo_id,
           bucket_name = excluded.bucket_name,
           object_key = excluded.object_key,
           storage_config_id = excluded.storage_config_id,
           kind = excluded.kind,
+          asset_category = excluded.asset_category,
           mime_type = excluded.mime_type,
           filename = excluded.filename,
+          name_key = excluded.name_key,
           byte_size = excluded.byte_size,
           sha256 = excluded.sha256,
           width = excluded.width,
           height = excluded.height,
+          revision = resources.revision + 1,
           metadata_json = excluded.metadata_json,
           is_deleted = 0,
           updated_at = excluded.updated_at,
           deleted_at = NULL`,
       ).bind(
         metadata.id,
+        upload.workspace_id,
+        upload.folder_id,
         metadata.memoId,
         originalMemo?.id ?? null,
         upload.bucket_name,
         upload.object_key,
         upload.storage_config_id,
         metadata.kind,
+        assetCategory,
         metadata.mimeType ?? upload.mime_type,
-        upload.filename,
+        filename,
+        resourceNameKey(filename),
         upload.byte_size,
         metadata.sha256,
         metadata.width,
@@ -415,10 +473,18 @@ const completeRestoredResourceUpload = async (
         "resource.restore",
         "resource",
         metadata.id,
-        { memoId: metadata.memoId, byteSize: upload.byte_size, multipart: true },
+        { memoId: metadata.memoId, folderId: upload.folder_id, byteSize: upload.byte_size, multipart: true },
       ),
       context.env.storage.db.prepare("DELETE FROM resource_uploads WHERE id = ?").bind(upload.id),
-    ]);
+    ];
+    statements.splice(1, 0,
+      context.env.storage.db.prepare("DELETE FROM memo_resource_references WHERE resource_id = ?").bind(metadata.id),
+      ...memoIds.map((memoId) => context.env.storage.db.prepare(
+        `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+         VALUES (?, ?, ?)`,
+      ).bind(memoId, metadata.id, now)),
+    );
+    await context.env.storage.db.batch(statements);
   } catch (error) {
     const destination = await resolveObjectStorage(context.env, upload.storage_config_id);
     await destination.store.delete(upload.object_key).catch(() => undefined);
@@ -476,31 +542,39 @@ export const completeResourceUpload = async (
   }
 
   const now = isoNow();
+  const usedNames = await listUsedAssetNameKeys(context.env.storage.db, upload.workspace_id, upload.folder_id);
+  const filename = nextAvailableAssetName(upload.filename, usedNames);
+  const assetCategory = classifyAssetCategory(upload.mime_type, filename);
   const metadata = upload.kind === "image"
     ? {
         source: "upload",
-        originalFilename: upload.filename,
+        originalFilename: filename,
         originalMimeType: upload.mime_type,
         originalByteSize: upload.byte_size,
         compression: "disabled",
       }
-    : { originalFilename: upload.filename };
+    : { originalFilename: filename };
   try {
-    await context.env.storage.db.batch([
+    const statements = [
       context.env.storage.db.prepare(
         `INSERT INTO resources (
-          id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-          byte_size, sha256, width, height, metadata_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+          kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width,
+          height, revision, metadata_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       ).bind(
         upload.resource_id,
+        upload.workspace_id,
+        upload.folder_id,
         upload.memo_id,
         upload.bucket_name,
         upload.object_key,
         upload.storage_config_id,
         upload.kind,
+        assetCategory,
         upload.mime_type,
-        upload.filename,
+        filename,
+        resourceNameKey(filename),
         upload.byte_size,
         null,
         null,
@@ -516,10 +590,23 @@ export const completeResourceUpload = async (
         "resource.create",
         "resource",
         upload.resource_id,
-        { memoId: upload.memo_id, mimeType: upload.mime_type, byteSize: upload.byte_size, multipart: true },
+        {
+          memoId: upload.memo_id,
+          folderId: upload.folder_id,
+          mimeType: upload.mime_type,
+          byteSize: upload.byte_size,
+          multipart: true,
+        },
       ),
       context.env.storage.db.prepare("DELETE FROM resource_uploads WHERE id = ?").bind(upload.id),
-    ]);
+    ];
+    if (upload.memo_id) {
+      statements.splice(1, 0, context.env.storage.db.prepare(
+        `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+         VALUES (?, ?, ?)`,
+      ).bind(upload.memo_id, upload.resource_id, now));
+    }
+    await context.env.storage.db.batch(statements);
   } catch (error) {
     await destination.store.delete(upload.object_key).catch(() => undefined);
     throw error;

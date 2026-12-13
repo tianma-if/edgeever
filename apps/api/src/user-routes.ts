@@ -71,17 +71,15 @@ export const registerUserRoutes = (
                 COALESCE(SUM(CASE WHEN r.kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
                 COALESCE(SUM(CASE WHEN r.kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
          FROM resources r
-         INNER JOIN memos m ON m.id = r.memo_id
          WHERE r.is_deleted = 0`,
       ).first<ResourceStatsRow>(),
       context.env.storage.db.prepare(
-        `SELECT wm.user_id, COUNT(r.memo_id) AS total_count,
+        `SELECT wm.user_id, COUNT(r.id) AS total_count,
                 COALESCE(SUM(r.byte_size), 0) AS total_bytes,
                 COALESCE(SUM(CASE WHEN r.kind = 'image' THEN 1 ELSE 0 END), 0) AS image_count,
                 COALESCE(SUM(CASE WHEN r.kind = 'attachment' THEN 1 ELSE 0 END), 0) AS attachment_count
          FROM workspace_members wm
-         LEFT JOIN memos m ON m.workspace_id = wm.workspace_id
-         LEFT JOIN resources r ON r.memo_id = m.id AND r.is_deleted = 0
+         LEFT JOIN resources r ON r.workspace_id = wm.workspace_id AND r.is_deleted = 0
          GROUP BY wm.user_id`,
       ).all<ResourceStatsRow & { user_id: string }>(),
     ]);
@@ -269,7 +267,7 @@ export const registerUserRoutes = (
 
       const objectRows = await db.prepare(
         `SELECT object_key, storage_config_id FROM resources
-         WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id IN (${placeholders}))
+         WHERE workspace_id IN (${placeholders})
          UNION
          SELECT object_key, storage_config_id FROM pending_resources
          WHERE workspace_id IN (${placeholders})
@@ -293,7 +291,7 @@ export const registerUserRoutes = (
       statements.push(
         ...await dropSavedIndexesForMemos(db, "m.workspace_id = ?", [workspaceId]),
         db.prepare(`DELETE FROM resource_download_tokens WHERE workspace_id = ?`).bind(workspaceId),
-        db.prepare(`DELETE FROM resources WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ?)`).bind(workspaceId),
+        db.prepare(`DELETE FROM resources WHERE workspace_id = ?`).bind(workspaceId),
         db.prepare(`UPDATE memos SET merged_into_memo_id = NULL WHERE workspace_id = ? AND merged_into_memo_id IS NOT NULL`).bind(workspaceId),
         db.prepare(`DELETE FROM memos WHERE workspace_id = ?`).bind(workspaceId),
         db.prepare(`UPDATE notebooks SET parent_id = NULL WHERE workspace_id = ? AND parent_id IS NOT NULL`).bind(workspaceId),

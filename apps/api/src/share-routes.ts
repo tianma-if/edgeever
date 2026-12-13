@@ -290,7 +290,8 @@ export const registerPublicShareRoutes = (
               ms.workspace_id, ms.password_hash, ms.expires_at
        FROM memo_shares ms
        INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
-       INNER JOIN resources r ON r.memo_id = m.id
+       INNER JOIN memo_resource_references ref ON ref.memo_id = m.id
+       INNER JOIN resources r ON r.id = ref.resource_id
        WHERE ms.token = ? AND r.id = ? AND m.is_deleted = 0 AND r.is_deleted = 0
        LIMIT 1`
     ).bind(token, c.req.param("resourceId")).first<SharedResourceRow>();

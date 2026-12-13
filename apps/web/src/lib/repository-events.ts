@@ -74,6 +74,11 @@ export const withRepositoryMutationEvents = (repository: EdgeEverRepository, sco
     notifyRepositoryMutation(scope, { type: "resource.created", resource: result.resource });
     return result;
   },
+  async uploadFolderResource(folderId, file, options) {
+    const result = await repository.uploadFolderResource(folderId, file, options);
+    notifyRepositoryMutation(scope, { type: "resource.created", resource: result.resource });
+    return result;
+  },
   async updateResource(resourceId, file, expectedContentHash) {
     const result = await repository.updateResource(resourceId, file, expectedContentHash);
     notifyRepositoryMutation(scope, { type: "resource.updated", resource: result.resource });

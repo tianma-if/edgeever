@@ -1,0 +1,189 @@
+import { resolveAttachmentKind } from "./attachment-kind";
+
+export const MAX_EDITABLE_TEXT_BYTES = 20 * 1024 * 1024;
+export const MAX_ASSET_NAME_LENGTH = 160;
+
+export const ASSET_CATEGORIES = ["image", "document", "other"] as const;
+export type AssetCategory = (typeof ASSET_CATEGORIES)[number];
+
+const extensionOf = (filename: string | null | undefined) =>
+  filename?.trim().toLowerCase().match(/\.([a-z0-9]+)(?:[?#].*)?$/)?.[1] ?? "";
+
+export const normalizeAssetName = (name: string) => name
+  .trim()
+  .replace(/[\\/]/g, "-")
+  // oxlint-disable-next-line no-control-regex -- names cannot contain terminal control bytes
+  .replace(/[\u0000-\u001f\u007f]/g, "")
+  .slice(0, MAX_ASSET_NAME_LENGTH);
+
+export const resourceNameKey = (name: string) =>
+  normalizeAssetName(name).normalize("NFKC").toLowerCase();
+
+export const validateAssetName = (name: string): string | null => {
+  const normalized = normalizeAssetName(name);
+  if (!normalized) return "Name cannot be empty.";
+  if (normalized === "." || normalized === "..") return "Name cannot be . or ..";
+  return null;
+};
+
+/**
+ * Returns the first free name in a directory. Files keep their extension so
+ * collisions become "Report (2).pdf" rather than "Report.pdf (2)".
+ */
+export const nextAvailableAssetName = (
+  name: string,
+  usedNameKeys: ReadonlySet<string>,
+): string => {
+  const normalized = normalizeAssetName(name);
+  const key = resourceNameKey(normalized);
+  if (!usedNameKeys.has(key)) return normalized;
+
+  const dot = normalized.lastIndexOf(".");
+  const hasExtension = dot > 0 && dot < normalized.length - 1;
+  const stem = hasExtension ? normalized.slice(0, dot) : normalized;
+  const extension = hasExtension ? normalized.slice(dot) : "";
+  for (let index = 2; index < 10_000; index += 1) {
+    const candidate = `${stem} (${index})${extension}`;
+    if (!usedNameKeys.has(resourceNameKey(candidate))) return candidate;
+  }
+  throw new Error("Could not allocate a unique attachment name.");
+};
+
+export const classifyAssetCategory = (
+  mimeType: string | null | undefined,
+  filename: string | null | undefined,
+): AssetCategory => {
+  const kind = resolveAttachmentKind(mimeType, filename);
+  if (kind === "image") return "image";
+  if ([
+    "pdf",
+    "spreadsheet",
+    "document",
+    "presentation",
+    "book",
+    "code",
+    "script",
+    "text",
+    "log",
+  ].includes(kind)) return "document";
+  return "other";
+};
+
+const TEXT_APPLICATION_MIME_TYPES = new Set([
+  "application/json",
+  "application/ld+json",
+  "application/xml",
+  "application/x-yaml",
+  "application/yaml",
+  "application/toml",
+  "application/sql",
+  "application/javascript",
+  "application/typescript",
+  "application/x-httpd-php",
+  "application/x-sh",
+]);
+
+const EDITABLE_TEXT_EXTENSIONS = new Set([
+  "txt", "text", "md", "markdown", "mdx", "csv", "tsv",
+  "json", "jsonc", "json5", "xml", "yaml", "yml", "toml", "ini", "conf", "env", "properties",
+  "html", "htm", "css", "scss", "sass", "less",
+  "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts",
+  "py", "pyw", "java", "go", "rs", "c", "h", "cc", "cpp", "cxx", "hpp",
+  "cs", "swift", "kt", "kts", "rb", "php", "lua", "sql", "graphql", "gql",
+  "sh", "bash", "zsh", "fish", "bat", "cmd", "ps1", "psm1",
+  "log", "trace", "out", "patch", "diff", "dockerfile", "makefile", "gitignore",
+]);
+
+export const isEditableTextResource = (
+  mimeType: string | null | undefined,
+  filename: string | null | undefined,
+) => {
+  const mime = mimeType?.trim().toLowerCase() ?? "";
+  if (mime.startsWith("image/")) return false;
+  if (mime.startsWith("text/")) return true;
+  if (TEXT_APPLICATION_MIME_TYPES.has(mime)) return true;
+  if (mime.includes("+json") || mime.includes("+xml") || mime.includes("+yaml")) return true;
+  return EDITABLE_TEXT_EXTENSIONS.has(extensionOf(filename));
+};
+
+const LANGUAGE_BY_EXTENSION: Readonly<Record<string, string>> = {
+  js: "javascript", jsx: "jsx", mjs: "javascript", cjs: "javascript",
+  ts: "typescript", tsx: "tsx", mts: "typescript", cts: "typescript",
+  json: "json", jsonc: "json", json5: "json",
+  md: "markdown", markdown: "markdown", mdx: "markdown",
+  html: "html", htm: "html", css: "css", scss: "scss", sass: "sass", less: "less",
+  xml: "xml", yaml: "yaml", yml: "yaml", toml: "toml", sql: "sql",
+  py: "python", pyw: "python", java: "java", go: "go", rs: "rust",
+  c: "c", h: "c", cc: "cpp", cpp: "cpp", cxx: "cpp", hpp: "cpp",
+  cs: "csharp", swift: "swift", kt: "kotlin", kts: "kotlin",
+  rb: "ruby", php: "php", lua: "lua", sh: "shell", bash: "shell", zsh: "shell",
+  fish: "shell", bat: "powershell", cmd: "powershell", ps1: "powershell", psm1: "powershell",
+  graphql: "graphql", gql: "graphql", diff: "diff", patch: "diff",
+};
+
+export const resolveCodeLanguage = (
+  filename: string | null | undefined,
+  mimeType: string | null | undefined,
+) => {
+  const byExtension = LANGUAGE_BY_EXTENSION[extensionOf(filename)];
+  if (byExtension) return byExtension;
+  const mime = mimeType?.trim().toLowerCase() ?? "";
+  if (mime.includes("markdown")) return "markdown";
+  if (mime.includes("json")) return "json";
+  if (mime.includes("xml")) return "xml";
+  if (mime.includes("yaml")) return "yaml";
+  if (mime.includes("javascript")) return "javascript";
+  if (mime.includes("typescript")) return "typescript";
+  if (mime.includes("html")) return "html";
+  if (mime.includes("css")) return "css";
+  if (mime.includes("sql")) return "sql";
+  return "text";
+};
+
+export type DecodedEditableText = {
+  text: string;
+  language: string;
+  byteSize: number;
+};
+
+export class EditableTextError extends Error {
+  constructor(
+    public readonly code: "editable_text_empty" | "editable_text_too_large" | "editable_text_binary",
+    message: string,
+    public readonly status: 400 | 413 | 415,
+  ) {
+    super(message);
+    this.name = "EditableTextError";
+  }
+}
+
+export const decodeEditableText = (
+  bytes: Uint8Array,
+  filename: string | null | undefined,
+  mimeType?: string | null,
+): DecodedEditableText => {
+  if (bytes.byteLength === 0) {
+    throw new EditableTextError("editable_text_empty", "Editable text cannot be empty.", 400);
+  }
+  if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) {
+    throw new EditableTextError("editable_text_too_large", "Editable text cannot exceed 20 MiB.", 413);
+  }
+  if (bytes.includes(0)) {
+    throw new EditableTextError("editable_text_binary", "Binary files cannot be edited as text.", 415);
+  }
+
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new EditableTextError("editable_text_binary", "Editable text must use UTF-8 encoding.", 415);
+  }
+  if (!text.trim()) {
+    throw new EditableTextError("editable_text_empty", "Editable text cannot be empty.", 400);
+  }
+  return {
+    text,
+    language: resolveCodeLanguage(filename, mimeType),
+    byteSize: bytes.byteLength,
+  };
+};

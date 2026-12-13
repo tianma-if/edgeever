@@ -144,6 +144,7 @@ export const DataExportCard = ({ refreshWorkspaceAfterImport }: DataExportCardPr
         {
           restoreNotebooks: api.restoreJsonNotebooks,
           restoreMemos: api.restoreJsonMemos,
+          restoreResourceFolders: api.restoreJsonResourceFolders,
           tableRestore: api.jsonTableRestore,
           restorePrompts: api.restoreJsonAiPrompts,
           createResourceRestoreSink: api.createJsonResourceRestoreSink,

@@ -288,9 +288,6 @@ export function useEditorResourceHandlers({
         const stagedUrl = new URL(target.url);
         const stagedId = decodeURIComponent(stagedUrl.hostname || stagedUrl.pathname.replace(/^\//, ""));
         if (stagedId) await window.edgeeverDesktop.removeStagedResource(stagedId);
-      } else if (target.resourceId && !target.resourceId.startsWith("local_resource_")) {
-        await repository.deleteResource(target.resourceId);
-        await queryClient.invalidateQueries({ queryKey: ["resources"] });
       }
       if (target.kind === "image") {
         target.deleteNode();

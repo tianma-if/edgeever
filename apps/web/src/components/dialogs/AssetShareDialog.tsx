@@ -1,0 +1,187 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Copy, ExternalLink, Eye, Folder, LoaderCircle, Share2, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { AuthSession } from "@edgeever/shared";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import type { EdgeEverRepository } from "@/lib/repository";
+import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { copyTextToClipboard } from "@/lib/clipboard";
+import { SharePasswordControls } from "./SharePasswordControls";
+import { ShareExpiryControls } from "./ShareExpiryControls";
+import { ShareQrCode } from "./ShareQrCode";
+import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME, SHARE_DIALOG_WIDTH_CLASS_NAME } from "./share-dialog-layout";
+
+export type AssetShareTarget = {
+  resourceId?: string;
+  folderId?: string;
+  name: string;
+};
+
+type AssetShareRepository = Pick<
+  EdgeEverRepository,
+  "listAssetShares" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
+>;
+
+export const getPublicAssetShareUrl = (token: string) => {
+  const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
+  return `${baseUrl.replace(/\/$/, "")}/share/asset/${encodeURIComponent(token)}`;
+};
+
+export const AssetShareDialog = ({
+  repository,
+  target,
+  open,
+  onOpenChange,
+}: {
+  repository: AssetShareRepository;
+  target: AssetShareTarget | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) => {
+  const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const targetResourceId = target?.resourceId ?? null;
+  const targetFolderId = target?.folderId ?? null;
+  const queryKey = ["asset-shares", targetResourceId, targetFolderId];
+  const sharesQuery = useQuery({
+    queryKey,
+    queryFn: () => repository.listAssetShares(0, 100),
+    enabled: open && Boolean(target) && !demoMode,
+    retry: false,
+    refetchOnMount: "always",
+  });
+  const share = sharesQuery.data?.shares.find((item) => (
+    targetResourceId ? item.resourceId === targetResourceId : item.folderId === targetFolderId
+  )) ?? null;
+  const createMutation = useMutation({
+    mutationFn: () => {
+      if (targetResourceId) return repository.createAssetShare({ resourceId: targetResourceId });
+      if (targetFolderId) return repository.createAssetShare({ folderId: targetFolderId });
+      throw new Error("An asset share target is required.");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["asset-shares"] }),
+  });
+  const updateMutation = useMutation({
+    mutationFn: (input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null }) =>
+      repository.updateAssetShare(share!.id, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["asset-shares"] }),
+  });
+  const revokeMutation = useMutation({
+    mutationFn: () => repository.revokeAssetShare(share!.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
+      onOpenChange(false);
+    },
+  });
+
+  useEffect(() => {
+    setCopyState("idle");
+    createMutation.reset();
+    updateMutation.reset();
+    revokeMutation.reset();
+  }, [open, targetResourceId, targetFolderId]);
+
+  const origin = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
+  const shareUrl = share ? `${origin.replace(/\/$/, "")}/share/asset/${encodeURIComponent(share.token)}` : "";
+  const busy = sharesQuery.isFetching || createMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
+  const error = sharesQuery.error || createMutation.error || updateMutation.error || revokeMutation.error;
+  const locale = i18n.resolvedLanguage || i18n.language;
+  const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+
+  const copyLink = async () => {
+    if (!shareUrl) return;
+    const copied = await copyTextToClipboard(share?.password && share.passwordProtected
+      ? `${shareUrl}\n${t("sharing.passwordPrefix")}${share.password}`
+      : shareUrl);
+    setCopyState(copied ? "copied" : "error");
+    if (copied) window.setTimeout(() => setCopyState("idle"), 2500);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={`${SHARE_DIALOG_WIDTH_CLASS_NAME} max-h-[85dvh] overflow-y-auto`} aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+            <Share2 className="h-5 w-5 text-slate-700" />
+            {target?.folderId ? <Folder className="h-4 w-4 text-slate-500" /> : null}
+            <span className="truncate">{target?.name || t("assets.share.title")}</span>
+          </DialogTitle>
+        </DialogHeader>
+
+        {demoMode ? (
+          <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600" role="status">
+            {t("sharing.demoDisabled")}
+          </p>
+        ) : sharesQuery.isLoading ? (
+          <div className="flex min-h-24 items-center justify-center text-slate-500" role="status">
+            <LoaderCircle className="h-5 w-5 animate-spin" />
+          </div>
+        ) : share ? (
+          <div className="space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input value={shareUrl} readOnly aria-label={t("sharing.linkLabel")} className="min-w-0 font-mono text-xs" />
+              <Button
+                variant={copyState === "copied" ? "solid" : copyState === "error" ? "danger" : "outline"}
+                className={`shrink-0 ${copyState === "copied" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
+                onClick={() => void copyLink()}
+              >
+                {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {t(copyState === "copied" ? "sharing.copied" : copyState === "error" ? "sharing.copyFailed" : "sharing.copy")}
+              </Button>
+            </div>
+
+            <SharePasswordControls
+              passwordProtected={share.passwordProtected}
+              password={share.password ?? ""}
+              busy={busy}
+              shareUrl={shareUrl}
+              hideCopyBoth
+              allowCustomPassword
+              onChange={(enabled, password) => updateMutation.mutateAsync({
+                passwordProtected: enabled,
+                ...(password ? { password } : {}),
+              }).then(() => undefined)}
+            />
+            <ShareExpiryControls
+              expiresAt={share.expiresAt}
+              expired={share.expired}
+              busy={busy}
+              invalid={false}
+              onChange={(expiresAt) => updateMutation.mutate({ expiresAt })}
+            />
+            <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <Eye className="h-3.5 w-3.5" />
+              {share.viewCount > 0
+                ? [t("sharing.viewsCount", { count: share.viewCount }), share.lastViewedAt ? t("sharing.viewsLast", { date: formatViewedAt(share.lastViewedAt) }) : null]
+                  .filter(Boolean).join(" · ")
+                : t("sharing.viewsNone")}
+            </p>
+            {!share.passwordProtected ? <ShareQrCode url={shareUrl} hint={t("sharing.qrCodeHint")} /> : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <Button variant="danger" disabled={busy} onClick={() => revokeMutation.mutate()}>
+                <Trash2 className="h-4 w-4" />{t("sharing.revoke")}
+              </Button>
+              <Button variant="outline" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>
+                <ExternalLink className="h-4 w-4" />{t("sharing.open")}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs leading-5 text-slate-500">{t("assets.share.description")}</p>
+            <Button className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`} variant="solid" disabled={busy} onClick={() => createMutation.mutate()}>
+              {createMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+              {t("assets.share.create")}
+            </Button>
+          </div>
+        )}
+        {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{error instanceof Error ? error.message : t("sharing.error")}</p> : null}
+      </DialogContent>
+    </Dialog>
+  );
+};

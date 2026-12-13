@@ -7,11 +7,15 @@ export * from "@edgeever/shared/backup-archive";
 
 export const createWorkspaceBackupSource = (): JsonBackupSource => {
   let pending: Promise<BackupState | null> | undefined;
-  const readState = () => pending ??= api.getJsonBackupState().then((state) => state.tableChunks ? state : null).catch((error) => {
+  const readState = () => pending ??= api.getJsonBackupState().catch((error) => {
     if (error instanceof ApiRequestError && error.status === 404) return null;
     throw error;
   });
-  const read = async <T,>(query: Record<string, string>) => api.getJsonBackupData<T>((await readState())!, query);
+  const read = async <T,>(query: Record<string, string>) => {
+    const state = await readState();
+    if (!state) throw new Error("Backup data API is unavailable.");
+    return api.getJsonBackupData<T>(state, query);
+  };
   const catalog = async <T,>(kind: "notebooks" | "prompts") => {
     const items: T[] = [];
     let after: string | null = "";
@@ -32,9 +36,20 @@ export const createWorkspaceBackupSource = (): JsonBackupSource => {
       const page = await api.getJsonBackupData<Awaited<ReturnType<JsonBackupSource["getPage"]>>>(state, {
         kind: "memos", after: cursor ?? "", tableChunks: "1",
       });
-      return { ...page, totalCount: state.counts.memos, tableChunks: true, nextOffset: page.nextCursor == null ? null : offset + page.memos.length };
+      return { ...page, totalCount: state.counts.memos, tableChunks: Boolean(state.tableChunks), nextOffset: page.nextCursor == null ? null : offset + page.memos.length };
     },
-    readRevisions: (memoId, after) => read<{ revisions: JsonBackupRevision[]; nextCursor: string | null }>({ kind: "revisions", memoId, after }),
+    readRevisions: async (memoId, after) => {
+      if (!await readState()) return { revisions: [], nextCursor: null };
+      return read<{ revisions: JsonBackupRevision[]; nextCursor: string | null }>({ kind: "revisions", memoId, after });
+    },
+    readResourceFolders: async (after) => {
+      if (!await readState()) return { folders: [], nextCursor: null };
+      return read<{ folders: Awaited<ReturnType<NonNullable<JsonBackupSource["readResourceFolders"]>>>["folders"]; nextCursor: string | null }>({ kind: "resourceFolders", after });
+    },
+    readResourceLibrary: async (after) => {
+      if (!await readState()) return { resources: [], nextCursor: null };
+      return read<{ resources: Awaited<ReturnType<NonNullable<JsonBackupSource["readResourceLibrary"]>>>["resources"]; nextCursor: string | null }>({ kind: "resourceLibrary", after });
+    },
     ...createBackupTableReaders(read),
     verifyVersion: async () => { if (await readState()) await read({ kind: "check" }); },
   };

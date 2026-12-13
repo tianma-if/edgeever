@@ -1,5 +1,10 @@
 import type { TFunction } from "i18next";
-import type { Notebook, TokenNotebookAccess, TokenNotebookAccessLevel } from "@edgeever/shared";
+import type {
+  Notebook,
+  TokenNotebookAccess,
+  TokenNotebookAccessLevel,
+  TokenResourceAccessLevel,
+} from "@edgeever/shared";
 import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 export { copyTextToClipboard } from "@/lib/clipboard";
 
@@ -73,10 +78,11 @@ export const getStoredTokenAccessLevel = (
   scopes: string[],
   availableScopes: string[] = ALL_TOKEN_SCOPES,
   notebookAccess?: TokenNotebookAccess[] | null,
+  resourceAccess?: string[] | null,
 ): StoredTokenAccessLevel => {
-  // A notebook-scoped token is always "custom", whatever its global scopes.
+  // A scoped token is always "custom", whatever its global scopes.
   // An empty grant list still means restricted (to nothing), so it counts too.
-  if (notebookAccess != null) {
+  if (notebookAccess != null || resourceAccess != null) {
     return "custom";
   }
 
@@ -163,6 +169,62 @@ export const notebookGrantChanges = (
     || [...nextIds].some((id) => !storedIds.has(id));
   const levelChanged = draft.level !== (storedLevel ?? "read");
   return { idsChanged, levelChanged };
+};
+
+// --- Per-folder attachment grant editor draft ------------------------------
+
+export type ResourceGrantDraft = {
+  mode: "all" | "selected";
+  grantedIds: string[];
+  level: TokenResourceAccessLevel;
+};
+
+export const emptyResourceGrantDraft = (): ResourceGrantDraft => ({
+  mode: "all",
+  grantedIds: [],
+  level: "read",
+});
+
+export const resourceAccessToDraft = (
+  resourceAccess: string[] | null | undefined,
+  resourceAccessLevel: TokenResourceAccessLevel | undefined,
+): ResourceGrantDraft => {
+  if (resourceAccess == null) {
+    return emptyResourceGrantDraft();
+  }
+  return {
+    mode: "selected",
+    grantedIds: resourceAccess,
+    level: resourceAccessLevel ?? "read",
+  };
+};
+
+export const draftToResourceAccess = (draft: ResourceGrantDraft): string[] | null =>
+  draft.mode === "selected" ? draft.grantedIds : null;
+
+export const resourceGrantChanges = (
+  storedAccess: string[] | null | undefined,
+  storedLevel: TokenResourceAccessLevel | undefined,
+  draft: ResourceGrantDraft,
+): { idsChanged: boolean; levelChanged: boolean } => {
+  const wasRestricted = storedAccess != null;
+  const storedIds = new Set(storedAccess ?? []);
+  const nextIds = new Set(draft.grantedIds);
+  const idsChanged = wasRestricted !== (draft.mode === "selected")
+    || (draft.mode === "selected"
+      && (storedIds.size !== nextIds.size || [...nextIds].some((id) => !storedIds.has(id))));
+  const levelChanged = draft.mode === "selected" && draft.level !== (storedLevel ?? "read");
+  return { idsChanged, levelChanged };
+};
+
+export const describeResourceAccess = (
+  resourceAccess: string[] | null | undefined,
+  foldersById: ReadonlyMap<string, string>,
+): string[] => {
+  if (!resourceAccess || resourceAccess.length === 0) {
+    return [];
+  }
+  return resourceAccess.map((id) => foldersById.get(id) ?? id);
 };
 
 /** Flattened notebook tree rows (parent before children) for the grant picker. */

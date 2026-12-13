@@ -79,6 +79,7 @@ export const createMarkdownExport = async (
           const resourcesByMemo = new Map<string, Resource[]>();
 
           for (const resource of page.resources) {
+            if (!resource.memoId) continue;
             const resources = resourcesByMemo.get(resource.memoId) ?? [];
             resources.push(resource);
             resourcesByMemo.set(resource.memoId, resources);

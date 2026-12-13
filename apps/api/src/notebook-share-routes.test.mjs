@@ -33,7 +33,9 @@ const fixture = (legacyHash) => {
   const db = new Database(":memory:");
   databases.push(db);
   // Populate a real pre-feature schema first, then upgrade it in place.
-  const migrations = globSync("migrations/*.sql").sort();
+  const migrations = globSync("migrations/*.sql")
+    .map((file) => file.replaceAll("\\", "/"))
+    .sort();
   for (const file of migrations.filter(
     (file) => file < "migrations/0067_notebook_shares.sql",
   ))
@@ -53,6 +55,7 @@ const fixture = (legacyHash) => {
       [id, parent, workspace, id],
     );
   }
+  let resourcesUseLibrarySchema = false;
   const addMemo = (id, notebookId, workspace = "ws_test") => {
     db.run(
       "INSERT INTO memos (id, notebook_id, workspace_id, title) VALUES (?, ?, ?, ?)",
@@ -66,10 +69,20 @@ const fixture = (legacyHash) => {
       "INSERT INTO memo_search_documents (memo_id, title, content_text, tags) VALUES (?, ?, '', '')",
       [id, id],
     );
-    db.run(
-      "INSERT INTO resources (id, memo_id, object_key, kind, mime_type, byte_size) VALUES (?, ?, ?, 'image', 'image/png', 10)",
-      [`res_${id}`, id, id],
-    );
+    if (resourcesUseLibrarySchema) {
+      db.run(
+        `INSERT INTO resources (
+          id, workspace_id, folder_id, memo_id, object_key, kind, asset_category,
+          mime_type, filename, name_key, byte_size
+        ) VALUES (?, ?, ?, ?, ?, 'image', 'image', 'image/png', ?, ?, 10)`,
+        [`res_${id}`, workspace, `rf_root_${workspace}`, id, id, id, id.toLowerCase()],
+      );
+    } else {
+      db.run(
+        "INSERT INTO resources (id, memo_id, object_key, kind, mime_type, byte_size) VALUES (?, ?, ?, 'image', 'image/png', 10)",
+        [`res_${id}`, id, id],
+      );
+    }
   };
   addMemo("memo_root", "root");
   addMemo("memo_child", "child");
@@ -90,6 +103,7 @@ const fixture = (legacyHash) => {
   db.exec(readFileSync("migrations/0069_share_password_encryption.sql", "utf8"));
   for (const file of migrations.filter((file) => file > "migrations/0069_share_password_encryption.sql"))
     db.exec(readFileSync(file, "utf8"));
+  resourcesUseLibrarySchema = true;
   const environment = {
     EDGE_EVER_CREDENTIALS_ENCRYPTION_KEY: "test-share-master-key",
     storage: createSelfHostedStorageAdapter(
