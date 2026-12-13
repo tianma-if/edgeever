@@ -21,7 +21,7 @@ import type { AppContext, AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { createId, isoNow } from "./entity-utils";
 import { sha256Bytes } from "./hash-utils";
-import { getAuditActor, getWorkspaceId } from "./request-auth";
+import { getAuditActor, getWorkspaceId, hasScopes } from "./request-auth";
 import {
   createAttachmentResource,
   getResourceRow,
@@ -441,12 +441,38 @@ export const deleteResourceEntry = async (context: AppContext, resourceId: strin
     context.get("auth").resourceAccess, context.get("auth").resourceAccessLevel);
   assertResourceFolderAccess(access, "write", resource.folder_id, "delete this resource");
   const references = await database.prepare(
-    `SELECT COUNT(*) AS count FROM memo_resource_references ref
+    `SELECT m.id, m.title, m.notebook_id, m.updated_at
+     FROM memo_resource_references ref
      INNER JOIN memos m ON m.id = ref.memo_id AND m.is_deleted = 0
-     WHERE ref.resource_id = ?`,
-  ).bind(resourceId).first<{ count: number }>();
-  if (Number(references?.count ?? 0) > 0) {
-    throw new AppError("resource_in_use", `This file is referenced by ${references?.count} note(s).`, 409);
+     WHERE ref.resource_id = ? AND m.workspace_id = ?
+     ORDER BY m.updated_at DESC, m.id`,
+  ).bind(resourceId, workspaceId).all<{
+    id: string;
+    title: string | null;
+    notebook_id: string;
+    updated_at: string;
+  }>();
+  if (references.results.length > 0) {
+    const auth = context.get("auth");
+    const canRevealMemoReferences =
+      auth.kind === "user"
+      || (auth.notebookAccess == null && hasScopes(auth, ["read:memos"]));
+    throw new AppError(
+      "resource_in_use",
+      `This file is referenced by ${references.results.length} note(s).`,
+      409,
+      {
+        resourceId,
+        memoReferenceCount: references.results.length,
+        ...(canRevealMemoReferences ? {
+          memoReferences: references.results.map((memo) => ({
+            id: memo.id,
+            title: memo.title,
+            notebookId: memo.notebook_id,
+          })),
+        } : {}),
+      },
+    );
   }
   const now = isoNow();
   await database.batch([

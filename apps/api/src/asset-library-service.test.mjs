@@ -9,6 +9,7 @@ import { registerAssetShareRoutes } from "./asset-share-routes.ts";
 import {
   createResourceFolder,
   createTextResource,
+  deleteResourceEntry,
   listAssetLibrary,
   moveAssetEntries,
   readEditableResourceContent,
@@ -116,6 +117,68 @@ describe("attachment library service", () => {
       new Uint8Array(),
     )).rejects.toMatchObject({ code: "editable_text_empty" });
     expect(sqlite.query("SELECT byte_size FROM resources WHERE id = ?").get(resource.id)).toEqual({ byte_size: 6 });
+  });
+
+  test("reports every referencing note before deleting a library resource", async () => {
+    const { context, sqlite } = createFixture();
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "referenced.txt",
+      bytes: new TextEncoder().encode("referenced"),
+    });
+    sqlite.query(
+      "INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES (?, 'ws_assets', 'nb_assets', ?)",
+    ).run("memo_referenced", "Referenced note");
+    sqlite.query(
+      "INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, ?)",
+    ).run("memo_referenced", resource.id);
+
+    await expect(deleteResourceEntry(context(), resource.id)).rejects.toMatchObject({
+      code: "resource_in_use",
+      status: 409,
+      details: {
+        resourceId: resource.id,
+        memoReferences: [{
+          id: "memo_referenced",
+          title: "Referenced note",
+          notebookId: "nb_assets",
+        }],
+      },
+    });
+    expect(sqlite.query("SELECT is_deleted FROM resources WHERE id = ?").get(resource.id))
+      .toEqual({ is_deleted: 0 });
+  });
+
+  test("does not reveal referenced note metadata to write-only API tokens", async () => {
+    const { context, sqlite, userAuth } = createFixture();
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "private-reference.txt",
+      bytes: new TextEncoder().encode("private"),
+    });
+    sqlite.query(
+      "INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES (?, ?, ?, ?)",
+    ).run("memo_private", "ws_assets", "nb_assets", "Private note");
+    sqlite.query(
+      "INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, ?)",
+    ).run("memo_private", resource.id);
+    const agentAuth = {
+      ...userAuth,
+      kind: "agent",
+      actorType: "agent",
+      actorId: "token_write_resources",
+      scopes: ["write:resources"],
+      notebookAccess: null,
+    };
+
+    await expect(deleteResourceEntry(context(agentAuth), resource.id)).rejects.toMatchObject({
+      code: "resource_in_use",
+      status: 409,
+      details: {
+        resourceId: resource.id,
+        memoReferenceCount: 1,
+      },
+    });
   });
 
   test("moves resources into a collision-free name without changing content", async () => {

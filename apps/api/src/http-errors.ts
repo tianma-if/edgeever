@@ -1,12 +1,13 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 
-export const apiError = (c: Context, code: string, message: string, status: number) =>
+export const apiError = (c: Context, code: string, message: string, status: number, details?: unknown) =>
   c.json(
     {
       error: {
         code,
         message,
+        ...(details === undefined ? {} : { details }),
       },
     },
     status as 400

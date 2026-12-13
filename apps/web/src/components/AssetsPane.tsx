@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
-  AlertCircle, Check, CheckSquare, ChevronLeft, ChevronRight, ExternalLink, FilePlus2,
+  AlertCircle, AlertTriangle, Check, CheckSquare, ChevronLeft, ChevronRight, ExternalLink, FilePlus2,
   Folder, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
   Search, Share2, TextCursorInput, Trash2, Upload, Users, X,
 } from "lucide-react";
@@ -22,6 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/format-bytes";
 import { isKnownEmptyFolderDeleteError } from "@/lib/asset-errors";
+import { isResourceInUseError, parseResourceInUseError, type ResourceInUseDetails } from "@/lib/asset-delete-references";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resource-summary-cache";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -47,6 +48,14 @@ type NameDialogState =
 type TextDocumentState = {
   resource: ResourceListItem;
   mode: "preview" | "edit";
+};
+type ResourceDeleteBlock = {
+  entry: Extract<AssetEntry, { type: "resource" }>;
+  details: ResourceInUseDetails;
+};
+type BlockedResourceDeleteState = {
+  blocks: ResourceDeleteBlock[];
+  otherFailureCount: number;
 };
 
 const entryKey = (entry: AssetEntry) => `${entry.type}:${entry.type === "folder" ? entry.folder.id : entry.resource.id}`;
@@ -232,6 +241,84 @@ const AssetGridItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSel
   );
 };
 
+const ResourceDeleteBlockedDialog = ({
+  blocks,
+  otherFailureCount,
+  onClose,
+  onOpenMemo,
+}: {
+  blocks: ResourceDeleteBlock[];
+  otherFailureCount: number;
+  onClose: () => void;
+  onOpenMemo: (memoId: string, notebookId: string) => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0" aria-describedby={undefined}>
+        <DialogHeader className="flex flex-row items-start gap-4 border-b border-slate-200 px-5 py-5 text-left">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-700">
+            <AlertTriangle className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <DialogTitle>{t("assets.deleteBlockedTitle")}</DialogTitle>
+            <DialogDescription className="mt-1 text-sm leading-5 text-slate-500">
+              {t("assets.deleteBlockedDescription")}
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+        <div className="max-h-[min(52vh,28rem)] overflow-y-auto px-5 py-1">
+          {blocks.map(({ entry, details }) => {
+            const resource = entry.resource;
+            const filename = resource.filename || resource.id;
+            return (
+              <section key={resource.id} className="border-b border-slate-100 py-4 last:border-b-0">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50">
+                    <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-4 w-4 text-slate-600" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-slate-900">{filename}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {t("assets.deleteBlockedNoteCount", { count: details.memoReferences.length })}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 space-y-1.5 pl-12">
+                  {details.memoReferences.map((memo) => (
+                    <button
+                      key={memo.id}
+                      type="button"
+                      className="group flex min-h-10 w-full min-w-0 items-center justify-between gap-3 rounded-md border border-slate-200 bg-card px-3 py-2 text-left transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                      onClick={() => onOpenMemo(memo.id, memo.notebookId)}
+                    >
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-800">
+                        {memo.title?.trim() || t("assets.unnamedMemo")}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-slate-500 group-hover:text-slate-800">
+                        {t("assets.openReferencedNote")}
+                        <ExternalLink className="h-3 w-3" />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+          {otherFailureCount > 0 ? (
+            <p className="border-t border-slate-100 py-3 text-xs leading-5 text-slate-500">
+              {t("assets.deleteBlockedOtherFailures", { count: otherFailureCount })}
+            </p>
+          ) : null}
+        </div>
+        <DialogFooter className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">
+          <Button variant="solid" onClick={onClose}>{t("common.close")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 const NewTextDialog = ({ busy, error, onCancel, onSubmit }: {
   busy: boolean; error: string | null; onCancel: () => void;
   onSubmit: (input: { filename: string; content: string }) => void;
@@ -318,9 +405,10 @@ interface AssetsPaneProps {
   repository: EdgeEverRepository;
   onOpenExecutionCenter: () => void;
   noteProse: ResolvedNoteProse;
+  onOpenMemo: (memoId: string, notebookId: string) => void;
 }
 
-export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse }: AssetsPaneProps) => {
+export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse, onOpenMemo }: AssetsPaneProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -338,6 +426,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [moveOpen, setMoveOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AssetEntry | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [blockedDelete, setBlockedDelete] = useState<BlockedResourceDeleteState | null>(null);
   const [bulkShareOpen, setBulkShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<AssetShareTarget | null>(null);
   const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false);
@@ -428,6 +517,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     setSelectedEntries(new Map());
     setSelectionMode(false);
     setFeedback(null);
+    setBlockedDelete(null);
   }, [currentFolderId, tab]);
 
   useEffect(() => {
@@ -467,15 +557,15 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   });
   const bulkDeleteMutation = useMutation({
     mutationFn: async (items: AssetEntry[]) => {
-      const failed: AssetEntry[] = [];
+      const failed: Array<{ entry: AssetEntry; error: unknown }> = [];
       let deleted = 0;
       for (const entry of items) {
         try {
           if (entry.type === "folder") await repository.deleteResourceFolder(entry.folder.id);
           else await repository.deleteResource(entry.resource.id);
           deleted += 1;
-        } catch {
-          failed.push(entry);
+        } catch (error) {
+          failed.push({ entry, error });
         }
       }
       return { deleted, failed };
@@ -486,11 +576,28 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
         setSelectionMode(false);
         setSelectedEntries(new Map());
       } else {
-        setSelectedEntries(new Map(result.failed.map((entry) => [entryKey(entry), entry])));
-        setFeedback({
-          tone: "error",
-          message: t("assets.batchDeletePartial", { deleted: result.deleted, failed: result.failed.length }),
+        setSelectedEntries(new Map(result.failed.map(({ entry }) => [entryKey(entry), entry])));
+        const blocked = result.failed.flatMap(({ entry, error }): ResourceDeleteBlock[] => {
+          if (entry.type !== "resource") return [];
+          const details = parseResourceInUseError(error);
+          return details ? [{ entry, details }] : [];
         });
+        if (blocked.length > 0) {
+          setBlockedDelete({
+            blocks: blocked,
+            otherFailureCount: result.failed.length - blocked.length,
+          });
+        } else if (result.failed.some(({ error }) => isResourceInUseError(error))) {
+          setFeedback({
+            tone: "error",
+            message: t("assets.deleteBlockedDescription"),
+          });
+        } else {
+          setFeedback({
+            tone: "error",
+            message: t("assets.batchDeletePartial", { deleted: result.deleted, failed: result.failed.length }),
+          });
+        }
       }
       await refresh();
     },
@@ -585,6 +692,21 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   };
 
   const nameDialogCopy = nameDialog ? getNameDialogCopy(t, nameDialog) : null;
+  const singleDeleteDetails = deleteTarget?.type === "resource"
+    ? parseResourceInUseError(deleteMutation.error)
+    : null;
+  const singleDeleteErrorIsReference = isResourceInUseError(deleteMutation.error);
+  const singleDeleteError = !deleteMutation.error
+    ? null
+    : isKnownEmptyFolderDeleteError(deleteMutation.error)
+      ? null
+      : singleDeleteErrorIsReference
+        ? t("assets.deleteBlockedDescription")
+        : t("assets.deleteFailed");
+  const closeSingleDelete = () => {
+    deleteMutation.reset();
+    setDeleteTarget(null);
+  };
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-card outline-none select-none">
@@ -774,12 +896,33 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       {moveOpen ? <MoveEntriesDialog folders={folderTree} selectedEntries={selected} busy={moveMutation.isPending}
         error={moveMutation.error instanceof Error ? moveMutation.error.message : null}
         onCancel={() => { moveMutation.reset(); setMoveOpen(false); }} onMove={(targetFolderId) => moveMutation.mutate(targetFolderId)} /> : null}
-      {deleteTarget ? (
+      {deleteTarget?.type === "resource" && singleDeleteDetails ? (
+        <ResourceDeleteBlockedDialog
+          blocks={[{ entry: deleteTarget, details: singleDeleteDetails }]}
+          otherFailureCount={0}
+          onClose={closeSingleDelete}
+          onOpenMemo={(memoId, notebookId) => {
+            closeSingleDelete();
+            onOpenMemo(memoId, notebookId);
+          }}
+        />
+      ) : deleteTarget ? (
         <AppConfirmDialog title={deleteTarget.type === "folder" ? t("assets.deleteFolderTitle") : t("assets.deleteTitle")}
           description={deleteTarget.type === "folder" ? t("assets.deleteFolderDescription") : t("assets.deleteDescription")}
           confirmLabel={t("common.delete")} isWorking={deleteMutation.isPending}
-          error={isKnownEmptyFolderDeleteError(deleteMutation.error) ? null : deleteMutation.error instanceof Error ? deleteMutation.error.message : null}
+          error={singleDeleteError}
           onCancel={() => { deleteMutation.reset(); setDeleteTarget(null); }} onConfirm={() => deleteMutation.mutate(deleteTarget)} />
+      ) : null}
+      {blockedDelete ? (
+        <ResourceDeleteBlockedDialog
+          blocks={blockedDelete.blocks}
+          otherFailureCount={blockedDelete.otherFailureCount}
+          onClose={() => setBlockedDelete(null)}
+          onOpenMemo={(memoId, notebookId) => {
+            setBlockedDelete(null);
+            onOpenMemo(memoId, notebookId);
+          }}
+        />
       ) : null}
       {bulkDeleteOpen ? (
         <AppConfirmDialog title={t("assets.batchDeleteTitle", { count: selected.length })}

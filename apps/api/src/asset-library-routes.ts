@@ -67,7 +67,9 @@ const getAssetCategory = (value: string | undefined): AssetCategory | null => {
 };
 
 const appErrorResponse = (context: AppContext, error: unknown) => {
-  if (error instanceof AppError) return apiError(context, error.code, error.message, error.status);
+  if (error instanceof AppError) {
+    return apiError(context, error.code, error.message, error.status, error.details);
+  }
   if (error instanceof EditableTextError) return apiError(context, error.code, error.message, error.status);
   throw error;
 };

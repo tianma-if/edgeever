@@ -92,7 +92,7 @@ const MAX_LEGACY_RESOURCE_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 const appErrorResponse = (context: AppContext, error: unknown) => {
   if (error instanceof AppError) {
-    return apiError(context, error.code, error.message, error.status);
+    return apiError(context, error.code, error.message, error.status, error.details);
   }
   throw error;
 };
