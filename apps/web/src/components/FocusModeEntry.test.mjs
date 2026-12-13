@@ -38,5 +38,8 @@ describe("focus mode entry", () => {
       expect(headerActionsIndex).toBeGreaterThan(focusIndex);
       expect(source.indexOf("<MemoEditorTopRowLeading")).toBeGreaterThan(-1);
     }
+    expect(editorPaneSource).toContain("<MemoEditorFocusWidthMenu");
+    expect(topRowLeadingSource).toContain("export const MemoEditorFocusWidthMenu");
+    expect(topRowLeadingSource).not.toMatch(/\btitle=/);
   });
 });

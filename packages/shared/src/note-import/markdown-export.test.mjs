@@ -163,3 +163,14 @@ test("escaped HTML cannot capture later real media", () => {
   expect(result).toContain('![](b.png)');
   expect(result.endsWith('[file](f.pdf)')).toBe(true);
 });
+
+test("Markdown import keeps standalone styled remote img for EdgeEverImage while normalizing wrapped or inline remote img", () => {
+  const standalone = '<img src="https://example.com/image.png" alt="image" style="zoom:67%;" />';
+  expect(normalizeExportMedia(standalone, "local-images")).toBe(standalone);
+
+  const wrapped = '<div><img src="https://example.com/image.png" alt="image" style="zoom:67%;" /></div>';
+  expect(normalizeExportMedia(wrapped, "local-images")).toBe('![image](https://example.com/image.png)');
+
+  const inline = 'Prefix <img src="https://example.com/image.png" alt="image" /> suffix';
+  expect(normalizeExportMedia(inline, "local-images")).toBe('Prefix ![image](https://example.com/image.png) suffix');
+});

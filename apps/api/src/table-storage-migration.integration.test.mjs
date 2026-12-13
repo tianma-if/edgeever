@@ -1331,8 +1331,8 @@ for (const storage of ["legacy", "shared"]) {
   });
 }
 
-test("0115 upgrades active tables, opens a row once and restores the same note through the default ZIP", async () => {
-  const source = await seededInstallation("migrations/0115");
+test("0116 upgrades active tables, opens a row once and restores the same note through the default ZIP", async () => {
+  const source = await seededInstallation("migrations/0116");
   const target = await seededInstallation();
   try {
     const id = "legacy_pages";
@@ -1347,7 +1347,7 @@ test("0115 upgrades active tables, opens a row once and restores the same note t
       await migration.activate();
     }
     const before = await getMemoDetail(source.db, workspace, id);
-    source.sqlite.exec(readFileSync("migrations/0115_table_row_pages.sql", "utf8"));
+    source.sqlite.exec(readFileSync("migrations/0116_table_row_pages.sql", "utf8"));
     source.sqlite.close();
     Object.assign(source, source.open());
     const { db, sqlite } = source;

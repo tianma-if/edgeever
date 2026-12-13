@@ -582,6 +582,7 @@ export const WorkspaceApp = ({
   const [multiSelectKeyDown, setMultiSelectKeyDown] = useState(false);
   const {
     desktopFocusMode,
+    desktopFocusWidth,
     imageCompressionEnabled,
     memoListWidth,
     notebookSidebarCollapsed,
@@ -589,6 +590,7 @@ export const WorkspaceApp = ({
     resetMemoListWidth,
     resetNotebookSidebarWidth,
     setDesktopFocusMode,
+    setDesktopFocusWidth,
     setImageCompressionEnabled,
     setMemoListWidth,
     setNotebookSidebarCollapsed,
@@ -4109,12 +4111,12 @@ export const WorkspaceApp = ({
                         />
                       ) : selectedMemo && selectedPosterNote ? (
                         <PosterEditorPane
-                          key={selectedMemo.id}
                           memo={selectedMemo}
                           notebooks={notebooks}
                           repository={repository}
                           readOnly={memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted}
                           desktopFocusMode={desktopFocusModeActive}
+                          onRegisterPendingSave={registerPendingEditorSave}
                           onBackToList={() => {
                             clearPendingCreatedMemo();
                             setSelectedMemoId(null);
@@ -4273,6 +4275,8 @@ export const WorkspaceApp = ({
                     onOpenCompanionNote={handleOpenPluginNote}
                     desktopFocusMode={desktopFocusModeActive}
                     onToggleDesktopFocusMode={toggleDesktopFocusMode}
+                    desktopFocusWidth={desktopFocusWidth}
+                    onChangeDesktopFocusWidth={setDesktopFocusWidth}
                     noteProse={noteProse}
                     mobileDefaultEditMemoId={createdMemoEditId}
                     isTrashView={memoView === "trash"}

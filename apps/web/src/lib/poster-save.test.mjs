@@ -1,6 +1,19 @@
+import { readFileSync } from "node:fs";
 import { describe, test, expect } from "bun:test";
 import { createPosterDocument, parsePosterDocument, serializePosterDocument } from "@edgeever/shared";
-import { canRestorePosterDraft, classifyPosterUpdate, posterMemoContent, posterPreviewScale, renderBoundedPosterPreview, savePosterMemo } from "./poster-save";
+import {
+  canRestorePosterDraft,
+  classifyPosterUpdate,
+  clearPosterDraft,
+  migratePosterDraft,
+  posterDraftDiffersFromMemo,
+  posterMemoContent,
+  posterPreviewScale,
+  readPosterDraft,
+  renderBoundedPosterPreview,
+  savePosterMemo,
+  writePosterDraft,
+} from "./poster-save";
 const memo = { id: "memo", title: "Poster", revision: 3, contentHash: "old", tags: ["design"] };
 test("saves source with optimistic revision/hash checks and immutable preview", async () => {
   let payload;
@@ -136,5 +149,104 @@ describe("poster preview sizing", () => {
     );
     expect(scales).toEqual([1, 1280 / 1440, 960 / 1440, 640 / 1440]);
     expect(blob.size).toBe(Math.round((640 / 1440) * 300));
+  });
+});
+
+describe("poster sync base, remap, and draft lifecycle", () => {
+  const createMemoryStorage = () => {
+    const store = new Map();
+    return {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => { store.set(key, value); },
+      removeItem: (key) => { store.delete(key); },
+    };
+  };
+
+  test("savePosterMemo re-reads the latest acknowledged memo base after preview upload", async () => {
+    let latestMemo = { ...memo, id: "memo_1", revision: 1, contentHash: "hash_1" };
+    let updatedBase = null;
+    let updatedPayload = null;
+    const repository = {
+      uploadMemoResource: async () => {
+        // Simulate a sync acknowledgement advancing revision while upload is in flight.
+        latestMemo = { ...latestMemo, revision: 2, contentHash: "hash_2" };
+        return { resource: { id: "res_preview_2" } };
+      },
+      updateMemo: async (baseMemo, input) => {
+        updatedBase = baseMemo;
+        updatedPayload = input;
+        return { memo: { ...baseMemo, ...input } };
+      },
+      deleteResource: async () => { throw new Error("must keep committed preview"); },
+    };
+
+    await savePosterMemo(
+      repository,
+      latestMemo,
+      createPosterDocument("Hello"),
+      "Poster",
+      "stale-session",
+      new Blob(["png"]),
+      ["design"],
+      {
+        getLatestMemo: () => latestMemo,
+        getEditSessionId: async (current) => `session:${current.revision}`,
+      },
+    );
+
+    expect(updatedBase?.revision).toBe(2);
+    expect(updatedPayload).toMatchObject({
+      expectedRevision: 2,
+      expectedContentHash: "hash_2",
+      editSessionId: "session:2",
+    });
+  });
+
+  test("classifyPosterUpdate ignores strictly older revisions and pre-remap local memo props", () => {
+    const doc = createPosterDocument("Hello");
+    const older = { ...memo, id: "memo_1", revision: 1, contentHash: "old_hash", contentMarkdown: serializePosterDocument(doc) };
+    const newer = { ...memo, id: "memo_1", revision: 2, contentHash: "new_hash", contentMarkdown: serializePosterDocument({ ...doc, width: 1200 }) };
+    expect(classifyPosterUpdate(older, newer, true, false)).toBe("ignore");
+    expect(classifyPosterUpdate(older, newer, false, false)).toBe("ignore");
+
+    const preRemapLocal = { ...memo, id: "memo_local_1", revision: 0, contentHash: "local_hash", contentMarkdown: serializePosterDocument(doc) };
+    const postRemapBase = { ...preRemapLocal, id: "memo_remote_1", contentHash: "remote_hash" };
+    expect(classifyPosterUpdate(preRemapLocal, postRemapBase, true, false)).toBe("ignore");
+  });
+
+  test("poster drafts migrate across local ID remap and ignore preview-only differences", () => {
+    const storage = createMemoryStorage();
+    const doc = createPosterDocument("Hello");
+    const draft = {
+      title: "Poster",
+      document: doc,
+      baseHash: "hash_1",
+      baseContent: posterMemoContent({ ...memo, contentMarkdown: serializePosterDocument(doc) }),
+      tagsText: "design",
+    };
+
+    writePosterDraft(storage, "memo_local_1", draft);
+    migratePosterDraft(storage, "memo_local_1", "memo_real_1");
+    expect(readPosterDraft(storage, "memo_local_1")).toBeNull();
+    expect(readPosterDraft(storage, "memo_real_1")).toEqual(draft);
+
+    const savedWithPreview = { ...doc, previewResourceId: "res_preview" };
+    expect(posterDraftDiffersFromMemo(draft, { title: "Poster", tags: ["design"] }, savedWithPreview)).toBe(false);
+    expect(posterDraftDiffersFromMemo({ ...draft, title: "Edited" }, { title: "Poster", tags: ["design"] }, savedWithPreview)).toBe(true);
+    expect(posterDraftDiffersFromMemo({ ...draft, tagsText: "design, v2" }, { title: "Poster", tags: ["design"] }, savedWithPreview)).toBe(true);
+
+    clearPosterDraft(storage, "memo_real_1");
+    expect(readPosterDraft(storage, "memo_real_1")).toBeNull();
+  });
+
+  test("PosterEditorPane subscribes to sync remap/ack events and flushes preview sync immediately", () => {
+    const paneSource = readFileSync(new URL("../components/PosterEditorPane.tsx", import.meta.url), "utf8");
+    const workspaceSource = readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    expect(paneSource).toContain("MEMO_ID_REMAPPED_EVENT");
+    expect(paneSource).toContain("MEMO_SYNC_ACKNOWLEDGED_EVENT");
+    expect(paneSource).toContain("notifySyncQueueChanged()");
+    expect(paneSource).toContain("waitForMappedMemoId");
+    expect(paneSource).toContain("createEditorInstanceMemoIdentity");
+    expect(workspaceSource).toMatch(/<PosterEditorPane\s+memo=\{selectedMemo\}[\s\S]*?onRegisterPendingSave=\{registerPendingEditorSave\}/);
   });
 });

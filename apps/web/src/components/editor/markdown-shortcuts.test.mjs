@@ -325,3 +325,204 @@ describe("formula typing and pasting", () => {
     editor.destroy();
   });
 });
+
+const dispatchKeyDown = (editor, key) => {
+  const plugins = editor.extensionManager.plugins;
+  const view = {
+    state: editor.state,
+    dispatch: (transaction) => editor.view.dispatch(transaction),
+  };
+  let prevented = false;
+  const event = {
+    key,
+    shiftKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    isComposing: false,
+    preventDefault: () => { prevented = true; },
+  };
+  for (const plugin of plugins) {
+    if (plugin.props?.handleKeyDown?.call(plugin, view, event)) {
+      return { handled: true, prevented };
+    }
+  }
+  return { handled: false, prevented };
+};
+
+describe("inline markdown delimiter typing and mark boundary cursor", () => {
+  test("converts inline code typed between pre-inserted backticks when cursor moves out", () => {
+    const editor = createEditor();
+    typeText(editor, "``");
+    expect(editor.state.selection.from).toBe(3);
+
+    // Move caret between the two backticks and type multi-word code.
+    editor.commands.setTextSelection(2);
+    typeText(editor, "git status");
+    expect(editor.state.selection.from).toBe(12);
+    // Still literal while cursor remains between the backticks.
+    expect(docToMarkdown(editor.getJSON())).toBe("\\`git status\\`");
+
+    // Move cursor past closing backtick -> converts to inline code and clears stored code mark.
+    editor.commands.setTextSelection(13);
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "git status", marks: [{ type: "code" }] },
+    ]);
+    expect(docToMarkdown(editor.getJSON())).toBe("`git status`");
+
+    typeText(editor, " next");
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "git status", marks: [{ type: "code" }] },
+      { type: "text", text: " next" },
+    ]);
+    editor.destroy();
+  });
+
+  test("converts bold, italic, and strike typed between delimiters and supports undo", () => {
+    const editor = createEditor();
+    typeText(editor, "****");
+    editor.commands.setTextSelection(3);
+    typeText(editor, "你好世界");
+    editor.commands.setTextSelection(9);
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "你好世界", marks: [{ type: "bold" }] },
+    ]);
+
+    // Undo restores the raw delimiters and moving away does not re-convert them.
+    expect(editor.commands.undo()).toBe(true);
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "**你好世界**" },
+    ]);
+    editor.commands.setTextSelection(1);
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "**你好世界**" },
+    ]);
+
+    const italic = createEditor();
+    typeText(italic, "**");
+    italic.commands.setTextSelection(2);
+    typeText(italic, "hello");
+    italic.commands.setTextSelection(8);
+    expect(italic.getJSON().content[0].content).toEqual([
+      { type: "text", text: "hello", marks: [{ type: "italic" }] },
+    ]);
+
+    const strike = createEditor();
+    typeText(strike, "~~~~");
+    strike.commands.setTextSelection(3);
+    typeText(strike, "gone");
+    strike.commands.setTextSelection(9);
+    expect(strike.getJSON().content[0].content).toEqual([
+      { type: "text", text: "gone", marks: [{ type: "strike" }] },
+    ]);
+
+    editor.destroy();
+    italic.destroy();
+    strike.destroy();
+  });
+
+  test("leaves double backticks, code blocks, and spaced math asterisks as plain text", () => {
+    const editor = createEditor();
+    typeText(editor, "````");
+    editor.commands.setTextSelection(3);
+    typeText(editor, "code");
+    editor.commands.setTextSelection(9);
+    expect(editor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "``code``" },
+    ]);
+
+    const spaced = createEditor();
+    typeText(spaced, "2 **");
+    spaced.commands.setTextSelection(4);
+    typeText(spaced, " 3 ");
+    spaced.commands.setTextSelection(8);
+    expect(spaced.getJSON().content[0].content).toEqual([
+      { type: "text", text: "2 * 3 *" },
+    ]);
+
+    const codeBlock = createEditor({
+      type: "doc",
+      content: [{ type: "codeBlock", content: [{ type: "text", text: "``" }] }],
+    });
+    codeBlock.commands.setTextSelection(2);
+    typeText(codeBlock, "x");
+    codeBlock.commands.setTextSelection(4);
+    expect(codeBlock.getJSON().content[0].content).toEqual([
+      { type: "text", text: "`x`" },
+    ]);
+
+    editor.destroy();
+    spaced.destroy();
+    codeBlock.destroy();
+  });
+
+  test("exits inline code, bold, and italic boundaries cleanly via ArrowRight, ArrowLeft, and pointer clicks", () => {
+    const doc = {
+      type: "doc",
+      content: [{
+        type: "paragraph",
+        content: [
+          { type: "text", text: "defineProperty", marks: [{ type: "code" }] },
+          { type: "text", text: "函数特性：" },
+        ],
+      }],
+    };
+
+    // 1. ArrowRight from right edge of inline code before normal text exits without inserting space or jumping over '函'.
+    const rightEditor = createEditor(doc);
+    rightEditor.commands.setTextSelection(15);
+    expect(dispatchKeyDown(rightEditor, "ArrowRight")).toEqual({ handled: true, prevented: true });
+    expect(rightEditor.state.selection.from).toBe(15);
+    typeText(rightEditor, " ");
+    expect(rightEditor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "defineProperty", marks: [{ type: "code" }] },
+      { type: "text", text: " 函数特性：" },
+    ]);
+
+    // 2. ArrowLeft from following plain text onto boundary stays outside code mark.
+    const leftEditor = createEditor(doc);
+    leftEditor.commands.setTextSelection(16);
+    leftEditor.commands.setTextSelection(15);
+    typeText(leftEditor, " ");
+    expect(leftEditor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "defineProperty", marks: [{ type: "code" }] },
+      { type: "text", text: " 函数特性：" },
+    ]);
+
+    // 3. Pointer click on boundary between inline code/bold and plain text exits the mark.
+    const clickEditor = createEditor({
+      type: "doc",
+      content: [{
+        type: "paragraph",
+        content: [
+          { type: "text", text: "bold", marks: [{ type: "bold" }] },
+          { type: "text", text: "plain" },
+        ],
+      }],
+    });
+    const SelectionClass = clickEditor.state.selection.constructor;
+    clickEditor.view.dispatch(
+      clickEditor.state.tr
+        .setSelection(SelectionClass.create(clickEditor.state.doc, 5))
+        .setMeta("pointer", true),
+    );
+    typeText(clickEditor, " ");
+    expect(clickEditor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "bold", marks: [{ type: "bold" }] },
+      { type: "text", text: " plain" },
+    ]);
+
+    // 4. Toggling bold on empty cursor continues applying bold across multiple characters.
+    const toggleEditor = createEditor();
+    toggleEditor.commands.toggleBold();
+    typeText(toggleEditor, "hello");
+    expect(toggleEditor.getJSON().content[0].content).toEqual([
+      { type: "text", text: "hello", marks: [{ type: "bold" }] },
+    ]);
+
+    rightEditor.destroy();
+    leftEditor.destroy();
+    clickEditor.destroy();
+    toggleEditor.destroy();
+  });
+});

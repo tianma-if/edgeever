@@ -87,4 +87,31 @@ describe("individual image alignment", () => {
     expect(doc.content.some((node) => node.type === "image")).toBe(false);
     expect(docToText(doc)).toContain("javascript:");
   });
+
+  test("parses HTML img tags with style zoom or percentage width without escaping", () => {
+    const zoomed = markdownToDoc('<img src="https://example.com/image.png" alt="image" style="zoom:67%;" />');
+    expect(zoomed.content).toEqual([{
+      type: "image",
+      attrs: {
+        src: "https://example.com/image.png",
+        alt: "image",
+        title: null,
+        width: 67,
+        alignment: null,
+      },
+    }]);
+
+    const factorZoomed = markdownToDoc('<img src="https://example.com/image.png" style="zoom: 0.5;" />');
+    expect(factorZoomed.content[0].attrs.width).toBe(50);
+
+    const pixelSized = markdownToDoc('<img width="885" height="170" alt="shot" src="https://example.com/shot.png" />');
+    expect(pixelSized.content[0]).toMatchObject({
+      type: "image",
+      attrs: {
+        src: "https://example.com/shot.png",
+        alt: "shot",
+        width: 72,
+      },
+    });
+  });
 });

@@ -2118,9 +2118,132 @@ html[data-edgeever-extension-theme] body {
   color: var(--edgeever-theme-code-block-text, #0f172a);
   font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
   font-size: 0.875em;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
   white-space: pre;
   padding-right: 6.75rem;
   box-shadow: 0 1px 2px rgb(var(--slate-900-rgb) / 0.03);
+}
+
+/* Collapsed code block. The source stays in the DOM; the component drops .is-collapsed
+ * while the caret sits inside, so clipped text can never receive typing.
+ * data-code-collapse-style picks the look: peek keeps the first lines with a fade,
+ * hidden drops the source and leaves the header as the way back. */
+
+/* The header carries the language and the actions, so a collapsed block still reads
+ * as a code block instead of an empty gap. It shares the source's surface and border
+ * so the two render as one card, with the header's own bottom edge as the divider.
+ * Notebook sites use the same header inside their own wrapper instead of .edgeever-code-block. */
+.ProseMirror :is(.edgeever-code-block, .edgeever-notebook-code) .edgeever-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
+  border-radius: 8px 8px 0 0;
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75));
+  padding: 0.3rem 0.6rem;
+  color: var(--edgeever-theme-code-block-text, #0f172a);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+/* Notebook sites render native pre>code, which is only sized above for the editor's
+ * div node view, and Tailwind's preflight resets their feature settings. Match the
+ * editor's source so the same note reads the same on all three surfaces. The pre also
+ * takes over the card's bottom half, as the editor's source does. */
+.ProseMirror .edgeever-notebook-code pre {
+  margin: 0;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  font-size: 0.875em;
+}
+
+.ProseMirror .edgeever-notebook-code :is(pre, pre code) {
+  font-weight: 400;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+
+/* The actions now sit in the header's flex row instead of floating over the code. */
+.ProseMirror .edgeever-code-header .edgeever-code-actions {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+/* The old floating bar reserved 6.75rem of the source for itself. */
+.ProseMirror .edgeever-code-block .edgeever-code-source {
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  padding-right: 1rem;
+}
+
+[data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source {
+  position: relative;
+  /* Three lines of text plus this element's own padding, so the count holds whatever the
+   * font size or line height setting is. The rem value is the fallback for browsers
+   * without the lh unit, where it still shows roughly three lines. */
+  max-height: 6.25rem;
+  max-height: calc(3lh + 1.8rem);
+  overflow-y: hidden;
+}
+
+/* The fade has to sit below the lines that stay readable, not over them: a fixed
+ * 2rem covered 13 of the 17px of a one-line block, so a collapsed one-liner read as
+ * an empty block. 1em follows the source's own font size and stays under one
+ * line-height, which keeps the first line clear at any setting while the clipped
+ * line underneath keeps fading out. */
+[data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1em;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75))
+  );
+  content: "";
+  pointer-events: none;
+}
+
+[data-code-collapse-style="hidden"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source {
+  display: none;
+}
+
+/* With the source gone the header is the whole block, so it closes its own card. */
+[data-code-collapse-style="hidden"] .ProseMirror :is(.edgeever-code-block, .edgeever-notebook-code).is-collapsed .edgeever-code-header {
+  border-bottom: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
+  border-radius: 8px;
+}
+
+/* The site's source now takes the editor's padding, so it lands on the same three lines. */
+[data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre {
+  position: relative;
+  max-height: 6.25rem;
+  max-height: calc(3lh + 1.8rem);
+  overflow-y: hidden;
+}
+
+[data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1em;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75))
+  );
+  content: "";
+  pointer-events: none;
+}
+
+[data-code-collapse-style="hidden"] .edgeever-notebook-code.is-collapsed pre {
+  display: none;
 }
 
 .ProseMirror .edgeever-mermaid-code-block {
@@ -3216,8 +3339,8 @@ html[data-edgeever-extension-theme] body {
   text-align: left;
   vertical-align: top;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
   letter-spacing: normal;
   line-height: 1.45;
   transition: background-color 120ms ease;
@@ -3230,6 +3353,7 @@ html[data-edgeever-extension-theme] body {
   font-size: 0.84rem;
   font-weight: 700;
   letter-spacing: -0.01em;
+  word-break: keep-all;
 }
 
 .ProseMirror th strong,
@@ -3418,6 +3542,22 @@ html[data-edgeever-extension-theme] body {
   border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
   background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
   color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
+}
+
+/* Follow the dark surface restated on .edgeever-code-source above. */
+:root.dark .ProseMirror :is(.edgeever-code-block, .edgeever-notebook-code) .edgeever-code-header {
+  border-color: var(--edgeever-theme-code-block-border, rgb(var(--slate-200-rgb) / 0.8));
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8));
+  color: var(--edgeever-theme-code-block-text, hsl(var(--foreground)));
+}
+
+:root.dark [data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source::after,
+:root.dark [data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre::after {
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--edgeever-theme-code-block-background, rgb(var(--slate-100-rgb) / 0.8))
+  );
 }
 
 :root.dark .ProseMirror .edgeever-mermaid-preview {

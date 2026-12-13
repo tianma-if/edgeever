@@ -384,10 +384,12 @@ describe("database write optimizations", () => {
       `INSERT INTO users (
          id, username, password_hash, display_name,
          note_body_font, note_prose_font_size, note_prose_line_height,
-         note_prose_palette, note_prose_custom_css, note_prose_custom_colors
+         note_prose_palette, note_prose_custom_css, note_prose_custom_colors,
+         note_prose_code_collapse_style, note_prose_code_collapse_min_lines
        ) VALUES (
          'user_demo_prose', 'admin', 'scrypt$placeholder', 'Demo',
-         'wenkai', 20, '2', 'violet', 'p { color: red; }', '{}'
+         'wenkai', 20, '2', 'violet', 'p { color: red; }', '{}',
+         'hidden', 8
        )`,
     ).run();
     const env = {
@@ -403,7 +405,8 @@ describe("database write optimizations", () => {
     expect(response.status).toBe(200);
     const row = sqlite.query(
       `SELECT note_body_font, note_prose_font_size, note_prose_line_height,
-              note_prose_palette, note_prose_custom_css, note_prose_custom_colors
+              note_prose_palette, note_prose_custom_css, note_prose_custom_colors,
+              note_prose_code_collapse_style, note_prose_code_collapse_min_lines
        FROM users WHERE id = 'user_demo_prose'`,
     ).get();
     expect(row).toEqual({
@@ -413,6 +416,8 @@ describe("database write optimizations", () => {
       note_prose_palette: null,
       note_prose_custom_css: null,
       note_prose_custom_colors: null,
+      note_prose_code_collapse_style: null,
+      note_prose_code_collapse_min_lines: null,
     });
     sqlite.close();
   });

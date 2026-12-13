@@ -1,9 +1,65 @@
 import type { ReactNode } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2, MoveHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconTooltip } from "@/components/editor/EditorPaneChrome";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { DesktopFocusWidth } from "@/lib/app-helpers";
 import { cn } from "@/lib/utils";
+
+const FOCUS_WIDTH_OPTIONS: ReadonlyArray<{ value: DesktopFocusWidth; labelKey: string }> = [
+  { value: "standard", labelKey: "editor.focusWidthStandard" },
+  { value: "wide", labelKey: "editor.focusWidthWide" },
+  { value: "full", labelKey: "editor.focusWidthFull" },
+];
+
+export const MemoEditorFocusWidthMenu = ({
+  value,
+  onChange,
+}: {
+  value: DesktopFocusWidth;
+  onChange: (width: DesktopFocusWidth) => void;
+}) => {
+  const { t } = useTranslation();
+  const focusWidthLabel = t("editor.focusWidth");
+
+  return (
+    <div className="hidden shrink-0 items-center lg:flex">
+      <DropdownMenu>
+        <IconTooltip label={focusWidthLabel}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              className="h-8 w-8 text-slate-500"
+              size="icon"
+              variant="ghost"
+              type="button"
+              aria-label={focusWidthLabel}
+              data-testid="focus-width-trigger"
+            >
+              <MoveHorizontal className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+        </IconTooltip>
+        <DropdownMenuContent align="end" className="min-w-40">
+          {FOCUS_WIDTH_OPTIONS.map((option) => (
+            <DropdownMenuCheckboxItem
+              key={option.value}
+              checked={value === option.value}
+              onSelect={() => onChange(option.value)}
+            >
+              {t(option.labelKey)}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+};
 
 export const MemoEditorFocusModeButton = ({
   desktopFocusMode,

@@ -7,6 +7,8 @@ import {
   NOTE_PROSE_HEADING_STYLES,
   NOTE_PROSE_QUOTE_STYLES,
   NOTE_PROSE_EMPHASIS_STYLES,
+  NOTE_PROSE_CODE_COLLAPSE_STYLES,
+  NOTE_PROSE_CODE_COLLAPSE_MIN_LINES,
   accountNoteProseFromRow,
   publicNoteProseFromAccount,
   noteProseCssVariables,
@@ -18,6 +20,8 @@ import {
   parseNoteProseHeadingStyle,
   parseNoteProseQuoteStyle,
   parseNoteProseEmphasisStyle,
+  parseNoteProseCodeCollapseStyle,
+  parseNoteProseCodeCollapseMinLines,
   resolveNoteProse,
   DEFAULT_NOTE_PROSE_CSS,
   noteProseCssDropsDeclarations,
@@ -130,6 +134,42 @@ describe("note prose", () => {
     expect(parseNoteProsePalette("custom")).toBe("native");
     expect(resolveNoteProse({ palette: "custom" }).palette).toBe("native");
     expect(paletteForLegacyEditorTheme("not-a-theme")).toBeNull();
+  });
+
+  test("reads the collapsed code style and defaults it to peek", () => {
+    expect(NOTE_PROSE_CODE_COLLAPSE_STYLES).toEqual(["peek", "hidden"]);
+    expect(parseNoteProseCodeCollapseStyle("hidden")).toBe("hidden");
+    expect(parseNoteProseCodeCollapseStyle("peek")).toBe("peek");
+    expect(parseNoteProseCodeCollapseStyle("unknown")).toBeNull();
+    expect(parseNoteProseCodeCollapseStyle(null)).toBeNull();
+    expect(resolveNoteProse({}).codeCollapseStyle).toBe("peek");
+    expect(resolveNoteProse({ codeCollapseStyle: "hidden" }).codeCollapseStyle).toBe("hidden");
+    expect(publicNoteProseFromAccount({ codeCollapseStyle: "hidden" }).codeCollapseStyle).toBe("hidden");
+
+    const row = { note_prose_code_collapse_style: "hidden" };
+    expect(accountNoteProseFromRow(row).codeCollapseStyle).toBe("hidden");
+    expect(NoteProseUpdateSchema.parse({ codeCollapseStyle: "hidden" }).codeCollapseStyle).toBe("hidden");
+    expect(NoteProseUpdateSchema.safeParse({ codeCollapseStyle: "fade" }).success).toBe(false);
+  });
+
+  test("reads the collapse line threshold and defaults it to 4", () => {
+    expect(NOTE_PROSE_CODE_COLLAPSE_MIN_LINES).toEqual([0, 4, 8, 12]);
+    for (const minLines of NOTE_PROSE_CODE_COLLAPSE_MIN_LINES) {
+      expect(parseNoteProseCodeCollapseMinLines(minLines)).toBe(minLines);
+      expect(resolveNoteProse({ codeCollapseMinLines: minLines }).codeCollapseMinLines).toBe(minLines);
+      expect(publicNoteProseFromAccount({ codeCollapseMinLines: minLines }).codeCollapseMinLines).toBe(minLines);
+      expect(accountNoteProseFromRow({ note_prose_code_collapse_min_lines: minLines }).codeCollapseMinLines).toBe(minLines);
+      expect(NoteProseUpdateSchema.parse({ codeCollapseMinLines: minLines }).codeCollapseMinLines).toBe(minLines);
+    }
+    // 0 is a real choice (every block offers collapse), not a missing value.
+    expect(parseNoteProseCodeCollapseMinLines(0)).toBe(0);
+    expect(parseNoteProseCodeCollapseMinLines(null)).toBeNull();
+    expect(parseNoteProseCodeCollapseMinLines("4")).toBeNull();
+    expect(parseNoteProseCodeCollapseMinLines(6)).toBeNull();
+    expect(resolveNoteProse({}).codeCollapseMinLines).toBe(4);
+    expect(publicNoteProseFromAccount({}).codeCollapseMinLines).toBe(4);
+    expect(NoteProseUpdateSchema.safeParse({ codeCollapseMinLines: 6 }).success).toBe(false);
+    expect(NoteProseUpdateSchema.safeParse({ codeCollapseMinLines: "8" }).success).toBe(false);
   });
 
   test("steps code one preset below the body size", () => {
