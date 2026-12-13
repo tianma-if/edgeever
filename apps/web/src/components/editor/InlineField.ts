@@ -1,28 +1,23 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import type { PluginEditorActionIcon } from "@edgeever/plugin-api";
 import {
   findInlineFields,
   formatInlineFieldChip,
   rangesOverlap,
   type InlineFieldTranslate,
 } from "@/lib/inline-fields";
-import { findTaskItemAtPos } from "@/components/editor/todo-schedule-editor";
+import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 
 const INLINE_FIELD_PLUGIN_KEY = new PluginKey("edgeever-inline-field");
 
-export type TodoScheduleEditTarget = {
-  taskPos: number;
-  rect: DOMRect;
-  focusRawPos?: number;
-};
-
 export type CreateInlineFieldOptions = {
-  onEditTodoSchedule?: (target: TodoScheduleEditTarget) => void;
-  scheduleTriggerLabel?: string;
+  pluginHost?: EdgeEverPluginHost;
+  getNoteId?: () => string | null;
 };
 
-const createClockIconSvg = () => {
+const createActionIconSvg = (icon: PluginEditorActionIcon) => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("fill", "none");
@@ -32,6 +27,16 @@ const createClockIconSvg = () => {
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "ee-task-schedule-trigger-icon");
+
+  if (icon === "bell") {
+    const body = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    body.setAttribute("d", "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9");
+    const clapper = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    clapper.setAttribute("d", "M10.3 21a1.94 1.94 0 0 0 3.4 0");
+    svg.appendChild(body);
+    svg.appendChild(clapper);
+    return svg;
+  }
 
   const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   circle.setAttribute("cx", "12");
@@ -52,50 +57,57 @@ const collectInlineFieldDecorations = (
 ) => {
   const decorations: Decoration[] = [];
   const cursor = state.selection.from;
+  const pluginHost = options?.pluginHost;
+  const taskItemActions = editable && pluginHost
+    ? pluginHost.getSnapshot().editorActions.filter((action) => action.scope === "task-item")
+    : [];
+
   state.doc.descendants((node, pos) => {
     if (node.type.spec.code) return false;
 
     if (
       editable
-      && options?.onEditTodoSchedule
+      && pluginHost
+      && taskItemActions.length > 0
       && node.type.name === "taskItem"
       && node.firstChild?.type.name === "paragraph"
     ) {
       const paragraphEnd = pos + 1 + 1 + node.firstChild.content.size;
-      const taskPos = pos;
-      decorations.push(
-        Decoration.widget(
-          paragraphEnd,
-          () => {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "ee-task-schedule-trigger";
-            button.contentEditable = "false";
-            const label = options.scheduleTriggerLabel || translate("todoReminders.inlineTriggerLabel");
-            button.setAttribute("aria-label", label);
-            button.appendChild(createClockIconSvg());
-            button.addEventListener("mousedown", (event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            });
-            button.addEventListener("click", (event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              options.onEditTodoSchedule?.({
-                taskPos,
-                rect: button.getBoundingClientRect(),
+      for (const action of taskItemActions) {
+        decorations.push(
+          Decoration.widget(
+            paragraphEnd,
+            (view) => {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.className = "ee-task-schedule-trigger";
+              button.contentEditable = "false";
+              button.setAttribute("aria-label", action.title);
+              button.appendChild(createActionIconSvg(action.icon));
+              button.addEventListener("mousedown", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
               });
-            });
-            return button;
-          },
-          {
-            side: 1,
-            key: `task-schedule:${taskPos}`,
-            ignoreSelection: true,
-            stopEvent: (event) => event.type === "mousedown" || event.type === "click",
-          },
-        ),
-      );
+              button.addEventListener("click", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                const targetPos = Math.max(0, Math.min(paragraphEnd, view.state.doc.content.size));
+                view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, targetPos)));
+                void pluginHost.runEditorAction(action.pluginId, action.id).catch((error) => {
+                  console.error("Plugin editor action failed", error);
+                });
+              });
+              return button;
+            },
+            {
+              side: 1,
+              key: `task-action:${pos}:${action.pluginId}:${action.id}`,
+              ignoreSelection: true,
+              stopEvent: (event) => event.type === "mousedown" || event.type === "click",
+            },
+          ),
+        );
+      }
     }
 
     if (!node.isText || !node.text) return;
@@ -116,18 +128,19 @@ const collectInlineFieldDecorations = (
         chip.addEventListener("mousedown", (event) => {
           event.preventDefault();
           event.stopPropagation();
-          const taskTarget = (lowerKey === "due" || lowerKey === "remind") && view.editable && options?.onEditTodoSchedule && !event.altKey
-            ? findTaskItemAtPos(view.state.doc, from)
-            : null;
-          if (taskTarget) {
-            options?.onEditTodoSchedule?.({
-              taskPos: taskTarget.taskPos,
-              rect: chip.getBoundingClientRect(),
-              focusRawPos: from + 1,
+          const targetPos = Math.max(0, Math.min(from + 1, view.state.doc.content.size));
+          if (view.editable && pluginHost?.hasInlineFieldAction(lowerKey) && !event.altKey) {
+            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, targetPos)));
+            void pluginHost.triggerInlineFieldAction({
+              key: lowerKey,
+              value: field.value,
+              noteId: options?.getNoteId?.() ?? null,
+            }).catch((error) => {
+              console.error("Plugin inline field action failed", error);
             });
             return;
           }
-          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from + 1)));
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, targetPos)));
           view.focus();
         });
         return chip;
@@ -149,8 +162,13 @@ export const createInlineFieldExtension = (
         key: INLINE_FIELD_PLUGIN_KEY,
         view: (editorView) => {
           viewRef = editorView;
+          const unsubscribe = options?.pluginHost?.subscribe(() => {
+            if (editorView.isDestroyed) return;
+            editorView.dispatch(editorView.state.tr.setMeta(INLINE_FIELD_PLUGIN_KEY, { refresh: true }));
+          });
           return {
             destroy: () => {
+              unsubscribe?.();
               if (viewRef === editorView) viewRef = null;
             },
           };

@@ -167,6 +167,17 @@ describe("collapsed outline entry", () => {
     expect(editorSource).not.toContain("animationFrame: true");
     expect(editorSource).toContain("overscroll-y-contain overflow-y-auto lg:[scrollbar-gutter:stable_both-edges]");
   });
+
+  test("exposes a compact drawer outline trigger when the sidebar outline is hidden on mobile or narrow panes", () => {
+    const editorSource = readFileSync(new URL("../EditorPane.tsx", import.meta.url), "utf8");
+    const outlineSource = readFileSync(new URL("../EditorOutline.tsx", import.meta.url), "utf8");
+
+    expect(editorSource).toContain("showCompactDocumentOutline");
+    expect(editorSource).toContain("<EditorOutlineDrawer");
+    expect(outlineSource).toContain('data-editor-outline-trigger="drawer"');
+    expect(outlineSource).toContain('data-editor-outline="drawer"');
+    expect(outlineSource).toContain("expandClosedDetailsAncestors");
+  });
 });
 
 

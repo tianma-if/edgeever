@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import { registerTodoReminderIpc } from "./todo-reminder-ipc.mjs";
+import { registerDesktopNotificationIpc } from "./desktop-notification-ipc.mjs";
 
-describe("desktop todo reminder IPC", () => {
+describe("desktop notification IPC", () => {
   test("rejects unauthorized senders and invalid payloads", async () => {
     const handlers = new Map();
     const sender = { id: "main" };
-    registerTodoReminderIpc(
+    registerDesktopNotificationIpc(
       { handle: (name, handler) => handlers.set(name, handler) },
       {
         isAllowedSender: (event) => event.sender === sender,
@@ -16,7 +16,7 @@ describe("desktop todo reminder IPC", () => {
       },
     );
 
-    const handle = handlers.get("desktop:show-todo-reminder");
+    const handle = handlers.get("desktop:show-notification");
     await expect(handle({ sender: { id: "other" } }, { title: "t", body: "b" })).rejects.toThrow(/main window/);
     await expect(handle({ sender }, null)).rejects.toThrow(/Invalid/);
     await expect(handle({ sender }, { title: " ", body: "b" })).rejects.toThrow(/requires title and body/);
@@ -28,7 +28,7 @@ describe("desktop todo reminder IPC", () => {
     const events = [];
     let activeNotification = null;
 
-    registerTodoReminderIpc(
+    registerDesktopNotificationIpc(
       { handle: (name, handler) => handlers.set(name, handler) },
       {
         isAllowedSender: (event) => event.sender === sender,
@@ -46,7 +46,7 @@ describe("desktop todo reminder IPC", () => {
       },
     );
 
-    const handle = handlers.get("desktop:show-todo-reminder");
+    const handle = handlers.get("desktop:show-notification");
     const result = await handle({ sender }, {
       title: "  EdgeEver  Reminder ",
       body: "Submit report",
@@ -69,7 +69,7 @@ describe("desktop todo reminder IPC", () => {
     const commands = [];
     let activeNotification = null;
 
-    registerTodoReminderIpc(
+    registerDesktopNotificationIpc(
       { handle: (name, handler) => handlers.set(name, handler) },
       {
         isAllowedSender: (event) => event.sender === sender,
@@ -86,7 +86,7 @@ describe("desktop todo reminder IPC", () => {
       },
     );
 
-    await handlers.get("desktop:show-todo-reminder")({ sender }, {
+    await handlers.get("desktop:show-notification")({ sender }, {
       title: "Reminder",
       body: "Check task",
       memoId: "../bad",

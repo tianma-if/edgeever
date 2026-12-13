@@ -225,6 +225,8 @@ export interface PluginNoteQuery {
     notebookId?: string;
     text?: string;
     tags?: string[];
+    /** When true, only return notes that contain Markdown task list items. */
+    hasTaskItems?: boolean;
     sort?: "updated-desc" | "updated-asc" | "created-desc" | "created-asc" | "title-asc" | "title-desc";
     limit?: number;
     offset?: number;
@@ -502,6 +504,67 @@ export interface PluginPanel {
     mount(container: HTMLElement, context: PluginPanelMountContext): void | (() => void) | Promise<void | (() => void)>;
     beforeClose?(): PluginPanelCloseDecision | Promise<PluginPanelCloseDecision>;
 }
+export declare const PLUGIN_SIDEBAR_ICONS: readonly ["list-todo", "calendar", "bell", "inbox", "sparkles", "bookmark", "compass", "puzzle", "rss", "network"];
+export type PluginSidebarIcon = (typeof PLUGIN_SIDEBAR_ICONS)[number];
+export type PluginSidebarBadgeTone = "default" | "danger";
+export interface PluginSidebarItemInput {
+    id: string;
+    label: string;
+    icon?: PluginSidebarIcon;
+    badge?: number | null;
+    badgeTone?: PluginSidebarBadgeTone;
+    onClick: () => void | Promise<void>;
+}
+export interface PluginSidebarItemUpdate {
+    label?: string;
+    icon?: PluginSidebarIcon;
+    badge?: number | null;
+    badgeTone?: PluginSidebarBadgeTone;
+}
+export interface PluginSidebarItemHandle {
+    update(patch: PluginSidebarItemUpdate): void;
+    dispose(): void;
+}
+export type PluginNotificationPermission = "granted" | "denied" | "default" | "unsupported";
+export interface PluginNotificationAction {
+    id: string;
+    label: string;
+    variant?: PluginPanelActionVariant;
+}
+export interface PluginNotificationInput {
+    title: string;
+    body: string;
+    noteId?: string;
+    subtitle?: string;
+    actions?: PluginNotificationAction[];
+    onClick?: () => void | Promise<void>;
+    onAction?: (actionId: string) => void | Promise<void>;
+}
+export interface PluginNotificationResult {
+    systemShown: boolean;
+    bannerShown: boolean;
+}
+export declare const PLUGIN_EDITOR_ACTION_ICONS: readonly ["calendar-clock", "list-todo", "bell", "sparkles", "puzzle"];
+export type PluginEditorActionIcon = (typeof PLUGIN_EDITOR_ACTION_ICONS)[number];
+export type PluginEditorActionScope = "task-item";
+export interface PluginEditorAction {
+    id: string;
+    title: string;
+    icon?: PluginEditorActionIcon;
+    scope: PluginEditorActionScope;
+    run: () => void | Promise<void>;
+}
+export interface PluginInlineFieldClickInfo {
+    key: string;
+    value: string;
+    noteId: string | null;
+}
+export interface PluginInlineFieldAction {
+    id: string;
+    /** Inline field keys handled by this plugin (case-insensitive, e.g. ["due", "remind"]). */
+    keys: string[];
+    onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void>;
+}
 export interface PluginContext {
     pluginId: string;
     ai: {
@@ -696,6 +759,8 @@ export interface PluginContext {
         embeds: {
             register(renderer: PluginEmbedRenderer): () => void;
         };
+        registerAction(action: PluginEditorAction): () => void;
+        registerInlineFieldAction(action: PluginInlineFieldAction): () => void;
         replaceSelection(contentMarkdown: string): Promise<void>;
         insertAtCursor(contentMarkdown: string): Promise<void>;
     };
@@ -724,6 +789,14 @@ export interface PluginContext {
     ui: {
         showNotice(message: string): void;
         openNote(noteId: string, options?: PluginOpenNoteOptions): Promise<void>;
+        sidebar: {
+            registerItem(item: PluginSidebarItemInput): PluginSidebarItemHandle;
+        };
+        notifications: {
+            permission(): Promise<PluginNotificationPermission>;
+            requestPermission(): Promise<PluginNotificationPermission>;
+            send(input: PluginNotificationInput): Promise<PluginNotificationResult>;
+        };
         theme: {
             get(): PluginThemeState;
         };

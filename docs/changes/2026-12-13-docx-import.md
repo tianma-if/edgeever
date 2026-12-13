@@ -61,3 +61,9 @@ Firefox 153.0 in an isolated Linux container and the macOS Electron 44.10.2 deve
 An additional check halted the first desktop attempt before launch when `useLockInterval` returned 0. A separate temporary keychain confirmed lock on sleep and a timeout of 1,800 seconds. Both desktop launches checked that the temporary keychain was the only configured path, verified the lock settings and confirmed it was unlocked. No system prompts appeared during this run. Both clients exited normally. This pass covered the two clients above and excluded packaged releases and other platforms.
 
 Local evidence is in `output/2026-12-13-docx-import/review/e2e/`. Both `web/` and `electron/` contain `report.json`, `run.log` and 15 sanitized screenshots. Each `07-reopened-2.png` shows both URLs, the image and the edits together. Synthetic documents are in `samples/`, storage checks are in `storage.json` and evidence hashes are in `CHECKSUMS.sha256`.
+
+## Upstream integration
+
+Integrate `28ebe64d` without changing scope. Check row note compatibility, rerun targeted tests, type checks and the Web build, and track existing upstream CI failures separately.
+
+All 226 import, preview and localization tests passed. The import implementation is unchanged. Lint on changed files, type checking and the Web build passed. Desktop UI evidence predates this integration.

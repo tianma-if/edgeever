@@ -68,8 +68,7 @@
     "./note-import/types": "./src/note-import/types.ts",
     "./community-plugin-submission-metadata": "./src/community-plugin-submission-metadata.ts",
     "./connectors": "./src/connectors.ts",
-    "./search-segmentation": "./src/search-segmentation.ts",
-    "./todo-reminders": "./src/todo-reminders.ts"
+    "./search-segmentation": "./src/search-segmentation.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

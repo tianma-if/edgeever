@@ -378,6 +378,31 @@ describe("pending resource upload requests", () => {
     expect((await put(fetchApp, ticket, PNG)).status).toBe(401);
   });
 
+  test("rejects a pending upload when the token's workspace user is disabled before commit", async () => {
+    const { sqlite, fetchApp, issue, count } = await createInstance();
+    sqlite.query("INSERT INTO users (id, username, password_hash, display_name, is_disabled) VALUES ('usr_member', 'member', 'scrypt$x', 'Member', 0)").run();
+    sqlite.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_default', 'usr_member', 'owner')").run();
+    const ticket = await issue();
+    const body = pausedBody(PNG);
+    const pending = fetchApp(ticket.uploadUrl, {
+      method: "PUT",
+      headers: { ...ticket.headers, "Content-Length": String(PNG.byteLength) },
+      body: body.stream,
+      duplex: "half",
+    });
+    await Bun.sleep(20);
+    sqlite.query("UPDATE users SET is_disabled = 1 WHERE id = 'usr_member'").run();
+    body.release();
+    const response = await pending;
+    expect(response.status).toBe(401);
+    expect(count("SELECT COUNT(*) AS count FROM pending_resources WHERE state = 'uploaded'")).toBe(0);
+
+    // Re-enabling the user restores the existing token for subsequent uploads.
+    sqlite.query("UPDATE users SET is_disabled = 0 WHERE id = 'usr_member'").run();
+    const nextTicket = await issue();
+    expect((await put(fetchApp, nextTicket, PNG)).status).toBe(201);
+  });
+
   test("a lost commit response is recovered from the row and a replay returns the same resource", async () => {
     const { fetchApp, issue, count, faults, useFaultyDb } = await createInstance();
     const ticket = await issue();

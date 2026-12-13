@@ -6,7 +6,7 @@ const normalizeNotificationText = (value, maxLength) => {
   return value.replace(/\s+/g, " ").trim().slice(0, maxLength);
 };
 
-export const registerTodoReminderIpc = (
+export const registerDesktopNotificationIpc = (
   ipcMain,
   {
     isAllowedSender,
@@ -17,17 +17,17 @@ export const registerTodoReminderIpc = (
     sendCommand,
   },
 ) => {
-  ipcMain.handle("desktop:show-todo-reminder", async (event, payload) => {
+  ipcMain.handle("desktop:show-notification", async (event, payload) => {
     if (!isAllowedSender(event)) {
-      throw new Error("Todo reminders must come from the main window");
+      throw new Error("Desktop notifications must come from the main window");
     }
     if (!payload || typeof payload !== "object") {
-      throw new Error("Invalid todo reminder payload");
+      throw new Error("Invalid desktop notification payload");
     }
     const title = normalizeNotificationText(payload.title, MAX_TITLE_LENGTH);
     const body = normalizeNotificationText(payload.body, MAX_BODY_LENGTH);
     if (!title || !body) {
-      throw new Error("Todo reminder requires title and body");
+      throw new Error("Desktop notification requires title and body");
     }
     const memoId = typeof payload.memoId === "string" && isValidMemoId(payload.memoId)
       ? payload.memoId

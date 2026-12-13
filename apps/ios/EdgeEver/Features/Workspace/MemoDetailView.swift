@@ -40,6 +40,10 @@ struct MemoDetailView: View {
     @State private var searchMatchIndex = 0
     @State private var showDeleteConfirm = false
     @State private var showMoreMenu = false
+    @State private var showOutline = false
+    @State private var outlineItems: [TipTapOutlineItem] = []
+    @State private var activeOutlinePos: Int? = nil
+    @State private var collapsedOutlinePositions: Set<Int> = []
     @State private var showNoteIdCopied = false
     @State private var showAiAssistant = false
     @State private var showNotebookPicker = false
@@ -456,9 +460,25 @@ struct MemoDetailView: View {
         .onChange(of: env.isSyncing) { _, _ in
             refreshSyncStatus()
         }
+        .sheet(isPresented: $showOutline) {
+            MemoOutlineSheet(
+                items: outlineItems,
+                activePos: activeOutlinePos,
+                collapsedPositions: $collapsedOutlinePositions,
+                onSelectHeading: { pos in
+                    activeOutlinePos = pos
+                    SharedTipTapRuntime.viewer.scrollToHeading(pos: pos)
+                }
+            )
+            .environment(env)
+        }
         .onChange(of: memoId) { _, _ in
             bodyReady = false
             titleCollapsed = false
+            showOutline = false
+            outlineItems = []
+            activeOutlinePos = nil
+            collapsedOutlinePositions = []
             SharedTipTapRuntime.viewer.resetReaderScroll()
             searchQuery = ""
             searchMatchCount = 0
@@ -528,6 +548,15 @@ struct MemoDetailView: View {
                         id: DetailMemoChrome.history
                     ) {
                         showRevisions = true
+                    }
+                    if !outlineItems.isEmpty {
+                        headerIconButton(
+                            systemImage: "list.bullet.indent",
+                            label: env.preferences.t("文档大纲", en: "Outline", ja: "アウトライン", pl: "Spis treści"),
+                            id: DetailMemoChrome.outline
+                        ) {
+                            showOutline = true
+                        }
                     }
                     headerIconButton(
                         systemImage: "magnifyingglass",
@@ -873,6 +902,15 @@ struct MemoDetailView: View {
                     onSearchResult: { count, index in
                         searchMatchCount = count
                         searchMatchIndex = index
+                    },
+                    onOutlineChange: { items, activePos in
+                        outlineItems = items
+                        activeOutlinePos = activePos
+                        let valid = Set(items.map(\.pos))
+                        let filtered = collapsedOutlinePositions.intersection(valid)
+                        if filtered.count != collapsedOutlinePositions.count {
+                            collapsedOutlinePositions = filtered
+                        }
                     },
                     onReaderScroll: { collapsed in
                         titleCollapsed = collapsed

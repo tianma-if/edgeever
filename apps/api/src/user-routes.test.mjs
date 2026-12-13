@@ -20,6 +20,7 @@ import {
   verifyLogin,
 } from "./auth-service.ts";
 import { sha256 } from "./hash-utils.ts";
+import { fetchEdgeEverApp } from "./index.ts";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { registerUserRoutes } from "./user-routes.ts";
 import { ensureUserWorkspace } from "./workspace-provisioning.ts";
@@ -492,6 +493,130 @@ describe("instance user management with a real database", () => {
     // Re-enabling the account does not bring the revoked session back.
     expect((await instance.request("/api/v1/auth/sessions", { token: memberToken })).status).toBe(401);
     expect((await instance.login("writer", "writer-password")).status).toBe(200);
+  });
+
+  test("disabling a member blocks their API tokens on REST and MCP without deleting them, and re-enabling restores access", async () => {
+    const sqlite = new Database(":memory:");
+    instances.push(sqlite);
+    for (const path of globSync("migrations/*.sql").sort()) sqlite.exec(readFileSync(path, "utf8"));
+    sqlite.query("INSERT INTO users (id, username, password_hash, display_name) VALUES (?, ?, ?, ?)")
+      .run("usr_owner", "owner", await hashPassword("owner-password"), "Owner");
+
+    const resourcesDir = mkdtempSync(join(tmpdir(), "edgeever-disabled-token-"));
+    tempDirs.push(resourcesDir);
+    const env = {
+      storage: createSelfHostedStorageAdapter(sqlite, resourcesDir),
+      EDGE_EVER_AUTH_USERNAME: "owner",
+    };
+    const executionContext = { waitUntil: () => undefined, passThroughOnException: () => undefined };
+    const fetchApp = (path, { token, method = "GET", body, headers = {} } = {}) => fetchEdgeEverApp(
+      new Request(`https://notes.example.com${path}`, {
+        method,
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...headers,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      env,
+      executionContext,
+    );
+    const mcpSearch = (token) => fetchApp("/mcp", {
+      token,
+      method: "POST",
+      headers: { Accept: "application/json, text/event-stream" },
+      body: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "search_memos", arguments: { query: "hello" } },
+      },
+    });
+
+    const ownerLogin = await (await fetchApp("/api/v1/auth/login", {
+      method: "POST",
+      body: { username: "owner", password: "owner-password" },
+    })).json();
+    const ownerSession = ownerLogin.sessionToken;
+    const ownerApiToken = (await (await fetchApp("/api/v1/api-tokens", {
+      token: ownerSession,
+      method: "POST",
+      body: { name: "Owner MCP", scopes: ["read:memos", "write:memos"], notebookAccess: null },
+    })).json()).token;
+
+    const createdMember = await (await fetchApp("/api/v1/users", {
+      token: ownerSession,
+      method: "POST",
+      body: { username: "mallory", displayName: "Mallory", password: "mallory-password" },
+    })).json();
+    const memberId = createdMember.user.id;
+    const memberSession = (await (await fetchApp("/api/v1/auth/login", {
+      method: "POST",
+      body: { username: "mallory", password: "mallory-password" },
+    })).json()).sessionToken;
+    const createdToken = await (await fetchApp("/api/v1/api-tokens", {
+      token: memberSession,
+      method: "POST",
+      body: { name: "Mallory Agent", scopes: ["read:memos", "write:memos"], notebookAccess: null },
+    })).json();
+    const memberApiToken = createdToken.token;
+    const memberTokenId = createdToken.apiToken.id;
+
+    const memberWorkspaceId = sqlite.query("SELECT workspace_id FROM workspace_members WHERE user_id = ?").get(memberId).workspace_id;
+    const memberNotebookId = sqlite.query("SELECT id FROM notebooks WHERE workspace_id = ? LIMIT 1").get(memberWorkspaceId).id;
+
+    // While enabled, member's API token works on both REST and MCP.
+    expect((await fetchApp("/api/v1/memos", {
+      token: memberApiToken,
+      method: "POST",
+      body: { notebookId: memberNotebookId, title: "Before disable", contentMarkdown: "hello from mallory" },
+    })).status).toBe(201);
+    expect((await fetchApp("/api/v1/memos", { token: memberApiToken })).status).toBe(200);
+    const mcpBefore = await mcpSearch(memberApiToken);
+    expect(mcpBefore.status).toBe(200);
+    expect((await mcpBefore.json()).result.isError).toBe(false);
+
+    // Owner disables member: API token stays stored (not deleted/revoked) but cannot authenticate.
+    expect((await fetchApp(`/api/v1/users/${memberId}`, {
+      token: ownerSession,
+      method: "PATCH",
+      body: { isDisabled: true },
+    })).status).toBe(200);
+
+    const tokenRowWhileDisabled = sqlite.query("SELECT id, is_revoked FROM api_tokens WHERE id = ?").get(memberTokenId);
+    expect(tokenRowWhileDisabled).toEqual({ id: memberTokenId, is_revoked: 0 });
+
+    expect((await fetchApp("/api/v1/memos", {
+      token: memberApiToken,
+      method: "POST",
+      body: { notebookId: memberNotebookId, title: "Should fail", contentMarkdown: "blocked" },
+    })).status).toBe(401);
+    expect((await fetchApp("/api/v1/memos", { token: memberApiToken })).status).toBe(401);
+    const mcpWhileDisabled = await mcpSearch(memberApiToken);
+    expect(mcpWhileDisabled.status).toBe(401);
+    expect((await mcpWhileDisabled.json()).error.code).toBe(-32001);
+
+    // Owner's own API token on ws_default remains unaffected.
+    expect((await fetchApp("/api/v1/memos", { token: ownerApiToken })).status).toBe(200);
+    expect((await mcpSearch(ownerApiToken)).status).toBe(200);
+
+    // Orphaned token in a non-default workspace with no members fails closed.
+    sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_orphan', 'Orphan', 1)").run();
+    sqlite.query("INSERT INTO api_tokens (id, workspace_id, name, token_hash, scopes_json) VALUES ('tok_orphan', 'ws_orphan', 'Orphan', ?, ?)")
+      .run(await sha256("orphan-token"), JSON.stringify(["read:memos"]));
+    expect((await fetchApp("/api/v1/memos", { token: "orphan-token" })).status).toBe(401);
+
+    // Re-enabling member restores their preserved API token on REST and MCP.
+    expect((await fetchApp(`/api/v1/users/${memberId}`, {
+      token: ownerSession,
+      method: "PATCH",
+      body: { isDisabled: false },
+    })).status).toBe(200);
+    expect((await fetchApp("/api/v1/memos", { token: memberApiToken })).status).toBe(200);
+    const mcpAfterReenable = await mcpSearch(memberApiToken);
+    expect(mcpAfterReenable.status).toBe(200);
+    expect((await mcpAfterReenable.json()).result.isError).toBe(false);
   });
 
   test("reports storage usage per member workspace from migrated tables", async () => {

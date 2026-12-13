@@ -1,5 +1,7 @@
 import {
   PLUGIN_API_VERSION,
+  PLUGIN_EDITOR_ACTION_ICONS,
+  PLUGIN_SIDEBAR_ICONS,
   parseExtensionManifest,
   type MarketplaceEntry,
   type MarketplaceRevocation,
@@ -8,14 +10,23 @@ import {
   type PluginCommand,
   type PluginContext,
   type PluginEventMap,
+  type PluginEditorAction,
+  type PluginEditorActionIcon,
+  type PluginEditorActionScope,
   type PluginEditorDocument,
   type PluginEmbedInstance,
   type PluginEmbedRenderer,
+  type PluginInlineFieldAction,
+  type PluginInlineFieldClickInfo,
   type PluginManifest,
   type PluginMarkdownEdit,
   type PluginNote,
+  type PluginNoteQuery,
   type PluginNoteRevision,
   type PluginNoteSummary,
+  type PluginNotificationInput,
+  type PluginNotificationPermission,
+  type PluginNotificationResult,
   type PluginPanel,
   type PluginOpenNoteOptions,
   type PluginPanelChrome,
@@ -29,6 +40,9 @@ import {
   type PluginScheduleInput,
   type PluginSettingField,
   type PluginSettingValue,
+  type PluginSidebarBadgeTone,
+  type PluginSidebarIcon,
+  type PluginSidebarItemInput,
   type PluginEditorSelection,
   type PluginTemplate,
   type PluginThemeState,
@@ -147,6 +161,30 @@ export interface RegisteredPluginEmbed {
   type: string;
 }
 
+export interface RegisteredPluginSidebarItem {
+  pluginId: string;
+  id: string;
+  label: string;
+  icon: PluginSidebarIcon;
+  badge: number | null;
+  badgeTone: PluginSidebarBadgeTone;
+}
+
+export interface RegisteredPluginEditorAction {
+  pluginId: string;
+  id: string;
+  title: string;
+  icon: PluginEditorActionIcon;
+  scope: PluginEditorActionScope;
+}
+
+export interface PluginNotificationAdapter {
+  permission(): PluginNotificationPermission | Promise<PluginNotificationPermission>;
+  requestPermission(): PluginNotificationPermission | Promise<PluginNotificationPermission>;
+  send(pluginId: string, input: PluginNotificationInput): PluginNotificationResult | Promise<PluginNotificationResult>;
+  dismissForPlugin?(pluginId: string): void;
+}
+
 export interface RegisteredPluginAction {
   pluginId: string;
   id: string;
@@ -187,6 +225,9 @@ export interface PluginHostSnapshot {
   commands: RegisteredPluginCommand[];
   panels: RegisteredPluginPanel[];
   embeds: RegisteredPluginEmbed[];
+  sidebarItems: RegisteredPluginSidebarItem[];
+  editorActions: RegisteredPluginEditorAction[];
+  inlineFieldActionKeys: string[];
   activeThemeId: string | null;
   themeState: PluginThemeState;
 }
@@ -420,6 +461,73 @@ const validateSettingValue = (field: PluginSettingField, value: PluginSettingVal
   return value;
 };
 
+const MAX_SIDEBAR_ITEMS_PER_PLUGIN = 2;
+const MAX_EDITOR_ACTIONS_PER_PLUGIN = 4;
+const ALLOWED_SIDEBAR_ICONS = new Set<string>(PLUGIN_SIDEBAR_ICONS);
+const ALLOWED_EDITOR_ACTION_ICONS = new Set<string>(PLUGIN_EDITOR_ACTION_ICONS);
+const TASK_MARKDOWN_HINT = /(?:^|\n)\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[[ xX/-]\]/;
+
+const hasTaskItemsInDoc = (node: unknown): boolean => {
+  if (!node || typeof node !== "object") return false;
+  const candidate = node as { type?: unknown; content?: unknown };
+  if (candidate.type === "taskItem") return true;
+  if (Array.isArray(candidate.content)) {
+    for (const child of candidate.content) {
+      if (hasTaskItemsInDoc(child)) return true;
+    }
+  }
+  return false;
+};
+
+const memoHasTaskItems = (note: { contentJson?: unknown; contentMarkdown?: string }) =>
+  hasTaskItemsInDoc(note.contentJson) || TASK_MARKDOWN_HINT.test(note.contentMarkdown ?? "");
+
+const normalizeSidebarLabel = (label: unknown) => {
+  if (typeof label !== "string") throw new Error("Plugin sidebar item label must be a string.");
+  const trimmed = label.trim().slice(0, 40);
+  if (!trimmed) throw new Error("Plugin sidebar item label is required.");
+  return trimmed;
+};
+
+const normalizeSidebarIcon = (icon: unknown): PluginSidebarIcon => {
+  if (icon === undefined) return "puzzle";
+  if (typeof icon !== "string" || !ALLOWED_SIDEBAR_ICONS.has(icon)) {
+    throw new Error("Unsupported plugin sidebar icon.");
+  }
+  return icon as PluginSidebarIcon;
+};
+
+const normalizeSidebarBadge = (badge: unknown): number | null => {
+  if (badge === undefined || badge === null) return null;
+  if (typeof badge !== "number" || !Number.isFinite(badge) || badge < 0) {
+    throw new Error("Plugin sidebar badge must be a non-negative number or null.");
+  }
+  return Math.floor(badge);
+};
+
+const normalizeSidebarBadgeTone = (tone: unknown): PluginSidebarBadgeTone =>
+  tone === "danger" ? "danger" : "default";
+
+const normalizeEditorActionIcon = (icon: unknown): PluginEditorActionIcon => {
+  if (icon === undefined) return "puzzle";
+  if (typeof icon !== "string" || !ALLOWED_EDITOR_ACTION_ICONS.has(icon)) {
+    throw new Error("Unsupported plugin editor action icon.");
+  }
+  return icon as PluginEditorActionIcon;
+};
+
+const sortPluginNotes = (notes: MemoDetail[], sort: PluginNoteQuery["sort"]) => {
+  const mode = sort ?? "updated-desc";
+  return notes.slice().sort((a, b) => {
+    if (mode === "updated-asc") return a.updatedAt.localeCompare(b.updatedAt);
+    if (mode === "created-asc") return a.createdAt.localeCompare(b.createdAt);
+    if (mode === "created-desc") return b.createdAt.localeCompare(a.createdAt);
+    if (mode === "title-asc") return (a.title ?? "").localeCompare(b.title ?? "");
+    if (mode === "title-desc") return (b.title ?? "").localeCompare(a.title ?? "");
+    return b.updatedAt.localeCompare(a.updatedAt);
+  });
+};
+
 const normalizePanelState = (state: PluginPanelOpenOptions["state"] | undefined) => {
   if (state === undefined) return null;
   let serialized: string;
@@ -455,6 +563,9 @@ export class EdgeEverPluginHost {
   private readonly mountedPanels = new Map<string, Set<() => void>>();
   private readonly embeds = new Map<string, PluginEmbedRenderer & { pluginId: string }>();
   private readonly mountedEmbeds = new Map<string, Set<() => void>>();
+  private readonly sidebarItems = new Map<string, RegisteredPluginSidebarItem & { onClick: () => void | Promise<void> }>();
+  private readonly editorActions = new Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>();
+  private readonly inlineFieldActions = new Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>();
   private readonly eventListeners = new Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>();
   private extensions = readInstalledExtensions();
   private activeThemeId = readStorageItem(ACTIVE_THEME_STORAGE_KEY);
@@ -470,12 +581,16 @@ export class EdgeEverPluginHost {
     commands: [],
     panels: [],
     embeds: [],
+    sidebarItems: [],
+    editorActions: [],
+    inlineFieldActionKeys: [],
     activeThemeId: null,
     themeState: { appearance: "light", activeThemeId: null, applied: false, tokens: {} },
   };
   private editorAdapter: PluginEditorAdapter | null = null;
   private navigationAdapter: PluginNavigationAdapter | null = null;
   private panelAdapter: PluginPanelAdapter | null = null;
+  private notificationAdapter: PluginNotificationAdapter | null = null;
   private themeObserver: MutationObserver | null = null;
   private themeSyncListening = false;
   private repositoryEventDisposer: (() => void) | null = null;
@@ -550,6 +665,13 @@ export class EdgeEverPluginHost {
     this.panelAdapter = adapter;
     return () => {
       if (this.panelAdapter === adapter) this.panelAdapter = null;
+    };
+  }
+
+  setNotificationAdapter(adapter: PluginNotificationAdapter | null) {
+    this.notificationAdapter = adapter;
+    return () => {
+      if (this.notificationAdapter === adapter) this.notificationAdapter = null;
     };
   }
 
@@ -970,6 +1092,38 @@ export class EdgeEverPluginHost {
     await command.run();
   }
 
+  async runSidebarItem(pluginId: string, itemId: string) {
+    const item = this.sidebarItems.get(`${pluginId}:${itemId}`);
+    if (!item) throw new Error("Plugin sidebar item is not registered.");
+    await item.onClick();
+  }
+
+  async runEditorAction(pluginId: string, actionId: string) {
+    const action = this.editorActions.get(`${pluginId}:${actionId}`);
+    if (!action) throw new Error("Plugin editor action is not registered.");
+    await action.run();
+  }
+
+  hasInlineFieldAction(fieldKey: string) {
+    const normalized = fieldKey.trim().toLowerCase();
+    if (!normalized) return false;
+    for (const action of this.inlineFieldActions.values()) {
+      if (action.keys.has(normalized)) return true;
+    }
+    return false;
+  }
+
+  async triggerInlineFieldAction(info: PluginInlineFieldClickInfo): Promise<boolean> {
+    const normalized = info.key.trim().toLowerCase();
+    if (!normalized) return false;
+    for (const action of this.inlineFieldActions.values()) {
+      if (!action.keys.has(normalized)) continue;
+      await action.onClick({ ...info, key: normalized });
+      return true;
+    }
+    return false;
+  }
+
   async mountPanel(
     pluginId: string,
     panelId: string,
@@ -1203,6 +1357,16 @@ export class EdgeEverPluginHost {
     for (const key of Array.from(this.embeds.keys())) {
       if (key.startsWith(`${pluginId}:`)) this.embeds.delete(key);
     }
+    for (const key of Array.from(this.sidebarItems.keys())) {
+      if (key.startsWith(`${pluginId}:`)) this.sidebarItems.delete(key);
+    }
+    for (const key of Array.from(this.editorActions.keys())) {
+      if (key.startsWith(`${pluginId}:`)) this.editorActions.delete(key);
+    }
+    for (const key of Array.from(this.inlineFieldActions.keys())) {
+      if (key.startsWith(`${pluginId}:`)) this.inlineFieldActions.delete(key);
+    }
+    this.notificationAdapter?.dismissForPlugin?.(pluginId);
     for (const [key, disposers] of Array.from(this.mountedPanels)) {
       if (!key.startsWith(`${pluginId}:`)) continue;
       for (const dispose of Array.from(disposers)) {
@@ -1317,20 +1481,61 @@ export class EdgeEverPluginHost {
         },
         queryContent: async (input = {}) => {
           assertPermission(manifest, "notes:read");
+          const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
+          const offset = Math.max(input.offset ?? 0, 0);
+          if (input.hasTaskItems) {
+            let candidates: MemoDetail[] | null = null;
+            if (this.repository.listTodoMemos) {
+              candidates = (await this.repository.listTodoMemos()).memos;
+            } else if (typeof indexedDB !== "undefined" && !window.edgeeverDesktop?.isAvailable) {
+              try {
+                const [{ localDb }, { hasLocalMirrorData, isLocalMirrorInitialized }] = await Promise.all([
+                  import("@/lib/local-db"),
+                  import("@/lib/local-mirror"),
+                ]);
+                if ((await isLocalMirrorInitialized(this.scope)) || (await hasLocalMirrorData(this.scope))) {
+                  candidates = await localDb.memos.where("scope").equals(this.scope).toArray();
+                }
+              } catch {
+                candidates = null;
+              }
+            }
+            if (candidates) {
+              const needle = input.text?.trim().toLowerCase() ?? "";
+              const filtered = sortPluginNotes(
+                candidates.filter((note) => {
+                  if (note.isDeleted) return false;
+                  if (input.notebookId && note.notebookId !== input.notebookId) return false;
+                  if (input.tags?.length && !input.tags.every((tag) => note.tags.includes(tag))) return false;
+                  if (needle && !(note.title ?? "").toLowerCase().includes(needle) && !note.contentText.toLowerCase().includes(needle) && !note.contentMarkdown.toLowerCase().includes(needle)) {
+                    return false;
+                  }
+                  return memoHasTaskItems(note);
+                }),
+                input.sort,
+              );
+              const page = filtered.slice(offset, offset + limit).map(toPluginNote);
+              return {
+                notes: page,
+                totalCount: filtered.length,
+                nextOffset: offset + page.length < filtered.length ? offset + page.length : null,
+              };
+            }
+          }
           const result = await this.repository.listMemos({
             notebookId: input.notebookId,
             includeTotal: true,
             q: input.text,
             sort: input.sort,
-            limit: Math.min(Math.max(input.limit ?? 50, 1), 200),
-            offset: Math.max(input.offset ?? 0, 0),
+            limit,
+            offset,
           });
           const summaries = result.memos.filter(
             (note) => !input.tags?.length || input.tags.every((tag) => note.tags.includes(tag)),
           );
-          const notes = await Promise.all(summaries.map(async (note) =>
+          const loaded = await Promise.all(summaries.map(async (note) =>
             toPluginNote((await this.repository.getMemo(note.id)).memo)));
-          const offset = Math.max(input.offset ?? 0, 0);
+          const notes = input.hasTaskItems ? loaded.filter((note) => memoHasTaskItems(note)) : loaded;
           if (result.totalCount === undefined) throw new Error("note_query_total_missing");
           return { notes, totalCount: result.totalCount, nextOffset: result.nextCursor ? offset + result.memos.length : null };
         },
@@ -1776,6 +1981,68 @@ export class EdgeEverPluginHost {
             return dispose;
           },
         },
+        registerAction: (action: PluginEditorAction) => {
+          assertPermission(manifest, "editor:write");
+          assertPermission(manifest, "ui:commands");
+          if (!/^[a-z0-9][a-z0-9._-]*$/i.test(action.id)) throw new Error("Plugin editor action id is invalid.");
+          const title = typeof action.title === "string" ? action.title.trim().slice(0, 80) : "";
+          if (!title) throw new Error("Plugin editor action title is required.");
+          if (action.scope !== "task-item") throw new Error("Unsupported plugin editor action scope.");
+          if (typeof action.run !== "function") throw new Error("Plugin editor action requires a run function.");
+          const key = `${manifest.id}:${action.id}`;
+          if (this.editorActions.has(key)) throw new Error(`Plugin editor action already exists: ${action.id}`);
+          let pluginCount = 0;
+          for (const existing of this.editorActions.values()) {
+            if (existing.pluginId === manifest.id) pluginCount += 1;
+          }
+          if (pluginCount >= MAX_EDITOR_ACTIONS_PER_PLUGIN) {
+            throw new Error(`Plugins can register at most ${MAX_EDITOR_ACTIONS_PER_PLUGIN} editor actions.`);
+          }
+          this.editorActions.set(key, {
+            pluginId: manifest.id,
+            id: action.id,
+            title,
+            icon: normalizeEditorActionIcon(action.icon),
+            scope: action.scope,
+            run: action.run,
+          });
+          this.refreshSnapshot();
+          const dispose = () => {
+            if (!this.editorActions.delete(key)) return;
+            this.refreshSnapshot();
+          };
+          disposers.push(dispose);
+          return dispose;
+        },
+        registerInlineFieldAction: (action: PluginInlineFieldAction) => {
+          assertPermission(manifest, "editor:write");
+          if (!/^[a-z0-9][a-z0-9._-]*$/i.test(action.id)) throw new Error("Plugin inline field action id is invalid.");
+          if (!Array.isArray(action.keys) || action.keys.length === 0) {
+            throw new Error("Plugin inline field action requires at least one field key.");
+          }
+          if (typeof action.onClick !== "function") throw new Error("Plugin inline field action requires an onClick function.");
+          const keys = new Set(
+            action.keys
+              .map((entry) => (typeof entry === "string" ? entry.trim().toLowerCase() : ""))
+              .filter((entry) => /^[a-z0-9_-]{1,32}$/.test(entry)),
+          );
+          if (keys.size === 0) throw new Error("Plugin inline field action keys are invalid.");
+          const key = `${manifest.id}:${action.id}`;
+          if (this.inlineFieldActions.has(key)) throw new Error(`Plugin inline field action already exists: ${action.id}`);
+          this.inlineFieldActions.set(key, {
+            pluginId: manifest.id,
+            id: action.id,
+            keys,
+            onClick: action.onClick,
+          });
+          this.refreshSnapshot();
+          const dispose = () => {
+            if (!this.inlineFieldActions.delete(key)) return;
+            this.refreshSnapshot();
+          };
+          disposers.push(dispose);
+          return dispose;
+        },
         replaceSelection: async (contentMarkdown) => {
           await assertEditorMarkdown();
           assertPermission(manifest, "editor:write");
@@ -1886,6 +2153,121 @@ export class EdgeEverPluginHost {
           const note = (await this.repository.getMemo(noteId)).memo;
           if (note.isDeleted) throw new Error("Deleted notes cannot be opened from a plugin.");
           await this.navigationAdapter.openNote(note.id, note.notebookId, options?.search ? { search: options.search } : undefined);
+        },
+        sidebar: {
+          registerItem: (item: PluginSidebarItemInput) => {
+            assertPermission(manifest, "ui:navigation");
+            if (!/^[a-z0-9][a-z0-9._-]*$/i.test(item.id)) throw new Error("Plugin sidebar item id is invalid.");
+            if (typeof item.onClick !== "function") throw new Error("Plugin sidebar item requires an onClick function.");
+            const key = `${manifest.id}:${item.id}`;
+            if (this.sidebarItems.has(key)) throw new Error(`Plugin sidebar item already exists: ${item.id}`);
+            let pluginCount = 0;
+            for (const existing of this.sidebarItems.values()) {
+              if (existing.pluginId === manifest.id) pluginCount += 1;
+            }
+            if (pluginCount >= MAX_SIDEBAR_ITEMS_PER_PLUGIN) {
+              throw new Error(`Plugins can register at most ${MAX_SIDEBAR_ITEMS_PER_PLUGIN} sidebar items.`);
+            }
+            const entry = {
+              pluginId: manifest.id,
+              id: item.id,
+              label: normalizeSidebarLabel(item.label),
+              icon: normalizeSidebarIcon(item.icon),
+              badge: normalizeSidebarBadge(item.badge),
+              badgeTone: normalizeSidebarBadgeTone(item.badgeTone),
+              onClick: item.onClick,
+            };
+            this.sidebarItems.set(key, entry);
+            this.refreshSnapshot();
+            let disposed = false;
+            const dispose = () => {
+              if (disposed) return;
+              disposed = true;
+              if (!this.sidebarItems.delete(key)) return;
+              this.refreshSnapshot();
+            };
+            disposers.push(dispose);
+            return {
+              update: (patch) => {
+                if (disposed) return;
+                const current = this.sidebarItems.get(key);
+                if (!current) return;
+                let changed = false;
+                if (patch.label !== undefined) {
+                  const nextLabel = normalizeSidebarLabel(patch.label);
+                  if (nextLabel !== current.label) {
+                    current.label = nextLabel;
+                    changed = true;
+                  }
+                }
+                if (patch.icon !== undefined) {
+                  const nextIcon = normalizeSidebarIcon(patch.icon);
+                  if (nextIcon !== current.icon) {
+                    current.icon = nextIcon;
+                    changed = true;
+                  }
+                }
+                if (patch.badge !== undefined) {
+                  const nextBadge = normalizeSidebarBadge(patch.badge);
+                  if (nextBadge !== current.badge) {
+                    current.badge = nextBadge;
+                    changed = true;
+                  }
+                }
+                if (patch.badgeTone !== undefined) {
+                  const nextTone = normalizeSidebarBadgeTone(patch.badgeTone);
+                  if (nextTone !== current.badgeTone) {
+                    current.badgeTone = nextTone;
+                    changed = true;
+                  }
+                }
+                if (changed) this.refreshSnapshot();
+              },
+              dispose,
+            };
+          },
+        },
+        notifications: {
+          permission: async () => {
+            assertPermission(manifest, "ui:notices");
+            if (!this.notificationAdapter) return "unsupported";
+            return await this.notificationAdapter.permission();
+          },
+          requestPermission: async () => {
+            assertPermission(manifest, "ui:notices");
+            if (!this.notificationAdapter) return "unsupported";
+            return await this.notificationAdapter.requestPermission();
+          },
+          send: async (input) => {
+            assertPermission(manifest, "ui:notices");
+            const title = typeof input?.title === "string" ? input.title.trim().slice(0, 120) : "";
+            const body = typeof input?.body === "string" ? input.body.trim().slice(0, 240) : "";
+            if (!title || !body) throw new Error("Plugin notifications require title and body.");
+            const subtitle = typeof input.subtitle === "string" ? input.subtitle.trim().slice(0, 120) : undefined;
+            const actions = Array.isArray(input.actions)
+              ? input.actions
+                .slice(0, 3)
+                .filter((action) => action && typeof action.id === "string" && action.id.trim() && typeof action.label === "string" && action.label.trim())
+                .map((action) => ({
+                  id: action.id.trim().slice(0, 64),
+                  label: action.label.trim().slice(0, 40),
+                  variant: (action.variant === "primary" || action.variant === "ghost" ? action.variant : "default") as "default" | "primary" | "ghost",
+                }))
+              : undefined;
+            if (!this.notificationAdapter) {
+              this.onNotice?.(`${title}: ${body}`);
+              return { systemShown: false, bannerShown: true };
+            }
+            return await this.notificationAdapter.send(manifest.id, {
+              title,
+              body,
+              ...(typeof input.noteId === "string" && input.noteId.trim() ? { noteId: input.noteId.trim() } : {}),
+              ...(subtitle ? { subtitle } : {}),
+              ...(actions?.length ? { actions } : {}),
+              ...(typeof input.onClick === "function" ? { onClick: input.onClick } : {}),
+              ...(typeof input.onAction === "function" ? { onAction: input.onAction } : {}),
+            });
+          },
         },
         theme: {
           get: () => this.getThemeState(),
@@ -2043,6 +2425,22 @@ export class EdgeEverPluginHost {
         presentation: presentation === "fullscreen" ? "fullscreen" : "dialog",
       })),
       embeds: [...this.embeds.values()].map(({ pluginId, type }) => ({ pluginId, type })),
+      sidebarItems: [...this.sidebarItems.values()].map(({ pluginId, id, label, icon, badge, badgeTone }) => ({
+        pluginId,
+        id,
+        label,
+        icon,
+        badge,
+        badgeTone,
+      })),
+      editorActions: [...this.editorActions.values()].map(({ pluginId, id, title, icon, scope }) => ({
+        pluginId,
+        id,
+        title,
+        icon,
+        scope,
+      })),
+      inlineFieldActionKeys: [...new Set([...this.inlineFieldActions.values()].flatMap((entry) => [...entry.keys]))],
       activeThemeId: this.activeThemeId,
       themeState: this.getThemeState(),
     };

@@ -20,7 +20,7 @@ import { apiError } from "./http-errors";
 import { isCorruptedNotebookAccess, parseNotebookAccessJson, parseNotebookAccessLevel } from "./token-notebook-access";
 import type { DatabaseAdapter } from "./storage-contract";
 import type { InstanceUserRow } from "./user-routes";
-import { ensureUserWorkspace } from "./workspace-provisioning";
+import { DEFAULT_WORKSPACE_ID, ensureUserWorkspace } from "./workspace-provisioning";
 import { ensureWorkspaceExampleSeed } from "./workspace-example-seed";
 
 type SessionRow = {
@@ -300,6 +300,35 @@ export const authenticateRequest = async (
   return authenticateSession(c, touch, options);
 };
 
+/**
+ * SQL predicate (targeting table alias `t` on `api_tokens`) requiring the
+ * token's workspace to have an enabled user. Unauthenticated / pre-bootstrap
+ * single-user setups that hold tokens on `ws_default` with no workspace
+ * memberships remain allowed only while no user account is disabled.
+ */
+export const API_TOKEN_WORKSPACE_ENABLED_SQL = `(
+  EXISTS (
+    SELECT 1
+    FROM workspace_members wm
+    INNER JOIN users u ON u.id = wm.user_id
+    WHERE wm.workspace_id = t.workspace_id
+      AND u.is_disabled = 0
+  )
+  OR (
+    t.workspace_id = '${DEFAULT_WORKSPACE_ID}'
+    AND NOT EXISTS (
+      SELECT 1
+      FROM workspace_members wm
+      WHERE wm.workspace_id = t.workspace_id
+    )
+    AND NOT EXISTS (
+      SELECT 1
+      FROM users u
+      WHERE u.is_disabled = 1
+    )
+  )
+)`;
+
 const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<AuthContext | null> => {
   const token = getBearerToken(c);
 
@@ -314,11 +343,12 @@ const authenticateBearerToken = async (c: AppContext, touch: boolean): Promise<A
   }
 
   const row = await c.env.storage.db.prepare(
-    `SELECT id, name, token_value, scopes_json, notebook_access_json, notebook_access_level, last_used_at, expires_at, is_revoked, created_at, workspace_id
-     FROM api_tokens
-     WHERE token_hash = ?
-       AND is_revoked = 0
-       AND (expires_at IS NULL OR expires_at > ?)`
+    `SELECT t.id, t.name, t.token_value, t.scopes_json, t.notebook_access_json, t.notebook_access_level, t.last_used_at, t.expires_at, t.is_revoked, t.created_at, t.workspace_id
+     FROM api_tokens t
+     WHERE t.token_hash = ?
+       AND t.is_revoked = 0
+       AND (t.expires_at IS NULL OR t.expires_at > ?)
+       AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}`
   )
     .bind(await sha256(token), isoNow())
     .first<ApiTokenRow>();
