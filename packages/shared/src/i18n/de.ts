@@ -780,6 +780,12 @@ export const de = {
     "openUrl": "Link öffnen {{url}}",
     "openUrlTooltip": "Link öffnen",
     "editUrl": "URL in {{name}} bearbeiten",
+    enablePages: "Zeilenseiten aktivieren",
+    disablePages: "Zeilenseiten deaktivieren",
+    editPageTitle: "Zeilentitel bearbeiten",
+    pageProperties: "Zeileneigenschaften",
+    pageTrashed: "Stelle die Notiz zuerst aus dem Papierkorb wieder her.",
+    pageTitleLimit: "Kürze den Titel auf 160 Zeichen, um die Notiz zu öffnen.",
     "editUrlTooltip": "URL bearbeiten",
     "form": {
       "title": "Formularerfassung",

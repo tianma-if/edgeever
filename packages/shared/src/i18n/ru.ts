@@ -641,6 +641,12 @@ export const ru = {
     openUrl: "Открыть ссылку {{url}}",
     openUrlTooltip: "Открыть ссылку",
     editUrl: "Изменить URL в {{name}}",
+    enablePages: "Включить страницы строк",
+    disablePages: "Отключить страницы строк",
+    editPageTitle: "Изменить заголовок строки",
+    pageProperties: "Свойства строки",
+    pageTrashed: "Восстановите заметку из корзины.",
+    pageTitleLimit: "Сократите заголовок до 160 символов, чтобы открыть заметку.",
     editUrlTooltip: "Изменить URL",
     form: {
       title: "Сбор через форму",

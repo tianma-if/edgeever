@@ -30,6 +30,7 @@ export type TableField = {
   name: string;
   type: TableFieldType;
   options?: string[];
+  page?: boolean;
 };
 
 export type TableRecord = {
@@ -202,6 +203,7 @@ const parseField = (value: unknown): TableField | null => {
   if (!TABLE_FIELD_TYPES.includes(value.type as TableFieldType)) return null;
   const type = value.type as TableFieldType;
   const field: TableField = { id: value.id, name: cleanName(value.name, "字段"), type };
+  if (type === "text" && typeof value.page === "boolean") field.page = value.page;
   if (type === "select") field.options = cleanOptions(value.options);
   return field;
 };
@@ -346,6 +348,7 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
     for (const item of value.fields) {
       const field = parseField(item);
       if (!field || fields.some((current) => current.id === field.id)) return null;
+      if (fields.length) delete field.page;
       fields.push(field);
     }
     if (!Array.isArray(value.records)) return null;
@@ -566,6 +569,7 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     type: patch.type ?? current.type,
   };
   if (next.type === "select") next.options = cleanOptions(patch.options ?? current.options ?? []);
+  if (next.type !== "text") delete next.page;
   const updated = document.schemaVersion === TABLE_VIEW_SCHEMA_VERSION && next.type !== current.type
     ? { ...document, views: document.views.map((view) => ({
       ...view,

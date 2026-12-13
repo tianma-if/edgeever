@@ -622,6 +622,12 @@ export const enUS = {
     openUrl: "Open link {{url}}",
     openUrlTooltip: "Open link",
     editUrl: "Edit URL in {{name}}",
+    enablePages: "Enable row pages",
+    disablePages: "Disable row pages",
+    editPageTitle: "Edit row title",
+    pageProperties: "Row properties",
+    pageTrashed: "Restore the note from Trash to open it.",
+    pageTitleLimit: "Shorten the title to 160 characters to open the note.",
     editUrlTooltip: "Edit URL",
     form: {
       title: "Form Collection",

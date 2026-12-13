@@ -5,7 +5,7 @@ import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
-import { CalendarDays, Check, ChevronLeft, Copy, Download, ExternalLink, Form, Hash, Link2, List, Paperclip, Pencil, Plus, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, Copy, Download, ExternalLink, FileText, Form, Hash, Link2, List, Paperclip, Pencil, Plus, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   addTableField,
@@ -14,6 +14,7 @@ import {
   buildTableDocumentMarkdown,
   createTableId,
   markdownToDoc,
+  MemoCreateSchema,
   parseTableDocument,
   removeTableField,
   removeTableRecord,
@@ -55,7 +56,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { acknowledgeTableUploads } from "@/lib/table-upload-lifecycle";
 import { copyImageUrlToClipboard } from "@/lib/clipboard";
 import { toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
@@ -71,7 +72,9 @@ type TableEditorPaneProps = {
   repository: EdgeEverRepository;
   readOnly: boolean;
   onBackToList: () => void;
-  onSaved: (memo: MemoDetail) => Promise<void>;
+  onOpenPage?: (tableId: string, recordId: string) => Promise<void>;
+  pageRecordId?: string;
+  onSaved: (memo: MemoDetail, syncPages?: boolean) => Promise<void>;
   aiAssistantOpenToken: number;
   shortcutSettings: ShortcutSettings;
   companionAvailable: boolean;
@@ -192,6 +195,14 @@ const FieldHeader = ({
             />
           </label>
         ) : null}
+        {field.type === "text" && field === document.fields[0] && !window.edgeeverDesktop?.isAvailable && (
+          <DropdownMenuItem onSelect={() => onChange({
+            ...document, fields: document.fields.map(item => item === field ? { ...field, page: !field.page } : item),
+          })}>
+            <FileText className="size-4" />
+            {t(field.page ? "structuredTable.disablePages" : "structuredTable.enablePages")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           disabled={document.fields.length <= 1}
           onSelect={() => onChange(removeTableField(document, field.id))}
@@ -567,6 +578,8 @@ export const TableEditorPane = ({
   repository,
   readOnly,
   onBackToList,
+  onOpenPage,
+  pageRecordId,
   onSaved,
   aiAssistantOpenToken,
   shortcutSettings,
@@ -599,7 +612,7 @@ export const TableEditorPane = ({
   const formQuery = useQuery({
     queryKey: ["table-form", memo.id],
     queryFn: () => api.getTableForm(memo.id),
-    enabled: !readOnly && !isLocalMemoId(memo.id),
+    enabled: !pageRecordId && !readOnly && !isLocalMemoId(memo.id),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -612,6 +625,9 @@ export const TableEditorPane = ({
   const pendingUploadIdsRef = useRef(new Set<string>());
   const [attachmentUploads, setAttachmentUploads] = useState<Map<string, AttachmentUploadState>>(() => new Map());
   const savingRef = useRef(false);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const openingRef = useRef(false);
   const savedDraftRef = useRef<TableDraft | null>(parsed ? { title: memo.title ?? "", document: parsed } : null);
   const saveRef = useRef<() => void>(() => undefined);
   titleRef.current = title;
@@ -665,6 +681,12 @@ export const TableEditorPane = ({
     const current = documentRef.current;
     const cell = editingRef.current;
     if (!current || !cell) return;
+    const field = current.fields[0];
+    if (field?.page && field.id === cell.fieldId && !MemoCreateSchema.shape.title.safeParse(value).success) {
+      setSaveError(t("structuredTable.pageTitleLimit"));
+      return;
+    }
+    setSaveError(null);
     changeDocument(updateTableCell(current, cell.recordId, cell.fieldId, value));
     setEditing(null);
     editingRef.current = null;
@@ -681,11 +703,12 @@ export const TableEditorPane = ({
     }
   };
 
-  const save = async () => {
+  const saveDraft = async () => {
     const currentMemo = memoRef.current;
     const currentDocument = documentRef.current;
     if (!currentDocument || readOnly || savingRef.current) return false;
     if (editingRef.current) commitEditing(draftRef.current);
+    if (editingRef.current) return false;
     const nextDocument = documentRef.current;
     if (!nextDocument) return false;
     const next = { title: titleRef.current, document: nextDocument };
@@ -712,13 +735,13 @@ export const TableEditorPane = ({
         contentMarkdown: markdown,
         tags: currentMemo.tags,
         tableBase: tableSyncBase(base),
-      });
+      }, pageRecordId ? { guardLocalSnapshot: true } : undefined);
       memoRef.current = retainNewerStructuredMemoSyncBase(result.memo, memoRef.current);
       savedDraftRef.current = next;
       acknowledgeUploads(nextDocument);
       const hasNewChanges = titleRef.current !== next.title || documentRef.current !== next.document;
       setDirty(hasNewChanges);
-      if (!hasNewChanges) await onSaved(result.memo);
+      if (!hasNewChanges) await onSaved(result.memo, nextDocument.fields[0]?.page);
       return true;
     } catch (error) {
       setSaveFailed(true);
@@ -729,13 +752,37 @@ export const TableEditorPane = ({
       setSaving(false);
     }
   };
+  const save = () => {
+    if (savingRef.current && pendingSave.current) return pendingSave.current;
+    const request = saveDraft();
+    pendingSave.current = request;
+    return request;
+  };
   saveRef.current = () => { void save(); };
+
+  const openPage = async (recordId: string) => {
+    if (readOnly || !onOpenPage || openingRef.current) return;
+    openingRef.current = true;
+    setOpening(recordId);
+    setSaveError(null);
+    try {
+      if (savingRef.current) await pendingSave.current;
+      if (await save()) await onOpenPage(memo.id, recordId);
+    } catch (error) {
+      const code = error instanceof ApiRequestError ? error.code : null;
+      setSaveError(code === "row_page_trashed" ? t("structuredTable.pageTrashed")
+        : code === "row_page_title_invalid" ? t("structuredTable.pageTitleLimit") : t("workspaceDialogs.openMemoFailed"));
+    } finally {
+      setOpening(null);
+      openingRef.current = false;
+    }
+  };
 
   useEffect(() => {
     if (readOnly || !dirty || saving || saveFailed || editing) return;
-    const timer = window.setTimeout(() => saveRef.current(), EDITOR_LOCAL_SAVE_DELAY_MS);
+    const timer = window.setTimeout(() => saveRef.current(), pageRecordId ? 0 : EDITOR_LOCAL_SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [dirty, editing, readOnly, saveFailed, saving]);
+  }, [dirty, editing, pageRecordId, readOnly, saveFailed, saving]);
 
   const views = useMemo(() => document ? getTableViews(document) : [], [document]);
   const activeView = views.find((view) => view.id === selectedViewId) ?? views[0];
@@ -748,8 +795,8 @@ export const TableEditorPane = ({
     const timer = window.setTimeout(() => refreshWeek((value) => value + 1), next.getTime() - now.getTime());
     return () => window.clearTimeout(timer);
   }, [weekRevision, relativeWeek]);
-  const visibleRecords = useMemo(() => document && activeView
-    ? applyTableView(document, document.records, activeView) : [], [activeView, document, weekRevision]);
+  const visibleRecords = useMemo(() => !pageRecordId && document && activeView
+    ? applyTableView(document, document.records, activeView) : [], [activeView, document, pageRecordId, weekRevision]);
   const selectView = (id: string) => {
     setSelectedViewId(id);
     try { window.localStorage.setItem(viewSelectionKey(memo.id), id); } catch { /* device preference only */ }
@@ -956,6 +1003,56 @@ export const TableEditorPane = ({
     />
   );
 
+  if (pageRecordId) {
+    const record = document.records.find(item => item.id === pageRecordId);
+    if (!record || !document.fields[0]?.page) return null;
+    return (
+      <section aria-label={t("structuredTable.pageProperties")} className="max-h-[30vh] shrink-0 overflow-auto border-b bg-muted/20 px-4 py-2">
+        <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+          <Button type="button" variant="ghost" size="sm" className="h-7 max-w-[65%] px-2" onClick={async () => {
+            if (savingRef.current) await pendingSave.current;
+            if (readOnly || await save()) onBackToList();
+          }}>
+            <Table2 className="size-4" />
+            <span className="truncate">{title || t("structuredTable.name")}</span>
+          </Button>
+          <span className={saveError ? "text-destructive" : ""} role="status">{saveLabel}</span>
+        </div>
+        <dl className="grid gap-x-6 gap-y-1 md:grid-cols-2">
+          {document.fields.slice(1).map(field => (
+            <div key={field.id} className="flex min-w-0 items-center gap-2">
+              <dt className="w-1/3 truncate text-xs text-muted-foreground">{field.name}</dt>
+              <dd className="min-w-0 flex-1">{renderRecordCell(field, record)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    );
+  }
+
+  const renderPageTitle = (field: TableField, record: TableRecord) => {
+    const label = displayCell(field, record.cells[field.id] ?? null);
+    return (
+      <div className="group/page flex items-center gap-1">
+        <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
+          className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
+          <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span className="truncate underline underline-offset-2">{opening === record.id ? "…" : label || t("common.untitledMemo")}</span>
+        </button>
+        <IconTooltip label={t("structuredTable.editPageTitle")}>
+          <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
+            aria-label={t("structuredTable.editPageTitle")}
+            onClick={() => {
+              draftRef.current = label;
+              setEditing({ recordId: record.id, fieldId: field.id });
+            }}>
+            <Pencil className="size-3.5" />
+          </Button>
+        </IconTooltip>
+      </div>
+    );
+  };
+
   const renderRecordActions = (recordId: string) => (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -1139,7 +1236,8 @@ export const TableEditorPane = ({
                   >
                     {document.fields.map((field) => (
                       <td key={field.id} className="border-b border-border/70 px-2 py-1 align-top">
-                        {renderRecordCell(field, row)}
+                        {field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id)
+                          ? renderPageTitle(field, row) : renderRecordCell(field, row)}
                       </td>
                     ))}
                     <td className="border-b border-border/70 px-2 py-1 align-top">{renderRecordActions(row.id)}</td>

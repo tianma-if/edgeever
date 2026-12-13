@@ -138,6 +138,7 @@ export const JsonBackupRevisionSchema = z.object({
 });
 
 export const BackupMemoDetailSchema = z.object({
+  rowPage: z.object({ tableId: z.string().min(1), recordId: z.string().min(1).max(80) }).optional(),
   id: z.string().trim().min(1),
   notebookId: z.string().trim().min(1),
   title: z.string().nullable(),

@@ -780,6 +780,12 @@ export const es = {
     "openUrl": "Abrir enlace {{url}}",
     "openUrlTooltip": "Abrir enlace",
     "editUrl": "Editar URL en {{name}}",
+    enablePages: "Activar páginas de fila",
+    disablePages: "Desactivar páginas de fila",
+    editPageTitle: "Editar título de fila",
+    pageProperties: "Propiedades de fila",
+    pageTrashed: "Restaura la nota desde la papelera para abrirla.",
+    pageTitleLimit: "Acorta el título a 160 caracteres para abrir la nota.",
     "editUrlTooltip": "Editar URL",
     "form": {
       "title": "Recopilación por formulario",

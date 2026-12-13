@@ -780,6 +780,12 @@ export const fr = {
     openUrl: "Ouvrir le lien {{url}}",
     openUrlTooltip: "Ouvrir le lien",
     editUrl: "Modifier l’URL dans {{name}}",
+    enablePages: "Activer les pages de ligne",
+    disablePages: "Désactiver les pages de ligne",
+    editPageTitle: "Modifier le titre de la ligne",
+    pageProperties: "Propriétés de la ligne",
+    pageTrashed: "Restaurez la note depuis la corbeille pour l’ouvrir.",
+    pageTitleLimit: "Limitez le titre à 160 caractères pour ouvrir la note.",
     editUrlTooltip: "Modifier l’URL",
     form: {
       title: "Collecte par formulaire",

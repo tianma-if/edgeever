@@ -1,0 +1,175 @@
+import { expect, test } from "@playwright/test";
+import { markdownToDoc, parseTableDocument, serializeTableDocument, tableFallbackMarkdown, type TableDocument } from "@edgeever/shared";
+
+test("row pages share a title and properties, retain a separate body and follow notebook access", async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  page.setDefaultTimeout(12_000);
+  await page.setViewportSize({ width: 1550, height: 680 });
+  const request = page.request;
+  const visitor = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const { notebook: parent } = await (await request.post("/api/v1/notebooks", { data: { name: `Roadmap ${Date.now()}` } })).json();
+  const parentPath = `/api/v1/notebooks/${parent.id}`;
+  const book = await request.post("/api/v1/notebooks", { data: { parentId: parent.id, name: `Sprint ${Date.now().toString().slice(-6)}` } });
+  const { notebook } = await book.json();
+  const bookPath = `/api/v1/notebooks/${notebook.id}`;
+  const longTitle = "Draft release notes".padEnd(161, "…");
+  const table: TableDocument = {
+    schemaVersion: 2,
+    fields: [{ id: "name", name: "Task", type: "text" }, { id: "status", name: "Status", type: "select", options: ["Todo", "Done"] },
+      { id: "due", name: "Due", type: "date" }],
+    records: [
+      { id: "one", cells: { name: "Review agenda", status: "Todo", due: "2026-12-13" } },
+      { id: "two", cells: { name: longTitle, status: "Todo", due: "2026-12-14" } },
+    ],
+    views: [
+      { id: "all", name: "All tasks", match: "all", filters: [], sorts: [{ fieldId: "name", direction: "asc" }] },
+      { id: "done", name: "Finished", match: "all", filters: [{ fieldId: "status", operator: "eq", value: "Done" }], sorts: [] },
+    ],
+  };
+  const created = await request.post("/api/v1/memos", { data: {
+    notebookId: notebook.id, title: notebook.name, contentMarkdown: serializeTableDocument(table), contentJson: markdownToDoc(tableFallbackMarkdown(table)),
+  } });
+  expect(created.status()).toBe(201);
+  const { memo } = await created.json();
+  const path = `/api/v1/memos/${memo.id}`;
+  const list = async () => (await (await request.get(`/api/v1/memos?notebookId=${notebook.id}`)).json()).memos;
+  const read = async (url: string) => (await (await request.get(url)).json()).memo;
+  const rows = async () => parseTableDocument((await read(path)).contentMarkdown)!.records;
+  const grid = page.locator(".edgeever-workspace-editor table");
+  const properties = page.getByRole("region", { name: "行属性" });
+  const noteTitle = page.getByRole("textbox", { name: "无标题笔记", exact: true });
+  const body = page.locator(".ProseMirror[contenteditable='true']");
+  const secret = "Review the updated schedule with the team.";
+  const screenshot = (name: string) => page.locator(".edgeever-workspace-editor").screenshot({
+    path: test.info().outputPath(name + ".png"), animations: "disabled",
+  });
+  const openTable = () => properties.getByRole("button", { name: notebook.name }).click();
+  const row = grid.locator('[data-record-id="one"]');
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await page.getByPlaceholder("搜索笔记").fill(memo.title);
+    await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
+    await grid.getByRole("button", { name: "编辑字段 Task" }).click();
+    await page.getByRole("menuitem", { name: "设为行页面" }).click();
+    await expect.poll(async () => parseTableDocument((await read(path)).contentMarkdown)?.fields[0].page).toBe(true);
+    expect(await list()).toHaveLength(1);
+    await expect(grid.locator("tr[data-record-id]").first()).toHaveAttribute("data-record-id", "two");
+    await grid.getByText(longTitle).click();
+    await expect(page.getByText("请将标题缩短至 160 个字符以内再打开笔记。")).toBeVisible();
+    expect((await rows())[1].cells.name).toBe(longTitle);
+    expect(await list()).toHaveLength(1);
+    const { share: ancestor } = await (await request.post(`${parentPath}/share`)).json();
+    await row.getByText("Review agenda").dblclick();
+    await expect(properties).toBeVisible();
+    await expect(noteTitle).toHaveValue("Review agenda");
+    const notes = await list();
+    expect(notes).toHaveLength(2);
+    const id = notes.find((item: { id: string }) => item.id !== memo.id).id;
+    const notePath = `/api/v1/memos/${id}`;
+    await expect(page.locator(`[data-memo-id="${id}"]`)).toBeVisible();
+    await body.click();
+    await page.keyboard.insertText(secret);
+    await noteTitle.fill("Confirm agenda");
+    await properties.getByText("Todo").click();
+    await properties.getByRole("combobox", { name: "Status" }).selectOption("Done");
+    await expect.poll(async () => (await rows())[0].cells.status).toBe("Done");
+    await expect.poll(async () => (await rows())[0].cells.name).toBe("Confirm agenda");
+    await expect.poll(async () => (await read(notePath)).contentText).toContain(secret);
+    await body.click();
+    await openTable();
+    await expect(row).toContainText("Done");
+    await expect(grid.locator("tr[data-record-id]").first()).toHaveAttribute("data-record-id", "one");
+    await page.getByText("Finished", { exact: true }).click();
+    await expect(grid.locator("tr[data-record-id]")).toHaveCount(1);
+    await row.getByRole("button", { name: "编辑行标题" }).click();
+    await row.getByRole("textbox", { name: "Task" }).fill(longTitle);
+    await row.getByRole("textbox", { name: "Task" }).press("Enter");
+    await expect(page.getByText("请将标题缩短至 160 个字符以内再打开笔记。")).toBeVisible();
+    expect((await read(notePath)).title).toBe("Confirm agenda");
+    await row.getByRole("textbox", { name: "Task" }).fill("Publish agenda");
+    await row.getByRole("textbox", { name: "Task" }).press("Enter");
+    await row.getByText("2026-12-13").click();
+    await row.locator("input[type=date]").fill("2026-12-20");
+    await row.locator("input[type=date]").press("Enter");
+    await expect.poll(async () => (await read(notePath)).title).toBe("Publish agenda");
+    await row.getByText("Publish agenda").hover();
+    await screenshot("table");
+    await row.getByText("Publish agenda").click();
+    await expect(noteTitle).toHaveValue("Publish agenda");
+    await expect(properties).toContainText("2026-12-20");
+    await expect(body).toContainText(secret);
+    await page.reload();
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await page.getByPlaceholder("搜索笔记").fill("Publish agenda");
+    await page.locator(`[data-memo-id="${id}"] button`).first().click();
+    await expect(body).toContainText(secret);
+    await expect(properties).toContainText("Done");
+    await screenshot("note");
+    expect(await list()).toHaveLength(2);
+    const inherited = `/api/public/notebook-shares/${ancestor.token}/memos/${id}`;
+    expect(await (await visitor.request.get(inherited)).text()).toContain(secret);
+    await request.delete(`${parentPath}/share`);
+    expect((await visitor.request.get(inherited)).status()).toBe(404);
+    const single = (await (await request.post(`${path}/share`)).json()).share;
+    const published = await visitor.request.get(`/api/public/shares/${single.token}`);
+    expect(published.status()).toBe(200);
+    const json = await published.text();
+    expect(json).not.toContain(secret);
+    expect(json).not.toContain(id);
+    const publicPage = await visitor.newPage();
+    await publicPage.goto(`/share/${single.token}`);
+    await expect(publicPage.getByText("Publish agenda", { exact: true }).first()).toBeVisible();
+    await expect(publicPage.locator("body")).not.toContainText(secret);
+    await expect(publicPage.getByRole("link", { name: "Publish agenda" })).toHaveCount(0);
+    const site = (await (await request.post(`${bookPath}/share`)).json()).share;
+    const sitePage = `/api/public/notebook-shares/${site.token}/memos/${id}`;
+    expect(await (await visitor.request.get(sitePage)).text()).toContain(secret);
+    await publicPage.goto(`/share/notebook/${site.token}/${id}`);
+    await expect(publicPage.locator("body")).toContainText(secret);
+    const setExcluded = (excluded: boolean) => request.patch(`${bookPath}/share/memos/${id}`, { data: { excluded } });
+    expect((await setExcluded(true)).ok()).toBe(true);
+    expect((await visitor.request.get(sitePage)).status()).toBe(404);
+    expect((await setExcluded(false)).ok()).toBe(true);
+    expect(await (await visitor.request.get(sitePage)).text()).toContain(secret);
+    await request.delete(`${bookPath}/share`);
+    expect((await visitor.request.get(sitePage)).status()).toBe(404);
+    const memoItem = page.locator(`[data-memo-id="${id}"] button`).first();
+    const findTable = async () => {
+      await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+      await page.getByPlaceholder("搜索笔记").fill(memo.title);
+      await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
+    };
+    await memoItem.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "删除笔记" }).click();
+    await expect(memoItem).toHaveCount(0);
+    await findTable();
+    await row.getByText("Publish agenda").click();
+    await expect(page.getByText("请先从回收站恢复这篇笔记。")).toBeVisible();
+    expect(await list()).toHaveLength(1);
+    await page.getByRole("button", { name: "回收站", exact: true }).click();
+    await page.getByPlaceholder("搜索笔记").fill("Publish agenda");
+    await page.locator(`[data-memo-id="${id}"]`).getByRole("button", { name: "恢复笔记" }).click();
+    await expect(memoItem).toHaveCount(0);
+    await findTable();
+    await row.getByText("Publish agenda").click();
+    await expect(body).toContainText(secret);
+    expect(await list()).toHaveLength(2);
+    await openTable();
+    await row.getByRole("button", { name: "删除这条记录" }).click();
+    await expect.poll(async () => (await rows()).length).toBe(1);
+    const detached = await read(notePath);
+    expect(detached.rowPage).toBeUndefined();
+    expect(detached.contentText).toContain(secret);
+    await page.getByPlaceholder("搜索笔记").fill(detached.title);
+    await memoItem.click();
+    await expect(body).toContainText(secret);
+    await expect(properties).toHaveCount(0);
+  } finally {
+    await visitor.close();
+    await request.delete(`${path}/share`);
+    await request.delete(`${bookPath}/share`);
+    await request.delete(`${parentPath}/share`);
+    await request.post(`${parentPath}/trash`);
+  }
+});

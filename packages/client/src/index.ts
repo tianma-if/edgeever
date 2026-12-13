@@ -1424,6 +1424,11 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify(payload),
       }),
 
+    openTablePage: (memoId: string, recordId: string) =>
+      request<{ memo: MemoDetail }>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/page`, {
+        method: "POST", body: JSON.stringify({ recordId }),
+      }),
+
     getTableForm: (memoId: string) =>
       request<{ form: TableFormSettings | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/form`),
 

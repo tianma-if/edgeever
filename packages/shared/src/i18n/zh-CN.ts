@@ -641,6 +641,12 @@ export const zhCN = {
     openUrl: "打开链接 {{url}}",
     openUrlTooltip: "打开链接",
     editUrl: "编辑 {{name}} 地址",
+    enablePages: "设为行页面",
+    disablePages: "取消行页面",
+    editPageTitle: "编辑行标题",
+    pageProperties: "行属性",
+    pageTrashed: "请先从回收站恢复这篇笔记。",
+    pageTitleLimit: "请将标题缩短至 160 个字符以内再打开笔记。",
     editUrlTooltip: "编辑地址",
     form: {
       title: "表单收集",
