@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Ref, type RefOb
 import { createPortal } from "react-dom";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pin } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree, Pin } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { IconTooltip } from "@/components/editor/EditorPaneChrome";
+import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { buildOutlineRailBars, buildOutlineTree, findActiveOutlineItem, isPointWithinHoverSafeZone, normalizeWheelDelta, type OutlineItem, type OutlineTreeItem } from "@/lib/editor-outline";
 import { mapCollapsedOutlinePositions, readOutlineSnapshot, restoreOutlinePositions, writeOutlineSnapshot, type OutlineSnapshot } from "@/lib/editor-outline-state";
@@ -60,6 +63,64 @@ const sameOutlineItems = (left: OutlineItem[], right: OutlineItem[]) =>
     const other = right[index];
     return other?.level === item.level && other.pos === item.pos && other.text === item.text;
   });
+
+const resolveHeadingDomElement = (editor: Editor, pos: number): HTMLElement | null => {
+  const domNode = editor.view.nodeDOM(pos);
+  if (domNode instanceof HTMLElement) {
+    return domNode;
+  }
+  try {
+    const domAtPos = editor.view.domAtPos(pos);
+    if (domAtPos.node instanceof HTMLElement) {
+      return domAtPos.node;
+    }
+    if (domAtPos.node.parentElement instanceof HTMLElement) {
+      return domAtPos.node.parentElement;
+    }
+  } catch {
+    // ignore DOM resolution error
+  }
+  return null;
+};
+
+const expandClosedDetailsAncestors = (element: HTMLElement) => {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (parent.matches('[data-type="details"]:not(.is-open)')) {
+      parent.querySelector<HTMLButtonElement>(":scope > button")?.click();
+    }
+  }
+};
+
+const scrollToOutlineHeading = (
+  editor: Editor,
+  item: OutlineItem,
+  options: { focus?: boolean } = {},
+) => {
+  const domElement = resolveHeadingDomElement(editor, item.pos);
+  if (domElement) {
+    expandClosedDetailsAncestors(domElement);
+  }
+
+  if (options.focus !== false) {
+    try {
+      const maxPos = editor.state.doc.content.size;
+      const targetPos = Math.min(item.pos + 1, maxPos);
+      editor.commands.setTextSelection(targetPos);
+      if (editor.view.dom instanceof HTMLElement) {
+        editor.view.dom.focus({ preventScroll: true });
+      }
+    } catch {
+      // ignore selection positioning error
+    }
+  }
+
+  const targetElement = domElement?.isConnected ? domElement : resolveHeadingDomElement(editor, item.pos);
+  if (targetElement) {
+    const prefersReducedMotion = typeof window.matchMedia === "function"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    targetElement.scrollIntoView({ behavior: prefersReducedMotion ? "instant" : "smooth", block: "start" });
+  }
+};
 
 export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContainer, collapsedAnchor, collapsed, shortcutLabel, onCollapsedChange, contentRef }: EditorOutlineProps) => {
   const { t } = useTranslation();
@@ -465,40 +526,7 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
     // heading and make two rows appear selected (active + hovered).
     scrollTrackingPausedUntilRef.current = Date.now() + 800;
     setActivePos(item.pos);
-
-    let domElement: HTMLElement | null = null;
-    const domNode = editor.view.nodeDOM(item.pos);
-    if (domNode instanceof HTMLElement) {
-      domElement = domNode;
-    } else {
-      try {
-        const domAtPos = editor.view.domAtPos(item.pos);
-        if (domAtPos.node instanceof HTMLElement) {
-          domElement = domAtPos.node;
-        } else if (domAtPos.node.parentElement instanceof HTMLElement) {
-          domElement = domAtPos.node.parentElement;
-        }
-      } catch {
-        // ignore DOM resolution error
-      }
-    }
-
-    try {
-      const maxPos = editor.state.doc.content.size;
-      const targetPos = Math.min(item.pos + 1, maxPos);
-      editor.commands.setTextSelection(targetPos);
-      if (editor.view.dom instanceof HTMLElement) {
-        editor.view.dom.focus({ preventScroll: true });
-      }
-    } catch {
-      // ignore selection positioning error
-    }
-
-    if (domElement) {
-      const prefersReducedMotion = typeof window.matchMedia === "function"
-        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      domElement.scrollIntoView({ behavior: prefersReducedMotion ? "instant" : "smooth", block: "start" });
-    }
+    scrollToOutlineHeading(editor, item, { focus: true });
   };
 
   const toggleItem = (pos: number) => {
@@ -822,4 +850,303 @@ export const EditorOutline = ({ editor, memoId, editingMemoIdRef, scrollContaine
   }
 
   return outline;
+};
+
+type EditorOutlineDrawerProps = {
+  editor: Editor | null;
+  memoId: string;
+  editingMemoIdRef: RefObject<string | null>;
+  scrollContainer: HTMLDivElement | null;
+};
+
+export const EditorOutlineDrawer = ({
+  editor,
+  memoId,
+  editingMemoIdRef,
+  scrollContainer,
+}: EditorOutlineDrawerProps) => {
+  const { t } = useTranslation();
+  const [items, setItems] = useState<OutlineItem[]>([]);
+  const [activePos, setActivePos] = useState<number | null>(null);
+  const [collapsedPositions, setCollapsedPositions] = useState<Set<number>>(() => new Set());
+  const [open, setOpen] = useState(false);
+  const drawerNavRef = useRef<HTMLElement | null>(null);
+  const pendingJumpRef = useRef<OutlineItem | null>(null);
+  const scrollTrackingPausedUntilRef = useRef(0);
+  const snapshotRef = useRef<OutlineSnapshot>({ items: [], collapsed: [] });
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tree = useMemo(() => buildOutlineTree(items), [items]);
+
+  const save = useCallback(() => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      writeOutlineSnapshot(memoId, snapshotRef.current);
+      saveTimerRef.current = null;
+    }, 250);
+  }, [memoId]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || editingMemoIdRef.current !== memoId) return;
+    const initialItems = getOutlineItems(editor);
+    const initialCollapsed = restoreOutlinePositions(readOutlineSnapshot(memoId), initialItems);
+    snapshotRef.current = { items: initialItems, collapsed: [...initialCollapsed] };
+    setItems(initialItems.filter((item) => item.text));
+    setCollapsedPositions(initialCollapsed);
+
+    const refresh = ({ transaction }: { transaction: Transaction }) => {
+      if (!transaction.docChanged || editingMemoIdRef.current !== memoId || editor.isDestroyed) return;
+      const nextItems = getOutlineItems(editor);
+      const previous = snapshotRef.current;
+      const replacesDocument = transaction.mapping.maps.some((map) => {
+        let replaces = false;
+        map.forEach((from, to) => { if (from === 0 && to >= transaction.before.content.size) replaces = true; });
+        return replaces;
+      });
+      const nextCollapsed = replacesDocument
+        ? restoreOutlinePositions(previous, nextItems)
+        : mapCollapsedOutlinePositions(new Set(previous.collapsed), transaction.mapping, nextItems);
+      snapshotRef.current = { items: nextItems, collapsed: [...nextCollapsed] };
+      const visibleItems = nextItems.filter((item) => item.text);
+      setItems((current) => sameOutlineItems(current, visibleItems) ? current : visibleItems);
+      setCollapsedPositions(nextCollapsed);
+      save();
+    };
+    const flush = () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      writeOutlineSnapshot(memoId, snapshotRef.current);
+    };
+    editor.on("transaction", refresh);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      editor.off("transaction", refresh);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [editor, memoId, editingMemoIdRef, save]);
+
+  useEffect(() => {
+    if (!scrollContainer || items.length === 0) {
+      setActivePos(null);
+      return;
+    }
+
+    const headingElements: Array<HTMLElement | null> = Array.from({ length: items.length }, () => null);
+    const getHeadingTop = (item: OutlineItem, index: number): number | null => {
+      let element = headingElements[index];
+      if (!element || !element.isConnected) {
+        const domNode = editor && !editor.isDestroyed ? editor.view.nodeDOM(item.pos) : null;
+        element = domNode instanceof HTMLElement ? domNode : null;
+        headingElements[index] = element;
+      }
+      if (!element || element.getClientRects().length === 0) {
+        return null;
+      }
+      return element.getBoundingClientRect().top;
+    };
+
+    let frameId: number | null = null;
+    const updateFromScroll = () => {
+      frameId = null;
+      if (Date.now() < scrollTrackingPausedUntilRef.current) return;
+      const threshold = scrollContainer.getBoundingClientRect().top + 96;
+      const activeItem = findActiveOutlineItem(items, getHeadingTop, threshold) ?? items[0] ?? null;
+      const nextActivePos = activeItem?.pos ?? null;
+      setActivePos((current) => (current === nextActivePos ? current : nextActivePos));
+    };
+
+    const scheduleUpdateFromScroll = () => {
+      if (frameId !== null) return;
+      frameId = requestAnimationFrame(updateFromScroll);
+    };
+
+    scrollContainer.addEventListener("scroll", scheduleUpdateFromScroll, { passive: true });
+    updateFromScroll();
+    return () => {
+      scrollContainer.removeEventListener("scroll", scheduleUpdateFromScroll);
+      if (frameId !== null) cancelAnimationFrame(frameId);
+    };
+  }, [editor, items, scrollContainer]);
+
+  useEffect(() => {
+    if (!open || activePos === null) return;
+    const frameId = requestAnimationFrame(() => {
+      const nav = drawerNavRef.current;
+      const item = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+      if (!nav || !item) return;
+      const navRect = nav.getBoundingClientRect();
+      const itemRect = item.getBoundingClientRect();
+      if (itemRect.top < navRect.top) nav.scrollTop -= navRect.top - itemRect.top;
+      else if (itemRect.bottom > navRect.bottom) nav.scrollTop += itemRect.bottom - navRect.bottom;
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [open, activePos]);
+
+  const changeCollapsedPositions = (next: Set<number>) => {
+    snapshotRef.current = { ...snapshotRef.current, collapsed: [...next] };
+    setCollapsedPositions(next);
+    writeOutlineSnapshot(memoId, snapshotRef.current);
+  };
+
+  const toggleItem = (pos: number) => {
+    const next = new Set(snapshotRef.current.collapsed);
+    if (next.has(pos)) next.delete(pos);
+    else next.add(pos);
+    changeCollapsedPositions(next);
+  };
+
+  const parentPositions = useMemo(() => {
+    const positions: number[] = [];
+    const visit = (nodes: OutlineTreeItem[]) => nodes.forEach((node) => {
+      if (node.children.length) positions.push(node.pos);
+      visit(node.children);
+    });
+    visit(tree);
+    return positions;
+  }, [tree]);
+
+  if (items.length === 0) {
+    return null;
+  }
+
+  const executePendingJump = (item: OutlineItem) => {
+    if (!editor || editor.isDestroyed) return;
+    scrollTrackingPausedUntilRef.current = Date.now() + 800;
+    setActivePos(item.pos);
+    // Avoid grabbing focus in mobile read-only mode so the virtual keyboard stays closed.
+    scrollToOutlineHeading(editor, item, { focus: editor.isEditable });
+  };
+
+  const renderItems = (treeItems: OutlineTreeItem[], depth = 0) => (
+    <ol className={cn("space-y-0.5", depth > 0 && "py-0.5")}>
+      {treeItems.map((item) => {
+        const isActive = activePos === item.pos;
+        const hasChildren = item.children.length > 0;
+        const itemCollapsed = collapsedPositions.has(item.pos);
+        const displayText = stripLeadingEmoji(item.text);
+        const toggleLabel = t(itemCollapsed ? "editor.expandOutlineHeading" : "editor.collapseOutlineHeading", { name: item.text });
+
+        return (
+          <li key={item.pos}>
+            <div
+              className={cn(
+                "relative flex min-h-9 items-center rounded-md pr-2 text-sm leading-5 transition-colors duration-150",
+                isActive
+                  ? "bg-slate-100 text-slate-950"
+                  : "text-slate-700 hover:bg-slate-50 hover:text-slate-950",
+              )}
+              style={{ paddingLeft: depth * OUTLINE_INDENT }}
+            >
+              {hasChildren ? (
+                <button
+                  type="button"
+                  className="flex h-8 w-7 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                  onClick={() => toggleItem(item.pos)}
+                  aria-label={toggleLabel}
+                  aria-expanded={!itemCollapsed}
+                >
+                  {itemCollapsed ? (
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+              ) : (
+                <span className="h-8 w-7 shrink-0" aria-hidden="true" />
+              )}
+
+              <button
+                type="button"
+                className="min-w-0 flex-1 py-1.5 text-left font-medium wrap-anywhere focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                onClick={() => {
+                  pendingJumpRef.current = item;
+                  setOpen(false);
+                }}
+                aria-current={isActive ? "location" : undefined}
+              >
+                {displayText}
+              </button>
+            </div>
+
+            {hasChildren && !itemCollapsed && (
+              <div className="relative">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 border-l border-slate-200/90"
+                  style={{ left: `calc(${depth * OUTLINE_INDENT}px + 0.875rem)` }}
+                />
+                {renderItems(item.children, depth + 1)}
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  return (
+    <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
+      <IconTooltip label={t("editor.outline")}>
+        <DrawerTrigger asChild>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-slate-500 hover:text-slate-950"
+            aria-label={t("editor.outline")}
+            data-editor-outline-trigger="drawer"
+          >
+            <ListTree className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </DrawerTrigger>
+      </IconTooltip>
+      <DrawerContent
+        data-editor-outline="drawer"
+        onCloseAutoFocus={(event) => {
+          const target = pendingJumpRef.current;
+          pendingJumpRef.current = null;
+          if (!target) return;
+          event.preventDefault();
+          // Mobile Safari restores the pre-drawer scroll position on close.
+          requestAnimationFrame(() => executePendingJump(target));
+        }}
+      >
+        <DrawerHeader className="flex flex-row items-center justify-between gap-2 pb-2 text-left">
+          <DrawerTitle>{t("editor.outline")}</DrawerTitle>
+          {parentPositions.length > 0 ? (
+            <TooltipProvider delayDuration={350} skipDelayDuration={100}>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {([
+                  ["editor.collapseAllOutline", ChevronsDownUp, true],
+                  ["editor.expandAllOutline", ChevronsUpDown, false],
+                ] as const).map(([label, Icon, collapseAll]) => (
+                  <Tooltip key={label}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="flex h-8 w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:opacity-40"
+                        aria-label={t(label)}
+                        disabled={collapseAll ? parentPositions.every((pos) => collapsedPositions.has(pos)) : collapsedPositions.size === 0}
+                        onClick={() => changeCollapsedPositions(new Set(collapseAll ? parentPositions : []))}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>{t(label)}</TooltipContent>
+                  </Tooltip>
+                ))}
+              </div>
+            </TooltipProvider>
+          ) : null}
+        </DrawerHeader>
+        <nav
+          ref={drawerNavRef}
+          className="max-h-[65dvh] overflow-y-auto px-4 pb-6 select-none"
+          aria-label={t("editor.outline")}
+        >
+          {renderItems(tree)}
+        </nav>
+      </DrawerContent>
+    </Drawer>
+  );
 };

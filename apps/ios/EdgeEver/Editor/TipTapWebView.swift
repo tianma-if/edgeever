@@ -24,6 +24,7 @@ struct TipTapWebView: UIViewRepresentable {
     var onDoubleTap: (() -> Void)? = nil
     var onPickImage: (() -> Void)? = nil
     var onSearchResult: ((_ count: Int, _ index: Int) -> Void)? = nil
+    var onOutlineChange: ((_ items: [TipTapOutlineItem], _ activePos: Int?) -> Void)? = nil
     var onReaderScroll: ((_ collapsed: Bool) -> Void)? = nil
     var onImageExportEvent: (([String: Any]) -> Void)? = nil
     var onBodyReady: (() -> Void)? = nil
@@ -59,6 +60,7 @@ struct TipTapWebView: UIViewRepresentable {
                 onDoubleTap: onDoubleTap,
                 onPickImage: onPickImage,
                 onSearchResult: onSearchResult,
+                onOutlineChange: onOutlineChange,
                 onReaderScroll: onReaderScroll,
                 onImageExportEvent: onImageExportEvent,
                 onBodyReady: onBodyReady
