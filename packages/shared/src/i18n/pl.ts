@@ -637,6 +637,10 @@ export const pl = {
     pageTrashed: "Przywróć notatkę z kosza, aby ją otworzyć.",
     pageTitleLimit: "Skróć tytuł do 160 znaków, aby otworzyć notatkę.",
     editUrlTooltip: "Edytuj adres URL",
+    copyCell: "Kopiuj zawartość",
+    copyCellFailed: "Nie udało się skopiować",
+    cellEditorHint: "Enter, aby zapisać · Shift+Enter dla nowej linii · Esc, aby anulować",
+    cellEditorSingleLineHint: "Enter, aby zapisać · Esc, aby anulować",
     form: {
       title: "Zbieranie przez formularz",
       description: "Udostępnij link do formularza do wypełnienia przez innych. Zgłoszenia są dodawane jako nowe rekordy tabeli, a osoby odpowiadające nie widzą istniejących wierszy.",

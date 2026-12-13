@@ -787,6 +787,10 @@ export const de = {
     pageTrashed: "Stelle die Notiz zuerst aus dem Papierkorb wieder her.",
     pageTitleLimit: "Kürze den Titel auf 160 Zeichen, um die Notiz zu öffnen.",
     "editUrlTooltip": "URL bearbeiten",
+    copyCell: "Inhalt kopieren",
+    copyCellFailed: "Kopieren fehlgeschlagen",
+    cellEditorHint: "Enter zum Speichern · Shift+Enter für Zeilenumbruch · Esc zum Abbrechen",
+    cellEditorSingleLineHint: "Enter zum Speichern · Esc zum Abbrechen",
     "form": {
       "title": "Formularerfassung",
       "description": "Teile einen Formularlink, den andere ausfüllen können. Einsendungen werden als neue Tabellenzeilen hinzugefügt. Teilnehmende können bestehende Zeilen nicht einsehen.",

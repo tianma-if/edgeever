@@ -637,6 +637,10 @@ export const ja = {
     pageTrashed: "ゴミ箱からノートを復元してください。",
     pageTitleLimit: "タイトルを160文字以内にしてからノートを開いてください。",
     editUrlTooltip: "URL を編集",
+    copyCell: "内容をコピー",
+    copyCellFailed: "コピーに失敗しました",
+    cellEditorHint: "Enter で保存 · Shift+Enter で改行 · Esc でキャンセル",
+    cellEditorSingleLineHint: "Enter で保存 · Esc でキャンセル",
     form: {
       title: "フォーム収集",
       description: "フォームのリンクを共有して回答してもらうと、提出内容が新しい行として自動追加されます。回答者は既存のデータを閲覧できません。",

@@ -629,6 +629,10 @@ export const enUS = {
     pageTrashed: "Restore the note from Trash to open it.",
     pageTitleLimit: "Shorten the title to 160 characters to open the note.",
     editUrlTooltip: "Edit URL",
+    copyCell: "Copy content",
+    copyCellFailed: "Copy failed",
+    cellEditorHint: "Enter to save · Shift+Enter for new line · Esc to cancel",
+    cellEditorSingleLineHint: "Enter to save · Esc to cancel",
     form: {
       title: "Form Collection",
       description: "Share a form link for others to fill out. Submissions are added as new table records, and respondents cannot view existing rows.",

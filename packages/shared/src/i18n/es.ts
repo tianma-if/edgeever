@@ -787,6 +787,10 @@ export const es = {
     pageTrashed: "Restaura la nota desde la papelera para abrirla.",
     pageTitleLimit: "Acorta el título a 160 caracteres para abrir la nota.",
     "editUrlTooltip": "Editar URL",
+    copyCell: "Copiar contenido",
+    copyCellFailed: "Error al copiar",
+    cellEditorHint: "Enter para guardar · Shift+Enter para salto de línea · Esc para cancelar",
+    cellEditorSingleLineHint: "Enter para guardar · Esc para cancelar",
     "form": {
       "title": "Recopilación por formulario",
       "description": "Comparte un enlace de formulario para que otros lo completen. Las respuestas se añadirán como nuevos registros en la tabla y los encuestados no podrán ver las filas existentes.",

@@ -648,6 +648,10 @@ export const zhTW = {
     pageTrashed: "請先從資源回收筒還原這篇筆記。",
     pageTitleLimit: "請將標題縮短至 160 個字元以內再開啟筆記。",
     editUrlTooltip: "編輯位址",
+    copyCell: "複製內容",
+    copyCellFailed: "複製失敗",
+    cellEditorHint: "Enter 儲存 · Shift+Enter 換行 · Esc 取消",
+    cellEditorSingleLineHint: "Enter 儲存 · Esc 取消",
     form: {
       title: "表單收集",
       description: "分享表單連結給他人填寫，提交內容會自動追加為一條新記錄，填寫人無法檢視已有資料。",

@@ -648,6 +648,10 @@ export const ru = {
     pageTrashed: "Восстановите заметку из корзины.",
     pageTitleLimit: "Сократите заголовок до 160 символов, чтобы открыть заметку.",
     editUrlTooltip: "Изменить URL",
+    copyCell: "Копировать содержимое",
+    copyCellFailed: "Не удалось скопировать",
+    cellEditorHint: "Enter — сохранить · Shift+Enter — новая строка · Esc — отменить",
+    cellEditorSingleLineHint: "Enter — сохранить · Esc — отменить",
     form: {
       title: "Сбор через форму",
       description: "Поделитесь ссылкой на форму. Ответы добавляются как новые записи таблицы; респонденты не видят существующие строки.",

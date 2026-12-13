@@ -648,6 +648,10 @@ export const zhCN = {
     pageTrashed: "请先从回收站恢复这篇笔记。",
     pageTitleLimit: "请将标题缩短至 160 个字符以内再打开笔记。",
     editUrlTooltip: "编辑地址",
+    copyCell: "复制内容",
+    copyCellFailed: "复制失败",
+    cellEditorHint: "Enter 保存 · Shift+Enter 换行 · Esc 取消",
+    cellEditorSingleLineHint: "Enter 保存 · Esc 取消",
     form: {
       title: "表单收集",
       description: "分享表单链接给他人填写，提交内容会自动追加为一条新记录，填写人无法查看已有数据。",

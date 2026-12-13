@@ -787,6 +787,10 @@ export const fr = {
     pageTrashed: "Restaurez la note depuis la corbeille pour l’ouvrir.",
     pageTitleLimit: "Limitez le titre à 160 caractères pour ouvrir la note.",
     editUrlTooltip: "Modifier l’URL",
+    copyCell: "Copier le contenu",
+    copyCellFailed: "Échec de la copie",
+    cellEditorHint: "Entrée pour enregistrer · Maj+Entrée pour un saut de ligne · Échap pour annuler",
+    cellEditorSingleLineHint: "Entrée pour enregistrer · Échap pour annuler",
     form: {
       title: "Collecte par formulaire",
       description: "Partagez un lien de formulaire à faire remplir. Les envois sont ajoutés comme nouveaux enregistrements du tableau et les participants ne peuvent pas voir les lignes existantes.",
