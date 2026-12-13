@@ -555,6 +555,7 @@ export const zhCN = {
     copied: "已复制",
     refresh: "刷新",
     githubRepository: "开源",
+    retry: "重试",
   },
   dialogs: {
     memoDelete: {

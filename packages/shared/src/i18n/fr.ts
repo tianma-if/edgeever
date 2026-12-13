@@ -693,7 +693,8 @@ export const fr = {
     saving: "Enregistrement",
     copied: "Copié",
     refresh: "Actualiser",
-    githubRepository: "Open source"
+    githubRepository: "Open source",
+    retry: "Réessayer"
   },
   dialogs: {
     memoDelete: {

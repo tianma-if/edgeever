@@ -544,6 +544,7 @@ export const pl = {
     copied: "Skopiowano",
     refresh: "Odśwież",
     githubRepository: "Kod źródłowy",
+    retry: "Spróbuj ponownie",
   },
   dialogs: {
     memoDelete: {

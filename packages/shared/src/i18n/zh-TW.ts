@@ -555,6 +555,7 @@ export const zhTW = {
     copied: "已複製",
     refresh: "重新整理",
     githubRepository: "開源",
+    retry: "重試",
   },
   dialogs: {
     memoDelete: {
