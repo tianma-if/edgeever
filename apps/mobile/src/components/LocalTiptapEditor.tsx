@@ -3419,12 +3419,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     font-weight: 600;
     color: ${theme === "dark" ? "#f8fafc" : "#27272a"};
   }
-  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.5rem; font-weight: 650; line-height: 1.28; color: ${theme === "dark" ? "#f8fafc" : "#1a1d21"}; }
-  .edgeever-editor-content h2 { margin: 1.15em 0 0.45em; font-size: 1.25rem; line-height: 1.32; }
-  .edgeever-editor-content h3 { margin: 1em 0 0.4em; font-size: 1.125rem; line-height: 1.38; }
-  .edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.05rem; }
-  .edgeever-editor-content h5 { margin: 0.8em 0 0.3em; font-size: 1rem; }
-  .edgeever-editor-content h6 { margin: 0.75em 0 0.28em; font-size: 0.95rem; }
+  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.875rem; font-weight: 650; line-height: 1.26; color: ${theme === "dark" ? "#f8fafc" : "#1a1d21"}; }
+  .edgeever-editor-content h2 { margin: 1.15em 0 0.45em; font-size: 1.5rem; line-height: 1.3; }
+  .edgeever-editor-content h3 { margin: 1em 0 0.4em; font-size: 1.25rem; line-height: 1.35; }
+  .edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.125rem; line-height: 1.38; }
+  .edgeever-editor-content h5 { margin: 0.8em 0 0.3em; font-size: 1.0625rem; line-height: 1.4; }
+  .edgeever-editor-content h6 { margin: 0.75em 0 0.28em; font-size: 1rem; line-height: 1.42; }
   .edgeever-editor-content ul[data-type="taskList"] { margin: 0 0 var(--editor-paragraph-spacing); padding-left: 0; list-style: none; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] { display: flex; align-items: flex-start; gap: 9px; margin: 4px 0; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > label { display: inline-flex; flex: 0 0 auto; align-items: center; margin-top: 3px; user-select: none; }

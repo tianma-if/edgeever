@@ -368,11 +368,11 @@ describe("preparePublishArticle", () => {
           getPropertyValue: (name) => name === "--editor-body-font-size" ? `${size}px` : "",
         });
         const root = preparePublishArticle("<h2>章节</h2><h3>包含 <strong>强调</strong> 的长标题</h3><h4>子标题</h4><p>正文</p>", container);
-        expect(root.querySelector("h3").style.fontSize).toBe(`${Math.round(size * 1.15)}px`);
-        expect(root.querySelector("h4").style.fontSize).toBe(`${size}px`);
+        expect(root.querySelector("h3").style.fontSize).toBe(`${Math.round(size * 1.25)}px`);
+        expect(root.querySelector("h4").style.fontSize).toBe(`${Math.round(size * 1.125)}px`);
         expect(root.querySelector("p:not([data-ee-publish-chrome])").style.fontSize).toBe(`${size}px`);
         const h2Title = Array.from(root.querySelectorAll("h2 p")).find((p) => p.textContent === "章节");
-        expect(h2Title.style.fontSize).toBe(`${size * 1.4}px`);
+        expect(h2Title.style.fontSize).toBe(`${Math.round(size * 1.5)}px`);
         expect(root.querySelector("h3 strong").textContent).toBe("强调");
         expect(root.querySelectorAll("[data-ee-pill-dot]").length).toBe(0);
       }

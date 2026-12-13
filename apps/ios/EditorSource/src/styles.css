@@ -933,42 +933,45 @@ html[data-theme="dark"] .ProseMirror pre code {
 .edgeever-prose h1,
 .ProseMirror h1 {
   margin: 0.75em 0 0.5em;
-  font-size: 1.5rem;
+  font-size: 1.875rem;
   font-weight: 650;
-  line-height: 1.28;
+  line-height: 1.26;
   color: #1a1d21;
 }
 
 .edgeever-prose h2,
 .ProseMirror h2 {
   margin: 1.15em 0 0.45em;
-  font-size: 1.25rem;
-  line-height: 1.32;
+  font-size: 1.5rem;
+  line-height: 1.3;
 }
 
 .edgeever-prose h3,
 .ProseMirror h3 {
   margin: 1em 0 0.4em;
-  font-size: 1.125rem;
-  line-height: 1.38;
+  font-size: 1.25rem;
+  line-height: 1.35;
 }
 
 .edgeever-prose h4,
 .ProseMirror h4 {
   margin: 0.9em 0 0.35em;
-  font-size: 1.05rem;
+  font-size: 1.125rem;
+  line-height: 1.38;
 }
 
 .edgeever-prose h5,
 .ProseMirror h5 {
   margin: 0.8em 0 0.3em;
-  font-size: 1rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
 }
 
 .edgeever-prose h6,
 .ProseMirror h6 {
   margin: 0.75em 0 0.28em;
-  font-size: 0.95rem;
+  font-size: 1rem;
+  line-height: 1.42;
 }
 
 html[data-theme="dark"] .edgeever-prose h1,
