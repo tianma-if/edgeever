@@ -3371,7 +3371,7 @@ html[data-edgeever-extension-theme] body {
 .markdown-content th {
   background: #f3f4f6;
   color: #111827;
-  font-size: 0.84rem;
+  font-size: 1em;
   font-weight: 700;
   letter-spacing: -0.01em;
   word-break: keep-all;

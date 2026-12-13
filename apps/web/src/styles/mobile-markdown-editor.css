@@ -941,7 +941,7 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
 .edgeever-mobile-tiptap-content th {
   background: #f8fafc;
   color: #0f172a;
-  font-size: 0.84rem;
+  font-size: 1em;
   font-weight: 600;
   word-break: keep-all;
 }

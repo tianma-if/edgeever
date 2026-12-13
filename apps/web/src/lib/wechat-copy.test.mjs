@@ -231,7 +231,7 @@ describe("preparePublishArticle", () => {
         );
         const header = root.querySelector("th p");
         expect(css(header)).toContain(`color:${palette === "violet" ? "#ffffff" : "#111827"}`);
-        expect(css(header)).toContain("font-size:13.44px");
+        expect(css(header)).toContain("font-size:16px");
         expect(css(header.querySelector("strong"))).toContain(`color:${palette === "violet" ? "#ffffff" : "#111827"}`);
         for (const paragraph of root.querySelectorAll("th p, td p")) {
           expect(css(paragraph)).toContain("margin:0");

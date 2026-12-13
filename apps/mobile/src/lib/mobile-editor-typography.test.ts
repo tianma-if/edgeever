@@ -44,6 +44,7 @@ describe("mobile editor blockquote and reading typography parity", () => {
     expect(androidEditor).toContain(".edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.125rem;");
     expect(androidEditor).toContain(".edgeever-editor-content h5 { margin: 0.8em 0 0.3em; font-size: 1.0625rem;");
     expect(androidEditor).toContain(".edgeever-editor-content h6 { margin: 0.75em 0 0.28em; font-size: 1rem;");
+    expect(androidEditor).toContain("font-size: 1em; font-weight: 600; word-break: keep-all;");
   });
 
   test("iOS uses desktop-aligned borderless blockquote cards, headings, and body rhythm", () => {

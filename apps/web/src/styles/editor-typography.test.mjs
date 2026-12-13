@@ -278,4 +278,14 @@ describe("editor typography contract", () => {
     expect(proseStyles).toContain("calc(var(--editor-body-font-size, 16px) * 1.125)");
   });
 
+  test("keeps table header font size proportional to body size across web, mobile web, and print", () => {
+    const globals = readStyle("./globals.css");
+    const mobileEditor = readStyle("./mobile-markdown-editor.css");
+    const printCss = readStyle("./note-print.css");
+
+    expect(declarationsForSelector(globals, ".ProseMirror th")).toContain("font-size: 1em;");
+    expect(declarationsForSelector(mobileEditor, ".edgeever-mobile-tiptap-content th")).toContain("font-size: 1em;");
+    expect(declarationsForSelector(printCss, ".edgeever-print-content th")).toContain("font-size: 1em;");
+  });
+
 });
