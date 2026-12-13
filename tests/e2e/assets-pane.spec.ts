@@ -123,6 +123,10 @@ test("selects from the grid checkbox and opens batch sharing", async ({ page, re
     const dialog = page.getByRole("dialog", { name: "分享所选附件", exact: true });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("combobox")).toHaveCount(0);
+    await expect(dialog.getByText("已选 2 项", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("即将分享的文件和文件夹", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(filenames[0], { exact: true })).toBeVisible();
+    await expect(dialog.getByText(filenames[1], { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "创建全部链接", exact: true }).click();
     await expect(dialog.getByText("已准备 2 个分享链接。", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "复制全部链接", exact: true })).toBeVisible();

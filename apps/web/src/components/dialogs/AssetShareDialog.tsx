@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { BulkAssetSharePreview } from "./BulkAssetSharePreview";
 import { BulkInternalShareSection } from "./BulkInternalShareSection";
 import { InternalShareSection } from "./InternalShareSection";
 import { SharePasswordControls } from "./SharePasswordControls";
@@ -40,7 +41,12 @@ export type AssetShareTarget = {
 
 export type AssetShareRepository = Pick<
   EdgeEverRepository,
-  "listAssetShares" | "getAssetShare" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
+  | "listAssetShares"
+  | "getAssetShare"
+  | "createAssetShare"
+  | "updateAssetShare"
+  | "revokeAssetShare"
+  | "listResourceFolderItems"
 >;
 
 type AssetShareList = Awaited<ReturnType<AssetShareRepository["listAssetShares"]>>;
@@ -90,7 +96,7 @@ export const AssetShareDialog = ({
     [target, targets],
   );
   const targetSignature = resolvedTargets.map(getAssetShareTargetKey).join("|");
-  const isBatch = resolvedTargets.length > 1;
+  const isBatch = Boolean(targets?.length) || resolvedTargets.length > 1;
   const selectedTargetKey = resolvedTargets.some((item) => getAssetShareTargetKey(item) === activeTargetKey)
     ? activeTargetKey
     : resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "";
@@ -305,19 +311,20 @@ export const AssetShareDialog = ({
 
         {isBatch && activeTab === "public" ? (
           batchView === "overview" ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-800">{t("assets.selected", { count: resolvedTargets.length })}</p>
+                <p className="text-sm font-medium text-slate-800">{t("assets.selectedCount", { count: resolvedTargets.length })}</p>
                 <p className="mt-1 text-xs leading-5 text-slate-600">
                   {allPrepared
                     ? t("assets.share.batchReady", { count: preparedShares.length })
                     : t("assets.share.batchDescription")}
                 </p>
               </div>
+              <BulkAssetSharePreview repository={repository} targets={resolvedTargets} />
               <Button
                 size="sm"
                 variant="solid"
-                className={`shrink-0 ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
+                className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
                 disabled={busy || demoMode}
                 onClick={() => {
                   if (allPrepared) setBatchView("manage");
@@ -378,10 +385,12 @@ export const AssetShareDialog = ({
           isBatch ? (
             <BulkInternalShareSection
               key={targetSignature}
+              repository={repository}
               targets={resolvedTargets.map((item) => ({
                 key: getAssetShareTargetKey(item),
                 kind: item.resourceId ? "resource" : "folder",
                 targetId: item.resourceId ?? item.folderId ?? "",
+                name: item.name,
               }))}
               enabled={open && activeTab === "internal"}
             />

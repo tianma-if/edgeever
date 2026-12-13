@@ -6,11 +6,16 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import {
+  BulkAssetSharePreview,
+  type BulkAssetSharePreviewRepository,
+} from "./BulkAssetSharePreview";
 
 export type BulkInternalShareTarget = {
   key: string;
   kind: "resource" | "folder";
   targetId: string;
+  name: string;
 };
 
 type BatchShares = Record<string, InternalAssetShare[]>;
@@ -28,9 +33,11 @@ const grantTargetShare = async (target: BulkInternalShareTarget, userId: string)
 };
 
 export const BulkInternalShareSection = ({
+  repository,
   targets,
   enabled,
 }: {
+  repository: BulkAssetSharePreviewRepository;
   targets: BulkInternalShareTarget[];
   enabled: boolean;
 }) => {
@@ -110,6 +117,12 @@ export const BulkInternalShareSection = ({
   return (
     <div className="space-y-4">
       <p className="text-xs leading-5 text-slate-600">{t("sharing.internalBatchHint")}</p>
+      <BulkAssetSharePreview
+        repository={repository}
+        targets={targets.map((target) => target.kind === "resource"
+          ? { resourceId: target.targetId, name: target.name }
+          : { folderId: target.targetId, name: target.name })}
+      />
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />

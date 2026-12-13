@@ -6,6 +6,7 @@ const memoDialogSource = readFileSync(new URL("./ShareMemoDialog.tsx", import.me
 const notebookDialogSource = readFileSync(new URL("./ShareNotebookDialog.tsx", import.meta.url), "utf8");
 const assetDialogSource = readFileSync(new URL("./AssetShareDialog.tsx", import.meta.url), "utf8");
 const bulkInternalShareSource = readFileSync(new URL("./BulkInternalShareSection.tsx", import.meta.url), "utf8");
+const bulkAssetSharePreviewSource = readFileSync(new URL("./BulkAssetSharePreview.tsx", import.meta.url), "utf8");
 const bulkAssetDialogSource = readFileSync(new URL("./BulkAssetShareDialog.tsx", import.meta.url), "utf8");
 const assetsPaneSource = readFileSync(new URL("../AssetsPane.tsx", import.meta.url), "utf8");
 
@@ -35,10 +36,14 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).toContain("targets");
     expect(assetDialogSource).toContain("createAllMutation");
     expect(assetDialogSource).toContain("batchCreateAll");
+    expect(assetDialogSource).toContain('t("assets.selectedCount"');
+    expect(assetDialogSource).not.toContain('t("assets.selected",');
     expect(assetDialogSource).toContain('setBatchView("manage")');
     expect(assetDialogSource).toContain('batchView === "overview"');
     expect(assetDialogSource).not.toContain("@/components/ui/select");
     expect(assetDialogSource).toContain('"assets.share.batchCopyAll"');
+    expect(assetDialogSource).toContain("<BulkAssetSharePreview");
+    expect(assetDialogSource).toContain("className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}");
   });
 
   test("bulk internal sharing grants every selected target to one user per button click", () => {
@@ -49,8 +54,17 @@ describe("Internal share UI integration", () => {
     expect(bulkInternalShareSource).toContain("existingPairs");
     expect(bulkInternalShareSource).toContain("grantMutation.mutate(recipient.id)");
     expect(bulkInternalShareSource).toContain('t("sharing.internalAddAction")');
+    expect(bulkInternalShareSource).toContain("<BulkAssetSharePreview");
     expect(bulkInternalShareSource).not.toContain("Checkbox");
     expect(bulkInternalShareSource).not.toContain("selectedUserIds");
+  });
+
+  test("batch preview expands folders on demand", () => {
+    expect(bulkAssetSharePreviewSource).toContain("const [expanded, setExpanded] = useState(false)");
+    expect(bulkAssetSharePreviewSource).toContain("enabled: expanded");
+    expect(bulkAssetSharePreviewSource).toContain("setExpanded((current) => !current)");
+    expect(bulkAssetSharePreviewSource).toContain("max-h-56 overflow-y-auto");
+    expect(bulkAssetSharePreviewSource).not.toContain("loadBulkAssetSharePreview");
   });
 
   test("AssetsPane exposes attachments shared by other users", () => {
