@@ -784,7 +784,7 @@ function buildExtensions(placeholder: string) {
       pdf: false,
       file: false,
       pluginEmbed: false,
-      table: { table: { resizable: false } },
+      table: { table: { resizable: false, renderWrapper: true } },
       markdown: true,
     }),
     NativeAttachmentMetadata,

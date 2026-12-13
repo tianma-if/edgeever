@@ -3260,7 +3260,7 @@ html[data-edgeever-extension-theme] body {
 
 .ProseMirror .tableWrapper,
 .markdown-content .tableWrapper {
-  --mobile-table-column-width: clamp(4.5rem, 24cqi, 12rem);
+  --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
   container-type: inline-size;
   display: block;
   width: 100%;
@@ -3305,14 +3305,20 @@ html[data-edgeever-extension-theme] body {
   table-layout: fixed;
 }
 
-/* For tables with 9+ columns on narrow viewports, expand width and scroll inside tableWrapper */
+/* For tables with 9+ columns on wide viewports, expand width and scroll inside tableWrapper */
 .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+9)),
 .markdown-content table:has(> colgroup > col:first-child:nth-last-child(n+9)) {
   width: max-content;
-  --mobile-table-column-width: clamp(4.5rem, 24cqi, 12rem);
+  --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
 }
 
-/* Tables with up to 8 columns (or no colgroup): distribute widths by content */
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+9)) col,
+.markdown-content table:has(> colgroup > col:first-child:nth-last-child(n+9)) col {
+  width: var(--mobile-table-column-width) !important;
+  min-width: var(--mobile-table-column-width) !important;
+}
+
+/* Tables with up to 8 columns (or no colgroup) on wide containers: distribute widths by content */
 .ProseMirror table:not(:has(colgroup)),
 .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+8)),
 .markdown-content table:not(:has(colgroup)),
@@ -3336,7 +3342,7 @@ html[data-edgeever-extension-theme] body {
 .markdown-content td {
   position: relative;
   width: var(--mobile-table-column-width, auto);
-  min-width: var(--mobile-table-column-width, 0);
+  min-width: var(--mobile-table-min-column-width, var(--mobile-table-column-width, 0));
   max-width: var(--mobile-table-column-width, none);
   border: 0;
   border-right: 1px solid rgb(var(--slate-200-rgb) / 0.8);
@@ -3398,18 +3404,46 @@ html[data-edgeever-extension-theme] body {
   background: rgb(var(--slate-100-rgb) / 0.6);
 }
 
-@media (min-width: 768px) {
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))),
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) {
-    --mobile-table-column-width: initial;
-    width: 100%;
-    table-layout: auto;
+/* On narrow containers (phones, split panes, phone preview), protect readable
+   column widths and scroll horizontally inside .tableWrapper instead of
+   crushing 4+ columns into single-word lines. */
+@container (max-width: 36rem) {
+  .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(2)),
+  .markdown-content table:has(> colgroup > col:first-child:nth-last-child(2)) {
+    --mobile-table-min-column-width: 5.5rem;
   }
 
-  .ProseMirror table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col,
-  .markdown-content table:not(:has(> colgroup > col:first-child:nth-last-child(n+5))) col {
-    width: auto !important;
-    min-width: 0 !important;
+  .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(3)),
+  .markdown-content table:has(> colgroup > col:first-child:nth-last-child(3)) {
+    --mobile-table-min-column-width: 6.5rem;
+  }
+
+  .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+4)),
+  .markdown-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) {
+    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
+    --mobile-table-min-column-width: var(--mobile-table-column-width);
+    table-layout: fixed;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+4)) col,
+  .markdown-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) col {
+    width: var(--mobile-table-column-width) !important;
+    min-width: var(--mobile-table-column-width) !important;
+  }
+
+  .ProseMirror table:not(:has(colgroup)),
+  .markdown-content table:not(:has(colgroup)) {
+    --mobile-table-column-width: initial;
+    --mobile-table-min-column-width: clamp(7rem, 34cqi, 11rem);
+  }
+
+  .ProseMirror th,
+  .ProseMirror td,
+  .markdown-content th,
+  .markdown-content td {
+    padding: 0.45rem 0.6rem;
   }
 }
 

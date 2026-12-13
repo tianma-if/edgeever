@@ -811,7 +811,7 @@ html[data-theme="dark"] .ProseMirror pre code {
 
 .edgeever-prose .tableWrapper,
 .ProseMirror .tableWrapper {
-  --mobile-table-column-width: clamp(4.5rem, 24cqi, 12rem);
+  --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
   container-type: inline-size;
   display: block;
   width: 100%;
@@ -837,58 +837,61 @@ html[data-theme="dark"] .ProseMirror pre code {
   table-layout: fixed;
 }
 
-.edgeever-prose table:has(> colgroup > col:first-child:last-child),
-.ProseMirror table:has(> colgroup > col:first-child:last-child) {
-  --mobile-table-column-width: 100cqi;
-}
-
-.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(2)),
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(2)) {
-  --mobile-table-column-width: 50cqi;
-}
-
-.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(3)),
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(3)) {
-  --mobile-table-column-width: calc(100cqi / 3);
-}
-
-.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(4)),
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(4)) {
-  --mobile-table-column-width: 25cqi;
-}
-
-.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(n+5)),
-.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+5)) {
-  width: max-content;
-  --mobile-table-column-width: clamp(4.5rem, 24cqi, 10rem);
-}
-
-.edgeever-prose table:not(:has(colgroup)),
-.ProseMirror table:not(:has(colgroup)) {
+.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(-n+3)),
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+3)) {
+  --mobile-table-column-width: initial;
   table-layout: auto;
   width: 100%;
   min-width: 100%;
 }
 
-.edgeever-prose table col,
-.ProseMirror table col {
+.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(2)),
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(2)) {
+  --mobile-table-min-column-width: 5.5rem;
+}
+
+.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(3)),
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(3)) {
+  --mobile-table-min-column-width: 6.5rem;
+}
+
+.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(-n+3)) col,
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(-n+3)) col {
+  width: auto !important;
+  min-width: 0 !important;
+}
+
+.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(n+4)),
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+4)) {
+  width: max-content;
+  --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
+  --mobile-table-min-column-width: var(--mobile-table-column-width);
+}
+
+.edgeever-prose table:has(> colgroup > col:first-child:nth-last-child(n+4)) col,
+.ProseMirror table:has(> colgroup > col:first-child:nth-last-child(n+4)) col {
   width: var(--mobile-table-column-width) !important;
   min-width: var(--mobile-table-column-width) !important;
 }
 
-.edgeever-prose th,
-.ProseMirror th {
-  background: var(--code-bg);
-  font-weight: 600;
+.edgeever-prose table:not(:has(colgroup)),
+.ProseMirror table:not(:has(colgroup)) {
+  --mobile-table-column-width: initial;
+  --mobile-table-min-column-width: clamp(7rem, 34cqi, 11rem);
+  table-layout: auto;
+  width: 100%;
+  min-width: 100%;
 }
 
 .edgeever-prose th,
 .edgeever-prose td,
 .ProseMirror th,
 .ProseMirror td {
+  box-sizing: border-box;
   position: relative;
   width: var(--mobile-table-column-width, auto);
-  min-width: var(--mobile-table-column-width, 3.5rem);
+  min-width: var(--mobile-table-min-column-width, var(--mobile-table-column-width, 0));
+  max-width: var(--mobile-table-column-width, none);
   border: 0;
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -896,9 +899,16 @@ html[data-theme="dark"] .ProseMirror pre code {
   text-align: left;
   vertical-align: top;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
   line-height: 1.4;
+}
+
+.edgeever-prose th,
+.ProseMirror th {
+  background: var(--code-bg);
+  font-weight: 600;
+  word-break: keep-all;
 }
 
 .edgeever-prose th:last-child,

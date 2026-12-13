@@ -3555,12 +3555,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-mermaid-error { color: ${theme === "dark" ? "#fda4af" : "#be123c"}; }
   .edgeever-editor-content img { display: block; max-width: 100%; height: auto; margin: 14px auto; border-radius: 10px; }
   /* Shared by preview + edit (same LocalTiptapEditor styles).
-     Prefer shrinking columns to the content box (≈4 equal cols on a phone) with
-     text wrap; when n * col-width still exceeds the wrapper, scroll inside
-     .tableWrapper only — never widen the page via 100vw / desktop col widths. */
+     Let 1-3 columns size naturally by content with a readable floor; once a
+     table reaches 4+ columns, expand to a comfortable per-column budget and
+     scroll inside .tableWrapper — never crush cells to a single word or widen
+     the page via 100vw / desktop col widths. */
   .edgeever-editor-content .tableWrapper {
-    /* ~24% of wrapper → 4 cols fit; more cols overflow and scroll */
-    --mobile-table-column-width: clamp(4.25rem, 24cqi, 10rem);
+    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
     container-type: inline-size;
     display: block;
     width: 100%;
@@ -3596,39 +3596,43 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     border-spacing: 0;
     table-layout: fixed;
   }
-  /* Let compact tables use the full content width. The fallback on
-     .tableWrapper remains the minimum column budget for 5+ columns, so only
-     wider tables scroll. TipTap always renders one <col> per logical column. */
-  .edgeever-editor-content table:has(> colgroup > col:first-child:last-child) {
-    --mobile-table-column-width: 100cqi;
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(2)) {
-    --mobile-table-column-width: 50cqi;
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(3)) {
-    --mobile-table-column-width: calc(100cqi / 3);
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(4)) {
-    --mobile-table-column-width: 25cqi;
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+5)) {
-    width: max-content;
-    --mobile-table-column-width: clamp(4.25rem, 24cqi, 10rem);
-  }
-  .edgeever-editor-content table:not(:has(colgroup)) {
+  /* 1-3 columns size by content while keeping a readable minimum width. */
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(-n+3)) {
+    --mobile-table-column-width: initial;
     table-layout: auto;
     width: 100%;
     min-width: 100%;
   }
-  /* Override TipTap/desktop col widths with the mobile equal-ish column budget. */
-  .edgeever-editor-content table col {
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(2)) {
+    --mobile-table-min-column-width: 5.5rem;
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(3)) {
+    --mobile-table-min-column-width: 6.5rem;
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(-n+3)) col {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) {
+    width: max-content;
+    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
+    --mobile-table-min-column-width: var(--mobile-table-column-width);
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) col {
     width: var(--mobile-table-column-width) !important;
     min-width: var(--mobile-table-column-width) !important;
+  }
+  .edgeever-editor-content table:not(:has(colgroup)) {
+    --mobile-table-column-width: initial;
+    --mobile-table-min-column-width: clamp(7rem, 34cqi, 11rem);
+    table-layout: auto;
+    width: 100%;
+    min-width: 100%;
   }
   .edgeever-editor-content th, .edgeever-editor-content td {
     position: relative;
     width: var(--mobile-table-column-width, auto);
-    min-width: var(--mobile-table-column-width, 3.5rem);
+    min-width: var(--mobile-table-min-column-width, var(--mobile-table-column-width, 0));
     max-width: var(--mobile-table-column-width, none);
     border: 0;
     border-right: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
@@ -3637,12 +3641,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     text-align: left;
     vertical-align: top;
     white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
     line-height: 1.4;
     transition: background-color 120ms ease;
   }
-  .edgeever-editor-content th { background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 0.93rem; font-weight: 600; }
+  .edgeever-editor-content th { background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 0.93rem; font-weight: 600; word-break: keep-all; }
   .edgeever-editor-content th:last-child, .edgeever-editor-content td:last-child { border-right: 0; }
   .edgeever-editor-content tr:last-child td { border-bottom: 0; }
   .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(15, 23, 42, 0.6)" : "#fafafa"}; }

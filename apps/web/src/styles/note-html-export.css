@@ -335,6 +335,20 @@ body {
 .edgeever-html-content .tableWrapper {
   max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .edgeever-html-content .tableWrapper th,
+  .edgeever-html-content .tableWrapper td {
+    min-width: 7rem;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .edgeever-html-content .tableWrapper th {
+    word-break: keep-all;
+  }
 }
 
 .edgeever-html-content .tiptap-mathematics-render[data-type="block-math"] {
