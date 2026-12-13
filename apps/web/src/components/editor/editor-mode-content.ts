@@ -67,8 +67,30 @@ const collectCells = (table: ContentNode): ContentNode[] => {
   return cells;
 };
 
+const normalizeTableCellForComparison = (cell: ContentNode): ContentNode => {
+  if (!isTableCell(cell) || !cell.attrs || typeof cell.attrs !== "object") {
+    return cell;
+  }
+  const nextAttrs: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(cell.attrs)) {
+    if (key === "colspan" && (value === 1 || value == null)) continue;
+    if (key === "rowspan" && (value === 1 || value == null)) continue;
+    if (key === "colwidth" && value == null) continue;
+    if (key === "align" && value == null) continue;
+    nextAttrs[key] = value;
+  }
+  if (Object.keys(nextAttrs).length === 0) {
+    const { attrs: _attrs, ...rest } = cell;
+    return rest;
+  }
+  return { ...cell, attrs: nextAttrs };
+};
+
 const nodesEqual = (left: ContentNode, right: ContentNode) =>
   JSON.stringify(left) === JSON.stringify(right);
+
+const cellsEqual = (left: ContentNode, right: ContentNode) =>
+  nodesEqual(normalizeTableCellForComparison(left), normalizeTableCellForComparison(right));
 
 const hasRichOnlyTableCells = (original: TiptapDoc, projection: TiptapDoc): boolean => {
   const originalTables = collectTables(original);
@@ -77,7 +99,7 @@ const hasRichOnlyTableCells = (original: TiptapDoc, projection: TiptapDoc): bool
     const originalCells = collectCells(table);
     const projectedCells = collectCells(projectedTables[tableIndex] ?? {});
     return originalCells.length !== projectedCells.length
-      || originalCells.some((cell, cellIndex) => !nodesEqual(cell, projectedCells[cellIndex] ?? {}));
+      || originalCells.some((cell, cellIndex) => !cellsEqual(cell, projectedCells[cellIndex] ?? {}));
   });
 };
 
@@ -205,14 +227,14 @@ const restoreRichTableCells = (
       originalCells.length !== projectedCells.length
       || projectedCells.length !== editedCells.length
     ) {
-      if (originalCells.some((cell, index) => !nodesEqual(cell, projectedCells[index] ?? {}))) {
+      if (originalCells.some((cell, index) => !cellsEqual(cell, projectedCells[index] ?? {}))) {
         hasUnsafeRichTableEdit = true;
       }
       return;
     }
 
     originalCells.forEach((originalCell, cellIndex) => {
-      if (!nodesEqual(originalCell, projectedCells[cellIndex]!)) {
+      if (!cellsEqual(originalCell, projectedCells[cellIndex]!)) {
         const replacement = nodesEqual(projectedCells[cellIndex]!, editedCells[cellIndex]!)
           ? originalCell
           : restoreEditedRichCell(

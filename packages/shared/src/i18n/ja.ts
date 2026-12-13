@@ -3576,6 +3576,8 @@ export const ja = {
     addTableColumn: "右に列を追加",
     deleteTableColumn: "現在の列を削除",
     toggleTableHeader: "見出し行を切り替え",
+    mergeTableCells: "セルを結合",
+    splitTableCell: "セルを分割",
     deleteTable: "表を削除",
     markdown: "Markdown ソースに切り替え",
     richText: "リッチテキストに切り替え",

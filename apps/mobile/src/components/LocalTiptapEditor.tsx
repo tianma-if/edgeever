@@ -3647,8 +3647,9 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     transition: background-color 120ms ease;
   }
   .edgeever-editor-content th { background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 1em; font-weight: 600; word-break: keep-all; }
-  .edgeever-editor-content th:last-child, .edgeever-editor-content td:last-child { border-right: 0; }
-  .edgeever-editor-content tr:last-child td { border-bottom: 0; }
+  .edgeever-editor-content table:not(:has([rowspan])) th:last-child, .edgeever-editor-content table:not(:has([rowspan])) td:last-child { border-right: 0; }
+  .edgeever-editor-content table:not(:has([rowspan])) tr:last-child th, .edgeever-editor-content table:not(:has([rowspan])) tr:last-child td { border-bottom: 0; }
+  .edgeever-editor-content table:has([rowspan]) { margin-bottom: -1px; }
   .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(15, 23, 42, 0.6)" : "#fafafa"}; }
   .edgeever-editor-content tbody tr:hover td { background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
   .edgeever-editor-content th p, .edgeever-editor-content td p { margin: 0; }

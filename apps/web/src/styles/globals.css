@@ -3391,16 +3391,23 @@ html[data-edgeever-extension-theme] body {
   color: #111827;
 }
 
-.ProseMirror th:last-child,
-.ProseMirror td:last-child,
-.markdown-content th:last-child,
-.markdown-content td:last-child {
+.ProseMirror table:not(:has([rowspan])) th:last-child,
+.ProseMirror table:not(:has([rowspan])) td:last-child,
+.markdown-content table:not(:has([rowspan])) th:last-child,
+.markdown-content table:not(:has([rowspan])) td:last-child {
   border-right: 0;
 }
 
-.ProseMirror tr:last-child td,
-.markdown-content tr:last-child td {
+.ProseMirror table:not(:has([rowspan])) tr:last-child th,
+.ProseMirror table:not(:has([rowspan])) tr:last-child td,
+.markdown-content table:not(:has([rowspan])) tr:last-child th,
+.markdown-content table:not(:has([rowspan])) tr:last-child td {
   border-bottom: 0;
+}
+
+.ProseMirror table:has([rowspan]),
+.markdown-content table:has([rowspan]) {
+  margin-bottom: -1px;
 }
 
 .ProseMirror tbody tr:nth-child(even) td,

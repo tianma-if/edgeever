@@ -3774,6 +3774,8 @@ export const es = {
     "addTableColumn": "Añadir columna a la derecha",
     "deleteTableColumn": "Eliminar columna actual",
     "toggleTableHeader": "Alternar fila de encabezado",
+    "mergeTableCells": "Combinar celdas",
+    "splitTableCell": "Dividir celda",
     "deleteTable": "Eliminar tabla",
     "markdown": "Cambiar a código fuente Markdown",
     "richText": "Cambiar a texto enriquecido",

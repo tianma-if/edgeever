@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { docToMarkdown, markdownToDoc } from "@edgeever/shared";
+import { Editor } from "@tiptap/core";
+import {
+  createEdgeEverDocumentExtensions,
+  docToMarkdown,
+  markdownToDoc,
+} from "@edgeever/shared";
+import { createEdgeEverMarkdownMathematics } from "../../../../../packages/shared/src/mathematics-markdown.ts";
 import {
   analyzeMarkdownModeContent,
   createMarkdownModeSnapshot,
@@ -190,5 +196,46 @@ describe("Markdown editor mode content preservation", () => {
       incomingMarkdown: docToMarkdown(content),
       incomingContent: content,
     })).toBe(false);
+  });
+
+  test("does not flag default cell attrs or merged HTML tables as rich-only during Markdown source edits", () => {
+    const editor = new Editor({
+      extensions: createEdgeEverDocumentExtensions({ mathematics: createEdgeEverMarkdownMathematics() }),
+      content: {
+        type: "doc",
+        content: [{
+          type: "table",
+          content: [
+            {
+              type: "tableRow",
+              content: [{
+                type: "tableHeader",
+                attrs: { colspan: 2 },
+                content: [{ type: "paragraph", content: [{ type: "text", text: "合并表头" }] }],
+              }],
+            },
+            {
+              type: "tableRow",
+              content: [
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "A" }] }] },
+                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "B" }] }] },
+              ],
+            },
+          ],
+        }],
+      },
+    });
+    const contentJson = editor.getJSON();
+    editor.destroy();
+
+    const snapshot = createMarkdownModeSnapshot("memo-merged", contentJson);
+    expect(snapshot.hasRichOnlyTableCells).toBe(false);
+    expect(snapshot.markdownSource).toContain('<th colspan="2">合并表头</th>');
+
+    const editedSource = snapshot.markdownSource.replace("<td>B</td>", "<td>B updated</td>");
+    const resolved = analyzeMarkdownModeContent(snapshot, "memo-merged", editedSource);
+    expect(resolved.hasUnsafeRichTableEdit).toBe(false);
+    expect(resolved.contentJson.content[0].content[0].content[0].attrs).toEqual({ colspan: 2 });
+    expect(resolved.contentJson.content[0].content[1].content[1].content[0].content[0].text).toBe("B updated");
   });
 });

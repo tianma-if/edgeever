@@ -82,10 +82,11 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
   let math = false;
   let gallery = false;
   let details = 0;
+  let tables = 0;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index]?.text ?? "";
-    const protectedRegion = Boolean(fence || math || gallery || details > 0);
+    const protectedRegion = Boolean(fence || math || gallery || details > 0 || tables > 0);
 
     if (!protectedRegion && index > 0 && isBlankLine(line)) {
       const previous = lines[index - 1]?.text ?? "";
@@ -133,6 +134,9 @@ const paragraphChunkBoundaries = (markdown: string): ChunkBoundary[] => {
     const opened = line.match(/<details\b/gi)?.length ?? 0;
     const closed = line.match(/<\/details\b/gi)?.length ?? 0;
     details = Math.max(0, details + opened - closed);
+    const openedTables = line.match(/<table\b/gi)?.length ?? 0;
+    const closedTables = line.match(/<\/table\b/gi)?.length ?? 0;
+    tables = Math.max(0, tables + openedTables - closedTables);
   }
 
   return boundaries;

@@ -3576,6 +3576,8 @@ export const pl = {
     addTableColumn: "Dodaj kolumnę po prawej",
     deleteTableColumn: "Usuń bieżącą kolumnę",
     toggleTableHeader: "Przełącz wiersz nagłówka",
+    mergeTableCells: "Scal komórki",
+    splitTableCell: "Podziel komórkę",
     deleteTable: "Usuń tabelę",
     markdown: "Przełącz na źródło Markdown",
     richText: "Przełącz na tekst sformatowany",

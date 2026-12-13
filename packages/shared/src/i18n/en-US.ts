@@ -3569,6 +3569,8 @@ export const enUS = {
     addTableColumn: "Add column right",
     deleteTableColumn: "Delete current column",
     toggleTableHeader: "Toggle header row",
+    mergeTableCells: "Merge cells",
+    splitTableCell: "Split cell",
     deleteTable: "Delete table",
     markdown: "Switch to Markdown source",
     richText: "Switch to rich text",

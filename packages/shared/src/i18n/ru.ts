@@ -3587,6 +3587,8 @@ export const ru = {
     addTableColumn: "Добавить столбец справа",
     deleteTableColumn: "Удалить текущий столбец",
     toggleTableHeader: "Переключить строку заголовка",
+    mergeTableCells: "Объединить ячейки",
+    splitTableCell: "Разделить ячейку",
     deleteTable: "Удалить таблицу",
     markdown: "Перейти к исходной разметке Markdown",
     richText: "Перейти к форматированному тексту",

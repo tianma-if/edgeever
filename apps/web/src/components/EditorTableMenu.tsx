@@ -69,7 +69,7 @@ export const EditorTableMenu = ({ editor, readOnly }: EditorTableMenuProps) => {
         <DropdownMenuSeparator />
         {getEditorTableActions(editor, readOnly).map((action) => (
           <Fragment key={action.key}>
-            {action.destructive ? <DropdownMenuSeparator /> : null}
+            {action.separatorBefore ? <DropdownMenuSeparator /> : null}
             <DropdownMenuItem disabled={action.disabled} className={action.destructive ? "text-rose-700 focus:text-rose-800" : undefined} onSelect={() => action.run()}>
               {t(action.key)}
             </DropdownMenuItem>

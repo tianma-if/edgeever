@@ -911,16 +911,23 @@ html[data-theme="dark"] .ProseMirror pre code {
   word-break: keep-all;
 }
 
-.edgeever-prose th:last-child,
-.edgeever-prose td:last-child,
-.ProseMirror th:last-child,
-.ProseMirror td:last-child {
+.edgeever-prose table:not(:has([rowspan])) th:last-child,
+.edgeever-prose table:not(:has([rowspan])) td:last-child,
+.ProseMirror table:not(:has([rowspan])) th:last-child,
+.ProseMirror table:not(:has([rowspan])) td:last-child {
   border-right: 0;
 }
 
-.edgeever-prose tr:last-child td,
-.ProseMirror tr:last-child td {
+.edgeever-prose table:not(:has([rowspan])) tr:last-child th,
+.edgeever-prose table:not(:has([rowspan])) tr:last-child td,
+.ProseMirror table:not(:has([rowspan])) tr:last-child th,
+.ProseMirror table:not(:has([rowspan])) tr:last-child td {
   border-bottom: 0;
+}
+
+.edgeever-prose table:has([rowspan]),
+.ProseMirror table:has([rowspan]) {
+  margin-bottom: -1px;
 }
 
 .edgeever-prose h1,

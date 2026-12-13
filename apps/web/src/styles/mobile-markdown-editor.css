@@ -946,13 +946,18 @@ html.dark .edgeever-mobile-tiptap-content a:hover {
   word-break: keep-all;
 }
 
-.edgeever-mobile-tiptap-content th:last-child,
-.edgeever-mobile-tiptap-content td:last-child {
+.edgeever-mobile-tiptap-content table:not(:has([rowspan])) th:last-child,
+.edgeever-mobile-tiptap-content table:not(:has([rowspan])) td:last-child {
   border-right: 0;
 }
 
-.edgeever-mobile-tiptap-content tr:last-child td {
+.edgeever-mobile-tiptap-content table:not(:has([rowspan])) tr:last-child th,
+.edgeever-mobile-tiptap-content table:not(:has([rowspan])) tr:last-child td {
   border-bottom: 0;
+}
+
+.edgeever-mobile-tiptap-content table:has([rowspan]) {
+  margin-bottom: -1px;
 }
 
 .edgeever-mobile-tiptap-content tbody tr:nth-child(even) td {

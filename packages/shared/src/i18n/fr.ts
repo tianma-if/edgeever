@@ -3774,6 +3774,8 @@ export const fr = {
     addTableColumn: "Ajouter une colonne à droite",
     deleteTableColumn: "Supprimer la colonne actuelle",
     toggleTableHeader: "Activer/désactiver la ligne d'en-tête",
+    mergeTableCells: "Fusionner les cellules",
+    splitTableCell: "Fractionner la cellule",
     deleteTable: "Supprimer le tableau",
     markdown: "Passer au code source Markdown",
     richText: "Passer au texte enrichi",

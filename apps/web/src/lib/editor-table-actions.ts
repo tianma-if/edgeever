@@ -14,28 +14,61 @@ const targetsHeaderRow = (editor: Editor) => {
   return false;
 };
 
+type TableActionDef = {
+  key:
+    | "editorToolbar.addTableRow"
+    | "editorToolbar.deleteTableRow"
+    | "editorToolbar.addTableColumn"
+    | "editorToolbar.deleteTableColumn"
+    | "editorToolbar.toggleTableHeader"
+    | "editorToolbar.mergeTableCells"
+    | "editorToolbar.splitTableCell"
+    | "editorToolbar.deleteTable";
+  command:
+    | "addRowAfter"
+    | "deleteRow"
+    | "addColumnAfter"
+    | "deleteColumn"
+    | "toggleHeaderRow"
+    | "mergeCells"
+    | "splitCell"
+    | "deleteTable";
+  protectHeader?: boolean;
+  requireCommandCan?: boolean;
+  separatorBefore?: boolean;
+  destructive?: boolean;
+};
+
+const TABLE_ACTIONS: readonly TableActionDef[] = [
+  { key: "editorToolbar.addTableRow", command: "addRowAfter" },
+  { key: "editorToolbar.deleteTableRow", command: "deleteRow", protectHeader: true },
+  { key: "editorToolbar.addTableColumn", command: "addColumnAfter" },
+  { key: "editorToolbar.deleteTableColumn", command: "deleteColumn" },
+  { key: "editorToolbar.toggleTableHeader", command: "toggleHeaderRow" },
+  { key: "editorToolbar.mergeTableCells", command: "mergeCells", requireCommandCan: true, separatorBefore: true },
+  { key: "editorToolbar.splitTableCell", command: "splitCell", requireCommandCan: true },
+  { key: "editorToolbar.deleteTable", command: "deleteTable", separatorBefore: true, destructive: true },
+];
+
 /** Both menus share commands and the existing header-row protection. */
 export const getEditorTableActions = (editor: Editor | null, readOnly: boolean) => {
   const inTable = Boolean(editor && !editor.isDestroyed && editor.isActive("table") && isInTable(editor.state));
   const headerRow = inTable && editor ? targetsHeaderRow(editor) : false;
-  const actions = [
-    { key: "editorToolbar.addTableRow", command: "addRowAfter" },
-    { key: "editorToolbar.deleteTableRow", command: "deleteRow", protectHeader: true },
-    { key: "editorToolbar.addTableColumn", command: "addColumnAfter" },
-    { key: "editorToolbar.deleteTableColumn", command: "deleteColumn" },
-    { key: "editorToolbar.toggleTableHeader", command: "toggleHeaderRow" },
-    { key: "editorToolbar.deleteTable", command: "deleteTable", destructive: true },
-  ] as const;
-  return actions.map((action) => ({
-    key: action.key,
-    destructive: "destructive" in action,
-    disabled: readOnly || !inTable || !editor?.isEditable || ("protectHeader" in action && headerRow),
-    run: ({ focus = true }: { focus?: boolean } = {}) => {
-      if (!editor || editor.isDestroyed || !editor.isEditable || readOnly || !editor.isActive("table") || !isInTable(editor.state)) return;
-      if ("protectHeader" in action && targetsHeaderRow(editor)) return;
-      const chain = editor.chain();
-      if (focus) chain.focus();
-      chain[action.command]().run();
-    },
-  }));
+  return TABLE_ACTIONS.map((action) => {
+    const commandBlocked = Boolean(action.requireCommandCan && editor && !editor.can()[action.command]());
+    return {
+      key: action.key,
+      separatorBefore: Boolean(action.separatorBefore),
+      destructive: Boolean(action.destructive),
+      disabled: readOnly || !inTable || !editor?.isEditable || Boolean(action.protectHeader && headerRow) || commandBlocked,
+      run: ({ focus = true }: { focus?: boolean } = {}) => {
+        if (!editor || editor.isDestroyed || !editor.isEditable || readOnly || !editor.isActive("table") || !isInTable(editor.state)) return;
+        if (action.protectHeader && targetsHeaderRow(editor)) return;
+        if (action.requireCommandCan && !editor.can()[action.command]()) return;
+        const chain = editor.chain();
+        if (focus) chain.focus();
+        chain[action.command]().run();
+      },
+    };
+  });
 };

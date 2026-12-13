@@ -3586,6 +3586,8 @@ export const zhCN = {
     addTableColumn: "在右侧添加列",
     deleteTableColumn: "删除当前列",
     toggleTableHeader: "切换表头行",
+    mergeTableCells: "合并单元格",
+    splitTableCell: "拆分单元格",
     deleteTable: "删除表格",
     markdown: "切换到 Markdown 源码",
     richText: "切换到富文本编辑",

@@ -3586,6 +3586,8 @@ export const zhTW = {
     addTableColumn: "在右側新增列",
     deleteTableColumn: "刪除當前列",
     toggleTableHeader: "切換表頭行",
+    mergeTableCells: "合併儲存格",
+    splitTableCell: "分割儲存格",
     deleteTable: "刪除表格",
     markdown: "切換到 Markdown 原始碼",
     richText: "切換到富文字編輯",

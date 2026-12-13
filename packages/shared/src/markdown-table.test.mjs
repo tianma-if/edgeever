@@ -12,3 +12,154 @@ test("only attribute-free table cell br tokens become hard breaks, preserving th
   const again=markdownToDoc(docToMarkdown(doc)),breaks=[];const collect=node=>{if(node.type==='hardBreak')breaks.push(node);(node.content || []).forEach(collect);};collect(again);
   expect(breaks).toHaveLength(2);
 });
+
+test("keeps unmerged tables as GFM pipe syntax while serializing merged tables as HTML and round-tripping losslessly", () => {
+  const doc = {
+    type: "doc",
+    content: [
+      {
+        type: "table",
+        content: [
+          {
+            type: "tableRow",
+            content: [
+              { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Col A" }] }] },
+              { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Col B" }] }] },
+            ],
+          },
+          {
+            type: "tableRow",
+            content: [
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Plain 1" }] }] },
+              { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Plain 2" }] }] },
+            ],
+          },
+        ],
+      },
+      {
+        type: "table",
+        content: [
+          {
+            type: "tableRow",
+            content: [
+              {
+                type: "tableHeader",
+                attrs: { colspan: 2, align: "center" },
+                content: [{ type: "paragraph", content: [{ type: "text", text: "Grouped Header" }] }],
+              },
+            ],
+          },
+          {
+            type: "tableRow",
+            content: [
+              {
+                type: "tableCell",
+                attrs: { rowspan: 2 },
+                content: [{ type: "paragraph", content: [{ type: "text", text: "Span Row" }] }],
+              },
+              {
+                type: "tableCell",
+                content: [
+                  {
+                    type: "paragraph",
+                    content: [
+                      { type: "text", text: "Bold", marks: [{ type: "bold" }] },
+                      { type: "hardBreak" },
+                      { type: "text", text: "Link", marks: [{ type: "link", attrs: { href: "https://example.com", title: null } }] },
+                    ],
+                  },
+                  {
+                    type: "taskList",
+                    content: [
+                      {
+                        type: "taskItem",
+                        attrs: { checked: true },
+                        content: [{ type: "paragraph", content: [{ type: "text", text: "Done" }] }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: "tableRow",
+            content: [
+              {
+                type: "tableCell",
+                attrs: { align: "right" },
+                content: [{ type: "paragraph", content: [{ type: "text", text: "Literal <script> & *md*" }] }],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  const markdown = docToMarkdown(doc);
+  expect(markdown).toContain("| Col A   | Col B   |");
+  expect(markdown).toContain('<th colspan="2" align="center">Grouped Header</th>');
+  expect(markdown).toContain('<td rowspan="2">Span Row</td>');
+  expect(markdown).toContain("Literal &lt;script&gt; &amp; *md*");
+  expect(markdown.indexOf("<table>")).toBeGreaterThan(markdown.indexOf("| Col A"));
+
+  const roundtripped = markdownToDoc(markdown);
+  const tables = roundtripped.content.filter((node) => node.type === "table");
+  expect(tables).toEqual(doc.content);
+});
+
+test("sanitizes untrusted HTML tables, clamps invalid rowspan, and ignores inline backtick <table>", () => {
+  const source = [
+    "Inline `<table>` stays literal.",
+    "",
+    '<table onclick="bad()" style="position:fixed">',
+    "<colgroup><col width=\"100\"></colgroup>",
+    "<tbody>",
+    '<tr><th colspan="2" style="text-align: center; color: red" onclick="x()"><script>evil()</script>Title</th></tr>',
+    '<tr><td rowspan="99"><a href="javascript:alert(1)">BadLink</a> <img src="javascript:alert(2)" /></td><td><a href="https://example.com">Safe</a></td></tr>',
+    '<tr><td>Row 3</td></tr>',
+    "</tbody>",
+    "</table>",
+  ].join("\n");
+
+  const doc = markdownToDoc(source);
+  expect(doc.content[0].type).toBe("paragraph");
+  const table = doc.content.find((node) => node.type === "table");
+  expect(table).toBeDefined();
+  const header = table.content[0].content[0];
+  expect(header.type).toBe("tableHeader");
+  expect(header.attrs).toEqual({ colspan: 2, align: "center" });
+  expect(JSON.stringify(header)).not.toContain("evil");
+  const firstBodyCell = table.content[1].content[0];
+  expect(firstBodyCell.attrs).toEqual({ rowspan: 2 });
+  expect(JSON.stringify(firstBodyCell)).not.toContain("javascript:");
+  const secondBodyCell = table.content[1].content[1];
+  expect(secondBodyCell.content[0].content[0].marks[0]).toEqual({
+    type: "link",
+    attrs: { href: "https://example.com", title: null },
+  });
+});
+
+test("keeps an HTML table with internal blank lines intact across long-note parse chunks", () => {
+  const padding = Array.from({ length: 40 }, (_, i) => `Paragraph ${i}: ${"x".repeat(120)}`).join("\n\n");
+  const htmlTable = [
+    "<table>",
+    "<tbody>",
+    '<tr><td colspan="2"><pre><code class="language-ts">const a = 1;\n\nconst b = 2;</code></pre></td></tr>',
+    "<tr><td>A</td><td>B</td></tr>",
+    "</tbody>",
+    "</table>",
+  ].join("\n");
+
+  const doc = markdownToDoc(`${padding}\n\n${htmlTable}\n\nAfter table.`);
+  const table = doc.content.find((node) => node.type === "table");
+  expect(table).toBeDefined();
+  expect(table.content[0].content[0].attrs).toEqual({ colspan: 2 });
+  expect(table.content[0].content[0].content[0]).toEqual({
+    type: "codeBlock",
+    attrs: { language: "ts" },
+    content: [{ type: "text", text: "const a = 1;\n\nconst b = 2;" }],
+  });
+  expect(doc.content.at(-1).content[0].text).toBe("After table.");
+});

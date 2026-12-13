@@ -3774,6 +3774,8 @@ export const de = {
     "addTableColumn": "Spalte rechts hinzufügen",
     "deleteTableColumn": "Aktuelle Spalte löschen",
     "toggleTableHeader": "Kopfzeile umschalten",
+    "mergeTableCells": "Zellen verbinden",
+    "splitTableCell": "Zelle teilen",
     "deleteTable": "Tabelle löschen",
     "markdown": "Zu Markdown-Quelltext wechseln",
     "richText": "Zu Rich-Text wechseln",
