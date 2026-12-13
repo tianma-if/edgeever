@@ -452,6 +452,10 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   });
   const folderTree = treeQuery.data?.folders ?? [];
   const rootFolder = folderTree[0] ?? null;
+  const folderParentIds = useMemo(
+    () => new Map(flattenAssetFolderTree(folderTree).map(({ folder }) => [folder.id, folder.parentId])),
+    [folderTree],
+  );
 
   useEffect(() => {
     if (!currentFolderId && rootFolder) setCurrentFolderId(rootFolder.id);
@@ -700,6 +704,18 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     setCurrentFolderId(folderId);
   };
 
+  const goBack = () => {
+    const treeParentId = currentFolderId && folderParentIds.has(currentFolderId)
+      ? folderParentIds.get(currentFolderId) ?? null
+      : null;
+    const fallbackParent = tab === "all" && breadcrumb.length > 1
+      ? breadcrumb[breadcrumb.length - 2]?.id ?? null
+      : null;
+    const parentId = treeParentId ?? fallbackParent;
+    if (parentId) setCurrentFolderId(parentId);
+    else onClose();
+  };
+
   const downloadEntry = async (entry: AssetEntry) => {
     if (downloadPending) return;
     setDownloadPending(true);
@@ -752,7 +768,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       <header className="flex h-[calc(4rem+env(safe-area-inset-top))] shrink-0 items-end justify-between border-b border-slate-200 px-4 pb-3 pt-[env(safe-area-inset-top)] sm:px-6 lg:h-16 lg:items-center lg:pb-0 lg:pt-0">
         <div className="flex min-w-0 items-center gap-3">
           <ButtonTooltip title={t("common.back")}>
-            <Button size="icon" variant="ghost" aria-label={t("common.back")} className="h-9 w-9" onClick={onClose}>
+            <Button size="icon" variant="ghost" aria-label={t("common.back")} className="h-9 w-9" onClick={goBack}>
               <ChevronLeft className="h-5 w-5 text-slate-500" />
             </Button>
           </ButtonTooltip>
@@ -773,8 +789,8 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       </header>
 
       <div data-testid="assets-toolbar" data-layout="upstream" className="shrink-0 border-b border-slate-100 bg-card p-4">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label={t("assets.categories")}>
               {(["all", "image", "document", "other"] as const).map((item) => (
                 <button key={item} type="button" role="tab" aria-selected={tab === item}
@@ -783,9 +799,21 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
               ))}
             </div>
             <ToolbarIconButton title={t("nav.sharedWithMe")} onClick={() => setSharedAssetsOpen(true)}><Users className="h-4 w-4" /></ToolbarIconButton>
+            <nav className="flex min-w-0 shrink items-center gap-1 border-l border-slate-200 pl-2 text-xs text-slate-500" aria-label={t("assets.breadcrumb")}>
+              {tab === "all" ? breadcrumb.map((item, index) => (
+                <span key={item.id} className="flex shrink-0 items-center gap-1">
+                  {index > 0 ? <ChevronRight className="h-3 w-3 text-slate-300" /> : null}
+                  <button type="button" className={cn("max-w-48 truncate rounded px-1.5 py-1 hover:bg-slate-100 hover:text-slate-900", item.id === currentFolderId && "font-semibold text-slate-900")} onClick={() => setCurrentFolderId(item.id)}>{item.name}</button>
+                </span>
+              )) : (
+                <span className="shrink-0 py-1">
+                  {tab === "image" ? t("assets.globalCategory.image") : tab === "document" ? t("assets.globalCategory.document") : t("assets.globalCategory.other")}
+                </span>
+              )}
+            </nav>
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 xl:flex-nowrap">
             <div className="relative min-w-0 flex-1 basis-full sm:w-64 sm:flex-none sm:basis-auto">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input type="text" placeholder={t("assets.searchPlaceholder")} aria-label={t("assets.searchPlaceholder")}
@@ -803,9 +831,9 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
             <div className="flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
               <ToolbarIconButton title={t("assets.newFolder")} disabled={!currentFolderId} onClick={() => setNameDialog({ mode: "create-folder", parentId: currentFolderId! })}><FolderPlus className="h-4 w-4" /></ToolbarIconButton>
               <ToolbarIconButton title={t("assets.newText.action")} disabled={!currentFolderId} onClick={() => setNewTextOpen(true)}><FilePlus2 className="h-4 w-4" /></ToolbarIconButton>
-              <Button type="button" size="icon" variant="solid" className="h-8 w-8 rounded-md" disabled={!currentFolderId || Boolean(uploadProgress)} aria-label={t("assets.upload")} onClick={() => fileInputRef.current?.click()}>
+              <ToolbarIconButton title={t("assets.upload")} disabled={!currentFolderId || Boolean(uploadProgress)} onClick={() => fileInputRef.current?.click()}>
                 {uploadProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              </Button>
+              </ToolbarIconButton>
             </div>
             <ButtonTooltip title={selectionMode ? t("assets.exitSelection") : t("assets.select")}>
               <button type="button" disabled={!selectionMode && entries.length === 0} aria-label={selectionMode ? t("assets.exitSelection") : t("assets.select")} aria-pressed={selectionMode}
@@ -820,14 +848,6 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
             </div>
           </div>
         </div>
-        <nav className="mx-auto mt-2 flex w-full max-w-6xl min-w-0 items-center gap-1 overflow-x-auto text-xs text-slate-500 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={t("assets.breadcrumb")}>
-          {tab === "all" ? breadcrumb.map((item, index) => (
-            <span key={item.id} className="flex shrink-0 items-center gap-1">
-              {index > 0 ? <ChevronRight className="h-3 w-3 text-slate-300" /> : null}
-              <button type="button" className={cn("max-w-52 truncate rounded px-1.5 py-1 hover:bg-slate-100 hover:text-slate-900", item.id === currentFolderId && "font-semibold text-slate-900")} onClick={() => setCurrentFolderId(item.id)}>{item.name}</button>
-            </span>
-          )) : <span className="shrink-0 py-1">{t(`assets.globalCategory.${tab}`)}</span>}
-        </nav>
           {selectionMode ? (
             <div className="mx-auto mt-3 flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
               <div className="flex items-center gap-2">

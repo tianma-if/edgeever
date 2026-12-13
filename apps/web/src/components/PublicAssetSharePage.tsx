@@ -74,9 +74,8 @@ export const PublicAssetSharePage = () => {
   const rawResourceUrl = (resource: { publicCode: string }) => rootFolder
     ? `${shareBasePath}/raw/${encodeURIComponent(resource.publicCode)}`
     : `${shareBasePath}/raw`;
-  const downloadResourceUrl = (resource: { publicCode: string }) => rootFolder
-    ? `${shareBasePath}/files/${encodeURIComponent(resource.publicCode)}`
-    : `${shareBasePath}/raw`;
+  const downloadResourceUrl = (resource: { publicCode: string }) =>
+    `${shareBasePath}/files/${encodeURIComponent(resource.publicCode)}`;
   const resumeAfterUnlock = async () => {
     const next = new URLSearchParams(location.search).get("next");
     if (next) {
@@ -125,7 +124,15 @@ export const PublicAssetSharePage = () => {
     );
   }
 
-  const openResource = (url: string) => window.open(url, "_blank", "noopener,noreferrer");
+  const downloadResource = (resource: { publicCode: string; filename?: string | null; id: string }) => {
+    const anchor = document.createElement("a");
+    anchor.href = downloadResourceUrl(resource);
+    anchor.download = resource.filename || resource.id;
+    anchor.rel = "noopener";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
 
   return (
     <main className="min-h-[100dvh] bg-slate-50">
@@ -186,7 +193,6 @@ export const PublicAssetSharePage = () => {
               ))}
               {resources.map((resource) => {
                 const rawUrl = rawResourceUrl(resource);
-                const downloadUrl = downloadResourceUrl(resource);
                 return (
                   <div key={resource.id} className="flex items-center gap-3 px-4 py-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
@@ -196,13 +202,13 @@ export const PublicAssetSharePage = () => {
                         <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-5 w-5 text-slate-600" />
                       )}
                     </span>
-                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openResource(rawUrl)}>
+                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => downloadResource(resource)}>
                       <span className="block truncate text-sm font-medium text-slate-900">{resource.filename || resource.id}</span>
                       <span className="mt-0.5 block truncate text-xs text-slate-500">
                         {formatBytes(resource.byteSize)} · {resource.mimeType || t("assets.public.file")}
                       </span>
                     </button>
-                    <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label={t("assets.public.download", { filename: resource.filename || resource.id })} onClick={() => openResource(downloadUrl)}>
+                    <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0" aria-label={t("assets.public.download", { filename: resource.filename || resource.id })} onClick={() => downloadResource(resource)}>
                       <Download className="h-4 w-4" />
                     </Button>
                   </div>

@@ -205,7 +205,9 @@ export const AssetShareDialog = ({
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
   const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share) : "";
-  const rawContentAvailable = Boolean(targetResourceId && activeTarget?.textResource);
+  const rawContentAvailable = Boolean(
+    targetResourceId && activeTarget?.textResource && !effectiveShare?.passwordProtected,
+  );
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createAllMutation.isPending
     || updateMutation.isPending || revokeMutation.isPending;

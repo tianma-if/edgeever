@@ -87,6 +87,10 @@ describe("Internal share UI integration", () => {
     expect(assetsPaneSource).toContain('import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog"');
     expect(assetsPaneSource).toContain('t("nav.sharedWithMe")');
     expect(assetsPaneSource).toContain("<SharedAssetsDialog open={sharedAssetsOpen} onOpenChange={setSharedAssetsOpen} />");
+    expect(assetsPaneSource).toContain("const goBack = () =>");
+    expect(assetsPaneSource).toContain("breadcrumb[breadcrumb.length - 2]");
+    expect(assetsPaneSource).toContain("aria-label={t(\"assets.breadcrumb\")}");
+    expect(assetsPaneSource).not.toContain("variant=\"solid\" className=\"h-8 w-8 rounded-md\"");
   });
 
   test("InternalShareSection displays read-only badge and revoke controls", () => {
@@ -102,6 +106,10 @@ describe("Internal share UI integration", () => {
     expect(publicAssetShareSource).toContain("location.search");
     expect(publicAssetShareSource).toContain("navigate(`${target.pathname}${target.search}${target.hash}`, { replace: true })");
     expect(viteConfigSource).toContain("isPublicAssetShareApiPath(pathname)");
+    expect(publicAssetShareSource).toContain("/files/");
+    expect(publicAssetShareSource).toContain("encodeURIComponent(resource.publicCode)");
+    expect(publicAssetShareSource).toContain("const downloadResource =");
+    expect(publicAssetShareSource).not.toContain("openResource(downloadUrl)");
     expect(viteConfigSource).toContain('"^/share/asset/"');
   });
 });

@@ -10,20 +10,20 @@ const flattenFolders = (folders: FolderNode[]): FolderNode[] => folders.flatMap(
 ]);
 
 const getResourceFolders = async (request: APIRequestContext) => {
-  const response = await request.get("/api/v1/resource-folders/tree");
+  const response = await request.get("/api/v1/assets/tree");
   expect(response.ok(), await response.text()).toBe(true);
   return (await response.json() as { folders: FolderNode[] }).folders;
 };
 
 const deleteAssetSharesForResources = async (request: APIRequestContext, resourceIds: string[]) => {
-  const response = await request.get("/api/v1/asset-shares?limit=100");
+  const response = await request.get("/api/v1/assets/shares?limit=100");
   if (!response.ok()) return;
   const shares = (await response.json() as {
     shares: Array<{ id: string; resourceId: string | null }>;
   }).shares;
   const selected = new Set(resourceIds);
   for (const share of shares.filter((item) => item.resourceId && selected.has(item.resourceId))) {
-    await request.delete(`/api/v1/asset-shares/${share.id}`);
+    await request.delete(`/api/v1/assets/shares/${share.id}`);
   }
 };
 
@@ -47,14 +47,23 @@ test("keeps the global attachment manager independent from the selected note", a
 
   await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
   await expect(page.getByTestId("assets-toolbar")).toHaveAttribute("data-layout", "upstream");
+  const toolbar = page.getByTestId("assets-toolbar");
   await expect(page.getByText("当前关联笔记")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "上传附件", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "新建文件夹", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "新建文本", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "上传文件", exact: true })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "新建文件夹", exact: true })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "新建文本", exact: true })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "上传文件", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "图片", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "文档", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "其他", exact: true })).toBeVisible();
+  const sharedButtonBox = await page.getByRole("button", { name: "与我共享", exact: true }).boundingBox();
+  const breadcrumbBox = await page.getByRole("navigation", { name: "附件目录路径", exact: true }).boundingBox();
+  expect(sharedButtonBox).not.toBeNull();
+  expect(breadcrumbBox).not.toBeNull();
+  expect(Math.abs(sharedButtonBox!.y - breadcrumbBox!.y)).toBeLessThan(16);
+  const newFolderClass = await toolbar.getByRole("button", { name: "新建文件夹", exact: true }).getAttribute("class");
+  const uploadClass = await toolbar.getByRole("button", { name: "上传文件", exact: true }).getAttribute("class");
+  expect(uploadClass).toBe(newFolderClass);
 });
 
 test("downloads files, folders, and the current multi-selection", async ({ page, request }) => {
@@ -72,20 +81,20 @@ test("downloads files, folders, and the current multi-selection", async ({ page,
 
   try {
     const createResource = async (parentId: string, filename: string, content: string) => {
-      const response = await request.post("/api/v1/resource-folders/text", {
+      const response = await request.post(`/api/v1/assets/folders/${encodeURIComponent(parentId)}/text`, {
         data: { folderId: parentId, filename, content },
       });
       expect(response.status(), await response.text()).toBe(201);
       resourceIds.push((await response.json() as { resource: { id: string } }).resource.id);
     };
 
-    const folderResponse = await request.post("/api/v1/resource-folders", {
+    const folderResponse = await request.post("/api/v1/assets/folders", {
       data: { name: folderName, parentId: rootFolder!.id },
     });
     expect(folderResponse.status(), await folderResponse.text()).toBe(201);
     folderId = (await folderResponse.json() as { folder: { id: string } }).folder.id;
 
-    const nestedResponse = await request.post("/api/v1/resource-folders", {
+    const nestedResponse = await request.post("/api/v1/assets/folders", {
       data: { name: nestedFolderName, parentId: folderId },
     });
     expect(nestedResponse.status(), await nestedResponse.text()).toBe(201);
@@ -137,8 +146,8 @@ test("downloads files, folders, and the current multi-selection", async ({ page,
     await selectionZip.close();
   } finally {
     for (const resourceId of resourceIds) await request.delete(`/api/v1/resources/${resourceId}`);
-    if (nestedFolderId) await request.delete(`/api/v1/resource-folders/${nestedFolderId}`);
-    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
+    if (nestedFolderId) await request.delete(`/api/v1/assets/folders/${nestedFolderId}`);
+    if (folderId) await request.delete(`/api/v1/assets/folders/${folderId}`);
   }
 });
 
@@ -151,7 +160,7 @@ test("deletes a standalone attachment from the manager and accepts an idempotent
   let resourceId: string | null = null;
 
   try {
-    const uploadResponse = await request.post(`/api/v1/resource-folders/${rootFolder!.id}/resources`, {
+    const uploadResponse = await request.post(`/api/v1/assets/folders/${rootFolder!.id}/files`, {
       multipart: {
         file: {
           name: filename,
@@ -178,7 +187,7 @@ test("deletes a standalone attachment from the manager and accepts an idempotent
     const retryResponse = await request.delete(`/api/v1/resources/${resourceId}`);
     expect(retryResponse.status(), await retryResponse.text()).toBe(200);
 
-    const resourcesResponse = await request.get(`/api/v1/resource-folders/${rootFolder!.id}/items?limit=200`);
+    const resourcesResponse = await request.get(`/api/v1/assets/folders/${rootFolder!.id}/items?limit=200`);
     expect(resourcesResponse.ok(), await resourcesResponse.text()).toBe(true);
     const resources = (await resourcesResponse.json() as { resources: Array<{ id: string }> }).resources;
     expect(resources.some((resource) => resource.id === resourceId)).toBe(false);
@@ -197,7 +206,7 @@ test("selects from the grid checkbox and opens batch sharing", async ({ page, re
 
   try {
     for (const filename of filenames) {
-      const response = await request.post("/api/v1/resource-folders/text", {
+      const response = await request.post(`/api/v1/assets/folders/${encodeURIComponent(rootFolder!.id)}/text`, {
         data: { folderId: rootFolder!.id, filename, content: `${filename}\n` },
       });
       expect(response.status(), await response.text()).toBe(201);
@@ -252,13 +261,13 @@ test("single files and folders use the unified share picker", async ({ page, req
   let resourceId: string | null = null;
 
   try {
-    const folderResponse = await request.post("/api/v1/resource-folders", {
+    const folderResponse = await request.post("/api/v1/assets/folders", {
       data: { name: folderName, parentId: rootFolder!.id },
     });
     expect(folderResponse.status(), await folderResponse.text()).toBe(201);
     folderId = (await folderResponse.json() as { folder: { id: string } }).folder.id;
 
-    const resourceResponse = await request.post("/api/v1/resource-folders/text", {
+    const resourceResponse = await request.post(`/api/v1/assets/folders/${encodeURIComponent(folderId)}/text`, {
       data: { folderId, filename, content: `${filename}\n` },
     });
     expect(resourceResponse.status(), await resourceResponse.text()).toBe(201);
@@ -297,7 +306,7 @@ test("single files and folders use the unified share picker", async ({ page, req
     await expect(fileDialog.getByRole("tree", { name: "即将分享的文件和文件夹", exact: true })).toBeVisible();
   } finally {
     if (resourceId) await request.delete(`/api/v1/resources/${resourceId}`);
-    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
+    if (folderId) await request.delete(`/api/v1/assets/folders/${folderId}`);
   }
 });
 
@@ -312,13 +321,13 @@ test("shows raw content only for unprotected text shares and copies the upstream
   let shareToken: string | null = null;
 
   try {
-    const folderResponse = await request.post("/api/v1/resource-folders", {
+    const folderResponse = await request.post("/api/v1/assets/folders", {
       data: { name: folderName, parentId: rootFolder!.id },
     });
     expect(folderResponse.status(), await folderResponse.text()).toBe(201);
     folderId = (await folderResponse.json() as { folder: { id: string } }).folder.id;
 
-    const uploadResponse = await request.post(`/api/v1/resource-folders/${folderId}/resources`, {
+    const uploadResponse = await request.post(`/api/v1/assets/folders/${folderId}/files`, {
       multipart: {
         file: {
           name: "Dockerfile",
@@ -335,11 +344,11 @@ test("shows raw content only for unprotected text shares and copies the upstream
     expect(uploaded.mimeType).toBe("text/plain");
     expect(uploaded.editable).toBe(true);
 
-    const shareResponse = await request.post("/api/v1/asset-shares", { data: { resourceId } });
+    const shareResponse = await request.post("/api/v1/assets/shares", { data: { resourceId } });
     expect(shareResponse.status(), await shareResponse.text()).toBe(201);
-    const share = (await shareResponse.json() as { share: { id: string; token: string } }).share;
+    const share = (await shareResponse.json() as { share: { id: string; code: string } }).share;
     shareId = share.id;
-    shareToken = share.token;
+    shareToken = share.code;
 
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/");
@@ -355,12 +364,12 @@ test("shows raw content only for unprotected text shares and copies the upstream
     await expect(dialog.getByRole("button", { name: "复制链接", exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "复制原始链接", exact: true }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      `${new URL(page.url()).origin}/api/public/asset-shares/${encodeURIComponent(shareToken!)}/resources/${encodeURIComponent(resourceId!)}/raw`,
+      `${new URL(page.url()).origin}/share/asset/${encodeURIComponent(shareToken!)}/raw`,
     );
 
     const passwordResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "PATCH"
-      && new URL(response.url()).pathname === `/api/v1/asset-shares/${shareId}`
+      && new URL(response.url()).pathname === `/api/v1/assets/shares/${shareId}`
     ));
     await dialog.getByRole("switch", { name: "访问密码", exact: true }).click();
     expect((await passwordResponsePromise).status()).toBe(200);
@@ -372,9 +381,9 @@ test("shows raw content only for unprotected text shares and copies the upstream
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied.startsWith(`http://127.0.0.1:5173/share/asset/${encodeURIComponent(shareToken!)} 密码：`)).toBe(true);
   } finally {
-    if (shareId) await request.delete(`/api/v1/asset-shares/${shareId}`);
+    if (shareId) await request.delete(`/api/v1/assets/shares/${shareId}`);
     if (resourceId) await request.delete(`/api/v1/resources/${resourceId}`);
-    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
+    if (folderId) await request.delete(`/api/v1/assets/folders/${folderId}`);
   }
 });
 
@@ -399,7 +408,7 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     await dialog.getByLabel("名称", { exact: true }).fill(folderName);
     const folderResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "POST"
-      && new URL(response.url()).pathname === "/api/v1/resource-folders"
+      && new URL(response.url()).pathname === "/api/v1/assets/folders"
     ));
     await dialog.getByRole("button", { name: "新建文件夹", exact: true }).click();
     const folderResponse = await folderResponsePromise;
@@ -413,13 +422,18 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     await dialog.getByLabel("名称", { exact: true }).fill(childName);
     const childResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "POST"
-      && new URL(response.url()).pathname === "/api/v1/resource-folders"
+      && new URL(response.url()).pathname === "/api/v1/assets/folders"
     ));
     await dialog.getByRole("button", { name: "新建文件夹", exact: true }).click();
     const childResponse = await childResponsePromise;
     expect(childResponse.status()).toBe(201);
     childId = (await childResponse.json() as { folder: { id: string } }).folder.id;
     await page.getByRole("button", { name: `打开文件夹 ${childName}`, exact: true }).click();
+    await page.getByRole("button", { name: "返回上一页", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "附件管理", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: `打开文件夹 ${childName}`, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: `打开文件夹 ${childName}`, exact: true }).click();
+    await expect(page.getByRole("navigation", { name: "附件目录路径", exact: true })).toContainText(childName);
 
     await page.getByRole("button", { name: "新建文本", exact: true }).click();
     dialog = page.getByRole("dialog", { name: "新建文本文件" });
@@ -427,7 +441,7 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     await dialog.getByLabel("内容", { exact: true }).fill("const version = 1;\n");
     const createResourceResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "POST"
-      && new URL(response.url()).pathname === "/api/v1/resource-folders/text"
+      && /\/api\/v1\/assets\/folders\/[^/]+\/text$/.test(new URL(response.url()).pathname)
     ));
     await dialog.getByRole("button", { name: "创建文件", exact: true }).click();
     const createResourceResponse = await createResourceResponsePromise;
@@ -439,7 +453,7 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     await editor.getByLabel(`${filename} 的文本内容`, { exact: true }).fill("const version = 2;\n");
     const saveResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "PUT"
-      && /\/api\/v1\/resources\/[^/]+\/content$/.test(new URL(response.url()).pathname)
+      && /\/api\/v1\/assets\/files\/[^/]+\/content$/.test(new URL(response.url()).pathname)
     ));
     await editor.getByRole("button", { name: "保存", exact: true }).click();
     const saveResponse = await saveResponsePromise;
@@ -458,23 +472,23 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     expect(folders.find((folder) => folder.id === folderId)?.name).toBe(folderName);
     expect(folders.find((folder) => folder.id === childId)?.name).toBe(childName);
 
-    const itemsResponse = await request.get(`/api/v1/resource-folders/${childId}/items?limit=50&query=${encodeURIComponent(renamed)}`);
+    const itemsResponse = await request.get(`/api/v1/assets/folders/${childId}/items?limit=50&query=${encodeURIComponent(renamed)}`);
     expect(itemsResponse.ok(), await itemsResponse.text()).toBe(true);
     const items = await itemsResponse.json() as { resources: Array<{ id: string; filename: string }> };
     const resource = items.resources.find((item) => item.filename === renamed);
     expect(resource).toBeTruthy();
     expect(resource!.id).toBe(resourceId);
 
-    const contentResponse = await request.get(`/api/v1/resources/${resourceId}/content`);
+    const contentResponse = await request.get(`/api/v1/assets/files/${resourceId}/content`);
     expect(contentResponse.ok(), await contentResponse.text()).toBe(true);
     expect((await contentResponse.json() as { text: string }).text).toBe("const version = 2;\n");
 
-    const createShareResponse = await request.post("/api/v1/asset-shares", { data: { resourceId } });
+    const createShareResponse = await request.post("/api/v1/assets/shares", { data: { resourceId } });
     expect(createShareResponse.status(), await createShareResponse.text()).toBe(201);
-    const share = (await createShareResponse.json() as { share: { id: string; token: string } }).share;
+    const share = (await createShareResponse.json() as { share: { id: string; code: string } }).share;
     shareId = share.id;
 
-    const publicShareResponse = await request.get(`/api/public/asset-shares/${share.token}`);
+    const publicShareResponse = await request.get(`/share/asset/${share.code}/data`);
     expect(publicShareResponse.ok(), await publicShareResponse.text()).toBe(true);
     const publicShare = (await publicShareResponse.json() as {
       share: {
@@ -489,9 +503,53 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     expect(rawResponse.ok(), await rawResponse.text()).toBe(true);
     expect(await rawResponse.text()).toBe("const version = 2;\n");
   } finally {
-    if (shareId) await request.delete(`/api/v1/asset-shares/${shareId}`);
-    if (resourceId) await request.delete(`/api/v1/resources/${resourceId}`);
-    if (childId) await request.delete(`/api/v1/resource-folders/${childId}`);
-    if (folderId) await request.delete(`/api/v1/resource-folders/${folderId}`);
+    if (shareId) await request.delete("/api/v1/assets/shares/" + shareId);
+    if (resourceId) await request.delete("/api/v1/resources/" + resourceId);
+    if (childId) await request.delete("/api/v1/assets/folders/" + childId);
+    if (folderId) await request.delete("/api/v1/assets/folders/" + folderId);
+  }
+});
+
+test("public asset shares download from both the file row and download action", async ({ page, request }) => {
+  const rootFolder = (await getResourceFolders(request))[0];
+  expect(rootFolder).toBeTruthy();
+  const suffix = Date.now();
+  const filename = "public-download-" + suffix + ".txt";
+  const content = "public download " + suffix + "\n";
+  let resourceId: string | null = null;
+  let shareId: string | null = null;
+
+  try {
+    const resourceResponse = await request.post(`/api/v1/assets/folders/${encodeURIComponent(rootFolder!.id)}/text`, {
+      data: { folderId: rootFolder!.id, filename, content },
+    });
+    expect(resourceResponse.status(), await resourceResponse.text()).toBe(201);
+    resourceId = (await resourceResponse.json() as { resource: { id: string } }).resource.id;
+
+    const shareResponse = await request.post("/api/v1/assets/shares", { data: { resourceId } });
+    expect(shareResponse.status(), await shareResponse.text()).toBe(201);
+    const share = (await shareResponse.json() as {
+      share: { id: string; code: string };
+    }).share;
+    shareId = share.id;
+    const shareCode = share.code;
+
+    await page.goto("/share/asset/" + encodeURIComponent(shareCode!));
+    await expect(page.getByRole("heading", { name: filename, exact: true })).toBeVisible();
+
+    const actionDownloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "下载 " + filename, exact: true }).click();
+    const actionDownload = await actionDownloadPromise;
+    expect(actionDownload.suggestedFilename()).toBe(filename);
+    expect(await readFile((await actionDownload.path())!, "utf8")).toBe(content);
+
+    const rowDownloadPromise = page.waitForEvent("download");
+    await page.getByRole("button").filter({ hasText: filename }).click();
+    const rowDownload = await rowDownloadPromise;
+    expect(rowDownload.suggestedFilename()).toBe(filename);
+    expect(await readFile((await rowDownload.path())!, "utf8")).toBe(content);
+  } finally {
+    if (shareId) await request.delete("/api/v1/assets/shares/" + shareId);
+    if (resourceId) await request.delete("/api/v1/resources/" + resourceId);
   }
 });

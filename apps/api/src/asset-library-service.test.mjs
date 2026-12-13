@@ -528,6 +528,10 @@ describe("attachment library service", () => {
     expect(raw.headers.get("Cache-Control")).toBe("private, no-store");
     expect(raw.headers.get("X-Robots-Tag")).toBe("noindex, nofollow, noarchive");
     expect(await raw.text()).toBe(source);
+    const download = await app.request(basePath + "/files/" + resource.publicCode, {}, { storage });
+    expect(download.status).toBe(200);
+    expect(download.headers.get("Content-Disposition")).toStartWith("attachment; filename=\"config.json\"");
+    expect(await download.text()).toBe(source);
 
     const data = await app.request(`${basePath}/data`, {}, { storage });
     expect(data.status).toBe(200);
