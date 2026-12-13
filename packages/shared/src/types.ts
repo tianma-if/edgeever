@@ -446,6 +446,10 @@ export type SharedWithMeOwner = {
   displayName: string | null;
 };
 
+export type SharedWithMeSummary = {
+  hasShared: boolean;
+};
+
 export type SharedWithMeNotebook = {
   id: string;
   name: string;

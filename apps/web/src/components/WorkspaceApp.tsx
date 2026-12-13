@@ -682,6 +682,7 @@ export const WorkspaceApp = ({
       queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
       queryClient.invalidateQueries({ queryKey: ["tags"] }),
       queryClient.invalidateQueries({ queryKey: ["resources"], refetchType: "all" }),
+      queryClient.invalidateQueries({ queryKey: ["shared-with-me-summary"] }),
     ]);
   }, [queryClient]);
 
@@ -1201,6 +1202,25 @@ export const WorkspaceApp = ({
     [notebooks, selectedNotebookId, selectedTag, showDescendantNotes]
   );
   const sharedWithMeAvailable = authRequired && Boolean(user);
+  const sharedWithMeSummaryQuery = useQuery({
+    queryKey: ["shared-with-me-summary", user?.id],
+    queryFn: async () => {
+      try {
+        return await api.getSharedWithMeSummary();
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.status === 404) {
+          return { hasShared: false };
+        }
+        throw error;
+      }
+    },
+    enabled: sharedWithMeAvailable && isOnline && !isLoggingOut,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const showSharedWithMeEntry =
+    sharedWithMeAvailable && (Boolean(sharedWithMeSummaryQuery.data?.hasShared) || memoView === "shared");
   const sharedNotebooksQuery = useQuery({
     queryKey: ["shared-with-me-notebooks", user?.id],
     queryFn: () => api.listSharedWithMeNotebooks(),
@@ -3594,7 +3614,7 @@ export const WorkspaceApp = ({
                   onMoveNotebook={handleMoveNotebook}
                   onMoveMemos={handleMoveDraggedMemos}
                   onBackToList={handleSelectAllMemos}
-                  showSharedWithMe={sharedWithMeAvailable}
+                  showSharedWithMe={showSharedWithMeEntry}
                   onOpenSharedWithMe={handleOpenSharedWithMe}
                   onLogout={onLogout}
                   isLoggingOut={isLoggingOut}

@@ -56,6 +56,7 @@ import type {
   InternalShareRecipient,
   InternalMemoShare,
   InternalNotebookShare,
+  SharedWithMeSummary,
   SharedWithMeNotebook,
   SharedWithMeMemoSummary,
   SharedWithMeMemoDetail,
@@ -585,6 +586,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares/${encodeURIComponent(userId)}`, {
         method: "DELETE",
       }),
+    getSharedWithMeSummary: () =>
+      request<SharedWithMeSummary>("/api/v1/shared-with-me/summary"),
     listSharedWithMeNotebooks: () =>
       request<{ notebooks: SharedWithMeNotebook[] }>("/api/v1/shared-with-me/notebooks"),
     listSharedWithMeMemos: (input: { notebookId?: string | null; q?: string; limit?: number; cursor?: string | null } = {}) => {

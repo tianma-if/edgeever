@@ -6,6 +6,7 @@ import { AppError } from "./app-error";
 import { apiError, badRequest, notFound } from "./http-errors";
 import {
   getSharedWithMeMemoDetail,
+  getSharedWithMeSummary,
   grantMemoInternalShare,
   grantNotebookInternalShare,
   listInternalShareRecipients,
@@ -154,6 +155,18 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     } catch (error) {
       return handleServiceError(c, error);
     }
+  });
+
+  app.get("/api/v1/shared-with-me/summary", async (c) => {
+    const user = requireAuthenticatedUserId(c);
+    if (user instanceof Response) return user;
+    const summary = await getSharedWithMeSummary(
+      c.env.storage.db,
+      user.userId,
+      getWorkspaceId(c),
+    );
+    c.header("Cache-Control", "private, no-store");
+    return c.json(summary);
   });
 
   app.get("/api/v1/shared-with-me/notebooks", async (c) => {
