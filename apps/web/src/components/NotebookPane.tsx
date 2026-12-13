@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
@@ -11,6 +11,15 @@ import {
   LayoutGrid,
   LayoutList,
   ListTodo,
+  Bell,
+  Bookmark,
+  Calendar,
+  Compass,
+  Inbox,
+  Network,
+  Puzzle,
+  Rss,
+  Sparkles,
   LayoutTemplate,
   GitFork,
   Component,
@@ -68,6 +77,7 @@ import {
   writeNotebookTreeCollapsedIdsPreference,
   writeNotebookSortPreference,
 } from "@/lib/app-helpers";
+import type { PluginSidebarIcon } from "@edgeever/plugin-api";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
 import { statusSettleMotion } from "@/lib/motion";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
@@ -80,6 +90,31 @@ const DesktopSyncIssuesDialog = lazy(() => import("./DesktopSyncIssuesDialog").t
 const NOTEBOOK_SIDEBAR_ID = "edgeever-notebook-sidebar";
 const NOTEBOOK_DRAG_SCROLL_EDGE_PX = 56;
 const NOTEBOOK_DRAG_SCROLL_MAX_STEP_PX = 18;
+
+const renderPluginSidebarIcon = (icon: PluginSidebarIcon): ReactNode => {
+  switch (icon) {
+    case "list-todo":
+      return <ListTodo className="h-4 w-4" />;
+    case "calendar":
+      return <Calendar className="h-4 w-4" />;
+    case "bell":
+      return <Bell className="h-4 w-4" />;
+    case "inbox":
+      return <Inbox className="h-4 w-4" />;
+    case "sparkles":
+      return <Sparkles className="h-4 w-4" />;
+    case "bookmark":
+      return <Bookmark className="h-4 w-4" />;
+    case "compass":
+      return <Compass className="h-4 w-4" />;
+    case "rss":
+      return <Rss className="h-4 w-4" />;
+    case "network":
+      return <Network className="h-4 w-4" />;
+    default:
+      return <Puzzle className="h-4 w-4" />;
+  }
+};
 const SidebarNavButton = ({
   active = false,
   tone = "default",
@@ -589,10 +624,6 @@ export const NotebookPane = ({
   onBackToList,
   onOpenSharedWithMe,
   showSharedWithMe = false,
-  onOpenTodos,
-  todosActive = false,
-  todoBadgeCount = 0,
-  todoOverdueCount = 0,
   onOpenTags,
   onOpenAssets,
   onOpenTemplates,
@@ -633,10 +664,6 @@ export const NotebookPane = ({
   onBackToList: () => void;
   onOpenSharedWithMe?: () => void;
   showSharedWithMe?: boolean;
-  onOpenTodos?: () => void;
-  todosActive?: boolean;
-  todoBadgeCount?: number;
-  todoOverdueCount?: number;
   onOpenTags: () => void;
   onOpenAssets: () => void;
   onOpenTemplates: () => void;
@@ -667,6 +694,7 @@ export const NotebookPane = ({
   collapseShortcutLabel?: string;
 }) => {
   const { t } = useTranslation();
+  const pluginSnapshot = useSyncExternalStore(pluginHost.subscribe, pluginHost.getSnapshot, pluginHost.getSnapshot);
   const showDescendantNotes = useShowDescendantNotesPreference();
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   // Temporarily keep template actions out of the primary workspace navigation.
@@ -911,21 +939,25 @@ export const NotebookPane = ({
       >
         <nav className="mb-1 space-y-1" aria-label={t("notebookPane.entries")}>
           <SidebarNavButton
-            active={!todosActive && view === "notebook" && selectedNotebookId === null}
+            active={view === "notebook" && selectedNotebookId === null}
             icon={<LayoutList className="h-4 w-4" />}
             label={t("notebookPane.allMemos")}
             onClick={onBackToList}
           />
-          {onOpenTodos ? (
+          {pluginSnapshot.sidebarItems.map((item) => (
             <SidebarNavButton
-              active={todosActive}
-              icon={<ListTodo className="h-4 w-4" />}
-              label={t("todoReminders.navTitle")}
-              badge={todoOverdueCount > 0 ? todoOverdueCount : todoBadgeCount}
-              badgeTone={todoOverdueCount > 0 ? "danger" : "default"}
-              onClick={onOpenTodos}
+              key={`${item.pluginId}:${item.id}`}
+              icon={renderPluginSidebarIcon(item.icon)}
+              label={item.label}
+              badge={item.badge ?? undefined}
+              badgeTone={item.badgeTone}
+              onClick={() => {
+                void pluginHost.runSidebarItem(item.pluginId, item.id).catch((error) => {
+                  console.error("Plugin sidebar item failed", error);
+                });
+              }}
             />
-          ) : null}
+          ))}
           {showSharedWithMe && onOpenSharedWithMe ? (
             <SidebarNavButton
               active={view === "shared"}
@@ -1077,20 +1109,24 @@ export const NotebookPane = ({
 
             <nav className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-1" aria-label={t("notebookPane.entries")}>
               <SidebarRailButton
-                active={!todosActive && view === "notebook" && selectedNotebookId === null}
+                active={view === "notebook" && selectedNotebookId === null}
                 icon={<LayoutList className="h-4 w-4" />}
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}
               />
-              {onOpenTodos ? (
+              {pluginSnapshot.sidebarItems.map((item) => (
                 <SidebarRailButton
-                  active={todosActive}
-                  icon={<ListTodo className="h-4 w-4" />}
-                  label={t("todoReminders.navTitle")}
-                  notice={todoOverdueCount > 0}
-                  onClick={onOpenTodos}
+                  key={`${item.pluginId}:${item.id}`}
+                  icon={renderPluginSidebarIcon(item.icon)}
+                  label={item.label}
+                  notice={item.badgeTone === "danger" && (item.badge ?? 0) > 0}
+                  onClick={() => {
+                    void pluginHost.runSidebarItem(item.pluginId, item.id).catch((error) => {
+                      console.error("Plugin sidebar item failed", error);
+                    });
+                  }}
                 />
-              ) : null}
+              ))}
               {showSharedWithMe && onOpenSharedWithMe ? (
                 <SidebarRailButton
                   active={view === "shared"}

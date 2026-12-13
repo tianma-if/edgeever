@@ -1163,4 +1163,126 @@ describe("EdgeEverPluginHost revocation enforcement", () => {
     expect(host.getSnapshot().activeThemeId).toBeNull();
     await host.dispose();
   });
+
+  test("registers sidebar items with badge updates, notifications, editor hooks, and fast task note queries", async () => {
+    const taskMemo = {
+      id: "memo-task-1",
+      notebookId: "nb-1",
+      title: "Task Note",
+      excerpt: "- [ ] Ship",
+      tags: ["work"],
+      isPinned: false,
+      isDeleted: false,
+      createdAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-12-10T00:00:00Z",
+      revision: 1,
+      contentHash: "hash-task-1",
+      contentMarkdown: "- [ ] Ship [due:: 2026-12-12 10:00]",
+      contentText: "Ship",
+      contentJson: { type: "doc", content: [{ type: "taskList", content: [{ type: "taskItem", attrs: { checked: false } }] }] },
+    };
+    const host = new EdgeEverPluginHost({
+      scope: "host-extensions",
+      repository: {
+        listTodoMemos: async () => ({ memos: [taskMemo] }),
+        listMemos: async () => { throw new Error("should use listTodoMemos fast path"); },
+        getMemo: async () => ({ memo: taskMemo }),
+      },
+    });
+    const notifications = [];
+    const dismissedPlugins = [];
+    host.setNotificationAdapter({
+      permission: () => "granted",
+      requestPermission: () => "granted",
+      send: (pluginId, input) => {
+        notifications.push({ pluginId, input });
+        return { systemShown: true, bannerShown: true };
+      },
+      dismissForPlugin: (pluginId) => dismissedPlugins.push(pluginId),
+    });
+
+    const disposers = [];
+    const context = host.createContext({ id: "org.edgeever.tasks", permissions: ["notes:read", "editor:write", "ui:commands", "ui:navigation", "ui:notices"] }, disposers);
+
+    // 1. Sidebar item + badge updates
+    let sidebarClicks = 0;
+    const handle = context.ui.sidebar.registerItem({
+      id: "tasks",
+      label: "Tasks",
+      icon: "list-todo",
+      badge: 3,
+      badgeTone: "default",
+      onClick: () => { sidebarClicks += 1; },
+    });
+    expect(host.getSnapshot().sidebarItems).toEqual([{
+      pluginId: "org.edgeever.tasks",
+      id: "tasks",
+      label: "Tasks",
+      icon: "list-todo",
+      badge: 3,
+      badgeTone: "default",
+    }]);
+    handle.update({ badge: 2, badgeTone: "danger" });
+    expect(host.getSnapshot().sidebarItems[0]).toMatchObject({ badge: 2, badgeTone: "danger" });
+    await host.runSidebarItem("org.edgeever.tasks", "tasks");
+    expect(sidebarClicks).toBe(1);
+    const second = context.ui.sidebar.registerItem({ id: "tasks-2", label: "Second", onClick: () => {} });
+    expect(() => context.ui.sidebar.registerItem({ id: "tasks-3", label: "Third", onClick: () => {} })).toThrow(/at most 2/);
+    second.dispose();
+
+    // 2. Notifications
+    expect(await context.ui.notifications.permission()).toBe("granted");
+    const notifResult = await context.ui.notifications.send({
+      title: "Task Reminder",
+      body: "Ship release",
+      noteId: "memo-task-1",
+      actions: [{ id: "open", label: "Open", variant: "primary" }],
+    });
+    expect(notifResult).toEqual({ systemShown: true, bannerShown: true });
+    expect(notifications[0]).toMatchObject({
+      pluginId: "org.edgeever.tasks",
+      input: { title: "Task Reminder", body: "Ship release", noteId: "memo-task-1" },
+    });
+
+    // 3. Editor actions & inline field handlers
+    let editorRuns = 0;
+    const clickedFields = [];
+    context.editor.registerAction({
+      id: "edit-task",
+      title: "Edit task",
+      icon: "calendar-clock",
+      scope: "task-item",
+      run: () => { editorRuns += 1; },
+    });
+    context.editor.registerInlineFieldAction({
+      id: "task-fields",
+      keys: ["due", "remind"],
+      onClick: (info) => { clickedFields.push(info); },
+    });
+    expect(host.getSnapshot().editorActions).toEqual([{
+      pluginId: "org.edgeever.tasks",
+      id: "edit-task",
+      title: "Edit task",
+      icon: "calendar-clock",
+      scope: "task-item",
+    }]);
+    expect(host.hasInlineFieldAction("DUE")).toBe(true);
+    expect(host.hasInlineFieldAction("unknown")).toBe(false);
+    await host.runEditorAction("org.edgeever.tasks", "edit-task");
+    expect(editorRuns).toBe(1);
+    expect(await host.triggerInlineFieldAction({ key: "DUE", value: "2026-12-12 10:00", noteId: "memo-task-1" })).toBe(true);
+    expect(clickedFields).toEqual([{ key: "due", value: "2026-12-12 10:00", noteId: "memo-task-1" }]);
+
+    // 4. Fast task note query
+    const queried = await context.notes.queryContent({ hasTaskItems: true });
+    expect(queried.totalCount).toBe(1);
+    expect(queried.notes.map((n) => n.id)).toEqual(["memo-task-1"]);
+
+    // Cleanup removes sidebar items & editor hooks
+    for (const dispose of disposers.reverse()) dispose();
+    expect(host.getSnapshot().sidebarItems).toEqual([]);
+    expect(host.getSnapshot().editorActions).toEqual([]);
+    expect(host.hasInlineFieldAction("due")).toBe(false);
+    await host.dispose();
+  });
 });
