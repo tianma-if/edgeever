@@ -40,11 +40,14 @@ const sourceFiles = async (root, relative) => {
 export async function sourceState(root = projectRoot) {
   const files = (await Promise.all(sources.map(relative => sourceFiles(root, relative)))).flat().sort();
   const hashes = await Promise.all(files.map(async file => [file, digest((await readFile(path.join(root, file), "utf8")).replace(/\r\n/g, "\n"))]));
+  // Unrelated web dependencies must not invalidate poster pixels. Fabric is
+  // the package dependency that affects rendering, so track it in painterHash.
+  const sourceHashes = hashes.filter(([file]) => file !== "apps/web/package.json");
   // Template/layout changes are captured in each prepared document. Changes to
   // the painter or font definitions can affect pixels even with identical JSON.
   const painter = hashes.filter(([file]) => file === "apps/web/src/lib/poster-canvas.ts" || /\/font[^/]*\.ts$|\/poster-fonts\.ts$/.test(file));
   const web = await readJson(path.join(root, "apps/web/package.json"));
-  return { sourceHash: digest(JSON.stringify(hashes)), painterHash: digest(JSON.stringify([painter, web.dependencies?.fabric])) };
+  return { sourceHash: digest(JSON.stringify(sourceHashes)), painterHash: digest(JSON.stringify([painter, web?.dependencies?.fabric])) };
 }
 async function validAsset(output, asset) {
   if (!asset || !assetName.test(asset.file)) return false;
@@ -52,7 +55,12 @@ async function validAsset(output, asset) {
 }
 export async function thumbnailsCurrent(output, state) {
   const manifest = await readJson(path.join(output, "manifest.json"));
-  if (manifest?.version !== 2 || manifest.sourceHash !== state.sourceHash || !manifest.templates?.length) return false;
+  if (
+    manifest?.version !== 2
+    || manifest.sourceHash !== state.sourceHash
+    || manifest.painterHash !== state.painterHash
+    || !manifest.templates?.length
+  ) return false;
   const valid = await Promise.all(manifest.templates.flatMap(template => languages.map(language => validAsset(output, template[language]))));
   return valid.every(Boolean);
 }
