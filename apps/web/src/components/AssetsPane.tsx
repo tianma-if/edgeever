@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import {
   MAX_EDITABLE_TEXT_BYTES, isPdfAttachment, type AssetCategory, type Resource,
-  type ResourceFolder, type ResourceFolderTreeItem, type ResourceListItem,
+  type ResolvedNoteProse, type ResourceFolder, type ResourceFolderTreeItem, type ResourceListItem,
   type ResourceStorageSummary,
 } from "@edgeever/shared";
 import { AttachmentFileIcon } from "@/components/attachments/AttachmentFileIcon";
@@ -317,9 +317,10 @@ interface AssetsPaneProps {
   onClose: () => void;
   repository: EdgeEverRepository;
   onOpenExecutionCenter: () => void;
+  noteProse: ResolvedNoteProse;
 }
 
-export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: AssetsPaneProps) => {
+export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse }: AssetsPaneProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -801,6 +802,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
       {textDocument ? (
         <Suspense fallback={<DeferredToolLoading />}>
           <AssetTextEditor resource={textDocument.resource} repository={repository} initialMode={textDocument.mode}
+            noteProse={noteProse}
             onClose={() => setTextDocument(null)}
             onSaved={(resource) => {
               setTextDocument((current) => current ? { ...current, resource: toResourceListItem(resource) } : current);

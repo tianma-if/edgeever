@@ -1,15 +1,22 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { ArrowLeft, Check, Eye, Loader2, PencilLine, RefreshCcw, Save, TriangleAlert } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Code2, Eye, Loader2, PencilLine, RefreshCcw, Save, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Compartment, type Text } from "@codemirror/state";
 import { EditorView, keymap } from "@uiw/react-codemirror";
-import { MAX_EDITABLE_TEXT_BYTES, type ResourceContent, type ResourceListItem } from "@edgeever/shared";
+import {
+  MAX_EDITABLE_TEXT_BYTES,
+  type ResolvedNoteProse,
+  type ResourceContent,
+  type ResourceListItem,
+} from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
@@ -21,10 +28,13 @@ import { cn } from "@/lib/utils";
 import { CODE_MIRROR_THEME_MAP } from "./editor/MarkdownSourceEditor";
 import { useMarkdownTheme } from "./ThemeProvider";
 import {
+  canRenderAssetMarkdown,
   createAssetTextEditorState,
   getAssetTextLanguageExtension,
   getAssetTextModeEffect,
   isAssetTextDocumentDirty,
+  isMarkdownAssetLanguage,
+  resolveAssetTextMode,
   type AssetTextMode,
 } from "./asset-text-document";
 
@@ -32,6 +42,7 @@ type AssetTextEditorProps = {
   resource: ResourceListItem;
   repository: EdgeEverRepository;
   initialMode?: AssetTextMode;
+  noteProse: ResolvedNoteProse;
   onClose: () => void;
   onSaved: (content: ResourceContent["resource"]) => void;
 };
@@ -73,10 +84,17 @@ const editorTheme = EditorView.theme({
   },
 });
 
+const AssetMarkdownPreview = lazy(() => import("./AssetMarkdownPreview").then((module) => ({
+  default: module.AssetMarkdownPreview,
+})));
+
+const modeButtonClassName = "flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded px-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2.5 sm:text-xs";
+
 export const AssetTextEditor = ({
   resource,
   repository,
   initialMode = "preview",
+  noteProse,
   onClose,
   onSaved,
 }: AssetTextEditorProps) => {
@@ -107,6 +125,8 @@ export const AssetTextEditor = ({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [previewMarkdown, setPreviewMarkdown] = useState("");
+  const [previewFailed, setPreviewFailed] = useState(false);
 
   onCloseRef.current = onClose;
   onSavedRef.current = onSaved;
@@ -159,6 +179,7 @@ export const AssetTextEditor = ({
     dirtyRef.current = false;
     setDirty(false);
     viewRef.current = view;
+    if (modeRef.current === "read") setPreviewMarkdown(text);
     if (modeRef.current === "edit") {
       window.requestAnimationFrame(() => view.focus());
     }
@@ -172,12 +193,21 @@ export const AssetTextEditor = ({
     setLoadError(null);
     setSaveError(null);
     setSaved(false);
+    setPreviewFailed(false);
+    setPreviewMarkdown("");
     try {
       const result = await repository.getEditableResourceContent(resource.id);
       if (version !== loadVersionRef.current) return;
       if (Math.max(result.resource.byteSize, result.byteSize) > MAX_EDITABLE_TEXT_BYTES) {
         throw new Error(translateRef.current("assets.editor.tooLarge"));
       }
+      const nextMode = resolveAssetTextMode({
+        mode: modeRef.current,
+        language: result.language,
+        byteSize: result.byteSize,
+      });
+      modeRef.current = nextMode;
+      setMode(nextMode);
       if (!mountDocument(result.text, result.language)) {
         throw new Error(translateRef.current("assets.editor.loadFailed"));
       }
@@ -219,7 +249,12 @@ export const AssetTextEditor = ({
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({ effects: getAssetTextModeEffect(mode) });
-    if (mode === "edit") view.focus();
+    if (mode === "read") return;
+    const frame = window.requestAnimationFrame(() => {
+      view.requestMeasure();
+      if (modeRef.current === "edit") view.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [mode]);
 
   useEffect(() => {
@@ -234,7 +269,7 @@ export const AssetTextEditor = ({
 
   const save = useCallback(async () => {
     const view = viewRef.current;
-    if (!view || savingRef.current) return;
+    if (!view || savingRef.current || modeRef.current !== "edit") return;
     const snapshot = view.state.doc;
     const value = snapshot.toString();
     if (!value.trim()) {
@@ -264,6 +299,7 @@ export const AssetTextEditor = ({
         byteSize: bytes.byteLength,
         etag: result.etag,
       } : current);
+      setPreviewFailed(false);
       onSavedRef.current(result.resource);
       setSaved(!stillDirty);
       if (!stillDirty) {
@@ -291,9 +327,23 @@ export const AssetTextEditor = ({
 
   useBrowserBackLayer(true, requestClose);
 
-  const changeMode = useCallback((nextMode: AssetTextMode) => {
+  const changeMode = useCallback((requestedMode: AssetTextMode) => {
+    const resolvedMode = resolveAssetTextMode({
+      mode: requestedMode,
+      language: metadata?.language,
+      byteSize: metadata?.byteSize ?? resource.byteSize,
+    });
+    const nextMode = resolvedMode === "read" && previewFailed ? "source" : resolvedMode;
+    if (nextMode === "read") setPreviewMarkdown(viewRef.current?.state.doc.toString() ?? "");
     modeRef.current = nextMode;
     setMode(nextMode);
+  }, [metadata?.byteSize, metadata?.language, previewFailed, resource.byteSize]);
+
+  const handlePreviewRenderError = useCallback(() => {
+    setPreviewFailed(true);
+    if (modeRef.current !== "read") return;
+    modeRef.current = "source";
+    setMode("source");
   }, []);
 
   const handleKeyDownCapture = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -312,6 +362,25 @@ export const AssetTextEditor = ({
   const languageLabel = getAssetTextLanguageLabel(metadata?.language);
   const byteSize = metadata?.byteSize ?? resource.byteSize;
   const filename = resource.filename || resource.id;
+  const markdownAsset = isMarkdownAssetLanguage(metadata?.language);
+  const markdownPreviewAvailable = markdownAsset
+    && !previewFailed
+    && canRenderAssetMarkdown(metadata?.language, byteSize);
+  const modeStatus = mode === "read"
+    ? t("assets.editor.readStatus")
+    : mode === "source"
+      ? t("assets.editor.sourceStatus")
+      : mode === "preview"
+        ? t("assets.editor.previewStatus")
+        : t("assets.editor.editStatus");
+  const previewFallback = mode === "source" && markdownAsset
+    ? previewFailed
+      ? t("assets.editor.previewFailed")
+      : !markdownPreviewAvailable
+        ? t("assets.editor.previewTooLarge")
+        : null
+    : null;
+  const controlsDisabled = loading || saving;
 
   return (
     <div
@@ -343,38 +412,75 @@ export const AssetTextEditor = ({
         </div>
 
         <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
-          <div className="grid grid-cols-2 rounded-md bg-slate-100 p-0.5" role="group" aria-label={t("assets.editor.modeLabel")}>
-            <button
-              type="button"
-              aria-pressed={mode === "preview"}
-              className={cn(
-                "flex h-8 items-center justify-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors",
-                mode === "preview" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900",
-              )}
-              onClick={() => changeMode("preview")}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              {t("assets.editor.preview")}
-            </button>
+          <div
+            className={cn("grid min-w-0 flex-1 rounded-md bg-slate-100 p-0.5 sm:flex-none", markdownAsset ? "grid-cols-3" : "grid-cols-2")}
+            role="group"
+            aria-label={t("assets.editor.modeLabel")}
+          >
+            {markdownAsset ? (
+              <>
+                <button
+                  type="button"
+                  aria-pressed={mode === "read"}
+                  className={cn(
+                    modeButtonClassName,
+                    mode === "read" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900",
+                  )}
+                  disabled={controlsDisabled || !markdownPreviewAvailable}
+                  onClick={() => changeMode("read")}
+                >
+                  <BookOpen className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+                  <span className="truncate">{t("assets.editor.read")}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "source"}
+                  className={cn(
+                    modeButtonClassName,
+                    mode === "source" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900",
+                  )}
+                  disabled={controlsDisabled}
+                  onClick={() => changeMode("source")}
+                >
+                  <Code2 className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+                  <span className="truncate">{t("assets.editor.source")}</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                aria-pressed={mode === "preview"}
+                className={cn(
+                  modeButtonClassName,
+                  mode === "preview" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900",
+                )}
+                disabled={controlsDisabled}
+                onClick={() => changeMode("preview")}
+              >
+                <Eye className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+                <span className="truncate">{t("assets.editor.preview")}</span>
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={mode === "edit"}
               className={cn(
-                "flex h-8 items-center justify-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors",
+                modeButtonClassName,
                 mode === "edit" ? "bg-card text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900",
               )}
+              disabled={controlsDisabled}
               onClick={() => changeMode("edit")}
             >
-              <PencilLine className="h-3.5 w-3.5" />
-              {t("common.edit")}
+              <PencilLine className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+              <span className="truncate">{t("common.edit")}</span>
             </button>
           </div>
 
           <Button
             variant="solid"
             size="sm"
-            className="h-8 gap-1.5"
-            disabled={saving || loading || !dirty}
+            className="h-8 shrink-0 gap-1.5"
+            disabled={saving || loading || !dirty || mode !== "edit"}
             onClick={() => void save()}
           >
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
@@ -384,7 +490,10 @@ export const AssetTextEditor = ({
       </header>
 
       <div className="flex min-h-7 shrink-0 items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-3 text-[11px] text-slate-500 sm:px-5">
-        <span>{t(mode === "preview" ? "assets.editor.previewStatus" : "assets.editor.editStatus")}</span>
+        <span className="min-w-0 truncate">
+          {modeStatus}
+          {previewFallback ? ` · ${previewFallback}` : null}
+        </span>
         <span className="min-w-0 truncate text-right" role="status" aria-live="polite">
           {saveError ? (
             <span className="text-rose-600">{saveError}</span>
@@ -397,7 +506,20 @@ export const AssetTextEditor = ({
       </div>
 
       <div className="relative min-h-0 flex-1 overflow-hidden bg-card" aria-busy={loading}>
-        <div ref={containerRef} className="asset-text-editor h-full w-full" />
+        <div ref={containerRef} className={cn("asset-text-editor h-full w-full", mode === "read" && "hidden")} />
+        {mode === "read" && !loading && !loadError ? (
+          <Suspense fallback={(
+            <div className="absolute inset-0 flex items-center justify-center gap-2 bg-card text-sm text-slate-500" role="status">
+              <Loader2 className="h-5 w-5 animate-spin" />{t("assets.editor.loading")}
+            </div>
+          )}>
+            <AssetMarkdownPreview
+              markdown={previewMarkdown}
+              noteProse={noteProse}
+              onRenderError={handlePreviewRenderError}
+            />
+          </Suspense>
+        ) : null}
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center gap-2 bg-card text-sm text-slate-500" role="status">
             <Loader2 className="h-5 w-5 animate-spin" />{t("assets.editor.loading")}
