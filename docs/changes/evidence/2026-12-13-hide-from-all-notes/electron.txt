@@ -1,0 +1,43 @@
+Launch 1 SecurityAgent windows 0 and isolated keychain unlocked
+Electron 44.10.2 darwin arm64 development build, isolated profile and secure storage verified
+Web bundle app-EKw0IdIr.js
+Encrypted login persisted (private file, renderer session stores no token)
+Web preference present in desktop SQLite after launch 1 124 direct notes excluded, count 156
+first updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+pinned updated-desc pinned jumps 0 steps 13 DOM 63 unique 63 expected 63 ordered true pins 63 child 2 counts 所有笔记本 · 50 / 63 条笔记 筛选：置顶 · 63 条 / 所有笔记本 · 63 条笔记 筛选：置顶 · 63 条
+sort updated-asc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+sort created-asc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+sort created-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+sort title-asc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+sort title-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+sort updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 156 条笔记
+Global search, direct notebook 131, child 7, quick switch to hidden memo verified
+Offline renderer network request failed as expected, local 280, D1 still hidden, queued 1
+reconnected updated-desc all jumps 0 steps 54 DOM 280 unique 280 expected 280 ordered true pins 124 child 7 counts 所有笔记本 · 50 / 280 条笔记 / 所有笔记本 · 100 / 280 条笔记 / 所有笔记本 · 150 / 280 条笔记 / 所有笔记本 · 200 / 280 条笔记 / 所有笔记本 · 250 / 280 条笔记 / 所有笔记本 · 280 条笔记
+Reconnected: D1 visibility restored, no pending or failed writes
+Waiting for Web to read the desktop change
+Web read the change from desktop
+Hiding selected pinned memo restored an eligible selection
+after API edit updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 156 条笔记
+Pinned memo edit read back from SQLite, still excluded from All notes
+Electron exited 1 SecurityAgent windows 0 and isolated keychain unlocked
+Launch 2 SecurityAgent windows 0 and isolated keychain unlocked
+Electron 44.10.2 darwin arm64 development build, isolated profile and secure storage verified
+Web bundle app-EKw0IdIr.js
+Restart recovered encrypted login without re-entering credentials (private file, renderer session stores no token)
+Web preference present in desktop SQLite after launch 2 124 direct notes excluded, count 156
+restart updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+Direct notebook selected before, after show and after hide 50 50 50
+PASS bulk selection in direct notebook
+REVIEW tags and editor save TimeoutError
+post-save updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 156 条笔记
+moved in updated-desc all jumps 0 steps 30 DOM 155 unique 155 expected 155 ordered true pins 63 child 7 counts 所有笔记本 · 155 条笔记
+moved out updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 156 条笔记
+PASS API moves on desktop
+Hidden note present in Trash and selected in the desktop renderer
+restored from trash updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 156 条笔记
+PASS trash and restore
+REVIEW local sharing TimeoutError
+final restore updated-desc all jumps 0 steps 54 DOM 280 unique 280 expected 280 ordered true pins 124 child 7 counts 所有笔记本 · 50 / 280 条笔记 / 所有笔记本 · 100 / 280 条笔记 / 所有笔记本 · 150 / 280 条笔记 / 所有笔记本 · 200 / 280 条笔记 / 所有笔记本 · 250 / 280 条笔记 / 所有笔记本 · 280 条笔记
+PASS: reopening restored selection preference and disabling it restored all 280 notes
+Electron exited 2 SecurityAgent windows 0 and isolated keychain unlocked

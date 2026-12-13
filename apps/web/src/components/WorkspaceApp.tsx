@@ -3,7 +3,7 @@ import { DesktopAttachmentWritebacks } from "./attachments/DesktopAttachmentWrit
 import { useNoteImport } from "@/lib/note-import/use-note-import";
 import { getRecentNotebookUpdate, getStartupNotebookTarget, resolveStartupNotebook, type StartupNotebookPreference } from "@edgeever/shared";
 import { readStartupNotebookState, rememberWorkspaceNotebook, saveStartupNotebookPreference } from "@/lib/startup-notebook-preference";
-import type { NotebookUpdateInput } from "@edgeever/shared";
+import { excludedNotebookIds, resolveMemoListScope, type NotebookUpdateInput } from "@edgeever/shared";
 import { startPosterClientRenderer } from "@/lib/poster-client-render";
 import {
   lazy,
@@ -91,7 +91,7 @@ import {
 } from "@/lib/app-helpers";
 import { useBrowserBackLayer } from "@/lib/app-hooks";
 import { createFocusFullscreen } from "@/lib/focus-fullscreen";
-import { sortTitleMemoSummaries, updateMemoSummaryInLists } from "@/lib/memo-list-cache";
+import { refreshMemoSummaryInLists, sortTitleMemoSummaries, updateMemoSummaryInLists } from "@/lib/memo-list-cache";
 import {
   cacheMemoDetail,
   evictIdleMemoDetails,
@@ -1346,6 +1346,20 @@ export const WorkspaceApp = ({
   });
   const sharedNotebooks = sharedNotebooksQuery.data?.notebooks ?? [];
 
+  const listScope = resolveMemoListScope({
+    scope: memoView === "notebook" ? "all-notes" : undefined,
+    notebookId: selectedNotebookId, q: search, tag: selectedTag,
+  });
+  const hiddenNotebookIds = useMemo(() => excludedNotebookIds("all-notes", notebooks), [notebooks]);
+  const hiddenNotebookKey = JSON.stringify(hiddenNotebookIds);
+  useEffect(() => {
+    if (!notebooksQuery.isSuccess) return;
+    queryClient.removeQueries({
+      queryKey: ["memos"], type: "inactive",
+      predicate: ({ queryKey }) => queryKey[8] === "all-notes" && JSON.stringify(queryKey[9]) !== hiddenNotebookKey,
+    });
+  }, [hiddenNotebookKey, notebooksQuery.isSuccess, queryClient]);
+
   const memosQuery = useInfiniteQuery({
     // Repository reads can resolve from IndexedDB without a network request;
     // shared-with-me stays strictly online and never touches the local sync mirror.
@@ -1359,6 +1373,8 @@ export const WorkspaceApp = ({
       memoSortMode,
       selectedNotebookScopeIds,
       selectedTag,
+      listScope,
+      listScope ? hiddenNotebookIds : undefined,
     ],
     enabled: !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
     queryFn: async ({ pageParam }) => {
@@ -1375,6 +1391,7 @@ export const WorkspaceApp = ({
         };
       }
       return repository.listMemos({
+        scope: listScope,
         includeTotal: !pageParam,
         cursor: pageParam,
         notebookId: memoView === "notebook" && !selectedTag ? selectedNotebookId : null,
@@ -1501,7 +1518,7 @@ export const WorkspaceApp = ({
         accepted = true;
       }
       if (accepted) {
-        updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+        refreshMemoSummaryInLists(queryClient, memoToSummary(memo));
       }
     };
 
@@ -1523,6 +1540,7 @@ export const WorkspaceApp = ({
   });
 
   const updateNotebookMutation = useMutation({
+    networkMode: "always",
     mutationFn: ({
       notebookId,
       payload,
@@ -1530,9 +1548,12 @@ export const WorkspaceApp = ({
       notebookId: string;
       payload: NotebookUpdateInput;
     }) => repository.updateNotebook(notebookId, payload),
-    onSuccess: async (data) => {
-      if (data?.notebook) {
-        await putLocalNotebook(localDataScope, data.notebook);
+    onSuccess: async (data, { payload }) => {
+      if (payload.hiddenFromAllNotes !== undefined) {
+        queryClient.setQueryData<{ notebooks: Notebook[] }>(["notebooks"], (current) => current && ({
+          notebooks: current.notebooks.map((book) => book.id === data.notebook.id
+            ? { ...book, hiddenFromAllNotes: data.notebook.hiddenFromAllNotes } : book),
+        }));
       }
       await queryClient.invalidateQueries({ queryKey: ["notebooks"] });
     },
@@ -1854,6 +1875,12 @@ export const WorkspaceApp = ({
     ? queryClient.getQueryData<{ memo: MemoDetail }>(memoDetailQueryKey(detailMemoId, memoView))?.memo ?? null
     : null;
   const selectedMemo = memoQuery.data?.memo ?? cachedSelectedMemo;
+  useEffect(() => {
+    if (!listScope || !selectedMemo || !hiddenNotebookIds.includes(selectedMemo.notebookId)) return;
+    clearPendingMemoSelection();
+    clearMemoSelection();
+    setSelectedMemoId(null);
+  }, [listScope, selectedMemo, hiddenNotebookIds, clearPendingMemoSelection, clearMemoSelection, setSelectedMemoId]);
   const selectedDiagram = parseDiagramDocument(selectedMemo?.contentMarkdown);
   const selectedTableNote = hasTableDocumentMarker(selectedMemo?.contentMarkdown);
   const selectedMemoDetached = Boolean(selectedMemo && detachedMemoIds.has(selectedMemo.id));
@@ -1978,6 +2005,19 @@ export const WorkspaceApp = ({
 
   const handleRenameNotebook = (notebook: Notebook) => {
     setNotebookNameDialog({ mode: "rename", notebook });
+  };
+
+  const handleToggleAllNotes = async (notebook: Notebook) => {
+    const hiddenFromAllNotes = !notebook.hiddenFromAllNotes;
+    const title = t(hiddenFromAllNotes ? "notebookTree.hideFromAllNotes" : "notebookTree.showInAllNotes");
+    if (listScope && hiddenFromAllNotes && selectedMemo?.notebookId === notebook.id
+      && pendingEditorSaveRef.current && !await pendingEditorSaveRef.current()) {
+      setAppNoticeDialog({ title, description: t("notebookTree.noteSaveFailed") });
+      return;
+    }
+    updateNotebookMutation.mutate({ notebookId: notebook.id, payload: { hiddenFromAllNotes } }, {
+      onError: () => setAppNoticeDialog({ title, description: t("notebookTree.visibilitySaveFailed") }),
+    });
   };
 
   const handleSubmitNotebookName = (name: string) => {
@@ -3658,6 +3698,7 @@ export const WorkspaceApp = ({
                   onRenameNotebook={handleRenameNotebook}
                   onImportMarkdown={notebookId => noteImport.open("markdown", notebookId)}
                   onEditNotebookAppearance={setAppearanceNotebook}
+                  onToggleAllNotes={handleToggleAllNotes}
                   onDeleteNotebook={handleDeleteNotebook}
                   onMoveNotebook={handleMoveNotebook}
                   onMoveMemos={handleMoveDraggedMemos}

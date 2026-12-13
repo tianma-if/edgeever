@@ -1075,6 +1075,10 @@ export const zhTW = {
   notebookTree: {
     copyId: "複製筆記本 ID",
     copyIdAfterSync: "同步後可複製筆記本 ID",
+    hideFromAllNotes: "從全部筆記中隱藏",
+    showInAllNotes: "在全部筆記中顯示",
+    visibilitySaveFailed: "無法儲存筆記本的顯示設定。",
+    noteSaveFailed: "無法儲存目前的筆記，請儲存後再隱藏此筆記本。",
     idCopied: "筆記本 ID 已複製：{{id}}",
     idCopyFailed: "複製筆記本 ID 失敗。",
     dragNotebook: "移動筆記本「{{name}}」",

@@ -8,10 +8,12 @@ import {
   getPosterSummary,
   getWhiteboardSummary,
   getTableSummary,
+  resolveMemoListScope,
   type MemoSummary,
 } from "@edgeever/shared";
 import { clampNumber, parseJsonArray } from "./entity-utils";
 import { buildMemoSearchQuery } from "./memo-search-index";
+import { allNotesHiddenIdsSql } from "./notebook-service";
 import {
   memoNotebookAccessSql,
   notebookAccessBinds,
@@ -58,6 +60,8 @@ type MemoListCursor = {
 
 export type ListMemosInput = {
   workspaceId: string;
+  scope?: string;
+  userId?: string;
   includeTotal?: boolean;
   notebookId?: string;
   includeNotebookDescendants?: boolean;
@@ -219,6 +223,8 @@ export const listMemos = async (
   const query = input.query?.trim();
   const tag = input.tag?.trim();
   const includeTrash = input.includeTrash === true;
+  const scope = resolveMemoListScope({ scope: input.scope, notebookId, q: query, tag, trash: includeTrash });
+  const allNotesUserId = scope === "all-notes" ? input.userId : undefined;
   const sort = normalizeMemoListSort(input.sort);
   const filter = normalizeMemoListFilter(input.filter);
   const limit = clampNumber(input.limit ?? DEFAULT_MEMO_LIST_LIMIT, 1, MAX_MEMO_LIST_LIMIT);
@@ -234,6 +240,11 @@ export const listMemos = async (
   const orderTable = indexed ? "f" : "m";
   const baseConditions = ["m.workspace_id = ?", deletedClause];
   const baseBinds: unknown[] = [input.workspaceId];
+
+  if (allNotesUserId) {
+    baseConditions.push(`m.notebook_id NOT IN (${allNotesHiddenIdsSql})`);
+    baseBinds.push(allNotesUserId);
+  }
 
   if (notebookId) {
     if (input.includeNotebookDescendants) {
@@ -467,7 +478,30 @@ export const listMemos = async (
        LIMIT ?`,
     ).bind(...binds, rowLimit).all<MemoSummaryRow>();
 
+  const readRanges = async (ranges: [string, unknown[]][]) => {
+    const result: MemoSummaryRow[] = [];
+    for (const [condition, binds] of ranges) {
+      const page = await readPage([...baseConditions, condition], [...baseBinds, ...binds], pageLimit - result.length);
+      result.push(...page.results);
+      if (result.length === pageLimit) break;
+    }
+    return result;
+  };
+
   const readRows = async () => {
+    if (allNotesUserId && !isTitleSort(sort)) {
+      // Fix the pin partition so either direction can seek into the same time index.
+      const created = sort === "created-asc" || sort === "created-desc";
+      const column = created ? "created_at" : "updated_at";
+      const operator = sort.endsWith("-asc") ? ">" : "<";
+      const pinned = cursor?.pinned ?? 1;
+      const ranges: [string, unknown[]][] = [cursor
+        ? [`m.is_pinned = ? AND (m.${column}, m.id) ${operator} (?, ?)`,
+          [pinned, (created ? cursor.createdAt : cursor.updatedAt) ?? "", cursor.id]]
+        : ["m.is_pinned = 1", []]];
+      if (pinned && filter !== "pinned") ranges.push(["m.is_pinned = 0", []]);
+      return readRanges(ranges);
+    }
     if (!indexed || !cursor) return (await readPage(cursorConditions, cursorBinds, pageLimit)).results;
     // Each adjacent index range starts at the cursor, including long runs
     // of identical titles. Stop as soon as the lookahead row is present.
@@ -478,13 +512,7 @@ export const listMemos = async (
       [`f.is_pinned = ? AND f.sort_key ${sort === "title-desc" ? "<" : ">"} ?`, [pinned, cursor.titleKey]],
     ];
     if (pinned) ranges.push(["f.is_pinned = 0", []]);
-    const result: MemoSummaryRow[] = [];
-    for (const [condition, binds] of ranges) {
-      const page = await readPage([...baseConditions, condition], [...baseBinds, ...binds], pageLimit - result.length);
-      result.push(...page.results);
-      if (result.length === pageLimit) break;
-    }
-    return result;
+    return readRanges(ranges);
   };
 
   const [rows, totalRow] = await Promise.all([

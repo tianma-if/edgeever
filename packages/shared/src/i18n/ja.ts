@@ -1064,6 +1064,10 @@ export const ja = {
   notebookTree: {
     copyId: "ノートブック ID をコピー",
     copyIdAfterSync: "同期後にノートブック ID をコピーできます",
+    hideFromAllNotes: "「すべてのノート」で非表示",
+    showInAllNotes: "「すべてのノート」で表示",
+    visibilitySaveFailed: "ノートブックの表示設定を保存できませんでした。",
+    noteSaveFailed: "編集中のノートを保存できませんでした。ノートを保存してから、このノートブックを非表示にしてください。",
     idCopied: "ノートブック ID をコピーしました：{{id}}",
     idCopyFailed: "ノートブック ID をコピーできませんでした。",
     dragNotebook: "ノートブック「{{name}}」を移動",

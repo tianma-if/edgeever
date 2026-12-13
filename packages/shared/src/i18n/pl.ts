@@ -1064,6 +1064,10 @@ export const pl = {
   notebookTree: {
     copyId: "Kopiuj ID notatnika",
     copyIdAfterSync: "Zsynchronizuj, aby skopiować ID notatnika",
+    hideFromAllNotes: "Ukryj we „Wszystkich notatkach”",
+    showInAllNotes: "Pokaż we „Wszystkich notatkach”",
+    visibilitySaveFailed: "Nie udało się zapisać widoczności notatnika.",
+    noteSaveFailed: "Nie udało się zapisać otwartej notatki. Zapisz ją przed ukryciem tego notatnika.",
     idCopied: "Skopiowano ID notatnika: {{id}}",
     idCopyFailed: "Nie udało się skopiować ID notatnika.",
     dragNotebook: "Przenieś notatnik „{{name}}”",

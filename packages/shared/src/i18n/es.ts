@@ -1214,6 +1214,10 @@ export const es = {
   "notebookTree": {
     "copyId": "Copiar ID de la libreta",
     "copyIdAfterSync": "Sincroniza para copiar el ID de la libreta",
+    "hideFromAllNotes": "Ocultar de «Todas las notas»",
+    "showInAllNotes": "Mostrar en «Todas las notas»",
+    "visibilitySaveFailed": "No se pudo guardar la visibilidad de la libreta.",
+    "noteSaveFailed": "No se pudo guardar la nota abierta. Guárdala antes de ocultar esta libreta.",
     "idCopied": "ID de la libreta copiado: {{id}}",
     "idCopyFailed": "No se pudo copiar el ID de la libreta.",
     "dragNotebook": "Mover libreta “{{name}}”",

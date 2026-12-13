@@ -1056,6 +1056,10 @@ export const enUS = {
   notebookTree: {
     copyId: "Copy notebook ID",
     copyIdAfterSync: "Sync to copy notebook ID",
+    hideFromAllNotes: "Hide from All notes",
+    showInAllNotes: "Show in All notes",
+    visibilitySaveFailed: "Could not save the notebook visibility setting.",
+    noteSaveFailed: "Couldn’t save the open note. Save it before hiding this notebook.",
     idCopied: "Notebook ID copied: {{id}}",
     idCopyFailed: "Could not copy notebook ID.",
     dragNotebook: "Move notebook “{{name}}”",

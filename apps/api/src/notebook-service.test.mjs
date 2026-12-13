@@ -18,7 +18,7 @@ const createFixture = () => {
     );
     CREATE TABLE memos (
       id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, notebook_id TEXT NOT NULL, title TEXT,
-      is_deleted INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+      is_pinned INTEGER NOT NULL DEFAULT 0, is_deleted INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT NOT NULL
     );
     CREATE TABLE audit_events (
       id TEXT PRIMARY KEY, actor_type TEXT NOT NULL, actor_id TEXT, action TEXT NOT NULL,
@@ -28,6 +28,7 @@ const createFixture = () => {
       ('ws_1_inbox', 'ws_1', '等待分类', 'inbox', 0, '2026-09-10T00:00:00.000Z', '2026-09-10T00:00:00.000Z'),
       ('nb_notes', 'ws_1', 'Notes', 'notes', 0, '2026-09-10T00:00:00.000Z', '2026-09-10T00:00:00.000Z');
   `);
+  sqlite.exec(readFileSync("migrations/0117_all_notes_hidden_notebooks.sql", "utf8"));
   return { sqlite, db: createSelfHostedStorageAdapter(sqlite, "/tmp/edgeever-notebook-service-test-unused").db };
 };
 

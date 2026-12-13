@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { formatNotebookMemoCount, getNotebookDescendantIds, getNotebookDescendantMemoCount, getNotebookScopeIds } from "./notebooks.ts";
+import {
+  excludedNotebookIds,
+  formatNotebookMemoCount,
+  getNotebookDescendantIds,
+  getNotebookDescendantMemoCount,
+  getNotebookScopeIds,
+  resolveMemoListScope,
+} from "./notebooks.ts";
 
 const notebook = (id, parentId, memoCount = 0) => ({
   id,
@@ -13,6 +20,28 @@ const notebook = (id, parentId, memoCount = 0) => ({
   lastMemoUpdatedAt: null,
   createdAt: "",
   updatedAt: "",
+});
+
+describe("All notes scope", () => {
+  test("only applies to an explicit list without another navigation target", () => {
+    expect(resolveMemoListScope({})).toBeUndefined();
+    expect(resolveMemoListScope({ scope: "all-notes", q: " ", tag: "", notebookIds: [] })).toBe("all-notes");
+    for (const target of [{ notebookId: "root" }, { notebookIds: ["child"] }, { q: "daily" }, { tag: "log" }, { trash: true }]) {
+      expect(resolveMemoListScope({ scope: "all-notes", ...target })).toBeUndefined();
+    }
+  });
+
+  test("keeps children and legacy notebooks visible without an explicit exclusion", () => {
+    const books = [
+      { ...notebook("parent", null), hiddenFromAllNotes: true },
+      notebook("child", "parent"),
+      { ...notebook("nested", "child"), hiddenFromAllNotes: true },
+      { ...notebook("other", null), hiddenFromAllNotes: false },
+    ];
+    expect(excludedNotebookIds(undefined, books)).toEqual([]);
+    expect(excludedNotebookIds("all-notes", books)).toEqual(["nested", "parent"]);
+    expect(excludedNotebookIds("all-notes", books.reverse())).toEqual(["nested", "parent"]);
+  });
 });
 
 describe("getNotebookDescendantIds", () => {
