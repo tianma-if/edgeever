@@ -345,10 +345,14 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
     if ((value.schemaVersion !== TABLE_SCHEMA_VERSION && value.schemaVersion !== TABLE_VIEW_SCHEMA_VERSION)
       || !Array.isArray(value.fields) || value.fields.length < 1) return null;
     const fields: TableField[] = [];
+    let hasPageField = false;
     for (const item of value.fields) {
       const field = parseField(item);
       if (!field || fields.some((current) => current.id === field.id)) return null;
-      if (fields.length) delete field.page;
+      if (field.page === true) {
+        if (hasPageField) delete field.page;
+        else hasPageField = true;
+      }
       fields.push(field);
     }
     if (!Array.isArray(value.records)) return null;
@@ -550,9 +554,36 @@ export const applyTableView = (
   });
 };
 
+export const getTablePageField = (table: { fields: TableField[] } | null | undefined): TableField | null =>
+  table?.fields.find((field) => field.type === "text" && field.page === true) ?? null;
+
+export const setTablePageField = (document: TableDocument, fieldId: string | null): TableDocument => {
+  if (fieldId !== null) {
+    const target = document.fields.find((field) => field.id === fieldId);
+    if (!target || target.type !== "text") return document;
+  }
+  return {
+    ...document,
+    fields: document.fields.map((field) => {
+      if (field.id === fieldId) return { ...field, page: true };
+      if (field.page === true) {
+        if (fieldId === null) return { ...field, page: false };
+        const { page: _page, ...rest } = field;
+        return rest;
+      }
+      if (field.page === false && fieldId !== null) {
+        const { page: _page, ...rest } = field;
+        return rest;
+      }
+      return field;
+    }),
+  };
+};
+
 export const addTableField = (document: TableDocument, field: TableField): TableDocument => {
   if (document.fields.length >= TABLE_FIELD_LIMIT || document.fields.some((item) => item.id === field.id)) return document;
   const nextField = field.type === "select" ? { ...field, options: field.options ?? [] } : { ...field, options: undefined };
+  if (nextField.type !== "text" || (nextField.page === true && getTablePageField(document))) delete nextField.page;
   return {
     ...document,
     fields: [...document.fields, nextField],

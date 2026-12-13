@@ -1,4 +1,4 @@
-import { DEFAULT_MEMO_TITLE, MemoCreateSchema, type TableDocument, type TableRecord } from "@edgeever/shared";
+import { DEFAULT_MEMO_TITLE, getTablePageField, MemoCreateSchema, type TableDocument, type TableRecord } from "@edgeever/shared";
 import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { segmentSearchText } from "./memo-search-index";
@@ -32,8 +32,8 @@ export const rowPageWrites = async (
       WHERE workspace_id = ? AND row_table_id = ? AND row_record_id IN (SELECT value FROM json_each(?))`)
       .bind(now, workspace, tableId, JSON.stringify(deletes)));
   }
-  const field = header.fields[0];
-  if (!field?.page || !puts.length) return writes;
+  const field = getTablePageField(header);
+  if (!field || !puts.length) return writes;
   const values = new Map(puts.map(record => [record.id, record.cells[field.id]]));
   const pages = await db.prepare(`SELECT id, row_record_id, title, notebook_id FROM memos
     WHERE workspace_id = ? AND row_table_id = ? AND row_record_id IN (SELECT value FROM json_each(?))`)

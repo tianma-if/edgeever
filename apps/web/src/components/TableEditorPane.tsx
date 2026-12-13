@@ -18,8 +18,10 @@ import {
   parseTableDocument,
   removeTableField,
   removeTableRecord,
+  getTablePageField,
   getTableViews,
   saveTableViews,
+  setTablePageField,
   listTableAttachmentResourceIds,
   TABLE_ATTACHMENT_LIMIT,
   TABLE_FIELD_LIMIT,
@@ -195,10 +197,8 @@ const FieldHeader = ({
             />
           </label>
         ) : null}
-        {field.type === "text" && field === document.fields[0] && !window.edgeeverDesktop?.isAvailable && (
-          <DropdownMenuItem onSelect={() => onChange({
-            ...document, fields: document.fields.map(item => item === field ? { ...field, page: !field.page } : item),
-          })}>
+        {field.type === "text" && !window.edgeeverDesktop?.isAvailable && (
+          <DropdownMenuItem onSelect={() => onChange(setTablePageField(document, field.page ? null : field.id))}>
             <FileText className="size-4" />
             {t(field.page ? "structuredTable.disablePages" : "structuredTable.enablePages")}
           </DropdownMenuItem>
@@ -681,8 +681,8 @@ export const TableEditorPane = ({
     const current = documentRef.current;
     const cell = editingRef.current;
     if (!current || !cell) return;
-    const field = current.fields[0];
-    if (field?.page && field.id === cell.fieldId && !MemoCreateSchema.shape.title.safeParse(value).success) {
+    const field = getTablePageField(current);
+    if (field && field.id === cell.fieldId && !MemoCreateSchema.shape.title.safeParse(value).success) {
       setSaveError(t("structuredTable.pageTitleLimit"));
       return;
     }
@@ -741,7 +741,7 @@ export const TableEditorPane = ({
       acknowledgeUploads(nextDocument);
       const hasNewChanges = titleRef.current !== next.title || documentRef.current !== next.document;
       setDirty(hasNewChanges);
-      if (!hasNewChanges) await onSaved(result.memo, nextDocument.fields[0]?.page);
+      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument)));
       return true;
     } catch (error) {
       setSaveFailed(true);
@@ -1005,7 +1005,8 @@ export const TableEditorPane = ({
 
   if (pageRecordId) {
     const record = document.records.find(item => item.id === pageRecordId);
-    if (!record || !document.fields[0]?.page) return null;
+    const pageField = getTablePageField(document);
+    if (!record || !pageField) return null;
     return (
       <section aria-label={t("structuredTable.pageProperties")} className="max-h-[30vh] shrink-0 overflow-auto border-b bg-muted/20 px-4 py-2">
         <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
@@ -1019,7 +1020,7 @@ export const TableEditorPane = ({
           <span className={saveError ? "text-destructive" : ""} role="status">{saveLabel}</span>
         </div>
         <dl className="grid gap-x-6 gap-y-1 md:grid-cols-2">
-          {document.fields.slice(1).map(field => (
+          {document.fields.filter(field => field.id !== pageField.id).map(field => (
             <div key={field.id} className="flex min-w-0 items-center gap-2">
               <dt className="w-1/3 truncate text-xs text-muted-foreground">{field.name}</dt>
               <dd className="min-w-0 flex-1">{renderRecordCell(field, record)}</dd>

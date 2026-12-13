@@ -147,7 +147,7 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     };
     const existing = await linked();
     if (existing) return c.json({ memo: existing });
-    const title = rowPageTitle(row.record.cells[row.document.fields[0]!.id]);
+    const title = rowPageTitle(row.record.cells[row.pageField.id]);
     try {
       const memo = await createMemoRecord(db, workspace, { notebookId: row.notebookId, title }, getAuditActor(c), getActorLabel(c), id => [
         db.prepare(`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (

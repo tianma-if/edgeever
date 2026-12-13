@@ -19,9 +19,11 @@ import {
   tableFallbackMarkdown,
   updateTableCell,
   updateTableField,
+  getTablePageField,
   getTableSummary,
   getTableViews,
   saveTableViews,
+  setTablePageField,
 } from "./table.ts";
 
 describe("structured table documents", () => {
@@ -210,4 +212,36 @@ test("metadata rejects markers the full parser cannot read", () => {
     expect(parseTableDocument(marker(raw))).toBeNull();
     expect(parseTableDocumentMetadata(marker(raw))).toBeNull();
   }
+});
+
+test("row note entry supports any single text column and stays mutually exclusive", () => {
+  let doc = addTableField(createDefaultTableDocument(), { id: "fld_notes", name: "Notes", type: "text" });
+  doc = updateTableField(doc, "fld_name", { type: "number" });
+  expect(getTablePageField(doc)).toBeNull();
+  expect(getTablePageField(setTablePageField(doc, "fld_name"))).toBeNull();
+
+  doc = setTablePageField(doc, "fld_notes");
+  expect(getTablePageField(doc)?.id).toBe("fld_notes");
+  const roundTrip = parseTableDocument(serializeTableDocument(doc));
+  expect(getTablePageField(roundTrip)?.id).toBe("fld_notes");
+  expect(getTablePageField(parseTableDocumentMetadata(serializeTableDocument(doc)))?.id).toBe("fld_notes");
+
+  doc = addTableField(doc, { id: "fld_alt", name: "Alt", type: "text", page: true });
+  expect(getTablePageField(doc)?.id).toBe("fld_notes");
+  expect(doc.fields.find((field) => field.id === "fld_alt")?.page).toBeUndefined();
+
+  doc = setTablePageField(doc, "fld_alt");
+  expect(getTablePageField(doc)?.id).toBe("fld_alt");
+  expect(doc.fields.find((field) => field.id === "fld_notes")?.page).toBeUndefined();
+
+  const disabled = setTablePageField(doc, null);
+  expect(getTablePageField(disabled)).toBeNull();
+  expect(disabled.fields.find((field) => field.id === "fld_alt")?.page).toBe(false);
+
+  const duplicateRaw = JSON.stringify({
+    ...doc,
+    fields: doc.fields.map((field) => field.type === "text" ? { ...field, page: true } : field),
+  });
+  const parsed = parseTableDocument("<!-- edgeever-table-v1:" + Base64.encodeURI(duplicateRaw) + " -->");
+  expect(parsed?.fields.filter((field) => field.page === true).map((field) => field.id)).toEqual(["fld_notes"]);
 });

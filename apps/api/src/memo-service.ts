@@ -25,6 +25,7 @@ import {
   isMemoEditBindingValid,
   listTableAttachmentResourceIds,
   normalizeTags,
+  getTablePageField,
   parseTableDocument,
   buildTableDocumentMarkdown,
   updateTableCell,
@@ -541,18 +542,20 @@ export const readPageRow = async (db: DatabaseAdapter, workspaceId: string, tabl
   const current = await getSharedMemoWriteState(db, workspaceId, tableId);
   if (current) {
     const document = JSON.parse(current.header_json) as TableDocument;
+    const pageField = getTablePageField(document);
     const row = await db.prepare(`SELECT cells_json FROM ee_table_records
       WHERE workspace_id = ? AND table_id = ? AND record_id = ?`)
       .bind(workspaceId, tableId, recordId).first<{ cells_json: string }>();
-    if (!row || !document.fields[0]?.page) return null;
+    if (!row || !pageField) return null;
     const record: TableRecord = { id: recordId, cells: JSON.parse(row.cells_json) };
-    return { current, document, record, notebookId: current.notebook_id, revision: current.revision };
+    return { current, document, pageField, record, notebookId: current.notebook_id, revision: current.revision };
   }
   const memo = await getMemoDetail(db, workspaceId, tableId);
   const document = parseTableDocument(memo?.contentMarkdown);
+  const pageField = getTablePageField(document);
   const record = document?.records.find(item => item.id === recordId);
-  if (!memo || !document?.fields[0]?.page || !record) return null;
-  return { current: null, document, record, notebookId: memo.notebookId, revision: memo.revision };
+  if (!memo || !document || !pageField || !record) return null;
+  return { current: null, document, pageField, record, notebookId: memo.notebookId, revision: memo.revision };
 };
 
 export const applySharedMemoRecords = async (
@@ -1642,11 +1645,12 @@ export const updateMemoRecord = retryAtTableCutover(async (
   }
   const currentTable = parseTableDocument(current.content_markdown);
   const nextTable = parseTableDocument(contentMarkdown);
-  const first = nextTable?.fields[0];
-  if (!commit?.restoreRevision && currentTable?.fields[0]?.page && nextTable && first?.type === "text"
-    && first.id === currentTable.fields[0].id && first.page === undefined) {
+  const currentPageField = getTablePageField(currentTable);
+  const preservedPageField = currentPageField ? nextTable?.fields.find((field) => field.id === currentPageField.id) : undefined;
+  if (!commit?.restoreRevision && currentPageField && nextTable && !getTablePageField(nextTable)
+    && preservedPageField?.type === "text" && preservedPageField.page === undefined) {
     // Older clients omit the flag. An explicit false still switches pages off.
-    first.page = true;
+    preservedPageField.page = true;
     contentMarkdown = buildTableDocumentMarkdown(nextTable).markdown;
   }
   if (!commit?.restoreRevision && currentTable && !nextTable) {
@@ -1789,8 +1793,18 @@ export const updateMemoRecord = retryAtTableCutover(async (
   if (currentTable && !commit?.fromRowPage) {
     const remaining = new Set(nextTable?.records.map(row => row.id));
     const deleted = currentTable.records.filter(row => !remaining.has(row.id)).map(row => row.id);
-    statements.push(...await rowPageWrites(db, workspaceId, id, nextTable ?? currentTable,
-      nextTable?.records ?? [], deleted, actor, actorLabel, updatedAt));
+    const effectiveTable = nextTable ?? currentTable;
+    const effectivePageField = getTablePageField(effectiveTable);
+    const switchedPageField = !commit?.restoreRevision && Boolean(effectivePageField) && currentPageField?.id !== effectivePageField?.id;
+    let syncedRows = nextTable?.records ?? [];
+    if (switchedPageField) {
+      syncedRows = [];
+    } else if (!commit?.restoreRevision && effectivePageField && nextTable) {
+      const previousCells = new Map(currentTable.records.map((row) => [row.id, row.cells[effectivePageField.id]]));
+      syncedRows = nextTable.records.filter((row) => previousCells.get(row.id) !== row.cells[effectivePageField.id]);
+    }
+    statements.push(...await rowPageWrites(db, workspaceId, id, effectiveTable,
+      syncedRows, deleted, actor, actorLabel, updatedAt));
   }
   const page = current.row_table_id && current.row_record_id && titleChanged && !currentTable
     ? await readPageRow(db, workspaceId, current.row_table_id, current.row_record_id) : null;
@@ -1806,7 +1820,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
   try {
     if (page && current.row_table_id) {
       await assertRowPageWrite(db, workspaceId, actor, new Set([page.notebookId]));
-      const field = page.document.fields[0]!;
+      const field = page.pageField;
       const value = input.title?.trim() ?? "";
       if (page.current) {
         const record = { ...page.record, cells: { ...page.record.cells, [field.id]: value } };

@@ -10,9 +10,11 @@ import { join } from "node:path";
 import {
   DEFAULT_MEMO_TITLE,
   docToText,
+  getTablePageField,
   markdownToDoc,
   parseTableDocument,
   serializeTableDocument,
+  setTablePageField,
 } from "@edgeever/shared";
 import {
   createMemoEditSession,
@@ -1324,6 +1326,85 @@ for (const storage of ["legacy", "shared"]) {
       expect(await cell()).toBe("Renamed");
       expect((await save({ title: "" })).memo.title).toBe(DEFAULT_MEMO_TITLE);
       expect(await cell()).toBe("");
+    } finally {
+      sqlite.close();
+      cleanup();
+    }
+  });
+
+  test(`${storage} row notes work on any single text column and switching columns preserves existing note titles`, async () => {
+    const { db, sqlite, cleanup } = await seededInstallation();
+    try {
+      const table = {
+        schemaVersion: 1,
+        fields: [
+          { id: "code", name: "Code", type: "number" },
+          { id: "title", name: "Title", type: "text", page: true },
+          { id: "alt", name: "Alt", type: "text" },
+        ],
+        records: [{ id: "row_1", cells: { code: 42, title: "Second column note", alt: "" } }],
+        view: { filters: [], sort: null },
+      };
+      const { id } = await seedLegacyMemo(db, table, "non_first_page");
+      if (storage === "shared") {
+        const migration = new SharedTableMigration(db);
+        let state = await migration.start();
+        while (state.phase === "copying") state = await migration.advance();
+        await migration.activate();
+      }
+      const app = new Hono();
+      app.use("*", async (c, next) => {
+        c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" });
+        await next();
+      });
+      app.onError((error, c) => c.json({ error: { code: error.code, message: error.message } }, error.status ?? 500));
+      registerSharedTableRoutes(app);
+      const client = createEdgeEverClient({
+        baseUrl: "http://edgeever.test",
+        fetch: (input, init) => app.fetch(new Request(input, init), { storage: { db } }),
+      });
+
+      const opened = (await client.openTablePage(id, "row_1")).memo;
+      expect(opened.title).toBe("Second column note");
+      expect(opened.rowPage).toEqual({ tableId: id, recordId: "row_1" });
+
+      const renamedInNote = (await updateMemoRecord(db, workspace, opened.id, {
+        expectedRevision: opened.revision, title: "Updated from note", contentMarkdown: "Body text",
+      }, actor, "test")).memo;
+      const readTable = async () => parseTableDocument((await getMemoDetail(db, workspace, id)).contentMarkdown);
+      let current = await readTable();
+      expect(current.records[0].cells).toEqual({ code: 42, title: "Updated from note", alt: "" });
+
+      // Older client save omits `page` on the non-first column; server preserves it and syncs the edited title.
+      const legacySave = structuredClone(current);
+      delete legacySave.fields[1].page;
+      legacySave.records[0].cells.title = "Updated from table";
+      await updateMemoRecord(db, workspace, id, { contentMarkdown: serializeTableDocument(legacySave) }, actor, "test");
+      expect((await getMemoDetail(db, workspace, opened.id)).title).toBe("Updated from table");
+      current = await readTable();
+      expect(getTablePageField(current)?.id).toBe("title");
+
+      // Switching to another text column with an empty cell must not bulk-overwrite existing linked note titles.
+      const switched = setTablePageField(current, "alt");
+      await updateMemoRecord(db, workspace, id, { contentMarkdown: serializeTableDocument(switched) }, actor, "test");
+      expect((await getMemoDetail(db, workspace, opened.id)).title).toBe("Updated from table");
+      current = await readTable();
+      expect(getTablePageField(current)?.id).toBe("alt");
+
+      // Subsequent edits on the newly selected column and note rename sync with the new column.
+      const editedAlt = structuredClone(current);
+      editedAlt.records[0].cells.alt = "Switched column title";
+      await updateMemoRecord(db, workspace, id, { contentMarkdown: serializeTableDocument(editedAlt) }, actor, "test");
+      const afterAltEdit = await getMemoDetail(db, workspace, opened.id);
+      expect(afterAltEdit.title).toBe("Switched column title");
+
+      await updateMemoRecord(db, workspace, opened.id, {
+        expectedRevision: afterAltEdit.revision, title: "Final note title",
+      }, actor, "test");
+      current = await readTable();
+      expect(current.records[0].cells).toEqual({ code: 42, title: "Updated from table", alt: "Final note title" });
+      expect((await getMemoDetail(db, workspace, opened.id)).contentText).toBe("Body text");
+      expect(renamedInNote.id).toBe(opened.id);
     } finally {
       sqlite.close();
       cleanup();

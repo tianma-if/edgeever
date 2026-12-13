@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { parseTableDocumentMetadata, type MemoDetail, type MemoTemplate, type Notebook, type Resource } from "@edgeever/shared";
+import { getTablePageField, parseTableDocumentMetadata, type MemoDetail, type MemoTemplate, type Notebook, type Resource } from "@edgeever/shared";
 import { isBrowserOffline } from "@/lib/network-status";
 import { localDb } from "@/lib/local-db";
 import { emptySyncQueueSummary, type SyncQueueSummary } from "@/lib/sync-queue";
@@ -138,7 +138,7 @@ export const useWorkspaceQueuedSync = ({
           notifyMemoSyncAcknowledged(memo);
         },
         onSynced: async (memo, item) => {
-          if (item.kind === "memo.update" && (memo.rowPage || (memo.structuredTable && parseTableDocumentMetadata(memo.contentMarkdown)?.fields[0]?.page))) {
+          if (item.kind === "memo.update" && (memo.rowPage || (memo.structuredTable && Boolean(getTablePageField(parseTableDocumentMetadata(memo.contentMarkdown)))))) {
             linkedChanges = true;
           }
           if (item.kind === "memo.create") {
