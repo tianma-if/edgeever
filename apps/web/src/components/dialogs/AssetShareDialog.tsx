@@ -1,11 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Eye, FileCode2, Folder, Globe, LoaderCircle, Share2, Trash2, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  Eye,
+  FileCode2,
+  FileText,
+  Folder,
+  Globe,
+  LoaderCircle,
+  Share2,
+  Trash2,
+  Users,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AssetShare, AuthSession } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -23,10 +37,15 @@ export type AssetShareTarget = {
   textResource?: boolean;
 };
 
-type AssetShareRepository = Pick<
+export type AssetShareRepository = Pick<
   EdgeEverRepository,
   "listAssetShares" | "getAssetShare" | "createAssetShare" | "updateAssetShare" | "revokeAssetShare"
 >;
+
+type AssetShareList = Awaited<ReturnType<AssetShareRepository["listAssetShares"]>>;
+
+export const getAssetShareTargetKey = (target: AssetShareTarget) =>
+  target.resourceId ? `resource:${target.resourceId}` : `folder:${target.folderId}`;
 
 const getPublicAssetShareBaseUrl = () =>
   getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
@@ -39,14 +58,19 @@ export const getPublicAssetResourceContentUrl = (
   resourceId: string,
 ) => `${getPublicAssetShareBaseUrl().replace(/\/$/, "")}/api/public/asset-shares/${encodeURIComponent(share.slug ?? share.token)}/resources/${encodeURIComponent(resourceId)}/content`;
 
+const createTargetInput = (target: AssetShareTarget) =>
+  target.resourceId ? { resourceId: target.resourceId } : { folderId: target.folderId };
+
 export const AssetShareDialog = ({
   repository,
   target,
+  targets,
   open,
   onOpenChange,
 }: {
   repository: AssetShareRepository;
-  target: AssetShareTarget | null;
+  target?: AssetShareTarget | null;
+  targets?: AssetShareTarget[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
@@ -54,21 +78,35 @@ export const AssetShareDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
+  const [activeTargetKey, setActiveTargetKey] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [rawCopyState, setRawCopyState] = useState<"idle" | "copied" | "error">("idle");
-  const targetResourceId = target?.resourceId ?? null;
-  const targetFolderId = target?.folderId ?? null;
+  const [batchCopyState, setBatchCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const [batchShares, setBatchShares] = useState<Record<string, AssetShare>>({});
+  const resolvedTargets = useMemo(
+    () => targets?.length ? targets : target ? [target] : [],
+    [target, targets],
+  );
+  const targetSignature = resolvedTargets.map(getAssetShareTargetKey).join("|");
+  const isBatch = resolvedTargets.length > 1;
+  const selectedTargetKey = resolvedTargets.some((item) => getAssetShareTargetKey(item) === activeTargetKey)
+    ? activeTargetKey
+    : resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "";
+  const activeTarget = resolvedTargets.find((item) => getAssetShareTargetKey(item) === selectedTargetKey) ?? null;
+  const targetResourceId = activeTarget?.resourceId ?? null;
+  const targetFolderId = activeTarget?.folderId ?? null;
   const queryKey = ["asset-shares", targetResourceId, targetFolderId];
   const sharesQuery = useQuery({
     queryKey,
     queryFn: () => repository.listAssetShares(0, 100),
-    enabled: open && activeTab === "public" && Boolean(target) && !demoMode,
+    enabled: open && activeTab === "public" && Boolean(activeTarget) && !demoMode,
     retry: false,
     refetchOnMount: "always",
   });
-  const share = sharesQuery.data?.shares.find((item) => (
+  const listedShare = sharesQuery.data?.shares.find((item) => (
     targetResourceId ? item.resourceId === targetResourceId : item.folderId === targetFolderId
   )) ?? null;
+  const share = batchShares[selectedTargetKey] ?? listedShare;
   const shareDetailQuery = useQuery({
     queryKey: ["asset-share", share?.id],
     queryFn: () => repository.getAssetShare(share!.id),
@@ -81,11 +119,11 @@ export const AssetShareDialog = ({
     : share;
   const createMutation = useMutation({
     mutationFn: () => {
-      if (targetResourceId) return repository.createAssetShare({ resourceId: targetResourceId });
-      if (targetFolderId) return repository.createAssetShare({ folderId: targetFolderId });
-      throw new Error("An asset share target is required.");
+      if (!activeTarget) throw new Error("An asset share target is required.");
+      return repository.createAssetShare(createTargetInput(activeTarget));
     },
     onSuccess: ({ share: updated }) => {
+      setBatchShares((current) => ({ ...current, [selectedTargetKey]: updated }));
       queryClient.setQueryData<{ share: AssetShare } | undefined>(["asset-share", updated.id], (current) => {
         const password = updated.password ?? current?.share.password;
         return { share: updated.passwordProtected && password ? { ...updated, password } : updated };
@@ -97,6 +135,7 @@ export const AssetShareDialog = ({
     mutationFn: (input: { passwordProtected?: boolean; password?: string; slug?: string | null; expiresAt?: string | null }) =>
       repository.updateAssetShare(share!.id, input),
     onSuccess: ({ share: updated }, input) => {
+      setBatchShares((current) => ({ ...current, [selectedTargetKey]: updated }));
       queryClient.setQueryData<{ share: AssetShare } | undefined>(["asset-share", updated.id], (current) => {
         const passwordChanged = input.passwordProtected === true || input.password !== undefined;
         const password = updated.passwordProtected
@@ -110,29 +149,77 @@ export const AssetShareDialog = ({
   const revokeMutation = useMutation({
     mutationFn: () => repository.revokeAssetShare(share!.id),
     onSuccess: () => {
+      const revokedShareId = share!.id;
+      setBatchShares((current) => {
+        const next = { ...current };
+        delete next[selectedTargetKey];
+        return next;
+      });
+      queryClient.setQueryData<AssetShareList>(queryKey, (current) => current ? {
+        ...current,
+        shares: current.shares.filter((item) => item.id !== revokedShareId),
+      } : current);
+      queryClient.removeQueries({ queryKey: ["asset-share", revokedShareId] });
       void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
-      onOpenChange(false);
+      if (!isBatch) onOpenChange(false);
+    },
+  });
+  const createAllMutation = useMutation({
+    mutationFn: async () => {
+      const prepared: Record<string, AssetShare> = {};
+      for (const item of resolvedTargets) {
+        const key = getAssetShareTargetKey(item);
+        let created = (await repository.createAssetShare(createTargetInput(item))).share;
+        if (created.passwordProtected) {
+          created = (await repository.getAssetShare(created.id)).share;
+        }
+        prepared[key] = created;
+      }
+      return prepared;
+    },
+    onSuccess: (prepared) => {
+      setBatchShares(prepared);
+      for (const preparedShare of Object.values(prepared)) {
+        queryClient.setQueryData(["asset-share", preparedShare.id], { share: preparedShare });
+      }
+      void queryClient.invalidateQueries({ queryKey: ["asset-shares"] });
     },
   });
 
   useEffect(() => {
     setCopyState("idle");
     setRawCopyState("idle");
+    setBatchCopyState("idle");
     setActiveTab("public");
+    setActiveTargetKey(resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "");
+    setBatchShares({});
     createMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
-  }, [open, targetResourceId, targetFolderId]);
+    createAllMutation.reset();
+  }, [open, targetSignature]);
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
   const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share, targetResourceId) : "";
-  const rawContentAvailable = Boolean(targetResourceId && target?.textResource && !share?.passwordProtected);
+  const rawContentAvailable = Boolean(targetResourceId && activeTarget?.textResource && !share?.passwordProtected);
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
-  const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createMutation.isPending || updateMutation.isPending || revokeMutation.isPending;
+  const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createMutation.isPending
+    || updateMutation.isPending || revokeMutation.isPending || createAllMutation.isPending;
   const slugTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_slug_taken";
-  const error = sharesQuery.error || shareDetailQuery.error || createMutation.error || (slugTaken ? null : updateMutation.error) || revokeMutation.error;
+  const error = sharesQuery.error || shareDetailQuery.error || createMutation.error
+    || (slugTaken ? null : updateMutation.error) || revokeMutation.error || createAllMutation.error;
   const locale = i18n.resolvedLanguage || i18n.language;
   const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const preparedShares = resolvedTargets
+    .map((item) => {
+      const key = getAssetShareTargetKey(item);
+      const existing = sharesQuery.data?.shares.find((candidate) => (
+        item.resourceId ? candidate.resourceId === item.resourceId : candidate.folderId === item.folderId
+      ));
+      return { target: item, share: batchShares[key] ?? existing };
+    })
+    .filter((item): item is { target: AssetShareTarget; share: AssetShare } => Boolean(item.share));
+  const allPrepared = isBatch && preparedShares.length === resolvedTargets.length;
 
   const copyLink = async () => {
     if (!shareUrl) return;
@@ -150,14 +237,42 @@ export const AssetShareDialog = ({
     if (copied) window.setTimeout(() => setRawCopyState("idle"), 2500);
   };
 
+  const copyAll = async () => {
+    if (!allPrepared) return;
+    const copyableShares: AssetShare[] = [];
+    for (const { share: preparedShare } of preparedShares) {
+      let resolvedShare = preparedShare;
+      if (resolvedShare.passwordProtected && !resolvedShare.password) {
+        try {
+          resolvedShare = (await repository.getAssetShare(resolvedShare.id)).share;
+        } catch {
+          setBatchCopyState("error");
+          return;
+        }
+        if (!resolvedShare.password) {
+          setBatchCopyState("error");
+          return;
+        }
+      }
+      copyableShares.push(resolvedShare);
+    }
+    const copied = await copyTextToClipboard(copyableShares.map((preparedShare) => (
+      preparedShare.passwordProtected && preparedShare.password
+        ? `${getPublicAssetShareUrl(preparedShare)} ${t("sharing.passwordPrefix")}${preparedShare.password}`
+        : getPublicAssetShareUrl(preparedShare)
+    )).join("\n"));
+    setBatchCopyState(copied ? "copied" : "error");
+    if (copied) window.setTimeout(() => setBatchCopyState("idle"), 2500);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${SHARE_DIALOG_WIDTH_CLASS_NAME} max-h-[85dvh] overflow-y-auto`} aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-semibold">
             {activeTab === "internal" ? <Users className="h-5 w-5 text-slate-700" /> : share ? <Globe className="h-5 w-5 text-slate-700" /> : <Share2 className="h-5 w-5 text-slate-700" />}
-            {target?.folderId ? <Folder className="h-4 w-4 text-slate-500" /> : null}
-            <span className="truncate">{target?.name || t("assets.share.title")}</span>
+            {!isBatch && activeTarget?.folderId ? <Folder className="h-4 w-4 text-slate-500" /> : null}
+            <span className="truncate">{isBatch ? t("assets.share.batchTitle") : activeTarget?.name || t("assets.share.title")}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -184,9 +299,66 @@ export const AssetShareDialog = ({
           </button>
         </div>
 
+        {isBatch ? (
+          <div className="space-y-3">
+            <Select value={selectedTargetKey} onValueChange={setActiveTargetKey}>
+              <SelectTrigger className="w-full" aria-label={t("assets.share.batchTargetLabel")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {resolvedTargets.map((item) => (
+                  <SelectItem key={getAssetShareTargetKey(item)} value={getAssetShareTargetKey(item)}>
+                    <span className="flex min-w-0 items-center gap-2">
+                      {item.folderId ? <Folder className="h-3.5 w-3.5 shrink-0 text-amber-600" /> : <FileText className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {activeTab === "public" ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="min-w-0 text-xs leading-5 text-slate-600">
+                  {allPrepared
+                    ? t("assets.share.batchReady", { count: preparedShares.length })
+                    : t("assets.share.batchDescription")}
+                </p>
+                {allPrepared ? (
+                  <Button
+                    size="sm"
+                    variant={batchCopyState === "copied" ? "solid" : batchCopyState === "error" ? "danger" : "outline"}
+                    className={`shrink-0 ${batchCopyState === "copied" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
+                    onClick={() => void copyAll()}
+                  >
+                    {batchCopyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                    {t(batchCopyState === "copied"
+                      ? "sharing.copied"
+                      : batchCopyState === "error"
+                        ? "sharing.copyFailed"
+                        : "assets.share.batchCopyAll")}
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="solid"
+                    className={`shrink-0 ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
+                    disabled={busy}
+                    onClick={() => createAllMutation.mutate()}
+                  >
+                    {createAllMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+                    {t("assets.share.batchCreateAll")}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
         {activeTab === "internal" ? (
-          target ? (
+          activeTarget ? (
             <InternalShareSection
+              key={selectedTargetKey}
               kind={targetResourceId ? "resource" : "folder"}
               targetId={targetResourceId ?? targetFolderId ?? ""}
               enabled={open && activeTab === "internal"}

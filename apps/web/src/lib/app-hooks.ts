@@ -8,13 +8,15 @@ export const isTextEntryTarget = (target: EventTarget | null) =>
 
 export type BrowserBackLayer = {
   id: string;
-  onBack: () => void;
+  /** Returning false keeps the layer and its history entry for another attempt. */
+  onBack: () => boolean | void;
 };
 
 let browserBackLayerCounter = 0;
 let browserBackLayerPopStateAttached = false;
 let browserBackLayerSuppressNextPopState = false;
 const browserBackLayerStack: BrowserBackLayer[] = [];
+const consumedBrowserBackLayerIds = new Set<string>();
 
 const getBrowserBackMarker = () =>
   window.history.state && typeof window.history.state === "object"
@@ -49,12 +51,29 @@ const ensureBrowserBackLayerListener = () => {
     }
 
     removeBrowserBackLayer(layer.id);
-    layer.onBack();
+    if (layer.onBack() !== false) {
+      consumedBrowserBackLayerIds.add(layer.id);
+      return;
+    }
+
+    // The browser already consumed the history entry. Restore the layer so a
+    // deferred decision (for example an unsaved-changes prompt) stays in front.
+    browserBackLayerStack.push(layer);
+    const currentState =
+      window.history.state && typeof window.history.state === "object" ? window.history.state : {};
+    window.history.pushState(
+      {
+        ...currentState,
+        [APP_BACK_HISTORY_MARKER]: layer.id,
+      },
+      "",
+      window.location.href
+    );
   });
   browserBackLayerPopStateAttached = true;
 };
 
-export const useBrowserBackLayer = (active: boolean, onBack: () => void) => {
+export const useBrowserBackLayer = (active: boolean, onBack: () => boolean | void) => {
   const idRef = useRef("");
   const onBackRef = useRef(onBack);
 
@@ -75,6 +94,7 @@ export const useBrowserBackLayer = (active: boolean, onBack: () => void) => {
     ensureBrowserBackLayerListener();
 
     const id = idRef.current;
+    consumedBrowserBackLayerIds.delete(id);
     const currentState =
       window.history.state && typeof window.history.state === "object" ? window.history.state : {};
     const layer: BrowserBackLayer = {
@@ -96,7 +116,8 @@ export const useBrowserBackLayer = (active: boolean, onBack: () => void) => {
       removeBrowserBackLayer(id);
 
       window.setTimeout(() => {
-        if (hasBrowserBackLayer(id) || getBrowserBackMarker() !== id) {
+        const alreadyConsumed = consumedBrowserBackLayerIds.delete(id);
+        if (alreadyConsumed || hasBrowserBackLayer(id) || getBrowserBackMarker() !== id) {
           return;
         }
 

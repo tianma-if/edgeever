@@ -5,6 +5,7 @@ const sectionSource = readFileSync(new URL("./InternalShareSection.tsx", import.
 const memoDialogSource = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8");
 const notebookDialogSource = readFileSync(new URL("./ShareNotebookDialog.tsx", import.meta.url), "utf8");
 const assetDialogSource = readFileSync(new URL("./AssetShareDialog.tsx", import.meta.url), "utf8");
+const bulkAssetDialogSource = readFileSync(new URL("./BulkAssetShareDialog.tsx", import.meta.url), "utf8");
 const assetsPaneSource = readFileSync(new URL("../AssetsPane.tsx", import.meta.url), "utf8");
 
 describe("Internal share UI integration", () => {
@@ -24,6 +25,14 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).toContain('<InternalShareSection');
     expect(assetDialogSource).toContain('prefix="/share/asset/"');
     expect(assetDialogSource).toContain('onChange={(slug) => updateMutation.mutate({ slug })}');
+  });
+
+  test("bulk sharing delegates to the same single-target dialog", () => {
+    expect(bulkAssetDialogSource).toContain("<AssetShareDialog");
+    expect(bulkAssetDialogSource).not.toContain("useMutation");
+    expect(bulkAssetDialogSource).not.toContain("repository.createAssetShare");
+    expect(assetDialogSource).toContain("targets");
+    expect(assetDialogSource).toContain("createAllMutation");
   });
 
   test("AssetsPane exposes attachments shared by other users", () => {

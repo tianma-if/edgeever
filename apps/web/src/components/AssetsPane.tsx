@@ -44,6 +44,10 @@ type NameDialogState =
   | { mode: "create-folder"; parentId: string }
   | { mode: "rename-folder"; folder: ResourceFolder }
   | { mode: "rename-resource"; resource: ResourceListItem };
+type TextDocumentState = {
+  resource: ResourceListItem;
+  mode: "preview" | "edit";
+};
 
 const entryKey = (entry: AssetEntry) => `${entry.type}:${entry.type === "folder" ? entry.folder.id : entry.resource.id}`;
 const EMPTY_SUMMARY: ResourceStorageSummary = {
@@ -336,7 +340,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
   const [bulkShareOpen, setBulkShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<AssetShareTarget | null>(null);
   const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false);
-  const [editorResource, setEditorResource] = useState<ResourceListItem | null>(null);
+  const [textDocument, setTextDocument] = useState<TextDocumentState | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "info" | "error"; message: string } | null>(null);
@@ -447,7 +451,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
     }),
     onSuccess: async ({ resource }) => {
       setNewTextOpen(false);
-      setEditorResource(toResourceListItem(resource));
+      setTextDocument({ resource: toResourceListItem(resource), mode: "edit" });
       await refresh();
     },
   });
@@ -560,7 +564,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
       return;
     }
     if (canEditResource(resource)) {
-      setEditorResource(resource);
+      setTextDocument({ resource, mode: "preview" });
       return;
     }
     window.open(resource.url, "_blank", "noopener,noreferrer");
@@ -726,7 +730,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
                 <AssetGridItem key={entryKey(entry)} entry={entry} selected={selectedEntries.has(entryKey(entry))} selectionMode={selectionMode}
                   onToggle={() => toggleEntry(entry)} onOpen={() => entry.type === "folder" ? openFolder(entry.folder.id) : openResource(entry.resource)}
                   onSelect={() => beginSelection(entry)}
-                  onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setEditorResource(entry.resource) : undefined}
+                  onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setTextDocument({ resource: entry.resource, mode: "edit" }) : undefined}
                   onRename={() => setNameDialog(entry.type === "folder" ? { mode: "rename-folder", folder: entry.folder } : { mode: "rename-resource", resource: entry.resource })}
                   onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id, textResource: entry.resource.editable })}
                   onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }}
@@ -739,7 +743,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
                 <AssetListItem key={entryKey(entry)} entry={entry} selected={selectedEntries.has(entryKey(entry))} selectionMode={selectionMode}
                   onToggle={() => toggleEntry(entry)} onOpen={() => entry.type === "folder" ? openFolder(entry.folder.id) : openResource(entry.resource)}
                   onSelect={() => beginSelection(entry)}
-                  onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setEditorResource(entry.resource) : undefined}
+                  onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setTextDocument({ resource: entry.resource, mode: "edit" }) : undefined}
                   onRename={() => setNameDialog(entry.type === "folder" ? { mode: "rename-folder", folder: entry.folder } : { mode: "rename-resource", resource: entry.resource })}
                   onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id, textResource: entry.resource.editable })}
                   onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }}
@@ -787,15 +791,21 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter }: Asset
         <BulkAssetShareDialog repository={repository} onOpenChange={setBulkShareOpen} targets={selected.map((entry) => ({
           key: entryKey(entry),
           name: entry.type === "folder" ? entry.folder.name : entry.resource.filename || entry.resource.id,
-          ...(entry.type === "folder" ? { folderId: entry.folder.id } : { resourceId: entry.resource.id }),
+          ...(entry.type === "folder"
+            ? { folderId: entry.folder.id }
+            : { resourceId: entry.resource.id, textResource: entry.resource.editable }),
         }))} />
       ) : null}
       {shareTarget ? <AssetShareDialog repository={repository} target={shareTarget} open onOpenChange={(open) => { if (!open) setShareTarget(null); }} /> : null}
       <SharedAssetsDialog open={sharedAssetsOpen} onOpenChange={setSharedAssetsOpen} />
-      {editorResource ? (
+      {textDocument ? (
         <Suspense fallback={<DeferredToolLoading />}>
-          <AssetTextEditor resource={editorResource} repository={repository} onClose={() => setEditorResource(null)}
-            onSaved={(resource) => { setEditorResource(toResourceListItem(resource)); void refresh(); }} />
+          <AssetTextEditor resource={textDocument.resource} repository={repository} initialMode={textDocument.mode}
+            onClose={() => setTextDocument(null)}
+            onSaved={(resource) => {
+              setTextDocument((current) => current ? { ...current, resource: toResourceListItem(resource) } : current);
+              void refresh();
+            }} />
         </Suspense>
       ) : null}
       {lightboxIndex !== null ? (
