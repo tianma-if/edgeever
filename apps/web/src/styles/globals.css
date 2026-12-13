@@ -750,8 +750,17 @@ html[data-edgeever-extension-theme] body {
     }
 
     .edgeever-editor-notebook-label,
-    .edgeever-editor-notebook-trigger > svg:last-child {
+    .edgeever-editor-notebook-trigger > svg:last-child,
+    .edgeever-editor-row-table-label {
       display: none;
+    }
+
+    .edgeever-editor-row-table-link {
+      width: 2rem;
+      min-width: 2rem;
+      justify-content: center;
+      gap: 0;
+      padding-inline: 0;
     }
   }
 

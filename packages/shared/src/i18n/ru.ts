@@ -645,6 +645,7 @@ export const ru = {
     disablePages: "Отключить заметки строк",
     editPageTitle: "Изменить заголовок строки",
     pageProperties: "Свойства строки",
+    linkedTableTooltip: "Связанная таблица: {{name}}",
     pageTrashed: "Восстановите заметку из корзины.",
     pageTitleLimit: "Сократите заголовок до 160 символов, чтобы открыть заметку.",
     editUrlTooltip: "Изменить URL",

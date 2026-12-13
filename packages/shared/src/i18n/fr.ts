@@ -784,6 +784,7 @@ export const fr = {
     disablePages: "Désactiver les notes de ligne",
     editPageTitle: "Modifier le titre de la ligne",
     pageProperties: "Propriétés de la ligne",
+    linkedTableTooltip: "Table liée : {{name}}",
     pageTrashed: "Restaurez la note depuis la corbeille pour l’ouvrir.",
     pageTitleLimit: "Limitez le titre à 160 caractères pour ouvrir la note.",
     editUrlTooltip: "Modifier l’URL",

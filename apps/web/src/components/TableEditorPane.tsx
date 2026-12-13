@@ -77,7 +77,6 @@ type TableEditorPaneProps = {
   readOnly: boolean;
   onBackToList: () => void;
   onOpenPage?: (tableId: string, recordId: string) => Promise<void>;
-  pageRecordId?: string;
   onSaved: (memo: MemoDetail, syncPages?: boolean) => Promise<void>;
   aiAssistantOpenToken: number;
   shortcutSettings: ShortcutSettings;
@@ -635,7 +634,6 @@ export const TableEditorPane = ({
   readOnly,
   onBackToList,
   onOpenPage,
-  pageRecordId,
   onSaved,
   aiAssistantOpenToken,
   shortcutSettings,
@@ -669,7 +667,7 @@ export const TableEditorPane = ({
   const formQuery = useQuery({
     queryKey: ["table-form", memo.id],
     queryFn: () => api.getTableForm(memo.id),
-    enabled: !pageRecordId && !readOnly && !isLocalMemoId(memo.id),
+    enabled: !readOnly && !isLocalMemoId(memo.id),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -804,7 +802,7 @@ export const TableEditorPane = ({
         contentMarkdown: markdown,
         tags: currentMemo.tags,
         tableBase: tableSyncBase(base),
-      }, pageRecordId ? { guardLocalSnapshot: true } : undefined);
+      });
       memoRef.current = retainNewerStructuredMemoSyncBase(result.memo, memoRef.current);
       savedDraftRef.current = next;
       acknowledgeUploads(nextDocument);
@@ -849,9 +847,9 @@ export const TableEditorPane = ({
 
   useEffect(() => {
     if (readOnly || !dirty || saving || saveFailed || editing) return;
-    const timer = window.setTimeout(() => saveRef.current(), pageRecordId ? 0 : EDITOR_LOCAL_SAVE_DELAY_MS);
+    const timer = window.setTimeout(() => saveRef.current(), EDITOR_LOCAL_SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [dirty, editing, pageRecordId, readOnly, saveFailed, saving]);
+  }, [dirty, editing, readOnly, saveFailed, saving]);
 
   const views = useMemo(() => document ? getTableViews(document) : [], [document]);
   const activeView = views.find((view) => view.id === selectedViewId) ?? views[0];
@@ -864,8 +862,8 @@ export const TableEditorPane = ({
     const timer = window.setTimeout(() => refreshWeek((value) => value + 1), next.getTime() - now.getTime());
     return () => window.clearTimeout(timer);
   }, [weekRevision, relativeWeek]);
-  const visibleRecords = useMemo(() => !pageRecordId && document && activeView
-    ? applyTableView(document, document.records, activeView) : [], [activeView, document, pageRecordId, weekRevision]);
+  const visibleRecords = useMemo(() => document && activeView
+    ? applyTableView(document, document.records, activeView) : [], [activeView, document, weekRevision]);
   const selectView = (id: string) => {
     setSelectedViewId(id);
     try { window.localStorage.setItem(viewSelectionKey(memo.id), id); } catch { /* device preference only */ }
@@ -1075,34 +1073,6 @@ export const TableEditorPane = ({
       onChange={changeDocument}
     />
   );
-
-  if (pageRecordId) {
-    const record = document.records.find(item => item.id === pageRecordId);
-    const pageField = getTablePageField(document);
-    if (!record || !pageField) return null;
-    return (
-      <section aria-label={t("structuredTable.pageProperties")} className="max-h-[30vh] shrink-0 overflow-auto border-b bg-muted/20 px-4 py-2">
-        <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
-          <Button type="button" variant="ghost" size="sm" className="h-7 max-w-[65%] px-2" onClick={async () => {
-            if (savingRef.current) await pendingSave.current;
-            if (readOnly || await save()) onBackToList();
-          }}>
-            <Table2 className="size-4" />
-            <span className="truncate">{title || t("structuredTable.name")}</span>
-          </Button>
-          <span className={saveError ? "text-destructive" : ""} role="status">{saveLabel}</span>
-        </div>
-        <dl className="grid gap-x-6 gap-y-1 md:grid-cols-2">
-          {document.fields.filter(field => field.id !== pageField.id).map(field => (
-            <div key={field.id} className="flex min-w-0 items-center gap-2">
-              <dt className="w-1/3 truncate text-xs text-muted-foreground">{field.name}</dt>
-              <dd className="min-w-0 flex-1">{renderRecordCell(field, record)}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    );
-  }
 
   const renderPageTitle = (field: TableField, record: TableRecord) => {
     const label = displayCell(field, record.cells[field.id] ?? null);

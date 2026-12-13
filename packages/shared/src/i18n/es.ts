@@ -784,6 +784,7 @@ export const es = {
     disablePages: "Desactivar notas de fila",
     editPageTitle: "Editar título de fila",
     pageProperties: "Propiedades de fila",
+    linkedTableTooltip: "Tabla vinculada: {{name}}",
     pageTrashed: "Restaura la nota desde la papelera para abrirla.",
     pageTitleLimit: "Acorta el título a 160 caracteres para abrir la nota.",
     "editUrlTooltip": "Editar URL",

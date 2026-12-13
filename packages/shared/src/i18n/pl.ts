@@ -634,6 +634,7 @@ export const pl = {
     disablePages: "Wyłącz notatki wierszy",
     editPageTitle: "Edytuj tytuł wiersza",
     pageProperties: "Właściwości wiersza",
+    linkedTableTooltip: "Powiązana tabela: {{name}}",
     pageTrashed: "Przywróć notatkę z kosza, aby ją otworzyć.",
     pageTitleLimit: "Skróć tytuł do 160 znaków, aby otworzyć notatkę.",
     editUrlTooltip: "Edytuj adres URL",

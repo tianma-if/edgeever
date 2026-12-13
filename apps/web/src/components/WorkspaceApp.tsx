@@ -52,7 +52,7 @@ import {
 } from "@/lib/mobile-editor";
 import { cn } from "@/lib/utils";
 import { isBrowserOffline, isBrowserOnline } from "@/lib/network-status";
-import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createDefaultTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
+import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createDefaultTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import type {
   Pane,
@@ -2677,6 +2677,16 @@ export const WorkspaceApp = ({
       description: t("workspaceDialogs.openMemoFailed"),
     }),
   });
+  const linkedRowTable = useMemo(() => {
+    const tableMemo = rowPage && parentTable.data?.memo && !parentTable.data.memo.isDeleted ? parentTable.data.memo : null;
+    if (!tableMemo || !rowPage) return null;
+    const tableDoc = parseTableDocument(tableMemo.contentMarkdown);
+    if (!tableDoc || !getTablePageField(tableDoc) || !tableDoc.records.some((item) => item.id === rowPage.recordId)) return null;
+    return {
+      title: tableMemo.title?.trim() || t("structuredTable.name"),
+      onOpen: () => { void handleOpenLinkedMemo(rowPage.tableId); },
+    };
+  }, [handleOpenLinkedMemo, parentTable.data?.memo, rowPage, t]);
 
   useEffect(() => {
     return pluginHost.setNavigationAdapter({ openNote: handleOpenPluginNote });
@@ -4122,21 +4132,7 @@ export const WorkspaceApp = ({
                         />
                       ) : (
                       <EditorPane
-                      rowProperties={(readOnly) => rowPage && parentTable.data?.memo && !parentTable.data.memo.isDeleted && (
-                        <TableEditorPane
-                          key={selectedMemo?.id}
-                          memo={parentTable.data.memo}
-                          pageRecordId={rowPage.recordId}
-                          notebooks={notebooks}
-                          repository={repository}
-                          readOnly={readOnly}
-                          shortcutSettings={shortcutSettings}
-                          aiAssistantOpenToken={0}
-                          companionAvailable={false}
-                          onBackToList={() => void handleOpenLinkedMemo(rowPage.tableId)}
-                          onSaved={saveTableSnapshot}
-                        />
-                      )}
+                      rowTableLink={linkedRowTable}
                       onCreatePoster={async (source, text) => {
                         const { buildPosterDesign } = await import("@/lib/poster-design/templates");
                         const poster = { ...await buildPosterDesign({ id: "folio", title: (source.title ?? t("poster.defaultHeading")).slice(0, 160), subtitle: text.slice(0, 240), width: 1080, height: 1440, zh: prefersChineseContent(i18n.language) }), sourceMemoId: source.id };

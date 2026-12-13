@@ -36,14 +36,14 @@ test("row pages share a title and properties, retain a separate body and follow 
   const read = async (url: string) => (await (await request.get(url)).json()).memo;
   const rows = async () => parseTableDocument((await read(path)).contentMarkdown)!.records;
   const grid = page.locator(".edgeever-workspace-editor table");
-  const properties = page.getByRole("region", { name: "行属性" });
+  const tableLink = page.getByTestId("row-table-link");
   const noteTitle = page.getByRole("textbox", { name: "无标题笔记", exact: true });
   const body = page.locator(".ProseMirror[contenteditable='true']");
   const secret = "Review the updated schedule with the team.";
   const screenshot = (name: string) => page.locator(".edgeever-workspace-editor").screenshot({
     path: test.info().outputPath(name + ".png"), animations: "disabled",
   });
-  const openTable = () => properties.getByRole("button", { name: notebook.name }).click();
+  const openTable = () => tableLink.click();
   const row = grid.locator('[data-record-id="one"]');
   try {
     await page.goto("/");
@@ -61,7 +61,8 @@ test("row pages share a title and properties, retain a separate body and follow 
     expect(await list()).toHaveLength(1);
     const { share: ancestor } = await (await request.post(`${parentPath}/share`)).json();
     await row.getByText("Review agenda").dblclick();
-    await expect(properties).toBeVisible();
+    await expect(tableLink).toBeVisible();
+    await expect(tableLink).toContainText(notebook.name);
     await expect(noteTitle).toHaveValue("Review agenda");
     const notes = await list();
     expect(notes).toHaveLength(2);
@@ -71,13 +72,13 @@ test("row pages share a title and properties, retain a separate body and follow 
     await body.click();
     await page.keyboard.insertText(secret);
     await noteTitle.fill("Confirm agenda");
-    await properties.getByText("Todo").click();
-    await properties.getByRole("combobox", { name: "Status" }).selectOption("Done");
-    await expect.poll(async () => (await rows())[0].cells.status).toBe("Done");
     await expect.poll(async () => (await rows())[0].cells.name).toBe("Confirm agenda");
     await expect.poll(async () => (await read(notePath)).contentText).toContain(secret);
     await body.click();
     await openTable();
+    await row.getByText("Todo").click();
+    await row.getByRole("combobox", { name: "Status" }).selectOption("Done");
+    await expect.poll(async () => (await rows())[0].cells.status).toBe("Done");
     await expect(row).toContainText("Done");
     await expect(grid.locator("tr[data-record-id]").first()).toHaveAttribute("data-record-id", "one");
     await page.getByText("Finished", { exact: true }).click();
@@ -97,14 +98,14 @@ test("row pages share a title and properties, retain a separate body and follow 
     await screenshot("table");
     await row.getByText("Publish agenda").click();
     await expect(noteTitle).toHaveValue("Publish agenda");
-    await expect(properties).toContainText("2026-12-20");
+    await expect(tableLink).toContainText(notebook.name);
     await expect(body).toContainText(secret);
     await page.reload();
     await page.getByRole("button", { name: "全部笔记", exact: true }).click();
     await page.getByPlaceholder("搜索笔记").fill("Publish agenda");
     await page.locator(`[data-memo-id="${id}"] button`).first().click();
     await expect(body).toContainText(secret);
-    await expect(properties).toContainText("Done");
+    await expect(tableLink).toContainText(notebook.name);
     await screenshot("note");
     expect(await list()).toHaveLength(2);
     const inherited = `/api/public/notebook-shares/${ancestor.token}/memos/${id}`;
@@ -164,7 +165,7 @@ test("row pages share a title and properties, retain a separate body and follow 
     await page.getByPlaceholder("搜索笔记").fill(detached.title);
     await memoItem.click();
     await expect(body).toContainText(secret);
-    await expect(properties).toHaveCount(0);
+    await expect(tableLink).toHaveCount(0);
   } finally {
     await visitor.close();
     await request.delete(`${path}/share`);

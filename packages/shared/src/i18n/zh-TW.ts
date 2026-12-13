@@ -645,6 +645,7 @@ export const zhTW = {
     disablePages: "取消筆記入口",
     editPageTitle: "編輯列標題",
     pageProperties: "列屬性",
+    linkedTableTooltip: "關聯的多維表格：{{name}}",
     pageTrashed: "請先從資源回收筒還原這篇筆記。",
     pageTitleLimit: "請將標題縮短至 160 個字元以內再開啟筆記。",
     editUrlTooltip: "編輯位址",

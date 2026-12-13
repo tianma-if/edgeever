@@ -645,6 +645,7 @@ export const zhCN = {
     disablePages: "取消笔记入口",
     editPageTitle: "编辑行标题",
     pageProperties: "行属性",
+    linkedTableTooltip: "关联的多维表格：{{name}}",
     pageTrashed: "请先从回收站恢复这篇笔记。",
     pageTitleLimit: "请将标题缩短至 160 个字符以内再打开笔记。",
     editUrlTooltip: "编辑地址",

@@ -634,6 +634,7 @@ export const ja = {
     disablePages: "行ノートを無効にする",
     editPageTitle: "行のタイトルを編集",
     pageProperties: "行のプロパティ",
+    linkedTableTooltip: "関連テーブル: {{name}}",
     pageTrashed: "ゴミ箱からノートを復元してください。",
     pageTitleLimit: "タイトルを160文字以内にしてからノートを開いてください。",
     editUrlTooltip: "URL を編集",

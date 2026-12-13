@@ -784,6 +784,7 @@ export const de = {
     disablePages: "Zeilennotizen deaktivieren",
     editPageTitle: "Zeilentitel bearbeiten",
     pageProperties: "Zeileneigenschaften",
+    linkedTableTooltip: "Verknüpfte Tabelle: {{name}}",
     pageTrashed: "Stelle die Notiz zuerst aus dem Papierkorb wieder her.",
     pageTitleLimit: "Kürze den Titel auf 160 Zeichen, um die Notiz zu öffnen.",
     "editUrlTooltip": "URL bearbeiten",

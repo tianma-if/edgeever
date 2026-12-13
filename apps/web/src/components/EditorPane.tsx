@@ -36,6 +36,7 @@ import {
   Lock,
   LockOpen,
   Plug,
+  Table2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -435,7 +436,7 @@ type EditorPaneProps = {
   documentActionRequest?: MemoDocumentActionRequest | null;
   onDocumentActionConsumed?: (requestId: number) => void;
   selectionActionBar?: ReactNode;
-  rowProperties?: (readOnly: boolean) => ReactNode;
+  rowTableLink?: { title: string; onOpen: () => void } | null;
   onOpenMemo?: (memoId: string, options?: { heading?: string | null }) => void;
   onOpenAiPrompts?: () => void;
   companionAvailable?: boolean;
@@ -529,7 +530,7 @@ const RichEditorPane = ({
   documentActionRequest,
   onDocumentActionConsumed,
   selectionActionBar,
-  rowProperties,
+  rowTableLink,
   onOpenMemo,
   companionAvailable = false,
   beforeCompanionApply,
@@ -4738,8 +4739,28 @@ const RichEditorPane = ({
               persistCurrentDraft(title, nextTagsText, getMobilePlainTextValue());
               markDirty();
             }}
+            densityKey={rowTableLink?.title ?? ""}
             trailingActions={(
               <>
+                {rowTableLink ? (
+                  <IconTooltip label={t("structuredTable.linkedTableTooltip", { name: rowTableLink.title })}>
+                    <button
+                      type="button"
+                      data-testid="row-table-link"
+                      className="edgeever-editor-row-table-link inline-flex h-7 max-w-[10rem] shrink-0 items-center gap-1 rounded-md border border-transparent bg-transparent px-2 text-xs font-medium text-slate-600 outline-none transition hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900 focus-visible:border-slate-400 focus-visible:ring-2 focus-visible:ring-slate-900/10"
+                      aria-label={t("structuredTable.linkedTableTooltip", { name: rowTableLink.title })}
+                      onClick={() => {
+                        void (async () => {
+                          if (hasUnsavedChangesRef.current) await saveMutation.mutateAsync();
+                          rowTableLink.onOpen();
+                        })().catch(() => setSaveState("error"));
+                      }}
+                    >
+                      <Table2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                      <span className="edgeever-editor-row-table-label min-w-0 truncate">{rowTableLink.title}</span>
+                    </button>
+                  </IconTooltip>
+                ) : null}
                 {!readOnly && (
                   <IconTooltip label={`${t(desktopReadingProtection ? "editor.disableReadingProtection" : "editor.enableReadingProtection")} (${formatShortcutBinding(shortcutSettings.toggleReadingProtection)})`}>
                     <Button
@@ -5268,7 +5289,6 @@ const RichEditorPane = ({
             />
           </Suspense>
         ) : null}
-        {rowProperties?.(effectiveReadOnly)}
         {(!isMobileViewport || (mobileToolbarOpen && !useMobilePlainTextEditor)) && (
           <EditorToolbar
             editor={editor}

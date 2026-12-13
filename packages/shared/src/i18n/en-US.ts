@@ -626,6 +626,7 @@ export const enUS = {
     disablePages: "Disable row notes",
     editPageTitle: "Edit row title",
     pageProperties: "Row properties",
+    linkedTableTooltip: "Linked table: {{name}}",
     pageTrashed: "Restore the note from Trash to open it.",
     pageTitleLimit: "Shorten the title to 160 characters to open the note.",
     editUrlTooltip: "Edit URL",
