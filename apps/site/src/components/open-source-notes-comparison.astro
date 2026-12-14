@@ -2,7 +2,13 @@
 import Container from "@/components/container.astro";
 import Layout from "@/layouts/Layout.astro";
 import { notesComparisonCopy, notesComparisonLocales } from "@/data/open-source-notes-comparison";
-import { getLocalizedPath } from "@/i18n";
+import {
+  buildBreadcrumbList,
+  buildOrganization,
+  buildTechArticle,
+  normalizeSiteOrigin,
+} from "@/data/seo";
+import { getLocalizedPath, withTrailingSlash } from "@/i18n";
 
 interface Props {
   locale: (typeof notesComparisonLocales)[number];
@@ -10,11 +16,26 @@ interface Props {
 
 const { locale } = Astro.props;
 const copy = notesComparisonCopy[locale];
+const siteOrigin = normalizeSiteOrigin(Astro.site);
+const pagePath = withTrailingSlash(Astro.url.pathname);
+const pageUrl = new URL(pagePath, `${siteOrigin}/`).toString();
 const sampleArticle = "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works";
 const linkClass = "font-semibold text-brand-text underline decoration-brand/35 underline-offset-4 hover:text-ink transition-colors";
+
+const jsonLd = [
+  buildOrganization(siteOrigin),
+  buildTechArticle({
+    locale,
+    headline: copy.title,
+    description: copy.description,
+    url: pageUrl,
+    siteOrigin,
+  }),
+  buildBreadcrumbList(locale, [{ name: copy.title, path: pagePath }], siteOrigin),
+];
 ---
 
-<Layout title={copy.title} description={copy.description} alternateLocales={notesComparisonLocales} localeRedirect={false}>
+<Layout title={copy.title} description={copy.description} alternateLocales={notesComparisonLocales} jsonLd={jsonLd}>
   <Container>
     <main class="mx-auto max-w-5xl py-14 md:py-20">
       <h1 class="max-w-4xl font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-[46px] leading-[1.15]">{copy.title}</h1>

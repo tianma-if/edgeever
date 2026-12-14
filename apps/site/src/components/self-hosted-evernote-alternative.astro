@@ -3,16 +3,25 @@ import Container from "@/components/container.astro";
 import Layout from "@/layouts/Layout.astro";
 import { alternativePageCopy } from "@/data/self-hosted-evernote-alternative";
 import { getNotesComparisonCopy, notesComparisonPath } from "@/data/open-source-notes-comparison";
-import { getLocalizedPath, getSiteLocale } from "@/i18n";
+import {
+  APP_VERSION,
+  buildBreadcrumbList,
+  buildOrganization,
+  normalizeSiteOrigin,
+  OFFICIAL_LINKS,
+} from "@/data/seo";
+import { getLocalizedPath, getSiteLocale, withTrailingSlash } from "@/i18n";
 
+const siteOrigin = normalizeSiteOrigin(Astro.site);
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = alternativePageCopy[locale];
 const comparison = getNotesComparisonCopy(locale);
-const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
+const pagePath = withTrailingSlash(Astro.url.pathname);
+const pageUrl = new URL(pagePath, `${siteOrigin}/`).toString();
 
 const jsonLd = [
+  buildOrganization(siteOrigin),
   {
-    "@context": "https://schema.org",
     "@type": "WebPage",
     name: copy.title,
     description: copy.description,
@@ -20,12 +29,12 @@ const jsonLd = [
     inLanguage: locale,
     isPartOf: {
       "@type": "WebSite",
+      "@id": `${siteOrigin}/#website`,
       name: "EdgeEver",
-      url: new URL(getLocalizedPath(locale, "/"), Astro.site).toString(),
+      url: new URL(getLocalizedPath(locale, "/"), `${siteOrigin}/`).toString(),
     },
   },
   {
-    "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: copy.faqs.map((item) => ({
       "@type": "Question",
@@ -37,20 +46,32 @@ const jsonLd = [
     })),
   },
   {
-    "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": `${siteOrigin}/#app`,
     name: "EdgeEver",
     alternateName: "EdgeEver Evernote Alternative",
     url: pageUrl,
     applicationCategory: "ProductivityApplication",
+    applicationSubCategory: "Note-Taking Application",
     operatingSystem: "macOS, Windows, Linux, iOS, Android, Web, Chrome, Edge, Firefox",
+    softwareVersion: APP_VERSION,
+    license: OFFICIAL_LINKS.license,
     isAccessibleForFree: true,
+    codeRepository: OFFICIAL_LINKS.github,
+    downloadUrl: OFFICIAL_LINKS.releasesLatest,
+    author: { "@id": `${siteOrigin}/#organization` },
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
     description: copy.description,
   },
+  buildBreadcrumbList(locale, [{ name: copy.title, path: pagePath }], siteOrigin),
 ];
 ---
 
-<Layout title={copy.title} description={copy.description} jsonLd={jsonLd} localeRedirect={locale !== "zh-CN"}>
+<Layout title={copy.title} description={copy.description} jsonLd={jsonLd}>
   <Container>
     <main class="mx-auto max-w-4xl py-14 md:py-20">
       <span class="inline-block rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-text">

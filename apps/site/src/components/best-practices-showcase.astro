@@ -3,11 +3,14 @@ import { Icon } from "astro-icon/components";
 import Container from "@/components/container.astro";
 import Layout from "@/layouts/Layout.astro";
 import { bestPracticesPageCopy, showcaseCaseAssets } from "@/data/best-practices";
-import { getLocalizedPath, getSiteLocale } from "@/i18n";
+import { buildBreadcrumbList, buildOrganization, normalizeSiteOrigin } from "@/data/seo";
+import { getLocalizedPath, getSiteLocale, withTrailingSlash } from "@/i18n";
 
+const siteOrigin = normalizeSiteOrigin(Astro.site);
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = bestPracticesPageCopy[locale];
-const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
+const pagePath = withTrailingSlash(Astro.url.pathname);
+const pageUrl = new URL(pagePath, `${siteOrigin}/`).toString();
 
 const lightboxLabels = {
   "zh-CN": { prev: "上一张截图", next: "下一张截图" },
@@ -24,8 +27,8 @@ const lightboxLabels = {
 const allCases = copy.categories.flatMap((category) => category.cases);
 
 const jsonLd = [
+  buildOrganization(siteOrigin),
   {
-    "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: copy.title,
     description: copy.description,
@@ -33,12 +36,12 @@ const jsonLd = [
     inLanguage: locale,
     isPartOf: {
       "@type": "WebSite",
+      "@id": `${siteOrigin}/#website`,
       name: "EdgeEver",
-      url: new URL(getLocalizedPath(locale, "/"), Astro.site).toString(),
+      url: new URL(getLocalizedPath(locale, "/"), `${siteOrigin}/`).toString(),
     },
   },
   {
-    "@context": "https://schema.org",
     "@type": "ItemList",
     name: copy.title,
     numberOfItems: allCases.length,
@@ -50,6 +53,7 @@ const jsonLd = [
       url: `${pageUrl}#case-${item.number}`,
     })),
   },
+  buildBreadcrumbList(locale, [{ name: copy.title, path: pagePath }], siteOrigin),
 ];
 ---
 

@@ -1,38 +1,57 @@
 ---
 import Container from "@/components/container.astro";
 import { getFormattedDate } from "@/utils/all";
-import { getLocalizedPath, getSiteLocale, siteCopy } from "@/i18n";
+import { getLocalizedPath, getSiteLocale, siteCopy, withTrailingSlash } from "@/i18n";
+import {
+  buildBreadcrumbList,
+  buildOrganization,
+  CANONICAL_CONTENT_LOCALES,
+  getCanonicalContentLocale,
+  getCanonicalContentPath,
+  normalizeSiteOrigin,
+} from "@/data/seo";
 import Layout from "./Layout.astro";
 
 const { frontmatter, backHref, backLabel, schemaType = "BlogPosting" } = Astro.props;
-const canonicalURL = new URL(Astro.url.pathname, Astro.site).toString();
-const imageUrl = new URL(frontmatter.image.src, Astro.site).toString();
+const siteOrigin = normalizeSiteOrigin(Astro.site);
 const locale = getSiteLocale(Astro.url.pathname);
+const canonicalLocale = getCanonicalContentLocale(locale);
+const canonicalPath = getCanonicalContentPath(locale, Astro.url.pathname);
+const canonicalURL = new URL(canonicalPath, `${siteOrigin}/`).toString();
+const imageUrl = new URL(frontmatter.image.src, `${siteOrigin}/`).toString();
 const fallbackBackHref = getLocalizedPath(locale, "/blog");
 const fallbackBackLabel = siteCopy[locale].nav.backToBlog;
+const resolvedBackHref = withTrailingSlash(backHref ?? fallbackBackHref);
 
-const articleJsonLd = {
-  "@context": "https://schema.org",
-  "@type": schemaType,
-  headline: frontmatter.title,
-  description: frontmatter.snippet,
-  image: imageUrl,
-  datePublished: frontmatter.publishDate.toISOString(),
-  dateModified: frontmatter.publishDate.toISOString(),
-  author: {
-    "@type": "Organization",
-    name: frontmatter.author,
+const articleJsonLd = [
+  buildOrganization(siteOrigin),
+  {
+    "@type": schemaType,
+    headline: frontmatter.title,
+    description: frontmatter.snippet,
+    image: imageUrl,
+    inLanguage: canonicalLocale,
+    datePublished: frontmatter.publishDate.toISOString(),
+    dateModified: frontmatter.publishDate.toISOString(),
+    author: {
+      "@type": "Organization",
+      name: frontmatter.author,
+    },
+    publisher: { "@id": `${siteOrigin}/#organization` },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": canonicalURL,
+    },
   },
-  publisher: {
-    "@type": "Organization",
-    name: "EdgeEver",
-    url: new URL("/", Astro.site).toString(),
-  },
-  mainEntityOfPage: {
-    "@type": "WebPage",
-    "@id": canonicalURL,
-  },
-};
+  buildBreadcrumbList(
+    canonicalLocale,
+    [
+      { name: siteCopy[canonicalLocale].nav.blog, path: getLocalizedPath(canonicalLocale, "/blog") },
+      { name: frontmatter.title, path: canonicalPath },
+    ],
+    siteOrigin,
+  ),
+];
 ---
 
 <Layout
@@ -46,6 +65,8 @@ const articleJsonLd = {
   articleAuthor={frontmatter.author}
   articleSection={frontmatter.category}
   articleTags={frontmatter.tags}
+  canonicalPath={canonicalPath}
+  seoAlternateLocales={CANONICAL_CONTENT_LOCALES}
   jsonLd={articleJsonLd}
 >
   <Container>
@@ -60,7 +81,7 @@ const articleJsonLd = {
         <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted">
           <span class="font-medium text-ink-body">{frontmatter.author}</span>
           <span aria-hidden="true">·</span>
-          <time datetime={frontmatter.publishDate}>
+          <time datetime={frontmatter.publishDate.toISOString()}>
             {getFormattedDate(frontmatter.publishDate)}
           </time>
           {frontmatter.tags && frontmatter.tags.length > 0 && (
@@ -86,7 +107,7 @@ const articleJsonLd = {
 
       <div class="mt-14 pt-8 border-t border-black/[0.06] text-center">
         <a
-          href={backHref ?? fallbackBackHref}
+          href={resolvedBackHref}
           class="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-6 text-sm font-semibold text-ink transition-colors hover:bg-surface-strong"
         >
           <span aria-hidden="true">←</span>

@@ -158,15 +158,38 @@ export const getSiteLocale = (pathname: string): SiteLocale => {
   return "zh-CN";
 };
 
+export const withTrailingSlash = (path: string) => {
+  if (!path) {
+    return "/";
+  }
+
+  const match = path.match(/^([^?#]*)(.*)$/);
+  const pathname = match?.[1] || "/";
+  const suffix = match?.[2] || "";
+  const normalizedPathname = pathname.startsWith("/") ? pathname : `/${pathname}`;
+
+  if (normalizedPathname === "/" || normalizedPathname.endsWith("/")) {
+    return `${normalizedPathname}${suffix}`;
+  }
+
+  // Keep file paths (e.g. /install.sh, /sitemap-index.xml) untouched.
+  if (/\/[^/]+\.[a-z0-9]+$/i.test(normalizedPathname)) {
+    return `${normalizedPathname}${suffix}`;
+  }
+
+  return `${normalizedPathname}/${suffix}`;
+};
+
 export const getLocalizedPath = (locale: SiteLocale, path: string) => {
   const barePath = stripSiteLocalePrefix(path);
   const prefix = siteLocalePrefixes[locale];
 
   if (!prefix) {
-    return barePath;
+    return withTrailingSlash(barePath);
   }
 
-  return barePath === "/" ? `${prefix}/` : `${prefix}${barePath}`;
+  const combined = barePath === "/" ? `${prefix}/` : `${prefix}${barePath}`;
+  return withTrailingSlash(combined);
 };
 
 export const isExplicitSiteLocalePath = (pathname: string) => localePrefixPattern.test(pathname);

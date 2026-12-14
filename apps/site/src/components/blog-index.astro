@@ -3,7 +3,8 @@ import { getCollection } from "astro:content";
 import Container from "@/components/container.astro";
 import Layout from "@/layouts/Layout.astro";
 import { getFormattedDate } from "@/utils/all";
-import { getLocalizedPath, getSiteLocale, siteCopy } from "@/i18n";
+import { buildBreadcrumbList, buildOrganization, normalizeSiteOrigin } from "@/data/seo";
+import { getLocalizedPath, getSiteLocale, siteCopy, withTrailingSlash } from "@/i18n";
 
 interface Props {
   title: string;
@@ -31,18 +32,23 @@ const entries = (await getCollection(collectionName, ({ data }) => !data.draft))
     b.data.publishDate.getTime() - a.data.publishDate.getTime(),
 );
 
+const siteOrigin = normalizeSiteOrigin(Astro.site);
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = siteCopy[locale].nav;
-const blogUrl = new URL(Astro.url.pathname, Astro.site).toString();
+const blogPath = withTrailingSlash(Astro.url.pathname);
+const blogUrl = new URL(blogPath, `${siteOrigin}/`).toString();
 
-const blogJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "CollectionPage",
-  name: jsonLdName,
-  url: blogUrl,
-  inLanguage,
-  description,
-};
+const blogJsonLd = [
+  buildOrganization(siteOrigin),
+  {
+    "@type": "CollectionPage",
+    name: jsonLdName,
+    url: blogUrl,
+    inLanguage,
+    description,
+  },
+  buildBreadcrumbList(locale, [{ name: title, path: blogPath }], siteOrigin),
+];
 ---
 
 <Layout title={title} description={description} jsonLd={blogJsonLd}>
@@ -97,7 +103,7 @@ const blogJsonLd = {
         {
           entries.map((entry) => (
             <a
-              href={`${entryHrefPrefix}/${entry.id}`}
+              href={withTrailingSlash(`${entryHrefPrefix}/${entry.id}`)}
               data-blog-card
               data-tags={entry.data.tags ? entry.data.tags.join(",") : ""}
               class="group block rounded-[28px] bg-surface p-6 sm:p-8 transition-all hover:bg-[#ECEFF3]"
