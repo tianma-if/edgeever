@@ -142,6 +142,11 @@ final class PreferencesStore {
         didSet { defaults.set(showDescendantNotes, forKey: Keys.showDescendantNotes) }
     }
 
+    /// Tapping non-interactive body content in detail view enters edit mode at the tapped location.
+    var tapBodyToEdit: Bool {
+        didSet { defaults.set(tapBodyToEdit, forKey: Keys.tapBodyToEdit) }
+    }
+
     /// system | light | dark
     var theme: String {
         didSet { defaults.set(theme, forKey: Keys.theme) }
@@ -174,6 +179,7 @@ final class PreferencesStore {
         self.localeCode = defaults.string(forKey: Keys.locale) ?? "system"
         self.useCompression = defaults.object(forKey: Keys.compression) as? Bool ?? true
         self.showDescendantNotes = defaults.object(forKey: Keys.showDescendantNotes) as? Bool ?? true
+        self.tapBodyToEdit = defaults.object(forKey: Keys.tapBodyToEdit) as? Bool ?? false
         self.theme = defaults.string(forKey: Keys.theme) ?? "system"
         let densityRaw = defaults.string(forKey: Keys.density) ?? ListDensity.preview.rawValue
         // Migrate legacy "comfortable" → preview
@@ -266,6 +272,7 @@ final class PreferencesStore {
         static let locale = "edgeever.ios.locale"
         static let compression = "edgeever.ios.imageCompression"
         static let showDescendantNotes = "edgeever.ios.showDescendantNotes"
+        static let tapBodyToEdit = "edgeever.ios.tapBodyToEdit"
         static let theme = "edgeever.ios.theme"
         static let density = "edgeever.ios.listDensity"
         static let aiAssistantLastAction = "edgeever.aiAssistant.lastAction"

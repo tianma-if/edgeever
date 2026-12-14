@@ -34,6 +34,7 @@
     },
   },
   "overrides": {
+    "@edgeever/connectors": "file:../../../packages/connectors",
     "dompurify": "3.4.17",
     "katex": "0.18.2",
     "prosemirror-model": "1.25.11",

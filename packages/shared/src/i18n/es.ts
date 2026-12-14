@@ -1376,6 +1376,9 @@ export const es = {
     },
     "showDescendantNotesTitle": "Mostrar notas de subcuadernos",
     "showDescendantNotesAria": "Mostrar notas de subcuadernos en los cuadernos superiores",
+    "tapBodyToEditTitle": "Tocar el texto para editar",
+    "tapBodyToEditDescription": "Al activarlo, tocar el texto o un espacio del cuerpo en la vista de lectura abre la edición en ese punto. Si está desactivado, toca dos veces o usa el botón de editar.",
+    "tapBodyToEditAria": "Tocar el cuerpo de la nota en la vista de lectura para empezar a editar",
     "loginItem": {
       "title": "Abrir al iniciar sesión",
       "aria": "Iniciar EdgeEver al arrancar el sistema",

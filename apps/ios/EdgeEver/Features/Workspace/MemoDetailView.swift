@@ -888,6 +888,7 @@ struct MemoDetailView: View {
                     locale: env.preferences.apiLocale,
                     theme: colorScheme == .dark ? "dark" : "light",
                     placeholder: env.preferences.t("开始输入…", en: "Start writing…", pl: "Zacznij pisać…"),
+                    tapToEdit: env.preferences.tapBodyToEdit && !memo.isDeleted && !blocksRichTextEdit(memo),
                     onChange: nil,
                     onResourcePress: { target in
                         resourceTarget = target
@@ -895,8 +896,11 @@ struct MemoDetailView: View {
                     onImagePreview: { source, alt in
                         imagePreview = (source, alt)
                     },
-                    onDoubleTap: blocksRichTextEdit(memo) ? nil : {
-                        onEdit(memo.id, .body)
+                    onDoubleTap: memo.isDeleted || blocksRichTextEdit(memo) ? nil : { target in
+                        onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
+                    },
+                    onTapToEdit: memo.isDeleted || blocksRichTextEdit(memo) || !env.preferences.tapBodyToEdit ? nil : { target in
+                        onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
                     },
                     onPickImage: nil,
                     onSearchResult: { count, index in

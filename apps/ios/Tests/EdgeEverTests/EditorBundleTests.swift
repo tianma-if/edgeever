@@ -258,9 +258,92 @@ final class EditorBundleTests: XCTestCase {
         let url = try XCTUnwrap(TipTapWebView.Coordinator.packagedEditorHTMLURL())
         let html = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(
-            html.contains("doubleTap"),
-            "viewer body must expose the double-tap edit bridge"
+            html.contains("doubleTap") && html.contains("tapEdit") && html.contains("focusAtTarget"),
+            "viewer body must expose doubleTap, tapEdit, and focusAtTarget bridges"
         )
+    }
+
+    @MainActor
+    func testTapBodyToEditPreferenceDefaultsToFalseAndPersists() {
+        let suiteName = "EdgeEverTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = PreferencesStore(defaults: defaults)
+        XCTAssertFalse(store.tapBodyToEdit)
+        store.tapBodyToEdit = true
+
+        let reloaded = PreferencesStore(defaults: defaults)
+        XCTAssertTrue(reloaded.tapBodyToEdit)
+    }
+
+    @MainActor
+    func testParseBodyFocusTargetAndEditorFocusAtTarget() async throws {
+        XCTAssertNil(SharedTipTapRuntime.parseBodyFocusTarget(from: ["textOffset": 3]))
+        let parsed = try XCTUnwrap(SharedTipTapRuntime.parseBodyFocusTarget(from: [
+            "pos": 14,
+            "textOffset": 12,
+            "viewportOffsetY": 160.5,
+            "scrollTop": 40,
+        ]))
+        XCTAssertEqual(parsed, TipTapBodyFocusTarget(pos: 14, textOffset: 12, viewportOffsetY: 160.5, scrollTop: 40))
+
+        let url = try XCTUnwrap(TipTapWebView.Coordinator.packagedEditorHTMLURL())
+        let loaded = expectation(description: "editor bridge ready")
+        final class Loader: NSObject, WKScriptMessageHandler {
+            let loaded: XCTestExpectation
+            var tapEvents: [[String: Any]] = []
+            init(_ loaded: XCTestExpectation) { self.loaded = loaded }
+            func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+                guard let body = message.body as? [String: Any],
+                      let type = body["type"] as? String else { return }
+                if type == "ready" { loaded.fulfill() }
+                if type == "tapEdit" || type == "doubleTap" { tapEvents.append(body) }
+            }
+        }
+        let loader = Loader(loaded)
+        let config = WKWebViewConfiguration()
+        config.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        config.userContentController.add(loader, name: "edgeever")
+        defer { config.userContentController.removeScriptMessageHandler(forName: "edgeever") }
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 844), configuration: config)
+        webView.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        await fulfillment(of: [loaded], timeout: 30)
+
+        let outcome = try await webView.evaluateJavaScript("""
+        (() => {
+          const api = window.EdgeEverEditor;
+          api.configure({ mode: 'viewer', locale: 'en-US', tapToEdit: true, autoFocusEnd: false });
+          api.setMarkdown('First line\\n\\nSecond target line\\n\\nThird line');
+          const paragraphs = document.querySelectorAll('.ProseMirror p');
+          const second = paragraphs[1];
+          const rect = second.getBoundingClientRect();
+          second.dispatchEvent(new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + 12,
+            clientY: rect.top + rect.height / 2,
+          }));
+          return { secondText: second.textContent };
+        })()
+        """) as? [String: Any]
+        XCTAssertEqual(outcome?["secondText"] as? String, "Second target line")
+        try await Task.sleep(nanoseconds: 100_000_000)
+        let tap = try XCTUnwrap(loader.tapEvents.first)
+        XCTAssertEqual(tap["type"] as? String, "tapEdit")
+        let targetPos = try XCTUnwrap((tap["pos"] as? NSNumber)?.intValue)
+        let textOffset = try XCTUnwrap((tap["textOffset"] as? NSNumber)?.intValue)
+
+        let focused = try await webView.evaluateJavaScript("""
+        (() => {
+          const api = window.EdgeEverEditor;
+          api.configure({ mode: 'editor', locale: 'en-US', autoFocusEnd: false });
+          api.focusAtTarget({ pos: \(targetPos), textOffset: \(textOffset) });
+          const sel = window.getSelection();
+          return sel && sel.anchorNode ? sel.anchorNode.textContent : null;
+        })()
+        """) as? String
+        XCTAssertEqual(focused, "Second target line")
     }
 
     /// Caret must not be forced to document end on every content set / keystroke path.

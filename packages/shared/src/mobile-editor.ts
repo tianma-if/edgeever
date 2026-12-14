@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { EditorState } from "@tiptap/pm/state";
+import { EditorState, Selection, TextSelection } from "@tiptap/pm/state";
 import type { ImageWidthPresetId } from "./image-display";
 
 export type MobileEditorLocale = "zh-CN" | "zh-TW" | "en-US" | "ja" | "pl" | "ru" | "es" | "de" | "fr";
@@ -1147,3 +1147,177 @@ export const getMobileEditorInputAttributes = (className: string): Record<string
   inputmode: "text",
   spellcheck: "true",
 });
+
+export type MobileViewerBodyFocusTarget = {
+  pos: number;
+  textOffset: number;
+  viewportOffsetY?: number;
+  scrollTop?: number;
+};
+
+export const VIEWER_INTERACTIVE_TARGET_SELECTOR = [
+  "a",
+  "button",
+  "img",
+  "input",
+  "textarea",
+  "select",
+  "label",
+  ".edgeever-image-node",
+  ".edgeever-image-gallery",
+  ".edgeever-mermaid",
+  ".edgeever-x6-diagram",
+  ".edgeever-x6-document",
+  ".edgeever-ai-panel",
+  ".edgeever-ai-selection-trigger",
+  ".edgeever-ai-undo",
+].join(", ");
+
+export const VIEWER_TAP_MAX_MOVE_PX = 10;
+export const VIEWER_TAP_MAX_DURATION_MS = 450;
+
+export const isInteractiveViewerBodyTarget = (target: EventTarget | null): boolean => {
+  if (!target || typeof (target as { closest?: unknown }).closest !== "function") {
+    return false;
+  }
+  return Boolean((target as Element).closest(VIEWER_INTERACTIVE_TARGET_SELECTOR));
+};
+
+export const isViewerTapWithinThreshold = ({
+  startX,
+  startY,
+  endX,
+  endY,
+  durationMs,
+}: {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  durationMs: number;
+}): boolean =>
+  Math.hypot(endX - startX, endY - startY) <= VIEWER_TAP_MAX_MOVE_PX
+  && durationMs >= 0
+  && durationMs <= VIEWER_TAP_MAX_DURATION_MS;
+
+export const snapEditorTextPosition = (doc: Editor["state"]["doc"], rawPos: number): number => {
+  const startPos = Selection.atStart(doc).from;
+  const endPos = Selection.atEnd(doc).to;
+  const minPos = Math.min(startPos, endPos);
+  const maxPos = Math.max(startPos, endPos);
+  const finitePos = Number.isFinite(rawPos) ? rawPos : maxPos;
+  const clamped = Math.min(Math.max(Math.round(finitePos), 0), doc.content.size);
+  try {
+    const near = Selection.near(doc.resolve(clamped));
+    if (near instanceof TextSelection) {
+      return Math.min(Math.max(near.from, minPos), maxPos);
+    }
+  } catch {
+    // Fall back to bounded cursor range below when resolving near boundaries.
+  }
+  return Math.min(Math.max(clamped, minPos), maxPos);
+};
+
+export const findEditorPosForTextOffset = (
+  doc: Editor["state"]["doc"],
+  targetTextOffset: number,
+): number => {
+  const endPos = Selection.atEnd(doc).to;
+  const normalizedTarget = Math.max(0, Math.round(targetTextOffset));
+  if (normalizedTarget === 0) {
+    return Selection.atStart(doc).from;
+  }
+
+  let consumed = 0;
+  let blockIndex = 0;
+  let resolvedPos: number | null = null;
+
+  doc.descendants((node, pos) => {
+    if (resolvedPos !== null) {
+      return false;
+    }
+    if (node.isTextblock) {
+      if (blockIndex > 0) {
+        if (consumed >= normalizedTarget) {
+          resolvedPos = snapEditorTextPosition(doc, pos + 1);
+          return false;
+        }
+        consumed += 1;
+      }
+      blockIndex += 1;
+      return true;
+    }
+    if (node.isText && node.text) {
+      const nextConsumed = consumed + node.text.length;
+      if (normalizedTarget <= nextConsumed) {
+        resolvedPos = snapEditorTextPosition(doc, pos + (normalizedTarget - consumed));
+        return false;
+      }
+      consumed = nextConsumed;
+      return false;
+    }
+    return true;
+  });
+
+  return resolvedPos ?? endPos;
+};
+
+export const resolveViewerBodyCursorTarget = (
+  editor: Editor,
+  coords: {
+    clientX: number;
+    clientY: number;
+    scrollContainer?: HTMLElement | null;
+  },
+): MobileViewerBodyFocusTarget => {
+  const doc = editor.state.doc;
+  const startPos = Selection.atStart(doc).from;
+  const endPos = Selection.atEnd(doc).to;
+  let rawPos: number | null = null;
+  try {
+    const hit = editor.view.posAtCoords({ left: coords.clientX, top: coords.clientY });
+    if (hit && typeof hit.pos === "number") {
+      rawPos = hit.pos;
+    }
+  } catch {
+    // Fall through to viewport vertical boundary fallback.
+  }
+  if (rawPos === null) {
+    try {
+      const rect = editor.view.dom.getBoundingClientRect();
+      rawPos = coords.clientY <= rect.top + 16 ? startPos : endPos;
+    } catch {
+      rawPos = endPos;
+    }
+  }
+  const pos = snapEditorTextPosition(doc, rawPos);
+  const textOffset = doc.textBetween(0, pos, "\n", "\n").length;
+  let viewportOffsetY: number | undefined;
+  let scrollTop: number | undefined;
+  if (coords.scrollContainer) {
+    const rect = coords.scrollContainer.getBoundingClientRect();
+    viewportOffsetY = Math.max(0, Math.round(coords.clientY - rect.top));
+    scrollTop = Math.max(0, Math.round(coords.scrollContainer.scrollTop));
+  }
+  return {
+    pos,
+    textOffset,
+    ...(viewportOffsetY !== undefined ? { viewportOffsetY } : {}),
+    ...(scrollTop !== undefined ? { scrollTop } : {}),
+  };
+};
+
+export const resolveEditorFocusPosition = (
+  editor: Editor,
+  target: MobileViewerBodyFocusTarget,
+): number => {
+  const doc = editor.state.doc;
+  const snapped = snapEditorTextPosition(doc, target.pos);
+  if (typeof target.textOffset === "number" && Number.isFinite(target.textOffset)) {
+    const currentOffset = doc.textBetween(0, snapped, "\n", "\n").length;
+    if (Math.abs(currentOffset - target.textOffset) > 4) {
+      return findEditorPosForTextOffset(doc, target.textOffset);
+    }
+  }
+  return snapped;
+};

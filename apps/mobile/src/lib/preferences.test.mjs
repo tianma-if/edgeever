@@ -69,3 +69,26 @@ test("startup setting and history stay independent across mobile accounts and in
   `], { stdout: "pipe", stderr: "pipe" });
   expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
 });
+
+test("tap-body-to-edit preference defaults to false and persists changes", () => {
+  const result = Bun.spawnSync([process.execPath, "--eval", `
+    import { mock } from "bun:test";
+    import { strict as assert } from "node:assert";
+    let stored = null;
+    let rejects = false;
+    mock.module("@react-native-async-storage/async-storage", () => ({ default: {
+      getItem: async () => { if (rejects) throw new Error("storage unavailable"); return stored; },
+      setItem: async (_key, value) => { stored = value; },
+    } }));
+    const { readMobileTapBodyToEdit, writeMobileTapBodyToEdit } =
+      await import(${JSON.stringify(new URL("./preferences.ts", import.meta.url).href)});
+    assert.equal(await readMobileTapBodyToEdit(), false);
+    await writeMobileTapBodyToEdit(true);
+    assert.equal(await readMobileTapBodyToEdit(), true);
+    await writeMobileTapBodyToEdit(false);
+    assert.equal(await readMobileTapBodyToEdit(), false);
+    rejects = true;
+    assert.equal(await readMobileTapBodyToEdit(), false);
+  `], { stdout: "pipe", stderr: "pipe" });
+  expect({ exitCode: result.exitCode, stderr: result.stderr.toString() }).toEqual({ exitCode: 0, stderr: "" });
+});

@@ -2,6 +2,13 @@ import Foundation
 import UIKit
 import WebKit
 
+struct TipTapBodyFocusTarget: Codable, Hashable, Sendable {
+    let pos: Int
+    let textOffset: Int
+    let viewportOffsetY: Double?
+    let scrollTop: Double?
+}
+
 /// Active binding from a SwiftUI `TipTapWebView` surface onto a shared runtime.
 struct TipTapSession {
     var mode: TipTapMode
@@ -12,10 +19,14 @@ struct TipTapSession {
     var locale: String
     var theme: String
     var placeholder: String
+    var tapToEdit: Bool = false
+    var shouldAutoFocusBody: Bool = true
+    var bodyFocusTarget: TipTapBodyFocusTarget? = nil
     var onChange: ((String, String) -> Void)?
     var onResourcePress: ((ResourceTarget) -> Void)?
     var onImagePreview: ((_ source: String, _ alt: String) -> Void)?
-    var onDoubleTap: (() -> Void)?
+    var onDoubleTap: ((TipTapBodyFocusTarget?) -> Void)? = nil
+    var onTapToEdit: ((TipTapBodyFocusTarget?) -> Void)? = nil
     var onPickImage: (() -> Void)?
     var onSearchResult: ((_ count: Int, _ index: Int) -> Void)?
     var onOutlineChange: ((_ items: [TipTapOutlineItem], _ activePos: Int?) -> Void)?
@@ -163,6 +174,7 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             s.onResourcePress = nil
             s.onImagePreview = nil
             s.onDoubleTap = nil
+            s.onTapToEdit = nil
             s.onPickImage = nil
             s.onSearchResult = nil
             s.onOutlineChange = nil
@@ -201,21 +213,25 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             let cb = newSession.onOutlineChange
             DispatchQueue.main.async { cb?(items, active) }
         }
-        // Open-edit / re-open create: raise caret + keyboard once.
+        // Open-edit / re-open create: raise caret + keyboard once unless title holds focus.
         // Also when fingerprint matches (empty create twice) — focusedGeneration was cleared on detach.
-        if newSession.mode == .editor, isNewDocument || focusedGeneration == 0 {
-            scheduleFocusEnd(for: contentGeneration)
+        if newSession.mode == .editor, newSession.shouldAutoFocusBody, isNewDocument || focusedGeneration == 0 {
+            scheduleFocusBody(for: contentGeneration)
         }
     }
 
-    /// Focus document end + raise the software keyboard.
+    /// Focus document end (or tapped body target) + raise the software keyboard.
     ///
     /// iOS WKWebView will often draw a caret from JS `focus()` **without** opening the IME
     /// unless (1) the content view is first responder and (2) programmatic keyboard is allowed.
     /// Safe to call once when create/edit opens — not on every keystroke.
     func focusEnd() {
-        guard session?.mode == .editor else { return }
-        focusEnd(attempt: 0)
+        focusBody()
+    }
+
+    func focusBody() {
+        guard session?.mode == .editor, session?.shouldAutoFocusBody == true else { return }
+        focusBody(attempt: 0)
     }
 
     func resetReaderScroll() {
@@ -301,13 +317,13 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
         }
     }
 
-    private func focusEnd(attempt: Int) {
-        guard session?.mode == .editor else { return }
+    private func focusBody(attempt: Int) {
+        guard let session, session.mode == .editor, session.shouldAutoFocusBody else { return }
         // fullScreenCover animation / re-parent: wait until we are in a window.
         if webView.window == nil {
             guard attempt < 12 else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                self?.focusEnd(attempt: attempt + 1)
+                self?.focusBody(attempt: attempt + 1)
             }
             return
         }
@@ -315,8 +331,34 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
         WKWebViewProgrammaticKeyboard.allowProgrammaticKeyboard(on: webView)
         _ = WKWebViewProgrammaticKeyboard.becomeFirstResponder(for: webView)
 
-        webView.evaluateJavaScript(
+        let targetJSON: String? = {
+            guard let target = session.bodyFocusTarget,
+                  let data = try? JSONEncoder().encode(target)
+            else { return nil }
+            return String(data: data, encoding: .utf8)
+        }()
+
+        let focusJS: String
+        if let targetJSON {
+            let b64 = Data(targetJSON.utf8).base64EncodedString()
+            focusJS = """
+            (function(){
+              try {
+                if (window.EdgeEverEditor && window.EdgeEverEditor.focusAtTarget) {
+                  var bin = atob('\(b64)');
+                  var bytes = new Uint8Array(bin.length);
+                  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                  window.EdgeEverEditor.focusAtTarget(new TextDecoder('utf-8').decode(bytes));
+                } else {
+                  var el = document.querySelector('.ProseMirror');
+                  if (el && el.focus) el.focus({ preventScroll: true });
+                }
+                return true;
+              } catch (e) { return false; }
+            })();
             """
+        } else {
+            focusJS = """
             (function(){
               try {
                 if (window.EdgeEverEditor && window.EdgeEverEditor.focusEnd) {
@@ -329,28 +371,42 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
               } catch (e) { return false; }
             })();
             """
-        ) { [weak self] _, _ in
+        }
+
+        let settleJS: String
+        if targetJSON != nil {
+            settleJS = """
+            (function(){
+              try {
+                if (window.EdgeEverEditor && window.EdgeEverEditor.ensureCaretVisible) {
+                  window.EdgeEverEditor.ensureCaretVisible();
+                }
+              } catch (e) {}
+            })();
+            """
+        } else {
+            settleJS = """
+            (function(){
+              try {
+                if (window.EdgeEverEditor && window.EdgeEverEditor.focusEnd) {
+                  window.EdgeEverEditor.focusEnd();
+                }
+              } catch (e) {}
+            })();
+            """
+        }
+
+        webView.evaluateJavaScript(focusJS) { [weak self] _, _ in
             // Re-assert first responder after WebKit applies the DOM focus (keyboard handshake).
             DispatchQueue.main.async {
-                guard let self, self.session?.mode == .editor else { return }
+                guard let self, self.session?.mode == .editor, self.session?.shouldAutoFocusBody == true else { return }
                 _ = WKWebViewProgrammaticKeyboard.becomeFirstResponder(for: self.webView)
                 // One more pass after the sheet finishes presenting (common 0.3–0.4s cover).
                 if attempt == 0 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-                        guard let self, self.session?.mode == .editor else { return }
+                        guard let self, self.session?.mode == .editor, self.session?.shouldAutoFocusBody == true else { return }
                         _ = WKWebViewProgrammaticKeyboard.becomeFirstResponder(for: self.webView)
-                        self.webView.evaluateJavaScript(
-                            """
-                            (function(){
-                              try {
-                                if (window.EdgeEverEditor && window.EdgeEverEditor.focusEnd) {
-                                  window.EdgeEverEditor.focusEnd();
-                                }
-                              } catch (e) {}
-                            })();
-                            """,
-                            completionHandler: nil
-                        )
+                        self.webView.evaluateJavaScript(settleJS, completionHandler: nil)
                     }
                 }
             }
@@ -490,16 +546,16 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
-    private func scheduleFocusEnd(for generation: UInt64) {
+    private func scheduleFocusBody(for generation: UInt64) {
         guard focusedGeneration != generation else { return }
         focusedGeneration = generation
-        // Delay past SwiftUI fullScreenCover layout; focusEnd itself retries if window is nil.
+        // Delay past SwiftUI fullScreenCover layout; focusBody itself retries if window is nil.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) { [weak self] in
             guard let self else { return }
             // Generation may stay the same for empty create→create; focusedGeneration was reset on detach.
             guard self.focusedGeneration == generation || self.focusedGeneration == 0 else { return }
             self.focusedGeneration = generation
-            self.focusEnd()
+            self.focusBody()
         }
     }
 
@@ -547,14 +603,17 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
         let mode = session.mode.rawValue
         let locale = ["en-US", "ja", "pl"].contains(session.locale) ? session.locale : "zh-CN"
         let theme = session.theme == "dark" ? "dark" : "light"
-        let configuration = "\(mode)|\(locale)|\(theme)|\(session.placeholder)"
+        let tapToEdit = session.mode == .viewer && session.tapToEdit
+        let configuration = "\(mode)|\(locale)|\(theme)|\(session.placeholder)|\(tapToEdit)"
         if lastAppliedConfiguration == configuration { return }
         lastAppliedConfiguration = configuration
-        let options: [String: String] = [
+        let options: [String: Any] = [
             "mode": mode,
             "locale": locale,
             "theme": theme,
             "placeholder": session.placeholder,
+            "tapToEdit": tapToEdit,
+            "autoFocusEnd": false,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: options),
               let json = String(data: data, encoding: .utf8)
@@ -592,7 +651,7 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             }
         }
 
-        let shouldFocusAfterPush = session.mode == .editor && focusedGeneration != gen
+        let shouldFocusAfterPush = session.mode == .editor && session.shouldAutoFocusBody && focusedGeneration != gen
 
         applyMode()
 
@@ -616,7 +675,7 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
                 self.lastEditorEmittedFingerprint = fingerprint
                 self.notifyBodyReady(generation: gen)
                 if shouldFocusAfterPush {
-                    self.scheduleFocusEnd(for: gen)
+                    self.scheduleFocusBody(for: gen)
                 }
                 await self.nativeHydrateDOMImages(generation: gen)
             }
@@ -749,8 +808,14 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             let cb = session?.onImagePreview
             DispatchQueue.main.async { cb?(source, alt) }
         case "doubleTap":
+            let target = Self.parseBodyFocusTarget(from: body)
             let cb = session?.onDoubleTap
-            DispatchQueue.main.async { cb?() }
+            DispatchQueue.main.async { cb?(target) }
+        case "tapEdit":
+            guard slot == .viewer, session?.tapToEdit == true else { break }
+            let target = Self.parseBodyFocusTarget(from: body)
+            let cb = session?.onTapToEdit
+            DispatchQueue.main.async { cb?(target) }
         case "pickImage":
             let cb = session?.onPickImage
             DispatchQueue.main.async { cb?() }
@@ -788,6 +853,19 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
         default:
             break
         }
+    }
+
+    static func parseBodyFocusTarget(from messageBody: [String: Any]) -> TipTapBodyFocusTarget? {
+        guard let pos = (messageBody["pos"] as? NSNumber)?.intValue else { return nil }
+        let textOffset = (messageBody["textOffset"] as? NSNumber)?.intValue ?? 0
+        let viewportOffsetY = (messageBody["viewportOffsetY"] as? NSNumber)?.doubleValue
+        let scrollTop = (messageBody["scrollTop"] as? NSNumber)?.doubleValue
+        return TipTapBodyFocusTarget(
+            pos: pos,
+            textOffset: textOffset,
+            viewportOffsetY: viewportOffsetY,
+            scrollTop: scrollTop
+        )
     }
 
     private func resolveResource(requestId: String, source: String, generation: UInt64) async {

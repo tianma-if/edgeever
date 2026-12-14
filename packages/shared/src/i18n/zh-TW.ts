@@ -1237,6 +1237,9 @@ export const zhTW = {
     },
     showDescendantNotesTitle: "父筆記本中顯示子筆記本筆記",
     showDescendantNotesAria: "是否在父筆記本中顯示子筆記本中的筆記",
+    tapBodyToEditTitle: "點擊正文直接進入編輯",
+    tapBodyToEditDescription: "開啟後，在閱讀頁點擊正文空白或文字位置即可直接在點擊處落游標編輯；關閉時仍需雙擊正文或點擊右下角編輯按鈕。",
+    tapBodyToEditAria: "是否在閱讀頁點擊正文直接進入編輯",
     loginItem: {
       title: "開機後啟動",
       aria: "開機後啟動 EdgeEver",

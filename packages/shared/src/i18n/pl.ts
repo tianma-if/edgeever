@@ -1226,6 +1226,9 @@ export const pl = {
     },
     showDescendantNotesTitle: "Pokazuj notatki z podnotatników",
     showDescendantNotesAria: "Pokazuj notatki z podnotatników w notatnikach nadrzędnych",
+    tapBodyToEditTitle: "Dotknij treści, aby edytować",
+    tapBodyToEditDescription: "Po włączeniu dotknięcie tekstu lub treści w widoku czytania otwiera edycję w dotkniętym miejscu. Gdy wyłączone, użyj podwójnego dotknięcia lub przycisku edycji.",
+    tapBodyToEditAria: "Dotknij treści notatki w widoku czytania, aby rozpocząć edycję",
     loginItem: {
       title: "Uruchamiaj po włączeniu komputera",
       aria: "Uruchamiaj EdgeEver po włączeniu komputera",

@@ -1376,6 +1376,9 @@ export const fr = {
     },
     showDescendantNotesTitle: "Afficher les notes des sous-carnets",
     showDescendantNotesAria: "Afficher les notes des sous-carnets dans les carnets parents",
+    tapBodyToEditTitle: "Toucher le texte pour modifier",
+    tapBodyToEditDescription: "Lorsque cette option est activée, toucher le texte ou l'espace du corps en mode lecture ouvre l'édition à cet endroit. Sinon, touchez deux fois ou utilisez le bouton modifier.",
+    tapBodyToEditAria: "Toucher le corps de la note en mode lecture pour passer en édition",
     loginItem: {
       title: "Lancer au démarrage",
       aria: "Lancer EdgeEver au démarrage",

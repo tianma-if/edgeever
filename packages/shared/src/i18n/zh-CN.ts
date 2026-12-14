@@ -1237,6 +1237,9 @@ export const zhCN = {
     },
     showDescendantNotesTitle: "父笔记本中显示子笔记本笔记",
     showDescendantNotesAria: "是否在父笔记本中显示子笔记本中的笔记",
+    tapBodyToEditTitle: "点击正文直接进入编辑",
+    tapBodyToEditDescription: "开启后，在阅读页点击正文空白或文字位置即可直接在点击处落光标编辑；关闭时仍需双击正文或点击右下角编辑按钮。",
+    tapBodyToEditAria: "是否在阅读页点击正文直接进入编辑",
     loginItem: {
       title: "开机后启动",
       aria: "开机后启动 EdgeEver",

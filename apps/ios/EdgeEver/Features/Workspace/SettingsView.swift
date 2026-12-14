@@ -354,6 +354,33 @@ struct SettingsView: View {
                         ))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+
+                preferenceBlock(
+                    title: env.preferences.t(
+                        "点击正文直接进入编辑",
+                        en: "Tap body to edit",
+                        ja: "本文タップで編集を開始",
+                        pl: "Dotknij treści, aby edytować"
+                    ),
+                    description: env.preferences.t(
+                        "开启后，在阅读页点击正文空白或文字位置即可直接在点击处落光标编辑；关闭时仍需双击正文或点击右下角编辑按钮。",
+                        en: "When enabled, tapping text or body space in read view enters edit mode at that position. When off, double-tap the body or tap the edit button.",
+                        ja: "オンにすると、閲覧中に本文の文字や余白をタップした位置へカーソルを置いてすぐ編集できます。オフの場合はダブルタップまたは編集ボタンで編集に入ります。",
+                        pl: "Po włączeniu dotknięcie tekstu lub treści w widoku czytania otwiera edycję w dotkniętym miejscu. Gdy wyłączone, użyj podwójnego dotknięcia lub przycisku edycji."
+                    ),
+                    showTopBorder: true
+                ) {
+                    Toggle("", isOn: Bindable(env.preferences).tapBodyToEdit)
+                        .labelsHidden()
+                        .tint(AppTheme.accent)
+                        .accessibilityLabel(env.preferences.t(
+                            "是否在阅读页点击正文直接进入编辑",
+                            en: "Tap note body in read view to start editing",
+                            ja: "閲覧中に本文をタップしてすぐ編集を開始する",
+                            pl: "Dotknij treści notatki w widoku czytania, aby rozpocząć edycję"
+                        ))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 // List density lives in list-options sheet (Android NotesActionsModal), not here.
             }
         }

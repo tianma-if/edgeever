@@ -68,15 +68,21 @@ import {
 import {
   MOBILE_EDITOR_ACTIVE_FLAGS,
   MOBILE_EDITOR_TOOLBAR_ACTIONS,
+  VIEWER_TAP_MAX_MOVE_PX,
   clearMobileEditorUndoHistory,
   getMobileEditorInputAttributes,
   getMobileEditorImageScaleLabel,
   getMobileEditorImageWidthPresetLabel,
   getMobileEditorCopy,
   type MobileEditorLocale,
+  type MobileViewerBodyFocusTarget,
   getMobileEditorPlaceholder,
   getMobileEditorToolbarActionLabel,
   getMobileEditorToolbarLabel,
+  isInteractiveViewerBodyTarget,
+  isViewerTapWithinThreshold,
+  resolveEditorFocusPosition,
+  resolveViewerBodyCursorTarget,
   type MobileEditorToolbarActionId,
 } from "@edgeever/shared/mobile-editor";
 import { formatAiPartList, type AiDraftIncompleteReason } from "@edgeever/shared/ai-generation";
@@ -166,6 +172,8 @@ type LocalTiptapEditorSharedProps = {
   mode?: "editor" | "viewer";
   aiPromptsJson?: string;
   autoFocus?: boolean;
+  initialBodyTargetJson?: string;
+  tapToEdit?: boolean;
   onChange?: (content: EditorDoc) => Promise<void>;
   onPickImage?: () => Promise<void>;
   onAiRequest?: (requestJson: string) => Promise<void>;
@@ -173,7 +181,8 @@ type LocalTiptapEditorSharedProps = {
   visualDiagramJson?: string;
   visualDiagramNote?: boolean;
   onImagePreview?: (payloadJson: string) => Promise<void>;
-  onDoublePress?: () => Promise<void>;
+  onDoublePress?: (targetJson?: string) => Promise<void>;
+  onTapPress?: (targetJson?: string) => Promise<void>;
 };
 
 type LocalTiptapEditorProps = LocalTiptapEditorSharedProps;
@@ -670,6 +679,8 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const onResourcePressRef = useRef(props.onResourcePress);
   const onImagePreviewRef = useRef(props.mode === "viewer" ? props.onImagePreview : undefined);
   const onDoublePressRef = useRef(props.mode === "viewer" ? props.onDoublePress : undefined);
+  const onTapPressRef = useRef(props.mode === "viewer" ? props.onTapPress : undefined);
+  const tapToEditRef = useRef(props.mode === "viewer" && Boolean(props.tapToEdit));
   const onPickImageRef = useRef(props.mode === "viewer" ? undefined : props.onPickImage);
   const onAiRequestRef = useRef(props.mode === "viewer" ? undefined : props.onAiRequest);
   const onAiCancelRef = useRef(props.mode === "viewer" ? undefined : props.onAiCancel);
@@ -731,6 +742,8 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onResourcePressRef.current = props.onResourcePress;
   onImagePreviewRef.current = props.mode === "viewer" ? props.onImagePreview : undefined;
   onDoublePressRef.current = props.mode === "viewer" ? props.onDoublePress : undefined;
+  onTapPressRef.current = props.mode === "viewer" ? props.onTapPress : undefined;
+  tapToEditRef.current = props.mode === "viewer" && Boolean(props.tapToEdit);
   onPickImageRef.current = props.mode === "viewer" ? undefined : props.onPickImage;
   onAiRequestRef.current = props.mode === "viewer" ? undefined : props.onAiRequest;
   onAiCancelRef.current = props.mode === "viewer" ? undefined : props.onAiCancel;
@@ -819,17 +832,6 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
           allowImagePreview: false,
           onImagePreview: onImagePreviewRef.current,
         }),
-        dblclick: (_view, event) => {
-          if (!isViewerRef.current || !onDoublePressRef.current) return false;
-          const target = event.target as HTMLElement | null;
-          if (!target || target.closest("a, button, img, input, textarea, select, .edgeever-image-node")) {
-            return false;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          void onDoublePressRef.current();
-          return true;
-        },
       },
     },
     onUpdate: ({ editor: activeEditor, transaction }) => {
@@ -1571,25 +1573,65 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     };
   }, [editor, flush]);
 
+  const parsedInitialBodyTarget = useMemo<MobileViewerBodyFocusTarget | null>(() => {
+    if (!props.initialBodyTargetJson) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(props.initialBodyTargetJson) as Partial<MobileViewerBodyFocusTarget>;
+      if (typeof parsed?.pos === "number" && Number.isFinite(parsed.pos)) {
+        return {
+          pos: parsed.pos,
+          textOffset: typeof parsed.textOffset === "number" && Number.isFinite(parsed.textOffset) ? parsed.textOffset : 0,
+          viewportOffsetY: typeof parsed.viewportOffsetY === "number" && Number.isFinite(parsed.viewportOffsetY) ? parsed.viewportOffsetY : undefined,
+          scrollTop: typeof parsed.scrollTop === "number" && Number.isFinite(parsed.scrollTop) ? parsed.scrollTop : undefined,
+        };
+      }
+    } catch {
+      // Ignore malformed body focus target payloads.
+    }
+    return null;
+  }, [props.initialBodyTargetJson]);
+
   useEffect(() => {
     if (!editor || editor.isDestroyed || isViewer || !autoFocus) {
       return;
     }
-    const focusAtEnd = () => {
-      if (!editor.isDestroyed) {
+    const focusAtTarget = (isRetry: boolean) => {
+      if (editor.isDestroyed) {
+        return;
+      }
+      if (!editor.isEditable) {
+        editor.setEditable(true);
+      }
+      if (parsedInitialBodyTarget) {
+        if (isRetry && editor.isFocused) {
+          scrollEditorPositionIntoView(editor, editor.state.selection.head);
+          return;
+        }
+        const targetPos = resolveEditorFocusPosition(editor, parsedInitialBodyTarget);
+        editor.commands.focus(targetPos, { scrollIntoView: false });
+        window.requestAnimationFrame(() => {
+          if (!editor.isDestroyed) {
+            scrollEditorPositionIntoView(editor, editor.state.selection.head);
+          }
+        });
+        return;
+      }
+      if (!isRetry || !editor.isFocused) {
         editor.commands.focus("end");
       }
     };
-    const focusFrame = window.requestAnimationFrame(focusAtEnd);
+    const focusFrame = window.requestAnimationFrame(() => focusAtTarget(false));
     // The DOM view can report ready one bridge turn before Android attaches
     // its input connection. Keep the HTML selection ready for the native IME
     // handoff without delaying the editor's first visible frame.
-    const focusRetry = window.setTimeout(focusAtEnd, 120);
+    const focusRetry = window.setTimeout(() => focusAtTarget(true), 120);
     return () => {
       window.cancelAnimationFrame(focusFrame);
       window.clearTimeout(focusRetry);
     };
-  }, [autoFocus, editor, isViewer]);
+  }, [autoFocus, editor, isViewer, parsedInitialBodyTarget]);
 
   // Keep the viewer in sync when the parent swaps memo content.
   useEffect(() => {
@@ -1716,9 +1758,122 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     const scrollContainer = document.querySelector<HTMLElement>(".edgeever-editor-scroll");
     if (!scrollContainer) return;
 
-    return attachMobileReaderScroll(scrollContainer, (collapsed) => {
+    const detachScroll = attachMobileReaderScroll(scrollContainer, (collapsed) => {
       void onReaderScrollRef.current?.(collapsed);
     });
+
+    if (visualDiagram) {
+      return detachScroll;
+    }
+
+    let touchGesture: {
+      startX: number;
+      startY: number;
+      startTime: number;
+      moved: boolean;
+      multiTouch: boolean;
+    } | null = null;
+
+    const handleTouchStart = (event: TouchEvent) => {
+      if (event.touches.length > 1) {
+        touchGesture = { startX: 0, startY: 0, startTime: Date.now(), moved: true, multiTouch: true };
+        return;
+      }
+      const touch = event.touches[0];
+      if (!touch) return;
+      touchGesture = {
+        startX: touch.clientX,
+        startY: touch.clientY,
+        startTime: Date.now(),
+        moved: false,
+        multiTouch: false,
+      };
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      if (!touchGesture) return;
+      if (event.touches.length > 1) {
+        touchGesture.multiTouch = true;
+        touchGesture.moved = true;
+        return;
+      }
+      const touch = event.touches[0];
+      if (!touch) return;
+      if (Math.hypot(touch.clientX - touchGesture.startX, touch.clientY - touchGesture.startY) > VIEWER_TAP_MAX_MOVE_PX) {
+        touchGesture.moved = true;
+      }
+    };
+
+    const handleTouchCancel = () => {
+      touchGesture = null;
+    };
+
+    const handleClick = (event: MouseEvent) => {
+      const gesture = touchGesture;
+      touchGesture = null;
+      if (!isViewerRef.current || !tapToEditRef.current || !onTapPressRef.current || event.defaultPrevented) {
+        return;
+      }
+      if (gesture) {
+        const validTap = !gesture.moved
+          && !gesture.multiTouch
+          && isViewerTapWithinThreshold({
+            startX: gesture.startX,
+            startY: gesture.startY,
+            endX: event.clientX,
+            endY: event.clientY,
+            durationMs: Date.now() - gesture.startTime,
+          });
+        if (!validTap) return;
+      }
+      if (isInteractiveViewerBodyTarget(event.target)) {
+        return;
+      }
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.toString().length > 0) {
+        return;
+      }
+      const target = resolveViewerBodyCursorTarget(editor, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        scrollContainer,
+      });
+      event.preventDefault();
+      event.stopPropagation();
+      void onTapPressRef.current(JSON.stringify(target));
+    };
+
+    const handleDoubleClick = (event: MouseEvent) => {
+      if (!isViewerRef.current || tapToEditRef.current || !onDoublePressRef.current || event.defaultPrevented) {
+        return;
+      }
+      if (isInteractiveViewerBodyTarget(event.target)) {
+        return;
+      }
+      const target = resolveViewerBodyCursorTarget(editor, {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        scrollContainer,
+      });
+      event.preventDefault();
+      event.stopPropagation();
+      void onDoublePressRef.current(JSON.stringify(target));
+    };
+
+    scrollContainer.addEventListener("touchstart", handleTouchStart, { passive: true });
+    scrollContainer.addEventListener("touchmove", handleTouchMove, { passive: true });
+    scrollContainer.addEventListener("touchcancel", handleTouchCancel, { passive: true });
+    scrollContainer.addEventListener("click", handleClick);
+    scrollContainer.addEventListener("dblclick", handleDoubleClick);
+
+    return () => {
+      detachScroll();
+      scrollContainer.removeEventListener("touchstart", handleTouchStart);
+      scrollContainer.removeEventListener("touchmove", handleTouchMove);
+      scrollContainer.removeEventListener("touchcancel", handleTouchCancel);
+      scrollContainer.removeEventListener("click", handleClick);
+      scrollContainer.removeEventListener("dblclick", handleDoubleClick);
+    };
   }, [editor, isViewer, visualDiagram]);
 
   useEffect(() => {
