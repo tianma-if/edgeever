@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { MEMO_CONTENT_STYLE, NOTE_PROSE_HEADING_SCALE } from "@edgeever/shared";
+import { readGlobalsCss } from "./read-globals-css.mjs";
 
 const PRESET_THEME_FILES = [
   "minimal-emerald.css",
@@ -9,7 +10,9 @@ const PRESET_THEME_FILES = [
   "modern-mint.css",
 ];
 
-const readStyle = (relativePath) => readFileSync(new URL(relativePath, import.meta.url), "utf8");
+const readStyle = (relativePath) => (
+  relativePath === "./globals.css" ? readGlobalsCss() : readFileSync(new URL(relativePath, import.meta.url), "utf8")
+);
 
 const declarationsForSelector = (source, selectorSuffix) =>
   [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]

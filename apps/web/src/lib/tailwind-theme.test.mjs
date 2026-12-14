@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { MOBILE_UI_METRICS } from "../../../../packages/shared/src/mobile-ui.ts";
 
 describe("tailwind theme tokens", () => {
   test("web uses Tailwind 4 CSS tokens backed by the existing runtime palette", () => {
     const vite = readFileSync(new URL("../../vite.config.ts", import.meta.url), "utf8");
-    const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const css = readGlobalsCss();
 
     expect(vite).toContain('import tailwindcss from "@tailwindcss/vite"');
     expect(css).toContain('@import "tailwindcss"');
@@ -27,7 +28,7 @@ describe("tailwind theme tokens", () => {
   });
 
   test("mobile CSS tokens match the shared layout metrics", () => {
-    const css = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const css = readGlobalsCss();
     expect(css).toContain(`--spacing-mobile-bottom-nav: ${MOBILE_UI_METRICS.bottomNavigationHeight}px`);
     expect(css).toContain(`--spacing-mobile-control: ${MOBILE_UI_METRICS.compactControlHeight}px`);
     expect(css).toContain(`--spacing-mobile-fab: ${MOBILE_UI_METRICS.floatingCreateButtonSize}px`);

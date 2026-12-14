@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { contrastRatio } from "./color-contrast";
 
-const globals = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+const globals = readGlobalsCss();
 
 describe("application color system", () => {
   test("uses the same restrained brand green throughout the application", () => {

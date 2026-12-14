@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "./read-globals-css.mjs";
 
-const globals = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+const globals = readGlobalsCss();
 
 describe("image gallery layout", () => {
   test("lets collision positioning place the wrapping toolbar and honors its visibility state", () => {

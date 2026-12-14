@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 
 const source = readFileSync(new URL("./DiagramEditorPane.tsx", import.meta.url), "utf8");
 const toolbarSource = readFileSync(new URL("./DiagramToolbar.tsx", import.meta.url), "utf8");
 const topRowLeadingSource = readFileSync(new URL("./MemoEditorTopRowLeading.tsx", import.meta.url), "utf8");
-const globalStyles = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+const globalStyles = readGlobalsCss();
 
 describe("diagram editor keyboard workflow", () => {
   test("supports direct node editing without routing keystrokes through the side panel", () => {
