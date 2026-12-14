@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Editor } from "@tiptap/react";
+import { useEditorState, type Editor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import {
   Undo2,
@@ -46,14 +46,19 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import {
   EDITOR_HEADING_LEVELS,
   formatShortcutBinding,
-  getActiveBlockValue,
   parseHeadingBlockValue,
   readEditorToolbarExpandedPreference,
   writeEditorToolbarExpandedPreference,
   type ShortcutBinding,
 } from "@/lib/app-helpers";
-import { CODE_BLOCK_LANGUAGES, getCodeBlockLanguageValue } from "@/lib/code-block";
+import { CODE_BLOCK_LANGUAGES } from "@/lib/code-block";
 import { EditorTableMenu } from "@/components/EditorTableMenu";
+import {
+  areEditorToolbarStatesEqual,
+  EMPTY_EDITOR_TOOLBAR_STATE,
+  isToolbarEditorReady,
+  selectEditorToolbarState,
+} from "@/components/editor/editor-toolbar-state";
 import { wrapIndentedParagraphInList } from "@/lib/editor-shortcuts";
 import {
   MARKDOWN_THEME_PREFERENCES,
@@ -106,9 +111,6 @@ const EditorToolbarButton = ({
     </TooltipContent>
   </Tooltip>
 );
-
-const isToolbarEditorReady = (editor: Editor | null): editor is Editor =>
-  Boolean(editor && !editor.isDestroyed && (editor as { extensionManager?: unknown }).extensionManager);
 
 const toggleCodeBlock = (editor: Editor) => {
   const { from, to, empty } = editor.state.selection;
@@ -192,7 +194,7 @@ export const EditorToolbar = ({
   onPickNoteLink,
   onPickMathFormula,
   pluginTaskActions = [],
-  externalLinkActive = false,
+  externalLinkActive,
 }: {
   editor: Editor | null;
   readOnly: boolean;
@@ -222,27 +224,20 @@ export const EditorToolbar = ({
   const [expanded, setExpanded] = useState(readEditorToolbarExpandedPreference);
   const [hasOverflow, setHasOverflow] = useState(false);
   const markdownModeShortcutLabel = markdownModeShortcut ? formatShortcutBinding(markdownModeShortcut) : null;
-  const editorReady = isToolbarEditorReady(editor);
-  const disabled = readOnly || !editorReady;
-  const blockValue = getActiveBlockValue(editor);
-  const isActive = (name: string) => {
-    if (!editorReady) {
-      return false;
-    }
-
-    try {
-      return editor.isActive(name);
-    } catch {
-      return false;
-    }
-  };
-  const codeBlockActive = isActive("codeBlock");
-  const showCodeLanguageSelector = codeBlockActive;
-  const codeBlockLanguage = editorReady
-    ? getCodeBlockLanguageValue(editor.getAttributes("codeBlock").language)
-    : "plaintext";
   const activeEditorView = onEditorViewChange ? editorView : markdownMode ? "markdown" : "rich";
   const showFormattingTools = activeEditorView === "rich";
+  const toolbarState = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) =>
+      selectEditorToolbarState(activeEditor, readOnly, !showFormattingTools),
+    equalityFn: areEditorToolbarStatesEqual,
+  }) ?? EMPTY_EDITOR_TOOLBAR_STATE;
+  const disabled = readOnly || !toolbarState.ready;
+  const blockValue = toolbarState.blockValue;
+  const codeBlockActive = toolbarState.codeBlockActive;
+  const showCodeLanguageSelector = codeBlockActive;
+  const codeBlockLanguage = toolbarState.codeBlockLanguage;
+  const resolvedExternalLinkActive = externalLinkActive ?? toolbarState.externalLinkActive;
   const nextEditorViewMode = EDITOR_VIEW_MODES[activeEditorView === "rich" ? 1 : 0];
   const canCycleEditorView = Boolean(onEditorViewChange || onMarkdownModeChange);
 
@@ -295,18 +290,6 @@ export const EditorToolbar = ({
     const next = !expanded;
     setExpanded(next);
     writeEditorToolbarExpandedPreference(next);
-  };
-
-  const canRun = (command: (editor: Editor) => boolean) => {
-    if (!isToolbarEditorReady(editor) || readOnly) {
-      return false;
-    }
-
-    try {
-      return command(editor);
-    } catch {
-      return false;
-    }
   };
 
   const run = (command: (editor: Editor) => void) => {
@@ -387,11 +370,11 @@ export const EditorToolbar = ({
             <>
               <EditorToolbarButton
                 title={
-                  externalLinkActive
+                  resolvedExternalLinkActive
                     ? t("editorToolbar.externalLinkEdit")
                     : t("editorToolbar.externalLinkShortcut")
                 }
-                active={externalLinkActive}
+                active={resolvedExternalLinkActive}
                 disabled={readOnly}
                 onClick={onPickExternalLink}
               >
@@ -415,7 +398,7 @@ export const EditorToolbar = ({
           {showFormattingTools && onPickMathFormula && (
             <EditorToolbarButton
               title={t("editorToolbar.math")}
-              active={isActive("inlineMath") || isActive("blockMath")}
+              active={toolbarState.mathActive}
               disabled={disabled}
               onClick={onPickMathFormula}
             >
@@ -477,14 +460,14 @@ export const EditorToolbar = ({
               <MemoEditorToolbarDivider className="hidden sm:block" />
           <EditorToolbarButton
             title={t("editorToolbar.undo")}
-            disabled={!canRun((current) => current.can().chain().focus().undo().run())}
+            disabled={!toolbarState.canUndo}
             onClick={() => run((current) => current.chain().focus().undo().run())}
           >
             <Undo2 className="h-4 w-4" />
           </EditorToolbarButton>
           <EditorToolbarButton
             title={t("editorToolbar.redo")}
-            disabled={!canRun((current) => current.can().chain().focus().redo().run())}
+            disabled={!toolbarState.canRedo}
             onClick={() => run((current) => current.chain().focus().redo().run())}
           >
             <Redo2 className="h-4 w-4" />
@@ -493,32 +476,32 @@ export const EditorToolbar = ({
           <MemoEditorToolbarDivider className="hidden sm:block" />
           <EditorToolbarButton
             title={t("editorToolbar.bold")}
-            active={isActive("bold")}
-            disabled={!canRun((current) => current.can().chain().focus().toggleBold().run())}
+            active={toolbarState.boldActive}
+            disabled={!toolbarState.canBold}
             onClick={() => run((current) => current.chain().focus().toggleBold().run())}
           >
             <Bold className="h-4 w-4" />
           </EditorToolbarButton>
           <EditorToolbarButton
             title={t("editorToolbar.italic")}
-            active={isActive("italic")}
-            disabled={!canRun((current) => current.can().chain().focus().toggleItalic().run())}
+            active={toolbarState.italicActive}
+            disabled={!toolbarState.canItalic}
             onClick={() => run((current) => current.chain().focus().toggleItalic().run())}
           >
             <Italic className="h-4 w-4" />
           </EditorToolbarButton>
           <EditorToolbarButton
             title={t("editorToolbar.strike")}
-            active={isActive("strike")}
-            disabled={!canRun((current) => current.can().chain().focus().toggleStrike().run())}
+            active={toolbarState.strikeActive}
+            disabled={!toolbarState.canStrike}
             onClick={() => run((current) => current.chain().focus().toggleStrike().run())}
           >
             <Strikethrough className="h-4 w-4" />
           </EditorToolbarButton>
           <EditorToolbarButton
             title={t("editorToolbar.inlineCode")}
-            active={isActive("code")}
-            disabled={!canRun((current) => current.can().chain().focus().toggleCode().run())}
+            active={toolbarState.codeActive}
+            disabled={!toolbarState.canCode}
             onClick={() => run((current) => current.chain().focus().toggleCode().run())}
           >
             <Code2 className="h-4 w-4" />
@@ -527,7 +510,7 @@ export const EditorToolbar = ({
           <MemoEditorToolbarDivider className="hidden sm:block" />
           <EditorToolbarButton
             title={`${t("editorToolbar.bulletList")} · ${t("editorToolbar.listIndentHint")}`}
-            active={isActive("bulletList")}
+            active={toolbarState.bulletListActive}
             disabled={disabled}
             onClick={() => run((current) => toggleListAtSelection(current, "bulletList"))}
           >
@@ -535,8 +518,8 @@ export const EditorToolbar = ({
           </EditorToolbarButton>
           <EditorToolbarButton
             title={`${t("editorToolbar.taskList")} · ${t("editorToolbar.listIndentHint")}`}
-            active={isActive("taskList")}
-            disabled={!canRun((current) => current.can().chain().focus().toggleTaskList().run())}
+            active={toolbarState.taskListActive}
+            disabled={!toolbarState.canTaskList}
             onClick={() => run((current) => toggleListAtSelection(current, "taskList"))}
           >
             <ListTodo className="h-4 w-4" />
@@ -545,8 +528,8 @@ export const EditorToolbar = ({
             <EditorToolbarButton
               key={action.key}
               title={action.title}
-              active={isActive("taskItem")}
-              disabled={disabled || !isActive("taskItem")}
+              active={toolbarState.taskItemActive}
+              disabled={disabled || !toolbarState.taskItemActive}
               onClick={action.onRun}
             >
               {action.icon === "bell" ? (
@@ -564,7 +547,7 @@ export const EditorToolbar = ({
           ))}
           <EditorToolbarButton
             title={`${t("editorToolbar.orderedList")} · ${t("editorToolbar.listIndentHint")}`}
-            active={isActive("orderedList")}
+            active={toolbarState.orderedListActive}
             disabled={disabled}
             onClick={() => run((current) => toggleListAtSelection(current, "orderedList"))}
           >
@@ -572,7 +555,7 @@ export const EditorToolbar = ({
           </EditorToolbarButton>
           <EditorToolbarButton
             title={t("editorToolbar.quote")}
-            active={isActive("blockquote")}
+            active={toolbarState.blockquoteActive}
             disabled={disabled}
             onClick={() => run((current) => current.chain().focus().toggleBlockquote().run())}
           >

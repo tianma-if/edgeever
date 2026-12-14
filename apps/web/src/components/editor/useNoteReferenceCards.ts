@@ -68,7 +68,6 @@ export const useNoteReferenceCardSync = ({
   snapshotRef,
   memoId,
   hydratedEditorMemoId,
-  editorStateVersion,
   repository,
   localDataScope,
   notebooks,
@@ -80,7 +79,6 @@ export const useNoteReferenceCardSync = ({
   snapshotRef: MutableRefObject<NoteReferenceCardStateSnapshot>;
   memoId: string | null;
   hydratedEditorMemoId: string | null;
-  editorStateVersion: number;
   repository: EdgeEverRepository;
   localDataScope: string;
   notebooks: Notebook[];
@@ -90,6 +88,7 @@ export const useNoteReferenceCardSync = ({
 }) => {
   const [resolutions, setResolutions] = useState<Record<string, NoteLinkResolution>>({});
   const [refreshTick, setRefreshTick] = useState(0);
+  const [referencedIdsKey, setReferencedIdsKey] = useState("");
   const resolutionsRef = useRef(resolutions);
   resolutionsRef.current = resolutions;
 
@@ -131,13 +130,36 @@ export const useNoteReferenceCardSync = ({
     refreshEditorDecorations();
   }, [resolutions, notebookNames, labels, editable, validationEnabled, refreshEditorDecorations]);
 
-  const referencedIdsKey = useMemo(() => {
-    if (!validationEnabled || !isEditorReady(editor)) return "";
-    void memoId;
-    void hydratedEditorMemoId;
-    void editorStateVersion;
-    return collectStandaloneNoteCardIds(editor.state.doc).join("\0");
-  }, [editor, editorStateVersion, hydratedEditorMemoId, memoId, validationEnabled]);
+  // Re-collect standalone note card IDs only when the underlying ProseMirror
+  // document reference changes (edits, setContent, or resetEditorDocument),
+  // avoiding full-doc traversals on cursor moves and meta-only transactions.
+  useEffect(() => {
+    if (!validationEnabled || !isEditorReady(editor)) {
+      setReferencedIdsKey("");
+      return;
+    }
+
+    let lastDoc = editor.state.doc;
+    const syncReferencedIds = () => {
+      const nextKey = collectStandaloneNoteCardIds(lastDoc).join("\0");
+      setReferencedIdsKey((previous) => (previous === nextKey ? previous : nextKey));
+    };
+
+    syncReferencedIds();
+
+    const handleTransaction = () => {
+      if (!isEditorReady(editor)) return;
+      const nextDoc = editor.state.doc;
+      if (nextDoc === lastDoc) return;
+      lastDoc = nextDoc;
+      syncReferencedIds();
+    };
+
+    editor.on("transaction", handleTransaction);
+    return () => {
+      editor.off("transaction", handleTransaction);
+    };
+  }, [editor, hydratedEditorMemoId, memoId, validationEnabled]);
 
   const referencedIdsRef = useRef<string[]>([]);
   const referencedIds = useMemo(

@@ -8,7 +8,6 @@ import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import Placeholder from "@tiptap/extension-placeholder";
 import { useTranslation } from "react-i18next";
-import * as m from "motion/react-m";
 import "katex/dist/katex.min.css";
 import {
   ChevronLeft,
@@ -169,9 +168,8 @@ import {
 import { EDITOR_CONTENT_MAX_WIDTH, EDITOR_OUTLINE_WIDTH } from "@/lib/workspace-ui";
 import {
   resolveResourceUploadMimeType,
-  countMemoCharacters,
   createEdgeEverDocumentExtensions,
-  getFrontMatterSource,
+  getProseMirrorFrontMatterSource,
   getMappedNoteProperties,
   parseNoteProperties,
   splitMarkdownFrontMatter,
@@ -276,7 +274,7 @@ import { resourceToMarkdown } from "@/lib/markdown-resource-paste";
 import { pasteBlockMarkdown } from "@/lib/markdown-text-paste";
 import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import { useStandaloneMobileEditor } from "@/hooks/useStandaloneMobileEditor";
-import { statusSettleMotion } from "@/lib/motion";
+import { EditorHeaderStatusCluster } from "./editor/EditorHeaderStatusCluster";
 import {
   getRichTextAiSelectionContext,
   getRichTextAiSelectionReplacement,
@@ -573,8 +571,6 @@ const RichEditorPane = ({
   useEffect(() => {
     setStorageSaveError(false);
   }, [memo?.id]);
-  const [editorStateVersion, setEditorStateVersion] = useState(0);
-  const [editorContentVersion, setEditorContentVersion] = useState(0);
   const { chooseFailure: chooseImgBedFailure, failureDialog: imgBedFailureDialog } = useBrowserImgBedFailure(`${localDataScope}:${memo?.id ?? ""}`);
   const [imageUploadState, setImageUploadState] = useState<"idle" | "compressing" | "uploading" | "error">("idle");
   const [uploadProgressText, setUploadProgressText] = useState<string | null>(null);
@@ -1753,7 +1749,6 @@ const RichEditorPane = ({
     snapshotRef: noteReferenceCardSnapshotRef,
     memoId: memo?.id ?? null,
     hydratedEditorMemoId,
-    editorStateVersion,
     repository,
     localDataScope,
     notebooks,
@@ -1818,7 +1813,7 @@ const RichEditorPane = ({
   const updatePropertyField = (name: string, value: unknown) => {
     if (!isEditorReady(editor)) return;
     const source = useMarkdownSourceEditor ? splitMarkdownFrontMatter(getMarkdownSource())?.source ?? null
-      : getFrontMatterSource(editor.getJSON() as TiptapDoc);
+      : getProseMirrorFrontMatterSource(editor.state.doc);
     if (source === null) return;
     const properties = parseNoteProperties(source);
     if (!properties.values || !Object.hasOwn(properties.values, name)) return;
@@ -2088,21 +2083,6 @@ const RichEditorPane = ({
     }
     editor.chain().focus().extendMarkRange("link").unsetLink().run();
   }, [editor, effectiveReadOnly]);
-
-  const externalLinkActive = useMemo(() => {
-    if (!isEditorReady(editor) || useMarkdownSourceEditor || useMobilePlainTextEditor) {
-      return false;
-    }
-    try {
-      if (!editor.isActive("link")) {
-        return false;
-      }
-      const href = String(editor.getAttributes("link").href ?? "");
-      return Boolean(href) && !isAttachmentLinkHref(href);
-    } catch {
-      return false;
-    }
-  }, [editor, editorStateVersion, useMarkdownSourceEditor, useMobilePlainTextEditor]);
 
   const cancelResourceMenuHide = useCallback(() => {
     if (resourceMenuHideTimerRef.current !== null) {
@@ -2430,19 +2410,6 @@ const RichEditorPane = ({
     pendingInsertFiles,
   ]);
 
-  useEffect(() => {
-    if (!isEditorReady(editor)) {
-      return;
-    }
-
-    const refreshCharacterCount = () => setEditorContentVersion((version) => version + 1);
-    editor.on("update", refreshCharacterCount);
-
-    return () => {
-      editor.off("update", refreshCharacterCount);
-    };
-  }, [editor]);
-
   const {
     closeReplace: closeNoteReplace,
     highlightQuery: noteSearchHighlightQuery,
@@ -2513,21 +2480,6 @@ const RichEditorPane = ({
     });
     return () => cancelAnimationFrame(frame);
   }, [editor, hydratedEditorMemoId, memo?.id, openNoteSearchWithQuery, pluginNavigationRequest, useMarkdownSourceEditor]);
-
-  useEffect(() => {
-    if (!isEditorReady(editor)) {
-      return;
-    }
-
-    const refreshToolbar = () => setEditorStateVersion((version) => version + 1);
-    editor.on("selectionUpdate", refreshToolbar);
-    editor.on("transaction", refreshToolbar);
-
-    return () => {
-      editor.off("selectionUpdate", refreshToolbar);
-      editor.off("transaction", refreshToolbar);
-    };
-  }, [editor]);
 
   const getMobilePlainTextValue = useCallback(
     () => (mobileTextAreaRef.current ? getMobilePlainTextElementValue(mobileTextAreaRef.current) : mobilePlainText),
@@ -2864,13 +2816,6 @@ const RichEditorPane = ({
 
     return normalizeImageGalleries(currentEditor.getJSON() as TiptapDoc);
   }, [getMobilePlainTextValue, markdownSource, useMarkdownSourceEditor, useMobilePlainTextEditor]);
-
-  const characterCount = useMemo(() => {
-    const contentJson = getCurrentContentJson()
-      ?? (memo ? resolveMemoContentDoc(memo.contentJson, memo.contentMarkdown) : null);
-
-    return countMemoCharacters(contentJson);
-  }, [dirtyVersion, editorContentVersion, getCurrentContentJson, memo]);
 
   const currentSnapshot = useCallback(() => {
     const contentJson = getCurrentContentJson();
@@ -3298,9 +3243,9 @@ const RichEditorPane = ({
       return;
     }
 
-    let previousProperties = getFrontMatterSource(editor.getJSON() as TiptapDoc);
+    let previousProperties = getProseMirrorFrontMatterSource(editor.state.doc);
     const persistDraft = () => {
-      const source = getFrontMatterSource(editor.getJSON() as TiptapDoc);
+      const source = getProseMirrorFrontMatterSource(editor.state.doc);
       if (source !== previousProperties) applyPropertyFields(source);
       previousProperties = source;
       if (hydratingRef.current || memoRef.current?.isDeleted) {
@@ -4322,7 +4267,7 @@ const RichEditorPane = ({
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [characterCount, hasUnsavedChanges, headerStatusCluster, headerTitleSlot, saveState]);
+  }, [hasUnsavedChanges, headerStatusCluster, headerTitleSlot, saveState]);
 
   if (isSelectionMode) {
     return (
@@ -4558,12 +4503,6 @@ const RichEditorPane = ({
       : 0,
     focusRow: desktopFocusMode && focusWidthLayout.constrainRow,
   });
-  const savedQuietly = saveState !== "saving"
-    && saveState !== "error"
-    && saveState !== "conflict"
-    && saveState !== "queued"
-    && !hasUnsavedChanges;
-  const saveStatusLabel = `${saveLabel} · ${t("editor.characterCount", { count: characterCount })}`;
 
   return (
     <div className="relative flex h-full min-w-0 bg-transparent">
@@ -4786,69 +4725,26 @@ const RichEditorPane = ({
           </div>
 
           <div ref={setHeaderStatusCluster} className="absolute right-1 top-0 flex h-full shrink-0 items-center gap-1 sm:right-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="hidden shrink-0 whitespace-nowrap text-xs tabular-nums text-slate-400 sm:inline">
-                {t("editor.characterCount", { count: characterCount })}
-              </span>
-            {(imageUploadState !== "idle" || Boolean(uploadConfirmedLabel)) && (
-              <span
-                className={cn(
-                  "hidden rounded-md px-2 py-1 text-xs font-medium md:inline-flex",
-                  imageUploadState === "error"
-                    ? "bg-rose-50 text-rose-700"
-                    : imageUploadState === "idle" && uploadConfirmedLabel
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-slate-100 text-slate-700"
-                )}
-              >
-                {imageUploadState === "error"
-                  ? t("editor.uploadState.fileFailed")
-                  : imageUploadState === "compressing"
-                    ? t("editor.uploadState.imageCompressing")
-                    : imageUploadState === "uploading"
-                      ? uploadProgressText ?? t("editor.uploadState.fileUploading")
-                      : uploadConfirmedLabel}
-              </span>
-            )}
-            <IconTooltip label={saveStatusReason ? `${saveStatusLabel}. ${saveStatusReason}` : saveStatusLabel}>
-            <m.span
-              key={`${saveState}-${String(hasUnsavedChanges)}`}
-              tabIndex={0}
-              className={cn(
-                "hidden items-center gap-1 rounded-md text-xs font-medium sm:inline-flex",
-                savedQuietly ? "px-1 text-slate-400" : cn("px-1.5 py-0.5", saveStateClassName),
-              )}
-              role="status"
-              aria-live="polite"
-              aria-label={saveStatusReason ? `${saveStatusLabel}. ${saveStatusReason}` : saveStatusLabel}
-              {...statusSettleMotion}
-            >
-              {saveState === "saving" ? (
-                <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden="true" />
-              ) : saveState === "error" || saveState === "conflict" || saveState === "queued" ? (
-                <CircleAlert className="h-3 w-3" aria-hidden="true" />
-              ) : hasUnsavedChanges ? (
-                <Pencil className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <Check className="h-3 w-3" aria-hidden="true" />
-              )}
-              {savedQuietly ? null : saveLabel}
-            </m.span>
-            </IconTooltip>
-            <IconTooltip label={saveStatusReason ? `${mobileStatusLabel}. ${saveStatusReason}` : mobileStatusLabel}>
-            <m.span
-              key={`${imageUploadState}-${saveState}-${String(hasUnsavedChanges)}`}
-              tabIndex={0}
-              className={cn("inline-flex max-w-[5.5rem] truncate rounded-full px-2 py-1 text-xs font-medium sm:hidden", mobileStatusClassName)}
-              role="status"
-              aria-live="polite"
-              aria-label={saveStatusReason ? `${mobileStatusLabel}. ${saveStatusReason}` : mobileStatusLabel}
-              {...statusSettleMotion}
-            >
-              {mobileStatusLabel}
-            </m.span>
-            </IconTooltip>
-            </div>
+            <EditorHeaderStatusCluster
+              editor={editor}
+              memo={memo}
+              hydratedEditorMemoId={hydratedEditorMemoId}
+              useMarkdownSourceEditor={useMarkdownSourceEditor}
+              markdownSource={markdownSource}
+              markdownModeSnapshotRef={markdownModeSnapshotRef}
+              useMobilePlainTextEditor={useMobilePlainTextEditor}
+              mobilePlainText={mobilePlainText}
+              imageUploadState={imageUploadState}
+              uploadProgressText={uploadProgressText}
+              uploadConfirmedLabel={uploadConfirmedLabel}
+              saveState={saveState}
+              hasUnsavedChanges={hasUnsavedChanges}
+              saveLabel={saveLabel}
+              saveStateClassName={saveStateClassName}
+              mobileStatusLabel={mobileStatusLabel}
+              mobileStatusClassName={mobileStatusClassName}
+              saveStatusReason={saveStatusReason}
+            />
             <MemoEditorToolbarDivider className="mx-0.5 hidden h-4 sm:block" />
             <div className="flex items-center gap-0.5">
             {showCompactDocumentOutline && memo && hydratedEditorMemoId === memo.id && (
@@ -5301,7 +5197,6 @@ const RichEditorPane = ({
             markdownModeShortcut={shortcutSettings.toggleEditorMode}
             onPickAttachment={() => fileInputRef.current?.click()}
             onPickExternalLink={openExternalLinkDialog}
-            externalLinkActive={externalLinkActive}
             onPickNoteLink={() => {
               setNoteLinkPickerError(null);
               setNoteLinkValidatingMemoId(null);

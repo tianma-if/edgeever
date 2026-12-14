@@ -46,6 +46,28 @@ export const getFrontMatterSource = (doc: TiptapDoc) => isFrontMatterNode(doc.co
   ? doc.content[0]!.content?.map((node) => "text" in node && typeof node.text === "string" ? node.text : "").join("") ?? ""
   : null;
 
+type ProseMirrorFrontMatterDoc = {
+  firstChild?: {
+    type: { name: string };
+    attrs?: Record<string, unknown>;
+    textContent: string;
+  } | null;
+};
+
+/**
+ * Reads leading YAML front matter directly from a live ProseMirror document
+ * in O(1) without cloning the full document via `editor.getJSON()`.
+ */
+export const getProseMirrorFrontMatterSource = (
+  doc: ProseMirrorFrontMatterDoc | null | undefined,
+): string | null => {
+  const first = doc?.firstChild;
+  if (!first || first.type.name !== "codeBlock" || first.attrs?.language !== FRONT_MATTER_LANGUAGE) {
+    return null;
+  }
+  return first.textContent;
+};
+
 export const createFrontMatterNode = (source: string): TiptapNode => ({
   type: "codeBlock", attrs: { language: FRONT_MATTER_LANGUAGE },
   ...(source ? { content: [{ type: "text", text: source }] } : {}),

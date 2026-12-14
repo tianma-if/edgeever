@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { NEW_IMAGE_WIDTH_PERCENT } from "./image-display.ts";
 import {
   countMemoCharacters,
+  countProseMirrorMemoCharacters,
   DEFAULT_MEMO_TITLE,
   getMemoDisplayTitle,
   docToMarkdown,
@@ -276,6 +277,38 @@ describe("memo character count", () => {
     };
 
     expect(countMemoCharacters(doc)).toBe(2);
+  });
+
+  test("countProseMirrorMemoCharacters matches countMemoCharacters without JSON cloning", () => {
+    const jsonDoc = {
+      type: "doc",
+      content: [
+        { type: "codeBlock", attrs: { language: "edgeever-frontmatter" }, content: [{ type: "text", text: "title: Ignored" }] },
+        { type: "paragraph", content: [{ type: "text", text: "你好， e\u0301 👨‍👩‍👧‍👦" }] },
+        { type: PDF_ATTACHMENT_NODE_TYPE, attrs: { label: "报告.pdf" } },
+        { type: FILE_ATTACHMENT_NODE_TYPE, attrs: { label: "数据.csv" } },
+        { type: "image", attrs: { alt: "不计入" } },
+      ],
+    };
+
+    const toPmNode = (node) => ({
+      type: { name: node.type },
+      attrs: node.attrs,
+      text: node.text,
+      descendants(callback) {
+        const visit = (children) => {
+          for (const child of children ?? []) {
+            const pmChild = toPmNode(child);
+            if (callback(pmChild) === false) continue;
+            visit(child.content);
+          }
+        };
+        visit(node.content);
+      },
+    });
+
+    expect(countProseMirrorMemoCharacters(toPmNode(jsonDoc))).toBe(countMemoCharacters(jsonDoc));
+    expect(countProseMirrorMemoCharacters(null)).toBe(0);
   });
 });
 
