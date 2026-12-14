@@ -1,35 +1,29 @@
 {
-  "version": "2.55.0",
+  "version": "2.56.0",
   "changes": {
     "en-US": [
-      "Added support for merging contiguous cells (horizontally or vertically) and splitting merged cells in note tables via the toolbar and context menu, preserving structure across Markdown source mode and all clients.",
-      "Structured tables now allow setting any single text column as a row note entry: clicking a row title creates or opens a linked note in the same notebook with two-way title sync and a compact link back to the table (includes a new database migration; back up before upgrading). Thanks to @sivdead (#1051).",
-      "Clicking a long cell in a structured table now opens a floating popover to view, edit, and copy the full content without widening the column.",
-      "Added a document outline drawer to the mobile Web, Android, and iOS editors so you can browse headings and jump to sections quickly on small screens.",
-      "Widened the default H1–H6 heading size hierarchy across Web, exports, and mobile editors, and scaled table header font sizes proportionally with the body text size setting.",
-      "Added sidebar, notification, editor action, and task query APIs to the plugin platform and moved built-in Todos to the official Tasks plugin (edgeever-tasks v0.7.0) in the Plugin Marketplace; install it from the marketplace if you use Todos.",
-      "The \"Shared with me\" sidebar entry now appears only when notes have actually been shared with you.",
-      "Fixed table column sizing on mobile Web, Android, and iOS so multi-column tables no longer collapse into overly narrow single-word columns."
+      "Added a per-account \"Hide from All notes\" option to each notebook's More and context menus, excluding its direct notes (including pinned notes) from All notes while keeping direct notebook access and global search unchanged (includes a new database migration; back up before upgrading). Thanks to @sivdead (#1061).",
+      "Added batch Word (.docx) import to Web and desktop with preflight checks and target notebook selection, preserving headings, paragraphs, embedded images, and basic tables. Thanks to @sivdead (#1062).",
+      "Added an opt-in \"Tap body to edit\" setting on Android and iOS that opens the editor directly at the tapped cursor position from read view while keeping the Edit button focused at the end of the note.",
+      "Added four time-based chapter sort options (recently updated, oldest updated, newest created, oldest created) to public notebook site settings to match workspace note list sorting. Thanks to @akang943578 (#1066).",
+      "Softened light-mode black tokens to charcoal across Web and desktop for more comfortable reading.",
+      "Redesigned the EdgeEver website with a clean editorial layout and improved technical SEO, structured data, and crawlability across locales."
     ],
     "zh-CN": [
-      "正文表格支持选中连续单元格合并（横向/纵向）以及拆分已合并单元格，可通过工具栏或右键菜单操作，并在 Markdown 源码模式与跨端渲染中保留表格结构。",
-      "多维表格支持将任意单个文本列设为笔记入口，点击行标题即可在同笔记本创建或打开关联行笔记，支持标题双向同步与紧凑表格返链（本次包含新数据库迁移，升级前建议先备份）。感谢 @sivdead（#1051）。",
-      "多维表格长文本单元格点击后可通过悬浮浮层展开查看、编辑与一键复制，无需拉宽列宽。",
-      "移动端 Web、Android 与 iOS 编辑器新增文档大纲抽屉，可在小屏设备上快速浏览标题结构并跳转至对应章节。",
-      "优化 Web、导出与移动端默认 H1–H6 标题字号层级，并使表格表头字号随正文字号设置等比缩放。",
-      "插件系统新增侧边栏面板、通知、编辑器动作与任务查询 API，同时移除内置待办功能并迁移至官方插件市场中的「任务管理」插件（edgeever-tasks v0.7.0）；使用待办的用户请前往插件市场安装该插件。",
-      "「与我共享」侧边栏入口仅在实际存在共享给我的笔记时显示，减少无共享场景下的侧边栏干扰。",
-      "修复移动端 Web、Android 与 iOS 正文多列表格列宽被过度挤压为单字宽列的问题。"
+      "笔记本的「更多」与右键菜单新增「从全部笔记中隐藏」开关，可按账号同步控制指定笔记本（含置顶笔记）不在「全部笔记」中显示，同时保留直接进入笔记本与全局搜索（包含新数据库迁移，升级前建议先备份）。感谢 @sivdead（#1061）。",
+      "Web 端与桌面端的「从其他应用导入」新增 Word（.docx）批量导入，支持预检与目标笔记本选择，保留标题层级、段落、内嵌图片与基本表格。感谢 @sivdead（#1062）。",
+      "Android 与 iOS 客户端的设置中新增默认关闭的「点击正文进入编辑」开关，开启后可在阅读视图点击正文任意位置直接落光标编辑，同时保留编辑按钮聚焦文末与标题点击定位。",
+      "公开笔记本站点设置新增按更新时间与创建时间排序的 4 种章节顺序（最近更新、最早更新、最近创建、最早创建），与工作区笔记列表排序保持一致。感谢 @akang943578（#1066）。",
+      "优化 Web 与桌面端浅色模式文字及强调色系，以柔和炭灰替代纯黑以提升阅读舒适度。",
+      "EdgeEver 官网改版为简洁留白的编辑风格，并优化多语言技术 SEO、结构化数据与收录可抓取性。"
     ],
     "ja": [
-      "ノート内テーブルで連続するセルの結合（横・縦）および結合セルの分割に対応し、ツールバーや右クリックメニューから操作でき、Markdown ソースモードや各プラットフォーム間で構造を保持します。",
-      "構造化テーブルで任意のテキスト列をノート入口として設定でき、行タイトルをクリックすると同じノートブック内に関連ノートを作成・開けるようになりました（双方向のタイトル同期と元テーブルへのリンクに対応。新しいデータベースマイグレーションが含まれます）。@sivdead（#1051）に感謝します。",
-      "構造化テーブルの長いセルをクリックすると、列幅を広げずに全文の閲覧・編集・コピーができるフローティングポップオーバーを表示するようにしました。",
-      "モバイル Web・Android・iOS エディタにドキュメントアウトラインドロワーを追加し、小さな画面でも見出し構造の確認やセクションへのジャンプが素早くできるようになりました。",
-      "Web・エクスポート・モバイルのデフォルト H1〜H6 見出しサイズ階層を見直し、テーブル見出しの文字サイズも本文サイズ設定に連動して拡大縮小するようにしました。",
-      "プラグインプラットフォームにサイドバー・通知・エディタアクション・タスク取得 API を追加し、組み込みの ToDo 機能を公式プラグインマーケットプレイスの Tasks プラグイン（edgeever-tasks v0.7.0）へ移行しました。ToDo をご利用の場合はマーケットプレイスからインストールしてください。",
-      "「共有されたノート」サイドバー項目は、実際に共有されたノートがある場合のみ表示されるようにしました。",
-      "モバイル Web・Android・iOS で複数列のテーブルが 1 語幅の極端に狭い列に潰れてしまう問題を修正しました。"
+      "ノートブックの「その他」および右クリックメニューにアカウント単位の「すべてのノートから非表示」オプションを追加しました（新しいデータベースマイグレーションを含みます）。",
+      "Web とデスクトップのインポート機能に Word（.docx）の一括インポートを追加し、見出し・段落・埋め込み画像・基本テーブルを保持できるようになりました。",
+      "Android と iOS の設定に「本文をタップして編集」オプション（初期設定オフ）を追加し、閲覧画面からタップした位置にカーソルを合わせて編集できるようになりました。",
+      "公開ノートブックサイト設定に更新日時・作成日時ベースの 4 つの章並び替え順を追加しました。",
+      "Web とデスクトップのライトモードの黒色トーンを柔らかなチャコールに調整し、視認性を高めました。",
+      "EdgeEver 公式サイトをシンプルなエディトリアルデザインに刷新し、多言語 SEO と構造化データを改善しました。"
     ]
   }
 }
