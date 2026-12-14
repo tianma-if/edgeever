@@ -16,6 +16,9 @@ import {
 } from "./screenshot-capture.mjs";
 
 const mainSource = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+const screenshotControllerSource = readFileSync(new URL("./screenshot-import-controller.mjs", import.meta.url), "utf8");
+const shortcutControllerSource = readFileSync(new URL("./global-shortcut-controller.mjs", import.meta.url), "utf8");
+const shellMenuSource = readFileSync(new URL("./desktop-shell-menu.mjs", import.meta.url), "utf8");
 const preloadSource = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
 const workspaceSource = readFileSync(new URL("../../../web/src/components/WorkspaceApp.tsx", import.meta.url), "utf8");
 
@@ -205,22 +208,23 @@ describe("screenshot capture guard", () => {
 describe("desktop screenshot to note wiring", () => {
   test("replaces the tray sync and backup actions with screenshot capture", () => {
     expect(mainSource).toContain("captureScreenshotToNote");
-    expect(mainSource).toContain("captureScreenToNote");
-    expect(mainSource).toContain("captureRegionScreenToNote");
-    expect(mainSource).toContain("openScreenshotRegionSelector");
-    expect(mainSource).toContain("cancelScreenshotRegionSelection");
+    expect(mainSource).toContain("createScreenshotImportController");
     expect(mainSource).toContain("desktop:set-screenshot-shortcut");
-    expect(mainSource).toContain("parseStoredGlobalShortcuts");
-    expect(mainSource).not.toContain("JSON.stringify({ binding })");
-    expect(mainSource).toContain("createScreenshotCaptureGuard");
-    expect(mainSource).toContain("sentScreenshotCaptureIds");
-    expect(mainSource).toContain("pendingScreenshotImport = null");
-    expect(mainSource).not.toContain("overlay.html");
-    expect(mainSource).toContain("screenshot-region.html");
-    expect(mainSource).toContain("copy.screenshotToNote");
-    expect(mainSource).toContain("formatGlobalShortcutForHumans");
-    expect(mainSource).not.toContain('label: copy.syncNow, click: () => sendDesktopCommand("sync-now")');
-    expect(mainSource).not.toContain('label: copy.backupNow, click: () => sendDesktopCommand("backup-now")');
+    expect(screenshotControllerSource).toContain("captureScreenToNote");
+    expect(screenshotControllerSource).toContain("captureRegionScreenToNote");
+    expect(screenshotControllerSource).toContain("openScreenshotRegionSelector");
+    expect(screenshotControllerSource).toContain("cancelScreenshotRegionSelection");
+    expect(shortcutControllerSource).toContain("parseStoredGlobalShortcuts");
+    expect(shortcutControllerSource).not.toContain("JSON.stringify({ binding })");
+    expect(screenshotControllerSource).toContain("createScreenshotCaptureGuard");
+    expect(screenshotControllerSource).toContain("sentScreenshotCaptureIds");
+    expect(screenshotControllerSource).toContain("pendingScreenshotImport = null");
+    expect(screenshotControllerSource).not.toContain("overlay.html");
+    expect(screenshotControllerSource).toContain("screenshot-region.html");
+    expect(shellMenuSource).toContain("copy.screenshotToNote");
+    expect(shellMenuSource).toContain("formatGlobalShortcutForHumans");
+    expect(shellMenuSource).not.toContain('label: copy.syncNow, click: () => sendDesktopCommand("sync-now")');
+    expect(shellMenuSource).not.toContain('label: copy.backupNow, click: () => sendDesktopCommand("backup-now")');
     expect(preloadSource).toContain("setScreenshotShortcut");
     expect(preloadSource).toContain("onImportScreenshot");
     expect(preloadSource).toContain("screenshotImportListener");

@@ -1,11 +1,10 @@
 import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, utilityProcess } from "electron";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { backgroundNodeExecutable } from "./background-node.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { release as operatingSystemRelease } from "node:os";
 import { BackupManager } from "./backup-manager.mjs";
 import { OffsiteBackup } from "./backup-offsite.mjs";
 import { createBackupWorkerFactory } from "./backup-worker.mjs";
@@ -22,7 +21,6 @@ import { registerMacShareExtension } from "./share-extension-registration.mjs";
 import { registerWeChatShareIpc } from "./wechat-share-ipc.mjs";
 import { registerWindowsShareMenu, shareFilePathsFromCommandLine } from "./windows-share-menu.mjs";
 import { accountDataDirectory, accountScopeKey } from "./account-scope.mjs";
-import { rotateDiagnosticLog } from "./diagnostic-log.mjs";
 import { restrictDirectory, restrictFile } from "./file-permissions.mjs";
 import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
 import { registerStagedResourceIpc } from "./staged-resource-ipc.mjs";
@@ -36,24 +34,24 @@ import { PRINT_PDF_OPTIONS } from "./print-pdf.mjs";
 import { createAppWindowOpenHandler, isAllowedAppNavigation, isAllowedPrintPreviewUrl, isResourceDownloadUrl } from "./window-open-policy.mjs";
 import { createPermissionRequestHandler } from "./permission-policy.mjs";
 import { showWindow } from "./window-visibility.mjs";
-import { formatGlobalShortcutForHumans, globalShortcutAccelerator, globalShortcutAcceleratorsConflict, normalizeGlobalShortcutBinding, parseStoredGlobalShortcuts, replaceGlobalShortcut, toggleMainWindow } from "./global-shortcut.mjs";
-import { trayIconPath } from "./tray-icon.mjs";
+import { toggleMainWindow } from "./global-shortcut.mjs";
+import { createGlobalShortcutController } from "./global-shortcut-controller.mjs";
+import { createDesktopShellMenuController } from "./desktop-shell-menu.mjs";
 import { writeFileClipboard, writeImageClipboard, writeRichClipboard, writeTextClipboard } from "./clipboard-write.mjs";
 import { registerClipboardReadIpc } from "./clipboard-read.mjs";
 import { registerAttachmentOpenIpc } from "./attachment-open.mjs";
 import { createAttachmentWritebackManager, replaceAttachmentResource, writeAttachmentFile } from "./attachment-writeback.mjs";
 import { registerAttachmentWritebackIpc } from "./attachment-writeback-ipc.mjs";
-import { captureRegionScreenToNote, captureScreenToNote, createScreenshotCaptureGuard, screenshotImportIpcPayload, writeScreenshotTempPath } from "./screenshot-capture.mjs";
-import { cancelScreenshotRegionSelection, openScreenshotRegionSelector } from "./screenshot-region.mjs";
+import { createScreenshotImportController } from "./screenshot-import-controller.mjs";
 import { LocalDataResetError, scheduleMacLocalDataReset } from "./local-data-reset.mjs";
-import { buildDesktopDiagnosticIssueUrl, normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
-import { readDesktopDeviceModel } from "./desktop-device-model.mjs";
+import { normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
+import { createDesktopDiagnosticsRuntime } from "./desktop-diagnostics-runtime.mjs";
 import { createRendererStartupGuard } from "./renderer-startup-guard.mjs";
 import { waitForChildProcessSpawn } from "./child-process-start.mjs";
 import { ScheduledTaskScheduler } from "./scheduled-task-scheduler.mjs";
 import { registerDesktopNotificationIpc } from "./desktop-notification-ipc.mjs";
 import { createDesktopConnectorExecutor, registerConnectorIpc } from "./connector-executor.mjs";
-import { desktopMenuCopy, screenshotRegionCopy } from "./desktop-menu.mjs";
+import { desktopMenuCopy } from "./desktop-menu.mjs";
 import { desktopDialogCopy, formatDesktopCopy } from "./desktop-copy.mjs";
 import { createHeadingShortcutGuard } from "./heading-shortcut.mjs";
 import { buildEditContextMenuTemplate } from "./edit-context-menu.mjs";
@@ -154,7 +152,6 @@ const sidecarPath = process.env.EDGE_EVER_SIDECAR_PATH || (app.isPackaged
 let mainWindow;
 let sidecarProcess;
 let sidecar;
-let tray;
 let isQuitting = false;
 let updateState = "idle";
 let updateError = null;
@@ -231,7 +228,6 @@ const instanceUrlPath = () => join(app.getPath("userData"), "instance-url");
 const sessionTokenPath = () => join(app.getPath("userData"), "session-token");
 const crashMarkerPath = () => join(app.getPath("userData"), "last-session-active");
 const installationMarkerPath = () => join(app.getPath("userData"), "installation-confirmed");
-const logPath = () => join(app.getPath("userData"), "logs", "desktop.log");
 let desktopSessionToken = "";
 let desktopSessionTokenOrigin = null;
 let backupManager = null;
@@ -253,108 +249,24 @@ const checkBackups = async () => {
   await backupManager.tick();
 };
 let instanceChangePending = false;
-let configuredGlobalShortcut = null;
-let registeredGlobalShortcut = null;
-let configuredScreenshotShortcut = null;
-let registeredScreenshotShortcut = null;
-let globalShortcutUpdate = Promise.resolve();
-const shortcutIsRegistered = (binding) => Boolean(binding && globalShortcut.isRegistered(globalShortcutAccelerator(binding)));
-const globalShortcutState = () => ({
-  binding: configuredGlobalShortcut,
-  registered: shortcutIsRegistered(registeredGlobalShortcut),
-  screenshot: configuredScreenshotShortcut,
-  screenshotRegistered: shortcutIsRegistered(registeredScreenshotShortcut),
-});
-const persistGlobalShortcutFile = async (slot, next) => {
-  const temporaryPath = `${globalShortcutPath()}.tmp`;
-  const payload = {
-    binding: slot === "binding" ? next : configuredGlobalShortcut,
-    screenshot: slot === "screenshot" ? next : configuredScreenshotShortcut,
-  };
-  try {
-    await writeFile(temporaryPath, JSON.stringify(payload), { mode: 0o600 });
-    await rename(temporaryPath, globalShortcutPath());
-  } catch (error) {
-    await unlink(temporaryPath).catch(() => {});
-    throw error;
-  }
-};
 const toggleWindowFromGlobalShortcut = () => toggleMainWindow({
   window: mainWindow,
   showWindow,
   activateApp: process.platform === "darwin" ? () => app.show() : undefined,
 });
 const captureScreenFromGlobalShortcut = () => { void captureScreenshotToNote(); };
-const registerLoadedShortcut = (slot, binding, callback) => {
-  const accelerator = globalShortcutAccelerator(binding);
-  if (!accelerator) return;
-  try {
-    if (globalShortcut.register(accelerator, callback)) {
-      if (slot === "screenshot") registeredScreenshotShortcut = binding;
-      else registeredGlobalShortcut = binding;
-      void writeDiagnostic("global-shortcut.registered", { slot, accelerator });
-    } else {
-      void writeDiagnostic("global-shortcut.registration-failed", { slot, accelerator });
-    }
-  } catch (error) {
-    void writeDiagnostic("global-shortcut.registration-failed", {
-      slot,
-      accelerator,
-      message: error instanceof Error ? error.message : String(error),
-    });
-    // Keep the preference so the user can change it when registration fails.
-  }
-};
-const loadGlobalShortcut = async () => {
-  try {
-    const stored = JSON.parse(await readFile(globalShortcutPath(), "utf8"));
-    const parsed = parseStoredGlobalShortcuts(stored);
-    configuredGlobalShortcut = parsed.binding;
-    configuredScreenshotShortcut = parsed.screenshot;
-  } catch {
-    configuredGlobalShortcut = null;
-    configuredScreenshotShortcut = null;
-  }
-  registerLoadedShortcut("binding", configuredGlobalShortcut, toggleWindowFromGlobalShortcut);
-  registerLoadedShortcut("screenshot", configuredScreenshotShortcut, captureScreenFromGlobalShortcut);
-  refreshTrayMenu();
-};
-const setNamedGlobalShortcut = (slot, value, callback) => {
-  const next = normalizeGlobalShortcutBinding(value);
-  if (next === undefined) return Promise.resolve({ ...globalShortcutState(), error: "invalid" });
-  const other = slot === "screenshot" ? configuredGlobalShortcut : configuredScreenshotShortcut;
-  if (globalShortcutAcceleratorsConflict(next, other)) {
-    return Promise.resolve({ ...globalShortcutState(), error: "unavailable" });
-  }
-  const previous = slot === "screenshot" ? registeredScreenshotShortcut : registeredGlobalShortcut;
-  const update = async () => {
-    const result = await replaceGlobalShortcut({
-      globalShortcut,
-      previous,
-      next,
-      callback,
-      persist: (binding) => persistGlobalShortcutFile(slot, binding),
-    });
-    if (!result.ok) {
-      void writeDiagnostic("global-shortcut.update-failed", { slot, reason: result.reason });
-      return { ...globalShortcutState(), error: result.reason };
-    }
-    if (slot === "screenshot") {
-      configuredScreenshotShortcut = next;
-      registeredScreenshotShortcut = next;
-    } else {
-      configuredGlobalShortcut = next;
-      registeredGlobalShortcut = next;
-    }
-    refreshTrayMenu();
-    return globalShortcutState();
-  };
-  const result = globalShortcutUpdate.then(update, update);
-  globalShortcutUpdate = result.then(() => undefined, () => undefined);
-  return result;
-};
-const setGlobalShortcut = (value) => setNamedGlobalShortcut("binding", value, toggleWindowFromGlobalShortcut);
-const setScreenshotShortcut = (value) => setNamedGlobalShortcut("screenshot", value, captureScreenFromGlobalShortcut);
+const globalShortcutController = createGlobalShortcutController({
+  globalShortcut,
+  getShortcutPath: globalShortcutPath,
+  onToggleWindow: toggleWindowFromGlobalShortcut,
+  onCaptureScreenshot: captureScreenFromGlobalShortcut,
+  onRefreshTrayMenu: () => refreshTrayMenu(),
+  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
+});
+const globalShortcutState = () => globalShortcutController.state();
+const loadGlobalShortcut = () => globalShortcutController.load();
+const setGlobalShortcut = (value) => globalShortcutController.setGlobal(value);
+const setScreenshotShortcut = (value) => globalShortcutController.setScreenshot(value);
 const sidecarDataDirectory = (accountId = null) => {
   return accountId
     ? accountDataDirectory(app.getPath("userData"), configuredApiBaseUrl, accountId)
@@ -389,79 +301,15 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
 }]);
 
-const writeDiagnostic = async (event, details = {}) => {
-  try {
-    const path = logPath();
-    await mkdir(join(app.getPath("userData"), "logs"), { recursive: true });
-    await restrictDirectory(join(app.getPath("userData"), "logs"));
-    await rotateDiagnosticLog(path);
-    await appendFile(path, `${JSON.stringify({ at: new Date().toISOString(), event, ...details })}\n`);
-    await restrictFile(path);
-  } catch {
-    // Diagnostics must never prevent the desktop app from starting or quitting.
-  }
-};
-
-let cachedDesktopDeviceModel;
-
-const desktopDeviceModel = () => {
-  if (cachedDesktopDeviceModel === undefined) {
-    cachedDesktopDeviceModel = readDesktopDeviceModel() || "unknown";
-  }
-  return cachedDesktopDeviceModel;
-};
-
-const desktopRuntimeSystemInfo = () => ({
-  appVersion: app.getVersion(),
-  autoUpdateSupported: true,
-  platform: process.platform,
-  architecture: process.arch,
-  runningUnderRosetta: process.platform === "darwin" && process.arch === "x64" && app.runningUnderARM64Translation === true,
-  deviceModel: desktopDeviceModel(),
-  osVersion: process.getSystemVersion?.() || "unknown",
-  osRelease: operatingSystemRelease(),
-  electron: process.versions.electron || "unknown",
-  chrome: process.versions.chrome || "unknown",
-  dataDir: sidecarDataDirectory(activeAccountId),
+const diagnosticsRuntime = createDesktopDiagnosticsRuntime({
+  app,
+  shell,
+  getDataDir: () => sidecarDataDirectory(activeAccountId),
 });
-
-const desktopDiagnosticSystemInfo = async () => {
-  let gpu = "unknown";
-  let gpuFeatures = "unknown";
-  try {
-    const gpuInfo = await app.getGPUInfo("basic");
-    gpu = (gpuInfo.gpuDevice || []).map((device) => [
-      device.active === true ? "active" : "inactive",
-      device.deviceString,
-      device.vendorId,
-      device.deviceId,
-      device.driverVendor,
-      device.driverVersion,
-    ].filter((value) => value !== undefined && value !== "").join(":"))
-      .join(", ") || "unknown";
-  } catch {
-    // GPU diagnostics are useful but must never block issue reporting.
-  }
-  try {
-    gpuFeatures = Object.entries(app.getGPUFeatureStatus()).map(([name, status]) => `${name}=${status}`).join(", ");
-  } catch {
-    // Some renderer failures can also make GPU feature inspection unavailable.
-  }
-  return {
-    ...desktopRuntimeSystemInfo(),
-    gpu,
-    gpuFeatures,
-  };
-};
-
-const openDesktopDiagnosticIssue = async (details) => {
-  const diagnostic = normalizeDesktopDiagnostic(details);
-  await writeDiagnostic("renderer.issue-opened", diagnostic);
-  await shell.openExternal(buildDesktopDiagnosticIssueUrl({
-    diagnostic,
-    systemInfo: await desktopDiagnosticSystemInfo(),
-  }));
-};
+const logPath = () => diagnosticsRuntime.logPath();
+const writeDiagnostic = (event, details = {}) => diagnosticsRuntime.writeDiagnostic(event, details);
+const desktopRuntimeSystemInfo = () => diagnosticsRuntime.runtimeSystemInfo();
+const openDesktopDiagnosticIssue = (details) => diagnosticsRuntime.openDiagnosticIssue(details);
 
 const revealMainWindow = () => {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
@@ -733,9 +581,6 @@ const importMarkdownFile = async (filePath) => {
 };
 
 let pendingMarkdownImport = null;
-let pendingScreenshotImport = null;
-const screenshotCaptureGuard = createScreenshotCaptureGuard();
-const sentScreenshotCaptureIds = new Set();
 let rendererReady = false;
 
 const getRendererHibernateBackgroundState = () => {
@@ -808,87 +653,21 @@ const flushPendingMarkdownImport = () => {
   mainWindow.webContents.send("desktop:import-markdown", payload);
 };
 
-const sendScreenshotImport = (payload) => {
-  const ipcPayload = screenshotImportIpcPayload(payload);
-  if (!ipcPayload.bytes.byteLength) return;
-  if (ipcPayload.captureId && sentScreenshotCaptureIds.has(ipcPayload.captureId)) return;
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading() || !rendererReady) {
-    pendingScreenshotImport = ipcPayload;
-    return;
-  }
-  pendingScreenshotImport = null;
-  if (ipcPayload.captureId) sentScreenshotCaptureIds.add(ipcPayload.captureId);
-  mainWindow.webContents.send("desktop:import-screenshot", ipcPayload);
-};
-
-const flushPendingScreenshotImport = () => {
-  if (!pendingScreenshotImport || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  const payload = pendingScreenshotImport;
-  pendingScreenshotImport = null;
-  if (!payload.bytes?.byteLength) return;
-  if (payload.captureId && sentScreenshotCaptureIds.has(payload.captureId)) return;
-  if (payload.captureId) sentScreenshotCaptureIds.add(payload.captureId);
-  mainWindow.webContents.send("desktop:import-screenshot", payload);
-};
-
-const captureScreenshotToNote = async () => {
-  if (!screenshotCaptureGuard.tryBegin()) return;
-  const captureStartedAt = Date.now();
-  const copy = desktopMenuCopy(app.getLocale());
-  const wasVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
-  const revealWindow = () => {
-    if (isQuitting) return;
-    if (process.platform === "darwin") app.show();
-    showWindow(mainWindow);
-  };
-  try {
-    if (process.platform === "darwin") app.hide();
-    else if (wasVisible) mainWindow.hide();
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const captured = process.platform === "darwin"
-      ? await captureScreenToNote({
-        platform: process.platform,
-        locale: app.getLocale(),
-        outputPath: writeScreenshotTempPath(app.getPath("temp")),
-        desktopCapturer,
-        screen,
-      })
-      : await captureRegionScreenToNote({
-        locale: app.getLocale(),
-        desktopCapturer,
-        screen,
-        selectRegion: ({ display, image }) => openScreenshotRegionSelector({
-          BrowserWindow,
-          ipcMain,
-          display,
-          image,
-          copy: screenshotRegionCopy(app.getLocale()),
-          preloadPath: join(currentDirectory, "screenshot-region-preload.cjs"),
-          htmlPath: join(currentDirectory, "screenshot-region.html"),
-        }),
-      });
-    if (!captured) {
-      if (wasVisible) revealWindow();
-      return;
-    }
-    revealWindow();
-    sendScreenshotImport(captured);
-  } catch (error) {
-    if (wasVisible) revealWindow();
-    void writeDiagnostic("screenshot.failed", {
-      message: error instanceof Error ? error.message : String(error),
-    });
-    if (!isQuitting) {
-      await dialog.showMessageBox({
-        type: "warning",
-        message: copy.screenshotFailed,
-      });
-    }
-  } finally {
-    if (Date.now() - captureStartedAt >= 1000) screenshotCaptureGuard.release();
-    else screenshotCaptureGuard.end();
-  }
-};
+const screenshotImportController = createScreenshotImportController({
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  desktopCapturer,
+  screen,
+  currentDirectory,
+  getMainWindow: () => mainWindow,
+  isRendererReady: () => rendererReady,
+  isQuitting: () => isQuitting,
+  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
+});
+const flushPendingScreenshotImport = () => screenshotImportController.flushPending();
+const captureScreenshotToNote = () => screenshotImportController.captureToNote();
 
 const flushPendingDesktopCommands = () => {
   if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
@@ -972,84 +751,27 @@ const handleOpenTarget = (commandLine) => {
   if (associatedFile) void importMarkdownFile(associatedFile);
 };
 
-const buildApplicationMenu = () => {
-  const copy = desktopMenuCopy(app.getLocale());
-  const template = [
-    ...(process.platform === "darwin" ? [{ label: app.name, submenu: [{ label: copy.about, role: "about" }, { type: "separator" }, { label: copy.hide, role: "hide" }, { label: copy.quit, role: "quit" }] }] : []),
-    {
-      label: copy.file,
-      submenu: [
-        { label: copy.newMemo, accelerator: "CmdOrCtrl+N", click: () => sendDesktopCommand("new-memo") },
-        { label: copy.newNotebook, accelerator: "CmdOrCtrl+Shift+N", click: () => sendDesktopCommand("new-notebook") },
-        { type: "separator" },
-        {
-          label: copy.openNoteWindow,
-          accelerator: "CmdOrCtrl+Shift+O",
-          // A note window already shows its note on its own.
-          click: () => { if (!noteWindows.isNoteWindowContents(BrowserWindow.getFocusedWindow()?.webContents)) sendDesktopCommand("open-memo-window"); },
-        },
-        { type: "separator" },
-        { label: copy.close, role: "close" },
-      ],
-    },
-    {
-      label: copy.edit,
-      submenu: [
-        { label: copy.undo, role: "undo" }, { label: copy.redo, role: "redo" }, { type: "separator" },
-        { label: copy.cut, role: "cut" }, { label: copy.copy, role: "copy" }, { label: copy.paste, role: "paste" }, { label: copy.selectAll, role: "selectAll" },
-      ],
-    },
-    {
-      label: copy.view,
-      submenu: [
-        { label: copy.focusSearch, accelerator: "CmdOrCtrl+Shift+F", click: () => sendDesktopCommand("focus-search") },
-        { label: copy.toggleFocusMode, click: () => sendDesktopCommand("toggle-focus-mode") },
-        { type: "separator" },
-        { label: copy.toggleFullScreen, role: "togglefullscreen" }, { label: copy.resetZoom, role: "resetZoom" }, { label: copy.zoomIn, role: "zoomIn" }, { label: copy.zoomOut, role: "zoomOut" },
-      ],
-    },
-    {
-      label: copy.window,
-      submenu: [{ label: copy.minimize, role: "minimize" }, { label: copy.zoom, role: "zoom" }, ...(process.platform === "darwin" ? [{ label: copy.front, role: "front" }] : [])],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  menuBarPreferences?.applyAll();
-};
-
-const buildTrayContextMenu = () => {
-  const copy = desktopMenuCopy(app.getLocale());
-  const screenshotShortcut = formatGlobalShortcutForHumans(configuredScreenshotShortcut);
-  return Menu.buildFromTemplate([
-    { label: copy.show, click: () => showWindow(mainWindow) },
-    {
-      label: screenshotShortcut ? `${copy.screenshotToNote}    ${screenshotShortcut}` : copy.screenshotToNote,
-      click: () => void captureScreenshotToNote(),
-    },
-    ...(updateState === "downloaded" ? [{ label: copy.restartToUpdate, click: () => installDownloadedUpdate() }] : []),
-    { type: "separator" },
-    { label: copy.quit, click: () => { isQuitting = true; app.quit(); } },
-  ]);
-};
-
-const createTray = () => {
-  if (tray && !tray.isDestroyed?.()) {
-    tray.setContextMenu(buildTrayContextMenu());
-    return;
-  }
-  const iconPath = trayIconPath({
-    isPackaged: app.isPackaged,
-    platform: process.platform,
-    projectRoot,
-    resourcesPath: process.resourcesPath,
-  });
-  const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
-  if (process.platform === "darwin") icon.setTemplateImage(true);
-  tray = new Tray(icon);
-  tray.setToolTip("EdgeEver");
-  tray.setContextMenu(buildTrayContextMenu());
-  tray.on("double-click", () => showWindow(mainWindow));
-};
+const shellMenuController = createDesktopShellMenuController({
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  nativeImage,
+  projectRoot,
+  isNoteWindowContents: (contents) => noteWindows.isNoteWindowContents(contents),
+  sendDesktopCommand,
+  applyMenuBarPreferences: () => menuBarPreferences?.applyAll(),
+  getScreenshotShortcut: () => globalShortcutController.getScreenshotShortcut(),
+  isUpdateDownloaded: () => updateState === "downloaded",
+  isQuitting: () => isQuitting,
+  onShowMainWindow: () => showWindow(mainWindow),
+  onCaptureScreenshot: () => captureScreenshotToNote(),
+  onInstallUpdate: () => installDownloadedUpdate(),
+  onQuit: () => { isQuitting = true; app.quit(); },
+});
+const buildApplicationMenu = () => shellMenuController.buildApplicationMenu();
+const createTray = () => shellMenuController.createTray();
+const refreshTrayMenu = () => shellMenuController.refreshTrayMenu();
 
 const resourceCacheWrites = createResourceCacheWrites();
 const handleResourceProtocolRequest = createResourceProtocolHandler({
@@ -1116,15 +838,6 @@ const preparePackagedRendererOrigin = async () => {
   } finally {
     rendererOriginMigrationInProgress = false;
   }
-};
-
-const refreshTrayMenu = () => {
-  if (isQuitting) return;
-  if (!tray || tray.isDestroyed?.()) {
-    createTray();
-    return;
-  }
-  tray.setContextMenu(buildTrayContextMenu());
 };
 
 const desktopUpdateStatus = () => ({
@@ -2033,8 +1746,7 @@ const startApplication = async () => {
       sidecarRestartTimer = null;
     }
     try {
-      tray?.destroy();
-      tray = null;
+      shellMenuController.destroyTray();
     } catch (error) {
       void writeDiagnostic("local-data-reset.tray-cleanup-failed", {
         message: error instanceof Error ? error.message : String(error),
@@ -2295,7 +2007,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   shutdownCleanupStarted = true;
   isQuitting = true;
-  cancelScreenshotRegionSelection();
+  screenshotImportController.cancelRegionSelection();
   globalShortcut.unregisterAll();
   scheduledTaskScheduler.clear();
   rendererStartupGuard?.complete();
@@ -2308,7 +2020,7 @@ app.on("before-quit", (event) => {
     clearInterval(updateCheckTimer);
     updateCheckTimer = null;
   }
-  tray?.destroy();
+  shellMenuController.destroyTray();
   if (backupCheckTimer) clearInterval(backupCheckTimer);
   if (attachmentWritebackTimer) clearInterval(attachmentWritebackTimer);
   attachmentSessionActive = false;
