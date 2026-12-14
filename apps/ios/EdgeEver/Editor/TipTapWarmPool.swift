@@ -18,9 +18,18 @@ struct TipTapSession {
     var onDoubleTap: (() -> Void)?
     var onPickImage: (() -> Void)?
     var onSearchResult: ((_ count: Int, _ index: Int) -> Void)?
+    var onOutlineChange: ((_ items: [TipTapOutlineItem], _ activePos: Int?) -> Void)?
     var onReaderScroll: ((_ collapsed: Bool) -> Void)?
     var onImageExportEvent: (([String: Any]) -> Void)?
     var onBodyReady: (() -> Void)?
+}
+
+struct TipTapOutlineItem: Identifiable, Equatable, Sendable {
+    let level: Int
+    let pos: Int
+    let text: String
+
+    var id: Int { pos }
 }
 
 struct AiEditorSelection: Decodable, Sendable, Identifiable {
@@ -64,6 +73,8 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
     /// Set on detach so the next attach always re-pushes host content (create must not
     /// keep the previous note body when the fingerprint skip would otherwise fire).
     private var needsForcePushOnBind = false
+    private var lastOutlineItems: [TipTapOutlineItem] = []
+    private var lastOutlineActivePos: Int? = nil
 
     private(set) var session: TipTapSession?
     private weak var hostContainer: UIView?
@@ -154,6 +165,7 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             s.onDoubleTap = nil
             s.onPickImage = nil
             s.onSearchResult = nil
+            s.onOutlineChange = nil
             s.onReaderScroll = nil
             s.onBodyReady = nil
             session = s
@@ -173,6 +185,8 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             contentGeneration &+= 1
             hydrateGeneration &+= 1
             bodyReadyGeneration = nil
+            lastOutlineItems = []
+            lastOutlineActivePos = nil
         }
         let modeChanged = previousMode != nil && previousMode != newSession.mode
         let forcePush = modeChanged || needsForcePushOnBind
@@ -181,6 +195,12 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
         // Mode switch / re-open after detach must re-push even when fingerprints match
         // (empty create twice, or lastPushedJSON was stamped before a cancelled push).
         pushContentIfNeeded(force: forcePush)
+        if !forcePush, !isNewDocument, slot == .viewer, !lastOutlineItems.isEmpty {
+            let items = lastOutlineItems
+            let active = lastOutlineActivePos
+            let cb = newSession.onOutlineChange
+            DispatchQueue.main.async { cb?(items, active) }
+        }
         // Open-edit / re-open create: raise caret + keyboard once.
         // Also when fingerprint matches (empty create twice) — focusedGeneration was cleared on detach.
         if newSession.mode == .editor, isNewDocument || focusedGeneration == 0 {
@@ -201,6 +221,11 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
     func resetReaderScroll() {
         guard ready, slot == .viewer else { return }
         webView.evaluateJavaScript("window.EdgeEverEditor?.resetReaderScroll?.()", completionHandler: nil)
+    }
+
+    func scrollToHeading(pos: Int) {
+        guard ready, slot == .viewer, pos >= 0 else { return }
+        webView.evaluateJavaScript("window.EdgeEverEditor?.scrollToHeading?.(\(pos))", completionHandler: nil)
     }
 
     /// Select a match inside the current viewer/editor and return the total + active index.
@@ -734,6 +759,25 @@ final class SharedTipTapRuntime: NSObject, WKScriptMessageHandler, WKNavigationD
             let index = (body["index"] as? NSNumber)?.intValue ?? 0
             let cb = session?.onSearchResult
             DispatchQueue.main.async { cb?(count, index) }
+        case "outline":
+            guard slot == .viewer else { break }
+            let rawItems = body["items"] as? [[String: Any]] ?? []
+            var parsed: [TipTapOutlineItem] = []
+            parsed.reserveCapacity(rawItems.count)
+            for raw in rawItems {
+                guard let pos = (raw["pos"] as? NSNumber)?.intValue,
+                      let level = (raw["level"] as? NSNumber)?.intValue,
+                      let rawText = raw["text"] as? String
+                else { continue }
+                let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                parsed.append(TipTapOutlineItem(level: min(6, max(1, level)), pos: pos, text: text))
+            }
+            let activePos = (body["activePos"] as? NSNumber)?.intValue
+            lastOutlineItems = parsed
+            lastOutlineActivePos = activePos
+            let cb = session?.onOutlineChange
+            DispatchQueue.main.async { cb?(parsed, activePos) }
         case "readerScroll":
             guard slot == .viewer, let collapsed = (body["collapsed"] as? NSNumber)?.boolValue else { break }
             let cb = session?.onReaderScroll

@@ -43,12 +43,12 @@ const LINK_COLOR = "#404040";
 const CHECKED_TASK_COLOR = "#737373";
 
 const HEADING_LAYOUT = {
-  h1: { margin: "0 0 14px", lineHeight: 1.28, weight: 650, tracking: "-0.02em", color: "#1a1d21" },
-  h2: { margin: "22px 0 10px", lineHeight: 1.32, weight: 600, tracking: "-0.015em", color: "#27272a" },
-  h3: { margin: "18px 0 8px", lineHeight: 1.38, weight: 600, tracking: "-0.01em", color: "#27272a" },
-  h4: { margin: "17px 0 7px", lineHeight: 1.4, weight: 600, tracking: "-0.006em", color: "#1e293b" },
-  h5: { margin: "15px 0 6px", lineHeight: 1.42, weight: 600, tracking: "-0.005em", color: "#334155" },
-  h6: { margin: "14px 0 6px", lineHeight: 1.45, weight: 600, tracking: "-0.005em", color: "#334155" },
+  h1: { margin: "0 0 14px", lineHeight: 1.26, weight: 650, tracking: "-0.02em", color: "#1a1d21" },
+  h2: { margin: "24px 0 10px", lineHeight: 1.3, weight: 600, tracking: "-0.015em", color: "#27272a" },
+  h3: { margin: "20px 0 9px", lineHeight: 1.35, weight: 600, tracking: "-0.01em", color: "#27272a" },
+  h4: { margin: "18px 0 7px", lineHeight: 1.38, weight: 600, tracking: "-0.006em", color: "#1e293b" },
+  h5: { margin: "16px 0 6px", lineHeight: 1.4, weight: 600, tracking: "-0.005em", color: "#334155" },
+  h6: { margin: "14px 0 6px", lineHeight: 1.42, weight: 600, tracking: "-0.005em", color: "#334155" },
 } as const;
 
 type WeChatMetrics = {
@@ -100,10 +100,10 @@ const applyLegacyWeChatStyles = (
   const h3Style = proseStyle.headingStyle === "bar"
     ? `${h3Base.replace(/padding:\s*0;/, "padding: 0 0 0 8px;")} border-left: 3px solid ${accent};`
     : proseStyle.headingStyle === "numbered"
-      ? `margin: 1.6em 0 0.6em; padding: 0; font-family: ${PUBLISH_FONT}; font-size: ${Math.round(metrics.fontSize * 1.15)}px; font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; color: #111827; text-align: left;`
+      ? `margin: 1.6em 0 0.6em; padding: 0; font-family: ${PUBLISH_FONT}; font-size: ${Math.round(metrics.fontSize * NOTE_PROSE_HEADING_SCALE.h3)}px; font-weight: 700; line-height: 1.4; letter-spacing: -0.01em; color: #111827; text-align: left;`
       : h3Base;
   const h4Style = proseStyle.headingStyle === "numbered"
-    ? `display: inline-block; margin: 16px 0 8px; padding: 1px 6px; border-radius: 3px; background: #fde68a; color: #111827; font-family: ${PUBLISH_FONT}; font-size: ${fontSize}; font-weight: 800; line-height: 1.5;`
+    ? `display: inline-block; margin: 16px 0 8px; padding: 1px 6px; border-radius: 3px; background: #fde68a; color: #111827; font-family: ${PUBLISH_FONT}; font-size: ${Math.round(metrics.fontSize * NOTE_PROSE_HEADING_SCALE.h4)}px; font-weight: 800; line-height: 1.5;`
     : headingStyle("h4", metrics);
   const blockquoteStyle = proseStyle.quoteStyle === "dashed"
     ? `margin: 0 0 20px; padding: 12px 16px; border: 1px dashed #d1d5db; border-radius: 8px; background: #f9fafb; color: ${QUOTE_COLOR}; font-family: ${PUBLISH_FONT}; line-height: ${lineHeight};`
@@ -116,7 +116,7 @@ const applyLegacyWeChatStyles = (
     ? `margin: 0 0 20px; padding: 14px 18px; overflow: hidden; border: 0; border-left: 3px solid ${accent}; border-radius: 0 8px 8px 0; background: #f9fafb; color: #0f172a; font-family: ${PUBLISH_MONO}; font-size: ${codeSize}; line-height: 1.75; text-align: left; white-space: pre-wrap;`
     : `margin: 0 0 16px; padding: 14px 16px; overflow: hidden; border: 1px solid #e4e4e4; border-radius: 8px; background: #fafafa; color: #0f172a; font-family: ${PUBLISH_MONO}; font-size: ${codeSize}; line-height: 1.6; text-align: left; white-space: pre-wrap;`;
   // Match the editor header size and keep paragraph defaults out of table cells.
-  const tableHeaderSize = "13.44px";
+  const tableHeaderSize = fontSize;
   const accentGradient = `background-color: ${accent}; background-image: linear-gradient(135deg, rgba(255,255,255,0), rgba(255,255,255,0.2));`;
   const thStyle = `padding: 8px 13px; border: 1px solid #e5e5e5; background: ${thBackground}; color: ${thColor}; font-weight: 700; font-size: ${tableHeaderSize}; text-align: left; vertical-align: top;`;
   const imgStyle =
@@ -211,7 +211,7 @@ const applyLegacyWeChatStyles = (
           `<span data-ee-publish-chrome="true" style="display: inline-block; max-width: calc(100% - 14px); white-space: normal; font-size: 11px; font-weight: 700; letter-spacing: 3px; color: ${accent}; vertical-align: middle; margin-left: 8px;">${escapeHtmlAttribute(proseStyle.coverTags)}</span>`,
           `</section>`,
         ] : []),
-        `<p data-ee-publish-chrome="true" style="font-size: ${metrics.fontSize * 1.75}px; font-weight: 900; color: #111827; margin: 0; line-height: 1.2; letter-spacing: -0.5px;">${titleHtml}</p>`,
+        `<p data-ee-publish-chrome="true" style="font-size: ${Math.round(metrics.fontSize * NOTE_PROSE_HEADING_SCALE.h1)}px; font-weight: 900; color: #111827; margin: 0; line-height: 1.2; letter-spacing: -0.5px;">${titleHtml}</p>`,
         `</section>`,
         `<section data-ee-cover-footer="true" data-ee-publish-chrome="true" style="${colors ? accentGradient : "background: #f3f4f6;"} height: 8px; font-size: 0; line-height: 0;"><span leaf=""><br></span></section>`,
       ].join("");
@@ -282,7 +282,7 @@ const applyLegacyWeChatStyles = (
         `</section>`,
         `<span data-ee-publish-chrome="true" style="display: inline-block; width: 1px; height: 36px; background: #e5e7eb; vertical-align: middle; margin: 0 16px;"><span leaf=""><br></span></span>`,
         `<section data-ee-publish-chrome="true" style="display: inline-block; vertical-align: middle; max-width: calc(100% - 86px);">`,
-        `<p data-ee-publish-chrome="true" style="margin: 0; font-size: ${metrics.fontSize * 1.4}px; font-weight: 900; color: #111827; letter-spacing: 0.3px; line-height: 1.3;">${titleHtml}</p>`,
+        `<p data-ee-publish-chrome="true" style="margin: 0; font-size: ${Math.round(metrics.fontSize * NOTE_PROSE_HEADING_SCALE.h2)}px; font-weight: 900; color: #111827; letter-spacing: 0.3px; line-height: 1.3;">${titleHtml}</p>`,
         `<p data-ee-publish-chrome="true" style="margin: 3px 0 0; font-size: 11px; font-weight: 600; color: #9ca3af; letter-spacing: 1px; line-height: 1.3;">${subLabel}</p>`,
         `</section>`,
       ].join("");

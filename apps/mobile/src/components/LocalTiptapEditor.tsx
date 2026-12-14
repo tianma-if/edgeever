@@ -117,6 +117,11 @@ import {
   createMobileNoteSearchHighlightPlugin,
   getMobileNoteSearchMatches,
 } from "../lib/mobile-note-search";
+import {
+  areMobileOutlineItemsEqual,
+  findActiveMobileOutlineItem,
+  type MobileOutlineItem,
+} from "../lib/mobile-outline";
 import { planMobileNoteImageRender } from "../lib/mobile-note-image-export";
 import { toProtectedResourceLoadPath } from "../lib/mobile-protected-resources";
 
@@ -138,6 +143,7 @@ export interface LocalTiptapEditorRef extends DOMImperativeFactory {
   focusEnd: () => void;
   replaceAll: (query: DOMValue, replacement: DOMValue) => void;
   search: (query: DOMValue, index: DOMValue) => void;
+  scrollToHeading: (pos: DOMValue) => void;
   pushAiStreamEvent: (payloadJson: DOMValue) => void;
   exportImage: (requestJson: DOMValue) => void;
 }
@@ -150,6 +156,7 @@ type LocalTiptapEditorSharedProps = {
   onResourcePress?: (targetJson: string) => Promise<void>;
   onReady?: (startupMs: number) => Promise<void>;
   onSearchResult?: (count: number, index: number, query: string) => Promise<void>;
+  onOutlineChange?: (payloadJson: string) => Promise<void>;
   onReaderScroll?: (collapsed: boolean) => Promise<void>;
   onImageExportEvent?: (payloadJson: string) => Promise<void>;
   ref: Ref<LocalTiptapEditorRef>;
@@ -668,9 +675,13 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const onAiCancelRef = useRef(props.mode === "viewer" ? undefined : props.onAiCancel);
   const onReadyRef = useRef(props.onReady ?? (async () => undefined));
   const onSearchResultRef = useRef(props.onSearchResult ?? ignoreSearchResult);
+  const onOutlineChangeRef = useRef(props.onOutlineChange);
   const onReaderScrollRef = useRef(props.onReaderScroll);
   const onImageExportEventRef = useRef(props.onImageExportEvent);
   const searchStateRef = useRef({ activeIndex: -1, query: "" });
+  const outlineItemsRef = useRef<MobileOutlineItem[]>([]);
+  const outlineActivePosRef = useRef<number | null>(null);
+  const outlineScrollPausedUntilRef = useRef(0);
   const [aiPanel, setAiPanel] = useState<MobileAiPanelState | null>(null);
   const [aiSelectionTrigger, setAiSelectionTrigger] = useState<MobileAiSelectionTriggerPosition | null>(null);
   const [aiSelectionHint, setAiSelectionHint] = useState(false);
@@ -725,6 +736,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onAiCancelRef.current = props.mode === "viewer" ? undefined : props.onAiCancel;
   onReadyRef.current = props.onReady ?? (async () => undefined);
   onSearchResultRef.current = props.onSearchResult ?? ignoreSearchResult;
+  onOutlineChangeRef.current = props.onOutlineChange;
   onReaderScrollRef.current = props.onReaderScroll;
   onImageExportEventRef.current = props.onImageExportEvent;
   const protectedImageExtension = useMemo(
@@ -897,6 +909,57 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       }
     }
     void onSearchResultRef.current(matches.length, index, normalizedQuery);
+  }, [editor]);
+
+  const scrollToHeading = useCallback((posValue: DOMValue) => {
+    if (!editor || editor.isDestroyed) {
+      return;
+    }
+    const pos = typeof posValue === "number" ? posValue : Number(posValue);
+    if (!Number.isFinite(pos) || pos < 0) {
+      return;
+    }
+
+    const resolveHeadingEl = (): HTMLElement | null => {
+      const domNode = editor.view.nodeDOM(pos);
+      if (domNode instanceof HTMLElement) return domNode;
+      try {
+        const domAtPos = editor.view.domAtPos(pos);
+        if (domAtPos.node instanceof HTMLElement) return domAtPos.node;
+        if (domAtPos.node.parentElement instanceof HTMLElement) return domAtPos.node.parentElement;
+      } catch {
+        // ignore DOM resolution errors
+      }
+      return null;
+    };
+
+    const headingEl = resolveHeadingEl();
+    if (!headingEl) return;
+
+    for (let parent = headingEl.parentElement; parent; parent = parent.parentElement) {
+      if (parent.matches('[data-type="details"]:not(.is-open)')) {
+        parent.querySelector<HTMLButtonElement>(":scope > button")?.click();
+      }
+    }
+
+    outlineScrollPausedUntilRef.current = Date.now() + 800;
+    outlineActivePosRef.current = pos;
+    void onOutlineChangeRef.current?.(JSON.stringify({ items: outlineItemsRef.current, activePos: pos }));
+
+    window.requestAnimationFrame(() => {
+      if (editor.isDestroyed) return;
+      const targetEl = headingEl.isConnected ? headingEl : resolveHeadingEl();
+      if (!targetEl) return;
+      const scrollContainer = document.querySelector<HTMLElement>(".edgeever-editor-scroll") ?? getEditorScrollContainer(editor);
+      if (scrollContainer) {
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const headingRect = targetEl.getBoundingClientRect();
+        const targetTop = Math.max(0, scrollContainer.scrollTop + headingRect.top - containerRect.top - 16);
+        scrollContainer.scrollTo({ top: targetTop, behavior: "smooth" });
+      } else {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
   }, [editor]);
 
   const replaceAll = useCallback((query: DOMValue, replacement: DOMValue) => {
@@ -1463,10 +1526,11 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       renameResource,
       replaceAll,
       search,
+      scrollToHeading,
       pushAiStreamEvent,
       exportImage,
     }),
-    [appendAttachment, beginImageUpload, cancelImageUpload, completeImageUpload, finishImageBatch, editor, exportImage, flush, isViewer, pushAiStreamEvent, removeResource, renameResource, replaceAll, search, setContent]
+    [appendAttachment, beginImageUpload, cancelImageUpload, completeImageUpload, finishImageBatch, editor, exportImage, flush, isViewer, pushAiStreamEvent, removeResource, renameResource, replaceAll, scrollToHeading, search, setContent]
   );
 
   useEffect(() => {
@@ -1655,6 +1719,97 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     return attachMobileReaderScroll(scrollContainer, (collapsed) => {
       void onReaderScrollRef.current?.(collapsed);
     });
+  }, [editor, isViewer, visualDiagram]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !isViewer || visualDiagram) {
+      if (outlineItemsRef.current.length > 0 || outlineActivePosRef.current !== null) {
+        outlineItemsRef.current = [];
+        outlineActivePosRef.current = null;
+        void onOutlineChangeRef.current?.(JSON.stringify({ items: [], activePos: null }));
+      }
+      return;
+    }
+
+    const collectItems = (): MobileOutlineItem[] => {
+      const next: MobileOutlineItem[] = [];
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== "heading") return;
+        const text = node.textContent.trim();
+        if (!text) return;
+        next.push({ level: Number(node.attrs.level) || 1, pos, text });
+      });
+      return next;
+    };
+
+    const scrollContainer = document.querySelector<HTMLElement>(".edgeever-editor-scroll") ?? getEditorScrollContainer(editor);
+    let headingElements: Array<HTMLElement | null> = [];
+    let frameId: number | null = null;
+
+    const computeActivePos = (items: readonly MobileOutlineItem[]): number | null => {
+      if (items.length === 0) return null;
+      if (!scrollContainer) return items[0]?.pos ?? null;
+      const threshold = scrollContainer.getBoundingClientRect().top + 96;
+      const active = findActiveMobileOutlineItem(
+        items,
+        (item, index) => {
+          let element = headingElements[index];
+          if (!element || !element.isConnected) {
+            const domNode = editor.view.nodeDOM(item.pos);
+            element = domNode instanceof HTMLElement ? domNode : null;
+            headingElements[index] = element;
+          }
+          if (!element || element.getClientRects().length === 0) return null;
+          return element.getBoundingClientRect().top;
+        },
+        threshold,
+      );
+      return active?.pos ?? items[0]?.pos ?? null;
+    };
+
+    const syncOutline = (forceEmit = false) => {
+      if (editor.isDestroyed) return;
+      const nextItems = collectItems();
+      const itemsChanged = !areMobileOutlineItemsEqual(outlineItemsRef.current, nextItems);
+      if (itemsChanged) {
+        outlineItemsRef.current = nextItems;
+        headingElements = Array.from({ length: nextItems.length }, () => null);
+      }
+      const nextActivePos = Date.now() < outlineScrollPausedUntilRef.current && !itemsChanged
+        ? outlineActivePosRef.current
+        : computeActivePos(nextItems);
+      const activeChanged = outlineActivePosRef.current !== nextActivePos;
+      if (itemsChanged || activeChanged || forceEmit) {
+        outlineActivePosRef.current = nextActivePos;
+        void onOutlineChangeRef.current?.(JSON.stringify({ items: nextItems, activePos: nextActivePos }));
+      }
+    };
+
+    const handleScroll = () => {
+      if (frameId !== null) return;
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null;
+        if (editor.isDestroyed || Date.now() < outlineScrollPausedUntilRef.current) return;
+        const items = outlineItemsRef.current;
+        if (items.length === 0) return;
+        const nextActivePos = computeActivePos(items);
+        if (nextActivePos !== outlineActivePosRef.current) {
+          outlineActivePosRef.current = nextActivePos;
+          void onOutlineChangeRef.current?.(JSON.stringify({ items, activePos: nextActivePos }));
+        }
+      });
+    };
+
+    const handleUpdate = () => syncOutline(false);
+    syncOutline(true);
+    editor.on("update", handleUpdate);
+    scrollContainer?.addEventListener("scroll", handleScroll, { passive: true });
+
+    return () => {
+      editor.off("update", handleUpdate);
+      scrollContainer?.removeEventListener("scroll", handleScroll);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
   }, [editor, isViewer, visualDiagram]);
 
   const toolbarState = useEditorState({
@@ -3264,12 +3419,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     font-weight: 600;
     color: ${theme === "dark" ? "#f8fafc" : "#27272a"};
   }
-  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.5rem; font-weight: 650; line-height: 1.28; color: ${theme === "dark" ? "#f8fafc" : "#1a1d21"}; }
-  .edgeever-editor-content h2 { margin: 1.15em 0 0.45em; font-size: 1.25rem; line-height: 1.32; }
-  .edgeever-editor-content h3 { margin: 1em 0 0.4em; font-size: 1.125rem; line-height: 1.38; }
-  .edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.05rem; }
-  .edgeever-editor-content h5 { margin: 0.8em 0 0.3em; font-size: 1rem; }
-  .edgeever-editor-content h6 { margin: 0.75em 0 0.28em; font-size: 0.95rem; }
+  .edgeever-editor-content h1 { margin: 0.75em 0 0.5em; font-size: 1.875rem; font-weight: 650; line-height: 1.26; color: ${theme === "dark" ? "#f8fafc" : "#1a1d21"}; }
+  .edgeever-editor-content h2 { margin: 1.15em 0 0.45em; font-size: 1.5rem; line-height: 1.3; }
+  .edgeever-editor-content h3 { margin: 1em 0 0.4em; font-size: 1.25rem; line-height: 1.35; }
+  .edgeever-editor-content h4 { margin: 0.9em 0 0.35em; font-size: 1.125rem; line-height: 1.38; }
+  .edgeever-editor-content h5 { margin: 0.8em 0 0.3em; font-size: 1.0625rem; line-height: 1.4; }
+  .edgeever-editor-content h6 { margin: 0.75em 0 0.28em; font-size: 1rem; line-height: 1.42; }
   .edgeever-editor-content ul[data-type="taskList"] { margin: 0 0 var(--editor-paragraph-spacing); padding-left: 0; list-style: none; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] { display: flex; align-items: flex-start; gap: 9px; margin: 4px 0; }
   .edgeever-editor-content ul[data-type="taskList"] li[data-checked] > label { display: inline-flex; flex: 0 0 auto; align-items: center; margin-top: 3px; user-select: none; }
@@ -3400,12 +3555,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-mermaid-error { color: ${theme === "dark" ? "#fda4af" : "#be123c"}; }
   .edgeever-editor-content img { display: block; max-width: 100%; height: auto; margin: 14px auto; border-radius: 10px; }
   /* Shared by preview + edit (same LocalTiptapEditor styles).
-     Prefer shrinking columns to the content box (≈4 equal cols on a phone) with
-     text wrap; when n * col-width still exceeds the wrapper, scroll inside
-     .tableWrapper only — never widen the page via 100vw / desktop col widths. */
+     Let 1-3 columns size naturally by content with a readable floor; once a
+     table reaches 4+ columns, expand to a comfortable per-column budget and
+     scroll inside .tableWrapper — never crush cells to a single word or widen
+     the page via 100vw / desktop col widths. */
   .edgeever-editor-content .tableWrapper {
-    /* ~24% of wrapper → 4 cols fit; more cols overflow and scroll */
-    --mobile-table-column-width: clamp(4.25rem, 24cqi, 10rem);
+    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
     container-type: inline-size;
     display: block;
     width: 100%;
@@ -3441,39 +3596,43 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     border-spacing: 0;
     table-layout: fixed;
   }
-  /* Let compact tables use the full content width. The fallback on
-     .tableWrapper remains the minimum column budget for 5+ columns, so only
-     wider tables scroll. TipTap always renders one <col> per logical column. */
-  .edgeever-editor-content table:has(> colgroup > col:first-child:last-child) {
-    --mobile-table-column-width: 100cqi;
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(2)) {
-    --mobile-table-column-width: 50cqi;
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(3)) {
-    --mobile-table-column-width: calc(100cqi / 3);
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(4)) {
-    --mobile-table-column-width: 25cqi;
-  }
-  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+5)) {
-    width: max-content;
-    --mobile-table-column-width: clamp(4.25rem, 24cqi, 10rem);
-  }
-  .edgeever-editor-content table:not(:has(colgroup)) {
+  /* 1-3 columns size by content while keeping a readable minimum width. */
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(-n+3)) {
+    --mobile-table-column-width: initial;
     table-layout: auto;
     width: 100%;
     min-width: 100%;
   }
-  /* Override TipTap/desktop col widths with the mobile equal-ish column budget. */
-  .edgeever-editor-content table col {
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(2)) {
+    --mobile-table-min-column-width: 5.5rem;
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(3)) {
+    --mobile-table-min-column-width: 6.5rem;
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(-n+3)) col {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) {
+    width: max-content;
+    --mobile-table-column-width: clamp(7.5rem, 38cqi, 12rem);
+    --mobile-table-min-column-width: var(--mobile-table-column-width);
+  }
+  .edgeever-editor-content table:has(> colgroup > col:first-child:nth-last-child(n+4)) col {
     width: var(--mobile-table-column-width) !important;
     min-width: var(--mobile-table-column-width) !important;
+  }
+  .edgeever-editor-content table:not(:has(colgroup)) {
+    --mobile-table-column-width: initial;
+    --mobile-table-min-column-width: clamp(7rem, 34cqi, 11rem);
+    table-layout: auto;
+    width: 100%;
+    min-width: 100%;
   }
   .edgeever-editor-content th, .edgeever-editor-content td {
     position: relative;
     width: var(--mobile-table-column-width, auto);
-    min-width: var(--mobile-table-column-width, 3.5rem);
+    min-width: var(--mobile-table-min-column-width, var(--mobile-table-column-width, 0));
     max-width: var(--mobile-table-column-width, none);
     border: 0;
     border-right: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
@@ -3482,14 +3641,15 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     text-align: left;
     vertical-align: top;
     white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
+    word-break: normal;
     line-height: 1.4;
     transition: background-color 120ms ease;
   }
-  .edgeever-editor-content th { background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 0.93rem; font-weight: 600; }
-  .edgeever-editor-content th:last-child, .edgeever-editor-content td:last-child { border-right: 0; }
-  .edgeever-editor-content tr:last-child td { border-bottom: 0; }
+  .edgeever-editor-content th { background: ${theme === "dark" ? "#1e293b" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; font-size: 1em; font-weight: 600; word-break: keep-all; }
+  .edgeever-editor-content table:not(:has([rowspan])) th:last-child, .edgeever-editor-content table:not(:has([rowspan])) td:last-child { border-right: 0; }
+  .edgeever-editor-content table:not(:has([rowspan])) tr:last-child th, .edgeever-editor-content table:not(:has([rowspan])) tr:last-child td { border-bottom: 0; }
+  .edgeever-editor-content table:has([rowspan]) { margin-bottom: -1px; }
   .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(15, 23, 42, 0.6)" : "#fafafa"}; }
   .edgeever-editor-content tbody tr:hover td { background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
   .edgeever-editor-content th p, .edgeever-editor-content td p { margin: 0; }

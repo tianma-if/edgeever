@@ -21,10 +21,10 @@ const previewBaseCss = `
   line-height: var(--preview-line-height, 1.65);
 }
 .ProseMirror h1 {
-  margin: 0 0 0.85rem;
-  font-size: 1.5em;
+  margin: 0 0 0.9rem;
+  font-size: 1.875em;
   font-weight: 650;
-  line-height: 1.28;
+  line-height: 1.26;
   letter-spacing: -0.02em;
 }
 .ProseMirror p { margin: 0; }

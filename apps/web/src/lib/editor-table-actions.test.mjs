@@ -133,3 +133,44 @@ test('shared actions can omit focus while toolbar actions retain the default foc
     editor.destroy();
   }
 });
+
+test('mergeTableCells and splitTableCell track selection state and preserve merged content across round-trip', () => {
+  const { editor, positions } = makeEditor();
+  editor.commands.setTextSelection(positions[2] + 2);
+  assert.equal(action(editor, 'editorToolbar.mergeTableCells').disabled, true);
+  assert.equal(action(editor, 'editorToolbar.splitTableCell').disabled, true);
+
+  // Merge two adjacent body cells (Alpha + Bravo).
+  selectCells(editor, positions, 2, 3);
+  const mergeAction = action(editor, 'editorToolbar.mergeTableCells');
+  assert.equal(mergeAction.disabled, false);
+  assert.equal(action(editor, 'editorToolbar.splitTableCell').disabled, true);
+  mergeAction.run();
+
+  const mergedCell = editor.state.doc.firstChild.child(1).firstChild;
+  assert.equal(mergedCell.attrs.colspan, 2);
+  assert.equal(mergedCell.childCount, 2);
+  assert.equal(mergedCell.textContent, 'AlphaBravo');
+  assert.equal(action(editor, 'editorToolbar.mergeTableCells').disabled, true);
+  assert.equal(action(editor, 'editorToolbar.splitTableCell').disabled, false);
+
+  // Split the merged cell back into two columns.
+  action(editor, 'editorToolbar.splitTableCell').run();
+  assert.equal(editor.state.doc.firstChild.child(1).childCount, 2);
+  assert.equal(action(editor, 'editorToolbar.splitTableCell').disabled, true);
+
+  // Merging header cells is allowed without header-row protection blocking it.
+  const nextPositions = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (['cell', 'header_cell'].includes(node.type.spec.tableRole)) nextPositions.push(pos);
+  });
+  selectCells(editor, nextPositions, 0, 1);
+  assert.equal(action(editor, 'editorToolbar.mergeTableCells').disabled, false);
+  assert.equal(action(editor, 'editorToolbar.deleteTableRow').disabled, true);
+  action(editor, 'editorToolbar.mergeTableCells').run();
+  assert.equal(editor.state.doc.firstChild.firstChild.firstChild.attrs.colspan, 2);
+
+  // Read-only disables merge and split even on a merged cell.
+  assert.equal(action(editor, 'editorToolbar.splitTableCell', true).disabled, true);
+  editor.destroy();
+});

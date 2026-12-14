@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { MEMO_CONTENT_STYLE } from "@edgeever/shared";
+import { MEMO_CONTENT_STYLE, NOTE_PROSE_HEADING_SCALE } from "@edgeever/shared";
 
 const PRESET_THEME_FILES = [
   "minimal-emerald.css",
@@ -244,6 +244,48 @@ describe("editor typography contract", () => {
     expect(publicShare).not.toContain("edgeever-note-rich-editor");
     expect(phonePreview).not.toContain("edgeever-note-rich-editor");
     expect(printAppearance).not.toContain("edgeever-note-rich-editor");
+  });
+
+  test("keeps H1-H6 heading scale >= body size and synchronized across editor, print, export, and preset themes", () => {
+    expect(NOTE_PROSE_HEADING_SCALE).toEqual({
+      h1: 1.875,
+      h2: 1.5,
+      h3: 1.25,
+      h4: 1.125,
+      h5: 1.0625,
+      h6: 1,
+    });
+
+    const globals = readStyle("./globals.css");
+    const printCss = readStyle("./note-print.css");
+    const exportCss = readStyle("./note-html-export.css");
+    const proseStyles = readStyle("./note-prose-styles.css");
+
+    for (const [tag, scale] of Object.entries(NOTE_PROSE_HEADING_SCALE)) {
+      expect(scale).toBeGreaterThanOrEqual(1);
+      expect(declarationsForSelector(globals, `.ProseMirror ${tag}`)).toContain(`font-size: ${scale}em;`);
+      expect(declarationsForSelector(printCss, `.edgeever-print-content ${tag}`)).toContain(`font-size: ${scale}em;`);
+      expect(declarationsForSelector(exportCss, `.edgeever-html-content ${tag}`)).toContain(`font-size: ${scale}rem;`);
+
+      for (const filename of PRESET_THEME_FILES) {
+        const themeCss = readStyle(`./editor-themes/${filename}`);
+        expect(declarationsForSelector(themeCss, `.ProseMirror ${tag}`)).toContain(`font-size: ${scale}em;`);
+      }
+    }
+
+    expect(proseStyles).toContain("calc(var(--editor-body-font-size, 16px) * 1.5)");
+    expect(proseStyles).toContain("calc(var(--editor-body-font-size, 16px) * 1.25)");
+    expect(proseStyles).toContain("calc(var(--editor-body-font-size, 16px) * 1.125)");
+  });
+
+  test("keeps table header font size proportional to body size across web, mobile web, and print", () => {
+    const globals = readStyle("./globals.css");
+    const mobileEditor = readStyle("./mobile-markdown-editor.css");
+    const printCss = readStyle("./note-print.css");
+
+    expect(declarationsForSelector(globals, ".ProseMirror th")).toContain("font-size: 1em;");
+    expect(declarationsForSelector(mobileEditor, ".edgeever-mobile-tiptap-content th")).toContain("font-size: 1em;");
+    expect(declarationsForSelector(printCss, ".edgeever-print-content th")).toContain("font-size: 1em;");
   });
 
 });

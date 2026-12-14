@@ -15,6 +15,7 @@ import {
   type SharedWithMeMemoDetail,
   type SharedWithMeMemoSummary,
   type SharedWithMeNotebook,
+  type SharedWithMeSummary,
   type TiptapDoc,
 } from "@edgeever/shared";
 import type { AuditActor } from "./api-context";
@@ -432,6 +433,40 @@ export const revokeNotebookInternalShare = async (
     targetUserId,
   });
   return true;
+};
+
+export const getSharedWithMeSummary = async (
+  db: DatabaseAdapter,
+  targetUserId: string,
+  viewerWorkspaceId: string,
+): Promise<SharedWithMeSummary> => {
+  const row = await db.prepare(
+    `SELECT (
+       EXISTS (
+         SELECT 1
+         FROM internal_memo_shares ims
+         INNER JOIN users tu ON tu.id = ims.target_user_id AND tu.is_disabled = 0
+         INNER JOIN memos m ON m.id = ims.memo_id AND m.workspace_id = ims.workspace_id AND m.is_deleted = 0
+         INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id AND n.is_deleted = 0
+         INNER JOIN workspace_members wm ON wm.workspace_id = ims.workspace_id
+         INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
+         WHERE ims.target_user_id = ? AND ims.workspace_id <> ?
+       )
+       OR EXISTS (
+         SELECT 1
+         FROM internal_notebook_shares ins
+         INNER JOIN users tu ON tu.id = ins.target_user_id AND tu.is_disabled = 0
+         INNER JOIN notebooks n ON n.id = ins.notebook_id AND n.workspace_id = ins.workspace_id AND n.is_deleted = 0
+         INNER JOIN workspace_members wm ON wm.workspace_id = ins.workspace_id
+         INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
+         WHERE ins.target_user_id = ? AND ins.workspace_id <> ?
+       )
+     ) AS has_shared`,
+  ).bind(targetUserId, viewerWorkspaceId, targetUserId, viewerWorkspaceId).first<{ has_shared: number }>();
+
+  return {
+    hasShared: Boolean(row?.has_shared),
+  };
 };
 
 export const listSharedWithMeNotebooks = async (

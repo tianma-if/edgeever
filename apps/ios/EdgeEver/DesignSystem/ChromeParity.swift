@@ -95,6 +95,7 @@ enum DetailMemoChrome {
     static let syncStatus = "detailSyncStatus"
     static let share = "detailHeaderShare"
     static let history = "detailHeaderHistory"
+    static let outline = "detailHeaderOutline"
     static let search = "detailHeaderSearch"
     static let more = "detailHeaderMore"
     static let title = "detailTitle"

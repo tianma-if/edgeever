@@ -47,7 +47,7 @@
 }
 
 .edgeever-editor[data-editor-theme="wechat-green"]:not([data-editor-theme="default"]) .ProseMirror h1 {
-  font-size: 1.85rem;
+  font-size: 1.875em;
   font-weight: 700;
   letter-spacing: -0.02em;
   border-bottom: 0;
@@ -55,7 +55,7 @@
 }
 
 .edgeever-editor[data-editor-theme="wechat-green"]:not([data-editor-theme="default"]) .ProseMirror h2 {
-  font-size: 1.5rem;
+  font-size: 1.5em;
   font-weight: 600;
   letter-spacing: -0.015em;
   border-left: 0;
@@ -64,7 +64,7 @@
 }
 
 .edgeever-editor[data-editor-theme="wechat-green"]:not([data-editor-theme="default"]) .ProseMirror h3 {
-  font-size: 1.2rem;
+  font-size: 1.25em;
   font-weight: 600;
   letter-spacing: -0.01em;
   border: 0;
@@ -72,19 +72,19 @@
 }
 
 .edgeever-editor[data-editor-theme="wechat-green"]:not([data-editor-theme="default"]) .ProseMirror h4 {
-  font-size: 1.05rem;
+  font-size: 1.125em;
   font-weight: 600;
   margin: 1.4rem 0 0.6rem;
 }
 
 .edgeever-editor[data-editor-theme="wechat-green"]:not([data-editor-theme="default"]) .ProseMirror h5 {
-  font-size: 1rem;
+  font-size: 1.0625em;
   font-weight: 600;
   margin: 1.25rem 0 0.5rem;
 }
 
 .edgeever-editor[data-editor-theme="wechat-green"]:not([data-editor-theme="default"]) .ProseMirror h6 {
-  font-size: 0.95rem;
+  font-size: 1em;
   font-weight: 600;
   margin: 1.1rem 0 0.45rem;
 }

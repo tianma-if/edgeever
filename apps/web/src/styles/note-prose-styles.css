@@ -62,7 +62,7 @@
   min-height: 40px;
   display: block;
   border: 0;
-  font-size: calc(var(--editor-body-font-size, 16px) * 1.4);
+  font-size: calc(var(--editor-body-font-size, 16px) * 1.5);
   font-weight: 900;
   color: #111827;
   letter-spacing: 0.3px;
@@ -133,7 +133,7 @@
   display: block;
   margin-top: 1.6em;
   margin-bottom: 0.6em;
-  font-size: calc(var(--editor-body-font-size, 16px) * 1.15);
+  font-size: calc(var(--editor-body-font-size, 16px) * 1.25);
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -155,7 +155,7 @@
   border-radius: 3px;
   background: #fde68a;
   color: #111827;
-  font-size: var(--editor-body-font-size, 16px);
+  font-size: calc(var(--editor-body-font-size, 16px) * 1.125);
   font-weight: 800;
 }
 

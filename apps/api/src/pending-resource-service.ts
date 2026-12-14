@@ -3,6 +3,7 @@ import { audit, auditStatement } from "./audit";
 import type { AppContext, AuditActor, AuthContext, Bindings } from "./api-context";
 import { AppError } from "./app-error";
 import { randomToken } from "./auth-crypto";
+import { API_TOKEN_WORKSPACE_ENABLED_SQL } from "./auth-service";
 import { createId, isoNow } from "./entity-utils";
 import { sha256, sha256Bytes } from "./hash-utils";
 import { escapeMarkdownImageAlt, escapeMarkdownLinkLabel } from "./mcp-json-rpc";
@@ -264,6 +265,7 @@ const CREDENTIAL_ACTIVE_SQL = `(
     SELECT 1 FROM api_tokens t
     WHERE t.id = p.api_token_id AND t.workspace_id = p.workspace_id AND t.is_revoked = 0
       AND (t.expires_at IS NULL OR t.expires_at > ?3)
+      AND ${API_TOKEN_WORKSPACE_ENABLED_SQL}
       AND EXISTS (SELECT 1 FROM json_each(t.scopes_json) WHERE json_each.value = 'write:resources')
   ))
   OR (p.api_token_id IS NULL AND p.session_id IS NOT NULL AND EXISTS (

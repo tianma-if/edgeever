@@ -30,6 +30,7 @@ export type TableField = {
   name: string;
   type: TableFieldType;
   options?: string[];
+  page?: boolean;
 };
 
 export type TableRecord = {
@@ -202,6 +203,7 @@ const parseField = (value: unknown): TableField | null => {
   if (!TABLE_FIELD_TYPES.includes(value.type as TableFieldType)) return null;
   const type = value.type as TableFieldType;
   const field: TableField = { id: value.id, name: cleanName(value.name, "字段"), type };
+  if (type === "text" && typeof value.page === "boolean") field.page = value.page;
   if (type === "select") field.options = cleanOptions(value.options);
   return field;
 };
@@ -343,9 +345,14 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
     if ((value.schemaVersion !== TABLE_SCHEMA_VERSION && value.schemaVersion !== TABLE_VIEW_SCHEMA_VERSION)
       || !Array.isArray(value.fields) || value.fields.length < 1) return null;
     const fields: TableField[] = [];
+    let hasPageField = false;
     for (const item of value.fields) {
       const field = parseField(item);
       if (!field || fields.some((current) => current.id === field.id)) return null;
+      if (field.page === true) {
+        if (hasPageField) delete field.page;
+        else hasPageField = true;
+      }
       fields.push(field);
     }
     if (!Array.isArray(value.records)) return null;
@@ -547,9 +554,36 @@ export const applyTableView = (
   });
 };
 
+export const getTablePageField = (table: { fields: TableField[] } | null | undefined): TableField | null =>
+  table?.fields.find((field) => field.type === "text" && field.page === true) ?? null;
+
+export const setTablePageField = (document: TableDocument, fieldId: string | null): TableDocument => {
+  if (fieldId !== null) {
+    const target = document.fields.find((field) => field.id === fieldId);
+    if (!target || target.type !== "text") return document;
+  }
+  return {
+    ...document,
+    fields: document.fields.map((field) => {
+      if (field.id === fieldId) return { ...field, page: true };
+      if (field.page === true) {
+        if (fieldId === null) return { ...field, page: false };
+        const { page: _page, ...rest } = field;
+        return rest;
+      }
+      if (field.page === false && fieldId !== null) {
+        const { page: _page, ...rest } = field;
+        return rest;
+      }
+      return field;
+    }),
+  };
+};
+
 export const addTableField = (document: TableDocument, field: TableField): TableDocument => {
   if (document.fields.length >= TABLE_FIELD_LIMIT || document.fields.some((item) => item.id === field.id)) return document;
   const nextField = field.type === "select" ? { ...field, options: field.options ?? [] } : { ...field, options: undefined };
+  if (nextField.type !== "text" || (nextField.page === true && getTablePageField(document))) delete nextField.page;
   return {
     ...document,
     fields: [...document.fields, nextField],
@@ -566,6 +600,7 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     type: patch.type ?? current.type,
   };
   if (next.type === "select") next.options = cleanOptions(patch.options ?? current.options ?? []);
+  if (next.type !== "text") delete next.page;
   const updated = document.schemaVersion === TABLE_VIEW_SCHEMA_VERSION && next.type !== current.type
     ? { ...document, views: document.views.map((view) => ({
       ...view,
