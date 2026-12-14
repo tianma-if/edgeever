@@ -50,8 +50,12 @@ export const acknowledgeNotebookId = async (scope: string, temporaryId: string, 
     scope, key: `${mappingPrefix}${temporaryId}`, value: notebook.id, updatedAt: new Date().toISOString(),
   });
   await rewriteNotebookReferences(scope, temporaryId, notebook.id);
+  const local = await localDb.notebooks.get([scope, temporaryId]);
   await localDb.notebooks.delete([scope, temporaryId]);
-  await localDb.notebooks.put({ ...notebook, scope });
+  await localDb.notebooks.put({
+    ...notebook, scope,
+    ...(local?.hiddenFromAllNotes === undefined ? {} : { hiddenFromAllNotes: local.hiddenFromAllNotes }),
+  });
 };
 
 // Replay persisted mappings after reload, including writes from a stale UI/tab.

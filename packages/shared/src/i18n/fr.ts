@@ -1225,6 +1225,10 @@ export const fr = {
   notebookTree: {
     copyId: "Copier l’identifiant du carnet",
     copyIdAfterSync: "Synchronisez pour copier l’identifiant du carnet",
+    hideFromAllNotes: "Masquer dans « Toutes les notes »",
+    showInAllNotes: "Afficher dans « Toutes les notes »",
+    visibilitySaveFailed: "Impossible d’enregistrer la visibilité du carnet.",
+    noteSaveFailed: "Impossible d’enregistrer la note ouverte. Enregistrez-la avant de masquer ce carnet.",
     idCopied: "Identifiant du carnet copié : {{id}}",
     idCopyFailed: "Impossible de copier l’identifiant du carnet.",
     dragNotebook: "Déplacer le carnet « {{name}} »",

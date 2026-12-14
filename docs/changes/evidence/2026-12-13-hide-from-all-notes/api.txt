@@ -1,0 +1,19 @@
+D1 0115 -> 0117, unchanged default total 280 second session visible
+Same-account second session: catalog, incremental change and bootstrap carry preference; full mirror pages 200 80
+updated-desc full 280 visible 156 pages 50/50/50/6 pins 63 child 7 exact order, no duplicates or omissions
+updated-asc full 280 visible 156 pages 50/50/50/6 pins 63 child 7 exact order, no duplicates or omissions
+created-desc full 280 visible 156 pages 50/50/50/6 pins 63 child 7 exact order, no duplicates or omissions
+created-asc full 280 visible 156 pages 50/50/50/6 pins 63 child 7 exact order, no duplicates or omissions
+title-asc full 280 visible 156 pages 50/50/50/6 pins 63 child 7 exact order, no duplicates or omissions
+title-desc full 280 visible 156 pages 50/50/50/6 pins 63 child 7 exact order, no duplicates or omissions
+filter pinned 63 50/13
+filter tagged 61 50/11
+filter untagged 95 50/45
+Direct notebook 124, subtree 131; tagged notes 87 global search 124 direct detail accessible
+Independent parent and child, combined notebook change, reversible counts 156 -> 149 -> 273 -> 280 -> 156
+REST and MCP token reads include hidden notebook; no user preference exposed or changed; restricted REST count 128, outside GET 403
+REST token edit on pinned note persists, All notes total stays 156
+Move in/out 156 -> 155 -> 156; hidden memo visible in trash, excluded on restore
+Separate account isolated; cross-workspace preference write 404, direct internal share accessible to recipient
+Public sharing on isolated local server accessible, then revoked
+Toggle off from second session, original total 280 restored; PASS

@@ -1086,6 +1086,10 @@ export const ru = {
   notebookTree: {
     copyId: "Скопировать ID блокнота",
     copyIdAfterSync: "Синхронизируйте, чтобы скопировать ID блокнота",
+    hideFromAllNotes: "Скрыть из «Всех заметок»",
+    showInAllNotes: "Показать во «Всех заметках»",
+    visibilitySaveFailed: "Не удалось сохранить настройки видимости блокнота.",
+    noteSaveFailed: "Не удалось сохранить открытую заметку. Сохраните её перед тем, как скрыть блокнот.",
     idCopied: "ID блокнота скопирован: {{id}}",
     idCopyFailed: "Не удалось скопировать ID блокнота.",
     dragNotebook: "Переместить блокнот «{{name}}»",

@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { MemoSummary } from "@edgeever/shared";
-import { remapMemoIdsInLists, sortTitleMemoSummaries, updateMemoSummaryInLists, type MemoListQueryData } from "../apps/web/src/lib/memo-list-cache";
+import { refreshMemoSummaryInLists, remapMemoIdsInLists, sortTitleMemoSummaries, updateMemoSummaryInLists, type MemoListQueryData } from "../apps/web/src/lib/memo-list-cache";
 
 const memo = (overrides: Partial<MemoSummary> = {}): MemoSummary => ({
   id: "memo-apple",
@@ -27,6 +27,46 @@ const queryData = (pages: MemoSummary[][], totalCount = pages.flat().length): Me
 });
 
 describe("memo list cache updates", () => {
+  test("reading an off-page child note does not increase a paged parent or All notes total", () => {
+    const client = new QueryClient();
+    const child = memo({ id: "child-note", notebookId: "child" });
+    const first = memo({ id: "loaded" });
+    const keys = [
+      ["memos", "notebook", null, "", "all", "updated-desc", [], null, "all-notes", ["journal"]],
+      ["memos", "notebook", "nb-inbox", "", "all", "updated-desc", ["nb-inbox", "child"]],
+    ];
+    const initial = queryData([[first]], 2);
+    initial.pages[0]!.nextCursor = "1";
+    for (const key of keys) client.setQueryData(key, initial);
+    refreshMemoSummaryInLists(client, child);
+    for (const key of keys) expect(client.getQueryData(key)).toEqual(initial);
+    refreshMemoSummaryInLists(client, { ...first, revision: 2 });
+    for (const key of keys) expect(client.getQueryData<MemoListQueryData>(key)?.pages[0]?.memos[0]?.revision).toBe(2);
+    client.clear();
+  });
+
+  test("keeps hidden edits and moves out of All notes while updating notebook, tag and search results", () => {
+    const client = new QueryClient();
+    const hidden = memo({ id: "journal-entry", notebookId: "journal", tags: ["log"], isPinned: true });
+    const visible = memo({ id: "reading", notebookId: "child" });
+    const all = ["memos", "notebook", null, "", "all", "updated-desc", [], null, "all-notes", ["journal"]];
+    const direct = ["memos", "notebook", "journal", "", "all", "updated-desc", ["journal"]];
+    const tag = ["memos", "notebook", null, "", "all", "updated-desc", [], "log"];
+    const search = ["memos", "notebook", null, "Apple", "all", "updated-desc"];
+    client.setQueryData(all, queryData([[visible]]));
+    for (const key of [direct, tag, search]) client.setQueryData(key, queryData([[hidden]]));
+    const page = (key: unknown[]) => client.getQueryData<MemoListQueryData>(key)?.pages[0];
+
+    updateMemoSummaryInLists(client, { ...hidden, revision: 2 });
+    expect(page(all)).toMatchObject({ totalCount: 1, memos: [visible] });
+    for (const key of [direct, tag, search]) expect(page(key)?.memos[0]?.revision).toBe(2);
+    updateMemoSummaryInLists(client, { ...visible, notebookId: "journal" });
+    expect(page(all)).toMatchObject({ totalCount: 0, memos: [] });
+    updateMemoSummaryInLists(client, visible);
+    expect(page(all)).toMatchObject({ totalCount: 1, memos: [visible] });
+    client.clear();
+  });
+
   test.each(["created-desc", "title-asc", "title-desc"])("keeps a pinned note ahead of unpinned notes after a cache update (%s)", (sort) => {
     const queryClient = new QueryClient();
     const queryKey = ["memos", "notebook", null, "", "all", sort] as const;

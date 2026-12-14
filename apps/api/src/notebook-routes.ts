@@ -8,6 +8,7 @@ import {
   createNotebookRecord,
   deleteNotebookRecord,
   listNotebooks,
+  notebookPreferenceUser,
   restoreNotebookRecord,
   trashNotebookTree,
   updateNotebookRecord,
@@ -37,6 +38,7 @@ export const registerNotebookRoutes = (
         c.env.storage.db,
         getWorkspaceId(c),
         await resolveRequestNotebookAccess(c),
+        notebookPreferenceUser(c.get("auth")),
       ),
     });
   });

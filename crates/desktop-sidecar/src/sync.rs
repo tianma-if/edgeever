@@ -404,6 +404,12 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
                     rusqlite::params![remote_id, entity_id],
                 )
                 .map_err(|e| e.to_string())?;
+                tx.execute(
+                    "INSERT OR IGNORE INTO all_notes_hidden_notebooks(user_id, notebook_id)
+                     SELECT user_id, ?1 FROM all_notes_hidden_notebooks WHERE user_id = 'local' AND notebook_id = ?2",
+                    rusqlite::params![remote_id, entity_id],
+                )
+                .map_err(|e| e.to_string())?;
                 tx.execute("DELETE FROM notebooks WHERE id = ?1", [&entity_id])
                     .map_err(|e| e.to_string())?;
             } else if !remote_exists {
@@ -964,6 +970,20 @@ fn apply_one_sync_change(
             && !notebook_is_active(tx, &entity_id)?;
         let is_deleted = i64::from(keep_inactive);
         tx.execute("INSERT INTO notebooks (id, parent_id, name, slug, icon, color, sort_order, created_at, updated_at, is_deleted, deleted_at, color_target, is_bold, icon_inverted, text_color, row_inverted) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, CASE WHEN ?10 = 1 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END, ?11, ?12, ?13, ?14, ?15) ON CONFLICT(id) DO UPDATE SET parent_id=excluded.parent_id, name=excluded.name, slug=excluded.slug, icon=excluded.icon, color=excluded.color, color_target=excluded.color_target, is_bold=excluded.is_bold, icon_inverted=excluded.icon_inverted, row_inverted=excluded.row_inverted, text_color=excluded.text_color, sort_order=excluded.sort_order, updated_at=excluded.updated_at, is_deleted=excluded.is_deleted, deleted_at=excluded.deleted_at", rusqlite::params![entity_id, parent_id, string_param(notebook, "name")?, slug, notebook.get("icon").and_then(Value::as_str), notebook.get("color").and_then(Value::as_str), notebook.get("sortOrder").and_then(Value::as_i64).unwrap_or(0), string_param(notebook, "createdAt")?, string_param(notebook, "updatedAt")?, is_deleted, notebook.get("colorTarget").and_then(Value::as_str).unwrap_or("icon"), i64::from(notebook.get("isBold").and_then(Value::as_bool).unwrap_or(false)), i64::from(notebook.get("iconInverted").and_then(Value::as_bool).unwrap_or(false)), notebook.get("textColor").and_then(Value::as_str), i64::from(notebook.get("rowInverted").and_then(Value::as_bool).unwrap_or(false))]).map_err(|e| e.to_string())?;
+        if let Some(hidden) = notebook.get("hiddenFromAllNotes").and_then(Value::as_bool) {
+            let pending: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM _edgeever_sidecar_outbox
+                 WHERE kind = 'notebook.update' AND entity_id = ?1
+                   AND json_type(payload_json, '$.hiddenFromAllNotes') IS NOT NULL)",
+                    [&entity_id],
+                    |row| row.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            if !pending {
+                crate::catalog::set_hidden_from_all_notes(tx, &entity_id, hidden)?;
+            }
+        }
         return Ok(());
     }
     if operation == "delete" {

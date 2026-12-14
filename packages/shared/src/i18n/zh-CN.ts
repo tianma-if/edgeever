@@ -1086,6 +1086,10 @@ export const zhCN = {
   notebookTree: {
     copyId: "复制笔记本 ID",
     copyIdAfterSync: "同步后可复制笔记本 ID",
+    hideFromAllNotes: "从全部笔记中隐藏",
+    showInAllNotes: "在全部笔记中显示",
+    visibilitySaveFailed: "无法保存笔记本的显示设置。",
+    noteSaveFailed: "当前笔记未能保存，请保存后再隐藏此笔记本。",
     idCopied: "笔记本 ID 已复制：{{id}}",
     idCopyFailed: "复制笔记本 ID 失败。",
     dragNotebook: "移动笔记本「{{name}}」",

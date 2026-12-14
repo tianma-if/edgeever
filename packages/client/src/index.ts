@@ -1,5 +1,5 @@
 import type { ImportMemosInput, ImportMemosResponse } from "@edgeever/shared/note-import/types";
-import type { NotebookUpdateInput } from "@edgeever/shared";
+import type { MemoListScope, NotebookUpdateInput } from "@edgeever/shared";
 import {
   parsePreparedAiGeneration,
   streamDirectAiGeneration,
@@ -1166,6 +1166,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       }),
 
     listMemos: (params: {
+      scope?: MemoListScope;
       notebookId?: string | null;
       includeTotal?: boolean;
       includeDescendants?: boolean;
@@ -1178,6 +1179,8 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       limit?: number;
     }) => {
       const search = new URLSearchParams();
+
+      if (params.scope) search.set("scope", params.scope);
 
       if (params.notebookId) {
         search.set("notebookId", params.notebookId);

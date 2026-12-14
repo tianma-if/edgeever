@@ -731,6 +731,63 @@ fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
     fallback_search_plan(q)
 }
 
+fn all_notes_page(
+    database: &Connection,
+    filter: &str,
+    order: &str,
+    offset: i64,
+    limit: i64,
+    include_total: bool,
+) -> rusqlite::Result<Value> {
+    // One ordered ID list per connection. Writes, including sync and preference
+    // changes, invalidate the list before the next offset can use it.
+    database.execute_batch(
+        "CREATE TEMP TABLE IF NOT EXISTS all_notes_order (id TEXT NOT NULL);
+         CREATE TEMP TABLE IF NOT EXISTS all_notes_state (query TEXT, revision INTEGER, total INTEGER);",
+    )?;
+    let query = format!(
+        "INSERT INTO all_notes_order(id)
+         SELECT m.id FROM memos m JOIN memo_contents c ON c.memo_id = m.id
+         WHERE m.is_deleted = 0 {filter}
+           AND m.notebook_id NOT IN (SELECT notebook_id FROM all_notes_hidden_notebooks WHERE user_id = 'local')
+         ORDER BY m.is_pinned DESC, {order}"
+    );
+    let cached: Option<i64> = database.query_row(
+        "SELECT MAX(total) FROM all_notes_state WHERE query = ?1 AND revision = total_changes()",
+        [&query],
+        |row| row.get(0),
+    )?;
+    let total = if let Some(total) = cached {
+        total
+    } else {
+        let tx = database.unchecked_transaction()?;
+        tx.execute_batch("DELETE FROM all_notes_order; DELETE FROM all_notes_state;")?;
+        let total = tx.execute(&query, [])? as i64;
+        // The state row itself is the final change in this transaction.
+        tx.execute(
+            "INSERT INTO all_notes_state VALUES (?1, total_changes() + 1, ?2)",
+            rusqlite::params![query, total],
+        )?;
+        tx.commit()?;
+        total
+    };
+    let mut stmt = database.prepare(
+        "SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
+                c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown
+           FROM all_notes_order o CROSS JOIN memos m ON m.id = o.id JOIN memo_contents c ON c.memo_id = m.id
+          WHERE o.rowid > ?1 ORDER BY o.rowid LIMIT ?2",
+    )?;
+    let rows = stmt.query_map([offset, limit], summary_from_row)?;
+    let memos = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+    let next = offset + memos.len() as i64;
+    let mut result =
+        json!({ "memos": memos, "nextCursor": (next < total).then(|| next.to_string()) });
+    if include_total {
+        result["totalCount"] = json!(total);
+    }
+    Ok(result)
+}
+
 pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value, String> {
     let trash = bool_param(params, "trash", false);
     let q = params
@@ -753,13 +810,19 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
     } else {
         None
     };
-    let notebook_ids_json = Value::Array(notebook_ids).to_string();
     let tag = params
         .get("tag")
         .and_then(Value::as_str)
         .unwrap_or("")
         .trim()
         .to_owned();
+    let all_notes = params.get("scope").and_then(Value::as_str) == Some("all-notes")
+        && notebook_ids.is_empty()
+        && notebook_id.is_none()
+        && q.is_empty()
+        && tag.is_empty()
+        && !trash;
+    let notebook_ids_json = Value::Array(notebook_ids).to_string();
     let filter = match params.get("filter").and_then(Value::as_str) {
         Some("pinned") => " AND m.is_pinned = 1",
         Some("tagged") => " AND json_array_length(m.tags_json) > 0",
@@ -790,6 +853,18 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         .and_then(Value::as_i64)
         .unwrap_or(0)
         .max(0);
+
+    if all_notes {
+        return all_notes_page(
+            database,
+            filter,
+            order,
+            offset,
+            limit,
+            bool_param(params, "includeTotal", true),
+        )
+        .map_err(|e| e.to_string());
+    }
 
     let base_where = format!(
         "m.is_deleted = ?
@@ -1288,6 +1363,89 @@ mod search_tests {
             .iter()
             .map(|item| item["id"].as_str().expect("id").to_owned())
             .collect()
+    }
+
+    #[test]
+    fn all_notes_pages_are_independent_of_notebook_access_and_refresh_after_writes() {
+        let root = std::env::temp_dir().join(now_id("edgeever-all-notes-test"));
+        let migrations = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations");
+        let db = crate::database::open_database(&root, &migrations).unwrap();
+        db.execute_batch(
+            "INSERT INTO notebooks(id,name,parent_id) VALUES ('parent','Journal',NULL), ('child','Reading','parent');
+             UPDATE memos SET notebook_id='parent';
+             WITH RECURSIVE seed(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seed WHERE i<288)
+             INSERT INTO memos(id,notebook_id,title,is_pinned,created_at,updated_at,tags_json)
+             SELECT 'note-'||i, CASE WHEN i%2 THEN 'parent' ELSE 'child' END, 'Record '||(i%12), i%4<2,
+                    '2026-12-'||printf('%02d', i%10+1), '2026-12-'||printf('%02d', i%12+1), '[\"logbook\"]' FROM seed;
+             INSERT INTO memo_contents(memo_id, content_json, content_markdown, content_text, content_hash)
+             SELECT id,'{}','','example','' FROM memos WHERE id LIKE 'note-%';",
+        ).unwrap();
+        let list = |params| list_memos(&db, &params).unwrap();
+        let total = list(json!({}))["totalCount"].as_i64().unwrap();
+        let toggle = |hidden: bool| {
+            crate::catalog::update_notebook(
+                &db,
+                &json!({"notebookId":"parent","hiddenFromAllNotes":hidden}),
+            )
+            .unwrap()
+        };
+        assert_eq!(toggle(true)["hiddenFromAllNotes"], true);
+        assert_eq!(list(json!({}))["totalCount"], total);
+        assert_eq!(
+            list(json!({"scope":"all-notes","tag":"logbook"}))["totalCount"],
+            288
+        );
+        assert_eq!(
+            list(json!({"scope":"all-notes","q":"Record"}))["totalCount"],
+            288
+        );
+        assert_eq!(
+            list(json!({"scope":"all-notes","notebookId":"parent"}))["totalCount"],
+            total - 144
+        );
+        assert_eq!(
+            list(json!({"scope":"all-notes","filter":"pinned"}))["totalCount"],
+            72
+        );
+        for sort in [
+            "updated-desc",
+            "updated-asc",
+            "created-desc",
+            "created-asc",
+            "title-asc",
+            "title-desc",
+        ] {
+            let expected = result_ids(&list(json!({"sort":sort,"notebookId":"child","limit":200})));
+            let mut ids = Vec::new();
+            for offset in (0..144).step_by(29) {
+                let changes = db.total_changes();
+                let page = list(
+                    json!({"scope":"all-notes","sort":sort,"offset":offset,"limit":29,"includeTotal":offset==0}),
+                );
+                if offset == 0 {
+                    assert_eq!(page["totalCount"], 144);
+                } else {
+                    assert!(page.get("totalCount").is_none());
+                    assert_eq!(db.total_changes(), changes);
+                }
+                ids.extend(result_ids(&page));
+                assert_eq!(page["nextCursor"].as_str().is_some(), ids.len() < 144);
+            }
+            assert_eq!(ids, expected);
+        }
+        db.execute(
+            "UPDATE memos SET notebook_id='parent' WHERE id='note-2'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(
+            list(json!({"scope":"all-notes","sort":"title-desc"}))["totalCount"],
+            143
+        );
+        assert_eq!(toggle(false)["hiddenFromAllNotes"], false);
+        assert_eq!(list(json!({"scope":"all-notes"}))["totalCount"], total);
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

@@ -1,0 +1,6 @@
+{"stage":"web-offline","networkBlocked":true,"local":{"journal":false,"child":false,"queue":[["pending",false]]},"displayed":280}
+{"stage":"web-reconnected","remote":false,"local":{"journal":false,"child":false,"queue":[]},"displayed":280}
+{"stage":"web-offline","networkBlocked":true,"local":{"journal":true,"child":false,"queue":[["pending",true]]},"displayed":156}
+{"stage":"web-reconnected","remote":true,"local":{"journal":true,"child":false,"queue":[]},"displayed":156}
+{"stage":"offline-consecutive-edits","before":["AI Journal",true],"steps":[{"book":"AI Journal","journal":false,"child":false,"queue":[["pending",false,null]]},{"book":"AI Journal","journal":true,"child":false,"queue":[["pending",true,null]]},{"book":"AI Journal","journal":false,"child":false,"queue":[["pending",false,null]]}],"renamed":{"book":"AI Journal offline","journal":false,"child":false,"queue":[["pending",false,"AI Journal offline"]]},"after":["AI Journal offline",false],"local":{"book":"AI Journal offline","journal":false,"child":false,"queue":[]}}
+{"stage":"save-on-hide","webFormSaved":true,"desktopEditPreserved":true,"visibleAfterRestore":280}
