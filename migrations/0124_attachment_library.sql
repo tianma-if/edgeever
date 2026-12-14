@@ -76,9 +76,14 @@ DROP TRIGGER IF EXISTS trg_backup_resources_insert;
 DROP TRIGGER IF EXISTS trg_backup_resources_update;
 DROP TRIGGER IF EXISTS trg_backup_resources_delete;
 
-ALTER TABLE resources RENAME TO resources_legacy;
+-- 0118 introduces resource_download_tokens with a foreign key to resources.
+-- Preserve its rows while rebuilding resources so the recreated foreign key
+-- keeps pointing at the final table.
+CREATE TABLE resource_download_tokens_legacy AS
+  SELECT * FROM resource_download_tokens;
+DROP TABLE resource_download_tokens;
 
-CREATE TABLE resources (
+CREATE TABLE resources_next (
   id TEXT PRIMARY KEY,
   public_code TEXT NOT NULL DEFAULT (lower(hex(randomblob(16))))
     CHECK (length(public_code) BETWEEN 8 AND 32 AND public_code NOT GLOB '*[^a-z0-9]*'),
@@ -128,7 +133,7 @@ WITH ranked AS (
       PARTITION BY m.workspace_id, lower(trim(COALESCE(NULLIF(r.filename, ''), r.id)))
       ORDER BY r.created_at ASC, r.id ASC
     ) AS duplicate_index
-  FROM resources_legacy r
+  FROM resources r
   INNER JOIN memos m ON m.id = r.memo_id
 ), named AS (
   SELECT
@@ -139,7 +144,7 @@ WITH ranked AS (
     END AS migrated_name
   FROM ranked
 )
-INSERT INTO resources (
+INSERT INTO resources_next (
   id, workspace_id, folder_id, memo_id, original_memo_id, bucket_name, object_key,
   storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size,
   sha256, width, height, revision, metadata_json, is_deleted, created_at, updated_at, deleted_at
@@ -256,7 +261,8 @@ SELECT
   updated_at,
   deleted_at
 FROM named;
-DROP TABLE resources_legacy;
+DROP TABLE resources;
+ALTER TABLE resources_next RENAME TO resources;
 CREATE UNIQUE INDEX idx_resources_public_code
   ON resources(public_code);
 
@@ -282,6 +288,37 @@ CREATE INDEX idx_resources_object
 
 CREATE INDEX idx_resources_storage_config
   ON resources(storage_config_id, object_key);
+
+CREATE TABLE resource_download_tokens (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL,
+  resource_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  actor_type TEXT NOT NULL CHECK (actor_type IN ('user', 'agent')),
+  actor_id TEXT,
+  api_token_id TEXT,
+  session_id TEXT,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE,
+  FOREIGN KEY (resource_id) REFERENCES resources(id) ON DELETE CASCADE
+);
+
+INSERT INTO resource_download_tokens (
+  id, workspace_id, resource_id, token_hash, actor_type, actor_id, api_token_id,
+  session_id, created_at, expires_at
+)
+SELECT
+  id, workspace_id, resource_id, token_hash, actor_type, actor_id, api_token_id,
+  session_id, created_at, expires_at
+FROM resource_download_tokens_legacy;
+DROP TABLE resource_download_tokens_legacy;
+
+CREATE INDEX idx_resource_download_tokens_expires_at
+  ON resource_download_tokens(expires_at);
+
+CREATE INDEX idx_resource_download_tokens_workspace
+  ON resource_download_tokens(workspace_id, expires_at);
 
 CREATE TABLE memo_resource_references (
   memo_id TEXT NOT NULL,

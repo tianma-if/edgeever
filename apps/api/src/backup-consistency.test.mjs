@@ -18,7 +18,7 @@ const auth = { kind: "user", actorType: "user", actorId: "backup-test-user", use
 const installation = async ({ includeExportIndex = true, includeMemoIdIndex = true } = {}) => {
   const sqlite = new Database(":memory:");
   const migrations = globSync("migrations/*.sql").sort();
-  const libraryMigration = migrations.find((file) => file.endsWith("0117_attachment_library.sql"));
+  const libraryMigration = migrations.find((file) => file.endsWith("0124_attachment_library.sql"));
   const librarySql = libraryMigration ? readFileSync(libraryMigration, "utf8") : "";
   const libraryBackupTriggersOffset = librarySql.indexOf("CREATE TRIGGER trg_backup_resources_insert");
   const librarySchemaSql = libraryBackupTriggersOffset >= 0 ? librarySql.slice(0, libraryBackupTriggersOffset) : librarySql;

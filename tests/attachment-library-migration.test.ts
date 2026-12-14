@@ -6,6 +6,7 @@ import { globSync } from "node:fs";
 const migrations = globSync("migrations/*.sql")
   .map((path) => path.replaceAll("\\", "/"))
   .sort();
+const attachmentLibraryMigration = "migrations/0124_attachment_library.sql";
 
 const apply = (database: Database, path: string) => {
   database.exec(readFileSync(path, "utf8"));
@@ -15,7 +16,7 @@ describe("attachment library migration", () => {
   test("backfills folders, categories, and memo references without changing resource identity", () => {
     const database = new Database(":memory:");
     database.exec("PRAGMA foreign_keys = ON");
-    for (const path of migrations.filter((path) => path < "migrations/0117")) apply(database, path);
+    for (const path of migrations.filter((path) => path < attachmentLibraryMigration)) apply(database, path);
 
     database.prepare(`INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)`)
       .run("nb_assets", "ws_default", "Assets");
@@ -32,7 +33,7 @@ describe("attachment library migration", () => {
     insertResource.run("res_four", "memo_assets", "objects/four", "attachment", "application/octet-stream", "worker.rb", 24, "hash-four", "2026-01-04T00:00:00.000Z", "2026-01-04T00:00:00.000Z");
     insertResource.run("res_five", "memo_assets", "objects/five", "attachment", "application/octet-stream", "manual.mobi", 32, "hash-five", "2026-01-05T00:00:00.000Z", "2026-01-05T00:00:00.000Z");
 
-    apply(database, "migrations/0117_attachment_library.sql");
+    apply(database, attachmentLibraryMigration);
 
     const root = database.query("SELECT * FROM resource_folders WHERE workspace_id = 'ws_default' AND parent_id IS NULL").get() as Record<string, unknown>;
     expect(root.name).toBe("附件");
@@ -65,15 +66,52 @@ describe("attachment library migration", () => {
 
   test("backfills attachment roots for workspaces that exist when the library migration runs", () => {
     const database = new Database(":memory:");
-    for (const path of migrations.filter((path) => path < "migrations/0117")) apply(database, path);
+    for (const path of migrations.filter((path) => path < attachmentLibraryMigration)) apply(database, path);
 
     database.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_before_library', 'Before library', 1)").run();
 
-    apply(database, "migrations/0117_attachment_library.sql");
+    apply(database, attachmentLibraryMigration);
 
     expect(database.query(
       "SELECT id, name FROM resource_folders WHERE workspace_id = 'ws_before_library' AND parent_id IS NULL",
     ).get()).toEqual({ id: "rf_root_ws_before_library", name: "附件" });
+  });
+
+  test("preserves resource download tokens while rebuilding resources", () => {
+    const database = new Database(":memory:");
+    database.exec("PRAGMA foreign_keys = ON");
+    for (const path of migrations.filter((path) => path < attachmentLibraryMigration)) apply(database, path);
+
+    database.prepare(`INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)`)
+      .run("nb_tokens", "ws_default", "Tokens");
+    database.prepare(`INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES (?, ?, ?, ?)`)
+      .run("memo_tokens", "ws_default", "nb_tokens", "Tokens memo");
+    database.run(
+      `INSERT INTO resources (
+        id, memo_id, original_memo_id, bucket_name, object_key, storage_config_id,
+        kind, mime_type, filename, byte_size, sha256, width, height, metadata_json,
+        is_deleted, created_at, updated_at
+      ) VALUES ('res_token', 'memo_tokens', NULL, 'bucket', 'objects/token', 'builtin',
+        'attachment', 'text/plain', 'token.txt', 5, 'hash-token', NULL, NULL, '{}', 0,
+        '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+    database.run(
+      `INSERT INTO resource_download_tokens (
+        id, workspace_id, resource_id, token_hash, actor_type, actor_id, api_token_id,
+        session_id, created_at, expires_at
+      ) VALUES ('rdt_before_library', 'ws_default', 'res_token', 'hash', 'user', 'usr_default',
+        NULL, NULL, '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')`,
+    );
+
+    apply(database, attachmentLibraryMigration);
+
+    expect(database.query("SELECT id, resource_id FROM resource_download_tokens").all()).toEqual([
+      { id: "rdt_before_library", resource_id: "res_token" },
+    ]);
+    expect(database.query("PRAGMA foreign_key_check").all()).toEqual([]);
+
+    database.run("DELETE FROM resources WHERE id = 'res_token'");
+    expect(database.query("SELECT COUNT(*) AS count FROM resource_download_tokens").get()).toEqual({ count: 0 });
   });
 
   test("enforces one file and folder name namespace across both tables", () => {
