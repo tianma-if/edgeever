@@ -4,13 +4,16 @@ import { readFileSync } from "node:fs";
 describe("memo context menu", () => {
   test("opens link sharing at workspace level without requiring a text editor", () => {
     const source = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+    const dialogsSource = readFileSync(new URL("./WorkspaceDialogs.tsx", import.meta.url), "utf8");
     const handler = source.slice(source.indexOf("onRequestDocumentAction={(memoId:"), source.indexOf("onCopyMemoToWeChat={"));
 
     expect(handler).toMatch(/if \(action === "share"\) \{\s*setListShareMemoId\(memoId\);\s*return;/);
     expect(handler.indexOf('if (action === "share")')).toBeLessThan(handler.indexOf('setRightView("editor")'));
-    expect(source).toContain("{listShareMemoId && (");
-    expect(source).toContain("memoId={listShareMemoId}");
-    expect(source).toContain("if (!open) setListShareMemoId(null)");
+    expect(source).toContain("listShareMemoId={listShareMemoId}");
+    expect(source).toContain("onCloseListShareMemo={() => setListShareMemoId(null)}");
+    expect(dialogsSource).toContain("{listShareMemoId && (");
+    expect(dialogsSource).toContain("memoId={listShareMemoId}");
+    expect(dialogsSource).toContain("if (!open) onCloseListShareMemo()");
   });
 
   test("uses a Radix submenu for notebook moves so opening the picker does not close the menu", () => {
