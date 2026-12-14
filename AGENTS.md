@@ -90,7 +90,7 @@ Related Issue: #<issue-number>
 
 ## 品牌视觉规范 / Brand Identity
 
-- **Logo**：绿色渐变底 `#36D98E → #12C578`，图形色 `#07130B`；修改 Logo 后执行 `bun run prepare:brand:icons` 同步各平台资源。
-- **浅色炭灰基调（产品 UI 与官网共用）**：以柔和炭灰替代纯黑——主标题、深色按钮与强调前景落在 `#24292F`～`#2A3037`，正文 `#363C44`～`#444444`，次要说明 `#6E7781`～`#767B82`，浅灰卡片/栏位 `#F3F5F7`～`#F4F6F8`；浅色模式避免使用 `#000000`～`#181818` 的纯黑文字或大面积纯黑按钮。
-- **产品 UI（`apps/web`）**：以 `apps/web/src/styles/globals.css` 的炭灰前景、冷浅灰工作区与 `--brand-green-*` 品牌绿为准（同步维护 `apps/web/src/lib/ui-palette.test.mjs` 对比度与色阶回归测试）。
-- **官网（`apps/site`）**：遵循 Bear 编辑风克制留白——纯白底 `#FFFFFF`、无边框浅灰卡片 `#F3F5F7`、炭灰排版（`#24292F` / `#444444` / `#767B82`）与 `apps/site/src/styles/brand.css` 青瓷绿 `#2B968B`（保留 `brand-gamut.test.mjs` 的 sRGB/P3 约束）；叙事区可配低饱和有机色块，避免炫光渐变、粒子动效与密集描边。
+- **Logo**：以 `assets/brand/edgeever-icon.svg` 为准；修改后执行 `bun run prepare:brand:icons` 同步各平台资源。
+- **浅色炭灰基调（全端共用）**：以柔和炭灰替代纯黑，浅色模式避免纯黑文字和大面积纯黑按钮。
+- **产品 UI（`apps/web`）**：复用 `apps/web/src/styles/globals.css` 现有语义色与品牌绿 token，不另起色系；调整色阶时同步维护 `apps/web/src/lib/ui-palette.test.mjs`。
+- **官网（`apps/site`）**：遵循 Bear 编辑风克制留白（纯白底、无边框浅灰卡片、炭灰排版、青瓷绿强调），复用 `apps/site/src/styles/global.css` 与 `brand.css`（保持 `brand-gamut.test.mjs` 通过）；叙事区可配低饱和有机色块，避免炫光渐变、粒子动效与密集描边。
