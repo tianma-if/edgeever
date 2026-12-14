@@ -72,6 +72,10 @@ export const NotebookSiteSettings = ({ notebookId, share, onSaved }: {
                 <SelectItem value="existing">{label("existingOrder")}</SelectItem>
                 <SelectItem value="title">{label("titleAscending")}</SelectItem>
                 <SelectItem value="title-desc">{label("titleDescending")}</SelectItem>
+                <SelectItem value="updated-desc">{t("options.memoSort.updatedDesc")}</SelectItem>
+                <SelectItem value="updated-asc">{t("options.memoSort.updatedAsc")}</SelectItem>
+                <SelectItem value="created-desc">{t("options.memoSort.createdDesc")}</SelectItem>
+                <SelectItem value="created-asc">{t("options.memoSort.createdAsc")}</SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -166,6 +166,36 @@ describe("public notebook site controls", () => {
       .toEqual(["Section 10", "Section 2"]);
   });
 
+  test("time orders match the workspace note list: pinned first, then by the chosen timestamp", async () => {
+    const f = fixture();
+    f.db.run(`UPDATE memos SET created_at = CASE id WHEN 'memo_grand' THEN '2025-01-01T00:00:00.000Z'
+      WHEN 'memo_root' THEN '2025-01-02T00:00:00.000Z' ELSE '2025-01-03T00:00:00.000Z' END,
+      updated_at = CASE id WHEN 'memo_grand' THEN '2025-02-03T00:00:00.000Z'
+      WHEN 'memo_root' THEN '2025-02-01T00:00:00.000Z' ELSE '2025-02-02T00:00:00.000Z' END`);
+    f.db.run(`UPDATE notebooks SET created_at = CASE id WHEN 'root' THEN '2024-01-01T00:00:00.000Z'
+      WHEN 'grandchild' THEN '2024-01-02T00:00:00.000Z' ELSE '2024-01-03T00:00:00.000Z' END,
+      sort_order = CASE id WHEN 'child' THEN 1 ELSE 2 END`);
+    const directory = async () => (await (await f.request()).json()).share;
+    const order = async (sortMode) => {
+      expect((await manage(f, "/site", { settings: { sortMode } })).status).toBe(200);
+      const share = await directory();
+      expect(share.settings.sortMode).toBe(sortMode);
+      return {
+        memos: share.memos.map((memo) => memo.title),
+        sections: share.notebooks.filter((notebook) => notebook.parentId).map((notebook) => notebook.name),
+      };
+    };
+
+    expect(await order("updated-desc")).toEqual({ memos: ["memo_grand", "memo_child", "memo_root"], sections: ["child", "grandchild"] });
+    expect(await order("updated-asc")).toEqual({ memos: ["memo_root", "memo_child", "memo_grand"], sections: ["child", "grandchild"] });
+    expect(await order("created-desc")).toEqual({ memos: ["memo_child", "memo_root", "memo_grand"], sections: ["child", "grandchild"] });
+    expect(await order("created-asc")).toEqual({ memos: ["memo_grand", "memo_root", "memo_child"], sections: ["grandchild", "child"] });
+
+    f.db.run("UPDATE memos SET is_pinned = (id = 'memo_child')");
+    expect((await order("created-asc")).memos).toEqual(["memo_child", "memo_grand", "memo_root"]);
+    expect((await order("updated-asc")).memos).toEqual(["memo_child", "memo_root", "memo_grand"]);
+  });
+
   test("old share upgrade preserves scope, token, and password while settings patch is independent", async () => {
     const f = fixture(await hashPassword("old-password"));
     const before = f.db.query("SELECT token, password_hash FROM notebook_shares").get();
