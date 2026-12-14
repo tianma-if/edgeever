@@ -732,4 +732,86 @@ describe("internal read-only sharing (Phase 1)", () => {
     const invalid = await requestAs("bob", "/api/v1/assets/received?sharedFrom=not-a-date");
     expect(invalid.status).toBe(400);
   });
+
+  test("searches matching files recursively inside shared folders with two SQL prepares", async () => {
+    const { db, requestAs, getSqlPrepareCount, resetSqlPrepareCount } = createFixture();
+    db.run(
+      `INSERT INTO resources (
+        id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+        kind, asset_category, mime_type, filename, name_key, byte_size, sha256
+      ) VALUES (
+        'res_nested_main', 'ws_alice', 'rf_alice_shared_child', 'memo_alice_child',
+        'builtin', 'obj_nested_main', 'builtin', 'attachment', 'document',
+        'text/x-python', 'main.py', 'main.py', 12, 'sha_nested_main'
+      )`,
+    );
+    db.run(
+      `INSERT INTO internal_asset_shares (
+        id, workspace_id, resource_id, folder_id, target_user_id, permission,
+        created_by, created_at, updated_at
+      ) VALUES (
+        'ias_nested_folder', 'ws_alice', NULL, 'rf_alice_shared', 'usr_bob', 'read',
+        'usr_alice', '2026-12-05T08:00:00.000Z', '2026-12-05T08:00:00.000Z'
+      )`,
+    );
+
+    resetSqlPrepareCount();
+    const byFile = await requestAs("bob", "/api/v1/assets/received?q=main.py");
+    expect(byFile.status).toBe(200);
+    const byFileBody = await byFile.json();
+    expect(byFileBody.assets).toHaveLength(1);
+    expect(byFileBody.assets[0]).toMatchObject({
+      id: "ias_nested_folder:res_nested_main",
+      targetType: "resource",
+      resourceId: "res_nested_main",
+      name: "main.py",
+      folderId: null,
+      owner: { username: "alice" },
+      sharedAt: "2026-12-05T08:00:00.000Z",
+    });
+    expect(byFileBody.assets[0].path.map((item) => item.name).slice(-2)).toEqual([
+      "Shared assets",
+      "Child assets",
+    ]);
+    expect(getSqlPrepareCount()).toBe(2);
+
+    const bySender = await (await requestAs("bob", "/api/v1/assets/received?q=alice")).json();
+    expect(bySender.assets).toMatchObject([
+      { id: "ias_nested_folder", targetType: "folder", folderId: "rf_alice_shared" },
+    ]);
+    expect(bySender.assets.some((asset) => asset.resourceId === "res_nested_main")).toBe(false);
+
+    const combined = await (await requestAs(
+      "bob",
+      "/api/v1/assets/received?q=main&sharedFrom=2026-12-05T00%3A00%3A00.000Z&sharedTo=2026-12-06T00%3A00%3A00.000Z",
+    )).json();
+    expect(combined.assets.map((asset) => asset.resourceId)).toEqual(["res_nested_main"]);
+
+    const outsideRange = await (await requestAs(
+      "bob",
+      "/api/v1/assets/received?q=main&sharedFrom=2026-12-06T00%3A00%3A00.000Z&sharedTo=2026-12-07T00%3A00%3A00.000Z",
+    )).json();
+    expect(outsideRange.assets).toEqual([]);
+
+    db.run(
+      `INSERT INTO internal_asset_shares (
+        id, workspace_id, resource_id, folder_id, target_user_id, permission,
+        created_by, created_at, updated_at
+      ) VALUES (
+        'ias_nested_child_folder', 'ws_alice', NULL, 'rf_alice_shared_child', 'usr_bob', 'read',
+        'usr_carol', '2026-12-06T08:00:00.000Z', '2026-12-06T08:00:00.000Z'
+      )`,
+    );
+    const deduplicated = await (await requestAs("bob", "/api/v1/assets/received?q=main.py")).json();
+    expect(deduplicated.assets).toHaveLength(1);
+    expect(deduplicated.assets[0]).toMatchObject({
+      resourceId: "res_nested_main",
+      sharedAt: "2026-12-06T08:00:00.000Z",
+      owner: { username: "carol" },
+    });
+
+    db.run("UPDATE resource_folders SET deleted_at = '2026-12-07T00:00:00.000Z' WHERE id = 'rf_alice_shared_child'");
+    const deletedNested = await (await requestAs("bob", "/api/v1/assets/received?q=main.py")).json();
+    expect(deletedNested.assets).toEqual([]);
+  });
 });

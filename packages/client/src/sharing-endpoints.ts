@@ -135,6 +135,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       query?: string | null;
       sharedFrom?: string | null;
       sharedTo?: string | null;
+      signal?: AbortSignal;
     } = {}) => {
       const search = new URLSearchParams();
       if (options.cursor) search.set("cursor", options.cursor);
@@ -144,6 +145,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       if (options.sharedTo) search.set("sharedTo", options.sharedTo);
       return request<{ assets: SharedWithMeAsset[]; nextCursor: string | null }>(
         `/api/v1/assets/received${search.size ? `?${search}` : ""}`,
+        { signal: options.signal },
       );
     },
     listSharedWithMeAssetFolderItems: (folderId: string, options: {
@@ -151,6 +153,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       query?: string | null;
       cursor?: string | null;
       limit?: number;
+      signal?: AbortSignal;
     } = {}) => {
       const search = new URLSearchParams();
       if (options.category) search.set("category", options.category);
@@ -159,6 +162,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       if (options.limit) search.set("limit", String(options.limit));
       return request<ResourceFolderItemsResponse>(
         `/api/v1/assets/received/folders/${encodeURIComponent(folderId)}/items${search.size ? `?${search}` : ""}`,
+        { signal: options.signal },
       );
     },
     getSharedWithMeMemo: (memoId: string) =>

@@ -228,10 +228,20 @@ The public page is `/share/asset/{code}`. Reuse password, expiry, cookie, rate l
 - `GET /api/v1/assets/folders/:id/grants`
 - `POST /api/v1/assets/folders/:id/grants`
 - `DELETE /api/v1/assets/folders/:id/grants/:userId`
-- `GET /api/v1/assets/received`
+- `GET /api/v1/assets/received?q=&sharedFrom=&sharedTo=&cursor=&limit=`
 - `GET /api/v1/assets/received/folders/:id/items?category=&query=&cursor=&limit=`
 
 The internal-sharing UI supports both grant and revoke; no add-only intermediate state remains.
+
+### Shared With Me Search
+
+- `q` fuzzy-matches file or folder names and the sharing initiator username or display name.
+- A file-name match includes matching files recursively inside every shared folder subtree. A sender-only match returns direct shared files and folders without expanding folder contents.
+- `sharedFrom` is inclusive and `sharedTo` is exclusive. The web client converts the selected local dates to an ISO timestamp range before requesting.
+- Direct files, direct folders, and recursively matched files are combined, sorted by share time, and deduplicated by target. A direct file share wins over a containing-folder match; otherwise the newest matching folder share wins.
+- A recursively matched file uses the containing folder share initiator and shared time, and displays that folder path after the shared time.
+- Folder traversal is capped at 64 levels. Each root-list page performs exactly one HTTP request and two SQL prepares: one recursive aggregate query for filtering, deduplication, ordering, and pagination, and one batched query for result paths. No per-folder request or per-item path query is allowed.
+- Searching files inside the currently open shared folder uses the folder-items endpoint. It remains one HTTP request and four bounded SQL prepares for folder authorization, child folders, the current resource page, and the breadcrumb.
 
 ## API Flows
 
@@ -307,6 +317,11 @@ The internal-sharing UI supports both grant and revoke; no add-only intermediate
 - A folder share has one share code. Each file is identified by `resource.publicCode` in `/raw/{fileCode}` and `/files/{fileCode}`.
 - The public page separates raw content and download URLs; image previews use raw and download buttons use files.
 - The internal-sharing tab shows each recipient's coverage count and allows existing grants to be revoked directly.
+- The received-assets root keeps the search box on the left and the shared-time range control on the right. File name, initiator, and time filters can be combined.
+- Search input is debounced by 300 ms; stale requests are cancelled and the previous result remains visible while the next result loads.
+- Recursive file matches keep the two-line row. The first line shows the file name; the second line shows owner, shared time, and folder path without adding a third line.
+- The date range uses one 36 px trigger with the same height as the search box. Date inputs, clear, and done actions live in a portalled popover that remains inside the viewport.
+- A shared folder view provides file-name search for its direct files and hides child folders while that file search is active.
 - Reuse password, expiry, QR code, and revocation components.
 - Add a folder tree and read/write selector to API Token editing.
 
@@ -407,6 +422,10 @@ Public folder-share reads use cursor pagination:
 - Public folder-share continuation pages do not re-read the descendant folder list.
 - Internal attachment grants are removed when their target is deleted.
 - Received-asset pages batch folder-path reads instead of issuing one recursive query per item.
+- Received-asset root search finds matching files in nested shared folders with one HTTP request and two SQL prepares per page.
+- Sender-only search does not expand an entire shared folder into file results.
+- Combined name and shared-time filters include only nested files whose containing folder share is in the requested range.
+- Overlapping folder shares and direct file shares deduplicate by target while deleted descendant folders and resources remain excluded.
 - Concurrent cross-table name collisions return `409` with a usable suggested name.
 - Token folder ACL applies to list, read, upload, rename, and move.
 - Category queries do not traverse folders.

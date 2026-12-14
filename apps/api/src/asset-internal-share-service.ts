@@ -238,20 +238,45 @@ type SharedAssetFolderRow = {
   updated_at: string;
 };
 
-type SharedAssetResourceRow = ResourceRow & {
+type SharedAssetListRow = {
+  result_id: string;
+  target_type: "resource" | "folder";
+  target_id: string;
   share_id: string;
+  shared_at: string;
   owner_user_id: string;
   owner_username: string;
   owner_display_name: string | null;
-  shared_at: string;
-};
-
-type SharedAssetFolderShareRow = SharedAssetFolderRow & {
-  share_id: string;
-  owner_user_id: string;
-  owner_username: string;
-  owner_display_name: string | null;
-  shared_at: string;
+  path_folder_id: string | null;
+  resource_id: string | null;
+  resource_public_code: string | null;
+  resource_workspace_id: string | null;
+  resource_folder_id: string | null;
+  resource_memo_id: string | null;
+  resource_original_memo_id: string | null;
+  resource_bucket_name: string | null;
+  resource_object_key: string | null;
+  resource_storage_config_id: string | null;
+  resource_kind: ResourceRow["kind"] | null;
+  resource_asset_category: ResourceRow["asset_category"] | null;
+  resource_mime_type: string | null;
+  resource_filename: string | null;
+  resource_name_key: string | null;
+  resource_byte_size: number | null;
+  resource_sha256: string | null;
+  resource_width: number | null;
+  resource_height: number | null;
+  resource_revision: number | null;
+  resource_created_at: string | null;
+  resource_updated_at: string | null;
+  resource_is_deleted: number | null;
+  folder_record_id: string | null;
+  folder_workspace_id: string | null;
+  folder_parent_id: string | null;
+  folder_name: string | null;
+  folder_revision: number | null;
+  folder_created_at: string | null;
+  folder_updated_at: string | null;
 };
 
 const sharedAssetFolderAccessSql = `EXISTS (
@@ -329,100 +354,261 @@ export const listSharedWithMeAssets = async (
       conditions.push("s.created_at < ?");
       binds.push(sharedTo);
     }
-    if (cursor) {
-      conditions.push("(s.created_at < ? OR (s.created_at = ? AND s.id < ?))");
-      binds.push(cursor.updatedAt, cursor.updatedAt, cursor.id);
-    }
     return { where: conditions.join(" AND "), binds };
   };
   const resourceFilter = sharedAssetFilter("r.filename");
   const folderFilter = sharedAssetFilter("f.name");
-  const [resourceRows, folderRows] = await Promise.all([db.prepare(
-    `SELECT s.id AS share_id, s.created_at AS shared_at,
-            u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
-            r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
-            r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
-            r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
-            r.created_at, r.updated_at, r.is_deleted
-     FROM internal_asset_shares s
-     INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
-     INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
-     INNER JOIN resources r
-       ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
-     WHERE ${resourceFilter.where}
-     ORDER BY s.created_at DESC, s.id DESC
+  const sharedFolderConditions = [
+    "s.target_user_id = ?",
+    "s.workspace_id <> ?",
+    "s.folder_id IS NOT NULL",
+  ];
+  const sharedFolderBinds: Array<string | number> = [targetUserId, viewerWorkspaceId];
+  if (sharedFrom) {
+    sharedFolderConditions.push("s.created_at >= ?");
+    sharedFolderBinds.push(sharedFrom);
+  }
+  if (sharedTo) {
+    sharedFolderConditions.push("s.created_at < ?");
+    sharedFolderBinds.push(sharedTo);
+  }
+  const nestedFilter = searchPattern
+    ? "lower(COALESCE(r.filename, '')) LIKE lower(?) ESCAPE '\\'"
+    : "0 = 1";
+  const cursorClause = cursor
+    ? "AND (shared_at < ? OR (shared_at = ? AND result_id < ?))"
+    : "";
+  const binds: Array<string | number> = [
+    ...resourceFilter.binds,
+    ...folderFilter.binds,
+    ...(searchPattern ? sharedFolderBinds : []),
+    ...(searchPattern ? [searchPattern] : []),
+    ...(cursor ? [cursor.updatedAt, cursor.updatedAt, cursor.id] : []),
+    limit + 1,
+  ];
+  const nestedCtes = searchPattern
+    ? `,
+       shared_folder_roots AS (
+         SELECT s.id AS share_id, s.created_at AS shared_at,
+                u.id AS owner_user_id, u.username AS owner_username,
+                u.display_name AS owner_display_name, f.workspace_id, f.id AS folder_id
+         FROM internal_asset_shares s
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
+         INNER JOIN resource_folders f
+           ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
+         WHERE ${sharedFolderConditions.join(" AND ")}
+       ),
+       folder_tree(
+         share_id, shared_at, owner_user_id, owner_username, owner_display_name,
+         workspace_id, root_folder_id, folder_id, depth
+       ) AS (
+         SELECT share_id, shared_at, owner_user_id, owner_username, owner_display_name,
+                workspace_id, folder_id, folder_id, 0
+         FROM shared_folder_roots
+         UNION ALL
+         SELECT ft.share_id, ft.shared_at, ft.owner_user_id, ft.owner_username, ft.owner_display_name,
+                ft.workspace_id, ft.root_folder_id, child.id, ft.depth + 1
+         FROM folder_tree ft
+         INNER JOIN resource_folders child
+           ON child.parent_id = ft.folder_id AND child.workspace_id = ft.workspace_id
+         WHERE child.deleted_at IS NULL AND ft.depth < ${MAX_SHARED_ASSET_FOLDER_DEPTH}
+       ),
+       nested_resource_hits AS (
+         SELECT 'resource' AS target_type, 1 AS source_rank,
+                ft.share_id || ':' || r.id AS result_id, r.id AS target_id,
+                ft.share_id, ft.shared_at,
+                ft.owner_user_id, ft.owner_username, ft.owner_display_name,
+                r.folder_id AS path_folder_id,
+                r.id AS resource_id, r.public_code AS resource_public_code,
+                r.workspace_id AS resource_workspace_id, r.folder_id AS resource_folder_id,
+                r.memo_id AS resource_memo_id, r.original_memo_id AS resource_original_memo_id,
+                r.bucket_name AS resource_bucket_name, r.object_key AS resource_object_key,
+                r.storage_config_id AS resource_storage_config_id, r.kind AS resource_kind,
+                r.asset_category AS resource_asset_category, r.mime_type AS resource_mime_type,
+                r.filename AS resource_filename, r.name_key AS resource_name_key,
+                r.byte_size AS resource_byte_size, r.sha256 AS resource_sha256,
+                r.width AS resource_width, r.height AS resource_height,
+                r.revision AS resource_revision, r.created_at AS resource_created_at,
+                r.updated_at AS resource_updated_at, r.is_deleted AS resource_is_deleted,
+                NULL AS folder_record_id, NULL AS folder_workspace_id,
+                NULL AS folder_parent_id, NULL AS folder_name,
+                NULL AS folder_revision, NULL AS folder_created_at, NULL AS folder_updated_at
+         FROM folder_tree ft
+         INNER JOIN resources r
+           ON r.workspace_id = ft.workspace_id AND r.folder_id = ft.folder_id AND r.is_deleted = 0
+         WHERE ${nestedFilter}
+       )`
+    : "";
+  const nestedCandidates = searchPattern
+    ? `UNION ALL
+       SELECT * FROM nested_resource_hits`
+    : "";
+  const rows = await db.prepare(
+    `WITH RECURSIVE
+       direct_resource_hits AS (
+         SELECT 'resource' AS target_type, 0 AS source_rank,
+                s.id AS result_id, r.id AS target_id, s.id AS share_id, s.created_at AS shared_at,
+                u.id AS owner_user_id, u.username AS owner_username,
+                u.display_name AS owner_display_name, r.folder_id AS path_folder_id,
+                r.id AS resource_id, r.public_code AS resource_public_code,
+                r.workspace_id AS resource_workspace_id, r.folder_id AS resource_folder_id,
+                r.memo_id AS resource_memo_id, r.original_memo_id AS resource_original_memo_id,
+                r.bucket_name AS resource_bucket_name, r.object_key AS resource_object_key,
+                r.storage_config_id AS resource_storage_config_id, r.kind AS resource_kind,
+                r.asset_category AS resource_asset_category, r.mime_type AS resource_mime_type,
+                r.filename AS resource_filename, r.name_key AS resource_name_key,
+                r.byte_size AS resource_byte_size, r.sha256 AS resource_sha256,
+                r.width AS resource_width, r.height AS resource_height,
+                r.revision AS resource_revision, r.created_at AS resource_created_at,
+                r.updated_at AS resource_updated_at, r.is_deleted AS resource_is_deleted,
+                NULL AS folder_record_id, NULL AS folder_workspace_id,
+                NULL AS folder_parent_id, NULL AS folder_name,
+                NULL AS folder_revision, NULL AS folder_created_at, NULL AS folder_updated_at
+         FROM internal_asset_shares s
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
+         INNER JOIN resources r
+           ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
+         WHERE ${resourceFilter.where}
+       ),
+       direct_folder_hits AS (
+         SELECT 'folder' AS target_type, 0 AS source_rank,
+                s.id AS result_id, f.id AS target_id, s.id AS share_id, s.created_at AS shared_at,
+                u.id AS owner_user_id, u.username AS owner_username,
+                u.display_name AS owner_display_name, f.id AS path_folder_id,
+                NULL AS resource_id, NULL AS resource_public_code,
+                NULL AS resource_workspace_id, NULL AS resource_folder_id,
+                NULL AS resource_memo_id, NULL AS resource_original_memo_id,
+                NULL AS resource_bucket_name, NULL AS resource_object_key,
+                NULL AS resource_storage_config_id, NULL AS resource_kind,
+                NULL AS resource_asset_category, NULL AS resource_mime_type,
+                NULL AS resource_filename, NULL AS resource_name_key,
+                NULL AS resource_byte_size, NULL AS resource_sha256,
+                NULL AS resource_width, NULL AS resource_height,
+                NULL AS resource_revision, NULL AS resource_created_at,
+                NULL AS resource_updated_at, NULL AS resource_is_deleted,
+                f.id AS folder_record_id, f.workspace_id AS folder_workspace_id,
+                f.parent_id AS folder_parent_id, f.name AS folder_name,
+                f.revision AS folder_revision, f.created_at AS folder_created_at,
+                f.updated_at AS folder_updated_at
+         FROM internal_asset_shares s
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
+         INNER JOIN resource_folders f
+           ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
+         WHERE ${folderFilter.where}
+       )${nestedCtes},
+       candidate_hits AS (
+         SELECT * FROM direct_resource_hits
+         UNION ALL
+         SELECT * FROM direct_folder_hits
+         ${nestedCandidates}
+       ),
+       ranked_hits AS (
+         SELECT candidate_hits.*,
+                ROW_NUMBER() OVER (
+                  PARTITION BY target_type, target_id
+                  ORDER BY source_rank ASC, shared_at DESC, share_id DESC, result_id DESC
+                ) AS hit_rank
+         FROM candidate_hits
+       )
+     SELECT result_id, target_type, target_id, share_id, shared_at,
+            owner_user_id, owner_username, owner_display_name, path_folder_id,
+            resource_id, resource_public_code, resource_workspace_id, resource_folder_id,
+            resource_memo_id, resource_original_memo_id, resource_bucket_name,
+            resource_object_key, resource_storage_config_id, resource_kind,
+            resource_asset_category, resource_mime_type, resource_filename,
+            resource_name_key, resource_byte_size, resource_sha256, resource_width,
+            resource_height, resource_revision, resource_created_at, resource_updated_at,
+            resource_is_deleted, folder_record_id, folder_workspace_id, folder_parent_id,
+            folder_name, folder_revision, folder_created_at, folder_updated_at
+     FROM ranked_hits
+     WHERE hit_rank = 1
+       ${cursorClause}
+     ORDER BY shared_at DESC, result_id DESC
      LIMIT ?`,
-  ).bind(...resourceFilter.binds, limit + 1).all<SharedAssetResourceRow>(), db.prepare(
-    `SELECT s.id AS share_id, s.created_at AS shared_at,
-            u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
-            f.id, f.workspace_id, f.parent_id, f.name, f.revision, f.created_at, f.updated_at
-     FROM internal_asset_shares s
-     INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
-     INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
-     INNER JOIN resource_folders f
-       ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
-     WHERE ${folderFilter.where}
-     ORDER BY s.created_at DESC, s.id DESC
-     LIMIT ?`,
-  ).bind(...folderFilter.binds, limit + 1).all<SharedAssetFolderShareRow>()]);
+  ).bind(...binds).all<SharedAssetListRow>();
 
-  const rows = [
-    ...resourceRows.results.map((row) => ({ kind: "resource" as const, row })),
-    ...folderRows.results.map((row) => ({ kind: "folder" as const, row })),
-  ].sort((left, right) => right.row.shared_at.localeCompare(left.row.shared_at)
-    || right.row.share_id.localeCompare(left.row.share_id));
-  const page = rows.slice(0, limit);
+  const page = rows.results.slice(0, limit);
   const last = page.at(-1);
-  const paths = await getResourceFolderBreadcrumbs(db, page.map((item) => (
-    item.kind === "resource" ? (item.row as SharedAssetResourceRow).folder_id : item.row.id
-  )));
+  const paths = await getResourceFolderBreadcrumbs(
+    db,
+    page.flatMap((row) => row.path_folder_id ? [row.path_folder_id] : []),
+  );
 
-  const assets: SharedWithMeAsset[] = [];
-  for (const item of page) {
-    if (item.kind === "resource") {
-      const row = item.row as SharedAssetResourceRow;
-      assets.push({
-        id: row.share_id,
-        targetType: "resource",
-        resourceId: row.id,
-        folderId: null,
-        name: row.filename ?? row.id,
-        path: paths.get(row.folder_id) ?? [],
-        owner: {
-          id: row.owner_user_id,
-          username: row.owner_username,
-          displayName: row.owner_display_name,
-        },
+  const assets = page.map<SharedWithMeAsset>((row) => {
+    const owner = {
+      id: row.owner_user_id,
+      username: row.owner_username,
+      displayName: row.owner_display_name,
+    };
+    const path = row.path_folder_id ? paths.get(row.path_folder_id) ?? [] : [];
+    if (row.target_type === "folder") {
+      return {
+        id: row.result_id,
+        targetType: "folder",
+        resourceId: null,
+        folderId: row.target_id,
+        name: row.folder_name ?? row.target_id,
+        path,
+        owner,
         sharedAt: row.shared_at,
         permission: "read",
-        resource: mapResource(row),
-        folder: null,
-      });
-      continue;
+        resource: null,
+        folder: mapResourceFolder({
+          id: row.folder_record_id!,
+          workspace_id: row.folder_workspace_id!,
+          parent_id: row.folder_parent_id,
+          name: row.folder_name!,
+          revision: row.folder_revision!,
+          created_at: row.folder_created_at!,
+          updated_at: row.folder_updated_at!,
+        }),
+      };
     }
-    const row = item.row as SharedAssetFolderShareRow;
-    assets.push({
-      id: row.share_id,
-      targetType: "folder",
-      resourceId: null,
-      folderId: row.id,
-      name: row.name,
-      path: paths.get(row.id) ?? [],
-      owner: {
-        id: row.owner_user_id,
-        username: row.owner_username,
-        displayName: row.owner_display_name,
-      },
+    const resourceRow: ResourceRow = {
+      id: row.resource_id!,
+      public_code: row.resource_public_code!,
+      workspace_id: row.resource_workspace_id!,
+      folder_id: row.resource_folder_id!,
+      memo_id: row.resource_memo_id,
+      original_memo_id: row.resource_original_memo_id,
+      bucket_name: row.resource_bucket_name!,
+      object_key: row.resource_object_key!,
+      storage_config_id: row.resource_storage_config_id!,
+      kind: row.resource_kind!,
+      asset_category: row.resource_asset_category!,
+      mime_type: row.resource_mime_type,
+      filename: row.resource_filename,
+      name_key: row.resource_name_key!,
+      byte_size: row.resource_byte_size!,
+      sha256: row.resource_sha256,
+      width: row.resource_width,
+      height: row.resource_height,
+      revision: row.resource_revision!,
+      created_at: row.resource_created_at!,
+      updated_at: row.resource_updated_at!,
+      is_deleted: row.resource_is_deleted ?? 0,
+    };
+    return {
+      id: row.result_id,
+      targetType: "resource",
+      resourceId: row.target_id,
+      folderId: null,
+      name: row.resource_filename ?? row.target_id,
+      path,
+      owner,
       sharedAt: row.shared_at,
       permission: "read",
-      resource: null,
-      folder: mapResourceFolder(row),
-    });
-  }
+      resource: mapResource(resourceRow),
+      folder: null,
+    };
+  });
   return {
     assets,
-    nextCursor: rows.length > limit && last
-      ? encodeInternalShareCursor(last.row.shared_at, last.row.share_id)
+    nextCursor: rows.results.length > limit && last
+      ? encodeInternalShareCursor(last.shared_at, last.result_id)
       : null,
   };
 };

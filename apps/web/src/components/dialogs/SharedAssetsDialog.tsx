@@ -1,12 +1,13 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, ChevronRight, Download, File, Folder, LoaderCircle, Search, SearchX, Users, X } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { ArrowLeft, ChevronRight, Download, File, Folder, LoaderCircle, Search, SearchX, Users, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isPdfAttachment, type SharedWithMeAsset } from "@edgeever/shared";
 import { AttachmentFileIcon } from "@/components/attachments/AttachmentFileIcon";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SharedAssetsDateRangeFilter } from "@/components/dialogs/SharedAssetsDateRangeFilter";
 import { api } from "@/lib/api";
 import { toDesktopResourceUrl } from "@/lib/desktop-resources";
 import { formatBytes } from "@/lib/format-bytes";
@@ -22,7 +23,9 @@ export const SharedAssetsDialog = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
-  const deferredSearch = useDeferredValue(search.trim());
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [folderSearch, setFolderSearch] = useState("");
+  const [debouncedFolderSearch, setDebouncedFolderSearch] = useState("");
   const [sharedFrom, setSharedFrom] = useState("");
   const [sharedTo, setSharedTo] = useState("");
   const [activeShare, setActiveShare] = useState<SharedWithMeAsset | null>(null);
@@ -31,6 +34,9 @@ export const SharedAssetsDialog = ({
   useEffect(() => {
     if (!open) {
       setSearch("");
+      setDebouncedSearch("");
+      setFolderSearch("");
+      setDebouncedFolderSearch("");
       setSharedFrom("");
       setSharedTo("");
       setActiveShare(null);
@@ -38,35 +44,50 @@ export const SharedAssetsDialog = ({
     }
   }, [open]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedFolderSearch(folderSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [folderSearch]);
+
   const dateRange = useMemo(
     () => getSharedAssetDateRangeParams(sharedFrom, sharedTo),
     [sharedFrom, sharedTo],
   );
-  const hasFilters = Boolean(deferredSearch || sharedFrom || sharedTo);
+  const hasFilters = Boolean(debouncedSearch || sharedFrom || sharedTo);
   const assetsQuery = useInfiniteQuery({
-    queryKey: ["shared-with-me-assets", deferredSearch, dateRange.sharedFrom, dateRange.sharedTo],
-    queryFn: ({ pageParam }) => api.listSharedWithMeAssets({
+    queryKey: ["shared-with-me-assets", debouncedSearch, dateRange.sharedFrom, dateRange.sharedTo],
+    queryFn: ({ pageParam, signal }) => api.listSharedWithMeAssets({
       cursor: pageParam as string | null,
       limit: 60,
-      query: deferredSearch || null,
+      query: debouncedSearch || null,
       sharedFrom: dateRange.sharedFrom,
       sharedTo: dateRange.sharedTo,
+      signal,
     }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     enabled: open && !folderId,
     retry: false,
+    placeholderData: keepPreviousData,
   });
   const folderQuery = useInfiniteQuery({
-    queryKey: ["shared-with-me-asset-folder", folderId],
-    queryFn: ({ pageParam }) => api.listSharedWithMeAssetFolderItems(folderId!, {
+    queryKey: ["shared-with-me-asset-folder", folderId, debouncedFolderSearch],
+    queryFn: ({ pageParam, signal }) => api.listSharedWithMeAssetFolderItems(folderId!, {
       cursor: pageParam as string | null,
       limit: 60,
+      query: debouncedFolderSearch || null,
+      signal,
     }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     enabled: open && Boolean(folderId),
     retry: false,
+    placeholderData: keepPreviousData,
   });
 
   const assets = useMemo(
@@ -90,10 +111,16 @@ export const SharedAssetsDialog = ({
     ? breadcrumb[currentBreadcrumbIndex - 1]?.id ?? null
     : null;
 
+  const navigateToFolder = (nextFolderId: string) => {
+    setFolderSearch("");
+    setDebouncedFolderSearch("");
+    setFolderId(nextFolderId);
+  };
+
   const openAsset = (asset: SharedWithMeAsset) => {
     if (asset.folderId) {
       setActiveShare(asset);
-      setFolderId(asset.folderId);
+      navigateToFolder(asset.folderId);
       return;
     }
     if (asset.resource) window.open(toDesktopResourceUrl(asset.resource.url), "_blank", "noopener,noreferrer");
@@ -101,9 +128,11 @@ export const SharedAssetsDialog = ({
 
   const goBack = () => {
     if (folderId && parentFolderId && folderId !== rootFolderId) {
-      setFolderId(parentFolderId);
+      navigateToFolder(parentFolderId);
       return;
     }
+    setFolderSearch("");
+    setDebouncedFolderSearch("");
     setFolderId(null);
     setActiveShare(null);
   };
@@ -120,13 +149,28 @@ export const SharedAssetsDialog = ({
 
   const clearFilters = () => {
     setSearch("");
+    setDebouncedSearch("");
     setSharedFrom("");
     setSharedTo("");
+  };
+
+  const clearSearch = () => {
+    setSearch("");
+    setDebouncedSearch("");
+  };
+
+  const clearFolderSearch = () => {
+    setFolderSearch("");
+    setDebouncedFolderSearch("");
   };
 
   const owner = activeShare
     ? activeShare.owner.displayName || activeShare.owner.username
     : "";
+  const isFolderSearch = Boolean(folderSearch.trim());
+  const folderItemsEmpty = isFolderSearch
+    ? resources.length === 0
+    : folders.length === 0 && resources.length === 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -157,13 +201,38 @@ export const SharedAssetsDialog = ({
                     <button
                       type="button"
                       className={cn("max-w-40 truncate rounded px-1.5 py-1 hover:bg-slate-100 hover:text-slate-900", item.id === folderId && "font-semibold text-slate-900")}
-                      onClick={() => setFolderId(item.id)}
+                      onClick={() => navigateToFolder(item.id)}
                     >
                       {item.name}
                     </button>
                   </span>
                 ))}
               </nav>
+            </div>
+
+            <div className="shrink-0 border-b border-slate-100 px-4 py-2.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={folderSearch}
+                  onChange={(event) => setFolderSearch(event.target.value)}
+                  placeholder={t("sharing.sharedWithMeFolderSearchPlaceholder")}
+                  aria-label={t("sharing.sharedWithMeFolderSearchPlaceholder")}
+                  className="h-9 pl-9 pr-9"
+                />
+                {folderSearch ? (
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2"
+                    aria-label={t("assets.clearSearch")}
+                    onClick={clearFolderSearch}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -177,19 +246,24 @@ export const SharedAssetsDialog = ({
                   <p className="text-sm text-slate-600">{t("assets.loadFailed")}</p>
                   <Button size="sm" variant="outline" onClick={() => void folderQuery.refetch()}>{t("common.retry")}</Button>
                 </div>
-              ) : folders.length === 0 && resources.length === 0 ? (
+              ) : folderItemsEmpty ? (
                 <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center text-slate-500">
-                  <Folder className="h-9 w-9 text-slate-300" />
-                  <p className="mt-3 text-sm font-medium">{t("assets.empty")}</p>
+                  {isFolderSearch ? <SearchX className="h-9 w-9 text-slate-300" /> : <Folder className="h-9 w-9 text-slate-300" />}
+                  <p className="mt-3 text-sm font-medium">{isFolderSearch ? t("assets.noMatches") : t("assets.empty")}</p>
+                  {isFolderSearch ? (
+                    <Button size="sm" variant="outline" className="mt-3" onClick={clearFolderSearch}>
+                      {t("sharing.sharedWithMeClearFilters")}
+                    </Button>
+                  ) : null}
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {folders.map((folder) => (
+                  {!isFolderSearch ? folders.map((folder) => (
                     <button
                       key={folder.id}
                       type="button"
                       className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
-                      onClick={() => setFolderId(folder.id)}
+                      onClick={() => navigateToFolder(folder.id)}
                     >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-700">
                         <Folder className="h-5 w-5" />
@@ -197,7 +271,7 @@ export const SharedAssetsDialog = ({
                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{folder.name}</span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
                     </button>
-                  ))}
+                  )) : null}
                   {resources.map((resource) => (
                     <div key={resource.id} className="flex items-center gap-3 px-4 py-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
@@ -222,7 +296,12 @@ export const SharedAssetsDialog = ({
               )}
               {folderQuery.hasNextPage ? (
                 <div className="flex justify-center border-t border-slate-100 p-4">
-                  <Button size="sm" variant="outline" disabled={folderQuery.isFetchingNextPage} onClick={() => void folderQuery.fetchNextPage()}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={folderQuery.isFetchingNextPage || folderQuery.isFetching}
+                    onClick={() => void folderQuery.fetchNextPage()}
+                  >
                     {folderQuery.isFetchingNextPage ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
                     {t("assets.loadMore")}
                   </Button>
@@ -250,52 +329,29 @@ export const SharedAssetsDialog = ({
                       variant="ghost"
                       className="absolute right-1.5 top-1/2 -translate-y-1/2"
                       aria-label={t("assets.clearSearch")}
-                      title={t("assets.clearSearch")}
-                      onClick={() => setSearch("")}
+                      onClick={clearSearch}
                     >
                       <X className="h-3.5 w-3.5" />
                     </Button>
                   ) : null}
                 </div>
-                <div
-                  className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-slate-500"
-                  role="group"
-                  aria-label={t("sharing.sharedWithMeTimeRange")}
-                >
-                  <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" />
-                  <span className="font-medium text-slate-600">{t("sharing.sharedWithMeTimeRange")}</span>
-                  <Input
-                    type="date"
-                    value={sharedFrom}
-                    max={sharedTo || undefined}
-                    aria-label={t("sharing.sharedWithMeStartDate")}
-                    onChange={(event) => updateSharedFrom(event.target.value)}
-                    className="h-9 w-[128px] px-2 text-xs"
+                <div className="min-w-0 sm:w-[240px] sm:shrink-0">
+                  <SharedAssetsDateRangeFilter
+                    sharedFrom={sharedFrom}
+                    sharedTo={sharedTo}
+                    timeRangeLabel={t("sharing.sharedWithMeTimeRange")}
+                    startDateLabel={t("sharing.sharedWithMeStartDate")}
+                    endDateLabel={t("sharing.sharedWithMeEndDate")}
+                    clearLabel={t("sharing.sharedWithMeClearTime")}
+                    allLabel={t("sharing.sharedWithMeAllDates")}
+                    doneLabel={t("sharing.sharedWithMeDone")}
+                    onChangeFrom={updateSharedFrom}
+                    onChangeTo={updateSharedTo}
+                    onClear={() => {
+                      setSharedFrom("");
+                      setSharedTo("");
+                    }}
                   />
-                  <span aria-hidden="true">-</span>
-                  <Input
-                    type="date"
-                    value={sharedTo}
-                    min={sharedFrom || undefined}
-                    aria-label={t("sharing.sharedWithMeEndDate")}
-                    onChange={(event) => updateSharedTo(event.target.value)}
-                    className="h-9 w-[128px] px-2 text-xs"
-                  />
-                  {sharedFrom || sharedTo ? (
-                    <Button
-                      type="button"
-                      size="icon-xs"
-                      variant="ghost"
-                      aria-label={t("sharing.sharedWithMeClearTime")}
-                      title={t("sharing.sharedWithMeClearTime")}
-                      onClick={() => {
-                        setSharedFrom("");
-                        setSharedTo("");
-                      }}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
                 </div>
               </div>
             </div>
@@ -356,7 +412,12 @@ export const SharedAssetsDialog = ({
                   </div>
                   {assetsQuery.hasNextPage ? (
                     <div className="flex justify-center border-t border-slate-100 p-4">
-                      <Button size="sm" variant="outline" disabled={assetsQuery.isFetchingNextPage} onClick={() => void assetsQuery.fetchNextPage()}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={assetsQuery.isFetchingNextPage || assetsQuery.isFetching}
+                        onClick={() => void assetsQuery.fetchNextPage()}
+                      >
                         {assetsQuery.isFetchingNextPage ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
                         {t("assets.loadMore")}
                       </Button>
