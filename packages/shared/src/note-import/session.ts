@@ -93,6 +93,20 @@ export class NoteImportSession {
   }
   async scan(signal?: AbortSignal, progress?: (path: string) => void): Promise<ImportSummary> {
     try {
+      if (this.format === "docx") {
+        const { readDocx } = await import("./docx");
+        for (const [i, { path }] of this.sources.files.entries()) {
+          signal?.throwIfAborted();
+          progress?.(path);
+          const document = await readDocx(i, this.sources, this.index, signal);
+          if (!document) continue;
+          const { entryKey, contentMarkdown, resources, references } = document;
+          const note = { key: "", path, entryKey, notebookKey: "", title: stem(path), tags: [], resources, references };
+          await this.saveNote(note);
+          await this.index.put("raw", `docx:${note.key}`, contentMarkdown);
+        }
+        return this.summary();
+      }
       if (this.format === "markdown" && !this.options.markdownRootName) await this.index.put("alias", MARKDOWN_DESTINATION_REQUIRED, true);
       await this.sources.scan(signal, progress, this.format === "notion");
       for await (const entry of indexItems<SourceEntry>(this.index, "entry")) {
@@ -239,6 +253,9 @@ export class NoteImportSession {
       signal?.throwIfAborted();
       await addIssue(this.index, "invalidArchive", "", "error", error instanceof Error ? error.message : String(error));
     }
+    return this.summary();
+  }
+  private async summary(): Promise<ImportSummary> {
     let resources = 0, errors = 0, warnings = 0;
     for await (const note of indexItems<ImportNote>(this.index, "note")) resources += note.resources.length;
     for await (const issue of indexItems<ImportIssue>(this.index, "issue")) {
@@ -382,6 +399,11 @@ export class NoteImportSession {
     if (this.prepared?.note.key === key) return this.prepared;
     const note = await this.index.get<ImportNote>("note", key);
     if (!note) throw new Error("missingNote");
+    if (this.format === "flomo" || this.format === "docx") {
+      const contentMarkdown = await this.index.get<string>("raw", `${this.format}:${key}`);
+      if (contentMarkdown === undefined) throw new Error("missingNote");
+      return { note, contentMarkdown };
+    }
     if (note.attachmentMarkdown !== undefined) return { note, contentMarkdown: note.attachmentMarkdown };
     const entry = await this.index.get<SourceEntry>("entry", note.entryKey);
     if (!entry) throw new Error("missingNote");
@@ -405,11 +427,6 @@ export class NoteImportSession {
       }
       this.prepared = { note: { ...note, resources: note.resources.map(res => ({ ...res, chunks: raw!.resources.find(item => item.key === res.key)?.chunks ?? 0 })) }, contentMarkdown: "", enml: raw.content };
       return this.prepared;
-    }
-    if (this.format === "flomo") {
-      const contentMarkdown = await this.index.get<string>("raw", `flomo:${key}`);
-      if (contentMarkdown === undefined) throw new Error("missingNote");
-      return { note, contentMarkdown };
     }
     let text = await this.sources.text(entry, signal);
     const localImagesOnly = this.format === "markdown";
