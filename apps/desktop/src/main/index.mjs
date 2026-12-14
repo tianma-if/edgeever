@@ -1,6 +1,6 @@
 import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, utilityProcess } from "electron";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, open, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { backgroundNodeExecutable } from "./background-node.mjs";
@@ -18,31 +18,14 @@ import { createResourceCacheWrites, createResourceProtocolHandler, createStagedR
 import { isSafeResourceId, resourceIdFromRequest } from "./resource-url.mjs";
 import { isSupportedAssociatedFile } from "./file-association.mjs";
 import { createWeChatShareController } from "./wechat-share-import.mjs";
-import {
-  claimMacShareExtensionSetup,
-  hasMacShareExtension,
-  macShareExtensionSettingsUrl,
-  macShareExtensionStatus,
-  registerMacShareExtension,
-} from "./share-extension-registration.mjs";
+import { registerMacShareExtension } from "./share-extension-registration.mjs";
+import { registerWeChatShareIpc } from "./wechat-share-ipc.mjs";
 import { registerWindowsShareMenu, shareFilePathsFromCommandLine } from "./windows-share-menu.mjs";
 import { accountDataDirectory, accountScopeKey } from "./account-scope.mjs";
 import { rotateDiagnosticLog } from "./diagnostic-log.mjs";
 import { restrictDirectory, restrictFile } from "./file-permissions.mjs";
-import {
-  STAGED_RESOURCE_PART_BYTES,
-  normalizeStagedResourceMetadataInput,
-  normalizeStagedResourcePart,
-  remapStagedResourceMetadata,
-} from "./staged-resource.mjs";
-import {
-  cacheStagedResourceBytes,
-  listPendingStagedResources,
-  listStagedResourceMetadata,
-  readStagedResourceMetadata,
-  recordStagedResourceAlias,
-  recordStagedResourceUploadSession,
-} from "./staged-resource-alias.mjs";
+import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
+import { registerStagedResourceIpc } from "./staged-resource-ipc.mjs";
 import {
   isMountedDiskImageVolume,
   isMountedInstallerPath,
@@ -84,14 +67,14 @@ import { createUpdateDiagnostic } from "./update-diagnostics.mjs";
 import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs";
 import { normalizeUpdateProgress } from "./update-progress.mjs";
 import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mjs";
-import { testPicGoConnection, createPicGoUploadQueue, uploadPicGoImage } from "./picgo.mjs";
-import { listImgBedChannels, testImgBedConnection, uploadImgBedImage } from "./imgbed.mjs";
+import { registerImageHostIpc } from "./image-host-ipc.mjs";
 import { createElectronPublicFetch, createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
 import { createAiDirectRuntime } from "./ai-direct.mjs";
 import { chooseTrustedAcpPath, createAcpPathStore, validateTrustedAcpPath } from "./acp-path-store.mjs";
 import { createAcpHostRuntime, registerAcpIpc } from "./acp-host.mjs";
 import { shouldQuitAfterAllWindowsClosed } from "./window-lifecycle.mjs";
 import { createNoteWindowController, isValidNoteWindowMemoId, noteWindowUrl } from "./note-windows.mjs";
+import { registerNoteWindowIpc } from "./note-window-ipc.mjs";
 import {
   commandLineOpensContent,
   createLoginItemController,
@@ -1889,45 +1872,11 @@ const startApplication = async () => {
     await saveDesktopSessionToken("");
     return { stored: false };
   });
-  ipcMain.handle("desktop:picgo-test", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("PicGo requests must come from the main window");
-    const target = input && typeof input === "object" ? input : { endpoint: input, serverKey: "" };
-    return testPicGoConnection(target.endpoint, { serverKey: target.serverKey });
-  });
-  ipcMain.handle("desktop:imgbed-test", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("ImgBed requests must come from the main window");
-    return testImgBedConnection(input && typeof input === "object" ? input : {});
-  });
-  ipcMain.handle("desktop:imgbed-channels", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("ImgBed requests must come from the main window");
-    const target = input && typeof input === "object" ? input : {};
-    // Only the address and token are needed; never forward other renderer fields.
-    return listImgBedChannels({ endpoint: target.endpoint, token: target.token });
-  });
-  // Serialize uploads and error dialogs across rapid pastes and multi-image batches,
-  // shared by PicGo and ImgBed so one failure dialog is shown at a time.
-  const queuePicGoUpload = createPicGoUploadQueue({
-    upload: (input) => input.provider === "imgbed" ? uploadImgBedImage(input) : uploadPicGoImage(input),
-    isActive: () => Boolean(mainWindow && !mainWindow.webContents.isDestroyed()),
-    chooseFailure: async (input) => {
-      const copy = input.copy;
-      const { response } = await dialog.showMessageBox(mainWindow, {
-        type: "warning", title: copy.title, message: copy.message,
-        detail: String(input.filename), buttons: [copy.retry, copy.fallback, copy.cancel],
-        defaultId: 2, cancelId: 2, noLink: true,
-      });
-      return response;
-    },
-  });
-  ipcMain.handle("desktop:picgo-upload", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("PicGo requests must come from the main window");
-    const sender = event.sender;
-    return queuePicGoUpload({ ...input, provider: "picgo" }, () => !sender.isDestroyed() && (sender === mainWindow?.webContents || noteWindows.isNoteWindowContents(sender)));
-  });
-  ipcMain.handle("desktop:imgbed-upload", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("ImgBed requests must come from the main window");
-    const sender = event.sender;
-    return queuePicGoUpload({ ...input, provider: "imgbed" }, () => !sender.isDestroyed() && (sender === mainWindow?.webContents || noteWindows.isNoteWindowContents(sender)));
+  registerImageHostIpc(ipcMain, {
+    isAppRendererSender,
+    getMainWindow: () => mainWindow,
+    isNoteWindowContents: (sender) => noteWindows.isNoteWindowContents(sender),
+    showMessageBox: (window, options) => dialog.showMessageBox(window, options),
   });
   ipcMain.handle("desktop:public-network-fetch", async (event, requestId, input) => {
     if (event.sender !== mainWindow?.webContents) throw new Error("Public network requests must come from the main window");
@@ -2032,53 +1981,12 @@ const startApplication = async () => {
     await writeDiagnostic("renderer.react-error", normalizeDesktopDiagnostic(details));
     return { recorded: true };
   });
-  ipcMain.handle("desktop:note-windows", (event) => (
-    event.sender === mainWindow?.webContents ? noteWindows.list() : []
-  ));
-  ipcMain.handle("desktop:open-note-window", async (event, memoId) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error("Note windows must be opened from the main window");
-    if (!isValidNoteWindowMemoId(memoId)) throw new Error("Invalid note id");
-    const result = noteWindows.open(memoId);
-    // The handoff succeeds only once the new window shows the note.
-    if (!await noteWindows.waitUntilReady(memoId)) {
-      // The renderer tells "this note cannot be shown" apart from other failures.
-      throw new Error(`note-window-failed:${noteWindows.failureReason(memoId) ?? "closed"}`);
-    }
-    return result;
-  });
-  ipcMain.handle("desktop:focus-note-window", (event, memoId) => (
-    event.sender === mainWindow?.webContents && isValidNoteWindowMemoId(memoId) ? noteWindows.focus(memoId) : false
-  ));
-  ipcMain.on("desktop:note-window-ready", (event) => {
-    if (isAppRendererSender(event)) noteWindows.markReady(event.sender);
-  });
-  ipcMain.on("desktop:note-window-load-failed", (event) => {
-    if (isAppRendererSender(event)) noteWindows.fail(event.sender, "note-unavailable");
-  });
-  // The main window owns sync; it forwards results for a note to that note's window.
-  ipcMain.on("desktop:note-window-sync", (event, memoId, update) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return;
-    if (isValidNoteWindowMemoId(memoId) && update && typeof update === "object") noteWindows.sendTo(memoId, "desktop:note-window-sync", update);
-  });
-  ipcMain.on("desktop:note-window-listening", (event) => {
-    if (isAppRendererSender(event)) noteWindows.markListening(event.sender);
-  });
-  ipcMain.on("desktop:note-window-close-result", (event, allowed) => {
-    if (isAppRendererSender(event)) noteWindows.resolveClose(event.sender, allowed === true);
-  });
-  ipcMain.on("desktop:note-window-saved", (event) => {
-    const memoId = isAppRendererSender(event) ? noteWindows.memoIdForContents(event.sender) : null;
-    if (memoId) sendDesktopCommand(`note-window-saved:${memoId}`);
-  });
-  ipcMain.handle("desktop:open-memo-in-main-window", (event, memoId, heading) => {
-    if (!isAppRendererSender(event) || !noteWindows.isNoteWindowContents(event.sender) || !isValidNoteWindowMemoId(memoId)) return false;
-    showWindow(mainWindow);
-    const trimmedHeading = typeof heading === "string" ? heading.trim() : "";
-    const command = trimmedHeading && trimmedHeading.length <= 512
-      ? `open-memo:${memoId}#${encodeURIComponent(trimmedHeading)}`
-      : `open-memo:${memoId}`;
-    sendDesktopCommand(command);
-    return true;
+  registerNoteWindowIpc(ipcMain, {
+    getMainWindow: () => mainWindow,
+    noteWindows,
+    isAppRendererSender,
+    showMainWindow: () => showWindow(mainWindow),
+    sendDesktopCommand,
   });
   ipcMain.handle("desktop:open-renderer-issue", async (event, details) => {
     if (event.sender !== mainWindow?.webContents) throw new Error("Renderer issue reports must come from the main window");
@@ -2284,155 +2192,11 @@ const startApplication = async () => {
     },
     openPath: (path) => shell.openPath(path),
   });
-  ipcMain.handle("desktop:stage-resource-begin", async (_event, input) => {
-    const { memoId, name, type, size } = normalizeStagedResourceMetadataInput(input);
-    const id = `stage_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    const directory = stagedResourceDirectory();
-    await mkdir(directory, { recursive: true });
-    await restrictDirectory(directory);
-    const metadata = { id, memoId, name, type, size };
-    const pendingMetadataPath = join(directory, `${id}.pending.json`);
-    const pendingBytesPath = join(directory, `${id}.pending.bin`);
-    await writeFile(pendingMetadataPath, JSON.stringify(metadata), { mode: 0o600 });
-    await writeFile(pendingBytesPath, new Uint8Array(), { mode: 0o600 });
-    await restrictFile(pendingMetadataPath);
-    await restrictFile(pendingBytesPath);
-    return { id, partSize: STAGED_RESOURCE_PART_BYTES };
+  registerStagedResourceIpc(ipcMain, {
+    getStagedResourceDirectory: stagedResourceDirectory,
+    getResourceCacheDirectory: resourceCacheDirectory,
+    handleResourceProtocolRequest,
   });
-  ipcMain.handle("desktop:stage-resource-append", async (_event, id, value) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const bytes = normalizeStagedResourcePart(value);
-    const directory = stagedResourceDirectory();
-    const pendingMetadataPath = join(directory, `${id}.pending.json`);
-    const pendingBytesPath = join(directory, `${id}.pending.bin`);
-    const metadata = JSON.parse(await readFile(pendingMetadataPath, "utf8"));
-    const current = await stat(pendingBytesPath);
-    if (current.size + bytes.byteLength > metadata.size) {
-      throw new Error("Staged resource received more bytes than declared");
-    }
-    await appendFile(pendingBytesPath, bytes);
-    return { receivedBytes: current.size + bytes.byteLength };
-  });
-  ipcMain.handle("desktop:stage-resource-complete", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    const pendingMetadataPath = join(directory, `${id}.pending.json`);
-    const pendingBytesPath = join(directory, `${id}.pending.bin`);
-    const metadata = JSON.parse(await readFile(pendingMetadataPath, "utf8"));
-    const current = await stat(pendingBytesPath);
-    if (current.size !== metadata.size) throw new Error("Staged resource is incomplete");
-    const metadataPath = join(directory, `${id}.json`);
-    const bytesPath = join(directory, `${id}.bin`);
-    await rename(pendingBytesPath, bytesPath);
-    await writeFile(metadataPath, JSON.stringify(metadata), { mode: 0o600 });
-    await restrictFile(metadataPath);
-    await restrictFile(bytesPath);
-    await unlink(pendingMetadataPath).catch(() => {});
-    return { id };
-  });
-  ipcMain.handle("desktop:stage-resource-abort", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    await Promise.all([
-      unlink(join(directory, `${id}.pending.json`)).catch(() => {}),
-      unlink(join(directory, `${id}.pending.bin`)).catch(() => {}),
-    ]);
-  });
-  ipcMain.handle("desktop:list-staged-resources", async () => {
-    const directory = stagedResourceDirectory();
-    try { await mkdir(directory, { recursive: true }); await restrictDirectory(directory); } catch {}
-    return listPendingStagedResources(directory);
-  });
-  ipcMain.handle("desktop:list-staged-resource-aliases", async (_event, memoId) => {
-    const metadata = await listStagedResourceMetadata(stagedResourceDirectory());
-    return metadata.filter((item) => (!memoId || item.memoId === memoId) && isSafeResourceId(item.resourceId))
-      .map((item) => ({ id: item.id, memoId: item.memoId, resourceId: item.resourceId }));
-  });
-  ipcMain.handle("desktop:record-staged-resource-alias", async (_event, id, uploadedUrl) => {
-    const cacheDirectory = resourceCacheDirectory();
-    const resourceId = await cacheStagedResourceBytes(stagedResourceDirectory(), cacheDirectory, id, uploadedUrl);
-    await Promise.all([
-      restrictDirectory(cacheDirectory),
-      restrictFile(join(cacheDirectory, `${resourceId}.bin`)),
-      restrictFile(join(cacheDirectory, `${resourceId}.json`)),
-    ]);
-    const result = await recordStagedResourceAlias(stagedResourceDirectory(), id, uploadedUrl);
-    await restrictFile(join(stagedResourceDirectory(), `${id}.json`));
-    return { id: result.id, resourceId: result.resourceId };
-  });
-  ipcMain.handle("desktop:record-staged-resource-upload-session", async (_event, id, uploadSession) => {
-    const result = await recordStagedResourceUploadSession(stagedResourceDirectory(), id, uploadSession);
-    await restrictFile(join(stagedResourceDirectory(), `${id}.json`));
-    return { id: result.id, uploadSession: result.uploadSession ?? null };
-  });
-  ipcMain.handle("desktop:remap-staged-resource-memo-ids", async (_event, mappings) => {
-    if (!Array.isArray(mappings) || mappings.length === 0) return { updated: 0 };
-    const directory = stagedResourceDirectory();
-    try { await mkdir(directory, { recursive: true }); await restrictDirectory(directory); } catch {}
-    const names = await readdir(directory);
-    let updated = 0;
-    for (const name of names.filter((value) => value.endsWith(".json"))) {
-      const metadataPath = join(directory, name);
-      try {
-        const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
-        const remapped = remapStagedResourceMetadata(metadata, mappings);
-        if (remapped === metadata) continue;
-        await writeFile(metadataPath, JSON.stringify(remapped), { mode: 0o600 });
-        await restrictFile(metadataPath);
-        updated += 1;
-      } catch {}
-    }
-    return { updated };
-  });
-  ipcMain.handle("desktop:read-staged-resource", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    const metadata = await readStagedResourceMetadata(directory, id);
-    const bytes = await readFile(join(directory, `${id}.bin`)).catch(async (error) => {
-      if (!isSafeResourceId(metadata.resourceId)) throw error;
-      const response = await handleResourceProtocolRequest(new Request(`edgeever-resource://resource/${encodeURIComponent(metadata.resourceId)}`));
-      if (!response.ok) throw new Error(`Resource request failed (${response.status})`);
-      return Buffer.from(await response.arrayBuffer());
-    });
-    return { ...metadata, bytes: new Uint8Array(bytes) };
-  });
-  ipcMain.handle("desktop:read-staged-resource-part", async (_event, id, start, length) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    if (!Number.isSafeInteger(start) || start < 0) throw new Error("Invalid staged resource offset");
-    if (!Number.isSafeInteger(length) || length <= 0 || length > STAGED_RESOURCE_PART_BYTES) {
-      throw new Error("Invalid staged resource part length");
-    }
-    const path = join(stagedResourceDirectory(), `${id}.bin`);
-    const details = await stat(path);
-    if (start >= details.size || start + length > details.size) throw new Error("Invalid staged resource range");
-    const handle = await open(path, "r");
-    try {
-      const bytes = Buffer.allocUnsafe(length);
-      const { bytesRead } = await handle.read(bytes, 0, length, start);
-      if (bytesRead !== length) throw new Error("Staged resource part is incomplete");
-      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytesRead);
-    } finally {
-      await handle.close();
-    }
-  });
-  ipcMain.handle("desktop:read-resource", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid resource id");
-    const response = await handleResourceProtocolRequest(new Request(
-      `edgeever-resource://resource/${encodeURIComponent(id)}`,
-    ));
-    if (!response.ok) throw new Error(`Resource request failed (${response.status})`);
-    return {
-      type: response.headers.get("content-type") || "application/octet-stream",
-      bytes: new Uint8Array(await response.arrayBuffer()),
-    };
-  });
-  ipcMain.handle("desktop:read-wechat-import-media", async (_event, importId, mediaId) => (
-    wechatShare().readMedia(importId, mediaId)
-  ));
-  ipcMain.handle("desktop:finish-wechat-import", async (_event, importId, success) => {
-    await wechatShare().finish(importId, success === true);
-  });
-  ipcMain.handle("desktop:retry-wechat-import", (_event, importId) => wechatShare().retry(importId));
   const macShareExtension = {
     platform: process.platform,
     packaged: app.isPackaged,
@@ -2440,39 +2204,19 @@ const startApplication = async () => {
     exists: existsSync,
     execFile,
   };
-  ipcMain.handle("desktop:wechat-share-extension-status", (event) => {
-    if (!isAppRendererSender(event)) return "unavailable";
-    return macShareExtensionStatus(macShareExtension);
-  });
-  ipcMain.handle("desktop:claim-wechat-share-setup", async (event) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return false;
-    const window = mainWindow;
-    if (!window.isFocused()) return false;
-    await macShareExtensionRegistration;
-    return claimMacShareExtensionSetup(macShareExtension, {
-      markerPath: join(app.getPath("userData"), "wechat-share-setup-shown"),
-      writeFile,
-      canShow: () => !window.isDestroyed() && window.isFocused(),
-    });
-  });
-  ipcMain.handle("desktop:open-wechat-share-settings", async (event) => {
-    if (!isAppRendererSender(event) || !hasMacShareExtension(macShareExtension)) return false;
-    await shell.openExternal(macShareExtensionSettingsUrl(process.getSystemVersion()));
-    return true;
-  });
-  ipcMain.handle("desktop:remove-staged-resource", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    const alias = await readStagedResourceMetadata(directory, id).catch(() => null);
-    await Promise.all([
-      ...(isSafeResourceId(alias?.resourceId) ? [] : [unlink(join(directory, `${id}.json`)).catch(() => {})]),
-      unlink(join(directory, `${id}.bin`)).catch(() => {}),
-      unlink(join(directory, `${id}.pending.json`)).catch(() => {}),
-      unlink(join(directory, `${id}.pending.bin`)).catch(() => {}),
-    ]);
+  let macShareExtensionRegistration = Promise.resolve();
+  registerWeChatShareIpc(ipcMain, {
+    wechatShare,
+    macShareExtension,
+    getMacShareExtensionRegistration: () => macShareExtensionRegistration,
+    isAppRendererSender,
+    getMainWindow: () => mainWindow,
+    getUserDataPath: () => app.getPath("userData"),
+    openExternal: (url) => shell.openExternal(url),
+    getSystemVersion: () => process.getSystemVersion(),
   });
 
-  const macShareExtensionRegistration = registerMacShareExtension(macShareExtension).then((registered) => {
+  macShareExtensionRegistration = registerMacShareExtension(macShareExtension).then((registered) => {
     if (registered) void writeDiagnostic("share-extension.registered");
   }).catch((error) => {
     void writeDiagnostic("share-extension.register-failed", {
