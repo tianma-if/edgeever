@@ -245,6 +245,14 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     if (user instanceof Response) return user;
     const limitParam = c.req.query("limit");
     const limit = limitParam === undefined ? undefined : Number(limitParam);
+    const sharedFrom = c.req.query("sharedFrom")?.trim() || undefined;
+    const sharedTo = c.req.query("sharedTo")?.trim() || undefined;
+    if (sharedFrom && !Number.isFinite(Date.parse(sharedFrom))) {
+      return badRequest(c, "sharedFrom must be a valid ISO date.");
+    }
+    if (sharedTo && !Number.isFinite(Date.parse(sharedTo))) {
+      return badRequest(c, "sharedTo must be a valid ISO date.");
+    }
     const result = await listSharedWithMeAssets(
       c.env.storage.db,
       user.userId,
@@ -252,6 +260,9 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
       {
         cursor: c.req.query("cursor") || undefined,
         limit: Number.isFinite(limit) ? limit : undefined,
+        query: c.req.query("q") || undefined,
+        sharedFrom,
+        sharedTo,
       },
     );
     c.header("Cache-Control", "private, no-store");

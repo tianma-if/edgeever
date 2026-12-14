@@ -19,6 +19,7 @@ import {
   resolveInternalShareRecipient,
   type InternalShareRow,
 } from "./internal-share-common";
+import { escapeLike } from "./memo-list-service";
 import {
   mapResource,
   mapResourceListItem,
@@ -290,16 +291,54 @@ export const listSharedWithMeAssets = async (
   db: DatabaseAdapter,
   targetUserId: string,
   viewerWorkspaceId: string,
-  input: { cursor?: string | null; limit?: number } = {},
+  input: {
+    cursor?: string | null;
+    limit?: number;
+    query?: string | null;
+    sharedFrom?: string | null;
+    sharedTo?: string | null;
+  } = {},
 ): Promise<{ assets: SharedWithMeAsset[]; nextCursor: string | null }> => {
   const limit = clampNumber(input.limit ?? 60, 1, 100);
   const cursor = decodeInternalShareCursor(input.cursor ?? undefined);
-  const cursorClause = cursor
-    ? "AND (s.updated_at < ? OR (s.updated_at = ? AND s.id < ?))"
-    : "";
-  const cursorBinds = cursor ? [cursor.updatedAt, cursor.updatedAt, cursor.id] : [];
+  const searchPattern = input.query?.trim()
+    ? `%${escapeLike(input.query.trim())}%`
+    : null;
+  const sharedFrom = input.sharedFrom?.trim() || null;
+  const sharedTo = input.sharedTo?.trim() || null;
+  const sharedAssetFilter = (nameColumn: "r.filename" | "f.name") => {
+    const conditions = [
+      "s.target_user_id = ?",
+      "s.workspace_id <> ?",
+      nameColumn === "r.filename" ? "s.resource_id IS NOT NULL" : "s.folder_id IS NOT NULL",
+    ];
+    const binds: Array<string | number> = [targetUserId, viewerWorkspaceId];
+    if (searchPattern) {
+      conditions.push(
+        `(lower(COALESCE(${nameColumn}, '')) LIKE lower(?) ESCAPE '\\'
+          OR lower(u.username) LIKE lower(?) ESCAPE '\\'
+          OR lower(COALESCE(u.display_name, '')) LIKE lower(?) ESCAPE '\\')`,
+      );
+      binds.push(searchPattern, searchPattern, searchPattern);
+    }
+    if (sharedFrom) {
+      conditions.push("s.created_at >= ?");
+      binds.push(sharedFrom);
+    }
+    if (sharedTo) {
+      conditions.push("s.created_at < ?");
+      binds.push(sharedTo);
+    }
+    if (cursor) {
+      conditions.push("(s.created_at < ? OR (s.created_at = ? AND s.id < ?))");
+      binds.push(cursor.updatedAt, cursor.updatedAt, cursor.id);
+    }
+    return { where: conditions.join(" AND "), binds };
+  };
+  const resourceFilter = sharedAssetFilter("r.filename");
+  const folderFilter = sharedAssetFilter("f.name");
   const [resourceRows, folderRows] = await Promise.all([db.prepare(
-    `SELECT s.id AS share_id, s.updated_at AS shared_at,
+    `SELECT s.id AS share_id, s.created_at AS shared_at,
             u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
             r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
             r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
@@ -310,12 +349,11 @@ export const listSharedWithMeAssets = async (
      INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
      INNER JOIN resources r
        ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
-     WHERE s.target_user_id = ? AND s.workspace_id <> ? AND s.resource_id IS NOT NULL
-       ${cursorClause}
-     ORDER BY s.updated_at DESC, s.id DESC
+     WHERE ${resourceFilter.where}
+     ORDER BY s.created_at DESC, s.id DESC
      LIMIT ?`,
-  ).bind(targetUserId, viewerWorkspaceId, ...cursorBinds, limit + 1).all<SharedAssetResourceRow>(), db.prepare(
-    `SELECT s.id AS share_id, s.updated_at AS shared_at,
+  ).bind(...resourceFilter.binds, limit + 1).all<SharedAssetResourceRow>(), db.prepare(
+    `SELECT s.id AS share_id, s.created_at AS shared_at,
             u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
             f.id, f.workspace_id, f.parent_id, f.name, f.revision, f.created_at, f.updated_at
      FROM internal_asset_shares s
@@ -323,11 +361,10 @@ export const listSharedWithMeAssets = async (
      INNER JOIN users u ON u.id = s.created_by AND u.is_disabled = 0
      INNER JOIN resource_folders f
        ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
-     WHERE s.target_user_id = ? AND s.workspace_id <> ? AND s.folder_id IS NOT NULL
-       ${cursorClause}
-     ORDER BY s.updated_at DESC, s.id DESC
+     WHERE ${folderFilter.where}
+     ORDER BY s.created_at DESC, s.id DESC
      LIMIT ?`,
-  ).bind(targetUserId, viewerWorkspaceId, ...cursorBinds, limit + 1).all<SharedAssetFolderShareRow>()]);
+  ).bind(...folderFilter.binds, limit + 1).all<SharedAssetFolderShareRow>()]);
 
   const rows = [
     ...resourceRows.results.map((row) => ({ kind: "resource" as const, row })),

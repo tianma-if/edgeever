@@ -688,4 +688,48 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(collected).toHaveLength(8);
     expect(new Set(collected).size).toBe(8);
   });
+
+  test("filters received assets by file name, sender and share creation time", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO internal_asset_shares (
+        id, workspace_id, resource_id, folder_id, target_user_id, permission,
+        created_by, created_at, updated_at
+      ) VALUES ('ias_filter_file', 'ws_alice', 'res_shared', NULL, 'usr_bob', 'read',
+        'usr_alice', '2026-12-01T08:00:00.000Z', '2026-12-10T08:00:00.000Z')`,
+    );
+    db.run(
+      `INSERT INTO internal_asset_shares (
+        id, workspace_id, resource_id, folder_id, target_user_id, permission,
+        created_by, created_at, updated_at
+      ) VALUES ('ias_filter_folder', 'ws_alice', NULL, 'rf_alice_shared', 'usr_bob', 'read',
+        'usr_carol', '2026-12-05T08:00:00.000Z', '2026-12-05T08:00:00.000Z')`,
+    );
+
+    const byFile = await (await requestAs("bob", "/api/v1/assets/received?q=diagram")).json();
+    expect(byFile.assets).toHaveLength(1);
+    expect(byFile.assets[0]).toMatchObject({
+      id: "ias_filter_file",
+      name: "diagram.png",
+      sharedAt: "2026-12-01T08:00:00.000Z",
+    });
+
+    const bySender = await (await requestAs("bob", "/api/v1/assets/received?q=carol")).json();
+    expect(bySender.assets.map((asset) => asset.id)).toEqual(["ias_filter_folder"]);
+
+    const byTime = await (await requestAs(
+      "bob",
+      "/api/v1/assets/received?sharedFrom=2026-12-04T00%3A00%3A00.000Z&sharedTo=2026-12-06T00%3A00%3A00.000Z",
+    )).json();
+    expect(byTime.assets.map((asset) => asset.id)).toEqual(["ias_filter_folder"]);
+
+    const combined = await (await requestAs(
+      "bob",
+      "/api/v1/assets/received?q=car&sharedFrom=2026-12-04T00%3A00%3A00.000Z&sharedTo=2026-12-06T00%3A00%3A00.000Z",
+    )).json();
+    expect(combined.assets.map((asset) => asset.id)).toEqual(["ias_filter_folder"]);
+
+    const invalid = await requestAs("bob", "/api/v1/assets/received?sharedFrom=not-a-date");
+    expect(invalid.status).toBe(400);
+  });
 });
