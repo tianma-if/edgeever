@@ -1,0 +1,180 @@
+---
+import { Icon } from "astro-icon/components";
+import { homeEditorialCopy } from "@/data/home-editorial";
+import { getLocalizedPath, getSiteLocale } from "@/i18n";
+
+const locale = getSiteLocale(Astro.url.pathname);
+const copy = homeEditorialCopy[locale].deploy;
+const installCommand = "curl -fsSL https://edgeever.org/install.sh | bash";
+const focusRingClass =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
+---
+
+<section id="deploy" class="py-20 sm:py-28 scroll-mt-16">
+  <div class="mx-auto max-w-[960px] px-5 sm:px-6">
+    <!-- Section Heading -->
+    <div class="mx-auto max-w-2xl text-center">
+      <h2 class="font-display text-3xl sm:text-4xl md:text-[48px] font-bold tracking-[-0.02em] leading-[1.15] text-ink">
+        {copy.heading}
+      </h2>
+      <p class="mt-4 text-base sm:text-lg leading-relaxed text-ink-muted text-balance">
+        {copy.subheading}
+      </p>
+    </div>
+
+    <!-- Bear-Style Dual-Column Comparison (Flat White Left + Elevated Floating Card Right) -->
+    <div class="mt-14 sm:mt-20 grid grid-cols-1 gap-10 md:grid-cols-2 md:items-stretch">
+      <!-- Left: Cloudflare Free Tier (Flat Editorial Column) -->
+      <div class="flex flex-col justify-between px-2 py-6 sm:px-6 sm:py-10">
+        <div>
+          <div class="flex flex-wrap items-center gap-3">
+            <h3 class="font-display text-3xl sm:text-[34px] font-bold tracking-tight text-ink">
+              {copy.cloudflare.title}
+            </h3>
+            <span class="rounded-md bg-brand/12 px-2.5 py-1 text-xs font-bold text-brand-text">
+              {copy.cloudflare.badge}
+            </span>
+          </div>
+
+          <ul class="mt-8 divide-y divide-black/[0.06]">
+            {
+              copy.cloudflare.points.map((point) => (
+                <li class="flex items-start gap-3 py-3.5 text-[15px] leading-relaxed text-ink-body">
+                  <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-brand/50 text-brand">
+                    <Icon name="bx:bx-check" class="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>{point}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="mt-8 border-t border-black/[0.06] pt-7">
+          <div class="flex items-baseline gap-2">
+            <span class="relative inline-block px-3 py-1 font-display text-4xl font-bold tracking-tight text-ink">
+              <span class="relative z-10">{copy.cloudflare.price}</span>
+              <!-- Hand-drawn organic highlight ring (Bear pricing nod) -->
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 130 58"
+                fill="none"
+                preserveAspectRatio="none"
+                class="pointer-events-none absolute -inset-1.5 h-[calc(100%+12px)] w-[calc(100%+12px)] text-[#BCE98A]"
+              >
+                <path
+                  d="M16 14C42 2 102 3 119 19C132 31 117 49 78 53C38 57 7 46 6 29C5 16 25 8 54 7"
+                  stroke="currentColor"
+                  stroke-width="4"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </span>
+            <span class="text-sm font-medium text-ink-muted">{copy.cloudflare.unit}</span>
+          </div>
+          <p class="mt-2 text-xs leading-relaxed text-ink-muted">{copy.cloudflare.priceNote}</p>
+
+          <div class="mt-6 flex flex-wrap items-center gap-3">
+            <a
+              href={getLocalizedPath(locale, "/blog/ai-agent-deploy-cloudflare")}
+              class={`inline-flex h-10 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover ${focusRingClass}`}
+            >
+              <Icon name="simple-icons:cloudflare" class="h-4 w-4" aria-hidden="true" />
+              <span>{copy.cloudflare.cta}</span>
+            </a>
+            <a
+              href={getLocalizedPath(locale, "/manual-deploy")}
+              class={`inline-flex h-10 items-center text-sm font-medium text-brand-text hover:text-ink transition-colors px-2 rounded-md ${focusRingClass}`}
+            >
+              {copy.cloudflare.secondaryCta} →
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Docker Self-Hosted (Floating White Card with Soft Shadow) -->
+      <div class="flex flex-col justify-between rounded-[32px] sm:rounded-[38px] bg-white p-7 sm:p-10 shadow-[0_18px_55px_rgba(15,23,42,0.09)] ring-1 ring-black/[0.05]">
+        <div>
+          <div class="flex flex-wrap items-center gap-3">
+            <h3 class="font-display text-3xl sm:text-[34px] font-bold tracking-tight text-ink">
+              {copy.docker.title}
+            </h3>
+            <span class="rounded-md bg-ink px-2.5 py-1 text-xs font-bold text-white">
+              {copy.docker.badge}
+            </span>
+          </div>
+
+          <ul class="mt-8 divide-y divide-black/[0.06]">
+            {
+              copy.docker.points.map((point) => (
+                <li class="flex items-start gap-3 py-3.5 text-[15px] leading-relaxed text-ink-body">
+                  <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-brand/50 text-brand">
+                    <Icon name="bx:bx-check" class="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span>{point}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+
+        <div class="mt-8 border-t border-black/[0.06] pt-7">
+          <div class="flex items-center justify-between text-xs font-medium text-ink-muted">
+            <span>{copy.docker.commandLabel}</span>
+            <button
+              type="button"
+              data-copy-docker-cmd
+              data-copy-label={copy.docker.copyLabel}
+              data-copied-label={copy.docker.copiedLabel}
+              class={`inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-ink hover:bg-surface-strong transition-colors cursor-pointer ${focusRingClass}`}
+            >
+              <Icon name="bx:bx-copy" class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{copy.docker.copyLabel}</span>
+            </button>
+          </div>
+          <pre class="mt-2.5 overflow-x-auto rounded-2xl bg-[#1F2328] px-3.5 py-3 text-[11px] sm:text-[11.5px] leading-relaxed text-[#E6EDF3]"><code>{installCommand}</code></pre>
+          <p class="mt-2.5 text-xs text-ink-muted">{copy.docker.footnote}</p>
+
+          <div class="mt-6">
+            <a
+              href={getLocalizedPath(locale, "/docker-deploy")}
+              class={`inline-flex h-10 items-center gap-2 rounded-full border border-ink/80 bg-white px-5 text-sm font-semibold text-ink transition-colors hover:border-ink hover:bg-ink hover:text-white ${focusRingClass}`}
+            >
+              <Icon name="simple-icons:docker" class="h-4 w-4" aria-hidden="true" />
+              <span>{copy.docker.cta}</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    function initDockerCopy() {
+      var buttons = document.querySelectorAll("[data-copy-docker-cmd]");
+      buttons.forEach(function (btn) {
+        if (btn.dataset.bound === "true") return;
+        btn.dataset.bound = "true";
+        btn.addEventListener("click", async function () {
+          var cmd = "curl -fsSL https://edgeever.org/install.sh | bash";
+          var labelEl = btn.querySelector("span");
+          var origLabel = btn.getAttribute("data-copy-label") || "Copy";
+          var copiedLabel = btn.getAttribute("data-copied-label") || "Copied";
+          try {
+            await navigator.clipboard.writeText(cmd);
+            if (labelEl) labelEl.textContent = copiedLabel;
+            setTimeout(function () {
+              if (labelEl) labelEl.textContent = origLabel;
+            }, 2000);
+          } catch (e) {
+            // Clipboard unavailable
+          }
+        });
+      });
+    }
+    initDockerCopy();
+    document.addEventListener("astro:page-load", initDockerCopy);
+  })();
+</script>

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bestPracticesPageCopy, showcaseCaseAssets } from "./data/best-practices.ts";
+import { homeEditorialCopy } from "./data/home-editorial.ts";
 import { alternativePageCopy } from "./data/self-hosted-evernote-alternative.ts";
 import {
   getLocalizedPath,
@@ -128,11 +129,13 @@ describe("site locale routing", () => {
     const baseKeys = collectKeys(siteCopy["zh-CN"]);
     const enKeys = collectKeys(siteCopy["en-US"]);
     const baseAltKeys = collectKeys(alternativePageCopy["zh-CN"]);
+    const baseHomeKeys = collectKeys(homeEditorialCopy["zh-CN"]);
 
     for (const locale of siteLocales) {
       expect(collectKeys(siteCopy[locale])).toEqual(baseKeys);
       expect(collectKeys(siteCopy[locale])).toEqual(enKeys);
       expect(collectKeys(alternativePageCopy[locale])).toEqual(baseAltKeys);
+      expect(collectKeys(homeEditorialCopy[locale])).toEqual(baseHomeKeys);
     }
 
     expect(siteCopy["zh-TW"].layout.ogLocale).toBe("zh_TW");

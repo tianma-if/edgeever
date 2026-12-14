@@ -1,95 +1,180 @@
 ---
-import { getLocalizedPath, getSiteLocale, siteCopy } from "@/i18n";
+import { getLocalizedPath, getSiteLocale, siteCopy, type SiteLocale } from "@/i18n";
 
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = siteCopy[locale].nav;
+
+const footerColumns: Record<
+  SiteLocale,
+  {
+    product: string;
+    resources: string;
+    community: string;
+    thanksLabel: string;
+    thanksAria: string;
+    roadmap: string;
+    tagline: string;
+  }
+> = {
+  "zh-CN": {
+    product: "产品",
+    resources: "指南与文档",
+    community: "开源与社区",
+    thanksLabel: "特别致谢",
+    thanksAria: "感谢独立博主缙哥哥在项目成长中提出的宝贵建议与教程分享",
+    roadmap: "路线图",
+    tagline: "AI 原生开源笔记与个人知识库，免费托管于 Cloudflare 或用 Docker 自托管。",
+  },
+  "zh-TW": {
+    product: "產品",
+    resources: "指南與文件",
+    community: "開源與社群",
+    thanksLabel: "特別致謝",
+    thanksAria: "感謝獨立部落客縉哥哥在專案成長中提出的寶貴建議與教學分享",
+    roadmap: "路線圖",
+    tagline: "AI 原生開源筆記與個人知識庫，免費託管於 Cloudflare 或用 Docker 自託管。",
+  },
+  "en-US": {
+    product: "Product",
+    resources: "Guides",
+    community: "Community",
+    thanksLabel: "Thanks",
+    thanksAria: "Thanks to independent blogger Dujin for product feedback and tutorials",
+    roadmap: "Roadmap",
+    tagline: "AI-native, open-source notes and personal knowledge base. Free on Cloudflare or self-hosted via Docker.",
+  },
+  es: {
+    product: "Producto",
+    resources: "Guías",
+    community: "Comunidad",
+    thanksLabel: "Agradecimientos",
+    thanksAria: "Agradecimientos al blogger independiente Dujin por sus valiosos comentarios y tutoriales",
+    roadmap: "Hoja de ruta",
+    tagline: "Notas de código abierto nativas de IA. Gratis en Cloudflare o autohospedado con Docker.",
+  },
+  de: {
+    product: "Produkt",
+    resources: "Anleitungen",
+    community: "Community",
+    thanksLabel: "Danksagung",
+    thanksAria: "Dank an den unabhängigen Blogger Dujin für wertvolles Feedback und Anleitungen",
+    roadmap: "Roadmap",
+    tagline: "KI-native Open-Source-Notizen. Kostenlos auf Cloudflare oder selbst gehostet mit Docker.",
+  },
+  fr: {
+    product: "Produit",
+    resources: "Guides",
+    community: "Communauté",
+    thanksLabel: "Remerciements",
+    thanksAria: "Remerciements au blogueur indépendant Dujin pour ses retours précieux et ses tutoriels",
+    roadmap: "Feuille de route",
+    tagline: "Notes open source natives IA. Gratuit sur Cloudflare ou auto-hébergé avec Docker.",
+  },
+  ja: {
+    product: "製品",
+    resources: "ガイド",
+    community: "コミュニティ",
+    thanksLabel: "謝辞",
+    thanksAria: "独立ブロガー Dujin さんへの謝辞。製品への助言とチュートリアルに感謝します",
+    roadmap: "ロードマップ",
+    tagline: "AI ネイティブなオープンソースノート。Cloudflare 無料枠または Docker でセルフホスト。",
+  },
+  pl: {
+    product: "Produkt",
+    resources: "Poradniki",
+    community: "Społeczność",
+    thanksLabel: "Podziękowania",
+    thanksAria: "Podziękowania dla niezależnego blogera Dujina za uwagi do produktu i poradniki",
+    roadmap: "Mapa drogowa",
+    tagline: "Notatki open source natywne dla AI. Za darmo na Cloudflare lub self-hosted przez Docker.",
+  },
+  ru: {
+    product: "Продукт",
+    resources: "Руководства",
+    community: "Сообщество",
+    thanksLabel: "Благодарности",
+    thanksAria: "Благодарность независимому блогеру Dujin за ценные отзывы и обучающие материалы",
+    roadmap: "Дорожная карта",
+    tagline: "Заметки с открытым исходным кодом и поддержкой ИИ. Бесплатно на Cloudflare или в Docker.",
+  },
+};
+
+const fc = footerColumns[locale];
+const linkClass = "text-sm text-ink-muted hover:text-brand-text transition-colors";
 ---
 
-<footer class="my-12 sm:my-16 border-t border-slate-200/60 pt-8 pb-12 px-4">
-  <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-xs sm:text-sm text-slate-500">
-    <p class="leading-relaxed">
-      Copyright © {new Date().getFullYear()} EdgeEver. All rights reserved.
-    </p>
+<footer class="mt-24 border-t border-black/[0.06] bg-white">
+  <div class="mx-auto max-w-[1120px] px-5 sm:px-6 py-14 md:py-16">
+    <div class="grid grid-cols-1 gap-10 md:grid-cols-12">
+      <!-- Brand Column -->
+      <div class="md:col-span-5">
+        <a href={getLocalizedPath(locale, "/")} class="inline-flex items-center gap-2.5 select-none">
+          <img src="/favicon.svg" alt="" class="h-7 w-7 shrink-0" aria-hidden="true" />
+          <span class="font-display text-[17px] font-bold tracking-tight text-ink">EdgeEver</span>
+        </a>
+        <p class="mt-3.5 max-w-sm text-sm leading-relaxed text-ink-muted">
+          {fc.tagline}
+        </p>
+      </div>
 
-    <div class="flex flex-wrap items-center justify-center gap-3">
-      <a
-        href="https://www.dujin.org/"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={
-          locale === "zh-CN"
-            ? "感谢独立博主缙哥哥在项目成长中提出的宝贵建议与教程分享"
-            : locale === "zh-TW"
-              ? "感謝獨立部落客縉哥哥在專案成長中提出的寶貴建議與教學分享"
-              : locale === "ja"
-                ? "独立ブロガー Dujin さんへの謝辞。製品への助言とチュートリアルに感謝します"
-                : locale === "pl"
-                  ? "Podziękowania dla niezależnego blogera Dujina za uwagi do produktu i poradniki"
-                  : locale === "es"
-                    ? "Agradecimientos al blogger independiente Dujin por sus valiosos comentarios y tutoriales"
-                    : locale === "de"
-                      ? "Dank an den unabhängigen Blogger Dujin für wertvolles Feedback und Anleitungen"
-                      : locale === "fr"
-                        ? "Remerciements au blogueur indépendant Dujin pour ses retours précieux et ses tutoriels"
-                        : locale === "ru"
-                          ? "Благодарность независимому блогеру Dujin за ценные отзывы и обучающие материалы"
-                          : "Thanks to independent blogger Dujin for product feedback and tutorials"
-        }
-        class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors"
-      >
-        {
-          locale === "zh-CN"
-            ? "特别致谢"
-            : locale === "zh-TW"
-              ? "特別致謝"
-              : locale === "ja"
-                ? "謝辞"
-                : locale === "pl"
-                  ? "Podziękowania"
-                  : locale === "es"
-                    ? "Agradecimientos"
-                    : locale === "de"
-                      ? "Danksagung"
-                      : locale === "fr"
-                        ? "Remerciements"
-                        : locale === "ru"
-                          ? "Благодарности"
-                          : "Thanks"
-        }
-      </a>
-      <span class="text-slate-300">•</span>
-      <a href={getLocalizedPath(locale, "/guides/best-practices")} class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors">
-        {copy.bestPractices}
-      </a>
-      <span class="text-slate-300">•</span>
-      <a href={getLocalizedPath(locale, "/self-hosted-evernote-alternative")} class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors">
-        {copy.selfHostedAlternative}
-      </a>
-      <span class="text-slate-300">•</span>
-      <a href={getLocalizedPath(locale, "/docker-deploy")} class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors">
-        {copy.dockerDeploy}
-      </a>
-      <span class="text-slate-300">•</span>
-      <a href={getLocalizedPath(locale, "/blog/note-migration-guide")} class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors">
-        {copy.noteMigration}
-      </a>
-      <span class="text-slate-300">•</span>
-      <a href={getLocalizedPath(locale, "/contact")} class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors">
-        {copy.contact}
-      </a>
-      <span class="text-slate-300">•</span>
-      <a href={getLocalizedPath(locale, "/privacy")} class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors">
-        {copy.privacy}
-      </a>
-      <span class="text-slate-300">•</span>
-      <a
-        href="https://github.com/tianma-if/edgeever"
-        target="_blank"
-        rel="noopener"
-        class="inline-flex min-h-11 sm:min-h-0 items-center hover:text-emerald-700 transition-colors"
-      >
-        GitHub
-      </a>
+      <!-- Links Columns -->
+      <div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-ink">{fc.product}</h3>
+          <ul class="mt-3.5 space-y-2.5">
+            <li><a href={`${getLocalizedPath(locale, "/")}#features`} class={linkClass}>{copy.features}</a></li>
+            <li><a href={getLocalizedPath(locale, "/guides/best-practices")} class={linkClass}>{copy.bestPractices}</a></li>
+            <li><a href="https://demo.edgeever.org" target="_blank" rel="noopener noreferrer" class={linkClass}>{copy.demo}</a></li>
+            <li><a href="https://github.com/tianma-if/edgeever/releases/latest" target="_blank" rel="noopener noreferrer" class={linkClass}>Releases</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-ink">{fc.resources}</h3>
+          <ul class="mt-3.5 space-y-2.5">
+            <li><a href={getLocalizedPath(locale, "/blog/ai-agent-deploy-cloudflare")} class={linkClass}>{copy.cloudflareDeploy}</a></li>
+            <li><a href={getLocalizedPath(locale, "/docker-deploy")} class={linkClass}>{copy.dockerDeploy}</a></li>
+            <li><a href={getLocalizedPath(locale, "/blog/note-migration-guide")} class={linkClass}>{copy.noteMigration}</a></li>
+            <li><a href={getLocalizedPath(locale, "/self-hosted-evernote-alternative")} class={linkClass}>{copy.selfHostedAlternative}</a></li>
+            <li><a href={getLocalizedPath(locale, "/blog")} class={linkClass}>{copy.blog}</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-ink">{fc.community}</h3>
+          <ul class="mt-3.5 space-y-2.5">
+            <li><a href="https://github.com/tianma-if/edgeever" target="_blank" rel="noopener noreferrer" class={linkClass}>GitHub</a></li>
+            <li><a href="https://t.me/+GvKYnL37feUwOTNl" target="_blank" rel="noopener noreferrer" class={linkClass}>Telegram</a></li>
+            <li><a href="https://github.com/users/tianma-if/projects/1" target="_blank" rel="noopener noreferrer" class={linkClass}>{fc.roadmap}</a></li>
+            <li><a href={getLocalizedPath(locale, "/contact")} class={linkClass}>{copy.contact}</a></li>
+            <li><a href={getLocalizedPath(locale, "/privacy")} class={linkClass}>{copy.privacy}</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-black/[0.06] pt-6 text-xs text-ink-muted">
+      <p>Copyright © {new Date().getFullYear()} EdgeEver. Open Source under AGPL-3.0.</p>
+      <div class="flex flex-wrap items-center gap-4">
+        <a
+          href="https://www.dujin.org/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={fc.thanksAria}
+          class="hover:text-brand-text transition-colors"
+        >
+          {fc.thanksLabel}
+        </a>
+        <span aria-hidden="true">·</span>
+        <a
+          href="https://www.producthunt.com/products/edgeever"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-brand-text transition-colors"
+        >
+          Product Hunt
+        </a>
+      </div>
     </div>
   </div>
 </footer>
