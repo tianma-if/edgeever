@@ -21,11 +21,19 @@
 读取仓库根目录 AGENTS.md 和 docs/agent-pr-review.zh-CN.md，严格按其中规则与默认授权边界执行。
 ```
 
+### 每日重构巡检
+
+```text
+执行本仓库的每日重构巡检。
+读取仓库根目录 AGENTS.md 和 docs/agent-refactor-patrol.zh-CN.md，严格按其中规则与默认授权边界执行。
+```
+
 ## 参考排程（北京时间 Asia/Shanghai）
 
 | 巡检 | 建议频率 | 规则文档 |
 | --- | --- | --- |
 | Issue 巡检与修复 | 每 4 小时（如 09:30、13:30、17:30、21:30） | [Issue 巡检细则](agent-issue-patrol.zh-CN.md) |
 | PR 跟踪评审 | 每 2–3 小时（如 09:00、12:00、15:00、17:00、21:00、23:00） | [PR 巡检细则](agent-pr-review.zh-CN.md) |
+| 每日重构巡检 | 每天 05:00 | [每日重构细则](agent-refactor-patrol.zh-CN.md) |
 
 实际触发时间与承载工具由维护者在外部调度器中自行配置。
