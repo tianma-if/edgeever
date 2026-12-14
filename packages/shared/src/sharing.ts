@@ -50,6 +50,10 @@ export type NotebookShare = {
   passwordProtected: boolean;
   /** Returned only when enabling or regenerating the password. */
   password?: string;
+  expiresAt: string | null;
+  expired: boolean;
+  viewCount: number;
+  lastViewedAt: string | null;
 };
 
 export type PublicNotebookShare = {

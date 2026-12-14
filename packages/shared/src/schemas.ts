@@ -699,16 +699,44 @@ export const MemoShareUpdateSchema = z.object({
 }).refine((input) => input.passwordProtected !== undefined || input.password !== undefined || input.slug !== undefined || input.showUpdatedAt !== undefined || input.showBranding !== undefined || input.expiresAt !== undefined, {
   message: "At least one field is required.",
 });
-export const NotebookShareUpdateSchema = SharePasswordUpdateSchema;
+export const NotebookShareUpdateSchema = z.object({
+  passwordProtected: z.boolean().optional(),
+  password: z.string().trim().min(4).max(64).optional(),
+  expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+}).refine(
+  (input) => input.passwordProtected !== undefined || input.password !== undefined || input.expiresAt !== undefined,
+  { message: "At least one field is required." },
+);
 
-export const InternalSharePermissionSchema = z.literal("read");
+export const InternalSharePermissionSchema = z.enum(["read", "download"]);
 
 export const InternalShareCreateSchema = z.object({
   userId: z.string().trim().min(1).max(128).optional(),
   username: z.string().trim().min(1).max(128).optional(),
   permission: InternalSharePermissionSchema.optional().default("read"),
+  expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
 }).refine((input) => Boolean(input.userId || input.username), {
   message: "Either userId or username is required.",
+});
+
+export const InternalShareUpdateSchema = z.object({
+  recipientIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
+  permission: InternalSharePermissionSchema,
+  expiresAt: z.string().datetime({ offset: true }).nullable(),
+});
+
+export const ShareManagementTransferSchema = z.object({
+  records: z.array(z.object({
+    kind: z.enum(["note", "notebook", "asset"]),
+    contentId: z.string().trim().min(1).max(256),
+    shareId: z.string().trim().min(1).max(256),
+    assetSelection: z.object({
+      includeNodeIds: z.array(z.string().trim().min(1).max(256)).max(1000),
+      excludeNodeIds: z.array(z.string().trim().min(1).max(256)).max(1000),
+    }).optional(),
+  })).min(1).max(100),
+  targetNotebookId: z.string().trim().min(1).max(256).nullable().optional(),
+  targetFolderId: z.string().trim().min(1).max(256).nullable().optional(),
 });
 
 export const NoteBodyFontUpdateSchema = z.object({

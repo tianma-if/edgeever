@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router";
 import {
   AlertCircle, AlertTriangle, Check, CheckSquare, ChevronLeft, ChevronRight, Download, ExternalLink, FilePlus2,
   Folder, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
@@ -31,7 +32,6 @@ import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
 import { AssetFolderTreeSelect, collectAssetFolderDescendantIds, flattenAssetFolderTree } from "./assets/AssetFolderTreeSelect";
 import { AssetShareDialog, type AssetShareTarget } from "./dialogs/AssetShareDialog";
 import { BulkAssetShareDialog } from "./dialogs/BulkAssetShareDialog";
-import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog";
 
 const AssetLightbox = lazy(() => import("./AssetLightbox").then((module) => ({ default: module.AssetLightbox })));
 const AssetTextEditor = lazy(() => import("./AssetTextEditor").then((module) => ({ default: module.AssetTextEditor })));
@@ -441,6 +441,7 @@ interface AssetsPaneProps {
 
 export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse, onOpenMemo }: AssetsPaneProps) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<AssetTab>("all");
@@ -460,7 +461,6 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [blockedDelete, setBlockedDelete] = useState<BlockedResourceDeleteState | null>(null);
   const [bulkShareOpen, setBulkShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<AssetShareTarget | null>(null);
-  const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false);
   const [textDocument, setTextDocument] = useState<TextDocumentState | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
@@ -821,7 +821,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
                   onClick={() => setTab(item)}>{t(`assets.filters.${item}`)}</button>
               ))}
             </div>
-            <ToolbarIconButton title={t("nav.sharedWithMe")} onClick={() => setSharedAssetsOpen(true)}><Users className="h-4 w-4" /></ToolbarIconButton>
+            <ToolbarIconButton title={t("nav.sharedWithMe")} onClick={() => navigate("/settings?tab=sharing&view=received&type=asset")}><Users className="h-4 w-4" /></ToolbarIconButton>
             <nav className="flex min-w-0 shrink items-center gap-1 border-l border-slate-200 pl-2 text-xs text-slate-500" aria-label={t("assets.breadcrumb")}>
               {tab === "all" ? breadcrumb.map((item, index) => (
                 <span key={item.id} className="flex shrink-0 items-center gap-1">
@@ -1023,7 +1023,6 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
         }))} />
       ) : null}
       {shareTarget ? <AssetShareDialog repository={repository} target={shareTarget} open onOpenChange={(open) => { if (!open) setShareTarget(null); }} /> : null}
-      <SharedAssetsDialog open={sharedAssetsOpen} onOpenChange={setSharedAssetsOpen} />
       {textDocument ? (
         <Suspense fallback={<DeferredToolLoading />}>
           <AssetTextEditor resource={textDocument.resource} repository={repository} initialMode={textDocument.mode}

@@ -83,10 +83,10 @@ describe("Internal share UI integration", () => {
     expect(bulkAssetSharePreviewSource).not.toContain("loadBulkAssetSharePreview");
   });
 
-  test("AssetsPane exposes attachments shared by other users", () => {
-    expect(assetsPaneSource).toContain('import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog"');
+  test("AssetsPane routes attachments shared by other users to the unified received-asset view", () => {
+    expect(assetsPaneSource).not.toContain('import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog"');
     expect(assetsPaneSource).toContain('t("nav.sharedWithMe")');
-    expect(assetsPaneSource).toContain("<SharedAssetsDialog open={sharedAssetsOpen} onOpenChange={setSharedAssetsOpen} />");
+    expect(assetsPaneSource).toContain('navigate("/settings?tab=sharing&view=received&type=asset")');
     expect(assetsPaneSource).toContain("const goBack = () =>");
     expect(assetsPaneSource).toContain("breadcrumb[breadcrumb.length - 2]");
     expect(assetsPaneSource).toContain("aria-label={t(\"assets.breadcrumb\")}");

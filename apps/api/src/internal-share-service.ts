@@ -10,6 +10,7 @@ import {
   markdownToDoc,
   type InternalMemoShare,
   type InternalNotebookShare,
+  type InternalSharePermission,
   type InternalShareCreateInput,
   type InternalShareRecipient,
   type SharedWithMeMemoDetail,
@@ -25,6 +26,9 @@ import { clampNumber, createId, isoNow, parseJsonArray } from "./entity-utils";
 import {
   decodeInternalShareCursor,
   encodeInternalShareCursor,
+  internalShareCapabilities,
+  isInternalShareExpired,
+  normalizeInternalShareExpiry,
   resolveInternalShareRecipient,
   type InternalShareRow,
   type RecipientRow,
@@ -47,6 +51,9 @@ type SharedNotebookTreeRow = {
   sort_order: number;
   root_shared_notebook_id: string;
   shared_at: string;
+  share_id: string;
+  permission: InternalSharePermission;
+  expires_at: string | null;
   owner_user_id: string;
   owner_username: string;
   owner_display_name: string | null;
@@ -59,6 +66,9 @@ type SharedMemoSummaryRow = MemoSummaryRow & {
   owner_display_name: string | null;
   notebook_name: string | null;
   direct_shared_at: string | null;
+  direct_share_id: string | null;
+  direct_permission: InternalSharePermission | null;
+  direct_expires_at: string | null;
   share_sort_at: string;
 };
 
@@ -88,8 +98,19 @@ const mapSharedMemoSummary = (
   notebookShareMap: Map<string, SharedWithMeNotebook>,
 ): SharedWithMeMemoSummary => {
   const nbShare = notebookShareMap.get(row.notebook_id);
-  const shareSource: "memo" | "notebook" = row.direct_shared_at ? "memo" : "notebook";
+  const directActive = Boolean(row.direct_share_id && !isInternalShareExpired(row.direct_expires_at));
+  const notebookActive = Boolean(nbShare && !nbShare.expired);
+  const shareSource: "memo" | "notebook" = row.direct_share_id ? "memo" : "notebook";
   const sharedAt = row.direct_shared_at ?? nbShare?.sharedAt ?? row.updated_at;
+  const permission = (directActive || notebookActive)
+    && (row.direct_permission === "download" || nbShare?.permission === "download")
+    ? "download"
+    : row.direct_permission ?? nbShare?.permission ?? "read";
+  const expiresAt = directActive
+    ? row.direct_expires_at
+    : notebookActive
+      ? nbShare?.expiresAt ?? null
+      : row.direct_expires_at ?? nbShare?.expiresAt ?? null;
   const tableSummary = getTableSummary(row.content_markdown);
   if (tableSummary.tablePreview && row.shared_table_count != null) {
     tableSummary.tablePreview.recordCount = row.shared_table_count;
@@ -124,8 +145,9 @@ const mapSharedMemoSummary = (
     },
     notebookName: row.notebook_name,
     shareSource,
+    shareId: row.direct_share_id ?? nbShare?.shareId ?? "",
     sharedAt,
-    permission: "read",
+    ...internalShareCapabilities(permission, expiresAt),
   };
 };
 
@@ -169,7 +191,8 @@ export const listMemoInternalShares = async (
 
   const rows = await db.prepare(
     `SELECT s.id, s.memo_id AS target_id, s.target_user_id, u.username AS target_username,
-            u.display_name AS target_display_name, s.permission, s.created_at, s.updated_at
+            u.display_name AS target_display_name, s.permission, s.expires_at,
+            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
      FROM internal_memo_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.memo_id = ? AND s.workspace_id = ? AND u.is_disabled = 0
@@ -183,6 +206,9 @@ export const listMemoInternalShares = async (
     targetUsername: row.target_username,
     targetDisplayName: row.target_display_name,
     permission: row.permission,
+    expiresAt: row.expires_at,
+    viewCount: row.view_count ?? 0,
+    lastViewedAt: row.last_viewed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -207,23 +233,30 @@ export const grantMemoInternalShare = async (
   const recipient = await resolveInternalShareRecipient(db, currentUserId, workspaceId, input);
   const now = isoNow();
   const id = createId("ish");
+  const permission = input.permission ?? "read";
+  const expiresAt = normalizeInternalShareExpiry(input.expiresAt);
 
   await db.prepare(
-    `INSERT INTO internal_memo_shares (id, memo_id, workspace_id, target_user_id, permission, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'read', ?, ?, ?)
+    `INSERT INTO internal_memo_shares (
+       id, memo_id, workspace_id, target_user_id, permission, expires_at, created_by, created_at, updated_at
+     )
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(memo_id, target_user_id) DO UPDATE SET
        permission = excluded.permission,
+       expires_at = excluded.expires_at,
        updated_at = excluded.updated_at`,
-  ).bind(id, memoId, workspaceId, recipient.id, actor.actorId, now, now).run();
+  ).bind(id, memoId, workspaceId, recipient.id, permission, expiresAt, actor.actorId, now, now).run();
 
   await audit(db, actor.actorType, actor.actorId, "internal_memo_share.grant", "memo", memoId, {
     targetUserId: recipient.id,
-    permission: "read",
+    permission,
+    expiresAt,
   });
 
   const saved = await db.prepare(
     `SELECT s.id, s.memo_id AS target_id, s.target_user_id, u.username AS target_username,
-            u.display_name AS target_display_name, s.permission, s.created_at, s.updated_at
+            u.display_name AS target_display_name, s.permission, s.expires_at,
+            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
      FROM internal_memo_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.memo_id = ? AND s.workspace_id = ? AND s.target_user_id = ?`,
@@ -237,6 +270,9 @@ export const grantMemoInternalShare = async (
     targetUsername: saved.target_username,
     targetDisplayName: saved.target_display_name,
     permission: saved.permission,
+    expiresAt: saved.expires_at,
+    viewCount: saved.view_count ?? 0,
+    lastViewedAt: saved.last_viewed_at,
     createdAt: saved.created_at,
     updatedAt: saved.updated_at,
   };
@@ -276,7 +312,8 @@ export const listNotebookInternalShares = async (
 
   const rows = await db.prepare(
     `SELECT s.id, s.notebook_id AS target_id, s.target_user_id, u.username AS target_username,
-            u.display_name AS target_display_name, s.permission, s.created_at, s.updated_at
+            u.display_name AS target_display_name, s.permission, s.expires_at,
+            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
      FROM internal_notebook_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.notebook_id = ? AND s.workspace_id = ? AND u.is_disabled = 0
@@ -290,6 +327,9 @@ export const listNotebookInternalShares = async (
     targetUsername: row.target_username,
     targetDisplayName: row.target_display_name,
     permission: row.permission,
+    expiresAt: row.expires_at,
+    viewCount: row.view_count ?? 0,
+    lastViewedAt: row.last_viewed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -311,23 +351,30 @@ export const grantNotebookInternalShare = async (
   const recipient = await resolveInternalShareRecipient(db, currentUserId, workspaceId, input);
   const now = isoNow();
   const id = createId("inb");
+  const permission = input.permission ?? "read";
+  const expiresAt = normalizeInternalShareExpiry(input.expiresAt);
 
   await db.prepare(
-    `INSERT INTO internal_notebook_shares (id, notebook_id, workspace_id, target_user_id, permission, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'read', ?, ?, ?)
+    `INSERT INTO internal_notebook_shares (
+       id, notebook_id, workspace_id, target_user_id, permission, expires_at, created_by, created_at, updated_at
+     )
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(notebook_id, target_user_id) DO UPDATE SET
        permission = excluded.permission,
+       expires_at = excluded.expires_at,
        updated_at = excluded.updated_at`,
-  ).bind(id, notebookId, workspaceId, recipient.id, actor.actorId, now, now).run();
+  ).bind(id, notebookId, workspaceId, recipient.id, permission, expiresAt, actor.actorId, now, now).run();
 
   await audit(db, actor.actorType, actor.actorId, "internal_notebook_share.grant", "notebook", notebookId, {
     targetUserId: recipient.id,
-    permission: "read",
+    permission,
+    expiresAt,
   });
 
   const saved = await db.prepare(
     `SELECT s.id, s.notebook_id AS target_id, s.target_user_id, u.username AS target_username,
-            u.display_name AS target_display_name, s.permission, s.created_at, s.updated_at
+            u.display_name AS target_display_name, s.permission, s.expires_at,
+            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
      FROM internal_notebook_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.notebook_id = ? AND s.workspace_id = ? AND s.target_user_id = ?`,
@@ -341,6 +388,9 @@ export const grantNotebookInternalShare = async (
     targetUsername: saved.target_username,
     targetDisplayName: saved.target_display_name,
     permission: saved.permission,
+    expiresAt: saved.expires_at,
+    viewCount: saved.view_count ?? 0,
+    lastViewedAt: saved.last_viewed_at,
     createdAt: saved.created_at,
     updatedAt: saved.updated_at,
   };
@@ -435,10 +485,12 @@ export const listSharedWithMeNotebooks = async (
   const rows = await db.prepare(
     `WITH RECURSIVE tree(
        id, parent_id, workspace_id, name, sort_order, root_shared_notebook_id,
-       shared_at, owner_user_id, owner_username, owner_display_name, depth
+       share_id, permission, expires_at, shared_at, owner_user_id, owner_username,
+       owner_display_name, depth
      ) AS (
        SELECT n.id, n.parent_id, n.workspace_id, n.name, n.sort_order, n.id,
-              ins.updated_at, u.id, u.username, u.display_name, 0
+              ins.id, ins.permission, ins.expires_at, ins.created_at,
+              u.id, u.username, u.display_name, 0
        FROM internal_notebook_shares ins
        INNER JOIN users tu ON tu.id = ins.target_user_id AND tu.is_disabled = 0
        INNER JOIN notebooks n ON n.id = ins.notebook_id AND n.workspace_id = ins.workspace_id
@@ -449,13 +501,15 @@ export const listSharedWithMeNotebooks = async (
        UNION
 
        SELECT c.id, c.parent_id, c.workspace_id, c.name, c.sort_order, t.root_shared_notebook_id,
-              t.shared_at, t.owner_user_id, t.owner_username, t.owner_display_name, t.depth + 1
+              t.share_id, t.permission, t.expires_at, t.shared_at,
+              t.owner_user_id, t.owner_username, t.owner_display_name, t.depth + 1
        FROM notebooks c
        INNER JOIN tree t ON c.parent_id = t.id AND c.workspace_id = t.workspace_id
        WHERE c.is_deleted = 0 AND t.depth < ?
      )
      SELECT id, parent_id, name, sort_order, root_shared_notebook_id,
-            shared_at, owner_user_id, owner_username, owner_display_name, depth
+            share_id, permission, expires_at, shared_at, owner_user_id,
+            owner_username, owner_display_name, depth
      FROM tree
      ORDER BY depth ASC, shared_at DESC, sort_order ASC, name ASC`,
   ).bind(targetUserId, viewerWorkspaceId, MAX_NOTEBOOK_DEPTH).all<SharedNotebookTreeRow>();
@@ -473,13 +527,14 @@ export const listSharedWithMeNotebooks = async (
     name: row.name,
     parentId: row.parent_id && byId.has(row.parent_id) ? row.parent_id : null,
     rootSharedNotebookId: row.root_shared_notebook_id,
+    shareId: row.share_id,
     owner: {
       id: row.owner_user_id,
       username: row.owner_username,
       displayName: row.owner_display_name,
     },
     sharedAt: row.shared_at,
-    permission: "read",
+    ...internalShareCapabilities(row.permission, row.expires_at),
   }));
 };
 
@@ -595,7 +650,8 @@ export const listSharedWithMeMemos = async (
              ORDER BY h.migration_run_id DESC LIMIT 1
            ) END AS shared_table_count,
            u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
-           ims.updated_at AS direct_shared_at,
+           ims.created_at AS direct_shared_at, ims.id AS direct_share_id,
+           ims.permission AS direct_permission, ims.expires_at AS direct_expires_at,
            m.updated_at AS share_sort_at
     FROM memos m
     INNER JOIN memo_contents mc ON mc.memo_id = m.id
@@ -637,6 +693,7 @@ const sharedAncestorCheckSql = `EXISTS (
   FROM ancestors a
   INNER JOIN internal_notebook_shares ins
     ON ins.notebook_id = a.id AND ins.workspace_id = a.workspace_id AND ins.target_user_id = ?
+    AND (ins.expires_at IS NULL OR ins.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 )`;
 
 export const canUserReadInternallySharedMemo = async (
@@ -658,6 +715,7 @@ export const canUserReadInternallySharedMemo = async (
          EXISTS (
            SELECT 1 FROM internal_memo_shares ims
            WHERE ims.memo_id = m.id AND ims.workspace_id = m.workspace_id AND ims.target_user_id = ?
+             AND (ims.expires_at IS NULL OR ims.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
          )
          OR ${sharedAncestorCheckSql}
        )
@@ -690,6 +748,7 @@ export const getSharedWithMeResourceRow = async (
          EXISTS (
            SELECT 1 FROM internal_memo_shares ims
            WHERE ims.memo_id = m.id AND ims.workspace_id = m.workspace_id AND ims.target_user_id = ?
+             AND (ims.expires_at IS NULL OR ims.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
          )
          OR ${sharedAncestorCheckSql}
        )
@@ -711,9 +770,10 @@ export const getSharedWithMeMemoDetail = async (
             c.shared_table_revision, c.stored_shared_table_revision,
             m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id,
             u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
-            ims.updated_at AS direct_shared_at,
+            ims.created_at AS direct_shared_at, ims.id AS direct_share_id,
+            ims.permission AS direct_permission, ims.expires_at AS direct_expires_at,
             COALESCE(
-              ims.updated_at,
+              ims.created_at,
               (
                 WITH RECURSIVE ancestors(id, parent_id, workspace_id, depth) AS (
                   SELECT n0.id, n0.parent_id, n0.workspace_id, 0
@@ -742,7 +802,11 @@ export const getSharedWithMeMemoDetail = async (
        ON ims.memo_id = m.id AND ims.workspace_id = m.workspace_id AND ims.target_user_id = ?
      WHERE m.id = ? AND m.is_deleted = 0 AND n.is_deleted = 0
        AND u.is_disabled = 0 AND tu.is_disabled = 0 AND m.workspace_id <> ?
-       AND (ims.memo_id IS NOT NULL OR ${sharedAncestorCheckSql})
+       AND (
+         (ims.memo_id IS NOT NULL
+           AND (ims.expires_at IS NULL OR ims.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))
+         OR ${sharedAncestorCheckSql}
+       )
      LIMIT 1`,
   ).bind(
     targetUserId,
@@ -755,7 +819,8 @@ export const getSharedWithMeMemoDetail = async (
 
   if (!row) return null;
   const hydrated = await hydrateSharedMemo(db, row.workspace_id, row.id, row);
-  const summary = mapSharedMemoSummary(hydrated, new Map());
+  const sharedNotebooks = await listSharedWithMeNotebooks(db, targetUserId, viewerWorkspaceId);
+  const summary = mapSharedMemoSummary(hydrated, new Map(sharedNotebooks.map((item) => [item.id, item])));
   return {
     ...summary,
     shareSource: row.direct_shared_at ? "memo" : "notebook",

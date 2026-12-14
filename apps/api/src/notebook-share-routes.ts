@@ -49,6 +49,9 @@ type ShareRow = {
   notebook_id: string;
   notebook_name: string;
   token: string;
+  expires_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -60,10 +63,16 @@ const mapShare = (row: ShareRow, password?: string): NotebookShare => ({
   notebookId: row.notebook_id,
   notebookName: row.notebook_name,
   token: row.token,
+  expiresAt: row.expires_at,
+  expired: Boolean(row.expires_at && Date.parse(row.expires_at) <= Date.now()),
+  viewCount: row.view_count ?? 0,
+  lastViewedAt: row.last_viewed_at,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
-const selectShareSql = `SELECT ns.id, ns.site_slug, ns.site_settings_json, ns.notebook_id, n.name AS notebook_name, ns.password_encrypted, ns.password_hash, ns.token, ns.created_at, ns.updated_at
+const selectShareSql = `SELECT ns.id, ns.site_slug, ns.site_settings_json, ns.notebook_id, n.name AS notebook_name,
+  ns.password_encrypted, ns.password_hash, ns.token, ns.expires_at, ns.view_count, ns.last_viewed_at,
+  ns.created_at, ns.updated_at
   FROM notebook_shares ns JOIN notebooks n ON n.id = ns.notebook_id AND n.workspace_id = ns.workspace_id
   WHERE ns.workspace_id = ? AND n.is_deleted = 0`;
 const validToken = (token: string) => /^[A-Za-z0-9_-]{43}$/.test(token);
@@ -332,20 +341,45 @@ export const registerNotebookShareRoutes = (
     const existing = await c.env.storage.db.prepare(`${selectShareSql} AND ns.notebook_id = ?`)
       .bind(workspaceId, notebookId).first<ShareRow>();
     if (!existing) return notFound(c, "Active share not found");
-    const password = c.req.valid("json").passwordProtected ? generateSharePassword() : undefined;
-    const passwordHash = password ? await hashPassword(password) : null;
-    const encrypted = password ? await encryptSharePassword(password, existing.token, c.env) : null;
+    const input = c.req.valid("json");
+    let passwordHash = existing.password_hash;
+    let encrypted = existing.password_encrypted;
+    let password: string | undefined;
+    if (input.passwordProtected === false) {
+      passwordHash = null;
+      encrypted = null;
+    } else if (input.passwordProtected === true || input.password !== undefined) {
+      password = input.password ?? generateSharePassword();
+      passwordHash = await hashPassword(password);
+      encrypted = await encryptSharePassword(password, existing.token, c.env);
+    }
+    const nextExpiresAt = input.expiresAt === undefined
+      ? existing.expires_at
+      : input.expiresAt === null
+        ? null
+        : new Date(input.expiresAt).toISOString();
+    if (nextExpiresAt && Date.parse(nextExpiresAt) <= Date.now()) {
+      return apiError(c, "share_expiry_invalid", "The expiry must be in the future", 400);
+    }
     const now = isoNow();
     await c.env.storage.db.prepare(`UPDATE notebook_shares SET password_hash = ?, password_encrypted = ?, unlock_failed_count = 0,
-      unlock_window_started_at = NULL, unlock_blocked_until = NULL,
+      unlock_window_started_at = NULL, unlock_blocked_until = NULL, expires_at = ?,
       site_settings_json = CASE WHEN ? IS NOT NULL THEN json_set(site_settings_json, '$.allowIndexing', json('false')) ELSE site_settings_json END, updated_at = ?
-      WHERE notebook_id = ? AND workspace_id = ?`).bind(passwordHash, encrypted, passwordHash, now, notebookId, workspaceId).run();
+      WHERE notebook_id = ? AND workspace_id = ?`).bind(passwordHash, encrypted, nextExpiresAt, passwordHash, now, notebookId, workspaceId).run();
     const actor = getAuditActor(c);
     await audit(c.env.storage.db, actor.actorType, actor.actorId,
       password ? (existing.password_hash ? "notebook.share_password_rotate" : "notebook.share_password_set") : "notebook.share_password_clear",
       "notebook", notebookId, {});
     c.header("Cache-Control", "private, no-store");
-    return c.json({ share: mapShare({ ...existing, password_hash: passwordHash, site_settings_json: passwordHash ? JSON.stringify({ ...readNotebookSiteSettings(existing.site_settings_json), allowIndexing: false }) : existing.site_settings_json, updated_at: now }, password) });
+    return c.json({ share: mapShare({
+      ...existing,
+      password_hash: passwordHash,
+      expires_at: nextExpiresAt,
+      site_settings_json: passwordHash
+        ? JSON.stringify({ ...readNotebookSiteSettings(existing.site_settings_json), allowIndexing: false })
+        : existing.site_settings_json,
+      updated_at: now,
+    }, password) });
   });
   app.delete("/api/v1/notebooks/:id/share", async (c) => {
     const denied = requireUser(c);
@@ -388,11 +422,14 @@ export const registerPublicNotebookShareRoutes = (
     if (checkDemoMode(c.env)) return notFound(c, "Shared notebook not found");
     const token = c.req.path.split("/")[4] ?? "";
     if (!validToken(token)) return notFound(c, "Shared notebook not found");
-    const gate = await c.env.storage.db.prepare(`SELECT ns.workspace_id, ns.password_hash FROM notebook_shares ns
+    const gate = await c.env.storage.db.prepare(`SELECT ns.workspace_id, ns.password_hash, ns.expires_at FROM notebook_shares ns
       JOIN notebooks n ON n.id = ns.notebook_id AND n.workspace_id = ns.workspace_id
       WHERE ns.token = ? AND n.is_deleted = 0`).bind(token)
-      .first<{ workspace_id: string; password_hash: string | null }>();
+      .first<{ workspace_id: string; password_hash: string | null; expires_at: string | null }>();
     if (!gate) return notFound(c, "Shared notebook not found");
+    if (gate.expires_at && Date.parse(gate.expires_at) <= Date.now()) {
+      return apiError(c, "share_expired", "This shared link has expired", 410);
+    }
     // Only the password submission bypasses the gate; all reads, including blobs, share it.
     const unlocking = c.req.method === "POST" && c.req.path === `/api/public/notebook-shares/${token}/unlock`;
     if (!unlocking && gate.password_hash && !(await allowPasswordProtectedShare(c, token, gate.password_hash))) {
@@ -557,6 +594,9 @@ export const registerPublicNotebookShareRoutes = (
     if (!validToken(token)) return notFound(c, "Shared notebook not found");
     const root = await getNotebookSite(c.env.storage.db, token);
     if (!root) return notFound(c, "Shared notebook not found");
+    await c.env.storage.db.prepare(
+      `UPDATE notebook_shares SET view_count = view_count + 1, last_viewed_at = ? WHERE token = ?`,
+    ).bind(isoNow(), token).run();
     const { sortMode } = root.settings;
     const timeOrder = sortMode === "updated-desc" || sortMode === "updated-asc" || sortMode === "created-desc" || sortMode === "created-asc"
       ? { field: sortMode.startsWith("created") ? "created_at" : "updated_at", direction: sortMode.endsWith("asc") ? "ASC" : "DESC" }

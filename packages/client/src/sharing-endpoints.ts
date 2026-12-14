@@ -4,6 +4,7 @@ import type {
   InternalMemoShare,
   InternalNotebookShare,
   InternalShareRecipient,
+  InternalShareUpdateInput,
   ManagedAssetShare,
   MemoNotebookSite,
   MemoShare,
@@ -18,6 +19,13 @@ import type {
   PublicNotebookShare,
   PublicTableForm,
   ResourceFolderItemsResponse,
+  ShareManagementKind,
+  ShareManagementRecord,
+  ShareManagementResponse,
+  ShareManagementResourceInfo,
+  ShareManagementTransferInput,
+  ShareManagementTransferResponse,
+  SharedContentPreview,
   SharedWithMeAsset,
   SharedWithMeMemoDetail,
   SharedWithMeMemoSummary,
@@ -32,8 +40,9 @@ import type {
   PublicMemoShareResponse,
 } from "./client-types";
 import type { createRequestTransport } from "./request-transport";
+import type { createResourceTransfer } from "./resource-transfer";
 
-export const createSharingEndpoints = (transport: ReturnType<typeof createRequestTransport>) => {
+export const createSharingEndpoints = (transport: ReturnType<typeof createRequestTransport>, resources: ReturnType<typeof createResourceTransfer>) => {
   const { request } = transport;
   return {
     getPublicNotebookShare: (token: string) =>
@@ -63,7 +72,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       request<{ share: PublicMemoShare; memoUrls: Record<string, string> }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/memos/${encodeURIComponent(memoId)}`),
     unlockPublicNotebookShare: (token: string, password: string) =>
       request<{ ok: true }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/unlock`, { method: "POST", body: JSON.stringify({ password }) }),
-    updateNotebookShare: (id: string, input: { passwordProtected: boolean }) =>
+    updateNotebookShare: (id: string, input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null }) =>
       request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "PATCH", body: JSON.stringify(input) }),
     listNotebookShares: () => request<{ shares: NotebookShare[] }>("/api/v1/notebook-shares"),
     getNotebookShare: (id: string) => request<{ share: NotebookShare | null }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`),
@@ -153,6 +162,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       query?: string | null;
       cursor?: string | null;
       limit?: number;
+      includeRecursiveCounts?: boolean;
       signal?: AbortSignal;
     } = {}) => {
       const search = new URLSearchParams();
@@ -160,6 +170,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       if (options.query?.trim()) search.set("query", options.query.trim());
       if (options.cursor) search.set("cursor", options.cursor);
       if (options.limit) search.set("limit", String(options.limit));
+      if (options.includeRecursiveCounts) search.set("includeRecursiveCounts", "1");
       return request<ResourceFolderItemsResponse>(
         `/api/v1/assets/received/folders/${encodeURIComponent(folderId)}/items${search.size ? `?${search}` : ""}`,
         { signal: options.signal },
@@ -167,6 +178,69 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
     },
     getSharedWithMeMemo: (memoId: string) =>
       request<{ memo: SharedWithMeMemoDetail }>(`/api/v1/shared-with-me/memos/${encodeURIComponent(memoId)}`),
+
+    getShareManagement: (options: { q?: string; signal?: AbortSignal } = {}) => {
+      const search = new URLSearchParams();
+      if (options.q?.trim()) search.set("q", options.q.trim());
+      return request<ShareManagementResponse>(
+        `/api/v1/share-management${search.size ? `?${search}` : ""}`,
+        { signal: options.signal },
+      );
+    },
+
+    cancelShareManagement: (
+      method: "public" | "internal",
+      kind: ShareManagementKind,
+      contentId: string,
+    ) => request<{ ok: true }>(
+      `/api/v1/share-management/outgoing/${kind}/${encodeURIComponent(contentId)}?method=${method}`,
+      { method: "DELETE" },
+    ),
+
+    transferShareManagement: (input: ShareManagementTransferInput) =>
+      request<ShareManagementTransferResponse>("/api/v1/share-management/transfers", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+
+    getShareManagementResourceInfo: (
+      direction: "outgoing" | "incoming",
+      kind: ShareManagementKind,
+      contentId: string,
+      resourceId: string,
+    ) => request<{ resource: ShareManagementResourceInfo }>(
+      `/api/v1/share-management/resources/${direction}/${kind}/${encodeURIComponent(contentId)}/${encodeURIComponent(resourceId)}`,
+    ),
+
+    readShareManagementAsset: (
+      direction: "outgoing" | "incoming",
+      kind: ShareManagementKind,
+      contentId: string,
+      resourceId: string,
+      options: { download?: boolean } = {},
+    ) => resources.getResourceBlob(
+      `/api/v1/share-management/resource-bytes/${direction}/${kind}/${encodeURIComponent(contentId)}/${encodeURIComponent(resourceId)}${options.download ? "?download=1" : ""}`,
+    ),
+
+    updateInternalShareManagement: (kind: ShareManagementKind, contentId: string, input: InternalShareUpdateInput) =>
+      request<{ share: ShareManagementRecord }>(
+        `/api/v1/share-management/outgoing/internal/${kind}/${encodeURIComponent(contentId)}`,
+        { method: "PATCH", body: JSON.stringify(input) },
+      ),
+
+    deleteIncomingShareRecord: (kind: ShareManagementKind, shareId: string) =>
+      request<{ ok: true }>(
+        `/api/v1/share-management/incoming/${kind}/${encodeURIComponent(shareId)}`,
+        { method: "DELETE" },
+      ),
+
+    getShareManagementPreview: (
+      direction: "outgoing" | "incoming",
+      kind: ShareManagementKind,
+      contentId: string,
+    ) => request<{ preview: SharedContentPreview }>(
+      `/api/v1/share-management/preview/${direction}/${kind}/${encodeURIComponent(contentId)}`,
+    ),
 
     getPublicMemoShare: (token: string) =>
       request<PublicMemoShareResponse>(`/api/public/shares/${encodeURIComponent(token)}`),

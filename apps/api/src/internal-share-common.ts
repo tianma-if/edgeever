@@ -1,4 +1,4 @@
-import type { InternalShareCreateInput } from "@edgeever/shared";
+import type { InternalShareCreateInput, InternalSharePermission } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import type { DatabaseAdapter } from "./storage-contract";
 
@@ -14,7 +14,10 @@ export type InternalShareRow = {
   target_user_id: string;
   target_username: string;
   target_display_name: string | null;
-  permission: "read";
+  permission: InternalSharePermission;
+  expires_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -45,6 +48,33 @@ export const decodeInternalShareCursor = (value: string | undefined): InternalSh
   } catch {
     return null;
   }
+};
+
+export const isInternalShareExpired = (expiresAt: string | null | undefined, now = Date.now()) =>
+  Boolean(expiresAt && Date.parse(expiresAt) <= now);
+
+export const normalizeInternalShareExpiry = (expiresAt: string | null | undefined) => {
+  if (!expiresAt) return null;
+  const normalized = new Date(expiresAt).toISOString();
+  if (Date.parse(normalized) <= Date.now()) {
+    throw new AppError("share_expiry_invalid", "The expiry must be in the future", 400);
+  }
+  return normalized;
+};
+
+export const internalShareCapabilities = (
+  permission: InternalSharePermission,
+  expiresAt: string | null,
+) => {
+  const expired = isInternalShareExpired(expiresAt);
+  return {
+    permission,
+    expiresAt,
+    expired,
+    canPreview: !expired,
+    canDownload: !expired && permission === "download",
+    canTransfer: !expired && permission === "download",
+  };
 };
 
 export const resolveInternalShareRecipient = async (

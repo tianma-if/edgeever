@@ -149,7 +149,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
   const pluginsAndTasks = createPluginAndTaskEndpoints(transport);
   const pluginCapabilities = createPluginCapabilities(request, pluginsAndTasks.requestPluginPublic);
   const aiEndpoints = createAiEndpoints(transport, options, pluginCapabilities.pluginAi.status);
-  const sharingEndpoints = createSharingEndpoints(transport);
+  const sharingEndpoints = createSharingEndpoints(transport, resources);
   const connectorEndpoints = createConnectorEndpoints(transport);
 
   return {

@@ -6,6 +6,7 @@ import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter";
 import { registerInternalShareRoutes } from "./internal-share-routes";
 import { registerMemoRoutes } from "./memo-routes";
 import { registerResourceRoutes } from "./resource-routes";
+import { registerShareManagementRoutes } from "./share-management-routes";
 import { clampNumber } from "./entity-utils";
 import {
   createMemoEditSession,
@@ -210,6 +211,7 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
   const blobPayloads = new Map([
     ["obj_shared", new TextEncoder().encode("shared-png-bytes")],
     ["obj_private", new TextEncoder().encode("private-png-bytes")],
+    ["obj_transfer", new TextEncoder().encode("transfer-attachment")],
   ]);
   storage.resources = {
     async get(key) {
@@ -247,7 +249,8 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
      )
      VALUES
        ('res_shared', 'ws_alice', 'rf_alice_shared_child', 'memo_alice_child', 'builtin', 'obj_shared', 'builtin', 'image', 'image', 'image/png', 'diagram.png', 'diagram.png', 16, 'sha_shared'),
-       ('res_private', 'ws_alice', 'rf_alice_sibling', 'memo_alice_private', 'builtin', 'obj_private', 'builtin', 'image', 'image', 'image/png', 'secret.png', 'secret.png', 17, 'sha_private')`,
+       ('res_private', 'ws_alice', 'rf_alice_sibling', 'memo_alice_private', 'builtin', 'obj_private', 'builtin', 'image', 'image', 'image/png', 'secret.png', 'secret.png', 17, 'sha_private'),
+       ('res_transfer', 'ws_alice', 'rf_alice_sibling', 'memo_alice_private', 'builtin', 'obj_transfer', 'builtin', 'attachment', 'other', 'text/plain', 'transfer.txt', 'transfer.txt', 19, 'sha_transfer')`,
   );
   db.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES ('memo_alice_child', 'res_shared')");
   let activeAuth = authProfiles.alice;
@@ -303,6 +306,7 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
     abortResourceUpload,
     replaceResourceContent,
   });
+  registerShareManagementRoutes(app);
 
   const requestAs = async (profileName, path, init = {}) => {
     activeAuth = authProfiles[profileName];
@@ -322,7 +326,7 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
 
 describe("internal read-only sharing (Phase 1)", () => {
   test("lists active recipients excluding self and disabled users, and blocks agent tokens", async () => {
-    const { requestAs } = createFixture();
+    const { db, requestAs } = createFixture();
     const res = await requestAs("bob", "/api/v1/share/recipients");
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -501,6 +505,12 @@ describe("internal read-only sharing (Phase 1)", () => {
     const rootItems = await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared/items");
     expect(rootItems.status).toBe(200);
     expect((await rootItems.json()).folders.map((folder) => folder.id)).toEqual(["rf_alice_shared_child"]);
+    const countedItems = await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared/items?includeRecursiveCounts=1");
+    expect(countedItems.status).toBe(200);
+    expect(await countedItems.json()).toMatchObject({
+      folder: { id: "rf_alice_shared", recursiveFileCount: 1, recursiveFolderCount: 1 },
+      folders: [{ id: "rf_alice_shared_child", recursiveFileCount: 1, recursiveFolderCount: 0 }],
+    });
     const childItems = await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared_child/items");
     expect(childItems.status).toBe(200);
     expect((await childItems.json()).resources.map((resource) => resource.id)).toEqual(["res_shared"]);
@@ -512,6 +522,136 @@ describe("internal read-only sharing (Phase 1)", () => {
       method: "DELETE",
     });
     expect((await requestAs("bob", "/api/v1/resources/res_shared/blob")).status).toBe(404);
+  });
+
+  test("share management aggregates recursive folder file matches into one received record", async () => {
+    const { requestAs } = createFixture();
+    const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+
+    const incomingResponse = await requestAs("bob", "/api/v1/share-management?q=diagram");
+    expect(incomingResponse.status).toBe(200);
+    const incoming = await incomingResponse.json();
+    expect(incoming.incoming.assets.records).toHaveLength(1);
+    expect(incoming.incoming.assets.records[0]).toMatchObject({
+      title: "Shared assets",
+      folderId: "rf_alice_shared",
+      searchHits: [{
+        resourceId: "res_shared",
+        title: "diagram.png",
+        relativePath: "Child assets / diagram.png",
+        folderPath: "Child assets",
+      }],
+    });
+
+    const outgoingResponse = await requestAs("alice", "/api/v1/share-management?q=diagram");
+    expect(outgoingResponse.status).toBe(200);
+    const outgoing = await outgoingResponse.json();
+    expect(outgoing.outgoing.assets.records[0]?.searchHits?.[0]).toMatchObject({
+      resourceId: "res_shared",
+      relativePath: "Child assets / diagram.png",
+    });
+  });
+
+  test("share management download checks permission and file transfer creates an independent copy", async () => {
+    const { db, requestAs } = createFixture();
+    const readGrant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "read" }),
+    });
+    expect(readGrant.status).toBe(201);
+    expect((await requestAs("bob", "/api/v1/share-management/resource-bytes/incoming/asset/rf_alice_shared/res_shared")).status).toBe(200);
+    expect((await requestAs("bob", "/api/v1/share-management/resource-bytes/incoming/asset/rf_alice_shared/res_shared?download=1")).status).toBe(403);
+    await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants/usr_bob", { method: "DELETE" });
+
+    const transferGrant = await requestAs("alice", "/api/v1/assets/files/res_transfer/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(transferGrant.status).toBe(201);
+    const share = (await transferGrant.json()).share;
+    const transfer = await requestAs("bob", "/api/v1/share-management/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        records: [{ kind: "asset", contentId: "res_transfer", shareId: share.id }],
+        targetFolderId: null,
+      }),
+    });
+    expect(transfer.status).toBe(200);
+    expect(await transfer.json()).toMatchObject({ transferred: 1, assets: 1 });
+    const copied = db.query(
+      `SELECT id, workspace_id, filename FROM resources
+       WHERE workspace_id = 'ws_bob' AND filename LIKE 'transfer%' AND is_deleted = 0`,
+    ).all();
+    expect(copied).toHaveLength(1);
+    expect(copied[0].filename).toStartWith("transfer");
+  });
+
+  test("partial folder transfers honor include and exclude overrides inside the shared folder", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO resources (
+        id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+        kind, asset_category, mime_type, filename, name_key, byte_size, sha256
+      ) VALUES (
+        'res_partial_skip', 'ws_alice', 'rf_alice_shared', NULL, 'builtin', 'obj_partial_skip', 'builtin',
+        'attachment', 'other', 'text/plain', 'skip.txt', 'skip.txt', 4, 'sha_partial_skip'
+      )`,
+    );
+    const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+    const share = (await grant.json()).share;
+
+    const transfer = await requestAs("bob", "/api/v1/share-management/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        records: [{
+          kind: "asset",
+          contentId: "rf_alice_shared",
+          shareId: share.id,
+          assetSelection: {
+            includeNodeIds: ["res_shared"],
+            excludeNodeIds: ["rf_alice_shared_child", "res_partial_skip"],
+          },
+        }],
+        targetFolderId: null,
+      }),
+    });
+    expect(transfer.status).toBe(200);
+    expect(await transfer.json()).toMatchObject({ transferred: 1, assets: 1 });
+    const copied = db.query(
+      `SELECT folder_id, filename FROM resources
+       WHERE workspace_id = 'ws_bob' AND filename IN ('diagram.png', 'skip.txt') AND is_deleted = 0`,
+    ).all();
+    expect(copied).toMatchObject([{ filename: "diagram.png" }]);
+    expect(copied[0].folder_id).not.toBe("rf_alice_shared_child");
+  });
+
+  test("received record deletion only removes the current recipient's direct grant", async () => {
+    const { requestAs } = createFixture();
+    const grantResponse = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grantResponse.status).toBe(201);
+    const shareId = (await grantResponse.json()).share.id;
+
+    expect((await requestAs("carol", `/api/v1/share-management/incoming/note/${shareId}`, {
+      method: "DELETE",
+    })).status).toBe(404);
+    expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(200);
+
+    expect((await requestAs("bob", `/api/v1/share-management/incoming/note/${shareId}`, {
+      method: "DELETE",
+    })).status).toBe(200);
+    expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(404);
+    expect((await requestAs("alice", "/api/v1/memos/memo_alice_child")).status).toBe(200);
   });
 
   test("cursor pagination covers all shared memos with bounded SQL reads per page", async () => {
@@ -733,7 +873,7 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(invalid.status).toBe(400);
   });
 
-  test("searches matching files recursively inside shared folders with two SQL prepares", async () => {
+  test("searches matching files recursively inside shared folders with bounded SQL prepares", async () => {
     const { db, requestAs, getSqlPrepareCount, resetSqlPrepareCount } = createFixture();
     db.run(
       `INSERT INTO resources (
@@ -773,7 +913,7 @@ describe("internal read-only sharing (Phase 1)", () => {
       "Shared assets",
       "Child assets",
     ]);
-    expect(getSqlPrepareCount()).toBe(2);
+    expect(getSqlPrepareCount()).toBe(3);
 
     const bySender = await (await requestAs("bob", "/api/v1/assets/received?q=alice")).json();
     expect(bySender.assets).toMatchObject([

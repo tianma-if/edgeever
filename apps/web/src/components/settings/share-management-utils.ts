@@ -1,0 +1,110 @@
+import type {
+  ShareManagementAssetType,
+  ShareManagementKind,
+  ShareManagementOwner,
+  ShareManagementRecord,
+} from "@edgeever/shared";
+import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+
+export type ShareManagementDirection = "outgoing" | "incoming";
+
+export const SHARE_KIND_LABEL: Record<ShareManagementKind, string> = {
+  note: "笔记",
+  notebook: "笔记本",
+  asset: "附件",
+};
+
+export const SHARE_METHOD_LABEL = {
+  public: "公开链接",
+  internal: "站内共享",
+} as const;
+
+export const SHARE_PERMISSION_LABEL = {
+  read: "仅查看",
+  download: "可下载与转存",
+} as const;
+
+export const SHARE_STATUS_LABEL = {
+  valid: "有效",
+  expired: "已过期",
+} as const;
+
+export const ASSET_TYPE_LABEL: Record<ShareManagementAssetType, string> = {
+  folder: "文件夹",
+  image: "图片",
+  pdf: "PDF",
+  text: "文本",
+  audio: "音频",
+  video: "视频",
+  file: "文件",
+};
+
+export const displayPersonName = (person: ShareManagementOwner | null | undefined) => (
+  person?.displayName?.trim() || person?.username || ""
+);
+
+export const formatShareDate = (value: string | null | undefined) => {
+  if (!value) return "永久有效";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+};
+
+export const formatShareDateTime = (value: string | null | undefined) => {
+  if (!value) return "暂无访问记录";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return `${formatShareDate(value)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+};
+
+export const formatBytes = (bytes: number | null | undefined) => {
+  if (!bytes || bytes < 0) return "-";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+};
+
+export const absoluteShareUrl = (value: string | null | undefined) => {
+  if (!value) return "";
+  if (/^https?:\/\//i.test(value)) return value;
+  const origin = getConfiguredDesktopApiBaseUrl() || window.location.origin;
+  return `${origin.replace(/\/$/, "")}${value.startsWith("/") ? value : `/${value}`}`;
+};
+
+export const copyValueForRecord = (record: ShareManagementRecord) => {
+  const link = absoluteShareUrl(record.link);
+  if (!link) return "";
+  return record.password
+    ? `链接：${link} 密码：${record.password}`
+    : `链接：${link}`;
+};
+
+export const recordMetadata = (record: ShareManagementRecord) => {
+  if (record.kind === "notebook") {
+    return [
+      `${record.noteCount ?? 0} 篇笔记`,
+      `${record.childNotebookCount ?? 0} 个子笔记本`,
+      `最近更新：${formatShareDate(record.updatedAt)}`,
+    ];
+  }
+  if (record.kind === "asset") {
+    return [
+      `类型：${record.assetType ? ASSET_TYPE_LABEL[record.assetType] : "文件"}`,
+      record.byteSize ? `大小：${formatBytes(record.byteSize)}` : null,
+      `最近更新：${formatShareDate(record.updatedAt)}`,
+    ].filter((item): item is string => Boolean(item));
+  }
+  return [record.notebookName || "未分类", `最近更新：${formatShareDate(record.updatedAt)}`];
+};
+
+export const shareRecordCanBatch = (
+  direction: ShareManagementDirection,
+  record: ShareManagementRecord,
+) => direction === "outgoing" || (record.status === "valid" && record.canDownload);
+
+export const shareRecordContentId = (record: ShareManagementRecord) => (
+  record.kind === "asset" ? record.folderId ?? record.resourceId ?? record.contentId : record.contentId
+);
+
+export const isPublicShare = (record: ShareManagementRecord) => record.method === "public";

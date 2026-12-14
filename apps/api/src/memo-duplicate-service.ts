@@ -40,6 +40,12 @@ export const MAX_DUPLICATE_RESOURCE_COUNT = 20;
 
 const COPYABLE_RESOURCE_ID = /^[A-Za-z0-9_-]{8,}$/;
 
+type DuplicateMemoOptions = {
+  sourceWorkspaceId?: string;
+  targetWorkspaceId?: string;
+  targetResourceFolderId?: string;
+};
+
 type DuplicateResourceRow = {
   id: string;
   workspace_id: string;
@@ -100,15 +106,25 @@ export const duplicateMemoRecord = async (
   input: { notebookId?: string; title?: string },
   actor: AuditActor,
   actorLabel: string,
+  options: DuplicateMemoOptions = {},
 ): Promise<MemoDetail> => {
   const db = context.env.storage.db;
-  const workspaceId = getWorkspaceId(context);
-  const source = await getMemoDetailRow(db, workspaceId, memoId);
+  const requestWorkspaceId = getWorkspaceId(context);
+  const targetWorkspaceId = options.targetWorkspaceId ?? requestWorkspaceId;
+  const sourceWorkspaceId = options.sourceWorkspaceId ?? targetWorkspaceId;
+  const source = await getMemoDetailRow(db, sourceWorkspaceId, memoId);
   if (!source) throw new AppError("not_found", "Memo not found", 404);
 
   const notebookId = input.notebookId ?? source.notebook_id;
-  if (!(await notebookExists(db, workspaceId, notebookId))) {
+  if (!(await notebookExists(db, targetWorkspaceId, notebookId))) {
     throw new AppError("not_found", "Notebook not found", 404);
+  }
+  if (options.targetResourceFolderId) {
+    const targetFolder = await db.prepare(
+      `SELECT 1 AS ok FROM resource_folders
+       WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL`,
+    ).bind(options.targetResourceFolderId, targetWorkspaceId).first<{ ok: number }>();
+    if (!targetFolder) throw new AppError("resource_folder_not_found", "Attachment folder not found.", 404);
   }
 
   const resources = (await db.prepare(
@@ -119,7 +135,7 @@ export const duplicateMemoRecord = async (
      WHERE ref.memo_id = ? AND r.workspace_id = ? AND r.is_deleted = 0
        AND COALESCE(json_extract(metadata_json, '$.pending'), 0) <> 1
      ORDER BY r.created_at ASC, r.id ASC`,
-  ).bind(memoId, workspaceId).all<DuplicateResourceRow>()).results;
+  ).bind(memoId, sourceWorkspaceId).all<DuplicateResourceRow>()).results;
   const totalBytes = resources.reduce((sum, resource) => sum + resource.byte_size, 0);
   if (totalBytes > MAX_DUPLICATE_RESOURCE_BYTES || resources.length > MAX_DUPLICATE_RESOURCE_COUNT) {
     throw new AppError(
@@ -166,17 +182,18 @@ export const duplicateMemoRecord = async (
         );
       }
       const newId = createId("res");
-      let usedNames = usedNamesByFolder.get(resource.folder_id);
+      const targetFolderId = options.targetResourceFolderId ?? resource.folder_id;
+      let usedNames = usedNamesByFolder.get(targetFolderId);
       if (!usedNames) {
-        usedNames = await listUsedAssetNameKeys(db, workspaceId, resource.folder_id);
-        usedNamesByFolder.set(resource.folder_id, usedNames);
+        usedNames = await listUsedAssetNameKeys(db, targetWorkspaceId, targetFolderId);
+        usedNamesByFolder.set(targetFolderId, usedNames);
       }
       const filename = nextAvailableAssetName(resource.filename || newId, usedNames);
       usedNames.add(resourceNameKey(filename));
       const extension = resource.kind === "image"
         ? inferImageExtension(resource.filename ?? "", resource.mime_type ?? "")
         : "";
-      const newObjectKey = `workspaces/${workspaceId}/memos/${newMemoId}/${newId}${extension}`;
+      const newObjectKey = `workspaces/${targetWorkspaceId}/memos/${newMemoId}/${newId}${extension}`;
       await destination.store.put(newObjectKey, bytes, {
         httpMetadata: {
           contentType: resource.mime_type ?? "application/octet-stream",
@@ -185,12 +202,12 @@ export const duplicateMemoRecord = async (
         customMetadata: { memoId: newMemoId, resourceId: newId, filename },
       });
       writtenKeys.push(newObjectKey);
-      copies.push({ ...resource, filename, newId, newObjectKey });
+      copies.push({ ...resource, folder_id: targetFolderId, filename, newId, newObjectKey });
     }
 
     const idReplacements = new Map(copies.map((copy) => [copy.id, copy.newId]));
     const table = parseTableDocument(source.content_markdown);
-    const active = table ? await readActiveTableStorage(db, workspaceId, newMemoId) : null;
+    const active = table ? await readActiveTableStorage(db, targetWorkspaceId, newMemoId) : null;
     if (table && active) {
       for (const record of table.records) {
         for (const field of table.fields) {
@@ -228,7 +245,7 @@ export const duplicateMemoRecord = async (
     const stored = table && active ? compactSharedMemo(table) : {
       content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
     };
-    const rows = table && active ? new SharedTableStore(db).planMemoInitialization(workspaceId, newMemoId, table, active.run_id) : [];
+    const rows = table && active ? new SharedTableStore(db).planMemoInitialization(targetWorkspaceId, newMemoId, table, active.run_id) : [];
 
     await db.batch([
       db.prepare(
@@ -237,7 +254,7 @@ export const duplicateMemoRecord = async (
         ) SELECT ?, ?, id, ?, ?, ?, ?, ?, ?, ? FROM notebooks WHERE id = ? AND workspace_id = ? AND is_deleted = 0`,
       ).bind(
         newMemoId,
-        workspaceId,
+        targetWorkspaceId,
         title,
         createExcerpt(contentText),
         JSON.stringify(tags),
@@ -246,7 +263,7 @@ export const duplicateMemoRecord = async (
         now,
         now,
         notebookId,
-        workspaceId,
+        targetWorkspaceId,
       ),
       db.prepare(
         `INSERT INTO memo_contents (
@@ -263,7 +280,7 @@ export const duplicateMemoRecord = async (
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       ).bind(
         copy.newId,
-        workspaceId,
+        targetWorkspaceId,
         copy.folder_id,
         newMemoId,
         destination.bucketName,
@@ -288,6 +305,8 @@ export const duplicateMemoRecord = async (
       ).bind(newMemoId, copy.newId, now)),
       auditStatement(db, actor.actorType, actor.actorId, "memo.duplicate", "memo", newMemoId, {
         sourceMemoId: memoId,
+        sourceWorkspaceId,
+        targetWorkspaceId,
         notebookId,
         resourceCount: copies.length,
       }),
@@ -300,7 +319,7 @@ export const duplicateMemoRecord = async (
 
   // From here on the committed rows reference the copied objects, so a failed
   // read must never remove them.
-  const memo = await getMemoDetail(db, workspaceId, newMemoId);
+  const memo = await getMemoDetail(db, targetWorkspaceId, newMemoId);
   if (memo) return memo;
   // The notebook was removed between the check and the write, so the memo
   // row was not inserted. Remove the rows written for it first, then the

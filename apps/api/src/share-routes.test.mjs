@@ -61,6 +61,15 @@ const createDatabaseEnvironment = ({ presentationMigration = true } = {}) => {
   }
   sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES (?, ?, 1)")
     .run("ws_member", "Member workspace");
+  sqlite.query(`INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+    VALUES ('rf_root_ws_member', 'ws_member', NULL, 'Attachments', 'attachments')`).run();
+  sqlite.exec(`CREATE TEMP TRIGGER test_resource_memo_reference
+    AFTER INSERT ON resources
+    WHEN NEW.memo_id IS NOT NULL
+    BEGIN
+      INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id)
+      VALUES (NEW.memo_id, NEW.id);
+    END`);
   sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)")
     .run("nb_member", "ws_member", "Inbox");
 
@@ -374,8 +383,8 @@ describe("public memo shares", () => {
   test("serves shared PDF byte ranges with public-share cache controls", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     sqlite.query(
-      `INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-       VALUES (?, ?, ?, 'attachment', 'application/pdf', '共享报告.pdf', 10)`,
+      `INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+       VALUES (?, 'ws_member', 'rf_root_ws_member', ?, ?, 'attachment', 'other', 'application/pdf', '共享报告.pdf', '共享报告.pdf', 10)`,
     ).run("res_shared", "memo_source", "shared-key");
     let requestedOptions;
     environment.storage.resources = {
@@ -412,8 +421,8 @@ describe("public memo shares", () => {
   test("serves filename-detected shared audio inline", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     sqlite.query(
-      `INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-       VALUES (?, ?, ?, 'attachment', 'application/octet-stream', 'recording.mp3', 10)`,
+      `INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+       VALUES (?, 'ws_member', 'rf_root_ws_member', ?, ?, 'attachment', 'other', 'application/octet-stream', 'recording.mp3', 'recording.mp3', 10)`,
     ).run("res_audio", "memo_source", "audio-key");
     environment.storage.resources = {
       get: async () => ({
@@ -443,8 +452,8 @@ describe("public memo shares", () => {
   test("serves filename-detected shared video inline", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     sqlite.query(
-      `INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-       VALUES (?, ?, ?, 'attachment', 'application/octet-stream', 'walkthrough.webm', 10)`,
+      `INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+       VALUES (?, 'ws_member', 'rf_root_ws_member', ?, ?, 'attachment', 'other', 'application/octet-stream', 'walkthrough.webm', 'walkthrough.webm', 10)`,
     ).run("res_video", "memo_source", "video-key");
     environment.storage.resources = {
       get: async () => ({
@@ -652,8 +661,8 @@ describe("password-protected memo shares", () => {
     sqlite.query("UPDATE memo_shares SET password_hash = ? WHERE token = ?")
       .run(await hashPassword(password), sourceToken);
     sqlite.query(
-      `INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-       VALUES (?, ?, ?, 'attachment', 'application/pdf', 'shared.pdf', 10)`,
+      `INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+       VALUES (?, 'ws_member', 'rf_root_ws_member', ?, ?, 'attachment', 'other', 'application/pdf', 'shared.pdf', 'shared.pdf', 10)`,
     ).run("res_locked", "memo_source", "locked-key");
     environment.storage.resources = {
       get: async () => ({
@@ -736,7 +745,7 @@ test("workspace login cannot bypass a memo's password or attachment gate", async
     sqlite.query("INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_member', 'owner', 'owner')").run();
     sqlite.query("INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (?, 'owner', ?, ?)")
       .run("session_owner", createHash("sha256").update("owner-session").digest("hex"), new Date(Date.now()+3600000).toISOString());
-    sqlite.query("INSERT INTO resources (id, memo_id, object_key, kind, byte_size) VALUES ('res_owner', 'memo_source', 'owner-key', 'image', 10)").run();
+    sqlite.query("INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, name_key, byte_size) VALUES ('res_owner', 'ws_member', 'rf_root_ws_member', 'memo_source', 'owner-key', 'image', 'image', 'res_owner', 10)").run();
     let blobReads = 0;
     environment.storage.resources = { get: async () => {
       blobReads++;
@@ -824,8 +833,8 @@ describe("one-step memo sharing", () => {
 test("public SVG previews use the same sandbox and preserve the original", async () => {
   const { sqlite, environment } = createDatabaseEnvironment();
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><script>alert(1)</script></svg>';
-  sqlite.query(`INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-    VALUES (?, ?, ?, 'image', 'image/svg+xml', 'diagram.svg', ?)`)
+  sqlite.query(`INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+    VALUES (?, 'ws_member', 'rf_root_ws_member', ?, ?, 'image', 'image', 'image/svg+xml', 'diagram.svg', 'diagram.svg', ?)`)
     .run("res_svg", "memo_source", "svg-key", svg.length);
   environment.storage.resources = { get: async () => ({
     body: new Blob([svg]).stream(), writeHttpMetadata: () => {},
@@ -934,7 +943,7 @@ describe("custom memo share addresses", () => {
 
   test("keeps the password gate and scopes the unlock grant to the custom address", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
-    sqlite.query("INSERT INTO resources (id, memo_id, object_key, kind, byte_size) VALUES ('res_slug', 'memo_source', 'slug-key', 'image', 10)").run();
+    sqlite.query("INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, name_key, byte_size) VALUES ('res_slug', 'ws_member', 'rf_root_ws_member', 'memo_source', 'slug-key', 'image', 'image', 'res_slug', 10)").run();
     environment.storage.resources = {
       get: async () => ({ body: new Blob([new Uint8Array(10)]).stream(), size: 10, writeHttpMetadata: () => {} }),
     };
@@ -1038,8 +1047,8 @@ describe("memo share expiry and views", () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     sqlite.query("UPDATE memo_shares SET expires_at = ?, password_hash = ? WHERE token = ?")
       .run(past, await hashPassword("secret-pass"), sourceToken);
-    sqlite.query(`INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-      VALUES ('res_expired', 'memo_source', 'expired-key', 'attachment', 'application/pdf', 'a.pdf', 10)`).run();
+    sqlite.query(`INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+      VALUES ('res_expired', 'ws_member', 'rf_root_ws_member', 'memo_source', 'expired-key', 'attachment', 'other', 'application/pdf', 'a.pdf', 'a.pdf', 10)`).run();
     environment.storage.resources = { get: async () => ({ body: new Blob([new Uint8Array(10)]).stream(), size: 10, writeHttpMetadata: () => {} }) };
     const app = createShareApp(environment);
     try {
@@ -1100,8 +1109,8 @@ describe("memo share expiry and views", () => {
     const password = "count-pass";
     sqlite.query("UPDATE memo_shares SET password_hash = ?, updated_at = '2026-01-01T00:00:00.000Z' WHERE token = ?")
       .run(await hashPassword(password), sourceToken);
-    sqlite.query(`INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-      VALUES ('res_count', 'memo_source', 'count-key', 'attachment', 'application/pdf', 'a.pdf', 10)`).run();
+    sqlite.query(`INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+      VALUES ('res_count', 'ws_member', 'rf_root_ws_member', 'memo_source', 'count-key', 'attachment', 'other', 'application/pdf', 'a.pdf', 'a.pdf', 10)`).run();
     environment.storage.resources = { get: async () => ({ body: new Blob([new Uint8Array(10)]).stream(), size: 10, writeHttpMetadata: () => {} }) };
     const app = createShareApp(environment);
     const unlock = (value) => app.request(`/api/public/shares/${sourceToken}/unlock`, {
@@ -1146,8 +1155,8 @@ describe("memo share expiry and views", () => {
       const payload = new Uint8Array(8192);
       for (let i = 0; i < payload.length; i += 1) payload[i] = (i * 3) & 0xff;
       await storage.resources.put("shared/clip.mp4", payload);
-      sqlite.query(`INSERT INTO resources (id, memo_id, object_key, kind, mime_type, filename, byte_size)
-        VALUES ('res_shared_video', 'memo_source', 'shared/clip.mp4', 'attachment', 'video/mp4', 'clip.mp4', 8192)`).run();
+      sqlite.query(`INSERT INTO resources (id, workspace_id, folder_id, memo_id, object_key, kind, asset_category, mime_type, filename, name_key, byte_size)
+        VALUES ('res_shared_video', 'ws_member', 'rf_root_ws_member', 'memo_source', 'shared/clip.mp4', 'attachment', 'other', 'video/mp4', 'clip.mp4', 'clip.mp4', 8192)`).run();
 
       const app = createShareApp(environment);
       server = Bun.serve({

@@ -212,6 +212,7 @@ export type PdfViewerProps = {
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   fullscreen?: boolean;
+  allowDownload?: boolean;
   onRequestClose?: () => void;
   onPrevious?: () => void;
   onNext?: () => void;
@@ -227,6 +228,7 @@ export const PdfViewer = ({
   expanded: controlledExpanded,
   onExpandedChange,
   fullscreen = false,
+  allowDownload = true,
   onRequestClose,
   onPrevious,
   onNext,
@@ -363,12 +365,16 @@ export const PdfViewer = ({
               </ButtonTooltip>
             </>
           ) : null}
-          <ButtonTooltip title={t("pdfViewer.download")}>
-            <a className="pdf-viewer-action" href={toDesktopResourceDownloadUrl(resolvedUrl, filename || label)} download={filename || label} aria-label={t("pdfViewer.download")}><Download aria-hidden="true" /></a>
-          </ButtonTooltip>
-          <ButtonTooltip title={t(isDesktopResourceRuntime() ? "attachmentOpen.copyHint" : "pdfViewer.openExternal")}>
-            <AttachmentExternalLink className="pdf-viewer-action" href={resolvedUrl} filename={filename || label} iconOnly aria-label={t("pdfViewer.openExternal")}><ExternalLink aria-hidden="true" /></AttachmentExternalLink>
-          </ButtonTooltip>
+          {allowDownload ? (
+            <>
+              <ButtonTooltip title={t("pdfViewer.download")}>
+                <a className="pdf-viewer-action" href={toDesktopResourceDownloadUrl(resolvedUrl, filename || label)} download={filename || label} aria-label={t("pdfViewer.download")}><Download aria-hidden="true" /></a>
+              </ButtonTooltip>
+              <ButtonTooltip title={t(isDesktopResourceRuntime() ? "attachmentOpen.copyHint" : "pdfViewer.openExternal")}>
+                <AttachmentExternalLink className="pdf-viewer-action" href={resolvedUrl} filename={filename || label} iconOnly aria-label={t("pdfViewer.openExternal")}><ExternalLink aria-hidden="true" /></AttachmentExternalLink>
+              </ButtonTooltip>
+            </>
+          ) : null}
           {isFullscreen || (expanded && !failed) ? (
             <ButtonTooltip title={isFullscreen ? t("pdfViewer.exitFullscreen") : t("pdfViewer.fullscreen")}>
               <button type="button" className="pdf-viewer-action" aria-label={isFullscreen ? t("pdfViewer.exitFullscreen") : t("pdfViewer.fullscreen")} onClick={() => {
@@ -405,22 +411,24 @@ export const PdfViewer = ({
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{t("pdfViewer.imageDecodeWarning")}</span>
                 </span>
-                <span className="flex shrink-0 items-center gap-3">
-                  <a
-                    className="font-medium underline underline-offset-2 hover:opacity-80"
-                    href={toDesktopResourceDownloadUrl(resolvedUrl, filename || label)}
-                    download={filename || label}
-                  >
-                    {t("pdfViewer.download")}
-                  </a>
-                  <AttachmentExternalLink
-                    className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:opacity-80"
-                    href={resolvedUrl}
-                    filename={filename || label}
-                  >
-                    {t("pdfViewer.openExternal")}
-                  </AttachmentExternalLink>
-                </span>
+                {allowDownload ? (
+                  <span className="flex shrink-0 items-center gap-3">
+                    <a
+                      className="font-medium underline underline-offset-2 hover:opacity-80"
+                      href={toDesktopResourceDownloadUrl(resolvedUrl, filename || label)}
+                      download={filename || label}
+                    >
+                      {t("pdfViewer.download")}
+                    </a>
+                    <AttachmentExternalLink
+                      className="inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:opacity-80"
+                      href={resolvedUrl}
+                      filename={filename || label}
+                    >
+                      {t("pdfViewer.openExternal")}
+                    </AttachmentExternalLink>
+                  </span>
+                ) : null}
               </span>
             ) : null}
             <span className={cn("block overflow-auto bg-slate-100", isFullscreen ? "min-h-0 flex-1" : "h-[min(72vh,52rem)]")}>

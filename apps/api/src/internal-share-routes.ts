@@ -287,6 +287,7 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
         query: c.req.query("query") || undefined,
         cursor: c.req.query("cursor") || undefined,
         limit: Number.isFinite(limit) ? limit : undefined,
+        includeRecursiveCounts: c.req.query("includeRecursiveCounts") === "1",
       });
       c.header("Cache-Control", "private, no-store");
       return c.json(result);

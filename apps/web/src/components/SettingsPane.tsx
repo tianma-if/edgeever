@@ -142,7 +142,20 @@ export const SettingsPane = ({
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab");
-  const selectTab = (tab: TabKey | null) => setSearchParams(tab ? { tab } : {}, { replace: true });
+  const selectTab = (tab: TabKey | null) => {
+    const next = tab === "sharing" ? new URLSearchParams(searchParams.toString()) : new URLSearchParams();
+    if (!tab) {
+      setSearchParams(next, { replace: true });
+      return;
+    } else {
+      next.set("tab", tab);
+      if (tab !== "sharing") {
+        next.delete("view");
+        next.delete("type");
+      }
+    }
+    setSearchParams(next, { replace: true });
+  };
   const { unseen: deployedUpdateUnseen } = useDeployedUpdateNotice();
   const canClearLocalData = Boolean(window.edgeeverDesktop?.canClearLocalData);
   const [devShowWebExport, setDevShowWebExport] = useState(false);
@@ -328,7 +341,7 @@ export const SettingsPane = ({
           </SettingsGroup>
         );
       case "sharing":
-        return <ShareManagementCard userId={user?.id ?? null} onOpenMemo={onOpenMemo} />;
+        return <ShareManagementCard userId={user?.id ?? null} noteProse={noteProse} />;
       case "ai":
         return (
           <SettingsGroup>
@@ -414,9 +427,14 @@ export const SettingsPane = ({
 
       <div className="flex min-h-0 min-w-0 flex-1 bg-workspace-canvas">
         {/* 桌面端布局：双栏 */}
-        <div className="hidden lg:flex flex-1 min-h-0 min-w-0 mx-auto max-w-5xl px-6 py-6 gap-6">
+        <div
+          className={cn(
+            "hidden lg:flex flex-1 min-h-0 min-w-0 mx-auto px-6 py-6",
+            activeTab === "sharing" ? "max-w-[1280px] gap-0" : "max-w-5xl gap-6",
+          )}
+        >
           {/* 左侧垂直 Tab 栏 */}
-          <aside className="w-52 shrink-0 flex flex-col gap-1">
+          <aside className={cn("w-52 shrink-0 flex-col gap-1", activeTab === "sharing" ? "hidden" : "flex")}>
             {tabItems.map((item) => {
               const Icon = item.icon;
               const isSelected = activeTab === item.key;

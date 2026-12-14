@@ -1,144 +1,339 @@
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock3, Eye, FileText, Link2, LoaderCircle, LockKeyhole } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { memoSharePathSegment, type AuthSession, type ManagedMemoShare } from "@edgeever/shared";
-import { ShareManagementActions } from "./ShareManagementActions";
-import { NotebookShareManagement } from "./NotebookShareManagement";
-import { AssetShareManagement } from "./AssetShareManagement";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getPublicShareUrl, ShareMemoDialog } from "@/components/dialogs/ShareMemoDialog";
-import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
-import { copyTextToClipboard } from "@/lib/clipboard";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileText, Link2, LoaderCircle, NotebookText, Paperclip, RotateCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import type {
+  ResolvedNoteProse,
+  ShareManagementAssetSelection,
+  ShareManagementKind,
+  ShareManagementRecord,
+  ShareManagementResponse,
+  ShareManagementSearchHit,
+} from "@edgeever/shared";
+import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { ShareManagementDetailDialog } from "./ShareManagementDetailDialog";
+import { ShareManagementFolderSelectionDialog } from "./ShareManagementFolderSelectionDialog";
+import { ShareManagementPreviewDialog } from "./ShareManagementPreviewDialog";
+import { ShareManagementSection } from "./ShareManagementSection";
+import { ShareManagementTransferDialog } from "./ShareManagementTransferDialog";
 import {
-  SETTINGS_CARD_DESCRIPTION_CLASSNAME,
-  SETTINGS_CARD_HEADER_CLASSNAME,
-  SETTINGS_CARD_ICON_CLASSNAME,
-  SETTINGS_CARD_TITLE_CLASSNAME,
-} from "./settings-ui";
+  downloadShareManagementRecords,
+  downloadShareManagementAssetSelection,
+  transferShareManagementRecords,
+} from "./share-management-actions";
+import { SHARE_KIND_LABEL, SHARE_METHOD_LABEL, shareRecordContentId } from "./share-management-utils";
+import "./share-management.css";
 
-type Props = {
-  userId: string | null;
-  onOpenMemo: (memoId: string, notebookId: string) => void;
+type Direction = "outgoing" | "incoming";
+
+const SECTION_KEYS = {
+  note: "notes",
+  notebook: "notebooks",
+  asset: "assets",
+} as const;
+
+const KindHeadingIcon = ({ kind }: { kind: ShareManagementKind }) => {
+  if (kind === "note") return <FileText className="h-4 w-4" />;
+  if (kind === "notebook") return <NotebookText className="h-4 w-4" />;
+  return <Paperclip className="h-4 w-4" />;
 };
 
-export const ShareManagementCard = ({ userId, onOpenMemo }: Props) => {
-  const { t, i18n } = useTranslation();
+export const ShareManagementCard = ({
+  userId,
+  noteProse,
+}: {
+  userId: string | null;
+  noteProse: ResolvedNoteProse;
+}) => {
   const queryClient = useQueryClient();
-  const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
-  const [managedMemoId, setManagedMemoId] = useState<string | null>(null);
-  const [copyResult, setCopyResult] = useState<{ memoId: string; success: boolean } | null>(null);
-  const origin = getConfiguredDesktopApiBaseUrl() || window.location.origin;
-  const sharesQuery = useInfiniteQuery({
-    queryKey: ["memo-shares", origin, userId],
-    queryFn: ({ pageParam }) => api.listMemoShares(pageParam),
-    initialPageParam: 0,
-    getNextPageParam: (page) => page.nextOffset ?? undefined,
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [assetQueries, setAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
+  const [debouncedAssetQueries, setDebouncedAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
+  const [manualDirection, setManualDirection] = useState<Direction | null>(null);
+  const assetScope = searchParams.get("view") === "received" && searchParams.get("type") === "asset";
+  const direction: Direction = manualDirection ?? (searchParams.get("view") === "received" || assetScope ? "incoming" : "outgoing");
+  const activeAssetQuery = debouncedAssetQueries[direction];
+  const query = useQuery({
+    queryKey: ["share-management", userId, direction, activeAssetQuery],
+    queryFn: () => api.getShareManagement({ q: activeAssetQuery || undefined }),
+    enabled: Boolean(userId),
+    placeholderData: keepPreviousData,
     retry: false,
     refetchOnMount: "always",
   });
-  const shares = sharesQuery.data?.pages.flatMap((page) => page.shares) ?? [];
-  const locale = i18n.resolvedLanguage || i18n.language;
-  const formatDate = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
-  const copyLink = async (share: ManagedMemoShare) => {
-    setCopyResult({ memoId: share.memoId, success: await copyTextToClipboard(getPublicShareUrl(memoSharePathSegment(share))) });
+  const [managedRecord, setManagedRecord] = useState<ShareManagementRecord | null>(null);
+  const [previewRecord, setPreviewRecord] = useState<ShareManagementRecord | null>(null);
+  const [previewHit, setPreviewHit] = useState<ShareManagementSearchHit | null>(null);
+  const [pendingTransfer, setPendingTransfer] = useState<ShareManagementRecord[]>([]);
+  const [pendingTransferSelections, setPendingTransferSelections] = useState<Record<string, ShareManagementAssetSelection>>({});
+  const [folderSelectionRecord, setFolderSelectionRecord] = useState<ShareManagementRecord | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ShareManagementRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast] = useState<{ id: number; message: string; tone: "success" | "error" } | null>(null);
+
+  const data = query.data;
+  const outgoingCount = data
+    ? data.outgoing.notes.totalCount + data.outgoing.notebooks.totalCount + data.outgoing.assets.totalCount
+    : 0;
+  const incomingCount = data
+    ? data.incoming.notes.totalCount + data.incoming.notebooks.totalCount + data.incoming.assets.totalCount
+    : 0;
+
+  const feedback = (message: string, tone: "success" | "error" = "success") => {
+    const id = Date.now();
+    setToast({ id, message, tone });
+    window.setTimeout(() => {
+      setToast((current) => current?.id === id ? null : current);
+    }, 2800);
+  };
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["share-management"] });
+  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedAssetQueries((current) => current[direction] === assetQueries[direction]
+        ? current
+        : { ...current, [direction]: assetQueries[direction] });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [assetQueries, direction]);
+  const activateDirection = (next: Direction) => {
+    setManualDirection(next);
+    setAssetQueries((current) => ({ ...current, [next]: "" }));
+    setDebouncedAssetQueries((current) => ({ ...current, [next]: "" }));
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", "sharing");
+    params.set("view", next === "incoming" ? "received" : "outgoing");
+    params.delete("type");
+    setSearchParams(params, { replace: true });
+  };
+  const exitAssetScope = () => {
+    setManualDirection("incoming");
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", "sharing");
+    params.set("view", "received");
+    params.delete("type");
+    setSearchParams(params, { replace: true });
+  };
+  const cancelShares = async (records: ShareManagementRecord[]) => {
+    try {
+      for (const record of records) {
+        await api.cancelShareManagement(record.method, record.kind, shareRecordContentId(record));
+      }
+      await refresh();
+      feedback(records.length === 1 ? `已取消分享：${records[0]?.title}` : `已取消 ${records.length} 项分享`);
+    } catch {
+      feedback("取消分享失败", "error");
+      throw new Error("cancel failed");
+    }
+  };
+  const deleteRecord = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      await api.deleteIncomingShareRecord(pendingDelete.kind, pendingDelete.shareId);
+      setPendingDelete(null);
+      await refresh();
+      feedback(`已删除接收记录：${pendingDelete.title}`);
+    } catch {
+      feedback("删除接收记录失败", "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const downloadRecords = async (records: ShareManagementRecord[]) => {
+    try {
+      const count = await downloadShareManagementRecords(records);
+      feedback(`已开始下载 ${count} 个文件`);
+    } catch {
+      feedback("下载失败，请检查分享权限与有效期", "error");
+      throw new Error("download failed");
+    }
+  };
+  const transferRecords = async (
+    records: ShareManagementRecord[],
+    selection?: ShareManagementAssetSelection,
+  ) => {
+    setPendingTransfer(records);
+    setPendingTransferSelections(selection && records[0]
+      ? { [records[0].shareId]: selection }
+      : {});
+  };
+  const previewSharedRecord = (record: ShareManagementRecord, hit?: ShareManagementSearchHit | null) => {
+    setPreviewHit(hit ?? null);
+    setPreviewRecord(record);
+  };
+  const confirmTransfer = async (target: { targetNotebookId?: string | null; targetFolderId?: string | null }) => {
+    try {
+      const result = await transferShareManagementRecords(pendingTransfer, target, pendingTransferSelections);
+      feedback(`已转存 ${result.transferred} 项内容`);
+      await refresh();
+    } catch {
+      feedback("转存失败，请检查分享权限与有效期", "error");
+      throw new Error("transfer failed");
+    }
+  };
+  const renderDirection = (target: Direction) => {
+    if (!data) return null;
+    const kinds: ShareManagementKind[] = assetScope ? ["asset"] : ["note", "notebook", "asset"];
+    return (
+      <div className="esm-board">
+        {kinds.map((kind) => (
+          <ShareManagementSection
+            key={`${target}-${kind}`}
+            direction={target}
+            kind={kind}
+            records={data[target][SECTION_KEYS[kind]].records}
+            onPreview={previewSharedRecord}
+            onManage={setManagedRecord}
+            onCancel={cancelShares}
+            onDelete={setPendingDelete}
+            onDownload={downloadRecords}
+            onTransfer={transferRecords}
+            onFeedback={feedback}
+            onSearchChange={kind === "asset"
+              ? (value) => setAssetQueries((current) => ({ ...current, [target]: value }))
+              : undefined}
+            onSelectFolder={setFolderSelectionRecord}
+          />
+        ))}
+      </div>
+    );
   };
 
   return (
-    <Card className="w-full min-w-0 overflow-hidden shadow-none">
-      <CardHeader className={SETTINGS_CARD_HEADER_CLASSNAME}>
-        <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
-          <Link2 className={SETTINGS_CARD_ICON_CLASSNAME} />
-          {t("sharing.managementTitle")}
-        </CardTitle>
-        <CardDescription className={SETTINGS_CARD_DESCRIPTION_CLASSNAME}>
-          {demoMode ? t("sharing.demoDisabled") : t("sharing.managementDescription")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        <section aria-labelledby="memo-shares-heading" className="border-t border-slate-100">
-          <div className="flex min-h-14 items-center gap-2 px-4 py-3">
-            <FileText className="h-4 w-4 text-slate-500" />
-            <h3 id="memo-shares-heading" className="text-xs font-medium text-slate-700">{t("sharing.memoManagementTitle")}</h3>
+    <div className="esm-page w-full min-w-0">
+      <header className="esm-page-heading">
+        <div className="min-w-0">
+          <h1>{assetScope ? "接收的附件" : "分享管理"}</h1>
+          <p>
+            {assetScope
+              ? "当前仅显示与我共享的附件；返回接收记录可查看全部内容。"
+              : "查看公开链接与站内共享记录，统一管理权限、有效期和接收范围。"}
+          </p>
+        </div>
+      </header>
+
+      <div className="esm-sharing-nav">
+        {!assetScope ? (
+          <nav className="esm-tabs" role="tablist" aria-label="分享方向">
+            <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
+              分享记录<span className="esm-tab-count">{outgoingCount}</span>
+            </button>
+            <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
+              接收记录<span className="esm-tab-count">{incomingCount}</span>
+            </button>
+          </nav>
+        ) : (
+          <button type="button" className="esm-button mb-2" onClick={exitAssetScope}>查看全部接收记录</button>
+        )}
+      </div>
+
+      <section className="esm-tab-panel" role="tabpanel" aria-label={assetScope ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
+        {query.isPending ? (
+          <div className="esm-loading" role="status"><LoaderCircle className="h-5 w-5 esm-spin" />正在加载分享记录</div>
+        ) : query.isError ? (
+          <div className="esm-empty-state" role="alert">
+            <X className="esm-icon" />
+            <strong>分享记录加载失败</strong>
+            <span>请检查网络连接后重试。</span>
+            <button type="button" className="esm-button" onClick={() => void query.refetch()}><RotateCw className="esm-icon esm-icon-xs" />重试</button>
           </div>
-          {sharesQuery.isPending || (sharesQuery.isFetching && !sharesQuery.isFetchingNextPage) ? (
-            <div className="flex min-h-32 items-center justify-center text-slate-500" role="status">
-              <LoaderCircle className="h-5 w-5 animate-spin" />
-              <span className="sr-only">{t("sharing.managementLoading")}</span>
-            </div>
-          ) : sharesQuery.isError ? (
-            <div className="space-y-3 px-4 pb-4">
-              <p className="text-xs leading-5 text-rose-600" role="alert">{t("sharing.managementLoadFailed")}</p>
-              <Button size="sm" variant="outline" onClick={() => void sharesQuery.refetch()}>{t("sharing.retry")}</Button>
-            </div>
-          ) : shares.length === 0 ? (
-            <p className="px-4 pb-4 text-xs leading-5 text-slate-500">{t("sharing.managementEmpty")}</p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {shares.map((share) => (
-                <div key={share.memoId} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      className="block max-w-full truncate text-left text-xs font-medium text-slate-900 hover:text-emerald-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                      onClick={() => onOpenMemo(share.memoId, share.notebookId)}
-                    >
-                      {share.memoTitle?.trim() || t("common.untitledMemo")}
-                    </button>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                      <span>{share.notebookName || t("sharing.unknownNotebook")}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{t("sharing.sharedOn", { date: formatDate(share.createdAt) })}</span>
-                      {share.passwordProtected ? (
-                        <span className="inline-flex items-center gap-1 text-slate-600">
-                          <LockKeyhole className="h-3 w-3" />{t("sharing.passwordProtected")}
-                        </span>
-                      ) : null}
-                      {share.expiresAt ? (
-                        <span className={`inline-flex items-center gap-1 ${share.expired ? "text-rose-600" : "text-slate-600"}`}>
-                          <Clock3 className="h-3 w-3" />
-                          {share.expired ? t("sharing.expiredBadge") : t("sharing.expiresOn", { date: formatDate(share.expiresAt) })}
-                        </span>
-                      ) : null}
-                      {share.viewCount !== undefined ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Eye className="h-3 w-3" />
-                          {share.viewCount > 0
-                            ? [
-                                t("sharing.viewsCount", { count: share.viewCount }),
-                                share.lastViewedAt ? t("sharing.viewsLast", { date: formatDate(share.lastViewedAt) }) : null,
-                              ].filter(Boolean).join(" · ")
-                            : t("sharing.viewsNone")}
-                        </span>
-                      ) : null}
-                    </p>
-                  </div>
-                  <ShareManagementActions
-                    onCopy={() => void copyLink(share)}
-                    copyLabel={copyResult?.memoId === share.memoId ? t(copyResult.success ? "sharing.copied" : "sharing.copyFailed") : undefined}
-                    onOpen={() => window.open(getPublicShareUrl(memoSharePathSegment(share)), "_blank", "noopener,noreferrer")}
-                    onManage={() => setManagedMemoId(share.memoId)}
-                  />
-                </div>
-              ))}
-              {sharesQuery.hasNextPage ? (
-                <div className="flex justify-center p-4">
-                  <Button size="sm" variant="outline" disabled={sharesQuery.isFetchingNextPage} onClick={() => void sharesQuery.fetchNextPage()}>
-                    {sharesQuery.isFetchingNextPage ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                    {t("sharing.loadMore")}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          )}
-        </section>
-        <NotebookShareManagement userId={userId} />
-        <AssetShareManagement userId={userId} />
-      </CardContent>
-      {managedMemoId ? (
-        <ShareMemoDialog memoId={managedMemoId} open onOpenChange={(open) => { if (!open) setManagedMemoId(null); }} />
+        ) : (
+          renderDirection(direction)
+        )}
+      </section>
+
+      <ShareManagementDetailDialog
+        record={managedRecord}
+        direction={direction}
+        open={Boolean(managedRecord)}
+        onOpenChange={(open) => { if (!open) setManagedRecord(null); }}
+        onChanged={refresh}
+        onCancel={async (record) => {
+          await cancelShares([record]);
+          setManagedRecord(null);
+        }}
+        onDelete={(record) => {
+          setManagedRecord(null);
+          setPendingDelete(record);
+        }}
+        onDownload={(record) => downloadRecords([record])}
+        onTransfer={(record) => transferRecords([record])}
+        onFeedback={feedback}
+      />
+
+      <ShareManagementPreviewDialog
+        record={previewRecord}
+        direction={direction}
+        open={Boolean(previewRecord)}
+        initialSearchHit={previewHit}
+        noteProse={noteProse}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPreviewRecord(null);
+            setPreviewHit(null);
+          }
+        }}
+        onDownload={(record) => downloadRecords([record])}
+        onTransfer={(record) => transferRecords([record])}
+        onFeedback={feedback}
+      />
+
+      <ShareManagementTransferDialog
+        records={pendingTransfer}
+        open={pendingTransfer.length > 0}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingTransfer([]);
+            setPendingTransferSelections({});
+          }
+        }}
+        onConfirm={confirmTransfer}
+      />
+
+      <ShareManagementFolderSelectionDialog
+        record={folderSelectionRecord}
+        open={Boolean(folderSelectionRecord)}
+        onOpenChange={(open) => { if (!open) setFolderSelectionRecord(null); }}
+        onDownload={async (selection) => {
+          if (!folderSelectionRecord) return;
+          try {
+            const count = await downloadShareManagementAssetSelection(folderSelectionRecord, selection);
+            feedback(`已开始下载 ${count} 个文件`);
+          } catch {
+            feedback("下载失败，请检查分享权限与有效期", "error");
+            throw new Error("download failed");
+          }
+        }}
+        onTransfer={(selection) => {
+          if (!folderSelectionRecord) return;
+          void transferRecords([folderSelectionRecord], selection);
+        }}
+      />
+
+      {pendingDelete ? (
+        <AppConfirmDialog
+          title="删除接收记录"
+          description={`删除后，${pendingDelete.title ? `“${pendingDelete.title}” ` : "该记录"}会从当前列表消失，源内容和其他接收者不受影响。`}
+          confirmLabel="确认删除"
+          isWorking={deleting}
+          onCancel={() => { if (!deleting) setPendingDelete(null); }}
+          onConfirm={() => void deleteRecord()}
+        />
       ) : null}
-    </Card>
+
+      {toast ? (
+        <div className={cn(
+          "fixed bottom-5 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-2 rounded-md border px-3.5 py-2 text-xs shadow-lg",
+          toast.tone === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700",
+        )} role={toast.tone === "error" ? "alert" : "status"}>
+          {toast.tone === "success" ? <Link2 className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+          {toast.message}
+        </div>
+      ) : null}
+    </div>
   );
 };

@@ -204,6 +204,8 @@ export type ResourceFolder = {
   revision: number;
   createdAt: string;
   updatedAt: string;
+  recursiveFileCount?: number;
+  recursiveFolderCount?: number;
 };
 
 export type ResourceFolderBreadcrumbItem = {
@@ -510,7 +512,7 @@ export type LoginDeviceSession = {
   expiresAt: string;
 };
 
-export type InternalSharePermission = "read";
+export type InternalSharePermission = "read" | "download";
 
 export type InternalShareRecipient = {
   id: string;
@@ -525,6 +527,9 @@ export type InternalMemoShare = {
   targetUsername: string;
   targetDisplayName: string | null;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  viewCount: number;
+  lastViewedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -536,6 +541,9 @@ export type InternalNotebookShare = {
   targetUsername: string;
   targetDisplayName: string | null;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  viewCount: number;
+  lastViewedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -548,6 +556,9 @@ export type InternalAssetShare = {
   targetUsername: string;
   targetDisplayName: string | null;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  viewCount: number;
+  lastViewedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -567,25 +578,42 @@ export type SharedWithMeNotebook = {
   name: string;
   parentId: string | null;
   rootSharedNotebookId: string;
+  shareId: string;
   owner: SharedWithMeOwner;
   sharedAt: string;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  expired: boolean;
+  canDownload: boolean;
+  canTransfer: boolean;
 };
 
 export type SharedWithMeMemoSummary = MemoSummary & {
   owner: SharedWithMeOwner;
   notebookName: string | null;
   shareSource: "memo" | "notebook";
+  shareId: string;
   sharedAt: string;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  expired: boolean;
+  canPreview: boolean;
+  canDownload: boolean;
+  canTransfer: boolean;
 };
 
 export type SharedWithMeMemoDetail = MemoDetail & {
   owner: SharedWithMeOwner;
   notebookName: string | null;
   shareSource: "memo" | "notebook";
+  shareId: string;
   sharedAt: string;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  expired: boolean;
+  canPreview: boolean;
+  canDownload: boolean;
+  canTransfer: boolean;
 };
 
 export type SharedWithMeAsset = {
@@ -595,9 +623,15 @@ export type SharedWithMeAsset = {
   folderId: string | null;
   name: string;
   path: ResourceFolderBreadcrumbItem[];
+  shareId: string;
   owner: SharedWithMeOwner;
   sharedAt: string;
   permission: InternalSharePermission;
+  expiresAt: string | null;
+  expired: boolean;
+  canPreview: boolean;
+  canDownload: boolean;
+  canTransfer: boolean;
   resource: Resource | null;
   folder: ResourceFolder | null;
 };
