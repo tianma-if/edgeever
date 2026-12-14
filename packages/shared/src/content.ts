@@ -371,6 +371,21 @@ const getMemoCharacterSegmenter = () => {
   return memoCharacterSegmenter;
 };
 
+const countNonWhitespaceGraphemes = (pieces: string[]): number => {
+  const text = pieces.join("");
+  const segmenter = getMemoCharacterSegmenter();
+  const characters = segmenter ? Array.from(segmenter.segment(text), ({ segment }) => segment) : Array.from(text);
+
+  return characters.reduce((count, character) => count + (/^\s+$/u.test(character) ? 0 : 1), 0);
+};
+
+export type ProseMirrorCharacterCountNode = {
+  type: { name: string };
+  attrs?: Record<string, unknown>;
+  text?: string;
+  descendants: (callback: (node: ProseMirrorCharacterCountNode) => boolean | void) => void;
+};
+
 /**
  * Counts visible memo-body characters while excluding whitespace. Formatting,
  * titles, tags, and image labels are intentionally not part of the count.
@@ -404,11 +419,35 @@ export const countMemoCharacters = (doc: unknown): number => {
   };
 
   walk(doc);
-  const text = pieces.join("");
-  const segmenter = getMemoCharacterSegmenter();
-  const characters = segmenter ? Array.from(segmenter.segment(text), ({ segment }) => segment) : Array.from(text);
+  return countNonWhitespaceGraphemes(pieces);
+};
 
-  return characters.reduce((count, character) => count + (/^\s+$/u.test(character) ? 0 : 1), 0);
+/**
+ * Counts visible memo-body characters directly from a live ProseMirror doc
+ * without cloning the document via `editor.getJSON()`. Matches `countMemoCharacters`.
+ */
+export const countProseMirrorMemoCharacters = (
+  doc: ProseMirrorCharacterCountNode | null | undefined,
+): number => {
+  if (!doc) return 0;
+  const pieces: string[] = [];
+
+  doc.descendants((node) => {
+    if (node.type.name === "codeBlock" && node.attrs?.language === FRONT_MATTER_LANGUAGE) {
+      return false;
+    }
+
+    if (typeof node.text === "string") {
+      pieces.push(node.text);
+    }
+
+    if (node.type.name === PDF_ATTACHMENT_NODE_TYPE || node.type.name === FILE_ATTACHMENT_NODE_TYPE) {
+      const label = getStringAttr(node.attrs, "label");
+      if (label) pieces.push(label);
+    }
+  });
+
+  return countNonWhitespaceGraphemes(pieces);
 };
 
 export const docToMarkdown = (doc: unknown): string => {

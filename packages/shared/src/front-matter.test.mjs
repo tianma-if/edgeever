@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { countMemoCharacters, docToText, docToMarkdown, markdownToDoc, resolveMemoContentDoc } from "./content.ts";
-import { createFrontMatterNode, getFrontMatterSource, getMappedNoteProperties, mergeMarkdownFrontMatter, parseNoteProperties, splitMarkdownFrontMatter, updateNoteProperty } from "./front-matter.ts";
+import { createFrontMatterNode, FRONT_MATTER_LANGUAGE, getFrontMatterSource, getMappedNoteProperties, getProseMirrorFrontMatterSource, mergeMarkdownFrontMatter, parseNoteProperties, splitMarkdownFrontMatter, updateNoteProperty } from "./front-matter.ts";
 
 describe("note properties", () => {
   const header = '# retained comment\ntitle: "Imported note"\ntags: [archive, research]\nauthor: [Alice, Bob]\nsource: https://example.com\npublished: 2026-10-10\ndescription: |\n  First line\n  Second line\nnested:\n  custom: true';
@@ -82,5 +82,29 @@ describe("note properties", () => {
     const doc = markdownToDoc(`---\n${header}\n---\n\nHello world`);
     expect(docToText(doc)).toBe("Hello world");
     expect(countMemoCharacters(doc)).toBe(10);
+  });
+
+  test("reads leading front matter directly from a ProseMirror doc without getJSON", () => {
+    expect(
+      getProseMirrorFrontMatterSource({
+        firstChild: {
+          type: { name: "codeBlock" },
+          attrs: { language: FRONT_MATTER_LANGUAGE },
+          textContent: header,
+        },
+      }),
+    ).toBe(header);
+
+    expect(
+      getProseMirrorFrontMatterSource({
+        firstChild: {
+          type: { name: "codeBlock" },
+          attrs: { language: "typescript" },
+          textContent: "const x = 1;",
+        },
+      }),
+    ).toBeNull();
+
+    expect(getProseMirrorFrontMatterSource(null)).toBeNull();
   });
 });
