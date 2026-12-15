@@ -4446,17 +4446,23 @@ export const de = {
     "login": {
       "apiNotFound": "Unter dieser Instanzadresse wurde keine EdgeEver-API gefunden.",
       "authNotConfigured": "Die Anmeldung ist für diese Instanz nicht konfiguriert.",
+      "cleartextNotPermitted": "Unsichere HTTP-Verbindungen werden auf diesem Gerät blockiert. Ändern Sie die Instanzadresse auf HTTPS und versuchen Sie es erneut.",
       "cloudflareChallenge": "Eine Cloudflare-Browser-Challenge hat die Login-API abgefangen. Bitten Sie den Instanzadministrator, die WAF-Challenge-Regel für die API anzupassen.",
+      "connectionRefused": "Die Instanz hat die Verbindung abgelehnt. Stellen Sie sicher, dass Server und Reverse-Proxy auf dem konfigurierten Port laufen.",
+      "connectionReset": "Die Verbindung wurde beim Verbindungsaufbau oder TLS-Handshake unterbrochen. Prüfen Sie die TLS-Konfiguration des Reverse-Proxys, Domain-Sperren auf Port 80/443 beim Cloud-Anbieter oder Proxy-/Firewall-Regeln.",
       "databaseNotReady": "Die Instanz-Datenbank ist nicht bereit.",
+      "dnsLookupFailed": "Der Domainname der Instanz konnte nicht aufgelöst werden. Prüfen Sie die Schreibweise der Adresse und Ihre DNS-Einstellungen.",
       "failed": "Anmeldung fehlgeschlagen. Versuchen Sie es später erneut.",
       "invalidCredentials": "Der Benutzername oder das Passwort ist falsch.",
       "invalidPasswordConfig": "Die Passwortkonfiguration der Instanz ist ungültig.",
       "invalidResponse": "Die Serverantwort ist keine gültige EdgeEver-Antwort.",
       "loginRejected": "Die Instanz hat die Anmeldeanforderung abgelehnt.",
+      "networkTimeout": "Zeitüberschreitung beim Verbinden mit der Instanz. Prüfen Sie Ihre Netzwerkverbindung und ob der Server-Port durch eine Firewall oder den Cloud-Anbieter blockiert wird.",
       "rateLimited": "Zu viele Anmeldeversuche. Versuchen Sie es später erneut.",
       "requestRejected": "Die Instanz hat die Anforderung abgelehnt (HTTP {{status}}).",
       "securityPolicyBlocked": "Eine Sicherheitsrichtlinie hat die Anforderung blockiert, bevor sie EdgeEver erreichte. Überprüfen Sie Cloudflare-Sicherheitsereignisse, Access, WAF oder Reverse-Proxy-Regeln.",
       "serverError": "Die Instanz hat einen Serverfehler zurückgegeben (HTTP {{status}}).",
+      "tlsCertificateError": "Die HTTPS-Zertifikatsprüfung ist fehlgeschlagen. Prüfen Sie, ob der Server eine vollständige Zertifikatskette ausliefert, das Zertifikat gültig ist und zur Domain passt.",
       "unreachable": "Instanz kann nicht erreicht werden. Überprüfen Sie die Adresse und Ihre Netzwerkverbindung."
     },
     "memoDetail": {

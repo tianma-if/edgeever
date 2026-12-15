@@ -4443,17 +4443,23 @@ export const fr = {
     login: {
       apiNotFound: "Aucune API EdgeEver n'a été trouvée à cette adresse d'instance.",
       authNotConfigured: "La connexion n'est pas configurée pour cette instance.",
+      cleartextNotPermitted: "Les connexions HTTP non sécurisées sont bloquées sur cet appareil. Passez l'adresse de l'instance en HTTPS et réessayez.",
       cloudflareChallenge: "Un défi navigateur Cloudflare a intercepté l'API de connexion. Demandez à l'administrateur de l'instance d'ajuster la règle WAF Challenge pour l'API.",
+      connectionRefused: "L'instance a refusé la connexion. Vérifiez que le serveur et le proxy inverse fonctionnent sur le port configuré.",
+      connectionReset: "La connexion a été interrompue lors de l'établissement ou de la négociation TLS. Vérifiez la configuration TLS du proxy inverse, un blocage de domaine sur les ports 80/443 par l'hébergeur ou les règles de proxy/pare-feu.",
       databaseNotReady: "La base de données de l'instance n'est pas prête.",
+      dnsLookupFailed: "Impossible de résoudre le nom de domaine de l'instance. Vérifiez l'orthographe de l'adresse et vos paramètres DNS.",
       failed: "Échec de la connexion. Veuillez réessayer plus tard.",
       invalidCredentials: "Le nom d'utilisateur ou le mot de passe est incorrect.",
       invalidPasswordConfig: "La configuration du mot de passe de l'instance est non valide.",
       invalidResponse: "La réponse du serveur n'est pas une réponse EdgeEver valide.",
       loginRejected: "L'instance a rejeté la demande de connexion.",
+      networkTimeout: "Délai de connexion à l'instance dépassé. Vérifiez votre connexion réseau et assurez-vous que le port du serveur n'est pas bloqué par un pare-feu ou l'hébergeur.",
       rateLimited: "Trop de tentatives de connexion. Veuillez réessayer plus tard.",
       requestRejected: "L'instance a rejeté la requête (HTTP {{status}}).",
       securityPolicyBlocked: "Une politique de sécurité a bloqué la requête avant qu'elle n'atteigne EdgeEver. Vérifiez les événements de sécurité Cloudflare, Access, le WAF ou les règles de proxy inverse.",
       serverError: "L'instance a renvoyé une erreur de serveur (HTTP {{status}}).",
+      tlsCertificateError: "La vérification du certificat HTTPS a échoué. Vérifiez que le serveur renvoie une chaîne de certificats complète, que le certificat n'est pas expiré et qu'il correspond au domaine.",
       unreachable: "Impossible de joindre l'instance. Vérifiez son adresse et votre connexion réseau."
     },
     memoDetail: {

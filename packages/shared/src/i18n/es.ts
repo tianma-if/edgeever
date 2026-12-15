@@ -4446,17 +4446,23 @@ export const es = {
     "login": {
       "apiNotFound": "No se encontró ninguna API de EdgeEver en esta dirección de instancia.",
       "authNotConfigured": "El inicio de sesión no está configurado para esta instancia.",
+      "cleartextNotPermitted": "Las conexiones HTTP no seguras están bloqueadas en este dispositivo. Cambia la dirección de la instancia a HTTPS e inténtalo de nuevo.",
       "cloudflareChallenge": "Un desafío de navegador de Cloudflare interceptó la API de inicio de sesión. Pide al administrador de la instancia que ajuste la regla de desafío WAF para la API.",
+      "connectionRefused": "La instancia rechazó la conexión. Asegúrate de que el servidor y el proxy inverso estén ejecutándose en el puerto configurado.",
+      "connectionReset": "La conexión se interrumpió durante el establecimiento o el protocolo TLS. Comprueba la configuración TLS del proxy inverso, bloqueos de dominio en los puertos 80/443 del proveedor en la nube o las reglas de proxy y cortafuegos.",
       "databaseNotReady": "La base de datos de la instancia no está lista.",
+      "dnsLookupFailed": "No se pudo resolver el dominio de la instancia. Comprueba la ortografía de la dirección y la configuración DNS de tu red.",
       "failed": "Error al iniciar sesión. Inténtalo de nuevo más tarde.",
       "invalidCredentials": "El nombre de usuario o la contraseña son incorrectos.",
       "invalidPasswordConfig": "La configuración de contraseñas de la instancia no es válida.",
       "invalidResponse": "La respuesta del servidor no es una respuesta válida de EdgeEver.",
       "loginRejected": "La instancia rechazó la solicitud de inicio de sesión.",
+      "networkTimeout": "Se agotó el tiempo de espera al conectar con la instancia. Comprueba tu conexión de red y verifica que el puerto del servidor no esté bloqueado por un cortafuegos o proveedor en la nube.",
       "rateLimited": "Demasiados intentos de inicio de sesión. Inténtalo de nuevo más tarde.",
       "requestRejected": "La instancia rechazó la solicitud (HTTP {{status}}).",
       "securityPolicyBlocked": "Una directiva de seguridad bloqueó la solicitud antes de que llegara a EdgeEver. Comprueba Cloudflare Security Events, Access, WAF o las reglas del proxy inverso.",
       "serverError": "La instancia devolvió un error de servidor (HTTP {{status}}).",
+      "tlsCertificateError": "Error al verificar el certificado HTTPS. Comprueba que el servidor envíe la cadena de certificados completa, que no haya caducado y que coincida con el dominio.",
       "unreachable": "No se puede conectar con la instancia. Comprueba su dirección y tu conexión de red."
     },
     "memoDetail": {
