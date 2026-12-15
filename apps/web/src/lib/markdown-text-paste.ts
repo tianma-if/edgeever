@@ -1,4 +1,9 @@
-import { markdownToDoc } from "@edgeever/shared";
+import {
+  docToMarkdown,
+  extractClipboardTable,
+  markdownToDoc,
+  promoteFirstRowTableHeader,
+} from "@edgeever/shared";
 import { Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 
@@ -85,4 +90,47 @@ export const pasteBlockMarkdown = (
     .scrollIntoView()
     .setMeta("paste", true));
   return true;
+};
+
+const areAllImageFiles = (files: readonly Pick<File, "type">[]) =>
+  files.every((file) => file.type.startsWith("image/"));
+
+const readClipboardTable = (data: DataTransfer | null, files: readonly Pick<File, "type">[]) => {
+  if (!data || data.getData("vscode-editor-data") || !areAllImageFiles(files)) return null;
+  const html = data.getData("text/html");
+  return html ? extractClipboardTable(html) : null;
+};
+
+/**
+ * Excel and WPS place an image/png snapshot alongside text/html <table>.
+ * Prefer the structured HTML table over uploading the screenshot image.
+ */
+export const shouldPreferClipboardTableOverFiles = (
+  data: DataTransfer | null,
+  files: readonly Pick<File, "type">[],
+) => files.length > 0 && readClipboardTable(data, files) !== null;
+
+export type MarkdownClipboardTablePaste =
+  | { kind: "markdown"; markdown: string }
+  | { kind: "plain-text" }
+  | null;
+
+/**
+ * Convert standalone HTML tables (including Excel/WPS clipboards with image/png
+ * snapshots) to GFM Markdown or HTML tables for Markdown source mode.
+ */
+export const resolveMarkdownClipboardTablePaste = (
+  data: DataTransfer | null,
+  files: readonly Pick<File, "type">[],
+): MarkdownClipboardTablePaste => {
+  const extracted = readClipboardTable(data, files);
+  if (!extracted) return null;
+  if (extracted.cellCount < 2) {
+    return files.length > 0 && Boolean(data?.getData("text/plain"))
+      ? { kind: "plain-text" }
+      : null;
+  }
+  const normalized = promoteFirstRowTableHeader(extracted.table);
+  const markdown = docToMarkdown({ type: "doc", content: [normalized] }).trim();
+  return markdown ? { kind: "markdown", markdown } : null;
 };

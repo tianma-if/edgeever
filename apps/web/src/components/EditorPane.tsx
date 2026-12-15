@@ -237,7 +237,7 @@ import {
   parseHeadingAnchorHref,
   scrollEditorToHeadingAnchor,
 } from "@/lib/editor-heading-anchor";
-import { pasteBlockMarkdown } from "@/lib/markdown-text-paste";
+import { pasteBlockMarkdown, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
 import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import { useStandaloneMobileEditor } from "@/hooks/useStandaloneMobileEditor";
 import { statusSettleMotion } from "@/lib/motion";
@@ -1382,7 +1382,7 @@ const RichEditorPane = ({
       handlePaste: (view, event) => {
         const files = getResourceFilesFromDataTransfer(event.clipboardData);
 
-        if (files.length === 0) {
+        if (files.length === 0 || shouldPreferClipboardTableOverFiles(event.clipboardData, files)) {
           return pasteBlockMarkdown(view, event.clipboardData);
         }
 
