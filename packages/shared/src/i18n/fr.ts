@@ -3116,6 +3116,20 @@ export const fr = {
     label: "Lecteur vidéo : {{filename}}",
     unavailable: "Ce format vidéo ne peut pas être lu sur cet appareil. Vous pouvez toujours le télécharger ou l'ouvrir en externe."
   },
+  videoEmbed: {
+    bilibili: "Bilibili",
+    youtube: "YouTube",
+    direct: "Vidéo",
+    openExternal: "Ouvrir dans le navigateur",
+    revertToLink: "Revenir au lien simple",
+    collapse: "Réduire la vidéo",
+    expand: "Déplier la vidéo",
+    resolvingShortLink: "Résolution du lien court Bilibili…",
+    shortLinkFallback: "Impossible de développer ce lien court ici. Ouvrez-le dans le navigateur ou revenez au lien simple.",
+    directUnavailable: "Impossible de lire cette vidéo ici. Ouvrez-la dans le navigateur ou revenez au lien simple.",
+    retryResolve: "Réessayer",
+    iframeTitle: "Vidéo intégrée : {{label}}",
+  },
   editor: {
     imageScale: "Échelle de l'image",
     imageAlignment: "Alignement de l'image",

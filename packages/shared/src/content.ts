@@ -14,6 +14,7 @@ import {
 } from "./mathematics-markdown";
 import { projectNativeUnknownContentForMarkdown } from "./mobile-content-compatibility";
 import { PLUGIN_EMBED_NODE_TYPE } from "./plugin-embed";
+import { VIDEO_EMBED_NODE_TYPE } from "./video-embed";
 import { NEW_IMAGE_WIDTH_PERCENT, parseImageWidth } from "./image-display";
 import { IMAGE_GALLERY_NODE_TYPE, groupConsecutiveImagesIntoGalleries, normalizeImageGalleries, prepareImageListsForMarkdown } from "./image-gallery";
 import { EMPTY_EXTERNAL_LINK_NODE_TYPE } from "./empty-external-link";
@@ -23,6 +24,20 @@ import { createEdgeEverMarked } from "./markdown-options";
 
 export { PluginEmbed, PLUGIN_EMBED_NODE_TYPE, pluginEmbedToMarkdown, normalizePluginEmbedAttributes } from "./plugin-embed";
 export type { PluginEmbedAttributes } from "./plugin-embed";
+
+export {
+  VideoEmbed,
+  VIDEO_EMBED_NODE_TYPE,
+  VIDEO_EMBED_MARKDOWN_MARKER,
+  VIDEO_EMBED_PROVIDERS,
+  VIDEO_EMBED_ALLOWED_IFRAME_HOSTS,
+  parseExternalVideoUrl,
+  isBilibiliShortVideoUrl,
+  isAllowedVideoEmbedIframeSrc,
+  normalizeVideoEmbedAttributes,
+  videoEmbedToMarkdown,
+} from "./video-embed";
+export type { ParsedExternalVideo, VideoEmbedAttributes, VideoEmbedProvider } from "./video-embed";
 
 export {
   BLOCK_MATH_NODE_TYPE,
@@ -232,6 +247,7 @@ export const resolveMemoContentDoc = (
     docContainsNodeType(currentDoc, IMAGE_GALLERY_NODE_TYPE) ||
     docContainsNodeType(currentDoc, MERGE_DIVIDER_NODE_TYPE) ||
     docContainsNodeType(currentDoc, PLUGIN_EMBED_NODE_TYPE) ||
+    docContainsNodeType(currentDoc, VIDEO_EMBED_NODE_TYPE) ||
     docContainsNodeType(currentDoc, BLOCK_MATH_NODE_TYPE) ||
     docContainsNodeType(currentDoc, INLINE_MATH_NODE_TYPE)
     || docContainsNodeType(currentDoc, PDF_ATTACHMENT_NODE_TYPE)
@@ -255,6 +271,7 @@ export const resolveMemoContentDoc = (
   return docContainsNodeType(markdownDoc, "table")
     || docContainsNodeType(markdownDoc, "taskList")
     || docContainsNodeType(markdownDoc, MERGE_DIVIDER_NODE_TYPE)
+    || docContainsNodeType(markdownDoc, VIDEO_EMBED_NODE_TYPE)
     || docContainsNodeType(markdownDoc, BLOCK_MATH_NODE_TYPE)
     || docContainsNodeType(markdownDoc, INLINE_MATH_NODE_TYPE)
     || docContainsNodeType(markdownDoc, EMPTY_EXTERNAL_LINK_NODE_TYPE)
@@ -338,6 +355,13 @@ export const docToText = (doc: unknown): string => {
       if (label) pieces.push(label);
     }
 
+    if (current.type === VIDEO_EMBED_NODE_TYPE) {
+      const label = getStringAttr(current.attrs, "title")
+        || getStringAttr(current.attrs, "resolvedUrl")
+        || getStringAttr(current.attrs, "url");
+      if (label) pieces.push(label);
+    }
+
     if (current.type === BLOCK_MATH_NODE_TYPE || current.type === INLINE_MATH_NODE_TYPE) {
       const latex = getStringAttr(current.attrs, "latex");
       if (latex) {
@@ -393,6 +417,13 @@ export const countMemoCharacters = (doc: unknown): number => {
 
     if (current.type === PDF_ATTACHMENT_NODE_TYPE || current.type === FILE_ATTACHMENT_NODE_TYPE) {
       const label = getStringAttr(current.attrs, "label");
+      if (label) pieces.push(label);
+    }
+
+    if (current.type === VIDEO_EMBED_NODE_TYPE) {
+      const label = getStringAttr(current.attrs, "title")
+        || getStringAttr(current.attrs, "resolvedUrl")
+        || getStringAttr(current.attrs, "url");
       if (label) pieces.push(label);
     }
 

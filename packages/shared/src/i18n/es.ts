@@ -3116,6 +3116,20 @@ export const es = {
     "label": "Reproductor de vídeo: {{filename}}",
     "unavailable": "Este formato de vídeo no se puede reproducir en este dispositivo. Aún puedes descargarlo o abrirlo externamente."
   },
+  "videoEmbed": {
+    "bilibili": "Bilibili",
+    "youtube": "YouTube",
+    "direct": "Vídeo",
+    "openExternal": "Abrir en el navegador",
+    "revertToLink": "Convertir en enlace normal",
+    "collapse": "Contraer vídeo",
+    "expand": "Expandir vídeo",
+    "resolvingShortLink": "Resolviendo enlace corto de Bilibili…",
+    "shortLinkFallback": "No se pudo expandir este enlace corto aquí. Ábrelo en el navegador o conviértelo en enlace normal.",
+    "directUnavailable": "No se puede reproducir este vídeo aquí. Ábrelo en el navegador o conviértelo en enlace normal.",
+    "retryResolve": "Reintentar",
+    "iframeTitle": "Vídeo incrustado: {{label}}"
+  },
   "editor": {
     "imageScale": "Escala de imagen",
     "imageAlignment": "Alineación de imagen",

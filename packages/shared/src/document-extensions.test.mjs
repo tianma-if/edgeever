@@ -38,6 +38,7 @@ describe("shared document extensions", () => {
     expect(names).toContain("detailsSummary");
     expect(names).toContain("detailsContent");
     expect(names).toContain("edgeeverPluginEmbed");
+    expect(names).toContain("edgeeverVideoEmbed");
     expect(names).toContain("markdown");
   });
 

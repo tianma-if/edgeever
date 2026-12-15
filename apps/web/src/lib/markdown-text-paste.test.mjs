@@ -7,6 +7,7 @@ import { ensureTestWindowDom } from "./restore-test-global.mjs";
 import {
   isBlockMarkdownText,
   pasteBlockMarkdown,
+  pasteExternalVideoEmbed,
   resolveMarkdownClipboardTablePaste,
   shouldPreferClipboardTableOverFiles,
 } from "./markdown-text-paste.ts";
@@ -265,5 +266,44 @@ describe("Excel / WPS spreadsheet clipboard table paste", () => {
       "text/html": "<table><tr><td>单个单元格</td></tr></table>",
       "text/plain": "单个单元格",
     }), [pngFile()])).toEqual({ kind: "plain-text" });
+  });
+});
+
+describe("external video URL paste embedding", () => {
+  const pasteVideo = (editor, entries, shiftKey, lastKeyCode) =>
+    pasteExternalVideoEmbed(viewOf(editor, shiftKey, lastKeyCode), clipboard(entries));
+
+  test("converts standalone Bilibili, YouTube, and direct video URLs pasted into an empty paragraph", () => {
+    for (const url of [
+      "https://www.bilibili.com/video/BV1xx411c7xx?p=2",
+      "https://b23.tv/abc1234",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=12",
+      "https://youtu.be/dQw4w9WgXcQ",
+      "https://cdn.example.com/demo.mp4",
+    ]) {
+      const editor = createEditor();
+      expect(pasteVideo(editor, { "text/plain": url })).toBe(true);
+      expect(editor.getJSON().content[0]?.type).toBe("edgeeverVideoEmbed");
+      expect(editor.getJSON().content[0]?.attrs?.url).toBe(url);
+      editor.destroy();
+    }
+  });
+
+  test("handles browser-copied anchor HTML for the same URL while keeping mid-sentence and Shift+V pastes plain", () => {
+    const htmlEditor = createEditor();
+    expect(pasteVideo(htmlEditor, {
+      "text/plain": "https://youtu.be/dQw4w9WgXcQ",
+      "text/html": '<meta charset="utf-8"><a href="https://youtu.be/dQw4w9WgXcQ">https://youtu.be/dQw4w9WgXcQ</a>',
+    })).toBe(true);
+    expect(htmlEditor.getJSON().content[0]?.type).toBe("edgeeverVideoEmbed");
+    htmlEditor.destroy();
+
+    const sentenceEditor = createEditor({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }] });
+    expect(pasteVideo(sentenceEditor, { "text/plain": "https://youtu.be/dQw4w9WgXcQ" })).toBe(false);
+    sentenceEditor.destroy();
+
+    const shiftEditor = createEditor();
+    expect(pasteVideo(shiftEditor, { "text/plain": "https://youtu.be/dQw4w9WgXcQ" }, true)).toBe(false);
+    shiftEditor.destroy();
   });
 });

@@ -3116,6 +3116,20 @@ export const de = {
     "label": "Videoplayer: {{filename}}",
     "unavailable": "Dieses Videoformat kann auf diesem Gerät nicht abgespielt werden. Sie können es weiterhin herunterladen oder extern öffnen."
   },
+  "videoEmbed": {
+    "bilibili": "Bilibili",
+    "youtube": "YouTube",
+    "direct": "Video",
+    "openExternal": "Im Browser öffnen",
+    "revertToLink": "In normalen Link umwandeln",
+    "collapse": "Video einklappen",
+    "expand": "Video ausklappen",
+    "resolvingShortLink": "Bilibili-Kurzlink wird aufgelöst…",
+    "shortLinkFallback": "Dieser Kurzlink konnte nicht direkt eingebettet werden. Im Browser öffnen oder in normalen Link umwandeln.",
+    "directUnavailable": "Dieses Video kann nicht direkt abgespielt werden. Im Browser öffnen oder in normalen Link umwandeln.",
+    "retryResolve": "Erneut versuchen",
+    "iframeTitle": "Eingebettetes Video: {{label}}"
+  },
   "editor": {
     "imageScale": "Bildskalierung",
     "imageAlignment": "Bildausrichtung",
