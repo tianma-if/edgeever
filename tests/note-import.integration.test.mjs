@@ -471,6 +471,44 @@ Alpha,=SUM(1,2)`],
     await first.close(); await reselected.close(); db.close();
   });
 
+  test("Tolaria parallel import bounds concurrency and still completes every note", async () => {
+    const { client, db, intercept } = await target();
+    const files = Array.from({ length: 8 }, (_, index) => ({
+      path: `note-${index}.md`,
+      file: new File([`# Note ${index}\n\nBody ${index}`], `note-${index}.md`),
+    }));
+    const session = new NoteImportSession("tolaria", files, new MemoryImportIndex());
+    await session.scan();
+    const memosBefore = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    let activeImports = 0;
+    let maxActiveImports = 0;
+    intercept(async (url, init) => {
+      if (new URL(url).pathname.endsWith("/imports/memos")) {
+        activeImports += 1;
+        maxActiveImports = Math.max(maxActiveImports, activeImports);
+        try {
+          await new Promise(resolve => setTimeout(resolve, 40));
+          return await fetch(url, init);
+        } finally {
+          activeImports -= 1;
+        }
+      }
+      return fetch(url, init);
+    });
+    try {
+      const progress = [];
+      const outcome = await executeNoteImport({
+        reader: session, index: session.index, client, convertEnml: convertImportEnml, concurrency: 4,
+        onProgress: entry => progress.push({ ...entry }),
+      });
+      expect(outcome).toMatchObject({ completed: 8, failed: 0 });
+      expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(memosBefore + 8);
+      expect(maxActiveImports).toBeGreaterThan(1);
+      expect(maxActiveImports).toBeLessThanOrEqual(4);
+      expect(progress.filter(entry => entry.phase === "notes").at(-1)).toMatchObject({ completed: 8, total: 8 });
+    } finally { await session.close(); db.close(); }
+  });
+
   test("Tolaria duplicate cleanup previews imported copies and only trashes after confirmation", async () => {
     const { client, db } = await target();
     const { notebook } = await client.createNotebook({ name: "Duplicate cleanup" });
