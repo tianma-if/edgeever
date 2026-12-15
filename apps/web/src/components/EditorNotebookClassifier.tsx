@@ -8,8 +8,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 export type NotebookClassificationCandidate = { id: string; name: string; path: string };
 
+export const isInboxNotebookOption = (option: { id: string; name?: string; slug?: string | null }) => {
+  const id = option.id.trim();
+  return option.slug === "inbox" || id === "nb_inbox" || id.endsWith("_inbox") || option.name?.trim() === "等待分类";
+};
+
 export const buildNotebookClassificationCandidates = (
-  options: readonly Pick<NotebookMoveOption, "id" | "name" | "depth">[],
+  options: readonly (Pick<NotebookMoveOption, "id" | "name" | "depth"> & { slug?: string | null })[],
 ): NotebookClassificationCandidate[] => {
   const stack: string[] = [];
   return options.flatMap((option) => {
@@ -17,6 +22,7 @@ export const buildNotebookClassificationCandidates = (
     if (!id) return [];
     stack.length = Math.max(0, option.depth);
     stack[option.depth] = option.name;
+    if (isInboxNotebookOption(option)) return [];
     const path = stack.slice(0, option.depth + 1).filter(Boolean).join(" / ");
     return [{ id, name: option.name, path: path || option.name }];
   });
@@ -132,6 +138,7 @@ export const EditorNotebookClassifier = ({
       ? status.message
       : t("editor.notebookClassifier.title");
   const busy = status.kind === "classifying";
+  const canClassify = buildNotebookClassificationCandidates(notebookOptions).length > 0;
 
   return (
     <TooltipProvider delayDuration={0} skipDelayDuration={0}>
@@ -139,7 +146,7 @@ export const EditorNotebookClassifier = ({
         <TooltipTrigger asChild>
           <button
             type="button"
-            disabled={disabled || busy || notebookOptions.length === 0 || (!title.trim() && !contentMarkdown.trim())}
+            disabled={disabled || busy || !canClassify || (!title.trim() && !contentMarkdown.trim())}
             className={status.kind === "error"
               ? "edgeever-editor-notebook-classifier inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-rose-700 outline-none transition hover:bg-rose-50 focus-visible:ring-2 focus-visible:ring-rose-500/20 disabled:opacity-50"
               : status.kind === "success"

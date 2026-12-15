@@ -39,10 +39,14 @@ describe("JEV direct classification", () => {
       notebooks,
     });
     expect(request.model).toBe("jev-latest");
-    expect(request.state).toMatchObject({
-      note: { title: "HomeSense 智能家居发布", tags: ["产品", "智能家居"] },
-      currentNotebook: { id: "nb_tech", path: "技术" },
+    expect(request.state).toEqual({
+      note: {
+        title: "HomeSense 智能家居发布",
+        tags: ["产品", "智能家居"],
+        content: "基于 Home Assistant 的 3D 智能家居应用。",
+      },
     });
+    expect(request.questions.notebook.instructions).toContain("current notebook is irrelevant");
     expect(request.questions.notebook.type).toBe("choice");
     expect(request.questions.notebook.instructions).toContain("Choose exactly one existing notebook");
     expect(request.questions.notebook.instructions).toContain("Never return more than one notebook");
