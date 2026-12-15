@@ -57,11 +57,20 @@ export const resolvePortableDiagramPalette = (
   appearance: DiagramAppearance = "light",
 ) => buildDiagramPalette(theme, appearance);
 
+export type DiagramToX6Options = {
+  resolveResourceUrl?: (resourceId: string) => string;
+};
+
+const defaultDiagramResourceUrl = (resourceId: string) =>
+  `/api/v1/resources/${encodeURIComponent(resourceId)}/blob`;
+
 /** Plain X6 metadata shared by native WebView viewers. */
 export const diagramDocumentToX6Cells = (
   document: DiagramDocument,
   appearance: DiagramAppearance,
+  options: DiagramToX6Options = {},
 ) => {
+  const resolveResourceUrl = options.resolveResourceUrl ?? defaultDiagramResourceUrl;
   const palette = resolvePortableDiagramPalette(
     document.kind === "architecture" ? (document.theme ?? "brand") : document.theme,
     appearance,
@@ -73,10 +82,11 @@ export const diagramDocumentToX6Cells = (
     const presentation = document.kind === "flowchart"
       ? flowchartNodePresentation(node.shape, node.label)
       : mindMapRole
-        ? mindMapNodePresentation(node.label, mindMapRole, document.structure)
+        ? mindMapNodePresentation(node.label, mindMapRole, document.structure, node)
         : { width: node.width, height: node.height, text: node.label };
+    const imageHref = mindMapRole && node.imageResourceId ? resolveResourceUrl(node.imageResourceId) : undefined;
     const mindStyle = mindMapRole
-      ? resolveMindMapNodeStyle(document.nodes, node.id, palette, document.theme, appearance, presentation, document.structure)
+      ? resolveMindMapNodeStyle(document.nodes, node.id, palette, document.theme, appearance, presentation, document.structure, imageHref)
       : null;
     const mindVisual = mindStyle?.visual ?? null;
     const flowchartVisual = document.kind === "flowchart"
@@ -111,7 +121,7 @@ export const diagramDocumentToX6Cells = (
       width: presentation.width,
       height: presentation.height,
       zIndex: isBoundary ? 0 : 2,
-      ...(architectureVisual ? { markup: architectureVisual.markup } : mindMapRole ? { markup: mindMapTopicMarkup(document.structure, mindMapRole) } : {}),
+      ...(architectureVisual ? { markup: architectureVisual.markup } : mindMapRole ? { markup: mindMapTopicMarkup(document.structure, mindMapRole, Boolean(imageHref)) } : {}),
       attrs: {
         body: {
           strokeDasharray: architectureVisual?.body.strokeDasharray ?? (isBoundary ? "7 5" : undefined),
@@ -144,7 +154,7 @@ export const diagramDocumentToX6Cells = (
             textVerticalAnchor: architectureVisual.label.textVerticalAnchor,
           } : {}),
         },
-        ...(mindVisual ? { underline: mindVisual.underline } : {}),
+        ...(mindVisual ? { underline: mindVisual.underline, ...(mindVisual.nodeImage ? { nodeImage: mindVisual.nodeImage } : {}) } : {}),
         ...architectureVisual?.attrs,
       },
     };

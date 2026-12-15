@@ -173,10 +173,12 @@ const SharedDocument = ({
   locale,
   body,
   site = false,
+  resourceBasePath,
 }: {
   locale: SupportedLocale;
   body: PublicShareBody;
   site?: boolean;
+  resourceBasePath?: string;
 }) => {
   const { resolvedTheme } = useAppearanceTheme();
   if (body.type === "infographic") {
@@ -195,7 +197,13 @@ const SharedDocument = ({
           </div>
         }
       >
-        <ReadOnlyX6Diagram diagram={body.diagram} locale={locale} theme={site ? resolvedTheme : "light"} controls={site} />
+        <ReadOnlyX6Diagram
+          diagram={body.diagram}
+          locale={locale}
+          theme={site ? resolvedTheme : "light"}
+          controls={site}
+          resourceBasePath={resourceBasePath}
+        />
       </Suspense>
     );
   }
@@ -501,6 +509,7 @@ export const PublicShareArticle = ({
                 locale={resolveSupportedLocale(i18n.resolvedLanguage || i18n.language)}
                 body={body}
                 site={layout === "site"}
+                resourceBasePath={access?.resourceBasePath ?? `/api/public/shares/${encodeURIComponent(token)}/resources`}
               />
             </CodeCollapseMinLinesContext.Provider>
           </AllCodeBlocksCollapseContext.Provider>

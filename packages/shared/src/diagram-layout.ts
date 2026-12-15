@@ -1087,6 +1087,10 @@ export const computeDiagramLayoutResult = (
   const layoutDocument: DiagramDocument = {
     ...document,
     nodes: document.nodes.map((node) => {
+      if (document.kind === "mind-map" && node.imageResourceId) {
+        const size = mindMapNodePresentation(node.label, mindMapNodeRole(document.nodes, node.id), document.structure, node);
+        return { ...node, width: Math.max(node.width, size.width), height: Math.max(node.height, size.height) };
+      }
       if (document.kind !== "flowchart") return { ...node };
       const size = flowchartNodePresentation(node.shape, node.label);
       return { ...node, width: size.width, height: size.height };
@@ -1197,7 +1201,7 @@ export const compileDiagramIr = (ir: DiagramIr): DiagramDocument => {
 // for its label and lay the document out again, as compileDiagramIr does.
 export const fitDefaultDiagramLabels = (document: DiagramDocument): DiagramDocument => {
   const labelSize = (node: DiagramNode, nodes: DiagramNode[]) => document.kind === "mind-map"
-    ? mindMapNodePresentation(node.label, mindMapNodeRole(nodes, node.id), document.structure)
+    ? mindMapNodePresentation(node.label, mindMapNodeRole(nodes, node.id), document.structure, node)
     : document.kind === "architecture"
       ? architectureNodeSizeForLabel(node.shape, node.label)
       : flowchartNodePresentation(node.shape, node.label);
