@@ -722,6 +722,18 @@ describe("attachment library service", () => {
     expect(routeSecond.status).toBe(200);
     expect(folderListQueries).toBe(1);
     expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
+      .toEqual({ view_count: 0 });
+
+    const recorded = await app.request("/share/asset/pagedshare/views", { method: "POST" }, { storage });
+    expect(recorded.status).toBe(200);
+    expect(await recorded.json()).toMatchObject({ ok: true, viewCount: 1 });
+    expect((await app.request("/share/asset/pagedshare/data?limit=2", {}, { storage })).status).toBe(200);
+    expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
+      .toEqual({ view_count: 1 });
+
+    sqlite.query("UPDATE asset_shares SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = 'share_paged'").run();
+    expect((await app.request("/share/asset/pagedshare/views", { method: "POST" }, { storage })).status).toBe(410);
+    expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
       .toEqual({ view_count: 1 });
   });
 

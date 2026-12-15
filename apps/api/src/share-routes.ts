@@ -9,7 +9,7 @@ import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
 import { isDemoModeEnabled } from "./demo-mode";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
 import { apiError, notFound } from "./http-errors";
-import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
+import { incrementMemoShareView, isMemoShareExpired } from "./memo-share-access";
 import { resolveObjectStorage } from "./object-storage";
 import { getAuditActor, getWorkspaceId, requireUser } from "./request-auth";
 import { createResourceBlobResponse } from "./resource-service";
@@ -251,11 +251,32 @@ export const registerPublicShareRoutes = (
       showUpdatedAt: row.show_updated_at !== 0,
       showBranding: row.show_branding !== 0,
     };
-    // Hono answers HEAD through this GET handler; a probe is not a view.
-    if (c.req.method === "GET") await recordMemoShareView(c.env.storage.db, token);
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     return c.json({ share });
+  });
+
+  app.post("/api/public/shares/:token/views", async (c) => {
+    const token = await resolveShareToken(c, c.req.param("token"));
+    if (!token) return notFound(c, "Shared note not found");
+    const gate = await c.env.storage.db.prepare(
+      `SELECT ms.password_hash, ms.expires_at
+       FROM memo_shares ms
+       INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
+       INNER JOIN memo_contents mc ON mc.memo_id = m.id
+       WHERE ms.token = ? AND m.is_deleted = 0
+       LIMIT 1`,
+    ).bind(token).first<{ password_hash: string | null; expires_at: string | null }>();
+    if (!gate) return notFound(c, "Shared note not found");
+    if (isMemoShareExpired(gate.expires_at)) return shareExpired(c);
+    if (gate.password_hash && !(await allowPasswordProtectedShare(c, token, gate.password_hash))) {
+      return sharePasswordRequired(c);
+    }
+    const result = await incrementMemoShareView(c.env.storage.db, token);
+    if (!result) return notFound(c, "Shared note not found");
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return c.json({ ok: true as const, ...result });
   });
 
   app.post("/api/public/shares/:token/unlock", zValidator("json", PublicShareUnlockSchema), async (c) => {

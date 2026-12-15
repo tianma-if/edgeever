@@ -5,7 +5,7 @@ import {
   type SetStateAction,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { AuthUser, Notebook } from "@edgeever/shared";
+import type { AuthUser, Notebook, SharedWithMeMemoSummary } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import { MemoListPane } from "@/components/MemoListPane";
 import type { useWorkspaceMutations } from "@/hooks/useWorkspaceMutations";
@@ -33,6 +33,7 @@ import {
   type MemoView,
   type Pane,
 } from "@/lib/app-helpers";
+import { api } from "@/lib/api";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn } from "@/lib/utils";
 import { NotebookPane } from "@/lib/workspace-panes";
@@ -273,6 +274,17 @@ export const WorkspaceSidebarAndList = ({
           selectedSharedNotebookId={selectedSharedNotebookId}
           onSelectSharedNotebook={(id) => {
             markUserUrlNavigation();
+            if (selectedSharedNotebookId !== id) {
+              const sharedNotebook = queries.sharedNotebooks.find((notebook) => (
+                notebook.id === id || notebook.rootSharedNotebookId === id
+              ));
+              if (sharedNotebook && !sharedNotebook.expired) {
+                void api.recordSharedWithMeView({
+                  kind: "notebook",
+                  shareId: sharedNotebook.shareId,
+                }).catch(() => undefined);
+              }
+            }
             setSelectedSharedNotebookId(id);
             selection.setSelectedMemoId(null);
           }}
@@ -332,6 +344,15 @@ export const WorkspaceSidebarAndList = ({
           onBackFromTrash={() => nav.handleSelectAllMemos(false)}
           onClearTag={() => nav.handleSelectAllMemos(false)}
           onOpenMemo={(memoId) => {
+            if (memoView === "shared") {
+              const sharedMemo = queries.memos.find((item) => item.id === memoId) as SharedWithMeMemoSummary | undefined;
+              if (sharedMemo && !sharedMemo.expired && sharedMemo.shareId) {
+                void api.recordSharedWithMeView({
+                  kind: sharedMemo.shareSource === "notebook" ? "notebook" : "note",
+                  shareId: sharedMemo.shareId,
+                }).catch(() => undefined);
+              }
+            }
             noteWindows.focusDetachedMemo(memoId);
             queries.clearPendingMemoSelection();
             markUserUrlNavigation();

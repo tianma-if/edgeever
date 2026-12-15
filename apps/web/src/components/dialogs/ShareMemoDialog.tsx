@@ -46,7 +46,6 @@ export const ShareMemoDialog = ({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTarget, setCopyTarget] = useState<"link" | "markdown">("link");
   const copyResetTimerRef = useRef<number | null>(null);
-  const autoCreateMemoRef = useRef<string | null>(null);
   const queryKey = memoShareQueryKey(memoId);
   const shareQuery = useQuery({
     queryKey,
@@ -116,22 +115,6 @@ export const ShareMemoDialog = ({
   }, []);
 
   const share = shareQuery.data?.share ?? null;
-  // Only create after a fresh lookup, once per opening. A failed request stays
-  // available for explicit retry instead of looping or recreating a revoked link.
-  const shouldAutoCreate = open && !demoMode && activeTab === "public" && shareQuery.isSuccess && shareQuery.isFetchedAfterMount
-    && !shareQuery.isFetching && !share && autoCreateMemoRef.current !== memoId;
-  const { mutate: createShare } = createMutation;
-  useEffect(() => {
-    if (!open) {
-      autoCreateMemoRef.current = null;
-      return;
-    }
-    if (shouldAutoCreate) {
-      autoCreateMemoRef.current = memoId;
-      createShare();
-    }
-  }, [open, memoId, shouldAutoCreate, createShare]);
-
   const revealedPassword = share?.passwordProtected ? share.password ?? "" : "";
   const hasPassword = Boolean(share?.passwordProtected && revealedPassword);
   const shareUrl = share ? getPublicShareUrl(memoSharePathSegment(share)) : "";
@@ -221,7 +204,7 @@ export const ShareMemoDialog = ({
       ) : (
         <>
           <MemoNotebookSites key={memoId} memoId={memoId} />
-          {shareQuery.isLoading || (!share && (shouldAutoCreate || createMutation.isPending)) ? (
+          {shareQuery.isLoading ? (
             <div className="flex min-h-20 items-center justify-center text-slate-500" role="status">
               <LoaderCircle className="h-5 w-5 animate-spin" aria-label={t("sharing.publicLoading")} />
             </div>
@@ -336,21 +319,34 @@ export const ShareMemoDialog = ({
                 <ShareQrCode key={`qr-${share.token}`} url={shareUrl} hint={t("sharing.qrCodeHint")} />
               )}
             </div>
-          ) : (
+          ) : !shareQuery.isError ? (
             <Button
               className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
               variant="solid"
+              type="button"
               disabled={isWorking}
-              onClick={() => {
-                if (shareQuery.isError) void shareQuery.refetch();
-                else createMutation.mutate();
-              }}
+              onClick={() => createMutation.mutate()}
             >
-              {createMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
-              {t("sharing.retry")}
+              {createMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+              {t("sharing.create")}
             </Button>
-          )}
-          {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{t("sharing.error")}</p> : null}
+          ) : null}
+          {error ? (
+            <div className="space-y-2 text-xs leading-5 text-rose-600" role="alert">
+              <p>{t("sharing.error")}</p>
+              {shareQuery.isError ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isWorking}
+                  onClick={() => void shareQuery.refetch()}
+                >
+                  {t("sharing.retry")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {location.pathname !== "/settings" ? (
             <div className="pt-1 text-center">
               <Link

@@ -255,9 +255,11 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
   db.run("INSERT INTO memo_resource_references (memo_id, resource_id) VALUES ('memo_alice_child', 'res_shared')");
   let activeAuth = authProfiles.alice;
   let sqlPrepareCount = 0;
+  let preparedSql = [];
   const wrappedDb = {
     prepare(sql) {
       sqlPrepareCount += 1;
+      preparedSql.push(sql);
       return storage.db.prepare(sql);
     },
     batch(statements) {
@@ -320,7 +322,11 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
     requestAs,
     seedMemo,
     getSqlPrepareCount: () => sqlPrepareCount,
-    resetSqlPrepareCount: () => { sqlPrepareCount = 0; },
+    getPreparedSql: () => preparedSql,
+    resetSqlPrepareCount: () => {
+      sqlPrepareCount = 0;
+      preparedSql = [];
+    },
   };
 };
 
@@ -1100,5 +1106,188 @@ describe("internal read-only sharing (Phase 1)", () => {
     db.run("UPDATE resource_folders SET deleted_at = '2026-12-07T00:00:00.000Z' WHERE id = 'rf_alice_shared_child'");
     const deletedNested = await (await requestAs("bob", "/api/v1/assets/received?q=main.py")).json();
     expect(deletedNested.assets).toEqual([]);
+  });
+
+  test("server-paginated share sections filter, sort stably, and skip totals after the first page", async () => {
+    const { db, requestAs, getPreparedSql, getSqlPrepareCount, resetSqlPrepareCount } = createFixture();
+    for (const memoId of ["memo_alice_root", "memo_alice_child", "memo_alice_private"]) {
+      const grant = await requestAs("alice", `/api/v1/memos/${memoId}/internal-shares`, {
+        method: "POST",
+        body: JSON.stringify({ userId: "usr_bob" }),
+      });
+      expect(grant.status).toBe(201);
+    }
+    db.run(`UPDATE internal_memo_shares SET
+      permission = CASE memo_id WHEN 'memo_alice_child' THEN 'read' ELSE 'download' END,
+      expires_at = CASE memo_id
+        WHEN 'memo_alice_root' THEN NULL
+        WHEN 'memo_alice_child' THEN '2099-01-01T00:00:00.000Z'
+        ELSE '2020-01-01T00:00:00.000Z' END,
+      created_at = CASE memo_id
+        WHEN 'memo_alice_root' THEN '2026-12-05T00:00:00.000Z'
+        WHEN 'memo_alice_child' THEN '2026-12-06T00:00:00.000Z'
+        ELSE '2026-12-07T00:00:00.000Z' END,
+      view_count = CASE memo_id
+        WHEN 'memo_alice_root' THEN 5
+        WHEN 'memo_alice_child' THEN 1
+        ELSE 9 END
+      WHERE target_user_id = 'usr_bob'`);
+
+    const counts = await (await requestAs("bob", "/api/v1/share-management/counts")).json();
+    expect(counts.incoming.notes).toBe(3);
+
+    resetSqlPrepareCount();
+    const firstResponse = await requestAs("bob", "/api/v1/share-management/incoming/note?limit=2");
+    expect(firstResponse.status).toBe(200);
+    const first = await firstResponse.json();
+    expect(first.records.map((record) => record.contentId)).toEqual(["memo_alice_private", "memo_alice_child"]);
+    expect(first.totalCount).toBe(3);
+    expect(first.nextCursor).toBeTruthy();
+    const firstPagePrepares = getSqlPrepareCount();
+    expect(firstPagePrepares).toBeLessThanOrEqual(2);
+    expect(getPreparedSql().some((sql) => sql.includes("COUNT(*) OVER()"))).toBe(true);
+
+    resetSqlPrepareCount();
+    const secondResponse = await requestAs(
+      "bob",
+      `/api/v1/share-management/incoming/note?limit=2&cursor=${encodeURIComponent(first.nextCursor)}`,
+    );
+    expect(secondResponse.status).toBe(200);
+    const second = await secondResponse.json();
+    expect(second.records.map((record) => record.contentId)).toEqual(["memo_alice_root"]);
+    expect(second.totalCount).toBeNull();
+    expect(second.nextCursor).toBeNull();
+    expect(getSqlPrepareCount()).toBe(firstPagePrepares);
+    expect(getPreparedSql().some((sql) => sql.includes("COUNT(*) OVER()"))).toBe(false);
+
+    const filtered = async (query) => (await (await requestAs(
+      "bob",
+      `/api/v1/share-management/incoming/note?${query}`,
+    )).json()).records.map((record) => record.contentId);
+    expect(await filtered("q=architecture")).toEqual(["memo_alice_child"]);
+    expect(await filtered("permission=download")).toEqual(["memo_alice_private", "memo_alice_root"]);
+    expect(await filtered("status=valid")).toEqual(["memo_alice_child", "memo_alice_root"]);
+    expect(await filtered("status=expired")).toEqual(["memo_alice_private"]);
+    expect(await filtered("method=internal")).toEqual([
+      "memo_alice_private",
+      "memo_alice_child",
+      "memo_alice_root",
+    ]);
+    expect(await filtered("method=public")).toEqual([]);
+    expect(await filtered("sharedFrom=2026-12-06&sharedTo=2026-12-06")).toEqual(["memo_alice_child"]);
+
+    for (const sortBy of [
+      "title",
+      "method",
+      "owner",
+      "path",
+      "permission",
+      "createdAt",
+      "expiresAt",
+      "status",
+      "viewCount",
+    ]) {
+      let cursor = null;
+      const ids = [];
+      do {
+        const query = new URLSearchParams({ limit: "1", sortBy, sortDir: "asc" });
+        if (cursor) query.set("cursor", cursor);
+        const page = await (await requestAs(
+          "bob",
+          `/api/v1/share-management/incoming/note?${query}`,
+        )).json();
+        ids.push(...page.records.map((record) => record.contentId));
+        cursor = page.nextCursor;
+      } while (cursor);
+      expect(new Set(ids).size).toBe(3);
+    }
+
+    const mismatchedCursor = await requestAs(
+      "bob",
+      `/api/v1/share-management/incoming/note?sortBy=title&cursor=${encodeURIComponent(first.nextCursor)}`,
+    );
+    expect(mismatchedCursor.status).toBe(400);
+    expect((await mismatchedCursor.json()).error.code).toBe("invalid_cursor");
+    expect((await requestAs("bob", "/api/v1/share-management/incoming/note?limit=51")).status).toBe(400);
+    expect((await requestAs("bob", "/api/v1/share-management/incoming/note?sharedFrom=not-a-date")).status).toBe(400);
+  });
+
+  test("records received views explicitly for notes, notebooks, and attachments with authorization and expiry checks", async () => {
+    const { db, requestAs } = createFixture();
+    const grants = [
+      await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+        method: "POST", body: JSON.stringify({ userId: "usr_bob" }),
+      }),
+      await requestAs("alice", "/api/v1/notebooks/nb_alice_root/internal-shares", {
+        method: "POST", body: JSON.stringify({ userId: "usr_bob" }),
+      }),
+      await requestAs("alice", "/api/v1/assets/files/res_private/grants", {
+        method: "POST", body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+      }),
+    ];
+    for (const grant of grants) expect(grant.status).toBe(201);
+
+    const cases = [
+      {
+        kind: "note",
+        shareId: db.query("SELECT id FROM internal_memo_shares WHERE memo_id = 'memo_alice_child' AND target_user_id = 'usr_bob'").get().id,
+        section: "/api/v1/share-management/incoming/note",
+        preview: "/api/v1/share-management/preview/incoming/note/memo_alice_child",
+      },
+      {
+        kind: "notebook",
+        shareId: db.query("SELECT id FROM internal_notebook_shares WHERE notebook_id = 'nb_alice_root' AND target_user_id = 'usr_bob'").get().id,
+        section: "/api/v1/share-management/incoming/notebook",
+        preview: "/api/v1/share-management/preview/incoming/notebook/nb_alice_root",
+      },
+      {
+        kind: "asset",
+        shareId: db.query("SELECT id FROM internal_asset_shares WHERE resource_id = 'res_private' AND target_user_id = 'usr_bob'").get().id,
+        section: "/api/v1/share-management/incoming/asset",
+        preview: "/api/v1/share-management/preview/incoming/asset/res_private",
+      },
+    ];
+
+    for (const item of cases) {
+      const before = (await (await requestAs("bob", item.section)).json()).records
+        .find((record) => record.shareId === item.shareId);
+      expect(before.viewCount).toBe(0);
+      expect((await requestAs("bob", item.preview)).status).toBe(200);
+      const afterPreview = (await (await requestAs("bob", item.section)).json()).records
+        .find((record) => record.shareId === item.shareId);
+      expect(afterPreview.viewCount).toBe(0);
+
+      const report = await requestAs("bob", "/api/v1/shared-with-me/views", {
+        method: "POST",
+        body: JSON.stringify({ kind: item.kind, shareId: item.shareId }),
+      });
+      expect(report.status).toBe(200);
+      expect(await report.json()).toMatchObject({ ok: true, viewCount: 1 });
+
+      const afterReport = (await (await requestAs("bob", item.section)).json()).records
+        .find((record) => record.shareId === item.shareId);
+      expect(afterReport.viewCount).toBe(1);
+      expect(afterReport.lastViewedAt).toBeTruthy();
+
+      const forbidden = await requestAs("carol", "/api/v1/shared-with-me/views", {
+        method: "POST",
+        body: JSON.stringify({ kind: item.kind, shareId: item.shareId }),
+      });
+      expect(forbidden.status).toBe(404);
+    }
+
+    const agent = await requestAs("bobAgent", "/api/v1/shared-with-me/views", {
+      method: "POST",
+      body: JSON.stringify({ kind: "note", shareId: cases[0].shareId }),
+    });
+    expect(agent.status).toBe(403);
+
+    db.run("UPDATE internal_memo_shares SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?", [cases[0].shareId]);
+    const expired = await requestAs("bob", "/api/v1/shared-with-me/views", {
+      method: "POST",
+      body: JSON.stringify({ kind: "note", shareId: cases[0].shareId }),
+    });
+    expect(expired.status).toBe(410);
+    expect(db.query("SELECT view_count FROM internal_memo_shares WHERE id = ?").get(cases[0].shareId).view_count).toBe(1);
   });
 });

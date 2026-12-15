@@ -312,6 +312,11 @@
 .esm-share-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .esm-share-table th, .esm-share-table td { padding: 10px 12px; border-bottom: 1px solid var(--esm-slate-100); text-align: left; vertical-align: middle; }
 .esm-share-table th { height: 34px; background: #fbfcfe; color: var(--esm-slate-500); font-size: 10px; font-weight: 600; letter-spacing: 0; }
+.esm-sort-button { display: inline-flex; max-width: 100%; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: 0; line-height: 1.4; text-align: left; white-space: nowrap; }
+.esm-sort-button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.esm-sort-button .esm-icon { width: 12px; height: 12px; color: var(--esm-slate-300); transition: color 150ms ease; }
+.esm-sort-button:hover, .esm-sort-button.is-active { color: var(--esm-slate-800); }
+.esm-sort-button:hover .esm-icon, .esm-sort-button.is-active .esm-icon { color: var(--esm-slate-600); }
 .esm-share-table tbody tr { transition: background-color 160ms ease; }
 .esm-share-table tbody tr:hover { background: #fbfdff; }
 .esm-share-table tbody tr:last-child td { border-bottom: 0; }
@@ -410,6 +415,9 @@ button.esm-method-badge:hover { border-color: #93c5fd; background: #dbeafe; colo
 .esm-empty-state .esm-icon { width: 24px; height: 24px; color: var(--esm-slate-300); }
 .esm-empty-state strong { color: var(--esm-slate-700); font-weight: 500; }
 .esm-block-footer { display: flex; min-height: 38px; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 14px; border-top: 1px solid var(--esm-slate-100); color: var(--esm-slate-400); font-size: 10px; }
+.esm-block-footer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.esm-footer-error { color: var(--esm-rose-700); }
+.esm-load-more { height: 26px; padding-inline: 8px; font-size: 10px; }
 .esm-text-link { padding: 0; border: 0; background: transparent; color: var(--esm-blue-700); font-size: inherit; overflow-wrap: anywhere; text-align: left; }
 .esm-text-link:hover { text-decoration: underline; text-underline-offset: 2px; }
 .esm-loading { display: flex; min-height: 180px; align-items: center; justify-content: center; gap: 8px; color: var(--esm-slate-500); font-size: 12px; }
@@ -516,6 +524,7 @@ button.esm-method-badge:hover { border-color: #93c5fd; background: #dbeafe; colo
   .esm-search-hit-main { min-height: 36px; }
   .esm-search-hit-actions .esm-action-button { width: 34px; height: 34px; }
   .esm-block-footer { align-items: flex-start; flex-direction: column; }
+  .esm-block-footer-actions { justify-content: flex-start; }
   .esm-preview-body { padding: 14px; }
   .esm-preview-document { min-height: 360px; padding: 28px 24px; }
   .esm-preview-toolbar { align-items: flex-start; flex-direction: column; }

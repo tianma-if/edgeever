@@ -28,14 +28,25 @@ DROP TRIGGER IF EXISTS trg_backup_resources_update;
 DROP TRIGGER IF EXISTS trg_backup_resources_delete;
 ${librarySql.slice(libraryBackupTriggersOffset)}`
     : "";
-  // Start with the existing schema and data, then upgrade it in place.
-  for (const file of migrations.filter((file) => !file.endsWith("0080_backup_revision.sql")
-    && file !== libraryMigration
-    && (includeExportIndex || !file.endsWith("0085_export_cursor_index.sql"))
-    && (includeMemoIdIndex || !file.endsWith("0086_memo_id_paging_index.sql")))) sqlite.exec(readFileSync(file, "utf8"));
+  const libraryMigrationIndex = libraryMigration ? migrations.indexOf(libraryMigration) : -1;
+  const skippedForUpgrade = (file) => file.endsWith("0080_backup_revision.sql")
+    || file === libraryMigration
+    || (!includeExportIndex && file.endsWith("0085_export_cursor_index.sql"))
+    || (!includeMemoIdIndex && file.endsWith("0086_memo_id_paging_index.sql"));
+  // Build the pre-library schema before replaying migrations that depend on it.
+  for (const [index, file] of migrations.entries()) {
+    if (skippedForUpgrade(file) || (libraryMigrationIndex >= 0 && index > libraryMigrationIndex)) continue;
+    sqlite.exec(readFileSync(file, "utf8"));
+  }
   const directory = mkdtempSync(join(tmpdir(), "edgeever-backup-protocol-"));
   cleanups.push(() => { sqlite.close(); rmSync(directory, { recursive: true, force: true }); });
   if (librarySchemaSql) sqlite.exec(librarySchemaSql);
+  if (libraryMigrationIndex >= 0) {
+    for (const file of migrations.slice(libraryMigrationIndex + 1)) {
+      if (skippedForUpgrade(file)) continue;
+      sqlite.exec(readFileSync(file, "utf8"));
+    }
+  }
   const storage = createSelfHostedStorageAdapter(sqlite, directory);
   const inbox = sqlite.query("SELECT id FROM notebooks WHERE workspace_id = 'ws_default' AND slug = 'inbox'").get().id;
   const note = await createMemoRecord(storage.db, "ws_default", { notebookId: inbox, title: "Before upgrade", contentMarkdown: "original body", tags: ["backup"] }, auth, "owner");

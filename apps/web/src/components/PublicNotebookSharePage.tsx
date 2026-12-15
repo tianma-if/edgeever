@@ -9,6 +9,7 @@ import { isSharePasswordError, PublicSharePasswordForm, PublicShareArticle } fro
 import { PublicNotebookSite } from "./PublicNotebookSite";
 import { withEnvironmentTitlePrefix } from "@/lib/environment-title";
 import { PUBLIC_PAGE_ROBOTS } from "@edgeever/shared/public-page-headers";
+import { useRecordPublicShareView } from "@/hooks/useRecordPublicShareView";
 
 export const PublicNotebookSharePage = () => {
   const { t } = useTranslation();
@@ -30,6 +31,7 @@ export const PublicNotebookSharePage = () => {
     refetchInterval: 30_000,
   });
   const share = directory.isError || identity.isError ? undefined : directory.data?.share;
+  useRecordPublicShareView("notebook", token, Boolean(share));
   const memoId = routeMemoId || (new URLSearchParams(location.search).has("contents") ? undefined : share?.settings?.homeMemoId ?? undefined);
   const memo = useQuery({
     queryKey: ["public-notebook-memo", token, memoId],

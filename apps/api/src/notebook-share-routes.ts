@@ -456,6 +456,24 @@ export const registerPublicNotebookShareRoutes = (
     await setShareAccessCookie(c, token, gate.password_hash, `/api/public/notebook-shares/${token}`);
     return c.json({ ok: true });
   });
+  app.post("/api/public/notebook-shares/:token/views", async (c) => {
+    const token = c.req.param("token");
+    const now = isoNow();
+    const row = await c.env.storage.db.prepare(
+      `UPDATE notebook_shares
+       SET view_count = view_count + 1, last_viewed_at = ?
+       WHERE token = ?
+       RETURNING view_count, last_viewed_at`,
+    ).bind(now, token).first<{ view_count: number; last_viewed_at: string | null }>();
+    if (!row) return notFound(c, "Shared notebook not found");
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return c.json({
+      ok: true as const,
+      viewCount: Number(row.view_count ?? 0),
+      lastViewedAt: row.last_viewed_at ?? now,
+    });
+  });
   app.get("/api/public/notebook-shares/:token/search", async (c) => {
     const token = c.req.param("token");
     const query = c.req.query("q")?.trim() ?? "";
@@ -594,9 +612,6 @@ export const registerPublicNotebookShareRoutes = (
     if (!validToken(token)) return notFound(c, "Shared notebook not found");
     const root = await getNotebookSite(c.env.storage.db, token);
     if (!root) return notFound(c, "Shared notebook not found");
-    await c.env.storage.db.prepare(
-      `UPDATE notebook_shares SET view_count = view_count + 1, last_viewed_at = ? WHERE token = ?`,
-    ).bind(isoNow(), token).run();
     const { sortMode } = root.settings;
     const timeOrder = sortMode === "updated-desc" || sortMode === "updated-asc" || sortMode === "created-desc" || sortMode === "created-asc"
       ? { field: sortMode.startsWith("created") ? "created_at" : "updated_at", direction: sortMode.endsWith("asc") ? "ASC" : "DESC" }

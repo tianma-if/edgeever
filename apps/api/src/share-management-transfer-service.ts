@@ -2,7 +2,6 @@ import {
   nextAvailableAssetName,
   type ShareManagementAssetSelection,
   type ShareManagementRecord,
-  type ShareManagementKind,
   type ShareManagementTransferInput,
   type ShareManagementTransferResponse,
 } from "@edgeever/shared";
@@ -23,7 +22,7 @@ import {
   type ResourceRow,
 } from "./resource-service";
 import { resolveObjectStorage } from "./object-storage";
-import { listShareManagement } from "./share-management-service";
+import { findIncomingShareRecord } from "./share-management-service";
 
 export const MAX_SHARE_TRANSFER_NOTES = 100;
 export const MAX_SHARE_TRANSFER_RESOURCES = 100;
@@ -62,19 +61,19 @@ type PreparedTransferRecord = {
   assetPlan: AssetFolderSelectionPlan | null;
 };
 
-const sectionKey = (kind: ShareManagementKind) => (
-  kind === "note" ? "notes" : kind === "notebook" ? "notebooks" : "assets"
-);
-
-const recordForTransfer = (
-  response: Awaited<ReturnType<typeof listShareManagement>>,
+const recordForTransfer = async (
+  context: AppContext,
+  userId: string,
+  workspaceId: string,
   record: ShareManagementTransferInput["records"][number],
 ) => {
-  const found = response.incoming[sectionKey(record.kind)].records.find((item) => (
-    item.contentId === record.contentId
-    && item.kind === record.kind
-    && item.shareIds.includes(record.shareId)
-  ));
+  const found = await findIncomingShareRecord(context, {
+    kind: record.kind,
+    contentId: record.contentId,
+    shareId: record.shareId,
+    userId,
+    workspaceId,
+  });
   if (!found) throw new AppError("not_found", "Received share not found", 404);
   if (found.status === "expired") throw new AppError("share_expired", "This share has expired", 410);
   if (!found.canTransfer) {
@@ -729,10 +728,9 @@ export const transferShareManagementRecords = async (
   },
 ): Promise<ShareManagementTransferResponse> => {
   const targetFolderId = await resolveTargetFolderId(context, input.workspaceId, input.targetFolderId);
-  const incoming = await listShareManagement(context, input.userId, input.workspaceId);
   const preparedRecords: PreparedTransferRecord[] = [];
   for (const item of input.records) {
-    const record = recordForTransfer(incoming, item);
+    const record = await recordForTransfer(context, input.userId, input.workspaceId, item);
     if (item.assetSelection && record.kind !== "asset") {
       throw new AppError("invalid_selection", "Partial selection is only available for shared folders.", 400);
     }

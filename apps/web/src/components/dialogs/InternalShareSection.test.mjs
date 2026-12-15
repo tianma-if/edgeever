@@ -14,9 +14,13 @@ const publicAssetShareSource = readFileSync(new URL("../PublicAssetSharePage.tsx
 const viteConfigSource = readFileSync(new URL("../../../vite.config.ts", import.meta.url), "utf8");
 
 describe("Internal share UI integration", () => {
-  test("ShareMemoDialog only auto-creates public link on the public tab", () => {
+  test("ShareMemoDialog creates a public link only after explicit action and keeps query retry separate", () => {
     expect(memoDialogSource).toContain('enabled: open && activeTab === "public"');
-    expect(memoDialogSource).toContain('activeTab === "public" && shareQuery.isSuccess');
+    expect(memoDialogSource).not.toContain("autoCreateMemoRef");
+    expect(memoDialogSource).not.toContain("shouldAutoCreate");
+    expect(memoDialogSource).toContain('onClick={() => createMutation.mutate()}');
+    expect(memoDialogSource).toContain('onClick={() => void shareQuery.refetch()}');
+    expect(memoDialogSource).toContain('t("sharing.create")');
     expect(memoDialogSource).toContain('<InternalShareSection kind="memo" targetId={memoId}');
   });
 

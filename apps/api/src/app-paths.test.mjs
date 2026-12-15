@@ -11,6 +11,7 @@ describe("EdgeEver app paths", () => {
       "/api/v1/assets/received/folders/rf_123/items",
       "/share/asset/abcdefgh/data",
       "/share/asset/abcdefgh/unlock",
+      "/share/asset/abcdefgh/views",
       "/share/asset/abcdefgh/raw",
       "/share/asset/abcdefgh/raw/0123456789abcdef0123456789abcdef",
       "/share/asset/abcdefgh/files/0123456789abcdef0123456789abcdef",

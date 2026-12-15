@@ -4,6 +4,7 @@ import {
   type InternalSharePermission,
   type InternalShareUpdateInput,
   type ShareManagementAssetType,
+  type ShareManagementCounts,
   type ShareManagementKind,
   type ShareManagementMethod,
   type ShareManagementOwner,
@@ -12,18 +13,19 @@ import {
   type ShareManagementResponse,
   type ShareManagementSearchHit,
   type ShareManagementSection,
+  type ShareManagementSectionQuery,
   type SharedContentPreview,
+  type SharedWithMeViewInput,
 } from "@edgeever/shared";
 import type { AppContext, Bindings } from "./api-context";
 import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { getResourceFolderBreadcrumbs } from "./asset-library-service";
+import { isoNow } from "./entity-utils";
 import type { DatabaseAdapter } from "./storage-contract";
 import {
   getSharedWithMeAssetResourceRow,
   grantAssetInternalShare,
-  listSharedWithMeAssetFolderItems,
-  listSharedWithMeAssets,
   revokeAssetInternalShare,
 } from "./asset-internal-share-service";
 import { isInternalShareExpired } from "./internal-share-common";
@@ -32,12 +34,16 @@ import {
   getSharedWithMeResourceRow,
   grantMemoInternalShare,
   grantNotebookInternalShare,
-  listSharedWithMeMemos,
-  listSharedWithMeNotebooks,
   revokeMemoInternalShare,
   revokeNotebookInternalShare,
 } from "./internal-share-service";
 import type { ResourceRow } from "./resource-service";
+import {
+  normalizeShareManagementSectionLimit,
+  queryShareManagementCounts,
+  queryShareManagementSectionCandidates,
+  type ShareManagementCandidateRow,
+} from "./share-management-query";
 import { readSharePassword } from "./share-password-encryption";
 
 type ShareOwnerRow = {
@@ -136,7 +142,7 @@ type InternalShareGroup = {
 };
 
 type AssetSearchHitRow = {
-  share_id: string;
+  root_key: string;
   root_folder_id: string;
   resource_id: string;
   folder_id: string | null;
@@ -153,7 +159,17 @@ const ownerFromRow = (row: ShareOwnerRow): ShareManagementOwner | null => row.ow
     }
   : null;
 
-const recordStatus = (expiresAt: string | null) => isInternalShareExpired(expiresAt) ? "expired" : "valid";
+const DEFAULT_SECTION_LIMIT = 20;
+const MAX_SECTION_LIMIT = 50;
+const MAX_ASSET_FOLDER_DEPTH = 64;
+const MAX_ASSET_SEARCH_HITS = 50;
+const MAX_ASSET_SEARCH_HITS_TOTAL = 500;
+const MAX_BREADCRUMB_BATCH = 80;
+
+const recordStatus = (expiresAt: string | null, now?: string) => isInternalShareExpired(
+  expiresAt,
+  now ? Date.parse(now) : Date.now(),
+) ? "expired" : "valid";
 
 const assetType = (input: {
   folderId?: string | null;
@@ -171,70 +187,79 @@ const assetType = (input: {
   return "file";
 };
 
+const loadFolderBreadcrumbs = async (
+  db: DatabaseAdapter,
+  folderIds: Array<string | null | undefined>,
+): Promise<Map<string, Array<{ id: string; name: string }>>> => {
+  const ids = [...new Set(folderIds.filter((value): value is string => Boolean(value)))];
+  const paths = new Map<string, Array<{ id: string; name: string }>>();
+  for (let index = 0; index < ids.length; index += MAX_BREADCRUMB_BATCH) {
+    const batch = ids.slice(index, index + MAX_BREADCRUMB_BATCH);
+    const batchPaths = await getResourceFolderBreadcrumbs(db, batch);
+    for (const [id, path] of batchPaths) paths.set(id, path);
+  }
+  return paths;
+};
+
 const listAssetFolderSearchHits = async (
   db: DatabaseAdapter,
   input: {
     query: string;
-    userId: string;
-    workspaceId: string;
-    direction: "outgoing" | "incoming";
+    roots: Array<{ key: string; workspaceId: string; folderId: string }>;
   },
 ): Promise<Map<string, ShareManagementSearchHit[]>> => {
-  const query = input.query.trim();
-  if (!query) return new Map();
-  const rootQuery = (source: "public" | "internal") => {
-    const table = source === "public" ? "asset_shares" : "internal_asset_shares";
-    const conditions = ["s.folder_id IS NOT NULL"];
-    const binds: string[] = [];
-    if (input.direction === "incoming") {
-      conditions.push("s.target_user_id = ?", "s.workspace_id <> ?");
-      binds.push(input.userId, input.workspaceId);
-    } else {
-      conditions.push("s.workspace_id = ?", "(s.created_by = ? OR s.created_by IS NULL)");
-      binds.push(input.workspaceId, input.userId);
-    }
-    return {
-      sql: `WITH RECURSIVE folder_tree(
-               share_id, workspace_id, root_folder_id, folder_id, depth
-             ) AS (
-               SELECT s.id, s.workspace_id, s.folder_id, s.folder_id, 0
-               FROM ${table} s
-               WHERE ${conditions.join(" AND ")}
-               UNION ALL
-               SELECT tree.share_id, tree.workspace_id, tree.root_folder_id, child.id, tree.depth + 1
-               FROM folder_tree tree
-               INNER JOIN resource_folders child
-                 ON child.parent_id = tree.folder_id AND child.workspace_id = tree.workspace_id
-               WHERE child.deleted_at IS NULL AND tree.depth < 64
-             )
-             SELECT tree.share_id, tree.root_folder_id, r.id AS resource_id,
-                    r.folder_id, r.filename, r.mime_type, r.byte_size
-             FROM folder_tree tree
-             INNER JOIN resources r
-               ON r.workspace_id = tree.workspace_id AND r.folder_id = tree.folder_id AND r.is_deleted = 0
-             WHERE instr(lower(COALESCE(r.filename, '')), lower(?)) > 0
-             ORDER BY tree.share_id ASC, r.name_key ASC, r.id ASC
-             LIMIT 500`,
-      binds: [...binds, query],
-    };
-  };
-  const queries = input.direction === "incoming"
-    ? [rootQuery("internal")]
-    : [rootQuery("public"), rootQuery("internal")];
-  const results = await Promise.all(queries.map((entry) => db.prepare(entry.sql).bind(...entry.binds).all<AssetSearchHitRow>()));
-  const rows = results.flatMap((result) => result.results);
-  const paths = await getResourceFolderBreadcrumbs(
-    db,
-    rows.flatMap((row) => row.folder_id ? [row.folder_id] : []),
-  );
+  const query = input.query.trim().toLocaleLowerCase();
+  const roots = input.roots.filter((root) => root.folderId);
+  if (!query || roots.length === 0) return new Map();
+  const result = await db.prepare(
+    `WITH RECURSIVE
+       roots(root_key, workspace_id, folder_id) AS (
+         SELECT json_extract(value, '$.key'),
+                json_extract(value, '$.workspaceId'),
+                json_extract(value, '$.folderId')
+         FROM json_each(?)
+       ),
+       folder_tree(root_key, workspace_id, root_folder_id, folder_id, depth) AS (
+         SELECT roots.root_key, roots.workspace_id, roots.folder_id, roots.folder_id, 0
+         FROM roots
+         INNER JOIN resource_folders f
+           ON f.id = roots.folder_id AND f.workspace_id = roots.workspace_id AND f.deleted_at IS NULL
+         UNION ALL
+         SELECT tree.root_key, tree.workspace_id, tree.root_folder_id, child.id, tree.depth + 1
+         FROM folder_tree tree
+         INNER JOIN resource_folders child
+           ON child.parent_id = tree.folder_id AND child.workspace_id = tree.workspace_id
+         WHERE child.deleted_at IS NULL AND tree.depth < ${MAX_ASSET_FOLDER_DEPTH}
+       ),
+       matches AS (
+         SELECT tree.root_key, tree.root_folder_id, r.id AS resource_id,
+                r.folder_id, r.filename, r.mime_type, r.byte_size,
+                ROW_NUMBER() OVER (
+                  PARTITION BY tree.root_key
+                  ORDER BY r.name_key ASC, r.id ASC
+                ) AS hit_rank
+         FROM folder_tree tree
+         INNER JOIN resources r
+           ON r.workspace_id = tree.workspace_id
+          AND r.folder_id = tree.folder_id
+          AND r.is_deleted = 0
+         WHERE instr(lower(COALESCE(r.filename, '')), ?) > 0
+       )
+     SELECT root_key, root_folder_id, resource_id, folder_id, filename, mime_type, byte_size
+     FROM matches
+     WHERE hit_rank <= ${MAX_ASSET_SEARCH_HITS}
+     ORDER BY root_key ASC, hit_rank ASC
+     LIMIT ${MAX_ASSET_SEARCH_HITS_TOTAL}`,
+  ).bind(JSON.stringify(roots), query).all<AssetSearchHitRow>();
+  const paths = await loadFolderBreadcrumbs(db, result.results.map((row) => row.folder_id));
   const grouped = new Map<string, ShareManagementSearchHit[]>();
-  for (const row of rows) {
+  for (const row of result.results) {
     const path = row.folder_id ? paths.get(row.folder_id) ?? [] : [];
     const rootIndex = path.findIndex((item) => item.id === row.root_folder_id);
     const relativeFolders = (rootIndex >= 0 ? path.slice(rootIndex + 1) : path).map((item) => item.name);
     const title = row.filename || row.resource_id;
-    const hits = grouped.get(row.share_id) ?? [];
-    if (hits.length >= 50) continue;
+    const hits = grouped.get(row.root_key) ?? [];
+    if (hits.length >= MAX_ASSET_SEARCH_HITS) continue;
     hits.push({
       id: row.resource_id,
       resourceId: row.resource_id,
@@ -246,7 +271,7 @@ const listAssetFolderSearchHits = async (
       byteSize: row.byte_size,
       assetType: assetType({ mimeType: row.mime_type, filename: row.filename }),
     });
-    grouped.set(row.share_id, hits);
+    grouped.set(row.root_key, hits);
   }
   return grouped;
 };
@@ -260,15 +285,14 @@ const dedupeAssetSearchHits = (hits: ShareManagementSearchHit[]): ShareManagemen
   });
 };
 
-const emptySection = (): ShareManagementSection => ({ records: [], totalCount: 0, nextCursor: null });
-
 const internalRecord = (
   kind: ShareManagementKind,
   rows: InternalShareRow[],
+  now = isoNow(),
 ): ShareManagementRecord | null => {
   const first = rows[0];
   if (!first) return null;
-  const expiresAt = first.expires_at;
+  const nowMs = Date.parse(now);
   const recipients: ShareManagementRecipient[] = rows.map((row) => ({
     id: row.target_id,
     username: row.target_username,
@@ -276,10 +300,22 @@ const internalRecord = (
     shareId: row.share_id,
     permission: row.permission,
     expiresAt: row.expires_at,
-    status: recordStatus(row.expires_at),
+    status: recordStatus(row.expires_at, now),
   }));
   const permission = rows.some((row) => row.permission === "download") ? "download" : "read";
-  const status = recordStatus(expiresAt);
+  const status = rows.some((row) => !isInternalShareExpired(row.expires_at, nowMs)) ? "valid" : "expired";
+  const expiryDates = rows
+    .map((row) => row.expires_at)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const activeExpiryDates = rows
+    .filter((row) => row.expires_at && !isInternalShareExpired(row.expires_at, nowMs))
+    .map((row) => row.expires_at)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const expiresAt = rows.some((row) => !row.expires_at)
+    ? null
+    : activeExpiryDates.at(-1) ?? expiryDates.at(-1) ?? null;
   const viewCount = rows.reduce((sum, row) => sum + (row.view_count ?? 0), 0);
   const lastViewedAt = rows
     .map((row) => row.last_viewed_at)
@@ -337,6 +373,7 @@ const internalRecord = (
 const publicNoteRecord = async (
   row: PublicNoteRow,
   env: Bindings,
+  now?: string,
 ): Promise<ShareManagementRecord> => ({
   id: `public:note:${row.content_id}`,
   kind: "note",
@@ -356,7 +393,7 @@ const publicNoteRecord = async (
   createdAt: row.created_at,
   updatedAt: row.content_updated_at,
   expiresAt: row.expires_at,
-  status: recordStatus(row.expires_at),
+  status: recordStatus(row.expires_at, now),
   canPreview: true,
   canCopy: true,
   canDownload: false,
@@ -385,6 +422,7 @@ const publicNoteRecord = async (
 const publicNotebookRecord = async (
   row: PublicNotebookRow,
   env: Bindings,
+  now?: string,
 ): Promise<ShareManagementRecord> => ({
   id: `public:notebook:${row.content_id}`,
   kind: "notebook",
@@ -404,7 +442,7 @@ const publicNotebookRecord = async (
   createdAt: row.created_at,
   updatedAt: row.content_updated_at,
   expiresAt: row.expires_at,
-  status: recordStatus(row.expires_at),
+  status: recordStatus(row.expires_at, now),
   canPreview: true,
   canCopy: true,
   canDownload: false,
@@ -434,6 +472,7 @@ const publicAssetRecord = async (
   row: PublicAssetRow,
   env: Bindings,
   path: string,
+  now?: string,
 ): Promise<ShareManagementRecord> => ({
   id: `public:asset:${row.content_id}`,
   kind: "asset",
@@ -453,7 +492,7 @@ const publicAssetRecord = async (
   createdAt: row.created_at,
   updatedAt: row.content_updated_at,
   expiresAt: row.expires_at,
-  status: recordStatus(row.expires_at),
+  status: recordStatus(row.expires_at, now),
   canPreview: true,
   canCopy: true,
   canDownload: false,
@@ -489,75 +528,174 @@ const groupInternalRows = (rows: InternalShareRow[]) => {
   return Array.from(groups.values());
 };
 
-const listOutgoingRecords = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
+type IncomingNoteHydrationRow = {
+  share_id: string;
+  content_id: string;
+  permission: InternalSharePermission;
+  expires_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
+  shared_at: string;
+  title: string | null;
+  notebook_id: string;
+  notebook_name: string | null;
+  updated_at: string;
+  owner_id: string;
+  owner_username: string;
+  owner_display_name: string | null;
+};
+
+type IncomingNotebookHydrationRow = {
+  share_id: string;
+  content_id: string;
+  permission: InternalSharePermission;
+  expires_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
+  shared_at: string;
+  title: string;
+  note_count: number;
+  child_notebook_count: number;
+  owner_id: string;
+  owner_username: string;
+  owner_display_name: string | null;
+};
+
+type IncomingAssetHydrationRow = {
+  share_id: string;
+  content_id: string;
+  resource_id: string | null;
+  folder_id: string | null;
+  permission: InternalSharePermission;
+  expires_at: string | null;
+  view_count: number;
+  last_viewed_at: string | null;
+  shared_at: string;
+  title: string;
+  mime_type: string | null;
+  filename: string | null;
+  byte_size: number | null;
+  folder_path_id: string | null;
+  updated_at: string;
+  owner_id: string;
+  owner_username: string;
+  owner_display_name: string | null;
+};
+
+const batchContentIds = (rows: ShareManagementCandidateRow[], method: ShareManagementMethod) =>
+  [...new Set(rows.filter((row) => row.method === method).map((row) => row.content_id))];
+
+const hydrateOutgoingRecords = async (
+  context: AppContext,
+  rows: ShareManagementCandidateRow[],
+  kind: ShareManagementKind,
   userId: string,
-  env: Bindings,
-  assetQuery?: string,
-): Promise<ShareManagementResponse["outgoing"]> => {
-  const [publicNotes, internalNotes, publicNotebooks, internalNotebooks, publicAssets, internalAssets] = await Promise.all([
-    db.prepare(
-      `SELECT ms.id AS share_id, ms.memo_id AS content_id, m.title, m.notebook_id,
-              n.name AS notebook_name, ms.created_at, ms.updated_at,
-              m.updated_at AS content_updated_at, ms.expires_at, ms.token, ms.slug,
-              ms.password_hash, ms.password_encrypted, ms.view_count, ms.last_viewed_at,
-              u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
-       FROM memo_shares ms
-       INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
-       INNER JOIN memo_contents mc ON mc.memo_id = m.id
-       INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
-       LEFT JOIN users u ON u.id = ms.created_by
-       WHERE ms.workspace_id = ? AND (ms.created_by = ? OR ms.created_by IS NULL)
-         AND m.is_deleted = 0 AND n.is_deleted = 0
-       ORDER BY ms.updated_at DESC, ms.id DESC`,
-    ).bind(workspaceId, userId).all<PublicNoteRow>(),
-    db.prepare(
-      `SELECT s.id AS share_id, s.memo_id AS content_id, m.title, m.notebook_id,
-              n.name AS notebook_name, s.created_at, s.updated_at,
-              m.updated_at AS content_updated_at, s.permission, s.expires_at,
-              s.view_count, s.last_viewed_at, tu.id AS target_id,
-              tu.username AS target_username, tu.display_name AS target_display_name,
-              u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
-       FROM internal_memo_shares s
-       INNER JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id
-       INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
-       INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
-       LEFT JOIN users u ON u.id = s.created_by
-       WHERE s.workspace_id = ? AND (s.created_by = ? OR s.created_by IS NULL)
-         AND m.is_deleted = 0 AND n.is_deleted = 0
-       ORDER BY s.updated_at DESC, s.id DESC`,
-    ).bind(workspaceId, userId).all<InternalShareRow>(),
-    db.prepare(
-      `SELECT ns.id AS share_id, ns.notebook_id AS content_id, n.name AS title,
-              ns.created_at, ns.updated_at, n.updated_at AS content_updated_at,
-              ns.expires_at, ns.token, ns.site_slug, ns.password_hash, ns.password_encrypted,
-              ns.view_count, ns.last_viewed_at,
-              (SELECT COUNT(*) FROM memos m WHERE m.notebook_id = n.id AND m.is_deleted = 0) AS note_count,
-              (SELECT COUNT(*) FROM notebooks c WHERE c.parent_id = n.id AND c.is_deleted = 0) AS child_notebook_count,
-              u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
-       FROM notebook_shares ns
-       INNER JOIN notebooks n ON n.id = ns.notebook_id AND n.workspace_id = ns.workspace_id
-       LEFT JOIN users u ON u.id = ns.created_by
-       WHERE ns.workspace_id = ? AND (ns.created_by = ? OR ns.created_by IS NULL) AND n.is_deleted = 0
-       ORDER BY ns.updated_at DESC, ns.id DESC`,
-    ).bind(workspaceId, userId).all<PublicNotebookRow>(),
-    db.prepare(
-      `SELECT s.id AS share_id, s.notebook_id AS content_id, n.name AS title,
-              s.created_at, s.updated_at, n.updated_at AS content_updated_at,
-              s.permission, s.expires_at, s.view_count, s.last_viewed_at,
-              (SELECT COUNT(*) FROM memos m WHERE m.notebook_id = n.id AND m.is_deleted = 0) AS note_count,
-              (SELECT COUNT(*) FROM notebooks c WHERE c.parent_id = n.id AND c.is_deleted = 0) AS child_notebook_count,
-              tu.id AS target_id, tu.username AS target_username, tu.display_name AS target_display_name,
-              u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
-       FROM internal_notebook_shares s
-       INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
-       INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
-       LEFT JOIN users u ON u.id = s.created_by
-       WHERE s.workspace_id = ? AND (s.created_by = ? OR s.created_by IS NULL) AND n.is_deleted = 0
-       ORDER BY s.updated_at DESC, s.id DESC`,
-    ).bind(workspaceId, userId).all<InternalShareRow>(),
-    db.prepare(
+  workspaceId: string,
+  now: string,
+): Promise<Map<string, ShareManagementRecord>> => {
+  const db = context.env.storage.db;
+  const records = new Map<string, ShareManagementRecord>();
+  const publicIds = batchContentIds(rows, "public");
+  const internalIds = batchContentIds(rows, "internal");
+
+  if (kind === "note") {
+    const publicRows = publicIds.length > 0
+      ? await db.prepare(
+        `SELECT ms.id AS share_id, ms.memo_id AS content_id, m.title, m.notebook_id,
+                n.name AS notebook_name, ms.created_at, ms.updated_at,
+                m.updated_at AS content_updated_at, ms.expires_at, ms.token, ms.slug,
+                ms.password_hash, ms.password_encrypted, ms.view_count, ms.last_viewed_at,
+                u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+         FROM memo_shares ms
+         INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
+         INNER JOIN memo_contents mc ON mc.memo_id = m.id
+         INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+         LEFT JOIN users u ON u.id = ms.created_by
+         WHERE ms.workspace_id = ? AND (ms.created_by = ? OR ms.created_by IS NULL)
+           AND ms.memo_id IN (SELECT value FROM json_each(?))
+           AND m.is_deleted = 0 AND n.is_deleted = 0`,
+      ).bind(workspaceId, userId, JSON.stringify(publicIds)).all<PublicNoteRow>()
+      : { results: [] };
+    for (const row of publicRows.results) {
+      const record = await publicNoteRecord(row, context.env, now);
+      records.set(record.id, record);
+    }
+
+    const internalRows = internalIds.length > 0
+      ? await db.prepare(
+        `SELECT s.id AS share_id, s.memo_id AS content_id, m.title, m.notebook_id,
+                n.name AS notebook_name, s.created_at, s.updated_at,
+                m.updated_at AS content_updated_at, s.permission, s.expires_at,
+                s.view_count, s.last_viewed_at, tu.id AS target_id,
+                tu.username AS target_username, tu.display_name AS target_display_name,
+                u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+         FROM internal_memo_shares s
+         INNER JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id
+         INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         LEFT JOIN users u ON u.id = s.created_by
+         WHERE s.workspace_id = ? AND (s.created_by = ? OR s.created_by IS NULL)
+           AND s.memo_id IN (SELECT value FROM json_each(?))
+           AND m.is_deleted = 0 AND n.is_deleted = 0
+         ORDER BY s.created_at ASC, s.id ASC`,
+      ).bind(workspaceId, userId, JSON.stringify(internalIds)).all<InternalShareRow>()
+      : { results: [] };
+    for (const group of groupInternalRows(internalRows.results)) {
+      const record = internalRecord("note", group.shares, now);
+      if (record) records.set(record.id, record);
+    }
+    return records;
+  }
+
+  if (kind === "notebook") {
+    const publicRows = publicIds.length > 0
+      ? await db.prepare(
+        `SELECT ns.id AS share_id, ns.notebook_id AS content_id, n.name AS title,
+                ns.created_at, ns.updated_at, n.updated_at AS content_updated_at,
+                ns.expires_at, ns.token, ns.site_slug, ns.password_hash, ns.password_encrypted,
+                ns.view_count, ns.last_viewed_at,
+                (SELECT COUNT(*) FROM memos m WHERE m.notebook_id = n.id AND m.is_deleted = 0) AS note_count,
+                (SELECT COUNT(*) FROM notebooks c WHERE c.parent_id = n.id AND c.is_deleted = 0) AS child_notebook_count,
+                u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+         FROM notebook_shares ns
+         INNER JOIN notebooks n ON n.id = ns.notebook_id AND n.workspace_id = ns.workspace_id
+         LEFT JOIN users u ON u.id = ns.created_by
+         WHERE ns.workspace_id = ? AND (ns.created_by = ? OR ns.created_by IS NULL)
+           AND ns.notebook_id IN (SELECT value FROM json_each(?)) AND n.is_deleted = 0`,
+      ).bind(workspaceId, userId, JSON.stringify(publicIds)).all<PublicNotebookRow>()
+      : { results: [] };
+    for (const row of publicRows.results) {
+      const record = await publicNotebookRecord(row, context.env, now);
+      records.set(record.id, record);
+    }
+
+    const internalRows = internalIds.length > 0
+      ? await db.prepare(
+        `SELECT s.id AS share_id, s.notebook_id AS content_id, n.name AS title,
+                s.created_at, s.updated_at, n.updated_at AS content_updated_at,
+                s.permission, s.expires_at, s.view_count, s.last_viewed_at,
+                (SELECT COUNT(*) FROM memos m WHERE m.notebook_id = n.id AND m.is_deleted = 0) AS note_count,
+                (SELECT COUNT(*) FROM notebooks c WHERE c.parent_id = n.id AND c.is_deleted = 0) AS child_notebook_count,
+                tu.id AS target_id, tu.username AS target_username, tu.display_name AS target_display_name,
+                u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+         FROM internal_notebook_shares s
+         INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         LEFT JOIN users u ON u.id = s.created_by
+         WHERE s.workspace_id = ? AND (s.created_by = ? OR s.created_by IS NULL)
+           AND s.notebook_id IN (SELECT value FROM json_each(?)) AND n.is_deleted = 0
+         ORDER BY s.created_at ASC, s.id ASC`,
+      ).bind(workspaceId, userId, JSON.stringify(internalIds)).all<InternalShareRow>()
+      : { results: [] };
+    for (const group of groupInternalRows(internalRows.results)) {
+      const record = internalRecord("notebook", group.shares, now);
+      if (record) records.set(record.id, record);
+    }
+    return records;
+  }
+
+  const publicRows = publicIds.length > 0
+    ? await db.prepare(
       `SELECT s.id AS share_id, COALESCE(s.resource_id, s.folder_id) AS content_id,
               r.id AS resource_id, f.id AS folder_id, COALESCE(r.filename, f.name, '') AS title,
               s.created_at, s.updated_at, COALESCE(r.updated_at, f.updated_at, s.updated_at) AS content_updated_at,
@@ -570,10 +708,20 @@ const listOutgoingRecords = async (
        LEFT JOIN resource_folders f ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
        LEFT JOIN users u ON u.id = s.created_by
        WHERE s.workspace_id = ? AND (s.created_by = ? OR s.created_by IS NULL)
-         AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL) OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))
-       ORDER BY s.updated_at DESC, s.id DESC`,
-    ).bind(workspaceId, userId).all<PublicAssetRow>(),
-    db.prepare(
+         AND COALESCE(s.resource_id, s.folder_id) IN (SELECT value FROM json_each(?))
+         AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL) OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))`,
+    ).bind(workspaceId, userId, JSON.stringify(publicIds)).all<PublicAssetRow>()
+    : { results: [] };
+  const publicPaths = await loadFolderBreadcrumbs(db, publicRows.results.map((row) => row.folder_path_id));
+  for (const row of publicRows.results) {
+    const path = [...(row.folder_path_id ? publicPaths.get(row.folder_path_id)?.map((item) => item.name) ?? [] : []), row.title]
+      .filter(Boolean).join(" / ");
+    const record = await publicAssetRecord(row, context.env, path, now);
+    records.set(record.id, record);
+  }
+
+  const internalRows = internalIds.length > 0
+    ? await db.prepare(
       `SELECT s.id AS share_id, COALESCE(s.resource_id, s.folder_id) AS content_id,
               r.id AS resource_id, f.id AS folder_id, COALESCE(r.filename, f.name, '') AS title,
               s.created_at, s.updated_at, COALESCE(r.updated_at, f.updated_at, s.updated_at) AS content_updated_at,
@@ -587,240 +735,240 @@ const listOutgoingRecords = async (
        INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
        LEFT JOIN users u ON u.id = s.created_by
        WHERE s.workspace_id = ? AND (s.created_by = ? OR s.created_by IS NULL)
+         AND COALESCE(s.resource_id, s.folder_id) IN (SELECT value FROM json_each(?))
          AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL) OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))
-       ORDER BY s.updated_at DESC, s.id DESC`,
-    ).bind(workspaceId, userId).all<InternalShareRow>(),
-  ]);
-
-  const folderIds = [
-    ...publicAssets.results.map((row) => row.folder_path_id),
-    ...internalAssets.results.map((row) => row.folder_path_id),
-  ].filter((value): value is string => Boolean(value));
-  const paths = await getResourceFolderBreadcrumbs(db, folderIds);
-  const pathFor = (folderId: string | null | undefined, fallback: string) => {
-    const segments = folderId ? paths.get(folderId)?.map((item) => item.name) ?? [] : [];
-    return [...segments, fallback].filter(Boolean).join(" / ");
-  };
-  const assetHits = assetQuery?.trim()
-    ? await listAssetFolderSearchHits(db, {
-        query: assetQuery,
-        userId,
-        workspaceId,
-        direction: "outgoing",
-      })
-    : new Map<string, ShareManagementSearchHit[]>();
-
-  const notes = await Promise.all(publicNotes.results.map((row) => publicNoteRecord(row, env)));
-  notes.push(...groupInternalRows(internalNotes.results)
-    .map((group) => internalRecord("note", group.shares))
-    .filter((record): record is ShareManagementRecord => Boolean(record)));
-  const notebooks = await Promise.all(publicNotebooks.results.map((row) => publicNotebookRecord(row, env)));
-  notebooks.push(...groupInternalRows(internalNotebooks.results)
-    .map((group) => internalRecord("notebook", group.shares))
-    .filter((record): record is ShareManagementRecord => Boolean(record)));
-  const assets = await Promise.all(publicAssets.results.map(async (row) => {
-    const record = await publicAssetRecord(row, env, pathFor(row.folder_path_id, row.title));
-    const searchHits = dedupeAssetSearchHits(assetHits.get(row.share_id) ?? []);
-    return {
-      ...record,
-      searchHits,
-      searchText: [record.searchText, ...searchHits.map((hit) => `${hit.title} ${hit.relativePath}`)]
-        .filter(Boolean)
-        .join(" "),
-    };
-  }));
-  for (const group of groupInternalRows(internalAssets.results)) {
+       ORDER BY s.created_at ASC, s.id ASC`,
+    ).bind(workspaceId, userId, JSON.stringify(internalIds)).all<InternalShareRow>()
+    : { results: [] };
+  const internalPaths = await loadFolderBreadcrumbs(
+    db,
+    internalRows.results.map((row) => row.folder_path_id),
+  );
+  for (const group of groupInternalRows(internalRows.results)) {
     const first = group.shares[0];
-    const record = internalRecord("asset", group.shares);
-    if (record) {
-      const searchHits = dedupeAssetSearchHits(
-        record.shareIds.flatMap((shareId) => assetHits.get(shareId) ?? []),
-      );
-      assets.push({
-        ...record,
-        path: pathFor(first.folder_path_id, first.title),
-        searchHits,
-        searchText: [record.searchText, ...searchHits.map((hit) => `${hit.title} ${hit.relativePath}`)]
-          .filter(Boolean)
-          .join(" "),
-      });
-    }
+    const record = internalRecord("asset", group.shares, now);
+    if (!record || !first) continue;
+    records.set(record.id, {
+      ...record,
+      path: [...(first.folder_path_id ? internalPaths.get(first.folder_path_id)?.map((item) => item.name) ?? [] : []), first.title]
+        .filter(Boolean).join(" / "),
+    });
   }
-  const normalizedAssetQuery = assetQuery?.trim().toLocaleLowerCase();
-  const filteredAssets = normalizedAssetQuery
-    ? assets.filter((record) => record.searchText.toLocaleLowerCase().includes(normalizedAssetQuery))
-    : assets;
-  return {
-    notes: { records: notes, totalCount: notes.length, nextCursor: null },
-    notebooks: { records: notebooks, totalCount: notebooks.length, nextCursor: null },
-    assets: { records: filteredAssets, totalCount: assets.length, nextCursor: null },
-  };
+  return records;
 };
 
-const listIncomingRecords = async (
-  db: DatabaseAdapter,
-  workspaceId: string,
+const hydrateIncomingRecords = async (
+  context: AppContext,
+  rows: ShareManagementCandidateRow[],
+  kind: ShareManagementKind,
   userId: string,
-  assetQuery?: string,
-): Promise<ShareManagementResponse["incoming"]> => {
-  const [memosResult, notebooks, assetsResult] = await Promise.all([
-    listSharedWithMeMemos(db, {
-      userId,
-      viewerWorkspaceId: workspaceId,
-      limit: 100,
-      directOnly: true,
-    }),
-    listSharedWithMeNotebooks(db, userId, workspaceId),
-    listSharedWithMeAssets(db, userId, workspaceId, { limit: 100 }),
-  ]);
-  const assetHits = assetQuery?.trim()
-    ? await listAssetFolderSearchHits(db, {
-        query: assetQuery,
-        userId,
-        workspaceId,
-        direction: "incoming",
-      })
-    : new Map<string, ShareManagementSearchHit[]>();
-  const memos: ShareManagementRecord[] = memosResult.memos.map((memo) => ({
-    id: `incoming:note:${memo.shareId}:${memo.id}`,
-    kind: "note",
-    method: "internal",
-    contentId: memo.id,
-    shareId: memo.shareId,
-    shareIds: [memo.shareId],
-    title: memo.title?.trim() || memo.id,
-    notebookId: memo.notebookId,
-    notebookName: memo.notebookName,
-    path: [memo.notebookName, memo.title].filter(Boolean).join(" / "),
-    metadata: [],
-    searchText: [memo.title, memo.notebookName, memo.owner.displayName, memo.owner.username].filter(Boolean).join(" "),
-    owner: memo.owner,
-    recipients: [],
-    permission: memo.permission,
-    createdAt: memo.sharedAt,
-    updatedAt: memo.updatedAt,
-    expiresAt: memo.expiresAt,
-    status: memo.expired ? "expired" : "valid",
-    canPreview: memo.canPreview,
-    canCopy: memo.canPreview,
-    canDownload: memo.canDownload,
-    canTransfer: memo.canTransfer,
-    canManage: false,
-    canDeleteRecord: memo.shareSource === "memo",
-    inherited: memo.shareSource === "notebook",
-    link: null,
-    rawLink: null,
-    customCode: null,
-    passwordProtected: false,
-    password: null,
-    viewCount: 0,
-    lastViewedAt: null,
-    resourceId: null,
-    folderId: null,
-    assetType: null,
-    mimeType: null,
-    byteSize: null,
-    noteCount: null,
-    childNotebookCount: null,
-  }));
-  const rootNotebooks = notebooks.filter((notebook) => notebook.id === notebook.rootSharedNotebookId);
-  const rootNotebookIds = rootNotebooks.map((notebook) => notebook.id);
-  const notebookCountRows = rootNotebookIds.length > 0
-    ? await db.prepare(
-      `SELECT n.id,
+  workspaceId: string,
+  now: string,
+): Promise<Map<string, ShareManagementRecord>> => {
+  const db = context.env.storage.db;
+  const records = new Map<string, ShareManagementRecord>();
+  const shareIds = [...new Set(rows.map((row) => row.share_id))];
+  if (shareIds.length === 0) return records;
+  const idsJson = JSON.stringify(shareIds);
+
+  if (kind === "note") {
+    const result = await db.prepare(
+      `SELECT s.id AS share_id, s.memo_id AS content_id, s.permission, s.expires_at,
+              COALESCE(s.view_count, 0) AS view_count, s.last_viewed_at, s.created_at AS shared_at,
+              m.title, m.notebook_id, n.name AS notebook_name, m.updated_at,
+              u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+       FROM internal_memo_shares s
+       INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+       INNER JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id
+       INNER JOIN memo_contents mc ON mc.memo_id = m.id
+       INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+       INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
+       WHERE s.id IN (SELECT value FROM json_each(?))
+         AND s.target_user_id = ? AND s.workspace_id <> ?
+         AND m.is_deleted = 0 AND n.is_deleted = 0`,
+    ).bind(idsJson, userId, workspaceId).all<IncomingNoteHydrationRow>();
+    for (const row of result.results) {
+      const title = row.title?.trim() || row.content_id;
+      const path = [row.notebook_name, title].filter(Boolean).join(" / ");
+      const expired = recordStatus(row.expires_at, now) === "expired";
+      const owner = {
+        id: row.owner_id,
+        username: row.owner_username,
+        displayName: row.owner_display_name,
+      };
+      records.set(`incoming:note:${row.share_id}:${row.content_id}`, {
+        id: `incoming:note:${row.share_id}:${row.content_id}`,
+        kind: "note",
+        method: "internal",
+        contentId: row.content_id,
+        shareId: row.share_id,
+        shareIds: [row.share_id],
+        title,
+        notebookId: row.notebook_id,
+        notebookName: row.notebook_name,
+        path,
+        metadata: [],
+        searchText: [title, row.notebook_name, owner.displayName, owner.username].filter(Boolean).join(" "),
+        owner,
+        recipients: [],
+        permission: row.permission,
+        createdAt: row.shared_at,
+        updatedAt: row.updated_at,
+        expiresAt: row.expires_at,
+        status: expired ? "expired" : "valid",
+        canPreview: !expired,
+        canCopy: !expired,
+        canDownload: !expired && row.permission === "download",
+        canTransfer: !expired && row.permission === "download",
+        canManage: false,
+        canDeleteRecord: true,
+        inherited: false,
+        link: null,
+        rawLink: null,
+        customCode: null,
+        passwordProtected: false,
+        password: null,
+        viewCount: Number(row.view_count ?? 0),
+        lastViewedAt: row.last_viewed_at,
+        resourceId: null,
+        folderId: null,
+        assetType: null,
+        mimeType: null,
+        byteSize: null,
+        noteCount: null,
+        childNotebookCount: null,
+      });
+    }
+    return records;
+  }
+
+  if (kind === "notebook") {
+    const result = await db.prepare(
+      `SELECT s.id AS share_id, s.notebook_id AS content_id, s.permission, s.expires_at,
+              COALESCE(s.view_count, 0) AS view_count, s.last_viewed_at, s.created_at AS shared_at,
+              n.name AS title,
               (SELECT COUNT(*) FROM memos m
                WHERE m.notebook_id = n.id AND m.workspace_id = n.workspace_id AND m.is_deleted = 0) AS note_count,
               (SELECT COUNT(*) FROM notebooks c
-               WHERE c.parent_id = n.id AND c.workspace_id = n.workspace_id AND c.is_deleted = 0) AS child_notebook_count
-       FROM notebooks n
-       WHERE n.id IN (SELECT value FROM json_each(?))`,
-    ).bind(JSON.stringify(rootNotebookIds)).all<{
-      id: string;
-      note_count: number;
-      child_notebook_count: number;
-    }>()
-    : { results: [] };
-  const notebookCounts = new Map(
-    notebookCountRows.results.map((row) => [
-      row.id,
-      { noteCount: row.note_count, childNotebookCount: row.child_notebook_count },
-    ]),
-  );
-  const notebookRecords: ShareManagementRecord[] = rootNotebooks.map((notebook) => ({
-    id: `incoming:notebook:${notebook.shareId}:${notebook.id}`,
-    kind: "notebook",
-    method: "internal",
-    contentId: notebook.id,
-    shareId: notebook.shareId,
-    shareIds: [notebook.shareId],
-    title: notebook.name,
-    notebookId: notebook.id,
-    notebookName: notebook.name,
-    path: notebook.name,
-    metadata: [],
-    searchText: [notebook.name, notebook.owner.displayName, notebook.owner.username].filter(Boolean).join(" "),
-    owner: notebook.owner,
-    recipients: [],
-    permission: notebook.permission,
-    createdAt: notebook.sharedAt,
-    updatedAt: notebook.sharedAt,
-    expiresAt: notebook.expiresAt,
-    status: notebook.expired ? "expired" : "valid",
-    canPreview: notebook.canDownload || notebook.permission === "read",
-    canCopy: !notebook.expired,
-    canDownload: notebook.canDownload,
-    canTransfer: notebook.canTransfer,
-    canManage: false,
-    canDeleteRecord: true,
-    inherited: false,
-    link: null,
-    rawLink: null,
-    customCode: null,
-    passwordProtected: false,
-    password: null,
-    viewCount: 0,
-    lastViewedAt: null,
-    resourceId: null,
-    folderId: null,
-    assetType: null,
-    mimeType: null,
-    byteSize: null,
-    noteCount: notebookCounts.get(notebook.id)?.noteCount ?? 0,
-    childNotebookCount: notebookCounts.get(notebook.id)?.childNotebookCount ?? 0,
-  }));
-  const assetRecords: ShareManagementRecord[] = assetsResult.assets.map((asset) => {
-    const searchHits = assetHits.get(asset.shareId) ?? [];
-    const pathItems = asset.folderId ? asset.path.slice(0, -1) : asset.path;
-    return {
-      id: `incoming:asset:${asset.shareId}:${asset.id}`,
+               WHERE c.parent_id = n.id AND c.workspace_id = n.workspace_id AND c.is_deleted = 0) AS child_notebook_count,
+              u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+       FROM internal_notebook_shares s
+       INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+       INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+       INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
+       WHERE s.id IN (SELECT value FROM json_each(?))
+         AND s.target_user_id = ? AND s.workspace_id <> ?
+         AND n.is_deleted = 0`,
+    ).bind(idsJson, userId, workspaceId).all<IncomingNotebookHydrationRow>();
+    for (const row of result.results) {
+      const expired = recordStatus(row.expires_at, now) === "expired";
+      const owner = {
+        id: row.owner_id,
+        username: row.owner_username,
+        displayName: row.owner_display_name,
+      };
+      records.set(`incoming:notebook:${row.share_id}:${row.content_id}`, {
+        id: `incoming:notebook:${row.share_id}:${row.content_id}`,
+        kind: "notebook",
+        method: "internal",
+        contentId: row.content_id,
+        shareId: row.share_id,
+        shareIds: [row.share_id],
+        title: row.title,
+        notebookId: row.content_id,
+        notebookName: row.title,
+        path: row.title,
+        metadata: [],
+        searchText: [row.title, owner.displayName, owner.username].filter(Boolean).join(" "),
+        owner,
+        recipients: [],
+        permission: row.permission,
+        createdAt: row.shared_at,
+        updatedAt: row.shared_at,
+        expiresAt: row.expires_at,
+        status: expired ? "expired" : "valid",
+        canPreview: !expired,
+        canCopy: !expired,
+        canDownload: !expired && row.permission === "download",
+        canTransfer: !expired && row.permission === "download",
+        canManage: false,
+        canDeleteRecord: true,
+        inherited: false,
+        link: null,
+        rawLink: null,
+        customCode: null,
+        passwordProtected: false,
+        password: null,
+        viewCount: Number(row.view_count ?? 0),
+        lastViewedAt: row.last_viewed_at,
+        resourceId: null,
+        folderId: null,
+        assetType: null,
+        mimeType: null,
+        byteSize: null,
+        noteCount: row.note_count,
+        childNotebookCount: row.child_notebook_count,
+      });
+    }
+    return records;
+  }
+
+  const result = await db.prepare(
+    `SELECT s.id AS share_id, COALESCE(s.resource_id, s.folder_id) AS content_id,
+            s.resource_id, s.folder_id, s.permission, s.expires_at,
+            COALESCE(s.view_count, 0) AS view_count, s.last_viewed_at, s.created_at AS shared_at,
+            COALESCE(r.filename, f.name, '') AS title, r.mime_type, r.filename, r.byte_size,
+            COALESCE(r.updated_at, f.updated_at, s.created_at) AS updated_at,
+            COALESCE(r.folder_id, f.parent_id) AS folder_path_id,
+            u.id AS owner_id, u.username AS owner_username, u.display_name AS owner_display_name
+     FROM internal_asset_shares s
+     INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+     LEFT JOIN resources r ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
+     LEFT JOIN resource_folders f ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
+     INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+     INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
+     WHERE s.id IN (SELECT value FROM json_each(?))
+       AND s.target_user_id = ? AND s.workspace_id <> ?
+       AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL) OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))`,
+  ).bind(idsJson, userId, workspaceId).all<IncomingAssetHydrationRow>();
+  const paths = await loadFolderBreadcrumbs(db, result.results.map((row) => row.folder_path_id));
+  for (const row of result.results) {
+    const expired = recordStatus(row.expires_at, now) === "expired";
+    const owner = {
+      id: row.owner_id,
+      username: row.owner_username,
+      displayName: row.owner_display_name,
+    };
+    const path = [
+      ...(row.folder_path_id ? paths.get(row.folder_path_id)?.map((item) => item.name) ?? [] : []),
+      row.title,
+    ].filter(Boolean).join(" / ");
+    records.set(`incoming:asset:${row.share_id}:${row.content_id}`, {
+      id: `incoming:asset:${row.share_id}:${row.content_id}`,
       kind: "asset",
       method: "internal",
-      contentId: asset.folderId ?? asset.resourceId ?? asset.id,
-      shareId: asset.shareId,
-      shareIds: [asset.shareId],
-      title: asset.name,
+      contentId: row.content_id,
+      shareId: row.share_id,
+      shareIds: [row.share_id],
+      title: row.title,
       notebookId: null,
       notebookName: null,
-      path: pathItems.map((item) => item.name).concat(asset.name).join(" / "),
+      path,
       metadata: [],
-      searchText: [
-        asset.name,
-        asset.owner.displayName,
-        asset.owner.username,
-        asset.resource?.mimeType,
-        ...searchHits.map((hit) => `${hit.title} ${hit.relativePath}`),
-      ].filter(Boolean).join(" "),
-      owner: asset.owner,
+      searchText: [row.title, path, owner.displayName, owner.username, row.mime_type].filter(Boolean).join(" "),
+      owner,
       recipients: [],
-      permission: asset.permission,
-      createdAt: asset.sharedAt,
-      updatedAt: asset.resource?.updatedAt ?? asset.folder?.updatedAt ?? asset.sharedAt,
-      expiresAt: asset.expiresAt,
-      status: asset.expired ? "expired" : "valid",
-      canPreview: asset.canPreview,
-      canCopy: asset.canPreview,
-      canDownload: asset.canDownload,
-      canTransfer: asset.canTransfer,
+      permission: row.permission,
+      createdAt: row.shared_at,
+      updatedAt: row.updated_at,
+      expiresAt: row.expires_at,
+      status: expired ? "expired" : "valid",
+      canPreview: !expired,
+      canCopy: !expired,
+      canDownload: !expired && row.permission === "download",
+      canTransfer: !expired && row.permission === "download",
       canManage: false,
       canDeleteRecord: true,
       inherited: false,
@@ -829,45 +977,111 @@ const listIncomingRecords = async (
       customCode: null,
       passwordProtected: false,
       password: null,
-      viewCount: 0,
-      lastViewedAt: null,
-      resourceId: asset.resourceId,
-      folderId: asset.folderId,
-      assetType: assetType({
-        folderId: asset.folderId,
-        mimeType: asset.resource?.mimeType,
-        filename: asset.resource?.filename,
-      }),
-      mimeType: asset.resource?.mimeType ?? null,
-      byteSize: asset.resource?.byteSize ?? null,
+      viewCount: Number(row.view_count ?? 0),
+      lastViewedAt: row.last_viewed_at,
+      resourceId: row.resource_id,
+      folderId: row.folder_id,
+      assetType: assetType({ folderId: row.folder_id, mimeType: row.mime_type, filename: row.filename }),
+      mimeType: row.mime_type,
+      byteSize: row.byte_size,
       noteCount: null,
       childNotebookCount: null,
-      searchHits,
-    };
-  });
-  const normalizedAssetQuery = assetQuery?.trim().toLocaleLowerCase();
-  const filteredAssetRecords = normalizedAssetQuery
-    ? assetRecords.filter((record) => record.searchText.toLocaleLowerCase().includes(normalizedAssetQuery))
-    : assetRecords;
-  return {
-    notes: { records: memos, totalCount: memos.length, nextCursor: memosResult.nextCursor },
-    notebooks: { records: notebookRecords, totalCount: notebookRecords.length, nextCursor: null },
-    assets: { records: filteredAssetRecords, totalCount: assetRecords.length, nextCursor: assetsResult.nextCursor },
-  };
+    });
+  }
+  return records;
 };
 
-export const listShareManagement = async (
+const hydrateSectionRecords = async (
   context: AppContext,
   userId: string,
   workspaceId: string,
-  assetQuery?: string,
-): Promise<ShareManagementResponse> => {
-  const db = context.env.storage.db;
-  const [outgoing, incoming] = await Promise.all([
-    listOutgoingRecords(db, workspaceId, userId, context.env, assetQuery),
-    listIncomingRecords(db, workspaceId, userId, assetQuery),
-  ]);
-  return { outgoing, incoming };
+  direction: "outgoing" | "incoming",
+  kind: ShareManagementKind,
+  rows: ShareManagementCandidateRow[],
+  now: string,
+  searchQuery?: string,
+): Promise<ShareManagementRecord[]> => {
+  if (rows.length === 0) return [];
+  const byKey = direction === "outgoing"
+    ? await hydrateOutgoingRecords(context, rows, kind, userId, workspaceId, now)
+    : await hydrateIncomingRecords(context, rows, kind, userId, workspaceId, now);
+  const records = rows
+    .map((row) => byKey.get(row.record_key))
+    .filter((record): record is ShareManagementRecord => Boolean(record));
+  if (kind !== "asset" || !searchQuery?.trim()) return records;
+
+  const rowByKey = new Map(rows.map((row) => [row.record_key, row]));
+  const roots = records
+    .map((record) => {
+      const row = rowByKey.get(record.id);
+      return row?.folder_id && row.folder_workspace_id
+        ? { key: record.id, workspaceId: row.folder_workspace_id, folderId: row.folder_id }
+        : null;
+    })
+    .filter((root): root is { key: string; workspaceId: string; folderId: string } => Boolean(root));
+  const hits = await listAssetFolderSearchHits(context.env.storage.db, {
+    query: searchQuery,
+    roots,
+  });
+  return records.map((record) => {
+    const searchHits = dedupeAssetSearchHits(hits.get(record.id) ?? []);
+    return {
+      ...record,
+      searchHits,
+      searchText: [
+        record.searchText,
+        ...searchHits.map((hit) => `${hit.title} ${hit.relativePath}`),
+      ].filter(Boolean).join(" "),
+    };
+  });
+};
+
+export const getShareManagementCounts = async (
+  context: AppContext,
+  userId: string,
+  workspaceId: string,
+): Promise<ShareManagementCounts> => queryShareManagementCounts(
+  context.env.storage.db,
+  userId,
+  workspaceId,
+);
+
+export const listShareManagementSection = async (
+  context: AppContext,
+  userId: string,
+  workspaceId: string,
+  direction: "outgoing" | "incoming",
+  kind: ShareManagementKind,
+  query: ShareManagementSectionQuery = {},
+): Promise<ShareManagementSection> => {
+  const limit = normalizeShareManagementSectionLimit(query.limit);
+  const includeTotal = !query.cursor?.trim();
+  const now = isoNow();
+  const candidates = await queryShareManagementSectionCandidates(context.env.storage.db, {
+    direction,
+    kind,
+    userId,
+    workspaceId,
+    query,
+    limit,
+    includeTotal,
+    now,
+  });
+  const records = await hydrateSectionRecords(
+    context,
+    userId,
+    workspaceId,
+    direction,
+    kind,
+    candidates.rows,
+    now,
+    query.q,
+  );
+  return {
+    records,
+    totalCount: includeTotal ? Number(candidates.totalCount ?? 0) : null,
+    nextCursor: candidates.nextCursor,
+  };
 };
 
 const findManagedRecord = async (
@@ -877,10 +1091,158 @@ const findManagedRecord = async (
   contentId: string,
   userId: string,
   workspaceId: string,
-) => {
-  const response = await listShareManagement(context, userId, workspaceId);
-  const section = response[direction][kind === "note" ? "notes" : kind === "notebook" ? "notebooks" : "assets"];
-  return section.records.find((record) => record.contentId === contentId) ?? null;
+  options: { method?: ShareManagementMethod; shareId?: string } = {},
+): Promise<ShareManagementRecord | null> => {
+  const now = isoNow();
+  const candidates = await queryShareManagementSectionCandidates(context.env.storage.db, {
+    direction,
+    kind,
+    userId,
+    workspaceId,
+    query: {
+      method: options.method,
+      sortBy: "createdAt",
+      sortDir: "desc",
+    },
+    limit: 1,
+    includeTotal: false,
+    contentId,
+    shareIds: options.shareId ? [options.shareId] : undefined,
+    now,
+  });
+  const records = await hydrateSectionRecords(
+    context,
+    userId,
+    workspaceId,
+    direction,
+    kind,
+    candidates.rows,
+    now,
+  );
+  return records[0] ?? null;
+};
+
+export const findIncomingShareRecord = async (
+  context: AppContext,
+  input: {
+    kind: ShareManagementKind;
+    contentId: string;
+    shareId: string;
+    userId: string;
+    workspaceId: string;
+  },
+) => findManagedRecord(
+  context,
+  "incoming",
+  input.kind,
+  input.contentId,
+  input.userId,
+  input.workspaceId,
+  { method: "internal", shareId: input.shareId },
+);
+
+export const recordSharedWithMeView = async (
+  context: AppContext,
+  input: {
+    userId: string;
+    viewerWorkspaceId: string;
+    shareId: string;
+    kind: ShareManagementKind;
+  },
+): Promise<{ ok: true; viewCount: number; lastViewedAt: string }> => {
+  const db = context.env.storage.db;
+  const gate = input.kind === "note"
+    ? await db.prepare(
+      `SELECT s.workspace_id, s.expires_at
+       FROM internal_memo_shares s
+       INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+       INNER JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id
+       INNER JOIN memo_contents mc ON mc.memo_id = m.id
+       INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+       WHERE s.id = ? AND s.target_user_id = ? AND s.workspace_id <> ?
+         AND m.is_deleted = 0 AND n.is_deleted = 0`,
+    ).bind(input.shareId, input.userId, input.viewerWorkspaceId).first<{
+      workspace_id: string;
+      expires_at: string | null;
+    }>()
+    : input.kind === "notebook"
+      ? await db.prepare(
+        `SELECT s.workspace_id, s.expires_at
+         FROM internal_notebook_shares s
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
+         WHERE s.id = ? AND s.target_user_id = ? AND s.workspace_id <> ?
+           AND n.is_deleted = 0`,
+      ).bind(input.shareId, input.userId, input.viewerWorkspaceId).first<{
+        workspace_id: string;
+        expires_at: string | null;
+      }>()
+      : await db.prepare(
+        `SELECT s.workspace_id, s.expires_at
+         FROM internal_asset_shares s
+         INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
+         LEFT JOIN resources r ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
+         LEFT JOIN resource_folders f ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
+         WHERE s.id = ? AND s.target_user_id = ? AND s.workspace_id <> ?
+           AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL)
+             OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))`,
+      ).bind(input.shareId, input.userId, input.viewerWorkspaceId).first<{
+        workspace_id: string;
+        expires_at: string | null;
+      }>();
+  if (!gate) throw new AppError("not_found", "Received share not found", 404);
+  const now = isoNow();
+  if (isInternalShareExpired(gate.expires_at, Date.parse(now))) {
+    throw new AppError("share_expired", "This share has expired", 410);
+  }
+  const table = input.kind === "note"
+    ? "internal_memo_shares"
+    : input.kind === "notebook"
+      ? "internal_notebook_shares"
+      : "internal_asset_shares";
+  const updated = await db.prepare(
+    `UPDATE ${table}
+     SET view_count = view_count + 1, last_viewed_at = ?
+     WHERE id = ? AND target_user_id = ?
+     RETURNING view_count, last_viewed_at`,
+  ).bind(now, input.shareId, input.userId).first<{
+    view_count: number;
+    last_viewed_at: string | null;
+  }>();
+  if (!updated) throw new AppError("not_found", "Received share not found", 404);
+  return {
+    ok: true,
+    viewCount: Number(updated.view_count ?? 0),
+    lastViewedAt: updated.last_viewed_at ?? now,
+  };
+};
+
+export const listShareManagement = async (
+  context: AppContext,
+  userId: string,
+  workspaceId: string,
+  assetQuery?: string,
+): Promise<ShareManagementResponse> => {
+  const query: ShareManagementSectionQuery = { q: assetQuery?.trim() || undefined };
+  const [
+    outgoingNotes,
+    outgoingNotebooks,
+    outgoingAssets,
+    incomingNotes,
+    incomingNotebooks,
+    incomingAssets,
+  ] = await Promise.all([
+    listShareManagementSection(context, userId, workspaceId, "outgoing", "note", query),
+    listShareManagementSection(context, userId, workspaceId, "outgoing", "notebook", query),
+    listShareManagementSection(context, userId, workspaceId, "outgoing", "asset", query),
+    listShareManagementSection(context, userId, workspaceId, "incoming", "note", query),
+    listShareManagementSection(context, userId, workspaceId, "incoming", "notebook", query),
+    listShareManagementSection(context, userId, workspaceId, "incoming", "asset", query),
+  ]);
+  return {
+    outgoing: { notes: outgoingNotes, notebooks: outgoingNotebooks, assets: outgoingAssets },
+    incoming: { notes: incomingNotes, notebooks: incomingNotebooks, assets: incomingAssets },
+  };
 };
 
 const notebookNotes = async (db: DatabaseAdapter, notebookId: string) => db.prepare(
@@ -1285,9 +1647,15 @@ export const updateOutgoingInternalShare = async (
       }
     }
   }
-  const response = await listShareManagement(context, input.userId, input.workspaceId);
-  const section = response.outgoing[input.kind === "note" ? "notes" : input.kind === "notebook" ? "notebooks" : "assets"];
-  return section.records.find((record) => record.contentId === input.contentId && record.method === "internal") ?? null;
+  return findManagedRecord(
+    context,
+    "outgoing",
+    input.kind,
+    input.contentId,
+    input.userId,
+    input.workspaceId,
+    { method: "internal" },
+  );
 };
 
 const rowsEmpty = <T>(rows: T[]) => rows.length === 0;

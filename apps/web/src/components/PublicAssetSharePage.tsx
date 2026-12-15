@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format-bytes";
 import { isPdfAttachment } from "@edgeever/shared";
 import { AttachmentFileIcon } from "@/components/attachments/AttachmentFileIcon";
+import { useRecordPublicShareView } from "@/hooks/useRecordPublicShareView";
 import { PublicSharePasswordForm } from "./PublicSharePage";
 
 const isPasswordRequired = (error: unknown) =>
@@ -28,6 +29,7 @@ export const PublicAssetSharePage = () => {
     retry: false,
   });
   const share = shareQuery.data?.pages[0]?.share;
+  useRecordPublicShareView("asset", code, Boolean(share));
 
   useEffect(() => {
     if (share?.folder) setCurrentFolderId(share.folder.id);

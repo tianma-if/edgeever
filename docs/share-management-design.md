@@ -179,6 +179,8 @@ All three content sections provide a shared-date range picker. The attachment se
 
 Use cursor pagination, not offset pagination that can skip records when data changes.
 
+Each section independently requests its first page from the server instead of loading all six sections at once. The server applies search, method or permission, status, and shared-date filtering, then sorts by the requested column. Responses return `records`, `totalCount`, and `nextCursor`. `totalCount` is computed only for the first page without a cursor; Load more requests do not recount the full result set. Cursors are bound to the active sort and return `400` when mismatched. The default page size is 20 and the maximum is 50.
+
 ### 3.6 Responsive layout
 
 - Desktop uses a compact table with fixed-height information regions. Additional recipients or long paths do not increase row height.
@@ -195,6 +197,7 @@ When a share already exists, do not show a gray disabled Share button.
 
 - No public link: “Create public link”. Existing public link: “Manage public link” or “Open link”.
 - No internal recipients: “Share internally”. Existing recipients: “Manage internal share”.
+- Opening the note share dialog only queries the current public-link state and never auto-creates a link. Creation happens only after the user explicitly clicks Create public link, matching the notebook and attachment flows.
 - The internal-share area in create dialogs shows one recipient list and one permission selector. Permissions offer View only and Download and transfer and apply only to newly created shares; existing shares are skipped without overwriting their current settings.
 - Each recipient row uses one state-aware action button: Share when the recipient does not cover every target, or Stop sharing when every target is already shared. Do not show a separate disabled Share button or remove icon.
 - Stop sharing in the share-record list remains an explicit action and is not mixed with the create-dialog state button.
@@ -547,6 +550,9 @@ Required:
 - Add `expires_at`, `view_count`, and `last_viewed_at` to `notebook_shares`.
 - Add indexes for `(workspace_id, updated_at DESC)` and expiry checks.
 - Increment access statistics only when content is successfully opened, not on list requests.
+- Public notes, notebooks, and attachments report explicitly through `POST /api/public/shares/:token/views`, `POST /api/public/notebook-shares/:token/views`, and `POST /share/asset/:code/views`; received internal content reports through `POST /api/v1/shared-with-me/views`.
+- List, preview-read, pagination, download, `HEAD`, and resource-read endpoints do not increment counters automatically. After content successfully loads or appears, the client reports once per open or preview. The server revalidates the session or valid password, expiry, source-content state, and recipient eligibility before atomically incrementing; a failed count write never blocks viewing.
+- Direct public `.md` responses continue to count successful `GET` requests as one view and never count `HEAD`.
 
 ### 10.2 Internal shares
 
@@ -567,14 +573,14 @@ SQLite cannot modify a `CHECK` constraint in place. Rebuild all three tables in 
 
 ### 10.3 Unified management read model
 
-No materialized summary table is required initially. Provide paged endpoints by direction and content type, and merge public and internal records in the service:
+No materialized summary table is added. Share Management requests each direction and content-kind section independently; the server merges public and internal records and returns them with indexes and stable cursors:
 
 - Share records → Notes: `memo_shares` plus `internal_memo_shares` grouped by note.
 - Share records → Notebooks: `notebook_shares` plus `internal_notebook_shares` grouped by notebook.
 - Share records → Attachments: `asset_shares` plus `internal_asset_shares` grouped by resource/folder.
 - Received records: direct internal-share reads with expiry, permission, and access information; notebook grants are not expanded into received note records.
 
-An internal-share row is grouped by content and method, with recipients returned as a child collection.
+An internal-share row is grouped by content and method, with recipients returned as a child collection. The six sections do not block one another, and per-page read volume does not grow with total record count.
 
 ### 10.4 Effective permission resolution
 
@@ -604,27 +610,41 @@ Names may change during implementation, but the responsibility boundaries should
 
 ### 11.1 Unified lists
 
-- `GET /api/v1/share-management/outgoing/:type`
-- `GET /api/v1/share-management/incoming/:type`
+- `GET /api/v1/share-management/counts`: returns outgoing and incoming counts for notes, notebooks, and attachments for tab and section badges.
+- `GET /api/v1/share-management/:direction/:kind`: `direction` is `outgoing` or `incoming`; `kind` is `note`, `notebook`, or `asset`.
+- The legacy aggregate `GET /api/v1/share-management` remains for compatibility and is no longer used by Share Management.
 
 Parameters:
 
-- `cursor`
-- `limit`
-- `q`
-- `method` (share records only)
-- `permission` (received records only)
+- `cursor`: opaque stable cursor bound to the active sort; mismatches return `400`
+- `limit`: `1` to `50`, default `20`
+- `q`: server-side search; the attachment section recursively matches descendant files under shared folders
+- `method=public|internal` (share records only)
+- `permission=read|download` (received records only)
 - `status=valid|expired`
-- `sharedFrom`
-- `sharedTo`
+- `sharedFrom`, `sharedTo`: inclusive `YYYY-MM-DD` shared-date bounds
+- `sortBy`: `title|method|owner|path|permission|createdAt|expiresAt|status|viewCount`
+- `sortDir`: `asc|desc`; `createdAt`, `expiresAt`, and `viewCount` default to descending, and the rest default to ascending
 
 Response:
 
-- Stably sorted records.
-- `nextCursor`.
+- `records`: the current page, stably sorted by the requested column.
+- `totalCount`: total matching records on the first request; subsequent requests with a cursor return `null` to avoid recounting on every page.
+- `nextCursor`: cursor for the next page, or `null` when no more records exist.
 - Each record includes server-computed `status`, `expired`, `canPreview`, `canDownload`, and `canTransfer`.
 - Public records include link, password state, and access statistics.
 - Internal records include recipients, unified permission, and access statistics.
+
+#### Explicit view reporting
+
+List and content-read endpoints never increment view statistics automatically. After content loads or appears successfully, the client reports once per open or preview:
+
+- `POST /api/v1/shared-with-me/views` with `{ "kind": "note|notebook|asset", "shareId": "..." }`
+- `POST /api/public/shares/:token/views`
+- `POST /api/public/notebook-shares/:token/views`
+- `POST /share/asset/:code/views`
+
+The server revalidates identity or a valid password, expiry, source-content state, and recipient eligibility before atomically incrementing, then returns `viewCount` and `lastViewedAt`. Direct public `.md` responses still count successful `GET` requests; `HEAD`, list, preview-read, pagination, download, and resource-read requests do not count.
 
 ### 11.2 Management
 
@@ -801,10 +821,12 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 
 ### 16.1 Delivered scope
 
-- Added `0125_share_management.sql` for internal-share permission, expiry, and access statistics, plus public-notebook expiry and access statistics. Historical internal shares migrate to View only.
+- Added `0125_share_management.sql` for internal-share permission, expiry, and access statistics, plus public-notebook expiry and access statistics. Historical internal shares migrate to View only. Added `0126_share_management_queries.sql` for pagination, sorting, and received-side query indexes.
 - Personal Center → Share management is rebuilt with Share records / Received records tabs and Notes, Notebooks, Attachments sections. The page uses an immersive wide content area: compact tables at 1440px and the sample card layout at 1024px and below.
+- All six list sections independently use server-side cursor pagination, search and filters, column sorting, first-page totals, Load more, and error retry; clicking a sortable header toggles direction.
 - Each section owns search, method or permission filters, status filters, selection, shared-date range filters, and bulk actions. Attachment search recursively matches descendants of shared folders while always keeping the parent share record row; multiple matched files auto-expand as a collapsible child result list with preview and permission-aware Download and Transfer on the received side, while share-level actions remain on the parent row.
 - Public-link management covers the current link, raw-text link, custom address, password generation/update/removal, expiry, access statistics, and QR code. Passwords are masked by default; the eye toggles clear text, and clicking the password or Copy link copies the current secret. Copied links use `Link: ${link} Password: ${password}`.
+- Public note sharing no longer auto-creates a link when the dialog opens. It now uses an explicit Create public link action consistent with notebook and attachment sharing; existing links enter management directly, and lookup failures retain an independent retry.
 - Internal-share management covers adding/removing recipients, unified permission, expiry, and transactional saving. Permission and expiry are equal-height peers, and permission explanations use the `i` Tooltip.
 - Stopping an outgoing share immediately revokes access and removes the row; canceled records and a second delete action are not retained. Received records support single and bulk deletion, and both remove only the current user's direct grants without deleting source content or another user's grant.
 - Notes, notebooks, attachments, and folders have read-only previews. Notes reuse the Markdown reader; notebooks reuse directory and note-reading structure; attachments reuse existing image, PDF, text, audio, and video previews. Folders support drilling, back navigation, current-folder search, and 40-item Load more pages.
@@ -820,13 +842,12 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - Large jobs do not enter an asynchronous queue; exceeding the synchronous limits fails the whole task without changing destination data.
 - Password-protected public links keep the QR code hidden and explain that the password must be removed first.
 - The same content appears as two rows when both a public link and an internal share exist, with independent attributes and status.
-- The unified list prioritizes complete manageable records in this phase. If a workspace grows enough to need section-level cursors, subsequent pages must be split by section rather than increasing one-shot read volume.
+- Lists read 20 rows per page by default; viewing all matching records requires loading additional pages instead of returning the complete result set at once.
 
 ### 16.3 Verification
 
-- `bun run typecheck`, `bun run typecheck:mobile`, and `bun run build:web` pass.
-- All 94 share-related tests pass, covering public note/notebook sharing, internal authorization, recursive attachment search, cursor pagination, download permissions, partial-folder transfer, received-record delete ownership, and frontend entry behavior.
-- Targeted regression for this trade-off passed: `bun test apps/api/src/internal-share-routes.test.mjs` (15 tests, 156 assertions) and `bun run typecheck`.
-- Browser checks at 1440, 1024, 768, and 390px found no page-level horizontal overflow; 1440px matches the sample table structure and small screens use the sample card layout.
-- Browser checks covered password masking/clear/copy, public-link copy format, disabled internal Copy link, equal font sizes for current and raw-text links, equal-height internal permission/expiry controls, and View-only PDF preview exposing neither download nor new-window controls.
-- Local acceptance used the isolated `.wrangler/visual-share-state-20261215`. The pre-existing `.wrangler/state` has inconsistent migration state, was not used for this validation, and was neither cleaned nor overwritten.
+- `bun run typecheck`, `bun run typecheck:mobile`, `bun run build:web`, and `git diff --check` pass.
+- All 371 tests in the share and client-contract targeted regression pass (2906 assertions), covering server pagination/filtering/sorting, explicit public and internal view reporting, public note/notebook/attachment sharing, internal authorization, recursive attachment search, download permissions, partial-folder transfer, received-record delete ownership, and frontend entry behavior.
+- Initial browser acceptance checked 1440, 1024, 768, and 390px with no page-level horizontal overflow; 1440px matches the sample table structure and small screens use the sample card layout.
+- Initial browser acceptance covered password masking/clear/copy, public-link copy format, disabled internal Copy link, equal font sizes for current and raw-text links, equal-height internal permission/expiry controls, and View-only PDF preview exposing neither download nor new-window controls.
+- Initial local acceptance used the isolated `.wrangler/visual-share-state-20261215`. The pre-existing `.wrangler/state` has inconsistent migration state, was not used for that validation, and was neither cleaned nor overwritten.

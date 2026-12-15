@@ -1066,6 +1066,8 @@ describe("memo share expiry and views", () => {
 
       const resource = await app.request(`/api/public/shares/${sourceToken}/resources/res_expired/blob`, {}, environment);
       expect(resource.status).toBe(410);
+      const view = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST" }, environment);
+      expect(view.status).toBe(410);
 
       expect((await app.request(`/api/public/shares/${"x".repeat(43)}`, {}, environment)).status).toBe(404);
       expect(shareRow(sqlite)).toMatchObject({ view_count: 0, last_viewed_at: null });
@@ -1104,7 +1106,7 @@ describe("memo share expiry and views", () => {
     }
   });
 
-  test("counts served content only, and views do not reorder the share list", async () => {
+  test("records views only through explicit reporting, and views do not reorder the share list", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const password = "count-pass";
     sqlite.query("UPDATE memo_shares SET password_hash = ?, updated_at = '2026-01-01T00:00:00.000Z' WHERE token = ?")
@@ -1133,6 +1135,20 @@ describe("memo share expiry and views", () => {
 
       expect((await app.request(`/api/public/shares/${sourceToken}`, { headers }, environment)).status).toBe(200);
       expect((await app.request(`/api/public/shares/${sourceToken}`, { headers }, environment)).status).toBe(200);
+      expect(shareRow(sqlite)).toMatchObject({ view_count: 0, last_viewed_at: null });
+
+      const blocked = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST" }, environment);
+      expect(blocked.status).toBe(403);
+      expect(shareRow(sqlite).view_count).toBe(0);
+
+      const firstView = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST", headers }, environment);
+      expect(firstView.status).toBe(200);
+      expect(await firstView.json()).toMatchObject({ ok: true, viewCount: 1 });
+      const secondView = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST", headers }, environment);
+      expect(secondView.status).toBe(200);
+      expect(await secondView.json()).toMatchObject({ ok: true, viewCount: 2 });
+      expect((await app.request(`/api/public/shares/${sourceToken}`, { headers }, environment)).status).toBe(200);
+
       const row = shareRow(sqlite);
       expect(row.view_count).toBe(2);
       expect(row.last_viewed_at).toBeTruthy();

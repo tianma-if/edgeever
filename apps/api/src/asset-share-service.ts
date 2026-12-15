@@ -475,9 +475,16 @@ export const getPublicAssetTargetResource = async (
 ).bind(code).first<ResourceRow>();
 
 export const incrementAssetShareView = async (db: DatabaseAdapter, shareId: string) => {
-  await db.prepare(
-    `UPDATE asset_shares SET view_count = view_count + 1, last_viewed_at = ? WHERE id = ?`,
-  ).bind(isoNow(), shareId).run();
+  const now = isoNow();
+  const row = await db.prepare(
+    `UPDATE asset_shares
+     SET view_count = view_count + 1, last_viewed_at = ?
+     WHERE id = ?
+     RETURNING view_count, last_viewed_at`,
+  ).bind(now, shareId).first<{ view_count: number; last_viewed_at: string | null }>();
+  return row
+    ? { viewCount: Number(row.view_count ?? 0), lastViewedAt: row.last_viewed_at ?? now }
+    : null;
 };
 
 export const verifyAssetSharePassword = async (row: AssetShareRow, password: string) =>

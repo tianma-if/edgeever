@@ -739,6 +739,11 @@ export const ShareManagementTransferSchema = z.object({
   targetFolderId: z.string().trim().min(1).max(256).nullable().optional(),
 });
 
+export const SharedWithMeViewSchema = z.object({
+  shareId: z.string().trim().min(1).max(256),
+  kind: z.enum(["note", "notebook", "asset"]),
+});
+
 export const NoteBodyFontUpdateSchema = z.object({
   bodyFont: z.enum(PUBLISHED_NOTE_BODY_FONTS).nullable(),
 });

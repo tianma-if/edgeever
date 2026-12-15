@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ClipboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent } from "react";
 import type {
   ResolvedNoteProse,
   ShareManagementAssetType,
@@ -173,6 +173,32 @@ export const ShareManagementPreviewDialog = ({
     enabled: open && record?.kind === "asset" && record.assetType === "folder" && Boolean(folderId),
     retry: false,
   });
+
+  const incomingViewKey = direction === "incoming" && record
+    ? `${record.kind}:${record.shareId}:${record.contentId}`
+    : "";
+  const incomingViewReady = Boolean(incomingViewKey)
+    && record?.status === "valid"
+    && record.canPreview
+    && previewQuery.isSuccess
+    && (record.kind !== "asset"
+      || (record.assetType === "folder" ? folderQuery.isSuccess : assetBlobQuery.isSuccess));
+  const reportedViewRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) {
+      reportedViewRef.current = null;
+      return;
+    }
+    if (!incomingViewReady || !incomingViewKey || !record) return;
+    if (reportedViewRef.current === incomingViewKey) return;
+    reportedViewRef.current = incomingViewKey;
+    void api.recordSharedWithMeView({
+      kind: record.kind,
+      shareId: record.shareId,
+    }).catch(() => {
+      if (reportedViewRef.current === incomingViewKey) reportedViewRef.current = null;
+    });
+  }, [incomingViewKey, incomingViewReady, open, record]);
 
   if (!record) return null;
   const asset = preview?.kind === "asset" ? preview : null;

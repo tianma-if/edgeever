@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Link2, LoaderCircle, NotebookText, Paperclip, RotateCw, X } from "lucide-react";
+import { FileText, Link2, NotebookText, Paperclip, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
@@ -7,7 +7,6 @@ import type {
   ShareManagementAssetSelection,
   ShareManagementKind,
   ShareManagementRecord,
-  ShareManagementResponse,
   ShareManagementSearchHit,
 } from "@edgeever/shared";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
@@ -24,7 +23,7 @@ import {
   downloadShareManagementAssetSelection,
   transferShareManagementRecords,
 } from "./share-management-actions";
-import { SHARE_KIND_LABEL, SHARE_METHOD_LABEL, shareRecordContentId } from "./share-management-utils";
+import { SHARE_KIND_LABEL, shareRecordContentId } from "./share-management-utils";
 import "./share-management.css";
 
 type Direction = "outgoing" | "incoming";
@@ -52,17 +51,14 @@ export const ShareManagementCard = ({
 }) => {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [assetQueries, setAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
-  const [debouncedAssetQueries, setDebouncedAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
   const [manualDirection, setManualDirection] = useState<Direction | null>(null);
   const direction: Direction = assetListOnly
     ? "incoming"
     : manualDirection ?? (searchParams.get("view") === "received" ? "incoming" : "outgoing");
-  const activeAssetQuery = debouncedAssetQueries[direction];
-  const query = useQuery({
-    queryKey: ["share-management", userId, direction, activeAssetQuery],
-    queryFn: () => api.getShareManagement({ q: activeAssetQuery || undefined }),
-    enabled: Boolean(userId),
+  const countsQuery = useQuery({
+    queryKey: ["share-management", "counts", userId],
+    queryFn: () => api.getShareManagementCounts(),
+    enabled: Boolean(userId) && !assetListOnly,
     placeholderData: keepPreviousData,
     retry: false,
     refetchOnMount: "always",
@@ -77,13 +73,12 @@ export const ShareManagementCard = ({
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string; tone: "success" | "error" } | null>(null);
 
-  const data = query.data;
-  const outgoingCount = data
-    ? data.outgoing.notes.totalCount + data.outgoing.notebooks.totalCount + data.outgoing.assets.totalCount
-    : 0;
-  const incomingCount = data
-    ? data.incoming.notes.totalCount + data.incoming.notebooks.totalCount + data.incoming.assets.totalCount
-    : 0;
+  const outgoingCount = countsQuery.data
+    ? countsQuery.data.outgoing.notes + countsQuery.data.outgoing.notebooks + countsQuery.data.outgoing.assets
+    : null;
+  const incomingCount = countsQuery.data
+    ? countsQuery.data.incoming.notes + countsQuery.data.incoming.notebooks + countsQuery.data.incoming.assets
+    : null;
 
   const feedback = (message: string, tone: "success" | "error" = "success") => {
     const id = Date.now();
@@ -93,20 +88,13 @@ export const ShareManagementCard = ({
     }, 2800);
   };
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["share-management"] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["share-management"] }),
+      queryClient.invalidateQueries({ queryKey: ["shared-with-me-summary"] }),
+    ]);
   };
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDebouncedAssetQueries((current) => current[direction] === assetQueries[direction]
-        ? current
-        : { ...current, [direction]: assetQueries[direction] });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [assetQueries, direction]);
   const activateDirection = (next: Direction) => {
     setManualDirection(next);
-    setAssetQueries((current) => ({ ...current, [next]: "" }));
-    setDebouncedAssetQueries((current) => ({ ...current, [next]: "" }));
     const params = new URLSearchParams(searchParams);
     params.set("tab", "sharing");
     params.set("view", next === "incoming" ? "received" : "outgoing");
@@ -198,7 +186,6 @@ export const ShareManagementCard = ({
     }
   };
   const renderDirection = (target: Direction) => {
-    if (!data) return null;
     const kinds: ShareManagementKind[] = assetListOnly ? ["asset"] : ["note", "notebook", "asset"];
     return (
       <div className="esm-board">
@@ -207,7 +194,7 @@ export const ShareManagementCard = ({
             key={`${target}-${kind}`}
             direction={target}
             kind={kind}
-            records={data[target][SECTION_KEYS[kind]].records}
+            userId={userId}
             onPreview={previewSharedRecord}
             onManage={setManagedRecord}
             onCancel={cancelShares}
@@ -226,9 +213,6 @@ export const ShareManagementCard = ({
               });
             }}
             onFeedback={feedback}
-            onSearchChange={kind === "asset"
-              ? (value) => setAssetQueries((current) => ({ ...current, [target]: value }))
-              : undefined}
             onSelectFolder={setFolderSelectionRecord}
           />
         ))}
@@ -251,10 +235,10 @@ export const ShareManagementCard = ({
           <div className="esm-sharing-nav">
             <nav className="esm-tabs" role="tablist" aria-label="分享方向">
               <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
-                分享记录<span className="esm-tab-count">{outgoingCount}</span>
+                分享记录<span className="esm-tab-count">{outgoingCount ?? "—"}</span>
               </button>
               <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
-                接收记录<span className="esm-tab-count">{incomingCount}</span>
+                接收记录<span className="esm-tab-count">{incomingCount ?? "—"}</span>
               </button>
             </nav>
           </div>
@@ -262,18 +246,7 @@ export const ShareManagementCard = ({
       ) : null}
 
       <section className={assetListOnly ? undefined : "esm-tab-panel"} role="tabpanel" aria-label={assetListOnly ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
-        {query.isPending ? (
-          <div className="esm-loading" role="status"><LoaderCircle className="h-5 w-5 esm-spin" />正在加载分享记录</div>
-        ) : query.isError ? (
-          <div className="esm-empty-state" role="alert">
-            <X className="esm-icon" />
-            <strong>分享记录加载失败</strong>
-            <span>请检查网络连接后重试。</span>
-            <button type="button" className="esm-button" onClick={() => void query.refetch()}><RotateCw className="esm-icon esm-icon-xs" />重试</button>
-          </div>
-        ) : (
-          renderDirection(direction)
-        )}
+        {renderDirection(direction)}
       </section>
 
       <ShareManagementDetailDialog

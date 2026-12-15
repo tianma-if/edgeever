@@ -3,6 +3,17 @@ import type { InternalSharePermission } from "./types";
 export type ShareManagementMethod = "public" | "internal";
 export type ShareManagementKind = "note" | "notebook" | "asset";
 export type ShareManagementStatus = "valid" | "expired";
+export type ShareManagementSortBy =
+  | "title"
+  | "method"
+  | "owner"
+  | "path"
+  | "permission"
+  | "createdAt"
+  | "expiresAt"
+  | "status"
+  | "viewCount";
+export type ShareManagementSortDirection = "asc" | "desc";
 export type ShareManagementAssetType =
   | "folder"
   | "image"
@@ -86,9 +97,22 @@ export type ShareManagementListResponse = {
   nextCursor: string | null;
 };
 
+export type ShareManagementSectionQuery = {
+  cursor?: string | null;
+  limit?: number;
+  q?: string;
+  method?: ShareManagementMethod;
+  permission?: InternalSharePermission;
+  status?: ShareManagementStatus;
+  sharedFrom?: string;
+  sharedTo?: string;
+  sortBy?: ShareManagementSortBy;
+  sortDir?: ShareManagementSortDirection;
+};
+
 export type ShareManagementSection = {
   records: ShareManagementRecord[];
-  totalCount: number;
+  totalCount: number | null;
   nextCursor: string | null;
 };
 
@@ -103,6 +127,29 @@ export type ShareManagementResponse = {
     notebooks: ShareManagementSection;
     assets: ShareManagementSection;
   };
+};
+
+export type ShareManagementCounts = {
+  outgoing: {
+    notes: number;
+    notebooks: number;
+    assets: number;
+  };
+  incoming: {
+    notes: number;
+    notebooks: number;
+    assets: number;
+  };
+};
+
+export type SharedWithMeViewInput = {
+  shareId: string;
+  kind: ShareManagementKind;
+};
+
+export type PublicShareViewInput = {
+  kind: ShareManagementKind;
+  token: string;
 };
 
 export type InternalShareUpdateInput = {

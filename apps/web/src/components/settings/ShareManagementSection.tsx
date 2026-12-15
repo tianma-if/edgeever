@@ -1,9 +1,13 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
+  ArrowDown,
+  ArrowUp,
   Ban,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsUpDown,
   Clock3,
   Copy,
   Download,
@@ -21,6 +25,7 @@ import {
   LockKeyhole,
   NotebookText,
   Paperclip,
+  RotateCw,
   Search,
   Settings2,
   ShieldCheck,
@@ -30,8 +35,15 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { ShareManagementKind, ShareManagementRecord, ShareManagementSearchHit } from "@edgeever/shared";
+import type {
+  ShareManagementKind,
+  ShareManagementRecord,
+  ShareManagementSearchHit,
+  ShareManagementSortBy,
+  ShareManagementSortDirection,
+} from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import {
@@ -56,7 +68,7 @@ type PermissionFilter = "" | "read" | "download";
 type Props = {
   direction: ShareManagementDirection;
   kind: ShareManagementKind;
-  records: ShareManagementRecord[];
+  userId: string | null;
   onPreview: (record: ShareManagementRecord, hit?: ShareManagementSearchHit | null) => void;
   onManage: (record: ShareManagementRecord) => void;
   onCancel: (records: ShareManagementRecord[]) => Promise<void>;
@@ -67,9 +79,14 @@ type Props = {
   onDownloadSearchHit?: (record: ShareManagementRecord, hit: ShareManagementSearchHit) => Promise<void>;
   onTransferSearchHit?: (record: ShareManagementRecord, hit: ShareManagementSearchHit) => void;
   onFeedback: (message: string, tone?: "success" | "error") => void;
-  onSearchChange?: (value: string) => void;
   onSelectFolder?: (record: ShareManagementRecord) => void;
 };
+
+const DEFAULT_SORT_BY: ShareManagementSortBy = "createdAt";
+const DEFAULT_SORT_DIR: ShareManagementSortDirection = "desc";
+const defaultSortDirection = (sortBy: ShareManagementSortBy): ShareManagementSortDirection => (
+  sortBy === "createdAt" || sortBy === "expiresAt" || sortBy === "viewCount" ? "desc" : "asc"
+);
 
 const Tip = ({ content, children }: { content: string; children: ReactNode }) => (
   <Tooltip>
@@ -77,6 +94,49 @@ const Tip = ({ content, children }: { content: string; children: ReactNode }) =>
     <TooltipContent side="top" className="whitespace-nowrap">{content}</TooltipContent>
   </Tooltip>
 );
+
+const SortableHeader = ({
+  label,
+  column,
+  sortBy,
+  sortDir,
+  onSort,
+  className,
+  description,
+}: {
+  label: string;
+  column: ShareManagementSortBy;
+  sortBy: ShareManagementSortBy;
+  sortDir: ShareManagementSortDirection;
+  onSort: (column: ShareManagementSortBy) => void;
+  className?: string;
+  description?: string;
+}) => {
+  const active = sortBy === column;
+  const button = (
+    <button
+      type="button"
+      className={cn("esm-sort-button", active && "is-active")}
+      aria-label={description ? `${label}，${description}` : `按${label}排序`}
+      onClick={() => onSort(column)}
+    >
+      <span>{label}</span>
+      {active
+        ? sortDir === "asc"
+          ? <ArrowUp className="esm-icon esm-icon-xs" />
+          : <ArrowDown className="esm-icon esm-icon-xs" />
+        : <ChevronsUpDown className="esm-icon esm-icon-xs" />}
+    </button>
+  );
+  return (
+    <th
+      className={className}
+      aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      {description ? <Tip content={description}>{button}</Tip> : button}
+    </th>
+  );
+};
 
 const Badge = ({
   children,
@@ -655,7 +715,7 @@ const RowActions = ({
 export const ShareManagementSection = ({
   direction,
   kind,
-  records,
+  userId,
   onPreview,
   onManage,
   onCancel,
@@ -666,51 +726,78 @@ export const ShareManagementSection = ({
   onDownloadSearchHit,
   onTransferSearchHit,
   onFeedback,
-  onSearchChange,
   onSelectFolder,
 }: Props) => {
   const incoming = direction === "incoming";
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [method, setMethod] = useState<MethodFilter>("");
   const [permission, setPermission] = useState<PermissionFilter>("");
   const [status, setStatus] = useState<StatusFilter>("");
   const [sharedFrom, setSharedFrom] = useState("");
   const [sharedTo, setSharedTo] = useState("");
+  const [sortBy, setSortBy] = useState<ShareManagementSortBy>(DEFAULT_SORT_BY);
+  const [sortDir, setSortDir] = useState<ShareManagementSortDirection>(DEFAULT_SORT_DIR);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [collapsedSearchIds, setCollapsedSearchIds] = useState<Set<string>>(() => new Set());
   const [busyAction, setBusyAction] = useState<"cancel" | "download" | "transfer" | "delete" | null>(null);
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase();
-    return records.filter((record) => {
-      if (method && record.method !== method) return false;
-      if (permission && record.permission !== permission) return false;
-      if (status && record.status !== status) return false;
-      const createdDate = record.createdAt.slice(0, 10);
-      if (sharedFrom && createdDate < sharedFrom) return false;
-      if (sharedTo && createdDate > sharedTo) return false;
-      if (!query) return true;
-      const searchable = [
-        record.title,
-        record.path,
-        record.searchText,
-        record.recipients.map((recipient) => `${recipient.username} ${recipient.displayName ?? ""}`).join(" "),
-        record.customCode,
-      ].filter(Boolean).join(" ").toLocaleLowerCase();
-      return searchable.includes(query);
-    });
-  }, [method, permission, records, search, sharedFrom, sharedTo, status]);
+  useEffect(() => {
+    const normalized = search.trim();
+    const timer = window.setTimeout(() => setDebouncedSearch(normalized), normalized ? 280 : 0);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const query = useInfiniteQuery({
+    queryKey: [
+      "share-management",
+      direction,
+      kind,
+      userId,
+      debouncedSearch,
+      method,
+      permission,
+      status,
+      sharedFrom,
+      sharedTo,
+      sortBy,
+      sortDir,
+    ],
+    queryFn: ({ pageParam, signal }) => api.getShareManagementSection(direction, kind, {
+      cursor: pageParam,
+      q: debouncedSearch || undefined,
+      method: !incoming && method ? method : undefined,
+      permission: incoming && permission ? permission : undefined,
+      status: status || undefined,
+      sharedFrom: sharedFrom || undefined,
+      sharedTo: sharedTo || undefined,
+      sortBy,
+      sortDir,
+      signal,
+    }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(userId),
+    retry: false,
+    refetchOnMount: "always",
+  });
+  const records = useMemo(
+    () => query.data?.pages.flatMap((page) => page.records) ?? [],
+    [query.data],
+  );
+  const totalCount = query.data?.pages[0]?.totalCount ?? null;
+  const initialLoading = Boolean(userId) && query.isPending;
 
   const eligible = useMemo(
-    () => filtered.filter((record) => (
+    () => records.filter((record) => (
       shareRecordCanBatch(direction, record) || (incoming && record.canDeleteRecord)
     )),
-    [direction, filtered, incoming],
+    [direction, incoming, records],
   );
   const selectedRecords = useMemo(
-    () => filtered.filter((record) => selectedIds.has(record.id)),
-    [filtered, selectedIds],
+    () => records.filter((record) => selectedIds.has(record.id)),
+    [records, selectedIds],
   );
   const exportableSelectedRecords = useMemo(
     () => selectedRecords.filter((record) => shareRecordCanBatch(direction, record)),
@@ -724,12 +811,27 @@ export const ShareManagementSection = ({
   const allEligibleSelected = eligible.length > 0 && eligible.every((record) => selectedIds.has(record.id));
 
   useEffect(() => {
-    setSelectedIds((current) => new Set([...current].filter((id) => filtered.some((record) => record.id === id))));
-  }, [filtered]);
+    setSelectedIds((current) => {
+      if (current.size === 0) return current;
+      const available = new Set(records.map((record) => record.id));
+      const next = new Set([...current].filter((id) => available.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [records]);
 
   useEffect(() => {
+    setSelectedIds(new Set());
     setCollapsedSearchIds(new Set());
-  }, [search]);
+  }, [debouncedSearch, method, permission, sharedFrom, sharedTo, sortBy, sortDir, status]);
+
+  const handleSort = (column: ShareManagementSortBy) => {
+    if (sortBy === column) {
+      setSortDir((current) => current === "asc" ? "desc" : "asc");
+      return;
+    }
+    setSortBy(column);
+    setSortDir(defaultSortDirection(column));
+  };
 
   const toggleSelecting = () => {
     setSelecting((current) => {
@@ -786,7 +888,9 @@ export const ShareManagementSection = ({
             <KindIcon kind={kind} assetType={kind === "asset" ? "file" : null} />
           </span>
           <h2 className="esm-block-title">{SHARE_KIND_LABEL[kind]}</h2>
-          <span className="esm-block-count">{filtered.length} 条</span>
+          <span className="esm-block-count">
+            {initialLoading || query.isError ? "—" : totalCount ?? records.length} 条
+          </span>
         </div>
         <div className="esm-block-tools">
           <label className="esm-search-field">
@@ -796,10 +900,7 @@ export const ShareManagementSection = ({
               value={search}
               placeholder={kind === "asset" ? "搜索附件及文件夹内文件" : `搜索${SHARE_KIND_LABEL[kind]}`}
               aria-label={kind === "asset" ? "搜索附件及文件夹内文件" : `搜索${SHARE_KIND_LABEL[kind]}`}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                onSearchChange?.(event.target.value);
-              }}
+              onChange={(event) => setSearch(event.target.value)}
             />
           </label>
           {incoming ? (
@@ -921,33 +1022,41 @@ export const ShareManagementSection = ({
                   type="checkbox"
                   checked={allEligibleSelected}
                   disabled={eligible.length === 0}
-                  aria-label="选择当前列表全部记录"
+                  aria-label="选择当前已加载的全部记录"
                   onChange={toggleAll}
                 />
               </th>
-              <th className="esm-col-content">内容</th>
+              <SortableHeader label="内容" column="title" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-content" />
               {incoming ? (
                 <>
-                  <th className="esm-col-owner">分享人</th>
-                  <th className="esm-col-source">来源 / 路径</th>
-                  <th className="esm-col-permission">权限</th>
+                  <SortableHeader label="分享人" column="owner" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-owner" />
+                  <SortableHeader label="来源 / 路径" column="path" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-source" />
+                  <SortableHeader label="权限" column="permission" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-permission" />
                 </>
               ) : (
                 <>
-                  <th className="esm-col-method">分享方式</th>
-                  <th className="esm-col-share-info">分享信息</th>
+                  <SortableHeader label="分享方式" column="method" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-method" />
+                  <SortableHeader
+                    label="分享信息"
+                    column="viewCount"
+                    sortBy={sortBy}
+                    sortDir={sortDir}
+                    onSort={handleSort}
+                    className="esm-col-share-info"
+                    description="按访问次数排序"
+                  />
                 </>
               )}
-              <th className="esm-col-date">分享时间</th>
-              <th className="esm-col-expiry">有效期</th>
-              <th className="esm-col-status">状态</th>
+              <SortableHeader label="分享时间" column="createdAt" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-date" />
+              <SortableHeader label="有效期" column="expiresAt" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-expiry" />
+              <SortableHeader label="状态" column="status" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-status" />
               <th className="esm-col-actions">操作</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((record) => {
+            {records.map((record) => {
               const canBatch = shareRecordCanBatch(direction, record) || (incoming && record.canDeleteRecord);
-              const searchHits = kind === "asset" ? matchingSearchHits(record, search) : [];
+              const searchHits = kind === "asset" ? matchingSearchHits(record, debouncedSearch) : [];
               const hitsExpanded = searchHits.length > 1 && !collapsedSearchIds.has(record.id);
               return (
                 <Fragment key={record.id}>
@@ -1045,21 +1154,54 @@ export const ShareManagementSection = ({
             })}
           </tbody>
         </table>
-        {filtered.length === 0 ? (
+        {initialLoading ? (
+          <div className="esm-empty-state" role="status">
+            <LoaderCircle className="esm-icon esm-spin" />
+            <strong>正在加载{SHARE_KIND_LABEL[kind]}</strong>
+          </div>
+        ) : query.isError ? (
+          <div className="esm-empty-state" role="alert">
+            <strong>加载失败</strong>
+            <button type="button" className="esm-button" onClick={() => void query.refetch()}>
+              <RotateCw className="esm-icon esm-icon-xs" />
+              重试
+            </button>
+          </div>
+        ) : records.length === 0 ? (
           <div className="esm-empty-state">
             <Search className="esm-icon" />
             <strong>
-              {records.length === 0 && !filtersActive
+              {!filtersActive
                 ? direction === "incoming" ? "暂无接收记录" : "暂无分享记录"
                 : "没有匹配的记录"}
             </strong>
           </div>
         ) : null}
       </div>
-      {filtersActive ? (
+      {records.length > 0 || filtersActive ? (
         <footer className="esm-block-footer">
-          <span>当前筛选结果</span>
-          <button type="button" className="esm-text-link" onClick={clearFilters}>清除筛选</button>
+          <span>
+            {records.length > 0
+              ? `已加载 ${records.length} 条${totalCount !== null ? ` / 共 ${totalCount} 条` : ""}`
+              : "当前筛选结果"}
+          </span>
+          <div className="esm-block-footer-actions">
+            {query.isFetchNextPageError ? <span className="esm-footer-error">加载更多失败</span> : null}
+            {filtersActive ? (
+              <button type="button" className="esm-text-link" onClick={clearFilters}>清除筛选</button>
+            ) : null}
+            {query.hasNextPage ? (
+              <button
+                type="button"
+                className="esm-button esm-load-more"
+                disabled={query.isFetchingNextPage}
+                onClick={() => void query.fetchNextPage()}
+              >
+                {query.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
+                {query.isFetchingNextPage ? "正在加载" : "加载更多"}
+              </button>
+            ) : null}
+          </div>
         </footer>
       ) : null}
     </article>

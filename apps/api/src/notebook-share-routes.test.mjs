@@ -228,6 +228,39 @@ describe("public notebook site controls", () => {
     expect(directory.share.memos).toHaveLength(3);
   });
 
+  test("records notebook views only through explicit reporting and keeps password and expiry gates", async () => {
+    const f = fixture();
+    const viewCount = () => f.db.query("SELECT view_count FROM notebook_shares WHERE token = ?").get(token).view_count;
+
+    expect((await f.request()).status).toBe(200);
+    expect(viewCount()).toBe(0);
+    const recorded = await f.request("/views", { method: "POST" });
+    expect(recorded.status).toBe(200);
+    expect(await recorded.json()).toMatchObject({ ok: true, viewCount: 1 });
+    expect((await f.request()).status).toBe(200);
+    expect(viewCount()).toBe(1);
+
+    const password = "notebook-view-pass";
+    f.db.run("UPDATE notebook_shares SET password_hash = ? WHERE token = ?", [await hashPassword(password), token]);
+    expect((await f.request("/views", { method: "POST" })).status).toBe(403);
+    expect(viewCount()).toBe(1);
+    const unlocked = await f.request("/unlock", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    expect(unlocked.status).toBe(200);
+    const cookie = unlocked.headers.get("set-cookie").split(";")[0];
+    expect((await f.request("/views", { method: "POST", headers: { cookie } })).status).toBe(200);
+    expect(viewCount()).toBe(2);
+    expect((await f.request("", { headers: { cookie } })).status).toBe(200);
+    expect(viewCount()).toBe(2);
+
+    f.db.run("UPDATE notebook_shares SET expires_at = '2020-01-01T00:00:00.000Z' WHERE token = ?", [token]);
+    expect((await f.request("/views", { method: "POST", headers: { cookie } })).status).toBe(410);
+    expect(viewCount()).toBe(2);
+  });
+
   test("exclusion gates every read path, keeps independent shares, and restores idempotently", async () => {
     const f = fixture();
     const child = await f.app.request("/api/v1/notebooks/child/share", { method: "POST" }, f.environment);

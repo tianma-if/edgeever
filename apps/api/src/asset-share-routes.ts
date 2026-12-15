@@ -171,6 +171,21 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     },
   );
 
+  app.post("/share/asset/:code/views", async (c) => {
+    const code = c.req.param("code");
+    const row = await getAssetShareByCode(c.env.storage.db, code);
+    if (!row) return notFound(c, "Shared item not found");
+    if (isAssetShareExpired(row.expires_at)) return shareExpired(c);
+    if (row.password_hash && !(await allowPasswordProtectedShare(c, row.token, row.password_hash))) {
+      return sharePasswordRequired(c);
+    }
+    const result = await incrementAssetShareView(c.env.storage.db, row.id);
+    if (!result) return notFound(c, "Shared item not found");
+    c.header("Cache-Control", "private, no-store");
+    c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return c.json({ ok: true as const, ...result });
+  });
+
   app.get("/share/asset/:code/data", async (c) => {
     const code = c.req.param("code");
     const row = await getAssetShareByCode(c.env.storage.db, code);
@@ -182,9 +197,6 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     const limit = Math.max(1, Math.min(200, Math.floor(Number(c.req.query("limit") ?? 200) || 200)));
     const result = await getPublicAssetShare(c.env.storage.db, code, c.req.query("cursor") ?? null, limit);
     if (!result) return notFound(c, "Shared item not found");
-    if (c.req.method === "GET" && c.req.query("cursor") === undefined) {
-      await incrementAssetShareView(c.env.storage.db, row.id);
-    }
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
     const publicResources = result.resources.map((resource) => ({
