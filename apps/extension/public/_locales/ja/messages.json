@@ -29,6 +29,9 @@
   "savedToEdgeEver": {
     "message": "EdgeEver に保存しました。"
   },
+  "savedImagesInBackground": {
+    "message": "EdgeEver に保存しました。画像はバックグラウンドで保存しています…"
+  },
   "saveFailed": {
     "message": "保存に失敗しました。"
   },
