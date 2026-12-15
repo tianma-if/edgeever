@@ -17,6 +17,7 @@ const importSchema = z.object({
   notebookId: z.string().trim().min(1),
   items: z.array(z.unknown()).min(1).max(25),
   dryRun: z.boolean().default(false),
+  resumeExisting: z.boolean().default(false),
 });
 
 const importContext = (context: AppContext) => {
@@ -59,6 +60,7 @@ export const registerImportRoutes = (app: Hono<AppEnv>) => {
         notebookId: input.notebookId,
         items: input.items,
         dryRun: input.dryRun,
+        resumeExisting: input.resumeExisting,
         actor: getAuditActor(context),
         actorLabel: getActorLabel(context),
         notebookAccess: await resolveRequestNotebookAccess(context),
