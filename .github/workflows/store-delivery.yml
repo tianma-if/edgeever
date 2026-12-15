@@ -311,6 +311,13 @@ jobs:
           ref: ${{ github.sha }}
           path: .edgeever-ci
 
+      - name: Load and validate App Store release notes
+        id: notes
+        run: |
+          node .edgeever-ci/scripts/app-store-release-notes.mjs \
+            release-summary.json \
+            --github-output "$GITHUB_OUTPUT"
+
       - name: Resolve the App Store build
         id: ios_build
         env:
@@ -356,32 +363,6 @@ jobs:
             echo "Xcode Cloud source $source_sha MARKETING_VERSION=$cloud_version does not match $RELEASE_TAG." >&2
             exit 1
           fi
-
-      - name: Load App Store release notes
-        id: notes
-        run: |
-          node --input-type=module <<'NODE'
-          import { appendFileSync, readFileSync } from "node:fs";
-
-          const summary = JSON.parse(readFileSync("release-summary.json", "utf8"));
-          const join = (items) =>
-            (Array.isArray(items) ? items : [])
-              .map((item) => String(item).trim())
-              .filter(Boolean)
-              .join("\n");
-          const write = (key, value) => {
-            appendFileSync(process.env.GITHUB_OUTPUT, `${key}<<EOF\n${value}\nEOF\n`);
-          };
-          write("notes_en", join(summary.changes?.["en-US"]));
-          write("notes_zh", join(summary.changes?.["zh-CN"]));
-          const notesJa = join(summary.changes?.ja || summary.changes?.["ja-JP"]);
-          if (!notesJa) {
-            throw new Error(
-              "release-summary.json is missing Japanese What's New (ja or ja-JP). Pass --change-locale ja:...",
-            );
-          }
-          write("notes_ja", notesJa);
-          NODE
 
       - name: Set up Ruby and fastlane
         uses: ruby/setup-ruby@v1

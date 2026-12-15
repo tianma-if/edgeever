@@ -15,6 +15,10 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
+import {
+  resolveAppStoreReleaseNotes,
+  validateAppStoreReleaseNotes,
+} from "./app-store-release-notes.mjs";
 import { nativeReleaseAssetsReady } from "./check-native-release-assets.mjs";
 import { planNativeRelease } from "./plan-native-release.mjs";
 import {
@@ -68,6 +72,7 @@ Options:
   --change-en <text>         Required English release bullet; may be repeated
   --change-zh <text>         Required Chinese release bullet; may be repeated
   --change-locale <tag:text> Required Japanese bullet as ja: or ja-JP:; other locales optional
+  --ios-change-* <text>      Optional App Store-only What's New (--ios-change-en/zh/locale ja:)
   --change-issue <ids>      Required per change: resolved Issue numbers with en/zh language (123:en,456:zh), or none
   --finish-issues <tag>     Retry Issue follow-up for an already published, audited Release
   --change-commit <sha,...>  Commits covered by the corresponding bilingual bullet
@@ -87,6 +92,9 @@ export const parseReleaseArgs = (argv) => {
     changesEn: [],
     changesZh: [],
     localizedChanges: [],
+    iosChangesEn: [],
+    iosChangesZh: [],
+    iosLocalizedChanges: [],
     changeCommits: [],
     changeIssues: [],
     finishIssues: "",
@@ -105,6 +113,9 @@ export const parseReleaseArgs = (argv) => {
     ["--change-en", "changesEn"],
     ["--change-zh", "changesZh"],
     ["--change-locale", "localizedChanges"],
+    ["--ios-change-en", "iosChangesEn"],
+    ["--ios-change-zh", "iosChangesZh"],
+    ["--ios-change-locale", "iosLocalizedChanges"],
     ["--change-commit", "changeCommits"],
     ["--change-issue", "changeIssues"],
     ["--finish-issues", "finishIssues"],
@@ -174,31 +185,60 @@ export const parseReleaseArgs = (argv) => {
   if (options.changesEn.length !== options.changeCommits.length) {
     throw new Error("Each bilingual change requires one corresponding --change-commit value.");
   }
-  const localizedChanges = {};
-  for (const value of options.localizedChanges) {
-    const separator = value.indexOf(":");
-    const locale = separator === -1 ? "" : value.slice(0, separator).trim();
-    const change = separator === -1 ? "" : value.slice(separator + 1).trim();
-    if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(locale) || !change) {
-      throw new Error('--change-locale must use "<locale>:<user-facing change>".');
+  const parseLocalizedChanges = (rawEntries, expectedCount, flagPrefix) => {
+    const map = {};
+    for (const value of rawEntries) {
+      const separator = value.indexOf(":");
+      const locale = separator === -1 ? "" : value.slice(0, separator).trim();
+      const change = separator === -1 ? "" : value.slice(separator + 1).trim();
+      if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(locale) || !change) {
+        throw new Error(`${flagPrefix}-locale must use "<locale>:<user-facing change>".`);
+      }
+      if (["en-us", "zh-cn", "zh-hans"].includes(locale.toLowerCase())) {
+        throw new Error(`Use ${flagPrefix}-en and ${flagPrefix}-zh for en-US and zh-CN changes.`);
+      }
+      (map[locale] ??= []).push(change);
     }
-    if (["en-us", "zh-cn"].includes(locale.toLowerCase())) {
-      throw new Error("Use --change-en and --change-zh for en-US and zh-CN release changes.");
+    for (const [locale, changes] of Object.entries(map)) {
+      if (changes.length !== expectedCount) {
+        throw new Error(`${flagPrefix}-locale ${locale} must provide one translation for every release change.`);
+      }
     }
-    (localizedChanges[locale] ??= []).push(change);
-  }
-  for (const [locale, changes] of Object.entries(localizedChanges)) {
-    if (changes.length !== options.changesEn.length) {
-      throw new Error(`--change-locale ${locale} must provide one translation for every release change.`);
+    if (!map.ja && !map["ja-JP"]) {
+      throw new Error(
+        `${flagPrefix}-locale ja is required because the App Store listing includes Japanese What's New.`,
+      );
     }
-  }
-  if (!localizedChanges.ja && !localizedChanges["ja-JP"]) {
-    throw new Error(
-      "--change-locale ja is required because the App Store listing includes Japanese What's New.",
+    return map;
+  };
+  const localizedChanges = parseLocalizedChanges(
+    options.localizedChanges,
+    options.changesEn.length,
+    "--change",
+  );
+  const hasIosOverrides =
+    options.iosChangesEn.length > 0 ||
+    options.iosChangesZh.length > 0 ||
+    options.iosLocalizedChanges.length > 0;
+  let iosLocalizedChanges = {};
+  if (hasIosOverrides) {
+    if (options.iosChangesEn.length === 0 || options.iosChangesEn.length !== options.iosChangesZh.length) {
+      throw new Error("--ios-change-en and --ios-change-zh must be non-empty and have the same count.");
+    }
+    iosLocalizedChanges = parseLocalizedChanges(
+      options.iosLocalizedChanges,
+      options.iosChangesEn.length,
+      "--ios-change",
     );
+    validateAppStoreReleaseNotes({
+      "en-US": options.iosChangesEn.join("\n"),
+      "zh-Hans": options.iosChangesZh.join("\n"),
+      ja: (iosLocalizedChanges.ja ?? iosLocalizedChanges["ja-JP"]).join("\n"),
+    });
   }
   options.resolvedIssues = parseChangeIssues(options.changeIssues, options.changesEn.length);
   options.localizedChanges = localizedChanges;
+  options.iosLocalizedChanges = iosLocalizedChanges;
   options.contributors = normalizeContributors(options.contributors);
   return options;
 };
@@ -572,13 +612,32 @@ export const buildReleaseNotes = ({
   ] : []),
 ].join("\n");
 
-export const buildReleaseSummary = ({ version, changesEn, changesZh, localizedChanges = {} }) => ({
+export const buildReleaseSummary = ({
+  version,
+  changesEn,
+  changesZh,
+  localizedChanges = {},
+  appStoreChangesEn = [],
+  appStoreChangesZh = [],
+  appStoreLocalizedChanges = {},
+}) => ({
   version,
   changes: {
     "en-US": [...changesEn],
     "zh-CN": [...changesZh],
     ...Object.fromEntries(Object.entries(localizedChanges).map(([locale, changes]) => [locale, [...changes]])),
   },
+  ...(appStoreChangesEn.length > 0
+    ? {
+        appStoreChanges: {
+          "en-US": [...appStoreChangesEn],
+          "zh-CN": [...appStoreChangesZh],
+          ...Object.fromEntries(
+            Object.entries(appStoreLocalizedChanges).map(([locale, changes]) => [locale, [...changes]]),
+          ),
+        },
+      }
+    : {}),
 });
 
 export const reusedAssetMatches = (previousAssets, currentAssets, name) => {
@@ -751,6 +810,9 @@ const updateReleaseVersions = ({
   changesEn,
   changesZh,
   localizedChanges,
+  appStoreChangesEn = [],
+  appStoreChangesZh = [],
+  appStoreLocalizedChanges = {},
 }) => {
   const changedPaths = ["package.json", "release-summary.json"];
   const rootPackage = readJson("package.json");
@@ -761,6 +823,9 @@ const updateReleaseVersions = ({
     changesEn,
     changesZh,
     localizedChanges,
+    appStoreChangesEn,
+    appStoreChangesZh,
+    appStoreLocalizedChanges,
   }));
 
   try {
@@ -1737,6 +1802,25 @@ const releaseMain = async (options) => {
   console.log(`[release] iOS: ${iosPlan.rebuild ? "rebuild" : "reuse"}`);
   console.log(`[release] Web Clipper: ${extensionPlan.rebuild ? `submit (${releaseVersion})` : "skip"}`);
 
+  const appStoreReleaseNotes = iosPlan.rebuild
+    ? resolveAppStoreReleaseNotes(
+        buildReleaseSummary({
+          version: releaseVersion,
+          changesEn: options.changesEn,
+          changesZh: options.changesZh,
+          localizedChanges: options.localizedChanges,
+          appStoreChangesEn: options.iosChangesEn,
+          appStoreChangesZh: options.iosChangesZh,
+          appStoreLocalizedChanges: options.iosLocalizedChanges,
+        }),
+      )
+    : null;
+  if (appStoreReleaseNotes) {
+    console.log(
+      `[release] App Store What's New validated (${appStoreReleaseNotes.source}; Guideline 2.3.10 clean)`,
+    );
+  }
+
   if (options.dryRun) {
     console.log(buildReleaseNotes({
       changesEn: options.changesEn,
@@ -1805,6 +1889,9 @@ const releaseMain = async (options) => {
       changesEn: options.changesEn,
       changesZh: options.changesZh,
       localizedChanges: options.localizedChanges,
+      appStoreChangesEn: options.iosChangesEn,
+      appStoreChangesZh: options.iosChangesZh,
+      appStoreLocalizedChanges: options.iosLocalizedChanges,
     });
     run("git", ["add", ...versionPaths]);
     run("git", ["diff", "--cached", "--check"]);
