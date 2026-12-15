@@ -105,6 +105,7 @@ export const EditorNoteLinkPicker = ({
           memoTitle={memoTitle}
           options={headingMenu.options}
           selectedId={headingMenu.selectedOption?.id}
+          disablePointerSelection={headingMenu.pointerSelectionDisabled}
           loading={headingsState.loading}
           error={headingsState.error ?? errorMessage}
           hasAnyHeadings={headingsState.headings.length > 0}
@@ -118,6 +119,7 @@ export const EditorNoteLinkPicker = ({
               event.preventDefault();
             }
           }}
+          onPointerMove={headingMenu.handlePointerMove}
           onValueChange={headingMenu.handleValueChange}
           onBack={() => setHeadingMemo(null)}
           onSelect={selectHeadingOption}

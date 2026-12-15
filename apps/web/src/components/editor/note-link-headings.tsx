@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEventHandler } from "react";
 import { ArrowLeft, Hash, Link2, Loader2 } from "lucide-react";
 import type { DocHeadingAnchor, MemoSummary } from "@edgeever/shared";
 import {
@@ -10,7 +10,7 @@ import {
   COMMAND_ITEM_STRONG_SELECTED_CLASS_NAME,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-import { scrollSelectedCommandItemIntoView } from "./command-menu-scroll";
+import { useCommandListMenu } from "./command-menu-scroll";
 
 export type TargetMemoHeadingsResult =
   | { ok: true; headings: DocHeadingAnchor[] }
@@ -157,62 +157,24 @@ export const useHeadingOptionMenu = ({
   loading: boolean;
   onSelect: (option: HeadingOptionItem) => void;
 }) => {
-  const listRef = useRef<HTMLDivElement>(null);
   const options = useMemo(
     () => (memo ? buildHeadingOptionItems(headings, filterQuery) : []),
     [filterQuery, headings, memo],
   );
-  const [selection, setSelection] = useState({ index: 0, scrollOnCommit: false });
-  const prevOptionsRef = useRef(options);
-  if (prevOptionsRef.current !== options) {
-    prevOptionsRef.current = options;
-    setSelection({ index: 0, scrollOnCommit: true });
-  }
-  const clampedIndex = Math.min(selection.index, Math.max(0, options.length - 1));
-  const selectedOption = options[clampedIndex];
-
-  useEffect(() => {
-    if (!memo || !selection.scrollOnCommit) return;
-    const frame = requestAnimationFrame(() => {
-      scrollSelectedCommandItemIntoView(listRef.current);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [memo, selectedOption?.id, selection]);
-
-  const handleNavigationKey = useCallback((event: Pick<KeyboardEvent, "key">): boolean => {
-    if (!memo || !options.length || loading) return false;
-    if (event.key === "ArrowUp") {
-      setSelection((current) => ({
-        index: (Math.min(current.index, options.length - 1) + options.length - 1) % options.length,
-        scrollOnCommit: true,
-      }));
-      return true;
-    }
-    if (event.key === "ArrowDown") {
-      setSelection((current) => ({
-        index: (Math.min(current.index, options.length - 1) + 1) % options.length,
-        scrollOnCommit: true,
-      }));
-      return true;
-    }
-    if (event.key === "Enter") {
-      if (selectedOption) onSelect(selectedOption);
-      return true;
-    }
-    return false;
-  }, [loading, memo, onSelect, options.length, selectedOption]);
-
-  const handleValueChange = useCallback((value: string) => {
-    const index = options.findIndex((option) => option.id === value);
-    if (index >= 0) setSelection({ index, scrollOnCommit: false });
-  }, [options]);
+  const menu = useCommandListMenu({
+    items: options,
+    onSelect,
+    enabled: Boolean(memo) && !loading,
+  });
 
   return {
-    listRef,
+    listRef: menu.listRef,
     options,
-    selectedOption,
-    handleNavigationKey,
-    handleValueChange,
+    selectedOption: menu.selectedItem,
+    pointerSelectionDisabled: menu.pointerSelectionDisabled,
+    handleNavigationKey: menu.handleNavigationKey,
+    handleValueChange: menu.handleValueChange,
+    handlePointerMove: menu.handlePointerMove,
   };
 };
 
@@ -220,6 +182,7 @@ export const NoteLinkHeadingList = ({
   memoTitle,
   options,
   selectedId,
+  disablePointerSelection = false,
   loading,
   error,
   hasAnyHeadings,
@@ -230,6 +193,7 @@ export const NoteLinkHeadingList = ({
   listRef,
   onFilterChange,
   onFilterKeyDown,
+  onPointerMove,
   onValueChange,
   onBack,
   onSelect,
@@ -239,6 +203,7 @@ export const NoteLinkHeadingList = ({
   memoTitle: string;
   options: readonly HeadingOptionItem[];
   selectedId?: string;
+  disablePointerSelection?: boolean;
   loading: boolean;
   error: string | null;
   hasAnyHeadings: boolean;
@@ -249,6 +214,7 @@ export const NoteLinkHeadingList = ({
   listRef?: React.RefObject<HTMLDivElement | null>;
   onFilterChange?: (value: string) => void;
   onFilterKeyDown?: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
+  onPointerMove?: PointerEventHandler<HTMLDivElement>;
   onValueChange: (value: string) => void;
   onBack: () => void;
   onSelect: (option: HeadingOptionItem) => void;
@@ -267,8 +233,10 @@ export const NoteLinkHeadingList = ({
     <Command
       aria-label={labels.chooseSection ?? "Choose section"}
       className="w-full"
+      disablePointerSelection={disablePointerSelection}
       shouldFilter={false}
       value={selectedId}
+      onPointerMove={onPointerMove}
       onValueChange={onValueChange}
     >
       <div className="flex items-center gap-1.5 border-b border-slate-100 px-2 py-1.5">

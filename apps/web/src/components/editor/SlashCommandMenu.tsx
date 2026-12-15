@@ -149,7 +149,13 @@ const GROUP_ORDER: SlashCommandGroup[] = ["suggested", "basic", "insert"];
 
 export const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandMenuProps>(
   ({ command, items, labels }, ref) => {
-    const { listRef, selectedItem, handleValueChange } = useCommandSuggestionMenu({
+    const {
+      listRef,
+      selectedItem,
+      pointerSelectionDisabled,
+      handleValueChange,
+      handlePointerMove,
+    } = useCommandSuggestionMenu({
       items,
       command,
       ref,
@@ -159,8 +165,10 @@ export const SlashCommandMenu = forwardRef<SlashCommandMenuHandle, SlashCommandM
       <Command
         aria-label={labels.menu}
         className="w-[min(22rem,calc(100vw-1.5rem))] rounded-xl border border-slate-200 shadow-2xl ring-1 ring-slate-950/5"
+        disablePointerSelection={pointerSelectionDisabled}
         shouldFilter={false}
         value={selectedItem?.id}
+        onPointerMove={handlePointerMove}
         onValueChange={handleValueChange}
       >
         <CommandList ref={listRef} className="max-h-[min(24rem,60dvh)] p-1.5">
