@@ -76,7 +76,26 @@ const isForbiddenAiRequestHeader = (name: string) => {
   return FORBIDDEN_HEADER_PREFIXES.some((prefix) => normalizedName.startsWith(prefix));
 };
 
-const utf8Encoder = new TextEncoder();
+// Count UTF-8 bytes without relying on TextEncoder, which is unavailable in
+// some bundled extension/VM test contexts that import shared AI helpers.
+const utf8ByteLength = (value: string) => {
+  let bytes = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        index += 1;
+      } else {
+        bytes += 3;
+      }
+    } else bytes += 3;
+  }
+  return bytes;
+};
 
 const hasControlCharacter = (value: string) => {
   for (let index = 0; index < value.length; index += 1) {
@@ -137,7 +156,7 @@ export const validateAiRequestHeaders = (value: unknown): AiRequestHeaderValidat
     }
 
     seenNames.add(name);
-    totalBytes += utf8Encoder.encode(name).byteLength + utf8Encoder.encode(trimmedValue).byteLength;
+    totalBytes += utf8ByteLength(name) + utf8ByteLength(trimmedValue);
     if (totalBytes > AI_REQUEST_HEADER_LIMITS.maxTotalBytes) {
       return { ok: false, issue: "total_too_large" };
     }
