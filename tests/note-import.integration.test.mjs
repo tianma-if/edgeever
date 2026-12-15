@@ -403,6 +403,12 @@ Alpha,=SUM(1,2)`],
     const notesAfterFirst = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
     const resourcesAfterFirst = db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n;
     const notebooksAfterFirst = db.query("SELECT COUNT(*) AS n FROM notebooks").get().n;
+    const firstNotes = await first.index.page("note", 0, 100);
+    const preview = await client.previewTolariaImport({
+      importId,
+      notes: firstNotes.map(note => ({ externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null })),
+    });
+    expect(preview.existingExternalIds.sort()).toEqual(firstNotes.map(note => note.externalId ?? note.key).sort());
 
     const reselected = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
     expect(await reselected.scan()).toMatchObject({ notes: 2, resources: 1, errors: 0 });

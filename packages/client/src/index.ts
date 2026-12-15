@@ -1244,6 +1244,9 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     importMemos: (payload: ImportMemosInput) => request<ImportMemosResponse>("/api/v1/imports/memos", { method: "POST", body: JSON.stringify(payload) }),
 
+    previewTolariaImport: (payload: { importId: string; notes: Array<{ externalId: string; title: string; updatedAt?: string | null }> }) =>
+      request<{ existingExternalIds: string[] }>("/api/v1/imports/tolaria-preview", { method: "POST", body: JSON.stringify(payload) }),
+
     getTolariaDuplicates: () => request<TolariaDuplicatePreview>("/api/v1/imports/tolaria-duplicates"),
 
     trashTolariaDuplicates: (memoIds: string[]) => request<{ ok: true; trashed: number }>("/api/v1/imports/tolaria-duplicates/trash", {

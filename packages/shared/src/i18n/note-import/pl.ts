@@ -49,6 +49,8 @@ export const noteImportPl = {
   "syncPending": "Dane zapisano na serwerze. Odśwież obszar roboczy, aby ponowić synchronizację.",
   "notionHint": "Wyeksportuj Markdown & CSV z podstronami i plikami. CSV zostanie załącznikiem; funkcje bazy i linki wewnętrzne nie są odtwarzane.",
   "tolariaHint": "Wybierz folder Tolaria Vault lub ZIP. Notatki, frontmatter, załączniki i struktura folderów zostaną zachowane; zapisane widoki i funkcje niestandardowe nie zostaną odtworzone.",
+  "remainingImportHint": "Istniejące notatniki i zaimportowane notatki są pominięte; liczby pokazują tylko pozostały import.",
+  "noNewNotebooks": "Brak nowych notatników do utworzenia.",
   "cleanupDuplicatesHint": "Czyszczone są tylko duplikaty utworzone przez import Tolaria. W każdej grupie zostaje notatka z największą liczbą załączników.",
   "cleanupDuplicates": "Wyczyść duplikaty notatek",
   "checkingDuplicates": "Sprawdzanie duplikatów…",

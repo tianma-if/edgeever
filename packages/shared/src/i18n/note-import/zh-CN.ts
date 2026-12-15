@@ -49,6 +49,8 @@ export const noteImportZhCN = {
   "syncPending": "导入数据已保存在服务端，刷新工作区可重试同步。",
   "notionHint": "请选择包含子页面与文件的 Markdown & CSV 导出。CSV 保留为附件，不重建数据库功能或内部链接。",
   "tolariaHint": "请选择 Tolaria Vault 目录或 ZIP。保留笔记、frontmatter、附件与目录结构；视图定义和自定义功能不重建。",
+  "remainingImportHint": "已存在的笔记本和已导入笔记已排除，仅显示本次剩余导入数量。",
+  "noNewNotebooks": "没有需要新增的笔记本。",
   "cleanupDuplicatesHint": "仅清理由 Tolaria 导入产生的重复副本；每组保留附件最完整的一篇。",
   "cleanupDuplicates": "清理重复笔记",
   "checkingDuplicates": "正在检查重复笔记…",
