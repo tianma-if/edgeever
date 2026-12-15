@@ -15,6 +15,7 @@ describe("getImportFileAccept", () => {
     expect(getImportFileAccept("siyuan", macSafari)).toBe(".md,.markdown,.zip");
     expect(getImportFileAccept("flomo", macSafari)).toBe(".html,.htm,.zip");
     expect(getImportFileAccept("obsidian", macSafari)).toBe(".zip");
+    expect(getImportFileAccept("tolaria", macSafari)).toBe(".zip");
     expect(getImportFileAccept("docx", macSafari)).toBe(".docx");
     expect(getImportFileAccept("markdown", macSafari)).toBe(".md,.markdown");
   });

@@ -292,6 +292,103 @@ describe("native third-party import through the real API", () => {
     }
   });
 
+  for (const kind of [null, "zip"]) test(`Tolaria ${kind ?? "directory"}: vault titles, frontmatter, HTML media, root attachments and folders import together`, async () => {
+    const { client, db } = await target();
+    const entries = [
+      ["project-alpha.md", `---
+title: Ignored Frontmatter Title
+type: Project
+tags: [work, active]
+created: 2025-01-02T03:04:05Z
+modified: 2025-02-03T04:05:06Z
+related_to: "[[Weekly Review]]"
+---
+# **Launch Alpha** Project
+
+See [[weekly-review]] and ![Diagram](attachments/diagram.svg).
+
+<img src="attachments/photo one.png" alt="Photo">`],
+      ["weekly-review.md", "Plain review body."],
+      ["research/source-notes.md", `---
+title: "研究笔记"
+---
+See [report](../attachments/report.txt).`],
+      ["sheet.md", `---
+type: Project
+_display: sheet
+title: Quarter Metrics
+---
+Name,Value
+Alpha,=SUM(1,2)`],
+      ["attachments/diagram.svg", "<svg>diagram</svg>"],
+      ["attachments/photo one.png", "photo bytes"],
+      ["attachments/report.txt", "report bytes"],
+      ["attachments/hidden-note.md", "# Attachment Markdown\n\nNot a note."],
+      ["views/active-projects.yml", "name: Active\nfilters:\n  all:\n    - field: type\n      op: equals\n      value: Project"],
+      [".laputa/settings.json", "{}"],
+      [".git/config", "[core]"],
+    ];
+    const files = entries.map(([path, content]) => ({ path, file: new File([content], path.split("/").at(-1)) }));
+    const wrapped = kind ? files.map(file => ({ ...file, path: `Tolaria Vault/${file.path}` })) : files;
+    const session = new NoteImportSession("tolaria", kind ? await archive(wrapped, kind) : files, new MemoryImportIndex());
+    try {
+      expect(await session.scan()).toMatchObject({ notes: 4, notebooks: 2, resources: 3, errors: 0, warnings: 0 });
+      expect((await session.index.page("note")).some(note => note.path.endsWith("attachments/hidden-note.md"))).toBe(false);
+      expect(await executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 4, failed: 0, resources: 3 });
+      const results = await session.index.page("result");
+      const byPath = new Map(results.map(result => [result.path.replace(/^Tolaria Vault\//, ""), result]));
+      const resourceUrl = (item, suffix) => Object.entries(item.urls).find(([key]) => key.endsWith(suffix))?.[1];
+      const project = byPath.get("project-alpha.md");
+      const diagramUrl = resourceUrl(project, "attachments/diagram.svg");
+      const photoUrl = resourceUrl(project, "attachments/photo one.png");
+      const { memo } = await client.getMemo(project.memo.id);
+      expect(memo).toMatchObject({ title: "Launch Alpha Project", tags: ["work", "active"], createdAt: "2025-01-02T03:04:05.000Z", updatedAt: "2025-02-03T04:05:06.000Z" });
+      expect(memo.contentMarkdown).toContain('type: Project');
+      expect(memo.contentMarkdown).toContain('related_to: "[[Weekly Review]]"');
+      expect(memo.contentMarkdown).toContain("[[weekly-review]]");
+      expect(memo.contentMarkdown).toContain(`![Diagram](${diagramUrl})`);
+      expect(memo.contentMarkdown).toContain(`![Photo](${photoUrl})`);
+      expect(memo.contentMarkdown).not.toContain("<img");
+      expect(await (await client.getResourceBlob(diagramUrl)).text()).toBe("<svg>diagram</svg>");
+      expect(await (await client.getResourceBlob(photoUrl)).text()).toBe("photo bytes");
+      const review = byPath.get("weekly-review.md");
+      expect((await client.getMemo(review.memo.id)).memo.title).toBe("Weekly Review");
+      const source = byPath.get("research/source-notes.md");
+      const sourceMemo = (await client.getMemo(source.memo.id)).memo;
+      const reportUrl = resourceUrl(source, "attachments/report.txt");
+      expect(sourceMemo.title).toBe("研究笔记");
+      expect(sourceMemo.contentMarkdown).toContain(`[report](${reportUrl})`);
+      expect(await (await client.getResourceBlob(reportUrl)).text()).toBe("report bytes");
+      const sheet = byPath.get("sheet.md");
+      const sheetMemo = (await client.getMemo(sheet.memo.id)).memo;
+      expect(sheetMemo.title).toBe("Quarter Metrics");
+      expect(sheetMemo.contentMarkdown).toContain("Name,Value\nAlpha,=SUM(1,2)");
+      expect(sheetMemo.contentMarkdown).toContain("_display: sheet");
+      const { notebooks } = await client.listNotebooks();
+      const chain = [];
+      let folder = notebooks.find(item => item.id === sourceMemo.notebookId);
+      while (folder) { chain.unshift(folder.name); folder = notebooks.find(item => item.id === folder.parentId); }
+      expect(chain).toEqual(kind ? ["Tolaria Vault", "research"] : ["research"]);
+      const projectFolder = notebooks.find(item => item.id === memo.notebookId);
+      expect(projectFolder.name).toBe(kind ? "Tolaria Vault" : "Tolaria");
+      expect(db.query("SELECT count(*) AS n FROM memos WHERE title IN ('Attachment Markdown', 'active-projects')").get().n).toBe(0);
+    } finally { await session.close(); db.close(); }
+  });
+
+  test("Tolaria unreferenced attachments are optional and markdown under attachments stays an asset", async () => {
+    const files = [
+      { path: "note.md", file: new File(["# Note\n\nBody"], "note.md") },
+      { path: "attachments/extra.pdf", file: new File(["%PDF-extra"], "extra.pdf") },
+      { path: "attachments/extra.md", file: new File(["# Not a note"], "extra.md") },
+    ];
+    for (const enabled of [true, false]) {
+      const session = new NoteImportSession("tolaria", files, new MemoryImportIndex(), crypto.randomUUID(), { includeUnreferencedAttachments: enabled });
+      try {
+        expect(await session.scan()).toMatchObject({ notes: enabled ? 2 : 1, resources: enabled ? 1 : 0, errors: 0 });
+      } finally { await session.close(); }
+    }
+  });
+
   test("flomo ZIP uses unified retries, new-task duplicates and local timestamps", async () => {
     const { client, db, intercept } = await target();
     const memo = `<div class="memo"><div class="time">2024-02-29 12:34:56</div><div class="content"><p><strong>flomo body</strong></p><p>正文#旅行#工作 #项目/ #️⃣ https://example.com/#fragment</p></div><div class="files"><img src="file/a.png"><img src="file/v.mp4" alt="memo image"></div></div>`;

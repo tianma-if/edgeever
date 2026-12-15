@@ -17,7 +17,7 @@ export const noteImportZhCN = {
   "skipInvalidEvernoteAttachments": "跳过异常附件继续导入",
   "skipInvalidEvernoteAttachmentsHint": "不导入缺失、空或超限附件，在笔记中保留文件名或引用标识。原始导出文件不变。",
   "title": "从其他应用导入",
-  "description": "导入 Evernote、Obsidian、Joplin、flomo、Notion 或思源 的笔记与附件，保留目录结构与媒体资源。",
+  "description": "导入 Evernote、Obsidian、Tolaria、Joplin、flomo、Notion 或思源 的笔记与附件，保留目录结构与媒体资源。",
   "open": "开始导入",
   "viewProgress": "查看导入进度",
   "source": "来源应用",
@@ -48,6 +48,7 @@ export const noteImportZhCN = {
   "cancelled": "已取消 · 已导入 {{completed}} / {{total}} 篇笔记",
   "syncPending": "导入数据已保存在服务端，刷新工作区可重试同步。",
   "notionHint": "请选择包含子页面与文件的 Markdown & CSV 导出。CSV 保留为附件，不重建数据库功能或内部链接。",
+  "tolariaHint": "请选择 Tolaria Vault 目录或 ZIP。保留笔记、frontmatter、附件与目录结构；视图定义和自定义功能不重建。",
   "siyuanHint": "请选择含 assets 附件的 Markdown 导出，不支持 .sy 备份，也不重建块引用。",
   "flomoHint": "每次新导入都会新增笔记，同一 ZIP 也保留多份。时间按系统时区解释。",
   "issues": {

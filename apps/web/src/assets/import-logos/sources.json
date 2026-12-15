@@ -26,6 +26,9 @@
     },
     "joplin.svg": {
       "source": "https://raw.githubusercontent.com/laurent22/joplin/dev/Assets/JoplinIcon.svg"
+    },
+    "tolaria.svg": {
+      "source": "https://github.com/refactoringhq/tolaria/blob/main/site/public/tolaria-icon.svg"
     }
   }
 }

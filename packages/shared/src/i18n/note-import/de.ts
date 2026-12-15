@@ -17,7 +17,7 @@ export const noteImportDe = {
   "skipInvalidEvernoteAttachments": "Nicht verfügbare Anhänge überspringen",
   "skipInvalidEvernoteAttachmentsHint": "Fehlende, leere oder zu große Anhänge werden nicht importiert. Namen oder Referenz-IDs bleiben in den Notizen erhalten. Der ursprüngliche Export bleibt unverändert.",
   "title": "Aus anderen Apps importieren",
-  "description": "Notizen und Anhänge aus Evernote, Obsidian, Joplin oder flomo importieren, inklusive Beibehaltung von Ordnern und Anhängen.",
+  "description": "Notizen und Anhänge aus Evernote, Obsidian, Tolaria, Joplin oder flomo importieren, inklusive Beibehaltung von Ordnern und Anhängen.",
   "open": "Import starten",
   "viewProgress": "Importfortschritt anzeigen",
   "source": "Quell-App",
@@ -48,6 +48,7 @@ export const noteImportDe = {
   "cancelled": "Abgebrochen · {{completed}} von {{total}} Notizen importiert",
   "syncPending": "Importierte Daten sind auf dem Server gespeichert. Aktualisiere den Arbeitsbereich, um die Synchronisierung zu wiederholen.",
   "notionHint": "Markdown & CSV mit Unterseiten und Dateien exportieren. CSV bleibt als Anhang erhalten; Datenbankfunktionen und interne Links werden nicht rekonstruiert.",
+  "tolariaHint": "Wähle einen Tolaria-Vault-Ordner oder eine ZIP-Datei. Notizen, Frontmatter, Anhänge und Ordnerstruktur bleiben erhalten; gespeicherte Ansichten und benutzerdefinierte Funktionen werden nicht wiederhergestellt.",
   "siyuanHint": "Markdown mit assets exportieren. .sy-Sicherungen werden nicht unterstützt; Blockverweise werden nicht rekonstruiert.",
   "flomoHint": "Jeder neue Import erstellt neue Notizen, auch aus derselben ZIP. Zeiten verwenden die Systemzeitzone.",
   "issues": {
