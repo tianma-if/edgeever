@@ -49,6 +49,8 @@ export const noteImportDe = {
   "syncPending": "Importierte Daten sind auf dem Server gespeichert. Aktualisiere den Arbeitsbereich, um die Synchronisierung zu wiederholen.",
   "notionHint": "Markdown & CSV mit Unterseiten und Dateien exportieren. CSV bleibt als Anhang erhalten; Datenbankfunktionen und interne Links werden nicht rekonstruiert.",
   "tolariaHint": "Wähle einen Tolaria-Vault-Ordner oder eine ZIP-Datei. Notizen, Frontmatter, Anhänge und Ordnerstruktur bleiben erhalten; gespeicherte Ansichten und benutzerdefinierte Funktionen werden nicht wiederhergestellt.",
+  "remainingImportHint": "Bestehende Notizbücher und bereits importierte Notizen sind ausgeschlossen; die Zahlen zeigen nur den verbleibenden Import.",
+  "noNewNotebooks": "Keine neuen Notizbücher zu erstellen.",
   "cleanupDuplicatesHint": "Nur durch Tolaria-Importe erzeugte Duplikate werden bereinigt. Pro Gruppe bleibt die Notiz mit den meisten Anhängen erhalten.",
   "cleanupDuplicates": "Doppelte Notizen bereinigen",
   "checkingDuplicates": "Doppelte Notizen werden geprüft…",

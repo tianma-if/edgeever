@@ -1,6 +1,6 @@
 import type { Notebook } from "@edgeever/shared";
 import type { TolariaDuplicatePreview } from "@edgeever/client";
-import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
+import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportFormat, type ImportIssue, type ImportNote, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
 import type { ImportProgress } from "./execute";
 import type { BrowserImportReader } from "./browser-reader";
 import { api, createNoteImportClient } from "../api";
@@ -21,6 +21,7 @@ export type NoteImportSnapshot = {
   folders: ImportNotebook[]; issues: ImportIssue[]; results: ImportNoteResult[];
   destinations: Notebook[]; destinationStatus: "loading" | "ready" | "error";
   resultCount: number; outcome?: ImportRunResult;
+  tolariaPreview?: { existingExternalIds: string[]; remainingNotes: number; remainingResources: number };
   duplicateCleanup?: "loading" | "ready" | "running" | "done" | "error";
   duplicates?: TolariaDuplicatePreview;
   duplicateTrashed?: number;
@@ -134,6 +135,7 @@ export class NoteImportController {
     const isCurrent = () => this.active && generation === this.generation;
     this.update({
       phase: "scanning", mappingPending: false, error: undefined, summary: undefined, folders: [], issues: [], results: [], outcome: undefined, scanningPath: "",
+      tolariaPreview: undefined,
       duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined,
       parentId: parentId ?? (importsIntoNotebook(this.snapshot.format) ? this.defaultParentId : ""),
       markdownFolderName: markdown ? markdownFolderName : undefined, keepMarkdownRoot: markdown && keepMarkdownRoot,
@@ -153,8 +155,34 @@ export class NoteImportController {
       try {
         const summary = await reader.scan(files, options);
         if (!isCurrent()) return;
+        let tolariaPreview: NoteImportSnapshot["tolariaPreview"];
+        if (this.snapshot.format === "tolaria") {
+          const previewNotes: ImportNote[] = [];
+          for (let offset = 0; ;) {
+            const page = await reader.index.page<ImportNote>("note", offset, 500);
+            if (!page.length) break;
+            previewNotes.push(...page);
+            offset += page.length;
+          }
+          try {
+            const preview = await api.previewTolariaImport({
+              importId: id,
+              notes: previewNotes.map(note => ({ externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null })),
+            });
+            const existing = new Set(preview.existingExternalIds);
+            let remainingNotes = 0, remainingResources = 0;
+            for (const note of previewNotes) {
+              if (existing.has(note.externalId ?? note.key)) continue;
+              remainingNotes += 1;
+              remainingResources += note.resources.length;
+            }
+            tolariaPreview = { existingExternalIds: preview.existingExternalIds, remainingNotes, remainingResources };
+          } catch {
+            // Offline preflight keeps scan totals; import still rechecks identity.
+          }
+        }
         const [folders, issues] = await Promise.all([reader.index.page<ImportNotebook>("notebook", 0, 30), reader.index.page<ImportIssue>("issue", 0, 20)]);
-        if (isCurrent()) this.update({ phase: "ready", summary, folders, issues });
+        if (isCurrent()) this.update({ phase: "ready", summary, folders, issues, tolariaPreview });
       } catch (error) {
         if (!isCurrent()) return;
         this.update({ phase: "idle", error: error instanceof Error && error.name === "AbortError" ? undefined : String(error instanceof Error ? error.message : error) });
@@ -291,7 +319,7 @@ export class NoteImportController {
     await this.reader?.close(); this.reader = undefined;
     this.generation++;
     this.files = [];
-    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "", duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined });
+    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "", tolariaPreview: undefined, duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined });
   };
   dispose = () => {
     this.files = [];

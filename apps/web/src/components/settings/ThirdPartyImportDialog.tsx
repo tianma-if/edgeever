@@ -178,6 +178,30 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
     return parent ? `${destinationPath(parent)} / ${notebook.name}` : notebook.name;
   };
   const destination = destinationsById.get(state.parentId);
+  const existingFolders = new Map<string, string>();
+  if (state.format === "tolaria") {
+    for (const notebook of [...state.destinations].sort((a, b) => b.memoCount - a.memoCount || a.createdAt.localeCompare(b.createdAt))) {
+      const key = `${notebook.parentId ?? ""}\0${notebook.name}`;
+      if (!existingFolders.has(key)) existingFolders.set(key, notebook.id);
+    }
+  }
+  const folderTargets = new Map<string, { id: string | null; isNew: boolean }>();
+  const resolveFolderTarget = (key: string): { id: string | null; isNew: boolean } => {
+    const existing = folderTargets.get(key);
+    if (existing) return existing;
+    const folder = foldersByKey.get(key);
+    if (!folder) return { id: `new:${key}`, isNew: true };
+    const parent = folder.parentKey ? resolveFolderTarget(folder.parentKey) : { id: state.parentId || null, isNew: false };
+    const existingId = parent.isNew ? undefined : existingFolders.get(`${parent.id ?? ""}\0${folder.name}`);
+    const target = existingId ? { id: existingId, isNew: false } : { id: `new:${key}`, isNew: true };
+    folderTargets.set(key, target);
+    return target;
+  };
+  const remainingFolders = state.format === "tolaria" ? state.folders.filter(folder => resolveFolderTarget(folder.key).isNew) : state.folders;
+  const showingRemaining = state.format === "tolaria" && state.phase === "ready" && Boolean(state.tolariaPreview);
+  const notebookCount = state.format === "tolaria" && state.phase === "ready" ? remainingFolders.length : summary?.notebooks ?? 0;
+  const noteCount = showingRemaining ? state.tolariaPreview!.remainingNotes : summary?.notes ?? 0;
+  const resourceCount = showingRemaining ? state.tolariaPreview!.remainingResources : summary?.resources ?? 0;
   const selectedParentId = needsNotebook ? destination?.id : state.parentId;
   const destinationValue = selectedParentId || (!state.parentId && allowWorkspaceRoot ? "__root" : "");
   const markdownDestination = [
@@ -336,14 +360,19 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
           ) : null}
 
           {summary && !spreadsheet ? (
-            <dl className="grid grid-cols-3 gap-3 rounded-xl border border-border/60 bg-muted/30 p-4 text-center">
-              {([ ["notebooks", summary.notebooks], ["notes", summary.notes], ["resources", summary.resources] ] as const).map(([label, count]) => (
-                <div key={label} className="space-y-1">
-                  <dd className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{count.toLocaleString()}</dd>
-                  <dt className="text-xs text-muted-foreground">{t(`noteImport.${label}`)}</dt>
-                </div>
-              ))}
-            </dl>
+            <div className="space-y-2">
+              <dl className="grid grid-cols-3 gap-3 rounded-xl border border-border/60 bg-muted/30 p-4 text-center">
+                {([ ["notebooks", notebookCount], ["notes", noteCount], ["resources", resourceCount] ] as const).map(([label, count]) => (
+                  <div key={label} className="space-y-1">
+                    <dd className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{count.toLocaleString()}</dd>
+                    <dt className="text-xs text-muted-foreground">{t(`noteImport.${label}`)}</dt>
+                  </div>
+                ))}
+              </dl>
+              {state.format === "tolaria" && state.phase === "ready" ? (
+                <p className="text-xs text-muted-foreground">{t("noteImport.remainingImportHint")}</p>
+              ) : null}
+            </div>
           ) : null}
 
           {state.phase === "ready" ? (
@@ -402,8 +431,11 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("noteImport.folderPreview")}</span>
                 <div className="max-h-48 overflow-y-auto rounded-lg border border-border/70 bg-card p-3">
+                  {remainingFolders.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t("noteImport.noNewNotebooks")}</p>
+                  ) : (
                   <ul className="space-y-1.5 text-sm" aria-label={t("noteImport.folderPreview")}>
-                    {state.folders.map(folder => (
+                    {remainingFolders.map(folder => (
                       <li
                         key={folder.key}
                         className="flex items-center gap-2 break-all text-xs text-foreground/90"
@@ -414,7 +446,8 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                       </li>
                     ))}
                   </ul>
-                  {summary && state.folders.length < summary.notebooks ? (
+                  )}
+                  {summary && remainingFolders.length < summary.notebooks ? (
                     <Button variant="ghost" size="sm" className="mt-2 text-xs" onClick={() => void controller.more("notebook")}>
                       {t("noteImport.more")}
                     </Button>
