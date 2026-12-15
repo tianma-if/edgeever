@@ -169,7 +169,7 @@ Search and filters are stored independently for each section.
 | Received records → Notes/Notebooks | Title/name, sharer, path | Permission, status, shared date range |
 | Received records → Attachments | File name (recursively across all descendants of shared folders), folder name, sharer, path | Permission, status, shared date range |
 
-Attachment search must recursively cover the complete authorized subtree of a shared folder. Entering a file name must match descendant files at any depth. When a folder share has a descendant-file hit, replace the normal secondary metadata inside the existing record row with the file name and its path relative to the shared root. Do not add a row or create a synthetic file-level share record. Selecting the hit opens a read-only preview, and returning restores the containing folder. Method, expiry, permission, management, and revoke actions remain attached to the original share record. When multiple files match, show the first hit and the remaining count; expose the complete hit paths through a focusable tooltip.
+Attachment search must recursively cover the complete authorized subtree of a shared folder. Entering a file name must match descendant files at any depth. When a folder share has descendant-file hits, keep the original share record row and render matching files as child results beneath it; do not create synthetic file-level share records. With one hit, show the file name and relative path inside the parent row. With multiple hits, show a "N files matched in this folder" summary in the parent row and auto-expand a collapsible child result list. Each child result shows the file icon, file name, and path relative to the shared root; selecting it opens a read-only preview, and returning restores the folder containing that file. On the received side, child results expose inline Download and Transfer when the parent share is valid and permits download and transfer, and each action targets only that child file. Outgoing child results are preview-only. Share-level operations such as method, expiry, permission, management, Stop sharing, and bulk selection remain attached to the parent record. Deduplicate hits by resource ID when multiple recipients grant access to the same file.
 
 Received attachment search reuses the recursive CTE already implemented by `listSharedWithMeAssets`. Outgoing attachment search must use the same semantics in the unified share-record API. Do not recursively load folder levels in the frontend and join them into a search result, and do not add a separate search index. Both paths must preserve server-side cursor pagination, authorization filtering, and filename wildcard escaping.
 
@@ -784,6 +784,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - Large jobs are idempotent and do not create duplicate copies.
 - Received attachment search finds descendant files at any depth under a shared folder and returns the file name, shared root, and relative path while honoring permission and cursor pagination.
 - Outgoing attachment search uses the same recursive semantics, returns only files the sharer may manage, and does not duplicate share records.
+- Aggregating multiple recipients in outgoing share records keeps one share-root record and deduplicates concurrent recursive search hits for the same resource by resource ID.
 
 ### 15.3 Export and transfer tests
 
@@ -807,8 +808,8 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - Stop sharing, Share details, and incoming Delete record are visible row actions rather than More-menu items; outgoing records do not show Delete record.
 - Notes, notebooks, attachments, and folders enter the correct read-only preview implementation.
 - Folder previews drill into child folders without leaving the shared root; files return to their containing folder, and search never matches descendants recursively.
-- Attachment-section search finds descendant files at any depth, shows the file name and relative path inside the existing record row, and opens the matched file's read-only preview.
-- Recursive attachment search must not depend on frontend level-by-level folder loading; clearing the query restores normal share metadata without changing row height.
+- Attachment-section search finds descendant files at any depth: a single hit shows its file name and relative path inside the parent row, while multiple hits keep the parent row and auto-expand a collapsible child result list with preview plus permission-aware Download and Transfer on the received side; share-level actions always remain on the parent row.
+- Opening a file from search results or folder preview makes Return to folder restore that file's containing folder; clearing the query restores normal share metadata without changing the parent row height.
 - Current-folder search still matches only the current level; entering a child folder or returning to a parent clears the search and shows only that level's items.
 - Expired records remain visible; disabled actions explain why.
 - View-only preview cannot be copied through in-product entry points.
@@ -821,7 +822,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 
 - Added `0125_share_management.sql` for internal-share permission, expiry, and access statistics, plus public-notebook expiry and access statistics. Historical internal shares migrate to View only.
 - Personal Center → Share management is rebuilt with Share records / Received records tabs and Notes, Notebooks, Attachments sections. The page uses an immersive wide content area: compact tables at 1440px and the sample card layout at 1024px and below.
-- Each section owns search, method or permission filters, status filters, selection, shared-date range filters, and bulk actions. Attachment search recursively matches descendants of shared folders while keeping hits inside the original share record row.
+- Each section owns search, method or permission filters, status filters, selection, shared-date range filters, and bulk actions. Attachment search recursively matches descendants of shared folders while always keeping the parent share record row; multiple matched files auto-expand as a collapsible child result list with preview and permission-aware Download and Transfer on the received side, while share-level actions remain on the parent row.
 - Public-link management covers the current link, raw-text link, custom address, password generation/update/removal, expiry, access statistics, and QR code. Passwords are masked by default; the eye toggles clear text, and clicking the password or Copy link copies the current secret. Copied links use `Link: ${link} Password: ${password}`.
 - Internal-share management covers adding/removing recipients, unified permission, expiry, and transactional saving. Permission and expiry are equal-height peers, and permission explanations use the `i` Tooltip.
 - Stopping an outgoing share immediately revokes access and removes the row; canceled records and a second delete action are not retained. Deleting a received record removes only the current user's direct grant, never the source content or another user's grant.
@@ -844,6 +845,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 
 - `bun run typecheck`, `bun run typecheck:mobile`, and `bun run build:web` pass.
 - All 94 share-related tests pass, covering public note/notebook sharing, internal authorization, recursive attachment search, cursor pagination, download permissions, partial-folder transfer, received-record delete ownership, and frontend entry behavior.
+- Targeted regression for this trade-off passed: `bun test apps/api/src/internal-share-routes.test.mjs` (15 tests, 156 assertions) and `bun run typecheck`.
 - Browser checks at 1440, 1024, 768, and 390px found no page-level horizontal overflow; 1440px matches the sample table structure and small screens use the sample card layout.
 - Browser checks covered password masking/clear/copy, public-link copy format, disabled internal Copy link, equal font sizes for current and raw-text links, equal-height internal permission/expiry controls, the received-asset deep link rendering only the attachment section, and View-only PDF preview exposing neither download nor new-window controls.
 - Local acceptance used the isolated `.wrangler/visual-share-state-20261215`. The pre-existing `.wrangler/state` has inconsistent migration state, was not used for this validation, and was neither cleaned nor overwritten.

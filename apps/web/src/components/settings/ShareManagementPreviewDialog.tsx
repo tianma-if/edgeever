@@ -88,8 +88,8 @@ export const ShareManagementPreviewDialog = ({
   initialSearchHit?: ShareManagementSearchHit | null;
   noteProse: ResolvedNoteProse;
   onOpenChange: (open: boolean) => void;
-  onDownload: (record: ShareManagementRecord) => Promise<void>;
-  onTransfer: (record: ShareManagementRecord) => Promise<void>;
+  onDownload: (record: ShareManagementRecord, resource?: { id: string; filename: string } | null) => Promise<void>;
+  onTransfer: (record: ShareManagementRecord, resource?: { id: string; filename: string } | null) => Promise<void>;
   onFeedback: (message: string, tone?: "success" | "error") => void;
 }) => {
   const [notebookNoteId, setNotebookNoteId] = useState<string | null>(null);
@@ -105,7 +105,7 @@ export const ShareManagementPreviewDialog = ({
 
   useEffect(() => {
     setNotebookNoteId(null);
-    setFolderId(record?.folderId ?? null);
+    setFolderId(initialSearchHit?.folderId ?? record?.folderId ?? null);
     setFolderSearch("");
     setPreviewResource(initialSearchHit ? {
       id: initialSearchHit.resourceId,
@@ -113,7 +113,7 @@ export const ShareManagementPreviewDialog = ({
       mimeType: initialSearchHit.mimeType,
       byteSize: initialSearchHit.byteSize,
     } : null);
-  }, [record?.id, record?.folderId, initialSearchHit?.id]);
+  }, [record?.id, record?.folderId, initialSearchHit?.id, initialSearchHit?.folderId]);
 
   const previewQuery = useQuery({
     queryKey: ["share-management-preview", direction, record?.kind, record?.contentId],
@@ -235,7 +235,7 @@ export const ShareManagementPreviewDialog = ({
   const download = async () => {
     setExporting("download");
     try {
-      await onDownload(record);
+      await onDownload(record, previewResource);
     } finally {
       setExporting(null);
     }
@@ -243,7 +243,7 @@ export const ShareManagementPreviewDialog = ({
   const transfer = async () => {
     setExporting("transfer");
     try {
-      await onTransfer(record);
+      await onTransfer(record, previewResource);
     } finally {
       setExporting(null);
     }

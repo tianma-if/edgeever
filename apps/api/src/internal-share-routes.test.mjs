@@ -547,6 +547,11 @@ describe("internal read-only sharing (Phase 1)", () => {
       body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
     });
     expect(grant.status).toBe(201);
+    const secondGrant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_carol", permission: "download" }),
+    });
+    expect(secondGrant.status).toBe(201);
 
     const incomingResponse = await requestAs("bob", "/api/v1/share-management?q=diagram");
     expect(incomingResponse.status).toBe(200);
@@ -570,6 +575,8 @@ describe("internal read-only sharing (Phase 1)", () => {
       resourceId: "res_shared",
       relativePath: "Child assets / diagram.png",
     });
+    expect(outgoing.outgoing.assets.records[0]?.shareIds).toHaveLength(2);
+    expect(outgoing.outgoing.assets.records[0]?.searchHits).toHaveLength(1);
   });
 
   test("share management download checks permission and file transfer creates an independent copy", async () => {

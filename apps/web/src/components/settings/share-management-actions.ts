@@ -366,6 +366,19 @@ export const downloadShareManagementRecords = async (records: ShareManagementRec
   }
 };
 
+export const downloadShareManagementAssetResource = async (
+  record: ShareManagementRecord,
+  resource: { resourceId: string; filename: string | null | undefined },
+) => {
+  ensureDownloadable(record);
+  if (record.kind !== "asset") {
+    throw new Error("Only shared attachments can use resource download.");
+  }
+  const blob = await readAssetBlob(record, resource.resourceId);
+  triggerAssetDownload(blob, safeFilename(resource.filename, "attachment-" + resource.resourceId));
+  return 1;
+};
+
 export const downloadShareManagementAssetSelection = async (
   record: ShareManagementRecord,
   selection: ShareManagementAssetSelection,

@@ -20,6 +20,7 @@ import { ShareManagementSection } from "./ShareManagementSection";
 import { ShareManagementTransferDialog } from "./ShareManagementTransferDialog";
 import {
   downloadShareManagementRecords,
+  downloadShareManagementAssetResource,
   downloadShareManagementAssetSelection,
   transferShareManagementRecords,
 } from "./share-management-actions";
@@ -156,6 +157,18 @@ export const ShareManagementCard = ({
       throw new Error("download failed");
     }
   };
+  const downloadResource = async (
+    record: ShareManagementRecord,
+    resource: { resourceId: string; filename: string },
+  ) => {
+    try {
+      const count = await downloadShareManagementAssetResource(record, resource);
+      feedback("已开始下载 " + count + " 个文件");
+    } catch {
+      feedback("下载失败，请检查分享权限与有效期", "error");
+      throw new Error("download failed");
+    }
+  };
   const transferRecords = async (
     records: ShareManagementRecord[],
     selection?: ShareManagementAssetSelection,
@@ -196,6 +209,16 @@ export const ShareManagementCard = ({
             onDelete={setPendingDelete}
             onDownload={downloadRecords}
             onTransfer={transferRecords}
+            onDownloadSearchHit={(record, hit) => downloadResource(record, {
+              resourceId: hit.resourceId,
+              filename: hit.title,
+            })}
+            onTransferSearchHit={(record, hit) => {
+              void transferRecords([record], {
+                includeNodeIds: [hit.resourceId],
+                excludeNodeIds: [],
+              });
+            }}
             onFeedback={feedback}
             onSearchChange={kind === "asset"
               ? (value) => setAssetQueries((current) => ({ ...current, [target]: value }))
@@ -285,8 +308,12 @@ export const ShareManagementCard = ({
             setPreviewHit(null);
           }
         }}
-        onDownload={(record) => downloadRecords([record])}
-        onTransfer={(record) => transferRecords([record])}
+        onDownload={(record, resource) => resource
+          ? downloadResource(record, { resourceId: resource.id, filename: resource.filename })
+          : downloadRecords([record])}
+        onTransfer={(record, resource) => resource
+          ? transferRecords([record], { includeNodeIds: [resource.id], excludeNodeIds: [] })
+          : transferRecords([record])}
         onFeedback={feedback}
       />
 

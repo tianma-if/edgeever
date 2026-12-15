@@ -2,6 +2,8 @@ import {
   Ban,
   CalendarDays,
   Check,
+  ChevronDown,
+  ChevronRight,
   Clock3,
   Copy,
   Download,
@@ -27,7 +29,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ShareManagementKind, ShareManagementRecord, ShareManagementSearchHit } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -61,6 +63,8 @@ type Props = {
   onDelete: (record: ShareManagementRecord) => void;
   onDownload: (records: ShareManagementRecord[]) => Promise<void>;
   onTransfer: (records: ShareManagementRecord[]) => Promise<void>;
+  onDownloadSearchHit?: (record: ShareManagementRecord, hit: ShareManagementSearchHit) => Promise<void>;
+  onTransferSearchHit?: (record: ShareManagementRecord, hit: ShareManagementSearchHit) => void;
   onFeedback: (message: string, tone?: "success" | "error") => void;
   onSearchChange?: (value: string) => void;
   onSelectFolder?: (record: ShareManagementRecord) => void;
@@ -372,26 +376,36 @@ const MethodBadge = ({ record }: { record: ShareManagementRecord }) => {
   );
 };
 
+const matchingSearchHits = (record: ShareManagementRecord, search: string) => {
+  const query = search.trim().toLocaleLowerCase();
+  if (!query) return [];
+  const seen = new Set<string>();
+  return (record.searchHits ?? []).filter((hit) => {
+    if (seen.has(hit.resourceId)) return false;
+    if (!(hit.title + " " + hit.relativePath).toLocaleLowerCase().includes(query)) return false;
+    seen.add(hit.resourceId);
+    return true;
+  });
+};
+
 const ContentCell = ({
   record,
-  search,
+  searchHits,
+  hitsExpanded,
+  onToggleHits,
   onPreview,
   onSelectFolder,
 }: {
   record: ShareManagementRecord;
-  search: string;
+  searchHits: ShareManagementSearchHit[];
+  hitsExpanded: boolean;
+  onToggleHits?: () => void;
   onPreview: (hit?: ShareManagementSearchHit | null) => void;
   onSelectFolder?: () => void;
 }) => {
   const metadata = recordMetadata(record);
-  const query = search.trim().toLocaleLowerCase();
-  const searchHits = query
-    ? (record.searchHits ?? []).filter((hit) => `${hit.title} ${hit.relativePath}`.toLocaleLowerCase().includes(query))
-    : [];
   const firstHit = searchHits[0];
-  const hitTooltip = searchHits.length === 1
-    ? `文件夹内文件命中：${firstHit?.relativePath ?? ""}`
-    : `文件夹内命中 ${searchHits.length} 个文件：${searchHits.slice(0, 3).map((hit) => hit.relativePath).join("；")}${searchHits.length > 3 ? `；另有 ${searchHits.length - 3} 个` : ""}`;
+  const multipleHits = searchHits.length > 1;
   return (
     <div className="esm-cell-content">
       <span className={cn("esm-content-icon", record.assetType === "folder" && "folder")}>
@@ -402,25 +416,41 @@ const ContentCell = ({
           <button type="button" className="esm-content-title-button" onClick={() => onPreview()}>{record.title}</button>
         </Tip>
         <span className="esm-content-meta">
-          {firstHit ? (
-            <Tip content={hitTooltip}>
+          {multipleHits ? (
+            <Tip content={hitsExpanded ? "折叠命中文件" : "展开命中文件"}>
+              <button
+                type="button"
+                className="esm-content-search-hit esm-content-search-summary"
+                aria-expanded={hitsExpanded}
+                onClick={onToggleHits}
+              >
+                <Search className="esm-icon esm-icon-xs" />
+                <span className="esm-content-search-hit-name">
+                  文件夹内命中 <strong>{searchHits.length}</strong> 个文件
+                </span>
+                {hitsExpanded
+                  ? <ChevronDown className="esm-content-search-chevron esm-icon esm-icon-xs" />
+                  : <ChevronRight className="esm-content-search-chevron esm-icon esm-icon-xs" />}
+              </button>
+            </Tip>
+          ) : firstHit ? (
+            <Tip content={"文件夹内命中：" + firstHit.relativePath}>
               <button
                 type="button"
                 className="esm-content-search-hit"
-                aria-label={`打开文件夹内命中文件：${firstHit.relativePath}`}
+                aria-label={"预览文件夹内命中文件：" + firstHit.relativePath}
                 onClick={() => onPreview(firstHit)}
               >
                 <Search className="esm-icon esm-icon-xs" />
                 <span className="esm-content-search-hit-name">{firstHit.title}</span>
                 {firstHit.folderPath ? <span className="dot" aria-hidden="true">·</span> : null}
                 {firstHit.folderPath ? <span className="esm-content-search-hit-path">{firstHit.folderPath}</span> : null}
-                {searchHits.length > 1 ? <span className="esm-content-search-hit-count">+{searchHits.length - 1}</span> : null}
               </button>
             </Tip>
           ) : (
             <>
               {metadata.map((item, index) => (
-                <span key={`${item}-${index}`} className="esm-content-meta">
+                <span key={item + "-" + index} className="esm-content-meta">
                   {index > 0 ? <span className="dot" aria-hidden="true">·</span> : null}
                   <span className={index === 0 ? "esm-truncate" : undefined}>{item}</span>
                 </span>
@@ -442,13 +472,68 @@ const ContentCell = ({
   );
 };
 
+const SearchHitList = ({
+  record,
+  direction,
+  hits,
+  onPreview,
+  onDownload,
+  onTransfer,
+}: {
+  record: ShareManagementRecord;
+  direction: ShareManagementDirection;
+  hits: ShareManagementSearchHit[];
+  onPreview: (hit: ShareManagementSearchHit) => void;
+  onDownload?: (hit: ShareManagementSearchHit) => Promise<void>;
+  onTransfer?: (hit: ShareManagementSearchHit) => void;
+}) => {
+  const canExport = direction === "incoming" && record.status === "valid" && record.canDownload;
+  return (
+    <div className="esm-search-hit-list">
+      {hits.map((hit) => (
+        <div key={record.id + ":" + hit.resourceId} className="esm-search-hit-item">
+          <Tip content={"预览：" + hit.relativePath}>
+            <button
+              type="button"
+              className="esm-search-hit-main"
+              aria-label={"预览文件夹内命中文件：" + hit.relativePath}
+              onClick={() => onPreview(hit)}
+            >
+              <span className="esm-search-hit-icon">
+                <KindIcon kind="asset" assetType={hit.assetType} />
+              </span>
+              <span className="esm-search-hit-name">{hit.title}</span>
+              <span className="dot" aria-hidden="true">·</span>
+              <span className="esm-search-hit-path">{hit.folderPath || "共享根目录"}</span>
+              <Eye className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />
+            </button>
+          </Tip>
+          {canExport && (onDownload || onTransfer) ? (
+            <div className="esm-search-hit-actions">
+              {onDownload ? (
+                <ActionButton label="下载" onClick={() => void onDownload(hit).catch(() => undefined)}>
+                  <Download className="esm-icon esm-icon-xs" />
+                </ActionButton>
+              ) : null}
+              {onTransfer ? (
+                <ActionButton label="转存" onClick={() => onTransfer(hit)}>
+                  <Paperclip className="esm-icon esm-icon-xs" />
+                </ActionButton>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const OwnerCell = ({ record }: { record: ShareManagementRecord }) => {
   const name = displayPersonName(record.owner) || "-";
   return (
     <Tip content={`分享人：${name}`}>
       <span className="esm-owner-cell" tabIndex={0}>
         <span className="esm-avatar owner-avatar one">{name.slice(0, 1)}</span>
-        <span className="esm-truncate">{name}</span>
       </span>
     </Tip>
   );
@@ -576,6 +661,8 @@ export const ShareManagementSection = ({
   onDelete,
   onDownload,
   onTransfer,
+  onDownloadSearchHit,
+  onTransferSearchHit,
   onFeedback,
   onSearchChange,
   onSelectFolder,
@@ -589,6 +676,7 @@ export const ShareManagementSection = ({
   const [sharedTo, setSharedTo] = useState("");
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [collapsedSearchIds, setCollapsedSearchIds] = useState<Set<string>>(() => new Set());
   const [busyAction, setBusyAction] = useState<"cancel" | "download" | "transfer" | null>(null);
 
   const filtered = useMemo(() => {
@@ -627,6 +715,10 @@ export const ShareManagementSection = ({
     setSelectedIds((current) => new Set([...current].filter((id) => filtered.some((record) => record.id === id))));
   }, [filtered]);
 
+  useEffect(() => {
+    setCollapsedSearchIds(new Set());
+  }, [search]);
+
   const toggleSelecting = () => {
     setSelecting((current) => {
       if (current) setSelectedIds(new Set());
@@ -638,6 +730,14 @@ export const ShareManagementSection = ({
       const next = new Set(current);
       if (allEligibleSelected) eligible.forEach((record) => next.delete(record.id));
       else eligible.forEach((record) => next.add(record.id));
+      return next;
+    });
+  };
+  const toggleSearchHits = (id: string) => {
+    setCollapsedSearchIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };
@@ -822,80 +922,100 @@ export const ShareManagementSection = ({
           <tbody>
             {filtered.map((record) => {
               const canBatch = shareRecordCanBatch(direction, record);
+              const searchHits = kind === "asset" ? matchingSearchHits(record, search) : [];
+              const hitsExpanded = searchHits.length > 1 && !collapsedSearchIds.has(record.id);
               return (
-                <tr key={record.id} className={record.status === "expired" ? "is-expired" : undefined}>
-                  <td className="esm-select-column">
-                    <input
-                      className="esm-checkbox"
-                      type="checkbox"
-                      checked={selectedIds.has(record.id)}
-                      disabled={!canBatch}
-                      aria-label={`选择 ${record.title}`}
-                      onChange={(event) => {
-                        setSelectedIds((current) => {
-                          const next = new Set(current);
-                          if (event.target.checked) next.add(record.id);
-                          else next.delete(record.id);
-                          return next;
-                        });
-                      }}
-                    />
-                  </td>
-                  <td className="esm-cell-main">
-                    <ContentCell
-                      record={record}
-                      search={search}
-                      onPreview={(hit) => onPreview(record, hit)}
-                      onSelectFolder={incoming && record.kind === "asset" && record.assetType === "folder"
-                        && record.status === "valid" && record.canDownload && onSelectFolder
-                        ? () => onSelectFolder(record)
-                        : undefined}
-                    />
-                  </td>
-                  {incoming ? (
-                    <>
-                      <td className="esm-cell-owner" data-label="分享人"><OwnerCell record={record} /></td>
-                      <td className="esm-cell-source" data-label="来源 / 路径"><SourceCell record={record} /></td>
-                      <td className="esm-cell-permission" data-label="权限">
-                        <Tip content={`权限：${SHARE_PERMISSION_LABEL[record.permission]}`}>
-                          <span className={cn("esm-permission-badge", record.permission === "download" && "edit")} tabIndex={0}>
-                            {record.permission === "download"
-                              ? <Download className="esm-icon esm-icon-xs" />
-                              : <Eye className="esm-icon esm-icon-xs" />}
-                            {SHARE_PERMISSION_LABEL[record.permission]}
-                          </span>
-                        </Tip>
+                <Fragment key={record.id}>
+                  <tr className={cn(record.status === "expired" && "is-expired", hitsExpanded && "has-expanded-search-hits")}>
+                    <td className="esm-select-column">
+                      <input
+                        className="esm-checkbox"
+                        type="checkbox"
+                        checked={selectedIds.has(record.id)}
+                        disabled={!canBatch}
+                        aria-label={"选择 " + record.title}
+                        onChange={(event) => {
+                          setSelectedIds((current) => {
+                            const next = new Set(current);
+                            if (event.target.checked) next.add(record.id);
+                            else next.delete(record.id);
+                            return next;
+                          });
+                        }}
+                      />
+                    </td>
+                    <td className="esm-cell-main">
+                      <ContentCell
+                        record={record}
+                        searchHits={searchHits}
+                        hitsExpanded={hitsExpanded}
+                        onToggleHits={searchHits.length > 1 ? () => toggleSearchHits(record.id) : undefined}
+                        onPreview={(hit) => onPreview(record, hit)}
+                        onSelectFolder={incoming && record.kind === "asset" && record.assetType === "folder"
+                          && record.status === "valid" && record.canDownload && onSelectFolder
+                          ? () => onSelectFolder(record)
+                          : undefined}
+                      />
+                    </td>
+                    {incoming ? (
+                      <>
+                        <td className="esm-cell-owner" data-label="分享人"><OwnerCell record={record} /></td>
+                        <td className="esm-cell-source" data-label="来源 / 路径"><SourceCell record={record} /></td>
+                        <td className="esm-cell-permission" data-label="权限">
+                          <Tip content={"权限：" + SHARE_PERMISSION_LABEL[record.permission]}>
+                            <span className={cn("esm-permission-badge", record.permission === "download" && "edit")} tabIndex={0}>
+                              {record.permission === "download"
+                                ? <Download className="esm-icon esm-icon-xs" />
+                                : <Eye className="esm-icon esm-icon-xs" />}
+                              {SHARE_PERMISSION_LABEL[record.permission]}
+                            </span>
+                          </Tip>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="esm-cell-method" data-label="分享方式"><MethodBadge record={record} /></td>
+                        <td className="esm-cell-share-info" data-label="分享信息">
+                          <ShareInfoCell record={record} onFeedback={onFeedback} />
+                        </td>
+                      </>
+                    )}
+                    <td className="esm-cell-date" data-label="分享时间">
+                      <Tip content={"分享时间：" + formatShareDate(record.createdAt)}>
+                        <span className="esm-date-value" tabIndex={0}>{formatShareDate(record.createdAt)}</span>
+                      </Tip>
+                    </td>
+                    <td className="esm-cell-expiry" data-label="有效期"><ExpiryCell record={record} /></td>
+                    <td className="esm-cell-status" data-label="状态"><StatusBadge record={record} /></td>
+                    <td className="esm-cell-actions">
+                      <RowActions
+                        record={record}
+                        direction={direction}
+                        onPreview={() => onPreview(record)}
+                        onManage={() => onManage(record)}
+                        onCancel={() => onCancel([record])}
+                        onDelete={() => onDelete(record)}
+                        onDownload={() => onDownload([record])}
+                        onTransfer={() => onTransfer([record])}
+                        onFeedback={onFeedback}
+                      />
+                    </td>
+                  </tr>
+                  {hitsExpanded ? (
+                    <tr className="esm-search-children-row">
+                      <td colSpan={incoming ? 9 : 8}>
+                        <SearchHitList
+                          record={record}
+                          direction={direction}
+                          hits={searchHits}
+                          onPreview={(hit) => onPreview(record, hit)}
+                          onDownload={onDownloadSearchHit ? (hit) => onDownloadSearchHit(record, hit) : undefined}
+                          onTransfer={onTransferSearchHit ? (hit) => onTransferSearchHit(record, hit) : undefined}
+                        />
                       </td>
-                    </>
-                  ) : (
-                    <>
-                      <td className="esm-cell-method" data-label="分享方式"><MethodBadge record={record} /></td>
-                      <td className="esm-cell-share-info" data-label="分享信息">
-                        <ShareInfoCell record={record} onFeedback={onFeedback} />
-                      </td>
-                    </>
-                  )}
-                  <td className="esm-cell-date" data-label="分享时间">
-                    <Tip content={`分享时间：${formatShareDate(record.createdAt)}`}>
-                      <span className="esm-date-value" tabIndex={0}>{formatShareDate(record.createdAt)}</span>
-                    </Tip>
-                  </td>
-                  <td className="esm-cell-expiry" data-label="有效期"><ExpiryCell record={record} /></td>
-                  <td className="esm-cell-status" data-label="状态"><StatusBadge record={record} /></td>
-                  <td className="esm-cell-actions">
-                    <RowActions
-                      record={record}
-                      direction={direction}
-                      onPreview={() => onPreview(record)}
-                      onManage={() => onManage(record)}
-                      onCancel={() => onCancel([record])}
-                      onDelete={() => onDelete(record)}
-                      onDownload={() => onDownload([record])}
-                      onTransfer={() => onTransfer([record])}
-                      onFeedback={onFeedback}
-                    />
-                  </td>
-                </tr>
+                    </tr>
+                  ) : null}
+                </Fragment>
               );
             })}
           </tbody>
