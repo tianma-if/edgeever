@@ -76,9 +76,13 @@ const isForbiddenAiRequestHeader = (name: string) => {
   return FORBIDDEN_HEADER_PREFIXES.some((prefix) => normalizedName.startsWith(prefix));
 };
 
-// Count UTF-8 bytes without relying on TextEncoder, which is unavailable in
-// some bundled extension/VM test contexts that import shared AI helpers.
+let utf8Encoder: TextEncoder | null = null;
+
+// Create TextEncoder lazily inside validation, with a pure-JS UTF-8 fallback
+// for restricted contexts (such as extension background bundles in node:vm).
 const utf8ByteLength = (value: string) => {
+  if (!utf8Encoder && typeof TextEncoder === "function") utf8Encoder = new TextEncoder();
+  if (utf8Encoder) return utf8Encoder.encode(value).byteLength;
   let bytes = 0;
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
