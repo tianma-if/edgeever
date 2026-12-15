@@ -43,17 +43,21 @@ const KindHeadingIcon = ({ kind }: { kind: ShareManagementKind }) => {
 export const ShareManagementCard = ({
   userId,
   noteProse,
+  assetListOnly = false,
 }: {
   userId: string | null;
   noteProse: ResolvedNoteProse;
+  assetListOnly?: boolean;
 }) => {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [assetQueries, setAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
   const [debouncedAssetQueries, setDebouncedAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
   const [manualDirection, setManualDirection] = useState<Direction | null>(null);
-  const assetScope = searchParams.get("view") === "received" && searchParams.get("type") === "asset";
-  const direction: Direction = manualDirection ?? (searchParams.get("view") === "received" || assetScope ? "incoming" : "outgoing");
+  const assetScope = !assetListOnly && searchParams.get("view") === "received" && searchParams.get("type") === "asset";
+  const direction: Direction = assetListOnly
+    ? "incoming"
+    : manualDirection ?? (searchParams.get("view") === "received" || assetScope ? "incoming" : "outgoing");
   const activeAssetQuery = debouncedAssetQueries[direction];
   const query = useQuery({
     queryKey: ["share-management", userId, direction, activeAssetQuery],
@@ -177,7 +181,7 @@ export const ShareManagementCard = ({
   };
   const renderDirection = (target: Direction) => {
     if (!data) return null;
-    const kinds: ShareManagementKind[] = assetScope ? ["asset"] : ["note", "notebook", "asset"];
+    const kinds: ShareManagementKind[] = assetListOnly || assetScope ? ["asset"] : ["note", "notebook", "asset"];
     return (
       <div className="esm-board">
         {kinds.map((kind) => (
@@ -205,33 +209,37 @@ export const ShareManagementCard = ({
 
   return (
     <div className="esm-page w-full min-w-0">
-      <header className="esm-page-heading">
-        <div className="min-w-0">
-          <h1>{assetScope ? "接收的附件" : "分享管理"}</h1>
-          <p>
-            {assetScope
-              ? "当前仅显示与我共享的附件；返回接收记录可查看全部内容。"
-              : "查看公开链接与站内共享记录，统一管理权限、有效期和接收范围。"}
-          </p>
-        </div>
-      </header>
+      {!assetListOnly ? (
+        <>
+          <header className="esm-page-heading">
+            <div className="min-w-0">
+              <h1>{assetScope ? "接收的附件" : "分享管理"}</h1>
+              <p>
+                {assetScope
+                  ? "当前仅显示与我共享的附件；返回接收记录可查看全部内容。"
+                  : "查看公开链接与站内共享记录，统一管理权限、有效期和接收范围。"}
+              </p>
+            </div>
+          </header>
 
-      <div className="esm-sharing-nav">
-        {!assetScope ? (
-          <nav className="esm-tabs" role="tablist" aria-label="分享方向">
-            <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
-              分享记录<span className="esm-tab-count">{outgoingCount}</span>
-            </button>
-            <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
-              接收记录<span className="esm-tab-count">{incomingCount}</span>
-            </button>
-          </nav>
-        ) : (
-          <button type="button" className="esm-button mb-2" onClick={exitAssetScope}>查看全部接收记录</button>
-        )}
-      </div>
+          <div className="esm-sharing-nav">
+            {!assetScope ? (
+              <nav className="esm-tabs" role="tablist" aria-label="分享方向">
+                <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
+                  分享记录<span className="esm-tab-count">{outgoingCount}</span>
+                </button>
+                <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
+                  接收记录<span className="esm-tab-count">{incomingCount}</span>
+                </button>
+              </nav>
+            ) : (
+              <button type="button" className="esm-button mb-2" onClick={exitAssetScope}>查看全部接收记录</button>
+            )}
+          </div>
+        </>
+      ) : null}
 
-      <section className="esm-tab-panel" role="tabpanel" aria-label={assetScope ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
+      <section className={assetListOnly ? undefined : "esm-tab-panel"} role="tabpanel" aria-label={assetListOnly || assetScope ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
         {query.isPending ? (
           <div className="esm-loading" role="status"><LoaderCircle className="h-5 w-5 esm-spin" />正在加载分享记录</div>
         ) : query.isError ? (

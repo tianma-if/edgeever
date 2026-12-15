@@ -903,8 +903,11 @@ export const ShareManagementSection = ({
         {filtered.length === 0 ? (
           <div className="esm-empty-state">
             <Search className="esm-icon" />
-            <strong>没有匹配的分享记录</strong>
-            <span>{records.length === 0 ? "这里暂时没有记录。" : "调整搜索词或筛选条件后重试。"}</span>
+            <strong>
+              {records.length === 0 && !filtersActive
+                ? direction === "incoming" ? "暂无接收记录" : "暂无分享记录"
+                : "没有匹配的记录"}
+            </strong>
           </div>
         ) : null}
       </div>

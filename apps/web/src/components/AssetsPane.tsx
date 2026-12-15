@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import {
   AlertCircle, AlertTriangle, Check, CheckSquare, ChevronLeft, ChevronRight, Download, ExternalLink, FilePlus2,
   Folder, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
@@ -36,6 +35,7 @@ import { BulkAssetShareDialog } from "./dialogs/BulkAssetShareDialog";
 const AssetLightbox = lazy(() => import("./AssetLightbox").then((module) => ({ default: module.AssetLightbox })));
 const AssetTextEditor = lazy(() => import("./AssetTextEditor").then((module) => ({ default: module.AssetTextEditor })));
 const PdfViewer = lazy(() => import("@/components/pdf/PdfViewer").then((module) => ({ default: module.PdfViewer })));
+const ShareManagementCard = lazy(() => import("./settings/ShareManagementCard").then((module) => ({ default: module.ShareManagementCard })));
 
 type AssetTab = "all" | AssetCategory;
 type LayoutMode = "grid" | "list";
@@ -437,11 +437,11 @@ interface AssetsPaneProps {
   onOpenExecutionCenter: () => void;
   noteProse: ResolvedNoteProse;
   onOpenMemo: (memoId: string, notebookId: string) => void;
+  userId: string | null;
 }
 
-export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse, onOpenMemo }: AssetsPaneProps) => {
+export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse, onOpenMemo, userId }: AssetsPaneProps) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<AssetTab>("all");
@@ -461,6 +461,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [blockedDelete, setBlockedDelete] = useState<BlockedResourceDeleteState | null>(null);
   const [bulkShareOpen, setBulkShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<AssetShareTarget | null>(null);
+  const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false);
   const [textDocument, setTextDocument] = useState<TextDocumentState | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
@@ -821,7 +822,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
                   onClick={() => setTab(item)}>{t(`assets.filters.${item}`)}</button>
               ))}
             </div>
-            <ToolbarIconButton title={t("nav.sharedWithMe")} onClick={() => navigate("/settings?tab=sharing&view=received&type=asset")}><Users className="h-4 w-4" /></ToolbarIconButton>
+            <ToolbarIconButton title={t("nav.sharedWithMe")} active={sharedAssetsOpen} onClick={() => setSharedAssetsOpen(true)}><Users className="h-4 w-4" /></ToolbarIconButton>
             <nav className="flex min-w-0 shrink items-center gap-1 border-l border-slate-200 pl-2 text-xs text-slate-500" aria-label={t("assets.breadcrumb")}>
               {tab === "all" ? breadcrumb.map((item, index) => (
                 <span key={item.id} className="flex shrink-0 items-center gap-1">
@@ -1023,6 +1024,23 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
         }))} />
       ) : null}
       {shareTarget ? <AssetShareDialog repository={repository} target={shareTarget} open onOpenChange={(open) => { if (!open) setShareTarget(null); }} /> : null}
+      {sharedAssetsOpen ? (
+        <Dialog open onOpenChange={setSharedAssetsOpen}>
+          <DialogContent className="flex max-h-[86dvh] w-[min(96vw,1200px)] max-w-[1200px] flex-col gap-0 overflow-hidden p-0" aria-describedby={undefined}>
+            <DialogHeader className="shrink-0 space-y-0 border-b border-slate-200 px-5 py-4 pr-12 text-left">
+              <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+                <Users className="h-5 w-5 text-slate-700" />
+                {t("nav.sharedWithMe")}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4">
+              <Suspense fallback={<DeferredToolLoading />}>
+                <ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly />
+              </Suspense>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {textDocument ? (
         <Suspense fallback={<DeferredToolLoading />}>
           <AssetTextEditor resource={textDocument.resource} repository={repository} initialMode={textDocument.mode}

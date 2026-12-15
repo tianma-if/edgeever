@@ -195,7 +195,9 @@ When a share already exists, do not show a gray disabled Share button.
 
 - No public link: “Create public link”. Existing public link: “Manage public link” or “Open link”.
 - No internal recipients: “Share internally”. Existing recipients: “Manage internal share”.
-- “Stop sharing” is an explicit action and does not share the same button state as creation.
+- The internal-share area in create dialogs shows one recipient list and one permission selector. Permissions offer View only and Download and transfer and apply only to newly created shares; existing shares are skipped without overwriting their current settings.
+- Each recipient row uses one state-aware action button: Share when the recipient does not cover every target, or Stop sharing when every target is already shared. Do not show a separate disabled Share button or remove icon.
+- Stop sharing in the share-record list remains an explicit action and is not mixed with the create-dialog state button.
 
 ### 4.2 Management dialog
 

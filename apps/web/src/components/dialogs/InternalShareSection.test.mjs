@@ -20,7 +20,7 @@ describe("Internal share UI integration", () => {
     expect(memoDialogSource).toContain('<InternalShareSection kind="memo" targetId={memoId}');
   });
 
-  test("ShareNotebookDialog includes internal read-only sharing tab", () => {
+  test("ShareNotebookDialog includes internal sharing tab", () => {
     expect(notebookDialogSource).toContain('enabled: open && activeTab === "public"');
     expect(notebookDialogSource).toContain('<InternalShareSection kind="notebook" targetId={notebookId}');
   });
@@ -58,21 +58,27 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).toContain("className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}");
   });
 
-  test("bulk internal sharing grants every selected target to one user per button click", () => {
+  test("shared internal sharing applies permission and uses one state-aware action button", () => {
     expect(assetDialogSource).toContain("<BulkInternalShareSection");
     expect(assetDialogSource).not.toContain("assets.share.batchTargetLabel");
-    expect(bulkInternalShareSource).toContain("createResourceInternalShare");
-    expect(bulkInternalShareSource).toContain("createFolderInternalShare");
-    expect(bulkInternalShareSource).toContain("existingPairs");
-    expect(bulkInternalShareSource).toContain("grantMutation.mutate(recipient.id)");
-    expect(bulkInternalShareSource).toContain("revokeMutation.mutate(recipient.id)");
-    expect(bulkInternalShareSource).toContain("api.revokeResourceInternalShare");
-    expect(bulkInternalShareSource).toContain("api.revokeFolderInternalShare");
-    expect(bulkInternalShareSource).toContain('t("sharing.internalRevoke")');
-    expect(bulkInternalShareSource).toContain('t("sharing.internalAddAction")');
+    expect(bulkInternalShareSource).toContain("<InternalShareTargetsPanel");
     expect(bulkInternalShareSource).toContain("<BulkAssetSharePreview");
-    expect(bulkInternalShareSource).not.toContain("Checkbox");
-    expect(bulkInternalShareSource).not.toContain("selectedUserIds");
+    expect(sectionSource).toContain("createResourceInternalShare");
+    expect(sectionSource).toContain("createFolderInternalShare");
+    expect(sectionSource).toContain("createMemoInternalShare");
+    expect(sectionSource).toContain("createNotebookInternalShare");
+    expect(sectionSource).toContain("existingPairs");
+    expect(sectionSource).toContain("permission");
+    expect(sectionSource).toContain("sharing.internalPermissionRead");
+    expect(sectionSource).toContain("sharing.internalPermissionDownload");
+    expect(sectionSource).toContain("sharing.internalPermissionReadHint");
+    expect(sectionSource).toContain("sharing.internalPermissionDownloadHint");
+    expect(sectionSource).toContain('const actionLabel = fullyShared ? t("sharing.internalRevoke") : t("sharing.internalAddAction")');
+    expect(sectionSource).toContain("if (fullyShared) revokeMutation.mutate(recipient.id)");
+    expect(sectionSource).toContain("else grantMutation.mutate({ userId: recipient.id, permission })");
+    expect(sectionSource).not.toContain("Trash2");
+    expect(sectionSource).not.toContain("Checkbox");
+    expect(sectionSource).not.toContain("selectedUserIds");
   });
 
   test("batch preview expands folders on demand", () => {
@@ -83,19 +89,25 @@ describe("Internal share UI integration", () => {
     expect(bulkAssetSharePreviewSource).not.toContain("loadBulkAssetSharePreview");
   });
 
-  test("AssetsPane routes attachments shared by other users to the unified received-asset view", () => {
+  test("AssetsPane opens shared attachments in a floating dialog using the unified asset list", () => {
     expect(assetsPaneSource).not.toContain('import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog"');
     expect(assetsPaneSource).toContain('t("nav.sharedWithMe")');
-    expect(assetsPaneSource).toContain('navigate("/settings?tab=sharing&view=received&type=asset")');
+    expect(assetsPaneSource).not.toContain('navigate("/settings?tab=sharing&view=received&type=asset")');
+    expect(assetsPaneSource).toContain('import("./settings/ShareManagementCard")');
+    expect(assetsPaneSource).toContain("const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false)");
+    expect(assetsPaneSource).toContain("<ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly />");
     expect(assetsPaneSource).toContain("const goBack = () =>");
     expect(assetsPaneSource).toContain("breadcrumb[breadcrumb.length - 2]");
     expect(assetsPaneSource).toContain("aria-label={t(\"assets.breadcrumb\")}");
     expect(assetsPaneSource).not.toContain("variant=\"solid\" className=\"h-8 w-8 rounded-md\"");
   });
 
-  test("InternalShareSection displays read-only badge and revoke controls", () => {
-    expect(sectionSource).toContain('t("sharing.internalReadOnlyBadge")');
+  test("InternalShareSection exposes permission selection and unified share/cancel actions", () => {
+    expect(sectionSource).toContain("sharing.internalPermissionRead");
+    expect(sectionSource).toContain("sharing.internalPermissionDownload");
     expect(sectionSource).toContain('t("sharing.internalRevoke")');
+    expect(sectionSource).toContain('t("sharing.internalAddAction")');
+    expect(sectionSource).toContain("UserMinus");
     expect(sectionSource).toContain("api.listInternalShareRecipients()");
   });
 
