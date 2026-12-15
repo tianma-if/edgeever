@@ -24,6 +24,7 @@ const intendedWriteApplied = (state: ImportNoteResult, current: MemoDetail) =>
 export const executeNoteImport = async (input: {
   reader: ImportReader; index: ImportIndex; client: ImportClient;
   parentId?: string | null; signal?: AbortSignal;
+  existingExternalIds?: readonly string[];
   convertEnml: (source: string, resources?: ImportNote["resources"]) => string;
   pauseSync?: () => Promise<() => void>; refresh?: () => Promise<void>;
   onProgress?: (progress: ImportProgress) => void;
@@ -33,7 +34,14 @@ export const executeNoteImport = async (input: {
   let release: (() => void) | undefined;
   let writesStarted = false;
   for await (const issue of indexItems<ImportIssue>(index, "issue")) if (issue.severity === "error") throw new Error("preflightErrors");
-  const total = await index.count("note");
+  const existingExternalIds = reader.format === "tolaria" ? new Set(input.existingExternalIds ?? []) : new Set<string>();
+  let total = await index.count("note");
+  if (existingExternalIds.size) {
+    total = 0;
+    for await (const note of indexItems<ImportNote>(index, "note")) {
+      if (!existingExternalIds.has(note.externalId ?? note.key)) total++;
+    }
+  }
   signal?.throwIfAborted();
   const capabilities = await client.getImportCapabilities();
   if (capabilities.protocolVersion !== 1 || !capabilities.formats.includes(reader.format)) throw new Error("unsupportedImportServer");
@@ -62,6 +70,26 @@ export const executeNoteImport = async (input: {
   if (!directToNotebook) await bindDestination();
   const folders = await index.count("notebook");
   let foldersDone = 0;
+  let foldersTotal = folders;
+  const folderMap = new Map<string, ImportNotebook>();
+  const folderPlacements = new Map<string, { existingId?: string }>();
+  const folderPlacement = (key: string, visiting = new Set<string>()): { existingId?: string } => {
+    const cached = folderPlacements.get(key);
+    if (cached) return cached;
+    const folder = folderMap.get(key);
+    if (!folder || visiting.has(key)) return {};
+    visiting.add(key);
+    const parent = folder.parentKey ? folderPlacement(folder.parentKey, visiting) : { existingId: input.parentId ?? "" };
+    const existingId = parent.existingId !== undefined ? reusableFolders.get(`${parent.existingId}\0${folder.name}`) : undefined;
+    const placement = existingId ? { existingId } : {};
+    folderPlacements.set(key, placement);
+    return placement;
+  };
+  if (reader.format === "tolaria") {
+    for await (const folder of indexItems<ImportNotebook>(index, "notebook")) folderMap.set(folder.key, folder);
+    for (const key of folderMap.keys()) folderPlacement(key);
+    foldersTotal = [...folderPlacements.values()].filter(placement => placement.existingId === undefined).length;
+  }
   const ensureFolder = async (key: string): Promise<string> => {
     signal?.throwIfAborted();
     if (!key && directToNotebook && input.parentId) return input.parentId;
@@ -122,11 +150,14 @@ export const executeNoteImport = async (input: {
   try {
     release = await input.pauseSync?.();
     for await (const folder of indexItems<ImportNotebook>(index, "notebook")) {
-      onProgress?.({ phase: "folders", path: folder.key || folder.name, completed: foldersDone, total: folders });
-      await ensureFolder(folder.key); foldersDone++;
+      const existingFolder = reader.format === "tolaria" && folderPlacements.get(folder.key)?.existingId !== undefined;
+      if (!existingFolder) onProgress?.({ phase: "folders", path: folder.key || folder.name, completed: foldersDone, total: foldersTotal });
+      await ensureFolder(folder.key);
+      if (!existingFolder) foldersDone++;
     }
     for await (const descriptor of indexItems<ImportNote>(index, "note")) {
       signal?.throwIfAborted();
+      if (existingExternalIds.has(descriptor.externalId ?? descriptor.key)) continue;
       let state = await index.get<ImportNoteResult>("result", descriptor.key);
       if (state?.complete) { result.completed++; result.resources += Object.keys(state.urls).length; notesProcessed++; continue; }
       if (state?.linksPending) { notesProcessed++; continue; }

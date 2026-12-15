@@ -228,7 +228,9 @@ export class NoteImportController {
         const outcome = await executeNoteImport({
           reader, index: reader.index,
           client: createNoteImportClient(abort.signal, this.accountId, isCurrent),
-          parentId: this.snapshot.parentId || null, signal: abort.signal, convertEnml: convertImportEnml,
+          parentId: this.snapshot.parentId || null, signal: abort.signal,
+          existingExternalIds: this.snapshot.tolariaPreview?.existingExternalIds,
+          convertEnml: convertImportEnml,
           pauseSync: window.edgeeverDesktop?.isAvailable ? async () => (await import("../desktop-sync")).pauseDesktopSyncForImport() : undefined,
           refresh: async () => { if (isCurrent()) await this.refresh(); },
           onProgress: progress => { if (isCurrent()) this.update({ progress }); },
