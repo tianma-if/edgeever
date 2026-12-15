@@ -33,10 +33,26 @@
 4. 携带浏览器 `Origin` 头的 `/mcp` 请求返回 `403`（常规非浏览器 MCP 客户端不受影响）。
 5. 会话管理显示的 IP / 地区为 EdgeOne 节点，登录防爆破的 IP 维度限流按回源出口 IP 聚合。
 
+### 实测参考（HTTP 测速）
+
+以下为群友使用 ITDOG（全国 333 节点 HTTP 测速，单次采样受运营商与时段影响，仅供参考）在接入 EdgeOne 前后的对比：
+
+**加速前（Cloudflare 源站直连，全国大面积超时）：**
+
+![Cloudflare 源站直连 HTTP 测速](assets/china-access/edgeone-before-http.webp)
+
+**加速后（套腾讯云 EdgeOne 免费版，电信均 1.34s / 移动均 1.40s / 总平均 2.20s）：**
+
+![腾讯云 EdgeOne 加速后 HTTP 测速](assets/china-access/edgeone-after-http.webp)
+
 ## 方案二：Cloudflare SaaS + 优选域名
 
 通过 Cloudflare for SaaS 将回退源指向 Worker，并在外部分线 DNS 将访问域名指向低延迟 CF 节点。请求全程留在 CF 内部，**无方案一的 5 项限制**。  
 注意：优选节点随时可能失效需自行维护；手动导流至非分配边缘 IP 属 **Cloudflare 服务条款灰色地带**（正规低流量个人笔记实操风险较低，切勿混用代理或大带宽分发）。本文不提供也不背书第三方公共优选域名。
+
+**实测参考（Ping 延迟，非 HTTP 完整耗时，单次采样仅供参考）**：群友使用 ITDOG（全国 332 节点）实测电信均 86ms、移动均 87ms、联通均 167ms、总平均 107ms：
+
+![Cloudflare 优选方案全国 Ping 测速](assets/china-access/cf-saas-ping.jpg)
 
 ## 方案三：官方原生替代
 
