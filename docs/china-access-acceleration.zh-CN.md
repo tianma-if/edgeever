@@ -32,11 +32,7 @@
 2. **回源协议与 TLS**：
    - EdgeOne 回源协议设为 **HTTPS（443）**，回源 Host（及默认跟随的回源 SNI）设为 `origin.<domain>`；可在 EdgeOne 开启 HTTP/3 (QUIC) 优化弱网建连。
    - Cloudflare SSL/TLS 模式设为 **Full (Strict)**（或至少 Full），**严禁使用 Flexible**（易引发 525 或重定向死循环）。
-3. **⚠️ 缓存与安全红线（EdgeEver 专属）**：
-   - EdgeEver 部分登录态接口（如 `/api/v1/memos`、`/api/v1/notebooks`、`/api/v1/auth/session`）未显式输出 `Cache-Control`，附件接口 `/api/v1/resources/*/blob` 返回 `private, max-age=3600`。
-   - EdgeOne 规则引擎必须配置：`/api/*`、`/mcp`、`/share/*`、`/s/*`、`/form/*` 以及入口文件（`/`、`/index.html`、`/sw.js`、`/manifest.webmanifest`）**强制不缓存**，且**严禁开启「忽略源站 Cache-Control」或按后缀全站强缓存**，防止脏数据、登录异常与多账号私有内容被边缘误缓存。
-   - 仅 `/assets/*`（Vite 带内容哈希的构建产物）允许节点缓存。
-   - 若开启 EdgeOne WAF / Bot 防护，确认不会对 `/api/*` 弹出交互式验证，避免拦截 iOS、Android 和桌面客户端。
+3. **缓存与 WAF**：仅允许边缘缓存 `/assets/*`；`/api/*`、`/mcp`、`/share/*`、`/s/*`、`/form/*` 及 HTML 入口须设为**不缓存**并遵循源站响应头（切勿开启「忽略源站 Cache-Control」）。若启用 WAF / Bot 防护，需放行 `/api/*`，避免拦截 iOS、Android 与桌面客户端。
 4. **排查要点**：先直访 `https://origin.<domain>/api/health` 区分源站还是代理层故障；若出现 522 / 403 / 423，在 Cloudflare **Security → Analytics → Events** 核查是否拦截了 EdgeOne 回源 IP。
 
 ### ⚠️ 当前版本的已知限制
