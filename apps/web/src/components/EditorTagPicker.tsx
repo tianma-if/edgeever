@@ -15,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, ApiRequestError } from "@/lib/api";
+import { formatAiTagLocalAgentError, suggestTagsWithLocalAgent } from "@/lib/ai-tag-local-agent";
+import { readAiSidebarAdapter, readAiSidebarSource, type DesktopAcpAdapterId } from "@/lib/desktop-acp";
 import {
   resolveEditorTagPickerPopoverLayout,
   type EditorTagPickerPopoverLayout,
@@ -346,18 +348,44 @@ export const EditorTagPicker = ({
     if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     const controller = new AbortController();
     suggestionControllerRef.current = controller;
+    const localAgentSelected = readAiSidebarSource() === "local";
+    const localAdapter = localAgentSelected ? readAiSidebarAdapter() : null;
+    const localAdapterId: DesktopAcpAdapterId | null = localAdapter?.id ?? null;
     setSuggesting(true);
     setAiStatus({ kind: "idle" });
     try {
-      const result = await api.suggestAiTags(
-        {
-          title,
-          contentMarkdown,
-          currentTags: selectedTags,
-          locale: i18n.resolvedLanguage,
-        },
-        controller.signal,
-      );
+      let result;
+      if (localAgentSelected) {
+        if (!localAdapter) throw new Error("not_installed");
+        let tags: TagSummary[] = tagsQuery.data?.tags ?? [];
+        if (!tagsQuery.data) {
+          try {
+            tags = (await loadTags()).tags;
+          } catch {
+            // Local tag suggestions still work without existing-tag hints.
+          }
+        }
+        result = await suggestTagsWithLocalAgent(
+          {
+            title,
+            contentMarkdown,
+            currentTags: selectedTags,
+            locale: i18n.resolvedLanguage,
+            tags,
+          },
+          { signal: controller.signal, readAdapter: () => localAdapter },
+        );
+      } else {
+        result = await api.suggestAiTags(
+          {
+            title,
+            contentMarkdown,
+            currentTags: selectedTags,
+            locale: i18n.resolvedLanguage,
+          },
+          controller.signal,
+        );
+      }
       const availableSlots = Math.max(0, 24 - selectedTags.length);
       const additions = result.suggestions
         .filter((suggestion) => !selectedTagKeys.has(suggestion.name.toLocaleLowerCase()))
@@ -372,15 +400,14 @@ export const EditorTagPicker = ({
       resetAiStatusLater();
     } catch (error) {
       if (controller.signal.aborted) return;
-      setAiStatus({
-        kind: "error",
-        message:
-        error instanceof ApiRequestError && error.code === "ai_not_configured"
+      const message = localAgentSelected
+        ? formatAiTagLocalAgentError(error instanceof Error ? error.message : String(error), localAdapterId, key => t(key))
+        : error instanceof ApiRequestError && error.code === "ai_not_configured"
           ? t("editor.tagPicker.aiConfigure")
           : error instanceof Error
             ? error.message
-            : t("editor.tagPicker.aiFailed"),
-      });
+            : t("editor.tagPicker.aiFailed");
+      setAiStatus({ kind: "error", message });
     } finally {
       if (suggestionControllerRef.current === controller) {
         suggestionControllerRef.current = null;

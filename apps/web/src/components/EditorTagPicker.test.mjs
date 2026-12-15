@@ -89,6 +89,8 @@ describe("EditorTagPicker anchored desktop/web popover", () => {
   test("uses anchored presentation for desktop/web metadata row and preserves dialog presentation on standalone mobile editor", () => {
     expect(pickerSource).toContain("createPortal");
     expect(pickerSource).toContain("resolveEditorTagPickerPopoverLayout");
+    expect(pickerSource).toContain("readAiSidebarSource() === \"local\"");
+    expect(pickerSource).toContain("suggestTagsWithLocalAgent");
     expect(pickerSource).toContain('presentation = "anchored"');
     expect(pickerSource).not.toMatch(/<[a-z][^>]*\btitle=/);
     expect(metadataRowSource).toContain("<EditorTagPicker");
