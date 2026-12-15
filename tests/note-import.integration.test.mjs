@@ -402,12 +402,14 @@ Alpha,=SUM(1,2)`],
     expect(await executeNoteImport({ reader: first, index: first.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0, resources: 1 });
     const notesAfterFirst = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
     const resourcesAfterFirst = db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n;
+    const notebooksAfterFirst = db.query("SELECT COUNT(*) AS n FROM notebooks").get().n;
 
     const reselected = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
     expect(await reselected.scan()).toMatchObject({ notes: 2, resources: 1, errors: 0 });
     expect(await executeNoteImport({ reader: reselected, index: reselected.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0 });
     expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(notesAfterFirst);
     expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n).toBe(resourcesAfterFirst);
+    expect(db.query("SELECT COUNT(*) AS n FROM notebooks").get().n).toBe(notebooksAfterFirst);
 
     const legacyId = crypto.randomUUID();
     const legacy = new NoteImportSession("tolaria", files, new MemoryImportIndex(), legacyId);
@@ -415,7 +417,35 @@ Alpha,=SUM(1,2)`],
     expect(await executeNoteImport({ reader: legacy, index: legacy.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0 });
     expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(notesAfterFirst);
     expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n).toBe(resourcesAfterFirst);
+    expect(db.query("SELECT COUNT(*) AS n FROM notebooks").get().n).toBe(notebooksAfterFirst);
     await first.close(); await reselected.close(); await legacy.close(); db.close();
+  });
+
+  test("Tolaria duplicate cleanup previews imported copies and only trashes after confirmation", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Duplicate cleanup" });
+    const created = [];
+    for (let index = 0; index < 3; index++) {
+      const { memo } = await client.createMemo({ notebookId: notebook.id, title: "Same imported note", contentMarkdown: "Body" });
+      created.push(memo);
+    }
+    const workspaceId = db.query("SELECT workspace_id FROM memos WHERE id=?").get(created[0].id).workspace_id;
+    for (const [index, memo] of created.entries()) {
+      db.query(`INSERT INTO memo_import_sources (workspace_id, source, external_id, memo_id, source_updated_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .run(workspaceId, "third-party-tolaria-legacy", `note-${index}`, memo.id, "2025-01-02T03:04:05.000Z", "2025-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z");
+    }
+    const preview = await client.getTolariaDuplicates();
+    expect(preview.total).toBe(2);
+    expect(preview.groups).toMatchObject([{ title: "Same imported note", sourceUpdatedAt: "2025-01-02T03:04:05.000Z" }]);
+    expect(preview.groups[0].duplicates).toHaveLength(2);
+    await expect(client.trashTolariaDuplicates([preview.groups[0].keep.memoId])).rejects.toThrow();
+    expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE is_deleted=1").get().n).toBe(0);
+    const trashed = await client.trashTolariaDuplicates(preview.groups[0].duplicates.map(memo => memo.memoId));
+    expect(trashed).toEqual({ ok: true, trashed: 2 });
+    expect(db.query("SELECT is_deleted FROM memos WHERE id=?").get(preview.groups[0].keep.memoId)).toEqual({ is_deleted: 0 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE is_deleted=1").get().n).toBe(2);
+    expect((await client.getTolariaDuplicates()).total).toBe(0);
+    db.close();
   });
 
   test("flomo ZIP uses unified retries, new-task duplicates and local timestamps", async () => {
