@@ -427,6 +427,50 @@ Alpha,=SUM(1,2)`],
     await first.close(); await reselected.close(); await legacy.close(); db.close();
   });
 
+  test("Tolaria repeat import with preflight skips existing notes and only progresses remaining", async () => {
+    const { client, db } = await target();
+    const baseFiles = [
+      { path: "note-one.md", file: new File(["---\ntitle: Note one\ncreated: 2025-01-02T03:04:05Z\nmodified: 2025-02-03T04:05:06Z\n---\n\n# Note one\n\n![pic](attachments/pic.svg)"], "note-one.md") },
+      { path: "note-two.md", file: new File(["# Note two\n\nBody"], "note-two.md") },
+      { path: "attachments/pic.svg", file: new File(["<svg>pic</svg>"], "pic.svg") },
+    ];
+    const importId = crypto.randomUUID();
+    const first = new NoteImportSession("tolaria", baseFiles, new MemoryImportIndex(), importId);
+    expect(await first.scan()).toMatchObject({ notes: 2, resources: 1, errors: 0 });
+    expect(await executeNoteImport({ reader: first, index: first.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0 });
+    const memosAfterFirst = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    const notebooksAfterFirst = db.query("SELECT COUNT(*) AS n FROM notebooks").get().n;
+
+    const files = [...baseFiles, { path: "note-three.md", file: new File(["# Note three\n\nNew body"], "note-three.md") }];
+    const reselected = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
+    expect(await reselected.scan()).toMatchObject({ notes: 3, resources: 1, errors: 0 });
+    const notes = await reselected.index.page("note", 0, 100);
+    const preview = await client.previewTolariaImport({
+      importId,
+      notes: notes.map(note => ({ externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null })),
+    });
+    expect(preview.existingExternalIds).toHaveLength(2);
+    const readKeys = [];
+    const readNote = reselected.readNote.bind(reselected);
+    reselected.readNote = async (key, signal) => { readKeys.push(key); return readNote(key, signal); };
+    const progress = [];
+    const outcome = await executeNoteImport({
+      reader: reselected, index: reselected.index, client, convertEnml: convertImportEnml,
+      existingExternalIds: preview.existingExternalIds,
+      onProgress: entry => progress.push({ ...entry }),
+    });
+    expect(outcome).toMatchObject({ completed: 1, failed: 0 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(memosAfterFirst + 1);
+    expect(db.query("SELECT COUNT(*) AS n FROM notebooks").get().n).toBe(notebooksAfterFirst);
+    expect(readKeys).toHaveLength(1);
+    expect(progress.some(entry => entry.phase === "folders")).toBe(false);
+    const noteProgress = progress.filter(entry => entry.phase === "notes");
+    expect(noteProgress.length).toBeGreaterThan(0);
+    expect(noteProgress.every(entry => entry.total === 1)).toBe(true);
+    expect(noteProgress.at(-1)).toMatchObject({ phase: "notes", path: "note-three.md", completed: 1, total: 1 });
+    await first.close(); await reselected.close(); db.close();
+  });
+
   test("Tolaria duplicate cleanup previews imported copies and only trashes after confirmation", async () => {
     const { client, db } = await target();
     const { notebook } = await client.createNotebook({ name: "Duplicate cleanup" });
