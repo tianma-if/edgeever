@@ -37,7 +37,7 @@ Goals:
 - Stopping a share invalidates access and immediately removes its row, so Share records do not keep a canceled lifecycle state or offer a second Delete record action.
 - Each tab contains three independent vertical sections: Notes, Notebooks, and Attachments.
 - Every section owns its search, filters, selection, and bulk actions. There is no page-level global search or filter.
-- Share Management does not show a “Received attachments” shortcut at the top. The existing “Shared with me” attachment entry is the only shortcut and deep-links to Received records → Attachments rather than creating a second data view.
+- Share Management does not show a “Received attachments” shortcut at the top. The existing “Shared with me” attachment entry is the only shortcut and opens a floating dialog that reuses the Received records Attachments section without navigating to Share Management or creating a second data view.
 
 ### 2.2 Permissions
 
@@ -335,49 +335,27 @@ Selecting a folder or notebook selects all descendants by default and exposes a 
 ### 6.3 Bulk actions
 
 - Share records: bulk Stop sharing.
-- Received records: bulk Download and bulk Transfer.
-- Received bulk actions only apply to active records with Can download and transfer.
-- If the selection contains unavailable records, show a summary warning and do not ignore them silently.
+- Received records: bulk Download, bulk Transfer, and bulk Delete received records.
+- Incoming selection allows rows that are valid and downloadable/transferable or rows whose received record can be deleted directly; bulk Download and Transfer apply only to the former, and bulk Delete applies only to the latter.
+- Inherited notes expose neither per-row nor bulk delete; deleting the source notebook received record removes inherited access from related notes and subnotebooks.
+- If selected rows are ineligible for an action, the bulk bar shows a summary warning; the action processes only eligible rows and never silently widens its scope.
 
-## 7. Attachment scope and the existing “Shared with me” view
+## 7. Attachment “Shared with me” dialog
 
-The attachment page's “Shared with me” entry is the only shortcut and navigates to the unified page. Share Management does not repeat this entry:
+The “Shared with me” toolbar entry on the attachment page is the only shortcut. Selecting it opens a floating dialog on the same page; it does not navigate to Share Management and does not use `view` / `type` deep-link parameters.
 
-`?tab=sharing&view=received&type=asset`
+- The dialog reuses the received-attachments section from unified Received records (`ShareManagementCard` in `assetListOnly` mode) and shows only Attachments, not Notes or Notebooks.
+- Search, shared-date filtering, status filtering, preview, download, transfer, deletion, multi-selection, and partial-folder selection share the same components and server authorization as unified Received records.
+- Do not maintain separate data querying, filtering, pagination, preview, or date-filter components for “Shared with me”.
+- Closing the dialog restores the attachment page without changing the current folder, selection, or route.
 
-In this view:
+The attachment list in the dialog must keep parity with the Received records Attachments section:
 
-- The title is “Received attachments”.
-- Only the Attachments section of Received records is visible.
-- Keep attachment search, shared-date filtering, status filtering, single-file preview, and bulk download.
-- Add bulk transfer.
-- Provide “View all received records” to return to the unified page.
-
-Do not maintain separate data querying, filtering, pagination, and preview logic in `SharedAssetsDialog`. Convert the old entry to a deep link or remove the dialog after the new page is stable.
-
-The attachment section of Received records must retain the current Shared with Me capabilities and add the permission-aware actions:
-
-| Capability | Current Shared with Me | Unified Received records |
-| --- | --- | --- |
-| Search by filename or sharer | Supported | Keep; independent from the Notes and Notebooks sections |
-| Filter by shared date | Supported | Add the same inclusive date-range picker to all three sections |
-| Enter a folder, go back, and use breadcrumbs | Supported | Keep in attachment preview and partial-selection dialog |
-| Search within the current folder | Supported | Keep |
-| Open a single file | Supported | Replace with a permission-checked read-only preview |
-| Paginate folder children | Supported | Keep |
-| Download a single file | Opens the resource directly | Reuse attachment download logic and revalidate share permission |
-| Download a folder | No unified archive entry | Add folder ZIP download |
-| Bulk download | Not available | Add one bulk ZIP download for the current section |
-| Bulk transfer | Not available | Add; copy into the recipient's current workspace attachment folder |
-
-Continue to use the data shapes returned by `listSharedWithMeAssets` and `listSharedWithMeAssetFolderItems`. Extend them with `permission`, `expiresAt`, `status`, `canDownload`, and `canTransfer` so the page does not maintain a second attachment metadata model.
-
-Notes and notebooks can use the same contextual deep links:
-
-- `?tab=sharing&view=received&type=note`
-- `?tab=sharing&view=received&type=notebook`
-
-Whether to expose permanent links from the Notes page and notebook sidebar is pending. Even if added, they must not create a second page implementation.
+- Search by filename, sharer, or path, recursively matching descendant files inside shared folders.
+- Filter by shared date, status, and permission, with single and bulk actions.
+- Provide read-only file preview plus single-file, folder, and bulk download and transfer.
+- Support folder drill-down, Back, breadcrumbs, current-folder search, pagination, and partial content selection.
+- Support single and bulk deletion of direct received records.
 
 ## 8. Download design
 
@@ -683,6 +661,7 @@ Resource blob authorization must verify:
 - `DELETE /api/v1/share-management/incoming/:type/:shareId`
 - The server derives the recipient user ID from the current session and deletes only a direct grant whose `target_user_id` matches the current user.
 - Deleting an ancestor notebook grant returns the affected scope in the response. After confirmation the client refreshes the related Notes and Notebooks sections.
+- Received records support bulk deletion of multiple direct grants in selection mode. The client reuses this endpoint per record, and the server still validates `target_user_id` independently for each request; partial failures are summarized and the list refreshes.
 - Public links, another user's grant, hide-only records, and source-content deletion never use this endpoint.
 
 ## 12. Existing code reuse map
@@ -701,7 +680,7 @@ Resource blob authorization must verify:
 | Notebook read-only directory and body | `apps/web/src/components/PublicNotebookSite.tsx`, `PublicNotebookSharePage.tsx` | Reuse the directory, breadcrumbs, and note-reading structure with a share-scoped data source |
 | Image/PDF/text attachment preview | `AssetLightbox`, `PdfViewer`, `AssetTextEditor` | Extract an `AssetPreviewDialog` with a forced read-only scope |
 | Current share-management UI | `apps/web/src/components/settings/ShareManagementCard.tsx` and sibling components | Rebuild into the unified tabs |
-| Current received-attachment dialog | `apps/web/src/components/dialogs/SharedAssetsDialog.tsx` | Convert to a unified-page deep link or retire |
+| Attachment-page “Shared with me” dialog | `apps/web/src/components/settings/ShareManagementCard.tsx` (`assetListOnly`) | Reuse the Received Attachments section directly; do not maintain separate query, filter, or preview components |
 | Public-share controls | `ShareMemoDialog`, `ShareNotebookDialog`, `AssetShareDialog`, `ShareExpiryControls` | Extract shared expiry, password, and link controls |
 | Raw text and QR code | `ShareMemoDialog` `.md` link, `AssetShareDialog` raw-content link, `ShareQrCode` | Move into the unified public-link management dialog |
 
@@ -736,7 +715,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - Add three content sections, independent search, status/method/permission filters, a shared-date range picker in every section, selection, and responsive layout.
 - Add the unified management dialog with expiry, recipient, password, custom-address, raw-text, and QR controls. Put internal permission and expiry side by side.
 - Make Stop sharing and Share details visible row actions.
-- Add the attachment deep link and the return path to all received records.
+- Open the attachment-page “Shared with me” view in a floating dialog that reuses the Received Attachments section without navigating to Share Management.
 
 ### Phase 3: Read-only preview
 
@@ -825,7 +804,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - Each section owns search, method or permission filters, status filters, selection, shared-date range filters, and bulk actions. Attachment search recursively matches descendants of shared folders while always keeping the parent share record row; multiple matched files auto-expand as a collapsible child result list with preview and permission-aware Download and Transfer on the received side, while share-level actions remain on the parent row.
 - Public-link management covers the current link, raw-text link, custom address, password generation/update/removal, expiry, access statistics, and QR code. Passwords are masked by default; the eye toggles clear text, and clicking the password or Copy link copies the current secret. Copied links use `Link: ${link} Password: ${password}`.
 - Internal-share management covers adding/removing recipients, unified permission, expiry, and transactional saving. Permission and expiry are equal-height peers, and permission explanations use the `i` Tooltip.
-- Stopping an outgoing share immediately revokes access and removes the row; canceled records and a second delete action are not retained. Deleting a received record removes only the current user's direct grant, never the source content or another user's grant.
+- Stopping an outgoing share immediately revokes access and removes the row; canceled records and a second delete action are not retained. Received records support single and bulk deletion, and both remove only the current user's direct grants without deleting source content or another user's grant.
 - Notes, notebooks, attachments, and folders have read-only previews. Notes reuse the Markdown reader; notebooks reuse directory and note-reading structure; attachments reuse existing image, PDF, text, audio, and video previews. Folders support drilling, back navigation, current-folder search, and 40-item Load more pages.
 - View only disables in-product copy, download, transfer, PDF download/new-window controls, and common copy shortcuts. Received records never expose public-link passwords. Expired records remain visible while preview, download, and transfer are disabled.
 - Received downloads support single-note Markdown, note-with-attachments ZIP, recursive notebook Markdown ZIP, and attachment file/folder/bulk ZIP. Notebook export pages through every shared note rather than the 200-note preview limit, and duplicate filenames are made unique across the entire archive.
@@ -847,5 +826,5 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - All 94 share-related tests pass, covering public note/notebook sharing, internal authorization, recursive attachment search, cursor pagination, download permissions, partial-folder transfer, received-record delete ownership, and frontend entry behavior.
 - Targeted regression for this trade-off passed: `bun test apps/api/src/internal-share-routes.test.mjs` (15 tests, 156 assertions) and `bun run typecheck`.
 - Browser checks at 1440, 1024, 768, and 390px found no page-level horizontal overflow; 1440px matches the sample table structure and small screens use the sample card layout.
-- Browser checks covered password masking/clear/copy, public-link copy format, disabled internal Copy link, equal font sizes for current and raw-text links, equal-height internal permission/expiry controls, the received-asset deep link rendering only the attachment section, and View-only PDF preview exposing neither download nor new-window controls.
+- Browser checks covered password masking/clear/copy, public-link copy format, disabled internal Copy link, equal font sizes for current and raw-text links, equal-height internal permission/expiry controls, and View-only PDF preview exposing neither download nor new-window controls.
 - Local acceptance used the isolated `.wrangler/visual-share-state-20261215`. The pre-existing `.wrangler/state` has inconsistent migration state, was not used for this validation, and was neither cleaned nor overwritten.

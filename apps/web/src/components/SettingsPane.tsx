@@ -151,7 +151,6 @@ export const SettingsPane = ({
       next.set("tab", tab);
       if (tab !== "sharing") {
         next.delete("view");
-        next.delete("type");
       }
     }
     setSearchParams(next, { replace: true });

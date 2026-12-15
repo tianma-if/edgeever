@@ -33,6 +33,10 @@ const flattenFolders = (folders: ResourceFolderTreeItem[]) => {
   const result: FolderOption[] = [];
   const visit = (items: ResourceFolderTreeItem[], depth: number) => {
     for (const folder of items) {
+      if (folder.parentId === null) {
+        visit(folder.children, depth);
+        continue;
+      }
       result.push({ id: folder.id, label: `${"　".repeat(depth)}${folder.name}` });
       visit(folder.children, depth + 1);
     }

@@ -61,6 +61,7 @@ type Props = {
   onManage: (record: ShareManagementRecord) => void;
   onCancel: (records: ShareManagementRecord[]) => Promise<void>;
   onDelete: (record: ShareManagementRecord) => void;
+  onDeleteMany: (records: ShareManagementRecord[]) => void;
   onDownload: (records: ShareManagementRecord[]) => Promise<void>;
   onTransfer: (records: ShareManagementRecord[]) => Promise<void>;
   onDownloadSearchHit?: (record: ShareManagementRecord, hit: ShareManagementSearchHit) => Promise<void>;
@@ -659,6 +660,7 @@ export const ShareManagementSection = ({
   onManage,
   onCancel,
   onDelete,
+  onDeleteMany,
   onDownload,
   onTransfer,
   onDownloadSearchHit,
@@ -677,7 +679,7 @@ export const ShareManagementSection = ({
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [collapsedSearchIds, setCollapsedSearchIds] = useState<Set<string>>(() => new Set());
-  const [busyAction, setBusyAction] = useState<"cancel" | "download" | "transfer" | null>(null);
+  const [busyAction, setBusyAction] = useState<"cancel" | "download" | "transfer" | "delete" | null>(null);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -701,12 +703,22 @@ export const ShareManagementSection = ({
   }, [method, permission, records, search, sharedFrom, sharedTo, status]);
 
   const eligible = useMemo(
-    () => filtered.filter((record) => shareRecordCanBatch(direction, record)),
-    [direction, filtered],
+    () => filtered.filter((record) => (
+      shareRecordCanBatch(direction, record) || (incoming && record.canDeleteRecord)
+    )),
+    [direction, filtered, incoming],
   );
   const selectedRecords = useMemo(
     () => filtered.filter((record) => selectedIds.has(record.id)),
     [filtered, selectedIds],
+  );
+  const exportableSelectedRecords = useMemo(
+    () => selectedRecords.filter((record) => shareRecordCanBatch(direction, record)),
+    [direction, selectedRecords],
+  );
+  const deletableSelectedRecords = useMemo(
+    () => selectedRecords.filter((record) => incoming && record.canDeleteRecord),
+    [incoming, selectedRecords],
   );
   const filtersActive = Boolean(search || method || permission || status || sharedFrom || sharedTo);
   const allEligibleSelected = eligible.length > 0 && eligible.every((record) => selectedIds.has(record.id));
@@ -741,13 +753,17 @@ export const ShareManagementSection = ({
       return next;
     });
   };
-  const runBatch = async (action: "cancel" | "download" | "transfer") => {
-    if (selectedRecords.length === 0) return;
+  const runBatch = async (
+    action: "cancel" | "download" | "transfer" | "delete",
+    targets: ShareManagementRecord[] = selectedRecords,
+  ) => {
+    if (targets.length === 0) return;
     setBusyAction(action);
     try {
-      if (action === "cancel") await onCancel(selectedRecords);
-      if (action === "download") await onDownload(selectedRecords);
-      if (action === "transfer") await onTransfer(selectedRecords);
+      if (action === "cancel") await onCancel(targets);
+      if (action === "download") await onDownload(targets);
+      if (action === "transfer") await onTransfer(targets);
+      if (action === "delete") await onDeleteMany(targets);
       setSelectedIds(new Set());
     } finally {
       setBusyAction(null);
@@ -845,7 +861,7 @@ export const ShareManagementSection = ({
             <span>已选择 <span className="esm-bulk-count">{selectedRecords.length}</span> 项</span>
             <span className="esm-bulk-warning">
               {incoming && selectedRecords.length > 0
-                ? "仅有效且允许下载与转存的记录会执行批量操作"
+                ? "下载与转存仅限可用记录；删除仅限直接接收记录"
                 : ""}
             </span>
           </div>
@@ -855,8 +871,8 @@ export const ShareManagementSection = ({
                 <button
                   type="button"
                   className="esm-button"
-                  disabled={selectedRecords.length === 0 || busyAction !== null}
-                  onClick={() => void runBatch("download")}
+                  disabled={exportableSelectedRecords.length === 0 || busyAction !== null}
+                  onClick={() => void runBatch("download", exportableSelectedRecords)}
                 >
                   {busyAction === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}
                   下载
@@ -864,11 +880,20 @@ export const ShareManagementSection = ({
                 <button
                   type="button"
                   className="esm-button primary"
-                  disabled={selectedRecords.length === 0 || busyAction !== null}
-                  onClick={() => void runBatch("transfer")}
+                  disabled={exportableSelectedRecords.length === 0 || busyAction !== null}
+                  onClick={() => void runBatch("transfer", exportableSelectedRecords)}
                 >
                   {busyAction === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}
                   转存
+                </button>
+                <button
+                  type="button"
+                  className="esm-button danger"
+                  disabled={deletableSelectedRecords.length === 0 || busyAction !== null}
+                  onClick={() => void runBatch("delete", deletableSelectedRecords)}
+                >
+                  {busyAction === "delete" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Trash2 className="esm-icon esm-icon-xs" />}
+                  删除
                 </button>
               </>
             ) : (
@@ -921,7 +946,7 @@ export const ShareManagementSection = ({
           </thead>
           <tbody>
             {filtered.map((record) => {
-              const canBatch = shareRecordCanBatch(direction, record);
+              const canBatch = shareRecordCanBatch(direction, record) || (incoming && record.canDeleteRecord);
               const searchHits = kind === "asset" ? matchingSearchHits(record, search) : [];
               const hitsExpanded = searchHits.length > 1 && !collapsedSearchIds.has(record.id);
               return (

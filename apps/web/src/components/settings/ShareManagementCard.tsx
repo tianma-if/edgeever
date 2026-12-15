@@ -55,10 +55,9 @@ export const ShareManagementCard = ({
   const [assetQueries, setAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
   const [debouncedAssetQueries, setDebouncedAssetQueries] = useState<Record<Direction, string>>({ outgoing: "", incoming: "" });
   const [manualDirection, setManualDirection] = useState<Direction | null>(null);
-  const assetScope = !assetListOnly && searchParams.get("view") === "received" && searchParams.get("type") === "asset";
   const direction: Direction = assetListOnly
     ? "incoming"
-    : manualDirection ?? (searchParams.get("view") === "received" || assetScope ? "incoming" : "outgoing");
+    : manualDirection ?? (searchParams.get("view") === "received" ? "incoming" : "outgoing");
   const activeAssetQuery = debouncedAssetQueries[direction];
   const query = useQuery({
     queryKey: ["share-management", userId, direction, activeAssetQuery],
@@ -74,7 +73,7 @@ export const ShareManagementCard = ({
   const [pendingTransfer, setPendingTransfer] = useState<ShareManagementRecord[]>([]);
   const [pendingTransferSelections, setPendingTransferSelections] = useState<Record<string, ShareManagementAssetSelection>>({});
   const [folderSelectionRecord, setFolderSelectionRecord] = useState<ShareManagementRecord | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<ShareManagementRecord | null>(null);
+  const [pendingDeleteRecords, setPendingDeleteRecords] = useState<ShareManagementRecord[]>([]);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string; tone: "success" | "error" } | null>(null);
 
@@ -111,15 +110,6 @@ export const ShareManagementCard = ({
     const params = new URLSearchParams(searchParams);
     params.set("tab", "sharing");
     params.set("view", next === "incoming" ? "received" : "outgoing");
-    params.delete("type");
-    setSearchParams(params, { replace: true });
-  };
-  const exitAssetScope = () => {
-    setManualDirection("incoming");
-    const params = new URLSearchParams(searchParams);
-    params.set("tab", "sharing");
-    params.set("view", "received");
-    params.delete("type");
     setSearchParams(params, { replace: true });
   };
   const cancelShares = async (records: ShareManagementRecord[]) => {
@@ -134,14 +124,29 @@ export const ShareManagementCard = ({
       throw new Error("cancel failed");
     }
   };
-  const deleteRecord = async () => {
-    if (!pendingDelete) return;
+  const deleteRecords = async () => {
+    const records = pendingDeleteRecords.filter((record) => record.canDeleteRecord);
+    if (records.length === 0) {
+      setPendingDeleteRecords([]);
+      return;
+    }
     setDeleting(true);
     try {
-      await api.deleteIncomingShareRecord(pendingDelete.kind, pendingDelete.shareId);
-      setPendingDelete(null);
+      const results = await Promise.allSettled(
+        records.map((record) => api.deleteIncomingShareRecord(record.kind, record.shareId)),
+      );
+      const deleted = results.filter((result) => result.status === "fulfilled").length;
+      setPendingDeleteRecords([]);
       await refresh();
-      feedback(`已删除接收记录：${pendingDelete.title}`);
+      if (deleted === records.length) {
+        feedback(records.length === 1
+          ? `已删除接收记录：${records[0]?.title}`
+          : `已删除 ${records.length} 条接收记录`);
+      } else if (deleted > 0) {
+        feedback(`已删除 ${deleted} 条接收记录，${records.length - deleted} 条失败`, "error");
+      } else {
+        feedback("删除接收记录失败", "error");
+      }
     } catch {
       feedback("删除接收记录失败", "error");
     } finally {
@@ -194,7 +199,7 @@ export const ShareManagementCard = ({
   };
   const renderDirection = (target: Direction) => {
     if (!data) return null;
-    const kinds: ShareManagementKind[] = assetListOnly || assetScope ? ["asset"] : ["note", "notebook", "asset"];
+    const kinds: ShareManagementKind[] = assetListOnly ? ["asset"] : ["note", "notebook", "asset"];
     return (
       <div className="esm-board">
         {kinds.map((kind) => (
@@ -206,7 +211,8 @@ export const ShareManagementCard = ({
             onPreview={previewSharedRecord}
             onManage={setManagedRecord}
             onCancel={cancelShares}
-            onDelete={setPendingDelete}
+            onDelete={(record) => setPendingDeleteRecords([record])}
+            onDeleteMany={(records) => setPendingDeleteRecords(records)}
             onDownload={downloadRecords}
             onTransfer={transferRecords}
             onDownloadSearchHit={(record, hit) => downloadResource(record, {
@@ -229,6 +235,7 @@ export const ShareManagementCard = ({
       </div>
     );
   };
+  const pendingDeleteSingle = pendingDeleteRecords.length === 1 ? pendingDeleteRecords[0] : null;
 
   return (
     <div className="esm-page w-full min-w-0">
@@ -236,33 +243,25 @@ export const ShareManagementCard = ({
         <>
           <header className="esm-page-heading">
             <div className="min-w-0">
-              <h1>{assetScope ? "接收的附件" : "分享管理"}</h1>
-              <p>
-                {assetScope
-                  ? "当前仅显示与我共享的附件；返回接收记录可查看全部内容。"
-                  : "查看公开链接与站内共享记录，统一管理权限、有效期和接收范围。"}
-              </p>
+              <h1>分享管理</h1>
+              <p>查看公开链接与站内共享记录，统一管理权限、有效期和接收范围。</p>
             </div>
           </header>
 
           <div className="esm-sharing-nav">
-            {!assetScope ? (
-              <nav className="esm-tabs" role="tablist" aria-label="分享方向">
-                <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
-                  分享记录<span className="esm-tab-count">{outgoingCount}</span>
-                </button>
-                <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
-                  接收记录<span className="esm-tab-count">{incomingCount}</span>
-                </button>
-              </nav>
-            ) : (
-              <button type="button" className="esm-button mb-2" onClick={exitAssetScope}>查看全部接收记录</button>
-            )}
+            <nav className="esm-tabs" role="tablist" aria-label="分享方向">
+              <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
+                分享记录<span className="esm-tab-count">{outgoingCount}</span>
+              </button>
+              <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
+                接收记录<span className="esm-tab-count">{incomingCount}</span>
+              </button>
+            </nav>
           </div>
         </>
       ) : null}
 
-      <section className={assetListOnly ? undefined : "esm-tab-panel"} role="tabpanel" aria-label={assetListOnly || assetScope ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
+      <section className={assetListOnly ? undefined : "esm-tab-panel"} role="tabpanel" aria-label={assetListOnly ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
         {query.isPending ? (
           <div className="esm-loading" role="status"><LoaderCircle className="h-5 w-5 esm-spin" />正在加载分享记录</div>
         ) : query.isError ? (
@@ -289,7 +288,7 @@ export const ShareManagementCard = ({
         }}
         onDelete={(record) => {
           setManagedRecord(null);
-          setPendingDelete(record);
+          setPendingDeleteRecords([record]);
         }}
         onDownload={(record) => downloadRecords([record])}
         onTransfer={(record) => transferRecords([record])}
@@ -349,14 +348,16 @@ export const ShareManagementCard = ({
         }}
       />
 
-      {pendingDelete ? (
+      {pendingDeleteRecords.length > 0 ? (
         <AppConfirmDialog
-          title="删除接收记录"
-          description={`删除后，${pendingDelete.title ? `“${pendingDelete.title}” ` : "该记录"}会从当前列表消失，源内容和其他接收者不受影响。`}
+          title={pendingDeleteRecords.length === 1 ? "删除接收记录" : "批量删除接收记录"}
+          description={pendingDeleteRecords.length === 1
+            ? `删除后，${pendingDeleteSingle?.title ? `“${pendingDeleteSingle.title}” ` : "该记录"}会从当前列表消失，源内容和其他接收者不受影响。`
+            : `删除后，选中的 ${pendingDeleteRecords.length} 条接收记录会从当前列表消失，源内容和其他接收者不受影响。`}
           confirmLabel="确认删除"
           isWorking={deleting}
-          onCancel={() => { if (!deleting) setPendingDelete(null); }}
-          onConfirm={() => void deleteRecord()}
+          onCancel={() => { if (!deleting) setPendingDeleteRecords([]); }}
+          onConfirm={() => void deleteRecords()}
         />
       ) : null}
 

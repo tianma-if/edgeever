@@ -90,9 +90,7 @@ describe("Internal share UI integration", () => {
   });
 
   test("AssetsPane opens shared attachments in a floating dialog using the unified asset list", () => {
-    expect(assetsPaneSource).not.toContain('import { SharedAssetsDialog } from "./dialogs/SharedAssetsDialog"');
     expect(assetsPaneSource).toContain('t("nav.sharedWithMe")');
-    expect(assetsPaneSource).not.toContain('navigate("/settings?tab=sharing&view=received&type=asset")');
     expect(assetsPaneSource).toContain('import("./settings/ShareManagementCard")');
     expect(assetsPaneSource).toContain("const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false)");
     expect(assetsPaneSource).toContain("<ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly />");
