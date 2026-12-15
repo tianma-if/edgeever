@@ -135,5 +135,17 @@ describe("MCP tool catalog", () => {
     });
     expect(byName.get("search_memos")?.inputSchema.properties.createdAfter.format).toBeUndefined();
     expect(byName.get("search_memos")?.description).toContain("createdAfter");
+    expect(byName.get("read_resource")?.annotations).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    expect(byName.get("create_resource_download_url")?.annotations).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+    });
+    expect(COMPANION_MCP_TOOLS.some(tool => tool.name === "read_resource")).toBe(true);
+    expect(COMPANION_MCP_TOOLS.some(tool => tool.name === "create_resource_download_url")).toBe(false);
   });
 });

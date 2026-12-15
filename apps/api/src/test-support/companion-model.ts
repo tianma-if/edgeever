@@ -1,14 +1,20 @@
 // Mock-model harness for database/tool tests; never imported by production routes.
 import { isStepCount, jsonSchema, tool, streamText, type LanguageModel, type ModelMessage } from "ai";
-import type {
-  AiProvider, CompanionAnswer, CompanionMemory, CompanionModelContentPart, CompanionPreparedMessage,
-  CompanionSource, CompanionTurnInput,
+import {
+  extractVisualToolOutput,
+  VISUAL_OUTPUT_TOOL_NAMES,
+  type AiProvider,
+  type CompanionAnswer,
+  type CompanionMemory,
+  type CompanionModelContentPart,
+  type CompanionPreparedMessage,
+  type CompanionSource,
+  type CompanionTurnInput,
 } from "@edgeever/shared";
 import type { DatabaseAdapter } from "../storage-contract";
 import type { CompanionScope, TurnRow } from "../companion-service";
 import type { AppContext } from "../api-context";
 import { companionToolDefinitions, createCompanionTools } from "../companion-agent-tools";
-import { posterToolImage } from "../poster-tool-output";
 import {
   companionAgentInstructions,
   companionExecutionReceipts,
@@ -71,13 +77,18 @@ export const streamCompanion = async (args: {
           if (!selected) throw new Error(`Missing companion tool: ${definition.name}`);
           return selected.execute(input);
         },
-        ...(definition.name === "get_poster_preview" || definition.name === "export_poster" ? {
+        ...(VISUAL_OUTPUT_TOOL_NAMES.has(definition.name) ? {
           toModelOutput: ({ output }: { output: unknown }) => {
-            const visual = posterToolImage(definition.name, output);
-            if (!visual) return { type: "text" as const, value: JSON.stringify(output) };
+            const visual = extractVisualToolOutput(definition.name, output);
+            if (!visual) return { type: "text" as const, value: JSON.stringify(output ?? null) };
             return { type: "content" as const, value: [
               { type: "text" as const, text: JSON.stringify(visual.metadata) },
-              { type: "file" as const, mediaType: visual.image.mimeType, data: { type: "data" as const, data: visual.image.data } },
+              {
+                type: "file" as const,
+                mediaType: visual.image.mimeType,
+                data: { type: "data" as const, data: visual.image.data },
+                ...(visual.filename ? { filename: visual.filename } : {}),
+              },
             ] };
           },
         } : {}),

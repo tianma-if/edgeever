@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { globSync, readFileSync } from "node:fs";
+import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { Hono } from "hono";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { registerCompanionRoutes } from "./companion-routes.ts";
@@ -15,7 +16,11 @@ import { companionToolDefinitions, createCompanionTools, explicitDiagramKind, re
 import { companionExecutionReceipts } from "./test-support/companion-model.ts";
 
 const databases = [];
-afterEach(() => databases.splice(0).forEach(db => db.close()));
+const tempDirs = [];
+afterEach(() => {
+  databases.splice(0).forEach(db => db.close());
+  tempDirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true }));
+});
 const scope = { workspaceId: "ws_test", ownerId: "owner" };
 const actor = { actorType: "user", actorId: scope.ownerId };
 async function setup() {
@@ -108,9 +113,9 @@ describe("shared companion MCP adapter", () => {
     expect(parsePosterDocument((await getMemoDetail(f.db, scope.workspaceId, created.id)).contentMarkdown).copy.title).toBe("Focus on what matters");
   });
   test("reuses the exact reviewed MCP definitions, with no administration or upload tools", () => {
-    expect(COMPANION_MCP_TOOLS).toHaveLength(65);
+    expect(COMPANION_MCP_TOOLS).toHaveLength(66);
     for (const definition of COMPANION_MCP_TOOLS) expect(MCP_TOOLS.includes(definition)).toBe(true);
-    for (const name of ["upload_memo_image", "upload_memo_attachment", "empty_trash", "share_memo"]) {
+    for (const name of ["upload_memo_image", "upload_memo_attachment", "create_resource_upload_url", "create_resource_download_url", "empty_trash", "share_memo"]) {
       expect(() => validateCompanionTool(name, {})).toThrow();
     }
     expect(() => validateCompanionTool("create_memo", { notebookId: "ideas", unexpected: true })).toThrow();
@@ -174,7 +179,7 @@ describe("shared companion MCP adapter", () => {
   test("read and dry-run tools reuse MCP without writing or requiring a proposal", async () => {
     const f = await setup();
     const tools = createCompanionTools({ ...f, scope, signal: new AbortController().signal, assertActive: async () => {}, sources: [] });
-    expect(Object.keys(tools)).toHaveLength(67);
+    expect(Object.keys(tools)).toHaveLength(68);
     expect(await tools.get_memo.execute({ memoId: f.notes[0].id })).toMatchObject({ content: "One original content" });
     expect(await tools.trash_memos.execute({ memoIds: [f.notes[0].id], dryRun: true })).toMatchObject({ dryRun: true });
     expect(await getMemoDetail(f.db, scope.workspaceId, f.notes[0].id)).not.toBeNull();
@@ -754,5 +759,70 @@ describe("shared companion MCP adapter", () => {
     });
     const missed = await tools.search_memos.execute({ query: "最近一周" });
     expect(missed.memos).toEqual([]);
+  });
+
+  test("companion read_resource inspects images without truncation, caps images per turn, respects text budgets, and strips shell download hints", async () => {
+    const f = await setup();
+    const resourceDir = mkdtempSync(`${tmpdir()}/edgeever-companion-res-`);
+    tempDirs.push(resourceDir);
+    const storage = createSelfHostedStorageAdapter(f.sqlite, resourceDir);
+    const context = { ...f.context, env: { storage } };
+    const now = "2026-06-01T00:00:00.000Z";
+    const memoId = f.notes[0].id;
+    // > 8000-byte base64 payload to prove Companion does not slice image base64 to 8000 chars.
+    const largeImageBytes = new Uint8Array(12000).fill(0x42);
+    const addResource = async (id, kind, mimeType, filename, bytes) => {
+      const objectKey = `workspaces/${scope.workspaceId}/memos/${memoId}/${id}`;
+      await storage.resources.put(objectKey, bytes, { httpMetadata: { contentType: mimeType } });
+      f.sqlite.query(
+        `INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, sha256, created_at, updated_at)
+         VALUES (?, ?, 'local', ?, 'builtin', ?, ?, ?, ?, 'hash', ?, ?)`,
+      ).run(id, memoId, objectKey, kind, mimeType, filename, bytes.byteLength, now, now);
+    };
+
+    await addResource("res_img", "image", "image/png", "screenshot.png", largeImageBytes);
+    await addResource("res_log", "attachment", "text/plain", "trace.log", new TextEncoder().encode("🚀".repeat(3000)));
+    await addResource("res_pdf", "attachment", "application/pdf", "spec.pdf", new TextEncoder().encode("%PDF-1.7"));
+
+    const run = { tools: [], todos: [], questions: [], pause: { ask: false } };
+    const session = { calls: 0, consecutiveErrors: 0, lastErrorTool: "", noteRemaining: 10, metadataRemaining: 12000, imageReads: 0, cursor: null, inspected: {} };
+    const tools = createCompanionTools({ ...f, db: storage.db, storage, context, scope, signal: new AbortController().signal, assertActive: async () => {}, sources: [], run, session });
+
+    // Tool description for Companion must not claim create_resource_download_url exists.
+    const def = companionToolDefinitions(f.input).find(item => item.name === "read_resource");
+    expect(def?.description).not.toContain("create_resource_download_url");
+
+    // Image is returned intact (base64 > 8000 chars) and recorded as a read effect.
+    const img1 = await tools.read_resource.execute({ resourceId: "res_img" });
+    expect(img1.available).toBe(true);
+    expect(img1.mode).toBe("image");
+    expect(img1.image.data.length).toBeGreaterThan(15000);
+    expect(run.tools.at(-1)?.effects).toEqual([{ kind: "read", memoId, title: "screenshot.png" }]);
+
+    // Per-turn 4-image cap triggers on the 5th image read.
+    for (let index = 0; index < 3; index += 1) {
+      expect((await tools.read_resource.execute({ resourceId: "res_img" })).mode).toBe("image");
+    }
+    const img5 = await tools.read_resource.execute({ resourceId: "res_img" });
+    expect(img5).toMatchObject({ available: false, mode: "unavailable", reason: "image_limit_reached", canDownload: false });
+
+    // Text read respects noteRemaining (10 UTF-16 units = 5 surrogate-pair emojis = 20 UTF-8 bytes) without splitting surrogate pairs.
+    const logChunk = await tools.read_resource.execute({ resourceId: "res_log" });
+    expect(logChunk.available).toBe(true);
+    expect(logChunk.mode).toBe("text");
+    expect(logChunk.text).toBe("🚀".repeat(5));
+    expect(logChunk.bytesRead).toBe(20);
+    expect(logChunk.nextOffset).toBe(20);
+    expect(logChunk.truncated).toBe(true);
+
+    // Exhausted text budget stops cleanly instead of looping with nextOffset=20.
+    const exhausted = await tools.read_resource.execute({ resourceId: "res_log", offset: 20 });
+    expect(exhausted.text).toBe("");
+    expect(exhausted.nextOffset).toBeNull();
+
+    // PDF returns unavailable without suggesting create_resource_download_url.
+    const pdfResult = await tools.read_resource.execute({ resourceId: "res_pdf" });
+    expect(pdfResult).toMatchObject({ available: false, mode: "unavailable", reason: "unsupported_media_type", canDownload: false });
+    expect(pdfResult.message).not.toContain("create_resource_download_url");
   });
 });

@@ -97,7 +97,20 @@ bun /path/to/edgeever/scripts/edgeever-mcp-stdio.mjs --profile personal
 
 每个 URL 只接受一个与声明大小和类型完全一致的文件，最大 100 MiB，有效期 15 分钟。大小或类型不符的请求会被拒绝，但不会消耗该 URL；重复一次已成功的上传会返回相同的 `resourceId`。创建它的 Token 被撤销或失去 `write:resources` 权限后，URL 也随之失效。上传后 24 小时内未绑定到笔记的文件会被删除。每个工作区最多同时保留 20 个未使用的 URL 和 100 个未绑定文件（共 1 GiB）。绑定文件需要 `write:resources` 权限。
 
-## 4. 管理与使用外部连接器
+## 4. 读取笔记图片与附件
+
+先通过 `list_memo_resources`（或 `list_resources`、笔记正文里的 `/api/v1/resources/<id>/blob` 链接）获取目标资源的 `resourceId`，再按文件类型读取内容（需要 `read:resources` 权限，且受笔记本白名单约束）：
+
+1. **直接读取（`read_resource`）**：
+   - **位图图片**（PNG、JPEG、WebP、GIF，不超过 4 MiB）：直接以 MCP `image` 内容块返回，元数据放在文本与 `structuredContent` 中，不重复输出 base64。
+   - **UTF-8 文本附件**（纯文本、Markdown、日志、JSON、CSV、XML、YAML、SVG 及常见源码/配置文件）：按 UTF-8 字符边界分段返回文本，默认单次最多 64 KiB（上限 256 KiB），可通过 `offset` 与 `maxBytes` 继续向后读取（`nextOffset`）。
+   - 超出 4 MiB 的图片、PDF、Office 文档、音视频及其他二进制文件会返回元数据与不可内联原因，不会强行塞入上下文。
+2. **下载到本地分析（`create_resource_download_url`）**：
+   - 当 Agent 可以执行命令行且需要分析 PDF、压缩包、音视频或超过 4 MiB 的原图时，调用 `create_resource_download_url` 获取有效期 15 分钟的单资源下载 URL 与 `curl` 命令。
+   - 将 `<path-to-file>` 替换为本地输出路径后执行即可通过 `GET /api/public/resource-downloads` 下载（支持 HTTP `Range`），命令中不会出现主 MCP Token。
+   - 每次下载都会实时复核权限：若创建它的 Token 被撤销、失去 `read:resources` 权限、笔记本白名单收窄导致不再可读，或资源被删除，该下载 URL 会立即失效。每个工作区最多同时保留 50 个有效下载 URL。
+
+## 5. 管理与使用外部连接器
 
 拥有**完整工作区权限**（非指定笔记本白名单受限）的 MCP Token 可以由 Agent 协助配置和操作外部连接器（Notion、飞书文档、IMAP 邮箱及后续生态连接器）：
 
@@ -105,7 +118,7 @@ bun /path/to/edgeever/scripts/edgeever-mcp-stdio.mjs --profile personal
 2. 调用 `create_connector` / `update_connector` 写入配置与密钥（密钥只写不读，服务端加密存储，MCP 永不返回明文），并可用 `test_connector` 校验连通性（仅桌面端可用的连接器如 IMAP 需在桌面端测试与拉取）。
 3. 调用 `browse_connector` 浏览远端文档，调用 `create_connector_binding` / `update_connector_binding` / `run_connector_binding` 配置目标笔记本、标签、桌面端定时计划并触发增量拉取；调用 `push_memo_to_connector` 将笔记推送或更新到外部文档（远端存在较新改动时会默认拦截，需显式传 `force: true` 覆盖）。
 
-## 5. 排障
+## 6. 排障
 
 | 现象 | 原因与处理 |
 |---|---|
@@ -117,5 +130,7 @@ bun /path/to/edgeever/scripts/edgeever-mcp-stdio.mjs --profile personal
 | 上传 URL 返回 `410` | 该 URL 已用于其他文件或已过期。请重新调用 `create_resource_upload_url`。 |
 | 上传 URL 返回 `400` 或 `415` | 文件与声明的 `byteSize` 或 `mimeType` 不符。用 `wc -c` 核对大小后重新发送同一文件。 |
 | `create_memo` 提示资源不是待绑定的上传 | ID 有误、已被绑定，或文件未在 24 小时内绑定。请重新上传。 |
+| 下载 URL 返回 `410` | 该下载 URL 已超过 15 分钟有效期。请重新调用 `create_resource_download_url`。 |
+| 下载 URL 返回 `401` 或 `403` | 下载 Token 无效，或创建它的 API Token 已被撤销、失去 `read:resources` 权限，或所属笔记本已不在白名单中。 |
 
 较旧的实例可能对缺少凭据和 Token 被拒绝返回相同的通用 `401`。先核对实例地址、请求头和 Token。
