@@ -18,7 +18,7 @@ export const normalPath = (path: string) => {
   }
   return parts.join("/");
 };
-const ignored = (path: string) => path.split("/").some(part => [".obsidian", ".git", ".trash", "__MACOSX", ".DS_Store", "Thumbs.db"].includes(part));
+const ignored = (path: string) => path.split("/").some(part => [".obsidian", ".git", ".trash", ".laputa", "__MACOSX", ".DS_Store", "Thumbs.db"].includes(part));
 const notionPartZip = /^Export(?:Block)?-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}-Part-[1-9]\d*\.zip$/i;
 export const addIssue = async (index: ImportIndex, code: string, path: string, severity: ImportIssue["severity"] = "error", detail?: string) => {
   // Index pages are key-ordered: show blocking errors before paginating warnings.

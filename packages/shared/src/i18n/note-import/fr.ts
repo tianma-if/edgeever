@@ -17,7 +17,7 @@ export const noteImportFr = {
   "skipInvalidEvernoteAttachments": "Ignorer les pièces jointes indisponibles",
   "skipInvalidEvernoteAttachmentsHint": "Les pièces jointes absentes, vides ou trop volumineuses ne seront pas importées. Leurs noms ou identifiants seront conservés dans les notes. Le fichier exporté reste inchangé.",
   "title": "Importer depuis d'autres applications",
-  "description": "Importez vos notes et pièces jointes depuis Evernote, Obsidian, Joplin ou flomo, en conservant les dossiers et les pièces jointes.",
+  "description": "Importez vos notes et pièces jointes depuis Evernote, Obsidian, Tolaria, Joplin ou flomo, en conservant les dossiers et les pièces jointes.",
   "open": "Démarrer l'importation",
   "viewProgress": "Afficher la progression de l'importation",
   "source": "Application source",
@@ -48,6 +48,7 @@ export const noteImportFr = {
   "cancelled": "Annulé · {{completed}} sur {{total}} notes importées",
   "syncPending": "Les données importées sont enregistrées sur le serveur. Actualisez l'espace de travail pour relancer la synchronisation.",
   "notionHint": "Exportez Markdown & CSV avec les sous-pages et fichiers. Le CSV reste une pièce jointe ; les fonctions de base de données et liens internes ne sont pas reconstruits.",
+  "tolariaHint": "Choisissez un dossier Tolaria Vault ou un ZIP. Les notes, le frontmatter, les pièces jointes et l’arborescence sont conservés ; les vues enregistrées et fonctionnalités personnalisées ne sont pas recréées.",
   "siyuanHint": "Exportez Markdown avec assets. Les sauvegardes .sy et la reconstruction des références de blocs ne sont pas prises en charge.",
   "flomoHint": "Chaque nouvel import crée de nouvelles notes, même avec le même ZIP. Les dates utilisent le fuseau du système.",
   "issues": {
