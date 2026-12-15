@@ -25,6 +25,7 @@ export const executeNoteImport = async (input: {
   reader: ImportReader; index: ImportIndex; client: ImportClient;
   parentId?: string | null; signal?: AbortSignal;
   existingExternalIds?: readonly string[];
+  concurrency?: number;
   convertEnml: (source: string, resources?: ImportNote["resources"]) => string;
   pauseSync?: () => Promise<() => void>; refresh?: () => Promise<void>;
   onProgress?: (progress: ImportProgress) => void;
@@ -155,12 +156,16 @@ export const executeNoteImport = async (input: {
       await ensureFolder(folder.key);
       if (!existingFolder) foldersDone++;
     }
-    for await (const descriptor of indexItems<ImportNote>(index, "note")) {
+    const noteDescriptors: ImportNote[] = [];
+    for await (const descriptor of indexItems<ImportNote>(index, "note")) noteDescriptors.push(descriptor);
+    let nextDescriptor = 0;
+    let stopNotes = false;
+    const processNote = async (descriptor: ImportNote) => {
       signal?.throwIfAborted();
-      if (existingExternalIds.has(descriptor.externalId ?? descriptor.key)) continue;
+      if (existingExternalIds.has(descriptor.externalId ?? descriptor.key)) return;
       let state = await index.get<ImportNoteResult>("result", descriptor.key);
-      if (state?.complete) { result.completed++; result.resources += Object.keys(state.urls).length; notesProcessed++; continue; }
-      if (state?.linksPending) { notesProcessed++; continue; }
+      if (state?.complete) { result.completed++; result.resources += Object.keys(state.urls).length; notesProcessed++; return; }
+      if (state?.linksPending) { notesProcessed++; return; }
       let priorUncertainty = state?.uncertain ?? false;
       let note = descriptor;
       let uploadCompleting = false;
@@ -208,7 +213,7 @@ export const executeNoteImport = async (input: {
             await recordCompletion(state, false);
             notesProcessed++;
             onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
-            continue;
+            return;
           }
         }
         // The creation receipt covers the whole worksheet, including on retry.
@@ -217,7 +222,7 @@ export const executeNoteImport = async (input: {
           await recordCompletion(state, false);
           notesProcessed++;
           onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
-          continue;
+          return;
         }
         if (state.uncertain && !state.intendedMarkdown) throw new Error("uncertainResource");
         // Linked notes without uploads can defer the revision read to the link update.
@@ -228,7 +233,7 @@ export const executeNoteImport = async (input: {
             state.memo = memoBaseline(current);
             await recordCompletion(state, false);
             notesProcessed++;
-            continue;
+            return;
           }
           throw conflict();
         }
@@ -277,9 +282,26 @@ export const executeNoteImport = async (input: {
         }
         if (signal?.aborted) result.cancelled = true;
         // A failed note is not a successful import; retain the rest unstarted.
-        break;
+        stopNotes = true;
+        return;
       } finally { await reader.releaseNote(note); }
-    }
+    };
+    const concurrency = Math.max(1, Math.min(8, Math.floor(input.concurrency ?? 1)));
+    const runWorker = async () => {
+      try {
+        while (!stopNotes) {
+          const descriptor = noteDescriptors[nextDescriptor++];
+          if (!descriptor) return;
+          await processNote(descriptor);
+        }
+      } catch (error) {
+        stopNotes = true;
+        throw error;
+      }
+    };
+    const settled = await Promise.allSettled(Array.from({ length: concurrency }, () => runWorker()));
+    const rejected = settled.find((entry): entry is PromiseRejectedResult => entry.status === "rejected");
+    if (rejected) throw rejected.reason;
     if (reader.format === "markdown" && !result.cancelled) {
       for await (const note of indexItems<ImportNote>(index, "note")) {
         signal?.throwIfAborted();
