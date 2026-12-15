@@ -38,6 +38,7 @@ import {
   readMemoSortPreference,
   resolvedShortcutModifiers,
   setMemoDragPreview,
+  shouldFollowMovedMemoSelection,
   sortMemos,
   writeImageCompressionPreference,
   writeMemoListDensityPreference,
@@ -1684,5 +1685,29 @@ describe("DOM helpers", () => {
     expect(timers).toHaveLength(1);
     timers[0]();
     expect(element.parentNode).toBeNull();
+  });
+});
+
+describe("follow moved note selection", () => {
+  test("switches to the destination notebook only for the selected note in notebook view", () => {
+    const base = {
+      memoId: "memo_1",
+      targetNotebookId: "nb_target",
+      selectedMemoId: "memo_1",
+      selectedNotebookId: "nb_source",
+      memoView: "notebook",
+    };
+    expect(shouldFollowMovedMemoSelection(base)).toBe(true);
+    expect(shouldFollowMovedMemoSelection({ ...base, selectedMemoId: "memo_2" })).toBe(false);
+    expect(shouldFollowMovedMemoSelection({ ...base, selectedNotebookId: "nb_target" })).toBe(false);
+    expect(shouldFollowMovedMemoSelection({ ...base, selectedNotebookId: null })).toBe(false);
+    expect(shouldFollowMovedMemoSelection({ ...base, memoView: "trash" })).toBe(false);
+  });
+
+  test("saved note moves keep the moved note pending while the destination list loads", () => {
+    const workspace = readFileSync(new URL("../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    expect(workspace).toContain("followMovedMemoSelection(memo)");
+    expect(workspace).toContain("pendingQuickSwitcherMemoIdRef.current = memo.id");
+    expect(workspace).toContain("setSelectedNotebookId(memo.notebookId)");
   });
 });

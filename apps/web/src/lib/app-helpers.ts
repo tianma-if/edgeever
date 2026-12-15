@@ -982,6 +982,23 @@ export const resolveSelectionMoveTargetNotebookId = (
   return optionIds[0] ?? "";
 };
 
+export const shouldFollowMovedMemoSelection = ({
+  memoId,
+  targetNotebookId,
+  selectedMemoId,
+  selectedNotebookId,
+  memoView,
+}: {
+  memoId: string;
+  targetNotebookId: string;
+  selectedMemoId: string | null;
+  selectedNotebookId: string | null;
+  memoView: MemoView;
+}) => memoView === "notebook"
+  && selectedMemoId === memoId
+  && Boolean(selectedNotebookId)
+  && selectedNotebookId !== targetNotebookId;
+
 export const getMemoIdsNeedingMove = (
   memos: Array<{ id: string; notebookId: string }>,
   memoIds: string[],

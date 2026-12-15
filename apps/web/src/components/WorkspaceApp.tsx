@@ -74,6 +74,7 @@ import {
   getNotebookMoveOptions,
   getMemoIdsNeedingMove,
   getCreateMemoNotebookId,
+  shouldFollowMovedMemoSelection,
   resolveSelectionMoveTargetNotebookId,
   readMemoSortPreference,
   writeMemoSortPreference,
@@ -273,6 +274,18 @@ export const WorkspaceApp = ({
       memoView,
     }, undefined, preferenceScope);
   }, [memoView, preferenceScope, selectedMemoId, selectedNotebookId, startupNotebookTarget]);
+  const followMovedMemoSelection = useCallback((memo: Pick<MemoDetail, "id" | "notebookId">) => {
+    if (!shouldFollowMovedMemoSelection({
+      memoId: memo.id,
+      targetNotebookId: memo.notebookId,
+      selectedMemoId: selectedMemoIdRef.current,
+      selectedNotebookId,
+      memoView,
+    })) return;
+    // Keep the moved note selected while the destination notebook list loads.
+    pendingQuickSwitcherMemoIdRef.current = memo.id;
+    setSelectedNotebookId(memo.notebookId);
+  }, [memoView, selectedNotebookId, setSelectedNotebookId]);
   const creatingMemoSelectionRef = useRef(false);
   const createMemoInFlightRef = useRef(false);
   const memoDocumentActionIdRef = useRef(0);
@@ -1751,6 +1764,7 @@ export const WorkspaceApp = ({
     retry: false,
   });
   const saveTableSnapshot = async (memo: MemoDetail, syncPages?: boolean) => {
+    followMovedMemoSelection(memo);
     await putLocalMemo(localDataScope, memo);
     cacheMemoDetail(queryClient, memo, "notebook");
     updateMemoSummaryInLists(queryClient, memoToSummary(memo));
@@ -3818,6 +3832,7 @@ export const WorkspaceApp = ({
                             await restoreMemoMutation.mutateAsync(memoId);
                           }}
                           onSaved={async (memo) => {
+                            followMovedMemoSelection(memo);
                             await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);
                             updateMemoSummaryInLists(queryClient, memoToSummary(memo));
@@ -3870,6 +3885,7 @@ export const WorkspaceApp = ({
                           }}
                           onOpenCompanionNote={handleOpenPluginNote}
                           onSaved={async (memo) => {
+                            followMovedMemoSelection(memo);
                             await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);
                             updateMemoSummaryInLists(queryClient, memoToSummary(memo));
@@ -3896,6 +3912,7 @@ export const WorkspaceApp = ({
                           onOpenExecutionCenter={handleOpenExecutionCenter}
                           onToggleDesktopFocusMode={toggleDesktopFocusMode}
                           onSaved={async (memo) => {
+                            followMovedMemoSelection(memo);
                             await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);
                             updateMemoSummaryInLists(queryClient, memoToSummary(memo));
@@ -3931,6 +3948,7 @@ export const WorkspaceApp = ({
                           }}
                           onOpenCompanionNote={handleOpenPluginNote}
                           onSaved={async (memo) => {
+                            followMovedMemoSelection(memo);
                             await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);
                             updateMemoSummaryInLists(queryClient, memoToSummary(memo));
@@ -4038,6 +4056,7 @@ export const WorkspaceApp = ({
                       setActivePane("memos");
                     }}
                     onSaved={async (memo) => {
+                      followMovedMemoSelection(memo);
                       await putLocalMemo(localDataScope, memo);
                       cacheMemoDetail(queryClient, memo, memoView);
                       updateMemoSummaryInLists(queryClient, memoToSummary(memo));
