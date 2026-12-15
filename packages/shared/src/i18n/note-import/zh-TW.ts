@@ -49,6 +49,7 @@ export const noteImportZhTW = {
   "syncPending": "匯入資料已儲存在服務端，重新整理工作區可重試同步。",
   "notionHint": "請選擇包含子頁面與檔案的 Markdown & CSV 匯出。CSV 保留為附件，不重建資料庫功能或內部連結。",
   "tolariaHint": "請選擇 Tolaria Vault 目錄或 ZIP。保留筆記、frontmatter、附件與目錄結構；檢視定義和自訂功能不重建。",
+  "importedOfTotal": "已匯入 / 總數",
   "remainingImportHint": "已存在的筆記本和已匯入筆記已排除，僅顯示本次剩餘匯入數量。",
   "noNewNotebooks": "沒有需要新增的筆記本。",
   "cleanupDuplicatesHint": "僅清理由 Tolaria 匯入產生的重複副本；每組保留附件最完整的一篇。",

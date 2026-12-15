@@ -49,6 +49,7 @@ export const noteImportJa = {
   "syncPending": "データはサーバーに保存済みです。ワークスペースを更新して同期してください。",
   "notionHint": "サブページとファイルを含む Markdown & CSV をエクスポートしてください。CSV は添付として保存され、データベース機能や内部リンクは再構築されません。",
   "tolariaHint": "Tolaria Vault のフォルダーまたは ZIP を選択してください。ノート、フロントマター、添付ファイル、フォルダー構造を保持します。保存済みビューやカスタム機能は再構築しません。",
+  "importedOfTotal": "インポート済み / 合計",
   "remainingImportHint": "既存のノートブックとインポート済みノートを除外し、今回残っている数量のみ表示します。",
   "noNewNotebooks": "新規作成するノートブックはありません。",
   "cleanupDuplicatesHint": "Tolaria インポートで作成された重複のみを整理します。各グループで添付ファイルが最も多い1件を残します。",

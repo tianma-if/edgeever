@@ -505,7 +505,10 @@ Alpha,=SUM(1,2)`],
       expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(memosBefore + 8);
       expect(maxActiveImports).toBeGreaterThan(1);
       expect(maxActiveImports).toBeLessThanOrEqual(4);
-      expect(progress.filter(entry => entry.phase === "notes").at(-1)).toMatchObject({ completed: 8, total: 8 });
+      expect(progress.filter(entry => entry.phase === "notes").at(-1)).toMatchObject({
+        completed: 8, total: 8,
+        counts: { notebooks: { completed: 1, total: 1 }, notes: { completed: 8, total: 8 }, resources: { completed: 0, total: 0 } },
+      });
     } finally { await session.close(); db.close(); }
   });
 

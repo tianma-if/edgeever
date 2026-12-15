@@ -6,7 +6,14 @@ import { findImportReferences, rewriteImportMarkdown } from "../../../../../pack
 import { resourceLinkToMarkdown } from "../../../../../packages/shared/src/resource-links";
 import { escapeImportText } from "../../../../../packages/shared/src/note-import/metadata";
 
-export type ImportProgress = { phase: "folders" | "notes" | "resources" | "links" | "refresh"; path: string; completed: number; total: number; unit?: "bytes" };
+export type ImportProgress = {
+  phase: "folders" | "notes" | "resources" | "links" | "refresh"; path: string; completed: number; total: number; unit?: "bytes";
+  counts?: {
+    notebooks: { completed: number; total: number };
+    notes: { completed: number; total: number };
+    resources: { completed: number; total: number };
+  };
+};
 type ImportClient = Pick<ReturnType<typeof createEdgeEverClient>, "getImportCapabilities" | "listNotebooks" | "createNotebook" | "importMemos" | "uploadMemoResourceParts" | "getMemo" | "createMemoEditSession" | "updateMemo">;
 type FolderResult = { id?: string; uncertain?: boolean };
 const statusOf = (error: unknown) => typeof error === "object" && error && "status" in error ? Number(error.status) : undefined;
@@ -147,25 +154,40 @@ export const executeNoteImport = async (input: {
       result.resources += Object.keys(state.urls).length;
     }
   };
+  const noteDescriptors: ImportNote[] = [];
+  for await (const descriptor of indexItems<ImportNote>(index, "note")) noteDescriptors.push(descriptor);
+  let totalResources = 0;
+  for (const descriptor of noteDescriptors) {
+    if (!existingExternalIds.has(descriptor.externalId ?? descriptor.key)) totalResources += descriptor.resources.length;
+  }
   let notesProcessed = 0;
+  let resourcesProcessed = 0;
+  const reportProgress = (progress: Omit<ImportProgress, "counts">) => {
+    onProgress?.({
+      ...progress,
+      counts: {
+        notebooks: { completed: foldersDone, total: foldersTotal },
+        notes: { completed: notesProcessed, total },
+        resources: { completed: resourcesProcessed, total: totalResources },
+      },
+    });
+  };
   try {
     release = await input.pauseSync?.();
     for await (const folder of indexItems<ImportNotebook>(index, "notebook")) {
       const existingFolder = reader.format === "tolaria" && folderPlacements.get(folder.key)?.existingId !== undefined;
-      if (!existingFolder) onProgress?.({ phase: "folders", path: folder.key || folder.name, completed: foldersDone, total: foldersTotal });
+      if (!existingFolder) reportProgress({ phase: "folders", path: folder.key || folder.name, completed: foldersDone, total: foldersTotal });
       await ensureFolder(folder.key);
       if (!existingFolder) foldersDone++;
     }
-    const noteDescriptors: ImportNote[] = [];
-    for await (const descriptor of indexItems<ImportNote>(index, "note")) noteDescriptors.push(descriptor);
     let nextDescriptor = 0;
     let stopNotes = false;
     const processNote = async (descriptor: ImportNote) => {
       signal?.throwIfAborted();
       if (existingExternalIds.has(descriptor.externalId ?? descriptor.key)) return;
       let state = await index.get<ImportNoteResult>("result", descriptor.key);
-      if (state?.complete) { result.completed++; result.resources += Object.keys(state.urls).length; notesProcessed++; return; }
-      if (state?.linksPending) { notesProcessed++; return; }
+      if (state?.complete) { result.completed++; result.resources += Object.keys(state.urls).length; resourcesProcessed += descriptor.resources.length; notesProcessed++; return; }
+      if (state?.linksPending) { resourcesProcessed += descriptor.resources.length; notesProcessed++; return; }
       let priorUncertainty = state?.uncertain ?? false;
       let note = descriptor;
       let uploadCompleting = false;
@@ -173,7 +195,7 @@ export const executeNoteImport = async (input: {
       let createBodyRejected = false;
       let finalAttempted = false;
       try {
-        onProgress?.({ phase: "notes", path: descriptor.path, completed: notesProcessed, total });
+        reportProgress({ phase: "notes", path: descriptor.path, completed: notesProcessed, total });
         signal?.throwIfAborted();
         const doc = await reader.readNote(descriptor.key, signal);
         note = doc.note;
@@ -188,7 +210,7 @@ export const executeNoteImport = async (input: {
           }
           if (note.originalTitle) original = `# ${escapeImportText(note.originalTitle)}\n\n${original}`;
         }
-        onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+        reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
         signal?.throwIfAborted();
         if (!state) {
           const notebookId = await ensureFolder(note.notebookKey);
@@ -211,8 +233,9 @@ export const executeNoteImport = async (input: {
           if (reader.format !== "spreadsheet") await index.put("result", note.key, state);
           if (reader.format === "tolaria" && item.status === "skipped") {
             await recordCompletion(state, false);
+            resourcesProcessed += note.resources.length;
             notesProcessed++;
-            onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+            reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
             return;
           }
         }
@@ -220,8 +243,9 @@ export const executeNoteImport = async (input: {
         // Its hydrated shared-record projection can differ from the input Markdown.
         if (reader.format === "spreadsheet") {
           await recordCompletion(state, false);
+          resourcesProcessed += note.resources.length;
           notesProcessed++;
-          onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+          reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
           return;
         }
         if (state.uncertain && !state.intendedMarkdown) throw new Error("uncertainResource");
@@ -232,6 +256,7 @@ export const executeNoteImport = async (input: {
           if (intendedWriteApplied(state, current)) {
             state.memo = memoBaseline(current);
             await recordCompletion(state, false);
+            resourcesProcessed += note.resources.length;
             notesProcessed++;
             return;
           }
@@ -239,8 +264,8 @@ export const executeNoteImport = async (input: {
         }
         for (const resource of note.resources) {
           signal?.throwIfAborted();
-          if (Object.hasOwn(state.urls, resource.key)) continue;
-          onProgress?.({ phase: "resources", path: `${note.path} / ${resource.filename}`, completed: Object.keys(state.urls).length, total: note.resources.length });
+          if (Object.hasOwn(state.urls, resource.key)) { resourcesProcessed++; continue; }
+          reportProgress({ phase: "resources", path: `${note.path} / ${resource.filename}`, completed: Object.keys(state.urls).length, total: note.resources.length });
           uploadCompleting = false;
           const resourceState = state;
           const uploaded = await client.uploadMemoResourceParts(state.memo.id, {
@@ -251,9 +276,10 @@ export const executeNoteImport = async (input: {
               await index.put("result", note.key, resourceState);
               uploadCompleting = true;
             },
-            onPartUploaded: bytes => onProgress?.({ phase: "resources", path: `${note.path} / ${resource.filename}`, completed: bytes, total: resource.byteSize, unit: "bytes" }),
+            onPartUploaded: bytes => reportProgress({ phase: "resources", path: `${note.path} / ${resource.filename}`, completed: bytes, total: resource.byteSize, unit: "bytes" }),
           });
           Object.defineProperty(state.urls, resource.key, { value: uploaded.resource.url, enumerable: true, configurable: true, writable: true });
+          resourcesProcessed++;
           state.uncertain = false;
           await index.put("result", note.key, state); uploadCompleting = false;
         }
@@ -264,7 +290,7 @@ export const executeNoteImport = async (input: {
         }
         await recordCompletion(state, linksPending);
         notesProcessed++;
-        onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+        reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
       } catch (error) {
         if (!signal?.aborted || state || createAttempted) result.failed++;
         if (state) {
@@ -318,7 +344,7 @@ export const executeNoteImport = async (input: {
         let writeAttempted = false;
         let uncertain = state.uncertain ?? false;
         try {
-          onProgress?.({ phase: "links", path: note.path, completed: result.completed, total });
+          reportProgress({ phase: "links", path: note.path, completed: result.completed, total });
           signal?.throwIfAborted();
           const current = (await client.getMemo(state.memo.id)).memo;
           if (!sameBase(current, state.memo) && !intendedWriteApplied(state, current)) throw conflict();
@@ -328,7 +354,7 @@ export const executeNoteImport = async (input: {
           const rewritten = rewriteImportMarkdown(contentMarkdown, references, state.urls, links);
           await saveMarkdown(state, current, rewritten, () => { writesStarted = true; writeAttempted = true; });
           await recordCompletion(state, links.size !== targets.size);
-          onProgress?.({ phase: "links", path: note.path, completed: result.completed, total });
+          reportProgress({ phase: "links", path: note.path, completed: result.completed, total });
         } catch (error) {
           const editConflict = isMemoEditConflict(error);
           state.error = signal?.aborted ? "incomplete" : editConflict ? "importConflict" : error instanceof Error ? error.message : String(error);
@@ -349,7 +375,7 @@ export const executeNoteImport = async (input: {
     try { await reader.finishReading?.(); }
     finally {
       if (writesStarted || result.completed || result.failed) {
-        onProgress?.({ phase: "refresh", path: "", completed: result.completed, total });
+        reportProgress({ phase: "refresh", path: "", completed: result.completed, total });
         try { await input.refresh?.(); } catch { result.syncPending = true; }
       }
     }

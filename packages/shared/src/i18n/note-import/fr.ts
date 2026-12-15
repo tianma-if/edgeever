@@ -49,6 +49,7 @@ export const noteImportFr = {
   "syncPending": "Les données importées sont enregistrées sur le serveur. Actualisez l'espace de travail pour relancer la synchronisation.",
   "notionHint": "Exportez Markdown & CSV avec les sous-pages et fichiers. Le CSV reste une pièce jointe ; les fonctions de base de données et liens internes ne sont pas reconstruits.",
   "tolariaHint": "Choisissez un dossier Tolaria Vault ou un ZIP. Les notes, le frontmatter, les pièces jointes et l’arborescence sont conservés ; les vues enregistrées et fonctionnalités personnalisées ne sont pas recréées.",
+  "importedOfTotal": "Importé / total",
   "remainingImportHint": "Les carnets existants et les notes déjà importées sont exclus ; les chiffres indiquent seulement ce qui reste.",
   "noNewNotebooks": "Aucun nouveau carnet à créer.",
   "cleanupDuplicatesHint": "Seuls les doublons créés par les imports Tolaria sont nettoyés. Une note par groupe est conservée, en privilégiant celle qui a le plus de pièces jointes.",
