@@ -10,7 +10,7 @@ import {
   sanitizeExportPathSegment,
   uniqueExportName,
 } from "@edgeever/shared/backup-markdown";
-import { api } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 import {
   buildAssetArchiveFilename,
   buildSelectionArchiveFilename,
@@ -110,23 +110,28 @@ const writeMarkdownWithAssets = async (
 ) => {
   let markdown = input.markdown;
   for (const resourceId of resourceIdsFromMarkdown(input.markdown)) {
-    const { resource } = await api.getShareManagementResourceInfo(
-      "incoming",
-      input.record.kind,
-      input.record.contentId,
-      resourceId,
-    );
-    const filename = uniqueExportName(
-      safeFilename(resource.filename, `attachment-${resource.id}`),
-      input.usedResourceNames,
-    );
-    const relativePath = `${input.assetDirectory}/${filename}`;
-    await addBlob(
-      archive,
-      relativePath,
-      await readAssetBlob(input.record, resource.id),
-    );
-    markdown = replaceExportResourceUrl(markdown, `/api/v1/resources/${encodeURIComponent(resource.id)}/blob`, relativePath);
+    try {
+      const { resource } = await api.getShareManagementResourceInfo(
+        "incoming",
+        input.record.kind,
+        input.record.contentId,
+        resourceId,
+      );
+      const filename = uniqueExportName(
+        safeFilename(resource.filename, `attachment-${resource.id}`),
+        input.usedResourceNames,
+      );
+      const relativePath = `${input.assetDirectory}/${filename}`;
+      await addBlob(
+        archive,
+        relativePath,
+        await readAssetBlob(input.record, resource.id),
+      );
+      markdown = replaceExportResourceUrl(markdown, `/api/v1/resources/${encodeURIComponent(resource.id)}/blob`, relativePath);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 404) continue;
+      throw error;
+    }
   }
   await addBlob(archive, input.markdownPath, new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
 };

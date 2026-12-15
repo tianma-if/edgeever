@@ -1,4 +1,4 @@
-import { Check, LoaderCircle } from "lucide-react";
+import { Check, Info, LoaderCircle } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,15 @@ const presetLabelKeys: Record<(typeof SHARE_EXPIRY_PRESET_DAYS)[number], string>
   30: "sharing.expiry30Days",
 };
 
+const formatShareDate = (value: string) => {
+  const date = new Date(value);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("/");
+};
+
 export const ShareExpiryControls = ({
   expiresAt,
   expired,
@@ -32,19 +41,14 @@ export const ShareExpiryControls = ({
   invalid: boolean;
   onChange: (expiresAt: string | null) => void;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const dateInputId = useId();
   const [customOpen, setCustomOpen] = useState(false);
   const [customDate, setCustomDate] = useState("");
   useEffect(() => {
-    setCustomOpen(false);
-    setCustomDate("");
-  }, [expiresAt]);
+    if (!customOpen) setCustomDate(expiresAt ? toDateInputValue(new Date(expiresAt)) : "");
+  }, [customOpen, expiresAt]);
 
-  const locale = i18n.resolvedLanguage || i18n.language;
-  const formatDate = (value: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-  const formatDay = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
   // The end of today is still in the future; the server rejects anything that is not.
   const today = toDateInputValue(new Date());
   const customExpiresAt = shareExpiryFromDateInput(customDate);
@@ -53,7 +57,23 @@ export const ShareExpiryControls = ({
   return (
     <div className="space-y-1.5 border-t border-slate-100 pt-3">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-medium leading-5 text-slate-800">{t("sharing.expiryLabel")}</span>
+        <span className="flex items-center gap-1.5 text-xs font-medium leading-5 text-slate-800">
+          <span>{t("sharing.expiryLabel")}</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                aria-label={t("sharing.expiryLabel")}
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-72 whitespace-normal leading-4">
+              {t("sharing.expiryHint")}
+            </TooltipContent>
+          </Tooltip>
+        </span>
         <Select
           value={selected}
           disabled={busy}
@@ -67,12 +87,12 @@ export const ShareExpiryControls = ({
             else if (value !== "current") onChange(shareExpiryFromPreset(Number(value)));
           }}
         >
-          <SelectTrigger className="h-8 w-44 text-xs" aria-label={t("sharing.expiryLabel")}>
+          <SelectTrigger className="h-9 w-44 text-xs" aria-label={t("sharing.expiryLabel")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {expiresAt ? (
-              <SelectItem value="current" className="hidden">{formatDay(expiresAt)}</SelectItem>
+              <SelectItem value="current" className="hidden">{formatShareDate(expiresAt)}</SelectItem>
             ) : null}
             <SelectItem value="never">{t("sharing.expiryNever")}</SelectItem>
             {SHARE_EXPIRY_PRESET_DAYS.map((days) => (
@@ -96,8 +116,10 @@ export const ShareExpiryControls = ({
             type="date"
             min={today}
             value={customDate}
+            disabled={busy}
+            aria-label={t("sharing.expiryCustomLabel")}
+            className="h-9 w-44 text-xs"
             onChange={(event) => setCustomDate(event.target.value)}
-            className="h-8 w-44 text-xs"
           />
           <Tooltip>
             <TooltipTrigger asChild>
@@ -105,7 +127,7 @@ export const ShareExpiryControls = ({
                 type="submit"
                 variant="outline"
                 size="icon"
-                className="h-8 w-8 shrink-0"
+                className="h-9 w-9 shrink-0"
                 disabled={busy || !customExpiresAt}
                 aria-label={t("sharing.expiryCustomSave")}
               >
@@ -118,7 +140,7 @@ export const ShareExpiryControls = ({
       ) : null}
       {expiresAt ? (
         <p className={`text-xs leading-5 ${expired ? "text-rose-600" : "text-slate-500"}`} role="status">
-          {t(expired ? "sharing.expiredOn" : "sharing.expiresOn", { date: formatDate(expiresAt) })}
+          {t(expired ? "sharing.expiredOn" : "sharing.expiresOn", { date: formatShareDate(expiresAt) })}
           {expired ? ` · ${t("sharing.expiredNotice")}` : null}
         </p>
       ) : null}

@@ -708,6 +708,28 @@ const listIncomingRecords = async (
     childNotebookCount: null,
   }));
   const rootNotebooks = notebooks.filter((notebook) => notebook.id === notebook.rootSharedNotebookId);
+  const rootNotebookIds = rootNotebooks.map((notebook) => notebook.id);
+  const notebookCountRows = rootNotebookIds.length > 0
+    ? await db.prepare(
+      `SELECT n.id,
+              (SELECT COUNT(*) FROM memos m
+               WHERE m.notebook_id = n.id AND m.workspace_id = n.workspace_id AND m.is_deleted = 0) AS note_count,
+              (SELECT COUNT(*) FROM notebooks c
+               WHERE c.parent_id = n.id AND c.workspace_id = n.workspace_id AND c.is_deleted = 0) AS child_notebook_count
+       FROM notebooks n
+       WHERE n.id IN (SELECT value FROM json_each(?))`,
+    ).bind(JSON.stringify(rootNotebookIds)).all<{
+      id: string;
+      note_count: number;
+      child_notebook_count: number;
+    }>()
+    : { results: [] };
+  const notebookCounts = new Map(
+    notebookCountRows.results.map((row) => [
+      row.id,
+      { noteCount: row.note_count, childNotebookCount: row.child_notebook_count },
+    ]),
+  );
   const notebookRecords: ShareManagementRecord[] = rootNotebooks.map((notebook) => ({
     id: `incoming:notebook:${notebook.shareId}:${notebook.id}`,
     kind: "notebook",
@@ -747,8 +769,8 @@ const listIncomingRecords = async (
     assetType: null,
     mimeType: null,
     byteSize: null,
-    noteCount: null,
-    childNotebookCount: notebooks.filter((item) => item.parentId === notebook.id).length,
+    noteCount: notebookCounts.get(notebook.id)?.noteCount ?? 0,
+    childNotebookCount: notebookCounts.get(notebook.id)?.childNotebookCount ?? 0,
   }));
   const assetRecords: ShareManagementRecord[] = assetsResult.assets.map((asset) => {
     const searchHits = assetHits.get(asset.shareId) ?? [];
@@ -1006,7 +1028,8 @@ export const getShareManagementPreview = async (
   if (!record.resourceId) throw new AppError("not_found", "Shared attachment not found", 404);
   let resource: { id: string; filename: string | null; mime_type: string | null; byte_size: number | null } | null = null;
   if (input.direction === "incoming") {
-    const row = await getSharedWithMeResourceRow(db, input.userId, input.workspaceId, record.resourceId);
+    const row = await getSharedWithMeResourceRow(db, input.userId, input.workspaceId, record.resourceId)
+      ?? await getSharedWithMeAssetResourceRow(db, input.userId, input.workspaceId, record.resourceId);
     resource = row ? {
       id: row.id,
       filename: row.filename,

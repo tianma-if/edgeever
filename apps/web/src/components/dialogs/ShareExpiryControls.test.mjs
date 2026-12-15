@@ -48,7 +48,20 @@ describe("share expiry controls", () => {
 
 describe("share dialog expiry and views", () => {
   const dialog = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8");
-  const settings = readFileSync(new URL("../settings/ShareManagementCard.tsx", import.meta.url), "utf8");
+  const notebookDialog = readFileSync(new URL("./ShareNotebookDialog.tsx", import.meta.url), "utf8");
+  const assetDialog = readFileSync(new URL("./AssetShareDialog.tsx", import.meta.url), "utf8");
+  const frame = readFileSync(new URL("./ShareDialogFrame.tsx", import.meta.url), "utf8");
+  const settings = readFileSync(new URL("../settings/AssetShareManagement.tsx", import.meta.url), "utf8");
+
+  test("all three create dialogs reuse the same frame and public-link controls", () => {
+    for (const source of [dialog, notebookDialog, assetDialog]) {
+      expect(source).toContain("<ShareDialogFrame");
+      expect(source).toContain("<ShareDialogCurrentLink");
+      expect(source).toContain("<ShareDialogViewStats");
+    }
+    expect(notebookDialog).toContain("allowCustomPassword");
+    expect(notebookDialog).toContain("api.updateNotebookShare(notebookId, { expiresAt })");
+  });
 
   test("the dialog reads expiry from the server and sends only the expiry", () => {
     expect(dialog).toContain("expired={share.expired === true}");
@@ -57,10 +70,11 @@ describe("share dialog expiry and views", () => {
   });
 
   test("the dialog and the share list show how often a link was opened", () => {
-    for (const source of [dialog, settings]) {
-      expect(source).toContain('t("sharing.viewsCount", { count: share.viewCount })');
-      expect(source).toContain('t("sharing.viewsNone")');
-    }
+    expect(dialog).toContain("<ShareDialogViewStats");
+    expect(frame).toContain('t("sharing.viewsCount", { count: viewCount })');
+    expect(frame).toContain('t("sharing.viewsNone")');
+    expect(settings).toContain('t("sharing.viewsCount", { count: share.viewCount })');
+    expect(settings).toContain('t("sharing.viewsNone")');
     expect(settings).toContain('t("sharing.expiredBadge")');
   });
 });

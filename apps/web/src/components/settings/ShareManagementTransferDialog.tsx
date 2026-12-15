@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Folder, LoaderCircle, NotebookText, Paperclip } from "lucide-react";
+import { FileText, Folder, LoaderCircle, NotebookText, Paperclip, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Notebook, ResourceFolderTreeItem, ShareManagementRecord } from "@edgeever/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 
 type FolderOption = {
@@ -96,22 +96,29 @@ export const ShareManagementTransferDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!working) onOpenChange(next); }}>
-      <DialogContent className="esm-dialog w-[calc(100%-2rem)] max-w-[520px] p-0" aria-describedby={undefined}>
-        <DialogHeader className="border-b border-slate-100 px-5 py-4 text-left">
-          <DialogTitle className="text-base font-semibold text-slate-900">转存分享内容</DialogTitle>
-          <DialogDescription className="text-xs leading-5 text-slate-500">
-            已选择 {records.length} 项，确认目标位置后将创建独立副本。
-          </DialogDescription>
+      <DialogContent className="esm-dialog esm-management-dialog esm-transfer-dialog" showCloseButton={false} aria-describedby={undefined}>
+        <DialogHeader className="esm-dialog-header">
+          <div className="esm-dialog-heading">
+            <DialogTitle className="esm-dialog-title">转存分享内容</DialogTitle>
+            <DialogDescription className="esm-dialog-subtitle">
+              已选择 {records.length} 项，确认目标位置后将创建独立副本。
+            </DialogDescription>
+          </div>
+          <DialogClose asChild>
+            <button type="button" className="esm-button icon-only subtle" aria-label="关闭转存弹窗">
+              <X className="esm-icon" />
+            </button>
+          </DialogClose>
         </DialogHeader>
-        <div className="space-y-4 px-5 py-4">
+        <div className="esm-transfer-body">
           {needsNotebook ? (
-            <label className="block space-y-2">
-              <span className="flex items-center gap-2 text-xs font-medium text-slate-800"><NotebookText className="h-4 w-4 text-slate-500" />目标笔记本</span>
+            <label className="esm-transfer-section esm-dialog-field">
+              <span className="esm-dialog-field-label"><NotebookText className="esm-icon esm-icon-xs" />目标笔记本</span>
               {notebooksQuery.isPending ? (
-                <span className="flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />正在加载笔记本</span>
+                <span className="esm-dialog-section-copy flex min-h-[34px] items-center gap-2"><LoaderCircle className="esm-icon esm-icon-xs esm-spin" />正在加载笔记本</span>
               ) : (
                 <select
-                  className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-800 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-300/40"
+                  className="esm-dialog-select"
                   value={targetNotebookId}
                   onChange={(event) => setTargetNotebookId(event.target.value)}
                 >
@@ -119,17 +126,17 @@ export const ShareManagementTransferDialog = ({
                   {notebooks.map((notebook) => <option key={notebook.id} value={notebook.id}>{notebook.label}</option>)}
                 </select>
               )}
-              <span className="flex items-center gap-1.5 text-[11px] text-slate-500"><FileText className="h-3.5 w-3.5" />笔记本会保留原有层级并放在所选笔记本下。</span>
+              <span className="esm-dialog-section-copy flex items-center gap-1.5"><FileText className="esm-icon esm-icon-xs" />笔记本会保留原有层级并放在所选笔记本下。</span>
             </label>
           ) : null}
           {needsFolder ? (
-            <label className="block space-y-2">
-              <span className="flex items-center gap-2 text-xs font-medium text-slate-800"><Folder className="h-4 w-4 text-slate-500" />目标附件文件夹</span>
+            <label className="esm-transfer-section esm-dialog-field">
+              <span className="esm-dialog-field-label"><Folder className="esm-icon esm-icon-xs" />目标附件文件夹</span>
               {foldersQuery.isPending ? (
-                <span className="flex h-9 items-center gap-2 rounded-md border border-slate-200 px-3 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />正在加载文件夹</span>
+                <span className="esm-dialog-section-copy flex min-h-[34px] items-center gap-2"><LoaderCircle className="esm-icon esm-icon-xs esm-spin" />正在加载文件夹</span>
               ) : (
                 <select
-                  className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-800 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-300/40"
+                  className="esm-dialog-select"
                   value={targetFolderId}
                   onChange={(event) => setTargetFolderId(event.target.value)}
                 >
@@ -137,11 +144,11 @@ export const ShareManagementTransferDialog = ({
                   {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.label}</option>)}
                 </select>
               )}
-              <span className="flex items-center gap-1.5 text-[11px] text-slate-500"><Paperclip className="h-3.5 w-3.5" />共享文件夹会递归复制为一个新的文件夹。</span>
+              <span className="esm-dialog-section-copy flex items-center gap-1.5"><Paperclip className="esm-icon esm-icon-xs" />共享文件夹会递归复制为一个新的文件夹。</span>
             </label>
           ) : null}
         </div>
-        <footer className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+        <footer className="esm-dialog-footer">
           <button type="button" className="esm-button" disabled={working} onClick={() => onOpenChange(false)}>取消</button>
           <button
             type="button"

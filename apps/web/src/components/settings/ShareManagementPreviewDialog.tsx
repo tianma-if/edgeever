@@ -15,6 +15,7 @@ import {
   Paperclip,
   Search,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ClipboardEvent, type MouseEvent } from "react";
 import type {
@@ -23,7 +24,7 @@ import type {
   ShareManagementRecord,
   ShareManagementSearchHit,
 } from "@edgeever/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AssetMarkdownPreview } from "@/components/AssetMarkdownPreview";
 import { PdfViewer } from "@/components/pdf/PdfViewer";
 import { api } from "@/lib/api";
@@ -31,7 +32,6 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import {
   SHARE_KIND_LABEL,
-  SHARE_PERMISSION_LABEL,
   displayPersonName,
   formatBytes,
   formatShareDate,
@@ -187,9 +187,50 @@ export const ShareManagementPreviewDialog = ({
   const visibleFolders = (folderItems?.folders ?? []).filter((folder) => folder.name.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
   const visibleResources = folderPages.flatMap((page) => page.resources);
   const breadcrumb = folderItems?.breadcrumb ?? [];
+  const previewLocked = readOnly || record.status === "expired";
+  const isFolderBrowser = !previewResource && activeAssetType === "folder";
+  const previewSubtitle = previewResource
+    ? `来自 ${record.title} · 只读预览`
+    : selectedNote
+      ? `来自 ${notebook?.title || record.title} · 只读预览`
+      : direction === "incoming"
+        ? `分享人 ${displayPersonName(record.owner) || "-"} · ${record.method === "public" ? "公开链接" : "站内共享"}`
+        : `${record.method === "public" ? "公开链接" : "站内共享"} · ${SHARE_KIND_LABEL[record.kind]}`;
+  const previewFormatLabel = previewResource
+    ? activeAssetType === "image"
+      ? "图片预览"
+      : activeAssetType === "pdf"
+        ? "PDF 预览"
+        : activeAssetType === "text"
+          ? "文本预览"
+          : activeAssetType === "audio" || activeAssetType === "video"
+            ? "媒体播放"
+            : "文件预览"
+    : record.kind === "note"
+      ? "只读笔记"
+      : record.kind === "notebook"
+        ? "笔记本目录"
+        : isFolderBrowser
+          ? "文件夹浏览"
+          : activeAssetType === "image"
+            ? "图片预览"
+            : activeAssetType === "pdf"
+              ? "PDF 预览"
+              : activeAssetType === "text"
+                ? "文本预览"
+                : activeAssetType === "audio" || activeAssetType === "video"
+                  ? "媒体播放"
+                  : "文件预览";
+  const downloadLabel = isFolderBrowser || record.kind === "notebook"
+    ? "下载 ZIP"
+    : record.kind === "note"
+      ? "下载 Markdown"
+      : "下载";
+  const canCopy = direction === "incoming" && record.kind === "note" && !previewResource && !selectedNote;
+  const copyHint = record.status === "expired" ? "分享已过期" : readOnly ? "仅查看分享不可复制" : "复制内容";
 
   const blockCopy = (event: ClipboardEvent | MouseEvent) => {
-    if (readOnly) event.preventDefault();
+    if (previewLocked) event.preventDefault();
   };
   const download = async () => {
     setExporting("download");
@@ -210,118 +251,110 @@ export const ShareManagementPreviewDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="esm-dialog flex max-h-[92dvh] w-[calc(100%-2rem)] max-w-[980px] flex-col overflow-hidden p-0" aria-describedby={undefined}>
-        <DialogHeader className="shrink-0 border-b border-slate-100 px-5 py-4 text-left">
-          <DialogTitle className="truncate text-base font-semibold text-slate-900">{record.title}</DialogTitle>
-          <DialogDescription className="truncate text-xs leading-5 text-slate-500">
-            {direction === "incoming" ? `分享人 ${displayPersonName(record.owner)} · ` : ""}
-            {SHARE_KIND_LABEL[record.kind]} · {SHARE_PERMISSION_LABEL[record.permission]} · 有效期 {formatShareDate(record.expiresAt)}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-2 text-[11px] text-slate-600">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {readOnly ? "仅查看，已禁用复制与导出" : record.status === "expired" ? "分享已过期" : "只读预览"}
-            </span>
-            <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />预览模式不会修改源内容</span>
+      <DialogContent className="esm-dialog esm-preview-dialog" showCloseButton={false} aria-describedby={undefined}>
+        <DialogHeader className="esm-dialog-header">
+          <div className="esm-dialog-heading">
+            <DialogTitle className="esm-dialog-title">{record.title}</DialogTitle>
+            <DialogDescription className="esm-dialog-subtitle">{previewSubtitle}</DialogDescription>
           </div>
-          <div
-            className={cn("min-h-0 flex-1 overflow-auto bg-white", readOnly && "select-none")}
-            onCopy={blockCopy}
-            onCut={blockCopy}
-            onContextMenu={blockCopy}
-            onDragStart={blockCopy}
-            onKeyDown={(event) => {
-              if (readOnly && (event.ctrlKey || event.metaKey) && ["c", "x", "a", "p", "s"].includes(event.key.toLowerCase())) {
-                event.preventDefault();
-              }
-            }}
-          >
-            {previewResource ? (
-              <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-100 bg-white/95 px-4 py-2 backdrop-blur">
-                <button type="button" className="esm-button" onClick={() => {
-                  setPreviewResource(null);
-                  setFolderSearch("");
-                }}><ArrowLeft className="esm-icon esm-icon-xs" />返回文件夹</button>
-                <span className="min-w-0 truncate text-xs text-slate-500">{previewResource.filename || previewResource.id}</span>
-              </div>
-            ) : null}
+          <DialogClose asChild>
+            <button type="button" className="esm-button icon-only subtle" aria-label="关闭预览">
+              <X className="esm-icon" />
+            </button>
+          </DialogClose>
+        </DialogHeader>
+        <div className="esm-preview-toolbar">
+          <span className="esm-preview-note">
+            <ShieldCheck className="esm-icon esm-icon-xs" />
+            {readOnly ? "仅查看 · 已禁用复制" : record.status === "expired" ? "分享已过期" : "预览模式"}
+          </span>
+          <span className="esm-preview-note"><Eye className="esm-icon esm-icon-xs" />{previewFormatLabel}</span>
+        </div>
+        <div
+          className={cn("esm-preview-body", previewLocked && "readonly")}
+          onCopy={blockCopy}
+          onCut={blockCopy}
+          onContextMenu={blockCopy}
+          onDragStart={blockCopy}
+          onKeyDown={(event) => {
+            if (previewLocked && (event.ctrlKey || event.metaKey) && ["c", "x", "a", "p", "s"].includes(event.key.toLowerCase())) {
+              event.preventDefault();
+            }
+          }}
+        >
             {previewQuery.isPending ? (
-              <div className="flex h-full min-h-72 items-center justify-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />正在加载预览</div>
+              <div className="esm-preview-state"><LoaderCircle className="esm-icon esm-spin" />正在加载预览</div>
             ) : previewQuery.isError ? (
-              <div className="flex h-full min-h-72 items-center justify-center px-6 text-center text-sm text-rose-600">无法加载预览，请检查分享状态后重试。</div>
+              <div className="esm-preview-state error">无法加载预览，请检查分享状态后重试。</div>
             ) : note ? (
-              <AssetMarkdownPreview key={note.id} markdown={note.contentMarkdown} noteProse={noteProse} onRenderError={() => onFeedback("预览渲染失败", "error")} />
+              <div className="esm-preview-document">
+                <AssetMarkdownPreview key={note.id} markdown={note.contentMarkdown} noteProse={noteProse} onRenderError={() => onFeedback("预览渲染失败", "error")} />
+              </div>
             ) : notebook ? (
               selectedNote ? (
-                <div className="flex h-full min-h-0 flex-col">
-                  <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-2">
-                    <button type="button" className="esm-button" onClick={() => setNotebookNoteId(null)}><ArrowLeft className="esm-icon esm-icon-xs" />返回目录</button>
-                    <span className="truncate text-xs text-slate-500">{notebook.title} / {selectedNote.title || "无标题笔记"}</span>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-auto">
-                    <AssetMarkdownPreview markdown={selectedNote.contentMarkdown} noteProse={noteProse} onRenderError={() => onFeedback("预览渲染失败", "error")} />
-                  </div>
+                <div className="esm-preview-document">
+                  <AssetMarkdownPreview markdown={selectedNote.contentMarkdown} noteProse={noteProse} onRenderError={() => onFeedback("预览渲染失败", "error")} />
                 </div>
               ) : (
-                <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
-                  <div className="mb-3 flex items-center gap-2 text-xs text-slate-500"><NotebookText className="h-4 w-4" />{notebook.notes.length} 篇笔记</div>
-                  <div className="overflow-hidden rounded-lg border border-slate-200">
+                <div className="esm-preview-notebook">
+                  <div className="esm-preview-notebook-header"><NotebookText className="esm-icon esm-icon-xs" />{notebook.notes.length} 篇笔记 · {notebook.title}</div>
+                  <div>
                     {notebook.notes.map((item) => (
-                      <button key={item.id} type="button" className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 hover:bg-slate-50" onClick={() => setNotebookNoteId(item.id)}>
-                        <FileText className="h-4 w-4 shrink-0 text-slate-400" />
-                        <span className="min-w-0 flex-1"><strong className="block truncate text-xs font-medium text-slate-800">{item.title}</strong><span className="block truncate text-[10px] text-slate-500">{item.notebookName} · 最近更新：{formatShareDate(item.updatedAt)}</span></span>
-                        <ChevronRight className="h-4 w-4 text-slate-400" />
+                      <button key={item.id} type="button" className="esm-preview-notebook-row" onClick={() => setNotebookNoteId(item.id)}>
+                        <FileText className="esm-icon esm-icon-xs" />
+                        <span>{item.title || "无标题笔记"} · {item.notebookName} · 最近更新：{formatShareDate(item.updatedAt)}</span>
+                        <ChevronRight className="esm-icon esm-icon-xs" />
                       </button>
                     ))}
                   </div>
                 </div>
               )
             ) : activeAssetType === "folder" ? (
-              <div className="flex min-h-full flex-col">
-                <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3">
-                  <button type="button" className="esm-button" disabled={!breadcrumb.length} onClick={() => {
-                    const index = breadcrumb.findIndex((item) => item.id === folderId);
-                    if (index > 0) {
-                      setFolderSearch("");
-                      setFolderId(breadcrumb[index - 1]?.id ?? record.folderId);
-                    }
-                  }}><ArrowLeft className="esm-icon esm-icon-xs" />返回</button>
-                  <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-xs text-slate-600">
-                    <Folder className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-                    {breadcrumb.map((item, index) => (
-                      <span key={item.id} className="inline-flex min-w-0 items-center gap-1">
-                        {index > 0 ? <span className="text-slate-300">/</span> : null}
-                        <button type="button" className={cn("truncate hover:text-slate-900", item.id === folderId && "font-medium text-slate-900")} onClick={() => {
-                          setFolderSearch("");
-                          setFolderId(item.id);
-                        }}>{item.name}</button>
-                      </span>
-                    ))}
+              <div className="esm-preview-folder">
+                <div className="esm-preview-folder-toolbar">
+                  <div className="esm-preview-folder-nav">
+                    <button type="button" className="esm-preview-folder-back" disabled={!breadcrumb.length} onClick={() => {
+                      const index = breadcrumb.findIndex((item) => item.id === folderId);
+                      if (index > 0) {
+                        setFolderSearch("");
+                        setFolderId(breadcrumb[index - 1]?.id ?? record.folderId);
+                      }
+                    }}><ArrowLeft className="esm-icon esm-icon-xs" />返回</button>
+                    <div className="esm-preview-breadcrumb">
+                      <Folder className="esm-icon esm-icon-xs esm-preview-folder-icon" />
+                      {breadcrumb.map((item, index) => (
+                        <span key={item.id} className="inline-flex min-w-0 items-center gap-1">
+                          {index > 0 ? <span className="text-slate-300">/</span> : null}
+                          <button type="button" aria-current={item.id === folderId ? "page" : undefined} onClick={() => {
+                            setFolderSearch("");
+                            setFolderId(item.id);
+                          }}>{item.name}</button>
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <label className="esm-search-field w-56">
+                  <label className="esm-preview-folder-search">
                     <Search className="esm-icon esm-icon-xs" />
                     <input value={folderSearch} placeholder="在当前文件夹内搜索" onChange={(event) => setFolderSearch(event.target.value)} />
                   </label>
                 </div>
-                <div className="flex-1 p-4">
+                <div className="esm-preview-folder-list">
                   {folderQuery.isPending ? (
                     <div className="flex h-40 items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>
                   ) : (
-                    <div className="overflow-hidden rounded-lg border border-slate-200">
+                    <>
                       {visibleFolders.map((folder) => (
-                        <button key={folder.id} type="button" className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50" onClick={() => {
+                        <button key={folder.id} type="button" className="esm-preview-folder-row" onClick={() => {
                           setFolderSearch("");
                           setFolderId(folder.id);
                         }}>
-                          <Folder className="h-4 w-4 text-amber-600" />
-                          <span className="min-w-0 flex-1 truncate text-xs text-slate-800">{folder.name}</span>
-                          <ChevronRight className="h-4 w-4 text-slate-400" />
+                          <Folder className="esm-icon esm-icon-xs esm-preview-folder-icon" />
+                          <span className="esm-preview-folder-name">{folder.name}</span>
+                          <ChevronRight className="esm-icon esm-icon-xs" />
                         </button>
                       ))}
                       {visibleResources.map((resource) => (
-                        <button key={resource.id} type="button" className="flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 hover:bg-slate-50" onClick={() => {
+                        <button key={resource.id} type="button" className="esm-preview-folder-row" onClick={() => {
                           setFolderSearch("");
                           setPreviewResource({
                             id: resource.id,
@@ -331,70 +364,83 @@ export const ShareManagementPreviewDialog = ({
                           });
                         }}>
                           <AssetTypeIcon assetType={resource.mimeType?.startsWith("image/") ? "image" : resource.mimeType === "application/pdf" ? "pdf" : "file"} />
-                          <span className="min-w-0 flex-1"><strong className="block truncate text-xs font-medium text-slate-800">{resource.filename}</strong><span className="block text-[10px] text-slate-500">{formatBytes(resource.byteSize)}</span></span>
-                          <Eye className="h-4 w-4 text-slate-400" />
+                          <span className="esm-preview-folder-name">{resource.filename}</span>
+                          <span className="esm-preview-folder-meta">{formatBytes(resource.byteSize)}</span>
+                          <Eye className="esm-icon esm-icon-xs" />
                         </button>
                       ))}
-                      {visibleFolders.length === 0 && visibleResources.length === 0 ? <div className="px-4 py-12 text-center text-xs text-slate-500">当前文件夹为空</div> : null}
-                    </div>
+                      {visibleFolders.length === 0 && visibleResources.length === 0 ? <div className="esm-preview-folder-empty">当前文件夹为空</div> : null}
+                    </>
                   )}
-                  {visibleFolders.length > 0 || visibleResources.length > 0 ? (
-                    <div className="esm-folder-preview-pagination">
-                      <span>已显示 {visibleResources.length} 个文件</span>
-                      {folderQuery.hasNextPage ? (
-                        <button
-                          type="button"
-                          className="esm-button"
-                          disabled={folderQuery.isFetchingNextPage}
-                          onClick={() => void folderQuery.fetchNextPage()}
-                        >
-                          {folderQuery.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
-                          加载更多
-                        </button>
-                      ) : <span>已全部加载</span>}
-                    </div>
-                  ) : null}
                 </div>
+                {visibleFolders.length > 0 || visibleResources.length > 0 ? (
+                  <div className="esm-preview-folder-pagination">
+                    <span>已显示 {visibleResources.length} 个文件</span>
+                    {folderQuery.hasNextPage ? (
+                      <button
+                        type="button"
+                        className="esm-button"
+                        disabled={folderQuery.isFetchingNextPage}
+                        onClick={() => void folderQuery.fetchNextPage()}
+                      >
+                        {folderQuery.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
+                        加载更多
+                      </button>
+                    ) : <span>已全部加载</span>}
+                  </div>
+                ) : null}
               </div>
             ) : activeAssetType === "image" ? (
-              <div className="flex min-h-full items-center justify-center bg-slate-950/95 p-6">
-                {assetUrl ? <img src={assetUrl} alt={activeAssetTitle} className="max-h-[70dvh] max-w-full object-contain" draggable={false} /> : <LoaderCircle className="h-6 w-6 animate-spin text-white/70" />}
+              <div className="esm-preview-image">
+                {assetUrl ? <img src={assetUrl} alt={activeAssetTitle} draggable={false} /> : <LoaderCircle className="h-6 w-6 animate-spin text-slate-400" />}
               </div>
             ) : activeAssetType === "pdf" ? (
-              <div className="h-[70dvh] min-h-[480px] p-4">
-                {assetUrl ? <PdfViewer url={assetUrl} label={activeAssetTitle} filename={activeAssetTitle} byteSize={activeAssetByteSize ?? 0} fullscreen allowDownload={!readOnly} /> : <div className="flex h-full items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>}
+              <div className="esm-preview-pdf">
+                {assetUrl ? <PdfViewer url={assetUrl} label={activeAssetTitle} filename={activeAssetTitle} byteSize={activeAssetByteSize ?? 0} fullscreen allowDownload={!previewLocked} /> : <div className="flex h-full items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>}
               </div>
             ) : activeAssetType === "text" ? (
-              <div className="mx-auto w-full max-w-4xl p-5">
-                <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-700">{resolvedText}</pre>
+              <div className="esm-preview-text">
+                <pre>{resolvedText}</pre>
               </div>
             ) : activeAssetType === "audio" ? (
-              <div className="flex min-h-full flex-col items-center justify-center gap-4 p-6"><FileAudio className="h-12 w-12 text-slate-400" /><strong className="text-sm text-slate-800">{activeAssetTitle}</strong>{assetUrl ? <audio src={assetUrl} controls controlsList="nodownload" className="w-full max-w-xl" /> : null}</div>
+              <div className="esm-preview-media"><FileAudio className="esm-icon" /><strong>{activeAssetTitle}</strong>{assetUrl ? <audio src={assetUrl} controls controlsList="nodownload" /> : null}</div>
             ) : activeAssetType === "video" ? (
-              <div className="flex min-h-full items-center justify-center bg-black p-4">{assetUrl ? <video src={assetUrl} controls controlsList="nodownload" className="max-h-[70dvh] max-w-full" /> : null}</div>
+              <div className="esm-preview-video">{assetUrl ? <video src={assetUrl} controls controlsList="nodownload" /> : null}</div>
             ) : (
-              <div className="flex min-h-full flex-col items-center justify-center gap-3 p-8 text-center">
-                <Paperclip className="h-10 w-10 text-slate-300" />
-                <strong className="text-sm text-slate-800">{activeAssetTitle}</strong>
-                <span className="text-xs text-slate-500">{activeAssetMimeType || "文件"} · {formatBytes(activeAssetByteSize)}</span>
-                <span className="max-w-md text-xs leading-5 text-slate-500">此文件暂不支持在线预览。</span>
+              <div className="esm-preview-file">
+                <span className="esm-preview-file-icon"><Paperclip className="esm-icon" /></span>
+                <strong>{activeAssetTitle}</strong>
+                <span>{activeAssetMimeType || "文件"} · {formatBytes(activeAssetByteSize)}</span>
+                <span>此文件暂不支持在线预览，可下载后查看。</span>
               </div>
             )}
           </div>
-        </div>
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3">
-          <div className="flex items-center gap-2">
+        <footer className="esm-dialog-footer esm-preview-footer">
+          <div className="esm-preview-secondary-actions">
+            {previewResource ? (
+              <button type="button" className="esm-button" onClick={() => {
+                setPreviewResource(null);
+                setFolderSearch("");
+              }}><ArrowLeft className="esm-icon esm-icon-xs" />返回目录</button>
+            ) : selectedNote ? (
+              <button type="button" className="esm-button" onClick={() => setNotebookNoteId(null)}><ArrowLeft className="esm-icon esm-icon-xs" />返回目录</button>
+            ) : null}
             <button type="button" className="esm-button" onClick={() => onOpenChange(false)}>关闭</button>
-            {note && !readOnly ? (
-              <button type="button" className="esm-button" onClick={() => void copyTextToClipboard(note.contentMarkdown).then((ok) => onFeedback(ok ? "笔记内容已复制" : "浏览器未允许剪贴板访问", ok ? "success" : "error"))}>
+            {canCopy ? (
+              <button
+                type="button"
+                className="esm-button"
+                disabled={previewLocked}
+                onClick={() => void copyTextToClipboard(note?.contentMarkdown ?? "").then((ok) => onFeedback(ok ? "笔记内容已复制" : "浏览器未允许剪贴板访问", ok ? "success" : "error"))}
+              >
                 <Copy className="esm-icon esm-icon-xs" />复制内容
               </button>
             ) : null}
           </div>
           {direction === "incoming" ? (
-            <div className="flex items-center gap-2">
+            <div className="esm-preview-primary-actions">
               <button type="button" className="esm-button" disabled={!canExport || exporting !== null} onClick={() => void download()}>
-                {exporting === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}下载
+                {exporting === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}{downloadLabel}
               </button>
               <button type="button" className="esm-button primary" disabled={!canExport || exporting !== null} onClick={() => void transfer()}>
                 {exporting === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}转存

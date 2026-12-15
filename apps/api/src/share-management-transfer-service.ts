@@ -330,7 +330,9 @@ const transferNotebook = async (
   const targetNotebooks = new Map<string, string>();
   for (const notebook of tree.results) {
     const id = createId("nb");
-    const parentId = notebook.parent_id ? targetNotebooks.get(notebook.parent_id) ?? null : input.targetNotebookId ?? null;
+    const parentId = notebook.id === input.contentId
+      ? input.targetNotebookId ?? null
+      : targetNotebooks.get(notebook.parent_id ?? "") ?? null;
     await context.env.storage.db.prepare(
       `INSERT INTO notebooks (
          id, workspace_id, parent_id, name, slug, icon, color, sort_order,

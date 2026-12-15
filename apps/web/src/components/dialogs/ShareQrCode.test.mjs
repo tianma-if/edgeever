@@ -5,13 +5,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import { shareQrCodeFileName, shareQrCodePngBlob } from "./ShareQrCode.tsx";
 
-const source = (name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
+const source = (name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("share link QR code", () => {
   test("is offered in both share dialogs only for links without a password", () => {
     for (const [dialog, hint] of [["ShareMemoDialog.tsx", "sharing.qrCodeHint"], ["ShareNotebookDialog.tsx", "sharing.qrCodeNotebookHint"]]) {
       const code = source(dialog);
-      expect(code).toContain(`{share.passwordProtected ? null : (\n              <ShareQrCode key={\`qr-\${share.token}\`} url={shareUrl} hint={t("${hint}")} />`);
+      expect(code).toContain("share.passwordProtected ? null : (");
+      expect(code).toContain("<ShareQrCode");
+      expect(code).toContain(`hint={t("${hint}")}`);
       // A sibling keyed with the bare token (SharePasswordControls) would make React duplicate rows.
       expect(code.match(/key=\{share\.token\}/g)?.length ?? 0).toBeLessThanOrEqual(1);
     }

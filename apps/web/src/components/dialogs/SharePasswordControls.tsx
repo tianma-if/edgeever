@@ -2,11 +2,11 @@ import { Check, Copy, Eye, EyeOff, KeyRound, LoaderCircle, RefreshCw } from "luc
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME } from "./share-dialog-layout";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME } from "./share-dialog-layout";
 
 export const SharePasswordControls = ({
   passwordProtected,
@@ -37,6 +37,7 @@ export const SharePasswordControls = ({
   useEffect(() => {
     if (!passwordProtected || !password) setPasswordVisible(false);
   }, [password, passwordProtected]);
+
   const copyValue = async (target: "password" | "both", value: string) => {
     const copied = await copyTextToClipboard(value);
     setCopyTarget(target);
@@ -45,7 +46,11 @@ export const SharePasswordControls = ({
     resetTimer.current = window.setTimeout(() => setCopyState("idle"), 3000);
   };
   const copiedLabel = (target: "password" | "both", idleKey: string) =>
-    copyTarget === target && copyState === "copied" ? "sharing.copied" : copyTarget === target && copyState === "error" ? "sharing.copyFailed" : idleKey;
+    copyTarget === target && copyState === "copied"
+      ? t("sharing.copied")
+      : copyTarget === target && copyState === "error"
+        ? t("sharing.copyFailed")
+        : t(idleKey);
   const closeCustomMode = () => {
     setCustomMode(false);
     setCustomPassword("");
@@ -64,6 +69,7 @@ export const SharePasswordControls = ({
       // The parent mutation renders the shared error message.
     }
   };
+
   return (
     <div className="space-y-2 pt-1">
       <div className="flex items-center justify-between gap-3">
@@ -78,58 +84,57 @@ export const SharePasswordControls = ({
           aria-label={t("sharing.passwordToggle")}
         />
       </div>
+
       {passwordProtected ? (
         <div className="space-y-1.5 pt-0.5">
           <div className="flex items-center gap-1.5">
-            <Input
-              type={passwordVisible ? "text" : "password"}
-              value={password}
-              readOnly
-              autoComplete="off"
-              placeholder={t("sharing.passwordSet")}
-              aria-label={t("sharing.passwordLabel")}
-              className="min-w-0 font-mono text-xs tracking-wider"
-            />
-            {password ? (
+            <div className="relative min-w-0 flex-1">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="h-9 w-9 shrink-0"
-                    aria-label={t(passwordVisible ? "sharing.passwordHide" : "sharing.passwordReveal")}
-                    aria-pressed={passwordVisible}
-                    onClick={() => setPasswordVisible((visible) => !visible)}
-                  >
-                    {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
+                  <Input
+                    type={passwordVisible ? "text" : "password"}
+                    value={password}
+                    readOnly
+                    autoComplete="off"
+                    placeholder={t("sharing.passwordSet")}
+                    aria-label={password ? t("sharing.passwordCopy") : t("sharing.passwordLabel")}
+                    data-copy-target="password"
+                    className="min-w-0 cursor-copy pr-10 font-mono text-xs tracking-wider"
+                    onClick={() => {
+                      if (password) void copyValue("password", password);
+                    }}
+                  />
                 </TooltipTrigger>
-                <TooltipContent>{t(passwordVisible ? "sharing.passwordHide" : "sharing.passwordReveal")}</TooltipContent>
+                <TooltipContent side="top">
+                  {password ? t("sharing.passwordCopy") : t("sharing.passwordUnavailableHint")}
+                </TooltipContent>
               </Tooltip>
-            ) : null}
-            {password ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={copyState === "copied" && copyTarget === "password" ? "solid" : "outline"}
-                    size="icon"
-                    className={`h-9 w-9 shrink-0 ${copyState === "copied" && copyTarget === "password" ? SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME : ""}`}
-                    disabled={!password}
-                    aria-label={t("sharing.passwordCopy")}
-                    onClick={() => void copyValue("password", password)}
-                  >
-                    {copyState === "copied" && copyTarget === "password" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t("sharing.passwordCopy")}</TooltipContent>
-              </Tooltip>
-            ) : null}
+              {password ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900"
+                      aria-label={t(passwordVisible ? "sharing.passwordHide" : "sharing.passwordReveal")}
+                      aria-pressed={passwordVisible}
+                      onClick={() => setPasswordVisible((visible) => !visible)}
+                    >
+                      {passwordVisible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t(passwordVisible ? "sharing.passwordHide" : "sharing.passwordReveal")}</TooltipContent>
+                </Tooltip>
+              ) : null}
+            </div>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
+                  type="button"
                   variant="outline"
                   size="icon"
-                  className="h-9 w-9 shrink-0"
+                  className="h-10 w-10 shrink-0"
                   disabled={busy}
                   aria-label={t("sharing.regeneratePassword")}
                   onClick={() => onChange(true)}
@@ -141,22 +146,22 @@ export const SharePasswordControls = ({
             </Tooltip>
           </div>
           {!password ? (
-            <p className="text-xs leading-5 text-slate-500">
-              {t("sharing.passwordUnavailableHint")}
-            </p>
+            <p className="text-xs leading-5 text-slate-500">{t("sharing.passwordUnavailableHint")}</p>
           ) : null}
           {!hideCopyBoth && password ? (
             <Button
+              type="button"
               variant="ghost"
               className="h-7 px-0 text-xs text-slate-600 hover:bg-transparent hover:text-slate-900"
-              onClick={() => void copyValue("both", `${shareUrl}\n${t("sharing.passwordPrefix")}${password}`)}
+              onClick={() => void copyValue("both", `${t("sharing.linkPrefix")}${shareUrl} ${t("sharing.passwordPrefix")}${password}`)}
             >
-              {copyState === "copied" && copyTarget === "both" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {t(copiedLabel("both", "sharing.copyLinkAndPassword"))}
+              {copyTarget === "both" && copyState === "copied" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedLabel("both", "sharing.copyLinkAndPassword")}
             </Button>
           ) : null}
         </div>
       ) : null}
+
       {allowCustomPassword && customMode ? (
         <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
           <Input
@@ -179,7 +184,14 @@ export const SharePasswordControls = ({
             {t(customError ? "sharing.passwordCustomInvalid" : "sharing.passwordCustomHint")}
           </p>
           <div className="flex items-center gap-2">
-            <Button type="button" size="sm" variant="solid" disabled={busy} onClick={() => void submitCustomPassword()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="solid"
+              className={SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}
+              disabled={busy}
+              onClick={() => void submitCustomPassword()}
+            >
               {busy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
               {t("sharing.passwordCustomSave")}
             </Button>

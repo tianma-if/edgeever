@@ -69,8 +69,8 @@ export const ShareSlugControls = ({
           autoComplete="off"
           spellCheck={false}
           aria-invalid={invalid || showTaken}
-          onChange={(event) => setDraft(event.target.value)}
           className="min-w-0 font-mono text-xs"
+          onChange={(event) => setDraft(event.target.value)}
         />
         <Tooltip>
           <TooltipTrigger asChild>

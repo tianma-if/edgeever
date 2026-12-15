@@ -11,7 +11,9 @@ import {
 } from "./workspace-example-seed.ts";
 
 const MIGRATION = "0079_workspace_example_seeds.sql";
-const migrationFiles = globSync("migrations/*.sql").sort();
+const migrationFiles = globSync("migrations/*.sql")
+  .map((file) => file.replaceAll("\\", "/"))
+  .sort();
 const opened = [];
 afterEach(() => opened.splice(0).forEach((sqlite) => sqlite.close()));
 
@@ -103,6 +105,10 @@ describe("workspace example seed", () => {
     expect(overviewMarkdown(sqlite)).not.toContain("恢复 Demo 数据");
     expect(overviewMarkdown(sqlite, "memo_demo_overview_en")).not.toContain("Reset Demo Data");
     expect(sqlite.query("SELECT COUNT(*) AS count FROM resources WHERE id = 'res_demo_logo'").get()).toEqual({ count: 1 });
+    expect(sqlite.query(
+      `SELECT COUNT(*) AS count FROM memo_resource_references
+       WHERE memo_id = 'memo_demo_overview' AND resource_id = 'res_demo_logo'`,
+    ).get()).toEqual({ count: 1 });
     expect(puts.some((key) => key.includes("res_demo_logo"))).toBe(true);
 
     const memoCount = sqlite.query("SELECT COUNT(*) AS count FROM memos").get().count;

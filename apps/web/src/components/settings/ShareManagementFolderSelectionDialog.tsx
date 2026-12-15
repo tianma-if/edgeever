@@ -9,6 +9,7 @@ import {
   Image as ImageIcon,
   LoaderCircle,
   Paperclip,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -18,7 +19,7 @@ import type {
   ShareManagementAssetSelection,
   ShareManagementRecord,
 } from "@edgeever/shared";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "./share-management-utils";
@@ -424,12 +425,19 @@ export const ShareManagementFolderSelectionDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!working) onOpenChange(next); }}>
-      <DialogContent className="esm-dialog esm-folder-picker-dialog w-[calc(100%-2rem)] max-w-[560px] gap-0 overflow-hidden p-0" aria-describedby={undefined}>
-        <DialogHeader className="border-b border-slate-100 px-5 py-4 text-left">
-          <DialogTitle className="text-base font-semibold text-slate-900">选择文件夹内容</DialogTitle>
-          <DialogDescription className="text-xs leading-5 text-slate-500">
-            默认包含全部内容；取消部分项目后，将按当前选择批量操作。
-          </DialogDescription>
+      <DialogContent className="esm-dialog esm-folder-picker-dialog" showCloseButton={false} aria-describedby={undefined}>
+        <DialogHeader className="esm-dialog-header">
+          <div className="esm-dialog-heading">
+            <DialogTitle className="esm-dialog-title">选择文件夹内容</DialogTitle>
+            <DialogDescription className="esm-dialog-subtitle">
+              默认包含全部内容；取消部分项目后，将按当前选择批量操作。
+            </DialogDescription>
+          </div>
+          <DialogClose asChild>
+            <button type="button" className="esm-button icon-only subtle" aria-label="关闭文件夹选择">
+              <X className="esm-icon" />
+            </button>
+          </DialogClose>
         </DialogHeader>
         <div className="esm-folder-picker-tree" role="tree" aria-label="选择文件夹内容">
           {rootQuery.isPending ? (
@@ -511,7 +519,7 @@ export const ShareManagementFolderSelectionDialog = ({
             </>
           )}
         </div>
-        <footer className="esm-folder-picker-footer">
+        <footer className="esm-dialog-footer esm-folder-picker-footer">
           <span className="esm-folder-selection-summary">已选择 <strong>{selectedFileCount}</strong> 个文件</span>
           <div className="esm-folder-picker-actions">
             <button type="button" className="esm-button" disabled={working !== null || selectedFileCount === 0} onClick={() => void download()}>

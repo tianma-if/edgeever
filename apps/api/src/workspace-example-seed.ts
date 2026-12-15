@@ -1,9 +1,11 @@
 import {
+  classifyAssetCategory,
   createExcerpt,
   docToText,
   markdownToDoc,
   normalizeTags,
   parseTableDocument,
+  resourceNameKey,
   serializeTableDocument,
 } from "@edgeever/shared";
 import {
@@ -195,9 +197,22 @@ export const ensureWorkspaceExampleSeed = async (env: Bindings, workspaceId: str
   };
 
   const now = isoNow();
+  const existingRootFolder = await db.prepare(
+    `SELECT id FROM resource_folders
+     WHERE workspace_id = ? AND parent_id IS NULL AND deleted_at IS NULL
+     LIMIT 1`,
+  ).bind(workspaceId).first<{ id: string }>();
+  const rootFolderId = existingRootFolder?.id ?? `rf_root_${workspaceId}`;
   const active = await readActiveTableStorage(db, workspaceId, "");
   const store = new SharedTableStore(db);
   const statements: PreparedStatementAdapter[] = [];
+  if (!existingRootFolder) {
+    statements.push(db.prepare(
+      `INSERT OR IGNORE INTO resource_folders (
+         id, workspace_id, parent_id, name, name_key, revision, created_at, updated_at
+       ) VALUES (?, ?, NULL, '附件', '附件', 1, ?, ?)`,
+    ).bind(rootFolderId, workspaceId, now, now));
+  }
   for (const notebook of EXAMPLE_NOTEBOOKS) {
     statements.push(db.prepare(
       `INSERT OR IGNORE INTO notebooks (
@@ -283,17 +298,22 @@ export const ensureWorkspaceExampleSeed = async (env: Bindings, workspaceId: str
     });
     statements.push(db.prepare(
       `INSERT OR IGNORE INTO resources (
-         id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename,
-         byte_size, sha256, width, height, metadata_json, is_deleted, created_at, updated_at, deleted_at
-       ) VALUES (?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
+         id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+         kind, asset_category, mime_type, filename, name_key, byte_size, sha256, width, height,
+         metadata_json, is_deleted, created_at, updated_at, deleted_at
+       ) VALUES (?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)`,
     ).bind(
       resourceId,
+      workspaceId,
+      rootFolderId,
       mapId(resource.memoId),
       bucketName,
       objectKey,
       "svg" in resource ? "image" : "attachment",
+      classifyAssetCategory(resource.mimeType, resource.filename),
       resource.mimeType,
       resource.filename,
+      resourceNameKey(resource.filename),
       bytes.byteLength,
       await sha256Bytes(bytes),
       "svg" in resource ? resource.width : null,
@@ -302,6 +322,10 @@ export const ensureWorkspaceExampleSeed = async (env: Bindings, workspaceId: str
       now,
       now,
     ));
+    statements.push(db.prepare(
+      `INSERT OR IGNORE INTO memo_resource_references (memo_id, resource_id, created_at)
+       VALUES (?, ?, ?)`,
+    ).bind(mapId(resource.memoId), resourceId, now));
   }
 
   statements.push(db.prepare(

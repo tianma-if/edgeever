@@ -464,6 +464,13 @@ describe("internal read-only sharing (Phase 1)", () => {
     const searched = await (await requestAs("bob", "/api/v1/shared-with-me/memos?q=Onboarding")).json();
     expect(searched.memos.map((m) => m.id)).toEqual(["memo_alice_root"]);
 
+    const management = await (await requestAs("bob", "/api/v1/share-management")).json();
+    expect(management.incoming.notebooks.records).toMatchObject([{
+      title: "Team Docs",
+      noteCount: 1,
+      childNotebookCount: 1,
+    }]);
+
     // Disabling recipient revokes access without deleting share row.
     db.run("UPDATE users SET is_disabled = 1 WHERE id = 'usr_bob'");
     expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(404);
@@ -478,6 +485,15 @@ describe("internal read-only sharing (Phase 1)", () => {
       body: JSON.stringify({ userId: "usr_bob" }),
     });
     expect(directGrant.status).toBe(201);
+    const preview = await requestAs("bob", "/api/v1/share-management/preview/incoming/asset/res_private");
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({
+      preview: {
+        kind: "asset",
+        resourceId: "res_private",
+        title: "secret.png",
+      },
+    });
     expect((await requestAs("bob", "/api/v1/resources/res_private/metadata")).status).toBe(200);
     expect((await requestAs("bob", "/api/v1/resources/res_private/blob")).status).toBe(200);
     expect((await requestAs("carol", "/api/v1/resources/res_private/blob")).status).toBe(404);
@@ -588,6 +604,89 @@ describe("internal read-only sharing (Phase 1)", () => {
     ).all();
     expect(copied).toHaveLength(1);
     expect(copied[0].filename).toStartWith("transfer");
+  });
+
+  test("notebook transfers attach the shared root notebook to the chosen target notebook", async () => {
+    const { db, requestAs } = createFixture();
+    const grant = await requestAs("alice", "/api/v1/notebooks/nb_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+    const share = (await grant.json()).share;
+
+    const transfer = await requestAs("bob", "/api/v1/share-management/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        records: [{ kind: "notebook", contentId: "nb_alice_child", shareId: share.id }],
+        targetNotebookId: "nb_bob_root",
+        targetFolderId: null,
+      }),
+    });
+    expect(transfer.status).toBe(200);
+    expect(await transfer.json()).toMatchObject({ transferred: 1, notebooks: 1, notes: 1 });
+
+    const copiedNotebook = db.query(
+      `SELECT id, parent_id FROM notebooks
+       WHERE workspace_id = 'ws_bob' AND name = 'Q4 Specs' AND is_deleted = 0`,
+    ).get();
+    expect(copiedNotebook?.parent_id).toBe("nb_bob_root");
+
+    const copiedMemo = db.query(
+      `SELECT notebook_id FROM memos
+       WHERE workspace_id = 'ws_bob' AND title = 'Architecture RFC' AND is_deleted = 0`,
+    ).get();
+    expect(copiedMemo?.notebook_id).toBe(copiedNotebook?.id);
+
+    const copiedResource = db.query(
+      `SELECT id FROM resources
+       WHERE workspace_id = 'ws_bob' AND filename = 'diagram.png' AND is_deleted = 0`,
+    ).get();
+    expect(copiedResource).toBeTruthy();
+  });
+
+  test("expired internal shares disappear from received lists and block preview and transfer", async () => {
+    const { db, requestAs } = createFixture();
+    const grant = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({
+        userId: "usr_bob",
+        permission: "download",
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      }),
+    });
+    expect(grant.status).toBe(201);
+    const share = (await grant.json()).share;
+
+    db.run(
+      "UPDATE internal_memo_shares SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
+      [share.id],
+    );
+
+    const management = await (await requestAs("bob", "/api/v1/share-management")).json();
+    expect(management.incoming.notes.records).toContainEqual(expect.objectContaining({
+      contentId: "memo_alice_child",
+      status: "expired",
+      canPreview: false,
+      canDownload: false,
+      canTransfer: false,
+    }));
+    const received = await (await requestAs("bob", "/api/v1/shared-with-me/memos")).json();
+    expect(received.memos).toContainEqual(expect.objectContaining({
+      id: "memo_alice_child",
+      expired: true,
+      canPreview: false,
+      canDownload: false,
+      canTransfer: false,
+    }));
+    expect((await requestAs("bob", "/api/v1/share-management/preview/incoming/note/memo_alice_child")).status).toBe(410);
+    expect((await requestAs("bob", "/api/v1/share-management/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        records: [{ kind: "note", contentId: "memo_alice_child", shareId: share.id }],
+        targetNotebookId: "nb_bob_root",
+      }),
+    })).status).toBe(410);
   });
 
   test("partial folder transfers honor include and exclude overrides inside the shared folder", async () => {

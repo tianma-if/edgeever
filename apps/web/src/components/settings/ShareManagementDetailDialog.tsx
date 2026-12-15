@@ -20,7 +20,7 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ShareManagementRecord } from "@edgeever/shared";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -43,18 +43,22 @@ type Feedback = (message: string, tone?: "success" | "error") => void;
 const FieldHelp = ({ content }: { content: string }) => (
   <Tooltip>
     <TooltipTrigger asChild>
-      <button type="button" className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={content}>
-        <Info className="h-3.5 w-3.5" />
+      <button type="button" className="esm-manage-help" aria-label={content}>
+        <Info className="esm-icon esm-icon-xs" />
       </button>
     </TooltipTrigger>
     <TooltipContent side="top" className="whitespace-nowrap">{content}</TooltipContent>
   </Tooltip>
 );
 
-const Section = ({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) => (
-  <section className="space-y-3 border-b border-slate-100 pb-5 last:border-b-0 last:pb-0">
-    <div className="flex items-center justify-between gap-3">
-      <h3 className="text-xs font-semibold text-slate-800">{title}</h3>
+const Section = ({ title, children, aside }: {
+  title: string;
+  children: ReactNode;
+  aside?: ReactNode;
+}) => (
+  <section className="esm-dialog-section">
+    <div className="esm-dialog-section-header">
+      <h3 className="esm-dialog-section-title">{title}</h3>
       {aside}
     </div>
     {children}
@@ -62,7 +66,7 @@ const Section = ({ title, children, aside }: { title: string; children: ReactNod
 );
 
 const DetailRow = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 text-xs leading-5">
+  <div className="esm-dialog-detail-row">
     <dt className="text-slate-500">{label}</dt>
     <dd className="min-w-0 break-words text-slate-800">{children}</dd>
   </div>
@@ -70,6 +74,13 @@ const DetailRow = ({ label, children }: { label: string; children: ReactNode }) 
 
 const toDateInput = (value: string | null) => value ? value.slice(0, 10) : "";
 const fromDateInput = (value: string) => value ? new Date(`${value}T23:59:59.999`).toISOString() : null;
+const recordTypeLabel = (record: ShareManagementRecord) => {
+  if (record.kind === "note") return "笔记";
+  if (record.kind === "notebook") return "笔记本";
+  if (record.assetType === "folder") return "附件文件夹";
+  if (record.assetType === "image") return "图片附件";
+  return "文件附件";
+};
 
 const PasswordEditor = ({
   value,
@@ -83,25 +94,24 @@ const PasswordEditor = ({
   onRevealedChange: (revealed: boolean) => void;
 }) => {
   return (
-    <div className="relative min-w-0 w-full">
-      <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+    <div className="esm-manage-password-input">
       <input
         type={revealed ? "text" : "password"}
         value={value}
         autoComplete="new-password"
         placeholder="未设置密码"
-        className="h-9 w-full rounded-md border border-slate-300 bg-white pl-9 pr-9 font-mono text-xs text-slate-800 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-300/40"
+        className="esm-manage-input font-mono"
         onChange={(event) => onChange(event.target.value)}
       />
       <button
         type="button"
-        className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:text-slate-300"
+        className="esm-inline-icon-button esm-manage-password-toggle"
         disabled={!value}
         aria-label={revealed ? "隐藏密码" : "显示密码"}
         aria-pressed={revealed}
         onClick={() => onRevealedChange(!revealed)}
       >
-        {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        {revealed ? <EyeOff className="esm-icon esm-icon-xs" /> : <Eye className="esm-icon esm-icon-xs" />}
       </button>
     </div>
   );
@@ -175,6 +185,11 @@ export const ShareManagementDetailDialog = ({
   const rawUrl = absoluteShareUrl(record.rawLink);
   const incoming = direction === "incoming";
   const canExport = record.status === "valid" && record.canDownload;
+  const downloadLabel = record.kind === "note"
+    ? "下载 Markdown"
+    : record.kind === "notebook"
+      ? "下载 ZIP"
+      : "下载";
 
   const updatePassword = async (passwordProtected: boolean, nextPassword?: string) => {
     if (passwordProtected && (nextPassword?.trim().length ?? 0) < 4) {
@@ -280,29 +295,36 @@ export const ShareManagementDetailDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="esm-dialog max-h-[92dvh] w-[calc(100%-2rem)] max-w-[640px] overflow-y-auto p-0" aria-describedby={undefined}>
-        <DialogHeader className="border-b border-slate-100 px-5 py-4 text-left">
-          <DialogTitle className="text-base font-semibold text-slate-900">
-            {incoming ? "分享详情" : record.method === "public" ? "管理公开链接" : "管理站内共享"}
-          </DialogTitle>
-          <DialogDescription className="text-xs leading-5 text-slate-500">
-            {incoming
-              ? "查看内容位置、分享来源与我的访问权限。"
-              : `${SHARE_METHOD_LABEL[record.method]} · ${SHARE_KIND_LABEL[record.kind]}`}
-          </DialogDescription>
+      <DialogContent className="esm-dialog esm-management-dialog" showCloseButton={false} aria-describedby={undefined}>
+        <DialogHeader className="esm-dialog-header">
+          <div className="esm-dialog-heading">
+            <DialogTitle className="esm-dialog-title">
+              {incoming ? "分享详情" : "管理分享"}
+            </DialogTitle>
+            <DialogDescription className="esm-dialog-subtitle">
+              {incoming
+                ? `来自 ${displayPersonName(record.owner) || "-"}`
+                : `${SHARE_METHOD_LABEL[record.method]} · ${recordTypeLabel(record)}`}
+            </DialogDescription>
+          </div>
+          <DialogClose asChild>
+            <button type="button" className="esm-button icon-only subtle" aria-label="关闭分享详情">
+              <X className="esm-icon" />
+            </button>
+          </DialogClose>
         </DialogHeader>
 
-        <div className="space-y-5 px-5 py-4">
+        <div className="esm-dialog-body">
           {incoming ? (
             <>
               <Section title="内容位置">
-                <dl className="space-y-2">
-                  <DetailRow label="类型">{SHARE_KIND_LABEL[record.kind]}</DetailRow>
+                <dl className="esm-dialog-detail-list">
+                  <DetailRow label="类型">{recordTypeLabel(record)}</DetailRow>
                   <DetailRow label="来源 / 路径">{record.path || "-"}</DetailRow>
                 </dl>
               </Section>
               <Section title="分享来源">
-                <dl className="space-y-2">
+                <dl className="esm-dialog-detail-list">
                   <DetailRow label="分享人">{displayPersonName(record.owner) || "-"}</DetailRow>
                   <DetailRow label="分享方式">{SHARE_METHOD_LABEL[record.method]}</DetailRow>
                   <DetailRow label="分享时间">{formatShareDate(record.createdAt)}</DetailRow>
@@ -312,51 +334,58 @@ export const ShareManagementDetailDialog = ({
                 title="我的访问权限"
                 aside={<span className={cn("esm-status-badge", record.status)}>{SHARE_STATUS_LABEL[record.status]}</span>}
               >
-                <dl className="space-y-2">
+                <dl className="esm-dialog-detail-list">
                   <DetailRow label="权限">{SHARE_PERMISSION_LABEL[record.permission]}</DetailRow>
                   <DetailRow label="有效期">{formatShareDate(record.expiresAt)}</DetailRow>
                   <DetailRow label="最近访问">{record.lastViewedAt ? formatShareDateTime(record.lastViewedAt) : "暂无访问记录"}</DetailRow>
                 </dl>
-                <p className="flex items-start gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-5 text-slate-600">
+                <p className="esm-dialog-warning">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>
-                    {record.inherited
-                      ? "此记录来自笔记本共享的继承权限。删除后只会撤销当前账号的直接接收记录，不会删除源内容。"
-                      : "删除后只会移除当前账号的接收授权，不会删除源内容，也不影响其他接收者。"}
+                    {record.kind === "notebook"
+                      ? "移除后，该笔记本及其下全部继承笔记、子笔记本会立即从接收记录中消失。源内容和其他接收者不受影响。"
+                      : "移除后，这条直接授权及依赖它访问的内容会立即从接收记录中消失。源内容和其他接收者不受影响。"}
                   </span>
                 </p>
               </Section>
             </>
-          ) : record.method === "public" ? (
-            <Section
-              title="公开链接管理"
-              aside={<span className={cn("esm-status-badge", record.status)}>{SHARE_STATUS_LABEL[record.status]}</span>}
-            >
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-medium text-slate-500">当前链接</span>
-                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_240px] sm:items-center">
-                    <button type="button" className="min-w-0 truncate text-left font-mono text-xs text-blue-700 hover:underline" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>
-                      {shareUrl}
-                    </button>
-                    <button type="button" className="esm-button w-full" onClick={async () => {
-                      const copied = await copyTextToClipboard(copyValueForRecord(record));
-                      onFeedback(copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问", copied ? "success" : "error");
-                    }}>
-                      <Copy className="esm-icon esm-icon-xs" />复制链接
-                    </button>
+          ) : (
+            <>
+              <Section title="内容信息">
+                <dl className="esm-dialog-detail-list">
+                  <DetailRow label="内容">{record.title}</DetailRow>
+                  <DetailRow label="类型">{recordTypeLabel(record)}</DetailRow>
+                  <DetailRow label="来源 / 路径">{record.path || "-"}</DetailRow>
+                  <DetailRow label="分享时间">{formatShareDate(record.createdAt)}</DetailRow>
+                </dl>
+              </Section>
+              {record.method === "public" ? (
+                <Section
+                  title="公开链接管理"
+                  aside={<span className={cn("esm-status-badge", record.status)}>{SHARE_STATUS_LABEL[record.status]}</span>}
+                >
+              <div className="esm-manage-form">
+                <label className="esm-manage-field esm-manage-link-row">
+                  <span>当前链接</span>
+                  <div className="esm-manage-control-line">
+                    <button type="button" className="esm-text-link" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>{shareUrl}</button>
+                    <div className="esm-manage-link-actions">
+                      <button type="button" className="esm-button" onClick={async () => {
+                        const copied = await copyTextToClipboard(copyValueForRecord(record));
+                        onFeedback(copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问", copied ? "success" : "error");
+                      }}>
+                        <Copy className="esm-icon esm-icon-xs" />复制链接
+                      </button>
+                    </div>
                   </div>
-                </div>
+                </label>
 
                 {rawUrl ? (
-                  <div className="space-y-1.5">
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                      原始文本链接
-                      <FieldHelp content="可在浏览器中直接打开，适合复制或导出原始内容。" />
-                    </span>
-                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_240px] sm:items-center">
-                      <button type="button" className="min-w-0 truncate text-left font-mono text-xs text-blue-700 hover:underline" onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}>{rawUrl}</button>
-                      <div className="grid grid-cols-2 gap-2">
+                  <div className="esm-manage-field esm-manage-link-row">
+                    <span className="esm-manage-label-line"><span>原始文本链接</span><FieldHelp content="可在浏览器中直接打开，适合复制或导出原始内容。" /></span>
+                    <div className="esm-manage-control-line">
+                      <button type="button" className="esm-text-link" onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}>{rawUrl}</button>
+                      <div className="esm-manage-link-actions">
                         <button type="button" className="esm-button" onClick={() => void copyTextToClipboard(rawUrl).then((ok) => onFeedback(ok ? "原始文本链接已复制" : "浏览器未允许剪贴板访问", ok ? "success" : "error"))}>
                           <Copy className="esm-icon esm-icon-xs" />复制
                         </button>
@@ -368,50 +397,44 @@ export const ShareManagementDetailDialog = ({
                   </div>
                 ) : null}
 
-                <div className="border-t border-slate-100 pt-4">
-                  <div className="space-y-1.5">
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                      自定义地址
-                      <FieldHelp content="保存后立即更新公开链接；重置为随机地址后旧地址会立即失效。" />
-                    </span>
-                    <div className="grid gap-2 sm:grid-cols-[minmax(0,400px)_240px] sm:justify-start">
-                      <input
-                        value={slug}
-                        placeholder="留空使用随机地址"
-                        className="h-9 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 font-mono text-xs text-slate-800 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-300/40"
-                        onChange={(event) => setSlug(event.target.value.trim())}
-                      />
-                      <div className="grid grid-cols-2 gap-2">
-                        <button type="button" className="esm-button" disabled={busyAction !== null || saving} onClick={() => void saveAddress(slug)}>
-                          <Check className="esm-icon esm-icon-xs" />保存地址
-                        </button>
-                        <button type="button" className="esm-button" disabled={!record.customCode || busyAction !== null || saving} onClick={() => setResetAddressOpen(true)}>
-                          <RefreshCw className="esm-icon esm-icon-xs" />重置
-                        </button>
-                      </div>
+                <div className="esm-manage-field">
+                  <span className="esm-manage-label-line"><span>自定义地址</span><FieldHelp content="保存后立即更新公开链接；重置随机地址后旧地址立即失效。" /></span>
+                  <div className="esm-manage-control-line esm-manage-sync-row">
+                    <input
+                      value={slug}
+                      placeholder="留空使用随机地址"
+                      className="esm-manage-input esm-manage-equal-input font-mono"
+                      onChange={(event) => setSlug(event.target.value.trim())}
+                    />
+                    <div className="esm-manage-sync-actions">
+                      <button type="button" className="esm-button" disabled={busyAction !== null || saving} onClick={() => void saveAddress(slug)}>
+                        <Check className="esm-icon esm-icon-xs" />保存地址
+                      </button>
+                      <button type="button" className="esm-button" disabled={!record.customCode || busyAction !== null || saving} onClick={() => setResetAddressOpen(true)}>
+                        <RefreshCw className="esm-icon esm-icon-xs" />重置为随机地址
+                      </button>
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex min-h-5 items-center justify-between gap-2">
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                      访问密码
-                      <FieldHelp content="密码变更立即生效；复制链接时会附带当前密码。" />
-                    </span>
+                <div className="esm-manage-divider" />
+
+                <div className="esm-manage-field">
+                  <div className="esm-manage-switch-row">
+                    <span className="esm-manage-label-line"><LockKeyhole className="esm-icon esm-icon-xs" /><span>访问密码</span><FieldHelp content="密码变更立即生效；复制链接时会附带当前密码。" /></span>
                     <span className={cn("esm-status-badge", password ? "valid" : "expired")}>{password ? "已启用" : "未启用"}</span>
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-[minmax(0,400px)_240px] sm:justify-start">
+                  <div className="esm-manage-control-line esm-manage-sync-row">
                     <PasswordEditor
                       value={password}
                       onChange={setPassword}
                       revealed={passwordRevealed}
                       onRevealedChange={setPasswordRevealed}
                     />
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="esm-manage-sync-actions">
                       <button
                         type="button"
-                        className="esm-button px-1.5"
+                        className="esm-button"
                         disabled={busyAction !== null || saving}
                         onClick={() => {
                           const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -420,26 +443,19 @@ export const ShareManagementDetailDialog = ({
                           setPasswordRevealed(true);
                         }}
                       >
-                        <RefreshCw className="esm-icon esm-icon-xs" />随机
+                        <RefreshCw className="esm-icon esm-icon-xs" />随机生成
                       </button>
-                      <button type="button" className="esm-button px-1.5" disabled={!password || busyAction !== null || saving} onClick={() => void updatePassword(true, password)}>
-                        <Check className="esm-icon esm-icon-xs" />更新
-                      </button>
-                      <button type="button" className="esm-button danger px-1.5" disabled={!record.passwordProtected || busyAction !== null || saving} onClick={() => void updatePassword(false)}>
-                        <X className="esm-icon esm-icon-xs" />移除
-                      </button>
+                      <button type="button" className="esm-button" disabled={!password || busyAction !== null || saving} onClick={() => void updatePassword(true, password)}>更新密码</button>
+                      <button type="button" className="esm-button danger" disabled={!record.passwordProtected || busyAction !== null || saving} onClick={() => void updatePassword(false)}>移除密码</button>
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                    有效期
-                    <FieldHelp content="不设置即永久有效；自定义日期在当天 23:59 失效。" />
-                  </span>
-                  <div className={cn("grid w-full gap-2", expiry && "sm:grid-cols-2")}>
+                <div className="esm-manage-field">
+                  <span className="esm-manage-label-line"><span>有效期</span><FieldHelp content="不设置即永久有效；自定义日期在当天 23:59 失效。" /></span>
+                  <div className={cn("esm-manage-expiry-control", expiry && "is-custom")}>
                     <select
-                      className="esm-compact-select h-9 w-full min-w-0"
+                      className="esm-manage-select"
                       value={expiry ? "custom" : "never"}
                       onChange={(event) => {
                         if (event.target.value === "never") setExpiry("");
@@ -456,127 +472,141 @@ export const ShareManagementDetailDialog = ({
                       <option value="30">30 天</option>
                       <option value="custom">自定义日期</option>
                     </select>
-                    {expiry ? <input type="date" value={expiry} className="h-9 w-full min-w-0 rounded-md border border-slate-300 px-2 text-xs text-slate-800" onChange={(event) => setExpiry(event.target.value)} /> : null}
+                    {expiry ? <input type="date" value={expiry} className="esm-manage-input" onChange={(event) => setExpiry(event.target.value)} /> : null}
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <span className="text-[11px] font-medium text-slate-500">访问情况</span>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-md bg-slate-50 px-3 py-2 text-xs"><span className="text-slate-500">累计访问：</span><strong className="text-slate-800">{record.viewCount} 次访问</strong></div>
-                    <div className="rounded-md bg-slate-50 px-3 py-2 text-xs"><span className="text-slate-500">最近访问：</span><strong className="text-slate-800">{record.lastViewedAt ? formatShareDateTime(record.lastViewedAt) : "暂无访问记录"}</strong></div>
+                <div className="esm-manage-field">
+                  <span>访问情况</span>
+                  <div className="esm-manage-stat-grid">
+                    <div className="esm-manage-stat"><span>累计访问：</span><strong>{record.viewCount} 次访问</strong></div>
+                    <div className="esm-manage-stat"><span>最近访问：</span><strong>{record.lastViewedAt ? formatShareDateTime(record.lastViewedAt) : "暂无访问记录"}</strong></div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
-                      访问二维码
-                      <FieldHelp content={password ? "公开链接启用密码后不生成二维码；移除密码后即可生成。" : "扫码打开当前公开链接；PNG 适合分享，SVG 适合打印。"} />
-                    </span>
+                <div className="esm-qr-setting">
+                  <div className="esm-qr-setting-head">
+                    <span className="esm-manage-label-line"><strong>访问二维码</strong><FieldHelp content={password ? "公开链接启用密码后不生成二维码；移除密码后即可生成。" : "扫码打开当前公开链接；PNG 适合分享，SVG 适合打印。"} /></span>
                     <span className={cn("esm-status-badge", password ? "expired" : "valid")}>{password ? "需移除密码" : "可生成"}</span>
                   </div>
                   {password ? (
-                    <div className="flex min-h-20 items-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-4 text-xs text-slate-600">
-                      <LockKeyhole className="h-4 w-4" />移除访问密码后可生成二维码
-                    </div>
+                    <div className="esm-qr-unavailable"><LockKeyhole className="esm-icon esm-icon-xs" /><span>移除访问密码后可生成二维码</span></div>
                   ) : (
                     <ShareQrCode url={shareUrl} hint="扫码打开当前公开链接" embedded />
                   )}
                 </div>
               </div>
-            </Section>
-          ) : (
-            <>
-              <Section title="已共享给">
-                <div className="flex flex-wrap gap-2">
+                </Section>
+              ) : (
+                <Section
+                  title="站内共享管理"
+                  aside={<span className={cn("esm-status-badge", record.status)}>{SHARE_STATUS_LABEL[record.status]}</span>}
+                >
+              <div className="esm-manage-form">
+                <div className="esm-manage-field">
+                  <span>已共享给</span>
+                  <div className="esm-chip-list">
                   {record.recipients.map((recipient) => (
-                    <span key={recipient.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1.5 pr-1 text-xs text-slate-700">
-                      <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white text-[9px] font-semibold text-slate-600">{displayPersonName(recipient).slice(0, 1)}</span>
+                    <span key={recipient.id} className="esm-person-chip">
+                      <span className="esm-avatar">{displayPersonName(recipient).slice(0, 1)}</span>
                       {displayPersonName(recipient)}
                       <button
                         type="button"
-                        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-700"
                         aria-label={`移除 ${displayPersonName(recipient)}`}
                         onClick={() => setRecipientIds((current) => current.filter((id) => id !== recipient.id))}
                       >
-                        <X className="h-3 w-3" />
+                        <X className="esm-icon esm-icon-xs" />
                       </button>
                     </span>
                   ))}
+                  {record.recipients.length === 0 ? <span className="esm-dialog-section-copy">暂无接收人</span> : null}
+                  </div>
                 </div>
-              </Section>
-              <Section title="添加接收人">
-                <input
-                  type="search"
-                  value={recipientSearch}
-                  placeholder="搜索姓名或用户名"
-                  className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-800 outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-300/40"
-                  onChange={(event) => setRecipientSearch(event.target.value)}
-                />
-                <div className="max-h-40 overflow-y-auto rounded-md border border-slate-200">
+                <label className="esm-manage-field">
+                  <span>添加接收人</span>
+                  <input
+                    type="search"
+                    value={recipientSearch}
+                    placeholder="搜索姓名或用户名"
+                    className="esm-manage-input"
+                    onChange={(event) => setRecipientSearch(event.target.value)}
+                  />
+                  <div className="esm-recipient-candidate-list">
                   {recipientsQuery.isPending ? (
-                    <div className="flex h-20 items-center justify-center"><LoaderCircle className="h-4 w-4 animate-spin text-slate-400" /></div>
+                    <div className="esm-recipient-candidate"><span className="esm-dialog-section-copy">正在加载接收人</span></div>
                   ) : availableRecipients.length === 0 ? (
-                    <p className="px-3 py-4 text-center text-xs text-slate-500">没有可添加的接收人</p>
+                    <div className="esm-recipient-candidate"><span className="esm-dialog-section-copy">没有可添加的接收人</span></div>
                   ) : availableRecipients.map((recipient) => (
-                    <div key={recipient.id} className="flex items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 last:border-b-0">
-                      <span className="min-w-0"><strong className="block truncate text-xs text-slate-800">{displayPersonName(recipient)}</strong><span className="block truncate text-[10px] text-slate-500">@{recipient.username}</span></span>
-                      <button type="button" className="esm-button shrink-0" onClick={() => setRecipientIds((current) => [...current, recipient.id])}>
+                    <div key={recipient.id} className="esm-recipient-candidate">
+                      <span className="esm-recipient-candidate-name"><strong>{displayPersonName(recipient)}</strong><span>@{recipient.username}</span></span>
+                      <button type="button" className="esm-button" onClick={() => setRecipientIds((current) => [...current, recipient.id])}>
                         <UserPlus className="esm-icon esm-icon-xs" />添加
                       </button>
                     </div>
                   ))}
-                </div>
-              </Section>
-              <Section title="访问范围">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="rounded-md bg-slate-50 px-3 py-2 text-xs"><span className="text-slate-500">接收人数：</span><strong className="text-slate-800">{recipientIds.length} 位</strong></div>
-                  <div className="rounded-md bg-slate-50 px-3 py-2 text-xs"><span className="text-slate-500">访问情况：</span><strong className="text-slate-800">{record.viewCount} 次访问</strong></div>
-                </div>
-              </Section>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Section title="统一权限" aside={<FieldHelp content="仅查看：可预览，禁止复制、下载和转存。可下载与转存：可预览、复制、下载和转存，不能编辑。" />}>
-                  <div className="grid h-9 grid-cols-2 rounded-md bg-slate-100 p-1">
-                    {(["read", "download"] as const).map((value) => (
-                      <button key={value} type="button" aria-pressed={permission === value} className={cn("rounded px-2 text-[11px] font-medium", permission === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")} onClick={() => setPermission(value)}>
-                        {SHARE_PERMISSION_LABEL[value]}
-                      </button>
-                    ))}
                   </div>
-                </Section>
-                <Section title="有效期">
-                  <div className="flex h-9 items-center gap-2">
-                    <select className="esm-compact-select h-9 min-w-0 flex-1" value={expiry ? "custom" : "never"} onChange={(event) => {
-                      if (event.target.value === "never") setExpiry("");
-                      else {
-                        const date = new Date();
-                        date.setDate(date.getDate() + Number(event.target.value));
-                        setExpiry(toDateInput(date.toISOString()));
-                      }
-                    }}>
+                </label>
+                <div className="esm-manage-field">
+                  <span>访问范围</span>
+                  <div className="esm-manage-stat-grid">
+                    <div className="esm-manage-stat"><span>接收人数：</span><strong>{recipientIds.length} 位</strong></div>
+                    <div className="esm-manage-stat"><span>访问情况：</span><strong>{record.viewCount} 次访问</strong></div>
+                  </div>
+                </div>
+                <div className="esm-manage-two-col">
+                  <div className="esm-manage-field">
+                    <span>统一权限</span>
+                    <div className="esm-manage-segmented wide esm-manage-permission-segmented" role="group" aria-label="统一权限">
+                    {(["read", "download"] as const).map((value) => (
+                      <Tooltip key={value}>
+                        <TooltipTrigger asChild>
+                          <button type="button" aria-pressed={permission === value} onClick={() => setPermission(value)}>
+                            {SHARE_PERMISSION_LABEL[value]}
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="top">
+                          {value === "read" ? "仅可预览，禁止复制、下载和转存。" : "可预览、复制、下载和转存，不可编辑。"}
+                        </TooltipContent>
+                      </Tooltip>
+                    ))}
+                    </div>
+                  </div>
+                  <div className="esm-manage-field">
+                    <span>有效期</span>
+                    <div className={cn("esm-manage-expiry-control", expiry && "is-custom")}>
+                      <select className="esm-manage-select" value={expiry ? "custom" : "never"} onChange={(event) => {
+                        if (event.target.value === "never") setExpiry("");
+                        else {
+                          const date = new Date();
+                          date.setDate(date.getDate() + Number(event.target.value));
+                          setExpiry(toDateInput(date.toISOString()));
+                        }
+                      }}>
                       <option value="never">永久有效</option>
                       <option value="1">1 天</option>
                       <option value="7">7 天</option>
                       <option value="30">30 天</option>
                       <option value="custom">自定义</option>
-                    </select>
-                    {expiry ? <input type="date" value={expiry} className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 px-2 text-xs" onChange={(event) => setExpiry(event.target.value)} /> : null}
+                      </select>
+                      {expiry ? <input type="date" value={expiry} className="esm-manage-input" onChange={(event) => setExpiry(event.target.value)} /> : null}
+                    </div>
                   </div>
-                </Section>
+                </div>
               </div>
+                </Section>
+              )}
             </>
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3">
+        <footer className="esm-dialog-footer">
           {incoming ? (
             <>
               <button type="button" className="esm-button danger" onClick={() => onDelete(record)}><Trash2 className="esm-icon esm-icon-xs" />删除记录</button>
               <div className="ml-auto flex flex-wrap gap-2">
                 <button type="button" className="esm-button" onClick={() => onOpenChange(false)}>关闭</button>
                 <button type="button" className="esm-button" disabled={!canExport || busyAction !== null} onClick={() => void (async () => { setBusyAction("download"); try { await onDownload(record); } finally { setBusyAction(null); } })()}>
-                  {busyAction === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}下载
+                  {busyAction === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}{downloadLabel}
                 </button>
                 <button type="button" className="esm-button primary" disabled={!canExport || busyAction !== null} onClick={() => void (async () => { setBusyAction("transfer"); try { await onTransfer(record); } finally { setBusyAction(null); } })()}>
                   {busyAction === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}转存

@@ -103,7 +103,58 @@ export const ShareQrCode = ({ url, hint, embedded = false }: { url: string; hint
     </figure>
   );
 
-  if (embedded) return content;
+  if (embedded) {
+    return (
+      <figure className="esm-qr-setting-body">
+        <span className="esm-qr-code">
+          <QRCodeSVG
+            value={url}
+            size={148}
+            level="M"
+            marginSize={0}
+            bgColor="#ffffff"
+            fgColor="#000000"
+            role="img"
+            aria-label={t("sharing.qrCodeLabel")}
+          />
+        </span>
+        <div className="esm-qr-copy">
+          <span className="esm-qr-download-label">{t("sharing.qrCodeDownloadFormat")}</span>
+          <div className="esm-qr-copy-actions">
+            <button type="button" className="esm-button" aria-label={t("sharing.qrCodeDownloadPng")} onClick={() => void downloadPng()}>
+              <Download className="esm-icon esm-icon-xs" aria-hidden="true" />
+              PNG
+            </button>
+            <button type="button" className="esm-button" aria-label={t("sharing.qrCodeDownloadSvg")} onClick={downloadSvg}>
+              <Download className="esm-icon esm-icon-xs" aria-hidden="true" />
+              SVG
+            </button>
+          </div>
+        </div>
+        <div hidden aria-hidden="true">
+          <QRCodeCanvas
+            ref={canvasRef}
+            value={url}
+            size={QR_DOWNLOAD_SIZE}
+            level="M"
+            marginSize={QR_DOWNLOAD_MARGIN}
+            bgColor="#ffffff"
+            fgColor="#000000"
+          />
+          <QRCodeSVG
+            ref={svgRef}
+            value={url}
+            size={QR_DOWNLOAD_SIZE}
+            level="M"
+            marginSize={QR_DOWNLOAD_MARGIN}
+            bgColor="#ffffff"
+            fgColor="#000000"
+            xmlns="http://www.w3.org/2000/svg"
+          />
+        </div>
+      </figure>
+    );
+  }
 
   return (
     <Collapsible>
