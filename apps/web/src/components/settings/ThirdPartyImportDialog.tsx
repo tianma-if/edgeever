@@ -471,6 +471,53 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
             </div>
           ) : null}
 
+          {state.format === "tolaria" && state.phase === "finished" ? (
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-xs" role="status">
+              {state.duplicateCleanup === undefined ? (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-muted-foreground">{t("noteImport.cleanupDuplicatesHint")}</p>
+                  <Button size="sm" variant="outline" className="shrink-0" onClick={() => void controller.checkTolariaDuplicates()}>
+                    {t("noteImport.cleanupDuplicates")}
+                  </Button>
+                </div>
+              ) : null}
+              {state.duplicateCleanup === "loading" || state.duplicateCleanup === "running" ? (
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                  {t(state.duplicateCleanup === "loading" ? "noteImport.checkingDuplicates" : "noteImport.cleaningDuplicates")}
+                </p>
+              ) : null}
+              {state.duplicateCleanup === "ready" ? (
+                <div className="space-y-2">
+                  <p className="font-medium text-foreground">{t("noteImport.duplicateSummary", { groups: state.duplicates?.groups.length ?? 0, count: state.duplicates?.total ?? 0 })}</p>
+                  {state.duplicates?.groups.length ? (
+                    <ul className="max-h-28 space-y-1 overflow-y-auto text-muted-foreground">
+                      {state.duplicates.groups.slice(0, 8).map((group, index) => (
+                        <li key={`${group.title}-${group.sourceUpdatedAt ?? ""}-${index}`} className="truncate">
+                          {group.title || t("noteImport.duplicateUntitled")} · {group.duplicates.length}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-muted-foreground">{t("noteImport.noDuplicates")}</p>}
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={controller.cancelTolariaDuplicateCleanup}>{t("noteImport.cancelCleanup")}</Button>
+                    {state.duplicates?.total ? (
+                      <Button size="sm" variant="outline" onClick={() => void controller.trashTolariaDuplicates()}>
+                        {t("noteImport.moveDuplicatesToTrash")}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+              {state.duplicateCleanup === "done" ? (
+                <p className="font-medium text-emerald-700">{t("noteImport.duplicatesTrashed", { count: state.duplicateTrashed ?? 0 })}</p>
+              ) : null}
+              {state.duplicateCleanup === "error" ? (
+                <p className="text-destructive">{state.duplicateError || t("noteImport.duplicateCleanupFailed")}</p>
+              ) : null}
+            </div>
+          ) : null}
+
           {(state.phase === "finished" || (state.phase === "ready" && (docx || (summary?.errors ?? 0) > 0))) && hasIssues ? (
             <details
               className={`rounded-xl border p-3 ${(summary?.errors ?? 0) > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-500/30 bg-amber-500/5"}`}

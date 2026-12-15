@@ -1,4 +1,5 @@
 import type { Notebook } from "@edgeever/shared";
+import type { TolariaDuplicatePreview } from "@edgeever/client";
 import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
 import type { ImportProgress } from "./execute";
 import type { BrowserImportReader } from "./browser-reader";
@@ -20,6 +21,10 @@ export type NoteImportSnapshot = {
   folders: ImportNotebook[]; issues: ImportIssue[]; results: ImportNoteResult[];
   destinations: Notebook[]; destinationStatus: "loading" | "ready" | "error";
   resultCount: number; outcome?: ImportRunResult;
+  duplicateCleanup?: "loading" | "ready" | "running" | "done" | "error";
+  duplicates?: TolariaDuplicatePreview;
+  duplicateTrashed?: number;
+  duplicateError?: string;
 };
 
 export const canConfirmImportDestination = (state: NoteImportSnapshot) => {
@@ -129,6 +134,7 @@ export class NoteImportController {
     const isCurrent = () => this.active && generation === this.generation;
     this.update({
       phase: "scanning", mappingPending: false, error: undefined, summary: undefined, folders: [], issues: [], results: [], outcome: undefined, scanningPath: "",
+      duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined,
       parentId: parentId ?? (importsIntoNotebook(this.snapshot.format) ? this.defaultParentId : ""),
       markdownFolderName: markdown ? markdownFolderName : undefined, keepMarkdownRoot: markdown && keepMarkdownRoot,
     });
@@ -218,6 +224,44 @@ export class NoteImportController {
       }
     })();
   };
+  checkTolariaDuplicates = async () => {
+    if (!this.active) return;
+    const generation = this.generation;
+    const isCurrent = () => this.active && generation === this.generation;
+    this.update({ duplicateCleanup: "loading", duplicateError: undefined, duplicates: undefined, duplicateTrashed: undefined });
+    try {
+      const duplicates = await api.getTolariaDuplicates();
+      if (isCurrent()) this.update({ duplicates, duplicateCleanup: "ready" });
+    } catch (error) {
+      if (isCurrent()) this.update({
+        duplicateCleanup: "error",
+        duplicateError: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  trashTolariaDuplicates = async () => {
+    const duplicates = this.snapshot.duplicates;
+    if (!duplicates?.total || this.snapshot.duplicateCleanup === "running") return;
+    const generation = this.generation;
+    const isCurrent = () => this.active && generation === this.generation;
+    const memoIds = duplicates.groups.flatMap(group => group.duplicates.map(memo => memo.memoId));
+    this.update({ duplicateCleanup: "running", duplicateError: undefined });
+    try {
+      const result = await api.trashTolariaDuplicates(memoIds);
+      if (!isCurrent()) return;
+      this.update({ duplicateCleanup: "done", duplicateTrashed: result.trashed, duplicates: undefined });
+      try { await this.refresh(); } catch { /* The trash write is already complete. */ }
+    } catch (error) {
+      if (isCurrent()) this.update({
+        duplicateCleanup: "error",
+        duplicateError: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  cancelTolariaDuplicateCleanup = () => {
+    if (this.snapshot.duplicateCleanup === "running") return;
+    this.update({ duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined });
+  };
   cancel = () => {
     this.abort?.abort(); this.reader?.abort();
     if (this.snapshot.phase !== "scanning") return;
@@ -247,7 +291,7 @@ export class NoteImportController {
     await this.reader?.close(); this.reader = undefined;
     this.generation++;
     this.files = [];
-    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "" });
+    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "", duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined });
   };
   dispose = () => {
     this.files = [];
