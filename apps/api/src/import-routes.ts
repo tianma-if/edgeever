@@ -97,6 +97,39 @@ export const registerImportRoutes = (app: Hono<AppEnv>) => {
     context.header("Cache-Control", "no-store");
     return context.json({ protocolVersion: 1, maxBatchSize: 25, formats: importSchema.shape.format.options, importContext: importContext(context), accountId: context.get("auth").actorId });
   });
+  app.post("/api/v1/imports/tolaria-preview", zValidator("json", z.object({
+    importId: z.uuid(),
+    notes: z.array(z.object({
+      externalId: z.string().trim().min(1).max(512),
+      title: z.string(),
+      updatedAt: z.string().nullable().optional(),
+    })).max(5000),
+  })), async (context) => {
+    const denied = requireScopes(context, "read:memos");
+    if (denied) return denied;
+    const input = context.req.valid("json");
+    const workspaceId = getWorkspaceId(context);
+    const source = `third-party-tolaria-${input.importId}`;
+    const [mapped, imported] = await Promise.all([
+      context.env.storage.db.prepare(
+        `SELECT external_id FROM memo_import_sources WHERE workspace_id = ? AND source = ?`
+      ).bind(workspaceId, source).all<{ external_id: string }>(),
+      context.env.storage.db.prepare(
+        `SELECT m.title, s.source_updated_at
+         FROM memo_import_sources s JOIN memos m ON m.id = s.memo_id
+         WHERE s.workspace_id = ? AND m.workspace_id = ? AND m.is_deleted = 0
+           AND s.source LIKE 'third-party-tolaria-%'`
+      ).bind(workspaceId, workspaceId).all<{ title: string | null; source_updated_at: string | null }>(),
+    ]);
+    const mappedIds = new Set(mapped.results.map(row => row.external_id));
+    const importedKeys = new Set(imported.results.map(row => JSON.stringify([row.title ?? "", row.source_updated_at])));
+    const existingExternalIds = input.notes.filter(note =>
+      mappedIds.has(note.externalId)
+      || importedKeys.has(JSON.stringify([note.title, note.updatedAt ?? null]))
+    ).map(note => note.externalId);
+    context.header("Cache-Control", "no-store");
+    return context.json({ existingExternalIds });
+  });
   app.get("/api/v1/imports/tolaria-duplicates", async (context) => {
     const denied = requireScopes(context, "read:memos");
     if (denied) return denied;

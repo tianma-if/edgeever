@@ -49,6 +49,8 @@ export const noteImportEs = {
   "syncPending": "Los datos importados están guardados en el servidor. Actualiza el espacio de trabajo para reintentar la sincronización.",
   "notionHint": "Exporta Markdown & CSV con subpáginas y archivos. CSV se conserva como adjunto; no se reconstruyen las funciones de base de datos ni los enlaces internos.",
   "tolariaHint": "Elige una carpeta de Tolaria Vault o un ZIP. Se conservan las notas, el frontmatter, los adjuntos y las carpetas; las vistas guardadas y funciones personalizadas no se reconstruyen.",
+  "remainingImportHint": "Los cuadernos existentes y las notas ya importadas se excluyen; las cifras muestran solo lo que queda.",
+  "noNewNotebooks": "No hay cuadernos nuevos que crear.",
   "cleanupDuplicatesHint": "Solo se limpian los duplicados creados por importaciones de Tolaria. Se conserva una nota por grupo, preferentemente la que tiene más adjuntos.",
   "cleanupDuplicates": "Limpiar notas duplicadas",
   "checkingDuplicates": "Comprobando notas duplicadas…",

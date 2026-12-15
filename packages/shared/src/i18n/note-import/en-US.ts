@@ -49,6 +49,8 @@ export const noteImportEnUS = {
   "syncPending": "Imported data is saved on the server. Refresh the workspace to retry synchronization.",
   "notionHint": "Export Markdown & CSV with subpages and files. CSV stays as an attachment; database features and internal links are not rebuilt.",
   "tolariaHint": "Choose a Tolaria vault folder or ZIP. Notes, frontmatter, attachments and folders are preserved; saved views and custom features are not rebuilt.",
+  "remainingImportHint": "Existing notebooks and imported notes are excluded; these counts show only what remains.",
+  "noNewNotebooks": "No new notebooks to create.",
   "cleanupDuplicatesHint": "Only duplicates created by Tolaria imports are cleaned. One note per group is kept, preferring the copy with the most attachments.",
   "cleanupDuplicates": "Clean duplicate notes",
   "checkingDuplicates": "Checking duplicate notes…",
