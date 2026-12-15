@@ -465,16 +465,57 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(searched.memos.map((m) => m.id)).toEqual(["memo_alice_root"]);
 
     const management = await (await requestAs("bob", "/api/v1/share-management")).json();
+    expect(management.incoming.notes.records).toEqual([]);
     expect(management.incoming.notebooks.records).toMatchObject([{
       title: "Team Docs",
       noteCount: 1,
       childNotebookCount: 1,
     }]);
+    const preview = await requestAs(
+      "bob",
+      "/api/v1/share-management/preview/incoming/notebook/nb_alice_root",
+    );
+    expect(preview.status).toBe(200);
+    expect((await preview.json()).preview.notes.map((note) => note.id)).toEqual([
+      "memo_alice_child",
+      "memo_alice_root",
+    ]);
 
     // Disabling recipient revokes access without deleting share row.
     db.run("UPDATE users SET is_disabled = 1 WHERE id = 'usr_bob'");
     expect((await requestAs("bob", "/api/v1/shared-with-me/memos/memo_alice_child")).status).toBe(404);
     expect((await (await requestAs("bob", "/api/v1/shared-with-me/memos")).json()).memos).toEqual([]);
+  });
+
+  test("received note records include direct memo shares without expanding shared notebook notes", async () => {
+    const { requestAs } = createFixture();
+
+    await requestAs("alice", "/api/v1/memos/memo_alice_root/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    await requestAs("alice", "/api/v1/notebooks/nb_alice_root/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+
+    const management = await (await requestAs("bob", "/api/v1/share-management")).json();
+    expect(management.incoming.notes.records.map((record) => record.contentId)).toEqual([
+      "memo_alice_root",
+    ]);
+    expect(management.incoming.notes.records[0]).toMatchObject({
+      canDeleteRecord: true,
+      inherited: false,
+    });
+    expect(management.incoming.notebooks.records.map((record) => record.contentId)).toEqual([
+      "nb_alice_root",
+    ]);
+
+    const sharedNotes = await (await requestAs("bob", "/api/v1/shared-with-me/memos")).json();
+    expect(sharedNotes.memos.map((memo) => [memo.id, memo.shareSource])).toEqual([
+      ["memo_alice_child", "notebook"],
+      ["memo_alice_root", "memo"],
+    ]);
   });
 
   test("asset shares expose only the granted file or folder subtree to the recipient", async () => {

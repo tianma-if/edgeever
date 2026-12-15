@@ -155,7 +155,7 @@ Share details is a visible row-level action and is not hidden in a More menu. Re
 - Delete record deletes the current user's grant for that direct internal share. The source and other recipients are unaffected.
 - The incoming delete endpoint must derive the user ID from the current session and may delete only a direct grant whose `target_user_id` matches the current user. Client-supplied identity, another user's grant, and source-content deletion are not accepted.
 - Do not add a `dismissed_at`-style hidden flag to received records. Hiding a record while access remains creates a mismatch between the list and actual authorization, and complicates re-sharing, inherited access, and recovery.
-- A note inherited from an ancestor notebook share does not expose Delete record on its own row. The user deletes the source notebook record, and confirmation states that all inherited notes and subnotebooks will also lose access.
+- A notebook share creates one received record in the Notebooks section and does not expand its notes into per-note records in the Notes section. Those notes remain accessible through the notebook preview and Shared with me and do not expose separate delete actions. Deleting the source notebook received record removes its subnotebooks and revokes shared access to all notes under it.
 - Public links have no recipient grants, so received records never expose a public-link delete action.
 
 ### 3.5 Search and filters
@@ -337,7 +337,7 @@ Selecting a folder or notebook selects all descendants by default and exposes a 
 - Share records: bulk Stop sharing.
 - Received records: bulk Download, bulk Transfer, and bulk Delete received records.
 - Incoming selection allows rows that are valid and downloadable/transferable or rows whose received record can be deleted directly; bulk Download and Transfer apply only to the former, and bulk Delete applies only to the latter.
-- Inherited notes expose neither per-row nor bulk delete; deleting the source notebook received record removes inherited access from related notes and subnotebooks.
+- Notebook shares do not expand their notes into independent received records; notes remain browsable in the notebook preview. Deleting the source notebook received record removes its subnotebooks and revokes shared access to all notes under it.
 - If selected rows are ineligible for an action, the bulk bar shows a summary warning; the action processes only eligible rows and never silently widens its scope.
 
 ## 7. Attachment “Shared with me” dialog
@@ -572,14 +572,15 @@ No materialized summary table is required initially. Provide paged endpoints by 
 - Share records → Notes: `memo_shares` plus `internal_memo_shares` grouped by note.
 - Share records → Notebooks: `notebook_shares` plus `internal_notebook_shares` grouped by notebook.
 - Share records → Attachments: `asset_shares` plus `internal_asset_shares` grouped by resource/folder.
-- Received records: existing internal-share reads with expiry, permission, and access information.
+- Received records: direct internal-share reads with expiry, permission, and access information; notebook grants are not expanded into received note records.
 
 An internal-share row is grouped by content and method, with recipients returned as a child collection.
 
 ### 10.4 Effective permission resolution
 
-A note can be shared directly or inherited from an ancestor notebook:
+A note can be shared directly or only be accessible through an ancestor notebook:
 
+- The received Notes section lists only directly shared notes. Notes accessible only through an ancestor notebook are not expanded into independent note records and are browsed through their notebook received record.
 - The record is active if any access path is active.
 - Download/transfer is allowed if any active path permits it.
 - A direct share can provide more precise sharer and shared-at display data, while permission is the union of all active paths.
@@ -594,7 +595,7 @@ A note can be shared directly or inherited from an ancestor notebook:
 - When a recipient chooses Delete record, delete the current user's direct grant row. Do not delete the source content or affect any other recipient.
 - This operates directly on the existing `internal_*_shares` grant row and does not require a new record-deletion table. Permission inheritance continues to resolve through the ancestor notebook grant instead of being copied into a recipient-owned table.
 - Do not add hide-only fields to received records. Re-receiving requires a new grant from the sharer.
-- A note made accessible through an ancestor notebook grant does not expose its own Delete record action. The user deletes the source notebook received record, and the confirmation dialog shows the expected number of notes and subnotebooks that will lose inherited access.
+- A note made accessible through an ancestor notebook grant is not copied into a recipient-owned table or expanded into an independent received note record. Users access it through the source notebook received record, and the delete confirmation states that subnotebooks are removed and shared access to all notes under them ends.
 - Stopping a public link invalidates it immediately. No recipient-side deletion record is needed.
 
 ## 11. API proposal
@@ -745,6 +746,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 - Expiry boundary: permanent, end of local day, expired, timezone normalization.
 - Permission matrix: View only, Can download and transfer, expired.
 - Direct shares and inherited notebook shares resolve as a permission union.
+- Notebook shares do not expand their notes into received note records; directly shared notes still appear in the Notes section.
 - Dates always format as `yyyy/MM/dd`.
 - Filenames, paths, duplicates, and Windows reserved names.
 - Recursive attachment-search paths start at the shared root and never expose ancestor folders from the sharer's workspace; case handling, `%`, `_`, and the folder-depth guard are correct.

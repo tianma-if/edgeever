@@ -664,7 +664,12 @@ const listIncomingRecords = async (
   assetQuery?: string,
 ): Promise<ShareManagementResponse["incoming"]> => {
   const [memosResult, notebooks, assetsResult] = await Promise.all([
-    listSharedWithMeMemos(db, { userId, viewerWorkspaceId: workspaceId, limit: 100 }),
+    listSharedWithMeMemos(db, {
+      userId,
+      viewerWorkspaceId: workspaceId,
+      limit: 100,
+      directOnly: true,
+    }),
     listSharedWithMeNotebooks(db, userId, workspaceId),
     listSharedWithMeAssets(db, userId, workspaceId, { limit: 100 }),
   ]);
