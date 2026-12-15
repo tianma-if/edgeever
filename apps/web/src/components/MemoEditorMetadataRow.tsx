@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { NotebookMoveOption } from "@/lib/app-helpers";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { EditorTagPicker } from "@/components/EditorTagPicker";
+import { EditorNotebookClassifier } from "@/components/EditorNotebookClassifier";
 import { IconTooltip, MobileNotebookSelectSheet } from "@/components/editor/EditorPaneChrome";
 import { cn } from "@/lib/utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -150,6 +151,15 @@ export const MemoEditorMetadataRow = ({
             </SelectContent>
           </Select>
         </div>
+        <EditorNotebookClassifier
+          contentMarkdown={contentMarkdown}
+          disabled={disabled || notebookUpdatePending}
+          notebookOptions={notebookOptions}
+          selectedNotebookId={selectedNotebookId}
+          tagsText={tagsText}
+          title={title}
+          onNotebookChange={onNotebookChange}
+        />
         <EditorTagPicker
           contentMarkdown={contentMarkdown}
           disabled={disabled}

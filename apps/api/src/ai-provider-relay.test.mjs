@@ -43,8 +43,13 @@ test("provider HTTP errors pass through without becoming an instance login failu
 test("anonymous clients cannot use the relay",async()=>{
  const app=makeApp(async()=>{throw Error("Must not fetch");},"anonymous");expect((await app.fetch(request(),environment)).status).toBe(401);
 });
-test("target matching supports configured Anthropic, Gemini and transcription endpoints",()=>{
+test("target matching supports configured Anthropic, Gemini, JEV and transcription endpoints",()=>{
  expect(isConfiguredAiEndpoint(new URL('https://anthropic.example/v1/messages'),'POST',{provider:'anthropic',base_url:'https://anthropic.example/v1'})).toBe(true);
+ const jev = { provider: 'typesafe', base_url: 'https://api.typesafe.ai/v1' };
+ expect(isConfiguredAiEndpoint(new URL('https://api.typesafe.ai/v1/systemone'), 'POST', jev)).toBe(true);
+ expect(isConfiguredAiEndpoint(new URL('https://api.typesafe.ai/v1/models'), 'GET', jev)).toBe(true);
+ expect(isConfiguredAiEndpoint(new URL('https://api.typesafe.ai/v1/other'), 'POST', jev)).toBe(false);
+ expect(isConfiguredAiEndpoint(new URL('https://api.typesafe.ai/v1/systemone?x=1'), 'POST', jev)).toBe(false);
  expect(isConfiguredAiEndpoint(new URL('https://google.example/v1beta/models/gemini-test:streamGenerateContent?alt=sse&key=test'),'POST',{provider:'google',base_url:'https://google.example/v1beta'})).toBe(true);
  expect(isConfiguredAiEndpoint(new URL('https://models.example/v1/audio/transcriptions'),'POST',provider)).toBe(true);
  expect(isConfiguredAiEndpoint(new URL('https://models.example/v1/models'),'GET',provider)).toBe(true);

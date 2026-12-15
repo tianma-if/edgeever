@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Loader2, Sparkles, TriangleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { api, ApiRequestError } from "@/lib/api";
+import type { NotebookMoveOption } from "@/lib/app-helpers";
+import { parseTagsText } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+export type NotebookClassificationCandidate = { id: string; name: string; path: string };
+
+export const buildNotebookClassificationCandidates = (
+  options: readonly Pick<NotebookMoveOption, "id" | "name" | "depth">[],
+): NotebookClassificationCandidate[] => {
+  const stack: string[] = [];
+  return options.flatMap((option) => {
+    const id = option.id.trim();
+    if (!id) return [];
+    stack.length = Math.max(0, option.depth);
+    stack[option.depth] = option.name;
+    const path = stack.slice(0, option.depth + 1).filter(Boolean).join(" / ");
+    return [{ id, name: option.name, path: path || option.name }];
+  });
+};
+
+const classificationErrorKeys: Record<string, string> = {
+  jev_not_configured: "editor.notebookClassifier.configure",
+  jev_credentials_rejected: "editor.notebookClassifier.credentialsRejected",
+  jev_credentials_unavailable: "editor.notebookClassifier.credentialsUnavailable",
+  ai_credentials_unavailable: "editor.notebookClassifier.credentialsUnavailable",
+  jev_rate_limited: "editor.notebookClassifier.rateLimited",
+  jev_too_many_notebooks: "editor.notebookClassifier.tooManyNotebooks",
+  jev_invalid_response: "editor.notebookClassifier.invalidResponse",
+  jev_prepare_invalid: "editor.notebookClassifier.invalidResponse",
+  jev_network_failed: "editor.notebookClassifier.networkFailed",
+};
+
+export const notebookClassificationErrorKey = (error: unknown) => {
+  if (error instanceof ApiRequestError && error.code && Object.hasOwn(classificationErrorKeys, error.code)) {
+    return classificationErrorKeys[error.code]!;
+  }
+  return null;
+};
+
+type ClassifierStatus =
+  | { kind: "idle" }
+  | { kind: "classifying" }
+  | { kind: "success"; message: string }
+  | { kind: "error"; message: string };
+
+export const EditorNotebookClassifier = ({
+  contentMarkdown,
+  disabled,
+  notebookOptions,
+  selectedNotebookId,
+  tagsText,
+  title,
+  onNotebookChange,
+}: {
+  contentMarkdown: string;
+  disabled: boolean;
+  notebookOptions: NotebookMoveOption[];
+  selectedNotebookId: string;
+  tagsText: string;
+  title: string;
+  onNotebookChange: (notebookId: string) => void;
+}) => {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<ClassifierStatus>({ kind: "idle" });
+  const controllerRef = useRef<AbortController | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }, []);
+
+  const resetLater = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setStatus({ kind: "idle" });
+      timerRef.current = null;
+    }, 4000);
+  };
+
+  const classify = async () => {
+    if (disabled || status.kind === "classifying") return;
+    const candidates = buildNotebookClassificationCandidates(notebookOptions);
+    if (!candidates.length) return;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    setStatus({ kind: "classifying" });
+    try {
+      const result = await api.classifyNotebookWithJev({
+        title,
+        contentMarkdown,
+        tags: parseTagsText(tagsText),
+        currentNotebookId: selectedNotebookId,
+        notebooks: candidates.map(({ id, path }) => ({ id, path })),
+      }, controller.signal);
+      if (controller.signal.aborted) return;
+      const target = candidates.find((candidate) => candidate.id === result.notebookId);
+      if (!target) throw new ApiRequestError("JEV chose an unknown notebook.", 502, "jev_invalid_response");
+      const unchanged = target.id === selectedNotebookId;
+      if (!unchanged) onNotebookChange(target.id);
+      setStatus({
+        kind: "success",
+        message: t(unchanged ? "editor.notebookClassifier.unchanged" : "editor.notebookClassifier.success", {
+          name: target.path,
+        }),
+      });
+      resetLater();
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return;
+      const key = notebookClassificationErrorKey(error);
+      const message = key
+        ? t(key)
+        : error instanceof Error
+          ? error.message || t("editor.notebookClassifier.failed")
+          : t("editor.notebookClassifier.failed");
+      setStatus({ kind: "error", message });
+      resetLater();
+    } finally {
+      if (controllerRef.current === controller) controllerRef.current = null;
+    }
+  };
+
+  const label = status.kind === "classifying"
+    ? t("editor.notebookClassifier.classifying")
+    : status.kind === "success" || status.kind === "error"
+      ? status.message
+      : t("editor.notebookClassifier.title");
+  const busy = status.kind === "classifying";
+
+  return (
+    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            disabled={disabled || busy || notebookOptions.length === 0 || (!title.trim() && !contentMarkdown.trim())}
+            className={status.kind === "error"
+              ? "edgeever-editor-notebook-classifier inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-rose-700 outline-none transition hover:bg-rose-50 focus-visible:ring-2 focus-visible:ring-rose-500/20 disabled:opacity-50"
+              : status.kind === "success"
+                ? "edgeever-editor-notebook-classifier inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-900 outline-none transition focus-visible:ring-2 focus-visible:ring-slate-400/30 disabled:opacity-50"
+                : "edgeever-editor-notebook-classifier inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-600 outline-none transition hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-2 focus-visible:ring-slate-400/30 disabled:opacity-50"}
+            aria-label={label}
+            onClick={() => void classify()}
+          >
+            {busy ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : status.kind === "error" ? (
+              <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : status.kind === "success" ? (
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-[min(24rem,calc(100vw-2rem))] break-words">
+          {label}
+        </TooltipContent>
+      </Tooltip>
+      <span className="sr-only" aria-live="polite">{busy || status.kind === "success" || status.kind === "error" ? label : ""}</span>
+    </TooltipProvider>
+  );
+};

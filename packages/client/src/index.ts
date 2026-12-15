@@ -132,6 +132,11 @@ import type {
   InfographicAgentEvent,
   InfographicAgentRequest,
   AiTagSuggestionsRequestInput,
+  AiJevSettings,
+  AiJevSettingsUpdateInput,
+  AiNotebookClassificationInput,
+  AiNotebookClassificationResult,
+  AiPreparedJev,
   SyncBootstrapResponse,
   SyncChange,
   SyncChangesResponse,
@@ -756,6 +761,44 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       const search = locale ? `?locale=${encodeURIComponent(locale)}` : "";
       return request<AiSettings>(`/api/v1/ai/settings${search}`);
     },
+
+    getJevSettings: () => request<AiJevSettings>("/api/v1/ai/jev-settings"),
+
+    updateJevSettings: (payload: AiJevSettingsUpdateInput) =>
+      request<AiJevSettings>("/api/v1/ai/jev-settings", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
+
+    testJevSettings: async (signal?: AbortSignal) => {
+      const raw = await request<unknown>("/api/v1/ai/jev/prepare", { method: "POST", body: "{}", signal });
+      const { parsePreparedJev, testJevConnection } = await import("./jev-direct");
+      const prepared = parsePreparedJev(raw);
+      if (!prepared) throw new ApiRequestError("The JEV prepare response is invalid", 502, "jev_prepare_invalid");
+      return testJevConnection(prepared, { fetch: providerFetch(), signal: signal ?? AbortSignal.timeout(20_000) });
+    },
+
+    classifyNotebookWithJev: (input: AiNotebookClassificationInput, signal?: AbortSignal) =>
+      runDirectAi({
+        signal,
+        prepare: async () => {
+          const { context, response } = await send("/api/v1/ai/jev/prepare", {
+            method: "POST", body: "{}", signal,
+          });
+          if (response.ok) {
+            const { parsePreparedJev } = await import("./jev-direct");
+            const prepared = parsePreparedJev(await response.json());
+            if (!prepared) throw new ApiRequestError("The JEV prepare response is invalid", 502, "jev_prepare_invalid");
+            return prepared;
+          }
+          if (response.status !== 404) await throwRequestError(context, response);
+          return null;
+        },
+        run: async (prepared) => {
+          const { classifyNotebookDirect } = await import("./jev-direct");
+          return classifyNotebookDirect(prepared, input, { fetch: providerFetch(), signal });
+        },
+      }),
 
     getAiTranscriptionSettings: () =>
       request<AiTranscriptionSettings>("/api/v1/ai/transcription-settings"),

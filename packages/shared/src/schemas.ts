@@ -435,6 +435,13 @@ export const AiProviderConnectionTestSchema = z.object({
   apiKey: z.string().min(1).max(4096).optional(),
 });
 
+export const AiJevSettingsUpdateSchema = z.object({
+  modelId: z.string().trim().min(1).max(200).regex(/^[A-Za-z0-9][A-Za-z0-9._:-]*$/, "JEV model ID contains unsupported characters."),
+  baseUrl: AiBaseUrlSchema,
+  apiKey: z.string().trim().min(1).max(4096).optional(),
+  isEnabled: z.boolean().default(true),
+});
+
 const aiModelOutputBudget = (field: AiModelOutputBudgetField) => z.number()
   .int()
   .min(AI_MODEL_OUTPUT_BUDGET_LIMITS[field].min)

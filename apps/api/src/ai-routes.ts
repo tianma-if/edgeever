@@ -10,6 +10,7 @@ import {
   AiModelConfigCreateSchema,
   AiModelConfigUpdateSchema,
   AiModelCapabilitiesReportSchema,
+  AiJevSettingsUpdateSchema,
   AiProviderConfigCreateSchema,
   AiProviderConfigUpdateSchema,
   AiProviderConnectionTestSchema,
@@ -64,6 +65,11 @@ import {
 } from "./video-outline";
 import { encryptSecret } from "./secret-encryption";
 import { listTagSummaries } from "./tag-service";
+import {
+  getAiJevConfig,
+  getAiJevSettings,
+  resolveAiJevCredentials,
+} from "./jev-service";
 import { prepareNoteResourceTranscription } from "./resource-transcription";
 import { registerAiProviderRelay } from "./ai-provider-relay";
 import { resolveAiSegmentSourceTokens, splitAiGenerationSegments } from "@edgeever/shared/ai-generation-segments";
@@ -236,6 +242,90 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
     const denied = requireUser(context);
     if (denied) return denied;
     return context.json(await readTranscriptionSettings(context, dependencies));
+  });
+
+  app.get("/api/v1/ai/jev-settings", async (context) => {
+    const denied = requireUser(context);
+    if (denied) return denied;
+    return context.json(await getAiJevSettings(
+      context.env.storage.db,
+      getWorkspaceId(context),
+      encryptionConfigured(context),
+      dependencies.isDemoMode(context.env),
+      context.env,
+    ));
+  });
+
+  app.put("/api/v1/ai/jev-settings", zValidator("json", AiJevSettingsUpdateSchema), async (context) => {
+    const denied = denyMutation(context, dependencies);
+    if (denied) return denied;
+    try {
+      const input = context.req.valid("json");
+      const workspaceId = getWorkspaceId(context);
+      const existing = await getAiJevConfig(context.env.storage.db, workspaceId);
+      if (!input.apiKey && !existing?.api_key_encrypted) {
+        return apiError(context, "jev_api_key_required", "Enter a JEV API key before saving.", 400);
+      }
+      const now = isoNow();
+      const apiKeyEncrypted = input.apiKey
+        ? await encryptSecret(input.apiKey, requireEncryptionKey(context))
+        : existing!.api_key_encrypted;
+      await context.env.storage.db.batch([
+        context.env.storage.db.prepare(
+          `INSERT INTO ai_jev_configs (
+             workspace_id, model_id, base_url, api_key_encrypted, is_enabled, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(workspace_id) DO UPDATE SET
+             model_id = excluded.model_id,
+             base_url = excluded.base_url,
+             api_key_encrypted = excluded.api_key_encrypted,
+             is_enabled = excluded.is_enabled,
+             updated_at = excluded.updated_at`,
+        ).bind(
+          workspaceId,
+          input.modelId,
+          normalizeAiBaseUrl(input.baseUrl),
+          apiKeyEncrypted,
+          input.isEnabled ? 1 : 0,
+          now,
+          now,
+        ),
+        auditStatement(
+          context.env.storage.db,
+          "user",
+          context.get("auth").actorId,
+          "workspace.ai_jev_config.update",
+          "workspace",
+          workspaceId,
+          { modelId: input.modelId, isEnabled: input.isEnabled, apiKeyUpdated: Boolean(input.apiKey) },
+        ),
+      ]);
+      return context.json(await getAiJevSettings(
+        context.env.storage.db,
+        workspaceId,
+        encryptionConfigured(context),
+        dependencies.isDemoMode(context.env),
+        context.env,
+      ));
+    } catch (error) {
+      return withAiError(context, error, "jev_settings_update_failed");
+    }
+  });
+
+  app.post("/api/v1/ai/jev/prepare", async (context) => {
+    const denied = requireUser(context);
+    if (denied) return denied;
+    try {
+      const credentials = await resolveAiJevCredentials(
+        context.env.storage.db,
+        getWorkspaceId(context),
+        context.env,
+      );
+      context.header("Cache-Control", "no-store");
+      return context.json(credentials);
+    } catch (error) {
+      return withAiError(context, error, "jev_request_failed");
+    }
   });
 
   app.post("/api/v1/memos/:memoId/resources/:resourceId/transcription-target", async (context) => {

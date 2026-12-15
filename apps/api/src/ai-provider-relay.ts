@@ -28,6 +28,11 @@ export const isConfiguredAiEndpoint = (target: URL, method: string, config: Prov
     return method === "POST" && target.pathname.startsWith(`${root}/models/`)
       && /^[A-Za-z0-9._-]+:(?:streamGenerateContent|generateContent)$/.test(suffix);
   }
+  if (config.provider === "typesafe") {
+    if (target.search) return false;
+    if (method === "GET") return target.pathname === `${root}/models`;
+    return method === "POST" && target.pathname === `${root}/systemone`;
+  }
   if (target.search) return false;
   if (method === "GET") {
     return target.pathname === `${root}/models`
@@ -60,8 +65,9 @@ export const registerAiProviderRelay = (app: Hono<AppEnv>, fetchProvider: typeof
     const workspaceId = getWorkspaceId(c);
     const rows = await c.env.storage.db.prepare(
       `SELECT provider, base_url FROM ai_provider_configs WHERE workspace_id = ? AND is_enabled = 1
-       UNION ALL SELECT 'openai-compatible' AS provider, base_url FROM ai_transcription_providers WHERE workspace_id = ? AND is_enabled = 1`,
-    ).bind(workspaceId, workspaceId).all<Provider>();
+       UNION ALL SELECT 'openai-compatible' AS provider, base_url FROM ai_transcription_providers WHERE workspace_id = ? AND is_enabled = 1
+       UNION ALL SELECT 'typesafe' AS provider, base_url FROM ai_jev_configs WHERE workspace_id = ? AND is_enabled = 1`,
+    ).bind(workspaceId, workspaceId, workspaceId).all<Provider>();
     if (!rows.results.some(config => isConfiguredAiEndpoint(target, method, config))) {
       return apiError(c, "ai_relay_target_denied", "Save and enable this model service before using the browser fallback.", 403);
     }
