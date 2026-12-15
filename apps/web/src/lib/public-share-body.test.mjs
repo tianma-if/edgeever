@@ -10,7 +10,7 @@ import {
   tableFallbackMarkdown,
 } from "@edgeever/shared";
 import { FRONT_MATTER_LANGUAGE } from "@edgeever/shared";
-import { hasCollapsibleCodeBlock, resolvePublicShareBody } from "./public-share-body";
+import { hasCollapsibleCodeBlock, resolvePublicShareBody, resolveReadOnlyNoteBody } from "./public-share-body";
 
 const shareOf = (contentMarkdown, contentJson = markdownToDoc(contentMarkdown)) => ({
   title: "Shared",
@@ -22,6 +22,26 @@ const shareOf = (contentMarkdown, contentJson = markdownToDoc(contentMarkdown)) 
 });
 
 describe("public share body", () => {
+  test("shared note rendering prefers a valid Tiptap document", () => {
+    const contentJson = markdownToDoc("# From JSON\n\nStructured content.");
+    const body = resolveReadOnlyNoteBody(contentJson, "# From Markdown\n\nLegacy content.");
+    expect(body.type).toBe("rich-text");
+    if (body.type === "rich-text") {
+      expect(JSON.stringify(body.content)).toContain("From JSON");
+      expect(JSON.stringify(body.content)).not.toContain("Legacy content");
+    }
+  });
+
+  test("shared note rendering falls back to Markdown when contentJson is invalid", () => {
+    const body = resolveReadOnlyNoteBody(
+      { type: "doc", content: "invalid" },
+      "# Fallback\n\nReadable content.",
+    );
+    expect(body.type).toBe("rich-text");
+    if (body.type === "rich-text") {
+      expect(JSON.stringify(body.content)).toContain("Readable content");
+    }
+  });
   test("renders infographic notes from native syntax instead of exposing their metadata", () => {
     const document = { schemaVersion: 1, syntax: "infographic list-row-simple-horizontal\ndata\n  title Shared graphic\n  items\n    - label First" };
     const body = resolvePublicShareBody(shareOf(serializeInfographicDocument(document)), "share-token");

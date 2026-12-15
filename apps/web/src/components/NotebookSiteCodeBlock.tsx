@@ -7,11 +7,13 @@ import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { ButtonTooltip } from "./ui/button-tooltip";
+import { AttachmentActionPolicyContext } from "@/components/attachments/AttachmentActionPolicyContext";
 import { MermaidCodeBlock } from "./MermaidCodeBlock";
 import { NoteProperties } from "./editor/NoteProperties";
 
 export const NotebookSiteCodeBlock = (props: NodeViewProps) => {
   const { t } = useTranslation();
+  const attachmentPolicy = useContext(AttachmentActionPolicyContext);
   const allCodeBlocksCollapse = useContext(AllCodeBlocksCollapseContext);
   const collapseMinLines = useContext(CodeCollapseMinLinesContext);
   const [collapsed, setCollapsed] = useState(allCodeBlocksCollapse ? allCodeBlocksCollapse.collapsed : false);
@@ -39,7 +41,9 @@ export const NotebookSiteCodeBlock = (props: NodeViewProps) => {
       <span aria-label={t("notebookSite.language")}>{language}</span>
       <div className="edgeever-code-actions">
         {collapsible && <ButtonTooltip title={collapseLabel}><button type="button" className="edgeever-code-menu-button" aria-label={collapseLabel} aria-expanded={!isCollapsed} onClick={() => setCollapsed((value) => !value)}>{isCollapsed ? <ChevronsUpDown className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronsDownUp className="h-3.5 w-3.5" aria-hidden="true" />}</button></ButtonTooltip>}
-        <ButtonTooltip title={copyLabel}><button type="button" className="edgeever-code-copy-button" aria-label={copyLabel} onClick={() => { void copyTextToClipboard(props.node.textContent).then((ok) => setCopied(ok ? "ok" : "error")); }}>{copyLabel}</button></ButtonTooltip>
+        {attachmentPolicy.allowCopy ? (
+          <ButtonTooltip title={copyLabel}><button type="button" className="edgeever-code-copy-button" aria-label={copyLabel} onClick={() => { void copyTextToClipboard(props.node.textContent).then((ok) => setCopied(ok ? "ok" : "error")); }}>{copyLabel}</button></ButtonTooltip>
+        ) : null}
       </div>
     </div>
     <pre><code><NodeViewContent /></code></pre>

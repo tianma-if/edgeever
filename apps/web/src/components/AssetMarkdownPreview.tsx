@@ -1,38 +1,33 @@
-import "katex/dist/katex.min.css";
 import {
   Component,
   useEffect,
   useMemo,
+  useRef,
   type CSSProperties,
-  type MouseEvent,
   type ReactNode,
 } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import {
-  createEdgeEverDocumentExtensions,
-  markdownToDoc,
   MEMO_CONTENT_STYLE,
   noteProseCssVariables,
   noteProseStyleCssVariables,
   type ResolvedNoteProse,
-  type TiptapDoc,
 } from "@edgeever/shared";
-import { EdgeEverLink } from "@edgeever/shared/editor-link";
-import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
-import { EdgeEverCodeBlock, codeBlockLowlight } from "@/lib/code-block";
 import { sanitizeAndScopeCss } from "@/lib/css-sandbox";
 import { useNoteProseStylePreference } from "@/lib/note-prose-style-preference";
-import { EditableImageGallery } from "./editor/ImageGallery";
-import { FileAttachment } from "./editor/FileAttachment";
-import { PdfAttachment } from "./editor/PdfAttachment";
-import { isSafeAssetMarkdownHref } from "./asset-text-document";
+import { resolveReadOnlyNoteBody, type PublicShareBody } from "@/lib/public-share-body";
+import { ReadOnlyNoteBody, type ReadOnlyNoteLinkPolicy } from "./ReadOnlyNoteBody";
 
 type AssetMarkdownPreviewProps = {
   markdown: string;
+  contentJson?: unknown;
   noteProse: ResolvedNoteProse;
   onRenderError: () => void;
+  attachmentDownloads?: boolean;
+  allowCopy?: boolean;
+  allowImagePreview?: boolean;
+  linkPolicy?: ReadOnlyNoteLinkPolicy;
 };
 
 type PreviewErrorBoundaryProps = {
@@ -56,112 +51,79 @@ class PreviewErrorBoundary extends Component<PreviewErrorBoundaryProps, { failed
   }
 }
 
-const ReadOnlyMarkdownDocument = ({
-  content,
-  noteProse,
-}: {
-  content: TiptapDoc;
-  noteProse: ResolvedNoteProse;
-}) => {
-  const { t } = useTranslation();
-  const noteProseStyle = useNoteProseStylePreference();
-  const editor = useEditor({
-    extensions: [
-      ...createEdgeEverDocumentExtensions({
-        mathematics: createEdgeEverMathematics(),
-        starterKit: { codeBlock: false, link: false },
-        gallery: EditableImageGallery,
-        pdf: PdfAttachment,
-        file: FileAttachment,
-        table: { table: { renderWrapper: true } },
-      }),
-      EdgeEverLink.configure({
-        openOnClick: false,
-        isAllowedUri: (href) => isSafeAssetMarkdownHref(href),
-      }),
-      EdgeEverCodeBlock.configure({ lowlight: codeBlockLowlight, defaultLanguage: "plaintext" }),
-    ],
-    content,
-    editable: false,
-    immediatelyRender: false,
-    editorProps: {
-      attributes: {
-        class: "edgeever-note-rich-editor prose prose-slate max-w-none focus:outline-none",
-        "aria-label": t("assets.editor.markdownPreviewLabel"),
-        spellcheck: "false",
-      },
-    },
-  }, [content, t]);
-
-  const handleLinkClick = (event: MouseEvent<HTMLDivElement>) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const anchor = target.closest("a[href]");
-    if (!anchor) return;
-
-    if (!isSafeAssetMarkdownHref(anchor.getAttribute("href"))) {
-      event.preventDefault();
-      return;
-    }
-    anchor.setAttribute("target", "_blank");
-    anchor.setAttribute("rel", "noopener noreferrer");
-  };
-
-  return (
-    <div
-      className="edgeever-editor asset-markdown-preview h-full overflow-y-auto overscroll-y-contain lg:[scrollbar-gutter:stable_both-edges]"
-      data-editor-theme="default"
-      data-note-palette={noteProse.palette}
-      data-note-heading-style={noteProseStyle.headingStyle}
-      data-note-quote-style={noteProseStyle.quoteStyle}
-      data-note-emphasis-style={noteProseStyle.emphasisStyle}
-      data-code-collapse-style={noteProse.codeCollapseStyle}
-      style={{
-        ...noteProseCssVariables(noteProse),
-        ...noteProseStyleCssVariables(noteProseStyle),
-        "--memo-content-divider-spacing": `${MEMO_CONTENT_STYLE.divider.marginVertical}px`,
-      } as CSSProperties}
-      onClickCapture={handleLinkClick}
-    >
-      {noteProse.customCss.trim() ? (
-        <style
-          data-theme-custom-css
-          data-original-css={noteProse.customCss}
-          dangerouslySetInnerHTML={{ __html: sanitizeAndScopeCss(noteProse.customCss) }}
-        />
-      ) : null}
-      <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
-        <div className="mx-auto min-h-full w-full max-w-[var(--editor-content-max-width,72rem)] px-5 py-6 sm:px-8">
-          <EditorContent editor={editor} />
-        </div>
-      </CodeCollapseMinLinesContext.Provider>
-    </div>
-  );
-};
-
-/** Read-only Markdown rendering; CodeMirror remains the authoritative source. */
+/** Read-only Markdown/note rendering; CodeMirror remains the fallback for large or invalid Markdown files. */
 export const AssetMarkdownPreview = ({
   markdown,
+  contentJson,
   noteProse,
   onRenderError,
+  attachmentDownloads = true,
+  allowCopy = true,
+  allowImagePreview = true,
+  linkPolicy = "asset",
 }: AssetMarkdownPreviewProps) => {
+  const { t } = useTranslation();
+  const noteProseStyle = useNoteProseStylePreference();
+  const reportedErrorRef = useRef<unknown>(null);
   const parsed = useMemo(() => {
     try {
-      return { content: markdownToDoc(markdown), error: null };
+      const body: PublicShareBody = resolveReadOnlyNoteBody(contentJson, markdown);
+      return { body, error: null };
     } catch (error) {
-      return { content: null, error };
+      return { body: null, error };
     }
-  }, [markdown]);
+  }, [contentJson, markdown]);
 
   useEffect(() => {
-    if (parsed.error) onRenderError();
+    if (!parsed.error) {
+      reportedErrorRef.current = null;
+      return;
+    }
+    if (reportedErrorRef.current === parsed.error) return;
+    reportedErrorRef.current = parsed.error;
+    onRenderError();
   }, [onRenderError, parsed.error]);
 
-  if (!parsed.content) return null;
+  if (!parsed.body) return null;
 
   return (
     <PreviewErrorBoundary key={markdown} onError={onRenderError}>
-      <ReadOnlyMarkdownDocument content={parsed.content} noteProse={noteProse} />
+      <div
+        className="edgeever-editor asset-markdown-preview h-full overflow-y-auto overscroll-y-contain lg:[scrollbar-gutter:stable_both-edges]"
+        data-editor-theme="default"
+        data-note-palette={noteProse.palette}
+        data-note-heading-style={noteProseStyle.headingStyle}
+        data-note-quote-style={noteProseStyle.quoteStyle}
+        data-note-emphasis-style={noteProseStyle.emphasisStyle}
+        data-code-collapse-style={noteProse.codeCollapseStyle}
+        style={{
+          ...noteProseCssVariables(noteProse),
+          ...noteProseStyleCssVariables(noteProseStyle),
+          "--memo-content-divider-spacing": `${MEMO_CONTENT_STYLE.divider.marginVertical}px`,
+        } as CSSProperties}
+      >
+        {noteProse.customCss.trim() ? (
+          <style
+            data-theme-custom-css
+            data-original-css={noteProse.customCss}
+            dangerouslySetInnerHTML={{ __html: sanitizeAndScopeCss(noteProse.customCss) }}
+          />
+        ) : null}
+        <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
+          <div className="mx-auto min-h-full w-full max-w-[var(--editor-content-max-width,72rem)] px-5 py-6 sm:px-8">
+            <ReadOnlyNoteBody
+              body={parsed.body}
+              site={false}
+              attachmentDownloads={attachmentDownloads}
+              allowCopy={allowCopy}
+              allowImagePreview={allowImagePreview}
+              linkPolicy={linkPolicy}
+              noteRichEditor
+              ariaLabel={t("assets.editor.markdownPreviewLabel")}
+            />
+          </div>
+        </CodeCollapseMinLinesContext.Provider>
+      </div>
     </PreviewErrorBoundary>
   );
 };

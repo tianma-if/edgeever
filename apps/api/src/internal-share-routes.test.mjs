@@ -699,6 +699,47 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(copiedResource).toBeTruthy();
   });
 
+  test("share-management capabilities keep read shares preview-only and unlock download shares", async () => {
+    const { db, requestAs } = createFixture();
+    const grant = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "read" }),
+    });
+    expect(grant.status).toBe(201);
+    const readRecord = (await (await requestAs("bob", "/api/v1/share-management/incoming/note")).json()).records
+      .find((record) => record.contentId === "memo_alice_child");
+    expect(readRecord).toMatchObject({
+      permission: "read",
+      canPreview: true,
+      canCopy: false,
+      canDownload: false,
+      canTransfer: false,
+    });
+    expect((await requestAs("bob", "/api/v1/share-management/preview/incoming/note/memo_alice_child")).status).toBe(200);
+    expect((await requestAs("bob", "/api/v1/share-management/resource-bytes/incoming/note/memo_alice_child/res_shared?download=1")).status).toBe(403);
+    expect((await requestAs("bob", "/api/v1/share-management/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        records: [{ kind: "note", contentId: "memo_alice_child", shareId: readRecord.shareId }],
+        targetNotebookId: "nb_bob_root",
+      }),
+    })).status).toBe(403);
+
+    db.run(
+      "UPDATE internal_memo_shares SET permission = 'download' WHERE memo_id = 'memo_alice_child' AND target_user_id = 'usr_bob'",
+    );
+    const downloadRecord = (await (await requestAs("bob", "/api/v1/share-management/incoming/note")).json()).records
+      .find((record) => record.contentId === "memo_alice_child");
+    expect(downloadRecord).toMatchObject({
+      permission: "download",
+      canPreview: true,
+      canCopy: true,
+      canDownload: true,
+      canTransfer: true,
+    });
+    expect((await requestAs("bob", "/api/v1/share-management/resource-bytes/incoming/note/memo_alice_child/res_shared?download=1")).status).toBe(200);
+  });
+
   test("expired internal shares disappear from received lists and block preview and transfer", async () => {
     const { db, requestAs } = createFixture();
     const grant = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {

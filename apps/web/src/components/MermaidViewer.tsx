@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import Lightbox, { type ZoomRef } from "yet-another-react-lightbox";
+import type { ZoomRef } from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import "yet-another-react-lightbox/styles.css";
+import { AssetLightbox } from "@/components/AssetLightbox";
+import { AttachmentActionPolicyContext } from "@/components/attachments/AttachmentActionPolicyContext";
 import {
   getMermaidSvgPresentation,
   normalizeMermaidSvgForViewer,
@@ -33,6 +34,7 @@ export const MermaidViewer = ({
   zoomOutLabel,
   onClose,
 }: MermaidViewerProps) => {
+  const attachmentPolicy = useContext(AttachmentActionPolicyContext);
   const zoomRef = useRef<ZoomRef | null>(null);
   const [objectUrl, setObjectUrl] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -80,7 +82,8 @@ export const MermaidViewer = ({
   );
 
   return (
-    <Lightbox
+    <AssetLightbox
+      locked={!attachmentPolicy.allowCopy || !attachmentPolicy.allowDownload}
       className="edgeever-mermaid-viewer"
       open
       close={onClose}

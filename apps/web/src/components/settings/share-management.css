@@ -122,6 +122,7 @@
 .esm-preview-note .esm-icon { color: var(--esm-amber-700); }
 .esm-preview-body { min-height: 0; flex: 1; overflow: auto; padding: 26px; background: #f8fafc; }
 .esm-preview-body.readonly { user-select: none; -webkit-user-select: none; }
+.esm-preview-body.readonly .cm-content { user-select: none; -webkit-user-select: none; }
 .esm-preview-state { display: flex; min-height: 18rem; align-items: center; justify-content: center; gap: 8px; padding: 0 24px; color: var(--esm-slate-500); font-size: 12px; text-align: center; }
 .esm-preview-state.error { color: var(--esm-rose-700); }
 .esm-preview-document { width: min(100%, 620px); min-height: 440px; margin: 0 auto; overflow: hidden; padding: 44px 48px; border: 1px solid var(--esm-border); border-radius: 4px; background: white; color: var(--esm-slate-700); }
@@ -142,8 +143,9 @@
 .esm-preview-file span { color: var(--esm-slate-500); font-size: 11px; }
 .esm-preview-image { display: grid; min-height: 430px; place-items: center; overflow: hidden; background: #f1f5f9; }
 .esm-preview-image img { max-width: 100%; max-height: 70vh; object-fit: contain; }
-.esm-preview-text { min-height: 430px; padding: 24px; color: var(--esm-slate-700); font-size: 12px; line-height: 1.8; }
-.esm-preview-text pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace); font-size: 11px; line-height: 1.8; }
+.esm-preview-image-trigger { display: grid; width: 100%; height: 100%; min-height: 430px; place-items: center; border: 0; padding: 0; background: transparent; cursor: zoom-in; }
+.esm-preview-image-trigger:focus-visible { outline: 2px solid var(--esm-amber-700); outline-offset: -2px; }
+.esm-preview-text { height: min(70vh, 620px); min-height: 430px; overflow: hidden; color: var(--esm-slate-700); }
 .esm-preview-media { display: flex; min-height: 430px; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
 .esm-preview-media .esm-icon { width: 48px; height: 48px; color: var(--esm-slate-400); }
 .esm-preview-media strong { color: var(--esm-slate-800); font-size: 13px; font-weight: 500; }

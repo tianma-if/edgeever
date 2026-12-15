@@ -1,6 +1,7 @@
 import { Compartment, EditorState, type Extension, type Text } from "@codemirror/state";
 import { StreamLanguage } from "@codemirror/language";
 import { basicSetup, EditorView } from "@uiw/react-codemirror";
+export { isSafeAssetMarkdownHref } from "@/lib/safe-markdown-href";
 
 export type AssetTextMode = "preview" | "read" | "source" | "edit";
 
@@ -89,10 +90,6 @@ export const resolveAssetTextMode = ({
   if (mode !== "preview" && mode !== "read") return mode;
   return canRenderAssetMarkdown(language, byteSize) ? "read" : "source";
 };
-
-/** Attachment previews may leave the modal only for explicit external schemes. */
-export const isSafeAssetMarkdownHref = (href: string | null | undefined) =>
-  /^(?:https?:|mailto:)/i.test(href?.trim() ?? "");
 
 export const assetTextModeExtension = (mode: AssetTextMode): Extension => [
   EditorState.readOnly.of(mode !== "edit"),

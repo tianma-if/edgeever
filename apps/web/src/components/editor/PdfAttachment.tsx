@@ -1,17 +1,23 @@
-import { Suspense } from "react";
+import { Suspense, useContext } from "react";
 import {
   getAttachmentFilenameFromLabel,
   PdfAttachment as BasePdfAttachment,
   resolvePdfDisplayMode,
 } from "@edgeever/shared";
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from "@tiptap/react";
+import { AttachmentActionPolicyContext } from "@/components/attachments/AttachmentActionPolicyContext";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
 const PdfViewer = lazyWithRetry(() =>
   import("@/components/pdf/PdfViewer").then((module) => ({ default: module.PdfViewer })),
 );
 
-const PdfAttachmentNodeView = ({ node, updateAttributes }: NodeViewProps) => {
+const PdfAttachmentNodeView = ({ editor, node, updateAttributes }: NodeViewProps) => {
+  const attachmentPolicy = useContext(AttachmentActionPolicyContext);
+  const isEditable = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) => activeEditor.isEditable,
+  });
   const url = typeof node.attrs.url === "string" ? node.attrs.url : "";
   const label = typeof node.attrs.label === "string" ? node.attrs.label : "PDF";
   const filename = typeof node.attrs.filename === "string" && node.attrs.filename
@@ -33,8 +39,10 @@ const PdfAttachmentNodeView = ({ node, updateAttributes }: NodeViewProps) => {
           label={label}
           filename={typeof node.attrs.filename === "string" ? node.attrs.filename : undefined}
           byteSize={node.attrs.byteSize}
-          expanded={displayMode === "inline"}
-          onExpandedChange={(expanded) => updateAttributes({ displayMode: expanded ? "inline" : "compact" })}
+          defaultExpanded={!isEditable && displayMode === "inline"}
+          expanded={isEditable ? displayMode === "inline" : undefined}
+          onExpandedChange={isEditable ? (expanded) => updateAttributes({ displayMode: expanded ? "inline" : "compact" }) : undefined}
+          allowDownload={attachmentPolicy.allowDownload}
         />
       </Suspense>
     </NodeViewWrapper>

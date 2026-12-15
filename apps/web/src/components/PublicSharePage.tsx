@@ -1,10 +1,6 @@
-import "katex/dist/katex.min.css";
-import { Node, mergeAttributes } from "@tiptap/core";
-import Image from "@tiptap/extension-image";
-import { EditorContent, useEditor, ReactNodeViewRenderer } from "@tiptap/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronsDownUp, ChevronsLeftRight, ChevronsUpDown, Clock3, FileText, LoaderCircle, LockKeyhole } from "lucide-react";
-import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import { cn } from "@/lib/utils";
@@ -12,16 +8,12 @@ import { ApiRequestError, api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
-import { EdgeEverCodeBlock, codeBlockLowlight } from "@/lib/code-block";
 import { withEnvironmentTitlePrefix } from "@/lib/environment-title";
-import { hasCollapsibleCodeBlock, resolvePublicShareBody, type PublicShareBody } from "@/lib/public-share-body";
+import { hasCollapsibleCodeBlock, resolvePublicShareBody } from "@/lib/public-share-body";
 import { AllCodeBlocksCollapseContext, type AllCodeBlocksCollapse } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { sanitizeAndScopeCss } from "@/lib/css-sandbox";
 import {
-  parseImageWidth,
-  getImageReferrerPolicy,
-  createEdgeEverDocumentExtensions,
   noteProseCssVariables,
   parsePublishedNoteBodyFont,
   resolveNoteProse,
@@ -29,196 +21,13 @@ import {
   type ShareBodyAccess,
   getMemoDisplayTitle,
 } from "@edgeever/shared";
-import { resolveSupportedLocale, type SupportedLocale } from "@edgeever/shared/i18n/locales";
-import { activateHeadingAnchorClick } from "@/lib/editor-heading-anchor";
+import { resolveSupportedLocale } from "@edgeever/shared/i18n/locales";
 import { applyEditorBodyFontPreference } from "@/lib/editor-body-font";
 import { useRecordPublicShareView } from "@/hooks/useRecordPublicShareView";
-import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
-import { PdfAttachment } from "@/components/editor/PdfAttachment";
-import { FileAttachment } from "@/components/editor/FileAttachment";
-import { createVideoEmbedExtension } from "@/components/editor/VideoEmbedNode";
-import { createBookmarkCardExtension } from "@/components/editor/BookmarkCardNode";
-import { createEmbeddedCanvasExtension } from "@/components/editor/EmbeddedCanvasNode";
-import { DetailsRailTooltip } from "@/components/editor/DetailsRailTooltip";
-import { NotebookSiteCodeBlock } from "./NotebookSiteCodeBlock";
 import { NotebookSiteArticleTools } from "./NotebookSiteArticleTools";
 import { PublicArticleOutline } from "./PublicArticleOutline";
 import { NotebookSiteSearchContext } from "./NotebookSiteSearch";
-import { useAppearanceTheme } from "./ThemeProvider";
-
-const ReadOnlyX6Diagram = lazy(() => import("@/components/ReadOnlyX6Diagram"));
-const ReadOnlyInfographic = lazy(() => import("@/components/ReadOnlyInfographic"));
-const ImageViewer = lazy(() => import("@/components/editor/ImageViewer").then((module) => ({ default: module.ImageViewer })));
-
-const SharedImage = Image.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      width: {
-        default: null,
-        parseHTML: (element) => parseImageWidth(element.getAttribute("data-width") ?? element.style.width),
-        renderHTML: (attributes) => {
-          const width = parseImageWidth(attributes.width);
-          return width ? { "data-width": String(width), style: `width: ${width}%` } : {};
-        },
-      },
-    };
-  },
-  renderHTML({ HTMLAttributes }) {
-    const referrerPolicy = getImageReferrerPolicy(HTMLAttributes.src);
-    return [
-      "img",
-      mergeAttributes(
-        this.options.HTMLAttributes,
-        HTMLAttributes,
-        referrerPolicy ? { referrerpolicy: referrerPolicy } : {},
-      ),
-    ];
-  },
-});
-
-const SharedThemeBlock = Node.create({
-  name: "edgeeverThemeBlock",
-  group: "block",
-  content: "block+",
-  defining: true,
-  isolating: true,
-  addAttributes() {
-    return {
-      kind: {
-        default: "intro",
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-theme-block-kind") || "intro",
-        renderHTML: (attributes: { kind?: string }) => ({ "data-theme-block-kind": attributes.kind || "intro" }),
-      },
-    };
-  },
-  parseHTML() {
-    return [{ tag: "section[data-theme-block-kind]" }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return ["section", mergeAttributes(HTMLAttributes, { "data-edgeever-theme-block": "true" }), 0];
-  },
-});
-
-const SiteCodeBlock = EdgeEverCodeBlock.extend({ addNodeView() { return ReactNodeViewRenderer(NotebookSiteCodeBlock); } });
-const SharedRichText = ({ content, site = false }: { content: PublicMemoShare["contentJson"]; site?: boolean }) => {
-  const { t } = useTranslation();
-  const [imagePreview, setImagePreview] = useState<{ alt: string; url: string } | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const videoEmbedExtension = useMemo(() => createVideoEmbedExtension(), []);
-  const bookmarkCardExtension = useMemo(() => createBookmarkCardExtension(), []);
-  const embeddedCanvasExtension = useMemo(() => createEmbeddedCanvasExtension(), []);
-  const editor = useEditor({
-    extensions: [
-      ...createEdgeEverDocumentExtensions({
-        mathematics: createEdgeEverMathematics(),
-        starterKit: { codeBlock: false, link: { openOnClick: true } },
-        image: SharedImage.configure({ allowBase64: false, inline: false }),
-        pdf: PdfAttachment,
-        file: FileAttachment,
-        videoEmbed: videoEmbedExtension,
-        bookmarkCard: bookmarkCardExtension,
-        embeddedCanvas: embeddedCanvasExtension,
-        table: { table: { renderWrapper: true } },
-      }),
-      (site ? SiteCodeBlock : EdgeEverCodeBlock).configure({ lowlight: codeBlockLowlight, defaultLanguage: "plaintext" }),
-      SharedThemeBlock,
-    ],
-    content,
-    editable: false,
-    editorProps: {
-      attributes: {
-        class: "prose prose-slate max-w-none focus:outline-none",
-        "aria-label": t("sharing.contentLabel"),
-      },
-    },
-  }, [content]);
-  useEffect(() => {
-    if (!site || !editor) return;
-    containerRef.current?.querySelectorAll("img").forEach((img) => {
-      img.tabIndex = 0; img.setAttribute("role", "button");
-      img.setAttribute("aria-label", img.alt || t("editor.imageViewer"));
-    });
-  }, [editor, site, content, t]);
-
-  const previewImage = (event: MouseEvent<HTMLDivElement>) => {
-    const target = event.target;
-    if (!(target instanceof HTMLImageElement) || !target.currentSrc) return;
-    event.preventDefault();
-    setImagePreview({ alt: target.alt, url: target.currentSrc });
-  };
-
-  const jumpToHeading = (event: MouseEvent<HTMLDivElement>) => {
-    activateHeadingAnchorClick(event, editor && !editor.isDestroyed ? editor.view : null);
-  };
-
-  return (
-    <div ref={containerRef} onClickCapture={jumpToHeading} onClick={site ? previewImage : undefined} onDoubleClick={site ? undefined : previewImage} onKeyDown={site ? (event) => {
-      if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLImageElement) {
-        event.preventDefault(); setImagePreview({ alt: event.target.alt, url: event.target.currentSrc });
-      }
-    } : undefined}>
-      <DetailsRailTooltip label={t("editor.collapseDetails")}>
-        <EditorContent editor={editor} />
-      </DetailsRailTooltip>
-      {imagePreview ? (
-        <Suspense fallback={null}>
-          <ImageViewer
-            alt={imagePreview.alt}
-            closeLabel={t("editor.closeImagePreview")}
-            open
-            src={imagePreview.url}
-            viewerLabel={t("editor.imageViewer")}
-            zoomInLabel={t("editor.imageZoomIn")}
-            zoomOutLabel={t("editor.imageZoomOut")}
-            onClose={() => setImagePreview(null)}
-          />
-        </Suspense>
-      ) : null}
-    </div>
-  );
-};
-
-const SharedDocument = ({
-  locale,
-  body,
-  site = false,
-  resourceBasePath,
-}: {
-  locale: SupportedLocale;
-  body: PublicShareBody;
-  site?: boolean;
-  resourceBasePath?: string;
-}) => {
-  const { resolvedTheme } = useAppearanceTheme();
-  if (body.type === "infographic") {
-    return (
-      <Suspense fallback={<div className="flex min-h-[360px] items-center justify-center text-slate-400"><LoaderCircle className="h-6 w-6 animate-spin" /></div>}>
-        <ReadOnlyInfographic syntax={body.infographic.syntax} />
-      </Suspense>
-    );
-  }
-  if (body.type === "diagram") {
-    return (
-      <Suspense
-        fallback={
-          <div className="flex min-h-[360px] items-center justify-center text-slate-400">
-            <LoaderCircle className="h-6 w-6 animate-spin" />
-          </div>
-        }
-      >
-        <ReadOnlyX6Diagram
-          diagram={body.diagram}
-          locale={locale}
-          theme={site ? resolvedTheme : "light"}
-          controls={site}
-          resourceBasePath={resourceBasePath}
-        />
-      </Suspense>
-    );
-  }
-  return <SharedRichText content={body.content} site={site} />;
-};
+import { ReadOnlyNoteBody } from "./ReadOnlyNoteBody";
 
 export const isSharePasswordError = (error: unknown, code: string) =>
   error instanceof ApiRequestError && error.code === code;
@@ -516,7 +325,7 @@ export const PublicShareArticle = ({
           ) : null}
           <AllCodeBlocksCollapseContext.Provider value={allCodeCollapse}>
             <CodeCollapseMinLinesContext.Provider value={prose.codeCollapseMinLines}>
-              <SharedDocument
+              <ReadOnlyNoteBody
                 locale={resolveSupportedLocale(i18n.resolvedLanguage || i18n.language)}
                 body={body}
                 site={layout === "site"}

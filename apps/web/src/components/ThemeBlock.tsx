@@ -1,5 +1,5 @@
 import { Node, mergeAttributes } from "@tiptap/core";
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { Lightbulb, MessageCircle, PanelTop, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -13,33 +13,40 @@ const kindIcon = {
   chapter: PanelTop,
 } satisfies Record<ThemeBlockKind, typeof MessageCircle>;
 
-const ThemeBlockView = ({ node, deleteNode, selected }: NodeViewProps) => {
+const ThemeBlockView = ({ editor, node, deleteNode, selected }: NodeViewProps) => {
   const { t } = useTranslation();
+  const isEditable = useEditorState({
+    editor,
+    selector: ({ editor: activeEditor }) => activeEditor.isEditable,
+  });
   const kind = (node.attrs.kind as ThemeBlockKind) || "intro";
   const Icon = kindIcon[kind] ?? MessageCircle;
 
   return (
     <NodeViewWrapper
       className="edgeever-theme-block"
+      data-edgeever-theme-block="true"
       data-theme-block-kind={kind}
-      data-theme-block-selected={selected ? "true" : undefined}
+      data-theme-block-selected={isEditable && selected ? "true" : undefined}
     >
-      <div className="edgeever-theme-block__toolbar" contentEditable={false}>
-        <span className="edgeever-theme-block__label">
-          <Icon aria-hidden="true" className="h-3.5 w-3.5" />
-          {t(`editorToolbar.themeBlocks.${kind}`)}
-        </span>
-        <button
-          type="button"
-          className="edgeever-theme-block__delete"
-          aria-label={t("editorToolbar.deleteThemeBlock")}
-          title={t("editorToolbar.deleteThemeBlock")}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={deleteNode}
-        >
-          <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
-      </div>
+      {isEditable ? (
+        <div className="edgeever-theme-block__toolbar" contentEditable={false}>
+          <span className="edgeever-theme-block__label">
+            <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+            {t(`editorToolbar.themeBlocks.${kind}`)}
+          </span>
+          <button
+            type="button"
+            className="edgeever-theme-block__delete"
+            aria-label={t("editorToolbar.deleteThemeBlock")}
+            title={t("editorToolbar.deleteThemeBlock")}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={deleteNode}
+          >
+            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
       <NodeViewContent className="edgeever-theme-block__content" />
     </NodeViewWrapper>
   );

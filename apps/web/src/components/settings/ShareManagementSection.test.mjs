@@ -8,6 +8,19 @@ const hookSource = readFileSync(new URL("../../hooks/useRecordPublicShareView.ts
 const publicNoteSource = readFileSync(new URL("../PublicSharePage.tsx", import.meta.url), "utf8");
 const publicNotebookSource = readFileSync(new URL("../PublicNotebookSharePage.tsx", import.meta.url), "utf8");
 const publicAssetSource = readFileSync(new URL("../PublicAssetSharePage.tsx", import.meta.url), "utf8");
+const assetTextPreviewSource = readFileSync(new URL("../AssetTextPreview.tsx", import.meta.url), "utf8");
+const lightboxSource = readFileSync(new URL("../AssetLightbox.tsx", import.meta.url), "utf8");
+const fileAttachmentSource = readFileSync(new URL("../editor/FileAttachment.tsx", import.meta.url), "utf8");
+const pdfViewerSource = readFileSync(new URL("../pdf/PdfViewer.tsx", import.meta.url), "utf8");
+const mermaidSource = readFileSync(new URL("../MermaidCodeBlock.tsx", import.meta.url), "utf8");
+const notebookSiteCodeSource = readFileSync(new URL("../NotebookSiteCodeBlock.tsx", import.meta.url), "utf8");
+const transcriptSource = readFileSync(new URL("../editor/AttachmentTranscriptInline.tsx", import.meta.url), "utf8");
+const readOnlyNoteSource = readFileSync(new URL("../ReadOnlyNoteBody.tsx", import.meta.url), "utf8");
+const imageViewerSource = readFileSync(new URL("../editor/ImageViewer.tsx", import.meta.url), "utf8");
+const mermaidViewerSource = readFileSync(new URL("../MermaidViewer.tsx", import.meta.url), "utf8");
+const docxAttachmentSource = readFileSync(new URL("../attachments/DocxAttachmentPreview.tsx", import.meta.url), "utf8");
+const docxPreviewHtmlSource = readFileSync(new URL("../attachments/docx-preview-html.ts", import.meta.url), "utf8");
+const previewActionGuardSource = readFileSync(new URL("../../lib/preview-action-guard.ts", import.meta.url), "utf8");
 
 describe("share management pagination and view reporting", () => {
   test("loads each section page from the server with filters and sorting", () => {
@@ -47,5 +60,55 @@ describe("share management pagination and view reporting", () => {
     expect(publicNoteSource).toContain('useRecordPublicShareView("note", token, Boolean(share))');
     expect(publicNotebookSource).toContain('useRecordPublicShareView("notebook", token, Boolean(share))');
     expect(publicAssetSource).toContain('useRecordPublicShareView("asset", code, Boolean(share))');
+  });
+  test("share previews reuse shared read-only note, text, media, and image viewers", () => {
+    expect(previewSource).toContain("<AssetMarkdownPreview");
+    expect(previewSource).toContain("contentJson={note.contentJson}");
+    expect(previewSource).toContain("contentJson={selectedNote.contentJson}");
+    expect(previewSource).toContain("<AssetTextPreview");
+    expect(previewSource).toContain("<ImageViewer");
+    expect(previewSource).not.toContain("<AssetLightbox");
+    expect(previewSource).toContain("<AudioAttachmentPlayer");
+    expect(previewSource).toContain("<VideoAttachmentPlayer");
+    expect(previewSource).toContain("attachmentDownloads={!previewLocked}");
+    expect(previewSource).toContain("allowCopy={!previewLocked}");
+    expect(previewSource).toContain("allowImagePreview");
+    expect(readOnlyNoteSource).toContain("locked={!allowCopy || !attachmentDownloads}");
+    expect(readOnlyNoteSource).toContain('import { ThemeBlock } from "./ThemeBlock"');
+    expect(readOnlyNoteSource).not.toContain("ReadOnlyThemeBlock");
+    expect(imageViewerSource).toContain("<AssetLightbox");
+    expect(imageViewerSource).toContain("locked={locked}");
+    expect(mermaidViewerSource).toContain("<AssetLightbox");
+    expect(mermaidViewerSource).toContain("locked={!attachmentPolicy.allowCopy || !attachmentPolicy.allowDownload}");
+    expect(previewSource).toContain("allowDownload={!previewLocked}");
+    expect(previewSource).not.toContain("AssetTextEditor");
+  });
+
+  test("read-only share previews lock copying, downloads, and embedded attachment actions", () => {
+    expect(previewSource).toContain("onCopyCapture={blockCopy}");
+    expect(previewSource).toContain("onCutCapture={blockCopy}");
+    expect(previewSource).toContain("onContextMenuCapture={blockCopy}");
+    expect(previewSource).toContain("onDragStartCapture={blockCopy}");
+    expect(previewSource).toContain("record.canCopy");
+    expect(previewSource).toContain("disabled={!canCopy}");
+    expect(previewSource).toContain("disabled={!canExport || exporting !== null}");
+    expect(fileAttachmentSource).toContain("attachmentPolicy.allowDownload");
+    expect(pdfViewerSource).toContain("const restrictActions = !allowDownload");
+    expect(lightboxSource).toContain("locked?: boolean");
+    expect(lightboxSource).toContain("onContextMenuCapture: blockRestrictedPreviewAction");
+    expect(assetTextPreviewSource).toContain("onCopyCapture={allowCopy ? undefined : blockCopy}");
+    expect(assetTextPreviewSource).toContain("blockShortcut");
+    expect(assetTextPreviewSource).toContain("isEditablePreviewControl");
+    expect(previewSource).toContain("isEditablePreviewControl");
+    expect(previewSource).toContain("blockRestrictedPreviewAction");
+    expect(pdfViewerSource).toContain("isEditablePreviewControl");
+    expect(pdfViewerSource).toContain("blockRestrictedPreviewAction");
+    expect(docxAttachmentSource).toContain("AttachmentActionPolicyContext");
+    expect(docxAttachmentSource).toContain("buildDocxPreviewHtml(styles.innerHTML, body.innerHTML, locked)");
+    expect(docxPreviewHtmlSource).toContain("user-select:none!important");
+    expect(previewActionGuardSource).toContain("!control.disabled && !control.readOnly");
+    expect(mermaidSource).toContain("attachmentPolicy.allowCopy ?");
+    expect(notebookSiteCodeSource).toContain("attachmentPolicy.allowCopy ?");
+    expect(transcriptSource).toContain("attachmentPolicy.allowCopy ?");
   });
 });

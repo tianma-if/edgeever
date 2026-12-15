@@ -15,6 +15,8 @@ import {
 
 const editorSource = readFileSync(new URL("./AssetTextEditor.tsx", import.meta.url), "utf8");
 const markdownPreviewSource = readFileSync(new URL("./AssetMarkdownPreview.tsx", import.meta.url), "utf8");
+const readOnlyNoteSource = readFileSync(new URL("./ReadOnlyNoteBody.tsx", import.meta.url), "utf8");
+const textPreviewSource = readFileSync(new URL("./AssetTextPreview.tsx", import.meta.url), "utf8");
 const assetsPaneSource = readFileSync(new URL("./AssetsPane.tsx", import.meta.url), "utf8");
 
 describe("asset text document", () => {
@@ -110,14 +112,24 @@ describe("asset text document", () => {
     }
   });
 
-  test("rendered Markdown stays read-only and never becomes the save source", () => {
-    expect(markdownPreviewSource).toContain("markdownToDoc(markdown)");
-    expect(markdownPreviewSource).toContain("editable: false");
-    expect(markdownPreviewSource).toContain("isSafeAssetMarkdownHref");
+  test("rendered Markdown stays read-only and reuses the shared note renderer", () => {
+    expect(markdownPreviewSource).toContain("resolveReadOnlyNoteBody");
+    expect(markdownPreviewSource).toContain("<ReadOnlyNoteBody");
+    expect(readOnlyNoteSource).toContain("createEdgeEverDocumentExtensions");
+    expect(readOnlyNoteSource).toContain("editable: false");
+    expect(readOnlyNoteSource).toContain("isSafeAssetMarkdownHref");
     expect(markdownPreviewSource).not.toContain("docToMarkdown");
     expect(editorSource).toContain('modeRef.current !== "edit"');
     expect(editorSource).toContain('mode !== "edit"');
     expect(editorSource).toContain('mode === "read" && "hidden"');
     expect(editorSource).toContain("<AssetMarkdownPreview");
+  });
+  test("read-only text preview reuses the attachment CodeMirror setup", () => {
+    expect(textPreviewSource).toContain("assetTextEditorTheme");
+    expect(textPreviewSource).toContain("createAssetTextEditorState");
+    expect(textPreviewSource).toContain("loadAssetTextLanguageExtension");
+    expect(textPreviewSource).toContain("<AssetMarkdownPreview");
+    expect(textPreviewSource).toContain("allowCopy");
+    expect(textPreviewSource).not.toContain("contentEditable");
   });
 });

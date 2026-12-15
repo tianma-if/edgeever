@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { LoaderCircle, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { AttachmentActionPolicyContext } from "@/components/attachments/AttachmentActionPolicyContext";
 import type { AttachmentTranscriptContextValue } from "./AttachmentTranscriptContext";
 
 export const AttachmentTranscriptInline = ({
@@ -12,6 +13,7 @@ export const AttachmentTranscriptInline = ({
   onInsert,
 }: AttachmentTranscriptContextValue & { transcript: NonNullable<AttachmentTranscriptContextValue["transcript"]> }) => {
   const { t } = useTranslation();
+  const attachmentPolicy = useContext(AttachmentActionPolicyContext);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => setCopied(false), [transcript.text]);
@@ -48,10 +50,12 @@ export const AttachmentTranscriptInline = ({
             {transcript.text}
           </span>
           <span className="flex flex-wrap justify-end gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={async () => {
-              await navigator.clipboard.writeText(transcript.text);
-              setCopied(true);
-            }}>{t(copied ? "speechTranscription.copied" : "speechTranscription.copy")}</Button>
+            {attachmentPolicy.allowCopy ? (
+              <Button type="button" size="sm" variant="outline" onClick={async () => {
+                await navigator.clipboard.writeText(transcript.text);
+                setCopied(true);
+              }}>{t(copied ? "speechTranscription.copied" : "speechTranscription.copy")}</Button>
+            ) : null}
             {canInsert ? <Button type="button" size="sm" onClick={onInsert}>{t("speechTranscription.insertIntoNote")}</Button> : null}
           </span>
         </>

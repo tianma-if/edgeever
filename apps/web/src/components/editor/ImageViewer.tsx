@@ -1,8 +1,8 @@
-import Lightbox from "yet-another-react-lightbox";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
-import "yet-another-react-lightbox/styles.css";
+import { AssetLightbox } from "@/components/AssetLightbox";
 
 type ImageViewerProps = {
+  locked?: boolean;
   alt: string;
   closeLabel: string;
   open: boolean;
@@ -14,6 +14,7 @@ type ImageViewerProps = {
 };
 
 export const ImageViewer = ({
+  locked = false,
   alt,
   closeLabel,
   open,
@@ -26,7 +27,8 @@ export const ImageViewer = ({
   if (!open || !src) return null;
 
   return (
-    <Lightbox
+    <AssetLightbox
+      locked={locked}
       open
       close={onClose}
       index={0}

@@ -24,6 +24,11 @@ import { COMPACT_ATTACHMENT_WIDTH_CLASS } from "@/components/attachments/attachm
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { useAttachmentByteSize } from "@/hooks/useAttachmentByteSize";
 import { isDesktopResourceRuntime, toApiResourceUrl, toDesktopResourceDownloadUrl } from "@/lib/desktop-resources";
+import {
+  blockRestrictedPreviewAction,
+  isEditablePreviewControl,
+  isRestrictedPreviewShortcut,
+} from "@/lib/preview-action-guard";
 import { cn } from "@/lib/utils";
 import { loadPdfJs } from "./pdfjs-loader";
 import {
@@ -246,6 +251,7 @@ export const PdfViewer = ({
   const isFullscreen = fullscreen || internalFullscreen;
   const resolvedByteSize = useAttachmentByteSize(resolvedUrl, byteSize);
   const previewAllowed = canPreviewPdfInline(resolvedByteSize);
+  const restrictActions = !allowDownload;
   const expanded = previewAllowed && (isFullscreen || (controlledExpanded ?? uncontrolledExpanded));
   const metadata = formatAttachmentMetadata("application/pdf", filename || label, resolvedByteSize);
 
@@ -264,11 +270,14 @@ export const PdfViewer = ({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const isEditable = target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "");
+      const isEditable = isEditablePreviewControl(event.target);
       if (event.key === "Escape") {
         if (fullscreen) onRequestClose?.();
         else setInternalFullscreen(false);
+        return;
+      }
+      if (restrictActions && isRestrictedPreviewShortcut(event)) {
+        blockRestrictedPreviewAction(event);
         return;
       }
       if (isEditable || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -285,7 +294,7 @@ export const PdfViewer = ({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [fullscreen, isFullscreen, onNext, onPrevious, onRequestClose]);
+  }, [fullscreen, isFullscreen, onNext, onPrevious, onRequestClose, restrictActions]);
 
   useEffect(() => {
     setFailed(false);
@@ -309,11 +318,21 @@ export const PdfViewer = ({
         "edgeever-pdf-viewer block overflow-hidden rounded-xl border border-slate-200 bg-card shadow-sm",
         expanded ? "w-full" : COMPACT_ATTACHMENT_WIDTH_CLASS,
         isFullscreen && "fixed inset-0 z-[120] flex rounded-none border-0 bg-slate-950/95 p-3 sm:p-5",
+        restrictActions && "select-none",
         className,
       )}
       role={isFullscreen ? "dialog" : undefined}
       aria-modal={isFullscreen ? true : undefined}
       aria-label={isFullscreen ? t("pdfViewer.fullscreenLabel", { filename: label }) : undefined}
+      onCopyCapture={restrictActions ? blockRestrictedPreviewAction : undefined}
+      onCutCapture={restrictActions ? blockRestrictedPreviewAction : undefined}
+      onContextMenuCapture={restrictActions ? blockRestrictedPreviewAction : undefined}
+      onDragStartCapture={restrictActions ? blockRestrictedPreviewAction : undefined}
+      onKeyDownCapture={restrictActions ? (event) => {
+        if (!isEditablePreviewControl(event.target) && isRestrictedPreviewShortcut(event)) {
+          blockRestrictedPreviewAction(event);
+        }
+      } : undefined}
     >
       <span className={cn("flex min-w-0 flex-col", isFullscreen && "mx-auto h-full w-full max-w-6xl overflow-hidden rounded-xl bg-card shadow-2xl")}>
         <span data-edgeever-resource-toolbar className="flex min-h-12 shrink-0 items-center gap-2 overflow-x-auto border-b border-slate-200 bg-card px-3">

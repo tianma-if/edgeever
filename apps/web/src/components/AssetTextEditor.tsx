@@ -25,6 +25,7 @@ import { getAssetTextLanguageLabel } from "@/lib/asset-language-label";
 import { formatBytes } from "@/lib/format-bytes";
 import { useBrowserBackLayer } from "@/lib/app-hooks";
 import { cn } from "@/lib/utils";
+import { assetTextEditorTheme } from "./asset-text-editor-theme";
 import { CODE_MIRROR_THEME_MAP } from "./editor/MarkdownSourceEditor";
 import { useMarkdownTheme } from "./ThemeProvider";
 import {
@@ -48,41 +49,6 @@ type AssetTextEditorProps = {
 };
 
 type DocumentMetadata = Omit<ResourceContent, "text">;
-
-const editorTheme = EditorView.theme({
-  "&": {
-    height: "100%",
-    width: "100%",
-    fontSize: "var(--editor-code-font-size, 14px)",
-    fontFamily:
-      'var(--editor-code-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace)',
-  },
-  ".cm-scroller": {
-    overflow: "auto",
-    height: "100%",
-    lineHeight: "1.6",
-    fontFamily: "inherit",
-  },
-  ".cm-content": {
-    padding: "16px var(--editor-reading-gutter, 24px) 64px",
-    minHeight: "100%",
-  },
-  "@media (min-width: 1024px)": {
-    ".cm-scroller": {
-      scrollbarGutter: "stable",
-    },
-  },
-  ".cm-line": {
-    padding: "0",
-  },
-  ".cm-gutters": {
-    borderRight: "1px solid rgba(128, 128, 128, 0.15)",
-    backgroundColor: "transparent",
-  },
-  "&.cm-focused": {
-    outline: "none",
-  },
-});
 
 const AssetMarkdownPreview = lazy(() => import("./AssetMarkdownPreview").then((module) => ({
   default: module.AssetMarkdownPreview,
@@ -153,7 +119,7 @@ export const AssetTextEditor = ({
       extensions: [
         themeCompartmentRef.current.of(themeRef.current),
         languageCompartmentRef.current.of([]),
-        editorTheme,
+        assetTextEditorTheme,
         EditorView.contentAttributes.of({
           "aria-label": translateRef.current("assets.editor.textareaLabel", {
             filename: resource.filename || resource.id,

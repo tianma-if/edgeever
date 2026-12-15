@@ -1,6 +1,7 @@
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AttachmentActionPolicyContext } from "@/components/attachments/AttachmentActionPolicyContext";
 import { buildDocxPreviewHtml } from "./docx-preview-html";
 import { DocxPreviewTooLargeError, loadDocxPreviewBytes } from "./docx-preview-source";
 
@@ -11,6 +12,8 @@ type PreviewState =
 
 export const DocxAttachmentPreview = ({ url, filename }: { url: string; filename: string }) => {
   const { t } = useTranslation();
+  const attachmentPolicy = useContext(AttachmentActionPolicyContext);
+  const locked = !attachmentPolicy.allowCopy || !attachmentPolicy.allowDownload;
   const [state, setState] = useState<PreviewState>({ status: "loading" });
 
   useEffect(() => {
@@ -36,7 +39,7 @@ export const DocxAttachmentPreview = ({ url, filename }: { url: string; filename
           link.removeAttribute("target");
           link.setAttribute("tabindex", "-1");
         });
-        if (active) setState({ status: "ready", html: buildDocxPreviewHtml(styles.innerHTML, body.innerHTML) });
+        if (active) setState({ status: "ready", html: buildDocxPreviewHtml(styles.innerHTML, body.innerHTML, locked) });
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -47,7 +50,7 @@ export const DocxAttachmentPreview = ({ url, filename }: { url: string; filename
       active = false;
       controller.abort();
     };
-  }, [url]);
+  }, [locked, url]);
 
   if (state.status === "ready") {
     return (

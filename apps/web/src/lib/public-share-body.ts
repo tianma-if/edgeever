@@ -28,24 +28,42 @@ export type PublicShareBody =
   | { type: "infographic"; infographic: InfographicDocument }
   | { type: "rich-text"; content: TiptapDoc };
 
+const isTiptapDoc = (value: unknown): value is TiptapDoc => {
+  if (!value || typeof value !== "object") return false;
+  const doc = value as { type?: unknown; content?: unknown };
+  return doc.type === "doc" && Array.isArray(doc.content);
+};
+
+/** Shared note rendering entry used by public shares and share-management previews. */
+export const resolveReadOnlyNoteBody = (
+  contentJson: unknown,
+  contentMarkdown: string,
+): PublicShareBody => {
+  const diagram = parseDiagramDocument(contentMarkdown);
+  if (diagram) return { type: "diagram", diagram };
+  const infographic = parseInfographicDocument(contentMarkdown);
+  if (infographic) return { type: "infographic", infographic };
+  const table = parseTableDocument(contentMarkdown);
+  if (table) {
+    return { type: "rich-text", content: markdownToDoc(tableFallbackMarkdown(table)) };
+  }
+  const richText = hasInfographicDocumentMarker(contentMarkdown)
+    ? markdownToDoc(stripInfographicDocumentMarker(contentMarkdown))
+    : hasDiagramDocumentMarker(contentMarkdown) || hasTableDocumentMarker(contentMarkdown)
+      ? markdownToDoc(hasTableDocumentMarker(contentMarkdown)
+        ? stripTableDocumentMarker(contentMarkdown)
+        : stripDiagramDocumentMarker(contentMarkdown))
+      : resolveMemoContentDoc(isTiptapDoc(contentJson) ? contentJson : null, contentMarkdown);
+  return { type: "rich-text", content: richText };
+};
+
 /** Visual diagram notes share through IR → X6. Ordinary notes, including embedded Mermaid fences, stay on TipTap. */
 export const resolvePublicShareBody = (share: PublicMemoShare, token: string, access?: ShareBodyAccess): PublicShareBody => {
-  const diagram = parseDiagramDocument(share.contentMarkdown);
-  if (diagram) return { type: "diagram", diagram };
-  const infographic = parseInfographicDocument(share.contentMarkdown);
-  if (infographic) return { type: "infographic", infographic };
-  const table = parseTableDocument(share.contentMarkdown);
-  if (table) {
-    return { type: "rich-text", content: rewriteMemoResourcesForShare(markdownToDoc(tableFallbackMarkdown(table)), token, share.memoShareTokens, access) };
-  }
-  const richText = hasInfographicDocumentMarker(share.contentMarkdown)
-    ? markdownToDoc(stripInfographicDocumentMarker(share.contentMarkdown))
-    : hasDiagramDocumentMarker(share.contentMarkdown) || hasTableDocumentMarker(share.contentMarkdown)
-    ? markdownToDoc(hasTableDocumentMarker(share.contentMarkdown) ? stripTableDocumentMarker(share.contentMarkdown) : stripDiagramDocumentMarker(share.contentMarkdown))
-    : resolveMemoContentDoc(share.contentJson, share.contentMarkdown);
+  const body = resolveReadOnlyNoteBody(share.contentJson, share.contentMarkdown);
+  if (body.type !== "rich-text") return body;
   return {
-    type: "rich-text",
-    content: rewriteMemoResourcesForShare(richText, token, share.memoShareTokens, access),
+    ...body,
+    content: rewriteMemoResourcesForShare(body.content, token, share.memoShareTokens, access),
   };
 };
 
