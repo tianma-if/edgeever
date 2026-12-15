@@ -38,6 +38,19 @@ describe("companion prepare payload", () => {
     expect(parsePreparedCompanion(preparedTurn)?.messages).toEqual([{ role: "user", content: "hi" }]);
   });
 
+  test("copies validated requestHeaders and ignores forbidden headers", () => {
+    expect(parsePreparedCompanion({
+      ...preparedTurn,
+      requestHeaders: { "X-OpenCode-Session": " ses_companion " },
+    })?.requestHeaders).toEqual({ "x-opencode-session": "ses_companion" });
+    const withoutHeaders = parsePreparedCompanion(preparedTurn);
+    expect(withoutHeaders && "requestHeaders" in withoutHeaders).toBe(false);
+    expect(parsePreparedCompanion({
+      ...preparedTurn,
+      requestHeaders: { "x-opencode-session": "ses_companion", cookie: "a=b" },
+    })?.requestHeaders).toBeUndefined();
+  });
+
   test("keeps user attachment parts and rejects a malformed message", () => {
     const parts = [
       { type: "text", text: "hi" },
@@ -102,6 +115,46 @@ describe("direct companion client", () => {
     expect(urls.some((call) => call.url.endsWith("/complete"))).toBe(true);
     expect(urls.some((call) => call.url.endsWith("/api/v1/companion/turns") && call.method === "POST" && !call.url.endsWith("/prepare"))).toBe(false);
     expect(events.some((event) => event.type === "start")).toBe(true);
+  });
+
+  test("direct companion stream sends prepared requestHeaders", async () => {
+    let providerHeaders;
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      directAiGeneration: true,
+      fetch: async (url) => {
+        if (String(url).endsWith("/prepare")) {
+          return Response.json({
+            ...preparedTurn,
+            provider: "openai-compatible",
+            baseUrl: "https://opencode.ai/inference/go/openai/v1",
+            requestHeaders: { "X-OpenCode-Session": "ses_companion_123" },
+          });
+        }
+        if (String(url).endsWith("/complete")) {
+          return Response.json({ ok: true, turn: { ...preparedTurn.turn, status: "completed", response: "Hello" } });
+        }
+        throw new Error(`unexpected instance ${url}`);
+      },
+      providerFetch: async (_url, init) => {
+        providerHeaders = new Headers(init.headers);
+        return new Response([
+          `data: {"choices":[{"delta":{"content":"Hello"}}]}`,
+          `data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1}}`,
+          "data: [DONE]",
+          "",
+        ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+      },
+    });
+    const events = [];
+    await client.streamCompanion(
+      { id: preparedTurn.turn.id, threadId: preparedTurn.turn.threadId, message: "hi" },
+      { onEvent: (event) => events.push(event) },
+    );
+    expect(providerHeaders.get("x-opencode-session")).toBe("ses_companion_123");
+    expect(providerHeaders.get("authorization")).toBe("Bearer or-key");
+    expect(providerHeaders.get("content-type")).toBe("application/json");
+    expect(events.at(-1)).toMatchObject({ type: "done", turn: { status: "completed" } });
   });
 
   test("browser companion reports network failure without instance fallback", async () => {

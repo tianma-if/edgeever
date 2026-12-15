@@ -321,6 +321,7 @@ export type AiProviderCreatePayload = {
   apiKey: string;
   isEnabled: boolean;
   initialModelId?: string;
+  customHeaders?: Record<string, string> | null;
 };
 
 export type AiProviderUpdatePayload = {
@@ -329,6 +330,7 @@ export type AiProviderUpdatePayload = {
   baseUrl: string;
   apiKey?: string;
   isEnabled: boolean;
+  customHeaders?: Record<string, string> | null;
 };
 
 export type AiTranscriptionProviderCreatePayload = {
@@ -806,14 +808,14 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
-    testAiProvider: async (providerConfigId: string, payload: { modelId: string; provider?: AiProvider; baseUrl?: string; apiKey?: string }) => {
+    testAiProvider: async (providerConfigId: string, payload: { modelId: string; provider?: AiProvider; baseUrl?: string; apiKey?: string; customHeaders?: Record<string, string> }) => {
       const prepared = await request<import("@edgeever/shared").AiPreparedTextGeneration>(`/api/v1/ai/providers/${encodeURIComponent(providerConfigId)}/direct-credential`, { method: "POST", body: JSON.stringify(payload) });
       const { generateDirectAiText } = await import("./ai-direct-generate");
       const text = await generateDirectAiText({ ...prepared, system: "Follow the user instruction exactly.", prompt: "Reply with only: OK", maxOutputTokens: 16 }, { fetch: providerFetch(), signal: AbortSignal.timeout(20_000) });
       return { ok: true, response: text.trim() };
     },
     discoverAiProviderModels: async (providerConfigId: string) => {
-      const prepared = await request<{ provider: AiProvider; baseUrl: string; apiKey: string }>(`/api/v1/ai/providers/${encodeURIComponent(providerConfigId)}/direct-credential`, { method: "POST", body: "{}" });
+      const prepared = await request<{ provider: AiProvider; baseUrl: string; apiKey: string; requestHeaders?: Record<string, string> }>(`/api/v1/ai/providers/${encodeURIComponent(providerConfigId)}/direct-credential`, { method: "POST", body: "{}" });
       const { discoverAiModels } = await import("./ai-provider-direct");
       return { models: await discoverAiModels(prepared, providerFetch()) };
     },

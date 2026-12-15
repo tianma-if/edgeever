@@ -34,6 +34,8 @@ import { auditStatement } from "./audit";
 import { getAiPromptTemplate, resolveWorkspaceActionInstruction } from "./ai-prompt-service";
 import {
   decryptAiCredential,
+  decryptAiRequestHeaders,
+  encryptAiRequestHeaders,
   getAiModelConfig,
   getAiProviderConfig,
   mapAiModelConfig,
@@ -558,19 +560,22 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
         const providerConfigId = createId("aip");
         const modelConfigId = input.initialModelId ? createId("aim") : null;
         const now = isoNow();
+        const encryptionKey = requireEncryptionKey(context);
+        const customHeadersEncrypted = await encryptAiRequestHeaders(input.customHeaders, encryptionKey);
         const statements = [
           context.env.storage.db.prepare(
             `INSERT INTO ai_provider_configs (
                id, workspace_id, provider, display_name, base_url, api_key_encrypted,
-               is_enabled, created_at, updated_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               custom_headers_encrypted, is_enabled, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           ).bind(
             providerConfigId,
             workspaceId,
             input.provider,
             input.displayName,
             normalizeAiBaseUrl(input.baseUrl),
-            await encryptSecret(input.apiKey, requireEncryptionKey(context)),
+            await encryptSecret(input.apiKey, encryptionKey),
+            customHeadersEncrypted,
             input.isEnabled ? 1 : 0,
             now,
             now,
@@ -607,7 +612,11 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
           "workspace.ai_provider.create",
           "ai_provider_config",
           providerConfigId,
-          { provider: input.provider, initialModelId: input.initialModelId ?? null },
+          {
+            provider: input.provider,
+            initialModelId: input.initialModelId ?? null,
+            customHeaderCount: input.customHeaders ? Object.keys(input.customHeaders).length : 0,
+          },
         ));
         await context.env.storage.db.batch(statements);
         return context.json(await readSettings(context, dependencies), 201);
@@ -637,6 +646,11 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
         const apiKeyEncrypted = input.apiKey
           ? await encryptSecret(input.apiKey, requireEncryptionKey(context))
           : existing.api_key_encrypted;
+        const customHeadersEncrypted = input.customHeaders === undefined
+          ? existing.custom_headers_encrypted
+          : input.customHeaders === null || Object.keys(input.customHeaders).length === 0
+            ? null
+            : await encryptAiRequestHeaders(input.customHeaders, requireEncryptionKey(context));
         // Detected limits describe one endpoint; a different service or URL must detect again.
         const endpointChanged = existing.provider !== input.provider
           || normalizeAiBaseUrl(existing.base_url) !== normalizeAiBaseUrl(input.baseUrl);
@@ -649,13 +663,14 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
           context.env.storage.db.prepare(
             `UPDATE ai_provider_configs SET
                provider = ?, display_name = ?, base_url = ?, api_key_encrypted = ?,
-               is_enabled = ?, updated_at = ?
+               custom_headers_encrypted = ?, is_enabled = ?, updated_at = ?
              WHERE id = ? AND workspace_id = ?`,
           ).bind(
             input.provider,
             input.displayName,
             normalizeAiBaseUrl(input.baseUrl),
             apiKeyEncrypted,
+            customHeadersEncrypted,
             input.isEnabled ? 1 : 0,
             now,
             providerConfigId,
@@ -668,7 +683,13 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
             "workspace.ai_provider.update",
             "ai_provider_config",
             providerConfigId,
-            { provider: input.provider, isEnabled: input.isEnabled },
+            {
+              provider: input.provider,
+              isEnabled: input.isEnabled,
+              ...(input.customHeaders === undefined ? {} : {
+                customHeaderCount: input.customHeaders === null ? 0 : Object.keys(input.customHeaders).length,
+              }),
+            },
           ),
         ]);
         return context.json(await readSettings(context, dependencies));
@@ -1122,11 +1143,15 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
       const input = AiProviderConnectionTestSchema.partial().parse(raw);
       const row = await getAiProviderConfig(context.env.storage.db, getWorkspaceId(context), context.req.param("providerConfigId"));
       if (!row) return notFound(context, "AI provider not found.");
+      const requestHeaders = input.customHeaders === undefined
+        ? await decryptAiRequestHeaders(row.custom_headers_encrypted, context.env)
+        : (Object.keys(input.customHeaders).length ? input.customHeaders : undefined);
       return context.json({ provider: input.provider ?? row.provider,
         baseUrl: input.baseUrl ? normalizeAiBaseUrl(input.baseUrl) : row.base_url,
         apiKey: input.apiKey ?? await decryptAiCredential(row.api_key_encrypted, context.env), modelId: input.modelId ?? "",
         // Lets a client report detected limits against the configuration it read them for (#652).
-        configVersion: row.updated_at });
+        configVersion: row.updated_at,
+        ...(requestHeaders ? { requestHeaders } : {}) });
     } catch (error) { return withAiError(context, error, "ai_credential_failed"); }
   });
   app.post("/api/v1/ai/infographic-agent/prepare", zValidator("json", InfographicAgentRequestSchema), async context => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createEdgeEverClient } from "./index.ts";
-import { isAiCorsFailure, probeAiProviderCors } from "./ai-direct-stream.ts";
+import { isAiCorsFailure, parsePreparedAiGeneration, probeAiProviderCors } from "./ai-direct-stream.ts";
 
 describe("direct AI generation client", () => {
   test("prepares on the instance then streams from the model provider", async () => {
@@ -49,6 +49,65 @@ describe("direct AI generation client", () => {
     ]);
     expect(events.filter((event) => event.type === "text-delta").map((event) => event.text).join("")).toBe("Hello world");
     expect(events.at(-1)).toMatchObject({ type: "finish", outputTokens: 2 });
+  });
+
+  test("copies validated requestHeaders and ignores forbidden headers", () => {
+    const base = {
+      provider: "openai-compatible",
+      baseUrl: "https://integrate.api.nvidia.com/v1",
+      apiKey: "key",
+      modelId: "model",
+      system: "System",
+      prompt: "Body",
+      maxOutputTokens: 4096,
+      resultBoundary: { start: "<r>", end: "</r>" },
+    };
+    expect(parsePreparedAiGeneration({
+      ...base,
+      requestHeaders: { "X-OpenCode-Session": " ses_abc ", "X-Tenant": "team" },
+    })?.requestHeaders).toEqual({ "x-opencode-session": "ses_abc", "x-tenant": "team" });
+    const withoutHeaders = parsePreparedAiGeneration(base);
+    expect(withoutHeaders && "requestHeaders" in withoutHeaders).toBe(false);
+    expect(parsePreparedAiGeneration({
+      ...base,
+      requestHeaders: { "x-opencode-session": "ses_abc", cookie: "a=b" },
+    })?.requestHeaders).toBeUndefined();
+    expect(parsePreparedAiGeneration({ ...base, requestHeaders: { "x-opencode-session": "bad\nvalue" } })?.requestHeaders)
+      .toBeUndefined();
+    expect(parsePreparedAiGeneration({ ...base, requestHeaders: "ses_abc" })?.requestHeaders).toBeUndefined();
+  });
+
+  test("streams direct generation with x-opencode-session and keeps default headers", async () => {
+    let providerHeaders;
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      directAiGeneration: true,
+      fetch: async () => Response.json({
+        provider: "openai-compatible",
+        baseUrl: "https://opencode.ai/inference/go/openai/v1",
+        apiKey: "model-key",
+        modelId: "deepseek-v4.1-flash",
+        system: "Summarize",
+        prompt: "Body",
+        maxOutputTokens: 32,
+        resultBoundary: { start: "<r>", end: "</r>" },
+        requestHeaders: { "X-OpenCode-Session": "ses_direct_123" },
+      }),
+      providerFetch: async (_url, init) => {
+        providerHeaders = new Headers(init.headers);
+        return new Response('data: {"choices":[{"delta":{"content":"<r>Hello</r>"}}]}\n\ndata: [DONE]\n\n');
+      },
+    });
+    const events = [];
+    await client.streamAiGeneration(
+      { action: "summarize", title: "Note", contentMarkdown: "Body" },
+      { onEvent: (event) => events.push(event) },
+    );
+    expect(providerHeaders.get("x-opencode-session")).toBe("ses_direct_123");
+    expect(providerHeaders.get("authorization")).toBe("Bearer model-key");
+    expect(providerHeaders.get("content-type")).toBe("application/json");
+    expect(providerHeaders.get("accept")).toBe("text/event-stream");
+    expect(events.some((event) => event.type === "text-delta" && event.text === "Hello")).toBe(true);
   });
 
   test("gateway rejection events carry the response body reason, not just the status", async () => {

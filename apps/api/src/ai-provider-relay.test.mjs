@@ -1,14 +1,26 @@
 import { expect, test } from "bun:test";
 import { Hono } from "hono";
+import { resolvePrimaryAiCredentialEncryptionKey } from "./ai-service.ts";
 import { isConfiguredAiEndpoint, registerAiProviderRelay } from "./ai-provider-relay.ts";
+import { encryptSecret } from "./secret-encryption.ts";
 const provider = { provider: "openai-compatible", base_url: "https://models.example/v1" };
 const target = provider.base_url + "/chat/completions";
+const authPassword = "relay-test-".padEnd(32, "x");
+const authKey = resolvePrimaryAiCredentialEncryptionKey({ EDGE_EVER_AUTH_PASSWORD: authPassword });
+const encryptHeaders = (headers) => encryptSecret(JSON.stringify(headers), authKey);
+const environmentWith = (rows) => ({
+  EDGE_EVER_AUTH_PASSWORD: authPassword,
+  storage: { db: { prepare: () => ({ bind: (a,b) => {
+    expect(a).toBe("workspace-1"); expect(b).toBe("workspace-1");
+    return { all: async () => ({ results: rows }) };
+  } }) } },
+});
 const environment = { storage: { db: { prepare: () => ({ bind: (a,b) => {
   expect(a).toBe("workspace-1"); expect(b).toBe("workspace-1");
   return { all: async () => ({ results: [provider] }) };
 } }) } } };
-const request = (url = target, method = "POST", signal) => new Request("https://notes.example/api/v1/ai/provider-relay", {
-  method: "POST", headers: { "x-edgeever-ai-target": url, "x-edgeever-ai-method": method, "x-edgeever-ai-headers": JSON.stringify({ authorization: "Bearer model-key", "content-type": "application/json", cookie: "session=private", "x-admin": "must-not-forward" }) },
+const request = (url = target, method = "POST", signal, clientHeaders = {}) => new Request("https://notes.example/api/v1/ai/provider-relay", {
+  method: "POST", headers: { "x-edgeever-ai-target": url, "x-edgeever-ai-method": method, "x-edgeever-ai-headers": JSON.stringify({ authorization: "Bearer model-key", "content-type": "application/json", cookie: "session=private", "x-admin": "must-not-forward", ...clientHeaders }) },
   body: JSON.stringify({ model: "test", messages: [] }), signal,
 });
 const makeApp = (fetchProvider, kind = "user") => {
@@ -74,4 +86,128 @@ test("model metadata reads used for limit detection are allowed only on the conf
  expect(isConfiguredAiEndpoint(new URL('https://anthropic.example/v1/model/info'),'GET',anthropic)).toBe(false);
  expect(isConfiguredAiEndpoint(new URL('https://models.example/v1/model/info'),'POST',openai)).toBe(false);
  expect(isConfiguredAiEndpoint(new URL('https://models.example/v1/models/gpt-x'),'GET',openai)).toBe(false);
+});
+
+test("relay query reads saved custom headers, supplies NULL for transcription providers, and orders matches deterministically", async () => {
+  let sqlText = "";
+  const env = { storage: { db: { prepare: (sql) => {
+    sqlText = sql;
+    return { bind: () => ({ all: async () => ({ results: [provider] }) }) };
+  } } } };
+  const result = await makeApp(async () => new Response("ok")).fetch(request(), env);
+  expect(result.status).toBe(200);
+  expect(sqlText).toContain("custom_headers_encrypted, created_at, id FROM ai_provider_configs");
+  expect(sqlText).toContain("NULL AS custom_headers_encrypted, created_at, id FROM ai_transcription_providers");
+  expect(sqlText).toMatch(/ORDER BY created_at ASC, id ASC\s*$/);
+});
+
+test("when enabled providers share a base URL, only the first matching config supplies saved headers", async () => {
+  const first = {
+    ...provider,
+    id: "prov-a",
+    created_at: "2026-01-01T00:00:00.000Z",
+    custom_headers_encrypted: await encryptHeaders({ "x-first": "one" }),
+  };
+  const second = {
+    ...provider,
+    id: "prov-b",
+    created_at: "2026-01-02T00:00:00.000Z",
+    custom_headers_encrypted: await encryptHeaders({ "x-second": "two" }),
+  };
+  const app = makeApp(async (_url, init) => {
+    expect(init.headers.get("x-first")).toBe("one");
+    expect(init.headers.has("x-second")).toBe(false);
+    expect(init.headers.get("authorization")).toBe("Bearer model-key");
+    return new Response("ok");
+  });
+  const result = await app.fetch(request(), environmentWith([first, second]));
+  expect(result.status).toBe(200);
+});
+
+test("injects saved custom request headers into upstream requests", async () => {
+  const encrypted = await encryptHeaders({
+    "x-opencode-session": "ses_saved",
+    "cf-aig-authorization": "Bearer gateway",
+  });
+  let calls = 0;
+  const app = makeApp(async (_url, init) => {
+    calls++;
+    expect(init.headers.get("x-opencode-session")).toBe("ses_saved");
+    expect(init.headers.get("cf-aig-authorization")).toBe("Bearer gateway");
+    expect(init.headers.get("authorization")).toBe("Bearer model-key");
+    expect(init.headers.has("cookie")).toBe(false);
+    expect(init.headers.has("x-admin")).toBe(false);
+    return new Response("ok");
+  });
+  const result = await app.fetch(
+    request(),
+    environmentWith([{ ...provider, custom_headers_encrypted: encrypted }]),
+  );
+  expect(result.status).toBe(200);
+  expect(await result.text()).toBe("ok");
+  expect(calls).toBe(1);
+});
+
+test("drops client-supplied custom headers that are not saved on the server", async () => {
+  let calls = 0;
+  const app = makeApp(async (_url, init) => {
+    calls++;
+    expect(init.headers.has("x-opencode-session")).toBe(false);
+    expect(init.headers.has("x-admin")).toBe(false);
+    expect(init.headers.get("authorization")).toBe("Bearer model-key");
+    return new Response("ok");
+  });
+  const result = await app.fetch(
+    request(target, "POST", undefined, {
+      "x-opencode-session": "ses_forged",
+      "x-edgeever-ai-headers": "evil",
+    }),
+    environmentWith([{ ...provider, custom_headers_encrypted: null }]),
+  );
+  expect(result.status).toBe(200);
+  expect(calls).toBe(1);
+});
+
+test("uses saved custom header values over client-supplied values with the same name", async () => {
+  const encrypted = await encryptHeaders({
+    "x-title": "server-title",
+    "x-opencode-session": "ses_saved",
+  });
+  const app = makeApp(async (_url, init) => {
+    expect(init.headers.get("x-title")).toBe("server-title");
+    expect(init.headers.get("x-opencode-session")).toBe("ses_saved");
+    expect(init.headers.get("authorization")).toBe("Bearer model-key");
+    return new Response("ok");
+  });
+  const result = await app.fetch(
+    request(target, "POST", undefined, {
+      "x-title": "client-title",
+      "x-opencode-session": "ses_forged",
+    }),
+    environmentWith([{ ...provider, custom_headers_encrypted: encrypted }]),
+  );
+  expect(result.status).toBe(200);
+});
+
+test("returns 503 without calling upstream when saved headers are forbidden or undecryptable", async () => {
+  const damaged = [
+    await encryptHeaders({ authorization: "Bearer injected" }),
+    await encryptSecret(JSON.stringify({ "x-opencode-session": "ses_value" }), "wrong-key"),
+    "corrupted",
+    await encryptSecret("not json", authKey),
+  ];
+  for (const encrypted of damaged) {
+    let calls = 0;
+    const app = makeApp(async () => {
+      calls++;
+      return new Response("unexpected");
+    });
+    const result = await app.fetch(
+      request(),
+      environmentWith([{ ...provider, custom_headers_encrypted: encrypted }]),
+    );
+    expect(result.status).toBe(503);
+    expect(await result.json()).toMatchObject({ error: { code: "ai_credentials_unavailable" } });
+    expect(calls).toBe(0);
+  }
 });

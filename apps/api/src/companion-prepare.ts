@@ -220,7 +220,7 @@ export async function companionExecutionReceipts(
 
 export async function prepareCompanionTurn(args: {
   db: DatabaseAdapter; scope: CompanionScope; input: CompanionTurnInput; row: TurnRow;
-  credentials: { provider: CompanionPreparedTurn["provider"]; baseUrl: string; apiKey: string; modelId: string };
+  credentials: { provider: CompanionPreparedTurn["provider"]; baseUrl: string; apiKey: string; modelId: string; requestHeaders?: Record<string, string> };
   /** Per-step output budget from the default model; omitted uses the built-in default. */
   maxOutputTokens?: number;
   resume?: { response?: string; answers?: CompanionAnswer[] };
@@ -248,5 +248,8 @@ export async function prepareCompanionTurn(args: {
     tools: companionToolDefinitions(args.input),
     maxSteps: COMPANION_MAX_STEPS,
     maxOutputTokens: args.maxOutputTokens ?? COMPANION_MAX_OUTPUT_TOKENS,
+    ...(args.credentials.requestHeaders && Object.keys(args.credentials.requestHeaders).length
+      ? { requestHeaders: args.credentials.requestHeaders }
+      : {}),
   };
 }

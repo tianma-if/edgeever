@@ -16,6 +16,76 @@ test("desktop AI permits user-configured private hosts, HTTP, IPv6 and custom po
   ]) expect(() => validateAiProviderUrl(value)).toThrow();
 });
 
+test("desktop AI forwards custom provider headers and keeps the Cloudflare AI Gateway exception", async () => {
+  let received;
+  const runtime = createAiDirectRuntime({
+    fetchImpl: async (_url, init) => {
+      received = init.headers;
+      return new Response("ok");
+    },
+  });
+  await new Promise((resolve, reject) => {
+    runtime.open("headers-12345", {
+      url: "https://opencode.ai/inference/go/openai/v1/chat/completions",
+      method: "POST",
+      headers: {
+        authorization: "Bearer local-key",
+        "content-type": "application/json",
+        accept: "text/event-stream",
+        "user-agent": "ai-sdk-test",
+        "x-api-key": "anthropic-key",
+        "x-goog-api-key": "google-key",
+        "x-opencode-session": "ses_desktop_123",
+        "cf-aig-authorization": "Bearer gateway-key",
+      },
+      body: "{}",
+    }, { onData() {}, onEnd: resolve, onError: reject }).catch(reject);
+  });
+  expect(received.authorization).toBe("Bearer local-key");
+  expect(received["content-type"]).toBe("application/json");
+  expect(received.accept).toBe("text/event-stream");
+  expect(received["user-agent"]).toBe("ai-sdk-test");
+  expect(received["x-api-key"]).toBe("anthropic-key");
+  expect(received["x-goog-api-key"]).toBe("google-key");
+  expect(received["x-opencode-session"]).toBe("ses_desktop_123");
+  expect(received["cf-aig-authorization"]).toBe("Bearer gateway-key");
+});
+
+test("desktop AI rejects headers forbidden by the shared custom header policy", async () => {
+  const runtime = createAiDirectRuntime({ fetchImpl: async () => new Response("ok") });
+  for (const header of [
+    "cookie",
+    "origin",
+    "referer",
+    "x-forwarded-for",
+    "sec-fetch-site",
+    "x-edgeever-ai-headers",
+    "cf-connecting-ip",
+    "cf-ray",
+    "set-cookie",
+    "forwarded",
+    "proxy-x",
+    "host",
+    "connection",
+    "transfer-encoding",
+    "content-length",
+    "upgrade",
+  ]) {
+    await expect(runtime.open("headers-23456", {
+      url: "https://provider.example/v1/chat/completions",
+      method: "POST",
+      headers: { [header]: "value" },
+      body: "{}",
+    }, { onData() {}, onEnd() {}, onError() {} })).rejects.toThrow("Invalid AI provider header.");
+  }
+  await expect(runtime.open("headers-23456", {
+    url: "https://provider.example/v1/chat/completions",
+    method: "POST",
+    headers: { "x-custom": "bad\nvalue" },
+    body: "{}",
+  }, { onData() {}, onEnd() {}, onError() {} })).rejects.toThrow("Invalid AI provider header.");
+});
+
 test("desktop AI streams from a real local HTTP model without following redirects", async () => {
   const requests = [];
   const server = createServer(async (request, response) => {
