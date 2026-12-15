@@ -15,6 +15,24 @@ import {
 } from "./resource-transfer";
 export type { ResourceUploadProgressOptions };
 
+export type TolariaDuplicateMemo = {
+  memoId: string;
+  notebookId: string;
+  createdAt: string;
+  updatedAt: string;
+  resourceCount: number;
+};
+export type TolariaDuplicateGroup = {
+  title: string;
+  sourceUpdatedAt: string | null;
+  keep: TolariaDuplicateMemo;
+  duplicates: TolariaDuplicateMemo[];
+};
+export type TolariaDuplicatePreview = {
+  groups: TolariaDuplicateGroup[];
+  total: number;
+};
+
 import { createPluginCapabilities } from './plugin-capabilities';
 import type {
   CompanionMemory,
@@ -1225,6 +1243,13 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     getImportCapabilities: () => request<{ protocolVersion: number; maxBatchSize: number; formats: string[]; importContext: string; accountId: string | null }>("/api/v1/imports/capabilities"),
 
     importMemos: (payload: ImportMemosInput) => request<ImportMemosResponse>("/api/v1/imports/memos", { method: "POST", body: JSON.stringify(payload) }),
+
+    getTolariaDuplicates: () => request<TolariaDuplicatePreview>("/api/v1/imports/tolaria-duplicates"),
+
+    trashTolariaDuplicates: (memoIds: string[]) => request<{ ok: true; trashed: number }>("/api/v1/imports/tolaria-duplicates/trash", {
+      method: "POST",
+      body: JSON.stringify({ confirm: true, memoIds }),
+    }),
 
     createMemo: (payload: {
       notebookId: string;

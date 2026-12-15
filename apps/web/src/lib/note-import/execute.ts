@@ -39,7 +39,18 @@ export const executeNoteImport = async (input: {
   if (capabilities.protocolVersion !== 1 || !capabilities.formats.includes(reader.format)) throw new Error("unsupportedImportServer");
   const directToNotebook = importsIntoNotebook(reader.format);
   if (directToNotebook && !input.parentId && (reader.format !== "markdown" || await index.get("alias", MARKDOWN_DESTINATION_REQUIRED))) throw new Error("chooseMarkdownDestination");
-  if (input.parentId && !(await client.listNotebooks()).notebooks.some(nb => nb.id === input.parentId)) throw new Error("missingParent");
+  const needsExistingNotebooks = Boolean(input.parentId) || reader.format === "tolaria";
+  const existingNotebooks = needsExistingNotebooks ? (await client.listNotebooks()).notebooks : [];
+  if (input.parentId && !existingNotebooks.some(nb => nb.id === input.parentId)) throw new Error("missingParent");
+  // Reselecting a Tolaria vault must reuse its notebooks. Prefer a populated
+  // match over empty copies left by earlier import attempts.
+  const reusableFolders = new Map<string, string>();
+  if (reader.format === "tolaria") {
+    for (const notebook of [...existingNotebooks].sort((a, b) => b.memoCount - a.memoCount || a.createdAt.localeCompare(b.createdAt))) {
+      const key = `${notebook.parentId ?? ""}\0${notebook.name}`;
+      if (!reusableFolders.has(key)) reusableFolders.set(key, notebook.id);
+    }
+  }
   let boundDestination = await index.get<{ id: string | null }>("folderResult", IMPORT_DESTINATION_RESULT_KEY);
   if (boundDestination && boundDestination.id !== (input.parentId ?? null)) throw new Error("destinationChanged");
   const bindDestination = async () => {
@@ -61,11 +72,18 @@ export const executeNoteImport = async (input: {
     const folder = await index.get<ImportNotebook>("notebook", key);
     if (!folder) throw new Error("missingNotebook");
     const parentId = folder.parentKey ? await ensureFolder(folder.parentKey) : input.parentId;
+    const folderKey = `${parentId ?? ""}\0${folder.name}`;
+    const reusedId = reusableFolders.get(folderKey);
+    if (reusedId) {
+      await index.put<FolderResult>("folderResult", resultKey, { id: reusedId });
+      return reusedId;
+    }
     await bindDestination();
     await index.put<FolderResult>("folderResult", resultKey, { uncertain: true });
     try {
       writesStarted = true;
       const { notebook } = await client.createNotebook({ name: folder.name, parentId });
+      reusableFolders.set(folderKey, notebook.id);
       await index.put<FolderResult>("folderResult", resultKey, { id: notebook.id });
       return notebook.id;
     } catch (error) {
