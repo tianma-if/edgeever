@@ -62,20 +62,88 @@ final class MobileUIParityTests: XCTestCase {
     }
 
     func testUnmatchedSystemLanguageUsesEnglishUI() {
-        // Japanese is a first-class UI language, so a Japanese system no longer falls back to English.
+        // All 9 product languages resolve directly instead of falling back to English.
         XCTAssertFalse(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: "ja"))
         XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "ja"), .japanese)
-        // Polish is a first-class UI language as well.
         XCTAssertFalse(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: "pl"))
         XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "pl"), .polish)
         XCTAssertEqual(AppUILocale.language(preferenceCode: "pl", systemLanguageCode: "zh"), .polish)
         XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "PL"), .polish)
-        XCTAssertTrue(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: "fr"))
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "zh-Hant-TW"), .traditionalChinese)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "zh-HK"), .traditionalChinese)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "zh-MO"), .traditionalChinese)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "zh-Hans-CN"), .chinese)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "ru-RU"), .russian)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "es-MX"), .spanish)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "de-AT"), .german)
+        XCTAssertEqual(AppUILocale.language(preferenceCode: "system", systemLanguageCode: "fr-CA"), .french)
+        XCTAssertEqual(
+            AppUILocale.language(preferenceCode: "system", preferredLanguages: ["ko-KR", "zh-Hant-TW", "en-US"]),
+            .traditionalChinese
+        )
+        XCTAssertTrue(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: "ko"))
         XCTAssertTrue(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: "en"))
         XCTAssertTrue(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: nil))
         XCTAssertFalse(AppUILocale.usesEnglish(preferenceCode: "system", systemLanguageCode: "zh"))
         XCTAssertFalse(AppUILocale.usesEnglish(preferenceCode: "zh-CN", systemLanguageCode: "ja"))
         XCTAssertTrue(AppUILocale.usesEnglish(preferenceCode: "en-US", systemLanguageCode: "zh"))
+    }
+
+    @MainActor
+    func testNineLanguageCatalogTranslatesStaticAndTemplateStrings() throws {
+        XCTAssertTrue(IOSLocaleCatalog.shared.isLoaded, "iOSLocaleCatalog.json must be bundled")
+        let suite = "locale-catalog-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = PreferencesStore(defaults: defaults)
+
+        let expectedByLocale: [(String, String, String)] = [
+            ("zh-CN", "常规设置", "已选择 3 条"),
+            ("zh-TW", "常規設定", "已選取 3 篇"),
+            ("en-US", "General", "3 selected"),
+            ("ja", "一般", "3 件選択中"),
+            ("pl", "Ogólne", "Zaznaczone: 3"),
+            ("ru", "Основные", "Выбрано: 3"),
+            ("es", "General", "3 seleccionadas"),
+            ("de", "Allgemein", "3 ausgewählt"),
+            ("fr", "Général", "3 sélectionnées"),
+        ]
+
+        for (code, expectedGeneral, expectedSelected) in expectedByLocale {
+            preferences.localeCode = code
+            XCTAssertEqual(preferences.apiLocale, code)
+            XCTAssertEqual(
+                preferences.t("常规设置", en: "General", pl: "Ogólne"),
+                expectedGeneral,
+                "Unexpected static translation for \(code)"
+            )
+            XCTAssertEqual(
+                preferences.t("已选择 3 条", en: "3 selected", pl: "Zaznaczone: 3"),
+                expectedSelected,
+                "Unexpected template translation for \(code)"
+            )
+        }
+    }
+
+    @MainActor
+    func testInteractivePopGestureGuardAndEdgeSwipeGeometry() {
+        XCTAssertFalse(InteractivePopGestureController.shouldBeginPop(viewControllerCount: 0, hasActiveTransition: false))
+        XCTAssertFalse(InteractivePopGestureController.shouldBeginPop(viewControllerCount: 1, hasActiveTransition: false))
+        XCTAssertFalse(InteractivePopGestureController.shouldBeginPop(viewControllerCount: 2, hasActiveTransition: true))
+        XCTAssertTrue(InteractivePopGestureController.shouldBeginPop(viewControllerCount: 2, hasActiveTransition: false))
+
+        let nav = UINavigationController(rootViewController: UIViewController())
+        InteractivePopGestureController.attach(to: nav)
+        XCTAssertEqual(nav.interactivePopGestureRecognizer?.isEnabled, true)
+        XCTAssertNotNil(nav.interactivePopGestureRecognizer?.delegate)
+
+        XCTAssertTrue(EdgeSwipeBackGesture.isEligibleStart(x: 10))
+        XCTAssertFalse(EdgeSwipeBackGesture.isEligibleStart(x: 40))
+        XCTAssertTrue(EdgeSwipeBackGesture.isHorizontalSwipe(translation: CGSize(width: 24, height: 6)))
+        XCTAssertFalse(EdgeSwipeBackGesture.isHorizontalSwipe(translation: CGSize(width: 24, height: 30)))
+        XCTAssertTrue(EdgeSwipeBackGesture.shouldComplete(translation: CGSize(width: 72, height: 0), predictedEndTranslation: CGSize(width: 80, height: 0)))
+        XCTAssertTrue(EdgeSwipeBackGesture.shouldComplete(translation: CGSize(width: 30, height: 0), predictedEndTranslation: CGSize(width: 140, height: 0)))
+        XCTAssertFalse(EdgeSwipeBackGesture.shouldComplete(translation: CGSize(width: 30, height: 0), predictedEndTranslation: CGSize(width: 60, height: 0)))
     }
 
     func testToggleFilterReturnsToAllWhenPressedAgain() {

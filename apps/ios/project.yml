@@ -55,6 +55,7 @@ targets:
     resources:
       - path: EdgeEver/Resources/Assets.xcassets
       - path: EdgeEver/Resources/Localizable.xcstrings
+      - path: EdgeEver/Resources/iOSLocaleCatalog.json
       - path: EdgeEver/Resources/PrivacyInfo.xcprivacy
       - path: EdgeEver/Resources/EditorBundle
         excludes:
@@ -101,8 +102,13 @@ targets:
         CFBundleLocalizations:
           - en
           - zh-Hans
+          - zh-Hant
           - ja
           - pl
+          - ru
+          - es
+          - de
+          - fr
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

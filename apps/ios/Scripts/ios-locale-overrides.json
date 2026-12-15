@@ -1,0 +1,2115 @@
+{
+  "exact": {
+    "启动中…": {
+      "zh-TW": "啟動中…",
+      "ja": "起動しています…",
+      "pl": "Uruchamianie…",
+      "ru": "Запуск…",
+      "es": "Iniciando…",
+      "de": "Wird gestartet…",
+      "fr": "Démarrage…"
+    },
+    "确认替换后，旧的恢复码将全部失效。": {
+      "zh-TW": "確認替換後，舊的備用碼將全部失效。",
+      "ja": "置き換えると、以前のリカバリーコードはすべて無効になります。",
+      "pl": "Po zastąpieniu wszystkie poprzednie kody odzyskiwania przestaną działać.",
+      "ru": "После замены все прежние коды восстановления перестанут работать.",
+      "es": "Una vez reemplazados, todos los códigos de recuperación anteriores dejarán de funcionar.",
+      "de": "Nach dem Ersetzen werden alle bisherigen Wiederherstellungscodes ungültig.",
+      "fr": "Une fois remplacés, tous les anciens codes de récupération ne fonctionneront plus."
+    },
+    "请输入当前密码以继续。": {
+      "zh-TW": "請輸入目前密碼以繼續。",
+      "ja": "続行するには現在のパスワードを入力してください。",
+      "pl": "Wpisz bieżące hasło, aby kontynuować.",
+      "ru": "Введите текущий пароль, чтобы продолжить.",
+      "es": "Introduce tu contraseña actual para continuar.",
+      "de": "Gib dein aktuelles Passwort ein, um fortzufahren.",
+      "fr": "Saisissez votre mot de passe actuel pour continuer."
+    },
+    "EdgeEver 二次验证恢复码（每个只能使用一次）": {
+      "zh-TW": "EdgeEver 兩步驟驗證備用碼（每組僅可使用一次）",
+      "ja": "EdgeEver 二段階認証リカバリーコード（各コード 1 回のみ）",
+      "pl": "Kody odzyskiwania EdgeEver (każdy działa jednokrotnie)",
+      "ru": "Коды восстановления EdgeEver 2FA (каждый работает один раз)",
+      "es": "Códigos de recuperación 2FA de EdgeEver (cada uno sirve una vez)",
+      "de": "EdgeEver-Wiederherstellungscodes für 2FA (jeder einmal verwendbar)",
+      "fr": "Codes de récupération 2FA EdgeEver (usage unique chacun)"
+    },
+    "GitHub 仓库": {
+      "zh-TW": "GitHub 儲存庫",
+      "ja": "GitHub リポジトリ",
+      "pl": "Repozytorium GitHub",
+      "ru": "Репозиторий GitHub",
+      "es": "Repositorio de GitHub",
+      "de": "GitHub-Repository",
+      "fr": "Dépôt GitHub"
+    },
+    "连接你的自托管笔记空间": {
+      "zh-TW": "連接你的自託管筆記空間",
+      "ja": "セルフホストのノート空間に接続",
+      "pl": "Połącz się ze swoimi samodzielnie hostowanymi notatkami",
+      "ru": "Подключитесь к своему self-hosted пространству заметок",
+      "es": "Conéctate a tu espacio de notas autoalojado",
+      "de": "Mit deinem selbst gehosteten Notizbereich verbinden",
+      "fr": "Connectez-vous à votre espace de notes auto-hébergé"
+    },
+    "使用 HTTP 连接？": {
+      "zh-TW": "使用 HTTP 連線？",
+      "ja": "HTTP で接続しますか？",
+      "pl": "Użyć HTTP?",
+      "ru": "Использовать HTTP?",
+      "es": "¿Usar conexión HTTP?",
+      "de": "HTTP verwenden?",
+      "fr": "Utiliser HTTP ?"
+    },
+    "HTTP 不会加密传输凭证，仅建议用于可信局域网自托管实例。": {
+      "zh-TW": "HTTP 不會加密傳輸憑證，僅建議用於可信區域網路的自託管執行個體。",
+      "ja": "HTTP は資格情報を暗号化しません。信頼できる LAN 上の自前インスタンスにだけ使ってください。",
+      "pl": "HTTP nie szyfruje danych logowania. Używaj go tylko z instancjami w zaufanej sieci lokalnej.",
+      "ru": "HTTP не шифрует учётные данные. Используйте его только в доверенной локальной сети.",
+      "es": "HTTP no cifra las credenciales. Úsalo solo en instancias de confianza en tu red local.",
+      "de": "HTTP verschlüsselt keine Zugangsdaten. Nur für vertrauenswürdige Instanzen im lokalen Netzwerk verwenden.",
+      "fr": "HTTP ne chiffre pas les identifiants. À utiliser uniquement sur des instances de confiance en réseau local."
+    },
+    "首次登录密码": {
+      "zh-TW": "首次登入密碼",
+      "ja": "初回ログイン用パスワード",
+      "pl": "Hasło początkowe",
+      "ru": "Начальный пароль",
+      "es": "Contraseña inicial",
+      "de": "Initiales Passwort",
+      "fr": "Mot de passe initial"
+    },
+    "登录中…": {
+      "zh-TW": "登入中…",
+      "ja": "ログイン中…",
+      "pl": "Logowanie…",
+      "ru": "Вход…",
+      "es": "Iniciando sesión…",
+      "de": "Anmeldung läuft…",
+      "fr": "Connexion…"
+    },
+    "登录": {
+      "zh-TW": "登入",
+      "ja": "ログイン",
+      "pl": "Zaloguj się",
+      "ru": "Войти",
+      "es": "Iniciar sesión",
+      "de": "Anmelden",
+      "fr": "Se connecter"
+    },
+    "正在上传图片…": {
+      "zh-TW": "正在上傳圖片…",
+      "ja": "画像をアップロード中…",
+      "pl": "Przesyłanie obrazu…",
+      "ru": "Загрузка изображения…",
+      "es": "Subiendo imagen…",
+      "de": "Bild wird hochgeladen…",
+      "fr": "Téléversement de l'image…"
+    },
+    "AI 已更新选中内容。": {
+      "zh-TW": "AI 已更新選取內容。",
+      "ja": "AI が選択範囲を更新しました。",
+      "pl": "AI zaktualizowało zaznaczenie.",
+      "ru": "ИИ обновил выделенный фрагмент.",
+      "es": "La IA actualizó la selección.",
+      "de": "KI hat die Auswahl aktualisiert.",
+      "fr": "L'IA a mis à jour la sélection."
+    },
+    "选区已失效，请重新选择文本后再试。": {
+      "zh-TW": "選取範圍已失效，請重新選取文字後再試。",
+      "ja": "選択範囲が無効になりました。もう一度テキストを選択してからお試しください。",
+      "pl": "Zaznaczenie wygasło. Zaznacz tekst ponownie i spróbuj jeszcze raz.",
+      "ru": "Выделение устарело. Выделите текст заново и повторите попытку.",
+      "es": "La selección caducó. Selecciona el texto de nuevo e inténtalo otra vez.",
+      "de": "Die Auswahl ist abgelaufen. Wähle den Text erneut aus und versuche es noch einmal.",
+      "fr": "La sélection a expiré. Sélectionnez à nouveau le texte et réessayez."
+    },
+    "请先选择正文": {
+      "zh-TW": "請先選取內文",
+      "ja": "先に本文を選択してください",
+      "pl": "Najpierw zaznacz tekst",
+      "ru": "Сначала выделите текст",
+      "es": "Selecciona primero el texto",
+      "de": "Wähle zuerst Text aus",
+      "fr": "Sélectionnez d'abord du texte"
+    },
+    "好的": {
+      "zh-TW": "好的",
+      "ja": "OK",
+      "pl": "OK",
+      "ru": "ОК",
+      "es": "Aceptar",
+      "de": "OK",
+      "fr": "OK"
+    },
+    "好": {
+      "zh-TW": "好",
+      "ja": "OK",
+      "pl": "OK",
+      "ru": "ОК",
+      "es": "Aceptar",
+      "de": "OK",
+      "fr": "OK"
+    },
+    "确定": {
+      "zh-TW": "確定",
+      "ja": "OK",
+      "pl": "OK",
+      "ru": "ОК",
+      "es": "Aceptar",
+      "de": "OK",
+      "fr": "OK"
+    },
+    "在正文中选中一段文字，然后再点 AI。": {
+      "zh-TW": "在內文中選取一段文字，然後再點 AI。",
+      "ja": "本文中のテキストを選択してから、もう一度 AI をタップしてください。",
+      "pl": "Zaznacz fragment tekstu w treści notatki, a potem ponownie dotknij AI.",
+      "ru": "Выделите фрагмент текста в заметке и снова нажмите «ИИ».",
+      "es": "Selecciona un fragmento de texto en la nota y vuelve a tocar IA.",
+      "de": "Markiere einen Textabschnitt in der Notiz und tippe erneut auf KI.",
+      "fr": "Sélectionnez un passage dans la note, puis appuyez à nouveau sur IA."
+    },
+    "应用模板？": {
+      "zh-TW": "套用範本？",
+      "ja": "テンプレートを適用しますか？",
+      "pl": "Zastosować szablon?",
+      "ru": "Применить шаблон?",
+      "es": "¿Aplicar plantilla?",
+      "de": "Vorlage anwenden?",
+      "fr": "Appliquer le modèle ?"
+    },
+    "当前内容将被模板内容替换。": {
+      "zh-TW": "目前內容將會被範本內容取代。",
+      "ja": "現在の内容はテンプレートの内容で置き換えられます。",
+      "pl": "Bieżąca treść zostanie zastąpiona szablonem.",
+      "ru": "Текущее содержимое будет заменено шаблоном.",
+      "es": "El contenido actual se reemplazará por la plantilla.",
+      "de": "Der aktuelle Inhalt wird durch die Vorlage ersetzt.",
+      "fr": "Le contenu actuel sera remplacé par le modèle."
+    },
+    "拍照": {
+      "zh-TW": "拍照",
+      "ja": "写真を撮る",
+      "pl": "Zrób zdjęcie",
+      "ru": "Сделать фото",
+      "es": "Hacer foto",
+      "de": "Foto aufnehmen",
+      "fr": "Prendre une photo"
+    },
+    "从相册选择": {
+      "zh-TW": "從相簿選擇",
+      "ja": "ライブラリから選択",
+      "pl": "Wybierz z biblioteki",
+      "ru": "Выбрать из галереи",
+      "es": "Elegir de la galería",
+      "de": "Aus Mediathek wählen",
+      "fr": "Choisir dans la photothèque"
+    },
+    "直接拍照或选择已有照片": {
+      "zh-TW": "直接拍照或選擇現有照片",
+      "ja": "新しく撮影するか、既存の写真を選択してください",
+      "pl": "Zrób nowe zdjęcie lub wybierz istniejące",
+      "ru": "Сделайте новое фото или выберите существующее",
+      "es": "Haz una foto nueva o elige una existente",
+      "de": "Neues Foto aufnehmen oder vorhandenes auswählen",
+      "fr": "Prenez une photo ou choisissez-en une existante"
+    },
+    "无法使用相机": {
+      "zh-TW": "無法使用相機",
+      "ja": "カメラを使用できません",
+      "pl": "Nie można użyć aparatu",
+      "ru": "Камера недоступна",
+      "es": "No se puede usar la cámara",
+      "de": "Kamera nicht verfügbar",
+      "fr": "Impossible d'utiliser l'appareil photo"
+    },
+    "前往设置": {
+      "zh-TW": "前往設定",
+      "ja": "設定を開く",
+      "pl": "Otwórz ustawienia",
+      "ru": "Открыть настройки",
+      "es": "Abrir ajustes",
+      "de": "Einstellungen öffnen",
+      "fr": "Ouvrir les réglages"
+    },
+    "图片上传失败": {
+      "zh-TW": "圖片上傳失敗",
+      "ja": "画像のアップロードに失敗しました",
+      "pl": "Nie udało się przesłać obrazu",
+      "ru": "Не удалось загрузить изображение",
+      "es": "Error al subir la imagen",
+      "de": "Bild-Upload fehlgeschlagen",
+      "fr": "Échec du téléversement de l'image"
+    },
+    "请重试": {
+      "zh-TW": "請重試",
+      "ja": "もう一度お試しください",
+      "pl": "Spróbuj ponownie",
+      "ru": "Повторите попытку",
+      "es": "Inténtalo de nuevo",
+      "de": "Bitte erneut versuchen",
+      "fr": "Veuillez réessayer"
+    },
+    "用 AI 处理选中内容": {
+      "zh-TW": "用 AI 處理選取內容",
+      "ja": "選択範囲を AI で処理",
+      "pl": "Użyj AI na zaznaczeniu",
+      "ru": "Обработать выделение с помощью ИИ",
+      "es": "Usar IA en la selección",
+      "de": "KI auf Auswahl anwenden",
+      "fr": "Utiliser l'IA sur la sélection"
+    },
+    "笔记标签": {
+      "zh-TW": "筆記標籤",
+      "ja": "タグ",
+      "pl": "Tagi",
+      "ru": "Теги",
+      "es": "Etiquetas",
+      "de": "Tags",
+      "fr": "Étiquettes"
+    },
+    "开始输入…": {
+      "zh-TW": "開始輸入…",
+      "ja": "入力を開始…",
+      "pl": "Zacznij pisać…",
+      "ru": "Начните писать…",
+      "es": "Empieza a escribir…",
+      "de": "Mit dem Schreiben beginnen…",
+      "fr": "Commencez à écrire…"
+    },
+    "正在启动本地编辑器": {
+      "zh-TW": "正在啟動本機編輯器",
+      "ja": "ローカルエディターを起動中",
+      "pl": "Uruchamianie lokalnego edytora",
+      "ru": "Запуск локального редактора",
+      "es": "Iniciando editor local",
+      "de": "Lokaler Editor wird gestartet",
+      "fr": "Démarrage de l'éditeur local"
+    },
+    "此设备没有可用相机。": {
+      "zh-TW": "此裝置沒有可用的相機。",
+      "ja": "このデバイスには利用可能なカメラがありません。",
+      "pl": "To urządzenie nie ma dostępnego aparatu.",
+      "ru": "На этом устройстве нет доступной камеры.",
+      "es": "Este dispositivo no tiene una cámara disponible.",
+      "de": "Dieses Gerät verfügt über keine verfügbare Kamera.",
+      "fr": "Cet appareil ne dispose pas d'appareil photo disponible."
+    },
+    "请前往系统设置，允许 EdgeEver 使用相机后再试。": {
+      "zh-TW": "請前往系統設定，允許 EdgeEver 使用相機後再試。",
+      "ja": "システム設定で EdgeEver にカメラの使用を許可してから、もう一度お試しください。",
+      "pl": "Otwórz ustawienia systemu i zezwól EdgeEver na używanie aparatu, a następnie spróbuj ponownie.",
+      "ru": "Откройте системные настройки, разрешите EdgeEver доступ к камере и повторите попытку.",
+      "es": "Abre los ajustes del sistema, permite que EdgeEver use la cámara e inténtalo de nuevo.",
+      "de": "Öffne die Systemeinstellungen, erlaube EdgeEver den Kamerazugriff und versuche es erneut.",
+      "fr": "Ouvrez les réglages système, autorisez EdgeEver à utiliser l'appareil photo puis réessayez."
+    },
+    "没有找到适合这篇笔记的新标签。": {
+      "zh-TW": "找不到適合這篇筆記的新標籤。",
+      "ja": "このノートに合う新しいタグは見つかりませんでした。",
+      "pl": "Nie znaleziono przydatnych nowych tagów dla tej notatki.",
+      "ru": "Подходящие новые теги для этой заметки не найдены.",
+      "es": "No se encontraron nuevas etiquetas útiles para esta nota.",
+      "de": "Für diese Notiz wurden keine passenden neuen Tags gefunden.",
+      "fr": "Aucune nouvelle étiquette pertinente n'a été trouvée pour cette note."
+    },
+    "智能标签生成失败": {
+      "zh-TW": "智慧標籤產生失敗",
+      "ja": "スマートタグを生成できませんでした",
+      "pl": "Nie udało się wygenerować inteligentnych tagów",
+      "ru": "Не удалось создать умные теги",
+      "es": "No se pudieron generar etiquetas inteligentes",
+      "de": "Smarte Tags konnten nicht erstellt werden",
+      "fr": "Impossible de générer des étiquettes intelligentes"
+    },
+    "正在生成智能标签": {
+      "zh-TW": "正在產生智慧標籤",
+      "ja": "スマートタグを生成中",
+      "pl": "Generowanie inteligentnych tagów",
+      "ru": "Создание умных тегов",
+      "es": "Generando etiquetas inteligentes",
+      "de": "Smarte Tags werden erstellt",
+      "fr": "Génération d'étiquettes intelligentes"
+    },
+    "智能标签已添加": {
+      "zh-TW": "已新增智慧標籤",
+      "ja": "スマートタグを追加しました",
+      "pl": "Dodano inteligentne tagi",
+      "ru": "Умные теги добавлены",
+      "es": "Etiquetas inteligentes añadidas",
+      "de": "Smarte Tags hinzugefügt",
+      "fr": "Étiquettes intelligentes ajoutées"
+    },
+    "智能标签": {
+      "zh-TW": "智慧標籤",
+      "ja": "スマートタグ",
+      "pl": "Inteligentne tagi",
+      "ru": "Умные теги",
+      "es": "Etiquetas inteligentes",
+      "de": "Smarte Tags",
+      "fr": "Étiquettes intelligentes"
+    },
+    "请选择笔记本": {
+      "zh-TW": "請選擇筆記本",
+      "ja": "ノートブックを選択してください",
+      "pl": "Wybierz notatnik",
+      "ru": "Выберите блокнот",
+      "es": "Elige un cuaderno",
+      "de": "Notizbuch auswählen",
+      "fr": "Choisissez un carnet"
+    },
+    "图片已上传，但插入编辑器失败，请重试。": {
+      "zh-TW": "圖片已上傳，但插入編輯器失敗，請重試。",
+      "ja": "画像はアップロードされましたが、エディターへの挿入に失敗しました。もう一度お試しください。",
+      "pl": "Przesłano obraz, ale nie udało się wstawić go do edytora. Spróbuj ponownie.",
+      "ru": "Изображение загружено, но не удалось вставить его в редактор. Повторите попытку.",
+      "es": "La imagen se subió, pero no se pudo insertar en el editor. Inténtalo de nuevo.",
+      "de": "Bild wurde hochgeladen, konnte aber nicht in den Editor eingefügt werden. Bitte erneut versuchen.",
+      "fr": "L'image a été téléversée, mais son insertion dans l'éditeur a échoué. Veuillez réessayer."
+    },
+    "搜索标签": {
+      "zh-TW": "搜尋標籤",
+      "ja": "タグを検索",
+      "pl": "Szukaj tagów",
+      "ru": "Поиск тегов",
+      "es": "Buscar etiquetas",
+      "de": "Tags suchen",
+      "fr": "Rechercher des étiquettes"
+    },
+    "暂无匹配标签": {
+      "zh-TW": "沒有符合的標籤",
+      "ja": "一致するタグがありません",
+      "pl": "Brak pasujących tagów",
+      "ru": "Совпадающих тегов нет",
+      "es": "No hay etiquetas coincidentes",
+      "de": "Keine passenden Tags",
+      "fr": "Aucune étiquette correspondante"
+    },
+    "可以输入名称创建新标签。": {
+      "zh-TW": "可輸入名稱建立新標籤。",
+      "ja": "名前を入力して新しいタグを作成できます。",
+      "pl": "Wpisz nazwę, aby utworzyć nowy tag.",
+      "ru": "Введите название, чтобы создать новый тег.",
+      "es": "Introduce un nombre para crear una nueva etiqueta.",
+      "de": "Gib einen Namen ein, um ein neues Tag zu erstellen.",
+      "fr": "Saisissez un nom pour créer une nouvelle étiquette."
+    },
+    "换个关键词再试。": {
+      "zh-TW": "換個關鍵字再試。",
+      "ja": "別のキーワードでお試しください。",
+      "pl": "Spróbuj innego słowa kluczowego.",
+      "ru": "Попробуйте другой запрос.",
+      "es": "Prueba con otra palabra clave.",
+      "de": "Versuche es mit einem anderen Suchbegriff.",
+      "fr": "Essayez un autre mot-clé."
+    },
+    "标签管理": {
+      "zh-TW": "標籤管理",
+      "ja": "タグ管理",
+      "pl": "Tagi",
+      "ru": "Теги",
+      "es": "Etiquetas",
+      "de": "Tags",
+      "fr": "Étiquettes"
+    },
+    "用户管理": {
+      "zh-TW": "使用者管理",
+      "ja": "ユーザー管理",
+      "pl": "Użytkownicy",
+      "ru": "Пользователи",
+      "es": "Usuarios",
+      "de": "Benutzer",
+      "fr": "Utilisateurs"
+    },
+    "查看版本与运行环境信息。": {
+      "zh-TW": "檢視版本與執行環境資訊。",
+      "ja": "バージョンと実行環境の情報を見る。",
+      "pl": "Wyświetl informacje o wersji i środowisku uruchomieniowym.",
+      "ru": "Просмотр сведений о версии и среде выполнения.",
+      "es": "Ver información de la versión y del entorno.",
+      "de": "Versions- und Laufzeitinformationen anzeigen.",
+      "fr": "Afficher les informations de version et d'exécution."
+    },
+    "偏好设置": {
+      "zh-TW": "偏好設定",
+      "ja": "環境設定",
+      "pl": "Preferencje",
+      "ru": "Настройки",
+      "es": "Preferencias",
+      "de": "Einstellungen",
+      "fr": "Préférences"
+    },
+    "切换产品界面的显示语言。": {
+      "zh-TW": "切換產品介面的顯示語言。",
+      "ja": "アプリの表示言語を切り替えます。",
+      "pl": "Zmień język interfejsu aplikacji.",
+      "ru": "Переключить язык интерфейса приложения.",
+      "es": "Cambiar el idioma de la interfaz.",
+      "de": "Anzeigesprache der App wechseln.",
+      "fr": "Changer la langue de l'interface."
+    },
+    "上传前在本地压缩大图以节省空间，自动保护长截图宽度并跳过小图与动图；关闭可始终保留原图。": {
+      "zh-TW": "上傳前在本機壓縮大圖以節省空間，自動保護長截圖寬度並略過小圖與動圖；關閉可始終保留原圖。",
+      "ja": "アップロード前に大きな画像を端末内で圧縮して容量を節約します（縦長スクショの幅を保ち、小さい画像やアニメーションは除外）。オフにすると常に元画像を保持します。",
+      "pl": "Kompresuj duże obrazy lokalnie przed przesłaniem, zachowując szerokość długich zrzutów ekranu i pomijając małe lub animowane obrazy. Wyłącz, aby zawsze zachowywać oryginały.",
+      "ru": "Сжимать большие изображения локально перед загрузкой, сохраняя ширину длинных скриншотов и пропуская маленькие или анимированные. Отключите, чтобы всегда сохранять оригиналы.",
+      "es": "Comprime localmente las imágenes grandes antes de subirlas, conservando el ancho de capturas largas y omitiendo imágenes pequeñas o animadas. Desactívalo para conservar siempre los originales.",
+      "de": "Große Bilder vor dem Hochladen lokal komprimieren, dabei die Breite langer Screenshots erhalten und kleine oder animierte Bilder überspringen. Deaktivieren, um immer Originale zu behalten.",
+      "fr": "Compresser localement les grandes images avant l'envoi tout en préservant la largeur des captures longues et en ignorant les petites images ou animations. Désactivez pour toujours conserver les originaux."
+    },
+    "当前账户": {
+      "zh-TW": "目前帳號",
+      "ja": "現在のアカウント",
+      "pl": "Bieżące konto",
+      "ru": "Текущий аккаунт",
+      "es": "Cuenta actual",
+      "de": "Aktuelles Konto",
+      "fr": "Compte actuel"
+    },
+    "安装形态": {
+      "zh-TW": "安裝型態",
+      "ja": "インストール形態",
+      "pl": "Tryb",
+      "ru": "Режим",
+      "es": "Modo",
+      "de": "Modus",
+      "fr": "Mode"
+    },
+    "原生 SwiftUI 应用": {
+      "zh-TW": "原生 SwiftUI 應用程式",
+      "ja": "ネイティブ SwiftUI アプリ",
+      "pl": "Natywna aplikacja SwiftUI",
+      "ru": "Нативное приложение SwiftUI",
+      "es": "Aplicación nativa SwiftUI",
+      "de": "Native SwiftUI-App",
+      "fr": "Application native SwiftUI"
+    },
+    "修改后会保留当前设备登录，并退出其他设备上的登录会话。": {
+      "zh-TW": "修改後會保留目前裝置登入，並登出其他裝置上的登入工作階段。",
+      "ja": "変更後もこのデバイスはログイン状態を維持し、他のデバイスのセッションからサインアウトします。",
+      "pl": "To urządzenie pozostanie zalogowane, a pozostałe sesje zostaną wylogowane.",
+      "ru": "Текущее устройство останется в системе, а остальные сеансы будут завершены.",
+      "es": "Mantendrá la sesión iniciada en este dispositivo y cerrará las demás sesiones.",
+      "de": "Dieses Gerät bleibt angemeldet und andere Sitzungen werden abgemeldet.",
+      "fr": "Cet appareil restera connecté et les autres sessions seront déconnectées."
+    },
+    "正在修改…": {
+      "zh-TW": "正在修改…",
+      "ja": "更新中…",
+      "pl": "Aktualizowanie…",
+      "ru": "Обновление…",
+      "es": "Actualizando…",
+      "de": "Wird aktualisiert…",
+      "fr": "Mise à jour…"
+    },
+    "新密码至少需要 8 个字符": {
+      "zh-TW": "新密碼至少需要 8 個字元",
+      "ja": "パスワードは 8 文字以上である必要があります",
+      "pl": "Hasło musi mieć co najmniej 8 znaków",
+      "ru": "Пароль должен содержать не менее 8 символов",
+      "es": "La contraseña debe tener al menos 8 caracteres",
+      "de": "Das Passwort muss mindestens 8 Zeichen lang sein",
+      "fr": "Le mot de passe doit contenir au moins 8 caractères"
+    },
+    "两次输入的新密码不一致": {
+      "zh-TW": "兩次輸入的新密碼不一致",
+      "ja": "入力されたパスワードが一致しません",
+      "pl": "Hasła nie są zgodne",
+      "ru": "Пароли не совпадают",
+      "es": "Las contraseñas no coinciden",
+      "de": "Die Passwörter stimmen nicht überein",
+      "fr": "Les mots de passe ne correspondent pas"
+    },
+    "顶层笔记本": {
+      "zh-TW": "頂層筆記本",
+      "ja": "最上位",
+      "pl": "Najwyższy poziom",
+      "ru": "Верхний уровень",
+      "es": "Nivel superior",
+      "de": "Oberste Ebene",
+      "fr": "Niveau supérieur"
+    },
+    "没有匹配的笔记本": {
+      "zh-TW": "沒有符合的筆記本",
+      "ja": "一致するノートブックがありません",
+      "pl": "Brak pasujących notatników",
+      "ru": "Подходящие блокноты не найдены",
+      "es": "No hay cuadernos coincidentes",
+      "de": "Keine passenden Notizbücher",
+      "fr": "Aucun carnet correspondant"
+    },
+    "选择历史记录后可预览并恢复。": {
+      "zh-TW": "選擇歷史版本後即可預覽並還原。",
+      "ja": "履歴を選択するとプレビューして復元できます。",
+      "pl": "Wybierz wersję, aby ją wyświetlić i przywrócić.",
+      "ru": "Выберите версию для предпросмотра и восстановления.",
+      "es": "Selecciona una revisión para previsualizarla y restaurarla.",
+      "de": "Wähle eine Version zur Vorschau und Wiederherstellung aus.",
+      "fr": "Sélectionnez une révision pour l'aperçu et la restauration."
+    },
+    "恢复中": {
+      "zh-TW": "還原中",
+      "ja": "復元中",
+      "pl": "Przywracanie",
+      "ru": "Восстановление",
+      "es": "Restaurando",
+      "de": "Wird wiederhergestellt",
+      "fr": "Restauration"
+    },
+    "加载失败": {
+      "zh-TW": "載入失敗",
+      "ja": "読み込みに失敗しました",
+      "pl": "Nie udało się wczytać",
+      "ru": "Не удалось загрузить",
+      "es": "Error al cargar",
+      "de": "Laden fehlgeschlagen",
+      "fr": "Échec du chargement"
+    },
+    "吊销": {
+      "zh-TW": "撤銷",
+      "ja": "失効",
+      "pl": "Unieważnij",
+      "ru": "Отозвать",
+      "es": "Revocar",
+      "de": "Widerrufen",
+      "fr": "Révoquer"
+    },
+    "插入到选区后": {
+      "zh-TW": "插入到選取範圍後方",
+      "ja": "選択範囲の後に挿入",
+      "pl": "Wstaw za",
+      "ru": "Вставить после",
+      "es": "Insertar después",
+      "de": "Danach einfügen",
+      "fr": "Insérer après"
+    },
+    "修正拼写与语法": {
+      "zh-TW": "修正拼寫與文法",
+      "ja": "スペルと文法を修正",
+      "pl": "Popraw pisownię i gramatykę",
+      "ru": "Исправить орфографию и грамматику",
+      "es": "Corregir ortografía y gramática",
+      "de": "Rechtschreibung & Grammatik korrigieren",
+      "fr": "Corriger l'orthographe et la grammaire"
+    },
+    "调整语气": {
+      "zh-TW": "調整語氣",
+      "ja": "トーンを変更",
+      "pl": "Zmień ton",
+      "ru": "Изменить тон",
+      "es": "Cambiar tono",
+      "de": "Tonfall ändern",
+      "fr": "Changer le ton"
+    },
+    "选择创建方式": {
+      "zh-TW": "選擇建立方式",
+      "ja": "作成方法を選択",
+      "pl": "Wybierz sposób tworzenia",
+      "ru": "Выберите способ создания",
+      "es": "Elige cómo crear",
+      "de": "Erstellungsart wählen",
+      "fr": "Choisir comment créer"
+    },
+    "空白笔记": {
+      "zh-TW": "空白筆記",
+      "ja": "空のノート",
+      "pl": "Pusta notatka",
+      "ru": "Пустая заметка",
+      "es": "Nota en blanco",
+      "de": "Leere Notiz",
+      "fr": "Note vide"
+    },
+    "从空白页开始记录": {
+      "zh-TW": "從空白頁開始記錄",
+      "ja": "白紙のページから書き始める",
+      "pl": "Zacznij od pustej strony",
+      "ru": "Начните с чистой страницы",
+      "es": "Empieza con una página en blanco",
+      "de": "Mit einer leeren Seite beginnen",
+      "fr": "Commencer par une page blanche"
+    },
+    "从模板新建": {
+      "zh-TW": "從範本新增",
+      "ja": "テンプレートから新規作成",
+      "pl": "Nowa z szablonu",
+      "ru": "Создать из шаблона",
+      "es": "Nueva desde plantilla",
+      "de": "Neu aus Vorlage",
+      "fr": "Nouvelle depuis un modèle"
+    },
+    "使用会议纪要、周报等预设结构": {
+      "zh-TW": "使用會議紀錄、週報等預設結構",
+      "ja": "議事録や週報などのプリセット構成を使用",
+      "pl": "Użyj notatek ze spotkań, przeglądów tygodniowych i innych",
+      "ru": "Используйте готовые шаблоны: заметки встреч, еженедельные отчёты и др.",
+      "es": "Usa estructuras listas como actas de reunión o resúmenes semanales",
+      "de": "Nutze Vorlagen wie Besprechungsnotizen, Wochenrückblicke und mehr",
+      "fr": "Utilisez des structures prêtes comme comptes rendus ou bilans hebdomadaires"
+    },
+    "选择一个模板快速开始。所有模板都可以在网页端修改或删除。": {
+      "zh-TW": "選擇一個範本快速開始。所有範本都可以在網頁端修改或刪除。",
+      "ja": "テンプレートを選んで素早く始めましょう。すべてのテンプレートは Web 版で編集・削除できます。",
+      "pl": "Wybierz szablon, aby zacząć. Każdy szablon możesz edytować lub usunąć w wersji webowej.",
+      "ru": "Выберите шаблон для быстрого старта. Все шаблоны можно редактировать или удалять в веб-версии.",
+      "es": "Elige una plantilla para empezar. Todas las plantillas se pueden editar o eliminar en la web.",
+      "de": "Wähle eine Vorlage zum Starten. Alle Vorlagen können im Web bearbeitet oder gelöscht werden.",
+      "fr": "Choisissez un modèle pour démarrer. Tous les modèles peuvent être modifiés ou supprimés sur le web."
+    },
+    "正在加载模板": {
+      "zh-TW": "正在載入範本",
+      "ja": "テンプレートを読み込み中",
+      "pl": "Wczytywanie szablonów",
+      "ru": "Загрузка шаблонов",
+      "es": "Cargando plantillas",
+      "de": "Vorlagen werden geladen",
+      "fr": "Chargement des modèles"
+    },
+    "模板暂时无法加载，请稍后重试。": {
+      "zh-TW": "範本暫時無法載入，請稍後重試。",
+      "ja": "テンプレートを読み込めませんでした。しばらくしてからもう一度お試しください。",
+      "pl": "Nie udało się wczytać szablonów. Spróbuj ponownie później.",
+      "ru": "Не удалось загрузить шаблоны. Попробуйте позже.",
+      "es": "No se pudieron cargar las plantillas. Inténtalo más tarde.",
+      "de": "Vorlagen konnten nicht geladen werden. Bitte versuche es später erneut.",
+      "fr": "Impossible de charger les modèles. Veuillez réessayer plus tard."
+    },
+    "暂无模板。可在网页端新建模板，或将常用笔记另存为模板。": {
+      "zh-TW": "目前沒有範本。可在網頁端新增範本，或將常用筆記另存為範本。",
+      "ja": "テンプレートがありません。Web 版で新規作成するか、ノートをテンプレートとして保存してください。",
+      "pl": "Brak szablonów. Utwórz szablon lub zapisz notatkę jako szablon w wersji webowej.",
+      "ru": "Шаблонов пока нет. Создайте шаблон или сохраните заметку как шаблон в веб-версии.",
+      "es": "Aún no hay plantillas. Crea una o guarda una nota como plantilla en la web.",
+      "de": "Noch keine Vorlagen. Erstelle eine Vorlage oder speichere eine Notiz im Web als Vorlage.",
+      "fr": "Aucun modèle pour le moment. Créez-en un ou enregistrez une note comme modèle sur le web."
+    },
+    "导出失败": {
+      "zh-TW": "匯出失敗",
+      "ja": "書き出しに失敗しました",
+      "pl": "Eksport nie powiódł się",
+      "ru": "Ошибка экспорта",
+      "es": "Error al exportar",
+      "de": "Export fehlgeschlagen",
+      "fr": "Échec de l'exportation"
+    },
+    "无法读取生成的图片。": {
+      "zh-TW": "無法讀取產生的圖片。",
+      "ja": "生成された画像を読み込めませんでした。",
+      "pl": "Nie udało się odczytać wygenerowanego obrazu.",
+      "ru": "Не удалось прочитать созданное изображение.",
+      "es": "No se pudo leer la imagen generada.",
+      "de": "Das erzeugte Bild konnte nicht gelesen werden.",
+      "fr": "Impossible de lire l'image générée."
+    },
+    "复制成功": {
+      "zh-TW": "複製成功",
+      "ja": "コピーしました",
+      "pl": "Skopiowano",
+      "ru": "Скопировано",
+      "es": "Copiado",
+      "de": "Kopiert",
+      "fr": "Copié"
+    },
+    "图片已复制到剪贴板。": {
+      "zh-TW": "圖片已複製到剪貼簿。",
+      "ja": "画像をクリップボードにコピーしました。",
+      "pl": "Obraz jest w schowku.",
+      "ru": "Изображение скопировано в буфер обмена.",
+      "es": "La imagen se ha copiado al portapapeles.",
+      "de": "Das Bild wurde in die Zwischenablage kopiert.",
+      "fr": "L'image a été copiée dans le presse-papiers."
+    },
+    "正在生成图片…": {
+      "zh-TW": "正在產生圖片…",
+      "ja": "画像を生成中…",
+      "pl": "Generowanie obrazu…",
+      "ru": "Создание изображения…",
+      "es": "Generando imagen…",
+      "de": "Bild wird erstellt…",
+      "fr": "Génération de l'image…"
+    },
+    "分享链接": {
+      "zh-TW": "分享連結",
+      "ja": "リンクを共有",
+      "pl": "Udostępnij link",
+      "ru": "Поделиться ссылкой",
+      "es": "Compartir enlace",
+      "de": "Link teilen",
+      "fr": "Partager le lien"
+    },
+    "正在导出图片…": {
+      "zh-TW": "正在匯出圖片…",
+      "ja": "画像を書き出し中…",
+      "pl": "Eksportowanie obrazu…",
+      "ru": "Экспорт изображения…",
+      "es": "Exportando imagen…",
+      "de": "Bild wird exportiert…",
+      "fr": "Exportation de l'image…"
+    },
+    "修订历史": {
+      "zh-TW": "修訂歷史",
+      "ja": "変更履歴",
+      "pl": "Wersje",
+      "ru": "История версий",
+      "es": "Revisiones",
+      "de": "Versionen",
+      "fr": "Révisions"
+    },
+    "笔记将移入回收站。": {
+      "zh-TW": "筆記將移入垃圾桶。",
+      "ja": "ノートはゴミ箱に移動されます。",
+      "pl": "Notatka zostanie przeniesiona do kosza.",
+      "ru": "Заметка будет перемещена в корзину.",
+      "es": "La nota se moverá a la papelera.",
+      "de": "Die Notiz wird in den Papierkorb verschoben.",
+      "fr": "La note sera déplacée vers la corbeille."
+    },
+    "编辑笔记标题": {
+      "zh-TW": "編輯筆記標題",
+      "ja": "ノートタイトルを編集",
+      "pl": "Edytuj tytuł notatki",
+      "ru": "Редактировать заголовок заметки",
+      "es": "Editar título de la nota",
+      "de": "Notiztitel bearbeiten",
+      "fr": "Modifier le titre de la note"
+    },
+    "进入编辑并聚焦标题": {
+      "zh-TW": "進入編輯並聚焦標題",
+      "ja": "編集を開きタイトルにフォーカス",
+      "pl": "Otwiera edycję z kursorem w tytule",
+      "ru": "Открыть редактирование с фокусом на заголовке",
+      "es": "Abre la edición con el foco en el título",
+      "de": "Öffnet die Bearbeitung mit Fokus auf dem Titel",
+      "fr": "Ouvre l'édition avec le focus sur le titre"
+    },
+    "云端笔记已在其他标签页、设备，或离线期间被更新。可先复制本地草稿，再采用云端版本后继续编辑。": {
+      "zh-TW": "雲端筆記已在其他分頁、裝置或離線期間更新。可先複製本機草稿，再採用雲端版本後繼續編輯。",
+      "ja": "このノートは別のデバイスまたはオフライン中に変更されました。ローカル下書きをコピーしてからクラウド版を適用して続行してください。",
+      "pl": "Ta notatka zmieniła się na innym urządzeniu lub w trybie offline. Skopiuj lokalny szkic, a następnie przyjmij wersję z chmury, aby kontynuować.",
+      "ru": "Заметка была изменена на другом устройстве или в офлайне. Скопируйте локальный черновик, затем примите облачную версию, чтобы продолжить.",
+      "es": "Esta nota cambió en otro dispositivo o sin conexión. Copia el borrador local y adopta la versión en la nube para continuar.",
+      "de": "Diese Notiz wurde auf einem anderen Gerät oder offline geändert. Kopiere den lokalen Entwurf und übernimm dann die Cloud-Version.",
+      "fr": "Cette note a été modifiée sur un autre appareil ou hors ligne. Copiez le brouillon local puis adoptez la version cloud pour continuer."
+    },
+    "处理冲突": {
+      "zh-TW": "處理衝突",
+      "ja": "競合を解決",
+      "pl": "Rozwiąż",
+      "ru": "Решить",
+      "es": "Resolver",
+      "de": "Lösen",
+      "fr": "Résoudre"
+    },
+    "本地改动未能上传到云端。内容仍保存在本机，可立即重试。": {
+      "zh-TW": "本機變更未能上傳到雲端。內容仍儲存在本機，可立即重試。",
+      "ja": "ローカルの変更をアップロードできませんでした。内容は端末に残っています。いつでも再試行できます。",
+      "pl": "Nie udało się przesłać lokalnych zmian. Treść nadal jest na urządzeniu – możesz spróbować ponownie w dowolnym momencie.",
+      "ru": "Не удалось загрузить локальные изменения. Содержимое сохранено на устройстве — повторите попытку в любое время.",
+      "es": "No se pudieron subir los cambios locales. El contenido sigue en el dispositivo; puedes reintentarlo cuando quieras.",
+      "de": "Lokale Änderungen konnten nicht hochgeladen werden. Der Inhalt bleibt auf dem Gerät gespeichert; versuche es jederzeit erneut.",
+      "fr": "Impossible d'envoyer les modifications locales. Le contenu reste sur l'appareil ; réessayez à tout moment."
+    },
+    "本地改动待上传。下拉刷新或点此可立即同步。": {
+      "zh-TW": "本機變更待上傳。下拉重新整理或點此可立即同步。",
+      "ja": "ローカルの変更がアップロード待ちです。下に引いて更新するか、ここをタップして今すぐ同期できます。",
+      "pl": "Lokalne zmiany czekają na przesłanie. Przeciągnij w dół, aby odświeżyć, lub dotknij, aby zsynchronizować teraz.",
+      "ru": "Локальные изменения ожидают отправки. Потяните вниз для обновления или нажмите для синхронизации.",
+      "es": "Cambios locales pendientes de subir. Desliza hacia abajo para actualizar o toca para sincronizar ahora.",
+      "de": "Lokale Änderungen warten auf den Upload. Zum Aktualisieren nach unten ziehen oder zum sofortigen Synchronisieren tippen.",
+      "fr": "Modifications locales en attente d'envoi. Tirez pour actualiser ou touchez pour synchroniser maintenant."
+    },
+    "创建于": {
+      "zh-TW": "建立於",
+      "ja": "作成",
+      "pl": "Utworzono",
+      "ru": "Создано",
+      "es": "Creada",
+      "de": "Erstellt",
+      "fr": "Créée le"
+    },
+    "更新于": {
+      "zh-TW": "更新於",
+      "ja": "更新",
+      "pl": "Zaktualizowano",
+      "ru": "Обновлено",
+      "es": "Actualizada",
+      "de": "Aktualisiert",
+      "fr": "Mise à jour le"
+    },
+    "上一个匹配项": {
+      "zh-TW": "上一個符合項目",
+      "ja": "前の一致項目",
+      "pl": "Poprzednie dopasowanie",
+      "ru": "Предыдущее совпадение",
+      "es": "Coincidencia anterior",
+      "de": "Vorheriger Treffer",
+      "fr": "Occurrence précédente"
+    },
+    "下一个匹配项": {
+      "zh-TW": "下一個符合項目",
+      "ja": "次の一致項目",
+      "pl": "Następne dopasowanie",
+      "ru": "Следующее совпадение",
+      "es": "Siguiente coincidencia",
+      "de": "Nächster Treffer",
+      "fr": "Occurrence suivante"
+    },
+    "更改笔记所属笔记本": {
+      "zh-TW": "變更筆記所屬筆記本",
+      "ja": "このノートのノートブックを変更",
+      "pl": "Zmień notatnik tej notatki",
+      "ru": "Изменить блокнот этой заметки",
+      "es": "Cambiar el cuaderno de esta nota",
+      "de": "Notizbuch dieser Notiz ändern",
+      "fr": "Changer le carnet de cette note"
+    },
+    "信息图标题": {
+      "zh-TW": "資訊圖表標題",
+      "ja": "インフォグラフィックのタイトル",
+      "pl": "Tytuł infografiki",
+      "ru": "Заголовок инфографики",
+      "es": "Título de la infografía",
+      "de": "Titel der Infografik",
+      "fr": "Titre de l'infographie"
+    },
+    "海报请在 Web 或桌面端编辑": {
+      "zh-TW": "海報請在 Web 或桌面端編輯",
+      "ja": "ポスターは Web またはデスクトップ版で編集してください",
+      "pl": "Plakaty edytuj w wersji webowej lub desktopowej",
+      "ru": "Редактируйте постеры в веб- или десктоп-версии",
+      "es": "Edita los pósteres en la web o en el escritorio",
+      "de": "Poster im Web oder auf dem Desktop bearbeiten",
+      "fr": "Modifiez les affiches sur le web ou sur ordinateur"
+    },
+    "信息图请在 Web 或桌面端编辑": {
+      "zh-TW": "資訊圖表請在 Web 或桌面端編輯",
+      "ja": "インフォグラフィックは Web またはデスクトップ版で編集してください",
+      "pl": "Infografiki edytuj w wersji webowej lub desktopowej",
+      "ru": "Редактируйте инфографику в веб- или десктоп-версии",
+      "es": "Edita las infografías en la web o en el escritorio",
+      "de": "Infografiken im Web oder auf dem Desktop bearbeiten",
+      "fr": "Modifiez les infographies sur le web ou sur ordinateur"
+    },
+    "多维表格请在 Web 或桌面端编辑": {
+      "zh-TW": "多維表格請在 Web 或桌面端編輯",
+      "ja": "データベースは Web またはデスクトップ版で編集してください",
+      "pl": "Bazy danych edytuj w wersji webowej lub desktopowej",
+      "ru": "Редактируйте базы данных в веб- или десктоп-версии",
+      "es": "Edita las bases de datos en la web o en el escritorio",
+      "de": "Datenbanken im Web oder auf dem Desktop bearbeiten",
+      "fr": "Modifiez les bases de données sur le web ou sur ordinateur"
+    },
+    "可视化图表请在 Web 或桌面端编辑": {
+      "zh-TW": "視覺化圖表請在 Web 或桌面端編輯",
+      "ja": "ビジュアル図は Web またはデスクトップ版で編集してください",
+      "pl": "Diagramy wizualne edytuj w wersji webowej lub desktopowej",
+      "ru": "Редактируйте схемы в веб- или десктоп-версии",
+      "es": "Edita los diagramas visuales en la web o en el escritorio",
+      "de": "Visuelle Diagramme im Web oder auf dem Desktop bearbeiten",
+      "fr": "Modifiez les diagrammes visuels sur le web ou sur ordinateur"
+    },
+    "本地未找到该笔记，请先同步。": {
+      "zh-TW": "本機找不到該筆記，請先同步。",
+      "ja": "ローカルキャッシュにこのノートがありません。先に同期してください。",
+      "pl": "Notatki nie ma w lokalnej pamięci podręcznej. Najpierw zsynchronizuj.",
+      "ru": "Заметка не найдена в локальном кэше. Сначала выполните синхронизацию.",
+      "es": "La nota no está en la caché local. Sincroniza primero.",
+      "de": "Notiz nicht im lokalen Cache gefunden. Bitte zuerst synchronisieren.",
+      "fr": "Note introuvable dans le cache local. Synchronisez d'abord."
+    },
+    "登录状态已失效，请重新登录。": {
+      "zh-TW": "登入狀態已失效，請重新登入。",
+      "ja": "セッションの有効期限が切れました。もう一度ログインしてください。",
+      "pl": "Sesja wygasła. Zaloguj się ponownie.",
+      "ru": "Сеанс истёк. Войдите снова.",
+      "es": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+      "de": "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
+      "fr": "Votre session a expiré. Veuillez vous reconnecter."
+    },
+    "笔记已在其他设备更新，请刷新后重新生成。": {
+      "zh-TW": "筆記已在其他裝置更新，請重新整理後再產生。",
+      "ja": "このノートは別のデバイスで更新されました。更新してから再生成してください。",
+      "pl": "Ta notatka zmieniła się na innym urządzeniu. Odśwież ją i wygeneruj ponownie.",
+      "ru": "Заметка изменилась на другом устройстве. Обновите её и повторите генерацию.",
+      "es": "Esta nota cambió en otro dispositivo. Actualízala y vuelve a generarla.",
+      "de": "Diese Notiz wurde auf einem anderen Gerät geändert. Aktualisiere sie und generiere erneut.",
+      "fr": "Cette note a été modifiée sur un autre appareil. Actualisez-la et régénérez."
+    },
+    "生成图片超时。请调小导出字号，或尝试较短的笔记。": {
+      "zh-TW": "產生圖片逾時。請調小匯出字級，或嘗試較短的筆記。",
+      "ja": "画像の生成がタイムアウトしました。文字を小さくするか、短いノートでお試しください。",
+      "pl": "Generowanie obrazu przekroczyło limit czasu. Spróbuj mniejszej czcionki lub krótszej notatki.",
+      "ru": "Время создания изображения истекло. Попробуйте меньший шрифт или более короткую заметку.",
+      "es": "Se agotó el tiempo al generar la imagen. Prueba con una fuente más pequeña o una nota más corta.",
+      "de": "Zeitüberschreitung bei der Bilderstellung. Versuche eine kleinere Schriftgröße oder eine kürzere Notiz.",
+      "fr": "Délai dépassé lors de la génération de l'image. Essayez une police plus petite ou une note plus courte."
+    },
+    "笔记太长，无法清晰地导出为单张图片。": {
+      "zh-TW": "筆記太長，無法清晰地匯出為單張圖片。",
+      "ja": "ノートが長すぎるため、1枚の画像として鮮明に書き出せません。",
+      "pl": "Notatka jest zbyt długa, aby wyeksportować ją czytelnie jako jeden obraz.",
+      "ru": "Заметка слишком длинная, чтобы чётко экспортировать её одним изображением.",
+      "es": "Esta nota es demasiado larga para exportarla con claridad como una sola imagen.",
+      "de": "Diese Notiz ist zu lang, um sie klar als ein einzelnes Bild zu exportieren.",
+      "fr": "Cette note est trop longue pour être exportée clairement en une seule image."
+    },
+    "图片生成失败，请稍后重试。": {
+      "zh-TW": "圖片產生失敗，請稍後重試。",
+      "ja": "画像を生成できませんでした。もう一度お試しください。",
+      "pl": "Nie udało się wygenerować obrazu. Spróbuj ponownie.",
+      "ru": "Не удалось создать изображение. Повторите попытку.",
+      "es": "No se pudo generar la imagen. Inténtalo de nuevo.",
+      "de": "Das Bild konnte nicht erstellt werden. Bitte erneut versuchen.",
+      "fr": "Impossible de générer l'image. Veuillez réessayer."
+    },
+    "已禁用": {
+      "zh-TW": "已停用",
+      "ja": "無効",
+      "pl": "Wyłączony",
+      "ru": "Отключён",
+      "es": "Desactivado",
+      "de": "Deaktiviert",
+      "fr": "Désactivé"
+    },
+    "启用": {
+      "zh-TW": "啟用",
+      "ja": "有効にする",
+      "pl": "Włącz",
+      "ru": "Включить",
+      "es": "Activar",
+      "de": "Aktivieren",
+      "fr": "Activer"
+    },
+    "禁用": {
+      "zh-TW": "停用",
+      "ja": "無効にする",
+      "pl": "Wyłącz",
+      "ru": "Отключить",
+      "es": "Desactivar",
+      "de": "Deaktivieren",
+      "fr": "Désactiver"
+    },
+    "创建成员": {
+      "zh-TW": "建立成員",
+      "ja": "メンバーを作成",
+      "pl": "Utwórz członka",
+      "ru": "Создать участника",
+      "es": "Crear miembro",
+      "de": "Mitglied erstellen",
+      "fr": "Créer un membre"
+    },
+    "按标签筛选": {
+      "zh-TW": "依標籤篩選",
+      "ja": "タグで絞り込み",
+      "pl": "Filtruj według tagu",
+      "ru": "Фильтр по тегу",
+      "es": "Filtrar por etiqueta",
+      "de": "Nach Tag filtern",
+      "fr": "Filtrer par étiquette"
+    },
+    "长按可从模板新建": {
+      "zh-TW": "長按可從範本新增",
+      "ja": "長押しでテンプレートから作成",
+      "pl": "Przytrzymaj, aby utworzyć z szablonu",
+      "ru": "Удерживайте, чтобы создать из шаблона",
+      "es": "Mantén pulsado para crear desde una plantilla",
+      "de": "Gedrückt halten, um aus einer Vorlage zu erstellen",
+      "fr": "Appui long pour créer à partir d'un modèle"
+    },
+    "正在导入微信聊天记录": {
+      "zh-TW": "正在匯入微信聊天紀錄",
+      "ja": "WeChat のチャットを取り込んでいます",
+      "pl": "Importowanie czatu WeChat",
+      "ru": "Импорт чата WeChat",
+      "es": "Importando chat de WeChat",
+      "de": "WeChat-Chat wird importiert",
+      "fr": "Importation de la discussion WeChat"
+    },
+    "正在剪藏文章": {
+      "zh-TW": "正在擷取文章",
+      "ja": "記事を取り込んでいます",
+      "pl": "Przechwytywanie artykułu",
+      "ru": "Сохранение статьи",
+      "es": "Recortando artículo",
+      "de": "Artikel wird gespeichert",
+      "fr": "Capture de l'article"
+    },
+    "正在保存消息和附件…": {
+      "zh-TW": "正在儲存訊息與附件…",
+      "ja": "メッセージと添付ファイルを保存しています…",
+      "pl": "Zapisywanie wiadomości i załączników…",
+      "ru": "Сохранение сообщений и вложений…",
+      "es": "Guardando mensajes y archivos adjuntos…",
+      "de": "Nachrichten und Anhänge werden gespeichert…",
+      "fr": "Enregistrement des messages et pièces jointes…"
+    },
+    "正在提取标题、正文和图片链接…": {
+      "zh-TW": "正在擷取標題、內文與圖片連結…",
+      "ja": "タイトル、本文、画像リンクを抽出しています…",
+      "pl": "Wyodrębnianie tytułu, treści i linków do obrazów…",
+      "ru": "Извлечение заголовка, текста и ссылок на изображения…",
+      "es": "Extrayendo título, contenido y enlaces de imágenes…",
+      "de": "Titel, Text und Bildlinks werden extrahiert…",
+      "fr": "Extraction du titre, du texte et des liens d'images…"
+    },
+    "无法导入微信聊天记录": {
+      "zh-TW": "無法匯入微信聊天紀錄",
+      "ja": "WeChat のチャットを取り込めませんでした",
+      "pl": "Nie udało się zaimportować czatu WeChat",
+      "ru": "Не удалось импортировать чат WeChat",
+      "es": "No se pudo importar el chat de WeChat",
+      "de": "WeChat-Chat konnte nicht importiert werden",
+      "fr": "Impossible d'importer la discussion WeChat"
+    },
+    "手机存储空间不足。请释放一些空间，然后从微信重新分享。": {
+      "zh-TW": "手機儲存空間不足。請釋放一些空間，然後從微信重新分享。",
+      "ja": "iPhone の空き容量を増やしてから、チャットを再共有してください。",
+      "pl": "Zwolnij miejsce na iPhonie, a następnie udostępnij czat ponownie.",
+      "ru": "Освободите место на iPhone и поделитесь чатом снова.",
+      "es": "Libera espacio en tu iPhone y vuelve a compartir el chat.",
+      "de": "Gib Speicherplatz auf deinem iPhone frei und teile den Chat erneut.",
+      "fr": "Libérez de l'espace sur votre iPhone puis partagez à nouveau la discussion."
+    },
+    "解压后的聊天记录超过 256 MB。请分批从微信分享。": {
+      "zh-TW": "解壓後的聊天紀錄超過 256 MB。請分批從微信分享。",
+      "ja": "展開後のチャットが 256 MB を超えています。分割して共有してください。",
+      "pl": "Rozpakowany czat przekracza 256 MB. Udostępnij go w mniejszych partiach.",
+      "ru": "Распакованный чат превышает 256 МБ. Поделитесь им меньшими частями.",
+      "es": "El chat descomprimido supera los 256 MB. Compártelo en lotes más pequeños.",
+      "de": "Der entpackte Chat überschreitet 256 MB. Teile ihn in kleineren Abschnitten.",
+      "fr": "La discussion décompressée dépasse 256 Mo. Partagez-la en plus petits lots."
+    },
+    "导入中断，可能留下了一条未完成的笔记。": {
+      "zh-TW": "匯入中斷，可能留下了一篇未完成的筆記。",
+      "ja": "取り込みが中断され、不完全なノートが残っている可能性があります。",
+      "pl": "Import został przerwany i mógł pozostawić niekompletną notatkę.",
+      "ru": "Импорт был прерван; могла остаться неполная заметка.",
+      "es": "La importación se interrumpió y puede haber quedado una nota incompleta.",
+      "de": "Der Import wurde unterbrochen und hat möglicherweise eine unvollständige Notiz hinterlassen.",
+      "fr": "L'importation a été interrompue et a peut-être laissé une note incomplète."
+    },
+    "请检查网络连接，然后从微信重新分享。": {
+      "zh-TW": "請檢查網路連線，然後從微信重新分享。",
+      "ja": "ネットワーク接続を確認し、WeChat から再共有してください。",
+      "pl": "Sprawdź połączenie, a następnie udostępnij czat ponownie z WeChat.",
+      "ru": "Проверьте подключение к сети и снова поделитесь чатом из WeChat.",
+      "es": "Comprueba tu conexión y vuelve a compartir el chat desde WeChat.",
+      "de": "Prüfe deine Verbindung und teile den Chat erneut aus WeChat.",
+      "fr": "Vérifiez votre connexion puis partagez à nouveau la discussion depuis WeChat."
+    },
+    "无法读取聊天压缩包。请从微信重新分享聊天记录。": {
+      "zh-TW": "無法讀取聊天壓縮檔。請從微信重新分享聊天紀錄。",
+      "ja": "チャットのアーカイブを読み込めませんでした。WeChat から再共有してください。",
+      "pl": "Nie udało się odczytać archiwum czatu. Udostępnij czat ponownie z WeChat.",
+      "ru": "Не удалось прочитать архив чата. Поделитесь чатом из WeChat ещё раз.",
+      "es": "No se pudo leer el archivo del chat. Compártelo de nuevo desde WeChat.",
+      "de": "Das Chat-Archiv konnte nicht gelesen werden. Teile den Chat erneut aus WeChat.",
+      "fr": "Impossible de lire l'archive de discussion. Partagez-la à nouveau depuis WeChat."
+    },
+    "无法保存图片": {
+      "zh-TW": "無法儲存圖片",
+      "ja": "画像を保存できません",
+      "pl": "Nie można zapisać obrazów",
+      "ru": "Не удалось сохранить изображения",
+      "es": "No se pueden guardar las imágenes",
+      "de": "Bilder können nicht gespeichert werden",
+      "fr": "Impossible d'enregistrer les images"
+    },
+    "请先在 EdgeEver 中创建一个笔记本。": {
+      "zh-TW": "請先在 EdgeEver 中建立一個筆記本。",
+      "ja": "先に EdgeEver でノートブックを作成してください。",
+      "pl": "Najpierw utwórz notatnik w EdgeEver.",
+      "ru": "Сначала создайте блокнот в EdgeEver.",
+      "es": "Primero crea un cuaderno en EdgeEver.",
+      "de": "Erstelle zuerst ein Notizbuch in EdgeEver.",
+      "fr": "Créez d'abord un carnet dans EdgeEver."
+    },
+    "分享的图片": {
+      "zh-TW": "分享的圖片",
+      "ja": "共有された画像",
+      "pl": "Udostępniony obraz",
+      "ru": "Общее изображение",
+      "es": "Imagen compartida",
+      "de": "Geteiltes Bild",
+      "fr": "Image partagée"
+    },
+    "无法剪藏": {
+      "zh-TW": "無法擷取",
+      "ja": "クリップできません",
+      "pl": "Nie można przechwycić strony",
+      "ru": "Не удалось сохранить страницу",
+      "es": "No se puede recortar",
+      "de": "Kann nicht gespeichert werden",
+      "fr": "Impossible de capturer"
+    },
+    "分享内容里没有可识别的网页链接。": {
+      "zh-TW": "分享內容中沒有可識別的網頁連結。",
+      "ja": "共有された内容に認識可能な Web リンクが含まれていません。",
+      "pl": "Udostępniona treść nie zawiera rozpoznawalnego linku do strony.",
+      "ru": "В переданном содержимом нет распознаваемой веб-ссылки.",
+      "es": "El contenido compartido no contiene un enlace web reconocible.",
+      "de": "Der geteilte Inhalt enthält keinen erkennbaren Weblink.",
+      "fr": "Le contenu partagé ne contient aucun lien web reconnaissable."
+    },
+    "无法保存剪藏": {
+      "zh-TW": "無法儲存擷取內容",
+      "ja": "クリップを保存できません",
+      "pl": "Nie można zapisać wycinka",
+      "ru": "Не удалось сохранить вырезку",
+      "es": "No se puede guardar el recorte",
+      "de": "Webclip kann nicht gespeichert werden",
+      "fr": "Impossible d'enregistrer la capture"
+    },
+    "剪藏时间": {
+      "zh-TW": "擷取時間",
+      "ja": "取り込み日時",
+      "pl": "Przechwycono",
+      "ru": "Сохранено",
+      "es": "Capturado el",
+      "de": "Gespeichert am",
+      "fr": "Capturé le"
+    },
+    "正文暂时无法抓取，来源链接已保留，可稍后重试。": {
+      "zh-TW": "內文暫時無法擷取，來源連結已保留，可稍後重試。",
+      "ja": "本文を取り込めませんでした。出典リンクは残してあるので、あとからやり直せます。",
+      "pl": "Nie udało się wyodrębnić tekstu strony. Link źródłowy został zachowany, więc możesz spróbować ponownie później.",
+      "ru": "Не удалось извлечь текст страницы. Ссылка на источник сохранена, можно повторить позже.",
+      "es": "No se pudo extraer el texto de la página. Se ha conservado el enlace original para reintentarlo más tarde.",
+      "de": "Der Seitentext konnte nicht extrahiert werden. Der Quelllink bleibt gespeichert, damit du es später erneut versuchen kannst.",
+      "fr": "Impossible d'extraire le texte de la page. Le lien source est conservé pour réessayer plus tard."
+    },
+    "网页剪藏": {
+      "zh-TW": "網頁擷取",
+      "ja": "ウェブクリップ",
+      "pl": "Wycinek strony",
+      "ru": "Веб-вырезка",
+      "es": "Recorte web",
+      "de": "Webclip",
+      "fr": "Capture web"
+    },
+    "微信文章加载超时。": {
+      "zh-TW": "微信文章載入逾時。",
+      "ja": "WeChat 記事の読み込みがタイムアウトしました。",
+      "pl": "Wczytywanie artykułu WeChat trwało zbyt długo.",
+      "ru": "Превышено время ожидания загрузки статьи WeChat.",
+      "es": "Se agotó el tiempo de carga del artículo de WeChat.",
+      "de": "Zeitüberschreitung beim Laden des WeChat-Artikels.",
+      "fr": "Délai dépassé lors du chargement de l'article WeChat."
+    },
+    "页面加载完成，但没有找到可剪藏的正文。": {
+      "zh-TW": "頁面載入完成，但找不到可擷取的內文。",
+      "ja": "ページの読み込みは終わりましたが、取り込める本文がありません。",
+      "pl": "Strona została wczytana, ale nie zawiera tekstu artykułu do przechwycenia.",
+      "ru": "Страница загрузилась, но текст статьи для сохранения не найден.",
+      "es": "La página terminó de cargar, pero no se encontró texto de artículo para recortar.",
+      "de": "Die Seite wurde geladen, aber es wurde kein Artikeltext zum Speichern gefunden.",
+      "fr": "La page est chargée, mais aucun texte d'article à capturer n'a été trouvé."
+    },
+    "没有找到可剪藏的正文。": {
+      "zh-TW": "找不到可擷取的內文。",
+      "ja": "取り込める本文が見つかりません。",
+      "pl": "Nie znaleziono tekstu artykułu do przechwycenia.",
+      "ru": "Текст статьи для сохранения не найден.",
+      "es": "No se encontró texto de artículo para recortar.",
+      "de": "Kein Artikeltext zum Speichern gefunden.",
+      "fr": "Aucun texte d'article à capturer n'a été trouvé."
+    },
+    "正文剪藏失败": {
+      "zh-TW": "內文擷取失敗",
+      "ja": "本文を取り込めませんでした",
+      "pl": "Nie udało się wyodrębnić artykułu",
+      "ru": "Не удалось извлечь статью",
+      "es": "Error al extraer el artículo",
+      "de": "Artikelextraktion fehlgeschlagen",
+      "fr": "Échec de l'extraction de l'article"
+    },
+    "已保留文章链接，你可以稍后重新分享重试。": {
+      "zh-TW": "已保留文章連結，你可以稍後重新分享重試。",
+      "ja": "記事リンクは残してあります。あとから再共有してやり直せます。",
+      "pl": "Link do artykułu został zachowany. Udostępnij go ponownie później, aby spróbować jeszcze raz.",
+      "ru": "Ссылка на статью сохранена. Поделитесь ею позже, чтобы повторить попытку.",
+      "es": "Se conservó el enlace del artículo. Vuelve a compartirlo más tarde para reintentarlo.",
+      "de": "Der Artikellink wurde gespeichert. Teile ihn später erneut, um es noch einmal zu versuchen.",
+      "fr": "Le lien de l'article a été conservé. Partagez-le à nouveau plus tard pour réessayer."
+    },
+    "移动到": {
+      "zh-TW": "移動到",
+      "ja": "移動先",
+      "pl": "Przenieś do",
+      "ru": "Переместить в",
+      "es": "Mover a",
+      "de": "Verschieben nach",
+      "fr": "Déplacer vers"
+    },
+    "记录此刻的灵感": {
+      "zh-TW": "記錄此刻的靈感",
+      "ja": "今この瞬間のひらめきを記録",
+      "pl": "Zapisz chwilę inspiracji",
+      "ru": "Сохраните миг вдохновения",
+      "es": "Captura un momento de inspiración",
+      "de": "Halte einen Moment der Inspiration fest",
+      "fr": "Capturez un instant d'inspiration"
+    },
+    "正在准备首次同步…": {
+      "zh-TW": "正在準備首次同步…",
+      "ja": "初回同期を準備しています…",
+      "pl": "Przygotowywanie pierwszej synchronizacji…",
+      "ru": "Подготовка первой синхронизации…",
+      "es": "Preparando la primera sincronización…",
+      "de": "Erste Synchronisierung wird vorbereitet…",
+      "fr": "Préparation de la première synchronisation…"
+    },
+    "暂无笔记本": {
+      "zh-TW": "目前沒有筆記本",
+      "ja": "ノートブックがありません",
+      "pl": "Brak notatników",
+      "ru": "Нет блокнотов",
+      "es": "Sin cuadernos",
+      "de": "Keine Notizbücher",
+      "fr": "Aucun carnet"
+    },
+    "先创建一个笔记本，再开始记录。": {
+      "zh-TW": "先建立一個筆記本，再開始記錄。",
+      "ja": "ノートブックを作成して記録を始めましょう。",
+      "pl": "Utwórz notatnik, aby zacząć robić notatki.",
+      "ru": "Создайте блокнот, чтобы начать делать заметки.",
+      "es": "Crea un cuaderno para empezar a tomar notas.",
+      "de": "Erstelle ein Notizbuch, um mit Notizen zu beginnen.",
+      "fr": "Créez un carnet pour commencer à prendre des notes."
+    },
+    "重试加载": {
+      "zh-TW": "重試載入",
+      "ja": "再読み込み",
+      "pl": "Wczytaj ponownie",
+      "ru": "Повторить загрузку",
+      "es": "Reintentar carga",
+      "de": "Erneut laden",
+      "fr": "Réessayer le chargement"
+    },
+    "同步已暂停": {
+      "zh-TW": "同步已暫停",
+      "ja": "同期を一時停止中",
+      "pl": "Synchronizacja wstrzymana",
+      "ru": "Синхронизация приостановлена",
+      "es": "Sincronización en pausa",
+      "de": "Synchronisierung pausiert",
+      "fr": "Synchronisation en pause"
+    },
+    "已加载的笔记仍可使用，请检查网络后重试。": {
+      "zh-TW": "已載入的筆記仍可使用，請檢查網路後重試。",
+      "ja": "読み込み済みのノートは引き続き利用できます。通信状況を確認して再試行してください。",
+      "pl": "Wczytane notatki nadal są dostępne. Sprawdź połączenie i spróbuj ponownie.",
+      "ru": "Загруженные заметки остаются доступными. Проверьте подключение и повторите попытку.",
+      "es": "Las notas cargadas siguen disponibles. Comprueba tu conexión y vuelve a intentarlo.",
+      "de": "Geladene Notizen bleiben verfügbar. Prüfe deine Verbindung und versuche es erneut.",
+      "fr": "Les notes chargées restent disponibles. Vérifiez votre connexion et réessayez."
+    },
+    "本级暂无笔记": {
+      "zh-TW": "本層暫無筆記",
+      "ja": "このノートブック直下にノートはありません",
+      "pl": "Brak notatek bezpośrednio w tym notatniku",
+      "ru": "В этом блокноте пока нет заметок",
+      "es": "No hay notas directamente en este cuaderno",
+      "de": "Keine Notizen direkt in diesem Notizbuch",
+      "fr": "Aucune note directement dans ce carnet"
+    },
+    "没有找到匹配笔记": {
+      "zh-TW": "找不到符合的筆記",
+      "ja": "一致するノートが見つかりません",
+      "pl": "Brak pasujących notatek",
+      "ru": "Подходящие заметки не найдены",
+      "es": "No hay notas coincidentes",
+      "de": "Keine passenden Notizen",
+      "fr": "Aucune note correspondante"
+    },
+    "换个关键词再试": {
+      "zh-TW": "換個關鍵字再試",
+      "ja": "別のキーワードでお試しください",
+      "pl": "Spróbuj innego słowa kluczowego",
+      "ru": "Попробуйте другой запрос",
+      "es": "Prueba con otra palabra clave",
+      "de": "Anderen Suchbegriff versuchen",
+      "fr": "Essayez un autre mot-clé"
+    },
+    "新名称": {
+      "zh-TW": "新名稱",
+      "ja": "新しい名前",
+      "pl": "Nowa nazwa",
+      "ru": "Новое название",
+      "es": "Nuevo nombre",
+      "de": "Neuer Name",
+      "fr": "Nouveau nom"
+    },
+    "同步冲突": {
+      "zh-TW": "同步衝突",
+      "ja": "同期の競合",
+      "pl": "Konflikt synchronizacji",
+      "ru": "Конфликт синхронизации",
+      "es": "Conflicto de sincronización",
+      "de": "Synchronisierungskonflikt",
+      "fr": "Conflit de synchronisation"
+    },
+    "本地草稿与服务器版本不一致。你可以丢弃本地更改并采用云端内容，或稍后再处理。": {
+      "zh-TW": "本機草稿與伺服器版本不一致。你可以捨棄本機變更並採用雲端內容，或稍後再處理。",
+      "ja": "ローカル下書きがサーバー版と異なります。ローカルの変更を破棄してクラウド版を適用するか、後で解決できます。",
+      "pl": "Lokalny szkic różni się od wersji na serwerze. Odrzuć lokalne zmiany i użyj wersji z chmury lub rozwiąż to później.",
+      "ru": "Локальный черновик отличается от серверной версии. Отмените локальные изменения и примите облачную версию или решите позже.",
+      "es": "El borrador local difiere de la versión del servidor. Descarta los cambios locales y usa la versión en la nube, o resuélvelo más tarde.",
+      "de": "Der lokale Entwurf weicht von der Serverversion ab. Verwirf lokale Änderungen und übernimm die Cloud-Version oder löse es später.",
+      "fr": "Le brouillon local diffère de la version serveur. Ignorez les modifications locales pour utiliser la version cloud, ou résolvez plus tard."
+    },
+    "丢弃本地": {
+      "zh-TW": "捨棄本機",
+      "ja": "ローカルを破棄",
+      "pl": "Odrzuć lokalne",
+      "ru": "Сбросить локальные",
+      "es": "Descartar locales",
+      "de": "Lokal verwerfen",
+      "fr": "Ignorer le local"
+    },
+    "当前 · ": {
+      "zh-TW": "目前 · ",
+      "ja": "現在 · ",
+      "pl": "Bieżące · ",
+      "ru": "Текущее · ",
+      "es": "Actual · ",
+      "de": "Aktuell · ",
+      "fr": "Actuel · "
+    },
+    "注销": {
+      "zh-TW": "登出",
+      "ja": "取り消し",
+      "pl": "Unieważnij",
+      "ru": "Отозвать",
+      "es": "Revocar",
+      "de": "Abmelden",
+      "fr": "Révoquer"
+    },
+    "注销其他设备": {
+      "zh-TW": "登出其他裝置",
+      "ja": "他のデバイスをサインアウト",
+      "pl": "Wyloguj inne urządzenia",
+      "ru": "Выйти на других устройствах",
+      "es": "Cerrar sesión en otros dispositivos",
+      "de": "Andere Geräte abmelden",
+      "fr": "Déconnecter les autres appareils"
+    },
+    "图片操作": {
+      "zh-TW": "圖片操作",
+      "ja": "画像の操作",
+      "pl": "Działania na obrazie",
+      "ru": "Действия с изображением",
+      "es": "Acciones de imagen",
+      "de": "Bildaktionen",
+      "fr": "Actions sur l'image"
+    },
+    "正在准备文件…": {
+      "zh-TW": "正在準備檔案…",
+      "ja": "ファイルを準備中…",
+      "pl": "Przygotowywanie pliku…",
+      "ru": "Подготовка файла…",
+      "es": "Preparando archivo…",
+      "de": "Datei wird vorbereitet…",
+      "fr": "Préparation du fichier…"
+    },
+    "无法下载": {
+      "zh-TW": "無法下載",
+      "ja": "ダウンロードできません",
+      "pl": "Nie można pobrać",
+      "ru": "Не удалось скачать",
+      "es": "No se puede descargar",
+      "de": "Download fehlgeschlagen",
+      "fr": "Impossible de télécharger"
+    },
+    "资源同步完成后才能重命名或删除。": {
+      "zh-TW": "資源同步完成後才能重新命名或刪除。",
+      "ja": "リソースの同期が完了すると名前変更や削除ができます。",
+      "pl": "Zmiana nazwy i usuwanie będą dostępne po zsynchronizowaniu zasobu.",
+      "ru": "Переименование и удаление станут доступны после синхронизации ресурса.",
+      "es": "Podrás renombrar o eliminar el recurso una vez finalizada la sincronización.",
+      "de": "Umbenennen und Löschen sind verfügbar, sobald die Ressource synchronisiert wurde.",
+      "fr": "Le renommage et la suppression seront disponibles une fois la ressource synchronisée."
+    },
+    "正在启动": {
+      "zh-TW": "正在啟動",
+      "ja": "起動中",
+      "pl": "Uruchamianie",
+      "ru": "Запуск",
+      "es": "Iniciando",
+      "de": "Wird gestartet",
+      "fr": "Démarrage"
+    },
+    "已保存": {
+      "zh-TW": "已儲存",
+      "ja": "保存済み",
+      "pl": "Zapisano",
+      "ru": "Сохранено",
+      "es": "Guardado",
+      "de": "Gespeichert",
+      "fr": "Enregistré"
+    },
+    "保存中": {
+      "zh-TW": "儲存中",
+      "ja": "保存中",
+      "pl": "Zapisywanie",
+      "ru": "Сохранение",
+      "es": "Guardando",
+      "de": "Wird gespeichert",
+      "fr": "Enregistrement"
+    },
+    "正在创建": {
+      "zh-TW": "正在建立",
+      "ja": "作成中",
+      "pl": "Tworzenie",
+      "ru": "Создание",
+      "es": "Creando",
+      "de": "Wird erstellt",
+      "fr": "Création"
+    },
+    "正在上传": {
+      "zh-TW": "正在上傳",
+      "ja": "アップロード中",
+      "pl": "Przesyłanie",
+      "ru": "Загрузка",
+      "es": "Subiendo",
+      "de": "Wird hochgeladen",
+      "fr": "Téléversement"
+    },
+    "保存失败": {
+      "zh-TW": "儲存失敗",
+      "ja": "保存に失敗しました",
+      "pl": "Nie udało się zapisać",
+      "ru": "Ошибка сохранения",
+      "es": "Error al guardar",
+      "de": "Speichern fehlgeschlagen",
+      "fr": "Échec de l'enregistrement"
+    },
+    "已同步": {
+      "zh-TW": "已同步",
+      "ja": "同期済み",
+      "pl": "Zsynchronizowano",
+      "ru": "Синхронизировано",
+      "es": "Sincronizado",
+      "de": "Synchronisiert",
+      "fr": "Synchronisé"
+    },
+    "待同步": {
+      "zh-TW": "待同步",
+      "ja": "同期待ち",
+      "pl": "Oczekuje",
+      "ru": "Ожидает",
+      "es": "Pendiente",
+      "de": "Ausstehend",
+      "fr": "En attente"
+    },
+    "同步失败": {
+      "zh-TW": "同步失敗",
+      "ja": "同期失敗",
+      "pl": "Błąd synchronizacji",
+      "ru": "Ошибка синхронизации",
+      "es": "Error de sincronización",
+      "de": "Sync-Fehler",
+      "fr": "Échec de synchro"
+    },
+    "选择标签": {
+      "zh-TW": "選擇標籤",
+      "ja": "タグを選択",
+      "pl": "Wybierz tagi",
+      "ru": "Выберите теги",
+      "es": "Elegir etiquetas",
+      "de": "Tags auswählen",
+      "fr": "Choisir des étiquettes"
+    },
+    "无法预览": {
+      "zh-TW": "無法預覽",
+      "ja": "プレビューできません",
+      "pl": "Podgląd niedostępny",
+      "ru": "Предпросмотр недоступен",
+      "es": "Vista previa no disponible",
+      "de": "Vorschau nicht verfügbar",
+      "fr": "Aperçu indisponible"
+    },
+    "字体加载中…": {
+      "zh-TW": "字型載入中…",
+      "ja": "フォントを読み込み中…",
+      "pl": "Ładowanie czcionki…",
+      "ru": "Загрузка шрифта…",
+      "es": "Cargando fuente…",
+      "de": "Schriftart wird geladen…",
+      "fr": "Chargement de la police…"
+    },
+    "暂时使用替代字体，加载成功后将自动恢复": {
+      "zh-TW": "暫時使用替代字型，載入成功後將自動恢復",
+      "ja": "一時的に代替フォントを使用しています。読み込み完了後に自動で復元されます。",
+      "pl": "Tymczasowo używane są czcionki zastępcze. Po załadowaniu oryginalne czcionki zostaną przywrócone automatycznie.",
+      "ru": "Временно используются замещающие шрифты. После загрузки оригинальные шрифты восстановятся автоматически.",
+      "es": "Se usan fuentes sustitutas temporalmente. Las fuentes originales se restaurarán automáticamente al cargarse.",
+      "de": "Vorübergehend werden Ersatzschriftarten verwendet. Die Originalschriften werden nach dem Laden automatisch wiederhergestellt.",
+      "fr": "Polices de remplacement utilisées temporairement. Les polices d'origine seront restaurées automatiquement une fois chargées."
+    },
+    "图片较长，部分社交平台可能会压缩画质；建议保留保存的原图。": {
+      "zh-TW": "圖片較長，部分社群平台可能會壓縮畫質；建議保留儲存的原圖。",
+      "ja": "縦長の画像のため、一部の SNS では画質が圧縮される場合があります。保存した元画像を残しておくことをおすすめします。",
+      "pl": "To długi obraz. Niektóre aplikacje społecznościowe mogą obniżyć jego jakość – zachowaj zapisany oryginał.",
+      "ru": "Изображение длинное. Некоторые соцсети могут сжать его качество — сохраните оригинал.",
+      "es": "Esta imagen es larga. Algunas apps sociales pueden reducir su calidad; conserva el original guardado.",
+      "de": "Dies ist ein langes Bild. Einige Social-Apps reduzieren ggf. die Qualität; behalte das gespeicherte Original.",
+      "fr": "Cette image est longue. Certaines applications sociales peuvent réduire sa qualité ; conservez l'original enregistré."
+    },
+    "复制图片": {
+      "zh-TW": "複製圖片",
+      "ja": "コピー",
+      "pl": "Kopiuj",
+      "ru": "Копировать",
+      "es": "Copiar",
+      "de": "Kopieren",
+      "fr": "Copier"
+    },
+    "保存图片": {
+      "zh-TW": "儲存圖片",
+      "ja": "保存",
+      "pl": "Zapisz",
+      "ru": "Сохранить",
+      "es": "Guardar",
+      "de": "Speichern",
+      "fr": "Enregistrer"
+    },
+    "系统分享": {
+      "zh-TW": "系統分享",
+      "ja": "共有",
+      "pl": "Udostępnij",
+      "ru": "Поделиться",
+      "es": "Compartir",
+      "de": "Teilen",
+      "fr": "Partager"
+    },
+    "图片预览": {
+      "zh-TW": "圖片預覽",
+      "ja": "画像プレビュー",
+      "pl": "Podgląd obrazu",
+      "ru": "Предпросмотр изображения",
+      "es": "Vista previa de imagen",
+      "de": "Bildvorschau",
+      "fr": "Aperçu de l'image"
+    },
+    "反馈内容": {
+      "zh-TW": "意見回饋",
+      "ja": "フィードバック",
+      "pl": "Opinia",
+      "ru": "Обратная связь",
+      "es": "Comentarios",
+      "de": "Feedback",
+      "fr": "Commentaires"
+    },
+    "请描述遇到的问题、复现步骤，或你希望增加的功能。": {
+      "zh-TW": "請描述遇到的問題、重現步驟，或你希望增加的功能。",
+      "ja": "発生した問題、再現手順、または追加してほしい機能を記入してください。",
+      "pl": "Opisz problem, kroki jego odtworzenia lub funkcję, którą chcesz zobaczyć.",
+      "ru": "Опишите проблему, шаги воспроизведения или желаемую функцию.",
+      "es": "Describe el problema, los pasos para reproducirlo o la función que te gustaría ver.",
+      "de": "Beschreibe das Problem, die Schritte zur Reproduktion oder die gewünschte Funktion.",
+      "fr": "Décrivez le problème, les étapes pour le reproduire ou la fonctionnalité souhaitée."
+    },
+    "GitHub Issue 公开可见，请勿提交密码、Token、实例地址或私人笔记内容。": {
+      "zh-TW": "GitHub Issue 公開可見，請勿提交密碼、Token、執行個體網址或私人筆記內容。",
+      "ja": "GitHub Issue は公開されます。パスワード、トークン、インスタンス URL、個人的なノート内容は記載しないでください。",
+      "pl": "Zgłoszenia GitHub są publiczne. Nie umieszczaj haseł, tokenów, adresów instancji ani prywatnych notatek.",
+      "ru": "GitHub Issues общедоступны. Не указывайте пароли, токены, адреса серверов или личные заметки.",
+      "es": "Los GitHub Issues son públicos. No incluyas contraseñas, tokens, URL de instancia ni notas privadas.",
+      "de": "GitHub Issues sind öffentlich. Gib keine Passwörter, Tokens, Instanz-URLs oder private Notizen an.",
+      "fr": "Les issues GitHub sont publiques. N'incluez ni mots de passe, ni jetons, ni URL d'instance, ni notes privées."
+    },
+    "以下信息由 EdgeEver 自动生成，可帮助定位问题。": {
+      "zh-TW": "以下資訊由 EdgeEver 自動產生，可協助定位問題。",
+      "ja": "以下の情報は問題解決のために EdgeEver が自動生成しました。",
+      "pl": "Poniższe informacje zostały wygenerowane przez EdgeEver, aby pomóc zdiagnozować problem.",
+      "ru": "Следующая информация автоматически собрана EdgeEver для диагностики проблемы.",
+      "es": "La siguiente información fue generada por EdgeEver para ayudar a diagnosticar el problema.",
+      "de": "Die folgenden Informationen wurden von EdgeEver zur Fehlerdiagnose automatisch erstellt.",
+      "fr": "Les informations suivantes ont été générées par EdgeEver pour aider à diagnostiquer le problème."
+    },
+    "[反馈] ": {
+      "zh-TW": "[回饋] ",
+      "ja": "[Feedback] ",
+      "pl": "[Feedback] ",
+      "ru": "[Feedback] ",
+      "es": "[Feedback] ",
+      "de": "[Feedback] ",
+      "fr": "[Feedback] "
+    },
+    "有标签": {
+      "zh-TW": "有標籤",
+      "ja": "タグあり",
+      "pl": "Z tagami",
+      "ru": "С тегами",
+      "es": "Con etiquetas",
+      "de": "Mit Tags",
+      "fr": "Avec étiquettes"
+    },
+    "无标签": {
+      "zh-TW": "無標籤",
+      "ja": "タグなし",
+      "pl": "Bez tagów",
+      "ru": "Без тегов",
+      "es": "Sin etiquetas",
+      "de": "Ohne Tags",
+      "fr": "Sans étiquette"
+    },
+    "正在搜索": {
+      "zh-TW": "正在搜尋",
+      "ja": "検索中",
+      "pl": "Wyszukiwanie",
+      "ru": "Поиск",
+      "es": "Buscando",
+      "de": "Suche läuft",
+      "fr": "Recherche"
+    },
+    "退出搜索": {
+      "zh-TW": "結束搜尋",
+      "ja": "検索を終了",
+      "pl": "Zakończ",
+      "ru": "Выйти",
+      "es": "Salir",
+      "de": "Beenden",
+      "fr": "Quitter"
+    },
+    "空笔记": {
+      "zh-TW": "空筆記",
+      "ja": "空のノート",
+      "pl": "Pusta notatka",
+      "ru": "Пустая заметка",
+      "es": "Nota vacía",
+      "de": "Leere Notiz",
+      "fr": "Note vide"
+    },
+    "无标题笔记": {
+      "zh-TW": "未命名筆記",
+      "ja": "無題のノート",
+      "pl": "Notatka bez tytułu",
+      "ru": "Заметка без названия",
+      "es": "Nota sin título",
+      "de": "Unbenannte Notiz",
+      "fr": "Note sans titre"
+    },
+    "得意黑": {
+      "zh-TW": "得意黑",
+      "ja": "Smiley Sans",
+      "pl": "Smiley Sans",
+      "ru": "Smiley Sans",
+      "es": "Smiley Sans",
+      "de": "Smiley Sans",
+      "fr": "Smiley Sans"
+    },
+    "霞鹜文楷": {
+      "zh-TW": "霞鶩文楷",
+      "ja": "LXGW WenKai",
+      "pl": "LXGW WenKai",
+      "ru": "LXGW WenKai",
+      "es": "LXGW WenKai",
+      "de": "LXGW WenKai",
+      "fr": "LXGW WenKai"
+    },
+    "朱雀仿宋": {
+      "zh-TW": "朱雀仿宋",
+      "ja": "Zhuque Fangsong",
+      "pl": "Zhuque Fangsong",
+      "ru": "Zhuque Fangsong",
+      "es": "Zhuque Fangsong",
+      "de": "Zhuque Fangsong",
+      "fr": "Zhuque Fangsong"
+    },
+    "思源黑体 Heavy": {
+      "zh-TW": "思源黑體 Heavy",
+      "ja": "Noto Sans SC Heavy",
+      "pl": "Noto Sans SC Heavy",
+      "ru": "Noto Sans SC Heavy",
+      "es": "Noto Sans SC Heavy",
+      "de": "Noto Sans SC Heavy",
+      "fr": "Noto Sans SC Heavy"
+    },
+    "普惠体": {
+      "zh-TW": "普惠體",
+      "ja": "PuHuiTi",
+      "pl": "PuHuiTi",
+      "ru": "PuHuiTi",
+      "es": "PuHuiTi",
+      "de": "PuHuiTi",
+      "fr": "PuHuiTi"
+    },
+    "普惠体 Heavy": {
+      "zh-TW": "普惠體 Heavy",
+      "ja": "PuHuiTi Heavy",
+      "pl": "PuHuiTi Heavy",
+      "ru": "PuHuiTi Heavy",
+      "es": "PuHuiTi Heavy",
+      "de": "PuHuiTi Heavy",
+      "fr": "PuHuiTi Heavy"
+    },
+    "优设标题黑": {
+      "zh-TW": "優設標題黑",
+      "ja": "YouShe Title",
+      "pl": "YouShe Title",
+      "ru": "YouShe Title",
+      "es": "YouShe Title",
+      "de": "YouShe Title",
+      "fr": "YouShe Title"
+    },
+    "阿里妈妈数黑体": {
+      "zh-TW": "阿里媽媽數黑體",
+      "ja": "Alimama ShuHei",
+      "pl": "Alimama ShuHei",
+      "ru": "Alimama ShuHei",
+      "es": "Alimama ShuHei",
+      "de": "Alimama ShuHei",
+      "fr": "Alimama ShuHei"
+    },
+    "思源宋体": {
+      "zh-TW": "思源宋體",
+      "ja": "源ノ明朝",
+      "pl": "Noto Serif SC",
+      "ru": "Noto Serif SC",
+      "es": "Noto Serif SC",
+      "de": "Noto Serif SC",
+      "fr": "Noto Serif SC"
+    },
+    "抖音美好体": {
+      "zh-TW": "抖音美好體",
+      "ja": "Douyin Sans",
+      "pl": "Douyin Sans",
+      "ru": "Douyin Sans",
+      "es": "Douyin Sans",
+      "de": "Douyin Sans",
+      "fr": "Douyin Sans"
+    },
+    "马善政楷书": {
+      "zh-TW": "馬善政楷書",
+      "ja": "Ma Shan Zheng",
+      "pl": "Ma Shan Zheng",
+      "ru": "Ma Shan Zheng",
+      "es": "Ma Shan Zheng",
+      "de": "Ma Shan Zheng",
+      "fr": "Ma Shan Zheng"
+    },
+    "江城圆体": {
+      "zh-TW": "江城圓體",
+      "ja": "Jiangcheng Rounded",
+      "pl": "Jiangcheng Rounded",
+      "ru": "Jiangcheng Rounded",
+      "es": "Jiangcheng Rounded",
+      "de": "Jiangcheng Rounded",
+      "fr": "Jiangcheng Rounded"
+    },
+    "站酷庆科黄油体": {
+      "zh-TW": "站酷慶科黃油體",
+      "ja": "ZCOOL QingKe HuangYou",
+      "pl": "ZCOOL QingKe HuangYou",
+      "ru": "ZCOOL QingKe HuangYou",
+      "es": "ZCOOL QingKe HuangYou",
+      "de": "ZCOOL QingKe HuangYou",
+      "fr": "ZCOOL QingKe HuangYou"
+    },
+    "未来荧黑": {
+      "zh-TW": "未來熒黑",
+      "ja": "Glow Sans",
+      "pl": "Glow Sans",
+      "ru": "Glow Sans",
+      "es": "Glow Sans",
+      "de": "Glow Sans",
+      "fr": "Glow Sans"
+    },
+    "站酷快乐体": {
+      "zh-TW": "站酷快樂體",
+      "ja": "ZCOOL KuaiLe",
+      "pl": "ZCOOL KuaiLe",
+      "ru": "ZCOOL KuaiLe",
+      "es": "ZCOOL KuaiLe",
+      "de": "ZCOOL KuaiLe",
+      "fr": "ZCOOL KuaiLe"
+    },
+    "思源黑体": {
+      "zh-TW": "思源黑體",
+      "ja": "Noto Sans SC",
+      "pl": "Noto Sans SC",
+      "ru": "Noto Sans SC",
+      "es": "Noto Sans SC",
+      "de": "Noto Sans SC",
+      "fr": "Noto Sans SC"
+    },
+    "思源宋体 Heavy": {
+      "zh-TW": "思源宋體 Heavy",
+      "ja": "Noto Serif SC Heavy",
+      "pl": "Noto Serif SC Heavy",
+      "ru": "Noto Serif SC Heavy",
+      "es": "Noto Serif SC Heavy",
+      "de": "Noto Serif SC Heavy",
+      "fr": "Noto Serif SC Heavy"
+    }
+  },
+  "templates": [
+    {
+      "pattern": "^开启于 (.+?) · 剩余恢复码 (.+?) / 10。以下操作都需要重新输入密码和当前验证码。$",
+      "translations": {
+        "zh-TW": "啟用於 $1 · 剩餘備用碼 $2 / 10。以下操作都需要重新輸入密碼與目前驗證碼。",
+        "ja": "$1 に有効化 · 残りリカバリーコード $2 / 10。以下の操作にはパスワードと現在の確認コードが必要です。",
+        "pl": "Włączono $1 · Pozostałe kody odzyskiwania: $2 / 10. Każda poniższa operacja wymaga podania hasła i bieżącego kodu.",
+        "ru": "Включено $1 · Осталось кодов восстановления: $2 из 10. Для каждого действия ниже потребуются пароль и текущий код.",
+        "es": "Activado el $1 · Quedan $2 de 10 códigos de recuperación. Cada acción siguiente requiere tu contraseña y un código actual.",
+        "de": "Aktiviert am $1 · Noch $2 von 10 Wiederherstellungscodes übrig. Für jede Aktion unten sind dein Passwort und ein aktueller Code erforderlich.",
+        "fr": "Activé le $1 · $2 codes de récupération restants sur 10. Chaque action ci-dessous demande votre mot de passe et un code actuel."
+      }
+    },
+    {
+      "pattern": "^账号：(.+?)（(.+?)）· 30 秒 · 6 位$",
+      "translations": {
+        "zh-TW": "帳號：$1（$2）· 30 秒 · 6 位數",
+        "ja": "アカウント：$1（$2）· 30 秒 · 6 桁",
+        "pl": "Konto: $1 ($2) · 30 s · 6 cyfr",
+        "ru": "Аккаунт: $1 ($2) · 30 сек · 6 цифр",
+        "es": "Cuenta: $1 ($2) · 30 segundos · 6 dígitos",
+        "de": "Konto: $1 ($2) · 30 Sekunden · 6 Ziffern",
+        "fr": "Compte : $1 ($2) · 30 secondes · 6 chiffres"
+      }
+    },
+    {
+      "pattern": "^你已使用恢复码登录（剩余 (.+?) 个）。重新绑定验证器后才能继续使用笔记。此页面 30 分钟内有效。$",
+      "translations": {
+        "zh-TW": "你已使用備用碼登入（剩餘 $1 組）。重新綁定驗證器後才能繼續使用筆記。此頁面 30 分鐘內有效。",
+        "ja": "リカバリーコードでログインしました（残り $1 個）。ノートを使い続けるには新しい認証アプリを登録してください。このページは 30 分間有効です。",
+        "pl": "Zalogowano za pomocą kodu odzyskiwania (pozostało: $1). Przypisz nową aplikację uwierzytelniającą, aby dalej korzystać z notatek. Ta strona jest ważna przez 30 minut.",
+        "ru": "Вы вошли по коду восстановления (осталось: $1). Привяжите новый аутентификатор, чтобы продолжить работу с заметками. Страница действительна 30 минут.",
+        "es": "Has iniciado sesión con un código de recuperación (quedan $1). Vincula un nuevo autenticador para seguir usando tus notas. Esta página es válida durante 30 minutos.",
+        "de": "Du hast dich mit einem Wiederherstellungscode angemeldet (noch $1 übrig). Verknüpfe einen neuen Authenticator, um deine Notizen weiter zu nutzen. Diese Seite ist 30 Minuten gültig.",
+        "fr": "Vous vous êtes connecté avec un code de récupération ($1 restants). Associez un nouvel authentificateur pour continuer à utiliser vos notes. Cette page reste valide 30 minutes."
+      }
+    },
+    {
+      "pattern": "^密码已验证。请打开身份验证器 App，输入 (.+?) 的 6 位验证码。$",
+      "translations": {
+        "zh-TW": "密碼已驗證。請開啟身分驗證器 App，輸入 $1 的 6 位數驗證碼。",
+        "ja": "パスワードが確認されました。認証アプリを開き、$1 の 6 桁コードを入力してください。",
+        "pl": "Hasło zweryfikowane. Otwórz aplikację uwierzytelniającą i wpisz 6-cyfrowy kod dla $1.",
+        "ru": "Пароль подтверждён. Откройте приложение-аутентификатор и введите 6-значный код для $1.",
+        "es": "Contraseña verificada. Abre tu app autenticadora e introduce el código de 6 dígitos de $1.",
+        "de": "Passwort bestätigt. Öffne deine Authenticator-App und gib den 6-stelligen Code für $1 ein.",
+        "fr": "Mot de passe vérifié. Ouvrez votre application d'authentification et saisissez le code à 6 chiffres pour $1."
+      }
+    },
+    {
+      "pattern": "^移除标签 (.+?)$",
+      "translations": {
+        "zh-TW": "移除標籤 $1",
+        "ja": "タグ $1 を削除",
+        "pl": "Usuń tag $1",
+        "ru": "Удалить тег $1",
+        "es": "Quitar etiqueta $1",
+        "de": "Tag $1 entfernen",
+        "fr": "Supprimer l'étiquette $1"
+      }
+    },
+    {
+      "pattern": "^(.+?) 条笔记$",
+      "translations": {
+        "zh-TW": "$1 篇筆記",
+        "ja": "$1 件のノート",
+        "pl": "Notatki: $1",
+        "ru": "Заметок: $1",
+        "es": "$1 notas",
+        "de": "$1 Notizen",
+        "fr": "$1 notes"
+      }
+    },
+    {
+      "pattern": "^当前：(.+?)$",
+      "translations": {
+        "zh-TW": "目前：$1",
+        "ja": "現在：$1",
+        "pl": "Bieżący: $1",
+        "ru": "Текущий: $1",
+        "es": "Actual: $1",
+        "de": "Aktuell: $1",
+        "fr": "Actuel : $1"
+      }
+    },
+    {
+      "pattern": "^位于「(.+?)」下$",
+      "translations": {
+        "zh-TW": "位於「$1」下",
+        "ja": "「$1」の下",
+        "pl": "W „$1”",
+        "ru": "В «$1»",
+        "es": "Bajo $1",
+        "de": "Unter $1",
+        "fr": "Sous $1"
+      }
+    },
+    {
+      "pattern": "^版本 (.+?)$",
+      "translations": {
+        "zh-TW": "版本 $1",
+        "ja": "バージョン $1",
+        "pl": "Wersja $1",
+        "ru": "Версия $1",
+        "es": "Versión $1",
+        "de": "Version $1",
+        "fr": "Version $1"
+      }
+    },
+    {
+      "pattern": "^正在生成第 (.+?)/(.+?) 段…$",
+      "translations": {
+        "zh-TW": "正在產生第 $1/$2 段…",
+        "ja": "パート $1 / $2 を生成中…",
+        "pl": "Generowanie części $1 z $2…",
+        "ru": "Создание части $1 из $2…",
+        "es": "Generando parte $1 de $2…",
+        "de": "Abschnitt $1 von $2 wird erstellt…",
+        "fr": "Génération de la partie $1 sur $2…"
+      }
+    },
+    {
+      "pattern": "^结果不完整：第 (.+?) 段未能完成，保留了原文。可以复制或追加，但不能用它替换原文。$",
+      "translations": {
+        "zh-TW": "結果不完整：第 $1 段未能完成，已保留原文。你可以複製或附加，但無法用它取代原文。",
+        "ja": "結果が不完全です：パート $1 を完了できなかったため元のテキストを残しています。コピーや追記はできますが、元のテキストを置き換えることはできません。",
+        "pl": "Wynik jest niepełny: część $1 nie została ukończona i zachowano oryginał. Możesz skopiować lub dopisać wynik, ale nie zastąpisz nim oryginału.",
+        "ru": "Результат неполный: часть $1 не завершена, сохранён исходный текст. Вы можете скопировать или добавить его, но не заменить оригинал.",
+        "es": "Resultado incompleto: la parte $1 no se completó y conserva el texto original. Puedes copiarlo o añadirlo, pero no reemplazar el original.",
+        "de": "Ergebnis unvollständig: Abschnitt $1 konnte nicht fertiggestellt werden und behält den Originaltext. Du kannst ihn kopieren oder anhängen, aber nicht das Original ersetzen.",
+        "fr": "Résultat incomplet : la partie $1 n'a pas pu être terminée et conserve le texte d'origine. Vous pouvez le copier ou l'ajouter, mais pas remplacer l'original."
+      }
+    },
+    {
+      "pattern": "^展开 (.+?)$",
+      "translations": {
+        "zh-TW": "展開 $1",
+        "ja": "$1 を展開",
+        "pl": "Rozwiń $1",
+        "ru": "Развернуть $1",
+        "es": "Expandir $1",
+        "de": "$1 aufklappen",
+        "fr": "Déplier $1"
+      }
+    },
+    {
+      "pattern": "^收起 (.+?)$",
+      "translations": {
+        "zh-TW": "收合 $1",
+        "ja": "$1 を折りたたむ",
+        "pl": "Zwiń $1",
+        "ru": "Свернуть $1",
+        "es": "Contraer $1",
+        "de": "$1 zuklappen",
+        "fr": "Replier $1"
+      }
+    },
+    {
+      "pattern": "^已选择 (.+?) 条$",
+      "translations": {
+        "zh-TW": "已選取 $1 篇",
+        "ja": "$1 件選択中",
+        "pl": "Zaznaczone: $1",
+        "ru": "Выбрано: $1",
+        "es": "$1 seleccionadas",
+        "de": "$1 ausgewählt",
+        "fr": "$1 sélectionnées"
+      }
+    },
+    {
+      "pattern": "^(.+?) 条结果$",
+      "translations": {
+        "zh-TW": "$1 筆結果",
+        "ja": "$1 件の結果",
+        "pl": "Wyniki: $1",
+        "ru": "Результатов: $1",
+        "es": "$1 resultados",
+        "de": "$1 Ergebnisse",
+        "fr": "$1 résultats"
+      }
+    },
+    {
+      "pattern": "^筛选：(.+?) · (.+?) 条$",
+      "translations": {
+        "zh-TW": "篩選：$1 · $2 篇",
+        "ja": "絞り込み：$1 · $2 件",
+        "pl": "Filtr: $1 · $2",
+        "ru": "Фильтр: $1 · $2",
+        "es": "Filtro: $1 · $2",
+        "de": "Filter: $1 · $2",
+        "fr": "Filtre : $1 · $2"
+      }
+    },
+    {
+      "pattern": "^分享的图片（(.+?) 张）$",
+      "translations": {
+        "zh-TW": "分享的圖片（$1 張）",
+        "ja": "共有された画像（$1 枚）",
+        "pl": "Udostępnione obrazy ($1)",
+        "ru": "Общие изображения ($1)",
+        "es": "Imágenes compartidas ($1)",
+        "de": "Geteilte Bilder ($1)",
+        "fr": "Images partagées ($1)"
+      }
+    },
+    {
+      "pattern": "^已加载 (.+?) / (.+?) 条笔记$",
+      "translations": {
+        "zh-TW": "已載入 $1 / $2 篇筆記",
+        "ja": "$1 / $2 件のノートを読み込み済み",
+        "pl": "Wczytano notatki: $1 z $2",
+        "ru": "Загружено заметок: $1 из $2",
+        "es": "$1 de $2 notas cargadas",
+        "de": "$1 von $2 Notizen geladen",
+        "fr": "$1 notes sur $2 chargées"
+      }
+    },
+    {
+      "pattern": "^子笔记本中还有 (.+?) 条笔记。可以打开子笔记本查看，或在设置中开启“父笔记本中显示子笔记本笔记”。$",
+      "translations": {
+        "zh-TW": "子筆記本中還有 $1 篇筆記。可以開啟子筆記本檢視，或在設定中開啟「父筆記本中顯示子筆記本筆記」。",
+        "ja": "サブノートブックにまだ $1 件のノートがあります。サブノートブックを開くか、設定で「サブノートブックのノートを表示」を有効にしてください。",
+        "pl": "W podnotatnikach jest jeszcze $1 notatek. Otwórz podnotatnik lub włącz „Pokazuj notatki z podnotatników” w Ustawieniach.",
+        "ru": "В дочерних блокнотах ещё $1 заметок. Откройте дочерний блокнот или включите «Показывать заметки из подблокнотов» в настройках.",
+        "es": "Sus subcuadernos aún contienen $1 notas. Abre un subcuaderno o activa «Mostrar notas de subcuadernos» en Ajustes.",
+        "de": "Die Unternotizbücher enthalten noch $1 Notizen. Öffne ein Unternotizbuch oder aktiviere „Notizen aus Unternotizbüchern anzeigen“ in den Einstellungen.",
+        "fr": "Ses sous-carnets contiennent encore $1 notes. Ouvrez un sous-carnet ou activez « Afficher les notes des sous-carnets » dans les réglages."
+      }
+    },
+    {
+      "pattern": "^已通过系统分享面板处理：(.+?)$",
+      "translations": {
+        "zh-TW": "已透過系統分享面板處理：$1",
+        "ja": "システム共有シートで処理しました：$1",
+        "pl": "Udostępniono przez systemowy arkusz: $1",
+        "ru": "Отправлено через системное меню: $1",
+        "es": "Compartido mediante el panel del sistema: $1",
+        "de": "Über das System-Teilen-Menü geteilt: $1",
+        "fr": "Partagé via le menu système : $1"
+      }
+    },
+    {
+      "pattern": "^已保存：(.+?)$",
+      "translations": {
+        "zh-TW": "已儲存：$1",
+        "ja": "保存しました：$1",
+        "pl": "Zapisano: $1",
+        "ru": "Сохранено: $1",
+        "es": "Guardado: $1",
+        "de": "Gespeichert: $1",
+        "fr": "Enregistré : $1"
+      }
+    },
+    {
+      "pattern": "^笔记中的 (.+?) 张图片有 (.+?) 张未能包含。$",
+      "translations": {
+        "zh-TW": "筆記中的 $1 張圖片有 $2 張未能包含。",
+        "ja": "ノート内の画像 $1 枚中 $2 枚を含められませんでした。",
+        "pl": "Nie udało się dołączyć obrazów z notatki: $2 z $1.",
+        "ru": "Не удалось включить $2 из $1 изображений заметки.",
+        "es": "No se pudieron incluir $2 de $1 imágenes de la nota.",
+        "de": "$2 von $1 Bildern der Notiz konnten nicht eingebunden werden.",
+        "fr": "$2 images sur $1 de la note n'ont pas pu être incluses."
+      }
+    }
+  ]
+}

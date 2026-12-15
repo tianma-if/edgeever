@@ -21,6 +21,7 @@
 		12F0F0D1E937AA88C33222FF /* ApiTokensView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73FA569C71080B6F9989AA03 /* ApiTokensView.swift */; };
 		132BA05FF9673B95D3E3959A /* JSONCoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD904708FC1AD8971439BD90 /* JSONCoding.swift */; };
 		1510CEE8BDDBD1710C0CE88C /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 574912976CB43DD9821678EE /* SessionStore.swift */; };
+		1533AF774F09F9A83ECDE07D /* IOSLocaleCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 908A878AB0FFE72CF14016D8 /* IOSLocaleCatalog.swift */; };
 		1CCB4AB03D56A86A489AE2E8 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 4CB53FB89DAB2CD86F48972A /* ZIPFoundation */; };
 		1F8E6268C9DA330CA236B36F /* SyncProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6159DBF27CC86920005E25D /* SyncProtocolTests.swift */; };
 		204D8C81A858CEEAB3097DAC /* WeChatShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39372CB1A1422DC84E4B0AE6 /* WeChatShareInbox.swift */; };
@@ -82,6 +83,7 @@
 		9E5B44C7F70B5896D27A00E3 /* Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4341E86DEF60272AE37A8704 /* Colors.swift */; };
 		A57B31D0785F1AA5ADA4B31B /* ForcedTotpRebindView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02807F2903E0863CE39A3E35 /* ForcedTotpRebindView.swift */; };
 		A63E64622A06DF3842908A66 /* MobileUIParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1606EF8ADEA4921421EB0690 /* MobileUIParityTests.swift */; };
+		A9F94FFB1D4B1E471DBC5BA2 /* iOSLocaleCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = B764DCC25F46D0C8D725294A /* iOSLocaleCatalog.json */; };
 		AA7C45A51254081D6035E20F /* ChromeParity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 410470CB94CB0505A3EF5801 /* ChromeParity.swift */; };
 		B050B73E4A5DA72E8786A53D /* WeChatChatImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD449D0AEE56628BBC6A2AF /* WeChatChatImport.swift */; };
 		B08E58823845817F84C52A52 /* NotesListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30C95F4EABCD08555D97C6B /* NotesListView.swift */; };
@@ -94,6 +96,7 @@
 		C8A4FA6119134F68F5DC7415 /* LocalMirrorRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEF3A661FA08F338EC96C74 /* LocalMirrorRepository.swift */; };
 		C8ED8D6620BC657699331527 /* ResourceActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9182F742B06FB1713E27C2A /* ResourceActions.swift */; };
 		CA033464E43E9CF7C86585E6 /* MemoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 387980E9CCA7C1C52EAAB6A0 /* MemoDetailView.swift */; };
+		CD1D16DE1C9CD5D857A500C9 /* InteractivePopGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = D700EDC7891B80DF7B5C39F4 /* InteractivePopGesture.swift */; };
 		D57261115E6F7ABB665DDBCC /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F080AD98FDF3AADDD90B9931 /* ShareViewController.swift */; };
 		D6FD6B00023FC1A830684385 /* PreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CB16CA1499554463E1927E7 /* PreferencesStore.swift */; };
 		D88A1CF450A9B51DB933F152 /* wechat-chat-transcript.cjs in Resources */ = {isa = PBXBuildFile; fileRef = 2C60D2E8D916F446D933753E /* wechat-chat-transcript.cjs */; };
@@ -204,6 +207,7 @@
 		86F590FE9371571DC7456154 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		8720E0D6F00D1509B76A374B /* OutboxFlusher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutboxFlusher.swift; sourceTree = "<group>"; };
 		8A536119D29812EF11DAEAA8 /* TipTapContentSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipTapContentSourceTests.swift; sourceTree = "<group>"; };
+		908A878AB0FFE72CF14016D8 /* IOSLocaleCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSLocaleCatalog.swift; sourceTree = "<group>"; };
 		9128735A19D0D834D5CD4947 /* WKWebView+ProgrammaticKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WKWebView+ProgrammaticKeyboard.swift"; sourceTree = "<group>"; };
 		94DF0091B1FC2783AEC2D9F6 /* EdgeEverTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = EdgeEverTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9799115E572F9AF0B59A5AD4 /* WorkspaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceStore.swift; sourceTree = "<group>"; };
@@ -218,6 +222,7 @@
 		AE1D4EB4B51C66E9CD72FF7F /* TipTapContentSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipTapContentSource.swift; sourceTree = "<group>"; };
 		B1D94BB61519CA2A345D99C1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B30C95F4EABCD08555D97C6B /* NotesListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesListView.swift; sourceTree = "<group>"; };
+		B764DCC25F46D0C8D725294A /* iOSLocaleCatalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = iOSLocaleCatalog.json; sourceTree = "<group>"; };
 		B812AD3502D649CE7B84DEBE /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		B9CEA2902CDE0D7C4137D173 /* EdgeEverApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeEverApp.swift; sourceTree = "<group>"; };
 		BA6E24432E3A724DB34CFEB5 /* AccountPasswordPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPasswordPanel.swift; sourceTree = "<group>"; };
@@ -232,6 +237,7 @@
 		D20D307664D7B29C6E7DA4F6 /* WeChatChatArchiveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeChatChatArchiveTests.swift; sourceTree = "<group>"; };
 		D2C2945A52C2957CCFC09FCF /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		D6F510BF90B418266F363EBD /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		D700EDC7891B80DF7B5C39F4 /* InteractivePopGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InteractivePopGesture.swift; sourceTree = "<group>"; };
 		D87A8CED8498AE654EF8CD1F /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		DA3D6EDCC2D76EEC0E51DD26 /* DraftRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftRepository.swift; sourceTree = "<group>"; };
 		DBC0AD00435CCEFD7934201C /* MemoCreateCommit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoCreateCommit.swift; sourceTree = "<group>"; };
@@ -397,6 +403,7 @@
 				821234A55C8B7CF544B28EE6 /* EditorBundle */,
 				8691859094F8C08AE49FE27D /* Assets.xcassets */,
 				C693439A39274372B39F10DE /* EdgeEver.entitlements */,
+				B764DCC25F46D0C8D725294A /* iOSLocaleCatalog.json */,
 				D87A8CED8498AE654EF8CD1F /* Localizable.xcstrings */,
 				EFF10CDC8FB8C97DA0103AA0 /* PrivacyInfo.xcprivacy */,
 			);
@@ -437,6 +444,7 @@
 				410470CB94CB0505A3EF5801 /* ChromeParity.swift */,
 				4341E86DEF60272AE37A8704 /* Colors.swift */,
 				2829CE5DF5C15ACF41CC17DA /* EditFabButton.swift */,
+				D700EDC7891B80DF7B5C39F4 /* InteractivePopGesture.swift */,
 				A375D81573943A98C5732F81 /* MobileUI.swift */,
 				58C065FED3C78404D4D8DD19 /* Motion.swift */,
 				86F590FE9371571DC7456154 /* Theme.swift */,
@@ -470,6 +478,7 @@
 		9F7C048A5E535F8CAB41F56E /* Preferences */ = {
 			isa = PBXGroup;
 			children = (
+				908A878AB0FFE72CF14016D8 /* IOSLocaleCatalog.swift */,
 				6CB16CA1499554463E1927E7 /* PreferencesStore.swift */,
 			);
 			path = Preferences;
@@ -742,6 +751,7 @@
 				C37DA99E090A783562506CDA /* PrivacyInfo.xcprivacy in Resources */,
 				8E1CB597E6534EBFAD4B43FE /* assets in Resources */,
 				67DBD3C7748DE7F8BAD8E752 /* font-picker.html in Resources */,
+				A9F94FFB1D4B1E471DBC5BA2 /* iOSLocaleCatalog.json in Resources */,
 				08D0159B8F194E04C02B69BF /* index.html in Resources */,
 				D88A1CF450A9B51DB933F152 /* wechat-chat-transcript.cjs in Resources */,
 			);
@@ -814,7 +824,9 @@
 				8C761DABADB93F2F15E21E80 /* EditFabButton.swift in Sources */,
 				5724B9A66EC1AE14D4C48F8B /* EditorContentCodec.swift in Sources */,
 				A57B31D0785F1AA5ADA4B31B /* ForcedTotpRebindView.swift in Sources */,
+				1533AF774F09F9A83ECDE07D /* IOSLocaleCatalog.swift in Sources */,
 				B13CF9D8320DF366EA58601F /* ImageCompressor.swift in Sources */,
+				CD1D16DE1C9CD5D857A500C9 /* InteractivePopGesture.swift in Sources */,
 				132BA05FF9673B95D3E3959A /* JSONCoding.swift in Sources */,
 				BBFC2539859878814E2F7197 /* KeychainStore.swift in Sources */,
 				3993FE79886C4DFCE7838B65 /* ListActionsSheet.swift in Sources */,
@@ -950,7 +962,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.56.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1039,7 +1050,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.56.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

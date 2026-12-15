@@ -210,6 +210,38 @@ type ImageExportRequest = {
   showUpdatedAt?: boolean;
   branding?: boolean;
 };
+const TOOLBAR_LABELS: Record<string, Record<MobileEditorLocale, string>> = {
+  undo: { "zh-CN": "撤销", "zh-TW": "復原", "en-US": "Undo", ja: "元に戻す", pl: "Cofnij", ru: "Отменить", es: "Deshacer", de: "Rückgängig", fr: "Annuler" },
+  redo: { "zh-CN": "重做", "zh-TW": "重做", "en-US": "Redo", ja: "やり直す", pl: "Ponów", ru: "Повторить", es: "Rehacer", de: "Wiederholen", fr: "Rétablir" },
+  image: { "zh-CN": "插入图片", "zh-TW": "插入圖片", "en-US": "Insert image", ja: "画像を挿入", pl: "Wstaw obraz", ru: "Вставить изображение", es: "Insertar imagen", de: "Bild einfügen", fr: "Insérer une image" },
+  bold: { "zh-CN": "粗体", "zh-TW": "粗體", "en-US": "Bold", ja: "太字", pl: "Pogrubienie", ru: "Полужирный", es: "Negrita", de: "Fett", fr: "Gras" },
+  bullet: { "zh-CN": "项目符号列表", "zh-TW": "項目符號清單", "en-US": "Bullet list", ja: "箇条書き", pl: "Lista punktowana", ru: "Маркированный список", es: "Lista con viñetas", de: "Aufzählung", fr: "Liste à puces" },
+  task: { "zh-CN": "任务清单", "zh-TW": "待辦清單", "en-US": "Task list", ja: "タスクリスト", pl: "Lista zadań", ru: "Список задач", es: "Lista de tareas", de: "Aufgabenliste", fr: "Liste de tâches" },
+  indent: { "zh-CN": "增加列表缩进", "zh-TW": "增加清單縮排", "en-US": "Increase list indent", ja: "リストのインデントを増やす", pl: "Zwiększ wcięcie listy", ru: "Увеличить отступ списка", es: "Aumentar sangría", de: "Einzug vergrößern", fr: "Augmenter le retrait" },
+  outdent: { "zh-CN": "减少列表缩进", "zh-TW": "減少清單縮排", "en-US": "Decrease list indent", ja: "リストのインデントを減らす", pl: "Zmniejsz wcięcie listy", ru: "Уменьшить отступ списка", es: "Reducir sangría", de: "Einzug verkleinern", fr: "Diminuer le retrait" },
+  quote: { "zh-CN": "引用", "zh-TW": "引用", "en-US": "Block quote", ja: "引用", pl: "Cytat", ru: "Цитата", es: "Cita", de: "Zitat", fr: "Citation" },
+  hr: { "zh-CN": "分隔线", "zh-TW": "分隔線", "en-US": "Horizontal rule", ja: "区切り線", pl: "Linia pozioma", ru: "Горизонтальная линия", es: "Línea divisoria", de: "Trennlinie", fr: "Ligne horizontale" },
+};
+
+const SUPPORTED_EDITOR_LOCALES = new Set<MobileEditorLocale>([
+  "zh-CN",
+  "zh-TW",
+  "en-US",
+  "ja",
+  "pl",
+  "ru",
+  "es",
+  "de",
+  "fr",
+]);
+
+function refreshToolbarLabels() {
+  toolbarEl.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach((btn) => {
+    const id = btn.dataset.action ?? "";
+    btn.setAttribute("aria-label", TOOLBAR_LABELS[id]?.[locale] ?? id);
+  });
+}
+
 let mode: "viewer" | "editor" = "viewer";
 let locale: MobileEditorLocale = "zh-CN";
 let currentPlaceholder = "开始输入…";
@@ -1454,19 +1486,7 @@ function setToolbarVisible(visible: boolean) {
     btn.type = "button";
     btn.textContent = action.label;
     btn.dataset.action = action.id;
-    const labels: Record<string, Partial<Record<MobileEditorLocale, string>>> = {
-      undo: { "zh-CN": "撤销", "en-US": "Undo", ja: "元に戻す", pl: "Cofnij", ru: "Отменить" },
-      redo: { "zh-CN": "重做", "en-US": "Redo", ja: "やり直す", pl: "Ponów", ru: "Повторить" },
-      image: { "zh-CN": "插入图片", "en-US": "Insert image", ja: "画像を挿入", pl: "Wstaw obraz", ru: "Вставить изображение" },
-      bold: { "zh-CN": "粗体", "en-US": "Bold", ja: "太字", pl: "Pogrubienie", ru: "Полужирный" },
-      bullet: { "zh-CN": "项目符号列表", "en-US": "Bullet list", ja: "箇条書き", pl: "Lista punktowana", ru: "Маркированный список" },
-      task: { "zh-CN": "任务清单", "en-US": "Task list", ja: "タスクリスト", pl: "Lista zadań", ru: "Список задач" },
-      indent: { "zh-CN": "增加列表缩进", "en-US": "Increase list indent", ja: "リストのインデントを増やす", pl: "Zwiększ wcięcie listy", ru: "Увеличить отступ списка" },
-      outdent: { "zh-CN": "减少列表缩进", "en-US": "Decrease list indent", ja: "リストのインデントを減らす", pl: "Zmniejsz wcięcie listy", ru: "Уменьшить отступ списка" },
-      quote: { "zh-CN": "引用", "en-US": "Block quote", ja: "引用", pl: "Cytat", ru: "Цитата" },
-      hr: { "zh-CN": "分隔线", "en-US": "Horizontal rule", ja: "区切り線", pl: "Linia pozioma", ru: "Горизонтальная линия" },
-    };
-    btn.setAttribute("aria-label", labels[action.id]?.[locale] ?? action.id);
+    btn.setAttribute("aria-label", TOOLBAR_LABELS[action.id]?.[locale] ?? action.id);
     btn.addEventListener("click", () => {
       action.run();
       if (action.id !== "image") emitChange(editor);
@@ -1710,7 +1730,10 @@ const api: EdgeEverEditorAPI = {
     const modeChanged = nextMode !== mode;
     mode = nextMode;
     tapToEdit = mode === "viewer" && Boolean(opts.tapToEdit);
-    locale = opts.locale === "en-US" || opts.locale === "ja" || opts.locale === "pl" ? opts.locale : "zh-CN";
+    locale = opts.locale && SUPPORTED_EDITOR_LOCALES.has(opts.locale as MobileEditorLocale)
+      ? (opts.locale as MobileEditorLocale)
+      : "zh-CN";
+    refreshToolbarLabels();
     // Configuring a reused WebView is not a document edit. TipTap otherwise emits
     // an update for its old (often empty) body before native pushes the share seed.
     editor.setEditable(mode === "editor", false);
