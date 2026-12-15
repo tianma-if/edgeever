@@ -51,6 +51,7 @@ Use **client-side parsing with shared server-side writes**, rather than separate
 - Derive titles with Tolaria’s display rules: the first H1 in the body, then Front Matter `title`, then the humanized filename. Map `created` to creation time and `updated` or `modified` to update time; report conflicting times.
 - Normalize static HTML media in text notes so referenced vault attachments resolve and upload; keep `_display: sheet` CSV bodies verbatim. Do not rebuild saved views or Tolaria type behavior; keep type metadata in Front Matter.
 - Preserve obsolete absolute local media paths from old machines (such as `/C:/...`, drive paths, or `file:` URLs) as source text with a missing-attachment warning instead of blocking the whole vault when the target is absent; traversal paths such as `..` remain errors.
+- Re-selecting the same Tolaria vault reuses a stable import source and skips notes already imported by path. Tolaria notes created by earlier import batches are adopted by title and original update time instead of being created again. Existing historical duplicates are not deleted automatically; they require separate confirmation before cleanup.
 
 ### Joplin
 

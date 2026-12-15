@@ -13,6 +13,14 @@ import { createClientUuid } from "../client-id";
 const isSiYuanAsset = (path: string) => path.split("/").includes("assets");
 const isVaultFormat = (format: ImportFormat) => format === "obsidian" || format === "tolaria";
 const isTolariaAttachmentMarkdown = (path: string) => path.split("/").slice(0, -1).includes("attachments");
+// Keep a stable import identity per Tolaria path so reselecting the same vault
+// resumes existing notes instead of creating another copy.
+const stablePathExternalId = (path: string) => {
+  if (path.length <= 512) return path;
+  let hash = 2166136261;
+  for (let index = 0; index < path.length; index += 1) hash = Math.imul(hash ^ path.charCodeAt(index), 16777619);
+  return `path:${(hash >>> 0).toString(16).padStart(8, "0")}:${path.slice(-450)}`;
+};
 
 type RawItem = { key: string; entryKey: string; title: string; props: Record<string, string> };
 const readRaw = (text: string) => {
@@ -70,6 +78,7 @@ export class NoteImportSession {
   }
   private async saveNote(note: ImportNote) {
     note.key = `note-${String(this.nextNote++).padStart(12, "0")}`;
+    if (this.format === "tolaria" && !note.externalId) note.externalId = stablePathExternalId(note.path);
     await prepareImportNote(this.index, note);
     await this.index.put("note", note.key, note);
     await this.index.put("alias", `note:${note.entryKey}`, note.key);

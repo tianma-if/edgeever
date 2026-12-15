@@ -140,15 +140,27 @@ export const executeNoteImport = async (input: {
           const notebookId = await ensureFolder(note.notebookKey);
           await bindDestination();
           createAttempted = true; writesStarted = true;
-          const imported = await client.importMemos({ importId: reader.id, format: reader.format, notebookId, items: [{ externalId: note.key, title: note.title, tags: note.tags, contentMarkdown: original, createdAt: note.createdAt, updatedAt: note.updatedAt }] });
+          const imported = await client.importMemos({
+            importId: reader.id,
+            format: reader.format,
+            notebookId,
+            ...(reader.format === "tolaria" ? { resumeExisting: true } : {}),
+            items: [{ externalId: note.externalId ?? note.key, title: note.title, tags: note.tags, contentMarkdown: original, createdAt: note.createdAt, updatedAt: note.updatedAt }],
+          });
           const item = imported.results[0];
           if (!item?.memo || item.status === "failed") {
             createBodyRejected = item?.status === "failed" && /^D1_ERROR:.*\bSQLITE_TOOBIG\b/.test(item.error ?? "");
             throw new Error(createBodyRejected ? "noteBodyTooLarge" : item?.error || "createFailed");
           }
-          if (reader.format !== "spreadsheet" && item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
+          if (reader.format !== "spreadsheet" && reader.format !== "tolaria" && item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
           state = { key: note.key, path: note.path, memo: memoBaseline(item.memo), urls: {}, complete: false };
           if (reader.format !== "spreadsheet") await index.put("result", note.key, state);
+          if (reader.format === "tolaria" && item.status === "skipped") {
+            await recordCompletion(state, false);
+            notesProcessed++;
+            onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+            continue;
+          }
         }
         // The creation receipt covers the whole worksheet, including on retry.
         // Its hydrated shared-record projection can differ from the input Markdown.

@@ -5,6 +5,7 @@ import type { BrowserImportReader } from "./browser-reader";
 import { api, createNoteImportClient } from "../api";
 import { createClientUuid } from "../client-id";
 import { isMarkdownFile } from "../markdown-file-import";
+import { stableImportId, tolariaResumeIdentity } from "./resume";
 
 import type { SheetChange, SpreadsheetSummary } from "./spreadsheet-session";
 
@@ -137,7 +138,10 @@ export class NoteImportController {
       this.reader = undefined;
       const [{ BrowserImportReader }, { BrowserImportIndex }] = await Promise.all([import("./browser-reader"), import("./browser-index")]);
       if (!this.active || generation !== this.generation) return;
-      const id = createClientUuid();
+      const resumeIdentity = tolariaResumeIdentity(files, markdownFolderName);
+      const id = this.snapshot.format === "tolaria"
+        ? await stableImportId(resumeIdentity || `tolaria:v1:${files.map(file => file.path).sort()[0] ?? "unknown"}`)
+        : createClientUuid();
       const reader = new BrowserImportReader(id, this.snapshot.format, new BrowserImportIndex(id), path => { if (isCurrent()) this.update({ scanningPath: path }); });
       this.reader = reader;
       try {
