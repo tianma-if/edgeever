@@ -23,7 +23,13 @@ export const readMarkdownMetadata = async (markdown: string, title: string, inde
   const values = header?.values ?? {};
   const mapped = getMappedNoteProperties(values);
   // Do not let the ordinary single-file import's title fallback hide a limit violation.
-  const rawTitle = typeof values.title === "string" ? values.title.trim() : markdownExportTitle(format, header?.body ?? markdown, title);
+  const tolaria = format === "tolaria";
+  const filenameTitle = title.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").split(/\s+/).filter(Boolean)
+    .map(word => word.replace(/^./u, character => character.toUpperCase())).join(" ");
+  const frontmatterTitle = typeof values.title === "string" ? values.title.trim() : "";
+  const rawTitle = tolaria
+    ? markdownExportTitle(format, header?.body ?? markdown, frontmatterTitle || filenameTitle)
+    : typeof values.title === "string" ? values.title.trim() : markdownExportTitle(format, header?.body ?? markdown, title);
   const times: { createdAt?: string; updatedAt?: string } = {};
   for (const [a, b] of [["created", "createdAt"], ["updated", "updatedAt"]] as const) {
     const first = importTime(values[a]);
@@ -32,6 +38,17 @@ export const readMarkdownMetadata = async (markdown: string, title: string, inde
     const raw = values[b] ?? values[a];
     times[b] = importTime(raw);
     if (raw !== undefined && !times[b]) await addIssue(index, "invalidTime", path, "warning", String(raw));
+  }
+  if (tolaria) {
+    const updated = importTime(values.updated);
+    const modified = importTime(values.modified);
+    if (values.updated !== undefined && values.modified !== undefined && updated && modified && updated !== modified) {
+      await addIssue(index, "conflictingTimes", path);
+    }
+    if (times.updatedAt === undefined && values.modified !== undefined) {
+      times.updatedAt = modified;
+      if (!modified) await addIssue(index, "invalidTime", path, "warning", String(values.modified));
+    }
   }
   return { title: rawTitle, tags: mapped.tags ?? [], ...times };
 };

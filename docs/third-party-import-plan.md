@@ -45,6 +45,13 @@ Use **client-side parsing with shared server-side writes**, rather than separate
 - Resolve ordinary Markdown local image/attachment links and `![[image-or-attachment]]`. Follow Vault path rules for Unicode, spaces, relative paths, and root-relative paths, staying within the selected Vault. Report ambiguous duplicate names rather than guessing. [Obsidian link rules](https://obsidian.md/help/links)
 - Do not translate inter-note wikilinks, block references, note embeds, Canvas, or Dataview in this release. Retain source text and warn about references that will not work. Image and attachment embeds remain required resource migration, not exclusions.
 
+### Tolaria Vault
+
+- Accept a Tolaria vault directory or ZIP and import Markdown notes recursively by path. Ignore `.git`, `.laputa`, and configuration such as saved views; treat Markdown under `attachments/` as an attachment rather than a note. Preserve original Front Matter, including `type`, relationship wikilinks, and underscore-prefixed system fields.
+- Derive titles with Tolaria’s display rules: the first H1 in the body, then Front Matter `title`, then the humanized filename. Map `created` to creation time and `updated` or `modified` to update time; report conflicting times.
+- Normalize static HTML media in text notes so referenced vault attachments resolve and upload; keep `_display: sheet` CSV bodies verbatim. Do not rebuild saved views or Tolaria type behavior; keep type metadata in Front Matter.
+- Preserve obsolete absolute local media paths from old machines (such as `/C:/...`, drive paths, or `file:` URLs) as source text with a missing-attachment warning instead of blocking the whole vault when the target is absent; traversal paths such as `..` remain errors.
+
 ### Joplin
 
 - Explicitly support RAW export directories, Markdown export directories with or without Front Matter, ZIPs containing those exports, and `.jex`. Detect entry structure rather than relying solely on extensions.
@@ -59,7 +66,7 @@ Use **client-side parsing with shared server-side writes**, rather than separate
 - Repeated references to one attachment in one note create one upload. Across notes, upload separately under existing resource ownership rules. Preflight attachment counts mean planned EdgeEver resources, not unique source files. Resources unrelated to any note are listed as not imported.
 - Rewrite actual image/link targets, not code blocks, inline code, or matching plain text.
 - Preserve external URIs in standard Markdown, including HTTP(S), FTP and Obsidian app links, without local-attachment lookup, target reads or new preflight warnings. Existing link-opening and rendering-safety policies remain unchanged.
-- Normalized paths must stay within the selected root. Continue rejecting `file:` URIs and Windows drive forms, including drive-relative paths, under existing local-path rules; Wiki targets remain literal filenames. Do not follow archive symlinks or extract archives to arbitrary user directories. Report multiple entries mapping to one normalized path as ambiguous.
+- Normalized paths must stay within the selected root. Continue rejecting `file:` URIs and Windows drive forms, including drive-relative paths, under existing local-path rules (except inert legacy absolute media references in Tolaria notes covered above, which are preserved with a warning); Wiki targets remain literal filenames. Do not follow archive symlinks or extract archives to arbitrary user directories. Report multiple entries mapping to one normalized path as ambiguous.
 - Convert only static HTML content; do not execute scripts or event handlers. XML processing does not fetch DTDs or resolve external entities, while still accepting ordinary ENEX format declarations.
 - Retain existing limits: notebook names of 80 characters, note titles of 160, images up to 100 MiB, and other attachments up to 1 GiB. Normalize tags in source order, remove empty/duplicate values and keep the first 24. Ignore extras with a non-blocking preflight warning showing the ignored count; ordinary editing retains its existing tag persistence rules. Preflight reports violations; it does not truncate text/titles or compress images to claim success. Errors preventing faithful import must be fixed first; warnings such as absent optional metadata may be acknowledged.
 

@@ -17,7 +17,7 @@ export const noteImportEnUS = {
   "skipInvalidEvernoteAttachments": "Skip unavailable attachments and continue",
   "skipInvalidEvernoteAttachmentsHint": "Missing, empty or oversized attachments will not be imported. Keep their names or reference IDs in the notes. Original export files stay unchanged.",
   "title": "Import from other apps",
-  "description": "Import notes and attachments from Evernote, Obsidian, Joplin, flomo, Notion, or SiYuan, preserving folders and attachments.",
+  "description": "Import notes and attachments from Evernote, Obsidian, Tolaria, Joplin, flomo, Notion, or SiYuan, preserving folders and attachments.",
   "open": "Start import",
   "viewProgress": "View import progress",
   "source": "Source app",
@@ -48,6 +48,7 @@ export const noteImportEnUS = {
   "cancelled": "Cancelled · {{completed}} of {{total}} notes imported",
   "syncPending": "Imported data is saved on the server. Refresh the workspace to retry synchronization.",
   "notionHint": "Export Markdown & CSV with subpages and files. CSV stays as an attachment; database features and internal links are not rebuilt.",
+  "tolariaHint": "Choose a Tolaria vault folder or ZIP. Notes, frontmatter, attachments and folders are preserved; saved views and custom features are not rebuilt.",
   "siyuanHint": "Export Markdown with assets. SiYuan .sy backups are not supported. Block references are not rebuilt.",
   "flomoHint": "Each new import creates new notes, even for the same ZIP. Times use your system timezone.",
   "issues": {

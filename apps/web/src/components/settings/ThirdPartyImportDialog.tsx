@@ -52,7 +52,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
   const filesOnly = spreadsheet || docx;
   const needsNotebook = importsIntoNotebook(state.format);
   const allowWorkspaceRoot = !needsNotebook || (markdown && Boolean(state.keepMarkdownRoot));
-  const sourceHint = docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : undefined;
+  const sourceHint = docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : state.format === "tolaria" ? "noteImport.tolariaHint" : undefined;
   const canConfirmDestination = canConfirmImportDestination(state);
 
   const selectFiles = (input: HTMLInputElement, folder: boolean) => {
@@ -376,7 +376,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                   <p role="status" className="text-xs text-muted-foreground">{errorText("missingParent")}</p>
                 )}
               </div>
-              {state.format === "obsidian" && (
+              {(state.format === "obsidian" || state.format === "tolaria") && (
                 <div className="flex items-center justify-between gap-3">
                   <label className="text-xs font-medium" htmlFor="import-unreferenced-attachments">{t("noteImport.unreferencedAttachments")}</label>
                   <Switch id="import-unreferenced-attachments" checked={state.includeUnreferencedAttachments} disabled={busy} onCheckedChange={controller.setIncludeUnreferencedAttachments} />

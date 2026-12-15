@@ -17,7 +17,7 @@ export const noteImportEs = {
   "skipInvalidEvernoteAttachments": "Omitir adjuntos no disponibles y continuar",
   "skipInvalidEvernoteAttachmentsHint": "No se importarán adjuntos ausentes, vacíos o demasiado grandes. Sus nombres o identificadores se conservarán en las notas. El archivo original no se modifica.",
   "title": "Importar desde otras aplicaciones",
-  "description": "Importa notas y archivos adjuntos desde Evernote, Obsidian, Joplin o flomo, conservando las carpetas y los adjuntos.",
+  "description": "Importa notas y archivos adjuntos desde Evernote, Obsidian, Tolaria, Joplin o flomo, conservando las carpetas y los adjuntos.",
   "open": "Iniciar importación",
   "viewProgress": "Ver progreso de la importación",
   "source": "Aplicación de origen",
@@ -48,6 +48,7 @@ export const noteImportEs = {
   "cancelled": "Cancelado · {{completed}} de {{total}} notas importadas",
   "syncPending": "Los datos importados están guardados en el servidor. Actualiza el espacio de trabajo para reintentar la sincronización.",
   "notionHint": "Exporta Markdown & CSV con subpáginas y archivos. CSV se conserva como adjunto; no se reconstruyen las funciones de base de datos ni los enlaces internos.",
+  "tolariaHint": "Elige una carpeta de Tolaria Vault o un ZIP. Se conservan las notas, el frontmatter, los adjuntos y las carpetas; las vistas guardadas y funciones personalizadas no se reconstruyen.",
   "siyuanHint": "Exporta Markdown con assets. No se admiten copias .sy ni se reconstruyen referencias a bloques.",
   "flomoHint": "Cada nueva importación crea notas nuevas, incluso con el mismo ZIP. Se usa la zona horaria del sistema.",
   "issues": {

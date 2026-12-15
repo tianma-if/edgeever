@@ -7,6 +7,7 @@ import flomoLogo from "@/assets/import-logos/flomo.png?url";
 import evernoteLogo from "@/assets/import-logos/evernote.svg?url";
 import joplinLogo from "@/assets/import-logos/joplin.svg?url";
 import obsidianLogo from "@/assets/import-logos/obsidian.svg?url";
+import tolariaLogo from "@/assets/import-logos/tolaria.svg?url";
 import type { ImportFormat } from "@edgeever/shared/note-import/types";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 
@@ -37,6 +38,7 @@ export function getImportSources(language?: string | null): Record<ImportFormat,
     flomo: { format: "flomo", group: "app", label: "flomo", logo: flomoLogo, formatHint: "HTML · .zip" },
     evernote: { format: "evernote", group: "app", label: zh ? "Evernote / 印象笔记" : "Evernote", logo: evernoteLogo, formatHint: ".enex · .zip" },
     obsidian: { format: "obsidian", group: "app", label: "Obsidian", logo: obsidianLogo, formatHint: zh ? "Vault 目录 · .zip" : "Vault folder · .zip" },
+    tolaria: { format: "tolaria", group: "app", label: "Tolaria", logo: tolariaLogo, formatHint: zh ? "Vault 目录 · .zip" : "Vault folder · .zip" },
     joplin: { format: "joplin", group: "app", label: "Joplin", logo: joplinLogo, formatHint: ".jex · RAW · .zip" },
   };
 }

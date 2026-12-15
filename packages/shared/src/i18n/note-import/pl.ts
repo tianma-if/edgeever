@@ -17,7 +17,7 @@ export const noteImportPl = {
   "skipInvalidEvernoteAttachments": "Pomiń niedostępne załączniki i kontynuuj",
   "skipInvalidEvernoteAttachmentsHint": "Brakujące, puste i zbyt duże załączniki nie zostaną zaimportowane. Nazwy lub identyfikatory pozostaną w notatkach. Eksport nie zostanie zmieniony.",
   "title": "Import z innych aplikacji",
-  "description": "Importuj notatki i załączniki z Evernote, Obsidian, Joplin lub flomo.",
+  "description": "Importuj notatki i załączniki z Evernote, Obsidian, Tolaria, Joplin lub flomo.",
   "open": "Rozpocznij import",
   "viewProgress": "Pokaż postęp importu",
   "source": "Aplikacja źródłowa",
@@ -48,6 +48,7 @@ export const noteImportPl = {
   "cancelled": "Anulowano · Zaimportowano {{completed}} z {{total}} notatek",
   "syncPending": "Dane zapisano na serwerze. Odśwież obszar roboczy, aby ponowić synchronizację.",
   "notionHint": "Wyeksportuj Markdown & CSV z podstronami i plikami. CSV zostanie załącznikiem; funkcje bazy i linki wewnętrzne nie są odtwarzane.",
+  "tolariaHint": "Wybierz folder Tolaria Vault lub ZIP. Notatki, frontmatter, załączniki i struktura folderów zostaną zachowane; zapisane widoki i funkcje niestandardowe nie zostaną odtworzone.",
   "siyuanHint": "Wyeksportuj Markdown z assets. Kopie .sy i odtwarzanie odwołań do bloków nie są obsługiwane.",
   "flomoHint": "Każdy nowy import tworzy nowe notatki, także z tego samego ZIP. Czas używa strefy systemowej.",
   "issues": {

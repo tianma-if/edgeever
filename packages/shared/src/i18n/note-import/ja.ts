@@ -17,7 +17,7 @@ export const noteImportJa = {
   "skipInvalidEvernoteAttachments": "利用できない添付をスキップして続行",
   "skipInvalidEvernoteAttachmentsHint": "欠落・空・上限超過の添付はインポートせず、名前や参照 ID をノートに残します。元のエクスポートは変更しません。",
   "title": "他のアプリからインポート",
-  "description": "Evernote・Obsidian・Joplin・flomo のノートと添付ファイルをインポートします。",
+  "description": "Evernote・Obsidian・Tolaria・Joplin・flomo のノートと添付ファイルをインポートします。",
   "open": "インポートを開始",
   "viewProgress": "進捗を表示",
   "source": "移行元のアプリ",
@@ -48,6 +48,7 @@ export const noteImportJa = {
   "cancelled": "中止しました・{{total}} 件中 {{completed}} 件をインポート",
   "syncPending": "データはサーバーに保存済みです。ワークスペースを更新して同期してください。",
   "notionHint": "サブページとファイルを含む Markdown & CSV をエクスポートしてください。CSV は添付として保存され、データベース機能や内部リンクは再構築されません。",
+  "tolariaHint": "Tolaria Vault のフォルダーまたは ZIP を選択してください。ノート、フロントマター、添付ファイル、フォルダー構造を保持します。保存済みビューやカスタム機能は再構築しません。",
   "siyuanHint": "assets を含む Markdown をエクスポートしてください。.sy バックアップとブロック参照の再構築には対応していません。",
   "flomoHint": "同じ ZIP でも、新しいインポートでは新しいノートを作成します。日時はシステムのタイムゾーンで解釈します。",
   "issues": {
