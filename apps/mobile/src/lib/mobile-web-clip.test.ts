@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 import {
   buildMobileWebClipDraft,
@@ -7,7 +9,11 @@ import {
   getSharedWebUrl,
   htmlToMarkdown,
   isWeChatArticleUrl,
+  preferredWeChatImageUrls,
 } from "./mobile-web-clip";
+
+const readWechatPictureFixture = (name: string) =>
+  readFileSync(resolve(import.meta.dir, `../../../extension/fixtures/platforms/${name}.html`), "utf8");
 
 describe("mobile web clip", () => {
   test("normalizes resolved images shared by another Android app", () => {
@@ -155,5 +161,104 @@ describe("mobile web clip", () => {
     expect(draft.title).toBe("Wycinek strony");
     expect(draft.contentMarkdown).toContain("Źródło: [notaurl](notaurl)");
     expect(draft.contentMarkdown).toContain("Zapisano: 2026-07-31T00:00:00.000Z");
+  });
+
+  test.each([
+    ["wechat-pictures", "https://mp.weixin.qq.com/s/FXFDv4PbDrq3ueGLVWU0-A", "豆包信源大洗牌后，我用这套方法做GEO", 5, "#GEO优化"],
+    ["wechat-pictures-ten", "https://mp.weixin.qq.com/s/yStZ8wCpJtRxBCYmPON-Og", "做GEO，怎么找到客户真正会问的问题？", 10, "#生成式引擎优化"],
+    ["wechat-pictures-no-heading", "https://mp.weixin.qq.com/s/-hnDxCmiAXBPcXEe5tg84A", "Codex做GEO，真的夯爆了", 6, "#howto入门codex"],
+  ])("extracts WeChat picture gallery and caption from %s fixture", async (fixtureName, url, expectedTitle, expectedCount, expectedHashtag) => {
+    const html = readWechatPictureFixture(fixtureName);
+    const stateMatch = html.match(/<script type="application\/json" id="wechat-picture-state">([\s\S]*?)<\/script>/);
+    const parsedState = JSON.parse(stateMatch![1]) as { picture_page_info_list: Array<{ cdn_url: string }> };
+    const expectedUrls = parsedState.picture_page_info_list.map((item) => item.cdn_url);
+
+    const draft = await buildMobileWebClipDraft(url, {
+      capturedAt: new Date("2026-12-15T00:00:00.000Z"),
+      fetcher: async () => new Response(html, { status: 200 }),
+    });
+
+    expect(draft.title).toBe(expectedTitle);
+    expect(draft.tagsText).toBe("web-clip, wechat");
+    expect(draft.remoteImageUrls).toEqual(expectedUrls);
+    expect(draft.remoteImageUrls).toHaveLength(expectedCount);
+    let lastIndex = -1;
+    for (const cdnUrl of expectedUrls) {
+      const nextIndex = draft.contentMarkdown.indexOf(`![图片](${cdnUrl})`);
+      expect(nextIndex).toBeGreaterThan(lastIndex);
+      lastIndex = nextIndex;
+    }
+    expect(draft.contentMarkdown).toContain(expectedHashtag);
+    expect(draft.contentMarkdown).not.toContain("收录于推荐合集");
+    expect(draft.contentMarkdown).not.toContain("喜欢作者");
+    expect(draft.contentMarkdown).not.toContain("外围互动提示");
+  });
+
+  test("extracts WeChat picture list from inline cgiDataNew script syntax", async () => {
+    const html = `
+      <!doctype html>
+      <html>
+        <head><meta property="og:title" content="贴图测试"></head>
+        <body>
+          <div id="js_content">
+            <div id="js_image_content">
+              <p id="js_image_desc">配文第一行<br>配文第二行</p>
+            </div>
+          </div>
+          <script>
+            window.cgiDataNew = {
+              link: 'https://mp.weixin.qq.com/s/inline',
+              picture_page_info_list: [
+                { cdn_url: JsDecode('https://mmbiz.qpic.cn/mmbiz_jpg/one/0?wx_fmt=jpeg\\x26from=appmsg') },
+                { cdn_url: 'https://mmbiz.qpic.cn/mmbiz_png/two/0?wx_fmt=png' }
+              ]
+            };
+          </script>
+        </body>
+      </html>
+    `;
+    const draft = await buildMobileWebClipDraft("https://mp.weixin.qq.com/s/inline", {
+      fetcher: async () => new Response(html, { status: 200 }),
+    });
+    expect(draft.remoteImageUrls).toEqual([
+      "https://mmbiz.qpic.cn/mmbiz_jpg/one/0?wx_fmt=jpeg&from=appmsg",
+      "https://mmbiz.qpic.cn/mmbiz_png/two/0?wx_fmt=png",
+    ]);
+    expect(draft.contentMarkdown).toContain("![图片](https://mmbiz.qpic.cn/mmbiz_jpg/one/0?wx_fmt=jpeg&from=appmsg)");
+    expect(draft.contentMarkdown).toContain("![图片](https://mmbiz.qpic.cn/mmbiz_png/two/0?wx_fmt=png)");
+    expect(draft.contentMarkdown).toContain("配文第一行\n配文第二行");
+  });
+
+  test("supports caption-free WeChat picture posts from rendered WebView capture", () => {
+    const draft = buildMobileWebClipDraftFromRenderedPage(
+      "https://mp.weixin.qq.com/s/images-only",
+      {
+        title: "纯图片贴图",
+        finalUrl: "https://mp.weixin.qq.com/s/images-only",
+        contentHtml: "",
+        wechatPictures: [
+          "https://mmbiz.qpic.cn/mmbiz_jpg/a/0?wx_fmt=jpeg",
+          "https://mmbiz.qpic.cn/mmbiz_jpg/b/0?wx_fmt=jpeg",
+        ],
+      },
+      { capturedAt: new Date("2026-12-15T00:00:00.000Z") },
+    );
+
+    expect(draft.title).toBe("纯图片贴图");
+    expect(draft.tagsText).toBe("web-clip, wechat");
+    expect(draft.remoteImageUrls).toEqual([
+      "https://mmbiz.qpic.cn/mmbiz_jpg/a/0?wx_fmt=jpeg",
+      "https://mmbiz.qpic.cn/mmbiz_jpg/b/0?wx_fmt=jpeg",
+    ]);
+    expect(draft.contentMarkdown).toContain("![图片](https://mmbiz.qpic.cn/mmbiz_jpg/a/0?wx_fmt=jpeg)");
+    expect(draft.contentMarkdown).toContain("![图片](https://mmbiz.qpic.cn/mmbiz_jpg/b/0?wx_fmt=jpeg)");
+    expect(draft.contentMarkdown).not.toContain("正文暂时无法抓取");
+  });
+
+  test("prefers HTTPS before HTTP when fetching WeChat CDN images", () => {
+    expect(preferredWeChatImageUrls("http://mmbiz.qpic.cn/mmbiz_jpg/sample/0?wx_fmt=jpeg")).toEqual([
+      "https://mmbiz.qpic.cn/mmbiz_jpg/sample/0?wx_fmt=jpeg",
+      "http://mmbiz.qpic.cn/mmbiz_jpg/sample/0?wx_fmt=jpeg",
+    ]);
   });
 });

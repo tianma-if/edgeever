@@ -5,6 +5,7 @@ export const noteImportZhTW = {
   "fileSources": "本機檔案",
   "appSources": "第三方應用程式",
   "markdownImport": "匯入 Markdown",
+  "docxHint": "選擇一個或多個 .docx 檔案。每個檔案匯入為一篇可編輯的筆記，保留標題層級、內文、內嵌圖片和基本表格。複雜排版可能變更。",
   "markdownHint": "選擇一個 .md 或 .markdown 檔案，或選擇資料夾。",
   "chooseMarkdownFile": "選擇 Markdown 檔案",
   "keepMarkdownRoot": "保留所選資料夾為一層筆記本",
@@ -50,6 +51,10 @@ export const noteImportZhTW = {
   "siyuanHint": "請選擇含 assets 附件的 Markdown 匯出，不支援 .sy 備份，也不重建區塊參照。",
   "flomoHint": "每次新匯入都會新增筆記，同一 ZIP 也保留多份。時間按系統時區解釋。",
   "issues": {
+    "invalidDocx": "無法讀取 Word 文件。請檢查檔案是否損毀或加密，另存為 .docx 後再試。",
+    "invalidDocxImage": "無法讀取內嵌圖片。請檢查圖片或將其轉為 PNG、JPEG、GIF、WebP 或 AVIF 後再試。",
+    "docxExternalImage": "不會下載或匯入外部圖片。請先在 Word 中嵌入要保留的圖片。",
+    "docxComplex": "文件含有複雜內容。部分物件可能省略，標題層級或表格配置可能簡化。",
     "markdownExportRequired": "請選擇 Markdown 匯出。如有巢狀 ZIP，請先解壓後選擇目錄。",
     "notionCsv": "CSV 保留為附件，不重建資料庫關聯、公式和檢視。",
     "missingAttachment": "匯出包缺少此附件。可以繼續匯入，原連結將保留。",

@@ -613,19 +613,29 @@ struct MemoCardContent: View {
 
     private var emptyNoteLabel: String {
         switch language {
+        case .chinese: return "空笔记"
+        case .traditionalChinese: return "空筆記"
+        case .english: return "Empty note"
         case .japanese: return "空のノート"
         case .polish: return "Pusta notatka"
-        case .english: return "Empty note"
-        case .chinese: return "空笔记"
+        case .russian: return "Пустая заметка"
+        case .spanish: return "Nota vacía"
+        case .german: return "Leere Notiz"
+        case .french: return "Note vide"
         }
     }
 
     private var untitledNoteLabel: String {
         switch language {
+        case .chinese: return "无标题笔记"
+        case .traditionalChinese: return "未命名筆記"
+        case .english: return "Untitled note"
         case .japanese: return "無題のノート"
         case .polish: return "Notatka bez tytułu"
-        case .english: return "Untitled note"
-        case .chinese: return "无标题笔记"
+        case .russian: return "Заметка без названия"
+        case .spanish: return "Nota sin título"
+        case .german: return "Unbenannte Notiz"
+        case .french: return "Note sans titre"
         }
     }
 
@@ -637,17 +647,27 @@ struct MemoCardContent: View {
         switch timestampField {
         case .createdAt:
             switch language {
+            case .chinese: return "创建"
+            case .traditionalChinese: return "建立"
+            case .english: return "Created"
             case .japanese: return "作成"
             case .polish: return "Utworzono"
-            case .english: return "Created"
-            case .chinese: return "创建"
+            case .russian: return "Создано"
+            case .spanish: return "Creada"
+            case .german: return "Erstellt"
+            case .french: return "Créée"
             }
         case .updatedAt:
             switch language {
+            case .chinese: return "更新"
+            case .traditionalChinese: return "更新"
+            case .english: return "Updated"
             case .japanese: return "更新"
             case .polish: return "Zaktualizowano"
-            case .english: return "Updated"
-            case .chinese: return "更新"
+            case .russian: return "Обновлено"
+            case .spanish: return "Actualizada"
+            case .german: return "Aktualisiert"
+            case .french: return "Modifiée"
             }
         }
     }

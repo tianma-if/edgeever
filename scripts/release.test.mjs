@@ -395,6 +395,48 @@ describe("release automation", () => {
     ).toThrow("--change-locale ja is required");
   });
 
+  test("accepts optional App Store What's New overrides and enforces Guideline 2.3.10", () => {
+    const base = [
+      "--issue-title", "Cross-platform update",
+      "--bump", "minor",
+      "--label", "enhancement",
+      "--change-en", "Added tap-to-edit on Android and iOS.",
+      "--change-zh", "Android 与 iOS 新增点击正文进入编辑开关。",
+      "--change-locale", "ja:Android と iOS の設定にタップ編集を追加しました。",
+      "--change-commit", "abc1234",
+      "--change-issue", "none",
+    ];
+    expect(
+      parseReleaseArgs([
+        ...base,
+        "--ios-change-en", "Added tap-to-edit in read view.",
+        "--ios-change-zh", "阅读视图新增点击正文进入编辑开关。",
+        "--ios-change-locale", "ja:閲覧画面にタップ編集を追加しました。",
+      ]),
+    ).toMatchObject({
+      iosChangesEn: ["Added tap-to-edit in read view."],
+      iosChangesZh: ["阅读视图新增点击正文进入编辑开关。"],
+      iosLocalizedChanges: { ja: ["閲覧画面にタップ編集を追加しました。"] },
+    });
+
+    expect(() =>
+      parseReleaseArgs([
+        ...base,
+        "--ios-change-en", "Added tap-to-edit on Android and iOS.",
+        "--ios-change-zh", "阅读视图新增点击正文进入编辑开关。",
+        "--ios-change-locale", "ja:閲覧画面にタップ編集を追加しました。",
+      ]),
+    ).toThrow(/Guideline 2\.3\.10/);
+
+    expect(() =>
+      parseReleaseArgs([
+        ...base,
+        "--ios-change-en", "Added tap-to-edit in read view.",
+        "--ios-change-zh", "阅读视图新增点击正文进入编辑开关。",
+      ]),
+    ).toThrow("--ios-change-locale ja is required");
+  });
+
   test("rejects mismatched bilingual changes", () => {
     expect(() =>
       parseReleaseArgs([
@@ -573,6 +615,38 @@ describe("release automation", () => {
         "ja-JP": ["リリースフローを改善します。"],
       },
     });
+  });
+
+  test("includes dedicated appStoreChanges in release summary only when provided", () => {
+    expect(buildReleaseSummary({
+      version: "2.57.0",
+      changesEn: ["Added tap-to-edit on Android and iOS."],
+      changesZh: ["Android 与 iOS 新增点击正文编辑。"],
+      localizedChanges: { ja: ["Android と iOS にタップ編集を追加しました。"] },
+      appStoreChangesEn: ["Added tap-to-edit in read view."],
+      appStoreChangesZh: ["阅读视图新增点击正文进入编辑。"],
+      appStoreLocalizedChanges: { ja: ["閲覧画面にタップ編集を追加しました。"] },
+    })).toEqual({
+      version: "2.57.0",
+      changes: {
+        "en-US": ["Added tap-to-edit on Android and iOS."],
+        "zh-CN": ["Android 与 iOS 新增点击正文编辑。"],
+        ja: ["Android と iOS にタップ編集を追加しました。"],
+      },
+      appStoreChanges: {
+        "en-US": ["Added tap-to-edit in read view."],
+        "zh-CN": ["阅读视图新增点击正文进入编辑。"],
+        ja: ["閲覧画面にタップ編集を追加しました。"],
+      },
+    });
+  });
+
+  test("validates iOS App Store What's New before dry-run exit or repository mutations", () => {
+    const releaseSource = readFileSync(new URL("./release.mjs", import.meta.url), "utf8");
+    const resolveCall = releaseSource.indexOf("const appStoreReleaseNotes = iosPlan.rebuild");
+    const dryRunBranch = releaseSource.indexOf("if (options.dryRun) {", resolveCall);
+    expect(resolveCall).toBeGreaterThanOrEqual(0);
+    expect(dryRunBranch).toBeGreaterThan(resolveCall);
   });
 
   test("persists localized in-app release changes when preparing versions", () => {

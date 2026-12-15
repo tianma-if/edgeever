@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { contrastRatio } from "./color-contrast";
 
-const globals = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+const globals = readGlobalsCss();
 
 describe("application color system", () => {
   test("uses the same restrained brand green throughout the application", () => {
@@ -24,8 +25,11 @@ describe("application color system", () => {
     expect(button).toContain('solid: "bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85"');
     expect(button).not.toContain("bg-emerald-500");
 
+    expect(globals).toContain("--primary: 213 13% 16%;");
     expect(globals).toContain("--accent: 210 16% 89%;");
-    expect(globals).toContain("--accent-foreground: 0 0% 7%;");
+    expect(globals).toContain("--accent-foreground: 213 13% 16%;");
+    expect(globals).not.toContain("--primary: 0 0% 9%;");
+    expect(globals).not.toContain("--accent-foreground: 0 0% 7%;");
     expect(globals).not.toContain("--accent-foreground: 158 70% 25%;");
     expect(globals).toContain("--switch-track-on: #525252;");
     expect(globals).toContain("--checkbox-on: #525252;");
@@ -36,7 +40,7 @@ describe("application color system", () => {
     expect(checkbox).not.toContain("bg-emerald-500");
     expect(settings).not.toContain("text-emerald-");
     expect(contrastRatio("#ffffff", "#525252")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#ffffff", "#1a1d21")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#ffffff", "#24292f")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#121315", "#e8e8e8")).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -50,7 +54,10 @@ describe("application color system", () => {
     expect(globals).toContain("--workspace-hover: color-mix(in srgb, var(--workspace-sidebar) 40%, white);");
     expect(globals).toContain(".edgeever-workspace-sidebar-footer {\n  background: var(--workspace-sidebar);");
     expect(globals).toContain("--slate-500-rgb: 115 115 115;");
-    expect(globals).toContain("--slate-950-rgb: 10 10 10;");
+    expect(globals).toContain("--slate-800-rgb: 54 60 68;");
+    expect(globals).toContain("--slate-900-rgb: 42 48 55;");
+    expect(globals).toContain("--slate-950-rgb: 36 41 47;");
+    expect(globals).not.toContain("--slate-950-rgb: 10 10 10;");
     expect(globals).toContain("--amber-50-rgb: 255 251 235;");
     expect(globals).toContain("--amber-300-rgb: 252 211 77;");
     expect(globals).toContain("--amber-400-rgb: 251 191 36;");
@@ -58,9 +65,9 @@ describe("application color system", () => {
     expect(globals).toContain("--rose-50-rgb: 255 241 242;");
     expect(globals).toContain("--rose-400-rgb: 251 113 133;");
     expect(globals).not.toContain("--slate-500-rgb: 100 116 139;");
-    expect(contrastRatio("#222222", "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#24292f", "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#737373", "#ffffff")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#27272a", "#f8fafb")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#2a3037", "#f8fafb")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#737373", "#f8fafb")).toBeGreaterThanOrEqual(4.5);
   });
 

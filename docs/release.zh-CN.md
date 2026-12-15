@@ -25,7 +25,7 @@ bun run release -- \
 
 多项变化需要按组重复传入 `--change-en`、`--change-zh`、
 `--change-locale ja:`、`--change-commit` 和 `--change-issue`。App Store 列表含日文，因此必须提供
-日文 What’s New。一项变化可以关联多个以逗号分隔的提交：
+日文 What’s New；含 iOS 改动时会自动拦截第三方平台/商店词（如 Android、Windows、Linux、Google Play），全端说明需提及这些平台时可用 `--ios-change-en` / `--ios-change-zh` / `--ios-change-locale ja:` 单独覆盖 App Store What’s New。一项变化可以关联多个以逗号分隔的提交：
 
 ```bash
 --change-commit "abcdef1,1234567"

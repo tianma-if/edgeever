@@ -2,7 +2,13 @@
 import Container from "@/components/container.astro";
 import Layout from "@/layouts/Layout.astro";
 import { notesComparisonCopy, notesComparisonLocales } from "@/data/open-source-notes-comparison";
-import { getLocalizedPath } from "@/i18n";
+import {
+  buildBreadcrumbList,
+  buildOrganization,
+  buildTechArticle,
+  normalizeSiteOrigin,
+} from "@/data/seo";
+import { getLocalizedPath, withTrailingSlash } from "@/i18n";
 
 interface Props {
   locale: (typeof notesComparisonLocales)[number];
@@ -10,56 +16,73 @@ interface Props {
 
 const { locale } = Astro.props;
 const copy = notesComparisonCopy[locale];
+const siteOrigin = normalizeSiteOrigin(Astro.site);
+const pagePath = withTrailingSlash(Astro.url.pathname);
+const pageUrl = new URL(pagePath, `${siteOrigin}/`).toString();
 const sampleArticle = "https://developer.mozilla.org/zh-CN/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works";
-const linkClass = "font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-900";
+const linkClass = "font-semibold text-brand-text underline decoration-brand/35 underline-offset-4 hover:text-ink transition-colors";
+
+const jsonLd = [
+  buildOrganization(siteOrigin),
+  buildTechArticle({
+    locale,
+    headline: copy.title,
+    description: copy.description,
+    url: pageUrl,
+    siteOrigin,
+  }),
+  buildBreadcrumbList(locale, [{ name: copy.title, path: pagePath }], siteOrigin),
+];
 ---
 
-<Layout title={copy.title} description={copy.description} alternateLocales={notesComparisonLocales} localeRedirect={false}>
+<Layout title={copy.title} description={copy.description} alternateLocales={notesComparisonLocales} jsonLd={jsonLd}>
   <Container>
-    <main class="mx-auto max-w-5xl px-4 py-14 md:py-20">
-      <h1 class="max-w-4xl text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl md:text-5xl">{copy.title}</h1>
-      <p class="mt-5 max-w-3xl text-lg leading-8 text-slate-700">{copy.intro}</p>
-      <p class="mt-3 max-w-3xl text-sm leading-6 text-slate-600">{copy.disclosure}</p>
+    <main class="mx-auto max-w-5xl py-14 md:py-20">
+      <h1 class="max-w-4xl font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl md:text-[46px] leading-[1.15]">{copy.title}</h1>
+      <p class="mt-5 max-w-3xl text-base sm:text-lg leading-relaxed text-ink-body">{copy.intro}</p>
+      <p class="mt-3 max-w-3xl text-sm leading-6 text-ink-muted">{copy.disclosure}</p>
 
-      <section class="mt-10" aria-labelledby="comparison">
-        <h2 id="comparison" class="text-2xl font-bold text-slate-900">{copy.comparison}</h2>
-        <div class="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-          <table class="w-full min-w-[46rem] text-left text-sm leading-6 text-slate-700" aria-labelledby="comparison">
-            <thead class="bg-slate-50 text-slate-900">
-              <tr>
-                {copy.headers.map((header) => <th scope="col" class="px-4 py-3 font-semibold">{header}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {copy.products.map((product) => (
-                <tr class="border-t border-slate-200 align-top">
-                  <th scope="row" class="w-36 px-4 py-4 font-semibold text-slate-900">
-                    <span class="block">{product.name}</span>
-                    {product.sources.map((source) => (
-                      <a href={source.href} class={`mt-1 block text-xs ${linkClass}`} aria-label={`${product.name} · ${source.label}`}>
-                        {source.label}
-                      </a>
-                    ))}
-                  </th>
-                  {product.cells.map((cell) => <td class="px-4 py-4">{cell}</td>)}
+      <section class="mt-12" aria-labelledby="comparison">
+        <h2 id="comparison" class="font-display text-2xl font-bold text-ink">{copy.comparison}</h2>
+        <div class="mt-5 overflow-x-auto rounded-[28px] bg-surface p-3 sm:p-5">
+          <div class="overflow-hidden rounded-2xl bg-white shadow-[0_6px_22px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04]">
+            <table class="w-full min-w-[46rem] text-left text-sm leading-6 text-ink-body" aria-labelledby="comparison">
+              <thead class="bg-surface/70 text-ink">
+                <tr>
+                  {copy.headers.map((header) => <th scope="col" class="px-4 py-3.5 font-semibold">{header}</th>)}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {copy.products.map((product) => (
+                  <tr class="border-t border-black/[0.06] align-top">
+                    <th scope="row" class="w-36 px-4 py-4 font-semibold text-ink">
+                      <span class="block">{product.name}</span>
+                      {product.sources.map((source) => (
+                        <a href={source.href} class={`mt-1 block text-xs ${linkClass}`} aria-label={`${product.name} · ${source.label}`}>
+                          {source.label}
+                        </a>
+                      ))}
+                    </th>
+                    {product.cells.map((cell) => <td class="px-4 py-4">{cell}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <section class="mt-10 max-w-3xl" aria-labelledby="checks">
-        <h2 id="checks" class="text-2xl font-bold text-slate-900">{copy.testTitle}</h2>
-        <ol class="mt-4 list-decimal space-y-3 pl-5 leading-7 text-slate-700">
+      <section class="mt-12 max-w-3xl rounded-[28px] bg-surface p-7 sm:p-8" aria-labelledby="checks">
+        <h2 id="checks" class="font-display text-2xl font-bold text-ink">{copy.testTitle}</h2>
+        <ol class="mt-4 list-decimal space-y-3 pl-5 leading-7 text-ink-body">
           {copy.checks.map((check) => <li class="pl-1">{check}</li>)}
         </ol>
         <p class="mt-4"><a href={sampleArticle} class={linkClass}>{copy.sampleLabel}</a></p>
       </section>
 
-      <section class="mt-10 max-w-3xl" aria-labelledby="choose">
-        <h2 id="choose" class="text-2xl font-bold text-slate-900">{copy.fitTitle}</h2>
-        <ul class="mt-4 list-disc space-y-3 pl-5 leading-7 text-slate-700">
+      <section class="mt-8 max-w-3xl rounded-[28px] bg-surface p-7 sm:p-8" aria-labelledby="choose">
+        <h2 id="choose" class="font-display text-2xl font-bold text-ink">{copy.fitTitle}</h2>
+        <ul class="mt-4 list-disc space-y-3 pl-5 leading-7 text-ink-body marker:text-brand">
           {copy.choices.map((choice) => <li>{choice}</li>)}
         </ul>
         <div class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">

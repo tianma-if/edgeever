@@ -1,35 +1,55 @@
 {
-  "version": "2.55.0",
+  "version": "2.57.0",
   "changes": {
     "en-US": [
-      "Added support for merging contiguous cells (horizontally or vertically) and splitting merged cells in note tables via the toolbar and context menu, preserving structure across Markdown source mode and all clients.",
-      "Structured tables now allow setting any single text column as a row note entry: clicking a row title creates or opens a linked note in the same notebook with two-way title sync and a compact link back to the table (includes a new database migration; back up before upgrading). Thanks to @sivdead (#1051).",
-      "Clicking a long cell in a structured table now opens a floating popover to view, edit, and copy the full content without widening the column.",
-      "Added a document outline drawer to the mobile Web, Android, and iOS editors so you can browse headings and jump to sections quickly on small screens.",
-      "Widened the default H1–H6 heading size hierarchy across Web, exports, and mobile editors, and scaled table header font sizes proportionally with the body text size setting.",
-      "Added sidebar, notification, editor action, and task query APIs to the plugin platform and moved built-in Todos to the official Tasks plugin (edgeever-tasks v0.7.0) in the Plugin Marketplace; install it from the marketplace if you use Todos.",
-      "The \"Shared with me\" sidebar entry now appears only when notes have actually been shared with you.",
-      "Fixed table column sizing on mobile Web, Android, and iOS so multi-column tables no longer collapse into overly narrow single-word columns."
+      "Added image attachments to mind-map nodes on Web and desktop (supporting text-and-image or image-only nodes) with public share rendering, memo duplication, and PNG/SVG export.",
+      "Added embedded video playback on Web and desktop when pasting Bilibili (including b23.tv short links), YouTube, or direct .mp4/.webm video URLs, with options to open externally or revert to a plain link.",
+      "Converted pasted Excel and WPS spreadsheet selections into editable or Markdown tables in rich-text and source editors instead of uploading clipboard snapshot images.",
+      "Added memo resource reading (read_resource) and scoped temporary download links (create_resource_download_url) for MCP and AI companion tools so agents can inspect images and text attachments or fetch large files securely (includes a new database migration; back up before upgrading).",
+      "Added left-edge swipe-back navigation in iOS note detail views and expanded the iOS client to all 9 UI languages.",
+      "Added Android clipping support for WeChat multi-image picture posts, extracting captions and images in order while automatically rehosting WeChat CDN images as note attachments.",
+      "Improved Android login error diagnostics to distinguish DNS failures, connection refused, TLS certificate errors, connection resets, timeouts, and cleartext HTTP blocks.",
+      "Fixed keyboard ArrowUp scrolling in the Web and desktop \"/\" command menu and \"@\" note-link picker so a stationary mouse pointer no longer pulls selection back to the bottom.",
+      "Added desktop support for the new Antigravity CLI release format from the official ACP registry across macOS, Linux, and Windows, fixing managed adapter installation and updates. Thanks to @renduoduo0725 (#1088)."
     ],
     "zh-CN": [
-      "正文表格支持选中连续单元格合并（横向/纵向）以及拆分已合并单元格，可通过工具栏或右键菜单操作，并在 Markdown 源码模式与跨端渲染中保留表格结构。",
-      "多维表格支持将任意单个文本列设为笔记入口，点击行标题即可在同笔记本创建或打开关联行笔记，支持标题双向同步与紧凑表格返链（本次包含新数据库迁移，升级前建议先备份）。感谢 @sivdead（#1051）。",
-      "多维表格长文本单元格点击后可通过悬浮浮层展开查看、编辑与一键复制，无需拉宽列宽。",
-      "移动端 Web、Android 与 iOS 编辑器新增文档大纲抽屉，可在小屏设备上快速浏览标题结构并跳转至对应章节。",
-      "优化 Web、导出与移动端默认 H1–H6 标题字号层级，并使表格表头字号随正文字号设置等比缩放。",
-      "插件系统新增侧边栏面板、通知、编辑器动作与任务查询 API，同时移除内置待办功能并迁移至官方插件市场中的「任务管理」插件（edgeever-tasks v0.7.0）；使用待办的用户请前往插件市场安装该插件。",
-      "「与我共享」侧边栏入口仅在实际存在共享给我的笔记时显示，减少无共享场景下的侧边栏干扰。",
-      "修复移动端 Web、Android 与 iOS 正文多列表格列宽被过度挤压为单字宽列的问题。"
+      "Web 与桌面端的思维导图节点支持附带图片（支持图文混排或纯图片节点），并同步支持公开分享渲染、导图复制及 PNG/SVG 离线导出。",
+      "Web 与桌面端笔记编辑器支持粘贴 B 站（含 b23.tv 短链）、YouTube 及直链视频（.mp4 / .webm）并转为内嵌播放器直接播放，同时保留外部打开与还原普通链接入口。",
+      "优化富文本与 Markdown 源码编辑器粘贴体验，从 Excel 或 WPS 复制单元格粘贴时自动转换为可编辑表格或 Markdown 表格，不再误传为图片快照。",
+      "MCP 与 AI 伴读工具新增笔记附件读取（read_resource）与临时下载链接（create_resource_download_url）能力，支持直接读取图片与文本附件或生成带权限校验的限时下载链接（包含新数据库迁移，升级前建议先备份）。",
+      "iOS 客户端新增笔记详情页左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
+      "Android 端剪藏支持微信公众号「多图贴图消息（小绿书）」，可按顺序提取全部图片与配文并自动下载转存微信图片为笔记附件。",
+      "改进 Android 端登录错误诊断，细化区分域名解析失败、连接拒绝、TLS 证书错误、连接重置、超时与明文 HTTP 拦截等常见网络异常提示。",
+      "修复 Web 与桌面端编辑器中「/」命令菜单与「@」笔记引用列表使用方向键上翻滚动时，静止鼠标指针导致选中项跳回底部的问题。",
+      "修复桌面端托管 Antigravity ACP 适配器对官方 ACP Registry 新版 CLI 分发格式的支持，兼容 macOS/Linux 压缩包与 Windows 可执行文件安装及自动更新。感谢 @renduoduo0725（#1088）。"
     ],
     "ja": [
-      "ノート内テーブルで連続するセルの結合（横・縦）および結合セルの分割に対応し、ツールバーや右クリックメニューから操作でき、Markdown ソースモードや各プラットフォーム間で構造を保持します。",
-      "構造化テーブルで任意のテキスト列をノート入口として設定でき、行タイトルをクリックすると同じノートブック内に関連ノートを作成・開けるようになりました（双方向のタイトル同期と元テーブルへのリンクに対応。新しいデータベースマイグレーションが含まれます）。@sivdead（#1051）に感謝します。",
-      "構造化テーブルの長いセルをクリックすると、列幅を広げずに全文の閲覧・編集・コピーができるフローティングポップオーバーを表示するようにしました。",
-      "モバイル Web・Android・iOS エディタにドキュメントアウトラインドロワーを追加し、小さな画面でも見出し構造の確認やセクションへのジャンプが素早くできるようになりました。",
-      "Web・エクスポート・モバイルのデフォルト H1〜H6 見出しサイズ階層を見直し、テーブル見出しの文字サイズも本文サイズ設定に連動して拡大縮小するようにしました。",
-      "プラグインプラットフォームにサイドバー・通知・エディタアクション・タスク取得 API を追加し、組み込みの ToDo 機能を公式プラグインマーケットプレイスの Tasks プラグイン（edgeever-tasks v0.7.0）へ移行しました。ToDo をご利用の場合はマーケットプレイスからインストールしてください。",
-      "「共有されたノート」サイドバー項目は、実際に共有されたノートがある場合のみ表示されるようにしました。",
-      "モバイル Web・Android・iOS で複数列のテーブルが 1 語幅の極端に狭い列に潰れてしまう問題を修正しました。"
+      "Web・デスクトップ版のマインドマップノードに画像を添付できるようになり（テキスト併用・画像のみ対応）、公開共有表示、複製、PNG/SVG書き出しに対応しました。",
+      "Web・デスクトップ版エディタでBilibili（b23.tv短縮URL対応）、YouTube、直リンク動画（.mp4 / .webm）の埋め込み再生に対応し、外部ブラウザで開く・通常リンクに戻す操作も用意しました。",
+      "ExcelやWPSからコピーしたセルを貼り付ける際、画像スナップショットとしてアップロードせず、編集可能な表やMarkdownテーブルへ自動変換するようにしました。",
+      "MCPおよびAIコンパニオンでノート添付ファイルの読み取り（read_resource）と期限付きダウンロードURL生成（create_resource_download_url）に対応しました（新しいデータベースマイグレーションが含まれるため、アップグレード前のバックアップを推奨します）。",
+      "iOSアプリでノート詳細画面の左端スワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
+      "Android版のWebクリップでWeChat複数画像投稿に対応し、画像とキャプションを順に抽出して画像をノート添付ファイルとして自動保存するようにしました。",
+      "Android版のログインエラー分類を改善し、DNS解決失敗、接続拒否、TLS証明書エラー、接続リセット、タイムアウト、平文HTTPブロックを分かりやすく案内するようにしました。",
+      "Web・デスクトップ版エディタの「/」コマンドメニューや「@」ノート参照一覧で上矢印キーによるスクロール時、静止したカーソルに選択が引き戻される不具合を修正しました。",
+      "デスクトップ版の管理対象Antigravity ACPアダプタが公式ACPレジストリの新しいCLI配布形式（macOS・Linux・Windows）に対応し、インストールと自動更新の失敗を修正しました（@renduoduo0725、#1088）。"
+    ]
+  },
+  "appStoreChanges": {
+    "en-US": [
+      "Added left-edge swipe-back navigation in note detail views and expanded the iOS app to all 9 UI languages.",
+      "Added MCP and AI companion support for reading note images and text attachments and generating scoped temporary download links.",
+      "Added mind-map node image attachments, embedded Bilibili/YouTube/direct video playback, and spreadsheet table paste conversion on Web and macOS."
+    ],
+    "zh-CN": [
+      "笔记详情页新增左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
+      "MCP 与 AI 伴读工具新增笔记图片与文本附件读取以及限时下载链接能力。",
+      "Web 与 macOS 端新增思维导图节点插图、B 站/YouTube/直链视频内嵌播放，以及表格复制自动转换为可编辑表格。"
+    ],
+    "ja": [
+      "ノート詳細画面で左端からのスワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
+      "MCPおよびAIコンパニオンでノート添付画像・テキストの読み取りと期限付きダウンロードURL生成に対応しました。",
+      "WebおよびmacOS版でマインドマップノードの画像添付、Bilibili・YouTube・直リンク動画の埋め込み再生、表データの自動テーブル変換に対応しました。"
     ]
   }
 }

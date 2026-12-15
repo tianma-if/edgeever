@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { finished } from "node:stream/promises";
 import { Readable } from "node:stream";
+import { createGunzip } from "node:zlib";
 import { Unzip, UnzipInflate } from "fflate";
 
 const require = createRequire(import.meta.url);
@@ -22,6 +23,10 @@ const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 const SUPPORTED_MAJOR = { codex: 2, claudeCode: 0, antigravity: 1 };
 const NPM_PACKAGES = { codex: "@agentclientprotocol/codex-acp", claudeCode: "@agentclientprotocol/claude-agent-acp", piAgent: "pi-acp" };
 const MANAGED_IDS = ["codex", "claudeCode", "antigravity", "piAgent"];
+const TAR_BLOCK_SIZE = 512;
+const LEGACY_ANTIGRAVITY_URL = /^https:\/\/dl\.google\.com\/agy-extensions\/releases\/[^?#]+\.zip$/;
+const ANTIGRAVITY_CLI_BASE_URL = "https://storage.googleapis.com/antigravity-public/antigravity-cli/";
+const ANTIGRAVITY_CLI_ARGS = ["acp", "--process-per-session"];
 const npmEntryFile = (root, id) => path.join(root, "node_modules", ...NPM_PACKAGES[id].split("/"), "dist", "index.js");
 
 const platformTarget = (platform, arch) => {
@@ -37,19 +42,51 @@ const compareVersions = (left, right) => {
   return 0;
 };
 
-const commandFile = (root, id, version, platform) => id === "antigravity"
-  ? path.join(root, id, version, platform === "win32" ? "agy_acp_server.exe" : "agy_acp_server.par")
-  : npmEntryFile(path.join(root, id, version), id);
+const legacyAntigravityExecutable = (platform) => platform === "win32" ? "agy_acp_server.exe" : "agy_acp_server.par";
 
-const antigravityArgs = (platform) => platform === "linux" ? ["--uid="] : [];
+const legacyAntigravityArgs = (platform) => platform === "linux" ? ["--uid="] : [];
 
-export const managedAdapterCommand = (root, id, version, { platform = process.platform, executablePath = process.execPath } = {}) => {
+const antigravityCliSpec = (platform, arch) => {
+  if (platform === "darwin" || platform === "linux") {
+    return { entryFile: "antigravity", format: "tar.gz", args: ANTIGRAVITY_CLI_ARGS };
+  }
+  if (platform === "win32") {
+    const entryFile = { x64: "cli_windows_x64.exe", arm64: "cli_windows_arm64.exe" }[arch];
+    if (entryFile) return { entryFile, format: "executable", args: ANTIGRAVITY_CLI_ARGS };
+  }
+  return null;
+};
+
+const isAllowedAntigravityCliUrl = (archive, spec) => {
+  const expectedSuffix = spec.format === "executable" ? `/${spec.entryFile}` : ".tar.gz";
+  if (typeof archive !== "string" || !archive.startsWith(ANTIGRAVITY_CLI_BASE_URL) || !archive.endsWith(expectedSuffix)) {
+    return false;
+  }
+  let parsed;
+  try { parsed = new URL(archive); } catch { return false; }
+  if (parsed.origin !== "https://storage.googleapis.com" || parsed.search || parsed.hash) return false;
+  const prefix = "/antigravity-public/antigravity-cli/";
+  if (!parsed.pathname.startsWith(prefix)) return false;
+  const segments = parsed.pathname.slice(prefix.length).split("/");
+  return segments.length >= 1 && segments.every((segment) => segment && segment !== "." && segment !== ".." && /^[A-Za-z0-9._-]+$/.test(segment));
+};
+
+export const managedAdapterCommand = (root, id, version, { platform = process.platform, arch = process.arch, executablePath = process.execPath } = {}) => {
   if (!VERSION_PATTERN.test(version) || !MANAGED_IDS.includes(id)) return null;
-  const file = commandFile(root, id, version, platform);
-  if (!existsSync(file)) return null;
-  return id !== "antigravity"
-    ? { command: executablePath, args: [file], env: { ELECTRON_RUN_AS_NODE: "1" } }
-    : { command: file, args: antigravityArgs(platform) };
+  if (id !== "antigravity") {
+    const file = npmEntryFile(path.join(root, id, version), id);
+    if (!existsSync(file)) return null;
+    return { command: executablePath, args: [file], env: { ELECTRON_RUN_AS_NODE: "1" } };
+  }
+  const versionDir = path.join(root, id, version);
+  const cliSpec = antigravityCliSpec(platform, arch);
+  if (cliSpec) {
+    const cliFile = path.join(versionDir, cliSpec.entryFile);
+    if (existsSync(cliFile)) return { command: cliFile, args: [...cliSpec.args] };
+  }
+  const legacyFile = path.join(versionDir, legacyAntigravityExecutable(platform));
+  if (!existsSync(legacyFile)) return null;
+  return { command: legacyFile, args: legacyAntigravityArgs(platform) };
 };
 
 const readRegistry = async (fetchImpl) => {
@@ -92,14 +129,38 @@ export const selectAdapterRelease = (agents, id, { platform = process.platform, 
   const target = platformTarget(platform, arch);
   const binary = target && entry.distribution?.binary?.[target];
   const archive = binary?.archive;
-  if (!archive || !/^https:\/\/dl\.google\.com\/agy-extensions\/releases\/[^?#]+\.zip$/.test(archive)) {
-    throw new Error("unsupported_release");
-  }
-  const expectedCommand = platform === "win32" ? "agy_acp_server.exe" : "agy_acp_server.par";
-  if (binary.cmd !== `./${expectedCommand}`) throw new Error("unsupported_release");
-  if (JSON.stringify(binary.args ?? []) !== JSON.stringify(antigravityArgs(platform))) throw new Error("unsupported_release");
+  if (!binary || typeof archive !== "string") throw new Error("unsupported_release");
   if (binary.sha256 != null && !/^[a-fA-F0-9]{64}$/.test(binary.sha256)) throw new Error("unsupported_release");
-  return { id, version: entry.version, kind: "binary", archive, sha256: binary.sha256 ?? null };
+  const cliSpec = antigravityCliSpec(platform, arch);
+  if (cliSpec && isAllowedAntigravityCliUrl(archive, cliSpec)) {
+    if (binary.cmd !== `./${cliSpec.entryFile}`) throw new Error("unsupported_release");
+    if (JSON.stringify(binary.args ?? []) !== JSON.stringify(cliSpec.args)) throw new Error("unsupported_release");
+    return {
+      id,
+      version: entry.version,
+      kind: "binary",
+      format: cliSpec.format,
+      entryFile: cliSpec.entryFile,
+      args: [...cliSpec.args],
+      archive,
+      sha256: binary.sha256 ?? null,
+    };
+  }
+  if (!LEGACY_ANTIGRAVITY_URL.test(archive)) throw new Error("unsupported_release");
+  const expectedCommand = legacyAntigravityExecutable(platform);
+  const expectedArgs = legacyAntigravityArgs(platform);
+  if (binary.cmd !== `./${expectedCommand}`) throw new Error("unsupported_release");
+  if (JSON.stringify(binary.args ?? []) !== JSON.stringify(expectedArgs)) throw new Error("unsupported_release");
+  return {
+    id,
+    version: entry.version,
+    kind: "binary",
+    format: "zip",
+    entryFile: expectedCommand,
+    args: expectedArgs,
+    archive,
+    sha256: binary.sha256 ?? null,
+  };
 };
 
 const runNpm = (args, cwd, { executablePath = process.execPath, spawnImpl = spawn, npmPath = npmCli } = {}) => new Promise((resolve, reject) => {
@@ -145,8 +206,136 @@ const downloadArchive = async (url, destination, expectedHash, fetchImpl) => {
   if (expectedHash && hash.digest("hex").toLowerCase() !== expectedHash.toLowerCase()) throw new Error("adapter_integrity_failed");
 };
 
-const extractAntigravity = async (archive, destination, platform) => {
-  const required = platform === "win32" ? "agy_acp_server.exe" : "agy_acp_server.par";
+const parseTarOctal = (buffer, start, end) => {
+  const raw = buffer.subarray(start, end).toString("ascii").replace(/\0.*$/, "").trim();
+  if (!/^[0-7]+$/.test(raw)) return Number.NaN;
+  return Number.parseInt(raw, 8);
+};
+
+const verifyTarHeaderChecksum = (header) => {
+  const stored = parseTarOctal(header, 148, 156);
+  if (!Number.isSafeInteger(stored)) return false;
+  let sum = 0;
+  for (let i = 0; i < TAR_BLOCK_SIZE; i += 1) {
+    sum += i >= 148 && i < 156 ? 0x20 : header[i];
+  }
+  return sum === stored;
+};
+
+const extractAntigravityTarGz = async (archive, destination, required) => {
+  const extracted = new Set();
+  const source = createReadStream(archive, { highWaterMark: 64 * 1024 });
+  const gunzip = createGunzip({ chunkSize: 64 * 1024 });
+  source.on("error", (error) => gunzip.destroy(error));
+  source.pipe(gunzip);
+
+  const headerChunk = Buffer.alloc(TAR_BLOCK_SIZE);
+  let headerOffset = 0;
+  let remaining = 0;
+  let padding = 0;
+  let decompressedBytes = 0;
+  let extractedBytes = 0;
+  let zeroBlocks = 0;
+  let handle = null;
+
+  const closeHandle = async () => {
+    if (!handle) return;
+    const current = handle;
+    handle = null;
+    await current.close();
+  };
+
+  try {
+    for await (const chunk of gunzip) {
+      decompressedBytes += chunk.length;
+      if (decompressedBytes > MAX_EXTRACTED_BYTES) throw new Error("adapter_too_large");
+
+      let offset = 0;
+      while (offset < chunk.length) {
+        if (remaining > 0) {
+          const take = Math.min(remaining, chunk.length - offset);
+          let written = 0;
+          while (written < take) {
+            const { bytesWritten } = await handle.write(chunk, offset + written, take - written);
+            if (!bytesWritten) throw new Error("invalid_adapter_archive");
+            written += bytesWritten;
+          }
+          offset += take;
+          remaining -= take;
+          if (remaining === 0) await closeHandle();
+          continue;
+        }
+
+        if (padding > 0) {
+          const take = Math.min(padding, chunk.length - offset);
+          offset += take;
+          padding -= take;
+          continue;
+        }
+
+        const take = Math.min(TAR_BLOCK_SIZE - headerOffset, chunk.length - offset);
+        chunk.copy(headerChunk, headerOffset, offset, offset + take);
+        headerOffset += take;
+        offset += take;
+        if (headerOffset < TAR_BLOCK_SIZE) continue;
+        headerOffset = 0;
+
+        if (headerChunk.every((byte) => byte === 0)) {
+          zeroBlocks += 1;
+          continue;
+        }
+        if (zeroBlocks > 0) throw new Error("invalid_adapter_archive");
+        if (!verifyTarHeaderChecksum(headerChunk)) throw new Error("invalid_adapter_archive");
+
+        const magic = headerChunk.subarray(257, 263).toString("ascii");
+        if (magic !== "ustar\0" && magic !== "ustar ") throw new Error("invalid_adapter_archive");
+
+        const typeflag = headerChunk[156];
+        if (typeflag !== 0x30 && typeflag !== 0x00) throw new Error("invalid_adapter_archive");
+
+        const rawName = headerChunk.subarray(0, 100).toString("utf8").replace(/\0.*$/, "");
+        const prefix = headerChunk.subarray(345, 500).toString("utf8").replace(/\0.*$/, "");
+        const linkname = headerChunk.subarray(157, 257).toString("utf8").replace(/\0.*$/, "");
+        const entryName = rawName.startsWith("./") ? rawName.slice(2) : rawName;
+        if (prefix || linkname || entryName !== required || extracted.has(entryName)) {
+          throw new Error("invalid_adapter_archive");
+        }
+
+        const size = parseTarOctal(headerChunk, 124, 136);
+        if (!Number.isSafeInteger(size) || size < 0) throw new Error("invalid_adapter_archive");
+        extractedBytes += size;
+        if (extractedBytes > MAX_EXTRACTED_BYTES) throw new Error("adapter_too_large");
+
+        extracted.add(entryName);
+        handle = await open(path.join(destination, entryName), "wx", 0o700);
+        remaining = size;
+        padding = (TAR_BLOCK_SIZE - (size % TAR_BLOCK_SIZE)) % TAR_BLOCK_SIZE;
+        if (remaining === 0) await closeHandle();
+      }
+    }
+
+    if (headerOffset !== 0 || remaining !== 0 || padding !== 0 || zeroBlocks < 2 || !extracted.has(required)) {
+      throw new Error("invalid_adapter_archive");
+    }
+  } catch (error) {
+    if (error?.message === "adapter_too_large" || error?.message === "invalid_adapter_archive") {
+      throw error;
+    }
+    if (typeof error?.code === "string" && (error.code.startsWith("Z_") || error.code.startsWith("ERR_ZLIB"))) {
+      throw new Error("invalid_adapter_archive", { cause: error });
+    }
+    throw error;
+  } finally {
+    await closeHandle().catch(() => {});
+    const sourceClosed = source.closed ? null : once(source, "close").catch(() => {});
+    source.destroy();
+    gunzip.destroy();
+    await sourceClosed;
+  }
+};
+
+const extractAntigravityZip = async (archive, destination, platform) => {
+  const required = legacyAntigravityExecutable(platform);
   const allowed = new Set([required, "localharness_external"]);
   if (platform === "win32") allowed.add("localharness_external.exe");
   const extracted = new Set();
@@ -194,6 +383,13 @@ const extractAntigravity = async (archive, destination, platform) => {
   }
 };
 
+const extractAntigravity = async (archive, destination, platform, release) => {
+  if (release?.format === "tar.gz") {
+    return extractAntigravityTarGz(archive, destination, release.entryFile);
+  }
+  return extractAntigravityZip(archive, destination, platform);
+};
+
 export function createAcpAdapterManager({ root, fetchImpl = fetch, platform = process.platform, arch = process.arch, executablePath = process.execPath, spawnImpl = spawn, npmPath = npmCli, installNpmImpl = runNpm, downloadImpl = downloadArchive, extractImpl = extractAntigravity } = {}) {
   if (!root || !path.isAbsolute(root)) throw new Error("invalid_adapter_store");
   const manifestPath = path.join(root, "installed.json");
@@ -206,7 +402,7 @@ export function createAcpAdapterManager({ root, fetchImpl = fetch, platform = pr
   const get = (id) => {
     const version = state[id]?.version;
     if (typeof version !== "string") return null;
-    const command = managedAdapterCommand(root, id, version, { platform, executablePath });
+    const command = managedAdapterCommand(root, id, version, { platform, arch, executablePath });
     return command ? { id, version, command } : null;
   };
 
@@ -244,23 +440,28 @@ export function createAcpAdapterManager({ root, fetchImpl = fetch, platform = pr
         try {
           if (release.kind === "npm") {
             await installNpmImpl(["install", "--prefix", stage, "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", "--registry=https://registry.npmjs.org", release.packageName], stage, { executablePath, spawnImpl, npmPath });
+          } else if (release.format === "executable") {
+            const stagedBinary = path.join(stage, release.entryFile);
+            updateStage = "download";
+            await downloadImpl(release.archive, stagedBinary, release.sha256, fetchImpl);
+            if (platform !== "win32") await chmod(stagedBinary, 0o700);
           } else {
-            const archive = path.join(stage, "adapter.zip");
+            const archive = path.join(stage, release.format === "tar.gz" ? "adapter.tar.gz" : "adapter.zip");
             updateStage = "download";
             await downloadImpl(release.archive, archive, release.sha256, fetchImpl);
             updateStage = "extract";
-            await extractImpl(archive, stage, platform);
+            await extractImpl(archive, stage, platform, release);
             await rm(archive);
-            if (platform !== "win32") await chmod(path.join(stage, "agy_acp_server.par"), 0o700);
+            if (platform !== "win32") await chmod(path.join(stage, release.entryFile), 0o700);
           }
           // Inspect the staged command before making it visible to future sessions.
           const stagedFile = release.kind === "npm"
             ? npmEntryFile(stage, id)
-            : path.join(stage, platform === "win32" ? "agy_acp_server.exe" : "agy_acp_server.par");
+            : path.join(stage, release.entryFile);
           if (!existsSync(stagedFile)) throw new Error("adapter_install_failed");
           const stagedCommand = release.kind === "npm"
             ? { command: executablePath, args: [stagedFile], env: { ELECTRON_RUN_AS_NODE: "1" } }
-            : { command: stagedFile, args: antigravityArgs(platform) };
+            : { command: stagedFile, args: [...release.args] };
           updateStage = "validate";
           const result = await validate(stagedCommand);
           if (result?.state === "needs_login" && previous) {

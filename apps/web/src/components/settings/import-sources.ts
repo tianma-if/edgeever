@@ -1,4 +1,5 @@
 import spreadsheetLogo from "@/assets/import-logos/spreadsheet.svg?url";
+import docxLogo from "@/assets/import-logos/docx.svg?url";
 import markdownLogo from "@/assets/import-logos/markdown.svg?url";
 import notionLogo from "@/assets/import-logos/notion.png?url";
 import siyuanLogo from "@/assets/import-logos/siyuan.png?url";
@@ -29,6 +30,7 @@ export function getImportSources(language?: string | null): Record<ImportFormat,
   const zh = prefersChineseContent(language);
   return {
     spreadsheet: { format: "spreadsheet", group: "file", label: zh ? "电子表格" : "Spreadsheet", logo: spreadsheetLogo, formatHint: ".xlsx · .csv" },
+    docx: { format: "docx", group: "file", label: "Word", logo: docxLogo, formatHint: ".docx" },
     markdown: { format: "markdown", group: "file", label: "Markdown", logo: markdownLogo, monochrome: true, formatHint: ".md · .markdown" },
     notion: { format: "notion", group: "app", label: "Notion", logo: notionLogo, formatHint: "Markdown & CSV · .zip" },
     siyuan: { format: "siyuan", group: "app", label: zh ? "SiYuan / 思源" : "SiYuan", logo: siyuanLogo, formatHint: "Markdown · .zip" },

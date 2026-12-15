@@ -1,5 +1,4 @@
 ---
-import { SEO } from "astro-seo";
 import { getImage } from "astro:assets";
 import { getHeroImage } from "@/assets/hero";
 import Footer from "@/components/footer.astro";
@@ -12,6 +11,7 @@ import {
   siteLocalePrefixes,
   siteLocales,
   siteLocaleStorageKey,
+  withTrailingSlash,
   type SiteLocale,
 } from "@/i18n";
 import "@fontsource-variable/inter/index.css";
@@ -33,18 +33,13 @@ export interface Props {
   noindex?: boolean;
   localeRedirect?: boolean;
   alternateLocales?: readonly SiteLocale[];
+  seoAlternateLocales?: readonly SiteLocale[];
+  canonicalPath?: string;
 }
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site).toString();
 const locale = getSiteLocale(Astro.url.pathname);
 const heroProductImage = getHeroImage(locale);
 const copy = siteCopy[locale].layout;
-const localeAlternateUrls = Object.fromEntries(
-  (Astro.props.alternateLocales ?? siteLocales).map((item) => [
-    item,
-    new URL(getLocalizedPath(item, Astro.url.pathname), Astro.site).toString(),
-  ]),
-);
 
 const defaultDescription = copy.defaultDescription;
 // Build a content-hashed JPEG so crawlers can fetch a fresh branded preview.
@@ -70,17 +65,43 @@ const {
   articleTags,
   jsonLd,
   noindex = false,
-  localeRedirect = true,
+  localeRedirect = false,
+  alternateLocales,
+  seoAlternateLocales,
+  canonicalPath,
 } = Astro.props;
 
+const canonicalURL = new URL(withTrailingSlash(canonicalPath ?? Astro.url.pathname), Astro.site).toString();
+const activeSeoLocales = seoAlternateLocales ?? alternateLocales ?? siteLocales;
+const localeAlternateUrls = Object.fromEntries(
+  activeSeoLocales.map((item) => [
+    item,
+    new URL(getLocalizedPath(item, Astro.url.pathname), Astro.site).toString(),
+  ]),
+);
+const ogAlternateLocales = activeSeoLocales
+  .filter((item) => item !== locale)
+  .map((item) => siteCopy[item].layout.ogLocale);
+
+const usesDefaultShareImage = !Astro.props.image || image === "/opengraph.jpg";
 const resolvedImageWithDomain = new URL(
   image === "/opengraph.jpg" ? defaultShareImage.src : image,
   Astro.site,
 ).toString();
 
-const makeTitle = title
-  ? title + " | " + "EdgeEver"
-  : copy.defaultTitle;
+const makeTitle = title ? title + " | " + "EdgeEver" : copy.defaultTitle;
+
+const stripContext = (node: Record<string, unknown>) => {
+  const { "@context": _ignored, ...rest } = node;
+  return rest;
+};
+
+const structuredData =
+  !noindex && jsonLd
+    ? Array.isArray(jsonLd)
+      ? { "@context": "https://schema.org", "@graph": jsonLd.map(stripContext) }
+      : { "@context": "https://schema.org", ...stripContext(jsonLd) }
+    : null;
 
 const faviconVersion = "edgeever-open-cat-green-gradient";
 const localePreferenceScript = `(() => {
@@ -157,11 +178,17 @@ const localePreferenceScript = `(() => {
     const normalizedPath = pathname.startsWith("/") ? pathname : "/" + pathname;
     return normalizedPath.replace(prefixPattern, "") || "/";
   };
+  const withSlash = (pathname) => {
+    if (pathname === "/" || pathname.endsWith("/") || /\\/[^/]+\\.[a-z0-9]+$/i.test(pathname)) {
+      return pathname;
+    }
+    return pathname + "/";
+  };
   const getLocalizedPath = (locale, pathname) => {
     const barePath = stripPrefix(pathname);
     const prefix = prefixes[locale] || "";
-    if (!prefix) return barePath;
-    return barePath === "/" ? prefix + "/" : prefix + barePath;
+    if (!prefix) return withSlash(barePath);
+    return withSlash(barePath === "/" ? prefix + "/" : prefix + barePath);
   };
   const getDesiredLocale = (pathname) => {
     if (isExplicitLocalePath(pathname)) return null;
@@ -199,70 +226,102 @@ const localePreferenceScript = `(() => {
 <html lang={locale}>
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="generator" content={Astro.generator} />
+    <title>{makeTitle}</title>
+    <meta name="description" content={description} />
+    <meta
+      name="robots"
+      content={noindex
+        ? "noindex, nofollow"
+        : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"}
+    />
+    <meta name="theme-color" content="#ffffff" />
+
     <link rel="icon" href={`/favicon.ico?v=${faviconVersion}`} sizes="any" />
     <link rel="icon" type="image/svg+xml" href={`/favicon.svg?v=${faviconVersion}`} />
     <link rel="icon" type="image/png" sizes="192x192" href={`/icon-192.png?v=${faviconVersion}`} />
     <link rel="apple-touch-icon" href={`/apple-touch-icon.png?v=${faviconVersion}`} />
     {
-      Object.entries(localeAlternateUrls).map(([language, url]) => (
-        <link rel="alternate" hreflang={language} href={url} />
-      ))
+      !noindex && (
+        <>
+          <link rel="canonical" href={canonicalURL} />
+          {Object.entries(localeAlternateUrls).map(([language, url]) => (
+            <link rel="alternate" hreflang={language} href={url} />
+          ))}
+          <link
+            rel="alternate"
+            hreflang="x-default"
+            href={localeAlternateUrls["zh-CN"] ?? canonicalURL}
+          />
+        </>
+      )
     }
-    <link rel="alternate" hreflang="x-default" href={localeAlternateUrls["zh-CN"] ?? canonicalURL} />
-    <meta name="theme-color" content="#f8fafc" />
-    <meta name="generator" content={Astro.generator} />
-    <script is:inline set:html={localePreferenceScript} />
 
-    <!-- <link rel="preload" as="image" href={src} alt="Hero" /> -->
-    <SEO
-      title={makeTitle}
-      description={description}
-      canonical={canonicalURL}
-      noindex={noindex}
-      twitter={{
-        creator: "@tianma_if",
-        card: "summary_large_image",
-        title: makeTitle,
-        description,
-        image: resolvedImageWithDomain,
-        imageAlt,
-      }}
-      openGraph={{
-        basic: {
-          url: canonicalURL,
-          type: openGraphType,
-          title: makeTitle,
-          image: resolvedImageWithDomain,
-        },
-        optional: {
-          description,
-          locale: copy.ogLocale,
-          siteName: "EdgeEver",
-        },
-        image: {
-          alt: imageAlt,
-        },
-        article:
-          openGraphType === "article"
-            ? {
-                publishedTime: articlePublishedTime,
-                modifiedTime: articleModifiedTime,
-                authors: articleAuthor ? [articleAuthor] : undefined,
-                section: articleSection,
-                tags: articleTags,
-              }
-            : undefined,
-      }}
-    />
+    <meta property="og:type" content={openGraphType} />
+    <meta property="og:site_name" content="EdgeEver" />
+    <meta property="og:title" content={makeTitle} />
+    <meta property="og:description" content={description} />
+    {!noindex && <meta property="og:url" content={canonicalURL} />}
+    <meta property="og:image" content={resolvedImageWithDomain} />
     {
-      jsonLd && (
-        <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+      usesDefaultShareImage && (
+        <>
+          <meta property="og:image:type" content="image/jpeg" />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+        </>
+      )
+    }
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:locale" content={copy.ogLocale} />
+    {
+      !noindex &&
+        ogAlternateLocales.map((altLocale) => (
+          <meta property="og:locale:alternate" content={altLocale} />
+        ))
+    }
+    {
+      openGraphType === "article" && articlePublishedTime && (
+        <meta property="article:published_time" content={articlePublishedTime} />
+      )
+    }
+    {
+      openGraphType === "article" && articleModifiedTime && (
+        <meta property="article:modified_time" content={articleModifiedTime} />
+      )
+    }
+    {
+      openGraphType === "article" && articleAuthor && (
+        <meta property="article:author" content={articleAuthor} />
+      )
+    }
+    {
+      openGraphType === "article" && articleSection && (
+        <meta property="article:section" content={articleSection} />
+      )
+    }
+    {
+      openGraphType === "article" &&
+        articleTags?.map((tag) => <meta property="article:tag" content={tag} />)
+    }
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@tianma_if" />
+    <meta name="twitter:title" content={makeTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={resolvedImageWithDomain} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+
+    <script is:inline set:html={localePreferenceScript} />
+    {
+      structuredData && (
+        <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
       )
     }
   </head>
   <body>
-    <Navbar alternateLocales={Astro.props.alternateLocales} />
+    <Navbar alternateLocales={alternateLocales} />
     <slot />
     <Footer />
     <style is:global>

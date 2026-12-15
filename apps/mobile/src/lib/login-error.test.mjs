@@ -63,4 +63,59 @@ describe("mobile login error messages", () => {
     expect(formatMobileLoginError(new Error("Something else"), "en-US"))
       .toBe("Sign-in failed. Try again later.\nunexpected_login_error");
   });
+
+  test("classifies expo/fetch FetchError transport and TLS failures with sanitized details", () => {
+    class FetchError extends Error {
+      constructor(message, options) {
+        super(`fetch failed: ${message}`);
+        if (options?.cause) this.cause = options.cause;
+      }
+    }
+
+    const tlsReset = new FetchError(
+      "Read error: ssl=0x7b4c2a1000: I/O error during system call, Connection reset by peer",
+    );
+    const tlsResetText = formatMobileLoginError(tlsReset, "zh-CN");
+    expect(tlsResetText).toContain("连接在建立或 TLS 握手时被中断");
+    expect(tlsResetText).toContain("connection_reset · Read error: I/O error during system call, Connection reset by peer");
+    expect(tlsResetText).not.toContain("0x7b4c2a1000");
+
+    const peerClosed = new Error("fetch failed: Connection closed by peer");
+    expect(formatMobileLoginError(peerClosed, "en-US")).toContain("connection_reset · Connection closed by peer");
+
+    const timeout = new FetchError("failed to connect to edgeever.example.com/198.51.100.1 (port 80) after 10000ms");
+    expect(formatMobileLoginError(timeout, "zh-CN")).toContain("连接实例超时");
+    expect(formatMobileLoginError(timeout, "zh-CN")).toContain("network_timeout · failed to connect");
+
+    const certErr = new FetchError(
+      "java.security.cert.CertPathValidatorException: Trust anchor for certification path not found.",
+    );
+    expect(formatMobileLoginError(certErr, "zh-CN")).toContain("HTTPS 证书校验失败");
+    expect(formatMobileLoginError(certErr, "zh-CN")).toContain("tls_certificate_error · java.security.cert.CertPathValidatorException");
+
+    const dnsErr = new FetchError('Unable to resolve host "edgeever.invalid": No address associated with hostname');
+    expect(formatMobileLoginError(dnsErr, "en-US")).toContain("Could not resolve the instance domain name");
+    expect(formatMobileLoginError(dnsErr, "en-US")).toContain("dns_lookup_failed");
+
+    const refused = new FetchError("Failed to connect to /127.0.0.1:8787: ECONNREFUSED (Connection refused)");
+    expect(formatMobileLoginError(refused, "zh-CN")).toContain("实例拒绝了连接");
+    expect(formatMobileLoginError(refused, "zh-CN")).toContain("connection_refused");
+
+    const cleartext = new FetchError("CLEARTEXT communication to example.com not permitted by network security policy");
+    expect(formatMobileLoginError(cleartext, "zh-CN")).toContain("系统阻止了明文 HTTP 连接");
+    expect(formatMobileLoginError(cleartext, "zh-CN")).toContain("cleartext_not_permitted");
+
+    const genericOffline = new FetchError("Network is unreachable");
+    expect(formatMobileLoginError(genericOffline, "en-US")).toContain("Unable to reach the instance");
+    expect(formatMobileLoginError(genericOffline, "en-US")).toContain("network_unreachable · Network is unreachable");
+
+    const secretUrl = new FetchError("Connection reset on https://user:secret@example.com/api/v1/auth/login?token=abc123");
+    const secretUrlText = formatMobileLoginError(secretUrl, "en-US");
+    expect(secretUrlText).toContain("connection_reset");
+    expect(secretUrlText).not.toContain("secret");
+    expect(secretUrlText).not.toContain("token=abc123");
+
+    const fromCause = new FetchError("", { cause: new Error("SocketTimeoutException: timeout") });
+    expect(formatMobileLoginError(fromCause, "en-US")).toContain("network_timeout · SocketTimeoutException: timeout");
+  });
 });

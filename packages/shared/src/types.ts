@@ -22,6 +22,7 @@ export type Notebook = {
   isBold?: boolean;
   iconInverted?: boolean;
   rowInverted?: boolean;
+  hiddenFromAllNotes?: boolean;
   sortOrder: number;
   memoCount: number;
   lastMemoUpdatedAt: string | null;

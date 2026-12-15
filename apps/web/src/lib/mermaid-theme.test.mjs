@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { renderMermaidSVG, THEMES } from "beautiful-mermaid";
 import { MERMAID_THEME_PALETTES } from "../components/ThemeProvider";
 import { contrastRatio } from "./color-contrast";
@@ -46,7 +46,7 @@ describe("official Mermaid theme variables", () => {
     expect(lightVariables.primaryBorderColor).toBe(light.border);
     expect(lightVariables.lineColor).toBe(light.line);
     expect(lightVariables.fontSize).toBe("12px");
-    const globals = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const globals = readGlobalsCss();
     expect(globals).toContain(`--workspace-editor: ${dark.bg};`);
     expect(dark.bg).toBe("#222325");
     expect(dark.line).toBe("#85898f");

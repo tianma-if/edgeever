@@ -5,6 +5,7 @@ export const noteImportDe = {
   "fileSources": "Lokale Dateien",
   "appSources": "Notiz-Apps",
   "markdownImport": "Markdown importieren",
+  "docxHint": "Eine oder mehrere .docx-Dateien auswählen. Jede Datei wird zu einer bearbeitbaren Notiz mit Überschriften, Text, eingebetteten Bildern und einfachen Tabellen. Komplexe Layouts können sich ändern.",
   "markdownHint": "Wähle eine .md- oder .markdown-Datei oder einen Ordner.",
   "chooseMarkdownFile": "Markdown-Datei auswählen",
   "keepMarkdownRoot": "Ausgewählten Ordner als Notizbuch beibehalten",
@@ -50,6 +51,10 @@ export const noteImportDe = {
   "siyuanHint": "Markdown mit assets exportieren. .sy-Sicherungen werden nicht unterstützt; Blockverweise werden nicht rekonstruiert.",
   "flomoHint": "Jeder neue Import erstellt neue Notizen, auch aus derselben ZIP. Zeiten verwenden die Systemzeitzone.",
   "issues": {
+    "invalidDocx": "Das Word-Dokument ist nicht lesbar. Auf Schäden oder Verschlüsselung prüfen und als .docx speichern.",
+    "invalidDocxImage": "Ein eingebettetes Bild ist nicht lesbar. Bild prüfen oder in PNG, JPEG, GIF, WebP oder AVIF konvertieren.",
+    "docxExternalImage": "Externe Bilder werden ausgelassen. Um sie zu übernehmen, zuerst in Word einbetten.",
+    "docxComplex": "Einige Objekte können entfallen. Überschriftenebenen oder Tabellenlayouts können vereinfacht werden.",
     "markdownExportRequired": "Markdown-Export wählen. Verschachtelte ZIP-Dateien vor der Ordnerauswahl entpacken.",
     "notionCsv": "CSV bleibt als Anhang erhalten; Datenbankbeziehungen, Formeln und Ansichten werden nicht wiederhergestellt.",
     "missingAttachment": "Dieser Anhang fehlt im Export. Der Import kann fortgesetzt werden; der ursprüngliche Link bleibt erhalten.",

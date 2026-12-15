@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { DIAGRAM_CANVAS_DARK, DIAGRAM_CANVAS_LIGHT } from "@edgeever/shared";
 import { DIAGRAM_THEME_PALETTES, resolveDiagramPalette } from "./diagram-theme.ts";
 
@@ -40,7 +40,7 @@ describe("diagram appearance palettes", () => {
       "plain", "brand", "cosmos", "dune", "slate", "prism", "sunrise", "marine", "blossom", "mint", "macaron",
     ]));
     expect(resolveDiagramPalette("plain", "light").topicFill).toBe("#707070");
-    const globals = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+    const globals = readGlobalsCss();
     expect(globals).toContain(`--workspace-editor: ${DIAGRAM_CANVAS_LIGHT};`);
     expect(globals).toContain(`--workspace-editor: ${DIAGRAM_CANVAS_DARK};`);
     for (const theme of Object.keys(DIAGRAM_THEME_PALETTES)) {

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { zipSync } from "fflate";
 import { ADAPTER_DOWNLOAD_TIMEOUT_MS, MAX_ARCHIVE_BYTES, MAX_EXTRACTED_BYTES, createAcpAdapterManager, managedAdapterCommand, selectAdapterRelease, selectPiAdapterRelease } from "./acp-adapter-manager.mjs";
 
@@ -10,6 +12,92 @@ const codexEntry = (version) => ({
   id: "codex-acp",
   version,
   distribution: { npx: { package: `@agentclientprotocol/codex-acp@${version}` } },
+});
+
+const sha256Hex = (data) => createHash("sha256").update(data).digest("hex");
+
+const tarGzSync = (entries, { zeroBlocks = 2, trailingNonZero = false } = {}) => {
+  const blocks = [];
+  for (const entry of entries) {
+    const content = typeof entry.content === "string"
+      ? Buffer.from(entry.content, "utf8")
+      : Buffer.from(entry.content ?? []);
+    const header = Buffer.alloc(512, 0);
+    header.write(entry.name, 0, 100, "utf8");
+    header.write("0000755\0", 100, 8, "ascii");
+    header.write("0000000\0", 108, 8, "ascii");
+    header.write("0000000\0", 116, 8, "ascii");
+    header.write(`${(entry.sizeOverride ?? content.length).toString(8).padStart(11, "0")}\0`, 124, 12, "ascii");
+    header.write("00000000000\0", 136, 12, "ascii");
+    header.fill(0x20, 148, 156);
+    header[156] = (entry.typeflag ?? "0").charCodeAt(0);
+    if (entry.linkname) header.write(entry.linkname, 157, 100, "utf8");
+    header.write(entry.magic ?? "ustar ", 257, 6, "ascii");
+    header.write("00", 263, 2, "ascii");
+    if (entry.prefix) header.write(entry.prefix, 345, 155, "utf8");
+    let sum = 0;
+    for (let i = 0; i < 512; i += 1) sum += header[i];
+    if (entry.corruptChecksum) sum += 1;
+    header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148, 8, "ascii");
+    blocks.push(header);
+    if (content.length > 0) {
+      blocks.push(content);
+      const remainder = content.length % 512;
+      if (remainder !== 0) blocks.push(Buffer.alloc(512 - remainder, 0));
+    }
+  }
+  for (let i = 0; i < zeroBlocks; i += 1) blocks.push(Buffer.alloc(512, 0));
+  if (trailingNonZero) {
+    const junk = Buffer.alloc(512, 0);
+    junk[0] = 0x41;
+    blocks.push(junk);
+  }
+  return gzipSync(Buffer.concat(blocks));
+};
+
+const antigravityCliEntry = (version = "1.5.29", hashes = {}) => ({
+  id: "antigravity-acp",
+  version,
+  distribution: {
+    binary: {
+      "darwin-aarch64": {
+        archive: `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-4984632496750592/darwin-arm/cli_mac_arm64.tar.gz`,
+        cmd: "./antigravity",
+        args: ["acp", "--process-per-session"],
+        ...(hashes["darwin-aarch64"] ? { sha256: hashes["darwin-aarch64"] } : {}),
+      },
+      "darwin-x86_64": {
+        archive: `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-4984632496750592/darwin-x64/cli_mac_x64.tar.gz`,
+        cmd: "./antigravity",
+        args: ["acp", "--process-per-session"],
+        ...(hashes["darwin-x86_64"] ? { sha256: hashes["darwin-x86_64"] } : {}),
+      },
+      "linux-x86_64": {
+        archive: `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-4984632496750592/linux-x64/cli_linux_x64.tar.gz`,
+        cmd: "./antigravity",
+        args: ["acp", "--process-per-session"],
+        ...(hashes["linux-x86_64"] ? { sha256: hashes["linux-x86_64"] } : {}),
+      },
+      "linux-aarch64": {
+        archive: `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-4984632496750592/linux-arm/cli_linux_arm64.tar.gz`,
+        cmd: "./antigravity",
+        args: ["acp", "--process-per-session"],
+        ...(hashes["linux-aarch64"] ? { sha256: hashes["linux-aarch64"] } : {}),
+      },
+      "windows-x86_64": {
+        archive: `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-4984632496750592/windows-x64/cli_windows_x64.exe`,
+        cmd: "./cli_windows_x64.exe",
+        args: ["acp", "--process-per-session"],
+        ...(hashes["windows-x86_64"] ? { sha256: hashes["windows-x86_64"] } : {}),
+      },
+      "windows-aarch64": {
+        archive: `https://storage.googleapis.com/antigravity-public/antigravity-cli/${version}-4984632496750592/windows-arm/cli_windows_arm64.exe`,
+        cmd: "./cli_windows_arm64.exe",
+        args: ["acp", "--process-per-session"],
+        ...(hashes["windows-aarch64"] ? { sha256: hashes["windows-aarch64"] } : {}),
+      },
+    },
+  },
 });
 
 describe("managed ACP adapters", () => {
@@ -412,6 +500,194 @@ describe("managed ACP adapters", () => {
       await expect(manager.install("antigravity", async () => ({ state: "available" }))).rejects.toThrow("invalid_adapter_archive");
       contentLength = 501 * 1024 * 1024;
       await expect(manager.install("antigravity", async () => ({ state: "available" }))).rejects.toThrow("adapter_too_large");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("accepts official Antigravity CLI registry releases across all 6 platforms and rejects tampered manifests", () => {
+    const sha = "a".repeat(64);
+    const entry = antigravityCliEntry("1.5.29", {
+      "darwin-aarch64": sha,
+      "darwin-x86_64": sha,
+      "linux-x86_64": sha,
+      "linux-aarch64": sha,
+      "windows-x86_64": sha,
+      "windows-aarch64": sha,
+    });
+
+    const cases = [
+      ["darwin", "arm64", "tar.gz", "antigravity"],
+      ["darwin", "x64", "tar.gz", "antigravity"],
+      ["linux", "x64", "tar.gz", "antigravity"],
+      ["linux", "arm64", "tar.gz", "antigravity"],
+      ["win32", "x64", "executable", "cli_windows_x64.exe"],
+      ["win32", "arm64", "executable", "cli_windows_arm64.exe"],
+    ];
+    for (const [platform, arch, format, entryFile] of cases) {
+      const selected = selectAdapterRelease([entry], "antigravity", { platform, arch });
+      expect(selected).toMatchObject({
+        id: "antigravity",
+        version: "1.5.29",
+        kind: "binary",
+        format,
+        entryFile,
+        args: ["acp", "--process-per-session"],
+        sha256: sha,
+      });
+    }
+
+    const tampered = (target, patch) => {
+      const copy = structuredClone(entry);
+      copy.distribution.binary[target] = { ...copy.distribution.binary[target], ...patch };
+      return [copy];
+    };
+    expect(() => selectAdapterRelease(tampered("darwin-aarch64", { archive: "https://storage.googleapis.com/evil/antigravity-cli/1.5.29/cli.tar.gz" }), "antigravity", { platform: "darwin", arch: "arm64" })).toThrow("unsupported_release");
+    expect(() => selectAdapterRelease(tampered("darwin-aarch64", { archive: "https://storage.googleapis.com/antigravity-public/antigravity-cli/../../other/cli.tar.gz" }), "antigravity", { platform: "darwin", arch: "arm64" })).toThrow("unsupported_release");
+    expect(() => selectAdapterRelease(tampered("darwin-aarch64", { archive: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/darwin-arm/cli_mac_arm64.tar.gz?alt=media" }), "antigravity", { platform: "darwin", arch: "arm64" })).toThrow("unsupported_release");
+    expect(() => selectAdapterRelease(tampered("darwin-aarch64", { cmd: "./agy_acp_server.par" }), "antigravity", { platform: "darwin", arch: "arm64" })).toThrow("unsupported_release");
+    expect(() => selectAdapterRelease(tampered("linux-x86_64", { args: ["acp", "--dangerously-skip-permissions"] }), "antigravity", { platform: "linux", arch: "x64" })).toThrow("unsupported_release");
+    expect(() => selectAdapterRelease(tampered("windows-x86_64", { archive: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.29/windows-arm/cli_windows_arm64.exe" }), "antigravity", { platform: "win32", arch: "x64" })).toThrow("unsupported_release");
+    expect(() => selectAdapterRelease(tampered("windows-x86_64", { sha256: "not-hex" }), "antigravity", { platform: "win32", arch: "x64" })).toThrow("unsupported_release");
+  });
+
+  test.each([
+    ["darwin", "arm64", "darwin-aarch64", "agy_acp_server.par", [], "antigravity", true],
+    ["linux", "x64", "linux-x86_64", "agy_acp_server.par", ["--uid="], "antigravity", true],
+    ["win32", "x64", "windows-x86_64", "agy_acp_server.exe", [], "cli_windows_x64.exe", false],
+    ["win32", "arm64", "windows-aarch64", "agy_acp_server.exe", [], "cli_windows_arm64.exe", false],
+  ])("upgrades legacy Antigravity 1.5.2 to CLI 1.5.29 with sha256 verification and rollback on %s/%s", async (platform, arch, target, legacyFile, legacyArgs, cliFile, isTarGz) => {
+    const root = await mkdtemp(path.join(tmpdir(), "edgeever-agy-cli-upgrade-"));
+    const legacyDir = path.join(root, "antigravity", "1.5.2");
+    await mkdir(legacyDir, { recursive: true });
+    await writeFile(path.join(legacyDir, legacyFile), "legacy-1.5.2");
+    await writeFile(path.join(root, "installed.json"), JSON.stringify({ antigravity: { version: "1.5.2" } }));
+
+    const binaryPayload = Buffer.from(`new-antigravity-${target}`);
+    const downloadPayload = isTarGz
+      ? tarGzSync([{ name: cliFile, content: binaryPayload }])
+      : binaryPayload;
+    const validSha = sha256Hex(downloadPayload);
+    let advertisedSha = "0".repeat(64);
+
+    const fetchImpl = async (url) => {
+      if (url.includes("registry.json")) {
+        return new Response(JSON.stringify({ agents: [antigravityCliEntry("1.5.29", { [target]: advertisedSha })] }), { status: 200 });
+      }
+      return new Response(downloadPayload, { status: 200, headers: { "content-length": String(downloadPayload.length) } });
+    };
+
+    const manager = createAcpAdapterManager({ root, platform, arch, fetchImpl });
+    try {
+      expect(manager.get("antigravity")).toEqual({
+        id: "antigravity",
+        version: "1.5.2",
+        command: { command: path.join(legacyDir, legacyFile), args: legacyArgs },
+      });
+
+      let integrityError;
+      try {
+        await manager.install("antigravity", async () => ({ state: "available" }), { updateOnly: true });
+      } catch (caught) {
+        integrityError = caught;
+      }
+      expect(integrityError?.message).toBe("adapter_integrity_failed");
+      expect(integrityError?.updateStage).toBe("download");
+      expect(manager.get("antigravity")?.version).toBe("1.5.2");
+      expect(await readdir(path.join(root, "antigravity"))).toEqual(["1.5.2"]);
+
+      advertisedSha = validSha;
+      let probeError;
+      try {
+        await manager.install("antigravity", async () => ({ state: "failed", detail: "handshake_failed" }), { updateOnly: true });
+      } catch (caught) {
+        probeError = caught;
+      }
+      expect(probeError?.message).toBe("handshake_failed");
+      expect(probeError?.updateStage).toBe("validate");
+      expect(manager.get("antigravity")?.version).toBe("1.5.2");
+      expect(await readdir(path.join(root, "antigravity"))).toEqual(["1.5.2"]);
+
+      const result = await manager.install("antigravity", async (command) => {
+        expect(command.command).toContain(".stage-1.5.29");
+        expect(path.basename(command.command)).toBe(cliFile);
+        expect(command.args).toEqual(["acp", "--process-per-session"]);
+        return { state: "available" };
+      }, { updateOnly: true });
+      expect(result).toMatchObject({ updated: true, version: "1.5.29" });
+
+      const expectedNewCommand = path.join(root, "antigravity", "1.5.29", cliFile);
+      expect(manager.get("antigravity")).toEqual({
+        id: "antigravity",
+        version: "1.5.29",
+        command: { command: expectedNewCommand, args: ["acp", "--process-per-session"] },
+      });
+      expect(await readFile(expectedNewCommand)).toEqual(binaryPayload);
+      expect(createAcpAdapterManager({ root, platform, arch }).get("antigravity")).toEqual({
+        id: "antigravity",
+        version: "1.5.29",
+        command: { command: expectedNewCommand, args: ["acp", "--process-per-session"] },
+      });
+      expect(managedAdapterCommand(root, "antigravity", "1.5.2", { platform, arch })).toEqual({
+        command: path.join(legacyDir, legacyFile),
+        args: legacyArgs,
+      });
+      if (platform === "win32") {
+        const otherArch = arch === "x64" ? "arm64" : "x64";
+        expect(managedAdapterCommand(root, "antigravity", "1.5.29", { platform, arch: otherArch })).toBeNull();
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  test("hardened tar.gz extraction accepts ./antigravity and rejects unsafe or corrupted archives", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "edgeever-agy-targz-security-"));
+    let payload = new Uint8Array();
+    const manager = createAcpAdapterManager({
+      root,
+      platform: "darwin",
+      arch: "arm64",
+      fetchImpl: async (url) => {
+        if (url.includes("registry.json")) {
+          return new Response(JSON.stringify({ agents: [antigravityCliEntry("1.5.29", { "darwin-aarch64": sha256Hex(payload) })] }), { status: 200 });
+        }
+        return new Response(payload, { status: 200, headers: { "content-length": String(payload.length) } });
+      },
+    });
+
+    const rejectedPayloads = [
+      tarGzSync([{ name: "../evil", content: "x" }]),
+      tarGzSync([{ name: "antigravity", content: "ok" }, { name: "extra", content: "bad" }]),
+      tarGzSync([{ name: "antigravity", content: "a" }, { name: "antigravity", content: "b" }]),
+      tarGzSync([{ name: "antigravity", content: "", typeflag: "2", linkname: "/etc/passwd" }]),
+      tarGzSync([{ name: "antigravity", prefix: "bin", content: "ok" }]),
+      tarGzSync([{ name: "antigravity", content: "ok", corruptChecksum: true }]),
+      tarGzSync([{ name: "antigravity", content: "ok" }], { zeroBlocks: 0 }),
+      tarGzSync([{ name: "antigravity", content: "ok" }], { trailingNonZero: true }),
+      tarGzSync([]),
+      new Uint8Array([0, 1, 2, 3]),
+    ];
+
+    try {
+      for (const badPayload of rejectedPayloads) {
+        payload = badPayload;
+        let error;
+        try {
+          await manager.install("antigravity", async () => ({ state: "available" }));
+        } catch (caught) {
+          error = caught;
+        }
+        expect(error?.message).toBe("invalid_adapter_archive");
+        expect(error?.updateStage).toBe("extract");
+        expect(existsSync(path.join(root, "antigravity", "evil"))).toBe(false);
+        expect(await readdir(path.join(root, "antigravity"))).toEqual([]);
+      }
+
+      payload = tarGzSync([{ name: "./antigravity", content: "posix-cli-binary", magic: "ustar\0" }]);
+      const ok = await manager.install("antigravity", async () => ({ state: "available" }));
+      expect(ok.updated).toBe(true);
+      expect(await readFile(path.join(root, "antigravity", "1.5.29", "antigravity"), "utf8")).toBe("posix-cli-binary");
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -1,45 +1,11 @@
 ---
-import Container from "@/components/container.astro";
-import Features from "@/components/features.astro";
-import Guides from "@/components/guides.astro";
-import Hero from "@/components/hero.astro";
-import Logos from "@/components/logos.astro";
-import MarqueeShowcase from "@/components/marquee-showcase.astro";
+import HomePage from "@/components/home-page.astro";
 import Layout from "@/layouts/Layout.astro";
-import { siteCopy } from "@/i18n";
+import { buildHomeJsonLd, normalizeSiteOrigin } from "@/data/seo";
 
-const siteUrl = new URL(Astro.url.pathname, Astro.site).toString();
-const description = siteCopy["zh-CN"].layout.defaultDescription;
-
-const homeJsonLd = [
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "EdgeEver",
-    url: siteUrl,
-    inLanguage: "zh-CN",
-    description,
-  },
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    name: "EdgeEver",
-    url: siteUrl,
-    codeRepository: "https://github.com/tianma-if/edgeever",
-    applicationCategory: "ProductivityApplication",
-    operatingSystem: "macOS, Windows, Linux, iOS, Android, Web, Chrome, Edge, Firefox",
-    isAccessibleForFree: true,
-    description,
-  },
-];
+const homeJsonLd = buildHomeJsonLd("zh-CN", normalizeSiteOrigin(Astro.site));
 ---
 
-<Layout title="" jsonLd={homeJsonLd} localeRedirect={false}>
-  <Container>
-    <Hero />
-    <MarqueeShowcase />
-    <Features />
-    <Guides />
-    <Logos />
-  </Container>
+<Layout title="" jsonLd={homeJsonLd}>
+  <HomePage />
 </Layout>

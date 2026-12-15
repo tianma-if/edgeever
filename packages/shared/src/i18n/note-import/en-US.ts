@@ -5,6 +5,7 @@ export const noteImportEnUS = {
   "fileSources": "Local files",
   "appSources": "Note apps",
   "markdownImport": "Import Markdown",
+  "docxHint": "Choose one or more .docx files. Each becomes an editable note with headings, body text, embedded images and basic tables. Complex layouts may change.",
   "markdownHint": "Choose a .md or .markdown file or a folder.",
   "chooseMarkdownFile": "Choose Markdown file",
   "keepMarkdownRoot": "Keep the selected folder as a notebook",
@@ -50,6 +51,10 @@ export const noteImportEnUS = {
   "siyuanHint": "Export Markdown with assets. SiYuan .sy backups are not supported. Block references are not rebuilt.",
   "flomoHint": "Each new import creates new notes, even for the same ZIP. Times use your system timezone.",
   "issues": {
+    "invalidDocx": "Cannot read this Word document. Check for damage or encryption and save it as a .docx file.",
+    "invalidDocxImage": "Cannot read an embedded image. Check the image or convert it to PNG, JPEG, GIF, WebP or AVIF.",
+    "docxExternalImage": "External images will be omitted. Embed them in Word first to include them.",
+    "docxComplex": "Some objects may be omitted and heading levels or table layouts may be simplified.",
     "markdownExportRequired": "Choose a Markdown export. Extract nested ZIP archives before selecting the directory.",
     "notionCsv": "CSV is preserved as an attachment; database relations, formulas and views are not recreated.",
     "missingAttachment": "This attachment is missing from the export. You can continue importing; the original link will be kept.",

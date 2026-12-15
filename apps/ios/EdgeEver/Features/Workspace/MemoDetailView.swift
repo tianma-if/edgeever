@@ -92,6 +92,7 @@ struct MemoDetailView: View {
         }
         .background(AppTheme.card.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .enableInteractivePopGesture()
         .accessibilityIdentifier(DetailMemoChrome.root)
         .sheet(isPresented: $showRevisions) {
             if let memo {
@@ -161,8 +162,7 @@ struct MemoDetailView: View {
                 payload: currentPayload,
                 isLoadingFonts: imageExporting,
                 onRetryFonts: { retryImageFonts?() },
-                isEnglish: env.preferences.isEnglish,
-                isPolish: env.preferences.uiLanguage == .polish,
+                preferences: env.preferences,
                 onCopy: {
                     guard let image = UIImage(contentsOfFile: currentPayload.url.path) else {
                         imageExportMessage = MemoImageExportMessage(
@@ -888,6 +888,7 @@ struct MemoDetailView: View {
                     locale: env.preferences.apiLocale,
                     theme: colorScheme == .dark ? "dark" : "light",
                     placeholder: env.preferences.t("开始输入…", en: "Start writing…", pl: "Zacznij pisać…"),
+                    tapToEdit: env.preferences.tapBodyToEdit && !memo.isDeleted && !blocksRichTextEdit(memo),
                     onChange: nil,
                     onResourcePress: { target in
                         resourceTarget = target
@@ -895,8 +896,11 @@ struct MemoDetailView: View {
                     onImagePreview: { source, alt in
                         imagePreview = (source, alt)
                     },
-                    onDoubleTap: blocksRichTextEdit(memo) ? nil : {
-                        onEdit(memo.id, .body)
+                    onDoubleTap: memo.isDeleted || blocksRichTextEdit(memo) ? nil : { target in
+                        onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
+                    },
+                    onTapToEdit: memo.isDeleted || blocksRichTextEdit(memo) || !env.preferences.tapBodyToEdit ? nil : { target in
+                        onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
                     },
                     onPickImage: nil,
                     onSearchResult: { count, index in
@@ -1337,9 +1341,7 @@ struct MemoDetailView: View {
         let parsers = [ISO8601DateFormatter.edgeEver, ISO8601DateFormatter.edgeEverFallback]
         guard let date = parsers.lazy.compactMap({ $0.date(from: rawValue) }).first else { return rawValue }
         let formatter = DateFormatter()
-        formatter.locale = env.preferences.uiLanguage == .polish
-            ? Locale(identifier: "pl_PL")
-            : (env.preferences.isEnglish ? Locale(identifier: "en_US") : Locale(identifier: "zh_CN"))
+        formatter.locale = env.preferences.resolvedLocale
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter.string(from: date)
@@ -1467,8 +1469,7 @@ private struct MemoImageExportPreviewView: View {
     let payload: MemoImageExportPreviewPayload
     let isLoadingFonts: Bool
     let onRetryFonts: () -> Void
-    let isEnglish: Bool
-    var isPolish: Bool = false
+    let preferences: PreferencesStore
     let onCopy: () -> Void
     let onSave: () -> Void
     let onShare: () -> Void
@@ -1486,36 +1487,38 @@ private struct MemoImageExportPreviewView: View {
                                 .shadow(color: .black.opacity(0.16), radius: 12, y: 5)
                         } else {
                             ContentUnavailableView(
-                                isPolish ? "Podgląd niedostępny" : (isEnglish ? "Preview unavailable" : "无法预览"),
+                                preferences.t("无法预览", en: "Preview unavailable", pl: "Podgląd niedostępny"),
                                 systemImage: "photo.badge.exclamationmark"
                             )
                         }
                         if payload.fontFallback || isLoadingFonts {
                             if isLoadingFonts {
-                                ProgressView(isPolish ? "Ładowanie czcionki…" : (isEnglish ? "Loading font…" : "字体加载中…"))
+                                ProgressView(preferences.t("字体加载中…", en: "Loading font…", pl: "Ładowanie czcionki…"))
                             } else {
-                                warning(isPolish
-                                    ? "Tymczasowo używane są czcionki zastępcze. Po załadowaniu oryginalne czcionki zostaną przywrócone automatycznie."
-                                    : (isEnglish ? "Temporarily using substitute fonts. The original fonts will be restored automatically when loaded." : "暂时使用替代字体，加载成功后将自动恢复"))
-                                Button(isPolish ? "Ponów próbę" : (isEnglish ? "Retry" : "重试"), action: onRetryFonts)
+                                warning(preferences.t(
+                                    "暂时使用替代字体，加载成功后将自动恢复",
+                                    en: "Temporarily using substitute fonts. The original fonts will be restored automatically when loaded.",
+                                    pl: "Tymczasowo używane są czcionki zastępcze. Po załadowaniu oryginalne czcionki zostaną przywrócone automatycznie."
+                                ))
+                                Button(preferences.t("重试", en: "Retry", pl: "Ponów próbę"), action: onRetryFonts)
                             }
                         }
                         if payload.failedImages > 0 {
                             warning(
-                                isPolish
-                                    ? "Nie udało się dołączyć obrazów z notatki: \(payload.failedImages) z \(payload.totalImages)."
-                                    : isEnglish
-                                    ? "\(payload.failedImages) of \(payload.totalImages) note image(s) could not be included."
-                                    : "笔记中的 \(payload.totalImages) 张图片有 \(payload.failedImages) 张未能包含。"
+                                preferences.t(
+                                    "笔记中的 \(payload.totalImages) 张图片有 \(payload.failedImages) 张未能包含。",
+                                    en: "\(payload.failedImages) of \(payload.totalImages) note image(s) could not be included.",
+                                    pl: "Nie udało się dołączyć obrazów z notatki: \(payload.failedImages) z \(payload.totalImages)."
+                                )
                             )
                         }
                         if payload.height > 12_000 {
                             warning(
-                                isPolish
-                                    ? "To długi obraz. Niektóre aplikacje społecznościowe mogą obniżyć jego jakość – zachowaj zapisany oryginał."
-                                    : isEnglish
-                                    ? "This is a long image. Some social apps may reduce its quality; keep the saved original."
-                                    : "图片较长，部分社交平台可能会压缩画质；建议保留保存的原图。"
+                                preferences.t(
+                                    "图片较长，部分社交平台可能会压缩画质；建议保留保存的原图。",
+                                    en: "This is a long image. Some social apps may reduce its quality; keep the saved original.",
+                                    pl: "To długi obraz. Niektóre aplikacje społecznościowe mogą obniżyć jego jakość – zachowaj zapisany oryginał."
+                                )
                             )
                         }
                     }
@@ -1523,10 +1526,10 @@ private struct MemoImageExportPreviewView: View {
                 }
                 Divider()
                 HStack(spacing: 8) {
-                    previewButton(isPolish ? "Kopiuj" : (isEnglish ? "Copy" : "复制图片"), systemImage: "doc.on.doc", action: onCopy)
-                    previewButton(isPolish ? "Zapisz" : (isEnglish ? "Save" : "保存图片"), systemImage: "square.and.arrow.down", action: onSave)
+                    previewButton(preferences.t("复制图片", en: "Copy", pl: "Kopiuj"), systemImage: "doc.on.doc", action: onCopy)
+                    previewButton(preferences.t("保存图片", en: "Save", pl: "Zapisz"), systemImage: "square.and.arrow.down", action: onSave)
                     Button(action: onShare) {
-                        Label(isPolish ? "Udostępnij" : (isEnglish ? "Share" : "系统分享"), systemImage: "square.and.arrow.up")
+                        Label(preferences.t("系统分享", en: "Share", pl: "Udostępnij"), systemImage: "square.and.arrow.up")
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
@@ -1536,11 +1539,11 @@ private struct MemoImageExportPreviewView: View {
                 .padding(12)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(isPolish ? "Podgląd obrazu" : (isEnglish ? "Image Preview" : "图片预览"))
+            .navigationTitle(preferences.t("图片预览", en: "Image Preview", pl: "Podgląd obrazu"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(isPolish ? "Zamknij" : (isEnglish ? "Close" : "关闭")) { dismiss() }
+                    Button(preferences.t("关闭", en: "Close", pl: "Zamknij")) { dismiss() }
                 }
             }
         }

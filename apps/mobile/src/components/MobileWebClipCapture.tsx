@@ -17,6 +17,7 @@ type CaptureMessage =
       finalUrl: string;
       status: "captured";
       title: string;
+      wechatPictures?: string[];
     }
   | {
       message: string;
@@ -39,21 +40,75 @@ const CAPTURE_SCRIPT = `
       return element && element.textContent ? element.textContent.trim() : "";
     }
 
+    function readTitle() {
+      var titleMeta = document.querySelector('meta[property="og:title"], meta[name="twitter:title"]');
+      return (titleMeta && titleMeta.getAttribute("content"))
+        || text("#js_image_content .rich_media_title")
+        || text("#activity-name")
+        || text(".rich_media_title")
+        || document.title
+        || "";
+    }
+
+    function readWechatPictures() {
+      var data = window.cgiDataNew;
+      var list = data && Array.isArray(data.picture_page_info_list) ? data.picture_page_info_list : null;
+      var pictures = [];
+      if (list) {
+        for (var i = 0; i < list.length; i += 1) {
+          var item = list[i];
+          if (item && typeof item.cdn_url === "string" && item.cdn_url.trim()) {
+            pictures.push(item.cdn_url.trim());
+          }
+        }
+      }
+      if (pictures.length > 0 || attempts < 12) {
+        return pictures;
+      }
+      var fallbackImgs = document.querySelectorAll("#js_article #img_list img");
+      for (var j = 0; j < fallbackImgs.length; j += 1) {
+        var img = fallbackImgs[j];
+        var src = img.getAttribute("data-src") || img.getAttribute("data-original") || img.getAttribute("src") || "";
+        if (src && src.indexOf("data:") !== 0) {
+          pictures.push(src);
+        }
+      }
+      return pictures;
+    }
+
     function capture() {
+      var pictureContent = document.querySelector("#js_content #js_image_content");
+      if (pictureContent) {
+        var pictures = readWechatPictures();
+        if (pictures.length === 0 && attempts < 12) {
+          attempts += 1;
+          window.setTimeout(capture, 250);
+          return;
+        }
+        var desc = pictureContent.querySelector("#js_image_desc");
+        var descHtml = desc ? desc.innerHTML : "";
+        var descText = desc && desc.textContent ? desc.textContent.trim() : "";
+        if (pictures.length > 0 || descText) {
+          post({
+            status: "captured",
+            title: readTitle(),
+            contentHtml: descHtml,
+            finalUrl: window.location.href,
+            wechatPictures: pictures
+          });
+          return;
+        }
+      }
+
       var content = document.getElementById("js_content")
         || document.querySelector("article")
         || document.querySelector("main");
       var contentText = content && content.textContent ? content.textContent.trim() : "";
 
       if (content && contentText) {
-        var titleMeta = document.querySelector('meta[property="og:title"], meta[name="twitter:title"]');
         post({
           status: "captured",
-          title: (titleMeta && titleMeta.getAttribute("content"))
-            || text("#activity-name")
-            || text(".rich_media_title")
-            || document.title
-            || "",
+          title: readTitle(),
           contentHtml: content.innerHTML,
           finalUrl: window.location.href
         });
@@ -107,14 +162,20 @@ export default function MobileWebClipCapture({
     if (completedRef.current) return;
     try {
       const message = JSON.parse(event.nativeEvent.data) as CaptureMessage;
-      if (message.status === "captured" && message.contentHtml.trim()) {
-        completedRef.current = true;
-        onCaptured({
-          contentHtml: message.contentHtml,
-          finalUrl: message.finalUrl,
-          title: message.title,
-        });
-        return;
+      if (message.status === "captured") {
+        const wechatPictures = Array.isArray(message.wechatPictures)
+          ? message.wechatPictures.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          : undefined;
+        if (message.contentHtml.trim() || (wechatPictures && wechatPictures.length > 0)) {
+          completedRef.current = true;
+          onCaptured({
+            contentHtml: message.contentHtml,
+            finalUrl: message.finalUrl,
+            title: message.title,
+            ...(wechatPictures && wechatPictures.length > 0 ? { wechatPictures } : {}),
+          });
+          return;
+        }
       }
       fail(message.status === "failed" ? message.message : "没有找到可剪藏的正文。");
     } catch {

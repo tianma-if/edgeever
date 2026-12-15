@@ -55,6 +55,12 @@ import {
   type MobileSharedImage,
   type MobileWebClipDraft,
 } from "../lib/mobile-web-clip";
+import {
+  collectClipRehostImageUrls,
+  rehostWeChatClipImages,
+  replaceClipImageUrlsInDoc,
+  replaceClipImageUrlsInMarkdown,
+} from "../lib/mobile-wechat-clip-images";
 import { useMobileEditorResourceActions } from "../hooks/useMobileEditorResourceActions";
 import { useMobileEditorUploadAsset } from "../hooks/useMobileEditorUploadAsset";
 import { useMobileSelectionAi } from "../hooks/useMobileSelectionAi";
@@ -220,7 +226,11 @@ export const CreateMemoModal = ({
   const [imageOperation, setImageOperation] = useState<"idle" | "creating" | "uploading">("idle");
   const imageOperationRef = useRef(imageOperation);
   const sharedImagesHandledRef = useRef(false);
-  const [importingSharedImages, setImportingSharedImages] = useState(initialSharedImages.length > 0);
+  const initialRehostUrls = useMemo(() => collectClipRehostImageUrls(initialDraft), []);
+  const clipImagesHandledRef = useRef(false);
+  const [importingSharedImages, setImportingSharedImages] = useState(
+    initialSharedImages.length > 0 || (initialRehostUrls.length > 0 && Boolean(client)),
+  );
   const [sharedImageImportFailed, setSharedImageImportFailed] = useState(false);
   const failedSharedImageUrisRef = useRef(new Set<string>());
   const shareHandoffStartedRef = useRef(false);
@@ -769,6 +779,87 @@ export const CreateMemoModal = ({
       }
     })();
   }, [editorReady, initialSharedImages]);
+
+  useEffect(() => {
+    if (!editorReady || clipImagesHandledRef.current || initialRehostUrls.length === 0) {
+      return;
+    }
+    clipImagesHandledRef.current = true;
+    if (!client) {
+      setImportingSharedImages(false);
+      return;
+    }
+    let mounted = true;
+    void (async () => {
+      try {
+        const memo = await materializeMemoForImage();
+        if (!mounted) return;
+        setImageOperation("uploading");
+        const result = await rehostWeChatClipImages({
+          urls: initialRehostUrls,
+          memoId: memo.id,
+          imageCompressionEnabled,
+          deps: {
+            uploadResource: (id, asset) => uploadMobileResource(client, id, asset),
+          },
+        });
+        if (!mounted) return;
+        if (result.replacements.size > 0) {
+          await flushEditor();
+          if (!mounted) return;
+          const replacedDoc = replaceClipImageUrlsInDoc(contentJsonRef.current, result.replacements);
+          if (replacedDoc.changed) {
+            contentJsonRef.current = replacedDoc.contentJson;
+            const nextMarkdown = docToMarkdown(replacedDoc.contentJson);
+            contentMarkdownRef.current = nextMarkdown;
+            contentSnapshotRef.current = JSON.stringify(replacedDoc.contentJson);
+            setContentMarkdown(nextMarkdown);
+            pushBodyToEditor(replacedDoc.contentJson);
+          } else {
+            const nextMarkdown = replaceClipImageUrlsInMarkdown(contentMarkdownRef.current, result.replacements);
+            if (nextMarkdown !== contentMarkdownRef.current) {
+              const nextDoc = markdownToDoc(nextMarkdown);
+              contentJsonRef.current = nextDoc;
+              contentMarkdownRef.current = nextMarkdown;
+              contentSnapshotRef.current = JSON.stringify(nextDoc);
+              setContentMarkdown(nextMarkdown);
+              pushBodyToEditor(nextDoc);
+            }
+          }
+          dirtyRef.current = true;
+          draftVersionRef.current += 1;
+          setDirty(true);
+          await saveMaterializedMemo();
+        }
+        if (result.failedUrls.length > 0 && mounted) {
+          Alert.alert(
+            result.replacements.size === 0 ? translate("图片转存失败") : translate("部分图片转存失败"),
+            result.replacements.size === 0
+              ? translate("微信图片未能转存为笔记附件，已保留原图片链接，不影响保存当前剪藏。")
+              : formatMobileCopy(
+                translate("有 {count} 张微信图片未能转存为笔记附件，已保留原图片链接，其余图片已保存。"),
+                { count: result.failedUrls.length },
+              ),
+          );
+        }
+      } catch {
+        if (mounted) {
+          Alert.alert(
+            translate("图片转存失败"),
+            translate("微信图片未能转存为笔记附件，已保留原图片链接，不影响保存当前剪藏。"),
+          );
+        }
+      } finally {
+        if (mounted) {
+          setImageOperation("idle");
+          setImportingSharedImages(false);
+        }
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [client, editorReady, imageCompressionEnabled, initialRehostUrls, translate]);
 
   const markDirty = () => {
     if (submitStartedRef.current) {

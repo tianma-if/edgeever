@@ -9,6 +9,9 @@ import type {
 } from "@tiptap/core";
 import { isAllowedUri } from "@tiptap/extension-link";
 import { TableKit } from "@tiptap/extension-table";
+import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { isInTable } from "@tiptap/pm/tables";
 import { normalizeAttachmentByteSize } from "./attachment-metadata";
 import { EMPTY_EXTERNAL_LINK_NODE_TYPE } from "./empty-external-link";
 import { FILE_ATTACHMENT_NODE_TYPE, resolveFileDisplayMode } from "./file-attachment";
@@ -31,6 +34,18 @@ type TableAlign = "left" | "center" | "right";
 type TextMark = { type: string; attrs?: Record<string, unknown> };
 
 const DROPPED_HTML_TAGS = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template"]);
+const METADATA_HTML_TAGS = new Set(["head", "meta", "link", "title", "base"]);
+const UNWRAPPABLE_CLIPBOARD_CONTAINERS = new Set([
+  "html",
+  "body",
+  "div",
+  "google-sheets-html-origin",
+  "section",
+  "main",
+  "article",
+  "center",
+  "span",
+]);
 const VOID_HTML_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
 const RAW_TEXT_HTML_TAGS = new Set(["script", "style"]);
 const BLOCK_ELEMENT_TAGS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "pre", "hr", "div"]);
@@ -881,13 +896,17 @@ const collectRowElements = (tableElement: HtmlElement): HtmlElement[] => {
   return rows;
 };
 
-export const parseHtmlTable = (tableHtml: string): JSONContent | null => {
-  const nodes = parseHtmlFragment(tableHtml);
-  const tableElement = nodes.find(
-    (node): node is HtmlElement => isHtmlElement(node) && node.name.toLowerCase() === "table",
-  );
-  if (!tableElement) return null;
+const findFirstTableElement = (nodes: HtmlNode[]): HtmlElement | null => {
+  for (const node of nodes) {
+    if (!isHtmlElement(node)) continue;
+    if (node.name.toLowerCase() === "table") return node;
+    const nested = findFirstTableElement(node.children);
+    if (nested) return nested;
+  }
+  return null;
+};
 
+const parseHtmlTableElement = (tableElement: HtmlElement): JSONContent | null => {
   const rawRows = collectRowElements(tableElement)
     .map((rowElement) =>
       rowElement.children.filter(
@@ -922,6 +941,211 @@ export const parseHtmlTable = (tableHtml: string): JSONContent | null => {
   return { type: "table", content: parsedRows };
 };
 
+export const parseHtmlTable = (tableHtml: string): JSONContent | null => {
+  const nodes = parseHtmlFragment(tableHtml);
+  const tableElement = findFirstTableElement(nodes);
+  if (!tableElement) return null;
+  return parseHtmlTableElement(tableElement);
+};
+
+const unwrapStandaloneTableElement = (nodes: HtmlNode[]): HtmlElement | null => {
+  const meaningful = nodes.filter((node) => {
+    if (isHtmlText(node)) {
+      return node.data.replace(/\u00a0/g, " ").trim().length > 0;
+    }
+    if (!isHtmlElement(node)) return false;
+    const tag = node.name.toLowerCase();
+    return !DROPPED_HTML_TAGS.has(tag) && !METADATA_HTML_TAGS.has(tag);
+  });
+
+  if (meaningful.length !== 1) return null;
+  const only = meaningful[0]!;
+  if (!isHtmlElement(only)) return null;
+  const tag = only.name.toLowerCase();
+  if (tag === "table") return only;
+  if (UNWRAPPABLE_CLIPBOARD_CONTAINERS.has(tag)) {
+    return unwrapStandaloneTableElement(only.children);
+  }
+  return null;
+};
+
+const isImageOnlyTableElement = (tableElement: HtmlElement): boolean => {
+  let hasImage = false;
+  let hasCellText = false;
+
+  const visit = (nodes: HtmlNode[], inCell: boolean) => {
+    for (const node of nodes) {
+      if (isHtmlText(node)) {
+        if (inCell && node.data.replace(/\u00a0/g, " ").trim().length > 0) {
+          hasCellText = true;
+        }
+        continue;
+      }
+      if (!isHtmlElement(node)) continue;
+      const tag = node.name.toLowerCase();
+      if (DROPPED_HTML_TAGS.has(tag)) continue;
+      if (tag === "img" || tag === "v:imagedata" || tag === "svg") {
+        hasImage = true;
+      }
+      visit(node.children, inCell || tag === "td" || tag === "th");
+    }
+  };
+
+  visit(tableElement.children, false);
+  return hasImage && !hasCellText;
+};
+
+export type ClipboardTableExtraction = {
+  table: JSONContent;
+  rowCount: number;
+  colCount: number;
+  cellCount: number;
+  hasHeader: boolean;
+};
+
+/** Extract a standalone clipboard HTML table (e.g. from Excel or WPS), skipping image-only wrappers. */
+export const extractClipboardTable = (html: string): ClipboardTableExtraction | null => {
+  if (!html || !/<table(?:\s|>|\/)/i.test(html)) return null;
+  const tableElement = unwrapStandaloneTableElement(parseHtmlFragment(html));
+  if (!tableElement || isImageOnlyTableElement(tableElement)) return null;
+
+  const table = parseHtmlTableElement(tableElement);
+  const rows = Array.isArray(table?.content) ? table.content : [];
+  if (!table || rows.length === 0) return null;
+
+  let colCount = 0;
+  let cellCount = 0;
+  let hasHeader = false;
+  for (const row of rows) {
+    const cells = Array.isArray(row.content) ? row.content : [];
+    cellCount += cells.length;
+    let rowCols = 0;
+    for (const cell of cells) {
+      if (cell.type === "tableHeader") hasHeader = true;
+      rowCols += parseSpan(cell.attrs?.colspan, 100);
+    }
+    if (rowCols > colCount) colCount = rowCols;
+  }
+
+  return {
+    table,
+    rowCount: rows.length,
+    colCount,
+    cellCount,
+    hasHeader,
+  };
+};
+
+/** Promote row 0 to header cells for headerless unmerged-header tables so GFM Markdown stays clean. */
+export const promoteFirstRowTableHeader = (tableNode: JSONContent): JSONContent => {
+  if (tableNode.type !== "table") return tableNode;
+  const rows = Array.isArray(tableNode.content) ? tableNode.content : [];
+  if (rows.length === 0) return tableNode;
+
+  const hasHeader = rows.some((row) =>
+    Array.isArray(row.content) && row.content.some((cell) => cell.type === "tableHeader"),
+  );
+  if (hasHeader) return tableNode;
+
+  const firstRow = rows[0]!;
+  const firstCells = Array.isArray(firstRow.content) ? firstRow.content : [];
+  if (firstCells.length === 0) return tableNode;
+  if (firstCells.some((cell) => parseSpan(cell.attrs?.rowspan, 500) > 1)) return tableNode;
+
+  return {
+    ...tableNode,
+    content: [
+      {
+        ...firstRow,
+        content: firstCells.map((cell) =>
+          cell.type === "tableCell" ? { ...cell, type: "tableHeader" } : cell,
+        ),
+      },
+      ...rows.slice(1),
+    ],
+  };
+};
+
+const promoteFirstRowTableHeaderInProseMirror = (tableNode: ProseMirrorNode): ProseMirrorNode => {
+  const { schema } = tableNode.type;
+  const headerType = schema.nodes.tableHeader;
+  const cellType = schema.nodes.tableCell;
+  if (!headerType || !cellType || tableNode.childCount === 0) return tableNode;
+
+  let hasHeader = false;
+  tableNode.descendants((node) => {
+    if (node.type === headerType) {
+      hasHeader = true;
+      return false;
+    }
+    return node.type.name === "tableRow";
+  });
+  if (hasHeader) return tableNode;
+
+  const firstRow = tableNode.firstChild!;
+  if (firstRow.type.name !== "tableRow" || firstRow.childCount === 0) return tableNode;
+  for (let index = 0; index < firstRow.childCount; index += 1) {
+    if (Number(firstRow.child(index).attrs.rowspan ?? 1) > 1) return tableNode;
+  }
+
+  const promotedCells: ProseMirrorNode[] = [];
+  for (let index = 0; index < firstRow.childCount; index += 1) {
+    const cell = firstRow.child(index);
+    promotedCells.push(
+      cell.type === cellType
+        ? headerType.create(cell.attrs, cell.content, cell.marks)
+        : cell,
+    );
+  }
+  const rows: ProseMirrorNode[] = [firstRow.type.create(firstRow.attrs, promotedCells, firstRow.marks)];
+  for (let index = 1; index < tableNode.childCount; index += 1) {
+    rows.push(tableNode.child(index));
+  }
+  return tableNode.type.create(tableNode.attrs, rows, tableNode.marks);
+};
+
+const mapFragmentTables = (
+  fragment: Fragment,
+  transformTable: (tableNode: ProseMirrorNode) => ProseMirrorNode,
+): Fragment => {
+  let changed = false;
+  const children: ProseMirrorNode[] = [];
+  for (let index = 0; index < fragment.childCount; index += 1) {
+    const child = fragment.child(index);
+    if (child.type.name === "table") {
+      const nextTable = transformTable(child);
+      if (nextTable !== child) changed = true;
+      children.push(nextTable);
+      continue;
+    }
+    if (!child.isLeaf && child.childCount > 0) {
+      const nextContent = mapFragmentTables(child.content, transformTable);
+      if (nextContent !== child.content) {
+        changed = true;
+        children.push(child.copy(nextContent));
+        continue;
+      }
+    }
+    children.push(child);
+  }
+  return changed ? Fragment.fromArray(children) : fragment;
+};
+
+const TABLE_PASTE_HEADER_PLUGIN_KEY = new PluginKey("edgeeverTablePasteHeader");
+
+const createTablePasteHeaderPlugin = () =>
+  new Plugin({
+    key: TABLE_PASTE_HEADER_PLUGIN_KEY,
+    props: {
+      transformPasted(slice, view, plainText) {
+        if (plainText || isInTable(view.state)) return slice;
+        const nextContent = mapFragmentTables(slice.content, promoteFirstRowTableHeaderInProseMirror);
+        if (nextContent === slice.content) return slice;
+        return new Slice(nextContent, slice.openStart, slice.openEnd);
+      },
+    },
+  });
+
 export const EdgeEverTableKit = TableKit.extend({
   addExtensions() {
     return (this.parent?.() ?? []).map((extension) => {
@@ -930,6 +1154,10 @@ export const EdgeEverTableKit = TableKit.extend({
       const parentRenderMarkdown = extension.config.renderMarkdown!;
       const parentTokenizer = extension.config.markdownTokenizer!;
       return extension.extend({
+        addProseMirrorPlugins() {
+          const parentPlugins = (this as { parent?: () => Plugin[] }).parent?.() ?? [];
+          return [...parentPlugins, createTablePasteHeaderPlugin()];
+        },
         parseMarkdown(token: MarkdownToken, helpers: MarkdownParseHelpers): MarkdownParseResult {
           const htmlTable = (token as MarkdownToken & { htmlTable?: JSONContent }).htmlTable;
           if (htmlTable) {

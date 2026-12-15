@@ -1,0 +1,455 @@
+/* Installed theme packages drive the host semantic CSS variables directly via
+ * theme-runtime.ts so light/dark modes, opacity modifiers, and shadcn surfaces
+ * stay consistent without flatly overriding Tailwind utility classes. */
+html[data-edgeever-extension-theme] {
+  --edgeever-density: clamp(0.75, var(--edgeever-theme-density, 1), 1.35);
+  font-family: var(--edgeever-theme-font-body, inherit);
+  font-size: clamp(11px, var(--edgeever-theme-font-size, 100%), 24px);
+}
+
+html[data-edgeever-extension-theme] body {
+  line-height: var(--edgeever-theme-line-height, normal);
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-surface="true"] .bg-white:not(.edgeever-theme-swatch) {
+  background-color: var(--edgeever-theme-surface);
+}
+
+:root[data-edgeever-extension-theme] .bg-emerald-500,
+:root[data-edgeever-extension-theme] .bg-emerald-600,
+:root[data-edgeever-extension-theme] .bg-emerald-700 {
+  color: var(--edgeever-theme-accent-foreground, #ffffff);
+}
+
+:root[data-edgeever-extension-theme] .edgeever-status-success,
+:root[data-edgeever-extension-theme] [data-status="success"] {
+  color: var(--edgeever-theme-success, var(--brand-green));
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-density="true"] .edgeever-workspace-sidebar nav :is(a, button) {
+  padding-block: calc(0.45rem * var(--edgeever-density, 1));
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-density="true"] .edgeever-memo-divider {
+  padding-block: calc(0.75rem * var(--edgeever-density, 1));
+}
+
+:root[data-edgeever-extension-theme] code,
+:root[data-edgeever-extension-theme] pre,
+:root[data-edgeever-extension-theme] kbd {
+  font-family: var(--edgeever-theme-font-mono, var(--font-mono));
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .ProseMirror a:not(.edgeever-attachment-link):not(.edgeever-note-link),
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .markdown-content a {
+  color: var(--edgeever-theme-link);
+  text-decoration-color: color-mix(in srgb, var(--edgeever-theme-link) 45%, transparent);
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .ProseMirror a:not(.edgeever-attachment-link):not(.edgeever-note-link):hover,
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-link="true"] .markdown-content a:hover {
+  color: var(--edgeever-theme-link);
+  text-decoration-color: var(--edgeever-theme-link);
+}
+
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-inline-code="true"] .ProseMirror :not(pre) > code,
+:root[data-edgeever-extension-theme][data-edgeever-theme-has-inline-code="true"] .markdown-content :not(pre) > code {
+  background: var(--edgeever-theme-inline-code-background, rgb(var(--slate-100-rgb)));
+  color: var(--edgeever-theme-inline-code-text, hsl(var(--foreground)));
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Keep the three-pane desktop workspace usable on compact laptop screens.
+ * The notebook and memo columns may shrink, while the editor always keeps
+ * the remaining width instead of being clipped by fixed tracks.
+ */
+.edgeever-workspace-grid--focus {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.edgeever-workspace-grid {
+  --notebook-sidebar-width: var(--notebook-sidebar-expanded-width, clamp(180px, 17vw, 260px));
+}
+
+.edgeever-workspace-grid--sidebar-collapsed {
+  --notebook-sidebar-width: 3.5rem;
+}
+
+.edgeever-workspace-shell {
+  background: var(--workspace-canvas);
+}
+
+.edgeever-workspace-sidebar {
+  border-color: var(--workspace-divider);
+  background: var(--workspace-sidebar);
+}
+
+.edgeever-create-memo-split {
+  container-type: inline-size;
+}
+
+.edgeever-create-memo-icon {
+  background-image: linear-gradient(135deg, #36d98e, #12c578);
+}
+
+.edgeever-create-memo-split__more-label {
+  display: inline;
+}
+
+@container (max-width: 11.749rem) {
+  .edgeever-create-memo-split__more-label {
+    display: none;
+  }
+}
+
+.edgeever-workspace-memo-list {
+  border-color: var(--workspace-divider);
+  background: var(--workspace-memo-list);
+}
+
+.edgeever-workspace-editor {
+  background: var(--workspace-editor);
+}
+
+.edgeever-editor-metadata-icon {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  [data-metadata-density] .edgeever-editor-notebook-select,
+  [data-metadata-density] .edgeever-editor-tag-picker,
+  [data-metadata-density] .edgeever-editor-tag-trigger {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: none;
+  }
+
+  /* Priority: title, then notebook, then tags. Tags compact first. */
+  [data-metadata-density="tags"], [data-metadata-density="compact"] {
+    .edgeever-editor-tag-picker {
+      /* Keep the Smart Tag action beside the compact tag selector. */
+      width: max-content;
+      min-width: 4rem;
+      flex: 0 0 auto;
+    }
+
+    .edgeever-editor-tag-trigger {
+      width: 2rem;
+      min-width: 2rem;
+      justify-content: center;
+      gap: 0;
+      padding-inline: 0;
+    }
+
+    .edgeever-editor-tag-picker .edgeever-editor-metadata-icon {
+      display: block;
+    }
+
+    .edgeever-editor-tag-content,
+    .edgeever-editor-tag-chevron {
+      display: none;
+    }
+  }
+
+  /* On very narrow headers, compact the notebook only after the tags. */
+  [data-metadata-density="compact"] {
+    .edgeever-editor-notebook-select {
+      width: 2rem;
+      min-width: 2rem;
+      flex: 0 0 2rem;
+    }
+
+    .edgeever-editor-notebook-trigger {
+      width: 2rem;
+      min-width: 2rem;
+      justify-content: center;
+      gap: 0;
+      padding-inline: 0;
+    }
+
+    .edgeever-editor-notebook-select .edgeever-editor-metadata-icon {
+      display: block;
+    }
+
+    .edgeever-editor-notebook-label,
+    .edgeever-editor-notebook-trigger > svg:last-child,
+    .edgeever-editor-row-table-label {
+      display: none;
+    }
+
+    .edgeever-editor-row-table-link {
+      width: 2rem;
+      min-width: 2rem;
+      justify-content: center;
+      gap: 0;
+      padding-inline: 0;
+    }
+  }
+
+}
+
+.edgeever-workspace-sidebar-footer {
+  background: var(--workspace-sidebar);
+}
+
+.edgeever-workspace-selection {
+  background: var(--workspace-selection);
+}
+
+.edgeever-memo-divider {
+  border-bottom-color: var(--workspace-memo-divider) !important;
+}
+
+:root.dark .edgeever-workspace-memo-list .edgeever-memo-divider {
+  border-bottom-color: var(--workspace-memo-divider) !important;
+}
+
+@media (min-width: 1024px) {
+  .edgeever-workspace-grid--editor {
+    grid-template-columns:
+      var(--notebook-sidebar-width)
+      var(--memo-list-width)
+      minmax(0, 1fr);
+  }
+
+  .edgeever-workspace-grid--single-right {
+    grid-template-columns: var(--notebook-sidebar-width) minmax(0, 1fr);
+  }
+
+  .edgeever-workspace-selection-desktop {
+    background: var(--workspace-selection);
+  }
+}
+
+:root.dark body {
+  background: var(--workspace-canvas);
+  color: hsl(var(--foreground));
+}
+
+:root.dark .edgeever-workspace-shell {
+  background: var(--workspace-canvas);
+}
+
+:root.dark .edgeever-workspace-sidebar {
+  background: var(--workspace-sidebar);
+}
+
+:root.dark .edgeever-workspace-memo-list {
+  background: var(--workspace-memo-list);
+}
+
+:root.dark .edgeever-workspace-editor {
+  background: var(--workspace-editor);
+}
+
+:root.dark .edgeever-workspace-sidebar,
+:root.dark .edgeever-workspace-memo-list {
+  border-color: var(--workspace-divider);
+}
+
+:root.dark .edgeever-workspace-sidebar-footer {
+  background: var(--workspace-sidebar);
+}
+
+:root.dark .edgeever-workspace-selection,
+:root.dark .edgeever-workspace-selection-desktop {
+  background: var(--workspace-selection) !important;
+}
+
+/* X6 ships blue/orange interaction chrome. Keep the engine behavior while
+ * making selection and keyboard focus belong to EdgeEver's visual system. */
+.edgeever-diagram-canvas:focus-visible {
+  box-shadow: inset 0 0 0 2px rgb(var(--brand-green-rgb) / 0.5);
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"][data-relations-focused="true"] .x6-edge:not(.edgeever-relation-focused) {
+  opacity: 0.12;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"][data-relations-focused="true"] .x6-node:not(.edgeever-relation-focused):not(.edgeever-relation-boundary) {
+  opacity: 0.4;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"][data-relations-focused="true"] .x6-edge.edgeever-relation-focused {
+  filter: drop-shadow(0 0 3px rgb(22 160 110 / 0.22));
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"][data-label-mode="focus"] .x6-edge-labels {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="architecture"][data-label-mode="focus"][data-relations-focused="true"] .x6-edge.edgeever-relation-focused .x6-edge-labels {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* X6 owns the scroll extent so oversized diagrams remain reachable in both
+ * directions while the editor chrome stays fixed around the viewport. */
+.edgeever-diagram-scroller {
+  position: absolute !important;
+  inset: 0;
+  width: auto !important;
+  height: auto !important;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background-color: var(--edgeever-diagram-canvas, transparent);
+}
+
+/* The scroller sizes its paper once. When the editor column later grows
+ * (assistant sidebar closing, pane resize), keep the dotted surface covering
+ * the viewport instead of leaving the card color exposed on the right. */
+.edgeever-diagram-scroller > .x6-graph-scroller-content {
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.edgeever-diagram-scroller .edgeever-diagram-canvas {
+  cursor: default;
+}
+
+/* Scroller grows the paper 200ms after node changes. During a drag, nodes can
+ * cross the paper's origin while still inside the visible scroll viewport.
+ * Let the outer scroller clip them; clipping either inner layer makes nodes
+ * disappear and lose hit-testing until the delayed resize catches up. */
+.edgeever-diagram-scroller .edgeever-diagram-canvas,
+.edgeever-diagram-scroller .edgeever-diagram-canvas > .x6-graph-svg {
+  overflow: visible;
+}
+
+.edgeever-diagram-canvas[data-space-pan="active"]:not([data-architecture-placement="active"]) {
+  cursor: grab;
+}
+
+.edgeever-diagram-canvas[data-shift-select="active"]:not([data-architecture-placement="active"]) {
+  cursor: crosshair;
+}
+
+.edgeever-diagram-scroller[data-panning="true"] .edgeever-diagram-canvas,
+.edgeever-diagram-canvas[data-space-pan="active"][data-panning="true"] {
+  cursor: grabbing !important;
+}
+
+.edgeever-diagram-canvas .x6-widget-selection-rubberband {
+  border-color: var(--brand-green) !important;
+  background-color: var(--brand-green-muted) !important;
+}
+
+.edgeever-diagram-canvas .x6-widget-selection-box,
+.edgeever-diagram-canvas .x6-widget-selection-inner {
+  border-color: var(--brand-green) !important;
+  box-shadow: 0 2px 8px rgb(var(--brand-green-rgb) / 0.18) !important;
+}
+
+.edgeever-diagram-canvas[data-diagram-theme="ink"] .x6-widget-selection-box,
+.edgeever-diagram-canvas[data-diagram-theme="ink"] .x6-widget-selection-inner {
+  border-color: #68d6b0 !important;
+  box-shadow: 0 2px 10px rgb(104 214 176 / 0.22) !important;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-widget-selection-box-node,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-widget-selection-box-node {
+  pointer-events: none !important;
+}
+
+/* Flowchart node modern card elevation */
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node rect[selector="body"],
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node polygon[selector="body"],
+.edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node rect[selector="body"],
+.edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node polygon[selector="body"] {
+  filter: drop-shadow(0 1px 2px rgb(15 23 42 / 0.06)) drop-shadow(0 2px 5px rgb(15 23 42 / 0.04));
+  transition: filter 160ms ease, stroke 160ms ease;
+}
+
+:root.dark .edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node rect[selector="body"],
+:root.dark .edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node polygon[selector="body"],
+:root.dark .edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node rect[selector="body"],
+:root.dark .edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node polygon[selector="body"] {
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.45)) drop-shadow(0 2px 6px rgb(0 0 0 / 0.3));
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node:hover rect[selector="body"],
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node:hover polygon[selector="body"],
+.edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node:hover rect[selector="body"],
+.edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node:hover polygon[selector="body"] {
+  filter: drop-shadow(0 2px 5px rgb(15 23 42 / 0.1)) drop-shadow(0 4px 10px rgb(15 23 42 / 0.06));
+}
+
+:root.dark .edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node:hover rect[selector="body"],
+:root.dark .edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node:hover polygon[selector="body"],
+:root.dark .edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node:hover rect[selector="body"],
+:root.dark .edgeever-x6-diagram[data-diagram-kind="flowchart"] .x6-node:hover polygon[selector="body"] {
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.6)) drop-shadow(0 4px 12px rgb(0 0 0 / 0.4));
+}
+
+.edgeever-diagram-canvas .x6-port-body {
+  opacity: 0;
+  transition: opacity 120ms ease, filter 120ms ease;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-port-body,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-port-body {
+  cursor: crosshair;
+  pointer-events: none;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .edgeever-flow-port-hit-area,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .edgeever-flow-port-hit-area {
+  fill: transparent;
+  stroke: transparent;
+  pointer-events: all;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .edgeever-flow-port-dot,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .edgeever-flow-port-dot {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-node.edgeever-flow-node-active .edgeever-flow-port-dot,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-node.edgeever-flow-node-active .edgeever-flow-port-dot {
+  fill: var(--brand-green) !important;
+  stroke: var(--workspace-editor) !important;
+  stroke-width: 2px !important;
+  filter: drop-shadow(0 1px 3px rgb(var(--brand-green-rgb) / 0.3));
+}
+
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-port-body:hover .edgeever-flow-port-dot,
+.edgeever-diagram-canvas[data-diagram-kind="flowchart"] .x6-available-magnet + .edgeever-flow-port-dot,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-port-body:hover .edgeever-flow-port-dot,
+.edgeever-diagram-canvas[data-diagram-kind="architecture"] .x6-available-magnet + .edgeever-flow-port-dot {
+  filter: drop-shadow(0 1px 3px rgb(var(--brand-green-rgb) / 0.28));
+  transform: scale(1.12);
+}
+
+/* Curated reading themes should feel like part of the note canvas in dark
+ * mode. Custom themes keep their explicit background as an intentional user
+ * choice, while bundled themes contribute typography and semantic colors. */
+:root.dark .edgeever-editor[data-editor-theme]:not([data-editor-theme="default"]):not([data-editor-theme="custom"]) {
+  --editor-theme-bg: var(--workspace-editor);
+}
+
+:root.dark .ProseMirror,
+:root.dark .ProseMirror h1,
+:root.dark .ProseMirror h2,
+:root.dark .ProseMirror h3,
+:root.dark .ProseMirror h4,
+:root.dark .ProseMirror h5,
+:root.dark .ProseMirror h6 {
+  color: hsl(var(--foreground));
+}
+
+@layer base {
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+}

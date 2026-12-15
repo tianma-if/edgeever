@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { bestPracticesPageCopy, showcaseCaseAssets } from "./data/best-practices.ts";
+import { homeEditorialCopy } from "./data/home-editorial.ts";
 import { alternativePageCopy } from "./data/self-hosted-evernote-alternative.ts";
 import {
   getLocalizedPath,
@@ -9,7 +10,14 @@ import {
   siteCopy,
   siteLocales,
   stripSiteLocalePrefix,
+  withTrailingSlash,
 } from "./i18n.ts";
+import {
+  buildBreadcrumbList,
+  buildHomeJsonLd,
+  getCanonicalContentLocale,
+  getCanonicalContentPath,
+} from "./data/seo.ts";
 
 const collectKeys = (value, prefix = "") => {
   if (Array.isArray(value)) {
@@ -50,19 +58,21 @@ describe("site locale routing", () => {
     expect(getSiteLocale("/plan")).toBe("zh-CN");
   });
 
-  test("builds localized paths without stacking prefixes", () => {
-    expect(getLocalizedPath("zh-CN", "/en/privacy")).toBe("/privacy");
-    expect(getLocalizedPath("en-US", "/privacy")).toBe("/en/privacy");
+  test("builds localized paths with canonical trailing slashes and without stacking prefixes", () => {
+    expect(getLocalizedPath("zh-CN", "/en/privacy")).toBe("/privacy/");
+    expect(getLocalizedPath("en-US", "/privacy")).toBe("/en/privacy/");
     expect(getLocalizedPath("zh-TW", "/")).toBe("/zh-tw/");
-    expect(getLocalizedPath("zh-TW", "/en/contact")).toBe("/zh-tw/contact");
-    expect(getLocalizedPath("es", "/de/docker-deploy")).toBe("/es/docker-deploy");
-    expect(getLocalizedPath("de", "/fr/contact")).toBe("/de/contact");
-    expect(getLocalizedPath("fr", "/ru/privacy")).toBe("/fr/privacy");
-    expect(getLocalizedPath("ru", "/zh-tw/contact")).toBe("/ru/contact");
+    expect(getLocalizedPath("zh-TW", "/en/contact")).toBe("/zh-tw/contact/");
+    expect(getLocalizedPath("es", "/de/docker-deploy")).toBe("/es/docker-deploy/");
+    expect(getLocalizedPath("de", "/fr/contact")).toBe("/de/contact/");
+    expect(getLocalizedPath("fr", "/ru/privacy")).toBe("/fr/privacy/");
+    expect(getLocalizedPath("ru", "/zh-tw/contact")).toBe("/ru/contact/");
     expect(getLocalizedPath("ja", "/")).toBe("/ja/");
-    expect(getLocalizedPath("ja", "/en/contact")).toBe("/ja/contact");
-    expect(getLocalizedPath("en-US", "/ja/docker-deploy")).toBe("/en/docker-deploy");
-    expect(getLocalizedPath("ja", "/blog/evernote-migration-guide")).toBe("/ja/blog/evernote-migration-guide");
+    expect(getLocalizedPath("ja", "/en/contact")).toBe("/ja/contact/");
+    expect(getLocalizedPath("en-US", "/ja/docker-deploy")).toBe("/en/docker-deploy/");
+    expect(getLocalizedPath("ja", "/blog/evernote-migration-guide")).toBe("/ja/blog/evernote-migration-guide/");
+    expect(withTrailingSlash("/blog?tag=mcp#top")).toBe("/blog/?tag=mcp#top");
+    expect(withTrailingSlash("/install.sh")).toBe("/install.sh");
     expect(stripSiteLocalePrefix("/ja/privacy")).toBe("/privacy");
     expect(stripSiteLocalePrefix("/ja/")).toBe("/");
     expect(stripSiteLocalePrefix("/zh-tw/privacy")).toBe("/privacy");
@@ -71,10 +81,38 @@ describe("site locale routing", () => {
     expect(stripSiteLocalePrefix("/fr/privacy")).toBe("/privacy");
     expect(stripSiteLocalePrefix("/ru/privacy")).toBe("/privacy");
     expect(getLocalizedPath("pl", "/")).toBe("/pl/");
-    expect(getLocalizedPath("pl", "/ja/contact")).toBe("/pl/contact");
-    expect(getLocalizedPath("ja", "/pl/docker-deploy")).toBe("/ja/docker-deploy");
-    expect(getLocalizedPath("zh-CN", "/pl/privacy")).toBe("/privacy");
+    expect(getLocalizedPath("pl", "/ja/contact")).toBe("/pl/contact/");
+    expect(getLocalizedPath("ja", "/pl/docker-deploy")).toBe("/ja/docker-deploy/");
+    expect(getLocalizedPath("zh-CN", "/pl/privacy")).toBe("/privacy/");
     expect(stripSiteLocalePrefix("/pl/privacy")).toBe("/privacy");
+  });
+
+  test("builds structured data and canonical fallback paths for SEO", () => {
+    expect(getCanonicalContentLocale("zh-TW")).toBe("zh-CN");
+    expect(getCanonicalContentLocale("de")).toBe("en-US");
+    expect(getCanonicalContentPath("zh-TW", "/zh-tw/blog/note-migration-guide")).toBe(
+      "/blog/note-migration-guide/",
+    );
+    expect(getCanonicalContentPath("de", "/de/blog/note-migration-guide")).toBe(
+      "/en/blog/note-migration-guide/",
+    );
+    expect(getCanonicalContentPath("ja", "/ja/docker-deploy")).toBe("/en/docker-deploy/");
+
+    const homeGraph = buildHomeJsonLd("en-US");
+    expect(homeGraph.map((node) => node["@type"])).toEqual([
+      "Organization",
+      "WebSite",
+      "SoftwareApplication",
+    ]);
+    const appNode = homeGraph[2];
+    expect(appNode.offers).toEqual({ "@type": "Offer", price: "0", priceCurrency: "USD" });
+    expect(appNode.license).toBe("https://www.gnu.org/licenses/agpl-3.0.en.html");
+
+    const breadcrumb = buildBreadcrumbList("en-US", [{ name: "Blog", path: "/en/blog/" }]);
+    expect(breadcrumb.itemListElement).toEqual([
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://edgeever.org/en/" },
+      { "@type": "ListItem", position: 2, name: "Blog", item: "https://edgeever.org/en/blog/" },
+    ]);
   });
 
   test("matches browser languages and treats prefixed paths as explicit", () => {
@@ -128,11 +166,13 @@ describe("site locale routing", () => {
     const baseKeys = collectKeys(siteCopy["zh-CN"]);
     const enKeys = collectKeys(siteCopy["en-US"]);
     const baseAltKeys = collectKeys(alternativePageCopy["zh-CN"]);
+    const baseHomeKeys = collectKeys(homeEditorialCopy["zh-CN"]);
 
     for (const locale of siteLocales) {
       expect(collectKeys(siteCopy[locale])).toEqual(baseKeys);
       expect(collectKeys(siteCopy[locale])).toEqual(enKeys);
       expect(collectKeys(alternativePageCopy[locale])).toEqual(baseAltKeys);
+      expect(collectKeys(homeEditorialCopy[locale])).toEqual(baseHomeKeys);
     }
 
     expect(siteCopy["zh-TW"].layout.ogLocale).toBe("zh_TW");

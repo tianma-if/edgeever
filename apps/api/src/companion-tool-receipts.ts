@@ -36,6 +36,12 @@ export function describeCompanionTool(
   if (name === "get_memo" || name === "get_diagram" || name === "get_poster" || name === "get_table_records") {
     return [effect("read", memo ?? { id: String(args.memoId ?? record?.memoId ?? record?.id ?? "") })];
   }
+  if (name === "read_resource") {
+    const resource = asRecord(record?.resource);
+    const memoId = typeof resource?.memoId === "string" ? resource.memoId : "";
+    const filename = typeof resource?.filename === "string" ? resource.filename : undefined;
+    return memoId ? [effect("read", { id: memoId, title: filename })] : [];
+  }
   if (name === "create_memo" || name === "create_table_memo" || name === "create_diagram_memo" || name === "create_infographic_memo" || name === "create_poster_memo" || name === "use_note_template") {
     return [effect("created", memo)];
   }

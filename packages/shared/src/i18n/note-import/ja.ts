@@ -5,6 +5,7 @@ export const noteImportJa = {
   "fileSources": "ローカルファイル",
   "appSources": "ノートアプリ",
   "markdownImport": "Markdown をインポート",
+  "docxHint": ".docx ファイルを選択します。複数選択も可能です。見出し、本文、埋め込み画像、基本的な表を含む編集可能なノートをファイルごとに作成します。複雑なレイアウトは変わることがあります。",
   "markdownHint": ".md または .markdown ファイルを1つ選ぶか、フォルダーを選んでください。",
   "chooseMarkdownFile": "Markdown ファイルを選択",
   "keepMarkdownRoot": "選択したフォルダー名のノートブックを作成",
@@ -50,6 +51,10 @@ export const noteImportJa = {
   "siyuanHint": "assets を含む Markdown をエクスポートしてください。.sy バックアップとブロック参照の再構築には対応していません。",
   "flomoHint": "同じ ZIP でも、新しいインポートでは新しいノートを作成します。日時はシステムのタイムゾーンで解釈します。",
   "issues": {
+    "invalidDocx": "Word 文書を読み込めません。破損や暗号化の有無を確認し、.docx として保存し直してください。",
+    "invalidDocxImage": "埋め込み画像を読み込めません。画像を確認するか、PNG、JPEG、GIF、WebP、AVIF のいずれかに変換してください。",
+    "docxExternalImage": "外部画像は取り込まれません。必要な画像は先に Word で文書に埋め込んでください。",
+    "docxComplex": "一部のオブジェクトが省略されたり、見出しの階層や表のレイアウトが簡略化されたりすることがあります。",
     "markdownExportRequired": "Markdown エクスポートを選択してください。入れ子の ZIP は展開してからフォルダーを選択してください。",
     "notionCsv": "CSV は添付として保存されます。データベースのリレーション、数式、ビューは再作成されません。",
     "missingAttachment": "エクスポートにこの添付ファイルがありません。インポートは続行でき、元のリンクは保持されます。",

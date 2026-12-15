@@ -20,13 +20,17 @@ import {
   isWhiteboardInternalResourceFilename,
   getTableSummary,
   getNotebookDescendantIds,
+  excludedNotebookIds,
+  resolveMemoListScope,
   resolveMemoContentDoc,
   resolveMergedMemoTitle,
   type MemoDetail,
+  type MemoListScope,
   type MemoRevision,
   type MemoSummary,
   type MemoTemplate,
   type Notebook,
+  type NotebookUpdateInput,
   type ResourceListItem,
   type TagSummary,
   type TiptapDoc,
@@ -47,6 +51,7 @@ import { createClientUuid } from "@/lib/client-id";
 import { getLocalActionQueueId } from "@/lib/sync-queue";
 
 export type LocalMemoListParams = {
+  scope?: MemoListScope;
   notebookId?: string | null;
   includeTotal?: boolean;
   /** Remote continuation token; local mirrors use offset instead. */
@@ -112,21 +117,23 @@ const toSummary = (memo: MemoDetail): MemoSummary => ({
 });
 
 const replaceScope = async (scope: string, notebooks: Notebook[], memos: MemoDetail[]) => {
-  await localDb.transaction("rw", [localDb.notebooks, localDb.memos, localDb.revisions, localDb.resources], async () => {
+  await localDb.transaction("rw", [localDb.notebooks, localDb.memos, localDb.revisions, localDb.resources, localDb.syncQueue], async () => {
     const pendingLocalResources = (await localDb.resources.where("scope").equals(scope).toArray())
       .filter((resource) => resource.id.startsWith("local_resource_"));
-    await localDb.notebooks.where("scope").equals(scope).delete();
+    const guards = await readNotebookSyncGuards(scope);
+    await reconcileLocalNotebooks(scope, notebooks, guards.pendingDeleteIds, guards.pendingCreateIds, guards.pendingUpdateIds);
     await localDb.memos.where("scope").equals(scope).delete();
     await localDb.revisions.where("scope").equals(scope).delete();
     await localDb.resources.where("scope").equals(scope).delete();
-    await localDb.notebooks.bulkPut(notebooks.map((notebook) => ({ ...notebook, scope })));
     await localDb.memos.bulkPut(memos.map((memo) => ({ ...memo, scope })));
     await localDb.resources.bulkPut(pendingLocalResources);
   });
 };
 
 const applyChanges = async (scope: string, changes: SyncChangesResponse["changes"]) => {
-  await localDb.transaction("rw", [localDb.notebooks, localDb.memos], async () => {
+  await localDb.transaction("rw", [localDb.notebooks, localDb.memos, localDb.syncQueue], async () => {
+    const guards = changes.some((change) => change.entityType === "notebook")
+      ? await readNotebookSyncGuards(scope) : undefined;
     for (const change of changes) {
       if (change.entityType === "memo") {
         if (change.operation === "delete" || !change.memo) {
@@ -139,7 +146,7 @@ const applyChanges = async (scope: string, changes: SyncChangesResponse["changes
 
       if (change.operation === "delete" || !change.notebook) {
         await localDb.notebooks.delete([scope, change.entityId]);
-      } else {
+      } else if (!guards?.pendingUpdateIds.has(change.entityId) && !guards?.pendingDeleteIds.has(change.entityId)) {
         await localDb.notebooks.put({ ...change.notebook, scope });
       }
     }
@@ -271,20 +278,45 @@ export const listLocalNotebooks = async (scope: string): Promise<{ notebooks: No
   };
 };
 
-export const listLocalMemos = async (scope: string, params: LocalMemoListParams): Promise<LocalMemoListResponse> => {
-  let memos = await localDb.memos.where("scope").equals(scope).toArray();
+export type LocalMemoOrder = { key: string; ids: string[] };
+
+export const listLocalMemos = async (
+  scope: string, params: LocalMemoListParams, order?: LocalMemoOrder,
+): Promise<LocalMemoListResponse> => {
+  const listScope = resolveMemoListScope(params);
+  const notebooks = listScope ? await localDb.notebooks.where("scope").equals(scope).toArray() : [];
+  const excluded = new Set(excludedNotebookIds(listScope, notebooks));
   const notebookIds = params.notebookIds ?? (params.notebookId ? [params.notebookId] : null);
   const tag = params.tag?.trim().toLocaleLowerCase();
+  const offset = Math.max(0, params.offset ?? 0);
+  const limit = params.limit ?? 50;
+  const pageResult = (page: LocalMemo[], totalCount: number) => ({
+    memos: page.map(toSummary),
+    ...(params.includeTotal === false ? {} : { totalCount }),
+    nextCursor: offset + page.length < totalCount ? String(offset + page.length) : null,
+  });
 
-  memos = memos.filter((memo) => {
+  const matches = (memo: LocalMemo) => {
     if (memo.isDeleted !== Boolean(params.trash)) return false;
+    if (excluded.has(memo.notebookId)) return false;
     if (notebookIds?.length && !notebookIds.includes(memo.notebookId)) return false;
     if (tag && !memo.tags.some((memoTag) => memoTag.toLocaleLowerCase() === tag)) return false;
     if (params.filter === "tagged" && memo.tags.length === 0) return false;
     if (params.filter === "untagged" && memo.tags.length > 0) return false;
     if (params.filter === "pinned" && !memo.isPinned) return false;
     return true;
-  });
+  };
+
+  // Keep only the ordered IDs between pages. A first-page refresh always rebuilds the order.
+  const orderKey = listScope && JSON.stringify([scope, listScope, params.sort, params.filter, ...excluded]);
+  if (order && order.key === orderKey && offset > 0) {
+    const keys = order.ids.slice(offset, offset + limit).map((id): [string, string] => [scope, id]);
+    const page = await localDb.memos.bulkGet(keys);
+    if (page.every((memo): memo is LocalMemo => Boolean(memo && matches(memo)))) {
+      return pageResult(page, order.ids.length);
+    }
+  }
+  let memos = (await localDb.memos.where("scope").equals(scope).toArray()).filter(matches);
 
   const compareMemos = (left: LocalMemo, right: LocalMemo) => {
     if (params.trash) return (right.deletedAt ?? "").localeCompare(left.deletedAt ?? "") || right.id.localeCompare(left.id);
@@ -310,14 +342,11 @@ export const listLocalMemos = async (scope: string, params: LocalMemoListParams)
     memos.sort(compareMemos);
   }
 
-  const totalCount = memos.length;
-  const offset = Math.max(0, params.offset ?? 0);
-  const page = memos.slice(offset, offset + (params.limit ?? 50));
-  return {
-    memos: page.map(toSummary),
-    ...(params.includeTotal === false ? {} : { totalCount }),
-    nextCursor: offset + page.length < totalCount ? String(offset + page.length) : null,
-  };
+  if (order && orderKey) {
+    order.key = orderKey;
+    order.ids = memos.map((memo) => memo.id);
+  }
+  return pageResult(memos.slice(offset, offset + limit), memos.length);
 };
 
 export const getLocalMemo = async (scope: string, memoId: string) => {
@@ -612,10 +641,11 @@ export const getLocalNotebook = async (scope: string, notebookId: string) => {
   return result;
 };
 
-export const updateLocalNotebook = async (scope: string, notebookId: string, input: Partial<Pick<Notebook, "name" | "parentId" | "sortOrder" | "icon" | "color" | "textColor" | "colorTarget" | "isBold" | "iconInverted" | "rowInverted">>) => {
+export const updateLocalNotebook = async (scope: string, notebookId: string, input: NotebookUpdateInput) => {
   const notebook = await getLocalNotebook(scope, notebookId);
   if (!notebook) return null;
-  const updated = { ...notebook, ...input, updatedAt: new Date().toISOString() };
+  const updated = { ...notebook, ...input };
+  if (Object.keys(input).some((key) => key !== "hiddenFromAllNotes")) updated.updatedAt = new Date().toISOString();
   await putLocalNotebook(scope, updated);
   return updated;
 };

@@ -28,45 +28,117 @@ enum NoteImageFontCatalog {
         (id: "maple-mono-cn", zh: "Maple Mono CN", en: "Maple Mono CN"),
         (id: "jetbrains", zh: "JetBrains Mono", en: "JetBrains Mono"),
     ]
-    static let templateLabels: [String: (zh: String, en: String, ja: String, pl: String)] = [
-        "glass": (zh: "MiSans", en: "MiSans", ja: "MiSans", pl: "MiSans"),
-        "quote": (zh: "汇文明朝体", en: "Huiwen Mincho", ja: "匯文明朝体", pl: "Huiwen Mincho"),
-        "book": (zh: "思源宋体", en: "Source Han Serif", ja: "源ノ明朝", pl: "Source Han Serif"),
-        "memo": (zh: "MiSans", en: "MiSans", ja: "MiSans", pl: "MiSans"),
-        "bento": (zh: "MiSans", en: "MiSans", ja: "MiSans", pl: "MiSans"),
-        "black-sun": (zh: "Geist Mono / MiSans", en: "Geist Mono / MiSans", ja: "Geist Mono / MiSans", pl: "Geist Mono / MiSans"),
-        "frame": (zh: "思源宋体", en: "Source Han Serif", ja: "源ノ明朝", pl: "Source Han Serif"),
-        "handwritten": (zh: "龙藏体", en: "Long Cang", ja: "Long Cang", pl: "Long Cang"),
-        "code": (zh: "Geist Mono", en: "Geist Mono", ja: "Geist Mono", pl: "Geist Mono"),
+    static let templateLabels: [String: [String: String]] = [
+        "glass": ["zh-CN": "MiSans", "zh-TW": "MiSans", "en-US": "MiSans", "ja": "MiSans", "pl": "MiSans", "ru": "MiSans", "es": "MiSans", "de": "MiSans", "fr": "MiSans"],
+        "quote": ["zh-CN": "汇文明朝体", "zh-TW": "匯文明朝體", "en-US": "Huiwen Mincho", "ja": "匯文明朝体", "pl": "Huiwen Mincho", "ru": "Huiwen Mincho", "es": "Huiwen Mincho", "de": "Huiwen Mincho", "fr": "Huiwen Mincho"],
+        "book": ["zh-CN": "思源宋体", "zh-TW": "思源宋體", "en-US": "Source Han Serif", "ja": "源ノ明朝", "pl": "Source Han Serif", "ru": "Source Han Serif", "es": "Source Han Serif", "de": "Source Han Serif", "fr": "Source Han Serif"],
+        "memo": ["zh-CN": "MiSans", "zh-TW": "MiSans", "en-US": "MiSans", "ja": "MiSans", "pl": "MiSans", "ru": "MiSans", "es": "MiSans", "de": "MiSans", "fr": "MiSans"],
+        "bento": ["zh-CN": "MiSans", "zh-TW": "MiSans", "en-US": "MiSans", "ja": "MiSans", "pl": "MiSans", "ru": "MiSans", "es": "MiSans", "de": "MiSans", "fr": "MiSans"],
+        "black-sun": ["zh-CN": "Geist Mono / MiSans", "zh-TW": "Geist Mono / MiSans", "en-US": "Geist Mono / MiSans", "ja": "Geist Mono / MiSans", "pl": "Geist Mono / MiSans", "ru": "Geist Mono / MiSans", "es": "Geist Mono / MiSans", "de": "Geist Mono / MiSans", "fr": "Geist Mono / MiSans"],
+        "frame": ["zh-CN": "思源宋体", "zh-TW": "思源宋體", "en-US": "Source Han Serif", "ja": "源ノ明朝", "pl": "Source Han Serif", "ru": "Source Han Serif", "es": "Source Han Serif", "de": "Source Han Serif", "fr": "Source Han Serif"],
+        "handwritten": ["zh-CN": "龙藏体", "zh-TW": "龍藏體", "en-US": "Long Cang", "ja": "Long Cang", "pl": "Long Cang", "ru": "Long Cang", "es": "Long Cang", "de": "Long Cang", "fr": "Long Cang"],
+        "code": ["zh-CN": "Geist Mono", "zh-TW": "Geist Mono", "en-US": "Geist Mono", "ja": "Geist Mono", "pl": "Geist Mono", "ru": "Geist Mono", "es": "Geist Mono", "de": "Geist Mono", "fr": "Geist Mono"],
     ]
 }
 // END GENERATED FONT CATALOG
 import Observation
 import SwiftUI
 
-enum AppUILanguage: String {
-    case chinese
-    case english
-    case japanese
-    case polish
+enum AppUILanguage: String, CaseIterable, Sendable {
+    case chinese = "zh-CN"
+    case traditionalChinese = "zh-TW"
+    case english = "en-US"
+    case japanese = "ja"
+    case polish = "pl"
+    case russian = "ru"
+    case spanish = "es"
+    case german = "de"
+    case french = "fr"
+
+    var displayName: String {
+        switch self {
+        case .chinese: return "简体中文"
+        case .traditionalChinese: return "繁體中文"
+        case .english: return "English"
+        case .japanese: return "日本語"
+        case .polish: return "Polski"
+        case .russian: return "Русский"
+        case .spanish: return "Español"
+        case .german: return "Deutsch"
+        case .french: return "Français"
+        }
+    }
+
+    var localeIdentifier: String {
+        switch self {
+        case .chinese: return "zh-Hans"
+        case .traditionalChinese: return "zh-Hant-TW"
+        case .english: return "en-US"
+        case .japanese: return "ja-JP"
+        case .polish: return "pl-PL"
+        case .russian: return "ru-RU"
+        case .spanish: return "es-ES"
+        case .german: return "de-DE"
+        case .french: return "fr-FR"
+        }
+    }
+
+    var usesFullwidthColon: Bool {
+        switch self {
+        case .chinese, .traditionalChinese, .japanese:
+            return true
+        case .english, .polish, .russian, .spanish, .german, .french:
+            return false
+        }
+    }
 }
 
 enum AppUILocale {
+    /// Mirrors `matchSupportedLocale` in `packages/shared/src/i18n/locales.ts`.
+    static func match(_ raw: String?) -> AppUILanguage? {
+        guard let raw else { return nil }
+        let normalized = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "_", with: "-")
+            .lowercased()
+        guard !normalized.isEmpty else { return nil }
+
+        if normalized == "zh-tw" || normalized == "zh-hk" || normalized == "zh-mo" || normalized == "zh-hant"
+            || normalized.hasPrefix("zh-tw-") || normalized.hasPrefix("zh-hk-")
+            || normalized.hasPrefix("zh-mo-") || normalized.hasPrefix("zh-hant-")
+        {
+            return .traditionalChinese
+        }
+        if normalized == "zh" || normalized.hasPrefix("zh-") { return .chinese }
+        if normalized == "en" || normalized.hasPrefix("en-") { return .english }
+        if normalized == "ja" || normalized.hasPrefix("ja-") { return .japanese }
+        if normalized == "pl" || normalized.hasPrefix("pl-") { return .polish }
+        if normalized == "ru" || normalized.hasPrefix("ru-") { return .russian }
+        if normalized == "es" || normalized.hasPrefix("es-") { return .spanish }
+        if normalized == "de" || normalized.hasPrefix("de-") { return .german }
+        if normalized == "fr" || normalized.hasPrefix("fr-") { return .french }
+        return nil
+    }
+
     /// Unmatched system languages use English, not Simplified Chinese.
     static func language(preferenceCode: String, systemLanguageCode: String?) -> AppUILanguage {
-        switch preferenceCode {
-        case "en-US": return .english
-        case "zh-CN": return .chinese
-        case "ja": return .japanese
-        case "pl": return .polish
-        default:
-            let code = (systemLanguageCode ?? "").lowercased()
-            if code.isEmpty { return .english }
-            if code.hasPrefix("zh") { return .chinese }
-            if code.hasPrefix("ja") { return .japanese }
-            if code.hasPrefix("pl") { return .polish }
-            return .english
+        language(
+            preferenceCode: preferenceCode,
+            preferredLanguages: systemLanguageCode.map { [$0] } ?? []
+        )
+    }
+
+    /// Unmatched system languages use English, not Simplified Chinese.
+    static func language(preferenceCode: String, preferredLanguages: [String]) -> AppUILanguage {
+        if preferenceCode != "system", let explicit = match(preferenceCode) {
+            return explicit
         }
+        for candidate in preferredLanguages {
+            if let matched = match(candidate) {
+                return matched
+            }
+        }
+        return .english
     }
 
     static func usesEnglish(preferenceCode: String, systemLanguageCode: String?) -> Bool {
@@ -128,7 +200,7 @@ struct NoteImageSharePreferences: Codable, Equatable {
 final class PreferencesStore {
     private let defaults: UserDefaults
 
-    /// system | zh-CN | en-US | ja | pl — matches Android locale preference.
+    /// system | zh-CN | zh-TW | en-US | ja | pl | ru | es | de | fr — matches Android locale preference.
     var localeCode: String {
         didSet { defaults.set(localeCode, forKey: Keys.locale) }
     }
@@ -140,6 +212,11 @@ final class PreferencesStore {
     /// Parent notebooks keep listing their sub-notebooks' notes unless turned off.
     var showDescendantNotes: Bool {
         didSet { defaults.set(showDescendantNotes, forKey: Keys.showDescendantNotes) }
+    }
+
+    /// Tapping non-interactive body content in detail view enters edit mode at the tapped location.
+    var tapBodyToEdit: Bool {
+        didSet { defaults.set(tapBodyToEdit, forKey: Keys.tapBodyToEdit) }
     }
 
     /// system | light | dark
@@ -174,6 +251,7 @@ final class PreferencesStore {
         self.localeCode = defaults.string(forKey: Keys.locale) ?? "system"
         self.useCompression = defaults.object(forKey: Keys.compression) as? Bool ?? true
         self.showDescendantNotes = defaults.object(forKey: Keys.showDescendantNotes) as? Bool ?? true
+        self.tapBodyToEdit = defaults.object(forKey: Keys.tapBodyToEdit) as? Bool ?? false
         self.theme = defaults.string(forKey: Keys.theme) ?? "system"
         let densityRaw = defaults.string(forKey: Keys.density) ?? ListDensity.preview.rawValue
         // Migrate legacy "comfortable" → preview
@@ -186,32 +264,24 @@ final class PreferencesStore {
     }
 
     var resolvedLocale: Locale {
-        switch localeCode {
-        case "zh-CN": return Locale(identifier: "zh-Hans")
-        case "en-US": return Locale(identifier: "en-US")
-        case "ja": return Locale(identifier: "ja-JP")
-        case "pl": return Locale(identifier: "pl-PL")
-        default: return .autoupdatingCurrent
+        if localeCode != "system", let matched = AppUILocale.match(localeCode) {
+            return Locale(identifier: matched.localeIdentifier)
         }
+        return .autoupdatingCurrent
     }
 
     var uiLanguage: AppUILanguage {
-        AppUILocale.language(
-            preferenceCode: localeCode,
-            systemLanguageCode: Locale.autoupdatingCurrent.language.languageCode?.identifier
-        )
+        let candidates = Locale.preferredLanguages.isEmpty
+            ? [Locale.autoupdatingCurrent.identifier]
+            : Locale.preferredLanguages
+        return AppUILocale.language(preferenceCode: localeCode, preferredLanguages: candidates)
     }
 
-    /// Leftover two-way UI branches: Japanese and Polish must not fall through to Chinese.
-    var isEnglish: Bool { uiLanguage != .chinese }
+    /// Leftover two-way UI branches: non-Chinese languages must not fall through to Chinese.
+    var isEnglish: Bool { uiLanguage != .chinese && uiLanguage != .traditionalChinese }
 
     var apiLocale: String {
-        switch uiLanguage {
-        case .english: return "en-US"
-        case .japanese: return "ja"
-        case .polish: return "pl"
-        case .chinese: return "zh-CN"
-        }
+        uiLanguage.rawValue
     }
 
     var colorScheme: ColorScheme? {
@@ -224,10 +294,18 @@ final class PreferencesStore {
 
     func t(_ zh: String, en: String, ja: String? = nil, pl: String? = nil) -> String {
         switch uiLanguage {
-        case .english: return en
-        case .japanese: return ja ?? en
-        case .polish: return pl ?? en
-        case .chinese: return zh
+        case .chinese:
+            return zh
+        case .english:
+            return en
+        case .traditionalChinese:
+            return IOSLocaleCatalog.shared.translate(zh, to: .traditionalChinese) ?? zh
+        case .japanese:
+            return ja ?? IOSLocaleCatalog.shared.translate(zh, to: .japanese) ?? en
+        case .polish:
+            return pl ?? IOSLocaleCatalog.shared.translate(zh, to: .polish) ?? en
+        case .russian, .spanish, .german, .french:
+            return IOSLocaleCatalog.shared.translate(zh, to: uiLanguage) ?? en
         }
     }
 
@@ -266,6 +344,7 @@ final class PreferencesStore {
         static let locale = "edgeever.ios.locale"
         static let compression = "edgeever.ios.imageCompression"
         static let showDescendantNotes = "edgeever.ios.showDescendantNotes"
+        static let tapBodyToEdit = "edgeever.ios.tapBodyToEdit"
         static let theme = "edgeever.ios.theme"
         static let density = "edgeever.ios.listDensity"
         static let aiAssistantLastAction = "edgeever.aiAssistant.lastAction"

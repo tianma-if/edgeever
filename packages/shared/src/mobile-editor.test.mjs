@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { getSchema } from "@tiptap/core";
 import {
   MOBILE_EDITOR_ACTIVE_FLAGS,
   MOBILE_EDITOR_TOOLBAR_ACTIONS,
+  findEditorPosForTextOffset,
   getMobileEditorCopy,
   getMobileEditorInputAttributes,
   getMobileEditorImageScaleLabel,
@@ -9,7 +11,14 @@ import {
   getMobileEditorPlaceholder,
   getMobileEditorToolbarActionLabel,
   getMobileEditorToolbarLabel,
+  isInteractiveViewerBodyTarget,
+  isViewerTapWithinThreshold,
+  resolveEditorFocusPosition,
+  resolveViewerBodyCursorTarget,
+  snapEditorTextPosition,
 } from "./mobile-editor.ts";
+import { createEdgeEverDocumentExtensions, markdownToDoc } from "./index.ts";
+import { createEdgeEverMarkdownMathematics } from "./mathematics-markdown.ts";
 
 describe("mobile editor contract", () => {
   test("keeps undo and redo at the start of the mobile toolbar", () => {
@@ -75,5 +84,100 @@ describe("mobile editor copy", () => {
     expect(getMobileEditorCopy("ja").codeBlock.copy).toBe("コードをコピー");
     expect(getMobileEditorCopy("zh-CN").codeBlock.copy).toBe("复制代码");
     expect(getMobileEditorCopy("ru").codeBlock.copy).toBe("Копировать код");
+  });
+});
+
+describe("viewer body tap-to-edit helpers", () => {
+  const schema = getSchema(
+    createEdgeEverDocumentExtensions({
+      mathematics: createEdgeEverMarkdownMathematics(),
+      markdown: true,
+    })
+  );
+
+  const buildDoc = (markdown) => schema.nodeFromJSON(markdownToDoc(markdown));
+
+  test("snaps out-of-bounds and boundary positions to valid inline cursor positions", () => {
+    const doc = buildDoc("First paragraph\n\nSecond paragraph");
+    expect(snapEditorTextPosition(doc, -5)).toBe(1);
+    expect(snapEditorTextPosition(doc, 9999)).toBe(doc.content.size - 1);
+    const secondStart = findEditorPosForTextOffset(doc, "First paragraph\n".length);
+    expect(doc.resolve(secondStart).parent.textContent).toBe("Second paragraph");
+  });
+
+  test("resolves viewer click coordinates via posAtCoords and falls back to textOffset when doc structure shifts", () => {
+    const viewerDoc = buildDoc("Alpha\n\nBeta gamma\n\nDelta");
+    const targetPos = findEditorPosForTextOffset(viewerDoc, "Alpha\nBeta ".length);
+    const fakeViewerEditor = {
+      state: { doc: viewerDoc },
+      view: {
+        posAtCoords: () => ({ pos: targetPos, inside: -1 }),
+        dom: { getBoundingClientRect: () => ({ top: 0, bottom: 300 }) },
+      },
+    };
+    const fakeScroll = {
+      scrollTop: 120,
+      getBoundingClientRect: () => ({ top: 40 }),
+    };
+
+    const captured = resolveViewerBodyCursorTarget(fakeViewerEditor, {
+      clientX: 90,
+      clientY: 180,
+      scrollContainer: fakeScroll,
+    });
+    expect(captured).toEqual({
+      pos: targetPos,
+      textOffset: "Alpha\nBeta ".length,
+      viewportOffsetY: 140,
+      scrollTop: 120,
+    });
+
+    const sameDocEditor = { state: { doc: viewerDoc } };
+    expect(resolveEditorFocusPosition(sameDocEditor, captured)).toBe(targetPos);
+
+    // Simulate slightly different node wrapping before the tapped paragraph.
+    const shiftedDoc = buildDoc("> Alpha\n\nBeta gamma\n\nDelta");
+    const shiftedEditor = { state: { doc: shiftedDoc } };
+    const fallbackPos = resolveEditorFocusPosition(shiftedEditor, {
+      pos: 1,
+      textOffset: captured.textOffset,
+    });
+    const textBefore = shiftedDoc.textBetween(0, fallbackPos, "\n", "\n");
+    expect(textBefore).toBe("Alpha\nBeta ");
+  });
+
+  test("falls back to start or end when posAtCoords misses outside document text", () => {
+    const doc = buildDoc("Top line\n\nBottom line");
+    const fakeEditor = {
+      state: { doc },
+      view: {
+        posAtCoords: () => null,
+        dom: { getBoundingClientRect: () => ({ top: 100, bottom: 260 }) },
+      },
+    };
+    const topTarget = resolveViewerBodyCursorTarget(fakeEditor, { clientX: 20, clientY: 90 });
+    expect(topTarget.pos).toBe(1);
+    const bottomTarget = resolveViewerBodyCursorTarget(fakeEditor, { clientX: 20, clientY: 420 });
+    expect(bottomTarget.pos).toBe(doc.content.size - 1);
+  });
+
+  test("filters interactive viewer targets and enforces tap move/duration thresholds", () => {
+    const matchingTarget = (selectorMatch) => ({
+      closest: (selector) => (selector.includes(selectorMatch) ? {} : null),
+    });
+    expect(isInteractiveViewerBodyTarget(matchingTarget("a"))).toBe(true);
+    expect(isInteractiveViewerBodyTarget(matchingTarget(".edgeever-image-node"))).toBe(true);
+    expect(isInteractiveViewerBodyTarget(null)).toBe(false);
+    expect(isInteractiveViewerBodyTarget({ closest: () => null })).toBe(false);
+
+    expect(
+      isViewerTapWithinThreshold({ startX: 10, startY: 20, endX: 14, endY: 25, durationMs: 120 })
+    ).toBe(true);
+    expect(
+      isViewerTapWithinThreshold({ startX: 10, startY: 20, endX: 30, endY: 20, durationMs: 120 })
+    ).toBe(false);
+    expect(
+      isViewerTapWithinThreshold({ startX: 10, startY: 20, endX: 10, endY: 20, durationMs: 520 })
+    ).toBe(false);
   });
 });

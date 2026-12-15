@@ -18,6 +18,8 @@ struct SettingsView: View {
     }
 
     @State private var tab: RootTab?
+    @State private var edgeSwipeOffset: CGFloat = 0
+    @State private var isEdgeSwiping = false
     @State private var showLocalePicker = false
     @State private var copiedSystemInfo = false
     @State private var instanceHealth: InstanceHealth?
@@ -66,16 +68,56 @@ struct SettingsView: View {
                 }
                 .padding(16)
                 .padding(.bottom, 96)
+                .offset(x: tab != nil ? edgeSwipeOffset : 0)
                 .animation(Motion.listContent, value: tab)
             }
             .background(AppTheme.background)
         }
         .background(AppTheme.background.ignoresSafeArea())
+        .contentShape(Rectangle())
+        .simultaneousGesture(leftEdgeBackGesture)
         .preferredColorScheme(env.preferences.colorScheme)
         .task(id: tab) {
             guard tab == .system else { return }
             await loadInstanceDiagnostics()
         }
+    }
+
+    private var leftEdgeBackGesture: some Gesture {
+        DragGesture(minimumDistance: 16, coordinateSpace: .local)
+            .onChanged { value in
+                guard EdgeSwipeBackGesture.isEligibleStart(x: value.startLocation.x) else { return }
+                if !isEdgeSwiping {
+                    guard EdgeSwipeBackGesture.isHorizontalSwipe(translation: value.translation) else { return }
+                    isEdgeSwiping = true
+                }
+                if tab != nil {
+                    edgeSwipeOffset = max(0, value.translation.width)
+                }
+            }
+            .onEnded { value in
+                defer {
+                    isEdgeSwiping = false
+                    if edgeSwipeOffset != 0 {
+                        withAnimation(Motion.chip) {
+                            edgeSwipeOffset = 0
+                        }
+                    }
+                }
+                guard isEdgeSwiping else { return }
+                guard EdgeSwipeBackGesture.shouldComplete(
+                    translation: value.translation,
+                    predictedEndTranslation: value.predictedEndTranslation
+                ) else { return }
+                if tab != nil {
+                    withAnimation(Motion.chip) {
+                        tab = nil
+                        edgeSwipeOffset = 0
+                    }
+                } else {
+                    onClose()
+                }
+            }
     }
 
     // MARK: - Header (Android settingsHeader)
@@ -298,11 +340,14 @@ struct SettingsView: View {
                     description: env.preferences.t("切换产品界面的显示语言。", en: "Switch the product UI language.", pl: "Zmień język interfejsu aplikacji.")
                 ) {
                     Menu {
-                        Button(env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")) { env.preferences.localeCode = "system" }
-                        Button("简体中文") { env.preferences.localeCode = "zh-CN" }
-                        Button("English") { env.preferences.localeCode = "en-US" }
-                        Button("日本語") { env.preferences.localeCode = "ja" }
-                        Button("Polski") { env.preferences.localeCode = "pl" }
+                        Button(env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")) {
+                            env.preferences.localeCode = "system"
+                        }
+                        ForEach(AppUILanguage.allCases, id: \.self) { language in
+                            Button(language.displayName) {
+                                env.preferences.localeCode = language.rawValue
+                            }
+                        }
                     } label: {
                         HStack {
                             Text(localeLabel)
@@ -351,6 +396,33 @@ struct SettingsView: View {
                             en: "Show notes from sub-notebooks in parent notebooks",
                             ja: "親ノートブックにサブノートブックのノートを表示する",
                             pl: "Pokazuj notatki z podnotatników w notatnikach nadrzędnych"
+                        ))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                preferenceBlock(
+                    title: env.preferences.t(
+                        "点击正文直接进入编辑",
+                        en: "Tap body to edit",
+                        ja: "本文タップで編集を開始",
+                        pl: "Dotknij treści, aby edytować"
+                    ),
+                    description: env.preferences.t(
+                        "开启后，在阅读页点击正文空白或文字位置即可直接在点击处落光标编辑；关闭时仍需双击正文或点击右下角编辑按钮。",
+                        en: "When enabled, tapping text or body space in read view enters edit mode at that position. When off, double-tap the body or tap the edit button.",
+                        ja: "オンにすると、閲覧中に本文の文字や余白をタップした位置へカーソルを置いてすぐ編集できます。オフの場合はダブルタップまたは編集ボタンで編集に入ります。",
+                        pl: "Po włączeniu dotknięcie tekstu lub treści w widoku czytania otwiera edycję w dotkniętym miejscu. Gdy wyłączone, użyj podwójnego dotknięcia lub przycisku edycji."
+                    ),
+                    showTopBorder: true
+                ) {
+                    Toggle("", isOn: Bindable(env.preferences).tapBodyToEdit)
+                        .labelsHidden()
+                        .tint(AppTheme.accent)
+                        .accessibilityLabel(env.preferences.t(
+                            "是否在阅读页点击正文直接进入编辑",
+                            en: "Tap note body in read view to start editing",
+                            ja: "閲覧中に本文をタップしてすぐ編集を開始する",
+                            pl: "Dotknij treści notatki w widoku czytania, aby rozpocząć edycję"
                         ))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -530,13 +602,12 @@ struct SettingsView: View {
     // MARK: - Building blocks
 
     private var localeLabel: String {
-        switch env.preferences.localeCode {
-        case "zh-CN": return "简体中文"
-        case "en-US": return "English"
-        case "ja": return "日本語"
-        case "pl": return "Polski"
-        default: return env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")
+        if env.preferences.localeCode != "system",
+           let matched = AppUILocale.match(env.preferences.localeCode)
+        {
+            return matched.displayName
         }
+        return env.preferences.t("跟随系统", en: "System", ja: "システムに合わせる", pl: "Systemowy")
     }
 
     private var clientAheadOfInstanceNotice: String? {
@@ -811,18 +882,20 @@ struct SettingsView: View {
     }
 
     private var feedbackURL: URL? {
-        let english = env.preferences.isEnglish
-        let heading = english ? "Feedback" : "反馈内容"
-        let prompt = english
-            ? "Describe the problem, steps to reproduce it, or the feature you would like to see."
-            : "请描述遇到的问题、复现步骤，或你希望增加的功能。"
-        let privacy = english
-            ? "GitHub Issues are public. Do not include passwords, tokens, instance URLs, or private note content."
-            : "GitHub Issue 公开可见，请勿提交密码、Token、实例地址或私人笔记内容。"
-        let infoHeading = english ? "System information" : "系统信息"
-        let notice = english
-            ? "The following information was generated by EdgeEver to help diagnose the issue."
-            : "以下信息由 EdgeEver 自动生成，可帮助定位问题。"
+        let heading = env.preferences.t("反馈内容", en: "Feedback")
+        let prompt = env.preferences.t(
+            "请描述遇到的问题、复现步骤，或你希望增加的功能。",
+            en: "Describe the problem, steps to reproduce it, or the feature you would like to see."
+        )
+        let privacy = env.preferences.t(
+            "GitHub Issue 公开可见，请勿提交密码、Token、实例地址或私人笔记内容。",
+            en: "GitHub Issues are public. Do not include passwords, tokens, instance URLs, or private note content."
+        )
+        let infoHeading = env.preferences.t("系统信息", en: "System information")
+        let notice = env.preferences.t(
+            "以下信息由 EdgeEver 自动生成，可帮助定位问题。",
+            en: "The following information was generated by EdgeEver to help diagnose the issue."
+        )
         let info = systemInfoText(includeLocalOnly: false)
         let body = """
         ## \(heading)
@@ -841,7 +914,7 @@ struct SettingsView: View {
         """
         var components = URLComponents(string: "https://github.com/tianma-if/edgeever/issues/new")
         components?.queryItems = [
-            URLQueryItem(name: "title", value: english ? "[Feedback] " : "[反馈] "),
+            URLQueryItem(name: "title", value: env.preferences.t("[反馈] ", en: "[Feedback] ")),
             URLQueryItem(name: "body", value: body),
             URLQueryItem(name: "system-info", value: info),
             URLQueryItem(name: "client", value: "iOS"),

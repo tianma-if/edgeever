@@ -27,7 +27,7 @@ const copy = isChinese
       dockerTitle: "一条命令完成 Docker 自托管",
       dockerPrerequisite: "运行命令前，请先安装 Docker 环境（含 Docker Compose v2）。",
       dockerGuide: "查看完整 Docker 部署指南",
-      dockerGuideHref: "/docker-deploy",
+      dockerGuideHref: "/docker-deploy/",
       dockerCommandLabel: "COMMAND",
       copyCommand: "复制命令",
       promptLabel: "PROMPT",
@@ -97,14 +97,14 @@ const copy = isChinese
 ---
 
 <section class="not-prose relative left-1/2 my-10 w-[min(92vw,960px)] -translate-x-1/2" data-agent-install-tabs>
-  <!-- Segmented Control Tab Header (Radix / Shadcn Segmented Control Pill Style) -->
+  <!-- Segmented Control Tab Header -->
   <div
-    class="mx-auto grid max-w-[900px] grid-cols-1 gap-1 rounded-2xl border border-slate-300/60 bg-slate-200/80 p-1 text-xs font-semibold shadow-2xs select-none md:grid-cols-3 lg:text-sm"
+    class="mx-auto grid max-w-[900px] grid-cols-1 gap-1 rounded-full bg-surface p-1.5 text-xs font-semibold select-none md:grid-cols-3 lg:text-sm"
     role="tablist"
     aria-label={isEnglish ? "Deployment options" : "部署方式"}
   >
     <button
-      class="agent-install-tab active flex items-center justify-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl transition-all cursor-pointer bg-white text-slate-950 font-bold shadow-xs"
+      class="agent-install-tab active flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2.5 rounded-full transition-all cursor-pointer bg-white text-ink font-bold shadow-[0_2px_10px_rgba(15,23,42,0.08)]"
       type="button"
       role="tab"
       id="agent-install-tab-agent"
@@ -114,10 +114,10 @@ const copy = isChinese
       aria-selected="true">
       <Icon class="h-4 w-4 shrink-0 text-[#F48120]" name="simple-icons:cloudflare" aria-hidden="true" />
       <span>{copy.agent}</span>
-      <span class="shrink-0 rounded-md bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px] sm:text-xs font-bold">{copy.recommended}</span>
+      <span class="shrink-0 rounded-full bg-brand/12 text-brand-text px-2 py-0.5 text-[10px] sm:text-xs font-bold">{copy.recommended}</span>
     </button>
     <button
-      class="agent-install-tab flex items-center justify-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl transition-all cursor-pointer text-slate-500 hover:text-slate-900"
+      class="agent-install-tab flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2.5 rounded-full transition-all cursor-pointer text-ink-muted hover:text-ink"
       type="button"
       role="tab"
       id="agent-install-tab-one-click"
@@ -129,19 +129,20 @@ const copy = isChinese
       <span>{copy.oneClick}</span>
     </button>
     <button
-      class="agent-install-tab flex items-center justify-center gap-1.5 whitespace-nowrap px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl transition-all cursor-pointer text-slate-500 hover:text-slate-900"
+      class="agent-install-tab flex items-center justify-center gap-1.5 whitespace-nowrap px-3 py-2.5 rounded-full transition-all cursor-pointer text-ink-muted hover:text-ink"
       type="button"
       role="tab"
       id="agent-install-tab-docker"
       data-tab-target="docker"
       aria-controls="agent-install-panel-docker"
+      aria-label={`${copy.docker} · Docker`}
       aria-selected="false">
       <Icon class="h-4 w-4 shrink-0 text-[#2496ED]" name="bx:bxl-docker" aria-hidden="true" />
       <span>{copy.docker}</span>
     </button>
   </div>
 
-  <div class="mt-6 overflow-hidden rounded-[28px] bg-slate-100/90 px-4 py-6 sm:px-10 md:px-14 sm:py-8 border border-slate-200/60 shadow-xs">
+  <div class="mt-6 overflow-hidden rounded-[32px] bg-surface px-5 py-7 sm:px-10 md:px-14 sm:py-9">
     <div
       class="agent-install-panel hidden"
       id="agent-install-panel-one-click"
@@ -338,11 +339,11 @@ const copy = isChinese
           item.setAttribute("tabindex", isActive ? "0" : "-1");
           item.classList.toggle("active", isActive);
           if (isActive) {
-            item.classList.add("bg-white", "text-slate-950", "font-bold", "shadow-xs");
-            item.classList.remove("text-slate-500");
+            item.classList.add("bg-white", "text-ink", "font-bold", "shadow-xs");
+            item.classList.remove("text-ink-muted");
           } else {
-            item.classList.remove("bg-white", "text-slate-950", "font-bold", "shadow-xs");
-            item.classList.add("text-slate-500");
+            item.classList.remove("bg-white", "text-ink", "font-bold", "shadow-xs");
+            item.classList.add("text-ink-muted");
           }
         });
 

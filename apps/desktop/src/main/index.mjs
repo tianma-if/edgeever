@@ -1,11 +1,10 @@
 import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, utilityProcess } from "electron";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, open, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { execFile, spawn } from "node:child_process";
 import { backgroundNodeExecutable } from "./background-node.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { release as operatingSystemRelease } from "node:os";
 import { BackupManager } from "./backup-manager.mjs";
 import { OffsiteBackup } from "./backup-offsite.mjs";
 import { createBackupWorkerFactory } from "./backup-worker.mjs";
@@ -18,31 +17,13 @@ import { createResourceCacheWrites, createResourceProtocolHandler, createStagedR
 import { isSafeResourceId, resourceIdFromRequest } from "./resource-url.mjs";
 import { isSupportedAssociatedFile } from "./file-association.mjs";
 import { createWeChatShareController } from "./wechat-share-import.mjs";
-import {
-  claimMacShareExtensionSetup,
-  hasMacShareExtension,
-  macShareExtensionSettingsUrl,
-  macShareExtensionStatus,
-  registerMacShareExtension,
-} from "./share-extension-registration.mjs";
+import { registerMacShareExtension } from "./share-extension-registration.mjs";
+import { registerWeChatShareIpc } from "./wechat-share-ipc.mjs";
 import { registerWindowsShareMenu, shareFilePathsFromCommandLine } from "./windows-share-menu.mjs";
 import { accountDataDirectory, accountScopeKey } from "./account-scope.mjs";
-import { rotateDiagnosticLog } from "./diagnostic-log.mjs";
 import { restrictDirectory, restrictFile } from "./file-permissions.mjs";
-import {
-  STAGED_RESOURCE_PART_BYTES,
-  normalizeStagedResourceMetadataInput,
-  normalizeStagedResourcePart,
-  remapStagedResourceMetadata,
-} from "./staged-resource.mjs";
-import {
-  cacheStagedResourceBytes,
-  listPendingStagedResources,
-  listStagedResourceMetadata,
-  readStagedResourceMetadata,
-  recordStagedResourceAlias,
-  recordStagedResourceUploadSession,
-} from "./staged-resource-alias.mjs";
+import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
+import { registerStagedResourceIpc } from "./staged-resource-ipc.mjs";
 import {
   isMountedDiskImageVolume,
   isMountedInstallerPath,
@@ -53,24 +34,25 @@ import { PRINT_PDF_OPTIONS } from "./print-pdf.mjs";
 import { createAppWindowOpenHandler, isAllowedAppNavigation, isAllowedPrintPreviewUrl, isResourceDownloadUrl } from "./window-open-policy.mjs";
 import { createPermissionRequestHandler } from "./permission-policy.mjs";
 import { showWindow } from "./window-visibility.mjs";
-import { formatGlobalShortcutForHumans, globalShortcutAccelerator, globalShortcutAcceleratorsConflict, normalizeGlobalShortcutBinding, parseStoredGlobalShortcuts, replaceGlobalShortcut, toggleMainWindow } from "./global-shortcut.mjs";
-import { trayIconPath } from "./tray-icon.mjs";
+import { toggleMainWindow } from "./global-shortcut.mjs";
+import { createGlobalShortcutController } from "./global-shortcut-controller.mjs";
+import { createDesktopShellMenuController } from "./desktop-shell-menu.mjs";
 import { writeFileClipboard, writeImageClipboard, writeRichClipboard, writeTextClipboard } from "./clipboard-write.mjs";
 import { registerClipboardReadIpc } from "./clipboard-read.mjs";
 import { registerAttachmentOpenIpc } from "./attachment-open.mjs";
 import { createAttachmentWritebackManager, replaceAttachmentResource, writeAttachmentFile } from "./attachment-writeback.mjs";
 import { registerAttachmentWritebackIpc } from "./attachment-writeback-ipc.mjs";
-import { captureRegionScreenToNote, captureScreenToNote, createScreenshotCaptureGuard, screenshotImportIpcPayload, writeScreenshotTempPath } from "./screenshot-capture.mjs";
-import { cancelScreenshotRegionSelection, openScreenshotRegionSelector } from "./screenshot-region.mjs";
+import { resolveDesktopBilibiliShortUrl } from "./video-short-url.mjs";
+import { createScreenshotImportController } from "./screenshot-import-controller.mjs";
 import { LocalDataResetError, scheduleMacLocalDataReset } from "./local-data-reset.mjs";
-import { buildDesktopDiagnosticIssueUrl, normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
-import { readDesktopDeviceModel } from "./desktop-device-model.mjs";
+import { normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
+import { createDesktopDiagnosticsRuntime } from "./desktop-diagnostics-runtime.mjs";
 import { createRendererStartupGuard } from "./renderer-startup-guard.mjs";
 import { waitForChildProcessSpawn } from "./child-process-start.mjs";
 import { ScheduledTaskScheduler } from "./scheduled-task-scheduler.mjs";
 import { registerDesktopNotificationIpc } from "./desktop-notification-ipc.mjs";
 import { createDesktopConnectorExecutor, registerConnectorIpc } from "./connector-executor.mjs";
-import { desktopMenuCopy, screenshotRegionCopy } from "./desktop-menu.mjs";
+import { desktopMenuCopy } from "./desktop-menu.mjs";
 import { desktopDialogCopy, formatDesktopCopy } from "./desktop-copy.mjs";
 import { createHeadingShortcutGuard } from "./heading-shortcut.mjs";
 import { buildEditContextMenuTemplate } from "./edit-context-menu.mjs";
@@ -84,14 +66,14 @@ import { createUpdateDiagnostic } from "./update-diagnostics.mjs";
 import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs";
 import { normalizeUpdateProgress } from "./update-progress.mjs";
 import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mjs";
-import { testPicGoConnection, createPicGoUploadQueue, uploadPicGoImage } from "./picgo.mjs";
-import { listImgBedChannels, testImgBedConnection, uploadImgBedImage } from "./imgbed.mjs";
+import { registerImageHostIpc } from "./image-host-ipc.mjs";
 import { createElectronPublicFetch, createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
 import { createAiDirectRuntime } from "./ai-direct.mjs";
 import { chooseTrustedAcpPath, createAcpPathStore, validateTrustedAcpPath } from "./acp-path-store.mjs";
 import { createAcpHostRuntime, registerAcpIpc } from "./acp-host.mjs";
 import { shouldQuitAfterAllWindowsClosed } from "./window-lifecycle.mjs";
 import { createNoteWindowController, isValidNoteWindowMemoId, noteWindowUrl } from "./note-windows.mjs";
+import { registerNoteWindowIpc } from "./note-window-ipc.mjs";
 import {
   commandLineOpensContent,
   createLoginItemController,
@@ -171,7 +153,6 @@ const sidecarPath = process.env.EDGE_EVER_SIDECAR_PATH || (app.isPackaged
 let mainWindow;
 let sidecarProcess;
 let sidecar;
-let tray;
 let isQuitting = false;
 let updateState = "idle";
 let updateError = null;
@@ -248,7 +229,6 @@ const instanceUrlPath = () => join(app.getPath("userData"), "instance-url");
 const sessionTokenPath = () => join(app.getPath("userData"), "session-token");
 const crashMarkerPath = () => join(app.getPath("userData"), "last-session-active");
 const installationMarkerPath = () => join(app.getPath("userData"), "installation-confirmed");
-const logPath = () => join(app.getPath("userData"), "logs", "desktop.log");
 let desktopSessionToken = "";
 let desktopSessionTokenOrigin = null;
 let backupManager = null;
@@ -270,108 +250,24 @@ const checkBackups = async () => {
   await backupManager.tick();
 };
 let instanceChangePending = false;
-let configuredGlobalShortcut = null;
-let registeredGlobalShortcut = null;
-let configuredScreenshotShortcut = null;
-let registeredScreenshotShortcut = null;
-let globalShortcutUpdate = Promise.resolve();
-const shortcutIsRegistered = (binding) => Boolean(binding && globalShortcut.isRegistered(globalShortcutAccelerator(binding)));
-const globalShortcutState = () => ({
-  binding: configuredGlobalShortcut,
-  registered: shortcutIsRegistered(registeredGlobalShortcut),
-  screenshot: configuredScreenshotShortcut,
-  screenshotRegistered: shortcutIsRegistered(registeredScreenshotShortcut),
-});
-const persistGlobalShortcutFile = async (slot, next) => {
-  const temporaryPath = `${globalShortcutPath()}.tmp`;
-  const payload = {
-    binding: slot === "binding" ? next : configuredGlobalShortcut,
-    screenshot: slot === "screenshot" ? next : configuredScreenshotShortcut,
-  };
-  try {
-    await writeFile(temporaryPath, JSON.stringify(payload), { mode: 0o600 });
-    await rename(temporaryPath, globalShortcutPath());
-  } catch (error) {
-    await unlink(temporaryPath).catch(() => {});
-    throw error;
-  }
-};
 const toggleWindowFromGlobalShortcut = () => toggleMainWindow({
   window: mainWindow,
   showWindow,
   activateApp: process.platform === "darwin" ? () => app.show() : undefined,
 });
 const captureScreenFromGlobalShortcut = () => { void captureScreenshotToNote(); };
-const registerLoadedShortcut = (slot, binding, callback) => {
-  const accelerator = globalShortcutAccelerator(binding);
-  if (!accelerator) return;
-  try {
-    if (globalShortcut.register(accelerator, callback)) {
-      if (slot === "screenshot") registeredScreenshotShortcut = binding;
-      else registeredGlobalShortcut = binding;
-      void writeDiagnostic("global-shortcut.registered", { slot, accelerator });
-    } else {
-      void writeDiagnostic("global-shortcut.registration-failed", { slot, accelerator });
-    }
-  } catch (error) {
-    void writeDiagnostic("global-shortcut.registration-failed", {
-      slot,
-      accelerator,
-      message: error instanceof Error ? error.message : String(error),
-    });
-    // Keep the preference so the user can change it when registration fails.
-  }
-};
-const loadGlobalShortcut = async () => {
-  try {
-    const stored = JSON.parse(await readFile(globalShortcutPath(), "utf8"));
-    const parsed = parseStoredGlobalShortcuts(stored);
-    configuredGlobalShortcut = parsed.binding;
-    configuredScreenshotShortcut = parsed.screenshot;
-  } catch {
-    configuredGlobalShortcut = null;
-    configuredScreenshotShortcut = null;
-  }
-  registerLoadedShortcut("binding", configuredGlobalShortcut, toggleWindowFromGlobalShortcut);
-  registerLoadedShortcut("screenshot", configuredScreenshotShortcut, captureScreenFromGlobalShortcut);
-  refreshTrayMenu();
-};
-const setNamedGlobalShortcut = (slot, value, callback) => {
-  const next = normalizeGlobalShortcutBinding(value);
-  if (next === undefined) return Promise.resolve({ ...globalShortcutState(), error: "invalid" });
-  const other = slot === "screenshot" ? configuredGlobalShortcut : configuredScreenshotShortcut;
-  if (globalShortcutAcceleratorsConflict(next, other)) {
-    return Promise.resolve({ ...globalShortcutState(), error: "unavailable" });
-  }
-  const previous = slot === "screenshot" ? registeredScreenshotShortcut : registeredGlobalShortcut;
-  const update = async () => {
-    const result = await replaceGlobalShortcut({
-      globalShortcut,
-      previous,
-      next,
-      callback,
-      persist: (binding) => persistGlobalShortcutFile(slot, binding),
-    });
-    if (!result.ok) {
-      void writeDiagnostic("global-shortcut.update-failed", { slot, reason: result.reason });
-      return { ...globalShortcutState(), error: result.reason };
-    }
-    if (slot === "screenshot") {
-      configuredScreenshotShortcut = next;
-      registeredScreenshotShortcut = next;
-    } else {
-      configuredGlobalShortcut = next;
-      registeredGlobalShortcut = next;
-    }
-    refreshTrayMenu();
-    return globalShortcutState();
-  };
-  const result = globalShortcutUpdate.then(update, update);
-  globalShortcutUpdate = result.then(() => undefined, () => undefined);
-  return result;
-};
-const setGlobalShortcut = (value) => setNamedGlobalShortcut("binding", value, toggleWindowFromGlobalShortcut);
-const setScreenshotShortcut = (value) => setNamedGlobalShortcut("screenshot", value, captureScreenFromGlobalShortcut);
+const globalShortcutController = createGlobalShortcutController({
+  globalShortcut,
+  getShortcutPath: globalShortcutPath,
+  onToggleWindow: toggleWindowFromGlobalShortcut,
+  onCaptureScreenshot: captureScreenFromGlobalShortcut,
+  onRefreshTrayMenu: () => refreshTrayMenu(),
+  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
+});
+const globalShortcutState = () => globalShortcutController.state();
+const loadGlobalShortcut = () => globalShortcutController.load();
+const setGlobalShortcut = (value) => globalShortcutController.setGlobal(value);
+const setScreenshotShortcut = (value) => globalShortcutController.setScreenshot(value);
 const sidecarDataDirectory = (accountId = null) => {
   return accountId
     ? accountDataDirectory(app.getPath("userData"), configuredApiBaseUrl, accountId)
@@ -406,79 +302,15 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
 }]);
 
-const writeDiagnostic = async (event, details = {}) => {
-  try {
-    const path = logPath();
-    await mkdir(join(app.getPath("userData"), "logs"), { recursive: true });
-    await restrictDirectory(join(app.getPath("userData"), "logs"));
-    await rotateDiagnosticLog(path);
-    await appendFile(path, `${JSON.stringify({ at: new Date().toISOString(), event, ...details })}\n`);
-    await restrictFile(path);
-  } catch {
-    // Diagnostics must never prevent the desktop app from starting or quitting.
-  }
-};
-
-let cachedDesktopDeviceModel;
-
-const desktopDeviceModel = () => {
-  if (cachedDesktopDeviceModel === undefined) {
-    cachedDesktopDeviceModel = readDesktopDeviceModel() || "unknown";
-  }
-  return cachedDesktopDeviceModel;
-};
-
-const desktopRuntimeSystemInfo = () => ({
-  appVersion: app.getVersion(),
-  autoUpdateSupported: true,
-  platform: process.platform,
-  architecture: process.arch,
-  runningUnderRosetta: process.platform === "darwin" && process.arch === "x64" && app.runningUnderARM64Translation === true,
-  deviceModel: desktopDeviceModel(),
-  osVersion: process.getSystemVersion?.() || "unknown",
-  osRelease: operatingSystemRelease(),
-  electron: process.versions.electron || "unknown",
-  chrome: process.versions.chrome || "unknown",
-  dataDir: sidecarDataDirectory(activeAccountId),
+const diagnosticsRuntime = createDesktopDiagnosticsRuntime({
+  app,
+  shell,
+  getDataDir: () => sidecarDataDirectory(activeAccountId),
 });
-
-const desktopDiagnosticSystemInfo = async () => {
-  let gpu = "unknown";
-  let gpuFeatures = "unknown";
-  try {
-    const gpuInfo = await app.getGPUInfo("basic");
-    gpu = (gpuInfo.gpuDevice || []).map((device) => [
-      device.active === true ? "active" : "inactive",
-      device.deviceString,
-      device.vendorId,
-      device.deviceId,
-      device.driverVendor,
-      device.driverVersion,
-    ].filter((value) => value !== undefined && value !== "").join(":"))
-      .join(", ") || "unknown";
-  } catch {
-    // GPU diagnostics are useful but must never block issue reporting.
-  }
-  try {
-    gpuFeatures = Object.entries(app.getGPUFeatureStatus()).map(([name, status]) => `${name}=${status}`).join(", ");
-  } catch {
-    // Some renderer failures can also make GPU feature inspection unavailable.
-  }
-  return {
-    ...desktopRuntimeSystemInfo(),
-    gpu,
-    gpuFeatures,
-  };
-};
-
-const openDesktopDiagnosticIssue = async (details) => {
-  const diagnostic = normalizeDesktopDiagnostic(details);
-  await writeDiagnostic("renderer.issue-opened", diagnostic);
-  await shell.openExternal(buildDesktopDiagnosticIssueUrl({
-    diagnostic,
-    systemInfo: await desktopDiagnosticSystemInfo(),
-  }));
-};
+const logPath = () => diagnosticsRuntime.logPath();
+const writeDiagnostic = (event, details = {}) => diagnosticsRuntime.writeDiagnostic(event, details);
+const desktopRuntimeSystemInfo = () => diagnosticsRuntime.runtimeSystemInfo();
+const openDesktopDiagnosticIssue = (details) => diagnosticsRuntime.openDiagnosticIssue(details);
 
 const revealMainWindow = () => {
   if (!mainWindow || mainWindow.isDestroyed()) return false;
@@ -750,9 +582,6 @@ const importMarkdownFile = async (filePath) => {
 };
 
 let pendingMarkdownImport = null;
-let pendingScreenshotImport = null;
-const screenshotCaptureGuard = createScreenshotCaptureGuard();
-const sentScreenshotCaptureIds = new Set();
 let rendererReady = false;
 
 const getRendererHibernateBackgroundState = () => {
@@ -825,87 +654,21 @@ const flushPendingMarkdownImport = () => {
   mainWindow.webContents.send("desktop:import-markdown", payload);
 };
 
-const sendScreenshotImport = (payload) => {
-  const ipcPayload = screenshotImportIpcPayload(payload);
-  if (!ipcPayload.bytes.byteLength) return;
-  if (ipcPayload.captureId && sentScreenshotCaptureIds.has(ipcPayload.captureId)) return;
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading() || !rendererReady) {
-    pendingScreenshotImport = ipcPayload;
-    return;
-  }
-  pendingScreenshotImport = null;
-  if (ipcPayload.captureId) sentScreenshotCaptureIds.add(ipcPayload.captureId);
-  mainWindow.webContents.send("desktop:import-screenshot", ipcPayload);
-};
-
-const flushPendingScreenshotImport = () => {
-  if (!pendingScreenshotImport || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  const payload = pendingScreenshotImport;
-  pendingScreenshotImport = null;
-  if (!payload.bytes?.byteLength) return;
-  if (payload.captureId && sentScreenshotCaptureIds.has(payload.captureId)) return;
-  if (payload.captureId) sentScreenshotCaptureIds.add(payload.captureId);
-  mainWindow.webContents.send("desktop:import-screenshot", payload);
-};
-
-const captureScreenshotToNote = async () => {
-  if (!screenshotCaptureGuard.tryBegin()) return;
-  const captureStartedAt = Date.now();
-  const copy = desktopMenuCopy(app.getLocale());
-  const wasVisible = Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible());
-  const revealWindow = () => {
-    if (isQuitting) return;
-    if (process.platform === "darwin") app.show();
-    showWindow(mainWindow);
-  };
-  try {
-    if (process.platform === "darwin") app.hide();
-    else if (wasVisible) mainWindow.hide();
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const captured = process.platform === "darwin"
-      ? await captureScreenToNote({
-        platform: process.platform,
-        locale: app.getLocale(),
-        outputPath: writeScreenshotTempPath(app.getPath("temp")),
-        desktopCapturer,
-        screen,
-      })
-      : await captureRegionScreenToNote({
-        locale: app.getLocale(),
-        desktopCapturer,
-        screen,
-        selectRegion: ({ display, image }) => openScreenshotRegionSelector({
-          BrowserWindow,
-          ipcMain,
-          display,
-          image,
-          copy: screenshotRegionCopy(app.getLocale()),
-          preloadPath: join(currentDirectory, "screenshot-region-preload.cjs"),
-          htmlPath: join(currentDirectory, "screenshot-region.html"),
-        }),
-      });
-    if (!captured) {
-      if (wasVisible) revealWindow();
-      return;
-    }
-    revealWindow();
-    sendScreenshotImport(captured);
-  } catch (error) {
-    if (wasVisible) revealWindow();
-    void writeDiagnostic("screenshot.failed", {
-      message: error instanceof Error ? error.message : String(error),
-    });
-    if (!isQuitting) {
-      await dialog.showMessageBox({
-        type: "warning",
-        message: copy.screenshotFailed,
-      });
-    }
-  } finally {
-    if (Date.now() - captureStartedAt >= 1000) screenshotCaptureGuard.release();
-    else screenshotCaptureGuard.end();
-  }
-};
+const screenshotImportController = createScreenshotImportController({
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  desktopCapturer,
+  screen,
+  currentDirectory,
+  getMainWindow: () => mainWindow,
+  isRendererReady: () => rendererReady,
+  isQuitting: () => isQuitting,
+  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
+});
+const flushPendingScreenshotImport = () => screenshotImportController.flushPending();
+const captureScreenshotToNote = () => screenshotImportController.captureToNote();
 
 const flushPendingDesktopCommands = () => {
   if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
@@ -989,84 +752,27 @@ const handleOpenTarget = (commandLine) => {
   if (associatedFile) void importMarkdownFile(associatedFile);
 };
 
-const buildApplicationMenu = () => {
-  const copy = desktopMenuCopy(app.getLocale());
-  const template = [
-    ...(process.platform === "darwin" ? [{ label: app.name, submenu: [{ label: copy.about, role: "about" }, { type: "separator" }, { label: copy.hide, role: "hide" }, { label: copy.quit, role: "quit" }] }] : []),
-    {
-      label: copy.file,
-      submenu: [
-        { label: copy.newMemo, accelerator: "CmdOrCtrl+N", click: () => sendDesktopCommand("new-memo") },
-        { label: copy.newNotebook, accelerator: "CmdOrCtrl+Shift+N", click: () => sendDesktopCommand("new-notebook") },
-        { type: "separator" },
-        {
-          label: copy.openNoteWindow,
-          accelerator: "CmdOrCtrl+Shift+O",
-          // A note window already shows its note on its own.
-          click: () => { if (!noteWindows.isNoteWindowContents(BrowserWindow.getFocusedWindow()?.webContents)) sendDesktopCommand("open-memo-window"); },
-        },
-        { type: "separator" },
-        { label: copy.close, role: "close" },
-      ],
-    },
-    {
-      label: copy.edit,
-      submenu: [
-        { label: copy.undo, role: "undo" }, { label: copy.redo, role: "redo" }, { type: "separator" },
-        { label: copy.cut, role: "cut" }, { label: copy.copy, role: "copy" }, { label: copy.paste, role: "paste" }, { label: copy.selectAll, role: "selectAll" },
-      ],
-    },
-    {
-      label: copy.view,
-      submenu: [
-        { label: copy.focusSearch, accelerator: "CmdOrCtrl+Shift+F", click: () => sendDesktopCommand("focus-search") },
-        { label: copy.toggleFocusMode, click: () => sendDesktopCommand("toggle-focus-mode") },
-        { type: "separator" },
-        { label: copy.toggleFullScreen, role: "togglefullscreen" }, { label: copy.resetZoom, role: "resetZoom" }, { label: copy.zoomIn, role: "zoomIn" }, { label: copy.zoomOut, role: "zoomOut" },
-      ],
-    },
-    {
-      label: copy.window,
-      submenu: [{ label: copy.minimize, role: "minimize" }, { label: copy.zoom, role: "zoom" }, ...(process.platform === "darwin" ? [{ label: copy.front, role: "front" }] : [])],
-    },
-  ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  menuBarPreferences?.applyAll();
-};
-
-const buildTrayContextMenu = () => {
-  const copy = desktopMenuCopy(app.getLocale());
-  const screenshotShortcut = formatGlobalShortcutForHumans(configuredScreenshotShortcut);
-  return Menu.buildFromTemplate([
-    { label: copy.show, click: () => showWindow(mainWindow) },
-    {
-      label: screenshotShortcut ? `${copy.screenshotToNote}    ${screenshotShortcut}` : copy.screenshotToNote,
-      click: () => void captureScreenshotToNote(),
-    },
-    ...(updateState === "downloaded" ? [{ label: copy.restartToUpdate, click: () => installDownloadedUpdate() }] : []),
-    { type: "separator" },
-    { label: copy.quit, click: () => { isQuitting = true; app.quit(); } },
-  ]);
-};
-
-const createTray = () => {
-  if (tray && !tray.isDestroyed?.()) {
-    tray.setContextMenu(buildTrayContextMenu());
-    return;
-  }
-  const iconPath = trayIconPath({
-    isPackaged: app.isPackaged,
-    platform: process.platform,
-    projectRoot,
-    resourcesPath: process.resourcesPath,
-  });
-  const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
-  if (process.platform === "darwin") icon.setTemplateImage(true);
-  tray = new Tray(icon);
-  tray.setToolTip("EdgeEver");
-  tray.setContextMenu(buildTrayContextMenu());
-  tray.on("double-click", () => showWindow(mainWindow));
-};
+const shellMenuController = createDesktopShellMenuController({
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  nativeImage,
+  projectRoot,
+  isNoteWindowContents: (contents) => noteWindows.isNoteWindowContents(contents),
+  sendDesktopCommand,
+  applyMenuBarPreferences: () => menuBarPreferences?.applyAll(),
+  getScreenshotShortcut: () => globalShortcutController.getScreenshotShortcut(),
+  isUpdateDownloaded: () => updateState === "downloaded",
+  isQuitting: () => isQuitting,
+  onShowMainWindow: () => showWindow(mainWindow),
+  onCaptureScreenshot: () => captureScreenshotToNote(),
+  onInstallUpdate: () => installDownloadedUpdate(),
+  onQuit: () => { isQuitting = true; app.quit(); },
+});
+const buildApplicationMenu = () => shellMenuController.buildApplicationMenu();
+const createTray = () => shellMenuController.createTray();
+const refreshTrayMenu = () => shellMenuController.refreshTrayMenu();
 
 const resourceCacheWrites = createResourceCacheWrites();
 const handleResourceProtocolRequest = createResourceProtocolHandler({
@@ -1133,15 +839,6 @@ const preparePackagedRendererOrigin = async () => {
   } finally {
     rendererOriginMigrationInProgress = false;
   }
-};
-
-const refreshTrayMenu = () => {
-  if (isQuitting) return;
-  if (!tray || tray.isDestroyed?.()) {
-    createTray();
-    return;
-  }
-  tray.setContextMenu(buildTrayContextMenu());
 };
 
 const desktopUpdateStatus = () => ({
@@ -1889,45 +1586,11 @@ const startApplication = async () => {
     await saveDesktopSessionToken("");
     return { stored: false };
   });
-  ipcMain.handle("desktop:picgo-test", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("PicGo requests must come from the main window");
-    const target = input && typeof input === "object" ? input : { endpoint: input, serverKey: "" };
-    return testPicGoConnection(target.endpoint, { serverKey: target.serverKey });
-  });
-  ipcMain.handle("desktop:imgbed-test", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("ImgBed requests must come from the main window");
-    return testImgBedConnection(input && typeof input === "object" ? input : {});
-  });
-  ipcMain.handle("desktop:imgbed-channels", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("ImgBed requests must come from the main window");
-    const target = input && typeof input === "object" ? input : {};
-    // Only the address and token are needed; never forward other renderer fields.
-    return listImgBedChannels({ endpoint: target.endpoint, token: target.token });
-  });
-  // Serialize uploads and error dialogs across rapid pastes and multi-image batches,
-  // shared by PicGo and ImgBed so one failure dialog is shown at a time.
-  const queuePicGoUpload = createPicGoUploadQueue({
-    upload: (input) => input.provider === "imgbed" ? uploadImgBedImage(input) : uploadPicGoImage(input),
-    isActive: () => Boolean(mainWindow && !mainWindow.webContents.isDestroyed()),
-    chooseFailure: async (input) => {
-      const copy = input.copy;
-      const { response } = await dialog.showMessageBox(mainWindow, {
-        type: "warning", title: copy.title, message: copy.message,
-        detail: String(input.filename), buttons: [copy.retry, copy.fallback, copy.cancel],
-        defaultId: 2, cancelId: 2, noLink: true,
-      });
-      return response;
-    },
-  });
-  ipcMain.handle("desktop:picgo-upload", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("PicGo requests must come from the main window");
-    const sender = event.sender;
-    return queuePicGoUpload({ ...input, provider: "picgo" }, () => !sender.isDestroyed() && (sender === mainWindow?.webContents || noteWindows.isNoteWindowContents(sender)));
-  });
-  ipcMain.handle("desktop:imgbed-upload", (event, input) => {
-    if (!isAppRendererSender(event)) throw new Error("ImgBed requests must come from the main window");
-    const sender = event.sender;
-    return queuePicGoUpload({ ...input, provider: "imgbed" }, () => !sender.isDestroyed() && (sender === mainWindow?.webContents || noteWindows.isNoteWindowContents(sender)));
+  registerImageHostIpc(ipcMain, {
+    isAppRendererSender,
+    getMainWindow: () => mainWindow,
+    isNoteWindowContents: (sender) => noteWindows.isNoteWindowContents(sender),
+    showMessageBox: (window, options) => dialog.showMessageBox(window, options),
   });
   ipcMain.handle("desktop:public-network-fetch", async (event, requestId, input) => {
     if (event.sender !== mainWindow?.webContents) throw new Error("Public network requests must come from the main window");
@@ -1935,6 +1598,10 @@ const startApplication = async () => {
   });
   ipcMain.on("desktop:cancel-public-network-fetch", (event, requestId) => {
     if (event.sender === mainWindow?.webContents && typeof requestId === "string") pluginPublicNetwork.cancel(requestId);
+  });
+  ipcMain.handle("desktop:resolve-video-short-url", async (event, url) => {
+    if (!isAppRendererSender(event)) throw new Error("Video short-link resolution must come from an EdgeEver window");
+    return resolveDesktopBilibiliShortUrl(url, (targetUrl, init) => net.fetch(targetUrl, { ...init, credentials: "omit" }));
   });
   ipcMain.handle("desktop:ai-direct-open", async (event, requestId, input) => {
     if (!isAppRendererSender(event)) throw new Error("AI provider requests must come from the main window");
@@ -2032,53 +1699,12 @@ const startApplication = async () => {
     await writeDiagnostic("renderer.react-error", normalizeDesktopDiagnostic(details));
     return { recorded: true };
   });
-  ipcMain.handle("desktop:note-windows", (event) => (
-    event.sender === mainWindow?.webContents ? noteWindows.list() : []
-  ));
-  ipcMain.handle("desktop:open-note-window", async (event, memoId) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error("Note windows must be opened from the main window");
-    if (!isValidNoteWindowMemoId(memoId)) throw new Error("Invalid note id");
-    const result = noteWindows.open(memoId);
-    // The handoff succeeds only once the new window shows the note.
-    if (!await noteWindows.waitUntilReady(memoId)) {
-      // The renderer tells "this note cannot be shown" apart from other failures.
-      throw new Error(`note-window-failed:${noteWindows.failureReason(memoId) ?? "closed"}`);
-    }
-    return result;
-  });
-  ipcMain.handle("desktop:focus-note-window", (event, memoId) => (
-    event.sender === mainWindow?.webContents && isValidNoteWindowMemoId(memoId) ? noteWindows.focus(memoId) : false
-  ));
-  ipcMain.on("desktop:note-window-ready", (event) => {
-    if (isAppRendererSender(event)) noteWindows.markReady(event.sender);
-  });
-  ipcMain.on("desktop:note-window-load-failed", (event) => {
-    if (isAppRendererSender(event)) noteWindows.fail(event.sender, "note-unavailable");
-  });
-  // The main window owns sync; it forwards results for a note to that note's window.
-  ipcMain.on("desktop:note-window-sync", (event, memoId, update) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return;
-    if (isValidNoteWindowMemoId(memoId) && update && typeof update === "object") noteWindows.sendTo(memoId, "desktop:note-window-sync", update);
-  });
-  ipcMain.on("desktop:note-window-listening", (event) => {
-    if (isAppRendererSender(event)) noteWindows.markListening(event.sender);
-  });
-  ipcMain.on("desktop:note-window-close-result", (event, allowed) => {
-    if (isAppRendererSender(event)) noteWindows.resolveClose(event.sender, allowed === true);
-  });
-  ipcMain.on("desktop:note-window-saved", (event) => {
-    const memoId = isAppRendererSender(event) ? noteWindows.memoIdForContents(event.sender) : null;
-    if (memoId) sendDesktopCommand(`note-window-saved:${memoId}`);
-  });
-  ipcMain.handle("desktop:open-memo-in-main-window", (event, memoId, heading) => {
-    if (!isAppRendererSender(event) || !noteWindows.isNoteWindowContents(event.sender) || !isValidNoteWindowMemoId(memoId)) return false;
-    showWindow(mainWindow);
-    const trimmedHeading = typeof heading === "string" ? heading.trim() : "";
-    const command = trimmedHeading && trimmedHeading.length <= 512
-      ? `open-memo:${memoId}#${encodeURIComponent(trimmedHeading)}`
-      : `open-memo:${memoId}`;
-    sendDesktopCommand(command);
-    return true;
+  registerNoteWindowIpc(ipcMain, {
+    getMainWindow: () => mainWindow,
+    noteWindows,
+    isAppRendererSender,
+    showMainWindow: () => showWindow(mainWindow),
+    sendDesktopCommand,
   });
   ipcMain.handle("desktop:open-renderer-issue", async (event, details) => {
     if (event.sender !== mainWindow?.webContents) throw new Error("Renderer issue reports must come from the main window");
@@ -2125,8 +1751,7 @@ const startApplication = async () => {
       sidecarRestartTimer = null;
     }
     try {
-      tray?.destroy();
-      tray = null;
+      shellMenuController.destroyTray();
     } catch (error) {
       void writeDiagnostic("local-data-reset.tray-cleanup-failed", {
         message: error instanceof Error ? error.message : String(error),
@@ -2284,155 +1909,11 @@ const startApplication = async () => {
     },
     openPath: (path) => shell.openPath(path),
   });
-  ipcMain.handle("desktop:stage-resource-begin", async (_event, input) => {
-    const { memoId, name, type, size } = normalizeStagedResourceMetadataInput(input);
-    const id = `stage_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    const directory = stagedResourceDirectory();
-    await mkdir(directory, { recursive: true });
-    await restrictDirectory(directory);
-    const metadata = { id, memoId, name, type, size };
-    const pendingMetadataPath = join(directory, `${id}.pending.json`);
-    const pendingBytesPath = join(directory, `${id}.pending.bin`);
-    await writeFile(pendingMetadataPath, JSON.stringify(metadata), { mode: 0o600 });
-    await writeFile(pendingBytesPath, new Uint8Array(), { mode: 0o600 });
-    await restrictFile(pendingMetadataPath);
-    await restrictFile(pendingBytesPath);
-    return { id, partSize: STAGED_RESOURCE_PART_BYTES };
+  registerStagedResourceIpc(ipcMain, {
+    getStagedResourceDirectory: stagedResourceDirectory,
+    getResourceCacheDirectory: resourceCacheDirectory,
+    handleResourceProtocolRequest,
   });
-  ipcMain.handle("desktop:stage-resource-append", async (_event, id, value) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const bytes = normalizeStagedResourcePart(value);
-    const directory = stagedResourceDirectory();
-    const pendingMetadataPath = join(directory, `${id}.pending.json`);
-    const pendingBytesPath = join(directory, `${id}.pending.bin`);
-    const metadata = JSON.parse(await readFile(pendingMetadataPath, "utf8"));
-    const current = await stat(pendingBytesPath);
-    if (current.size + bytes.byteLength > metadata.size) {
-      throw new Error("Staged resource received more bytes than declared");
-    }
-    await appendFile(pendingBytesPath, bytes);
-    return { receivedBytes: current.size + bytes.byteLength };
-  });
-  ipcMain.handle("desktop:stage-resource-complete", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    const pendingMetadataPath = join(directory, `${id}.pending.json`);
-    const pendingBytesPath = join(directory, `${id}.pending.bin`);
-    const metadata = JSON.parse(await readFile(pendingMetadataPath, "utf8"));
-    const current = await stat(pendingBytesPath);
-    if (current.size !== metadata.size) throw new Error("Staged resource is incomplete");
-    const metadataPath = join(directory, `${id}.json`);
-    const bytesPath = join(directory, `${id}.bin`);
-    await rename(pendingBytesPath, bytesPath);
-    await writeFile(metadataPath, JSON.stringify(metadata), { mode: 0o600 });
-    await restrictFile(metadataPath);
-    await restrictFile(bytesPath);
-    await unlink(pendingMetadataPath).catch(() => {});
-    return { id };
-  });
-  ipcMain.handle("desktop:stage-resource-abort", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    await Promise.all([
-      unlink(join(directory, `${id}.pending.json`)).catch(() => {}),
-      unlink(join(directory, `${id}.pending.bin`)).catch(() => {}),
-    ]);
-  });
-  ipcMain.handle("desktop:list-staged-resources", async () => {
-    const directory = stagedResourceDirectory();
-    try { await mkdir(directory, { recursive: true }); await restrictDirectory(directory); } catch {}
-    return listPendingStagedResources(directory);
-  });
-  ipcMain.handle("desktop:list-staged-resource-aliases", async (_event, memoId) => {
-    const metadata = await listStagedResourceMetadata(stagedResourceDirectory());
-    return metadata.filter((item) => (!memoId || item.memoId === memoId) && isSafeResourceId(item.resourceId))
-      .map((item) => ({ id: item.id, memoId: item.memoId, resourceId: item.resourceId }));
-  });
-  ipcMain.handle("desktop:record-staged-resource-alias", async (_event, id, uploadedUrl) => {
-    const cacheDirectory = resourceCacheDirectory();
-    const resourceId = await cacheStagedResourceBytes(stagedResourceDirectory(), cacheDirectory, id, uploadedUrl);
-    await Promise.all([
-      restrictDirectory(cacheDirectory),
-      restrictFile(join(cacheDirectory, `${resourceId}.bin`)),
-      restrictFile(join(cacheDirectory, `${resourceId}.json`)),
-    ]);
-    const result = await recordStagedResourceAlias(stagedResourceDirectory(), id, uploadedUrl);
-    await restrictFile(join(stagedResourceDirectory(), `${id}.json`));
-    return { id: result.id, resourceId: result.resourceId };
-  });
-  ipcMain.handle("desktop:record-staged-resource-upload-session", async (_event, id, uploadSession) => {
-    const result = await recordStagedResourceUploadSession(stagedResourceDirectory(), id, uploadSession);
-    await restrictFile(join(stagedResourceDirectory(), `${id}.json`));
-    return { id: result.id, uploadSession: result.uploadSession ?? null };
-  });
-  ipcMain.handle("desktop:remap-staged-resource-memo-ids", async (_event, mappings) => {
-    if (!Array.isArray(mappings) || mappings.length === 0) return { updated: 0 };
-    const directory = stagedResourceDirectory();
-    try { await mkdir(directory, { recursive: true }); await restrictDirectory(directory); } catch {}
-    const names = await readdir(directory);
-    let updated = 0;
-    for (const name of names.filter((value) => value.endsWith(".json"))) {
-      const metadataPath = join(directory, name);
-      try {
-        const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
-        const remapped = remapStagedResourceMetadata(metadata, mappings);
-        if (remapped === metadata) continue;
-        await writeFile(metadataPath, JSON.stringify(remapped), { mode: 0o600 });
-        await restrictFile(metadataPath);
-        updated += 1;
-      } catch {}
-    }
-    return { updated };
-  });
-  ipcMain.handle("desktop:read-staged-resource", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    const metadata = await readStagedResourceMetadata(directory, id);
-    const bytes = await readFile(join(directory, `${id}.bin`)).catch(async (error) => {
-      if (!isSafeResourceId(metadata.resourceId)) throw error;
-      const response = await handleResourceProtocolRequest(new Request(`edgeever-resource://resource/${encodeURIComponent(metadata.resourceId)}`));
-      if (!response.ok) throw new Error(`Resource request failed (${response.status})`);
-      return Buffer.from(await response.arrayBuffer());
-    });
-    return { ...metadata, bytes: new Uint8Array(bytes) };
-  });
-  ipcMain.handle("desktop:read-staged-resource-part", async (_event, id, start, length) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    if (!Number.isSafeInteger(start) || start < 0) throw new Error("Invalid staged resource offset");
-    if (!Number.isSafeInteger(length) || length <= 0 || length > STAGED_RESOURCE_PART_BYTES) {
-      throw new Error("Invalid staged resource part length");
-    }
-    const path = join(stagedResourceDirectory(), `${id}.bin`);
-    const details = await stat(path);
-    if (start >= details.size || start + length > details.size) throw new Error("Invalid staged resource range");
-    const handle = await open(path, "r");
-    try {
-      const bytes = Buffer.allocUnsafe(length);
-      const { bytesRead } = await handle.read(bytes, 0, length, start);
-      if (bytesRead !== length) throw new Error("Staged resource part is incomplete");
-      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytesRead);
-    } finally {
-      await handle.close();
-    }
-  });
-  ipcMain.handle("desktop:read-resource", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid resource id");
-    const response = await handleResourceProtocolRequest(new Request(
-      `edgeever-resource://resource/${encodeURIComponent(id)}`,
-    ));
-    if (!response.ok) throw new Error(`Resource request failed (${response.status})`);
-    return {
-      type: response.headers.get("content-type") || "application/octet-stream",
-      bytes: new Uint8Array(await response.arrayBuffer()),
-    };
-  });
-  ipcMain.handle("desktop:read-wechat-import-media", async (_event, importId, mediaId) => (
-    wechatShare().readMedia(importId, mediaId)
-  ));
-  ipcMain.handle("desktop:finish-wechat-import", async (_event, importId, success) => {
-    await wechatShare().finish(importId, success === true);
-  });
-  ipcMain.handle("desktop:retry-wechat-import", (_event, importId) => wechatShare().retry(importId));
   const macShareExtension = {
     platform: process.platform,
     packaged: app.isPackaged,
@@ -2440,39 +1921,19 @@ const startApplication = async () => {
     exists: existsSync,
     execFile,
   };
-  ipcMain.handle("desktop:wechat-share-extension-status", (event) => {
-    if (!isAppRendererSender(event)) return "unavailable";
-    return macShareExtensionStatus(macShareExtension);
-  });
-  ipcMain.handle("desktop:claim-wechat-share-setup", async (event) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return false;
-    const window = mainWindow;
-    if (!window.isFocused()) return false;
-    await macShareExtensionRegistration;
-    return claimMacShareExtensionSetup(macShareExtension, {
-      markerPath: join(app.getPath("userData"), "wechat-share-setup-shown"),
-      writeFile,
-      canShow: () => !window.isDestroyed() && window.isFocused(),
-    });
-  });
-  ipcMain.handle("desktop:open-wechat-share-settings", async (event) => {
-    if (!isAppRendererSender(event) || !hasMacShareExtension(macShareExtension)) return false;
-    await shell.openExternal(macShareExtensionSettingsUrl(process.getSystemVersion()));
-    return true;
-  });
-  ipcMain.handle("desktop:remove-staged-resource", async (_event, id) => {
-    if (!isSafeResourceId(id)) throw new Error("Invalid staged resource id");
-    const directory = stagedResourceDirectory();
-    const alias = await readStagedResourceMetadata(directory, id).catch(() => null);
-    await Promise.all([
-      ...(isSafeResourceId(alias?.resourceId) ? [] : [unlink(join(directory, `${id}.json`)).catch(() => {})]),
-      unlink(join(directory, `${id}.bin`)).catch(() => {}),
-      unlink(join(directory, `${id}.pending.json`)).catch(() => {}),
-      unlink(join(directory, `${id}.pending.bin`)).catch(() => {}),
-    ]);
+  let macShareExtensionRegistration = Promise.resolve();
+  registerWeChatShareIpc(ipcMain, {
+    wechatShare,
+    macShareExtension,
+    getMacShareExtensionRegistration: () => macShareExtensionRegistration,
+    isAppRendererSender,
+    getMainWindow: () => mainWindow,
+    getUserDataPath: () => app.getPath("userData"),
+    openExternal: (url) => shell.openExternal(url),
+    getSystemVersion: () => process.getSystemVersion(),
   });
 
-  const macShareExtensionRegistration = registerMacShareExtension(macShareExtension).then((registered) => {
+  macShareExtensionRegistration = registerMacShareExtension(macShareExtension).then((registered) => {
     if (registered) void writeDiagnostic("share-extension.registered");
   }).catch((error) => {
     void writeDiagnostic("share-extension.register-failed", {
@@ -2551,7 +2012,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   shutdownCleanupStarted = true;
   isQuitting = true;
-  cancelScreenshotRegionSelection();
+  screenshotImportController.cancelRegionSelection();
   globalShortcut.unregisterAll();
   scheduledTaskScheduler.clear();
   rendererStartupGuard?.complete();
@@ -2564,7 +2025,7 @@ app.on("before-quit", (event) => {
     clearInterval(updateCheckTimer);
     updateCheckTimer = null;
   }
-  tray?.destroy();
+  shellMenuController.destroyTray();
   if (backupCheckTimer) clearInterval(backupCheckTimer);
   if (attachmentWritebackTimer) clearInterval(attachmentWritebackTimer);
   attachmentSessionActive = false;

@@ -1,5 +1,22 @@
 import type { Notebook } from "./types";
 
+export type MemoListScope = "all-notes";
+
+export const resolveMemoListScope = (options: {
+  scope?: string;
+  notebookId?: string | null;
+  notebookIds?: readonly string[];
+  q?: string;
+  tag?: string | null;
+  trash?: boolean;
+}): MemoListScope | undefined =>
+  options.scope === "all-notes" && !options.notebookId && !options.notebookIds?.length &&
+    !options.q?.trim() && !options.tag?.trim() && !options.trash
+    ? "all-notes" : undefined;
+
+export const excludedNotebookIds = (scope: MemoListScope | undefined, notebooks: readonly Notebook[]) =>
+  scope === "all-notes" ? notebooks.filter((book) => book.hiddenFromAllNotes).map((book) => book.id).sort() : [];
+
 export const getNotebookDescendantIds = (notebooks: Notebook[], targetNotebookId: string) => {
   const childrenByParentId = new Map<string, string[]>();
 

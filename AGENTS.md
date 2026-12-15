@@ -9,7 +9,7 @@
 - **技术栈与背景**：优先参考 `README.md`。
 - **移动端平台边界**：Android 客户端位于 `apps/mobile`，使用 Expo / React Native 实现；iOS 客户端位于 `apps/ios`，使用 Swift / SwiftUI 原生实现。
 - **双语同步**：修改中文文档时必须同步更新对应的英文文档。修改根目录 README 时必须同步 `README.md`、`README.zh-CN.md` 以及 `docs/readme/` 下的 `README.zh-TW.md`、`README.es.md`、`README.de.md`、`README.fr.md`、`README.ja.md`、`README.pl-PL.md`、`README.ru.md`、`README.vi.md`。
-  - **内部巡检细则例外**：`docs/agent-issue-patrol.zh-CN.md`、`docs/agent-pr-review.zh-CN.md` 和 `docs/agent-patrol-schedule.zh-CN.md` 仅维护中文版，不创建英文副本。
+  - **仅维护中文版例外**：`docs/agent-issue-patrol.zh-CN.md`、`docs/agent-pr-review.zh-CN.md`、`docs/agent-refactor-patrol.zh-CN.md`、`docs/agent-patrol-schedule.zh-CN.md`（内部巡检细则）以及 `docs/china-access-acceleration.zh-CN.md`（中国大陆专属访问加速指南，含 `README.zh-CN.md` 与 `docs/deploy-cloudflare-button.zh-CN.md` 中指向该文档的大陆专属提示）仅维护简体中文版，不创建英文副本，也不向其他语言 README 同步。
 
 ## 变更风险评估
 
@@ -37,7 +37,7 @@
 
 ## 巡检共用约定
 
-- 每轮读取本文件和 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md) 或 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)；规则文件缺失或无法读取时仅报告，不凭记忆写入。定时巡检按对应细则的默认授权边界执行（调用方声明更窄范围时从严），禁止修改主工作区、关闭 Issue/PR、发布版本、执行部署、操作生产数据或安装/启动桌面新版。巡检对话用中文简短汇报，GitHub 沟通语言按 [GitHub 协作](#github-协作) 执行。
+- 每轮读取本文件和 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)、[PR 巡检细则](docs/agent-pr-review.zh-CN.md) 或 [每日重构细则](docs/agent-refactor-patrol.zh-CN.md)；规则文件缺失或无法读取时仅报告，不凭记忆写入。定时巡检按对应细则的默认授权边界执行（调用方声明更窄范围时从严），禁止修改主工作区、关闭 Issue/PR、发布版本、执行部署、操作生产数据或安装/启动桌面新版。巡检对话用中文简短汇报，GitHub 沟通语言按 [GitHub 协作](#github-协作) 执行。
 - **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现，`awaiting-plan-confirmation` 表示因高风险改动或方案阻塞等待维护者确认（见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）；PR 的 `awaiting-merge-confirmation` 表示评审通过、等待维护者合并确认（见 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)）。
 - 状态默认存于 `git rev-parse --git-common-dir` 下的 `agent-patrol/<仓库目录>/`，可由调用方指定。状态不提交，交接沿用同一目录。
 - 扫描成功才推进时间，失败项保留待重试。写入超时先查结果，状态丢失从 GitHub 历史恢复。无实质变化时只简报当前状态。
@@ -90,5 +90,7 @@ Related Issue: #<issue-number>
 
 ## 品牌视觉规范 / Brand Identity
 
-- **品牌色**：复用现有的 UI 黑灰配色，Logo 图形色 `#07130B`。
-- 修改 Logo 后执行 `bun run prepare:brand:icons` 同步各平台资源。
+- **Logo**：以 `assets/brand/edgeever-icon.svg` 为准；修改后执行 `bun run prepare:brand:icons` 同步各平台资源。
+- **浅色炭灰基调（全端共用）**：以柔和炭灰替代纯黑，浅色模式避免纯黑文字和大面积纯黑按钮。
+- **产品 UI（`apps/web`）**：复用 `apps/web/src/styles/globals.css` 现有语义色与品牌绿 token，不另起色系；调整色阶时同步维护 `apps/web/src/lib/ui-palette.test.mjs`。
+- **官网（`apps/site`）**：遵循 Bear 编辑风克制留白（纯白底、无边框浅灰卡片、炭灰排版、青瓷绿强调），复用 `apps/site/src/styles/global.css` 与 `brand.css`（保持 `brand-gamut.test.mjs` 通过）；叙事区可配低饱和有机色块，避免炫光渐变、粒子动效与密集描边。

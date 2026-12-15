@@ -52,6 +52,8 @@ import {
   Grid2x2,
   HardDrive,
   History as HistoryIcon,
+  ImageOff,
+  ImagePlus,
   KeyRound,
   ListOrdered,
   ListTree,
@@ -98,6 +100,7 @@ import {
   MIND_MAP_EDGE_LABEL_FONT_SIZE,
   MIND_MAP_EDGE_LABEL_LINE_HEIGHT,
   MIND_MAP_HORIZONTAL_GAP,
+  mindMapNodeImageBox,
   mindMapTopicMarkup,
   MIND_MAP_VERTICAL_GAP,
   mindMapBranchSides,
@@ -113,6 +116,7 @@ import {
   resolveDiagramStructure,
   resolveDiagramTheme,
   resolveFlowchartTheme,
+  resolveResourceUploadMimeType,
   serializeDiagramDocument,
   ARCHITECTURE_COMPONENT_SHAPES,
   ARCHITECTURE_LABEL_FONT,
@@ -190,6 +194,7 @@ import {
 import { applyDiagramScrollerFitOptions, diagramCanvasIsReady, isUsableDiagramBounds } from "@/lib/diagram-scroller-fit";
 import { DIAGRAM_ZOOM_SCALE_MAX, DIAGRAM_ZOOM_SCALE_MIN } from "@/lib/diagram-zoom";
 import { resolveDiagramPalette, type DiagramAppearance } from "@/lib/diagram-theme";
+import { toDesktopResourceUrl } from "@/lib/desktop-resources";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import { isBrowserOffline } from "@/lib/network-status";
 import { shouldAcceptRemoteMemoDetail } from "@/lib/memo-detail-freshness";
@@ -223,7 +228,15 @@ type DiagramEditorPaneProps = {
   onOpenCompanionNote?: (id: string, notebookId: string) => void;
 };
 
-type NodeData = { label: string; shape: DiagramNodeShape; parentId?: string; resourceIcon?: ArchitectureResourceIcon };
+type NodeData = {
+  label: string;
+  shape: DiagramNodeShape;
+  parentId?: string;
+  resourceIcon?: ArchitectureResourceIcon;
+  imageResourceId?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+};
 type EdgeData = { kind?: DiagramEdgeKind; bidirectional?: boolean };
 type MindMapInsertRelation = "child" | "sibling";
 type FlowPort = "top" | "right" | "bottom" | "left";
@@ -247,6 +260,7 @@ type NodeEditorState = {
   nodeId: string;
   originalValue: string;
   value: string;
+  allowEmpty?: boolean;
   shape: DiagramNodeShape;
   left: number;
   top: number;
@@ -806,12 +820,64 @@ const applyDiagramSurface = (
   }
 };
 
-const prepareExportSvg = (background: string) => (svg: SVGSVGElement) => {
+const SUPPORTED_NODE_IMAGE_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/svg+xml",
+]);
+
+const resolveDiagramNodeImageHref = (resourceId: string) =>
+  toDesktopResourceUrl(`/api/v1/resources/${encodeURIComponent(resourceId)}/blob`);
+
+const blobToDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result === "string") resolve(reader.result);
+    else reject(new Error("Invalid image data URL"));
+  };
+  reader.onerror = () => reject(reader.error ?? new Error("Failed to read image blob"));
+  reader.readAsDataURL(blob);
+});
+
+const measureImageFileDimensions = async (file: File): Promise<{ width: number; height: number } | null> => {
+  if (typeof URL === "undefined" || typeof Image === "undefined") return null;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    return await new Promise<{ width: number; height: number } | null>((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        resolve(image.naturalWidth > 0 && image.naturalHeight > 0
+          ? { width: image.naturalWidth, height: image.naturalHeight }
+          : null);
+      };
+      image.onerror = () => resolve(null);
+      image.src = objectUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+};
+
+const prepareExportSvg = (
+  background: string,
+  embeddedImageUrls?: ReadonlyMap<string, string>,
+) => (svg: SVGSVGElement) => {
   svg.querySelectorAll<SVGElement>(".x6-node, .x6-edge").forEach((element) => {
     element.removeAttribute("display");
     element.style.removeProperty("display");
   });
   svg.querySelectorAll(".x6-port").forEach((element) => element.remove());
+  if (embeddedImageUrls && embeddedImageUrls.size > 0) {
+    svg.querySelectorAll("image").forEach((element) => {
+      const rawHref = element.getAttribute("href") ?? element.getAttribute("xlink:href") ?? "";
+      const embedded = embeddedImageUrls.get(rawHref);
+      if (!embedded) return;
+      element.setAttribute("href", embedded);
+      element.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", embedded);
+    });
+  }
   const viewBox = svg.getAttribute("viewBox")?.split(/\s+/).map(Number);
   if (!viewBox || viewBox.length !== 4 || viewBox.some((value) => !Number.isFinite(value))) return;
   const [x, y, width, height] = viewBox;
@@ -1047,8 +1113,21 @@ const nodeEditorState = (
     ...item.getSize(),
   }));
   const mindRole = data?.shape === "topic" ? mindMapNodeRole(mindNodes, node.id) : null;
+  const mindImageBox = mindRole ? mindMapNodeImageBox(data) : null;
+  const mindPresentation = mindRole
+    ? mindMapNodePresentation(data?.label ?? "", mindRole, undefined, data)
+    : null;
   const mindStyle = mindRole
-    ? resolveMindMapNodeStyle(mindNodes, node.id, resolveDiagramPalette(theme, appearance), theme, appearance, node.getSize())
+    ? resolveMindMapNodeStyle(
+      mindNodes,
+      node.id,
+      resolveDiagramPalette(theme, appearance),
+      theme,
+      appearance,
+      { ...node.getSize(), imageRect: mindPresentation?.imageRect, labelOffsetY: mindPresentation?.labelOffsetY },
+      undefined,
+      data?.imageResourceId ? resolveDiagramNodeImageHref(data.imageResourceId) : undefined,
+    )
     : null;
   const flowchartStyle = !mindRole && (data?.shape === "process" || data?.shape === "decision" || data?.shape === "terminator")
     ? flowchartNodeVisual(data.shape, appearance, node.getSize(), theme)
@@ -1059,16 +1138,26 @@ const nodeEditorState = (
   const attrs = mindStyle
     ? mindStyle.visual
     : flowchartStyle ?? architectureStyle ?? nodeAttrs(data?.shape ?? "process", theme, appearance, isRootTopic);
+  const scaleX = graph.scale().sx;
+  const scaleY = graph.scale().sy;
+  const boxTop = topLeft.y - origin.top;
+  const boxHeight = Math.max(1, bottomRight.y - topLeft.y);
+  const imageBottomOffset = mindImageBox && mindPresentation?.imageRect
+    ? (mindPresentation.imageRect.y + mindPresentation.imageRect.height) * scaleY
+    : 0;
+  const editorTop = imageBottomOffset > 0 ? boxTop + imageBottomOffset : boxTop;
+  const editorHeight = imageBottomOffset > 0 ? Math.max(28, boxHeight - imageBottomOffset) : boxHeight;
   return {
     nodeId: node.id,
     originalValue: data?.label ?? "",
     value: data?.label ?? "",
+    allowEmpty: Boolean(mindRole && data?.imageResourceId),
     shape: data?.shape ?? "process",
     left: topLeft.x - origin.left,
-    top: topLeft.y - origin.top,
+    top: editorTop,
     width: Math.max(1, bottomRight.x - topLeft.x),
-    height: Math.max(1, bottomRight.y - topLeft.y),
-    fontSize: (mindRole ? attrs.label.fontSize : data?.shape === "topic" ? 14 : 13) * graph.scale().sx,
+    height: editorHeight,
+    fontSize: (mindRole ? attrs.label.fontSize : data?.shape === "topic" ? 14 : 13) * scaleX,
     color: String(attrs.label.fill),
     background: String(attrs.body.fill === "transparent"
       ? (architectureStyle ? resolveArchitectureSurface(appearance).canvas : resolveDiagramPalette(theme, appearance).canvas)
@@ -1111,7 +1200,13 @@ const diagramNodePresentation = (
   structure?: DiagramStructure,
 ) => {
   if (kind === "flowchart") return flowchartNodePresentation(node.shape, node.label);
-  if (kind === "mind-map") return mindMapNodePresentation(node.label, mindMapNodeRole(allNodes, node.id), structure);
+  if (kind === "mind-map") {
+    return mindMapNodePresentation(node.label, mindMapNodeRole(allNodes, node.id), structure, {
+      imageResourceId: node.imageResourceId,
+      imageWidth: node.imageWidth,
+      imageHeight: node.imageHeight,
+    });
+  }
   const size = kind === "architecture"
     ? compactArchitectureNodeSize(node.shape, node)
     : compactFlowchartNodeSize(node.shape);
@@ -1130,11 +1225,6 @@ const diagramNodePresentation = (
       : Math.max(size.height, lineCount * lineHeight + 16),
     text,
   };
-};
-
-const diagramNodeSize = (node: DiagramDocument["nodes"][number], kind: DiagramDocument["kind"], structure?: DiagramStructure) => {
-  const { width, height } = diagramNodePresentation(node, kind, [node], structure);
-  return { width, height };
 };
 
 const refreshNodeLabel = (node: Node, label: string, structure?: DiagramStructure) => {
@@ -1202,9 +1292,25 @@ const nodeMetadata = (
   const isDecision = node.shape === "decision";
   const isRootTopic = node.shape === "topic" && !node.parentId;
   const palette = resolveDiagramPalette(theme, appearance);
-  const size = diagramNodeSize(node, kind, structure);
+  const mindPresentation = kind === "mind-map"
+    ? mindMapNodePresentation(node.label, mindMapNodeRole([node], node.id), structure, node)
+    : null;
+  const presentation = mindPresentation ?? diagramNodePresentation(node, kind, [node], structure);
+  const size = { width: presentation.width, height: presentation.height };
+  const imageHref = kind === "mind-map" && node.imageResourceId
+    ? resolveDiagramNodeImageHref(node.imageResourceId)
+    : undefined;
   const mindStyle = kind === "mind-map"
-    ? resolveMindMapNodeStyle([node], node.id, palette, theme, appearance, size, structure)
+    ? resolveMindMapNodeStyle(
+      [node],
+      node.id,
+      palette,
+      theme,
+      appearance,
+      { ...size, imageRect: mindPresentation?.imageRect, labelOffsetY: mindPresentation?.labelOffsetY },
+      structure,
+      imageHref,
+    )
     : null;
   const flowchartStyle = kind === "flowchart" ? flowchartNodeVisual(node.shape, appearance, size, theme) : null;
   const architectureStyle = kind === "architecture"
@@ -1234,14 +1340,19 @@ const nodeMetadata = (
       shape: node.shape,
       ...(node.parentId ? { parentId: node.parentId } : {}),
       ...(node.resourceIcon ? { resourceIcon: node.resourceIcon } : {}),
+      ...(node.imageResourceId ? {
+        imageResourceId: node.imageResourceId,
+        ...(node.imageWidth ? { imageWidth: node.imageWidth } : {}),
+        ...(node.imageHeight ? { imageHeight: node.imageHeight } : {}),
+      } : {}),
     } satisfies NodeData,
-    ...(architectureStyle ? { markup: architectureStyle.markup } : mindStyle ? { markup: mindMapTopicMarkup(structure, mindStyle.role) } : {}),
+    ...(architectureStyle ? { markup: architectureStyle.markup } : mindStyle ? { markup: mindMapTopicMarkup(structure, mindStyle.role, Boolean(imageHref)) } : {}),
     attrs: {
       body: visualAttrs.body,
-      ...(mindStyle ? { underline: mindStyle.visual.underline } : {}),
+      ...(mindStyle ? { underline: mindStyle.visual.underline, ...(mindStyle.visual.nodeImage ? { nodeImage: mindStyle.visual.nodeImage } : {}) } : {}),
       label: {
         ...visualAttrs.label,
-        text: diagramNodePresentation(node, kind).text,
+        text: presentation.text,
         lineHeight: mindStyle?.visual.label.lineHeight ?? flowchartStyle?.label.lineHeight ?? architectureStyle?.label.lineHeight ?? 18,
       },
       ...architectureStyle?.attrs,
@@ -1442,6 +1553,11 @@ const graphToDocument = (graph: Graph, kind: DiagramDocument["kind"], theme: Dia
       shape: data?.shape ?? "process",
       ...(data?.parentId && graph.getCellById(data.parentId)?.isNode() ? { parentId: data.parentId } : {}),
       ...(data?.resourceIcon ? { resourceIcon: data.resourceIcon } : {}),
+      ...(kind === "mind-map" && data?.imageResourceId ? {
+        imageResourceId: data.imageResourceId,
+        ...(data.imageWidth ? { imageWidth: data.imageWidth } : {}),
+        ...(data.imageHeight ? { imageHeight: data.imageHeight } : {}),
+      } : {}),
     };
   }),
   edges: graph.getEdges().flatMap((edge) => {
@@ -1612,6 +1728,30 @@ const fitDiagramContent = (
   ensureDiagramPaperContainsNodes(graph);
 };
 
+const relayoutMindMapNodes = (
+  graph: Graph,
+  theme: DiagramTheme,
+  structure: DiagramStructure,
+  resize = false,
+) => {
+  const layout = computeDiagramLayoutResult(graphToDocument(graph, "mind-map", theme, structure));
+  for (const nodeId of layout.nodeOrder) {
+    const targetCell = graph.getCellById(nodeId);
+    const geometry = layout.nodes[nodeId];
+    if (!targetCell?.isNode() || !geometry) continue;
+    const currentPosition = targetCell.getPosition();
+    if (currentPosition.x !== geometry.x || currentPosition.y !== geometry.y) {
+      targetCell.position(geometry.x, geometry.y);
+    }
+    if (resize) {
+      const currentSize = targetCell.getSize();
+      if (currentSize.width !== geometry.width || currentSize.height !== geometry.height) {
+        targetCell.resize(geometry.width, geometry.height);
+      }
+    }
+  }
+};
+
 const applyMindMapHierarchy = (graph: Graph, theme: DiagramTheme, appearance: DiagramAppearance, structure?: DiagramStructure) => {
   const palette = resolveDiagramPalette(theme, appearance);
   const nodes = graph.getNodes().map((node) => ({
@@ -1621,11 +1761,26 @@ const applyMindMapHierarchy = (graph: Graph, theme: DiagramTheme, appearance: Di
     ...node.getSize(),
   }));
   for (const node of graph.getNodes()) {
+    const data = node.getData<NodeData>();
     const size = node.getSize();
-    const { role, visual } = resolveMindMapNodeStyle(nodes, node.id, palette, theme, appearance, size, structure);
-    node.setMarkup(mindMapTopicMarkup(structure, role));
+    const role = mindMapNodeRole(nodes, node.id);
+    const presentation = mindMapNodePresentation(data?.label ?? "", role, structure, data);
+    const imageHref = data?.imageResourceId ? resolveDiagramNodeImageHref(data.imageResourceId) : undefined;
+    const { visual } = resolveMindMapNodeStyle(
+      nodes,
+      node.id,
+      palette,
+      theme,
+      appearance,
+      { ...size, imageRect: presentation.imageRect, labelOffsetY: presentation.labelOffsetY },
+      structure,
+      imageHref,
+    );
+    node.setMarkup(mindMapTopicMarkup(structure, role, Boolean(imageHref)));
     node.attr("body", visual.body);
     node.attr("underline", visual.underline);
+    if (visual.nodeImage) node.attr("nodeImage", visual.nodeImage);
+    else node.removeAttrByPath("nodeImage");
     node.attr("label/fill", visual.label.fill);
     node.attr("label/fontSize", visual.label.fontSize);
     node.attr("label/fontWeight", visual.label.fontWeight);
@@ -1852,6 +2007,9 @@ export const DiagramEditorPane = ({
   const spacePanActiveRef = useRef(false);
   const [historyState, setHistoryState] = useState({ undo: false, redo: false });
   const [nodeEditor, setNodeEditor] = useState<NodeEditorState | null>(null);
+  const [uploadingNodeImage, setUploadingNodeImage] = useState(false);
+  const [nodeImageRevision, setNodeImageRevision] = useState(0);
+  const nodeImageInputRef = useRef<HTMLInputElement | null>(null);
   const [flowQuickCreate, setFlowQuickCreate] = useState<FlowQuickCreateState | null>(null);
   const [pendingArchitectureItem, setPendingArchitectureItem] = useState<ArchitectureLibraryItem | null>(null);
   const notebookOptions = useMemo(() => getNotebookMoveOptions(notebooks), [notebooks]);
@@ -1926,12 +2084,17 @@ export const DiagramEditorPane = ({
     const cell = graph.getCellById(current.nodeId);
     if (!cell?.isNode()) return null;
     if (!cancel) {
-      const label = current.value.trim() || current.originalValue;
+      const label = current.allowEmpty ? current.value.trim() : (current.value.trim() || current.originalValue);
       if (label !== current.originalValue) {
+        const previousSize = cell.getSize();
         graph.startBatch("edit-label");
         cell.setData({ ...cell.getData<NodeData>(), label });
         refreshNodeLabel(cell, label, structureRef.current);
         if (cell.getData<NodeData>()?.shape === "topic") {
+          const nextSize = cell.getSize();
+          if (nextSize.width !== previousSize.width || nextSize.height !== previousSize.height) {
+            relayoutMindMapNodes(graph, themeRef.current, structureRef.current);
+          }
           applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
         }
         graph.stopBatch("edit-label");
@@ -3187,15 +3350,134 @@ export const DiagramEditorPane = ({
     ));
   };
 
-  const exportDiagram = (format: "png" | "svg") => {
+  const attachImageToMindMapNode = useCallback(async (nodeId: string, file: File) => {
+    const graph = graphRef.current;
+    const currentMemo = memoRef.current;
+    if (!graph || !currentMemo || readOnly || document?.kind !== "mind-map" || uploadingNodeImage) return;
+    const cell = graph.getCellById(nodeId);
+    if (!cell?.isNode()) return;
+    const mimeType = resolveResourceUploadMimeType(file.name, file.type);
+    if (!mimeType || !SUPPORTED_NODE_IMAGE_MIME_TYPES.has(mimeType)) {
+      setSaveError(t("diagram.nodeImageUnsupported"));
+      return;
+    }
+    setSaveError(null);
+    setUploadingNodeImage(true);
+    try {
+      const [dimensions, uploaded] = await Promise.all([
+        measureImageFileDimensions(file),
+        repository.uploadMemoResource(currentMemo.id, file),
+      ]);
+      if (graphRef.current !== graph) return;
+      const target = graph.getCellById(nodeId);
+      if (!target?.isNode()) return;
+      const data = target.getData<NodeData>() ?? { label: "", shape: "topic" as const };
+      const imageWidth = dimensions?.width ?? uploaded.resource.width ?? undefined;
+      const imageHeight = dimensions?.height ?? uploaded.resource.height ?? undefined;
+      const settleScroller = suspendScrollerAutoResize(graph, scrollerResumeTimerRef, () => graphRef.current === graph);
+      graph.startBatch("node-image");
+      target.setData({
+        ...data,
+        imageResourceId: uploaded.resource.id,
+        ...(imageWidth && imageHeight ? { imageWidth, imageHeight } : {}),
+      } satisfies NodeData);
+      refreshNodeLabel(target, data.label, structureRef.current);
+      relayoutMindMapNodes(graph, themeRef.current, structureRef.current, true);
+      applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
+      graph.stopBatch("node-image");
+      settleScroller();
+      revealDiagramNode(graph, target);
+      setNodeImageRevision((current) => current + 1);
+      setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+      setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+        titleRef.current,
+        graphToDocument(graph, "mind-map", themeRef.current, structureRef.current),
+      ));
+      setDirtyVersion((current) => current + 1);
+    } catch {
+      setSaveError(t("diagram.nodeImageUploadError"));
+    } finally {
+      setUploadingNodeImage(false);
+    }
+  }, [document?.kind, readOnly, repository, t, uploadingNodeImage]);
+
+  const removeImageFromSelectedMindMapNode = useCallback(() => {
+    const graph = graphRef.current;
+    if (!graph || !selectedNodeId || readOnly || document?.kind !== "mind-map") return;
+    const target = graph.getCellById(selectedNodeId);
+    if (!target?.isNode()) return;
+    const data = target.getData<NodeData>();
+    if (!data?.imageResourceId) return;
+    const nextLabel = data.label.trim() ? data.label : t("diagram.newTopic");
+    const { imageResourceId: _id, imageWidth: _w, imageHeight: _h, ...restData } = data;
+    const settleScroller = suspendScrollerAutoResize(graph, scrollerResumeTimerRef, () => graphRef.current === graph);
+    graph.startBatch("remove-node-image");
+    target.setData({ ...restData, label: nextLabel } satisfies NodeData);
+    refreshNodeLabel(target, nextLabel, structureRef.current);
+    relayoutMindMapNodes(graph, themeRef.current, structureRef.current, true);
+    applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
+    graph.stopBatch("remove-node-image");
+    settleScroller();
+    setSelectedNodeLabel(nextLabel);
+    setNodeImageRevision((current) => current + 1);
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "mind-map", themeRef.current, structureRef.current),
+    ));
+    setDirtyVersion((current) => current + 1);
+  }, [document?.kind, readOnly, selectedNodeId, t]);
+
+  useEffect(() => {
+    if (readOnly || document?.kind !== "mind-map") return;
+    const handlePaste = (event: ClipboardEvent) => {
+      if (nodeEditorRef.current || !selectedNodeId) return;
+      const activeElement = typeof window !== "undefined" ? window.document.activeElement : null;
+      if (activeElement instanceof HTMLElement && (activeElement.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(activeElement.tagName))) {
+        return;
+      }
+      const files = Array.from(event.clipboardData?.files ?? []);
+      const itemFiles = Array.from(event.clipboardData?.items ?? [])
+        .map((item) => (item.kind === "file" ? item.getAsFile() : null))
+        .filter((file): file is File => Boolean(file));
+      const imageFile = [...files, ...itemFiles].find((file) => {
+        const mime = resolveResourceUploadMimeType(file.name, file.type);
+        return Boolean(mime && SUPPORTED_NODE_IMAGE_MIME_TYPES.has(mime));
+      });
+      if (!imageFile) return;
+      event.preventDefault();
+      void attachImageToMindMapNode(selectedNodeId, imageFile);
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [attachImageToMindMapNode, document?.kind, readOnly, selectedNodeId]);
+
+  const exportDiagram = async (format: "png" | "svg") => {
     const graph = graphRef.current;
     if (!graph || !document) return;
     const fallbackName = document.kind === "mind-map" ? t("diagram.mindMap") : document.kind === "architecture" ? t("diagram.architecture") : t("diagram.flowchart");
     const fileName = (title.trim() || fallbackName).replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
     setSaveError(null);
     try {
+      const embeddedImageUrls = new Map<string, string>();
+      const imageResourceIds = [...new Set(
+        graph.getNodes()
+          .map((node) => node.getData<NodeData>()?.imageResourceId)
+          .filter((id): id is string => Boolean(id)),
+      )];
+      if (imageResourceIds.length > 0) {
+        await Promise.all(imageResourceIds.map(async (resourceId) => {
+          try {
+            const blob = await repository.readResource(resourceId);
+            const dataUrl = await blobToDataUrl(blob);
+            embeddedImageUrls.set(resolveDiagramNodeImageHref(resourceId), dataUrl);
+          } catch {
+            // Keep existing href if a single resource cannot be read offline.
+          }
+        }));
+      }
       const canvas = diagramCanvasColor(document.kind, themeRef.current, appearanceRef.current);
-      const beforeSerialize = prepareExportSvg(canvas);
+      const beforeSerialize = prepareExportSvg(canvas, embeddedImageUrls);
       const viewBox = graph.getCellsBBox(graph.getCells()) ?? undefined;
       if (format === "png") {
         graph.exportPNG(fileName, { backgroundColor: canvas, padding: 32, ratio: 2, copyStyles: false, beforeSerialize, viewBox });
@@ -3752,13 +4034,17 @@ export const DiagramEditorPane = ({
             )
           ) : undefined}
           onAutoLayout={applyAutoLayout}
-          outlineView={document.kind === "mind-map" ? {
-            active: outlineMode,
-            available: outlineMode || Boolean(formatMindMapOutline(graphRef.current
+          outlineView={document.kind === "mind-map" ? (() => {
+            const outlineDocument = graphRef.current
               ? graphToDocument(graphRef.current, "mind-map", themeRef.current, structureRef.current)
-              : document)),
-            onToggle: outlineMode ? closeMindMapOutline : openMindMapOutline,
-          } : undefined}
+              : document;
+            const hasImageOnlyNode = outlineDocument.nodes.some((node) => node.imageResourceId && !node.label.trim());
+            return {
+              active: outlineMode,
+              available: outlineMode || (!hasImageOnlyNode && Boolean(formatMindMapOutline(outlineDocument))),
+              onToggle: outlineMode ? closeMindMapOutline : openMindMapOutline,
+            };
+          })() : undefined}
           onDeleteSelection={removeSelected}
           onExport={exportDiagram}
           onRedo={() => runHistoryAction("redo")}
@@ -3791,6 +4077,54 @@ export const DiagramEditorPane = ({
           readOnly={readOnly}
           selectionEditor={(
             <>
+              {selectedNodeId && !readOnly && document.kind === "mind-map" && (() => {
+                const selectedNode = graphRef.current?.getCellById(selectedNodeId);
+                const selectedData = selectedNode?.isNode() ? selectedNode.getData<NodeData>() : undefined;
+                const hasImage = Boolean(selectedData?.imageResourceId);
+                void nodeImageRevision;
+                return (
+                  <div className="ml-auto flex items-center gap-1">
+                    <input
+                      ref={nodeImageInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file && selectedNodeId) void attachImageToMindMapNode(selectedNodeId, file);
+                      }}
+                    />
+                    <IconTooltip label={t(hasImage ? "diagram.replaceNodeImage" : "diagram.addNodeImage")}>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={uploadingNodeImage}
+                        aria-label={t(hasImage ? "diagram.replaceNodeImage" : "diagram.addNodeImage")}
+                        onClick={() => nodeImageInputRef.current?.click()}
+                      >
+                        {uploadingNodeImage ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                        <span className="hidden sm:inline">{t(hasImage ? "diagram.replaceNodeImage" : "diagram.addNodeImage")}</span>
+                      </Button>
+                    </IconTooltip>
+                    {hasImage ? (
+                      <IconTooltip label={t("diagram.removeNodeImage")}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={uploadingNodeImage}
+                          aria-label={t("diagram.removeNodeImage")}
+                          onClick={removeImageFromSelectedMindMapNode}
+                        >
+                          <ImageOff className="h-4 w-4" />
+                        </Button>
+                      </IconTooltip>
+                    ) : null}
+                  </div>
+                );
+              })()}
               {selectedNodeId && !readOnly && document.kind !== "mind-map" && (() => {
                 const selectedNode = graphRef.current?.getCellById(selectedNodeId);
                 const selectedData = selectedNode?.isNode() ? selectedNode.getData<NodeData>() : undefined;

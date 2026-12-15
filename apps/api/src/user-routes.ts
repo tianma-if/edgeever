@@ -292,6 +292,7 @@ export const registerUserRoutes = (
     for (const workspaceId of workspaceIds) {
       statements.push(
         ...await dropSavedIndexesForMemos(db, "m.workspace_id = ?", [workspaceId]),
+        db.prepare(`DELETE FROM resource_download_tokens WHERE workspace_id = ?`).bind(workspaceId),
         db.prepare(`DELETE FROM resources WHERE memo_id IN (SELECT id FROM memos WHERE workspace_id = ?)`).bind(workspaceId),
         db.prepare(`UPDATE memos SET merged_into_memo_id = NULL WHERE workspace_id = ? AND merged_into_memo_id IS NOT NULL`).bind(workspaceId),
         db.prepare(`DELETE FROM memos WHERE workspace_id = ?`).bind(workspaceId),

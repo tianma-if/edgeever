@@ -3,7 +3,7 @@ import type { MemoDetail } from "@edgeever/shared";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv } from "./api-context";
 import { apiError } from "./http-errors";
-import { inboxNotebookIdentitySql, mapNotebook, type NotebookRow } from "./notebook-service";
+import { inboxNotebookIdentitySql, mapNotebook, notebookPreferenceUser, notebookVisibility, type NotebookRow } from "./notebook-service";
 import { getWorkspaceId, requireScopes } from "./request-auth";
 import { resolveRequestNotebookAccess } from "./token-notebook-access";
 
@@ -126,16 +126,17 @@ export const registerSyncRoutes = (
     // Initial metadata is needed once; later pages can use the first snapshot.
     // Keep the historical response for clients that do not opt out.
     const includeMetadata = !afterId || context.req.query("includeMetadata") !== "0";
+    const visibility = notebookVisibility(notebookPreferenceUser(context.get("auth")));
     const [notebookRows, memoRows, totalRow, cursorRow] = await Promise.all([
       includeMetadata ? context.env.storage.db.prepare(
-        `SELECT n.id, ${syncNotebookParentIdSql} AS parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order,
+        `SELECT n.id, ${visibility.select} ${syncNotebookParentIdSql} AS parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order,
                 n.created_at, n.updated_at, COUNT(m.id) AS memo_count, MAX(m.updated_at) AS last_memo_updated_at
          FROM notebooks n
          LEFT JOIN memos m ON m.notebook_id = n.id AND m.workspace_id = n.workspace_id AND m.is_deleted = 0
          WHERE n.workspace_id = ? AND n.is_deleted = 0
          GROUP BY n.id, n.parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order, n.created_at, n.updated_at
          ORDER BY n.sort_order ASC, n.name ASC`,
-      ).bind(workspaceId).all<NotebookRow>() : Promise.resolve({ results: [] as NotebookRow[] }),
+      ).bind(...visibility.binds, workspaceId).all<NotebookRow>() : Promise.resolve({ results: [] as NotebookRow[] }),
       context.env.storage.db.prepare(
         `SELECT m.id, ${syncMemoNotebookIdSql} AS notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                 m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
@@ -227,6 +228,7 @@ export const registerSyncRoutes = (
     const notebookIds = Array.from(new Set(compactedPage
       .filter((change) => change.entity_type === "notebook" && change.operation === "upsert")
       .map((change) => change.entity_id)));
+    const visibility = notebookVisibility(notebookPreferenceUser(context.get("auth")));
     const [memoRowBatches, notebookRowBatches] = await Promise.all([
       Promise.all(splitSyncDetailIds(memoIds).map((batch) => {
         const placeholders = batch.map(() => "?").join(", ");
@@ -243,13 +245,13 @@ export const registerSyncRoutes = (
       Promise.all(splitSyncDetailIds(notebookIds).map((batch) => {
         const placeholders = batch.map(() => "?").join(", ");
         return context.env.storage.db.prepare(
-          `SELECT n.id, ${syncNotebookParentIdSql} AS parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order,
+          `SELECT n.id, ${visibility.select} ${syncNotebookParentIdSql} AS parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order,
                   n.created_at, n.updated_at, COUNT(m.id) AS memo_count, MAX(m.updated_at) AS last_memo_updated_at
            FROM notebooks n
            LEFT JOIN memos m ON m.notebook_id = n.id AND m.workspace_id = n.workspace_id AND m.is_deleted = 0
            WHERE n.workspace_id = ? AND n.is_deleted = 0 AND n.id IN (${placeholders})
          GROUP BY n.id, n.parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order, n.created_at, n.updated_at`,
-        ).bind(workspaceId, ...batch).all<NotebookRow>();
+        ).bind(...visibility.binds, workspaceId, ...batch).all<NotebookRow>();
       })),
     ]);
     const memoRows = memoRowBatches.flatMap((batch) => batch.results);

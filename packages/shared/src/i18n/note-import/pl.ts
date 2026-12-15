@@ -5,6 +5,7 @@ export const noteImportPl = {
   "fileSources": "Pliki lokalne",
   "appSources": "Aplikacje do notatek",
   "markdownImport": "Importuj Markdown",
+  "docxHint": "Wybierz jeden lub więcej plików .docx. Z każdego powstanie edytowalna notatka z nagłówkami, tekstem, osadzonymi obrazami i prostymi tabelami. Złożony układ może się zmienić.",
   "markdownHint": "Wybierz jeden plik .md lub .markdown albo folder.",
   "chooseMarkdownFile": "Wybierz plik Markdown",
   "keepMarkdownRoot": "Zachowaj wybrany folder jako notatnik",
@@ -50,6 +51,10 @@ export const noteImportPl = {
   "siyuanHint": "Wyeksportuj Markdown z assets. Kopie .sy i odtwarzanie odwołań do bloków nie są obsługiwane.",
   "flomoHint": "Każdy nowy import tworzy nowe notatki, także z tego samego ZIP. Czas używa strefy systemowej.",
   "issues": {
+    "invalidDocx": "Nie można odczytać dokumentu Word. Sprawdź, czy nie jest uszkodzony lub zaszyfrowany, i zapisz go jako .docx.",
+    "invalidDocxImage": "Nie można odczytać osadzonego obrazu. Sprawdź obraz lub przekonwertuj go na PNG, JPEG, GIF, WebP lub AVIF.",
+    "docxExternalImage": "Obrazy zewnętrzne zostaną pominięte. Aby je zachować, najpierw osadź je w programie Word.",
+    "docxComplex": "Niektóre obiekty mogą zostać pominięte, a poziomy nagłówków lub układ tabel mogą zostać uproszczone.",
     "markdownExportRequired": "Wybierz eksport Markdown. Rozpakuj zagnieżdżone ZIP przed wybraniem folderu.",
     "notionCsv": "CSV jest zachowany jako załącznik; relacje, formuły i widoki bazy nie są odtwarzane.",
     "missingAttachment": "W eksporcie brakuje tego załącznika. Możesz kontynuować import; oryginalny link zostanie zachowany.",

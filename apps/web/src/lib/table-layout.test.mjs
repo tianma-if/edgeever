@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 
-const globals = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+const globals = readGlobalsCss();
 const mobileEditor = readFileSync(new URL("../styles/mobile-markdown-editor.css", import.meta.url), "utf8");
 const iosEditor = readFileSync(new URL("../../../ios/EditorSource/src/styles.css", import.meta.url), "utf8");
 const htmlExport = readFileSync(new URL("../styles/note-html-export.css", import.meta.url), "utf8");

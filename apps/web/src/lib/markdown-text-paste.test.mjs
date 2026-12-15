@@ -4,7 +4,13 @@ import { TextSelection } from "@tiptap/pm/state";
 import { createEdgeEverDocumentExtensions } from "@edgeever/shared";
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { ensureTestWindowDom } from "./restore-test-global.mjs";
-import { isBlockMarkdownText, pasteBlockMarkdown } from "./markdown-text-paste.ts";
+import {
+  isBlockMarkdownText,
+  pasteBlockMarkdown,
+  pasteExternalVideoEmbed,
+  resolveMarkdownClipboardTablePaste,
+  shouldPreferClipboardTableOverFiles,
+} from "./markdown-text-paste.ts";
 
 const createEditor = (content = { type: "doc", content: [{ type: "paragraph" }] }) => {
   ensureTestWindowDom();
@@ -194,5 +200,110 @@ describe("pasting plain-text Markdown in rich text", () => {
         editor.destroy();
       }
     }
+  });
+});
+
+describe("Excel / WPS spreadsheet clipboard table paste", () => {
+  const pngFile = () => new File(["png"], "clipboard.png", { type: "image/png" });
+  const pdfFile = () => new File(["pdf"], "sheet.pdf", { type: "application/pdf" });
+  const excelHtml = [
+    "<html><head><style>td{color:#000}</style></head><body>",
+    "<table border=0 cellpadding=0 cellspacing=0><!--StartFragment-->",
+    "<col width=72 span=2>",
+    "<tr><td>项目</td><td align=right>数值</td></tr>",
+    "<tr><td>第一行<br>补充</td><td align=right>42</td></tr>",
+    "<!--EndFragment--></table></body></html>",
+  ].join("");
+
+  test("prefers Excel/WPS HTML table over attached PNG snapshot", () => {
+    expect(shouldPreferClipboardTableOverFiles(clipboard({
+      "text/html": excelHtml,
+      "text/plain": "项目\t数值\n第一行\t42",
+    }), [pngFile()])).toBe(true);
+
+    expect(shouldPreferClipboardTableOverFiles(clipboard({
+      "text/html": '<img src="https://example.com/pic.png" />',
+    }), [pngFile()])).toBe(false);
+
+    expect(shouldPreferClipboardTableOverFiles(clipboard({
+      "text/html": '<table><tr><td><img src="https://example.com/pic.png" /></td></tr></table>',
+    }), [pngFile()])).toBe(false);
+
+    expect(shouldPreferClipboardTableOverFiles(clipboard({
+      "text/html": excelHtml,
+    }), [pngFile(), pdfFile()])).toBe(false);
+
+    expect(shouldPreferClipboardTableOverFiles(clipboard({
+      "text/html": excelHtml,
+      "vscode-editor-data": JSON.stringify({ mode: "html" }),
+    }), [pngFile()])).toBe(false);
+  });
+
+  test("converts multi-cell Excel/WPS HTML tables to Markdown or merged HTML tables for source mode", () => {
+    expect(resolveMarkdownClipboardTablePaste(clipboard({
+      "text/html": excelHtml,
+      "text/plain": "项目\t数值\n第一行\t42",
+    }), [pngFile()])).toEqual({
+      kind: "markdown",
+      markdown: [
+        "| 项目        | 数值  |",
+        "| --------- | ---: |",
+        "| 第一行<br>补充 | 42  |",
+      ].join("\n"),
+    });
+
+    const merged = resolveMarkdownClipboardTablePaste(clipboard({
+      "text/html": '<table><tr><td colspan="2">汇总</td></tr><tr><td>A</td><td>B</td></tr></table>',
+      "text/plain": "汇总\nA\tB",
+    }), [pngFile()]);
+    expect(merged?.kind).toBe("markdown");
+    if (merged?.kind === "markdown") {
+      expect(merged.markdown).toContain('<th colspan="2">汇总</th>');
+      expect(merged.markdown).toContain("<td>A</td><td>B</td>");
+    }
+
+    expect(resolveMarkdownClipboardTablePaste(clipboard({
+      "text/html": "<table><tr><td>单个单元格</td></tr></table>",
+      "text/plain": "单个单元格",
+    }), [pngFile()])).toEqual({ kind: "plain-text" });
+  });
+});
+
+describe("external video URL paste embedding", () => {
+  const pasteVideo = (editor, entries, shiftKey, lastKeyCode) =>
+    pasteExternalVideoEmbed(viewOf(editor, shiftKey, lastKeyCode), clipboard(entries));
+
+  test("converts standalone Bilibili, YouTube, and direct video URLs pasted into an empty paragraph", () => {
+    for (const url of [
+      "https://www.bilibili.com/video/BV1xx411c7xx?p=2",
+      "https://b23.tv/abc1234",
+      "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=12",
+      "https://youtu.be/dQw4w9WgXcQ",
+      "https://cdn.example.com/demo.mp4",
+    ]) {
+      const editor = createEditor();
+      expect(pasteVideo(editor, { "text/plain": url })).toBe(true);
+      expect(editor.getJSON().content[0]?.type).toBe("edgeeverVideoEmbed");
+      expect(editor.getJSON().content[0]?.attrs?.url).toBe(url);
+      editor.destroy();
+    }
+  });
+
+  test("handles browser-copied anchor HTML for the same URL while keeping mid-sentence and Shift+V pastes plain", () => {
+    const htmlEditor = createEditor();
+    expect(pasteVideo(htmlEditor, {
+      "text/plain": "https://youtu.be/dQw4w9WgXcQ",
+      "text/html": '<meta charset="utf-8"><a href="https://youtu.be/dQw4w9WgXcQ">https://youtu.be/dQw4w9WgXcQ</a>',
+    })).toBe(true);
+    expect(htmlEditor.getJSON().content[0]?.type).toBe("edgeeverVideoEmbed");
+    htmlEditor.destroy();
+
+    const sentenceEditor = createEditor({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "See " }] }] });
+    expect(pasteVideo(sentenceEditor, { "text/plain": "https://youtu.be/dQw4w9WgXcQ" })).toBe(false);
+    sentenceEditor.destroy();
+
+    const shiftEditor = createEditor();
+    expect(pasteVideo(shiftEditor, { "text/plain": "https://youtu.be/dQw4w9WgXcQ" }, true)).toBe(false);
+    shiftEditor.destroy();
   });
 });

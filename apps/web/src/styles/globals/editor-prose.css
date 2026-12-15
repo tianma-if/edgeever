@@ -1,0 +1,976 @@
+.ProseMirror {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  color: #27272a;
+  font-size: var(--editor-body-font-size);
+  letter-spacing: -0.005em;
+  line-height: var(--editor-body-line-height);
+  min-height: 100%;
+  outline: none;
+  padding: 8px 0 56px;
+  tab-size: 4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  font-feature-settings: "chws" 1;
+}
+
+.ProseMirror [data-type="details"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.1em;
+  margin: 0.15em 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ProseMirror [data-type="details"] > button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.6em;
+  height: 1.6em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #16a06e;
+  font: inherit;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.ProseMirror [data-type="details"] > button:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.ProseMirror [data-type="details"] > button:focus-visible {
+  outline: 2px solid color-mix(in srgb, #16a06e 55%, transparent);
+  outline-offset: 1px;
+}
+
+.ProseMirror [data-type="details"] > button::before {
+  content: "";
+  width: 0.32em;
+  height: 0.32em;
+  margin: 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.ProseMirror [data-type="details"].is-open > button::before {
+  transform: rotate(45deg);
+}
+
+.ProseMirror [data-type="details"] > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ProseMirror summary {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  list-style: none;
+  cursor: text;
+}
+
+.ProseMirror summary::-webkit-details-marker {
+  display: none;
+}
+
+.ProseMirror [data-type="details"]:not(.is-open) [data-type="detailsContent"] {
+  display: none !important;
+}
+
+.ProseMirror [data-type="details"].is-open [data-type="detailsContent"] {
+  margin-top: 0.15em;
+}
+
+.edgeever-public-share .ProseMirror {
+  min-height: 0;
+  padding: 8px 20px 40px;
+  color: #0f172a;
+}
+
+.edgeever-phone-stage {
+  width: 380px;
+  min-height: 740px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 12px 12px 12px 0;
+  padding-top: 16px;
+  padding-bottom: 24px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--workspace-surface, #eef3f0) 76%, white);
+}
+
+.edgeever-phone-device {
+  position: relative;
+  width: 331px;
+  height: 686px;
+  border-radius: 48px;
+  background: #1c1c1e;
+  box-shadow:
+    inset 0 0 0 1px #3a3a3c,
+    0 0 0 1.5px #111,
+    0 18px 40px rgba(15, 23, 42, 0.16);
+}
+
+.edgeever-phone-device__silent,
+.edgeever-phone-device__vol-up,
+.edgeever-phone-device__vol-down,
+.edgeever-phone-device__power {
+  position: absolute;
+  background: linear-gradient(180deg, #d4d4d8, #71717a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+
+.edgeever-phone-device__silent {
+  left: -3px;
+  top: 88px;
+  width: 3px;
+  height: 18px;
+  border-radius: 1px 0 0 1px;
+}
+
+.edgeever-phone-device__vol-up,
+.edgeever-phone-device__vol-down {
+  left: -3px;
+  width: 3px;
+  height: 28px;
+  border-radius: 1px 0 0 1px;
+}
+
+.edgeever-phone-device__vol-up { top: 120px; }
+.edgeever-phone-device__vol-down { top: 156px; }
+
+.edgeever-phone-device__power {
+  right: -3px;
+  top: 140px;
+  width: 3px;
+  height: 56px;
+  border-radius: 0 1px 1px 0;
+}
+
+.edgeever-phone-device__screen {
+  position: absolute;
+  inset: 10px 8px 10px;
+  overflow: hidden;
+  border-radius: 40px;
+  background: #fff;
+  container-type: size;
+}
+
+:root.dark .edgeever-phone-device__screen {
+  background: #111;
+}
+
+.edgeever-phone-device__top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 44px;
+  pointer-events: none;
+  background: #fff;
+  border-radius: 40px 40px 0 0;
+}
+
+:root.dark .edgeever-phone-device__top {
+  background: #111;
+}
+
+.edgeever-phone-device__island {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  width: 96px;
+  height: 28px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  background: #0a0a0a;
+}
+
+.edgeever-phone-device__lens {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #4a6080, #152033 55%, #050505 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.edgeever-phone-device__home {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  z-index: 4;
+  width: 108px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: rgba(15, 15, 16, 0.88);
+}
+
+.edgeever-phone-preview {
+  box-sizing: border-box;
+  width: 390px;
+  height: calc(100cqh * 390px / 100cqw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 48px 16px 26px;
+  background: var(--publish-bg, #fff);
+  zoom: calc(100cqw / 390px);
+  -webkit-overflow-scrolling: touch;
+}
+
+.edgeever-phone-article {
+  min-height: 0;
+  padding: 0 0 20px;
+}
+
+.edgeever-phone-shell-title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--publish-text-strong, #111);
+}
+
+.edgeever-phone-preview .edgeever-phone-mermaid {
+  margin: 12px 0;
+  overflow: hidden;
+}
+
+.edgeever-phone-preview .edgeever-phone-mermaid svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+.edgeever-phone-preview .edgeever-theme-block__toolbar,
+.edgeever-phone-preview .edgeever-theme-block__delete {
+  display: none;
+}
+
+.edgeever-public-share .ProseMirror [data-edgeever-theme-block] {
+  margin: 1.25rem 0;
+  border: 1px solid #dbeee5;
+  border-radius: 6px;
+  background: #fbfefc;
+  padding: 0.8rem 1rem;
+}
+
+.edgeever-public-share .ProseMirror [data-theme-block-kind="chapter"] {
+  border-left: 4px solid var(--brand-green);
+  background: var(--brand-green-soft);
+}
+
+:root.dark .edgeever-public-share .ProseMirror {
+  color: hsl(var(--foreground));
+}
+
+:root.dark .edgeever-public-share .ProseMirror [data-edgeever-theme-block] {
+  border-color: var(--workspace-divider);
+  background: var(--workspace-sidebar);
+}
+
+:root.dark .edgeever-public-share .ProseMirror [data-theme-block-kind="chapter"] {
+  border-left-color: var(--brand-green);
+  background: var(--brand-green-soft);
+}
+
+@media (min-width: 640px) {
+  .edgeever-public-share .ProseMirror {
+    padding-inline: 36px;
+  }
+}
+
+[data-site-theme="default"] .edgeever-public-share .ProseMirror {
+  padding-inline: 20px;
+}
+
+@media (min-width: 640px) {
+  [data-site-theme="default"] .edgeever-public-share .ProseMirror {
+    padding-inline: 40px;
+  }
+}
+
+.ProseMirror .edgeever-search-match,
+.edgeever-markdown-source-editor .edgeever-search-match {
+  border-radius: 0.2rem;
+  background-color: var(--search-match);
+  box-shadow: 0 0 0 1px rgb(var(--brand-green-rgb) / 0.22);
+}
+
+.ProseMirror .edgeever-search-match-active,
+.edgeever-markdown-source-editor .edgeever-search-match-active {
+  background-color: var(--search-match-active);
+  box-shadow: 0 0 0 2px rgb(var(--brand-green-rgb) / 0.4);
+}
+
+@media (max-width: 1023px) {
+  .ProseMirror {
+    max-width: none;
+    margin: 0;
+    padding: 8px 0 max(4rem, env(safe-area-inset-bottom));
+  }
+}
+
+.ProseMirror h1 {
+  font-size: 1.875em;
+  font-weight: 650;
+  line-height: 1.26;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.9rem;
+  color: #1a1d21;
+}
+
+/* Use one local face for both Latin and kana when Windows provides it. */
+@font-face {
+  font-family: "EdgeEver Japanese Heading";
+  src: local("Yu Gothic UI Semibold"), local("YuGothicUI-Semibold");
+  font-weight: 600;
+}
+
+:where(html:not([data-editor-body-font]) .edgeever-editor[data-editor-theme="default"] .ProseMirror) h1:lang(ja) {
+  font-family: "EdgeEver Japanese Heading", var(--edgeever-system-font-family);
+}
+
+.ProseMirror h2 {
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  margin: 1.5rem 0 0.65rem;
+  color: #27272a;
+}
+
+.ProseMirror h3 {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  margin: 1.25rem 0 0.55rem;
+  color: #27272a;
+}
+
+.ProseMirror h4 {
+  font-size: 1.125em;
+  font-weight: 600;
+  line-height: 1.38;
+  letter-spacing: -0.006em;
+  margin: 1.1rem 0 0.45rem;
+  color: #1e293b;
+}
+
+.ProseMirror h5 {
+  font-size: 1.0625em;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 1rem 0 0.4rem;
+  color: #334155;
+}
+
+.ProseMirror h6 {
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.42;
+  margin: 0.9rem 0 0.35rem;
+  color: #334155;
+}
+
+.ProseMirror p {
+  line-height: var(--editor-body-line-height);
+  margin: 0 0 var(--editor-paragraph-spacing);
+  padding: 0;
+}
+
+/* The root deliberately disables synthetic font faces for the application UI,
+ * but rich-text emphasis must remain visible when a platform fallback font has
+ * no matching bold or italic face. Allow both forms here so nested bold-italic
+ * marks work regardless of their DOM order. */
+.ProseMirror strong,
+.ProseMirror b {
+  font-synthesis: weight style;
+  font-weight: 800;
+}
+
+.ProseMirror em,
+.ProseMirror i {
+  font-synthesis: weight style;
+  font-style: italic;
+}
+
+/* External hyperlinks (default theme).
+ * Tailwind preflight resets <a> to inherit color/decoration, so without this
+ * rule links are indistinguishable from body text. Note/attachment chips below
+ * use more specific selectors and keep their chip appearance. */
+.ProseMirror a {
+  color: rgb(var(--slate-700-rgb));
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, rgb(var(--slate-700-rgb)) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.ProseMirror a:hover {
+  color: rgb(var(--slate-950-rgb));
+  text-decoration-color: rgb(var(--slate-950-rgb));
+}
+
+.ProseMirror a:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.ProseMirror a.edgeever-empty-external-link,
+.markdown-content a.edgeever-empty-external-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  min-height: 1.5em;
+  padding: 0 0.25em;
+  border: 1px solid rgb(var(--slate-200-rgb));
+  border-radius: 0.35em;
+  background: rgb(var(--slate-100-rgb));
+  color: rgb(var(--slate-700-rgb));
+  font-size: 0.9em;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  vertical-align: baseline;
+}
+
+.ProseMirror a.edgeever-empty-external-link:hover,
+.markdown-content a.edgeever-empty-external-link:hover {
+  border-color: rgb(var(--slate-300-rgb));
+  background: rgb(var(--slate-200-rgb));
+  color: rgb(var(--slate-950-rgb));
+  text-decoration: none;
+}
+
+.ProseMirror a.edgeever-empty-external-link:focus-visible,
+.markdown-content a.edgeever-empty-external-link:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.ProseMirror a.edgeever-note-link,
+.ProseMirror a[href^="#memo="] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: min(100%, 32rem);
+  padding: 0.03rem 0.32rem 0.05rem;
+  border: 1px solid rgb(var(--slate-200-rgb));
+  border-radius: 0.35rem;
+  background: rgb(var(--slate-100-rgb));
+  color: rgb(var(--slate-700-rgb));
+  font-size: 0.9em;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, rgb(var(--slate-500-rgb)) 55%, transparent);
+  text-underline-offset: 2px;
+  vertical-align: baseline;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, color 150ms ease;
+}
+
+.ProseMirror a.edgeever-note-link::before,
+.ProseMirror a[href^="#memo="]::before {
+  content: "↗";
+  flex: 0 0 auto;
+  font-size: 0.85em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ProseMirror a.edgeever-note-link:hover,
+.ProseMirror a[href^="#memo="]:hover {
+  color: rgb(var(--slate-950-rgb));
+  border-color: rgb(var(--slate-300-rgb));
+  background: rgb(var(--slate-200-rgb));
+  text-decoration-color: rgb(var(--slate-950-rgb));
+  box-shadow: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph {
+  display: grid;
+  grid-template-columns: 2.35rem minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.75rem;
+  row-gap: 0.2rem;
+  align-items: center;
+  max-width: min(100%, 36rem);
+  min-height: 4rem;
+  margin: 0.7rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgb(var(--slate-200-rgb));
+  border-radius: 0.75rem;
+  background: rgb(var(--slate-50-rgb));
+  box-shadow: 0 1px 2px rgb(var(--slate-950-rgb) / 0.04);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph:hover:not(.edgeever-note-card-invalid) {
+  border-color: rgb(var(--slate-300-rgb));
+  background: rgb(var(--slate-100-rgb) / 0.72);
+  box-shadow: 0 2px 6px rgb(var(--slate-950-rgb) / 0.06);
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-icon {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgb(var(--slate-200-rgb));
+  background: hsl(var(--card));
+  color: rgb(var(--slate-700-rgb));
+  user-select: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph > a.edgeever-note-link,
+.ProseMirror p.edgeever-note-card-paragraph > a[href^="#memo="] {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgb(var(--slate-900-rgb));
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph > a.edgeever-note-link::before,
+.ProseMirror p.edgeever-note-card-paragraph > a[href^="#memo="]::before {
+  content: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph > a.edgeever-note-link:hover,
+.ProseMirror p.edgeever-note-card-paragraph > a[href^="#memo="]:hover {
+  border: 0;
+  background: transparent;
+  color: rgb(var(--slate-950-rgb));
+  text-decoration: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-meta {
+  grid-column: 2;
+  grid-row: 2;
+  display: block;
+  min-width: 0;
+  color: rgb(var(--slate-500-rgb));
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-actions {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: rgb(var(--slate-400-rgb));
+  user-select: none;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.4rem;
+  transition: transform 150ms ease, color 150ms ease;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph:hover:not(.edgeever-note-card-invalid) .edgeever-note-card-arrow {
+  color: rgb(var(--slate-700-rgb));
+  transform: translate(1px, -1px);
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-arrow svg,
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  color: rgb(var(--slate-500-rgb));
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn:hover,
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-action-btn:focus-visible {
+  border-color: rgb(var(--slate-200-rgb));
+  background: hsl(var(--card));
+  color: rgb(var(--slate-800-rgb));
+}
+
+.ProseMirror p.edgeever-note-card-paragraph .edgeever-note-card-remove-btn {
+  opacity: 0;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph:hover .edgeever-note-card-remove-btn,
+.ProseMirror p.edgeever-note-card-paragraph:focus-within .edgeever-note-card-remove-btn,
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid .edgeever-note-card-remove-btn {
+  opacity: 1;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid {
+  border-style: dashed;
+  border-color: rgb(var(--slate-300-rgb) / 0.85);
+  background: rgb(var(--slate-100-rgb) / 0.72);
+  box-shadow: none;
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid .edgeever-note-card-icon {
+  border-color: rgb(var(--slate-200-rgb));
+  background: rgb(var(--slate-100-rgb));
+  color: rgb(var(--slate-400-rgb));
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid > a.edgeever-note-link,
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid > a[href^="#memo="] {
+  color: rgb(var(--slate-500-rgb));
+  text-decoration: line-through;
+  text-decoration-color: rgb(var(--slate-400-rgb) / 0.7);
+  cursor: not-allowed;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-invalid .edgeever-note-card-meta {
+  color: rgb(var(--slate-500-rgb));
+  font-weight: 500;
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-offline {
+  border-color: rgb(var(--slate-200-rgb));
+  background: rgb(var(--slate-50-rgb) / 0.9);
+}
+
+.ProseMirror p.edgeever-note-card-paragraph.edgeever-note-card-offline .edgeever-note-card-icon {
+  color: rgb(var(--slate-500-rgb));
+}
+
+.ProseMirror a.edgeever-attachment-link,
+.ProseMirror a[href*="/api/v1/resources/"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: min(100%, 30rem);
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgb(var(--slate-300-rgb) / 0.9);
+  border-radius: 0.45rem;
+  background: rgb(var(--slate-50-rgb));
+  color: rgb(var(--slate-800-rgb));
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgb(var(--slate-900-rgb) / 0.04);
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.edgeever-pdf-attachment-node,
+.edgeever-file-attachment-node {
+  display: block;
+  margin: 0.75rem 0 1rem;
+}
+
+.pdf-viewer-action {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.45rem;
+  color: rgb(var(--slate-500-rgb));
+  transition: color 150ms ease, background 150ms ease;
+}
+
+.pdf-viewer-action:hover:not(:disabled),
+.pdf-viewer-action.is-active {
+  background: var(--brand-green-soft);
+  color: var(--brand-green-text);
+}
+
+.pdf-viewer-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.pdf-viewer-action svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ProseMirror li:has(> p > a[href*="/api/v1/resources/"]) {
+  margin-bottom: 0.25rem;
+}
+
+.ProseMirror a.edgeever-attachment-link::before,
+.ProseMirror a[href*="/api/v1/resources/"]::before {
+  content: "📎";
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+}
+
+.ProseMirror a.edgeever-attachment-link:hover,
+.ProseMirror a[href*="/api/v1/resources/"]:hover {
+  border-color: rgb(var(--brand-green-rgb) / 0.5);
+  background: var(--brand-green-soft);
+  box-shadow: 0 3px 10px rgb(var(--brand-green-rgb) / 0.08);
+}
+
+:root.dark .ProseMirror a.edgeever-attachment-link,
+:root.dark .ProseMirror a[href*="/api/v1/resources/"] {
+  border-color: rgb(var(--slate-300-rgb) / 0.8);
+  background: rgb(var(--slate-100-rgb));
+  color: rgb(var(--slate-800-rgb));
+}
+
+.ProseMirror .edgeever-pdf-viewer a.edgeever-attachment-link,
+.ProseMirror .edgeever-pdf-viewer a[href*="/api/v1/resources/"],
+.ProseMirror .edgeever-file-viewer a[href*="/api/v1/resources/"] {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
+}
+
+.ProseMirror .edgeever-pdf-viewer a.edgeever-attachment-link::before,
+.ProseMirror .edgeever-pdf-viewer a[href*="/api/v1/resources/"]::before,
+.ProseMirror .edgeever-file-viewer a[href*="/api/v1/resources/"]::before {
+  content: none;
+}
+
+.ProseMirror .edgeever-pdf-viewer a.pdf-viewer-action:hover,
+.ProseMirror .edgeever-file-viewer a.pdf-viewer-action:hover,
+.ProseMirror .edgeever-file-viewer button.pdf-viewer-action:hover {
+  background: var(--brand-green-soft);
+  color: var(--brand-green-text);
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  padding-left: 1.5rem;
+  margin: 0 0 1rem;
+}
+
+.ProseMirror ul {
+  list-style-type: disc;
+}
+
+.ProseMirror ol {
+  list-style-type: decimal;
+}
+
+.ProseMirror li {
+  margin: 0.25rem 0;
+}
+
+.ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+
+/* TipTap's task-item NodeView exposes data-checked, but not data-type, in the live editor DOM. */
+.ProseMirror ul[data-type="taskList"] li[data-checked] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked] > label {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-top: 0.2rem;
+  user-select: none;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked] > label input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  border-radius: 3px;
+  accent-color: #1a1d21;
+  cursor: pointer;
+}
+
+:root.dark .ProseMirror ul[data-type="taskList"] li[data-checked] > label input {
+  accent-color: #e7ebe8;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked] > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked] > div > p {
+  margin-bottom: 0;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked="true"] > div > p {
+  color: rgb(var(--slate-500-rgb));
+  text-decoration: line-through;
+  text-decoration-color: rgb(var(--slate-400-rgb));
+  transition: color 150ms ease, text-decoration 150ms ease;
+}
+
+.ProseMirror ul[data-type="taskList"] ul[data-type="taskList"] {
+  margin: 0.25rem 0 0;
+  padding-left: 1.5rem;
+}
+
+.ProseMirror .ee-inline-field-source {
+  font-size: 0;
+  color: transparent;
+}
+
+.ProseMirror .ee-inline-field {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0.15rem;
+  padding: 0 0.45rem;
+  border: 1px solid rgb(var(--slate-200-rgb, 226 232 240));
+  border-radius: 999px;
+  background: rgb(var(--slate-100-rgb, 241 245 249));
+  color: rgb(var(--slate-500-rgb, 100 116 139));
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.55;
+  vertical-align: 0.12em;
+  cursor: text;
+}
+
+:root.dark .ProseMirror .ee-inline-field {
+  border-color: rgb(51 65 85);
+  background: rgb(30 41 59);
+  color: rgb(148 163 184);
+}
+
+.ProseMirror .ee-inline-field[data-field-key="due"],
+.ProseMirror .ee-inline-field[data-field-key="remind"] {
+  cursor: pointer;
+}
+
+.ProseMirror .ee-inline-field[data-field-key="remind"] {
+  border-color: rgb(16 185 129 / 0.35);
+  background: rgb(236 253 245);
+  color: rgb(4 120 87);
+}
+
+:root.dark .ProseMirror .ee-inline-field[data-field-key="remind"] {
+  border-color: rgb(16 185 129 / 0.35);
+  background: rgb(6 78 59 / 0.45);
+  color: rgb(110 231 183);
+}
+
+.ProseMirror .ee-task-schedule-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-left: 0.3rem;
+  border-radius: 0.375rem;
+  color: rgb(var(--slate-400-rgb, 148 163 184));
+  vertical-align: text-bottom;
+  opacity: 0;
+  transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+  cursor: pointer;
+}
+
+.ProseMirror ul[data-type="taskList"] li[data-checked]:hover .ee-task-schedule-trigger,
+.ProseMirror ul[data-type="taskList"] li[data-checked]:focus-within .ee-task-schedule-trigger,
+.ProseMirror .ee-task-schedule-trigger:hover,
+.ProseMirror .ee-task-schedule-trigger:focus-visible {
+  opacity: 1;
+}
+
+.ProseMirror .ee-task-schedule-trigger:hover,
+.ProseMirror .ee-task-schedule-trigger:focus-visible {
+  background: rgb(var(--slate-100-rgb, 241 245 249));
+  color: rgb(var(--slate-700-rgb, 51 65 85));
+}
+
+:root.dark .ProseMirror .ee-task-schedule-trigger:hover,
+:root.dark .ProseMirror .ee-task-schedule-trigger:focus-visible {
+  background: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+
+.ProseMirror .ee-task-schedule-trigger-icon {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+@media (hover: none) {
+  .ProseMirror .ee-task-schedule-trigger {
+    opacity: 0.65;
+  }
+}

@@ -165,7 +165,6 @@ export const useWorkspaceQueuedSync = ({
             deleteLocalTemplate,
             getLocalMemo,
             putLocalMemo: putMemo,
-            putLocalNotebook,
             putLocalResource,
             putLocalTemplate,
           } = await import("@/lib/local-mirror");
@@ -186,8 +185,6 @@ export const useWorkspaceQueuedSync = ({
             // The sync core committed the mirror, references, mapping and
             // acknowledgement together before notifying the live UI.
             notifyNotebookIdRemapped(temporaryId, (result as Notebook).id);
-          } else if (item.kind === "notebook.update" && "name" in result) {
-            await putLocalNotebook(localDataScope, result as Notebook);
           } else if (item.kind === "template.create" && "contentMarkdown" in result && temporaryId) {
             await deleteLocalTemplate(localDataScope, temporaryId);
             await putLocalTemplate(localDataScope, result as MemoTemplate);

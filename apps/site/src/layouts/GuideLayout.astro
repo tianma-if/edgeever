@@ -1,19 +1,57 @@
 ---
 import Container from "@/components/container.astro";
+import { getSiteLocale, withTrailingSlash } from "@/i18n";
+import {
+  buildBreadcrumbList,
+  buildOrganization,
+  buildTechArticle,
+  CANONICAL_CONTENT_LOCALES,
+  getCanonicalContentLocale,
+  getCanonicalContentPath,
+  normalizeSiteOrigin,
+} from "@/data/seo";
 import Layout from "./Layout.astro";
 
 const { title, description, backHref, backLabel } = Astro.props;
+const siteOrigin = normalizeSiteOrigin(Astro.site);
+const locale = getSiteLocale(Astro.url.pathname);
+const canonicalLocale = getCanonicalContentLocale(locale);
+const canonicalPath = getCanonicalContentPath(locale, Astro.url.pathname);
+const canonicalUrl = new URL(canonicalPath, `${siteOrigin}/`).toString();
+const resolvedBackHref = withTrailingSlash(backHref);
+
+const jsonLd = [
+  buildOrganization(siteOrigin),
+  buildTechArticle({
+    locale: canonicalLocale,
+    headline: title,
+    description: description ?? title,
+    url: canonicalUrl,
+    siteOrigin,
+  }),
+  buildBreadcrumbList(canonicalLocale, [{ name: title, path: canonicalPath }], siteOrigin),
+];
 ---
 
-<Layout title={title} description={description}>
+<Layout
+  title={title}
+  description={description}
+  canonicalPath={canonicalPath}
+  seoAlternateLocales={CANONICAL_CONTENT_LOCALES}
+  jsonLd={jsonLd}
+>
   <Container>
-    <article class="mx-auto mt-14 max-w-[735px]">
+    <article class="mx-auto max-w-[760px] py-14 md:py-20">
       <div class="prose prose-lg max-w-none">
         <slot />
       </div>
-      <div class="mt-10 text-center">
-        <a class="rounded-md bg-gray-100 px-5 py-3 transition hover:bg-gray-200" href={backHref}>
-          {backLabel}
+      <div class="mt-14 pt-8 border-t border-black/[0.06] text-center">
+        <a
+          class="inline-flex h-11 items-center gap-2 rounded-full bg-surface px-6 text-sm font-semibold text-ink transition-colors hover:bg-surface-strong"
+          href={resolvedBackHref}
+        >
+          <span aria-hidden="true">←</span>
+          <span>{backLabel}</span>
         </a>
       </div>
     </article>

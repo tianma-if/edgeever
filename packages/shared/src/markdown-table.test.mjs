@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
+import { Editor } from "@tiptap/core";
+import { Fragment, Slice } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import { docToMarkdown, markdownToDoc } from "./content.ts";
+import { createEdgeEverDocumentExtensions } from "./document-extensions.ts";
+import { extractClipboardTable, parseHtmlTable, promoteFirstRowTableHeader } from "./markdown-table.ts";
+import { createEdgeEverMarkdownMathematics } from "./mathematics-markdown.ts";
 
 test("only attribute-free table cell br tokens become hard breaks, preserving the HTML boundary",()=>{
   const source='Outside <br> stays text.\n\n| Header<br>line | Other |\n| --- | --- |\n| **bold<br/>line** &lt;br&gt; `<br>` | <br onclick="bad()"><script>bad()</script> |';
@@ -162,4 +168,102 @@ test("keeps an HTML table with internal blank lines intact across long-note pars
     content: [{ type: "text", text: "const a = 1;\n\nconst b = 2;" }],
   });
   expect(doc.content.at(-1).content[0].text).toBe("After table.");
+});
+
+test("extracts standalone Excel and WPS HTML tables while rejecting image-only or mixed-document HTML", () => {
+  const excelHtml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+    <head><style>td { color: red; }</style></head>
+    <body>
+    <table border="0" cellpadding="0" cellspacing="0">
+    <!--StartFragment-->
+      <col width="72" span="2" />
+      <tr><td>Name</td><td>Score</td></tr>
+      <tr><td>Alice<br>Class 1</td><td align="right">95</td></tr>
+    <!--EndFragment-->
+    </table>
+    </body>
+    </html>
+  `;
+
+  const extracted = extractClipboardTable(excelHtml);
+  expect(extracted).not.toBeNull();
+  expect(extracted?.rowCount).toBe(2);
+  expect(extracted?.colCount).toBe(2);
+  expect(extracted?.cellCount).toBe(4);
+  expect(extracted?.hasHeader).toBe(false);
+  expect(parseHtmlTable(excelHtml)).toEqual(extracted?.table);
+
+  const promoted = promoteFirstRowTableHeader(extracted.table);
+  expect(docToMarkdown({ type: "doc", content: [promoted] }).trim()).toBe([
+    "| Name             | Score |",
+    "| ---------------- | -----: |",
+    "| Alice<br>Class 1 | 95    |",
+  ].join("\n"));
+
+  expect(extractClipboardTable('<table><tr><td><img src="https://example.com/chart.png" /></td></tr></table>')).toBeNull();
+  expect(extractClipboardTable('<img src="https://example.com/photo.png" />')).toBeNull();
+  expect(extractClipboardTable("<p>Intro</p><table><tr><td>A</td><td>B</td></tr></table>")).toBeNull();
+});
+
+test("keeps rowspan-across-header tables as td cells when promoting headers", () => {
+  const merged = extractClipboardTable('<table><tr><td rowspan="2">Group</td><td>Item</td></tr><tr><td>Value</td></tr></table>');
+  expect(merged).not.toBeNull();
+  const promoted = promoteFirstRowTableHeader(merged.table);
+  expect(promoted.content[0].content[0].type).toBe("tableCell");
+});
+
+test("EdgeEverTableKit transformPasted promotes row 0 outside tables and preserves cells inside tables", () => {
+  const editor = new Editor({
+    extensions: createEdgeEverDocumentExtensions({ mathematics: createEdgeEverMarkdownMathematics() }),
+    content: { type: "doc", content: [{ type: "paragraph" }] },
+  });
+
+  try {
+    const headerlessTableNode = editor.schema.nodeFromJSON({
+      type: "table",
+      content: [
+        {
+          type: "tableRow",
+          content: [
+            { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Name" }] }] },
+            { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Score" }] }] },
+          ],
+        },
+        {
+          type: "tableRow",
+          content: [
+            { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Alice" }] }] },
+            { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "95" }] }] },
+          ],
+        },
+      ],
+    });
+    const rawSlice = new Slice(Fragment.from(headerlessTableNode), 0, 0);
+    const transformPasted = editor.extensionManager.plugins
+      .map((plugin) => plugin.props.transformPasted)
+      .find((fn) => typeof fn === "function");
+    expect(transformPasted).toBeDefined();
+
+    const outsideState = editor.state;
+    const outsideSlice = transformPasted(rawSlice, { state: outsideState }, false);
+    expect(outsideSlice.content.firstChild?.firstChild?.firstChild?.type.name).toBe("tableHeader");
+    expect(transformPasted(rawSlice, { state: outsideState }, true).content.firstChild?.firstChild?.firstChild?.type.name).toBe("tableCell");
+
+    const insideState = outsideState.apply(outsideState.tr.replaceSelection(outsideSlice));
+    let bodyCellPos = -1;
+    insideState.doc.descendants((node, pos) => {
+      if (node.type.name === "tableCell" && node.textContent === "Alice") {
+        bodyCellPos = pos + 2;
+        return false;
+      }
+      return true;
+    });
+    expect(bodyCellPos).toBeGreaterThan(0);
+    const insideSelectedState = insideState.apply(insideState.tr.setSelection(TextSelection.create(insideState.doc, bodyCellPos)));
+    const insideSlice = transformPasted(rawSlice, { state: insideSelectedState }, false);
+    expect(insideSlice.content.firstChild?.firstChild?.firstChild?.type.name).toBe("tableCell");
+  } finally {
+    editor.destroy();
+  }
 });

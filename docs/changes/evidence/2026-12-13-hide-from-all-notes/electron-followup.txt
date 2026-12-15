@@ -1,0 +1,20 @@
+Launch 1 SecurityAgent windows 0 and isolated keychain unlocked
+Electron 44.10.2 darwin arm64 development build, isolated profile and secure storage verified
+Web bundle app-EKw0IdIr.js
+Encrypted login persisted (private file, renderer session stores no token)
+Web preference present in desktop SQLite after launch 1 124 direct notes excluded, count 156
+logbook count 87, hidden memo edit read from D1
+PASS tags and editor save
+post-save updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 156 条笔记
+Verified synthetic local share as an anonymous reader and revoked it
+PASS local sharing
+D1 readback confirmed no public share
+Electron exited 1 SecurityAgent windows 0 and isolated keychain unlocked
+Launch 2 SecurityAgent windows 0 and isolated keychain unlocked
+Electron 44.10.2 darwin arm64 development build, isolated profile and secure storage verified
+Web bundle app-EKw0IdIr.js
+Restart recovered encrypted login without re-entering credentials (private file, renderer session stores no token)
+Web preference present in desktop SQLite after launch 2 124 direct notes excluded, count 156
+after tag edit and restart updated-desc all jumps 0 steps 31 DOM 156 unique 156 expected 156 ordered true pins 63 child 7 counts 所有笔记本 · 50 / 156 条笔记 / 所有笔记本 · 100 / 156 条笔记 / 所有笔记本 · 150 / 156 条笔记 / 所有笔记本 · 156 条笔记
+PASS edited note persisted in SQLite and remained hidden across restart
+Electron exited 2 SecurityAgent windows 0 and isolated keychain unlocked

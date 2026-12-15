@@ -21,19 +21,19 @@ const currentLanguageLabel = languageOptions.find((item) => item.locale === loca
 <details class:list={["group relative", compact && "w-full"]}>
   <summary
     class:list={[
-      "flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white text-gray-600 transition hover:border-slate-300 hover:text-gray-900 [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:ring-offset-2",
-      compact ? "w-full min-h-11 px-3 py-2 text-sm" : "px-3 py-2 text-sm",
+      "flex cursor-pointer list-none items-center justify-between gap-1.5 rounded-full bg-surface text-ink-body transition-colors hover:bg-surface-strong hover:text-ink [&::-webkit-details-marker]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2",
+      compact ? "w-full min-h-11 px-4 py-2 text-sm font-medium" : "h-9 px-3.5 text-[13px] font-medium",
     ]}
     aria-label={copy.languageMenu}
   >
     <span>{currentLanguageLabel}</span>
-    <svg class="h-3.5 w-3.5 transition group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+    <svg class="h-3.5 w-3.5 text-ink-muted transition-transform duration-200 group-open:rotate-180" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
       <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
     </svg>
   </summary>
   <div
     class:list={[
-      "z-50 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg",
+      "z-50 mt-2 overflow-hidden rounded-2xl bg-white p-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.12)] ring-1 ring-black/[0.06]",
       compact ? "w-full" : "absolute right-0 w-40",
     ]}
   >
@@ -43,10 +43,10 @@ const currentLanguageLabel = languageOptions.find((item) => item.locale === loca
           href={item.path}
           {...{ [siteLocaleDataAttribute]: item.locale }}
           class:list={[
-            "flex items-center justify-between rounded-lg px-3 py-2 text-sm transition",
+            "flex items-center justify-between rounded-xl px-3 py-2 text-[13.5px] transition-colors",
             item.locale === locale
-              ? "bg-slate-100 font-semibold text-slate-950"
-              : "text-slate-600 hover:bg-slate-50 hover:text-slate-950",
+              ? "bg-surface font-semibold text-ink"
+              : "text-ink-body hover:bg-surface/70 hover:text-ink",
           ]}
           aria-current={item.locale === locale ? "true" : undefined}
           lang={item.locale}

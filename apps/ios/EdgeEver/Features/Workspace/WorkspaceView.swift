@@ -120,6 +120,7 @@ struct WorkspaceView: View {
             }
             .ignoresSafeArea(.container, edges: .bottom)
             .navigationBarHidden(true)
+            .enableInteractivePopGesture()
             .navigationDestination(for: String.self) { memoId in
                 memoDetail(for: memoId)
             }
@@ -513,7 +514,7 @@ struct WorkspaceView: View {
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(AppTheme.accentText)
             } else {
-                Text(env.preferences.t("筛选：\(filterLabel) · \(store.totalCount) 条", en: "Filter: \(filterLabelEN) · \(store.totalCount)", pl: "Filtr: \(filterLabelPL) · \(store.totalCount)"))
+                Text(env.preferences.t("筛选：\(localizedFilterLabel) · \(store.totalCount) 条", en: "Filter: \(localizedFilterLabel) · \(store.totalCount)", pl: "Filtr: \(localizedFilterLabel) · \(store.totalCount)"))
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(AppTheme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -548,33 +549,13 @@ struct WorkspaceView: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    private var filterLabel: String {
+    private var localizedFilterLabel: String {
         if let selectedTag = store.selectedTag { return "#\(selectedTag)" }
         switch store.filter {
-        case .pinned: return "置顶"
-        case .tagged: return "有标签"
-        case .untagged: return "无标签"
-        case .all: return "全部"
-        }
-    }
-
-    private var filterLabelEN: String {
-        if let selectedTag = store.selectedTag { return "#\(selectedTag)" }
-        switch store.filter {
-        case .pinned: return "Pinned"
-        case .tagged: return "Tagged"
-        case .untagged: return "Untagged"
-        case .all: return "All"
-        }
-    }
-
-    private var filterLabelPL: String {
-        if let selectedTag = store.selectedTag { return "#\(selectedTag)" }
-        switch store.filter {
-        case .pinned: return "Przypięte"
-        case .tagged: return "Z tagami"
-        case .untagged: return "Bez tagów"
-        case .all: return "Wszystkie"
+        case .pinned: return env.preferences.t("置顶", en: "Pinned", pl: "Przypięte")
+        case .tagged: return env.preferences.t("有标签", en: "Tagged", pl: "Z tagami")
+        case .untagged: return env.preferences.t("无标签", en: "Untagged", pl: "Bez tagów")
+        case .all: return env.preferences.t("全部", en: "All", pl: "Wszystkie")
         }
     }
 
@@ -984,7 +965,7 @@ struct WorkspaceView: View {
             ),
             fallbackTitle: env.preferences.t("网页剪藏", en: "Web clip", ja: "ウェブクリップ", pl: "Wycinek strony"),
             imageAlt: env.preferences.t("图片", en: "Image", ja: "画像", pl: "Obraz"),
-            usesFullwidthColon: env.preferences.uiLanguage == .chinese
+            usesFullwidthColon: env.preferences.uiLanguage.usesFullwidthColon
         )
     }
 

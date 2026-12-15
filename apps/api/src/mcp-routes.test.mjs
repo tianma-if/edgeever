@@ -33,6 +33,45 @@ test("poster previews emit MCP image content without duplicating base64 in metad
   expect(result.structuredContent.image).toBeUndefined();
 });
 
+test("read_resource emits MCP image content for images and plain JSON for text without duplicating base64", async () => {
+  const imageApp = createApp({
+    callTool: async () => ({
+      available: true,
+      mode: "image",
+      resource: { id: "res_1", filename: "shot.webp", mimeType: "image/webp" },
+      image: { data: "AQID", mimeType: "image/webp" },
+    }),
+  });
+  const imageResponse = await imageApp.request("/mcp", mcpRequest({
+    jsonrpc: "2.0",
+    id: 10,
+    method: "tools/call",
+    params: { name: "read_resource", arguments: { resourceId: "res_1" } },
+  }, { "MCP-Protocol-Version": "2025-11-25" }));
+  const imageResult = (await imageResponse.json()).result;
+  expect(imageResult.content[1]).toEqual({ type: "image", data: "AQID", mimeType: "image/webp" });
+  expect(imageResult.content[0].text).not.toContain("AQID");
+  expect(imageResult.structuredContent.image).toBeUndefined();
+
+  const textApp = createApp({
+    callTool: async () => ({
+      available: true,
+      mode: "text",
+      resource: { id: "res_2", filename: "debug.log", mimeType: "text/plain" },
+      text: "line 1",
+    }),
+  });
+  const textResponse = await textApp.request("/mcp", mcpRequest({
+    jsonrpc: "2.0",
+    id: 11,
+    method: "tools/call",
+    params: { name: "read_resource", arguments: { resourceId: "res_2" } },
+  }, { "MCP-Protocol-Version": "2025-11-25" }));
+  const textResult = (await textResponse.json()).result;
+  expect(textResult.content).toHaveLength(1);
+  expect(textResult.structuredContent.text).toBe("line 1");
+});
+
 const mcpRequest = (payload, headers = {}) => ({
   method: "POST",
   headers: {

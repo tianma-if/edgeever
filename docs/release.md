@@ -24,7 +24,7 @@ bun run release -- \
 ```
 
 Repeat `--change-en`, `--change-zh`, `--change-locale ja:`, `--change-commit`, and `--change-issue` as matching groups.
-Japanese What's New is required because the App Store listing includes Japanese.
+Japanese What's New is required because the App Store listing includes Japanese. Releases with iOS changes reject third-party platform/store references (such as Android, Windows, Linux, or Google Play) in App Store What's New; pass `--ios-change-en` / `--ios-change-zh` / `--ios-change-locale ja:` to override App Store What's New separately when cross-platform bullets mention them.
 One change may cover multiple comma-separated commits:
 
 ```bash

@@ -3,16 +3,25 @@ import Container from "@/components/container.astro";
 import Layout from "@/layouts/Layout.astro";
 import { alternativePageCopy } from "@/data/self-hosted-evernote-alternative";
 import { getNotesComparisonCopy, notesComparisonPath } from "@/data/open-source-notes-comparison";
-import { getLocalizedPath, getSiteLocale } from "@/i18n";
+import {
+  APP_VERSION,
+  buildBreadcrumbList,
+  buildOrganization,
+  normalizeSiteOrigin,
+  OFFICIAL_LINKS,
+} from "@/data/seo";
+import { getLocalizedPath, getSiteLocale, withTrailingSlash } from "@/i18n";
 
+const siteOrigin = normalizeSiteOrigin(Astro.site);
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = alternativePageCopy[locale];
 const comparison = getNotesComparisonCopy(locale);
-const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
+const pagePath = withTrailingSlash(Astro.url.pathname);
+const pageUrl = new URL(pagePath, `${siteOrigin}/`).toString();
 
 const jsonLd = [
+  buildOrganization(siteOrigin),
   {
-    "@context": "https://schema.org",
     "@type": "WebPage",
     name: copy.title,
     description: copy.description,
@@ -20,12 +29,12 @@ const jsonLd = [
     inLanguage: locale,
     isPartOf: {
       "@type": "WebSite",
+      "@id": `${siteOrigin}/#website`,
       name: "EdgeEver",
-      url: new URL(getLocalizedPath(locale, "/"), Astro.site).toString(),
+      url: new URL(getLocalizedPath(locale, "/"), `${siteOrigin}/`).toString(),
     },
   },
   {
-    "@context": "https://schema.org",
     "@type": "FAQPage",
     mainEntity: copy.faqs.map((item) => ({
       "@type": "Question",
@@ -37,62 +46,78 @@ const jsonLd = [
     })),
   },
   {
-    "@context": "https://schema.org",
     "@type": "SoftwareApplication",
+    "@id": `${siteOrigin}/#app`,
     name: "EdgeEver",
     alternateName: "EdgeEver Evernote Alternative",
     url: pageUrl,
     applicationCategory: "ProductivityApplication",
+    applicationSubCategory: "Note-Taking Application",
     operatingSystem: "macOS, Windows, Linux, iOS, Android, Web, Chrome, Edge, Firefox",
+    softwareVersion: APP_VERSION,
+    license: OFFICIAL_LINKS.license,
     isAccessibleForFree: true,
+    codeRepository: OFFICIAL_LINKS.github,
+    downloadUrl: OFFICIAL_LINKS.releasesLatest,
+    author: { "@id": `${siteOrigin}/#organization` },
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
     description: copy.description,
   },
+  buildBreadcrumbList(locale, [{ name: copy.title, path: pagePath }], siteOrigin),
 ];
 ---
 
-<Layout title={copy.title} description={copy.description} jsonLd={jsonLd} localeRedirect={locale !== "zh-CN"}>
+<Layout title={copy.title} description={copy.description} jsonLd={jsonLd}>
   <Container>
-    <main class="mx-auto max-w-4xl py-16 md:py-24">
-      <p class="text-sm font-semibold text-brand-text">{copy.eyebrow}</p>
-      <h1 class="mt-3 text-4xl font-bold tracking-tight text-slate-900 md:text-5xl">{copy.title}</h1>
+    <main class="mx-auto max-w-4xl py-14 md:py-20">
+      <span class="inline-block rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-brand-text">
+        {copy.eyebrow}
+      </span>
+      <h1 class="mt-4 font-display text-3xl sm:text-4xl font-bold tracking-tight text-ink md:text-[46px] leading-[1.15]">
+        {copy.title}
+      </h1>
       {
         copy.lead.map((paragraph) => (
-          <p class="mt-5 text-lg leading-8 text-slate-600">{paragraph}</p>
+          <p class="mt-5 text-base sm:text-lg leading-relaxed text-ink-body">{paragraph}</p>
         ))
       }
 
-      <div class="mt-10 space-y-5">
-        <article class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-2xl font-bold text-slate-900">{copy.fitTitle}</h2>
-          <ul class="mt-3 list-disc space-y-2 pl-5 text-base leading-7 text-slate-600">
+      <div class="mt-12 space-y-6">
+        <article class="rounded-[28px] bg-surface p-7 sm:p-8">
+          <h2 class="font-display text-2xl font-bold text-ink">{copy.fitTitle}</h2>
+          <ul class="mt-4 list-disc space-y-2.5 pl-5 text-[15px] sm:text-base leading-relaxed text-ink-body marker:text-brand">
             {copy.fit.map((item) => <li>{item}</li>)}
           </ul>
         </article>
 
-        <article class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-2xl font-bold text-slate-900">{copy.notFitTitle}</h2>
-          <ul class="mt-3 list-disc space-y-2 pl-5 text-base leading-7 text-slate-600">
+        <article class="rounded-[28px] bg-surface p-7 sm:p-8">
+          <h2 class="font-display text-2xl font-bold text-ink">{copy.notFitTitle}</h2>
+          <ul class="mt-4 list-disc space-y-2.5 pl-5 text-[15px] sm:text-base leading-relaxed text-ink-body marker:text-ink-muted">
             {copy.notFit.map((item) => <li>{item}</li>)}
           </ul>
         </article>
 
-        <article class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-2xl font-bold text-slate-900">{copy.compareTitle}</h2>
-          <p class="mt-3 text-base leading-7 text-slate-600">{copy.compareIntro}</p>
-          <div class="mt-5 overflow-x-auto">
-            <table class="w-full min-w-[40rem] text-left text-sm leading-6 text-slate-700">
+        <article class="rounded-[28px] bg-surface p-7 sm:p-8">
+          <h2 class="font-display text-2xl font-bold text-ink">{copy.compareTitle}</h2>
+          <p class="mt-3 text-[15px] sm:text-base leading-relaxed text-ink-body">{copy.compareIntro}</p>
+          <div class="mt-6 overflow-x-auto rounded-2xl bg-white p-4 shadow-[0_6px_22px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04]">
+            <table class="w-full min-w-[40rem] text-left text-sm leading-6 text-ink-body">
               <thead>
-                <tr class="border-b border-slate-200 text-slate-900">
+                <tr class="border-b border-black/[0.08] text-ink">
                   {copy.compareHeaders.map((header) => (
-                    <th class="py-2 pr-4 font-semibold">{header}</th>
+                    <th class="py-2.5 pr-4 font-semibold">{header}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {copy.compareRows.map((row) => (
-                  <tr class="border-b border-slate-100 align-top">
+                  <tr class="border-b border-black/[0.05] last:border-b-0 align-top">
                     {row.map((cell, index) => (
-                      <td class:list={["py-2 pr-4", index === 0 && "font-semibold text-slate-900"]}>
+                      <td class:list={["py-3 pr-4", index === 0 && "font-semibold text-ink"]}>
                         {cell}
                       </td>
                     ))}
@@ -102,25 +127,25 @@ const jsonLd = [
             </table>
           </div>
           {comparison && (
-            <a href={getLocalizedPath(locale, notesComparisonPath)} class="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-900">
+            <a href={getLocalizedPath(locale, notesComparisonPath)} class="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-text underline decoration-brand/35 underline-offset-4 hover:text-ink">
               {comparison.linkLabel}
             </a>
           )}
         </article>
 
-        <article class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-2xl font-bold text-slate-900">{copy.pathsTitle}</h2>
-          <div class="mt-4 space-y-4">
+        <article class="rounded-[28px] bg-surface p-7 sm:p-8">
+          <h2 class="font-display text-2xl font-bold text-ink">{copy.pathsTitle}</h2>
+          <div class="mt-5 space-y-4">
             {
               copy.paths.map((item) => (
-                <div>
-                  <h3 class="text-lg font-bold text-slate-900">{item.title}</h3>
-                  <p class="mt-1 text-base leading-7 text-slate-600">{item.summary}</p>
+                <div class="rounded-2xl bg-white p-5 ring-1 ring-black/[0.04]">
+                  <h3 class="font-display text-lg font-bold text-ink">{item.title}</h3>
+                  <p class="mt-1.5 text-sm sm:text-base leading-relaxed text-ink-body">{item.summary}</p>
                   <a
                     href={getLocalizedPath(locale, item.href)}
-                    class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+                    class="mt-2.5 inline-flex min-h-10 items-center text-sm font-semibold text-brand-text hover:text-ink"
                   >
-                    {item.cta}
+                    {item.cta} →
                   </a>
                 </div>
               ))
@@ -128,14 +153,14 @@ const jsonLd = [
           </div>
         </article>
 
-        <article class="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="text-2xl font-bold text-slate-900">{copy.faqTitle}</h2>
-          <div class="mt-4 space-y-5">
+        <article class="rounded-[28px] bg-surface p-7 sm:p-8">
+          <h2 class="font-display text-2xl font-bold text-ink">{copy.faqTitle}</h2>
+          <div class="mt-5 space-y-6">
             {
               copy.faqs.map((item) => (
-                <div>
-                  <h3 class="text-lg font-bold text-slate-900">{item.question}</h3>
-                  <p class="mt-2 text-base leading-7 text-slate-600">{item.answer}</p>
+                <div class="border-l-2 border-brand/60 pl-4">
+                  <h3 class="font-display text-lg font-bold text-ink">{item.question}</h3>
+                  <p class="mt-2 text-sm sm:text-base leading-relaxed text-ink-body">{item.answer}</p>
                 </div>
               ))
             }

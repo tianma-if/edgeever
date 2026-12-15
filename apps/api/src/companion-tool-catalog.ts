@@ -9,7 +9,7 @@ const allowed = new Set([
   "update_diagram", "get_poster", "update_poster", "get_poster_capabilities", "request_poster_render", "get_poster_render_job", "get_poster_preview", "export_poster",
   "import_memos", "update_memo",
   "trash_memos", "restore_memos", "move_memos", "add_tags_to_memos", "remove_tags_from_memos",
-  "rename_tag", "delete_tag", "merge_memos", "list_memo_resources", "list_resources",
+  "rename_tag", "delete_tag", "merge_memos", "list_memo_resources", "list_resources", "read_resource",
   "list_memo_revisions", "restore_memo_revision", "move_notebook", "create_notebook", "rename_notebook", "delete_notebook",
   "get_notebook", "find_notebooks", "resolve_notebook_path", "list_notebooks", "list_tags", "get_workspace_stats",
   "list_note_templates", "get_note_template", "create_note_template", "update_note_template", "delete_note_template",

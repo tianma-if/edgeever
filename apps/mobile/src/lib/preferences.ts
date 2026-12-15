@@ -13,6 +13,7 @@ import {
 const MEMO_LIST_DENSITY_KEY = "edgeever.mobile.memoListDensity";
 const IMAGE_COMPRESSION_KEY = "edgeever.mobile.imageCompressionEnabled";
 const SHOW_DESCENDANT_NOTES_KEY = "edgeever.mobile.showDescendantNotes";
+const TAP_BODY_TO_EDIT_KEY = "edgeever.mobile.tapBodyToEdit";
 const LOCALE_PREFERENCE_KEY = "edgeever.mobile.localePreference";
 const THEME_PREFERENCE_KEY = "edgeever.mobile.themePreference";
 
@@ -46,6 +47,18 @@ export const readMobileShowDescendantNotes = async () => {
 };
 
 export const writeMobileShowDescendantNotes = (enabled: boolean) => AsyncStorage.setItem(SHOW_DESCENDANT_NOTES_KEY, enabled ? "true" : "false");
+
+export const readMobileTapBodyToEdit = async (): Promise<boolean> => {
+  try {
+    const value = await AsyncStorage.getItem(TAP_BODY_TO_EDIT_KEY);
+    return value === "true";
+  } catch {
+    return false;
+  }
+};
+
+export const writeMobileTapBodyToEdit = (enabled: boolean) =>
+  AsyncStorage.setItem(TAP_BODY_TO_EDIT_KEY, enabled ? "true" : "false");
 
 // Resolves to the value that is actually stored, so the list never shows a scope
 // that would silently revert on the next launch.

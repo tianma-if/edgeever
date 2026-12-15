@@ -116,6 +116,9 @@ export type DiagramNode = {
   shape: DiagramNodeShape;
   parentId?: string;
   resourceIcon?: ArchitectureResourceIcon;
+  imageResourceId?: string;
+  imageWidth?: number;
+  imageHeight?: number;
 };
 
 export type DiagramEdge = {
@@ -170,6 +173,10 @@ const DIAGRAM_EDGE_KINDS: DiagramEdgeKind[] = ["dependency", "request", "async",
 const isArchitectureResourceIcon = (value: unknown): value is ArchitectureResourceIcon =>
   typeof value === "string" && ARCHITECTURE_RESOURCE_ICONS.includes(value as ArchitectureResourceIcon);
 
+const DIAGRAM_IMAGE_RESOURCE_ID = /^[\w-]{1,200}$/;
+const isPositiveDimension = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 16_384;
+
 const parseNode = (value: unknown): DiagramNode | null => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const node = value as Record<string, unknown>;
@@ -179,6 +186,9 @@ const parseNode = (value: unknown): DiagramNode | null => {
     || !isFiniteNumber(node.width) || !isFiniteNumber(node.height)
     || !DIAGRAM_NODE_SHAPES.includes(node.shape as DiagramNodeShape)
   ) return null;
+  const imageResourceId = typeof node.imageResourceId === "string" && DIAGRAM_IMAGE_RESOURCE_ID.test(node.imageResourceId)
+    ? node.imageResourceId
+    : undefined;
   return {
     id: node.id,
     label: node.label,
@@ -189,6 +199,12 @@ const parseNode = (value: unknown): DiagramNode | null => {
     shape: node.shape as DiagramNodeShape,
     ...(typeof node.parentId === "string" && node.parentId ? { parentId: node.parentId } : {}),
     ...(isArchitectureResourceIcon(node.resourceIcon) ? { resourceIcon: node.resourceIcon } : {}),
+    ...(imageResourceId ? {
+      imageResourceId,
+      ...(isPositiveDimension(node.imageWidth) && isPositiveDimension(node.imageHeight)
+        ? { imageWidth: Math.round(node.imageWidth), imageHeight: Math.round(node.imageHeight) }
+        : {}),
+    } : {}),
   };
 };
 
@@ -242,6 +258,9 @@ export const parseDiagramDocument = (markdown: string | null | undefined): Diagr
     } else if ((nodes as DiagramNode[]).some((node) => !["topic", "process", "decision", "terminator"].includes(node.shape))) {
       return null;
     }
+    if (value.kind !== "mind-map" && (nodes as DiagramNode[]).some((node) => node.imageResourceId)) {
+      return null;
+    }
     return {
       schemaVersion: value.schemaVersion as DiagramDocument["schemaVersion"],
       kind: value.kind as DiagramKind,
@@ -261,9 +280,33 @@ export const hasDiagramDocumentMarker = (markdown: string | null | undefined) =>
 export const stripDiagramDocumentMarker = (markdown: string | null | undefined) =>
   (markdown ?? "").replace(DIAGRAM_COMMENT, "").trimEnd();
 
+const escapeMarkdownAlt = (label: string) =>
+  (label.replace(/\s+/g, " ").trim() || "节点图片").replace(/[\\[\]]/g, "\\$&");
+
+export const listDiagramResourceIds = (document: DiagramDocument | null | undefined): string[] => {
+  if (!document) return [];
+  const ids = new Set<string>();
+  for (const node of document.nodes) {
+    if (node.imageResourceId) ids.add(node.imageResourceId);
+  }
+  return [...ids];
+};
+
 export const diagramFallbackMarkdown = (document: DiagramDocument) => {
   const title = document.kind === "mind-map" ? "思维导图" : document.kind === "architecture" ? "架构图" : "流程图";
-  return [`# ${title}`, "", "```mermaid", diagramDocumentToMermaid(document), "```"].join("\n");
+  const imageLines = document.nodes.flatMap((node) => (
+    node.imageResourceId
+      ? [`![${escapeMarkdownAlt(node.label)}](/api/v1/resources/${encodeURIComponent(node.imageResourceId)}/blob)`]
+      : []
+  ));
+  return [
+    `# ${title}`,
+    "",
+    "```mermaid",
+    diagramDocumentToMermaid(document),
+    "```",
+    ...(imageLines.length > 0 ? ["", ...imageLines] : []),
+  ].join("\n");
 };
 
 const escapeMermaidLabel = (label: string) =>
@@ -343,7 +386,7 @@ export const diagramDocumentToMermaid = (document: DiagramDocument) => {
 
   for (const node of document.nodes) {
     const id = nodeIds.get(node.id)!;
-    const label = escapeMermaidLabel(node.label);
+    const label = escapeMermaidLabel(node.label || (node.imageResourceId ? "图片节点" : ""));
     const declaration = node.shape === "decision"
       ? `${id}{"${label}"}`
       : node.shape === "terminator"

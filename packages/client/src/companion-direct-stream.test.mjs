@@ -320,3 +320,237 @@ test("tool execution generates UUIDs without crypto.randomUUID on plain HTTP (#9
   expect(completed).toHaveLength(1);
   expect(completed[0]).toMatchObject({ status: "completed", response: "Created table." });
 });
+
+describe("direct companion multimodal tool outputs", () => {
+  const readResourceTool = {
+    name: "read_resource",
+    description: "Read a memo resource",
+    inputSchema: { type: "object", required: ["resourceId"], properties: { resourceId: { type: "string" } } },
+  };
+  const imageToolResult = {
+    available: true,
+    mode: "image",
+    resource: { id: "res_1", memoId: "memo_1", filename: "bug.png", mimeType: "image/png", byteSize: 3 },
+    image: { data: "AQID", mimeType: "image/png" },
+  };
+
+  test("openai-compatible delivers tool images via a synthetic user image_url message without raw base64 in role=tool", async () => {
+    const { streamDirectCompanion } = await import("./companion-direct-stream.ts");
+    const requestBodies = [];
+    let step = 0;
+    const completed = [];
+
+    await streamDirectCompanion({
+      ...preparedTurn,
+      provider: "openai-compatible",
+      tools: [readResourceTool],
+    }, {
+      fetch: async (_url, init) => {
+        requestBodies.push(JSON.parse(String(init?.body)));
+        step += 1;
+        if (step === 1) {
+          return new Response([
+            `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_img","type":"function","function":{"name":"read_resource","arguments":"{\\"resourceId\\":\\"res_1\\"}"}}]}}]}`,
+            `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`,
+            "data: [DONE]",
+            "",
+          ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+        }
+        return new Response([
+          `data: {"choices":[{"delta":{"content":"OpenAI saw the bug screenshot."}}]}`,
+          `data: {"choices":[{"delta":{},"finish_reason":"stop"}]}`,
+          "data: [DONE]",
+          "",
+        ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+      },
+      onEvent: () => {},
+      executeTool: async (body) => ({
+        result: imageToolResult,
+        tools: [{ id: "t1", name: body.name, status: "done", effects: [] }],
+        todos: [],
+        questions: [],
+        pause: false,
+      }),
+      checkpoint: async () => {},
+      complete: async (body) => {
+        completed.push(body);
+        return { turn: { ...preparedTurn.turn, ...body } };
+      },
+    });
+
+    expect(requestBodies).toHaveLength(2);
+    const secondStepMessages = requestBodies[1].messages;
+    const toolMessage = secondStepMessages.find((msg) => msg.role === "tool");
+    expect(toolMessage).toBeDefined();
+    expect(typeof toolMessage.content).toBe("string");
+    expect(toolMessage.content).not.toContain("AQID");
+    expect(toolMessage.content).toContain("imageAttachedInNextMessage");
+
+    const imageUserMessage = secondStepMessages.at(-1);
+    expect(imageUserMessage.role).toBe("user");
+    expect(imageUserMessage.content).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: "image_url",
+        image_url: { url: "data:image/png;base64,AQID" },
+      }),
+    ]));
+    expect(completed[0]).toMatchObject({ status: "completed", response: "OpenAI saw the bug screenshot." });
+  });
+
+  test("openai-compatible does not inject a synthetic user message for text resources", async () => {
+    const { streamDirectCompanion } = await import("./companion-direct-stream.ts");
+    const requestBodies = [];
+    let step = 0;
+
+    await streamDirectCompanion({
+      ...preparedTurn,
+      provider: "openai-compatible",
+      tools: [readResourceTool],
+    }, {
+      fetch: async (_url, init) => {
+        requestBodies.push(JSON.parse(String(init?.body)));
+        step += 1;
+        if (step === 1) {
+          return new Response([
+            `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_txt","type":"function","function":{"name":"read_resource","arguments":"{\\"resourceId\\":\\"res_2\\"}"}}]}}]}`,
+            `data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`,
+            "data: [DONE]",
+            "",
+          ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+        }
+        return new Response([
+          `data: {"choices":[{"delta":{"content":"Read the log."}}]}`,
+          `data: {"choices":[{"delta":{},"finish_reason":"stop"}]}`,
+          "data: [DONE]",
+          "",
+        ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+      },
+      onEvent: () => {},
+      executeTool: async (body) => ({
+        result: { available: true, mode: "text", resource: { id: "res_2", filename: "app.log" }, text: "ERROR: timeout" },
+        tools: [{ id: "t1", name: body.name, status: "done", effects: [] }],
+        todos: [],
+        questions: [],
+        pause: false,
+      }),
+      checkpoint: async () => {},
+      complete: async (body) => ({ turn: { ...preparedTurn.turn, ...body } }),
+    });
+
+    expect(requestBodies[1].messages.at(-1)?.role).toBe("tool");
+    expect(requestBodies[1].messages.at(-1)?.content).toContain("ERROR: timeout");
+  });
+
+  test("anthropic sends native base64 image blocks inside tool_result", async () => {
+    const { streamDirectCompanion } = await import("./companion-direct-stream.ts");
+    const requestBodies = [];
+    let step = 0;
+    const completed = [];
+
+    await streamDirectCompanion({
+      ...preparedTurn,
+      provider: "anthropic",
+      baseUrl: "https://api.anthropic.com/v1",
+      modelId: "claude-sonnet-4-5",
+      tools: [readResourceTool],
+    }, {
+      fetch: async (_url, init) => {
+        requestBodies.push(JSON.parse(String(init?.body)));
+        step += 1;
+        if (step === 1) {
+          return new Response([
+            `event: message_start\ndata: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","stop_reason":null,"usage":{"input_tokens":10,"output_tokens":1}}}`,
+            `event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"read_resource","input":{}}}`,
+            `event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"resourceId\\":\\"res_1\\"}"}}`,
+            `event: content_block_stop\ndata: {"type":"content_block_stop","index":0}`,
+            `event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":10}}`,
+            `event: message_stop\ndata: {"type":"message_stop"}`,
+            "",
+          ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+        }
+        return new Response([
+          `event: message_start\ndata: {"type":"message_start","message":{"id":"msg_2","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-5","stop_reason":null,"usage":{"input_tokens":20,"output_tokens":1}}}`,
+          `event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+          `event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Anthropic saw the image."}}`,
+          `event: content_block_stop\ndata: {"type":"content_block_stop","index":0}`,
+          `event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}`,
+          `event: message_stop\ndata: {"type":"message_stop"}`,
+          "",
+        ].join("\n\n"), { headers: { "content-type": "text/event-stream" } });
+      },
+      onEvent: () => {},
+      executeTool: async (body) => ({
+        result: imageToolResult,
+        tools: [{ id: "t1", name: body.name, status: "done", effects: [] }],
+        todos: [],
+        questions: [],
+        pause: false,
+      }),
+      checkpoint: async () => {},
+      complete: async (body) => {
+        completed.push(body);
+        return { turn: { ...preparedTurn.turn, ...body } };
+      },
+    });
+
+    expect(requestBodies).toHaveLength(2);
+    const toolResultMessage = requestBodies[1].messages.at(-1);
+    const toolResultBlock = toolResultMessage.content.find((item) => item.type === "tool_result");
+    expect(toolResultBlock.content).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: "image",
+        source: { type: "base64", media_type: "image/png", data: "AQID" },
+      }),
+    ]));
+    expect(toolResultBlock.content[0].text).not.toContain("AQID");
+    expect(completed[0]).toMatchObject({ status: "completed", response: "Anthropic saw the image." });
+  });
+
+  test("google sends native inlineData image parts for tool results", async () => {
+    const { streamDirectCompanion } = await import("./companion-direct-stream.ts");
+    const requestBodies = [];
+    let step = 0;
+    const completed = [];
+
+    await streamDirectCompanion({
+      ...preparedTurn,
+      provider: "google",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      modelId: "gemini-2.5-flash",
+      tools: [readResourceTool],
+    }, {
+      fetch: async (_url, init) => {
+        requestBodies.push(JSON.parse(String(init?.body)));
+        step += 1;
+        if (step === 1) {
+          return new Response(
+            `data: {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"read_resource","args":{"resourceId":"res_1"}}}]},"finishReason":"STOP"}]}\n\n`,
+            { headers: { "content-type": "text/event-stream" } },
+          );
+        }
+        return new Response(
+          `data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Gemini saw the image."}]},"finishReason":"STOP"}]}\n\n`,
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      },
+      onEvent: () => {},
+      executeTool: async (body) => ({
+        result: imageToolResult,
+        tools: [{ id: "t1", name: body.name, status: "done", effects: [] }],
+        todos: [],
+        questions: [],
+        pause: false,
+      }),
+      checkpoint: async () => {},
+      complete: async (body) => {
+        completed.push(body);
+        return { turn: { ...preparedTurn.turn, ...body } };
+      },
+    });
+
+    expect(requestBodies).toHaveLength(2);
+    const serializedStep2 = JSON.stringify(requestBodies[1].contents);
+    expect(serializedStep2).toContain('"inlineData":{"mimeType":"image/png","data":"AQID"}');
+    expect(completed[0]).toMatchObject({ status: "completed", response: "Gemini saw the image." });
+  });
+});

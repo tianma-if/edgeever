@@ -181,26 +181,28 @@ const copyByLocale: Record<SiteLocale, ContactCopy> = {
 
 const t = copyByLocale[locale];
 const cardFocusClass =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2";
 ---
 
 <Container>
-  <main class="mx-auto max-w-3xl py-12 md:py-20 text-slate-700">
-    <section class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
-      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-gray-900">{t.heading}</h1>
-      <p class="mt-3 text-base leading-7 text-slate-500">{t.intro}</p>
+  <main class="mx-auto max-w-3xl py-14 md:py-20 text-ink-body">
+    <header class="text-center mb-10">
+      <h1 class="font-display text-3xl sm:text-4xl md:text-[44px] font-bold tracking-tight text-ink">{t.heading}</h1>
+      <p class="mt-4 max-w-2xl mx-auto text-base sm:text-lg leading-relaxed text-ink-muted">{t.intro}</p>
+    </header>
 
-      <div class="mt-6 grid gap-4 sm:grid-cols-2">
+    <section class="rounded-[32px] bg-surface p-6 sm:p-9">
+      <div class="grid gap-4 sm:grid-cols-2">
         <a
           href="https://github.com/tianma-if/edgeever/issues"
           target="_blank"
           rel="noopener noreferrer"
-          class={`group flex items-start gap-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 ${cardFocusClass}`}
+          class={`group flex items-start gap-3.5 rounded-2xl bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 ${cardFocusClass}`}
         >
-          <Icon class="text-gray-800 w-7 h-7 shrink-0 mt-0.5 transition-colors group-hover:text-emerald-700" name="bx:bxl-github" aria-hidden="true" />
+          <Icon class="text-ink w-7 h-7 shrink-0 mt-0.5 transition-colors group-hover:text-brand" name="bx:bxl-github" aria-hidden="true" />
           <div>
-            <h2 class="text-base font-bold text-gray-900 transition-colors group-hover:text-emerald-800">{t.issuesTitle}</h2>
-            <p class="mt-1.5 text-sm leading-6 text-slate-600">{t.issuesDesc}</p>
+            <h2 class="font-display text-base font-bold text-ink transition-colors group-hover:text-brand-text">{t.issuesTitle}</h2>
+            <p class="mt-1.5 text-sm leading-6 text-ink-muted">{t.issuesDesc}</p>
           </div>
         </a>
 
@@ -208,29 +210,29 @@ const cardFocusClass =
           href="https://github.com/users/tianma-if/projects/1"
           target="_blank"
           rel="noopener noreferrer"
-          class={`group flex items-start gap-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 ${cardFocusClass}`}
+          class={`group flex items-start gap-3.5 rounded-2xl bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 ${cardFocusClass}`}
         >
-          <Icon class="text-gray-800 w-7 h-7 shrink-0 mt-0.5 transition-colors group-hover:text-emerald-700" name="bx:map-alt" aria-hidden="true" />
+          <Icon class="text-ink w-7 h-7 shrink-0 mt-0.5 transition-colors group-hover:text-brand" name="bx:map-alt" aria-hidden="true" />
           <div>
-            <h2 class="text-base font-bold text-gray-900 transition-colors group-hover:text-emerald-800">{t.roadmapTitle}</h2>
-            <p class="mt-1.5 text-sm leading-6 text-slate-600">{t.roadmapDesc}</p>
+            <h2 class="font-display text-base font-bold text-ink transition-colors group-hover:text-brand-text">{t.roadmapTitle}</h2>
+            <p class="mt-1.5 text-sm leading-6 text-ink-muted">{t.roadmapDesc}</p>
           </div>
         </a>
       </div>
 
-      <div class="mt-8 border-t border-slate-200 pt-6">
-        <h2 class="font-bold text-lg text-gray-900">{t.communityHeading}</h2>
+      <div class="mt-9 pt-7 border-t border-black/[0.06]">
+        <h2 class="font-display font-bold text-lg text-ink">{t.communityHeading}</h2>
         <div class="mt-4 grid gap-4 sm:grid-cols-2">
           <a
             href="https://t.me/+GvKYnL37feUwOTNl"
             target="_blank"
             rel="noopener noreferrer"
-            class={`group flex items-start gap-3.5 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 ${cardFocusClass}`}
+            class={`group flex items-start gap-3.5 rounded-2xl bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 ${cardFocusClass}`}
           >
             <Icon class="text-sky-600 w-6 h-6 shrink-0 mt-0.5" name="simple-icons:telegram" aria-hidden="true" />
             <div>
-              <h3 class="text-sm font-bold text-gray-900 group-hover:text-emerald-800">{t.telegramTitle}</h3>
-              <p class="mt-1 text-xs sm:text-sm leading-6 text-slate-600">{t.telegramDesc}</p>
+              <h3 class="font-display text-sm font-bold text-ink group-hover:text-brand-text">{t.telegramTitle}</h3>
+              <p class="mt-1 text-xs sm:text-sm leading-6 text-ink-muted">{t.telegramDesc}</p>
             </div>
           </a>
 
@@ -238,30 +240,30 @@ const cardFocusClass =
             href="https://demo.edgeever.org"
             target="_blank"
             rel="noopener noreferrer"
-            class={`group flex items-start gap-3.5 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 ${cardFocusClass}`}
+            class={`group flex items-start gap-3.5 rounded-2xl bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.04] transition-transform hover:-translate-y-0.5 ${cardFocusClass}`}
           >
-            <Icon class="text-emerald-700 w-6 h-6 shrink-0 mt-0.5" name="bx:bx-show" aria-hidden="true" />
+            <Icon class="text-brand w-6 h-6 shrink-0 mt-0.5" name="bx:bx-show" aria-hidden="true" />
             <div>
-              <h3 class="text-sm font-bold text-gray-900 group-hover:text-emerald-800">{t.demoTitle}</h3>
-              <p class="mt-1 text-xs sm:text-sm leading-6 text-slate-600">{t.demoDesc}</p>
+              <h3 class="font-display text-sm font-bold text-ink group-hover:text-brand-text">{t.demoTitle}</h3>
+              <p class="mt-1 text-xs sm:text-sm leading-6 text-ink-muted">{t.demoDesc}</p>
             </div>
           </a>
         </div>
       </div>
 
-      <div class="mt-8 border-t border-slate-200 pt-6">
-        <h2 class="font-bold text-lg text-gray-900">{t.otherHeading}</h2>
-        <div class="mt-4 grid gap-4 sm:grid-cols-2">
-          <div class="flex items-center gap-3 rounded-lg bg-slate-50 px-4 py-3">
-            <Icon class="text-gray-400 w-5 h-5 shrink-0" name="bx:bx-message-rounded" aria-hidden="true" />
-            <span class="text-sm text-gray-700">{t.wechatLabel}</span>
+      <div class="mt-9 pt-7 border-t border-black/[0.06]">
+        <h2 class="font-display font-bold text-lg text-ink">{t.otherHeading}</h2>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          <div class="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-black/[0.04]">
+            <Icon class="text-ink-muted w-5 h-5 shrink-0" name="bx:bx-message-rounded" aria-hidden="true" />
+            <span class="text-sm text-ink-body">{t.wechatLabel}</span>
           </div>
-          <div class="flex items-center gap-3 rounded-lg bg-slate-50 px-4 py-3">
-            <Icon class="text-gray-400 w-5 h-5 shrink-0" name="bx:bx-globe" aria-hidden="true" />
-            <span class="text-sm text-gray-700">{t.domainLabel}</span>
+          <div class="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-black/[0.04]">
+            <Icon class="text-ink-muted w-5 h-5 shrink-0" name="bx:bx-globe" aria-hidden="true" />
+            <span class="text-sm text-ink-body">{t.domainLabel}</span>
           </div>
         </div>
-        <p class="mt-3 text-xs leading-normal text-slate-500">{t.wechatHint}</p>
+        <p class="mt-3 text-xs leading-relaxed text-ink-muted">{t.wechatHint}</p>
       </div>
     </section>
   </main>

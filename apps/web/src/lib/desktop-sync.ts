@@ -20,6 +20,7 @@ import { api, ApiRequestError } from "@/lib/api";
 import { isDesktopResourceRuntime, mapMarkdownResourceUrls, mapTiptapResourceUrls, toApiResourceUrl } from "@/lib/desktop-resources";
 import { readEmergencyDraft } from "@/lib/emergency-draft";
 import { notebookDeleteIdsFromPayload } from "@/lib/notebook-delete";
+import { notebookUpdateFromPayload } from "@/lib/notebook-update";
 import { notifyMemoIdRemapped, notifyMemoSyncAcknowledged, notifyNotebookIdRemapped, notifySyncQueueChanged } from "@/lib/sync-events";
 
 type StagedResourceRewrite = { memoId: string; placeholder: string; url: string };
@@ -651,18 +652,7 @@ const syncOutboxItem = async (item: DesktopOutboxItem, stagedRewrites: StagedRes
   }
 
   if (item.kind === "notebook.update") {
-    const data = await api.updateNotebook(String(payload.notebookId ?? item.entityId), {
-      name: typeof payload.name === "string" ? payload.name : undefined,
-      parentId: Object.prototype.hasOwnProperty.call(payload, "parentId") ? (typeof payload.parentId === "string" ? payload.parentId : null) : undefined,
-      sortOrder: typeof payload.sortOrder === "number" ? payload.sortOrder : undefined,
-      icon: payload.icon === null || typeof payload.icon === "string" ? payload.icon : undefined,
-      color: payload.color === null || typeof payload.color === "string" ? payload.color : undefined,
-      textColor: payload.textColor === null || typeof payload.textColor === "string" ? payload.textColor : undefined,
-      iconInverted: typeof payload.iconInverted === "boolean" ? payload.iconInverted : undefined,
-      rowInverted: typeof payload.rowInverted === "boolean" ? payload.rowInverted : undefined,
-      isBold: typeof payload.isBold === "boolean" ? payload.isBold : undefined,
-      colorTarget: payload.colorTarget === "icon" || payload.colorTarget === "name" || payload.colorTarget === "both" ? payload.colorTarget : undefined,
-    });
+    const data = await api.updateNotebook(String(payload.notebookId ?? item.entityId), notebookUpdateFromPayload(payload));
     await acknowledge(item, undefined, data.notebook);
     return null;
   }

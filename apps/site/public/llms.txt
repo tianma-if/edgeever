@@ -1,0 +1,49 @@
+# EdgeEver
+
+> Open-source (AGPL-3.0), AI-native note-taking app and personal knowledge base workspace. Designed as a fast, self-hosted Evernote and Obsidian alternative with classic three-pane productivity, instant cross-platform sync, native Remote MCP and desktop ACP agent protocols, and zero-cost serverless hosting on Cloudflare or one-command Docker self-hosting.
+
+## Key Capabilities
+
+- **Classic Three-Pane Editor & Organization**: Resizable three-pane workspace (folder tree, note list, editor) with instant rich-text WYSIWYG and Markdown switching, multi-window desktop editing, math and chemical formulas, syntax highlighting, outline folding, revision history, infinite nested notebooks, tags, Chinese word segmentation, and relaxed full-text search across server and offline mirrors.
+- **Multi-Modal Rich Notes**: AI-generated multi-dimensional tables and public login-free collection forms (with CSV / XLSX import), native Excalidraw infinite whiteboards, interactive AI mind maps, live Mermaid flowcharts and architecture diagrams, AI infographics, and native canvas poster notes.
+- **Omni-Channel Capture, Connectors & Migration**: Browser Web Clipper extension for Chrome, Edge, and Firefox with purpose-built structured parsers for 20+ platforms (X, Xiaohongshu, Instagram, WeChat, Zhihu, Reddit, GitHub, Discourse, Feishu/Lark, YouTube, Bilibili, etc.); native Notion and Feishu/Lark bidirectional connectors; desktop IMAP email ingestion; mobile share sheet and WeChat chat archiving; one-click GUI import from Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Markdown folders, and CSV/XLSX.
+- **AI & Native Agent Protocols (MCP & ACP)**: Built-in Companion AI sidebar supporting OpenAI, Anthropic, Gemini, and custom OpenAI-compatible endpoints (BYOK); native Remote MCP server with global or per-notebook read/write whitelist permissions, Markdown-first CRUD, and pre-signed attachment uploads; desktop ACP integration to drive local coding and knowledge agents (Claude Code, Codex, Antigravity, CodeBuddy, WorkBuddy); client-side audio/video transcription.
+- **Styled Publishing, Plugins & Ecosystem**: Publish notebooks as standalone static knowledge-base websites with optional password protection, single-note share links, rich-text copy for WeChat/Zhihu/X/Substack, long-image/MD/HTML/PDF export, full plugin API (`@edgeever/plugin-api`) with community marketplace and declarative JSON themes, and native book-excerpt sync from companion e-book reader Leeef Reader.
+- **Cross-Platform Sync & Self-Hosting**: Official apps for Web, macOS, Windows, Linux, iOS, and Android in 9 UI languages with offline-first incremental sync, S3-compatible object storage, desktop scheduled encrypted backups (`.edgeever.enc`) and WebDAV off-site sync, multi-account workspace isolation, and TOTP 2FA. Runs within Cloudflare's free tier (Workers + D1 + R2) or on any VPS/NAS with Docker.
+
+## Official Pages
+
+- [Home (English)](https://edgeever.org/en/)
+- [Home (简体中文)](https://edgeever.org/)
+- [Self-Hosted Evernote Alternative (English)](https://edgeever.org/en/self-hosted-evernote-alternative/)
+- [自托管印象笔记替代方案（简体中文）](https://edgeever.org/self-hosted-evernote-alternative/)
+- [Open-Source Note-Taking Apps Comparison (English)](https://edgeever.org/en/guides/open-source-note-taking-apps/)
+- [支持手机和电脑同步的开源笔记软件对比（简体中文）](https://edgeever.org/guides/open-source-note-taking-apps/)
+- [Best Practices & 20 Real-World Showcases (English)](https://edgeever.org/en/guides/best-practices/)
+- [真机演示与最佳实践（简体中文）](https://edgeever.org/guides/best-practices/)
+- [AI Agent Advanced Workflows with MCP (English)](https://edgeever.org/en/guides/advanced-play/)
+- [AI Agent 进阶玩法（简体中文）](https://edgeever.org/guides/advanced-play/)
+- [Deploy on Cloudflare with AI Agent (English)](https://edgeever.org/en/blog/ai-agent-deploy-cloudflare/)
+- [用 AI Agent 部署到 Cloudflare（简体中文）](https://edgeever.org/blog/ai-agent-deploy-cloudflare/)
+- [Self-Host with Docker on VPS / NAS (English)](https://edgeever.org/en/docker-deploy/)
+- [用 Docker 在 VPS 或 NAS 上自托管（简体中文）](https://edgeever.org/docker-deploy/)
+- [Manual Cloudflare Deployment Guide (English)](https://edgeever.org/en/manual-deploy/)
+- [Cloudflare 手动部署指南（简体中文）](https://edgeever.org/manual-deploy/)
+- [Note Migration Guide — Evernote, Obsidian, Notion, flomo, Joplin (English)](https://edgeever.org/en/blog/note-migration-guide/)
+- [第三方笔记导入指引（简体中文）](https://edgeever.org/blog/note-migration-guide/)
+- [Blog (English)](https://edgeever.org/en/blog/)
+- [博客（简体中文）](https://edgeever.org/blog/)
+- [Contact & Community (English)](https://edgeever.org/en/contact/)
+- [Privacy Policy (English)](https://edgeever.org/en/privacy/)
+
+## Links
+
+- GitHub Repository: https://github.com/tianma-if/edgeever
+- Latest Desktop Releases (macOS, Windows, Linux): https://github.com/tianma-if/edgeever/releases/latest
+- Online Demo (resets daily): https://demo.edgeever.org/
+- Android (Google Play): https://play.google.com/store/apps/details?id=org.edgeever.mobile
+- iOS (App Store): https://apps.apple.com/us/app/edgeever/id6792625631
+- Browser Web Clipper (Chrome / Edge): https://chromewebstore.google.com/detail/edgeever-web-clipper/gjadpfmanienmlofajibkfkkpfdkclgo
+- Browser Web Clipper (Firefox): https://addons.mozilla.org/firefox/addon/edgeever-web-clipper/
+- Product Hunt: https://www.producthunt.com/products/edgeever
+- Companion Project (Leeef Reader): https://leeefreader.org/

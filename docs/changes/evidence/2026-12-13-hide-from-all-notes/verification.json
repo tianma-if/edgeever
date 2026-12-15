@@ -1,0 +1,188 @@
+{
+  "baseline": "864ed692763e6beffc6bb78d3cb1e937e4376bd6",
+  "upstreamChecked": "76d46a939c9215407a14bbcfdb2d8fc74dadf675",
+  "webBundle": "app-EKw0IdIr.js",
+  "isolatedD1": {
+    "before": {
+      "health": {
+        "ok": true,
+        "runtime": "cloudflare-workers",
+        "migration": "0115"
+      },
+      "latest": "0115_note_prose_code_collapse.sql",
+      "active": 280,
+      "direct": 124,
+      "integrity": "ok"
+    },
+    "after": {
+      "health": {
+        "ok": true,
+        "runtime": "cloudflare-workers",
+        "migration": "0117"
+      },
+      "latest": "0117_all_notes_hidden_notebooks.sql",
+      "active": 280,
+      "direct": 124,
+      "integrity": "ok"
+    }
+  },
+  "desktopSQLite": {
+    "before": {
+      "latest": "0115_note_prose_code_collapse.sql",
+      "notebooks": 1,
+      "memos": 1,
+      "outbox": [
+        "notebook.create",
+        "memo.create"
+      ],
+      "integrity": "ok"
+    },
+    "after": {
+      "latest": "0117_all_notes_hidden_notebooks.sql",
+      "notebooks": 1,
+      "memos": 1,
+      "outbox": [
+        "notebook.create",
+        "memo.create"
+      ],
+      "integrity": "ok"
+    }
+  },
+  "webScroll": {
+    "before": {
+      "steps": 134,
+      "rows": 280,
+      "unique": 280,
+      "forcedReturns": 5
+    },
+    "after": {
+      "steps": 40,
+      "rows": 280,
+      "unique": 280,
+      "forcedReturns": 0
+    }
+  },
+  "webSelection": {
+    "directBulk": [
+      50,
+      50,
+      50
+    ],
+    "allNotesBulk": [
+      50,
+      0
+    ]
+  },
+  "testsPassed": {
+    "api": 37,
+    "web": 53,
+    "rust-cargo": 23
+  },
+  "checksPassed": [
+    "bun run typecheck",
+    "bun run typecheck:mobile",
+    "bun run lint",
+    "bun run build:web",
+    "rustfmt --check (changed modules)",
+    "git diff --check"
+  ],
+  "d1Measurement": "Local Miniflare D1, 40 per page, 50% hidden, one total per traversal, sum of meta.rows_read",
+  "d1Reads": [
+    {
+      "sort": "updated-desc",
+      "notes": 320,
+      "pages": 4,
+      "visible": 160,
+      "counts": 1,
+      "rowsRead": 1167
+    },
+    {
+      "sort": "updated-asc",
+      "notes": 320,
+      "pages": 4,
+      "visible": 160,
+      "counts": 1,
+      "rowsRead": 1169
+    },
+    {
+      "sort": "created-desc",
+      "notes": 320,
+      "pages": 4,
+      "visible": 160,
+      "counts": 1,
+      "rowsRead": 1157
+    },
+    {
+      "sort": "created-asc",
+      "notes": 320,
+      "pages": 4,
+      "visible": 160,
+      "counts": 1,
+      "rowsRead": 1159
+    },
+    {
+      "sort": "title-asc",
+      "notes": 320,
+      "pages": 4,
+      "visible": 160,
+      "counts": 1,
+      "rowsRead": 1524
+    },
+    {
+      "sort": "title-desc",
+      "notes": 320,
+      "pages": 4,
+      "visible": 160,
+      "counts": 1,
+      "rowsRead": 1525
+    },
+    {
+      "sort": "updated-desc",
+      "notes": 1280,
+      "pages": 16,
+      "visible": 640,
+      "counts": 1,
+      "rowsRead": 4667
+    },
+    {
+      "sort": "updated-asc",
+      "notes": 1280,
+      "pages": 16,
+      "visible": 640,
+      "counts": 1,
+      "rowsRead": 4669
+    },
+    {
+      "sort": "created-desc",
+      "notes": 1280,
+      "pages": 16,
+      "visible": 640,
+      "counts": 1,
+      "rowsRead": 4625
+    },
+    {
+      "sort": "created-asc",
+      "notes": 1280,
+      "pages": 16,
+      "visible": 640,
+      "counts": 1,
+      "rowsRead": 4627
+    },
+    {
+      "sort": "title-asc",
+      "notes": 1280,
+      "pages": 16,
+      "visible": 640,
+      "counts": 1,
+      "rowsRead": 6084
+    },
+    {
+      "sort": "title-desc",
+      "notes": 1280,
+      "pages": 16,
+      "visible": 640,
+      "counts": 1,
+      "rowsRead": 6083
+    }
+  ]
+}

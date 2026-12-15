@@ -1,0 +1,393 @@
+.ProseMirror blockquote {
+  margin: 0 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  color: var(--edgeever-theme-blockquote-text, #3d4450);
+  background: var(--edgeever-theme-blockquote-background, #f3f5f7);
+}
+
+.ProseMirror [data-leeef-excerpt-timestamp] {
+  font-size: 0.875em;
+  opacity: 0.75;
+}
+
+.ProseMirror :not(pre) > code {
+  border: 0;
+  border-radius: 4px;
+  background: #f3f4f6;
+  box-shadow: none;
+  padding: 2px 6px;
+  font-size: var(--editor-code-font-size, 0.875em);
+  font-weight: 600;
+  color: #1f2937;
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+}
+
+.ProseMirror pre {
+  margin: 0 0 1rem;
+  overflow-x: auto;
+  border: 1px solid rgb(var(--slate-300-rgb) / 0.6);
+  border-radius: 8px;
+  background: rgb(var(--slate-50-rgb) / 0.75);
+  padding: 0.9rem 1rem;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgb(var(--slate-900-rgb) / 0.03);
+}
+
+.ProseMirror pre code {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+  font-weight: 550;
+}
+
+.ProseMirror .edgeever-code-block,
+.ProseMirror .edgeever-mermaid-code-block {
+  position: relative;
+  margin: 0 0 1rem;
+}
+
+.ProseMirror .edgeever-code-actions {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ProseMirror .edgeever-code-copy-button {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 1;
+  border: 1px solid rgb(var(--slate-300-rgb) / 0.7);
+  border-radius: 6px;
+  padding: 0.22rem 0.5rem;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(6px);
+  color: #475569;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ProseMirror .edgeever-code-actions .edgeever-code-copy-button {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+.ProseMirror .edgeever-code-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--slate-300-rgb) / 0.7);
+  border-radius: 6px;
+  padding: 0.28rem 0.35rem;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(6px);
+  color: #475569;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ProseMirror .edgeever-code-copy-button:hover,
+.ProseMirror .edgeever-code-copy-button:focus-visible,
+.ProseMirror .edgeever-code-menu-button:hover,
+.ProseMirror .edgeever-code-menu-button:focus-visible {
+  border-color: #1a1d21;
+  color: #1a1d21;
+  background: rgb(255 255 255 / 0.96);
+  box-shadow: 0 1px 4px rgb(26 29 33 / 0.08);
+  outline: none;
+}
+
+.ProseMirror .edgeever-code-source {
+  overflow-x: auto;
+  border: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
+  border-radius: 8px;
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75));
+  padding: 0.9rem 1rem;
+  color: var(--edgeever-theme-code-block-text, #0f172a);
+  font-family: var(--edgeever-theme-font-mono, "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
+  font-size: 0.875em;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+  white-space: pre;
+  padding-right: 6.75rem;
+  box-shadow: 0 1px 2px rgb(var(--slate-900-rgb) / 0.03);
+}
+
+/* Collapsed code block. The source stays in the DOM; the component drops .is-collapsed
+ * while the caret sits inside, so clipped text can never receive typing.
+ * data-code-collapse-style picks the look: peek keeps the first lines with a fade,
+ * hidden drops the source and leaves the header as the way back. */
+
+/* The header carries the language and the actions, so a collapsed block still reads
+ * as a code block instead of an empty gap. It shares the source's surface and border
+ * so the two render as one card, with the header's own bottom edge as the divider.
+ * Notebook sites use the same header inside their own wrapper instead of .edgeever-code-block. */
+.ProseMirror :is(.edgeever-code-block, .edgeever-notebook-code) .edgeever-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
+  border-radius: 8px 8px 0 0;
+  background: var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75));
+  padding: 0.3rem 0.6rem;
+  color: var(--edgeever-theme-code-block-text, #0f172a);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+/* Notebook sites render native pre>code, which is only sized above for the editor's
+ * div node view, and Tailwind's preflight resets their feature settings. Match the
+ * editor's source so the same note reads the same on all three surfaces. The pre also
+ * takes over the card's bottom half, as the editor's source does. */
+.ProseMirror .edgeever-notebook-code pre {
+  margin: 0;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  font-size: 0.875em;
+}
+
+.ProseMirror .edgeever-notebook-code :is(pre, pre code) {
+  font-weight: 400;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+
+/* The actions now sit in the header's flex row instead of floating over the code. */
+.ProseMirror .edgeever-code-header .edgeever-code-actions {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+/* The old floating bar reserved 6.75rem of the source for itself. */
+.ProseMirror .edgeever-code-block .edgeever-code-source {
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  padding-right: 1rem;
+}
+
+[data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source {
+  position: relative;
+  /* Three lines of text plus this element's own padding, so the count holds whatever the
+   * font size or line height setting is. The rem value is the fallback for browsers
+   * without the lh unit, where it still shows roughly three lines. */
+  max-height: 6.25rem;
+  max-height: calc(3lh + 1.8rem);
+  overflow-y: hidden;
+}
+
+/* The fade has to sit below the lines that stay readable, not over them: a fixed
+ * 2rem covered 13 of the 17px of a one-line block, so a collapsed one-liner read as
+ * an empty block. 1em follows the source's own font size and stays under one
+ * line-height, which keeps the first line clear at any setting while the clipped
+ * line underneath keeps fading out. */
+[data-code-collapse-style="peek"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1em;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75))
+  );
+  content: "";
+  pointer-events: none;
+}
+
+[data-code-collapse-style="hidden"] .ProseMirror .edgeever-code-block.is-collapsed .edgeever-code-source {
+  display: none;
+}
+
+/* With the source gone the header is the whole block, so it closes its own card. */
+[data-code-collapse-style="hidden"] .ProseMirror :is(.edgeever-code-block, .edgeever-notebook-code).is-collapsed .edgeever-code-header {
+  border-bottom: 1px solid var(--edgeever-theme-code-block-border, rgb(var(--slate-300-rgb) / 0.6));
+  border-radius: 8px;
+}
+
+/* The site's source now takes the editor's padding, so it lands on the same three lines. */
+[data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre {
+  position: relative;
+  max-height: 6.25rem;
+  max-height: calc(3lh + 1.8rem);
+  overflow-y: hidden;
+}
+
+[data-code-collapse-style="peek"] .edgeever-notebook-code.is-collapsed pre::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1em;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--edgeever-theme-code-block-background, rgb(var(--slate-50-rgb) / 0.75))
+  );
+  content: "";
+  pointer-events: none;
+}
+
+[data-code-collapse-style="hidden"] .edgeever-notebook-code.is-collapsed pre {
+  display: none;
+}
+
+.ProseMirror .edgeever-mermaid-code-block {
+  overflow: visible;
+  background: transparent;
+}
+
+.ProseMirror .edgeever-mermaid-toolbar {
+  display: flex;
+  width: fit-content;
+  margin: 0 0 0.25rem auto;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid #e3ece7;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.08);
+  backdrop-filter: blur(6px);
+}
+
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .ProseMirror .edgeever-mermaid-code-block:not(:hover):not(:focus-within) .edgeever-mermaid-toolbar {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.ProseMirror .edgeever-mermaid-tool-button {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+
+.ProseMirror .edgeever-mermaid-tool-button svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2;
+}
+
+.ProseMirror .edgeever-mermaid-tool-button:hover,
+.ProseMirror .edgeever-mermaid-tool-button:focus-visible,
+.ProseMirror .edgeever-mermaid-tool-button[aria-pressed="true"] {
+  background: #eaf5ee;
+  color: #0f766e;
+  outline: none;
+}
+
+.ProseMirror .edgeever-mermaid-tool-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--workspace-editor), 0 0 0 4px var(--brand-green);
+}
+
+.ProseMirror .edgeever-mermaid-tool-button[data-state="copied"] {
+  color: #15803d;
+}
+
+.ProseMirror .edgeever-mermaid-tool-button[data-state="error"] {
+  color: #be123c;
+}
+
+.ProseMirror .edgeever-mermaid-preview {
+  display: flex;
+  max-height: min(70vh, 44rem);
+  min-height: 6rem;
+  align-items: flex-start;
+  justify-content: flex-start;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  padding: 1rem;
+  border: 1px solid #e3ece7;
+  border-radius: 8px;
+  background: var(--workspace-editor);
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.ProseMirror .edgeever-mermaid-message,
+.ProseMirror .edgeever-mermaid-error {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.ProseMirror .edgeever-mermaid-error {
+  color: #be123c;
+}
+
+.ProseMirror .edgeever-mermaid-svg {
+  display: flex;
+  width: max-content;
+  min-width: 100%;
+  flex: none;
+  align-self: flex-start;
+  justify-content: center;
+}
+
+.ProseMirror .edgeever-mermaid-svg svg {
+  display: block;
+  width: var(--mermaid-display-width, auto);
+  max-width: none;
+  height: var(--mermaid-display-height, auto);
+  max-height: none;
+  flex: none;
+}
+
+.ProseMirror .edgeever-mermaid-svg text {
+  font-family: var(--editor-body-font-family, var(--edgeever-system-font-family));
+  font-synthesis: weight;
+}
+
+.ProseMirror .edgeever-mermaid-svg text[font-weight="500"] {
+  font-weight: 550;
+}
+
+.ProseMirror .edgeever-mermaid-source {
+  display: none;
+  margin-top: 0.5rem;
+}
+
+.ProseMirror .edgeever-mermaid-code-block.is-source-visible .edgeever-mermaid-source {
+  display: block;
+}
+
+/* lowlight emits Highlight.js token classes inside a div-based Tiptap node view. */
+.ProseMirror .edgeever-code-block {
+  color: #24292e;
+}
+
+:root.dark .ProseMirror .edgeever-code-block {
+  color: hsl(var(--foreground));
+}
+
+.ProseMirror hr {
+  margin: var(--memo-content-divider-spacing) 0;
+  border: 0;
+  border-top: 1px solid var(--memo-content-divider-color);
+}

@@ -87,6 +87,7 @@ interface EdgeEverDesktopBridge {
   }): Promise<{ url: string } | { fallback: true }>;
   publicNetworkFetch(requestId: string, input: import("@edgeever/shared").PluginPublicFetchRequest): Promise<import("@edgeever/shared").PluginPublicFetchResponse>;
   cancelPublicNetworkFetch(requestId: string): Promise<void>;
+  resolveVideoShortUrl?(url: string): Promise<{ resolvedUrl: string } | null>;
   openAiProviderStream(requestId: string, input: {
     url: string;
     method?: string;

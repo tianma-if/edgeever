@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 
 const source = readFileSync(new URL("./DiagramEditorPane.tsx", import.meta.url), "utf8");
 const toolbarSource = readFileSync(new URL("./DiagramToolbar.tsx", import.meta.url), "utf8");
 const topRowLeadingSource = readFileSync(new URL("./MemoEditorTopRowLeading.tsx", import.meta.url), "utf8");
-const globalStyles = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
+const globalStyles = readGlobalsCss();
 
 describe("diagram editor keyboard workflow", () => {
   test("supports direct node editing without routing keystrokes through the side panel", () => {
@@ -476,5 +477,20 @@ describe("diagram editor canvas surface", () => {
     expect(source).toContain("applyGraphPalette(graph, themeRef.current, document.kind, resolvedTheme, structureRef.current);");
     expect(source).toContain("data-diagram-appearance={resolvedTheme}");
     expect(source).toContain("<MemoEditorHeaderActions");
+  });
+
+  test("supports attaching, replacing, pasting, removing, and exporting mind-map node images", () => {
+    expect(source).toContain("attachImageToMindMapNode");
+    expect(source).toContain("removeImageFromSelectedMindMapNode");
+    expect(source).toContain("repository.uploadMemoResource(currentMemo.id, file)");
+    expect(source).toContain("resolveDiagramNodeImageHref");
+    expect(source).toContain("toDesktopResourceUrl");
+    expect(source).toContain("repository.readResource(resourceId)");
+    expect(source).toContain("embeddedImageUrls");
+    expect(source).toContain('document.kind === "mind-map"');
+    expect(source).toContain('diagram.addNodeImage');
+    expect(source).toContain('diagram.replaceNodeImage');
+    expect(source).toContain('diagram.removeNodeImage');
+    expect(source).toContain("allowEmpty: Boolean(mindRole && data?.imageResourceId)");
   });
 });

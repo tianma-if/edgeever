@@ -10,6 +10,7 @@ import {
   mindMapEdgeTerminal,
   mindMapEdgeVisual,
   mindMapLayoutFamily,
+  mindMapNodeImageBox,
   mindMapNodePresentation,
   mindMapNodeRole,
   mindMapNodeVisual,
@@ -189,5 +190,45 @@ describe("mind map presentation", () => {
       [],
       { structure: "fishbone" },
     )).toContain("L 80.00 10.00");
+  });
+
+  test("sizes and renders mind-map nodes with attached images, both with text and image-only", () => {
+    expect(mindMapNodeImageBox({ imageResourceId: "res_1", imageWidth: 296, imageHeight: 224 })).toEqual({ width: 148, height: 112 });
+    const withText = mindMapNodePresentation("截图说明", "primary", "map", {
+      imageResourceId: "res_1",
+      imageWidth: 200,
+      imageHeight: 100,
+    });
+    expect(withText.width).toBeGreaterThanOrEqual(148 + 28);
+    expect(withText.height).toBeGreaterThan(74 + 18);
+    expect(withText.imageRect).toEqual({
+      x: Math.round((withText.width - 148) / 2),
+      y: 8,
+      width: 148,
+      height: 74,
+    });
+
+    const imageOnly = mindMapNodePresentation("", "nested", "map", {
+      imageResourceId: "res_2",
+      imageWidth: 100,
+      imageHeight: 60,
+    });
+    expect(imageOnly.text).toBe("");
+    expect(imageOnly.imageRect).toEqual({
+      x: Math.round((imageOnly.width - 100) / 2),
+      y: 6,
+      width: 100,
+      height: 60,
+    });
+
+    const rootVisual = mindMapNodeVisual("root", palette, {
+      width: 184,
+      height: 120,
+      imageRect: { x: 18, y: 10, width: 148, height: 74 },
+      imageHref: "/api/v1/resources/res_1/blob",
+      labelOffsetY: 100,
+    });
+    expect(rootVisual.body.rx).toBeLessThanOrEqual(14);
+    expect(rootVisual.nodeImage?.href).toBe("/api/v1/resources/res_1/blob");
   });
 });

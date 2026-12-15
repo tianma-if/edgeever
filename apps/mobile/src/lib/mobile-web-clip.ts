@@ -16,6 +16,7 @@ export type MobileSharedImage = {
 
 export type MobileWebClipDraft = {
   contentMarkdown: string;
+  remoteImageUrls?: string[];
   sourceUrl: string;
   tagsText: string;
   title: string;
@@ -25,6 +26,7 @@ export type MobileRenderedWebPage = {
   contentHtml: string;
   finalUrl?: string;
   title?: string;
+  wechatPictures?: string[];
 };
 
 export type MobileWebClipLocale = "zh-CN" | "zh-TW" | "en-US" | "es" | "de" | "fr" | "ja" | "pl" | "ru";
@@ -113,6 +115,8 @@ const webClipCopy: Record<MobileWebClipLocale, {
 
 const URL_PATTERN = /https?:\/\/[^\s<>"'）)]+/i;
 const WECHAT_ARTICLE_HOSTS = new Set(["mp.weixin.qq.com"]);
+const WECHAT_CDN_IMAGE_HOST_SUFFIXES = [".qpic.cn", ".qlogo.cn"];
+const MARKDOWN_IMAGE_PATTERN = /!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/gi;
 const BLOCK_TAGS = new Set([
   "article",
   "aside",
@@ -222,9 +226,11 @@ export const buildMobileWebClipDraft = async (
     return buildFallbackDraft(sourceUrl, capturedAt, locale);
   }
 
-  const title = extractPageTitle(html) || hostnameTitle(sourceUrl, locale);
-  const articleHtml = isWeChatArticleUrl(sourceUrl)
-    ? extractElementInnerHtmlById(html, "js_content")
+  const isWeChat = isWeChatArticleUrl(sourceUrl);
+  const picturePage = isWeChat ? extractWeChatPicturePageFromHtml(html, finalUrl) : null;
+  const title = picturePage?.title || extractPageTitle(html) || hostnameTitle(sourceUrl, locale);
+  const articleHtml = isWeChat
+    ? (picturePage ? picturePage.contentHtml : extractElementInnerHtmlById(html, "js_content"))
     : extractFirstElementInnerHtml(html, ["article", "main"]);
   return buildMobileWebClipDraftFromRenderedPage(
     sourceUrl,
@@ -232,6 +238,7 @@ export const buildMobileWebClipDraft = async (
       contentHtml: articleHtml,
       finalUrl,
       title,
+      ...(picturePage ? { wechatPictures: picturePage.wechatPictures } : {}),
     },
     { capturedAt, locale },
   );
@@ -248,22 +255,37 @@ export const buildMobileWebClipDraftFromRenderedPage = (
   const capturedAt = options.capturedAt ?? new Date();
   const locale = options.locale ?? "zh-CN";
   const copy = webClipCopy[locale];
+  const baseUrl = page.finalUrl || sourceUrl;
   const title = normalizeInlineText(page.title ?? "") || hostnameTitle(sourceUrl, locale);
-  const body = htmlToMarkdown(page.contentHtml, page.finalUrl || sourceUrl, copy.imageAlt);
+  const wechatPictures = dedupeStrings(
+    (page.wechatPictures ?? [])
+      .map((value) => resolveWebUrl(decodeWeChatScriptString(value), baseUrl))
+      .filter(Boolean),
+  );
+  const body = htmlToMarkdown(page.contentHtml, baseUrl, copy.imageAlt);
 
-  if (!body) {
+  if (!body && wechatPictures.length === 0) {
     return { ...buildFallbackDraft(sourceUrl, capturedAt, locale), title };
   }
+
+  const pictureMarkdown = wechatPictures
+    .map((url) => `![${escapeMarkdownText(copy.imageAlt)}](${url})`)
+    .join("\n\n");
+  const combinedBody = [pictureMarkdown, body].filter(Boolean).join("\n\n");
+  const remoteImageUrls = isWeChatArticleUrl(sourceUrl)
+    ? extractRehostableWeChatImageUrls(combinedBody, wechatPictures)
+    : [];
 
   return {
     title,
     sourceUrl,
     tagsText: isWeChatArticleUrl(sourceUrl) ? "web-clip, wechat" : "web-clip",
+    ...(remoteImageUrls.length > 0 ? { remoteImageUrls } : {}),
     contentMarkdown: [
       clipMetadataLine(copy.sourceLabel, `[${escapeMarkdownText(sourceUrl)}](${sourceUrl})`, copy.separator),
       clipMetadataLine(copy.capturedAtLabel, capturedAt.toISOString(), copy.separator),
       "---",
-      body,
+      combinedBody,
     ].join("\n\n"),
   };
 };
@@ -457,3 +479,211 @@ const decodeHtmlEntities = (value: string) =>
     }
     return HTML_ENTITIES[key.toLowerCase()] ?? entity;
   });
+
+export const isWeChatCdnImageUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return false;
+    }
+    const host = url.hostname.toLowerCase();
+    return WECHAT_CDN_IMAGE_HOST_SUFFIXES.some((suffix) => host === suffix.slice(1) || host.endsWith(suffix));
+  } catch {
+    return false;
+  }
+};
+
+export const preferredWeChatImageUrls = (srcUrl: string) => {
+  if (!srcUrl) return [];
+  const candidates: string[] = [];
+  const push = (value: string) => {
+    if (value && !candidates.includes(value)) {
+      candidates.push(value);
+    }
+  };
+  try {
+    const parsed = new URL(srcUrl);
+    if (parsed.protocol === "http:") {
+      const upgraded = new URL(parsed.toString());
+      upgraded.protocol = "https:";
+      push(upgraded.toString());
+    }
+  } catch {
+    return [srcUrl];
+  }
+  push(srcUrl);
+  return candidates;
+};
+
+export const extractRehostableWeChatImageUrls = (markdown: string, extraUrls: string[] = []) => {
+  const candidates: string[] = [...extraUrls];
+  let match: RegExpExecArray | null;
+  MARKDOWN_IMAGE_PATTERN.lastIndex = 0;
+  while ((match = MARKDOWN_IMAGE_PATTERN.exec(markdown))) {
+    if (match[1]) {
+      candidates.push(match[1]);
+    }
+  }
+  return dedupeStrings(candidates.filter((url) => isWeChatCdnImageUrl(url)));
+};
+
+const dedupeStrings = (values: string[]) => {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
+};
+
+const decodeWeChatScriptString = (value: string) =>
+  decodeHtmlEntities(
+    value
+      .replace(/\\x([0-9a-f]{2})/gi, (_m, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+      .replace(/\\u([0-9a-f]{4})/gi, (_m, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+      .replace(/\\\//g, "/"),
+  ).trim();
+
+const extractWeChatPicturePageFromHtml = (html: string, baseUrl: string) => {
+  const jsContentHtml = extractElementInnerHtmlById(html, "js_content");
+  if (!jsContentHtml) {
+    return null;
+  }
+  const pictureContentHtml = extractElementInnerHtmlById(jsContentHtml, "js_image_content");
+  if (!pictureContentHtml) {
+    return null;
+  }
+
+  const descHtml = extractElementInnerHtmlById(pictureContentHtml, "js_image_desc");
+  const title = extractPageTitle(html) || extractFirstClassText(pictureContentHtml, "rich_media_title");
+  const wechatPictures = extractWeChatPicturesFromHtml(html, baseUrl);
+  return {
+    contentHtml: descHtml,
+    title,
+    wechatPictures,
+  };
+};
+
+const extractFirstClassText = (html: string, className: string) => {
+  const pattern = new RegExp(`<([a-z][a-z0-9-]*)\\b[^>]*class\\s*=\\s*(?:"[^"]*\\b${className}\\b[^"]*"|'[^']*\\b${className}\\b[^']*')[^>]*>([\\s\\S]*?)<\\/\\1\\s*>`, "i");
+  const match = html.match(pattern);
+  return match?.[2] ? normalizeInlineText(stripTags(match[2])) : "";
+};
+
+const extractWeChatPicturesFromHtml = (html: string, baseUrl: string) => {
+  const stateScriptMatch = html.match(/<script\b[^>]*id\s*=\s*(?:"wechat-picture-state"|'wechat-picture-state')[^>]*>([\s\S]*?)<\/script\s*>/i);
+  if (stateScriptMatch?.[1]) {
+    try {
+      const parsed = JSON.parse(stateScriptMatch[1]) as { picture_page_info_list?: unknown };
+      const urls = extractCdnUrlsFromList(parsed.picture_page_info_list, baseUrl);
+      if (urls.length > 0) {
+        return urls;
+      }
+    } catch {
+      // Fall through to general script/DOM extraction.
+    }
+  }
+
+  const scriptMatches = html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi);
+  for (const scriptMatch of scriptMatches) {
+    const scriptBody = scriptMatch[1] ?? "";
+    if (!scriptBody.includes("picture_page_info_list")) {
+      continue;
+    }
+    const listSegment = extractBracketArrayAfterKey(scriptBody, "picture_page_info_list");
+    if (!listSegment) {
+      continue;
+    }
+    try {
+      const parsedList = JSON.parse(listSegment);
+      const urls = extractCdnUrlsFromList(parsedList, baseUrl);
+      if (urls.length > 0) {
+        return urls;
+      }
+    } catch {
+      const cdnUrls: string[] = [];
+      const cdnPattern = /["']?cdn_url["']?\s*:\s*(?:JsDecode\(\s*)?(["'])((?:\\.|(?!\1).)+)\1/gi;
+      let cdnMatch: RegExpExecArray | null;
+      while ((cdnMatch = cdnPattern.exec(listSegment))) {
+        const resolved = resolveWebUrl(decodeWeChatScriptString(cdnMatch[2]), baseUrl);
+        if (resolved) {
+          cdnUrls.push(resolved);
+        }
+      }
+      if (cdnUrls.length > 0) {
+        return dedupeStrings(cdnUrls);
+      }
+    }
+  }
+
+  const imgListHtml = extractElementInnerHtmlById(html, "img_list");
+  if (imgListHtml) {
+    const fallbackImages: string[] = [];
+    const imgTags = imgListHtml.match(/<img\b[^>]*>/gi) ?? [];
+    for (const tag of imgTags) {
+      const src = readAttribute(tag, "data-src") || readAttribute(tag, "data-original") || readAttribute(tag, "src");
+      if (!src || src.startsWith("data:")) continue;
+      const resolved = resolveWebUrl(src, baseUrl);
+      if (resolved) fallbackImages.push(resolved);
+    }
+    return dedupeStrings(fallbackImages);
+  }
+
+  return [];
+};
+
+const extractCdnUrlsFromList = (list: unknown, baseUrl: string) => {
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  const urls: string[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const rawUrl = (item as { cdn_url?: unknown }).cdn_url;
+    if (typeof rawUrl !== "string") continue;
+    const resolved = resolveWebUrl(decodeWeChatScriptString(rawUrl), baseUrl);
+    if (resolved) {
+      urls.push(resolved);
+    }
+  }
+  return dedupeStrings(urls);
+};
+
+const extractBracketArrayAfterKey = (source: string, key: string) => {
+  const keyMatch = new RegExp(`["']?${key}["']?\\s*[:=]\\s*\\[`).exec(source);
+  if (!keyMatch) {
+    return "";
+  }
+  const startIndex = keyMatch.index + keyMatch[0].length - 1;
+  let depth = 0;
+  let quote: string | null = null;
+  let escaped = false;
+  for (let i = startIndex; i < source.length; i += 1) {
+    const ch = source[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (quote) {
+      if (ch === "\\") {
+        escaped = true;
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === "\"" || ch === "'") {
+      quote = ch;
+    } else if (ch === "[") {
+      depth += 1;
+    } else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        return source.slice(startIndex, i + 1);
+      }
+    }
+  }
+  return "";
+};
