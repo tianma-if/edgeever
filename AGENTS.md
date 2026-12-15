@@ -9,7 +9,7 @@
 - **技术栈与背景**：优先参考 `README.md`。
 - **移动端平台边界**：Android 客户端位于 `apps/mobile`，使用 Expo / React Native 实现；iOS 客户端位于 `apps/ios`，使用 Swift / SwiftUI 原生实现。
 - **双语同步**：修改中文文档时必须同步更新对应的英文文档。修改根目录 README 时必须同步 `README.md`、`README.zh-CN.md` 以及 `docs/readme/` 下的 `README.zh-TW.md`、`README.es.md`、`README.de.md`、`README.fr.md`、`README.ja.md`、`README.pl-PL.md`、`README.ru.md`、`README.vi.md`。
-  - **内部巡检细则例外**：`docs/agent-issue-patrol.zh-CN.md`、`docs/agent-pr-review.zh-CN.md`、`docs/agent-refactor-patrol.zh-CN.md` 和 `docs/agent-patrol-schedule.zh-CN.md` 仅维护中文版，不创建英文副本。
+  - **仅维护中文版例外**：`docs/agent-issue-patrol.zh-CN.md`、`docs/agent-pr-review.zh-CN.md`、`docs/agent-refactor-patrol.zh-CN.md`、`docs/agent-patrol-schedule.zh-CN.md`（内部巡检细则）以及 `docs/china-access-acceleration.zh-CN.md`（中国大陆专属访问加速指南，含 `README.zh-CN.md` 与 `docs/deploy-cloudflare-button.zh-CN.md` 中指向该文档的大陆专属提示）仅维护简体中文版，不创建英文副本，也不向其他语言 README 同步。
 
 ## 变更风险评估
 
