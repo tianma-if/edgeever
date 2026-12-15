@@ -389,6 +389,35 @@ Alpha,=SUM(1,2)`],
     }
   });
 
+  test("Tolaria reselect resumes existing notes under the same source and adopts legacy import copies", async () => {
+    const { client, db } = await target();
+    const files = [
+      { path: "note-one.md", file: new File(["---\ntitle: Note one\ncreated: 2025-01-02T03:04:05Z\nmodified: 2025-02-03T04:05:06Z\n---\n\n# Note one\n\n![pic](attachments/pic.svg)"], "note-one.md") },
+      { path: "note-two.md", file: new File(["# Note two\n\nBody"], "note-two.md") },
+      { path: "attachments/pic.svg", file: new File(["<svg>pic</svg>"], "pic.svg") },
+    ];
+    const importId = crypto.randomUUID();
+    const first = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
+    expect(await first.scan()).toMatchObject({ notes: 2, resources: 1, errors: 0 });
+    expect(await executeNoteImport({ reader: first, index: first.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0, resources: 1 });
+    const notesAfterFirst = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    const resourcesAfterFirst = db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n;
+
+    const reselected = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
+    expect(await reselected.scan()).toMatchObject({ notes: 2, resources: 1, errors: 0 });
+    expect(await executeNoteImport({ reader: reselected, index: reselected.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(notesAfterFirst);
+    expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n).toBe(resourcesAfterFirst);
+
+    const legacyId = crypto.randomUUID();
+    const legacy = new NoteImportSession("tolaria", files, new MemoryImportIndex(), legacyId);
+    await legacy.scan();
+    expect(await executeNoteImport({ reader: legacy, index: legacy.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 2, failed: 0 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(notesAfterFirst);
+    expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n).toBe(resourcesAfterFirst);
+    await first.close(); await reselected.close(); await legacy.close(); db.close();
+  });
+
   test("flomo ZIP uses unified retries, new-task duplicates and local timestamps", async () => {
     const { client, db, intercept } = await target();
     const memo = `<div class="memo"><div class="time">2024-02-29 12:34:56</div><div class="content"><p><strong>flomo body</strong></p><p>正文#旅行#工作 #项目/ #️⃣ https://example.com/#fragment</p></div><div class="files"><img src="file/a.png"><img src="file/v.mp4" alt="memo image"></div></div>`;
