@@ -5,6 +5,8 @@ import { BrowserRouter, HashRouter } from "react-router";
 import { App, warmWebWorkspace } from "./app/App";
 import { isWorkspaceNavigation } from "./lib/workspace-route";
 import { bootstrapI18n } from "./i18n";
+import { emitPwaUpdateNotice } from "./lib/pwa-update-notice";
+import { installChunkLoadRecovery } from "./lib/chunk-load-recovery";
 import { withEnvironmentTitlePrefix } from "./lib/environment-title";
 import { initializeTheme, ThemeProvider } from "./components/ThemeProvider";
 import { installPhoneImageFillStyle } from "@edgeever/shared/image-display";
@@ -23,6 +25,8 @@ installDesktopClipboardBridge();
 
 const DEVELOPMENT_PWA_RELOAD_KEY = "edgeever.dev-pwa-reset";
 const isDesktopRenderer = __EDGEEVER_DESKTOP_BUILD__ || window.edgeeverDesktop?.isAvailable === true;
+
+installChunkLoadRecovery({ desktop: isDesktopRenderer });
 
 const DesktopBootstrapReady = () => {
   useEffect(() => reportDesktopRendererReadyAfterPaint(), []);
