@@ -515,6 +515,20 @@ export const createNoteImportClient = (signal: AbortSignal, accountId: string | 
   });
 };
 
+/**
+ * Return a valid cached desktop session immediately at startup so the workspace
+ * opens offline-first while `getWorkspaceSession` revalidates in the background.
+ */
+export const getInitialDesktopWorkspaceSession = (): AuthSession | undefined => {
+  if (typeof window === "undefined" || !window.edgeeverDesktop?.isAvailable) return undefined;
+  if (!getConfiguredDesktopApiBaseUrl() || desktopSessionRejected) return undefined;
+  const cached = getCachedDesktopSession();
+  if (!cached || !isAuthSession(cached) || !cached.authenticated || cached.mfaRebindRequired) {
+    return undefined;
+  }
+  return cached;
+};
+
 /** Keep an established desktop account usable when its server is unavailable. */
 export const getWorkspaceSession = async (): Promise<AuthSession> => {
   const baseUrl = getConfiguredDesktopApiBaseUrl();

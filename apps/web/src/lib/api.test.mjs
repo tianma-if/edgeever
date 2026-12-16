@@ -90,6 +90,7 @@ const {
   clearCachedDesktopSession,
   getConfiguredDesktopApiBaseUrl,
   getCachedDesktopSession,
+  getInitialDesktopWorkspaceSession,
   getWorkspaceSession,
   getOrCreateClientDeviceId,
   saveDesktopApiBaseUrl,
@@ -903,5 +904,45 @@ describe("desktop workspace during a server outage", () => {
       expect(secureSessionToken).toBe("");
       expect(events).toEqual([]);
     }
+  });
+
+  test("returns cached desktop session immediately for startup while skipping unconfigured, MFA-rebind, rejected, and web sessions", async () => {
+    await establishSession();
+    expect(getInitialDesktopWorkspaceSession()).toMatchObject({ authenticated: true, user: session.user });
+
+    // MFA rebind must stay gated until completed.
+    await cacheDesktopSession({ ...session, mfaRebindRequired: true });
+    expect(getInitialDesktopWorkspaceSession()).toBeUndefined();
+
+    // Unauthenticated or malformed cache must not bypass login.
+    await cacheDesktopSession({ authRequired: true, authenticated: false, demoMode: false, user: null });
+    expect(getInitialDesktopWorkspaceSession()).toBeUndefined();
+    storage.set("edgeever.desktop.session", JSON.stringify({ authenticated: true }));
+    expect(getInitialDesktopWorkspaceSession()).toBeUndefined();
+
+    // Missing instance URL must not open a cached workspace.
+    await establishSession();
+    storage.delete(DESKTOP_API_BASE_URL_STORAGE_KEY);
+    expect(getInitialDesktopWorkspaceSession()).toBeUndefined();
+    storage.set(DESKTOP_API_BASE_URL_STORAGE_KEY, "https://notes.example.com");
+
+    // Web runtime never uses desktop cached session as initialData.
+    window.edgeeverDesktop.isAvailable = false;
+    try {
+      expect(getInitialDesktopWorkspaceSession()).toBeUndefined();
+    } finally {
+      window.edgeeverDesktop.isAvailable = true;
+    }
+
+    // Explicit 401 marks session rejected and prevents cached startup reuse.
+    globalThis.fetch = async () => Response.json({ error: { code: "unauthorized" } }, { status: 401 });
+    expect((await getWorkspaceSession()).authenticated).toBe(false);
+    expect(getInitialDesktopWorkspaceSession()).toBeUndefined();
+
+    // App.tsx passes initialData and initialDataUpdatedAt: 0 so background validation always runs.
+    const { readFileSync } = await import("node:fs");
+    const appSource = readFileSync(new URL("../app/App.tsx", import.meta.url), "utf8");
+    expect(appSource).toContain("initialData: getInitialDesktopWorkspaceSession");
+    expect(appSource).toContain("initialDataUpdatedAt: 0");
   });
 });

@@ -208,6 +208,14 @@ import {
   type MemoDocumentActionRequest,
   type ShortcutSettings,
 } from "@/lib/app-helpers";
+import {
+  DEFAULT_FOCUS_ZOOM,
+  FOCUS_ZOOM_INDICATOR_DURATION_MS,
+  formatFocusZoomPercent,
+  isFocusZoomResetShortcut,
+  isFocusZoomWheelGesture,
+  stepFocusZoom,
+} from "@/lib/focus-mode-zoom";
 import { ThemeBlock } from "./ThemeBlock";
 import { PhonePreviewGlyph } from "./PhonePreviewGlyph";
 import { DeferredToolLoading } from "./DeferredToolLoading";
@@ -518,6 +526,23 @@ const RichEditorPane = ({
   // synchronously during hydration, before a new title/tags render can commit.
   const [memoFields, setMemoFields] = useState<EditorMemoFields>({ memoId: null, title: "", tagsText: "" });
   const memoFieldsRef = useRef(memoFields);
+  const [focusZoom, setFocusZoom] = useState(DEFAULT_FOCUS_ZOOM);
+  const [focusZoomVisible, setFocusZoomVisible] = useState(false);
+  const focusZoomRef = useRef(focusZoom);
+  focusZoomRef.current = focusZoom;
+  const desktopFocusModeRef = useRef(Boolean(desktopFocusMode));
+  desktopFocusModeRef.current = Boolean(desktopFocusMode);
+  const focusZoomHideTimerRef = useRef<number | null>(null);
+  const showFocusZoomIndicator = useCallback(() => {
+    setFocusZoomVisible(true);
+    if (focusZoomHideTimerRef.current !== null) {
+      window.clearTimeout(focusZoomHideTimerRef.current);
+    }
+    focusZoomHideTimerRef.current = window.setTimeout(() => {
+      focusZoomHideTimerRef.current = null;
+      setFocusZoomVisible(false);
+    }, FOCUS_ZOOM_INDICATOR_DURATION_MS);
+  }, []);
   memoFieldsRef.current = memoFields;
   const { memoId: fieldsMemoId, title, tagsText } = memoFields;
   const {
@@ -1266,6 +1291,13 @@ const RichEditorPane = ({
       handleKeyDown: (view, event) => {
         if (view.editable) {
           const headingLevel = headingShortcutLevelFromEvent(event);
+          if (
+            headingLevel === 0
+            && desktopFocusModeRef.current
+            && focusZoomRef.current !== DEFAULT_FOCUS_ZOOM
+          ) {
+            return false;
+          }
           if (
             headingLevel !== null
             && applyHeadingLevelShortcut(view.state, view.dispatch, headingLevel)
@@ -2752,10 +2784,12 @@ const RichEditorPane = ({
 
     const syncHeadingShortcutTarget = () => {
       const surface = headingShortcutSurfaceRef.current;
-      const active = editor.isEditable
+      const active = (
+        editor.isEditable
         && editor.isFocused
         && !surface.markdown
-        && !surface.plainText;
+        && !surface.plainText
+      ) || (desktopFocusModeRef.current && focusZoomRef.current !== DEFAULT_FOCUS_ZOOM);
       window.edgeeverDesktop?.setRichTextHeadingShortcutActive?.(active);
     };
     editor.on("focus", syncHeadingShortcutTarget);
@@ -2766,11 +2800,17 @@ const RichEditorPane = ({
       editor.off("blur", syncHeadingShortcutTarget);
       window.edgeeverDesktop?.setRichTextHeadingShortcutActive?.(false);
     };
-  }, [editor, effectiveReadOnly, hydratedEditorMemoId, memo, useMarkdownSourceEditor, useMobilePlainTextEditor]);
+  }, [desktopFocusMode, editor, effectiveReadOnly, focusZoom, hydratedEditorMemoId, memo, useMarkdownSourceEditor, useMobilePlainTextEditor]);
 
   useEffect(() => {
     const unsubscribe = window.edgeeverDesktop?.onHeadingShortcut?.((level) => {
       if (level !== 0) return;
+      if (desktopFocusModeRef.current && focusZoomRef.current !== DEFAULT_FOCUS_ZOOM) {
+        focusZoomRef.current = DEFAULT_FOCUS_ZOOM;
+        setFocusZoom(DEFAULT_FOCUS_ZOOM);
+        showFocusZoomIndicator();
+        return;
+      }
       const surface = headingShortcutSurfaceRef.current;
       if (surface.markdown || surface.plainText) return;
       const current = editorRef.current;
@@ -2785,6 +2825,66 @@ const RichEditorPane = ({
       applyHeadingLevelShortcut(current.state, editorView.dispatch, 0);
     });
     return () => unsubscribe?.();
+  }, [showFocusZoomIndicator]);
+
+  useEffect(() => {
+    if (!desktopFocusMode) {
+      if (focusZoomHideTimerRef.current !== null) {
+        window.clearTimeout(focusZoomHideTimerRef.current);
+        focusZoomHideTimerRef.current = null;
+      }
+      focusZoomRef.current = DEFAULT_FOCUS_ZOOM;
+      setFocusZoom(DEFAULT_FOCUS_ZOOM);
+      setFocusZoomVisible(false);
+      return;
+    }
+
+    const handleFocusZoomKeyDown = (event: KeyboardEvent) => {
+      if (!isFocusZoomResetShortcut(event)) return;
+      const activeEditor = editorRef.current;
+      const surface = headingShortcutSurfaceRef.current;
+      const richTextFocused = Boolean(
+        activeEditor
+        && !activeEditor.isDestroyed
+        && activeEditor.isEditable
+        && activeEditor.isFocused
+        && !surface.markdown
+        && !surface.plainText
+      );
+      if (focusZoomRef.current === DEFAULT_FOCUS_ZOOM && richTextFocused) return;
+      event.preventDefault();
+      focusZoomRef.current = DEFAULT_FOCUS_ZOOM;
+      setFocusZoom(DEFAULT_FOCUS_ZOOM);
+      showFocusZoomIndicator();
+    };
+
+    window.addEventListener("keydown", handleFocusZoomKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleFocusZoomKeyDown);
+    };
+  }, [desktopFocusMode, showFocusZoomIndicator]);
+
+  useEffect(() => {
+    if (!desktopFocusMode || !editorScrollContainer) return;
+    const handleFocusZoomWheel = (event: WheelEvent) => {
+      if (!isFocusZoomWheelGesture(event)) return;
+      event.preventDefault();
+      const nextZoom = stepFocusZoom(focusZoomRef.current, event.deltaY);
+      focusZoomRef.current = nextZoom;
+      setFocusZoom(nextZoom);
+      showFocusZoomIndicator();
+    };
+    editorScrollContainer.addEventListener("wheel", handleFocusZoomWheel, { passive: false });
+    return () => {
+      editorScrollContainer.removeEventListener("wheel", handleFocusZoomWheel);
+    };
+  }, [desktopFocusMode, editorScrollContainer, showFocusZoomIndicator]);
+
+  useEffect(() => () => {
+    if (focusZoomHideTimerRef.current !== null) {
+      window.clearTimeout(focusZoomHideTimerRef.current);
+      focusZoomHideTimerRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -4731,6 +4831,16 @@ const RichEditorPane = ({
       </header>
 
       <div className="relative min-h-0 min-w-0 flex-1">
+      {desktopFocusMode && focusZoomVisible && (
+        <div
+          className="pointer-events-none absolute right-5 top-3 z-30 rounded-full border border-slate-200/90 bg-card/95 px-3 py-1 text-xs font-semibold tabular-nums text-slate-700 shadow-sm backdrop-blur-sm dark:border-slate-700 dark:text-slate-200"
+          role="status"
+          aria-live="polite"
+          data-focus-zoom-indicator=""
+        >
+          {formatFocusZoomPercent(focusZoom)}
+        </div>
+      )}
       <div
         ref={setEditorScrollContainerRef}
         onDragOver={(event) => {
@@ -4813,7 +4923,10 @@ const RichEditorPane = ({
               useMarkdownSourceEditor && "flex h-full min-h-0 flex-col",
               isDesktopColumn && "mx-auto",
             )}
-            style={isDesktopColumn ? { maxWidth: desktopFocusMode ? focusContentMaxWidth : `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : undefined}
+            style={{
+              ...(isDesktopColumn ? { maxWidth: desktopFocusMode ? focusContentMaxWidth : `var(--editor-content-max-width, ${EDITOR_CONTENT_MAX_WIDTH})` } : {}),
+              ...(desktopFocusMode && focusZoom !== DEFAULT_FOCUS_ZOOM ? { zoom: focusZoom } : {}),
+            }}
           >
             {useMobilePlainTextEditor ? (
               <>

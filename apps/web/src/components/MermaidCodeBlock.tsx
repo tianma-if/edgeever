@@ -1,4 +1,4 @@
-import { Suspense, lazy, useContext, useEffect, useRef, useState } from "react";
+import { Suspense, useContext, useEffect, useRef, useState } from "react";
 import { NodeViewContent, NodeViewWrapper, useEditorState, type NodeViewProps } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronsDownUp, ChevronsUpDown, CircleAlert, Code2, Copy, Maximize2, MoreHorizontal } from "lucide-react";
@@ -17,8 +17,9 @@ import { AllCodeBlocksCollapseContext } from "@/lib/all-code-blocks-collapse";
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { getCodeBlockLanguageValue, syncNoteCodeBlockLanguages } from "@/lib/code-block";
 import { mermaidDisplayScale } from "@/lib/mermaid-svg";
+import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
-const MermaidViewer = lazy(() =>
+const MermaidViewer = lazyWithRetry(() =>
   import("./MermaidViewer").then((module) => ({ default: module.MermaidViewer })),
 );
 
