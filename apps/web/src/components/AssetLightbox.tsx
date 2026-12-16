@@ -33,10 +33,12 @@ export const AssetLightbox = ({ locked = false, portal, plugins = [Zoom, Thumbna
     },
   } satisfies HTMLAttributes<HTMLDivElement> : undefined;
 
+  const nextPortal = locked ? { ...portal, container: lockedContainer } : portal;
+
   return (
     <Lightbox
       {...props}
-      portal={locked ? { ...portal, container: lockedContainer } : portal}
+      {...(nextPortal ? { portal: nextPortal } : {})}
       plugins={plugins}
     />
   );

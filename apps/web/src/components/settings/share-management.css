@@ -176,6 +176,16 @@
 .esm-preview-folder-icon { color: var(--esm-amber-700); }
 .esm-preview-folder-empty { display: grid; min-height: 180px; place-items: center; padding: 24px; color: var(--esm-slate-400); font-size: 11px; text-align: center; }
 .esm-preview-folder-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--esm-slate-100); color: var(--esm-slate-500); font-size: 10px; }
+
+.esm-preview-header-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.esm-dialog.esm-preview-dialog.is-expanded { width: calc(100vw - 24px); height: calc(100vh - 24px); height: calc(100dvh - 24px); max-width: none; max-height: none; }
+.esm-preview-dialog.is-expanded .esm-preview-body { display: flex; flex-direction: column; padding: 24px 32px; }
+.esm-preview-dialog.is-expanded .esm-preview-state { flex: 1; min-height: 0; }
+.esm-preview-dialog.is-expanded :is(.esm-preview-document, .esm-preview-notebook, .esm-preview-folder, .esm-preview-file, .esm-preview-image, .esm-preview-text, .esm-preview-video, .esm-preview-pdf) { width: 100%; max-width: none; }
+.esm-preview-dialog.is-expanded .esm-preview-document, .esm-preview-dialog.is-expanded .esm-preview-notebook, .esm-preview-dialog.is-expanded .esm-preview-folder { flex: 1 0 auto; }
+.esm-preview-dialog.is-expanded .esm-preview-file, .esm-preview-dialog.is-expanded .esm-preview-image, .esm-preview-dialog.is-expanded .esm-preview-text, .esm-preview-dialog.is-expanded .esm-preview-video, .esm-preview-dialog.is-expanded .esm-preview-pdf { height: auto; min-height: 430px; flex: 1 1 0; }
+.esm-preview-dialog.is-expanded .esm-preview-image img, .esm-preview-dialog.is-expanded .esm-preview-video video { max-height: calc(100dvh - 220px); }
+.esm-preview-dialog.is-expanded .esm-preview-media { flex: 1; }
 .esm-preview-footer { justify-content: space-between; }
 .esm-preview-secondary-actions, .esm-preview-primary-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .esm-preview-primary-actions { margin-left: auto; }
@@ -528,6 +538,8 @@ button.esm-method-badge:hover { border-color: #93c5fd; background: #dbeafe; colo
   .esm-block-footer { align-items: flex-start; flex-direction: column; }
   .esm-block-footer-actions { justify-content: flex-start; }
   .esm-preview-body { padding: 14px; }
+  .esm-dialog.esm-preview-dialog.is-expanded { width: calc(100vw - 12px); height: calc(100vh - 12px); height: calc(100dvh - 12px); }
+  .esm-preview-dialog.is-expanded .esm-preview-body { padding: 14px; }
   .esm-preview-document { min-height: 360px; padding: 28px 24px; }
   .esm-preview-toolbar { align-items: flex-start; flex-direction: column; }
   .esm-preview-footer { align-items: flex-start; flex-direction: column; }

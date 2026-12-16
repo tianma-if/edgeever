@@ -11,6 +11,8 @@ import {
   Folder,
   Image as ImageIcon,
   LoaderCircle,
+  Maximize2,
+  Minimize2,
   NotebookText,
   Paperclip,
   Search,
@@ -27,6 +29,7 @@ import {
   type ShareManagementSearchHit,
 } from "@edgeever/shared";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { AssetMarkdownPreview } from "@/components/AssetMarkdownPreview";
 import { AssetTextPreview } from "@/components/AssetTextPreview";
 import { AudioAttachmentPlayer } from "@/components/attachments/AudioAttachmentPlayer";
@@ -116,11 +119,13 @@ export const ShareManagementPreviewDialog = ({
     byteSize: number | null;
   } | null>(null);
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   const [exporting, setExporting] = useState<"download" | "transfer" | null>(null);
 
   useEffect(() => {
     setNotebookNoteId(null);
     setImagePreviewOpen(false);
+    setPreviewExpanded(false);
     setFolderId(initialSearchHit?.folderId ?? record?.folderId ?? null);
     setFolderSearch("");
     setPreviewResource(initialSearchHit ? {
@@ -306,17 +311,30 @@ export const ShareManagementPreviewDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="esm-dialog esm-preview-dialog" showCloseButton={false} aria-describedby={undefined}>
+      <DialogContent className={cn("esm-dialog esm-preview-dialog", previewExpanded && "is-expanded")} showCloseButton={false} aria-describedby={undefined}>
         <DialogHeader className="esm-dialog-header">
           <div className="esm-dialog-heading">
             <DialogTitle className="esm-dialog-title">{record.title}</DialogTitle>
             <DialogDescription className="esm-dialog-subtitle">{previewSubtitle}</DialogDescription>
           </div>
-          <DialogClose asChild>
-            <button type="button" className="esm-button icon-only subtle" aria-label="关闭预览">
-              <X className="esm-icon" />
-            </button>
-          </DialogClose>
+          <div className="esm-preview-header-actions">
+            <ButtonTooltip title={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}>
+              <button
+                type="button"
+                className="esm-button icon-only subtle"
+                aria-label={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}
+                aria-pressed={previewExpanded}
+                onClick={() => setPreviewExpanded((expanded) => !expanded)}
+              >
+                {previewExpanded ? <Minimize2 className="esm-icon" /> : <Maximize2 className="esm-icon" />}
+              </button>
+            </ButtonTooltip>
+            <DialogClose asChild>
+              <button type="button" className="esm-button icon-only subtle" aria-label="关闭预览">
+                <X className="esm-icon" />
+              </button>
+            </DialogClose>
+          </div>
         </DialogHeader>
         <div className="esm-preview-toolbar">
           <span className="esm-preview-note">

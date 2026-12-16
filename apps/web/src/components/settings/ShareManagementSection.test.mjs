@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const sectionSource = readFileSync(new URL("./ShareManagementSection.tsx", import.meta.url), "utf8");
 const cardSource = readFileSync(new URL("./ShareManagementCard.tsx", import.meta.url), "utf8");
 const previewSource = readFileSync(new URL("./ShareManagementPreviewDialog.tsx", import.meta.url), "utf8");
+const shareManagementCss = readFileSync(new URL("./share-management.css", import.meta.url), "utf8");
 const hookSource = readFileSync(new URL("../../hooks/useRecordPublicShareView.ts", import.meta.url), "utf8");
 const publicNoteSource = readFileSync(new URL("../PublicSharePage.tsx", import.meta.url), "utf8");
 const publicNotebookSource = readFileSync(new URL("../PublicNotebookSharePage.tsx", import.meta.url), "utf8");
@@ -54,6 +55,19 @@ describe("share management pagination and view reporting", () => {
     expect(previewSource).toContain("reportedViewRef.current === incomingViewKey");
   });
 
+  test("lets every share preview expand and restore the preview dialog", () => {
+    expect(previewSource).toContain("const [previewExpanded, setPreviewExpanded] = useState(false)");
+    expect(previewSource).toContain("setPreviewExpanded(false)");
+    expect(previewSource).toContain('previewExpanded && "is-expanded"');
+    expect(previewSource).toContain('aria-label={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}');
+    expect(previewSource).toContain("aria-pressed={previewExpanded}");
+    expect(previewSource).toContain("<Maximize2");
+    expect(previewSource).toContain("<Minimize2");
+    expect(shareManagementCss).toContain(".esm-preview-header-actions");
+    expect(shareManagementCss).toContain(".esm-dialog.esm-preview-dialog.is-expanded");
+    expect(shareManagementCss).toContain("width: calc(100vw - 24px)");
+    expect(shareManagementCss).toContain("height: calc(100dvh - 24px)");
+  });
   test("reports public note, notebook, and attachment views after content loads", () => {
     expect(hookSource).toContain("api.recordPublicShareView");
     expect(hookSource).toContain("reportedRef.current === key");
