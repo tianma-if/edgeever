@@ -345,7 +345,10 @@ fn preview_labels(kind: &str, nodes: &[SummaryNode]) -> Vec<String> {
 fn table_preview(markdown: &str) -> Option<TablePreview> {
     let value = decode_json(&marker_payload(markdown, "edgeever-table-v1")?)?;
     let document = value.as_object()?;
-    if !matches!(document.get("schemaVersion").and_then(Value::as_u64), Some(1..=4)) {
+    if !matches!(
+        document.get("schemaVersion").and_then(Value::as_u64),
+        Some(1..=4)
+    ) {
         return None;
     }
     let raw_fields = document.get("fields")?.as_array()?;
@@ -646,11 +649,15 @@ mod tests {
         assert!(metadata.get("contentMarkdown").is_none());
         for version in [2, 3, 4] {
             let payload = encode_json(&format!(
-                r#"{{"schemaVersion":{version},"fields":[{{"id":"stamp","name":"Time","type":"{}"}}],"records":[{{"id":"row","cells":{{}}}}]}}"#, if version >= 3 { "datetime" } else { "date" },
+                r#"{{"schemaVersion":{version},"fields":[{{"id":"stamp","name":"Time","type":"{}"}}],"records":[{{"id":"row","cells":{{}}}}]}}"#,
+                if version >= 3 { "datetime" } else { "date" },
             ));
             let metadata = note_list_metadata(&wrap("edgeever-table-v1", &payload));
             assert_eq!(metadata["structuredTable"], true);
-            assert_eq!(metadata["tablePreview"]["fieldNames"], serde_json::json!(["Time"]));
+            assert_eq!(
+                metadata["tablePreview"]["fieldNames"],
+                serde_json::json!(["Time"])
+            );
         }
     }
 
