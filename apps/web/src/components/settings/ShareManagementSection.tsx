@@ -472,6 +472,7 @@ const ContentCell = ({
   onSelectFolder?: () => void;
 }) => {
   const metadata = recordMetadata(record);
+  const metadataText = metadata.join(" · ");
   const firstHit = searchHits[0];
   const multipleHits = searchHits.length > 1;
   return (
@@ -516,23 +517,21 @@ const ContentCell = ({
               </button>
             </Tip>
           ) : (
-            <>
-              {metadata.map((item, index) => (
-                <span key={item + "-" + index} className="esm-content-meta-item">
-                  <span className={index === 0 ? "esm-truncate" : undefined}>{item}</span>
-                </span>
-              ))}
-              {onSelectFolder ? (
-                <span className="esm-content-meta-item">
-                  <button type="button" className="esm-folder-picker-button" onClick={onSelectFolder}>
-                    <ListChecks className="esm-icon esm-icon-xs" />
-                    选择部分内容
-                  </button>
-                </span>
-              ) : null}
-            </>
+            <Tip content={metadataText}>
+              <span className="esm-content-meta-item esm-content-meta-summary" tabIndex={0}>
+                <span className="esm-truncate">{metadataText}</span>
+              </span>
+            </Tip>
           )}
         </span>
+        {!multipleHits && !firstHit && onSelectFolder ? (
+          <span className="esm-content-meta-action-row">
+            <button type="button" className="esm-folder-picker-button" onClick={onSelectFolder}>
+              <ListChecks className="esm-icon esm-icon-xs" />
+              选择部分内容
+            </button>
+          </span>
+        ) : null}
       </span>
     </div>
   );

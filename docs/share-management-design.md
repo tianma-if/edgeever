@@ -82,6 +82,8 @@ The share lists are page-level aggregate models, not a new unified share table:
 
 List cells do not add another standalone metadata row. Use a consistent “icon + value” format in one row and separate regions with a thin gray vertical rule. Hover and keyboard focus use shadcn/ui Tooltip. Native HTML `title` is forbidden, and tooltips do not wrap.
 
+The content title and metadata each occupy a fixed single line; the metadata row does not wrap and separates fields with “·”. When space is tight, the row truncates with an ellipsis at the end. The metadata row is focusable and exposes its full value through a tooltip on hover or keyboard focus. The “Select part” action for folder rows occupies its own line by default and is not part of metadata truncation.
+
 ### 3.2 Share records
 
 All three sections share the same skeleton, with content-specific summaries.
@@ -185,7 +187,7 @@ Each section independently requests its first page from the server instead of lo
 
 - Desktop uses a compact table with fixed-height information regions. Additional recipients or long paths do not increase row height.
 - The page itself must never overflow horizontally.
-- On narrow screens, each section may use an internal horizontally scrollable metadata rail with sticky content and action columns. The whole page must not scroll horizontally.
+- On narrow screens, each section may use an internal horizontally scrollable metadata rail with sticky content and action columns. Content metadata remains on one line rather than increasing row height through wrapping. The whole page must not scroll horizontally.
 - Long titles, paths, and recipient lists truncate; the complete value is available through a focusable tooltip.
 - Small screens do not depend on hover. Tap and keyboard focus expose the same information.
 

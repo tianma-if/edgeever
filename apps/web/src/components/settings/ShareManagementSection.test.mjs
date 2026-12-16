@@ -49,12 +49,17 @@ describe("share management pagination and view reporting", () => {
     expect(cardSource).not.toContain("api.getShareManagement()");
   });
 
-  test("shows public-link password states and keeps wrapped metadata aligned", () => {
+  test("shows public-link password states and keeps metadata and folder action on separate lines", () => {
     expect(sectionSource).toContain("密码状态：未启用");
     expect(sectionSource).toContain("密码状态：已启用");
-    expect(sectionSource).toContain('className="esm-content-meta-item"');
-    expect(shareManagementCss).toContain(".esm-content-meta-item + .esm-content-meta-item::before");
-    expect(shareManagementCss).toContain("overflow-x: clip; color: var(--esm-slate-500); font-size: 10px;");
+    expect(sectionSource).toContain('const metadataText = metadata.join(" · ")');
+    expect(sectionSource).toContain('<Tip content={metadataText}>');
+    expect(sectionSource).toContain('className="esm-content-meta-item esm-content-meta-summary"');
+    expect(sectionSource).toContain('className="esm-content-meta-action-row"');
+    expect(sectionSource).toContain('<span className="esm-truncate">{metadataText}</span>');
+    expect(shareManagementCss).toContain("flex-wrap: nowrap;");
+    expect(shareManagementCss).toContain(".esm-content-meta-item > .esm-truncate");
+    expect(shareManagementCss).toContain(".esm-content-meta-action-row { display: flex; max-width: 100%; align-items: center; margin-top: 3px; }");
   });
 
   test("keeps public link rows full-width with unified hover actions", () => {
