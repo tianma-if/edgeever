@@ -1379,6 +1379,12 @@ export const fr = {
     tapBodyToEditTitle: "Toucher le texte pour modifier",
     tapBodyToEditDescription: "Lorsque cette option est activée, toucher le texte ou l'espace du corps en mode lecture ouvre l'édition à cet endroit. Sinon, touchez deux fois ou utilisez le bouton modifier.",
     tapBodyToEditAria: "Toucher le corps de la note en mode lecture pour passer en édition",
+    autoUpdate: {
+      title: "Mises à jour automatiques",
+      description: "Désactivées par défaut. Une fois activées, EdgeEver recherche et télécharge les mises à jour en arrière-plan. Si elles sont désactivées, vous pouvez toujours vérifier manuellement dans Informations système.",
+      aria: "Mises à jour automatiques",
+      saveFailed: "Impossible d’enregistrer les paramètres de mise à jour automatique.",
+    },
     loginItem: {
       title: "Lancer au démarrage",
       aria: "Lancer EdgeEver au démarrage",

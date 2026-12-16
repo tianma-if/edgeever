@@ -62,13 +62,32 @@ describe("desktop update flow", () => {
     expect(diagnosticsRuntimeSource).toContain("dataDir: getDataDir()");
   });
 
-  test("rechecks for updates while a packaged app remains open", () => {
+  test("rechecks for updates while a packaged app remains open only when enabled", () => {
     expect(mainSource).toContain('checkForDesktopUpdate("startup", { force: true })');
     expect(mainSource).toContain('checkForDesktopUpdate("interval", { force: true })');
     expect(mainSource).toContain('powerMonitor.on("resume"');
     expect(mainSource).toContain('checkForDesktopUpdate("activate")');
+    expect(mainSource).toContain('if (autoUpdateEnabled) void checkForDesktopUpdate("startup", { force: true })');
+    expect(mainSource).toContain('if (autoUpdateEnabled) void checkForDesktopUpdate("resume", { force: true })');
+    expect(mainSource).toContain('if (autoUpdateEnabled) void checkForDesktopUpdate("activate")');
     expect(controllerSource).toContain("if (checkInFlight) return checkInFlight;");
     expect(mainSource).toContain("clearInterval(updateCheckTimer)");
+  });
+
+  test("offers an automatic-update switch that defaults to off", () => {
+    const preferenceSource = readFileSync(new URL("./auto-update-preference.mjs", import.meta.url), "utf8");
+    const preferenceCardSource = readFileSync(new URL("../../../web/src/components/settings/PreferenceCard.tsx", import.meta.url), "utf8");
+    const switchSource = readFileSync(new URL("../../../web/src/components/settings/AutoUpdateSettingsItem.tsx", import.meta.url), "utf8");
+    expect(preferenceSource).toContain("autoUpdateEnabled: false");
+    expect(mainSource).toContain('ipcMain.handle("desktop:auto-update"');
+    expect(mainSource).toContain('ipcMain.handle("desktop:set-auto-update"');
+    expect(mainSource).toContain("applyAutoUpdatePreference(enabled)");
+    expect(preloadSource).toContain('autoUpdate: () => ipcRenderer.invoke("desktop:auto-update")');
+    expect(preloadSource).toContain('setAutoUpdate: (patch) => ipcRenderer.invoke("desktop:set-auto-update", patch)');
+    expect(preferenceCardSource).toContain("<AutoUpdateSettingsItem />");
+    expect(switchSource).toContain('t("settings.autoUpdate.title")');
+    expect(switchSource).toContain("autoUpdateEnabled: false");
+    expect(switchSource).toContain("bridge.setAutoUpdate(patch)");
   });
 
   test("only offers the restart action after the update is downloaded", () => {

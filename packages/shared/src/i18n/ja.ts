@@ -1229,6 +1229,12 @@ export const ja = {
     tapBodyToEditTitle: "本文タップで編集を開始",
     tapBodyToEditDescription: "オンにすると、閲覧中に本文の文字や余白をタップした位置へカーソルを置いてすぐ編集できます。オフの場合はダブルタップまたは編集ボタンで編集に入ります。",
     tapBodyToEditAria: "閲覧中に本文をタップしてすぐ編集を開始する",
+    autoUpdate: {
+      title: "自動更新",
+      description: "既定ではオフです。オンにすると、EdgeEver がバックグラウンドでアプリの更新を確認してダウンロードします。オフでもシステム情報から手動で確認できます。",
+      aria: "自動更新",
+      saveFailed: "自動更新の設定を保存できませんでした。",
+    },
     loginItem: {
       title: "起動後に開く",
       aria: "パソコンの起動後に EdgeEver を開く",

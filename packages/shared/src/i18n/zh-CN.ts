@@ -1240,6 +1240,12 @@ export const zhCN = {
     tapBodyToEditTitle: "点击正文直接进入编辑",
     tapBodyToEditDescription: "开启后，在阅读页点击正文空白或文字位置即可直接在点击处落光标编辑；关闭时仍需双击正文或点击右下角编辑按钮。",
     tapBodyToEditAria: "是否在阅读页点击正文直接进入编辑",
+    autoUpdate: {
+      title: "自动更新",
+      description: "默认关闭。开启后会在后台定期检查并下载 EdgeEver 应用更新；关闭后仍可在系统信息中手动检查更新。",
+      aria: "自动更新",
+      saveFailed: "无法保存自动更新设置。",
+    },
     loginItem: {
       title: "开机后启动",
       aria: "开机后启动 EdgeEver",

@@ -1379,6 +1379,12 @@ export const es = {
     "tapBodyToEditTitle": "Tocar el texto para editar",
     "tapBodyToEditDescription": "Al activarlo, tocar el texto o un espacio del cuerpo en la vista de lectura abre la edición en ese punto. Si está desactivado, toca dos veces o usa el botón de editar.",
     "tapBodyToEditAria": "Tocar el cuerpo de la nota en la vista de lectura para empezar a editar",
+    "autoUpdate": {
+      "title": "Actualizaciones automáticas",
+      "description": "Desactivadas por defecto. Si se activan, EdgeEver busca y descarga actualizaciones en segundo plano. Si están desactivadas, puedes buscarlas manualmente en Información del sistema.",
+      "aria": "Actualizaciones automáticas",
+      "saveFailed": "No se pudo guardar la configuración de actualizaciones automáticas.",
+    },
     "loginItem": {
       "title": "Abrir al iniciar sesión",
       "aria": "Iniciar EdgeEver al arrancar el sistema",

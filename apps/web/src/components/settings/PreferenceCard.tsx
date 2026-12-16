@@ -78,6 +78,7 @@ import {
   writeCodeBlockCollapsePreference,
 } from "@/lib/code-block-collapse-preference";
 import { LoginItemSettingsItem } from "./LoginItemSettingsItem";
+import { AutoUpdateSettingsItem } from "./AutoUpdateSettingsItem";
 import { MenuBarSettingsItem } from "./MenuBarSettingsItem";
 import { PicGoSettingsItem } from "./PicGoSettingsItem";
 import { StartupNotebookSettingsItem, type StartupNotebookSettingsProps } from "./StartupNotebookSettingsItem";
@@ -246,6 +247,7 @@ export const PreferenceCard = ({
         <PreferenceSection title={t("settings.groups.interface")}>
           <LoginItemSettingsItem />
           <MenuBarSettingsItem />
+          <AutoUpdateSettingsItem />
           <StartupNotebookSettingsItem {...startupNotebook} />
           <div className="flex min-h-16 flex-col items-start gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <div className="flex min-w-0 items-center gap-3">

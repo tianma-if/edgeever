@@ -1379,6 +1379,12 @@ export const de = {
     "tapBodyToEditTitle": "Zum Bearbeiten auf Text tippen",
     "tapBodyToEditDescription": "Wenn aktiviert, wechselt ein Tippen auf Text oder Leerraum in der Leseansicht direkt an dieser Stelle in den Bearbeitungsmodus. Sonst doppelt tippen oder die Bearbeiten-Schaltfläche nutzen.",
     "tapBodyToEditAria": "In der Leseansicht auf den Notiztext tippen, um direkt zu bearbeiten",
+    "autoUpdate": {
+      "title": "Automatische Updates",
+      "description": "Standardmäßig deaktiviert. Wenn aktiviert, sucht und lädt EdgeEver App-Updates im Hintergrund. Bei deaktivierter Option kannst du weiterhin manuell unter Systeminformationen nach Updates suchen.",
+      "aria": "Automatische Updates",
+      "saveFailed": "Die Einstellungen für automatische Updates konnten nicht gespeichert werden.",
+    },
     "loginItem": {
       "title": "Beim Systemstart ausführen",
       "aria": "EdgeEver beim Systemstart ausführen",

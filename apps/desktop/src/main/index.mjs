@@ -79,6 +79,7 @@ import {
   shouldStartHidden,
 } from "./login-item.mjs";
 import { createMenuBarPreferenceController } from "./menu-bar-preference.mjs";
+import { createAutoUpdatePreferenceController } from "./auto-update-preference.mjs";
 import {
   RENDERER_HIBERNATE_PREPARE_TIMEOUT_MS,
   createRendererHibernateController,
@@ -99,6 +100,7 @@ const { autoUpdater } = electronUpdater;
 const headingShortcutGuard = createHeadingShortcutGuard();
 const noteWindowHeadingShortcutGuards = new WeakMap();
 let menuBarPreferences = null;
+let autoUpdatePreferences = null;
 
 const linuxUpdateTestMode = process.platform === "linux"
   && process.env.GITHUB_ACTIONS === "true"
@@ -157,6 +159,7 @@ let updateState = "idle";
 let updateError = null;
 let updateProgress = null;
 let desktopUpdateController = null;
+let autoUpdateEnabled = false;
 let updateCheckTimer = null;
 let lastUpdateCheckAt = 0;
 let downloadedUpdateVersion = null;
@@ -905,6 +908,32 @@ const checkForDesktopUpdate = (reason, { force = false, throwOnError = false } =
   return throwOnError ? result : result.catch(() => null);
 };
 
+const stopUpdateCheckTimer = () => {
+  if (updateCheckTimer) {
+    clearInterval(updateCheckTimer);
+    updateCheckTimer = null;
+  }
+};
+
+const startUpdateCheckTimer = () => {
+  if (updateCheckTimer) return;
+  updateCheckTimer = setInterval(() => {
+    if (!autoUpdateEnabled) return;
+    void checkForDesktopUpdate("interval", { force: true });
+  }, updateCheckIntervalMs);
+};
+
+const applyAutoUpdatePreference = (enabled, { checkNow = false } = {}) => {
+  autoUpdateEnabled = enabled === true;
+  if (!desktopUpdateController) return;
+  if (!autoUpdateEnabled) {
+    stopUpdateCheckTimer();
+    return;
+  }
+  startUpdateCheckTimer();
+  if (checkNow) void checkForDesktopUpdate("enabled", { force: true });
+};
+
 const configureAutoUpdater = () => {
   if (!app.isPackaged || process.env.EDGE_EVER_DISABLE_AUTO_UPDATE === "1") return;
   // Observe the exact session used by electron-updater, plus net.fetch metadata.
@@ -978,12 +1007,10 @@ const configureAutoUpdater = () => {
       });
     },
   });
-  void checkForDesktopUpdate("startup", { force: true });
-  updateCheckTimer = setInterval(() => {
-    void checkForDesktopUpdate("interval", { force: true });
-  }, updateCheckIntervalMs);
+  if (autoUpdateEnabled) void checkForDesktopUpdate("startup", { force: true });
+  if (autoUpdateEnabled) startUpdateCheckTimer();
   powerMonitor.on("resume", () => {
-    void checkForDesktopUpdate("resume", { force: true });
+    if (autoUpdateEnabled) void checkForDesktopUpdate("resume", { force: true });
     void scheduledTaskScheduler.runMissedOccurrences();
   });
 };
@@ -1396,6 +1423,26 @@ const startApplication = async () => {
       message: String(error?.message || error).slice(0, 500),
     });
   }
+  autoUpdatePreferences = createAutoUpdatePreferenceController({
+    preferencePath: join(app.getPath("userData"), "auto-update.json"),
+    readFile,
+    writeFile,
+    rename,
+    unlink,
+    supported: process.env.EDGE_EVER_DISABLE_AUTO_UPDATE !== "1",
+    onChange: (enabled) => {
+      applyAutoUpdatePreference(enabled);
+      void writeDiagnostic("auto-update.preference", { enabled });
+    },
+  });
+  try {
+    await autoUpdatePreferences.load();
+  } catch (error) {
+    autoUpdateEnabled = false;
+    void writeDiagnostic("auto-update.load-failed", {
+      message: String(error?.message || error).slice(0, 500),
+    });
+  }
   const loginItems = createLoginItemController({
     platform: process.platform,
     packaged: app.isPackaged,
@@ -1481,6 +1528,14 @@ const startApplication = async () => {
   ipcMain.handle("desktop:set-login-item", (event, patch) => {
     if (event.sender !== mainWindow?.webContents) return null;
     return loginItems.update(patch);
+  });
+  ipcMain.handle("desktop:auto-update", (event) => {
+    if (event.sender !== mainWindow?.webContents) return null;
+    return autoUpdatePreferences?.current() ?? null;
+  });
+  ipcMain.handle("desktop:set-auto-update", (event, patch) => {
+    if (event.sender !== mainWindow?.webContents) return null;
+    return autoUpdatePreferences?.update(patch) ?? null;
   });
   ipcMain.handle("desktop:menu-bar", (event) => {
     if (event.sender !== mainWindow?.webContents) return null;
@@ -1965,7 +2020,7 @@ const startApplication = async () => {
   }
   app.on("activate", () => {
     if (!showWindow(mainWindow)) void createWindow();
-    void checkForDesktopUpdate("activate");
+    if (autoUpdateEnabled) void checkForDesktopUpdate("activate");
   });
 };
 

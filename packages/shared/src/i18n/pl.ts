@@ -1229,6 +1229,12 @@ export const pl = {
     tapBodyToEditTitle: "Dotknij treści, aby edytować",
     tapBodyToEditDescription: "Po włączeniu dotknięcie tekstu lub treści w widoku czytania otwiera edycję w dotkniętym miejscu. Gdy wyłączone, użyj podwójnego dotknięcia lub przycisku edycji.",
     tapBodyToEditAria: "Dotknij treści notatki w widoku czytania, aby rozpocząć edycję",
+    autoUpdate: {
+      title: "Automatyczne aktualizacje",
+      description: "Domyślnie wyłączone. Po włączeniu EdgeEver w tle sprawdza i pobiera aktualizacje aplikacji. Przy wyłączonej opcji nadal możesz sprawdzić aktualizacje ręcznie w Informacjach o systemie.",
+      aria: "Automatyczne aktualizacje",
+      saveFailed: "Nie udało się zapisać ustawień automatycznych aktualizacji.",
+    },
     loginItem: {
       title: "Uruchamiaj po włączeniu komputera",
       aria: "Uruchamiaj EdgeEver po włączeniu komputera",

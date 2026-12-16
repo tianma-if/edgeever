@@ -1221,6 +1221,12 @@ export const enUS = {
     tapBodyToEditTitle: "Tap body to edit",
     tapBodyToEditDescription: "When enabled, tapping text or body space in read view enters edit mode at that position. When off, double-tap the body or tap the edit button.",
     tapBodyToEditAria: "Tap note body in read view to start editing",
+    autoUpdate: {
+      title: "Automatic updates",
+      description: "Off by default. When enabled, EdgeEver checks for and downloads app updates in the background. You can still check manually in System info when off.",
+      aria: "Automatic updates",
+      saveFailed: "Could not save automatic update settings.",
+    },
     loginItem: {
       title: "Launch at startup",
       aria: "Launch EdgeEver at startup",
