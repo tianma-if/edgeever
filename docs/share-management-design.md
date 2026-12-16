@@ -538,7 +538,7 @@ Use a resumable transfer-job model rather than copying a large notebook in one W
 
 ## 10. Data model and migration proposal
 
-The latest current migration is `0118_attachment_library.sql`. Implementation must add a higher-numbered migration and must not edit old migrations.
+The latest migration before share management is `0124_attachment_library.sql`. Implementation adds higher-numbered migrations and must not edit old migrations.
 
 ### 10.1 Public shares
 
@@ -823,7 +823,7 @@ The following is the delivered first-phase scope. Transfers above the synchronou
 
 ### 16.1 Delivered scope
 
-- Added `0125_share_management.sql` for internal-share permission, expiry, and access statistics, plus public-notebook expiry and access statistics. Historical internal shares migrate to View only. Added `0126_share_management_queries.sql` for pagination, sorting, and received-side query indexes.
+- Added `0125_share_management.sql` for internal-share permission, expiry, and access statistics, plus public-notebook expiry and access statistics. Historical internal shares migrate to View only. Added `0126_share_management_queries.sql` for pagination, sorting, and received-side query indexes. Added `0127_share_privacy_and_tracking.sql` for opt-in access tracking and source-location visibility.
 - Personal Center → Share management is rebuilt with Share records / Received records tabs and Notes, Notebooks, Attachments sections. The page uses an immersive wide content area: compact tables at 1440px and the sample card layout at 1024px and below.
 - All six list sections independently use server-side cursor pagination, search and filters, column sorting, first-page totals, Load more, and error retry; clicking a sortable header toggles direction.
 - Each section owns search, method or permission filters, status filters, selection, shared-date range filters, and bulk actions. Attachment search recursively matches descendants of shared folders while always keeping the parent share record row; multiple matched files auto-expand as a collapsible child result list with preview and permission-aware Download and Transfer on the received side, while share-level actions remain on the parent row.
