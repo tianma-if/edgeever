@@ -289,7 +289,13 @@ export class ChunkedTableRestore {
         sql`INSERT INTO ee_table_property_history(workspace_id,table_id,event_id,created_revision,record_id,field_id,event_json)
           SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1,json_extract(p.event_json,'$.recordId'),json_extract(p.event_json,'$.fieldId'),p.event_json
           FROM ee_table_restore_property_history p WHERE p.job_id=${id} AND p.kind=0 GROUP BY p.event_id
-          ON CONFLICT(workspace_id,table_id,event_id) DO UPDATE SET created_revision=excluded.created_revision`,
+          ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+        sql`INSERT INTO ee_table_property_history_restorations(workspace_id,table_id,event_id,revision)
+          SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1
+          FROM ee_table_restore_property_history p JOIN ee_table_property_history h
+            ON h.workspace_id=${workspace} AND h.table_id=${memoId} AND h.event_id=p.event_id
+          WHERE p.job_id=${id} AND p.kind=0 AND h.created_revision<=${base}
+          GROUP BY p.event_id ON CONFLICT DO NOTHING`,
         sql`INSERT INTO ee_table_assertion SELECT 0 WHERE EXISTS (
           SELECT 1 FROM ee_table_restore_property_history p JOIN ee_table_property_history h
           ON h.workspace_id=${workspace} AND h.table_id=${memoId} AND h.event_id=p.event_id

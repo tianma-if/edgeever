@@ -144,6 +144,8 @@ test("v4 property history survives legacy migration, atomic edits, cleanup and h
     // This is an actual 0118 database upgraded with the new additive migration.
     expect(sqlite.query("SELECT name FROM sqlite_master WHERE name='ee_table_property_history'").get()).toBeNull();
     sqlite.exec(readFileSync("migrations/0119_table_property_history.sql", "utf8"));
+    sqlite.exec(readFileSync("migrations/0121_table_history_deletion_cycles.sql", "utf8"));
+    sqlite.exec(readFileSync("migrations/0122_table_history_restorations.sql", "utf8"));
     let table = setTableHistoryTracking({ ...tables[1], fields: [{ id: "state", name: "State", type: "text" }], records: [] }, "state", true);
     table = addTableRecord(table, "task", { state: "new" }, { occurredAt: "2026-12-15T09:00Z", operationId: "create" });
     table = updateTableCell(table, "task", "state", "working", { occurredAt: "2026-12-15T10:00Z", operationId: "work" });
@@ -269,18 +271,6 @@ test("chunked backup restore isolates restored property history from later targe
     }, actor, "test");
     expect(saved).toHaveProperty("memo");
 
-    await restoreEdgeEverZip(parsed, {
-      restoreNotebooks: client.restoreJsonNotebooks, restoreMemos: client.restoreJsonMemos,
-      restorePrompts: client.restoreJsonAiPrompts, tableRestore: client.jsonTableRestore,
-      createResourceRestoreSink: async () => { throw new Error("No resources in history fixture"); },
-    });
-    const restoredMemo = await getMemoDetail(db, workspace, id);
-    const restored = parseTableDocument(restoredMemo.contentMarkdown);
-    expect(restored.records[0].cells.state).toBe("working");
-    expect(restored.history.deleted).not.toContain(clearedEvent.id);
-    expect(tableFieldHistory(restored.history, "task", "state").map(event => event.newValue)).toEqual(["new", "working"]);
-    expect(restored.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
-
     const readHistory = async (through, since = 0) => {
       const response = await app.request(`/api/v1/memos/${id}/table/history`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ through, since }),
@@ -288,6 +278,22 @@ test("chunked backup restore isolates restored property history from later targe
       expect(response.status).toBe(200);
       return response.json();
     };
+    const oldSnapshotBeforeRestore = await readHistory(1);
+    expect(oldSnapshotBeforeRestore.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
+
+    await restoreEdgeEverZip(parsed, {
+      restoreNotebooks: client.restoreJsonNotebooks, restoreMemos: client.restoreJsonMemos,
+      restorePrompts: client.restoreJsonAiPrompts, tableRestore: client.jsonTableRestore,
+      createResourceRestoreSink: async () => { throw new Error("No resources in history fixture"); },
+    });
+    expect(await readHistory(1)).toEqual(oldSnapshotBeforeRestore);
+    const restoredMemo = await getMemoDetail(db, workspace, id);
+    const restored = parseTableDocument(restoredMemo.contentMarkdown);
+    expect(restored.records[0].cells.state).toBe("working");
+    expect(restored.history.deleted).not.toContain(clearedEvent.id);
+    expect(tableFieldHistory(restored.history, "task", "state").map(event => event.newValue)).toEqual(["new", "working"]);
+    expect(restored.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
+
     const restoredRevision = restoredMemo.sharedTableRevision;
     const snapshotBeforeAdvance = await readHistory(restoredRevision);
     expect(snapshotBeforeAdvance.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
@@ -2449,7 +2455,8 @@ test("D1 property history keysets keep cumulative reads linear even within one r
   try {
     const db = await worker.getD1Database("DB");
     await db.prepare("CREATE TABLE ee_table_heads(workspace_id TEXT, table_id TEXT, PRIMARY KEY(workspace_id,table_id))").run();
-    const migration = readFileSync("migrations/0119_table_property_history.sql", "utf8").split("ALTER TABLE")[0];
+    const migration = readFileSync("migrations/0119_table_property_history.sql", "utf8").split("ALTER TABLE")[0]
+      + "\n" + readFileSync("migrations/0122_table_history_restorations.sql", "utf8");
     await db.batch(unstable_splitSqlQuery(migration).map(statement => db.prepare(statement)));
     let reads = 0;
     const store = new TablePropertyHistoryStore({ prepare: sql => ({ bind: (...args) => ({

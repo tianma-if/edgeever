@@ -46,14 +46,38 @@ export class TablePropertyHistoryStore {
     if (!Number.isSafeInteger(through) || through < 1 || !Number.isSafeInteger(since) || since < 0 || since > through
       || after && (!Number.isSafeInteger(after.revision) || after.revision < since || after.revision > through
         || ![0, 1].includes(after.kind) || typeof after.eventId !== "string")) throw new AppError("bad_request", "Invalid property history cursor", 400);
-    type Row = { revision: number; kind: number; event_id: string; event_json: string | null };
+    type EventRow = { revision: number; event_id: string; event_json: string | null };
+    type Row = EventRow & { kind: number };
     // Drain each covering range independently. A UNION sort re-reads both ranges on every page.
     const start = { revision: since + 1, eventId: "" };
     const cursor = after && after.revision > since ? after : start;
-    const results = after?.kind === 1 ? [] : (await this.sql`SELECT created_revision AS revision,0 AS kind,event_id,event_json
-      FROM ee_table_property_history WHERE workspace_id=${workspace} AND table_id=${table}
-      AND (created_revision,event_id)>(${cursor.revision},${cursor.eventId}) AND created_revision<=${through}
-      ORDER BY created_revision,event_id LIMIT 51`.all<Row>()).results;
+    let events: EventRow[] = [];
+    if (after?.kind !== 1) {
+      const direct = (await this.sql`SELECT created_revision AS revision,event_id,event_json
+        FROM ee_table_property_history WHERE workspace_id=${workspace} AND table_id=${table}
+        AND (created_revision,event_id)>(${cursor.revision},${cursor.eventId}) AND created_revision<=${through}
+        ORDER BY created_revision,event_id LIMIT 51`.all<EventRow>()).results;
+      const restored = (await this.sql`SELECT r.revision AS revision,h.event_id,h.event_json
+        FROM ee_table_property_history_restorations r
+        JOIN ee_table_property_history h ON h.workspace_id=r.workspace_id AND h.table_id=r.table_id AND h.event_id=r.event_id
+        WHERE r.workspace_id=${workspace} AND r.table_id=${table}
+          AND (r.revision,r.event_id)>(${cursor.revision},${cursor.eventId}) AND r.revision<=${through}
+          AND h.created_revision<=${since}
+        ORDER BY r.revision,r.event_id LIMIT 51`.all<EventRow>()).results;
+      const compare = (left: EventRow, right: EventRow) => left.revision - right.revision || (left.event_id < right.event_id ? -1 : left.event_id > right.event_id ? 1 : 0);
+      let left = 0, right = 0;
+      while (events.length < 51 && (left < direct.length || right < restored.length)) {
+        const nextDirect = direct[left], nextRestored = restored[right];
+        if (nextRestored === undefined || nextDirect !== undefined && compare(nextDirect, nextRestored) <= 0) {
+          events.push(nextDirect!);
+          left++;
+        } else {
+          events.push(nextRestored);
+          right++;
+        }
+      }
+    }
+    const results: Row[] = events.map(row => ({ ...row, kind: 0 }));
     if (results.length < 51) {
       const marker = after?.kind === 1 ? cursor : start;
       const deleted = await this.sql`SELECT revision,1 AS kind,event_id,NULL AS event_json
@@ -84,8 +108,10 @@ export class TablePropertyHistoryStore {
 
   async record(workspace: string, table: string, through: number, recordId: string, since = 0): Promise<TableHistory> {
     const { results } = await this.sql`SELECT h.event_json FROM ee_table_property_history h
-      WHERE h.workspace_id=${workspace} AND h.table_id=${table} AND h.record_id=${recordId}
-        AND h.created_revision<=${through} AND h.created_revision>${since}
+      WHERE h.workspace_id=${workspace} AND h.table_id=${table} AND h.record_id=${recordId} AND h.created_revision<=${through}
+        AND (h.created_revision>${since} OR EXISTS (
+          SELECT 1 FROM ee_table_property_history_restorations r WHERE r.workspace_id=h.workspace_id
+            AND r.table_id=h.table_id AND r.event_id=h.event_id AND r.revision<=${through} AND r.revision>${since}))
       AND NOT EXISTS (SELECT 1 FROM ee_table_property_history_deletions d WHERE d.workspace_id=h.workspace_id
         AND d.table_id=h.table_id AND d.event_id=h.event_id AND d.revision<=${through} AND d.revision>${since})`.all<{ event_json: string }>();
     return parseTableHistory({ events: results.map(row => JSON.parse(row.event_json)), deleted: [] });
