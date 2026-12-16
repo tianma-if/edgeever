@@ -19,4 +19,17 @@ describe("note editor failure containment", () => {
     expect(workspaceSource).toContain("useMemoSelectionReconciliation({");
     expect(workspaceSource).toContain("<EditorRecoveryPane />");
   });
+
+  test("surfaces error details, refresh/copy recovery actions, and retryable lazy panes", () => {
+    const boundarySource = readFileSync(new URL("./EditorPaneErrorBoundary.tsx", import.meta.url), "utf8");
+    const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+
+    expect(boundarySource).toContain("isChunkLoadError");
+    expect(boundarySource).toContain("formatErrorSummary");
+    expect(boundarySource).toContain("reloadPage");
+    expect(boundarySource).toContain("copyErrorDetails");
+    expect(boundarySource).toContain("retryNonce");
+    expect(workspaceSource).toContain("const TableEditorPane = lazyWithRetry(");
+    expect(workspaceSource).toContain("const EditorPane = lazyWithRetry(");
+  });
 });

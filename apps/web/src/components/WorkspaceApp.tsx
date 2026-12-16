@@ -5,7 +5,6 @@ import { readStartupNotebookState, rememberWorkspaceNotebook, saveStartupNoteboo
 import { excludedNotebookIds, resolveMemoListScope, type NotebookUpdateInput } from "@edgeever/shared";
 import { startPosterClientRenderer } from "@/lib/poster-client-render";
 import {
-  lazy,
   Suspense,
   useState,
   useCallback,
@@ -15,6 +14,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
+import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PluginNotificationInput, PluginPanelOpenOptions } from "@edgeever/plugin-api";
 import { RefreshCw, Bell, X } from "lucide-react";
@@ -151,24 +151,24 @@ import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 const findInboxNotebookId = (notebooks: Notebook[]) =>
   notebooks.find((notebook) => notebook.id === "nb_inbox" || notebook.slug === "inbox" || notebook.name === "等待分类")?.id ?? null;
 
-const EditorPane = lazy(() => import("./EditorPane").then((module) => ({ default: module.EditorPane })));
-const DiagramEditorPane = lazy(() => import("./DiagramEditorPane"));
-const TableEditorPane = lazy(() => import("./TableEditorPane"));
-const PosterEditorPane = lazy(() => import("./PosterEditorPane"));
-const WhiteboardEditorPane = lazy(() => import("./WhiteboardEditorPane"));
-const InfographicEditorPane = lazy(() => import("./InfographicEditorPane"));
-const AssetsPane = lazy(() => import("./AssetsPane").then((module) => ({ default: module.AssetsPane })));
-const SettingsPane = lazy(() => import("./SettingsPane").then((module) => ({ default: module.SettingsPane })));
-const PluginMarketplacePane = lazy(() => import("./PluginMarketplacePane").then((module) => ({ default: module.PluginMarketplacePane })));
-const NotebookPane = lazy(() => import("./NotebookPane").then((module) => ({ default: module.NotebookPane })));
-const WeChatImportSetupNotice = lazy(() => import("./settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice })));
-const EvernoteImportGuidePane = lazy(() =>
+const EditorPane = lazyWithRetry(() => import("./EditorPane").then((module) => ({ default: module.EditorPane })));
+const DiagramEditorPane = lazyWithRetry(() => import("./DiagramEditorPane"));
+const TableEditorPane = lazyWithRetry(() => import("./TableEditorPane"));
+const PosterEditorPane = lazyWithRetry(() => import("./PosterEditorPane"));
+const WhiteboardEditorPane = lazyWithRetry(() => import("./WhiteboardEditorPane"));
+const InfographicEditorPane = lazyWithRetry(() => import("./InfographicEditorPane"));
+const AssetsPane = lazyWithRetry(() => import("./AssetsPane").then((module) => ({ default: module.AssetsPane })));
+const SettingsPane = lazyWithRetry(() => import("./SettingsPane").then((module) => ({ default: module.SettingsPane })));
+const PluginMarketplacePane = lazyWithRetry(() => import("./PluginMarketplacePane").then((module) => ({ default: module.PluginMarketplacePane })));
+const NotebookPane = lazyWithRetry(() => import("./NotebookPane").then((module) => ({ default: module.NotebookPane })));
+const WeChatImportSetupNotice = lazyWithRetry(() => import("./settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice })));
+const EvernoteImportGuidePane = lazyWithRetry(() =>
   import("./EvernoteImportGuidePane").then((module) => ({ default: module.EvernoteImportGuidePane }))
 );
-const TagsPane = lazy(() => import("./TagsPane").then((module) => ({ default: module.TagsPane })));
-const TemplatesPane = lazy(() => import("./TemplatesPane").then((module) => ({ default: module.TemplatesPane })));
-const AiPromptsPane = lazy(() => import("./AiPromptsPane").then((module) => ({ default: module.AiPromptsPane })));
-const ExecutionCenterPane = lazy(() =>
+const TagsPane = lazyWithRetry(() => import("./TagsPane").then((module) => ({ default: module.TagsPane })));
+const TemplatesPane = lazyWithRetry(() => import("./TemplatesPane").then((module) => ({ default: module.TemplatesPane })));
+const AiPromptsPane = lazyWithRetry(() => import("./AiPromptsPane").then((module) => ({ default: module.AiPromptsPane })));
+const ExecutionCenterPane = lazyWithRetry(() =>
   import("./execution/ExecutionCenterPane").then((module) => ({ default: module.ExecutionCenterPane }))
 );
 
