@@ -85,6 +85,13 @@ const valueReferencesStagedResource = (value: unknown, placeholder: string): boo
   return false;
 };
 
+export const containsStagedResourceUrl = (value: unknown): boolean => {
+  if (typeof value === "string") return value.includes("edgeever-staged://");
+  if (Array.isArray(value)) return value.some(containsStagedResourceUrl);
+  if (value && typeof value === "object") return Object.values(value).some(containsStagedResourceUrl);
+  return false;
+};
+
 export const isStagedResourceReferenced = (payloads: unknown[], stagedId: string) => {
   const placeholder = `edgeever-staged://${stagedId}`;
   return payloads.some((payload) => valueReferencesStagedResource(payload, placeholder));
@@ -504,10 +511,22 @@ const syncMemoDeleteChunk = async (memoIds: string[], permanent: boolean) => {
   }
 };
 
-const syncOutboxItem = async (item: DesktopOutboxItem, stagedRewrites: StagedResourceRewrite[]) => {
+const deferredStagedSync = Symbol("deferred-staged-sync");
+
+const syncOutboxItem = async (
+  item: DesktopOutboxItem,
+  stagedRewrites: StagedResourceRewrite[],
+  allowStagedPlaceholders = false,
+) => {
   const rewrittenPayload = stagedRewrites.length > 0
     ? rewriteStagedResource(item.payload, stagedRewrites.filter((rewrite) => rewrite.memoId === String(item.payload.memoId ?? item.entityId))) as Record<string, unknown>
     : item.payload;
+  if (!allowStagedPlaceholders && containsStagedResourceUrl(rewrittenPayload)) {
+    // Keep the queued change local until its staged attachment finishes
+    // uploading; sending the edgeever-staged:// placeholder to the server
+    // would leave a permanent broken attachment in the cloud copy.
+    return deferredStagedSync;
+  }
   const payload = item.kind === "memo.create" || item.kind === "memo.update"
     ? normalizeDesktopMemoPayload(rewrittenPayload)
     : rewrittenPayload;
@@ -748,10 +767,15 @@ const syncOutboxItem = async (item: DesktopOutboxItem, stagedRewrites: StagedRes
   throw new Error(`Unsupported desktop sync operation: ${item.kind}`);
 };
 
-const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: Set<string>) => {
+const syncOutbox = async (
+  stagedRewrites: StagedResourceRewrite[],
+  onlyKinds?: Set<string>,
+  options: { allowStagedPlaceholders?: boolean } = {},
+) => {
   let synced = 0;
   let failed = 0;
   let conflicted = 0;
+  let skipped = 0;
   const response = await request("sync.outbox.list", { limit: 100 });
   const memoIdMappings = new Map<string, string>();
   const syncedMemos = new Map<string, DesktopRpcResponses["memo.get"]["memo"]>();
@@ -773,7 +797,11 @@ const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: S
       : item.kind === "memo.create" ? [] : [item.entityId, item.payload.memoId];
     if (memoDependencies.some((id) => typeof id === "string" && id.startsWith("memo_local_"))) continue;
     try {
-      const result = await syncOutboxItem(item, stagedRewrites);
+      const result = await syncOutboxItem(item, stagedRewrites, options.allowStagedPlaceholders === true);
+      if (result === deferredStagedSync) {
+        skipped += 1;
+        continue;
+      }
       if (result === undefined) continue;
       if ((item.kind === "memo.create" || item.kind === "memo.merge") && result && typeof result === "object" && "id" in result && typeof result.id === "string") {
         memoIdMappings.set(item.entityId, result.id);
@@ -809,7 +837,7 @@ const syncOutbox = async (stagedRewrites: StagedResourceRewrite[], onlyKinds?: S
       else failed += 1;
     }
   }
-  return { attempted: synced + failed + conflicted, synced, failed, conflicted, memoIdMappings, syncedMemos };
+  return { attempted: synced + failed + conflicted + skipped, synced, failed, conflicted, skipped, memoIdMappings, syncedMemos };
 };
 
 const applyBootstrap = async (page: SyncBootstrapResponse) => {
@@ -1012,7 +1040,11 @@ export const syncDesktopData = () => {
     }
     let phase: DesktopSyncPhase = "sync_creates";
     try {
-      const creates = await syncOutbox([], new Set(["notebook.create", "memo.create"]));
+      const creates = await syncOutbox(
+        [],
+        new Set(["notebook.create", "memo.create"]),
+        { allowStagedPlaceholders: true },
+      );
       mergeMemoIdMappings(memoIdMappings, creates.memoIdMappings);
       mergeSyncedMemos(syncedMemos, creates.syncedMemos);
       phase = "remap_created_resources";

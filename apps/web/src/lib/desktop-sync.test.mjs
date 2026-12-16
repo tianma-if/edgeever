@@ -1217,20 +1217,127 @@ describe("desktop staged resource upload", () => {
     });
   });
 
-  test("keeps the staged copy and counts a failure when the upload fails", async () => {
+  test("keeps the staged copy and blocks the queued item when the upload fails", async () => {
+    let templateUpdates = 0;
     await runWithDesktopSidecar({
       staged: [stagedImage],
       queue: [{ id: 1, version: 1, kind: "template.update", entityId: "tpl-1", payload: { templateId: "tpl-1", contentMarkdown: `![shot](${stagedUrl})` } }],
       status: () => ({ pending: 1, syncing: 0, conflict: 0, error: 0, cursor: 5, syncIdentity: "workspace-a" }),
       api: {
         uploadMemoResourceParts: async () => { throw new TypeError("offline"); },
-        updateTemplate: async () => ({ template: { id: "tpl-1" } }),
+        updateTemplate: async () => { templateUpdates += 1; return { template: { id: "tpl-1" } }; },
       },
     }, async (state) => {
       const result = await syncDesktopData();
-      expect(result).toMatchObject({ failed: 1, attempted: 2 });
+      expect(result).toMatchObject({ failed: 1, attempted: 2, synced: 0 });
+      expect(templateUpdates).toBe(0);
+      expect(state.queue).toHaveLength(1);
+      expect(state.queue[0]).toMatchObject({ id: 1, status: "pending" });
+      expect(state.acks).toEqual([]);
+      expect(state.failures).toEqual([]);
       expect(state.aliasesRecorded).toEqual([]);
       expect(state.removedStaged).toEqual([]);
+    });
+  });
+
+  test("blocks a memo update with a staged image until the upload succeeds, then rewrites and syncs it", async () => {
+    let uploadFails = true;
+    let editSessions = 0;
+    const updates = [];
+    const pendingUpdate = {
+      id: 1,
+      version: 1,
+      kind: "memo.update",
+      entityId: "memo-1",
+      payload: {
+        memoId: "memo-1",
+        expectedRevision: 2,
+        expectedContentHash: "cloud-2",
+        title: "",
+        tags: [],
+        contentMarkdown: `![shot](${stagedUrl})`,
+        contentJson: { type: "doc", content: [{ type: "image", attrs: { src: stagedUrl } }] },
+      },
+    };
+    await runWithDesktopSidecar({
+      staged: [stagedImage],
+      queue: [pendingUpdate],
+      localMemos: { "memo-1": { id: "memo-1", contentMarkdown: `![shot](${uploadedUrl})`, contentJson: { type: "doc", content: [] } } },
+      status: (state) => ({
+        pending: state.queue.length, syncing: 0, conflict: 0, error: 0, cursor: 5, syncIdentity: "workspace-a",
+      }),
+      api: {
+        uploadMemoResourceParts: async (memoId, source) => {
+          if (uploadFails) throw new TypeError("offline");
+          await (await source.readPart(0, 3)).arrayBuffer();
+          return { resource: { id: "res-1", url: uploadedUrl } };
+        },
+        createMemoEditSession: async () => {
+          editSessions += 1;
+          return { editSession: { id: "session", baseRevision: 2, baseContentHash: "cloud-2" } };
+        },
+        updateMemo: async (memoId, input) => {
+          updates.push([memoId, input]);
+          return { memo: { id: memoId, contentJson: input.contentJson, contentMarkdown: input.contentMarkdown } };
+        },
+        ...quietPull,
+      },
+    }, async (state) => {
+      const blocked = await syncDesktopData();
+      expect(blocked).toMatchObject({ failed: 1, attempted: 2, synced: 0 });
+      expect(editSessions).toBe(0);
+      expect(updates).toEqual([]);
+      expect(state.queue).toHaveLength(1);
+      expect(state.queue[0]).toMatchObject({ id: 1, status: "pending" });
+      expect(state.failures).toEqual([]);
+      expect(state.acks).toEqual([]);
+      expect(state.removedStaged).toEqual([]);
+
+      uploadFails = false;
+      const synced = await syncDesktopData();
+      expect(synced).toMatchObject({ failed: 0, synced: 2 });
+      expect(editSessions).toBe(1);
+      expect(updates).toHaveLength(1);
+      expect(updates[0][1].contentMarkdown).toBe(`![shot](${uploadedUrl})`);
+      expect(updates[0][1].contentJson.content[0].attrs.src).toBe(uploadedUrl);
+      expect(state.queue).toEqual([]);
+      expect(state.acks).toHaveLength(1);
+      expect(state.removedStaged).toEqual(["stage-1"]);
+    });
+  });
+
+  test("blocks a queued memo update whose staged attachment file is missing", async () => {
+    let editSessions = 0;
+    await runWithDesktopSidecar({
+      staged: [],
+      queue: [{
+        id: 1,
+        version: 1,
+        kind: "memo.update",
+        entityId: "memo-1",
+        payload: {
+          memoId: "memo-1",
+          expectedRevision: 2,
+          expectedContentHash: "cloud-2",
+          title: "",
+          tags: [],
+          contentMarkdown: `![shot](${stagedUrl})`,
+        },
+      }],
+      status: (state) => ({ pending: state.queue.length, syncing: 0, conflict: 0, error: 0, cursor: 5, syncIdentity: "workspace-a" }),
+      api: {
+        createMemoEditSession: async () => { editSessions += 1; throw new Error("must not sync a staged placeholder"); },
+        updateMemo: async () => { throw new Error("must not update remote content"); },
+        ...quietPull,
+      },
+    }, async (state) => {
+      const result = await syncDesktopData();
+      expect(result).toMatchObject({ attempted: 1, synced: 0, failed: 0 });
+      expect(editSessions).toBe(0);
+      expect(state.queue).toHaveLength(1);
+      expect(state.queue[0]).toMatchObject({ id: 1, status: "pending" });
+      expect(state.acks).toEqual([]);
+      expect(state.failures).toEqual([]);
     });
   });
 
