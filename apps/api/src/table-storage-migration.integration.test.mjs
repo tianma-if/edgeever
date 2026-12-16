@@ -210,6 +210,78 @@ test("v4 property history survives legacy migration, atomic edits, cleanup and h
   } finally { sqlite.close(); fixture.cleanup(); }
 }, 30_000);
 
+test("chunked backup restore isolates restored property history from later target edits and deletions", async () => {
+  const fixture = await seededInstallation();
+  const { db, sqlite } = fixture;
+  try {
+    const migration = new SharedTableMigration(db);
+    let status = await migration.start();
+    while (status.phase === "copying") status = await migration.advance();
+    await migration.activate();
+    let backupTable = setTableHistoryTracking({
+      schemaVersion: 3, fields: [{ id: "state", name: "State", type: "text" }], records: [],
+      views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    }, "state", true);
+    backupTable = addTableRecord(backupTable, "task", { state: "new" }, {
+      occurredAt: "2026-12-15T09:00Z", operationId: "create",
+    });
+    backupTable = updateTableCell(backupTable, "task", "state", "working", {
+      occurredAt: "2026-12-15T10:00Z", operationId: "backup-edit",
+    });
+    const created = await createMemoRecord(db, workspace, {
+      notebookId: "nb_inbox", title: "Restore boundary",
+      contentMarkdown: serializeTableDocument(backupTable),
+    }, actor, "test");
+    const id = created.id;
+    const app = new Hono();
+    app.use("*", async (c, next) => {
+      c.set("auth", { ...actor, kind: "user", workspaceId: workspace, role: "owner" });
+      await next();
+    });
+    registerBackupRoutes(app, { clampNumber, mapMemoDetail, getMemoDetail, restoreJsonNotebooks, restoreJsonMemos });
+    const client = createEdgeEverClient({
+      baseUrl: "https://restore.local",
+      fetch: (input, init) => app.fetch(new Request(input, init), { storage: { db } }),
+    });
+    const current = await getMemoDetail(db, workspace, id);
+    const version = await client.getJsonBackupState();
+    const read = query => client.getJsonBackupData(version, query);
+    const archive = await createEdgeEverZip({
+      listNotebooks: () => read({ kind: "notebooks" }),
+      listPrompts: async () => ({ prompts: [] }),
+      getPage: async () => ({ memos: [current], resources: [], revisions: [], tableChunks: true, nextOffset: null }),
+      ...createBackupTableReaders(read),
+    }, { edgeeverVersion: "test", buildId: "restore-history-boundary" });
+    const parsed = await parseEdgeEverZip(archive);
+
+    const beforeEdit = await getMemoDetail(db, workspace, id);
+    const currentDoc = parseTableDocument(beforeEdit.contentMarkdown);
+    expect(tableFieldHistory(currentDoc.history, "task", "state").map(event => event.newValue)).toEqual(["new", "working"]);
+    let edited = updateTableCell(currentDoc, "task", "state", "testing", {
+      occurredAt: "2026-12-15T11:00Z", operationId: "after-backup-edit",
+    });
+    edited = clearTableDocumentHistory(edited, [backupTable.history.events[0].id]);
+    const saved = await updateMemoRecord(db, workspace, id, {
+      expectedRevision: beforeEdit.revision, contentMarkdown: serializeTableDocument(edited),
+    }, actor, "test");
+    expect(saved).toHaveProperty("memo");
+
+    await restoreEdgeEverZip(parsed, {
+      restoreNotebooks: client.restoreJsonNotebooks, restoreMemos: client.restoreJsonMemos,
+      restorePrompts: client.restoreJsonAiPrompts, tableRestore: client.jsonTableRestore,
+      createResourceRestoreSink: async () => { throw new Error("No resources in history fixture"); },
+    });
+    const restored = parseTableDocument((await getMemoDetail(db, workspace, id)).contentMarkdown);
+    expect(restored.records[0].cells.state).toBe("working");
+    expect(restored.history.deleted).not.toContain(backupTable.history.events[0].id);
+    expect(tableFieldHistory(restored.history, "task", "state").map(event => event.newValue)).toEqual(["new", "working"]);
+    expect(restored.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
+  } finally {
+    sqlite.close();
+    fixture.cleanup();
+  }
+}, 30_000);
+
 test("interrupted migration resumes from committed rows and preserves v1 and v2 documents", async () => {
   const installation = await seededInstallation();
   let connection = installation;

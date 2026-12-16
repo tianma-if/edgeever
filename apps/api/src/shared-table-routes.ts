@@ -215,7 +215,11 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     if (!current) return notFound(c, "Shared table not found");
     assertNotebookAccess(await resolveRequestNotebookAccess(c), "read", current.notebook_id, "read property history");
     if (input.through > current.shared_table_revision) throw tableConflict();
-    return c.json(await new TablePropertyHistoryStore(c.env.storage.db).page(workspace, id, input.through, input.since, input.after));
+    const head = JSON.parse(current.header_json) as TableDocument;
+    const historySince = input.through === current.shared_table_revision && head.historyRef !== undefined ? head.historySince ?? 0 : 0;
+    const since = Math.max(input.since, historySince);
+    if (since > input.through) throw tableConflict();
+    return c.json(await new TablePropertyHistoryStore(c.env.storage.db).page(workspace, id, input.through, since, input.after));
   });
 
   app.patch("/api/v1/memos/:id/table/records", zValidator("json", mutationSchema), async (c) => {

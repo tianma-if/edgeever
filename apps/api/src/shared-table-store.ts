@@ -389,8 +389,13 @@ export class SharedTableStore {
   ): Promise<MutationReceipt> {
     const h = await this.head(workspace, id);
     if (h.revision !== input.expectedRevision) throw tableConflict();
-    const old = JSON.parse(h.header_json) as TableDocument,
-      header = input.header ? { ...tableHeader(input.header), ...(input.header.history || input.history ? { historyRef: h.revision + 1 } : {}) } : input.history ? { ...old, historyRef: h.revision + 1 } : old;
+    const old = JSON.parse(h.header_json) as TableDocument;
+    const clientHeader = input.header ? tableHeader(input.header) : null;
+    if (clientHeader) delete clientHeader.historySince;
+    const oldHistorySince = old.historySince !== undefined ? { historySince: old.historySince } : {};
+    const header = clientHeader
+      ? { ...clientHeader, ...oldHistorySince, ...(input.header?.history || input.history ? { historyRef: h.revision + 1 } : {}) }
+      : input.history ? { ...old, historyRef: h.revision + 1 } : old;
     if (input.header) {
       try { validateTableCalculationWrite(header, old); }
       catch (error) { throw new AppError("invalid_table_calculation", error instanceof Error ? error.message : String(error), 400); }

@@ -70,11 +70,11 @@ export class TablePropertyHistoryStore {
     }), next: results.length > 50 && last ? { revision: last.revision, kind: last.kind, eventId: last.event_id } : null };
   }
 
-  async read(workspace: string, table: string, through: number): Promise<TableHistory> {
+  async read(workspace: string, table: string, through: number, since = 0): Promise<TableHistory> {
     const history: TableHistory = { events: [], deleted: [] };
     let after: PropertyHistoryCursor | undefined;
     do {
-      const page = await this.page(workspace, table, through, 0, after);
+      const page = await this.page(workspace, table, through, since, after);
       history.events.push(...page.history.events);
       history.deleted.push(...page.history.deleted);
       after = page.next ?? undefined;
@@ -82,16 +82,17 @@ export class TablePropertyHistoryStore {
     return parseTableHistory(history);
   }
 
-  async record(workspace: string, table: string, through: number, recordId: string): Promise<TableHistory> {
+  async record(workspace: string, table: string, through: number, recordId: string, since = 0): Promise<TableHistory> {
     const { results } = await this.sql`SELECT h.event_json FROM ee_table_property_history h
-      WHERE h.workspace_id=${workspace} AND h.table_id=${table} AND h.record_id=${recordId} AND h.created_revision<=${through}
+      WHERE h.workspace_id=${workspace} AND h.table_id=${table} AND h.record_id=${recordId}
+        AND h.created_revision<=${through} AND h.created_revision>${since}
       AND NOT EXISTS (SELECT 1 FROM ee_table_property_history_deletions d WHERE d.workspace_id=h.workspace_id
-        AND d.table_id=h.table_id AND d.event_id=h.event_id AND d.revision<=${through})`.all<{ event_json: string }>();
+        AND d.table_id=h.table_id AND d.event_id=h.event_id AND d.revision<=${through} AND d.revision>${since})`.all<{ event_json: string }>();
     return parseTableHistory({ events: results.map(row => JSON.parse(row.event_json)), deleted: [] });
   }
 
   async hydrate(workspace: string, table: string, document: TableDocument): Promise<TableDocument> {
     if (document.historyRef === undefined) return document;
-    return { ...document, history: await this.read(workspace, table, document.historyRef) };
+    return { ...document, history: await this.read(workspace, table, document.historyRef, document.historySince ?? 0) };
   }
 }

@@ -244,7 +244,9 @@ export class ChunkedTableRestore {
     const schemaBase = previous?.schema_revision ?? 0;
     const latestRevision = base + latest.ordinal + 1;
     const parsedHeader = JSON.parse(latest.header_json) as TableDocument;
-    const header = { ...parsedHeader, ...(parsedHeader.historyRef !== undefined ? { historyRef: latestRevision } : {}) };
+    const { historySince: _staleHistorySince, ...restoredHeader } = parsedHeader;
+    const header = { ...restoredHeader, ...(parsedHeader.historyRef !== undefined
+      ? { historyRef: latestRevision, ...(base > 0 ? { historySince: base } : {}) } : {}) };
     const currentIsTable = latest.ordinal === job.snapshot_count - 1;
     const stored = currentIsTable ? compactSharedMemo(header) : job;
     const reference = currentIsTable ? latestRevision : null;
@@ -277,19 +279,24 @@ export class ChunkedTableRestore {
         sql`INSERT INTO ee_table_commits(workspace_id,table_id,revision,schema_revision,row_count,max_position,header_json)
           SELECT ${workspace},${memoId},${base} + s.ordinal + 1,${schemaBase} + s.ordinal + 1,s.row_count,
             COALESCE((SELECT MAX(position) FROM ee_table_restore_rows r WHERE r.job_id = s.job_id AND r.ordinal = s.ordinal),0),
-            CASE WHEN json_type(s.header_json,'$.historyRef') IS NOT NULL THEN json_set(s.header_json,'$.historyRef',${base}+s.ordinal+1) ELSE s.header_json END
+            CASE WHEN json_type(s.header_json,'$.historyRef') IS NOT NULL THEN
+              CASE WHEN ${base} > 0
+                THEN json_set(s.header_json,'$.historyRef',${base}+s.ordinal+1,'$.historySince',${base})
+                ELSE json_remove(json_set(s.header_json,'$.historyRef',${base}+s.ordinal+1),'$.historySince')
+              END
+            ELSE json_remove(s.header_json,'$.historySince') END
           FROM ee_table_restore_snapshots s WHERE s.job_id = ${id} AND s.header_json IS NOT NULL`,
         sql`INSERT INTO ee_table_property_history(workspace_id,table_id,event_id,created_revision,record_id,field_id,event_json)
           SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1,json_extract(p.event_json,'$.recordId'),json_extract(p.event_json,'$.fieldId'),p.event_json
           FROM ee_table_restore_property_history p WHERE p.job_id=${id} AND p.kind=0 GROUP BY p.event_id
-          ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+          ON CONFLICT(workspace_id,table_id,event_id) DO UPDATE SET created_revision=excluded.created_revision`,
         sql`INSERT INTO ee_table_assertion SELECT 0 WHERE EXISTS (
           SELECT 1 FROM ee_table_restore_property_history p JOIN ee_table_property_history h
           ON h.workspace_id=${workspace} AND h.table_id=${memoId} AND h.event_id=p.event_id
           WHERE p.job_id=${id} AND p.kind=0 AND h.event_json IS NOT p.event_json)`,
         sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
           SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1 FROM ee_table_restore_property_history p
-          WHERE p.job_id=${id} AND p.kind=1 GROUP BY p.event_id ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+          WHERE p.job_id=${id} AND p.kind=1 GROUP BY p.event_id ON CONFLICT(workspace_id,table_id,event_id) DO UPDATE SET revision=excluded.revision`,
         // Drive the record joins by snapshot ordinal to keep index reads bounded.
         sql`WITH ordered AS (SELECT ordinal, LAG(ordinal) OVER (ORDER BY ordinal) AS previous
             FROM ee_table_restore_snapshots WHERE job_id = ${id} AND header_json IS NOT NULL)

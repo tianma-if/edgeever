@@ -20,6 +20,7 @@ import {
   applyTableView,
   buildTableDocumentMarkdown,
   createTableId,
+  defaultTableHistoryTracking,
   markdownToDoc,
   MemoCreateSchema,
   parseTableDocument,
@@ -754,17 +755,7 @@ export const TableEditorPane = ({
   const withActivity = (table: TableDocument): TableDocument => {
     if (table.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION && activityVersion < TABLE_ENGINE_SCHEMA_VERSION) return table;
     if (table.historyRef !== undefined && !table.history) throw new Error(t("calculations.activityMissing"));
-    const fields = table.fields.map(field => {
-      if (Object.hasOwn(table.computed ?? {}, field.id)) {
-        if (!field.trackHistory) return field;
-        const next = { ...field };
-        delete next.trackHistory;
-        return next;
-      }
-      return field.trackHistory ? field : { ...field, trackHistory: true };
-    });
-    return { ...table, schemaVersion: TABLE_ENGINE_SCHEMA_VERSION, views: getTableViews(table), fields,
-      history: table.history ?? { events: [], deleted: [] } };
+    return defaultTableHistoryTracking(table);
   };
   const [undoDocument, setUndoDocument] = useState<TableDocument | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -1393,25 +1384,25 @@ export const TableEditorPane = ({
           <TooltipContent>{recordLimitReached ? t("structuredTable.recordLimit") : t("structuredTable.addRecord")}</TooltipContent>
         </Tooltip>
       </div>
-      <div className="flex flex-wrap items-center">
-        <div className="min-w-0 flex-1"><TableViewControls fields={document.fields.map(field => ({ ...field, computed: Object.hasOwn(document.computed ?? {}, field.id) }))}
-          views={views} active={activeView} readOnly={readOnly}
-          onSelect={selectView} onCommit={(next, selected) => commitDefinition(saveTableViews(document, next), selected)} /></div>
-        {!readOnly && undoDocument && <Tooltip>
-          <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.undo")}
-            disabled={!!editing} onClick={() => {
-              const retained = new Set(undoDocument.history?.events.map(event => event.id));
-              const added = document.history?.events.filter(event => !retained.has(event.id)).map(event => event.id);
-              changeDocument(document.history && added?.length
-                ? { ...undoDocument, history: clearTableHistory(document.history, added) } : undoDocument);
-            }}><Undo2 /></Button></TooltipTrigger>
-          <TooltipContent>{t("calculations.undo")}</TooltipContent>
-        </Tooltip>}
-        {activityRow && <TableHistoryDialog key={activityRow} document={document} recordId={activityRow}
-          close={() => setActivityRow(null)} readOnly={readOnly} commit={next => commitDefinition(next, activeView.id)} />}
-        {!readOnly && <TableCalculations key={memo.id} document={document}
-          commit={next => commitDefinition(withActivity(next), activeView.id)} />}
-      </div>
+      <TableViewControls fields={document.fields.map(field => ({ ...field, computed: Object.hasOwn(document.computed ?? {}, field.id) }))}
+        views={views} active={activeView} readOnly={readOnly}
+        onSelect={selectView} onCommit={(next, selected) => commitDefinition(saveTableViews(document, next), selected)}
+        actions={!readOnly ? <>
+          {undoDocument && <Tooltip>
+            <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.undo")}
+              disabled={!!editing} onClick={() => {
+                const retained = new Set(undoDocument.history?.events.map(event => event.id));
+                const added = document.history?.events.filter(event => !retained.has(event.id)).map(event => event.id);
+                changeDocument(document.history && added?.length
+                  ? { ...undoDocument, history: clearTableHistory(document.history, added) } : undoDocument);
+              }}><Undo2 /></Button></TooltipTrigger>
+            <TooltipContent>{t("calculations.undo")}</TooltipContent>
+          </Tooltip>}
+          <TableCalculations key={memo.id} document={document}
+            commit={next => commitDefinition(withActivity(next), activeView.id)} />
+        </> : undefined} />
+      {activityRow && <TableHistoryDialog key={activityRow} document={document} recordId={activityRow}
+        close={() => setActivityRow(null)} readOnly={readOnly} commit={next => commitDefinition(next, activeView.id)} />}
       {conflict && <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-1 text-sm text-destructive">
         <span>{t("calculations.conflict")}</span>
         <Button size="sm" variant="outline" disabled={adopting || dirty || saving || !!editing} onClick={async () => {

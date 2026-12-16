@@ -23,6 +23,7 @@ type Props = {
   readOnly: boolean;
   onSelect: (id: string) => void;
   onCommit: (views: NamedTableView[], selected: string) => Promise<boolean>;
+  actions?: ReactNode;
 };
 
 const selectClass = "h-9 min-w-0 rounded-md border border-border bg-card px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -269,7 +270,7 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
 
 export function TableViewControls(props: Props) {
   const { t } = useTranslation();
-  const { views, active, readOnly, onSelect } = props;
+  const { views, active, readOnly, onSelect, actions } = props;
   const [mode, setMode] = useState<Mode | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -323,6 +324,7 @@ export function TableViewControls(props: Props) {
               </Button>
             );
           })}
+          {actions}
         </div>
       </div>
       {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={() => setMode(null)} focusOpener={() => opener.current?.focus()} />}

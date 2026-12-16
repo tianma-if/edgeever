@@ -545,7 +545,7 @@ export const readPageRow = async (db: DatabaseAdapter, workspaceId: string, tabl
   const current = await getSharedMemoWriteState(db, workspaceId, tableId);
   if (current) {
     let document = JSON.parse(current.header_json) as TableDocument;
-    if (document.historyRef !== undefined) document = { ...document, history: await new TablePropertyHistoryStore(db).record(workspaceId, tableId, current.shared_table_revision, recordId) };
+    if (document.historyRef !== undefined) document = { ...document, history: await new TablePropertyHistoryStore(db).record(workspaceId, tableId, current.shared_table_revision, recordId, document.historySince ?? 0) };
     const pageField = getTablePageField(document);
     const row = await db.prepare(`SELECT cells_json FROM ee_table_records
       WHERE workspace_id = ? AND table_id = ? AND record_id = ?`)

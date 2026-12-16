@@ -21,8 +21,8 @@ export const queuedTableMutation = async (draft: QueuedTableDraft, editSessionId
   const previous = parseTableDocument(base.contentMarkdown);
   const next = parseTableDocument(draft.contentMarkdown);
   if (!previous || !next) return null;
-  const { records: oldRows, history: oldHistory, historyRef: _oldHistoryRef, cellEncoding: _oldEncoding, ...oldHeader } = previous;
-  const { records: newRows, history: newHistory, historyRef: _newHistoryRef, cellEncoding: _newEncoding, ...newHeader } = next;
+  const { records: oldRows, history: oldHistory, historyRef: _oldHistoryRef, historySince: _oldHistorySince, cellEncoding: _oldEncoding, ...oldHeader } = previous;
+  const { records: newRows, history: newHistory, historyRef: _newHistoryRef, historySince: _newHistorySince, cellEncoding: _newEncoding, ...newHeader } = next;
   if (JSON.stringify(oldHeader) !== JSON.stringify(newHeader)) return null;
 
   const old = new Map(oldRows.map((record) => [record.id, record]));
@@ -137,15 +137,20 @@ export const materializeTableChanges = async (
         } while (after);
         table = { ...table, records: applyTableRowChanges(document, records) };
         if (table.historyRef !== undefined) {
+          const remoteBoundary = table.historySince ?? 0;
+          const localBoundary = document.historySince ?? 0;
+          const resetHistory = !document.history || (table.historySince !== undefined
+            && (localBoundary !== remoteBoundary || remoteBoundary >= since));
+          const historySince = resetHistory ? remoteBoundary : since;
           const added: import("@edgeever/shared").TableHistory = { events: [], deleted: [] };
           let historyAfter: import("@edgeever/shared").TableHistoryCursor | undefined;
           do {
-            const page = await api.tablePropertyHistory(memo.id, { through, since: document.history ? since : 0, after: historyAfter });
+            const page = await api.tablePropertyHistory(memo.id, { through, since: historySince, after: historyAfter });
             added.events.push(...page.history.events);
             added.deleted.push(...page.history.deleted);
             historyAfter = page.next ?? undefined;
           } while (historyAfter);
-          table = { ...table, history: mergeTableHistory(document.history ?? { events: [], deleted: [] }, added) };
+          table = { ...table, history: resetHistory ? added : mergeTableHistory(document.history!, added) };
         }
       } catch (error) {
         // An instance reset or deletion can invalidate an already fetched change page.

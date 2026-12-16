@@ -179,6 +179,45 @@ test("v4 sync resumes at the acknowledged revision and recovers an interrupted h
   }
 });
 
+test("v4 sync replaces stale local history when a restored table establishes a new boundary", async () => {
+  const stale = {
+    id: "stale", recordId: "row", fieldId: "status", fieldName: "Status", oldValue: "open", newValue: "local",
+    occurredAt: "2026-12-15T10:00:00Z", operationId: "old", source: "user", parents: [],
+  };
+  const restored = { ...stale, id: "restored", newValue: "restored", operationId: "restore" };
+  const base = {
+    schemaVersion: 4, fields: [{ id: "status", name: "Status", type: "text", trackHistory: true }],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    records: [{ id: "row", cells: { status: "local" } }], historyRef: 2, history: { events: [stale], deleted: [] },
+  };
+  const remote = {
+    ...base, records: [{ id: "row", cells: { status: "restored" } }],
+    historyRef: 4, historySince: 2, history: { events: [restored], deleted: [] },
+  };
+  const memo = { id: "table", sharedTableRevision: 4, contentMarkdown: serializeTableDocument(remote) };
+  const change = { tableRecords: true, memo };
+  const read = async () => ({ ...memo, sharedTableRevision: 2, contentMarkdown: serializeTableDocument(base) });
+  const original = { tableRecordChanges: api.tableRecordChanges, tablePropertyHistory: api.tablePropertyHistory, getMemo: api.getMemo };
+  try {
+    api.tableRecordChanges = async () => ({
+      header: { ...base, records: [], history: undefined, historyRef: 4, historySince: 2 }, recordCount: 1, next: null,
+      changes: [{ ...remote.records[0], position: 1, revision: 4, deleted: false }],
+    });
+    api.tablePropertyHistory = async (_, { since, through }) => {
+      expect([since, through]).toEqual([2, 4]);
+      return { history: { events: [restored], deleted: [] }, next: null };
+    };
+    api.getMemo = async () => { throw new Error("must keep the incremental response"); };
+    const [merged] = await materializeTableChanges([change], read);
+    const document = parseTableDocument(merged.memo.contentMarkdown);
+    expect(document.history.events.map(event => event.newValue)).toEqual(["restored"]);
+    expect(document.history.deleted).toEqual([]);
+    expect(document.records).toEqual(remote.records);
+  } finally {
+    Object.assign(api, original);
+  }
+});
+
 test("oversized history deltas fall back from incremental PATCH to full save", async () => {
   const base = {
     schemaVersion: 4,

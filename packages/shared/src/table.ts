@@ -69,7 +69,7 @@ export type TableView = {
   sort: TableSort | null;
 };
 
-type TableData = { functions?: TableFunction[]; history?: TableHistory; historyRef?: number; fields: TableField[]; records: TableRecord[]; cellEncoding?: "nullable-v1"; rules?: TableRule[]; computed?: Record<string, Formula> };
+type TableData = { functions?: TableFunction[]; history?: TableHistory; historyRef?: number; historySince?: number; fields: TableField[]; records: TableRecord[]; cellEncoding?: "nullable-v1"; rules?: TableRule[]; computed?: Record<string, Formula> };
 export type LegacyTableDocument = TableData & { schemaVersion: typeof TABLE_SCHEMA_VERSION; view: TableView };
 export type NamedViewTableDocument = TableData & { schemaVersion: typeof TABLE_VIEW_SCHEMA_VERSION | typeof TABLE_LAYOUT_SCHEMA_VERSION | typeof TABLE_ENGINE_SCHEMA_VERSION; views: NamedTableView[] };
 export type TableDocument = LegacyTableDocument | NamedViewTableDocument;
@@ -421,7 +421,8 @@ export const saveTableViews = (document: TableDocument, views: NamedTableView[])
   return { schemaVersion, fields: document.fields, records: document.records, views: validated, ...tableEncoding(document),
     ...(document.rules && { rules: document.rules }), ...(document.computed && { computed: document.computed }),
     ...(document.functions && { functions: document.functions }),
-    ...(document.history && { history: document.history }), ...(document.historyRef !== undefined && { historyRef: document.historyRef }) };
+    ...(document.history && { history: document.history }), ...(document.historyRef !== undefined && { historyRef: document.historyRef }),
+    ...(document.historySince !== undefined && { historySince: document.historySince }) };
 };
 
 type TableDocumentMetadata = Pick<TableData, "fields" | "computed"> & { recordCount: number };
@@ -494,16 +495,19 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
     const views = parseNamedTableViews(value.views, fields);
     if (!views) return null;
     if (value.schemaVersion === TABLE_VIEW_SCHEMA_VERSION && views.some(view => view.layout)) return null;
-    if ((value.history !== undefined || value.historyRef !== undefined) && value.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION) return null;
+    if ((value.history !== undefined || value.historyRef !== undefined || value.historySince !== undefined) && value.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION) return null;
     if (value.historyRef !== undefined && (!Number.isSafeInteger(value.historyRef) || Number(value.historyRef) < 0)) return null;
+    if (value.historySince !== undefined && (value.historyRef === undefined || !Number.isSafeInteger(value.historySince)
+      || Number(value.historySince) < 0 || Number(value.historySince) > Number(value.historyRef))) return null;
     if (value.functions !== undefined && (value.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION || !Array.isArray(value.functions)
       || !value.functions.every(isTableFunction) || new Set(value.functions.map(fn => fn.name + "@" + fn.version)).size !== value.functions.length)) return null;
     const functions = value.functions ? { functions: value.functions as TableFunction[] } : {};
     const history = value.history === undefined ? {} : { history: parseTableHistory(value.history) };
     const historyRef = value.historyRef === undefined ? {} : { historyRef: Number(value.historyRef) };
+    const historySince = value.historySince === undefined ? {} : { historySince: Number(value.historySince) };
     const config = parseTableCalculations(value, fields);
     if (!config) return null;
-    return records ? { schemaVersion: value.schemaVersion, fields, records, views, ...tableEncoding(value), ...config, ...functions, ...history, ...historyRef }
+    return records ? { schemaVersion: value.schemaVersion, fields, records, views, ...tableEncoding(value), ...config, ...functions, ...history, ...historyRef, ...historySince }
       : config.computed ? { ...metadata, computed: config.computed } : metadata;
   } catch {
     return null;
@@ -832,6 +836,21 @@ export const setTableHistoryTracking = (document: TableDocument, fieldId: string
 
 export const clearTableDocumentHistory = (document: TableDocument, eventIds: readonly string[]): TableDocument => ({
   ...document, history: clearTableHistory(document.history ?? { events: [], deleted: [] }, eventIds),
+});
+
+/** Default ordinary fields to tracked when a table upgrades to v4, without overriding explicit opt-outs. */
+export const defaultTableHistoryTracking = (document: TableDocument): TableDocument => ({
+  ...document, schemaVersion: TABLE_ENGINE_SCHEMA_VERSION, views: getTableViews(document),
+  fields: document.fields.map(field => {
+    if (Object.hasOwn(document.computed ?? {}, field.id)) {
+      if (!field.trackHistory) return field;
+      const next = { ...field };
+      delete next.trackHistory;
+      return next;
+    }
+    return field.trackHistory === undefined ? { ...field, trackHistory: true } : field;
+  }),
+  history: document.history ?? { events: [], deleted: [] },
 });
 
 const recordOperationContext = (context?: Partial<TableHistoryContext>): TableHistoryContext => ({

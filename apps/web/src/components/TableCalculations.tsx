@@ -328,7 +328,7 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     if (next) { setExtra(null); setAdvanced([]); setRules(source.rules ?? []); setError(""); }
     setOpen(next);
   }}>
-    <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Zap className="size-4" />{t("calculations.automation")}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Zap className="size-[13px]" />{t("calculations.automation")}</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] min-w-0 gap-3 overflow-auto sm:max-w-[740px] [&>*]:min-w-0">
       <DialogTitle>{t("calculations.automation")}</DialogTitle>
       {!rules.length && <p className="text-sm text-muted-foreground">{t("calculations.intro")}</p>}

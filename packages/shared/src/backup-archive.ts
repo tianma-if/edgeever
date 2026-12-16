@@ -230,12 +230,13 @@ const writeTableSnapshot = async (
   if (snapshot?.header.historyRef !== undefined) {
     if (!propertyHistory?.read) throw new EdgeEverZipImportError("incompleteData");
     const through = snapshot.header.historyRef;
-    if (through < propertyHistory.since) throw new EdgeEverZipImportError("invalidData");
+    const since = Math.max(propertyHistory.since, snapshot.header.historySince ?? 0);
+    if (through < since) throw new EdgeEverZipImportError("invalidData");
     const historyPaths: string[] = [];
     let count = 0;
     let after: TableHistoryCursor | undefined;
     do {
-      const page = await propertyHistory.read(memoId, propertyHistory.since, through, after);
+      const page = await propertyHistory.read(memoId, since, through, after);
       const history = parseTableHistory(page.history);
       count += history.events.length + history.deleted.length;
       if (history.events.length || history.deleted.length) {

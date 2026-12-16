@@ -34,7 +34,7 @@ test("history captures field options at the change and detects causal cycles", (
 });
 
 
-import { addTableRecord, parseTableDocument, serializeTableDocument, setTableHistoryTracking, updateTableCell } from "./table";
+import { addTableRecord, defaultTableHistoryTracking, parseTableDocument, serializeTableDocument, setTableHistoryTracking, updateTableCell } from "./table";
 test("tracked edits preserve intermediate automation changes and replay without generating history", () => {
   let table = { schemaVersion: 3, fields: [{ id: "state", name: "State", type: "text" }], records: [],
     views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
@@ -50,6 +50,36 @@ test("tracked edits preserve intermediate automation changes and replay without 
   const disabled = setTableHistoryTracking(restored, "state", false);
   expect(updateTableCell(disabled, "task", "state", "done").history).toEqual(changed.history);
   expect(parseTableDocument(serializeTableDocument({ ...changed, schemaVersion: 3 }))).toBeNull();
+});
+
+test("explicitly disabled history tracking survives web activity defaults and later edits", () => {
+  let table = setTableHistoryTracking({
+    schemaVersion: 3,
+    fields: [{ id: "state", name: "State", type: "text" }, { id: "note", name: "Note", type: "text" }],
+    records: [{ id: "task", cells: { state: "new", note: "" } }],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+  }, "state", true);
+  table = defaultTableHistoryTracking(table);
+  expect(table.fields.find(field => field.id === "note")?.trackHistory).toBe(true);
+  table = setTableHistoryTracking(table, "state", false);
+  const edited = updateTableCell(defaultTableHistoryTracking(table), "task", "note", "changed", {
+    occurredAt: "2026-12-15T11:00:00Z", operationId: "edit-note",
+  });
+  const restored = parseTableDocument(serializeTableDocument(defaultTableHistoryTracking(edited)));
+  expect(restored.fields.find(field => field.id === "state")?.trackHistory).toBe(false);
+  expect(restored.fields.find(field => field.id === "note")?.trackHistory).toBe(true);
+  expect(restored.history.events.map(event => [event.fieldId, event.newValue])).toEqual([["note", "changed"]]);
+});
+
+test("restored history boundaries survive serialization and reject invalid ranges", () => {
+  const base = setTableHistoryTracking({
+    schemaVersion: 3, fields: [{ id: "state", name: "State", type: "text" }], records: [],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+  }, "state", true);
+  const bounded = { ...base, historyRef: 6, historySince: 2 };
+  expect(parseTableDocument(serializeTableDocument(bounded))).toMatchObject({ historyRef: 6, historySince: 2 });
+  expect(parseTableDocument(serializeTableDocument({ ...base, historyRef: 2, historySince: 6 }))).toBeNull();
+  expect(parseTableDocument(serializeTableDocument({ ...base, historySince: 2 }))).toBeNull();
 });
 
 
