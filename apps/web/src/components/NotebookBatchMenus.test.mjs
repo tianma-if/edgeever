@@ -41,6 +41,21 @@ describe("notebook context and dropdown batch actions", () => {
     expect(notebookPaneSource).toContain("onSmartTags={(notebook) => onSmartTags(notebook)}");
   });
 
+  test("matches menu item spacing and uses a distinct smart classify icon everywhere", () => {
+    expect(notebookPaneSource.split('className="gap-2"').length - 1).toBeGreaterThanOrEqual(6);
+    expect(treeItemSource).not.toContain("Sparkles");
+    expect(treeItemSource).toContain("<FolderInput");
+    expect(dialogSource).not.toContain("Sparkles");
+    expect(dialogSource).toContain("<FolderInput");
+    const classifierSource = readFileSync(new URL("./EditorNotebookClassifier.tsx", import.meta.url), "utf8");
+    const jevCardSource = readFileSync(new URL("./settings/JevModelCard.tsx", import.meta.url), "utf8");
+    expect(classifierSource).not.toContain("Sparkles");
+    expect(classifierSource).toContain("<FolderInput");
+    expect(jevCardSource).not.toContain("Sparkles");
+    expect(jevCardSource).toContain("<FolderInput");
+    expect(notebookPaneSource).not.toMatch(/<Sparkles[^>]*\/>\s*\{t\("notebookBatch\.smartClassify"\)\}/);
+  });
+
   test("wires the notebook actions to the batch dialog and translated copy", () => {
     expect(workspaceSource).toContain("useNotebookBatchActions");
     expect(workspaceSource).toContain("onCleanupDuplicates={(notebook) => void notebookBatch.openDuplicates(notebook)}");

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
-import { ChevronDown, Copy, CopyX, Eye, EyeOff, FileUp, MoreVertical, Palette, Plus, Pencil, Sparkles, Tags, Trash2, Share2, Globe } from "lucide-react";
+import { ChevronDown, Copy, CopyX, Eye, EyeOff, FileUp, MoreVertical, Palette, Plus, Pencil, FolderInput, Tags, Trash2, Share2, Globe } from "lucide-react";
 import type { NotebookNode, NotebookDropPosition } from "@/lib/app-helpers";
 import {
   hasMemoDragData,
@@ -391,7 +391,7 @@ export const NotebookTreeItem = ({
                       onSmartClassify(node);
                     }}
                   >
-                    <Sparkles className="h-4 w-4" />
+                    <FolderInput className="h-4 w-4" />
                     {t("notebookBatch.smartClassify")}
                   </button>
                   <button
@@ -529,7 +529,7 @@ export const NotebookTreeItem = ({
             disabled={node.pendingCreation}
             onSelect={() => onSmartClassify(node)}
           >
-            <Sparkles className="h-4 w-4" />
+            <FolderInput className="h-4 w-4" />
             {t("notebookBatch.smartClassify")}
           </ContextMenuItem>
           <ContextMenuItem

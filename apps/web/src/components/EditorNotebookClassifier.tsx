@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Loader2, Sparkles, TriangleAlert } from "lucide-react";
+import { CheckCircle2, FolderInput, Loader2, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { api, ApiRequestError } from "@/lib/api";
 import type { NotebookMoveOption } from "@/lib/app-helpers";
@@ -143,7 +143,7 @@ export const EditorNotebookClassifier = ({
             ) : status.kind === "success" ? (
               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </button>
         </TooltipTrigger>

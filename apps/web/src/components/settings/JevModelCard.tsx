@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, Loader2, Sparkles, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ChevronDown, FolderInput, Loader2, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,7 +105,7 @@ export const JevModelCard = () => {
             <button className="flex w-full min-w-0 items-start justify-between gap-3 text-left" type="button">
               <span className="min-w-0">
                 <CardTitle className={SETTINGS_CARD_TITLE_CLASSNAME}>
-                  <Sparkles className={SETTINGS_CARD_ICON_CLASSNAME} />
+                  <FolderInput className={SETTINGS_CARD_ICON_CLASSNAME} />
                   {t("aiModel.jevTitle")}
                 </CardTitle>
               </span>

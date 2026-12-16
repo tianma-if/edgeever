@@ -19,6 +19,7 @@ import {
   Network,
   Puzzle,
   Rss,
+  FolderInput,
   Sparkles,
   LayoutTemplate,
   GitFork,
@@ -1043,15 +1044,15 @@ export const NotebookPane = ({
                       </DropdownMenuCheckboxItem>
                     ))}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => onCleanupDuplicates(null)}>
+                    <DropdownMenuItem className="gap-2" onSelect={() => onCleanupDuplicates(null)}>
                       <CopyX className="h-4 w-4" />
                       {t("notebookBatch.cleanupDuplicates")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onSmartClassify(null)}>
-                      <Sparkles className="h-4 w-4" />
+                    <DropdownMenuItem className="gap-2" onSelect={() => onSmartClassify(null)}>
+                      <FolderInput className="h-4 w-4" />
                       {t("notebookBatch.smartClassify")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onSmartTags(null)}>
+                    <DropdownMenuItem className="gap-2" onSelect={() => onSmartTags(null)}>
                       <Tags className="h-4 w-4" />
                       {t("notebookBatch.smartTags")}
                     </DropdownMenuItem>
@@ -1061,15 +1062,15 @@ export const NotebookPane = ({
             </div>
           </ContextMenuTrigger>
           <ContextMenuContent className="w-48 bg-card border border-slate-200 rounded-md py-1 shadow-md">
-            <ContextMenuItem onSelect={() => onCleanupDuplicates(null)}>
+            <ContextMenuItem className="gap-2" onSelect={() => onCleanupDuplicates(null)}>
               <CopyX className="h-4 w-4" />
               {t("notebookBatch.cleanupDuplicates")}
             </ContextMenuItem>
-            <ContextMenuItem onSelect={() => onSmartClassify(null)}>
-              <Sparkles className="h-4 w-4" />
+            <ContextMenuItem className="gap-2" onSelect={() => onSmartClassify(null)}>
+              <FolderInput className="h-4 w-4" />
               {t("notebookBatch.smartClassify")}
             </ContextMenuItem>
-            <ContextMenuItem onSelect={() => onSmartTags(null)}>
+            <ContextMenuItem className="gap-2" onSelect={() => onSmartTags(null)}>
               <Tags className="h-4 w-4" />
               {t("notebookBatch.smartTags")}
             </ContextMenuItem>

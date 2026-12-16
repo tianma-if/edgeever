@@ -1,4 +1,4 @@
-import { CheckCircle2, CopyX, LoaderCircle, Sparkles, Tags, TriangleAlert } from "lucide-react";
+import { CheckCircle2, CopyX, FolderInput, LoaderCircle, Tags, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +12,7 @@ const actionKeys = {
 
 const ActionIcon = ({ action }: { action: NotebookBatchState["action"] }) => {
   if (action === "duplicates") return <CopyX className="h-4 w-4" />;
-  if (action === "classify") return <Sparkles className="h-4 w-4" />;
+  if (action === "classify") return <FolderInput className="h-4 w-4" />;
   return <Tags className="h-4 w-4" />;
 };
 
