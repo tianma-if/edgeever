@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 const sectionSource = readFileSync(new URL("./ShareManagementSection.tsx", import.meta.url), "utf8");
 const cardSource = readFileSync(new URL("./ShareManagementCard.tsx", import.meta.url), "utf8");
 const previewSource = readFileSync(new URL("./ShareManagementPreviewDialog.tsx", import.meta.url), "utf8");
+const detailDialogSource = readFileSync(new URL("./ShareManagementDetailDialog.tsx", import.meta.url), "utf8");
 const shareManagementCss = readFileSync(new URL("./share-management.css", import.meta.url), "utf8");
 const hookSource = readFileSync(new URL("../../hooks/useRecordPublicShareView.ts", import.meta.url), "utf8");
 const publicNoteSource = readFileSync(new URL("../PublicSharePage.tsx", import.meta.url), "utf8");
@@ -54,6 +55,23 @@ describe("share management pagination and view reporting", () => {
     expect(sectionSource).toContain('className="esm-content-meta-item"');
     expect(shareManagementCss).toContain(".esm-content-meta-item + .esm-content-meta-item::before");
     expect(shareManagementCss).toContain("overflow-x: clip; color: var(--esm-slate-500); font-size: 10px;");
+  });
+
+  test("keeps public link rows full-width with unified hover actions", () => {
+    expect(detailDialogSource).toContain("const LinkRow = (");
+    expect(detailDialogSource).toContain('label="当前链接"');
+    expect(detailDialogSource).toContain('label="原始文本链接"');
+    expect(detailDialogSource).toContain("esm-manage-link-field");
+    expect(detailDialogSource).toContain("esm-manage-link-action");
+    expect(detailDialogSource).toContain("复制链接");
+    expect(detailDialogSource).toContain("打开链接");
+    expect(shareManagementCss).toContain("text-overflow: ellipsis; white-space: nowrap;");
+    expect(shareManagementCss).toContain("grid-template-columns: auto minmax(0, 1fr)");
+    expect(shareManagementCss).toContain(".esm-manage-link-field:focus-within");
+    expect(shareManagementCss).toContain("@media (hover: hover) and (pointer: fine) and (min-width: 721px)");
+    expect(shareManagementCss).toContain(".esm-manage-link-field:hover .esm-manage-link-actions");
+    expect(shareManagementCss).toContain(".esm-manage-link-field:focus-within .esm-manage-link-actions");
+    expect(shareManagementCss).toContain(".esm-manage-link-action-label { display: none; }");
   });
 
   test("records received views only after content is shown", () => {

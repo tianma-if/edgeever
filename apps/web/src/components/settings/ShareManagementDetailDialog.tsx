@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   Info,
+  Link2,
   LoaderCircle,
   LockKeyhole,
   Paperclip,
@@ -49,6 +50,53 @@ const FieldHelp = ({ content }: { content: string }) => (
     </TooltipTrigger>
     <TooltipContent side="top" className="whitespace-nowrap">{content}</TooltipContent>
   </Tooltip>
+);
+
+const LinkRow = ({
+  label,
+  help,
+  url,
+  onCopy,
+  onOpen,
+}: {
+  label: string;
+  help?: string;
+  url: string;
+  onCopy: () => void;
+  onOpen: () => void;
+}) => (
+  <div className="esm-manage-field esm-manage-link-row">
+    <span className="esm-manage-label-line">
+      <span>{label}</span>
+      {help ? <FieldHelp content={help} /> : null}
+    </span>
+    <div className="esm-manage-link-field">
+      <Link2 className="esm-icon esm-icon-xs esm-manage-link-icon" aria-hidden="true" />
+      <button type="button" className="esm-text-link esm-manage-link-value" aria-label={`打开${label}：${url}`} onClick={onOpen}>
+        {url}
+      </button>
+      <div className="esm-manage-link-actions">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" className="esm-manage-link-action" aria-label={`复制${label}`} onClick={onCopy}>
+              <Copy className="esm-icon esm-icon-xs" />
+              <span className="esm-manage-link-action-label">复制链接</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="whitespace-nowrap">复制链接</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" className="esm-manage-link-action" aria-label={`打开${label}`} onClick={onOpen}>
+              <ExternalLink className="esm-icon esm-icon-xs" />
+              <span className="esm-manage-link-action-label">打开链接</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="whitespace-nowrap">打开链接</TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
+  </div>
 );
 
 const Section = ({ title, children, aside }: {
@@ -365,36 +413,31 @@ export const ShareManagementDetailDialog = ({
                   aside={<span className={cn("esm-status-badge", record.status)}>{SHARE_STATUS_LABEL[record.status]}</span>}
                 >
               <div className="esm-manage-form">
-                <label className="esm-manage-field esm-manage-link-row">
-                  <span>当前链接</span>
-                  <div className="esm-manage-control-line">
-                    <button type="button" className="esm-text-link" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>{shareUrl}</button>
-                    <div className="esm-manage-link-actions">
-                      <button type="button" className="esm-button" onClick={async () => {
-                        const copied = await copyTextToClipboard(copyValueForRecord(record));
-                        onFeedback(copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问", copied ? "success" : "error");
-                      }}>
-                        <Copy className="esm-icon esm-icon-xs" />复制链接
-                      </button>
-                    </div>
-                  </div>
-                </label>
+                <LinkRow
+                  label="当前链接"
+                  url={shareUrl}
+                  onOpen={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}
+                  onCopy={() => void copyTextToClipboard(copyValueForRecord(record)).then((copied) =>
+                    onFeedback(
+                      copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问",
+                      copied ? "success" : "error",
+                    )
+                  )}
+                />
 
                 {rawUrl ? (
-                  <div className="esm-manage-field esm-manage-link-row">
-                    <span className="esm-manage-label-line"><span>原始文本链接</span><FieldHelp content="可在浏览器中直接打开，适合复制或导出原始内容。" /></span>
-                    <div className="esm-manage-control-line">
-                      <button type="button" className="esm-text-link" onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}>{rawUrl}</button>
-                      <div className="esm-manage-link-actions">
-                        <button type="button" className="esm-button" onClick={() => void copyTextToClipboard(rawUrl).then((ok) => onFeedback(ok ? "原始文本链接已复制" : "浏览器未允许剪贴板访问", ok ? "success" : "error"))}>
-                          <Copy className="esm-icon esm-icon-xs" />复制
-                        </button>
-                        <button type="button" className="esm-button" onClick={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}>
-                          <ExternalLink className="esm-icon esm-icon-xs" />打开
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <LinkRow
+                    label="原始文本链接"
+                    help="可在浏览器中直接打开，适合复制或导出原始内容。"
+                    url={rawUrl}
+                    onOpen={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}
+                    onCopy={() => void copyTextToClipboard(rawUrl).then((ok) =>
+                      onFeedback(
+                        ok ? "原始文本链接已复制" : "浏览器未允许剪贴板访问",
+                        ok ? "success" : "error",
+                      )
+                    )}
+                  />
                 ) : null}
 
                 <div className="esm-manage-field">

@@ -210,8 +210,8 @@ Use a centered floating dialog, not a side sheet.
 
 Align with the existing public-sharing capabilities:
 
-- The current link and Copy link occupy their own row. Copy format is `Link: ${link} Password: ${password}`; without a password, copy only `Link: ${link}`. Link, raw-text, custom-address, and access-password action groups all use one 240px action column: the single Copy link button fills it, while two- or three-button groups split it equally.
-- When present, the raw-text link follows the current link and uses the same ordinary link-row styling: the label, link text, and right-side actions match the current-link row. It is not wrapped in a separate card or settings block.
+- The current link and the raw-text link, when present, each occupy their own row. Each link uses a bordered single-line field whose text fills the available width and truncates with an ellipsis when needed. On desktop, hovering or keyboard-focusing the field reveals the same Copy link and Open link icon buttons on the right with tooltips; on touch and narrow screens labeled buttons remain visible below the link. Copying the current link uses `Link: ${link} Password: ${password}`; without a password, copy only `Link: ${link}`. Copying the raw-text link copies only the raw URL.
+- When present, the raw-text link follows the current link and uses the same label, full-width link text, and action-button structure, not a separate card or settings block.
 - Expiry follows Access password and occupies its own row. By default the quick-expiry select fills the row. Selecting Custom date places the select and date picker side by side at a 1:1 width ratio.
 - Edit a Custom address. Use Save address rather than the ambiguous Link alias label. Custom-address and access-password inputs share one width track: 400px on desktop, with a shared 240px right-aligned action area. On narrow screens the input and action buttons each take a full row.
 - Reset to a random address only after confirmation that the old link will stop working.
@@ -225,7 +225,7 @@ Align with the existing public-sharing capabilities:
 - Show view count and last access time.
 - Show access statistics as a single `Label: value` line; do not place the label and value on separate lines.
 - Never silently rotate link tokens or random addresses. Only change a distributed URL after an explicit rebuild/reset confirmation.
-- Use this fixed order: current link, raw-text link when present, custom address, access password, expiry, access summary, then QR code. The raw-text link uses an ordinary link row, while the QR code uses an independent full-width compact settings block.
+- Use this fixed order: current link, raw-text link when present, custom address, access password, expiry, access summary, then QR code. The raw-text link uses the same full-width link row as the current link, while the QR code uses an independent full-width compact settings block.
 
 #### Internal share
 
