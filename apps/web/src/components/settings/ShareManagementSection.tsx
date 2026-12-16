@@ -207,12 +207,19 @@ const PasswordValue = ({
   useEffect(() => setRevealed(false), [record.id]);
   if (!record.passwordProtected || !record.password) {
     return (
-      <Tip content="密码：未设置">
-        <span className="esm-share-info-main" tabIndex={0}>
-          <LockKeyhole className="esm-icon esm-icon-xs" />
-          <span className="esm-truncate">未设置密码</span>
-        </span>
-      </Tip>
+      <>
+        <Tip content="密码：未设置">
+          <span className="esm-share-info-main" tabIndex={0}>
+            <LockKeyhole className="esm-icon esm-icon-xs" />
+            <span className="esm-truncate">未设置密码</span>
+          </span>
+        </Tip>
+        <Tip content="密码状态：未启用">
+          <span className="esm-share-info-end" tabIndex={0}>
+            <X className="esm-icon esm-icon-xs" />未启用
+          </span>
+        </Tip>
+      </>
     );
   }
   return (
@@ -511,19 +518,17 @@ const ContentCell = ({
           ) : (
             <>
               {metadata.map((item, index) => (
-                <span key={item + "-" + index} className="esm-content-meta">
-                  {index > 0 ? <span className="dot" aria-hidden="true">·</span> : null}
+                <span key={item + "-" + index} className="esm-content-meta-item">
                   <span className={index === 0 ? "esm-truncate" : undefined}>{item}</span>
                 </span>
               ))}
               {onSelectFolder ? (
-                <>
-                  <span className="dot" aria-hidden="true">·</span>
+                <span className="esm-content-meta-item">
                   <button type="button" className="esm-folder-picker-button" onClick={onSelectFolder}>
                     <ListChecks className="esm-icon esm-icon-xs" />
                     选择部分内容
                   </button>
-                </>
+                </span>
               ) : null}
             </>
           )}

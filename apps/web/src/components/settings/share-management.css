@@ -355,12 +355,14 @@
 .esm-content-body { min-width: 0; flex: 1; }
 .esm-content-title-button { display: block; max-width: 100%; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--esm-slate-900); font-size: 12px; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .esm-content-title-button:hover { color: var(--esm-emerald-700); text-decoration: underline; text-underline-offset: 2px; }
-.esm-content-meta { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 2px 5px; margin-top: 2px; color: var(--esm-slate-500); font-size: 10px; }
+.esm-content-meta { display: flex; min-width: 0; max-width: 100%; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 2px; overflow-x: clip; color: var(--esm-slate-500); font-size: 10px; }
 .esm-content-meta span { min-width: 0; }
+.esm-content-meta-item { position: relative; display: inline-flex; min-width: 0; align-items: center; white-space: nowrap; }
+.esm-content-meta-item + .esm-content-meta-item::before { position: absolute; top: 0; right: 100%; bottom: 0; display: flex; width: 8px; align-items: center; justify-content: center; color: var(--esm-slate-300); content: "·"; pointer-events: none; }
 .esm-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.esm-content-meta .dot { color: var(--esm-slate-300); }
 .esm-content-search-hit { display: flex; width: 100%; max-width: 100%; min-width: 0; align-items: center; gap: 4px; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--esm-slate-600); font: inherit; text-align: left; white-space: nowrap; }
 .esm-content-search-hit:hover { color: var(--esm-slate-900); }
+.esm-content-search-hit .dot { color: var(--esm-slate-300); }
 .esm-content-search-hit > .esm-icon { flex: none; color: var(--esm-blue-700); }
 .esm-content-search-hit-name { max-width: 52%; flex: 0 1 auto; overflow: hidden; color: var(--esm-slate-700); font-weight: 500; text-overflow: ellipsis; }
 .esm-content-search-hit-path { min-width: 0; flex: 1 1 auto; overflow: hidden; color: var(--esm-slate-500); text-overflow: ellipsis; }

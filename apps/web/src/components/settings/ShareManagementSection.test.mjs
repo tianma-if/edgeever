@@ -48,6 +48,14 @@ describe("share management pagination and view reporting", () => {
     expect(cardSource).not.toContain("api.getShareManagement()");
   });
 
+  test("shows public-link password states and keeps wrapped metadata aligned", () => {
+    expect(sectionSource).toContain("密码状态：未启用");
+    expect(sectionSource).toContain("密码状态：已启用");
+    expect(sectionSource).toContain('className="esm-content-meta-item"');
+    expect(shareManagementCss).toContain(".esm-content-meta-item + .esm-content-meta-item::before");
+    expect(shareManagementCss).toContain("overflow-x: clip; color: var(--esm-slate-500); font-size: 10px;");
+  });
+
   test("records received views only after content is shown", () => {
     expect(previewSource).toContain("api.recordSharedWithMeView");
     expect(previewSource).toContain("incomingViewReady");
