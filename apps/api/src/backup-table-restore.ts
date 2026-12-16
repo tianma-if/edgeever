@@ -114,6 +114,9 @@ export class ChunkedTableRestore {
     if (!stale) return;
     // Bound a later restore's cleanup work even if the abandoned archive had many revisions.
     await this.db.batch([
+      this.sql`DELETE FROM ee_table_restore_property_history WHERE (job_id,ordinal,kind,event_id) IN (
+        SELECT p.job_id,p.ordinal,p.kind,p.event_id FROM ee_table_restore_property_history p JOIN ee_table_restore_jobs j ON j.id = p.job_id
+        WHERE j.id = ${stale.id} AND j.updated_at <= ${cutoff} ORDER BY p.ordinal,p.kind,p.event_id LIMIT 250)`,
       this.sql`DELETE FROM ee_table_restore_rows WHERE (job_id,ordinal,position) IN (
         SELECT r.job_id,r.ordinal,r.position FROM ee_table_restore_rows r JOIN ee_table_restore_jobs j ON j.id = r.job_id
         WHERE j.id = ${stale.id} AND j.updated_at <= ${cutoff} ORDER BY r.ordinal,r.position LIMIT 250)`,
@@ -123,6 +126,7 @@ export class ChunkedTableRestore {
           SELECT 1 FROM ee_table_restore_rows r WHERE r.job_id = v.job_id AND r.value_hash = v.value_hash
         ) ORDER BY v.value_hash LIMIT 250)`,
       this.sql`DELETE FROM ee_table_restore_jobs WHERE id = ${stale.id} AND updated_at <= ${cutoff}
+        AND NOT EXISTS (SELECT 1 FROM ee_table_restore_property_history WHERE job_id = ${stale.id})
         AND NOT EXISTS (SELECT 1 FROM ee_table_restore_rows WHERE job_id = ${stale.id})
         AND NOT EXISTS (SELECT 1 FROM ee_table_restore_values WHERE job_id = ${stale.id})`,
     ]);

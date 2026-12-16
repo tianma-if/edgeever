@@ -1,4 +1,4 @@
-import { mergeTableHistory, buildTableDocumentMarkdown, createExcerpt, docToText, getTableSummary, markdownToDoc, parseTableDocument, type MemoDetail, type SyncChange, type TableChangeCursor, type TableDocument, type TableRowChange, type TableRowMutation, type TableRowReceipt, type TableSyncBase, type TiptapDoc } from "@edgeever/shared";
+import { mergeTableHistory, buildTableDocumentMarkdown, createExcerpt, docToText, getTableSummary, markdownToDoc, parseTableDocument, TABLE_HISTORY_MUTATION_LIMIT, type MemoDetail, type SyncChange, type TableChangeCursor, type TableDocument, type TableRowChange, type TableRowMutation, type TableRowReceipt, type TableSyncBase, type TiptapDoc } from "@edgeever/shared";
 import { ApiRequestError, api } from "@/lib/api";
 import { sha256Hex } from "./plugins/plugin-sha256";
 
@@ -38,6 +38,7 @@ export const queuedTableMutation = async (draft: QueuedTableDraft, editSessionId
     deleted: newHistory.deleted.filter(eventId => !knownDeleted.has(eventId)),
   } : undefined;
   const historyDelta = history && (history.events.length || history.deleted.length) ? history : undefined;
+  if (historyDelta && historyDelta.events.length + historyDelta.deleted.length > TABLE_HISTORY_MUTATION_LIMIT) return null;
   if (!puts.length && !deletes.length && !historyDelta) return null;
   const { expectedRevision, expectedContentHash } = draft;
   const mutationId = await sha256Hex(JSON.stringify([expectedRevision, expectedContentHash, puts, deletes, ...(historyDelta ? [historyDelta] : [])]));

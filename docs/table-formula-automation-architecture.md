@@ -108,7 +108,7 @@ The Web implementation draws on Notion [database automations](https://www.notion
 
 | Goal | Entry point | Behavior |
 | --- | --- | --- |
-| Calculate live values | Add field → Formula or column menu → Edit formula | Pick fields by name, retain stable IDs and display read-only results. |
+| Calculate live values | Add field → Formula or column menu → Edit formula | Pick fields by name, retain stable IDs and display read-only results. Any unbound column (including attachments, excluding row-note title columns which stay visible but disabled) can convert to a formula with automatic result-type inference after confirming cleared values; converting a formula back to a regular column resets cells to empty while earlier values stay in version history. |
 | Stamp completion | Toolbar → Automations → New | When Status changes to Done, set Completed at to Trigger time. Select an existing option and allow inline datetime field creation. |
 | Inspect changes | Open record → Activity | Show the current record, newest first, with source, time, property and old/new values. Filter by property without creating a row note. |
 | Restore content | Note menu → Version history | Keep snapshot restore. Restore and sync do not trigger rules. |

@@ -1,6 +1,8 @@
 import type { TableHistory } from "./table-history";
 import type { TableDocument, TableRecord } from "./table";
 
+export const TABLE_HISTORY_MUTATION_LIMIT = 500;
+
 export type TableRowMutation = {
   tableSchemaVersion?: number;
   expectedRevision: number;

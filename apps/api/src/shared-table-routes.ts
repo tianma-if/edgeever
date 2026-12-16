@@ -1,6 +1,6 @@
 import { TablePropertyHistoryStore } from "./table-property-history";
 import { SharedTableMigration } from "./table-storage-migration";
-import { isTableFunction, TABLE_ENGINE_SCHEMA_VERSION, parseTableHistory, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, type TableDocument, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
+import { isTableFunction, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, parseTableHistory, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import { isoNow } from "./entity-utils";
 import { sha256 } from "./hash-utils";
@@ -37,13 +37,21 @@ const tableQuerySchema = z.object({
 });
 
 const idSchema = z.string().min(1).max(80);
+const TABLE_FUNCTION_MAX_BYTES = 16 * 1024;
+const TABLE_FUNCTION_LIST_LIMIT = 500;
 const mutationSchema = z.object({
   tableSchemaVersion: z.number().int().optional(),
   expectedRevision: z.number().int().nonnegative(),
   expectedContentHash: z.string().min(1).max(256),
   editSessionId: z.string().min(1).max(128),
   mutationId: z.string().min(1).max(128),
-  history: z.object({ events: z.array(z.unknown()), deleted: z.array(z.string()) }).optional(),
+  history: z.object({
+    events: z.array(z.unknown()).max(TABLE_HISTORY_MUTATION_LIMIT),
+    deleted: z.array(z.string()).max(TABLE_HISTORY_MUTATION_LIMIT),
+  }).refine(
+    (value) => value.events.length + value.deleted.length <= TABLE_HISTORY_MUTATION_LIMIT,
+    "Property history batch exceeds limit",
+  ).optional(),
   puts: z.array(z.object({ id: idSchema, cells: z.record(z.string(), z.unknown()) })).max(TABLE_RECORD_LIMIT),
   deletes: z.array(idSchema).max(TABLE_RECORD_LIMIT),
 }).refine((input) => input.puts.length + input.deletes.length > 0 || !!input.history);
@@ -61,8 +69,8 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
   app.get("/api/v1/table-functions", async c => {
     const denied = requireUser(c);
     if (denied) return denied;
-    const rows = await c.env.storage.db.prepare("SELECT definition FROM ee_table_functions WHERE workspace_id=? ORDER BY name,version DESC")
-      .bind(getWorkspaceId(c)).all<{ definition: string }>();
+    const rows = await c.env.storage.db.prepare("SELECT definition FROM ee_table_functions WHERE workspace_id=? ORDER BY name,version DESC LIMIT ?")
+      .bind(getWorkspaceId(c), TABLE_FUNCTION_LIST_LIMIT).all<{ definition: string }>();
     return c.json({ functions: rows.results.map(row => JSON.parse(row.definition)) });
   });
   app.post("/api/v1/table-functions", zValidator("json", z.object({
@@ -72,10 +80,14 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     if (denied) return denied;
     const fn = c.req.valid("json");
     if (!isTableFunction(fn)) throw new AppError("invalid_params", "A function must be a pure expression of its parameters", 400);
+    const definition = JSON.stringify(fn);
+    if (new TextEncoder().encode(definition).byteLength > TABLE_FUNCTION_MAX_BYTES) {
+      throw new AppError("invalid_params", "Function definition exceeds the size limit", 400);
+    }
     const workspace = getWorkspaceId(c);
     const published = await c.env.storage.db.prepare(`INSERT INTO ee_table_functions(workspace_id,name,version,definition)
       SELECT ?1,?2,?3,?4 WHERE ?3 = (SELECT COALESCE(MAX(version),0)+1 FROM ee_table_functions WHERE workspace_id=?1 AND name=?2)
-      ON CONFLICT DO NOTHING RETURNING version`).bind(workspace, fn.name, fn.version, JSON.stringify(fn)).first();
+      ON CONFLICT DO NOTHING RETURNING version`).bind(workspace, fn.name, fn.version, definition).first();
     if (!published) throw new AppError("revision_conflict", "Reload the function library and publish the next version", 409);
     return c.json({ published: fn }, 201);
   });
@@ -231,12 +243,13 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     if (replay) return c.json({ receipt: replay });
     const header = JSON.parse(current.header_json) as TableDocument;
     // Legacy row requests have no schema version and cannot preserve layout-dependent edits.
+    let parsedHistory: TableHistory | undefined;
     if (input.history) {
       if (header.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION) throw new AppError("bad_request", "Property history requires an upgraded table", 400);
       try {
-        const history = parseTableHistory(input.history);
+        parsedHistory = parseTableHistory(input.history);
         const tracked = new Set(header.fields.filter(field => field.trackHistory).map(field => field.id));
-        if (history.events.some(event => !tracked.has(event.fieldId) || event.actor !== undefined)) throw new Error("Untracked field or unverified actor");
+        if (parsedHistory.events.some(event => !tracked.has(event.fieldId) || event.actor !== undefined)) throw new Error("Untracked field or unverified actor");
       } catch { throw new AppError("bad_request", "Invalid property history", 400); }
     }
     if (header.schemaVersion >= TABLE_LAYOUT_SCHEMA_VERSION && input.tableSchemaVersion !== header.schemaVersion) {
@@ -254,7 +267,7 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
         throw new AppError("edit_session_conflict", "The edit session is stale or belongs to another note", 409);
       }
       const receipt = await applySharedMemoRecords(db, workspaceId, current, header,
-        { puts: input.puts as TableRecord[], deletes: input.deletes, ...(input.history ? { history: input.history as TableDocument["history"] } : {}) }, actor, getActorLabel(c), (receipt) => [
+        { puts: input.puts as TableRecord[], deletes: input.deletes, ...(parsedHistory ? { history: parsedHistory } : {}) }, actor, getActorLabel(c), (receipt) => [
           db.prepare(`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (${sessionSql})`).bind(...sessionBinds),
           db.prepare(`UPDATE memo_edit_sessions SET base_revision = ?, base_content_hash = ?, updated_at = ? WHERE id = ?`)
             .bind(receipt.revision, receipt.contentHash, receipt.updatedAt, input.editSessionId),

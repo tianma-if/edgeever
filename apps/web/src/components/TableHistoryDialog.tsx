@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { clearTableDocumentHistory, tableFieldHistory, type TableCellValue, type TableDocument, type TableHistoryEvent } from "@edgeever/shared";
+import { clearTableDocumentHistory, formulaReferencesHistoryField, tableFieldHistory, type TableCellValue, type TableDocument, type TableHistoryEvent } from "@edgeever/shared";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { TableOption, TableSelect } from "./TableSelect";
 
-const display = (value: TableCellValue) => Array.isArray(value) ? value.map(item => item.filename).join(", ") : String(value ?? "—") || "—";
+const display = (value: TableCellValue) => (Array.isArray(value) ? value.map(item => item.filename).join(", ") : String(value ?? "—")) || "—";
 
 export function TableHistoryDialog({ document, recordId, close, readOnly, commit }: {
   document: TableDocument; recordId: string; close: () => void; readOnly: boolean; commit: (next: TableDocument) => Promise<boolean>;
@@ -16,6 +16,7 @@ export function TableHistoryDialog({ document, recordId, close, readOnly, commit
   const [busy, setBusy] = useState(false);
   const title = document.fields.find(field => field.type === "text");
   const row = document.records.find(item => item.id === recordId);
+  const historyMissing = document.historyRef !== undefined && !document.history;
   const history = document.history ?? { events: [], deleted: [] };
   const fields = new Map(document.fields.filter(field => !Object.hasOwn(document.computed ?? {}, field.id)).map(f => [f.id, f.name]));
   for (const event of history.events) if (event.recordId === recordId && !fields.has(event.fieldId)) fields.set(event.fieldId, event.fieldName);
@@ -28,9 +29,10 @@ export function TableHistoryDialog({ document, recordId, close, readOnly, commit
   }
   const operations = [...groups.values()].sort((a, b) => Date.parse(b[0].occurredAt) - Date.parse(a[0].occurredAt));
   const clear = async () => {
+    const clearedFields = new Set(events.map(e => e.fieldId));
     const affected = document.fields.filter(f => {
-      const expression = JSON.stringify(document.computed?.[f.id] ?? null);
-      return expression.includes('"history":') && events.some(e => expression.includes(JSON.stringify(e.fieldId)));
+      const expression = document.computed?.[f.id];
+      return expression !== undefined && formulaReferencesHistoryField(expression, clearedFields);
     });
     const warning = affected.length ? "\n" + t("calculations.affected", { names: affected.map(f => f.name).join(", ") }) : "";
     if (!window.confirm(t("calculations.confirmClear") + warning)) return;
@@ -47,7 +49,8 @@ export function TableHistoryDialog({ document, recordId, close, readOnly, commit
         {[...fields].map(([id, name]) => <TableOption key={id} value={id}>{name}</TableOption>)}
       </TableSelect>
       <p className="text-xs text-muted-foreground">{t("calculations.activityHelp")}</p>
-      {!events.length && <p className="text-sm text-muted-foreground">{t("calculations.noEvents")}</p>}
+      {historyMissing ? <p role="alert" className="text-sm text-destructive">{t("calculations.activityMissing")}</p>
+        : !events.length && <p className="text-sm text-muted-foreground">{t("calculations.noEvents")}</p>}
       <ol className="grid gap-4">{operations.map(group =>
         <li key={group[0].operationId} className="grid gap-2 border-l-2 pl-3 text-sm">
           <time className="text-xs text-muted-foreground" dateTime={group[0].occurredAt}>{new Date(group[0].occurredAt).toLocaleString()}</time>

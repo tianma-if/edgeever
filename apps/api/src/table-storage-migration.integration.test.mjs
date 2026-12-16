@@ -2370,7 +2370,6 @@ test("D1 property history keysets keep cumulative reads linear even within one r
       const result = await store.read("w", table, 2);
       expect(result.events).toHaveLength(count * 0.8);
       expect(result.deleted).toHaveLength(count * 0.2);
-      console.log("history budget", count, reads);
       expect(reads).toBeLessThan(count * 4);
     }
   } finally {
@@ -2411,6 +2410,76 @@ for (const storage of ["legacy", "shared"]) test(`${storage} rejects stale or re
     const edited = updateTableCell(current, "task", "state", "done");
     const accepted = await save(edited, memo.revision);
     expect(parseTableDocument(accepted.memo.contentMarkdown).history).toEqual(edited.history);
+  } finally {
+    fixture.sqlite.close();
+    fixture.cleanup();
+  }
+});
+
+test("table-functions route enforces payload size limit", async () => {
+  const fixture = await seededInstallation();
+  try {
+    const app = new Hono();
+    app.onError((error, c) => c.json({ error: error.message }, error.status ?? 500));
+    app.use("*", async (c, next) => {
+      c.set("auth", { kind: "user", workspaceId: workspace, actorId: actor.actorId, role: "owner" });
+      await next();
+    });
+    registerSharedTableRoutes(app);
+    const oversized = { name: "Huge", version: 1, parameters: ["x"], body: "a".repeat(20_000) };
+    const response = await app.request("/api/v1/table-functions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(oversized),
+    }, { storage: { db: fixture.db } });
+    expect(response.status).toBe(400);
+  } finally {
+    fixture.sqlite.close();
+    fixture.cleanup();
+  }
+});
+
+test("full memo table writes reject forged actor or untracked history events symmetrically with PATCH", async () => {
+  const fixture = await seededInstallation();
+  const { db } = fixture;
+  try {
+    let table = setTableHistoryTracking({ ...tables[1], fields: [{ id: "state", name: "State", type: "text" }, { id: "note", name: "Note", type: "text" }], records: [] }, "state", true);
+    table = addTableRecord(table, "task", { state: "new", note: "hello" });
+    const forgedCreate = {
+      ...table,
+      history: { ...table.history, events: [{ ...table.history.events[0], actor: { id: "forged-admin" } }] },
+    };
+    await expect(createMemoRecord(db, workspace, {
+      notebookId: "nb_inbox", title: "forged", contentMarkdown: serializeTableDocument(forgedCreate),
+    }, actor, "test")).rejects.toThrow("unverified actor");
+
+    const created = await createMemoRecord(db, workspace, {
+      notebookId: "nb_inbox", title: "valid", contentMarkdown: serializeTableDocument(table),
+    }, actor, "test");
+    const createdDoc = parseTableDocument(created.contentMarkdown);
+    const knownIds = new Set(createdDoc.history.events.map(event => event.id));
+    const edited = updateTableCell(createdDoc, "task", "state", "done");
+    const forgedUpdate = {
+      ...edited,
+      history: {
+        ...edited.history,
+        events: edited.history.events.map(event => !knownIds.has(event.id) ? { ...event, actor: { id: "spoof" } } : event),
+      },
+    };
+    expect(await updateMemoRecord(db, workspace, created.id, {
+      expectedRevision: created.revision, contentMarkdown: serializeTableDocument(forgedUpdate),
+    }, actor, "test")).toMatchObject({ error: "invalid_table_calculation", status: 400 });
+
+    const untrackedUpdate = {
+      ...edited,
+      history: {
+        ...edited.history,
+        events: edited.history.events.map(event => !knownIds.has(event.id) ? { ...event, fieldId: "note", fieldName: "Note", parents: [] } : event),
+      },
+    };
+    expect(await updateMemoRecord(db, workspace, created.id, {
+      expectedRevision: created.revision, contentMarkdown: serializeTableDocument(untrackedUpdate),
+    }, actor, "test")).toMatchObject({ error: "invalid_table_calculation", status: 400 });
   } finally {
     fixture.sqlite.close();
     fixture.cleanup();

@@ -1228,8 +1228,15 @@ export const createMemoRecord = retryAtTableCutover(async (
   const id = createId("memo");
   const table = parseTableDocument(contentMarkdown);
   if (table) {
-    try { validateTableCalculationWrite(table); }
-    catch (error) { throw new AppError("invalid_table_calculation", error instanceof Error ? error.message : String(error), 400); }
+    try {
+      validateTableCalculationWrite(table);
+      if (table.history) {
+        const tracked = new Set(table.fields.filter(field => field.trackHistory).map(field => field.id));
+        if (table.history.events.some(event => !tracked.has(event.fieldId) || event.actor !== undefined)) {
+          throw new Error("Property history contains an untracked field or unverified actor");
+        }
+      }
+    } catch (error) { throw new AppError("invalid_table_calculation", error instanceof Error ? error.message : String(error), 400); }
   }
   const activeTable = table ? await readActiveTableStorage(db, workspaceId, id) : null;
   const stored = table && activeTable ? compactSharedMemo({ ...table, ...(table.history ? { historyRef: 1 } : {}) }) : {
@@ -1669,7 +1676,16 @@ export const updateMemoRecord = retryAtTableCutover(async (
         return conflict;
       }
     }
-    try { validateTableCalculationWrite(nextTable, currentTable); }
+    try {
+      validateTableCalculationWrite(nextTable, currentTable);
+      if (nextTable.history) {
+        const knownIds = new Set(currentTable?.history?.events.map(event => event.id));
+        const tracked = new Set(nextTable.fields.filter(field => field.trackHistory).map(field => field.id));
+        if (nextTable.history.events.some(event => !knownIds.has(event.id) && (!tracked.has(event.fieldId) || event.actor !== undefined))) {
+          throw new Error("Property history contains an untracked field or unverified actor");
+        }
+      }
+    }
     catch (error) { return { error: "invalid_table_calculation", message: error instanceof Error ? error.message : String(error), status: 400 }; }
   }
   const page = current.row_table_id && current.row_record_id && titleChanged && !currentTable
@@ -1860,7 +1876,14 @@ export const updateMemoRecord = retryAtTableCutover(async (
       await assertRowPageWrite(db, workspaceId, actor, new Set([page.notebookId]));
       if (page.current) {
         const record = pageEdit!.records.find(row => row.id === page.record.id)!;
-        await applySharedMemoRecords(db, workspaceId, page.current, page.document, { puts: [record], deletes: [], ...(pageEdit!.history ? { history: pageEdit!.history } : {}) },
+        const knownEvents = new Set(page.document.history?.events.map(event => event.id));
+        const knownDeleted = new Set(page.document.history?.deleted);
+        const historyDelta = pageEdit!.history ? {
+          events: pageEdit!.history.events.filter(event => !knownEvents.has(event.id)),
+          deleted: pageEdit!.history.deleted.filter(eventId => !knownDeleted.has(eventId)),
+        } : undefined;
+        const hasHistoryDelta = !!historyDelta && (historyDelta.events.length > 0 || historyDelta.deleted.length > 0);
+        await applySharedMemoRecords(db, workspaceId, page.current, page.document, { puts: [record], deletes: [], ...(hasHistoryDelta ? { history: historyDelta } : {}) },
           actor, actorLabel, () => statements, true);
       } else {
         const next = pageEdit!;

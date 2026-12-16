@@ -178,3 +178,36 @@ test("v4 sync resumes at the acknowledged revision and recovers an interrupted h
     Object.assign(api, original);
   }
 });
+
+test("oversized history deltas fall back from incremental PATCH to full save", async () => {
+  const base = {
+    schemaVersion: 4,
+    fields: [{ id: "status", name: "Status", type: "text", trackHistory: true }],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    records: [{ id: "row", cells: { status: "s0" } }],
+    historyRef: 1,
+    history: { events: [], deleted: [] },
+  };
+  const events = Array.from({ length: 501 }, (_, index) => ({
+    id: `evt_${index}`,
+    recordId: "row",
+    fieldId: "status",
+    fieldName: "Status",
+    oldValue: `s${index}`,
+    newValue: `s${index + 1}`,
+    occurredAt: `2026-12-15T10:00:${String(index % 60).padStart(2, "0")}Z`,
+    operationId: `op_${index}`,
+    source: "user",
+    parents: index ? [`evt_${index - 1}`] : [],
+  }));
+  const next = { ...base, records: [{ id: "row", cells: { status: "s501" } }], history: { events, deleted: [] } };
+  const draft = {
+    expectedRevision: 1,
+    expectedContentHash: "hash",
+    title: "Table",
+    tags: [],
+    contentMarkdown: serializeTableDocument(next),
+    tableBase: { title: "Table", tags: [], contentMarkdown: serializeTableDocument(base) },
+  };
+  expect(await queuedTableMutation(draft, "session")).toBeNull();
+});

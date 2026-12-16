@@ -17,21 +17,28 @@ export class TablePropertyHistoryStore {
   plan(workspace: string, table: string, revision: number, history: TableHistory): PreparedStatementAdapter[] {
     const validated = parseTableHistory(history);
     const statements: PreparedStatementAdapter[] = [];
-    for (const event of validated.events) {
-      const payload = JSON.stringify(event);
+    if (validated.events.length) {
+      const rows = JSON.stringify(validated.events.map(event => ({
+        id: event.id, recordId: event.recordId, fieldId: event.fieldId, payload: JSON.stringify(event),
+      })));
       statements.push(
         this.sql`INSERT INTO ee_table_property_history(workspace_id,table_id,event_id,created_revision,record_id,field_id,event_json)
-          VALUES(${workspace},${table},${event.id},${revision},${event.recordId},${event.fieldId},${payload})
+          SELECT ${workspace},${table},json_extract(value,'$.id'),${revision},json_extract(value,'$.recordId'),json_extract(value,'$.fieldId'),json_extract(value,'$.payload')
+          FROM json_each(${rows}) WHERE true
           ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
-        this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
-          SELECT 1 FROM ee_table_property_history WHERE workspace_id=${workspace} AND table_id=${table}
-          AND event_id=${event.id} AND event_json=${payload})`,
+        this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE EXISTS (
+          SELECT 1 FROM json_each(${rows}) r LEFT JOIN ee_table_property_history h
+          ON h.workspace_id=${workspace} AND h.table_id=${table} AND h.event_id=json_extract(r.value,'$.id')
+          WHERE h.event_json IS NOT json_extract(r.value,'$.payload'))`,
       );
     }
-    for (const eventId of validated.deleted) statements.push(
-      this.sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
-        VALUES(${workspace},${table},${eventId},${revision}) ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
-    );
+    if (validated.deleted.length) {
+      statements.push(
+        this.sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
+          SELECT ${workspace},${table},value,${revision} FROM json_each(${JSON.stringify(validated.deleted)}) WHERE true
+          ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+      );
+    }
     return statements;
   }
 
