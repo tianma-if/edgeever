@@ -145,7 +145,7 @@ function ColumnResizeHandle({ name, width, preview, commit }: {
   return <span role="separator" tabIndex={0} aria-orientation="vertical"
     aria-label={t("structuredTable.resizeColumn", { name })}
     aria-valuemin={TABLE_MIN_FIELD_WIDTH} aria-valuemax={TABLE_MAX_FIELD_WIDTH} aria-valuenow={width}
-    className="absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none select-none border-r border-border hover:border-primary focus-visible:border-primary focus-visible:outline-none"
+    className="absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-[3px] after:bg-blue-500 after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100 group-data-[reordering]/headers:invisible"
     onPointerDown={event => {
       if (event.button !== 0 || !event.isPrimary) return;
       drag.current = { pointerId: event.pointerId, x: event.clientX, width };
@@ -1534,14 +1534,14 @@ export const TableEditorPane = ({
             {gridFields.map((field, index) => <col key={field.id} style={{ width: fieldWidths[index] }} />)}
             <col />
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-card">
+          <thead data-reordering={drag.marker ? "" : undefined} className="group/headers sticky top-0 z-10 bg-card">
             <tr>
               {gridFields.map((field, index) => (
                 <th key={field.id} {...(readOnly ? {} : drag.targetProps(field.id, moveColumn))} scope="col" className="relative border-b border-slate-200 bg-muted/40 px-2 py-1 text-left font-medium">
                   <div {...(readOnly ? {} : drag.sourceProps(field.id))}>
                     <FieldHeader document={document} field={field} readOnly={readOnly} commit={commitField} />
                   </div>
-                  {drag.marker?.id === field.id && <span className={`pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-primary ${drag.marker.after ? "right-0" : "left-0"}`} />}
+                  {drag.marker?.id === field.id && <span className={`pointer-events-none absolute inset-y-0 z-20 w-[3px] bg-blue-500 ${drag.marker.after ? "right-0" : "left-0"}`} />}
                   {!readOnly && <ColumnResizeHandle key={memo.id} name={field.name} width={fieldWidths[index]!}
                     preview={width => setPreviewWidth(width === null ? null : { fieldId: field.id, width })}
                     commit={width => void editColumns(columns => {
