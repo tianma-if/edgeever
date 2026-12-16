@@ -55,6 +55,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
+import { SidebarStarMilestoneCard } from "./SidebarStarMilestoneCard";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
@@ -1176,6 +1177,13 @@ export const NotebookPane = ({
           </div>
         </TooltipProvider>
       ) : (
+      <>
+      <SidebarStarMilestoneCard
+        notebooks={notebooks}
+        isLoading={isLoading}
+        demoMode={demoMode}
+        collapsed={collapsed}
+      />
       <footer className="edgeever-workspace-sidebar-footer border-t border-[var(--workspace-divider)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
         <div className="space-y-1">
           {!window.edgeeverDesktop?.isAvailable && (
@@ -1222,6 +1230,7 @@ export const NotebookPane = ({
           </div>
         </div>
       </footer>
+      </>
       )}
       {idCopyNotice && (
         <ClipboardCopyNotice status={idCopyNotice.status}>

@@ -139,7 +139,7 @@ Deploy EdgeEver entirely through GitHub and Cloudflare:
 
 Complete the following 7 web steps strictly in order:
 
-1. **Fork the Repository**: Click **Fork** at the top right of GitHub to fork EdgeEver into your personal account.
+1. **Fork the Repository**: Click **Fork** at the top right of GitHub to fork EdgeEver into your personal account (feel free to **Star** it too so you can easily find the official repo for updates).
 2. **Create Cloudflare Resources**: Create D1 `edgeever` and R2 `edgeever-resources`.
 3. **Create the Worker**: In Cloudflare Workers & Pages, select Create application → Start with Hello World! to create and deploy a placeholder Worker named `edgeever`. Do not connect a Git repository yet.
 4. **Set the Administrator Password**: Under the Worker’s Settings → Variables and Secrets, add `EDGE_EVER_AUTH_PASSWORD` as type Secret and click Deploy. Its value is your chosen login password, preferably at least 32 characters. Complete this before connecting the Fork.

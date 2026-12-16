@@ -139,7 +139,7 @@ Deploy EdgeEver entirely through GitHub and Cloudflare:
 
 Thực hiện lần lượt đúng theo 7 bước sau trên giao diện web:
 
-1. **Fork kho mã nguồn**: Nhấn **Fork** ở góc trên bên phải GitHub để fork EdgeEver về tài khoản cá nhân của bạn.
+1. **Fork kho mã nguồn**: Nhấn **Fork** ở góc trên bên phải GitHub để fork EdgeEver về tài khoản cá nhân của bạn (bạn cũng có thể nhấn **Star** tiện tay để dễ tìm lại kho chính thức khi xem cập nhật).
 2. **Tạo tài nguyên Cloudflare**: Tạo D1 `edgeever` và R2 `edgeever-resources`.
 3. **Tạo Worker**: Trong Cloudflare Workers & Pages, chọn Create application → Start with Hello World! để tạo và triển khai một Worker giữ chỗ tên là `edgeever`. Chưa kết nối kho Git ở bước này.
 4. **Thiết lập mật khẩu quản trị**: Trong mục Settings → Variables and Secrets của Worker, thêm `EDGE_EVER_AUTH_PASSWORD` ở dạng Secret rồi nhấn Deploy. Giá trị là mật khẩu đăng nhập bạn chọn, khuyến nghị dài tối thiểu 32 ký tự. Hoàn tất bước này trước khi kết nối Fork.

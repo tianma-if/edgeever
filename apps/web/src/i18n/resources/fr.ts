@@ -2,6 +2,15 @@ import { fr as shared } from "@edgeever/shared/i18n/fr";
 
 export const fr = {
   ...shared,
+  githubStar: {
+    tooltip: "Voir sur GitHub · Laisser une étoile",
+    settingsTitle: "Mettre une étoile sur GitHub",
+    settingsSubtitle: "Soutenir l’open source",
+    milestoneTitle: "{{count}} notes enregistrées",
+    milestoneDescription: "EdgeEver vous est utile ? Une étoile sur GitHub aide le projet à grandir.",
+    milestoneAction: "Étoiler sur GitHub",
+    milestoneDismiss: "Ne plus afficher",
+  },
   authorX: {
     title: "Suivre le créateur sur X",
     tooltip: "Suivre le créateur sur X (@tianma_if)",

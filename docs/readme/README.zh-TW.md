@@ -141,7 +141,7 @@ Cloudflare 線上部署可以選擇以下兩種方式之一：
 
 請嚴格依照以下順序，在網頁端完成 7 步設定：
 
-1. **Fork 儲存庫**：在 GitHub 點選右上角 **Fork**，將專案 Fork 到您的個人帳戶下。
+1. **Fork 儲存庫**：在 GitHub 點選右上角 **Fork**，將專案 Fork 到您的個人帳戶下（也歡迎順手點個 **Star**，方便日後找回官方儲存庫查看更新）。
 2. **建立 Cloudflare 資源**：建立 D1 `edgeever` 與 R2 `edgeever-resources`。
 3. **建立 Worker**：在 Cloudflare Workers & Pages 中開啟 Create application，選擇「Start with Hello World!」，建立並部署名為 `edgeever` 的預留 Worker。此時先不要連接 Git 儲存庫。
 4. **設定管理員密碼**：在該 Worker 的 Settings → Variables and Secrets 中，選擇 Secret 類型，新增 `EDGE_EVER_AUTH_PASSWORD` 並點選 Deploy。值為您指定的登入密碼，建議至少 32 個字元。完成後再連接 Fork。

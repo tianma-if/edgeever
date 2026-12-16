@@ -18,7 +18,7 @@
 ### 步骤 1：Fork 仓库
 
 1. 访问 EdgeEver 官方仓库：`https://github.com/tianma-if/edgeever`。
-2. 点击右上角 **Fork** 按钮，将仓库 Fork 到您的个人 GitHub 账户下。
+2. 点击右上角 **Fork** 按钮，将仓库 Fork 到您的个人 GitHub 账户下（也欢迎顺手点个 **Star**，方便后续找回官方仓库查看更新）。
 
 ---
 

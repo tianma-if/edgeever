@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import type { NoteImportController } from "@/lib/note-import/controller";
 import { AuthorXSettingsLink } from "./settings/AuthorXSettingsLink";
 import { FeedbackLink } from "./settings/FeedbackLink";
+import { GitHubStarSettingsLink } from "./settings/GitHubStarSettingsLink";
 import type { StartupNotebookSettingsProps } from "./settings/StartupNotebookSettingsItem";
 import { PreferenceCard } from "./settings/PreferenceCard";
 import { SponsorSettingsLink } from "./settings/SponsorSettingsLink";
@@ -279,6 +280,7 @@ export const SettingsPane = ({
             />
             {key === "general" ? (
               <div className="hidden divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-card lg:block">
+                <GitHubStarSettingsLink />
                 <FeedbackLink />
                 <AuthorXSettingsLink />
                 <SponsorSettingsLink />
@@ -521,6 +523,7 @@ export const SettingsPane = ({
                 })}
               </div>
               <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-card">
+                <GitHubStarSettingsLink />
                 <FeedbackLink />
                 <AuthorXSettingsLink />
                 <SponsorSettingsLink />

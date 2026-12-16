@@ -20,6 +20,15 @@ export const enUS = {
     "spreadsheetFiles": "Choose .csv or .xlsx files.",
     "invalidSpreadsheet": "This XLSX workbook could not be read."
   },
+  githubStar: {
+    tooltip: "View on GitHub · Star us",
+    settingsTitle: "Star EdgeEver on GitHub",
+    settingsSubtitle: "Support open source",
+    milestoneTitle: "{{count}} notes written",
+    milestoneDescription: "Enjoying EdgeEver? A Star on GitHub helps the project grow.",
+    milestoneAction: "Star on GitHub",
+    milestoneDismiss: "Dismiss",
+  },
   authorX: {
     title: "Follow the creator",
     tooltip: "Follow the creator on X (@tianma_if)",

@@ -2,6 +2,15 @@ import { zhTW as shared } from "@edgeever/shared/i18n/zh-TW";
 
 export const zhTW = {
   ...shared,
+  githubStar: {
+    tooltip: "在 GitHub 查看 · 點個 Star",
+    settingsTitle: "給 EdgeEver 點個 Star",
+    settingsSubtitle: "支持開源專案",
+    milestoneTitle: "已記下 {{count}} 篇筆記",
+    milestoneDescription: "覺得順手的話，歡迎到 GitHub 點個 Star 支持一下。",
+    milestoneAction: "去點個 Star",
+    milestoneDismiss: "不再提示",
+  },
   authorX: {
     title: "追蹤作者",
     tooltip: "追蹤作者 (@tianma_if)",
