@@ -8,6 +8,13 @@ const dialogSource = readFileSync(new URL("./NotebookBatchActionDialog.tsx", imp
 const zhCN = readFileSync(new URL("../../../../packages/shared/src/i18n/zh-CN.ts", import.meta.url), "utf8");
 
 describe("notebook context and dropdown batch actions", () => {
+  test("keeps a visible vertical-dots actions button at the right of each notebook row", () => {
+    expect(treeItemSource).toContain("MoreVertical");
+    expect(treeItemSource).not.toContain("MoreHorizontal");
+    expect(treeItemSource).toContain("edgeever-reveal-on-touch flex h-6 w-6 items-center justify-center");
+    expect(treeItemSource).toContain("aria-expanded={actionsOpen}");
+  });
+
   test("adds cleanup, smart classify and smart tags to each notebook row menus", () => {
     for (const label of ["cleanupDuplicates", "smartClassify", "smartTags"]) {
       expect(treeItemSource.split(`t("notebookBatch.${label}")`).length - 1).toBe(2);
