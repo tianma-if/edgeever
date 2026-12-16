@@ -26,6 +26,10 @@ fn summary_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
         "updatedAt": row.get::<_, String>("updated_at")?,
         "deletedAt": row.get::<_, Option<String>>("deleted_at")?,
     });
+    if let Some(id) = row.get::<_, Option<String>>("source_id")? {
+        summary["rowSource"] =
+            json!({"id": id, "title": row.get::<_, Option<String>>("source_title")?});
+    }
     let metadata = note_list_metadata(&markdown);
     if let (Some(summary), Some(metadata)) = (summary.as_object_mut(), metadata.as_object()) {
         summary.extend(metadata.clone());
@@ -738,8 +742,10 @@ fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
     fallback_search_plan(q)
 }
 
-fn all_notes_page(
+fn ordered_memo_page(
     database: &Connection,
+    notebooks: Option<String>,
+    hidden: bool,
     filter: &str,
     order: &str,
     offset: i64,
@@ -752,16 +758,27 @@ fn all_notes_page(
         "CREATE TEMP TABLE IF NOT EXISTS all_notes_order (id TEXT NOT NULL);
          CREATE TEMP TABLE IF NOT EXISTS all_notes_state (query TEXT, revision INTEGER, total INTEGER);",
     )?;
+    let scope = if notebooks.is_some() {
+        "m.notebook_id IN (SELECT value FROM json_each(?1))"
+    } else {
+        "m.notebook_id NOT IN (SELECT notebook_id FROM all_notes_hidden_notebooks WHERE user_id = 'local')"
+    };
+    let visibility = if hidden {
+        "AND (m.row_record_id IS NULL OR m.row_table_id IS NULL OR m.row_table_id NOT IN (SELECT value FROM json_each(?)))"
+    } else {
+        ""
+    };
     let query = format!(
         "INSERT INTO all_notes_order(id)
          SELECT m.id FROM memos m JOIN memo_contents c ON c.memo_id = m.id
          WHERE m.is_deleted = 0 {filter}
-           AND m.notebook_id NOT IN (SELECT notebook_id FROM all_notes_hidden_notebooks WHERE user_id = 'local')
+           AND {scope} {visibility}
          ORDER BY m.is_pinned DESC, {order}"
     );
+    let cache_key = format!("{query} {:?}", notebooks);
     let cached: Option<i64> = database.query_row(
         "SELECT MAX(total) FROM all_notes_state WHERE query = ?1 AND revision = total_changes()",
-        [&query],
+        [&cache_key],
         |row| row.get(0),
     )?;
     let total = if let Some(total) = cached {
@@ -769,19 +786,36 @@ fn all_notes_page(
     } else {
         let tx = database.unchecked_transaction()?;
         tx.execute_batch("DELETE FROM all_notes_order; DELETE FROM all_notes_state;")?;
-        let total = tx.execute(&query, [])? as i64;
+        let mut args: Vec<String> = notebooks.into_iter().collect();
+        if hidden {
+            let mut statement = tx.prepare(
+                "SELECT p.id, c.content_markdown FROM memos p JOIN memo_contents c ON c.memo_id = p.id
+                 WHERE p.is_deleted = 0 AND p.id IN
+                   (SELECT row_table_id FROM memos WHERE row_table_id IS NOT NULL)",
+            )?;
+            let mut ids = Vec::new();
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                if crate::note_summary::has_row_entry(&row.get::<_, String>(1)?) {
+                    ids.push(row.get::<_, String>(0)?);
+                }
+            }
+            args.push(json!(ids).to_string());
+        }
+        let total = tx.execute(&query, params_from_iter(args))? as i64;
         // The state row itself is the final change in this transaction.
         tx.execute(
             "INSERT INTO all_notes_state VALUES (?1, total_changes() + 1, ?2)",
-            rusqlite::params![query, total],
+            rusqlite::params![cache_key, total],
         )?;
         tx.commit()?;
         total
     };
     let mut stmt = database.prepare(
         "SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
-                c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown
+                c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown, p.id AS source_id, p.title AS source_title
            FROM all_notes_order o CROSS JOIN memos m ON m.id = o.id JOIN memo_contents c ON c.memo_id = m.id
+          LEFT JOIN memos p ON p.id=m.row_table_id AND p.is_deleted=0 AND m.row_record_id IS NOT NULL
           WHERE o.rowid > ?1 ORDER BY o.rowid LIMIT ?2",
     )?;
     let rows = stmt.query_map([offset, limit], summary_from_row)?;
@@ -836,6 +870,11 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         Some("untagged") => " AND json_array_length(m.tags_json) = 0",
         _ => "",
     };
+    let hidden = bool_param(params, "hideRowPages", false)
+        && (all_notes || notebook_id.is_some() || notebook_ids_json != "[]")
+        && !trash
+        && q.is_empty()
+        && tag.is_empty();
     let pinned_order = if trash { "" } else { "m.is_pinned DESC, " };
     let order = match params.get("sort").and_then(Value::as_str) {
         Some("updated-asc") => "m.updated_at ASC, m.id ASC",
@@ -861,9 +900,16 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
         .unwrap_or(0)
         .max(0);
 
-    if all_notes {
-        return all_notes_page(
+    if all_notes || hidden {
+        let scope = if all_notes {
+            None
+        } else {
+            Some(notebook_id.map_or(notebook_ids_json, |id| json!([id]).to_string()))
+        };
+        return ordered_memo_page(
             database,
+            scope,
+            hidden,
             filter,
             order,
             offset,
@@ -945,8 +991,9 @@ pub(crate) fn list_memos(database: &Connection, params: &Value) -> Result<Value,
 
         let query = format!(
             "SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
-                    c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown
+                    c.revision, m.created_at, m.updated_at, m.deleted_at, c.content_markdown, p.id AS source_id, p.title AS source_title
                FROM memos m JOIN memo_contents c ON c.memo_id = m.id
+              LEFT JOIN memos p ON p.id=m.row_table_id AND p.is_deleted=0 AND m.row_record_id IS NOT NULL
               WHERE {full_where}
               ORDER BY {coverage_order}{pinned_order}{order} LIMIT ? OFFSET ?"
         );

@@ -2415,6 +2415,112 @@ test("D1 title-index backfill and cursor traversal grow linearly with note count
   } finally { await fixture.dispose(); }
 }, 30_000);
 
+test("D1 filters dense row pages before each sorted page and counts visible notes once", async () => {
+  const { listMemos } = await import("./memo-list-service");
+  const { backfillMemoTitleFeed } = await import("./memo-title-backfill");
+  const fixture = await meteredD1Fixture(["SMALL", "LARGE"]);
+  try {
+    for (const [binding, size] of [["SMALL", 100], ["LARGE", 400]]) {
+      const { db, report, reset } = await fixture.open(binding);
+      await db.batch([
+        db.prepare("INSERT INTO notebooks(id,name,workspace_id) VALUES('dense','Dense','ws_default')"),
+        db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
+          INSERT INTO memos(id,title,workspace_id,notebook_id,is_pinned,row_table_id,row_record_id)
+          SELECT 'n'||i,'Title '||(i%11),'ws_default','dense',i%3=0,
+            CASE WHEN i%10<>0 THEN 'n10' END, CASE WHEN i%10<>0 THEN 'r'||i END FROM seq`).bind(size),
+        db.prepare(`INSERT INTO memo_contents(memo_id,content_json,content_text,content_markdown,content_hash)
+          SELECT id,'{}','','','' FROM memos WHERE notebook_id='dense'`),
+      ]);
+      const table = setTablePageField(tables[0], tables[0].fields[0].id);
+      await db.prepare("UPDATE memo_contents SET content_markdown=? WHERE memo_id='n10'").bind(serializeTableDocument(table)).run();
+      while (await backfillMemoTitleFeed(db)) {}
+      const otherCount = (await listMemos(db, { workspaceId: workspace, scope: "all-notes", userId: "alice", limit: 1 })).totalCount - size;
+      for (const allNotes of [false, true]) {
+        for (const sort of ["updated-desc", "updated-asc", "created-desc", "created-asc", "title-asc", "title-desc"]) {
+          const input = { workspaceId: workspace, sort, ...(allNotes ? { scope: "all-notes", userId: "alice" } : { notebookId: "dense" }) };
+          const visible = size / 10 + (allNotes ? otherCount : 0);
+          const ids = [];
+          let cursor;
+          reset();
+          do {
+            const page = await listMemos(db, { ...input, hideRowPages: true, limit: 5, includeTotal: !cursor, cursor });
+            expect(page.totalCount).toBe(cursor ? undefined : visible);
+            ids.push(...page.memos.map(m => m.id));
+            cursor = page.nextCursor;
+          } while (cursor && ids.length <= visible);
+          const reads = report().readRows;
+          console.log("Dense row notes", allNotes ? "all" : "notebook", size, sort, reads);
+          expect(ids).toHaveLength(visible);
+          expect(new Set(ids).size).toBe(visible);
+          expect(ids.filter(id => /^n[0-9]+$/.test(id)).every(id => id.endsWith("0"))).toBe(true);
+          expect(reads).toBeLessThan(size * 15);
+        }
+      }
+    }
+  } finally { await fixture.dispose(); }
+}, 60_000);
+
+test("D1 seeks visible notes with scoped legacy parents and excluded tables", async () => {
+  const { listMemos } = await import("./memo-list-service");
+  const { backfillMemoTitleFeed } = await import("./memo-title-backfill");
+  const fixture = await meteredD1Fixture(["DB"]);
+  try {
+    const { db, report, reset } = await fixture.open("DB");
+    const table = setTablePageField(tables[0], "name");
+    const large = serializeTableDocument({ ...table, records: records.map(r => ({ ...r, cells: { name: "x".repeat(500) } })) });
+    await db.batch([
+      db.prepare("INSERT INTO notebooks(id,name,workspace_id) VALUES('inside','Inside','ws_default'),('outside','Outside','ws_default')"),
+      db.prepare("INSERT INTO all_notes_hidden_notebooks VALUES('alice','outside')"),
+      db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<12)
+        INSERT INTO memos(id,title,workspace_id,notebook_id) SELECT 'p'||i,'Table '||i,'ws_default','inside' FROM seq`),
+      db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<240)
+        INSERT INTO memos(id,title,workspace_id,notebook_id,is_pinned,row_table_id,row_record_id)
+        SELECT 'r'||i,'Title '||(i%11),'ws_default','inside',i%3=0,
+          CASE WHEN i%10<>0 THEN 'p'||(1+i%12) END, CASE WHEN i%10<>0 THEN 'r'||i END FROM seq`),
+      db.prepare(`INSERT INTO memo_contents(memo_id,content_json,content_text,content_markdown,content_hash)
+        SELECT id,'{}','',CASE WHEN id='p1' THEN ? WHEN id LIKE 'p%' THEN ? ELSE '' END,''
+        FROM memos WHERE notebook_id='inside'`).bind(large, serializeTableDocument(table)),
+    ]);
+    for (const outside of [0, 120]) {
+      if (outside) await db.batch([
+        db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<?)
+          INSERT INTO memos(id,title,workspace_id,notebook_id) SELECT 'x'||i,'Excluded','ws_default','outside' FROM seq`).bind(outside),
+        db.prepare(`INSERT INTO memos(id,title,workspace_id,notebook_id,row_table_id,row_record_id)
+          SELECT 'y'||id,'Excluded row','ws_default','outside',id,'one' FROM memos WHERE notebook_id='outside'`),
+        db.prepare(`INSERT INTO memo_contents(memo_id,content_json,content_text,content_markdown,content_hash)
+          SELECT id,'{}','',CASE WHEN id LIKE 'x%' THEN ? ELSE '' END,'' FROM memos WHERE notebook_id='outside'`).bind(large),
+      ]);
+      while (await backfillMemoTitleFeed(db)) {}
+      for (const all of [false, true]) {
+        for (const sort of ["updated-desc", "updated-asc", "created-desc", "created-asc", "title-asc", "title-desc"]) {
+          const input = { workspaceId: workspace, sort, ...(all ? { scope: "all-notes", userId: "alice" } : { notebookId: "inside" }) };
+          const expected = [];
+          let cursor;
+          do {
+            const page = await listMemos(db, { ...input, limit: 100, cursor, includeTotal: false });
+            expected.push(...page.memos.map(m => m.id).filter(id => !/^r\d+$/.test(id) || id.endsWith("0")));
+            cursor = page.nextCursor;
+          } while (cursor);
+          const ids = [], reads = [];
+          do {
+            reset();
+            const page = await listMemos(db, { ...input, hideRowPages: true, limit: 5, cursor, includeTotal: !cursor });
+            reads.push(report().readRows);
+            expect(page.totalCount).toBe(cursor ? undefined : expected.length);
+            ids.push(...page.memos.map(m => m.id));
+            cursor = page.nextCursor;
+          } while (cursor && ids.length <= expected.length);
+          expect(ids).toEqual(expected);
+          expect(new Set(ids).size).toBe(ids.length);
+          const totalReads = reads.reduce((sum, n) => sum + n, 0);
+          console.log("Scoped D1", outside, all ? "all" : "book", sort, reads.join(","), totalReads);
+          expect(totalReads).toBeLessThan(all ? 5500 : 2500);
+        }
+      }
+    }
+  } finally { await fixture.dispose(); }
+}, 120_000);
+
 test("workspace function versions are immutable, isolated and require interactive auth", async () => {
   const fixture = await seededInstallation();
   try {

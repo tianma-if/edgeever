@@ -549,6 +549,28 @@ export { readTableDocumentJson as parseTableDocumentJson };
 export const parseTableDocument = (markdown: string | null | undefined) => readTableDocumentJson(decodeTableDocumentMarker(markdown), true);
 export const parseTableDocumentMetadata = (markdown: string | null | undefined) => readTableDocumentJson(decodeTableDocumentMarker(markdown), false);
 
+// Canonical markers put fields before records. A wide or differently ordered
+// header needs the full legacy parser instead of a guess from a truncated field.
+export const tablePageEntryFromPrefix = (prefix: string): boolean | null => {
+  if (prefix.includes("-->")) return Boolean(getTablePageField(parseTableDocumentMetadata(prefix)));
+  const start = `<!-- ${TABLE_MARKER}:`;
+  if (!prefix.startsWith(start)) return null;
+  try {
+    const raw = prefix.slice(start.length);
+    const json = decodeBase64Url(raw.slice(0, raw.length - raw.length % 4));
+    const end = json.indexOf(',"records":[');
+    if (end < 0) return null;
+    const header = JSON.parse(json.slice(0, end) + "}");
+    if (![TABLE_SCHEMA_VERSION, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION].includes(header.schemaVersion)
+      || !Array.isArray(header.fields)) return null;
+    const fields = header.fields.map(parseField);
+    if (fields.includes(null)) return null;
+    return Boolean(getTablePageField({ fields }));
+  } catch {
+    return null;
+  }
+};
+
 export const hasTableDocumentMarker = (markdown: string | null | undefined) =>
   Boolean(markdown?.match(TABLE_COMMENT));
 

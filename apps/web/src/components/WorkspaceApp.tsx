@@ -1362,6 +1362,14 @@ export const WorkspaceApp = ({
     scope: memoView === "notebook" ? "all-notes" : undefined,
     notebookId: selectedNotebookId, q: search, tag: selectedTag,
   });
+  const rowPreferenceKey = `edgeever.hideRowPages.${preferenceScope}`;
+  const storedRowPreference = useMemo(() => {
+    try { return localStorage.getItem(rowPreferenceKey) === "1"; } catch { return false; }
+  }, [rowPreferenceKey]);
+  const [rowPreference, setRowPreference] = useState({ key: rowPreferenceKey, hidden: storedRowPreference });
+  const canHideRows = memoView === "notebook" && !search.trim() && !selectedTag;
+  const hideRowPages = canHideRows && (rowPreference.key === rowPreferenceKey
+    ? rowPreference.hidden : storedRowPreference);
   const hiddenNotebookIds = useMemo(() => excludedNotebookIds("all-notes", notebooks), [notebooks]);
   const hiddenNotebookKey = JSON.stringify(hiddenNotebookIds);
   useEffect(() => {
@@ -1387,6 +1395,7 @@ export const WorkspaceApp = ({
       selectedTag,
       listScope,
       listScope ? hiddenNotebookIds : undefined,
+      hideRowPages,
     ],
     enabled: !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
     queryFn: async ({ pageParam }) => {
@@ -1404,6 +1413,7 @@ export const WorkspaceApp = ({
       }
       return repository.listMemos({
         scope: listScope,
+        hideRowPages,
         includeTotal: !pageParam,
         cursor: pageParam,
         notebookId: memoView === "notebook" && !selectedTag ? selectedNotebookId : null,
@@ -1699,7 +1709,11 @@ export const WorkspaceApp = ({
       setSelectedNotebookId(targetNotebookId);
     }
     cacheMemoDetail(queryClient, memo, "notebook");
-    updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+    const summary = memoToSummary(memo);
+    if (memo.rowPage?.tableId === selectedMemo?.id && selectedMemo) {
+      summary.rowSource = { id: selectedMemo.id, title: selectedMemo.title };
+    }
+    updateMemoSummaryInLists(queryClient, summary);
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
       queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
@@ -3793,6 +3807,17 @@ export const WorkspaceApp = ({
               selectionMode={memoSelectionModeActive}
               search={search}
               filterMode={memoFilterMode}
+              hideRowPages={canHideRows ? hideRowPages : undefined}
+              onHideRowPagesChange={(hidden) => {
+                try { localStorage.setItem(rowPreferenceKey, hidden ? "1" : "0"); } catch {
+                  // Keep the session preference when storage is unavailable.
+                }
+                setRowPreference({ key: rowPreferenceKey, hidden });
+                setCreatedMemoEditId(null);
+                clearPendingCreatedMemo();
+                clearMemoSelection();
+                clearPendingMemoSelection();
+              }}
               sortMode={memoSortMode}
               mobileSearchActive={mobileSearchActive}
               searchFocusToken={mobileSearchFocusToken}

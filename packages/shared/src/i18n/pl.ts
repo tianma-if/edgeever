@@ -641,6 +641,7 @@ export const pl = {
     editPageTitle: "Edytuj tytuł wiersza",
     pageProperties: "Właściwości wiersza",
     linkedTableTooltip: "Powiązana tabela: {{name}}",
+    hideRowPages: "Ukryj notatki wierszy tabeli",
     pageOffline: "Pierwsze otwarcie notatki wiersza wymaga połączenia. Zapisane lokalnie notatki można edytować offline.",
     pageTrashed: "Przywróć notatkę z kosza, aby ją otworzyć.",
     pageTitleLimit: "Skróć tytuł do 160 znaków, aby otworzyć notatkę.",
