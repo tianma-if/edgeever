@@ -37,7 +37,7 @@ export const manualDeploymentCopy = {
     "steps": [
       {
         "title": "Fork the Repository",
-        "body": "Click Fork at the top right of GitHub to fork EdgeEver into your personal account."
+        "body": "Click Fork at the top right of GitHub to fork EdgeEver into your personal account (feel free to Star it too so you can easily find the official repo for updates)."
       },
       {
         "title": "Create Cloudflare Resources",
@@ -70,7 +70,7 @@ export const manualDeploymentCopy = {
     "steps": [
       {
         "title": "Fork 仓库",
-        "body": "在 GitHub 点击右上角 Fork，将项目 Fork 到您的个人账户下。"
+        "body": "在 GitHub 点击右上角 Fork，将项目 Fork 到您的个人账户下（也欢迎顺手点个 Star，方便后续找回官方仓库查看更新）。"
       },
       {
         "title": "创建 Cloudflare 资源",
