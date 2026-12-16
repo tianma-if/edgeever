@@ -3021,12 +3021,12 @@ export const es = {
     "uploadSucceeded": "Se subieron {{count}} archivos.",
     "uploadFailed": "No se pudieron subir {{count}} archivos. Los archivos subidos correctamente permanecen en la carpeta actual.",
     "emptyFilesSkipped": "Los archivos vacíos no se pueden subir. Se omitieron {{count}} archivos.",
-    "uploadBatchProgress": "{{completed}} de {{total}} archivos completados",
-    "uploadBatchResult": "{{succeeded}} correctos · {{failed}} fallidos · {{skipped}} omitidos",
+    "uploadBatchProgress": "Completados: {{completed}} / {{total}} archivos",
+    "uploadBatchResult": "Correctos: {{succeeded}} · Fallidos: {{failed}} · Omitidos: {{skipped}}",
     "retryFailedUploads": "Reintentar fallidos ({{count}})",
     "uploadStatus": {
       "queued": "En cola",
-      "uploading": "Subiendo {{percent}}%",
+      "uploading": "Subiendo: {{percent}}%",
       "succeeded": "Subido",
       "failed": "Error",
       "skipped": "Omitido (vacío)"

@@ -939,8 +939,8 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
           ) : null}
 
           {uploadItems.length > 0 ? (
-            <section className="mx-auto mt-3 w-full max-w-6xl overflow-hidden rounded-lg border border-slate-200 bg-card" aria-label={t("assets.upload")}>
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-2">
+            <section className="mx-auto mt-3 w-full max-w-6xl overflow-hidden rounded-lg border border-slate-200 bg-workspace-canvas" aria-label={t("assets.upload")}>
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3 py-2">
                 {uploadBatchRunning ? (
                   <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-600" />
                 ) : uploadBatchCounts.failed > 0 ? (

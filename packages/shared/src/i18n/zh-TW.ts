@@ -2833,12 +2833,12 @@ export const zhTW = {
     uploadSucceeded: "已上傳 {{count}} 個檔案。",
     uploadFailed: "{{count}} 個檔案上傳失敗；已成功上傳的檔案仍保留在目前目錄。",
     emptyFilesSkipped: "空檔案不能上傳，已略過 {{count}} 個檔案。",
-    "uploadBatchProgress": "已完成 {{completed}} / {{total}} 個檔案",
-    "uploadBatchResult": "成功 {{succeeded}} · 失敗 {{failed}} · 略過 {{skipped}}",
+    "uploadBatchProgress": "已完成：{{completed}} / {{total}} 個檔案",
+    "uploadBatchResult": "成功：{{succeeded}} · 失敗：{{failed}} · 略過：{{skipped}}",
     "retryFailedUploads": "重試失敗項目（{{count}}）",
     "uploadStatus": {
       "queued": "排隊中",
-      "uploading": "上傳中 {{percent}}%",
+      "uploading": "上傳中：{{percent}}%",
       "succeeded": "已上傳",
       "failed": "上傳失敗",
       "skipped": "已略過（空檔案）"

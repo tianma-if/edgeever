@@ -3021,12 +3021,12 @@ export const de = {
     "uploadSucceeded": "{{count}} Dateien hochgeladen.",
     "uploadFailed": "{{count}} Dateien konnten nicht hochgeladen werden. Erfolgreich hochgeladene Dateien bleiben im aktuellen Ordner.",
     "emptyFilesSkipped": "Leere Dateien können nicht hochgeladen werden. {{count}} Dateien übersprungen.",
-    "uploadBatchProgress": "{{completed}} von {{total}} Dateien abgeschlossen",
-    "uploadBatchResult": "{{succeeded}} erfolgreich · {{failed}} fehlgeschlagen · {{skipped}} übersprungen",
+    "uploadBatchProgress": "Abgeschlossen: {{completed}} / {{total}} Dateien",
+    "uploadBatchResult": "Erfolgreich: {{succeeded}} · Fehlgeschlagen: {{failed}} · Übersprungen: {{skipped}}",
     "retryFailedUploads": "Fehlgeschlagene wiederholen ({{count}})",
     "uploadStatus": {
       "queued": "In Warteschlange",
-      "uploading": "Wird hochgeladen ({{percent}} %)",
+      "uploading": "Wird hochgeladen: {{percent}} %",
       "succeeded": "Hochgeladen",
       "failed": "Fehlgeschlagen",
       "skipped": "Übersprungen (leer)"
