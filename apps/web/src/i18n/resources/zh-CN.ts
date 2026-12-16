@@ -20,6 +20,15 @@ export const zhCN = {
     "spreadsheetFiles": "请选择 .csv 或 .xlsx 文件。",
     "invalidSpreadsheet": "无法读取此 XLSX 工作簿。"
   },
+  githubStar: {
+    tooltip: "在 GitHub 查看 · 点个 Star",
+    settingsTitle: "给 EdgeEver 点个 Star",
+    settingsSubtitle: "支持开源项目",
+    milestoneTitle: "已记下 {{count}} 篇笔记",
+    milestoneDescription: "觉得顺手的话，欢迎去 GitHub 点个 Star 支持一下。",
+    milestoneAction: "去点个 Star",
+    milestoneDismiss: "不再提示",
+  },
   authorX: {
     title: "关注作者",
     tooltip: "关注作者 (@tianma_if)",

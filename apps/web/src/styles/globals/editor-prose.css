@@ -17,6 +17,7 @@
 }
 
 .ProseMirror [data-type="details"] {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 0.1em;
@@ -26,7 +27,7 @@
   background: transparent;
 }
 
-.ProseMirror [data-type="details"] > button {
+.ProseMirror [data-type="details"] > button:not(.edgeever-details-rail) {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -45,16 +46,16 @@
   cursor: pointer;
 }
 
-.ProseMirror [data-type="details"] > button:hover {
+.ProseMirror [data-type="details"] > button:not(.edgeever-details-rail):hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
-.ProseMirror [data-type="details"] > button:focus-visible {
+.ProseMirror [data-type="details"] > button:not(.edgeever-details-rail):focus-visible {
   outline: 2px solid color-mix(in srgb, #16a06e 55%, transparent);
   outline-offset: 1px;
 }
 
-.ProseMirror [data-type="details"] > button::before {
+.ProseMirror [data-type="details"] > button:not(.edgeever-details-rail)::before {
   content: "";
   width: 0.32em;
   height: 0.32em;
@@ -64,8 +65,63 @@
   transform: rotate(-45deg);
 }
 
-.ProseMirror [data-type="details"].is-open > button::before {
+.ProseMirror [data-type="details"].is-open > button:not(.edgeever-details-rail)::before {
   transform: rotate(45deg);
+}
+
+.ProseMirror [data-type="details"] > button.edgeever-details-rail {
+  display: none;
+}
+
+.ProseMirror [data-type="details"].is-open > button.edgeever-details-rail {
+  position: absolute;
+  top: 1.7em;
+  bottom: 0.15em;
+  left: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.6em;
+  margin: 0;
+  padding: 0.15em 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.ProseMirror [data-type="details"].is-open > button.edgeever-details-rail::before {
+  content: "";
+  width: 1.5px;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  transition: background-color 150ms ease, width 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ProseMirror [data-type="details"].is-open > button.edgeever-details-rail:hover {
+    background: color-mix(in srgb, #16a06e 8%, transparent);
+  }
+
+  .ProseMirror [data-type="details"].is-open > button.edgeever-details-rail:hover::before {
+    width: 2px;
+    background: #16a06e;
+  }
+}
+
+.ProseMirror [data-type="details"].is-open > button.edgeever-details-rail:focus-visible {
+  outline: 2px solid color-mix(in srgb, #16a06e 55%, transparent);
+  outline-offset: 1px;
+  background: color-mix(in srgb, #16a06e 8%, transparent);
+}
+
+.ProseMirror [data-type="details"].is-open > button.edgeever-details-rail:focus-visible::before {
+  width: 2px;
+  background: #16a06e;
 }
 
 .ProseMirror [data-type="details"] > div {

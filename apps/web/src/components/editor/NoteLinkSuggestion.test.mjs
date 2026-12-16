@@ -402,5 +402,71 @@ describe("note link suggestion", () => {
       });
       expect(picked).toEqual([{ id: "memo-guide", heading: "环境准备" }]);
     });
+
+    test("ignores stationary scroll-induced pointermove during ArrowUp navigation in @ note suggestions", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      window.Element.prototype.scrollIntoView = () => {};
+
+      const items = Array.from({ length: 10 }, (_, index) => memo({
+        id: `memo-${index + 1}`,
+        title: `Note ${index + 1}`,
+        createdAt: "2026-11-06T16:03:05.000Z",
+      }));
+      const menuRef = createRef();
+      const picked = [];
+      const container = window.document.getElementById("root");
+      root = createRoot(container);
+
+      const dispatchPointerMove = (target, clientX, clientY) => {
+        const event = new window.Event("pointermove", { bubbles: true });
+        Object.defineProperty(event, "clientX", { value: clientX });
+        Object.defineProperty(event, "clientY", { value: clientY });
+        target.dispatchEvent(event);
+      };
+
+      await act(async () => {
+        root.render(createElement(NoteLinkSuggestion, {
+          ref: menuRef,
+          items,
+          command: (item) => picked.push(item.id),
+          labels,
+        }));
+      });
+
+      const item10 = container.querySelector('[cmdk-item][data-value="memo-10"]');
+      const item9 = container.querySelector('[cmdk-item][data-value="memo-9"]');
+      const item8 = container.querySelector('[cmdk-item][data-value="memo-8"]');
+
+      await act(async () => {
+        dispatchPointerMove(item10, 140, 260);
+      });
+      expect(item10.getAttribute("aria-selected")).toBe("true");
+
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      expect(item8.getAttribute("aria-selected")).toBe("true");
+
+      // Stationary synthetic pointermove on memo-9 must not pull selection back down.
+      await act(async () => {
+        dispatchPointerMove(item9, 140, 260);
+      });
+      expect(item8.getAttribute("aria-selected")).toBe("true");
+
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
+      });
+      expect(picked).toEqual(["memo-8"]);
+    });
   });
 });

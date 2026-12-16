@@ -2,6 +2,15 @@ import { ja as shared } from "@edgeever/shared/i18n/ja";
 
 export const ja = {
   ...shared,
+  githubStar: {
+    tooltip: "GitHub で見る · Star を付ける",
+    settingsTitle: "GitHub で Star を付ける",
+    settingsSubtitle: "オープンソースを応援",
+    milestoneTitle: "{{count}} 件のノートを記録",
+    milestoneDescription: "使い心地がよければ、GitHub で Star を付けて応援してください。",
+    milestoneAction: "GitHub で Star",
+    milestoneDismiss: "今後表示しない",
+  },
   authorX: {
     title: "開発者をフォロー",
     tooltip: "X で開発者をフォロー (@tianma_if)",

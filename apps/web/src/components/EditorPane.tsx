@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
+import { DetailsRailTooltip } from "@/components/editor/DetailsRailTooltip";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { MemoEditorHeaderActions } from "@/components/MemoEditorHeaderActions";
 import { MemoEditorMetadataRow } from "@/components/MemoEditorMetadataRow";
@@ -237,7 +238,7 @@ import {
   parseHeadingAnchorHref,
   scrollEditorToHeadingAnchor,
 } from "@/lib/editor-heading-anchor";
-import { pasteBlockMarkdown, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
+import { pasteBlockMarkdown, pasteExternalVideoEmbed, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
 import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import { useStandaloneMobileEditor } from "@/hooks/useStandaloneMobileEditor";
 import { statusSettleMotion } from "@/lib/motion";
@@ -277,6 +278,7 @@ import { imageSelectionKey } from "./editor/image-selection";
 import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
+import { createVideoEmbedExtension } from "./editor/VideoEmbedNode";
 import { useEditorDocumentActions } from "./editor/useEditorDocumentActions";
 import { useEditorSaveStatus } from "./editor/useEditorSaveStatus";
 import { getEditorSaveChrome } from "./editor/editor-save-chrome";
@@ -1204,6 +1206,10 @@ const RichEditorPane = ({
   const currentNoteIdRef = useRef<string | null>(memo?.id ?? null);
   currentNoteIdRef.current = memo?.id ?? null;
   const pluginEmbedExtension = useMemo(() => createPluginEmbedExtension(pluginHost), [pluginHost]);
+  const videoEmbedExtension = useMemo(
+    () => createVideoEmbedExtension({ resolveShortUrl: (url) => api.resolveVideoShortUrl(url) }),
+    [],
+  );
   const inlineFieldExtension = useMemo(
     () => createInlineFieldExtension(i18n.getFixedT(i18n.language), {
       pluginHost,
@@ -1225,6 +1231,7 @@ const RichEditorPane = ({
         pdf: PdfAttachment,
         file: FileAttachment,
         pluginEmbed: pluginEmbedExtension,
+        videoEmbed: videoEmbedExtension,
         table: { table: { renderWrapper: true } },
       }),
       EdgeEverLink.configure({ openOnClick: false }),
@@ -1383,7 +1390,8 @@ const RichEditorPane = ({
         const files = getResourceFilesFromDataTransfer(event.clipboardData);
 
         if (files.length === 0 || shouldPreferClipboardTableOverFiles(event.clipboardData, files)) {
-          return pasteBlockMarkdown(view, event.clipboardData);
+          return pasteExternalVideoEmbed(view, event.clipboardData)
+            || pasteBlockMarkdown(view, event.clipboardData);
         }
 
         event.preventDefault();
@@ -4930,7 +4938,9 @@ const RichEditorPane = ({
                 <EditorTableContextMenu editor={editor} readOnly={effectiveReadOnly}>
                   <AttachmentTranscriptContext.Provider value={attachmentTranscriptContext}>
                     <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
-                      <EditorContent editor={editor} />
+                      <DetailsRailTooltip label={t("editor.collapseDetails")}>
+                        <EditorContent editor={editor} />
+                      </DetailsRailTooltip>
                     </CodeCollapseMinLinesContext.Provider>
                   </AttachmentTranscriptContext.Provider>
                 </EditorTableContextMenu>

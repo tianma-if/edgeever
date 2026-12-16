@@ -18,7 +18,7 @@
 ### 步骤 1：Fork 仓库
 
 1. 访问 EdgeEver 官方仓库：`https://github.com/tianma-if/edgeever`。
-2. 点击右上角 **Fork** 按钮，将仓库 Fork 到您的个人 GitHub 账户下。
+2. 点击右上角 **Fork** 按钮，将仓库 Fork 到您的个人 GitHub 账户下（也欢迎顺手点个 **Star**，方便后续找回官方仓库查看更新）。
 
 ---
 
@@ -79,7 +79,7 @@ Worker 名称必须与仓库 `wrangler.toml` 中的 `edgeever` 一致。部署�
 
 在 Fork 的 GitHub 仓库中进入 **Actions → Update deployed EdgeEver**，按提示启用工作流，选择 `main` 分支并点击 **Run workflow**。该工作流会重新发布所选上游版本，即使 Fork 已对齐也会触发新的部署事件。返回 Cloudflare 的 **Deployments** 查看对应构建。确认构建成功、部署完成后，再进行以下验证：
 
-1. 打开 Cloudflare 为该 Worker 分配的二级域名（如 `https://edgeever.your-subdomain.workers.dev`）。您也可以在 Worker 的 **Settings → Domains & Routes** 中绑定自己的自定义域名（强烈建议绑定自定义域名以保障国内直连稳定性并提升访问速度）。
+1. 打开 Cloudflare 为该 Worker 分配的二级域名（如 `https://edgeever.your-subdomain.workers.dev`）。您也可以在 Worker 的 **Settings → Domains & Routes** 中绑定自己的自定义域名（强烈建议绑定自定义域名以保障国内直连稳定性并提升访问速度；中国大陆用户若希望进一步免代理加速访问，可参考 [中国大陆免代理访问加速指南](china-access-acceleration.zh-CN.md)）。
 2. 在浏览器打开该域名下的健康检查接口：`https://你的域名/api/health`，确认返回 `200` 及 JSON：
    ```json
    { "ok": true }

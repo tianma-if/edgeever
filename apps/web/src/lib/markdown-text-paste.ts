@@ -1,7 +1,10 @@
 import {
+  VIDEO_EMBED_NODE_TYPE,
   docToMarkdown,
   extractClipboardTable,
   markdownToDoc,
+  normalizeVideoEmbedAttributes,
+  parseExternalVideoUrl,
   promoteFirstRowTableHeader,
 } from "@edgeever/shared";
 import { Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
@@ -53,6 +56,68 @@ const isPlainMarkdownSource = (data: DataTransfer) => {
     }
   }
   return !data.getData("text/html");
+};
+
+const BLOCK_HTML_PATTERN = /<(?:table|ul|ol|pre|blockquote|h[1-6]|img|iframe|video)\b/i;
+
+const isPlainCopiedVideoLinkHtml = (html: string, plainText: string) => {
+  if (!html) return true;
+  if (BLOCK_HTML_PATTERN.test(html)) return false;
+  if (typeof DOMParser !== "undefined") {
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const text = parsed.body.textContent?.trim() ?? "";
+    if (text === plainText) return true;
+    const anchors = parsed.body.querySelectorAll("a[href]");
+    return anchors.length === 1 && anchors[0]?.getAttribute("href")?.trim() === plainText;
+  }
+  const stripped = html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<[^>]+>/g, "")
+    .trim();
+  return stripped === plainText;
+};
+
+/**
+ * Converts a standalone pasted Bilibili / YouTube / direct video URL into an
+ * embedded video block when pasted into an empty or fully selected paragraph.
+ */
+export const pasteExternalVideoEmbed = (
+  view: { state: EditorState; dispatch: (transaction: Transaction) => void },
+  data: DataTransfer | null,
+) => {
+  const input = (view as { input?: { shiftKey?: boolean; lastKeyCode?: number | null } }).input;
+  if (input?.shiftKey && input.lastKeyCode !== 45) return false;
+  if (!data || data.getData("vscode-editor-data")) return false;
+
+  const { $from, $to } = view.state.selection;
+  if ($from.parent.type.spec.code || !$from.sameParent($to)) return false;
+  if ($from.parent.type.name !== "paragraph") return false;
+  const coversEntireParagraph = $from.parent.content.size === 0
+    || ($from.parentOffset === 0 && $to.parentOffset === $from.parent.content.size);
+  if (!coversEntireParagraph) return false;
+
+  const plainText = data.getData("text/plain").trim();
+  if (!plainText || /[\r\n]/.test(plainText)) return false;
+  const parsed = parseExternalVideoUrl(plainText);
+  if (!parsed) return false;
+  if (!isPlainCopiedVideoLinkHtml(data.getData("text/html"), plainText)) return false;
+
+  const videoType = view.state.schema.nodes[VIDEO_EMBED_NODE_TYPE];
+  if (!videoType) return false;
+  const parentDepth = $from.depth - 1;
+  if (parentDepth < 0) return false;
+  const grandParent = $from.node(parentDepth);
+  const index = $from.index(parentDepth);
+  if (!grandParent.canReplaceWith(index, index + 1, videoType)) return false;
+
+  const attrs = normalizeVideoEmbedAttributes({ url: parsed.sourceUrl });
+  if (!attrs) return false;
+
+  view.dispatch(view.state.tr
+    .replaceWith($from.before(), $from.after(), videoType.create(attrs))
+    .scrollIntoView()
+    .setMeta("paste", true));
+  return true;
 };
 
 /**

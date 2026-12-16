@@ -21,11 +21,13 @@ export const ReadOnlyX6Diagram = ({
   locale,
   theme,
   controls = false,
+  resourceBasePath,
 }: {
   diagram: DiagramDocument;
   locale: SupportedLocale;
   theme: "light" | "dark";
   controls?: boolean;
+  resourceBasePath?: string;
 }) => {
   const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,7 +56,10 @@ export const ReadOnlyX6Diagram = ({
         + Number.parseFloat(containerStyle.marginRight || "0");
       return Math.max(1, parent.clientWidth - horizontalPadding - horizontalMargin);
     };
-    const cells = diagramDocumentToX6Cells(diagram, theme);
+    const normalizedResourceBasePath = resourceBasePath?.replace(/\/+$/, "");
+    const cells = diagramDocumentToX6Cells(diagram, theme, normalizedResourceBasePath
+      ? { resolveResourceUrl: (resourceId) => `${normalizedResourceBasePath}/${encodeURIComponent(resourceId)}/blob` }
+      : undefined);
     const graph = new Graph({
       container,
       width: measureWidth(),
@@ -95,7 +100,7 @@ export const ReadOnlyX6Diagram = ({
       graph.dispose();
       graphRef.current = null;
     };
-  }, [diagram, locale, theme]);
+  }, [diagram, locale, resourceBasePath, theme]);
 
   return (
     <section className={`edgeever-x6-document${fullscreen ? " edgeever-x6-fullscreen" : ""}`}>

@@ -160,6 +160,7 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
             memoTitle={memoTitle}
             options={headingMenu.options}
             selectedId={headingMenu.selectedOption?.id}
+            disablePointerSelection={headingMenu.pointerSelectionDisabled}
             loading={headingsState.loading}
             error={headingsState.error}
             hasAnyHeadings={headingsState.headings.length > 0}
@@ -174,6 +175,7 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
                 event.stopPropagation();
               }
             }}
+            onPointerMove={headingMenu.handlePointerMove}
             onValueChange={headingMenu.handleValueChange}
             onBack={() => exitHeadingStep(headingMode === "input")}
             onSelect={selectHeadingOption}
@@ -190,8 +192,10 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
       <Command
         aria-label={labels.menu}
         className="w-[min(28rem,calc(100vw-1.5rem))] rounded-xl border border-slate-200 shadow-2xl ring-1 ring-slate-950/5"
+        disablePointerSelection={noteMenu.pointerSelectionDisabled}
         shouldFilter={false}
         value={noteMenu.selectedItem?.id}
+        onPointerMove={noteMenu.handlePointerMove}
         onValueChange={noteMenu.handleValueChange}
       >
         <CommandList ref={noteMenu.listRef} className="max-h-[min(22rem,55dvh)] p-1.5">

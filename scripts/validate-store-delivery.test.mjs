@@ -97,4 +97,30 @@ describe("store delivery validation", () => {
       validateStoreDelivery({ ...validInput, currentVersionCode: 56 })
     ).toThrow("versionCode must increase");
   });
+
+  test("enforces App Store Guideline 2.3.10 only for iOS deliveries", () => {
+    const crossPlatformSummary = {
+      version: "1.7.0",
+      changes: {
+        "en-US": ["Added tap-to-edit on Android and iOS."],
+        "zh-CN": ["Android 与 iOS 新增点击正文编辑。"],
+        ja: ["Android と iOS にタップ編集を追加しました。"],
+      },
+    };
+    expect(() =>
+      validateStoreDelivery({
+        ...validInput,
+        platform: "ios",
+        changedFiles: ["apps/ios/EdgeEver/App/RootView.swift"],
+        releaseSummary: crossPlatformSummary,
+      }),
+    ).toThrow(/Guideline 2\.3\.10/);
+    expect(
+      validateStoreDelivery({
+        ...validInput,
+        platform: "android",
+        releaseSummary: crossPlatformSummary,
+      }).version,
+    ).toBe("1.7.0");
+  });
 });

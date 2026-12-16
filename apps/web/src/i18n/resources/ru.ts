@@ -2,6 +2,15 @@ import { ru as shared } from "@edgeever/shared/i18n/ru";
 
 export const ru = {
   ...shared,
+  githubStar: {
+    tooltip: "Открыть на GitHub · Поставить звезду",
+    settingsTitle: "Поставить звезду на GitHub",
+    settingsSubtitle: "Поддержать open source",
+    milestoneTitle: "Записано {{count}} заметок",
+    milestoneDescription: "Нравится EdgeEver? Звезда на GitHub помогает проекту развиваться.",
+    milestoneAction: "Поставить звезду",
+    milestoneDismiss: "Больше не показывать",
+  },
   authorX: {
     title: "Автор в X",
     tooltip: "Подписаться на автора в X (@tianma_if)",

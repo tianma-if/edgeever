@@ -478,4 +478,19 @@ describe("diagram editor canvas surface", () => {
     expect(source).toContain("data-diagram-appearance={resolvedTheme}");
     expect(source).toContain("<MemoEditorHeaderActions");
   });
+
+  test("supports attaching, replacing, pasting, removing, and exporting mind-map node images", () => {
+    expect(source).toContain("attachImageToMindMapNode");
+    expect(source).toContain("removeImageFromSelectedMindMapNode");
+    expect(source).toContain("repository.uploadMemoResource(currentMemo.id, file)");
+    expect(source).toContain("resolveDiagramNodeImageHref");
+    expect(source).toContain("toDesktopResourceUrl");
+    expect(source).toContain("repository.readResource(resourceId)");
+    expect(source).toContain("embeddedImageUrls");
+    expect(source).toContain('document.kind === "mind-map"');
+    expect(source).toContain('diagram.addNodeImage');
+    expect(source).toContain('diagram.replaceNodeImage');
+    expect(source).toContain('diagram.removeNodeImage');
+    expect(source).toContain("allowEmpty: Boolean(mindRole && data?.imageResourceId)");
+  });
 });

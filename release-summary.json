@@ -1,29 +1,55 @@
 {
-  "version": "2.56.0",
+  "version": "2.57.0",
   "changes": {
     "en-US": [
-      "Added a per-account \"Hide from All notes\" option to each notebook's More and context menus, excluding its direct notes (including pinned notes) from All notes while keeping direct notebook access and global search unchanged (includes a new database migration; back up before upgrading). Thanks to @sivdead (#1061).",
-      "Added batch Word (.docx) import to Web and desktop with preflight checks and target notebook selection, preserving headings, paragraphs, embedded images, and basic tables. Thanks to @sivdead (#1062).",
-      "Added an opt-in \"Tap body to edit\" setting on Android and iOS that opens the editor directly at the tapped cursor position from read view while keeping the Edit button focused at the end of the note.",
-      "Added four time-based chapter sort options (recently updated, oldest updated, newest created, oldest created) to public notebook site settings to match workspace note list sorting. Thanks to @akang943578 (#1066).",
-      "Softened light-mode black tokens to charcoal across Web and desktop for more comfortable reading.",
-      "Redesigned the EdgeEver website with a clean editorial layout and improved technical SEO, structured data, and crawlability across locales."
+      "Added image attachments to mind-map nodes on Web and desktop (supporting text-and-image or image-only nodes) with public share rendering, memo duplication, and PNG/SVG export.",
+      "Added embedded video playback on Web and desktop when pasting Bilibili (including b23.tv short links), YouTube, or direct .mp4/.webm video URLs, with options to open externally or revert to a plain link.",
+      "Converted pasted Excel and WPS spreadsheet selections into editable or Markdown tables in rich-text and source editors instead of uploading clipboard snapshot images.",
+      "Added memo resource reading (read_resource) and scoped temporary download links (create_resource_download_url) for MCP and AI companion tools so agents can inspect images and text attachments or fetch large files securely (includes a new database migration; back up before upgrading).",
+      "Added left-edge swipe-back navigation in iOS note detail views and expanded the iOS client to all 9 UI languages.",
+      "Added Android clipping support for WeChat multi-image picture posts, extracting captions and images in order while automatically rehosting WeChat CDN images as note attachments.",
+      "Improved Android login error diagnostics to distinguish DNS failures, connection refused, TLS certificate errors, connection resets, timeouts, and cleartext HTTP blocks.",
+      "Fixed keyboard ArrowUp scrolling in the Web and desktop \"/\" command menu and \"@\" note-link picker so a stationary mouse pointer no longer pulls selection back to the bottom.",
+      "Added desktop support for the new Antigravity CLI release format from the official ACP registry across macOS, Linux, and Windows, fixing managed adapter installation and updates. Thanks to @renduoduo0725 (#1088)."
     ],
     "zh-CN": [
-      "笔记本的「更多」与右键菜单新增「从全部笔记中隐藏」开关，可按账号同步控制指定笔记本（含置顶笔记）不在「全部笔记」中显示，同时保留直接进入笔记本与全局搜索（包含新数据库迁移，升级前建议先备份）。感谢 @sivdead（#1061）。",
-      "Web 端与桌面端的「从其他应用导入」新增 Word（.docx）批量导入，支持预检与目标笔记本选择，保留标题层级、段落、内嵌图片与基本表格。感谢 @sivdead（#1062）。",
-      "Android 与 iOS 客户端的设置中新增默认关闭的「点击正文进入编辑」开关，开启后可在阅读视图点击正文任意位置直接落光标编辑，同时保留编辑按钮聚焦文末与标题点击定位。",
-      "公开笔记本站点设置新增按更新时间与创建时间排序的 4 种章节顺序（最近更新、最早更新、最近创建、最早创建），与工作区笔记列表排序保持一致。感谢 @akang943578（#1066）。",
-      "优化 Web 与桌面端浅色模式文字及强调色系，以柔和炭灰替代纯黑以提升阅读舒适度。",
-      "EdgeEver 官网改版为简洁留白的编辑风格，并优化多语言技术 SEO、结构化数据与收录可抓取性。"
+      "Web 与桌面端的思维导图节点支持附带图片（支持图文混排或纯图片节点），并同步支持公开分享渲染、导图复制及 PNG/SVG 离线导出。",
+      "Web 与桌面端笔记编辑器支持粘贴 B 站（含 b23.tv 短链）、YouTube 及直链视频（.mp4 / .webm）并转为内嵌播放器直接播放，同时保留外部打开与还原普通链接入口。",
+      "优化富文本与 Markdown 源码编辑器粘贴体验，从 Excel 或 WPS 复制单元格粘贴时自动转换为可编辑表格或 Markdown 表格，不再误传为图片快照。",
+      "MCP 与 AI 伴读工具新增笔记附件读取（read_resource）与临时下载链接（create_resource_download_url）能力，支持直接读取图片与文本附件或生成带权限校验的限时下载链接（包含新数据库迁移，升级前建议先备份）。",
+      "iOS 客户端新增笔记详情页左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
+      "Android 端剪藏支持微信公众号「多图贴图消息（小绿书）」，可按顺序提取全部图片与配文并自动下载转存微信图片为笔记附件。",
+      "改进 Android 端登录错误诊断，细化区分域名解析失败、连接拒绝、TLS 证书错误、连接重置、超时与明文 HTTP 拦截等常见网络异常提示。",
+      "修复 Web 与桌面端编辑器中「/」命令菜单与「@」笔记引用列表使用方向键上翻滚动时，静止鼠标指针导致选中项跳回底部的问题。",
+      "修复桌面端托管 Antigravity ACP 适配器对官方 ACP Registry 新版 CLI 分发格式的支持，兼容 macOS/Linux 压缩包与 Windows 可执行文件安装及自动更新。感谢 @renduoduo0725（#1088）。"
     ],
     "ja": [
-      "ノートブックの「その他」および右クリックメニューにアカウント単位の「すべてのノートから非表示」オプションを追加しました（新しいデータベースマイグレーションを含みます）。",
-      "Web とデスクトップのインポート機能に Word（.docx）の一括インポートを追加し、見出し・段落・埋め込み画像・基本テーブルを保持できるようになりました。",
-      "Android と iOS の設定に「本文をタップして編集」オプション（初期設定オフ）を追加し、閲覧画面からタップした位置にカーソルを合わせて編集できるようになりました。",
-      "公開ノートブックサイト設定に更新日時・作成日時ベースの 4 つの章並び替え順を追加しました。",
-      "Web とデスクトップのライトモードの黒色トーンを柔らかなチャコールに調整し、視認性を高めました。",
-      "EdgeEver 公式サイトをシンプルなエディトリアルデザインに刷新し、多言語 SEO と構造化データを改善しました。"
+      "Web・デスクトップ版のマインドマップノードに画像を添付できるようになり（テキスト併用・画像のみ対応）、公開共有表示、複製、PNG/SVG書き出しに対応しました。",
+      "Web・デスクトップ版エディタでBilibili（b23.tv短縮URL対応）、YouTube、直リンク動画（.mp4 / .webm）の埋め込み再生に対応し、外部ブラウザで開く・通常リンクに戻す操作も用意しました。",
+      "ExcelやWPSからコピーしたセルを貼り付ける際、画像スナップショットとしてアップロードせず、編集可能な表やMarkdownテーブルへ自動変換するようにしました。",
+      "MCPおよびAIコンパニオンでノート添付ファイルの読み取り（read_resource）と期限付きダウンロードURL生成（create_resource_download_url）に対応しました（新しいデータベースマイグレーションが含まれるため、アップグレード前のバックアップを推奨します）。",
+      "iOSアプリでノート詳細画面の左端スワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
+      "Android版のWebクリップでWeChat複数画像投稿に対応し、画像とキャプションを順に抽出して画像をノート添付ファイルとして自動保存するようにしました。",
+      "Android版のログインエラー分類を改善し、DNS解決失敗、接続拒否、TLS証明書エラー、接続リセット、タイムアウト、平文HTTPブロックを分かりやすく案内するようにしました。",
+      "Web・デスクトップ版エディタの「/」コマンドメニューや「@」ノート参照一覧で上矢印キーによるスクロール時、静止したカーソルに選択が引き戻される不具合を修正しました。",
+      "デスクトップ版の管理対象Antigravity ACPアダプタが公式ACPレジストリの新しいCLI配布形式（macOS・Linux・Windows）に対応し、インストールと自動更新の失敗を修正しました（@renduoduo0725、#1088）。"
+    ]
+  },
+  "appStoreChanges": {
+    "en-US": [
+      "Added left-edge swipe-back navigation in note detail views and expanded the iOS app to all 9 UI languages.",
+      "Added MCP and AI companion support for reading note images and text attachments and generating scoped temporary download links.",
+      "Added mind-map node image attachments, embedded Bilibili/YouTube/direct video playback, and spreadsheet table paste conversion on Web and macOS."
+    ],
+    "zh-CN": [
+      "笔记详情页新增左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
+      "MCP 与 AI 伴读工具新增笔记图片与文本附件读取以及限时下载链接能力。",
+      "Web 与 macOS 端新增思维导图节点插图、B 站/YouTube/直链视频内嵌播放，以及表格复制自动转换为可编辑表格。"
+    ],
+    "ja": [
+      "ノート詳細画面で左端からのスワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
+      "MCPおよびAIコンパニオンでノート添付画像・テキストの読み取りと期限付きダウンロードURL生成に対応しました。",
+      "WebおよびmacOS版でマインドマップノードの画像添付、Bilibili・YouTube・直リンク動画の埋め込み再生、表データの自動テーブル変換に対応しました。"
     ]
   }
 }

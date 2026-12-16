@@ -1,9 +1,8 @@
 import { type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { GITHUB_REPOSITORY_URL } from "@/lib/github-star-prompt";
 import { cn } from "@/lib/utils";
-
-const GITHUB_REPOSITORY_URL = "https://github.com/tianma-if/edgeever";
 
 export const GitHubMark = ({ className }: { className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -31,7 +30,7 @@ export const GitHubRepositoryLink = ({
   showTooltip?: boolean;
 }) => {
   const { t } = useTranslation();
-  const resolvedTitle = label ?? t("common.githubRepository");
+  const resolvedTitle = label ?? t("githubStar.tooltip");
   const link = (
     <a
       aria-label={children ? undefined : resolvedTitle}

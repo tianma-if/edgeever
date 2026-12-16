@@ -42,6 +42,7 @@ import { registerClipboardReadIpc } from "./clipboard-read.mjs";
 import { registerAttachmentOpenIpc } from "./attachment-open.mjs";
 import { createAttachmentWritebackManager, replaceAttachmentResource, writeAttachmentFile } from "./attachment-writeback.mjs";
 import { registerAttachmentWritebackIpc } from "./attachment-writeback-ipc.mjs";
+import { resolveDesktopBilibiliShortUrl } from "./video-short-url.mjs";
 import { createScreenshotImportController } from "./screenshot-import-controller.mjs";
 import { LocalDataResetError, scheduleMacLocalDataReset } from "./local-data-reset.mjs";
 import { normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
@@ -1702,6 +1703,10 @@ const startApplication = async () => {
   });
   ipcMain.on("desktop:cancel-public-network-fetch", (event, requestId) => {
     if (event.sender === mainWindow?.webContents && typeof requestId === "string") pluginPublicNetwork.cancel(requestId);
+  });
+  ipcMain.handle("desktop:resolve-video-short-url", async (event, url) => {
+    if (!isAppRendererSender(event)) throw new Error("Video short-link resolution must come from an EdgeEver window");
+    return resolveDesktopBilibiliShortUrl(url, (targetUrl, init) => net.fetch(targetUrl, { ...init, credentials: "omit" }));
   });
   ipcMain.handle("desktop:ai-direct-open", async (event, requestId, input) => {
     if (!isAppRendererSender(event)) throw new Error("AI provider requests must come from the main window");

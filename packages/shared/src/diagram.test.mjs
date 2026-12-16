@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DIAGRAM_CANVAS_DARK, DIAGRAM_CANVAS_LIGHT } from "./diagram-canvas.ts";
-import { createDefaultDiagramDocument, DIAGRAM_SELECTABLE_STRUCTURES, DIAGRAM_SELECTABLE_THEMES, diagramDocumentToMermaid, diagramFallbackMarkdown, hasDiagramDocumentMarker, parseDiagramDocument, serializeDiagramDocument, stripDiagramDocumentMarker } from "./diagram.ts";
+import { createDefaultDiagramDocument, DIAGRAM_SELECTABLE_STRUCTURES, DIAGRAM_SELECTABLE_THEMES, diagramDocumentToMermaid, diagramFallbackMarkdown, hasDiagramDocumentMarker, listDiagramResourceIds, parseDiagramDocument, serializeDiagramDocument, stripDiagramDocumentMarker } from "./diagram.ts";
 import { diagramDocumentToX6Cells } from "./diagram-view.ts";
 import { markdownToDoc } from "./content.ts";
 
@@ -337,4 +337,38 @@ test('native flowchart projection shares label sizing and obstacle routing witho
   expect(projection.nodes[0].attrs.body.fill).not.toBe('#16A06E');
   expect(projection.nodes[0].attrs.label.fontFamily).toContain('Inter');
   expect(document).toEqual(original);
+});
+
+test("round-trips mind-map node images, rejects invalid or non-mind-map image resources, and projects fallback markdown", () => {
+  const mindMap = createDefaultDiagramDocument("mind-map");
+  mindMap.nodes[1].imageResourceId = "res_node_img_1";
+  mindMap.nodes[1].imageWidth = 320;
+  mindMap.nodes[1].imageHeight = 160;
+  mindMap.nodes[2].label = "";
+  mindMap.nodes[2].imageResourceId = "res_node_img_2";
+
+  const serialized = serializeDiagramDocument(mindMap);
+  const parsed = parseDiagramDocument(serialized);
+  expect(parsed).toEqual(mindMap);
+  expect(listDiagramResourceIds(parsed)).toEqual(["res_node_img_1", "res_node_img_2"]);
+
+  const fallback = diagramFallbackMarkdown(mindMap);
+  expect(fallback).toContain("![采集想法](/api/v1/resources/res_node_img_1/blob)");
+  expect(fallback).toContain("![节点图片](/api/v1/resources/res_node_img_2/blob)");
+  expect(diagramDocumentToMermaid(mindMap)).toContain("图片节点");
+
+  const x6 = diagramDocumentToX6Cells(mindMap, "light", {
+    resolveResourceUrl: (resourceId) => `/api/public/shares/tok/resources/${resourceId}/blob`,
+  });
+  expect(x6.nodes[1].markup.some((item) => item.selector === "nodeImage")).toBe(true);
+  expect(x6.nodes[1].attrs.nodeImage.href).toBe("/api/public/shares/tok/resources/res_node_img_1/blob");
+  expect(x6.nodes[0].markup.some((item) => item.selector === "nodeImage")).toBe(false);
+
+  const flowchart = createDefaultDiagramDocument("flowchart");
+  flowchart.nodes[0].imageResourceId = "res_invalid_on_flow";
+  expect(parseDiagramDocument(serializeDiagramDocument(flowchart))).toBeNull();
+
+  const traversal = createDefaultDiagramDocument("mind-map");
+  traversal.nodes[1].imageResourceId = "../secret";
+  expect(parseDiagramDocument(serializeDiagramDocument(traversal))?.nodes[1].imageResourceId).toBeUndefined();
 });

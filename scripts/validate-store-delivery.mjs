@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveAppStoreReleaseNotes } from "./app-store-release-notes.mjs";
 import { planNativeRelease } from "./plan-native-release.mjs";
 
 const STABLE_RELEASE_TAG = /^v(\d+\.\d+\.\d+)$/;
@@ -26,6 +27,7 @@ export const validateStoreDelivery = ({
   changedFiles,
   platform,
   androidTrack,
+  releaseSummary,
 }) => {
   const version = STABLE_RELEASE_TAG.exec(releaseTag)?.[1];
   if (!version) {
@@ -81,6 +83,9 @@ export const validateStoreDelivery = ({
         `${releaseTag} requires apps/ios/Config/Version.xcconfig MARKETING_VERSION to equal ${version}.`,
       );
     }
+    if (releaseSummary) {
+      resolveAppStoreReleaseNotes(releaseSummary);
+    }
     relevantChanges.push(...iosPlan.relevantChanges);
   }
 
@@ -122,6 +127,8 @@ const run = () => {
   const iosVersion = readIosMarketingVersion(
     readFileSync("apps/ios/Config/Version.xcconfig", "utf8"),
   );
+  const deliverIos = platform === "ios" || platform === "both";
+  const releaseSummary = deliverIos ? readJson("release-summary.json") : undefined;
   const result = validateStoreDelivery({
     releaseTag,
     rootVersion: rootPackage.version,
@@ -132,6 +139,7 @@ const run = () => {
     changedFiles,
     platform,
     androidTrack,
+    releaseSummary,
   });
 
   process.stdout.write(`version=${result.version}\n`);

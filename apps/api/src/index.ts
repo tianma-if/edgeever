@@ -113,6 +113,7 @@ import { registerMemoRoutes } from "./memo-routes";
 import { registerScheduledTaskRoutes } from "./scheduled-task-routes";
 import { registerConnectorRoutes } from "./connector-routes";
 import { registerWorkspaceExtensionRoutes } from "./workspace-extension-routes";
+import { registerVideoResolveRoutes } from "./video-resolve-routes";
 import { registerBackupRoutes } from "./backup-routes";
 import { registerMcpRoutes } from "./mcp-routes";
 import { executeWorkspaceTool } from "./mcp-tool-executor";
@@ -423,6 +424,7 @@ registerSyncRoutes(app, {
 registerSharedTableRoutes(app);
 registerImportRoutes(app);
 registerTagRoutes(app);
+registerVideoResolveRoutes(app);
 registerPosterRenderRoutes(app);
 registerPluginDistributionRoutes(app);
 registerScheduledTaskRoutes(app);

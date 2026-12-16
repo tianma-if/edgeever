@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { globSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createDefaultDiagramDocument, diagramFallbackMarkdown, parseDiagramDocument, serializeDiagramDocument } from "@edgeever/shared";
 import { MAX_DUPLICATE_RESOURCE_BYTES, MAX_DUPLICATE_RESOURCE_COUNT, duplicateMemoRecord } from "./memo-duplicate-service.ts";
 import { createMemoRecord, getMemoDetail } from "./memo-service.ts";
 import { createAttachmentResource, createImageResource } from "./resource-service.ts";
@@ -353,6 +354,44 @@ describe("duplicate a note", () => {
     }
     expect(errors).toHaveLength(1);
     expect(errors[0][1].objectKeys).toHaveLength(2);
+  });
+
+  test("duplicates a mind-map note and rewrites node imageResourceId inside the diagram payload", async () => {
+    const fixture = setup();
+    const memo = await createMemoRecord(fixture.storage.db, WORKSPACE_ID, {
+      notebookId: fixture.notebookId,
+      title: "Mind map with image",
+      contentMarkdown: "Draft",
+    }, actor, "admin");
+    const image = await createImageResource(fixture.context, {
+      memoId: memo.id,
+      filename: "diagram-node.png",
+      mimeType: "image/png",
+      bytes: Uint8Array.of(137, 80, 78, 71),
+      actor,
+      source: "upload",
+    });
+    const diagram = createDefaultDiagramDocument("mind-map");
+    diagram.nodes[1].imageResourceId = image.id;
+    diagram.nodes[1].imageWidth = 240;
+    diagram.nodes[1].imageHeight = 120;
+    const markdown = serializeDiagramDocument(diagram);
+    fixture.sqlite.query("UPDATE memo_contents SET content_markdown = ?, content_json = ? WHERE memo_id = ?")
+      .run(markdown, JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: diagramFallbackMarkdown(diagram) }] }] }), memo.id);
+
+    const copy = await duplicateMemoRecord(fixture.context, memo.id, {}, actor, "admin");
+
+    const copiedResource = fixture.sqlite.query("SELECT id FROM resources WHERE memo_id = ? AND is_deleted = 0").get(copy.id);
+    expect(copiedResource).toBeTruthy();
+    expect(copiedResource.id).not.toBe(image.id);
+    const copiedDiagram = parseDiagramDocument(copy.contentMarkdown);
+    expect(copiedDiagram?.nodes[1].imageResourceId).toBe(copiedResource.id);
+    expect(copiedDiagram?.nodes[1].imageWidth).toBe(240);
+    expect(copiedDiagram?.nodes[1].imageHeight).toBe(120);
+    expect(copy.contentMarkdown).toContain(`/api/v1/resources/${copiedResource.id}/blob`);
+    expect(copy.contentMarkdown).not.toContain(image.id);
+    expect(JSON.stringify(copy.contentJson)).toContain(copiedResource.id);
+    expect(JSON.stringify(copy.contentJson)).not.toContain(image.id);
   });
 
   test("copies a note without files", async () => {
