@@ -1,6 +1,6 @@
 # AI provider custom request headers (#1069)
 
-[简体中文](2026-12-15-ai-provider-custom-request-headers.zh-CN.md) · Baseline `1ef2bbaf`
+[简体中文](2026-12-15-ai-provider-custom-request-headers.zh-CN.md) · Baseline `833e495e`
 
 ## Problem and goal
 

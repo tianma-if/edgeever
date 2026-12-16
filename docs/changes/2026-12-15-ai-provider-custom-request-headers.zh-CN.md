@@ -1,6 +1,6 @@
 # AI 模型服务自定义请求头（#1069）
 
-[English](2026-12-15-ai-provider-custom-request-headers.md) · 基线 `1ef2bbaf`
+[English](2026-12-15-ai-provider-custom-request-headers.md) · 基线 `833e495e`
 
 ## 问题与目标
 
