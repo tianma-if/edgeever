@@ -68,6 +68,9 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain("width: calc(100vw - 24px)");
     expect(shareManagementCss).toContain("height: calc(100dvh - 24px)");
   });
+  test("expands rendered Markdown attachments with the preview dialog", () => {
+    expect(shareManagementCss).toContain(".esm-preview-dialog.is-expanded .esm-preview-text .asset-markdown-preview > div { max-width: none; }");
+  });
   test("keeps preview header tooltips consistent after user interaction", () => {
     expect(previewSource).toContain("const dialogContentRef = useRef<HTMLDivElement | null>(null)");
     expect(previewSource).toContain("onOpenAutoFocus={(event) => {");

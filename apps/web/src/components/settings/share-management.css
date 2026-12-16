@@ -186,6 +186,7 @@
 .esm-preview-dialog.is-expanded .esm-preview-file, .esm-preview-dialog.is-expanded .esm-preview-image, .esm-preview-dialog.is-expanded .esm-preview-text, .esm-preview-dialog.is-expanded .esm-preview-video, .esm-preview-dialog.is-expanded .esm-preview-pdf { height: auto; min-height: 430px; flex: 1 1 0; }
 .esm-preview-dialog.is-expanded .esm-preview-image img, .esm-preview-dialog.is-expanded .esm-preview-video video { max-height: calc(100dvh - 220px); }
 .esm-preview-dialog.is-expanded .esm-preview-media { flex: 1; }
+.esm-preview-dialog.is-expanded .esm-preview-text .asset-markdown-preview > div { max-width: none; }
 .esm-preview-footer { justify-content: space-between; }
 .esm-preview-secondary-actions, .esm-preview-primary-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .esm-preview-primary-actions { margin-left: auto; }
