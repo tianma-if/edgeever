@@ -68,6 +68,14 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain("width: calc(100vw - 24px)");
     expect(shareManagementCss).toContain("height: calc(100dvh - 24px)");
   });
+  test("keeps preview header tooltips consistent after user interaction", () => {
+    expect(previewSource).toContain("const dialogContentRef = useRef<HTMLDivElement | null>(null)");
+    expect(previewSource).toContain("onOpenAutoFocus={(event) => {");
+    expect(previewSource).toContain("dialogContentRef.current?.focus({ preventScroll: true })");
+    expect(previewSource).toContain('<ButtonTooltip title={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}>');
+    expect(previewSource).toContain('<ButtonTooltip title="关闭预览">');
+    expect(previewSource).toContain('aria-label="关闭预览"');
+  });
   test("reports public note, notebook, and attachment views after content loads", () => {
     expect(hookSource).toContain("api.recordPublicShareView");
     expect(hookSource).toContain("reportedRef.current === key");

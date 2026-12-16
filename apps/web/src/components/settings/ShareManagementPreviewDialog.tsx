@@ -109,6 +109,7 @@ export const ShareManagementPreviewDialog = ({
   onTransfer: (record: ShareManagementRecord, resource?: { id: string; filename: string } | null) => Promise<void>;
   onFeedback: (message: string, tone?: "success" | "error") => void;
 }) => {
+  const dialogContentRef = useRef<HTMLDivElement | null>(null);
   const [notebookNoteId, setNotebookNoteId] = useState<string | null>(null);
   const [folderId, setFolderId] = useState<string | null>(null);
   const [folderSearch, setFolderSearch] = useState("");
@@ -311,7 +312,16 @@ export const ShareManagementPreviewDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("esm-dialog esm-preview-dialog", previewExpanded && "is-expanded")} showCloseButton={false} aria-describedby={undefined}>
+      <DialogContent
+        ref={dialogContentRef}
+        className={cn("esm-dialog esm-preview-dialog", previewExpanded && "is-expanded")}
+        showCloseButton={false}
+        aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          dialogContentRef.current?.focus({ preventScroll: true });
+        }}
+      >
         <DialogHeader className="esm-dialog-header">
           <div className="esm-dialog-heading">
             <DialogTitle className="esm-dialog-title">{record.title}</DialogTitle>
@@ -329,11 +339,11 @@ export const ShareManagementPreviewDialog = ({
                 {previewExpanded ? <Minimize2 className="esm-icon" /> : <Maximize2 className="esm-icon" />}
               </button>
             </ButtonTooltip>
-            <DialogClose asChild>
-              <button type="button" className="esm-button icon-only subtle" aria-label="关闭预览">
+            <ButtonTooltip title="关闭预览">
+              <DialogClose className="esm-button icon-only subtle" aria-label="关闭预览">
                 <X className="esm-icon" />
-              </button>
-            </DialogClose>
+              </DialogClose>
+            </ButtonTooltip>
           </div>
         </DialogHeader>
         <div className="esm-preview-toolbar">
