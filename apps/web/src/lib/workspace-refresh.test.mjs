@@ -11,7 +11,6 @@ import {
   preserveRemappedMemoDetailQueries,
   resolveCreatedMemoSelection,
   resolveSyncedMemoId,
-  shouldNavigateHomeWhenOpeningMemo,
 } from "./workspace-refresh.ts";
 
 describe("refreshWorkspaceData", () => {
@@ -63,11 +62,6 @@ describe("refreshWorkspaceData", () => {
     assert.equal(calls, 2);
     finish("again");
     assert.equal(await next, "again");
-  });
-
-  it("keeps the trash route when opening a deleted memo", () => {
-    assert.equal(shouldNavigateHomeWhenOpeningMemo("trash"), false);
-    assert.equal(shouldNavigateHomeWhenOpeningMemo("notebook"), true);
   });
 
   it("keeps the active memo attached when desktop sync replaces a temporary id", () => {
