@@ -1138,4 +1138,158 @@ describe("MCP template and AI instruction management", () => {
       instruction: "No",
     })).rejects.toMatchObject({ code: "forbidden" });
   });
+
+  test("MCP supports full table parity: formulas, general rules, activity history, views, page field, and batch records", async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_parity', 'ws_mcp', 'Parity')").run();
+    const call = (tool, args) => callMcpTool(context, auth, tool, args);
+
+    // 1. Create v4 table with tracked fields
+    const created = await call("create_table_memo", {
+      notebookId: "nb_parity",
+      title: "Parity Table",
+      fields: [
+        { name: "Task", type: "text", trackHistory: true },
+        { name: "Qty", type: "number", trackHistory: true },
+        { name: "Status", type: "select", options: ["Open", "Done"], trackHistory: true },
+        { name: "Bonus", type: "number" },
+        { name: "Note", type: "text" },
+        { name: "Files", type: "attachment" },
+      ],
+    });
+    expect(created.schemaVersion).toBe(4);
+    const memoId = created.memo.id;
+    let rev = created.revision;
+    const idOf = Object.fromEntries(created.fields.map((f) => [f.name, f.id]));
+
+    // 2. Add formula column, general automation rule, page field, and named view
+    const setup = await call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      operations: [
+        { op: "set_formula", name: "Double", formula: `FIELD("${idOf.Qty}") * 2` },
+        { op: "set_formula", name: "Changes", formula: `CHANGE_COUNT("${idOf.Status}")` },
+        {
+          op: "add_rule",
+          rule: {
+            trigger: { fieldId: idOf.Status },
+            condition: `FIELD("${idOf.Status}") === "Done"`,
+            actions: [{ fieldId: idOf.Bonus, formula: `FIELD("${idOf.Qty}") + 5` }],
+          },
+        },
+        { op: "set_page_field", fieldId: idOf.Task },
+        {
+          op: "upsert_view",
+          view: {
+            name: "Done Board",
+            match: "all",
+            filters: [{ fieldId: idOf.Status, operator: "eq", value: "Done" }],
+            sorts: [{ fieldId: idOf.Qty, direction: "desc" }],
+            layout: { type: "board", fieldId: idOf.Status },
+          },
+        },
+      ],
+    });
+    rev = setup.revision;
+    expect(setup.fields.find((f) => f.name === "Double")).toMatchObject({ type: "number", readOnly: true, formula: `MULTIPLY(FIELD("${idOf.Qty}"), 2)` });
+    expect(setup.rules).toHaveLength(1);
+    const boardView = setup.views.find((v) => v.name === "Done Board");
+    expect(boardView?.layout).toEqual({ type: "board", fieldId: idOf.Status });
+
+    // Row-note title field cannot become a formula
+    await expect(call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      operations: [{ op: "set_formula", fieldId: idOf.Task, formula: '"blocked"' }],
+    })).rejects.toMatchObject({ status: 400 });
+
+    // 3. Batch record operations (2 adds + 1 update in one atomic revision)
+    const batch = await call("batch_table_records", {
+      memoId,
+      expectedRevision: rev,
+      operations: [
+        { op: "add_record", recordId: "rec_a", cells: { [idOf.Task]: "A", [idOf.Qty]: 3, [idOf.Status]: "Open", [idOf.Note]: "legacy" } },
+        { op: "add_record", recordId: "rec_b", cells: { [idOf.Task]: "B", [idOf.Qty]: 10, [idOf.Status]: "Open" } },
+        { op: "update_record", recordId: "rec_b", cells: { [idOf.Status]: "Done" } },
+      ],
+    });
+    rev = batch.revision;
+    expect(batch.results).toHaveLength(3);
+    const doubleId = setup.fields.find((f) => f.name === "Double").id;
+    const changesId = setup.fields.find((f) => f.name === "Changes").id;
+    expect(batch.results[2].record.cells).toMatchObject({
+      [idOf.Status]: "Done",
+      [idOf.Bonus]: 15,
+      [doubleId]: 20,
+      [changesId]: 2,
+    });
+
+    // 4. Read via named view + inspect record activity history
+    const viewRead = await call("get_table_records", { memoId, viewId: boardView.id });
+    expect(viewRead.totalRecords).toBe(1);
+    expect(viewRead.records[0].id).toBe("rec_b");
+    expect(viewRead.rules).toHaveLength(1);
+    const historyRead = await call("get_table_records", { memoId, recordId: "rec_b", includeHistory: true, historyFieldId: idOf.Status });
+    expect(historyRead.history.events.length).toBeGreaterThanOrEqual(2);
+
+    // 5. Convert non-empty text column + empty attachment column to formula (dryRun + allowDataChanges)
+    const previewConvert = await call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      dryRun: true,
+      operations: [
+        { op: "set_formula", fieldId: idOf.Note, formula: `FIELD("${idOf.Qty}") + 1` },
+        { op: "set_formula", fieldId: idOf.Files, formula: `FIELD("${idOf.Qty}") * 3` },
+      ],
+    });
+    expect(previewConvert.changedCellCount).toBe(1);
+    await expect(call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      operations: [{ op: "set_formula", fieldId: idOf.Note, formula: `FIELD("${idOf.Qty}") + 1` }],
+    })).rejects.toMatchObject({ code: "table_data_changes_required" });
+
+    const converted = await call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      allowDataChanges: true,
+      operations: [
+        { op: "set_formula", fieldId: idOf.Note, formula: `FIELD("${idOf.Qty}") + 1` },
+        { op: "set_formula", fieldId: idOf.Files, formula: `FIELD("${idOf.Qty}") * 3` },
+      ],
+    });
+    rev = converted.revision;
+    expect(converted.fields.find((f) => f.id === idOf.Note)).toMatchObject({ type: "number", readOnly: true });
+    expect(converted.fields.find((f) => f.id === idOf.Files)).toMatchObject({ type: "number", readOnly: true });
+
+    // 6. Remove formula back to regular text, clear history with dryRun guard, update/remove rule & view
+    const clearPreview = await call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      dryRun: true,
+      operations: [{ op: "clear_history", recordId: "rec_b", fieldId: idOf.Status }],
+    });
+    expect(clearPreview.clearedHistoryCount).toBeGreaterThanOrEqual(2);
+    expect(clearPreview.affectedFormulaFields).toContain("Changes");
+
+    const cleaned = await call("update_table_schema", {
+      memoId,
+      expectedRevision: rev,
+      allowDataChanges: true,
+      operations: [
+        { op: "remove_formula", fieldId: idOf.Note, type: "text" },
+        { op: "clear_history", recordId: "rec_b", fieldId: idOf.Status },
+        { op: "remove_rule", ruleIndex: 0 },
+        { op: "remove_view", viewId: boardView.id },
+      ],
+    });
+    expect(cleaned.fields.find((f) => f.id === idOf.Note)).toMatchObject({ type: "text", trackHistory: true });
+    expect(cleaned.fields.find((f) => f.id === idOf.Note)).not.toHaveProperty("formula");
+    expect(cleaned.rules).toHaveLength(0);
+    expect(cleaned.views.some((v) => v.id === boardView.id)).toBe(false);
+    const afterRead = await call("get_table_records", { memoId, recordId: "rec_b", includeHistory: true, historyFieldId: idOf.Status });
+    expect(afterRead.history.events).toHaveLength(0);
+    expect(afterRead.records[0].cells[idOf.Note]).toBe("");
+    expect(afterRead.records[0].cells[changesId]).toBe(0);
+  });
 });

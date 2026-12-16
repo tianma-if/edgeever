@@ -1,4 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
+import { SelectOptionBadge } from "./SelectOptionBadge";
 import { Checkbox } from "./ui/checkbox";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
@@ -6,7 +7,7 @@ import { autocompletion, type CompletionContext } from "@codemirror/autocomplete
 import { useAppearanceTheme } from "./ThemeProvider";
 import { Zap, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { calculationFields, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
+import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -14,7 +15,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 const Functions = createContext<TableFunction[]>([]);
 const functionName = (fn: TableFunction) => "FN_" + fn.name + "_V" + fn.version;
 const control = "min-w-0 w-auto max-w-full text-sm";
-const binary = ["eq", "add", "subtract", "multiply", "divide", "minutesBetween"] as const;
+const binary = ["eq", "neq", "lt", "lte", "gt", "gte", "and", "or", "add", "subtract", "multiply", "divide", "minutesBetween", "daysBetween", "concat"] as const;
 
 function VisualExpression({ value, change, fields, variables }: {
   value: Formula; change: (value: Formula) => void; fields: TableField[]; variables?: string[];
@@ -22,13 +23,16 @@ function VisualExpression({ value, change, fields, variables }: {
   const { t } = useTranslation();
   const functions = useContext(Functions);
   const node = value !== null && typeof value === "object" ? value : null;
-  const kind = !node ? value === null ? "null" : typeof value : "call" in node ? functionName(node.call) : "history" in node ? node.history : "op" in node ? node.op : "field" in node ? node.previous ? "previous" : "field" : "variable" in node ? "variable" : "triggerTime";
-  const choices: Record<string, Formula> = { field: { field: fields[0]!.id }, string: "", number: 0, boolean: true, null: null,
-    empty: { op: "empty", value: "" }, if: { op: "if", condition: true, yes: "", no: "" } };
+  const kind = !node ? value === null ? "null" : typeof value : "call" in node ? functionName(node.call) : "history" in node ? node.history : "op" in node ? node.op : "field" in node ? node.previous ? "previous" : "field" : "variable" in node ? "variable" : "today" in node ? "today" : "triggerTime";
+  const choices: Record<string, Formula> = { field: { field: fields[0]!.id }, today: { today: true }, string: "", number: 0, boolean: true, null: null,
+    empty: { op: "empty", value: "" }, not: { op: "not", value: true }, abs: { op: "abs", value: 0 }, if: { op: "if", condition: true, yes: "", no: "" } };
   for (const fn of functions) choices[functionName(fn)] = { call: fn, args: fn.parameters.map(() => 0) };
   for (const name of historyFunctions) choices[name] = { history: name, fieldId: fields.find(field => field.trackHistory)?.id ?? fields[0]!.id,
     ...(["ENTER_COUNT", "LAST_ENTERED", "MINUTES_IN"].includes(name) ? { match: "" } : {}) };
-  for (const op of binary) choices[op] = { op, left: 0, right: 0 };
+  for (const op of binary) {
+    const def = op === "and" || op === "or" ? true : op === "concat" || op === "minutesBetween" || op === "daysBetween" ? "" : 0;
+    choices[op] = { op, left: def, right: def };
+  }
   if (variables) {
     choices.previous = { field: fields[0]!.id, previous: true };
     choices.triggerTime = { triggerTime: true };
@@ -63,7 +67,7 @@ function VisualExpression({ value, change, fields, variables }: {
       <span className="text-xs text-muted-foreground">{node.call.parameters[index]}</span>
       <VisualExpression value={arg} fields={fields} variables={variables} change={value => change({ ...node, args: node.args.map((item, i) => i === index ? value : item) })} />
     </div>)}
-    {node && "op" in node && (node.op === "empty" ? child("value", node.value, value => change({ ...node, value })) : node.op === "if" ? <>
+    {node && "op" in node && ("value" in node ? child("value", node.value, value => change({ ...node, value })) : node.op === "if" ? <>
       {child("condition", node.condition, condition => change({ ...node, condition }))}
       {child("yes", node.yes, yes => change({ ...node, yes }))}
       {child("no", node.no, no => change({ ...node, no }))}
@@ -81,7 +85,7 @@ function mapReferences(formula: Formula, resolve: (key: string) => string): Form
   if ("history" in formula) return { ...formula, fieldId: resolve(formula.fieldId) };
   if ("call" in formula) return { ...formula, args: formula.args.map(map) };
   if (!("op" in formula)) return formula;
-  if (formula.op === "empty") return { ...formula, value: map(formula.value) };
+  if ("value" in formula) return { ...formula, value: map(formula.value) };
   if (formula.op === "if") return { ...formula, condition: map(formula.condition), yes: map(formula.yes), no: map(formula.no) };
   return { ...formula, left: map(formula.left), right: map(formula.right) };
 }
@@ -163,16 +167,18 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const [newId] = useState(() => createTableId("fld"));
   const selectedId = formulaId || newId;
   const original = source.fields.find(field => field.id === selectedId);
-  const [resultType, setResultType] = useState<TableField["type"]>(original?.type ?? "text");
+  const wasFormula = !!original && Object.hasOwn(source.computed ?? {}, selectedId);
+  const [resultType, setResultType] = useState<TableField["type"]>(
+    original && original.type !== "attachment" ? original.type : "text",
+  );
   const canRetype = useMemo(() => {
     if (!original) return true;
     const computed = { ...source.computed };
     delete computed[selectedId];
     return !calculationFields({ ...source, computed }).has(selectedId)
-      && !getTableViews(source).some(view => view.layout?.fieldId === selectedId)
-      && source.records.every(row => row.cells[selectedId] === "" || row.cells[selectedId] == null);
+      && !getTableViews(source).some(view => view.layout?.fieldId === selectedId);
   }, [original, source, selectedId]);
-  const [written, setWritten] = useState(!!formulaId && Object.hasOwn(source.computed ?? {}, selectedId));
+  const [written, setWritten] = useState(wasFormula);
   const document = useMemo(() => {
     if (formulaId === "") return addTableField(source, { id: newId, name: name.trim() || t("calculations.textMode"), type: resultType });
     if (original && canRetype && original.type !== resultType) {
@@ -196,10 +202,17 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
     setBusy(true);
     try {
       const computed = { ...source.computed, [selectedId]: value };
+      const prepared = original && !wasFormula ? clearTableFieldCells(document, selectedId) : document;
       checkCalculationTypes(fields, computed, source.rules ?? []);
-      for (const row of source.records) evaluateFormula({ field: selectedId }, row, computed, undefined, source.history);
-      const next: TableDocument = { ...document, computed, views: getTableViews(document),
-        schemaVersion: source.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || JSON.stringify(value).includes('"history":')
+      for (const row of prepared.records) evaluateFormula({ field: selectedId }, row, computed, undefined, source.history);
+      if (original && !wasFormula && hasTableFieldValues(source, selectedId)) {
+        const confirmKey = original.type === "attachment"
+          ? "calculations.confirmConvertAttachment"
+          : "calculations.confirmConvertToFormula";
+        if (!window.confirm(t(confirmKey))) return;
+      }
+      const next: TableDocument = { ...prepared, computed, views: getTableViews(prepared),
+        schemaVersion: source.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || formulaRequiresEngine(value)
           ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
       const result = original && original.name !== name.trim() ? updateTableField(next, selectedId, { name: name.trim() }) : next;
       if (await commit(result)) close();
@@ -305,7 +318,7 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     try {
       checkCalculationTypes(fields, computed, rules);
       for (const row of document.records) for (const field of Object.keys(computed)) evaluateFormula({ field }, row, computed, undefined, document.history);
-      const next: TableDocument = { ...document, ...(functions.length ? { functions } : {}), schemaVersion: functions.length || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || rules.some(rule => rule.cascade) || JSON.stringify([computed, rules]).includes('"history":') ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, fields: document.fields, records: document.records,
+      const next: TableDocument = { ...document, ...(functions.length ? { functions } : {}), schemaVersion: functions.length || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed, rules }) ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, fields: document.fields, records: document.records,
         views, cellEncoding: document.cellEncoding, computed, rules };
       if (await commit(next)) setOpen(false);
     } catch (failure) { setError(String(failure)); }
@@ -334,7 +347,9 @@ export function TableCalculations({ document: source, commit }: CalculationProps
             {t("calculations.becomes")}
             <TableSelect aria-label={t("calculations.becomes")} value={simple.value}
               onValueChange={value => update(index, timestampRule(simple.source.id, value, simple.target))}>
-              {simple.source.options!.map(value => <TableOption key={value} value={value}>{value}</TableOption>)}
+              {simple.source.options!.map(value => (
+                <TableOption key={value} value={value}><SelectOptionBadge value={value} field={simple.source} /></TableOption>
+              ))}
             </TableSelect>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">

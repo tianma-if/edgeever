@@ -77,7 +77,7 @@ test("calendar days and zoned instants use separate, device-independent arithmet
     expect(() => minutes(value, "2026-12-12T01:00Z")).toThrow("time zones");
   }
 });
-import { addTableRecord, checkFormulaDependencies, parseTableDocument, removeTableField, saveTableViews, serializeTableDocument, updateTableCell, updateTableCells, updateTableField } from "./table";
+import { addTableRecord, checkFormulaDependencies, clearTableFieldCells, hasTableFieldValues, parseTableDocument, removeTableField, saveTableViews, serializeTableDocument, updateTableCell, updateTableCells, updateTableField } from "./table";
 
 test("empty tables reject cycles in inactive branches and protect every referenced field", () => {
   const fields = ["a", "b", "c", "d", "e", "free"].map(id => ({ id, name: id, type: "text" }));
@@ -194,7 +194,7 @@ test("formula text preserves nested logic and rejects executable JavaScript", ()
   for (const text of ['globalThis.fetch("/")', 'FIELD("x"); alert(1)', '(() => 1)()', 'FIELD(...["x"])', 'FIELD("x")["constructor"]', '1e999']) expect(() => parseTableFormula(text)).toThrow();
 });
 
-import { isTableFunction } from "./table-formula";
+import { formulaReferencesHistoryField, formulaRequiresEngine, formulaUsesToday, isTableFunction } from "./table-formula";
 test("published functions are pure and calls stay pinned across upgrades", () => {
   const fn = { name: "Double", version: 1, parameters: ["x"], body: { op: "multiply", left: { field: "x" }, right: 2 } };
   const next = { ...fn, version: 2, body: { ...fn.body, right: 3 } };
@@ -208,11 +208,19 @@ test("published functions are pure and calls stay pinned across upgrades", () =>
   for (const body of [{ field: "other" }, { triggerTime: true }, { ...fn.body, variable: "x" }, formula]) {
     expect(isTableFunction({ ...fn, body })).toBe(false);
   }
+  let wide = { field: "x" };
+  for (let depth = 0; depth < 9; depth++) wide = { op: "add", left: wide, right: wide };
+  expect(isTableFunction({ ...fn, body: wide })).toBe(false);
+  expect(formulaRequiresEngine(formula)).toBe(true);
+  expect(formulaRequiresEngine({ op: "eq", left: { field: "x" }, right: '"history":' })).toBe(false);
+  expect(formulaReferencesHistoryField({ op: "eq", left: { field: "x" }, right: '"history":' }, new Set(["x"]))).toBe(false);
+  expect(formulaReferencesHistoryField({ history: "STATUS_PATH", fieldId: "x" }, new Set(["x"]))).toBe(true);
   expect(() => checkCalculationTypes([{ id: "total", type: "number" }, { id: "quantity", type: "text" }], { total: formula }, [])).toThrow();
 });
 
 test("every catalog signature parses and round-trips with the advertised arity", () => {
   const names = new Set();
+  const variadic = new Set(["AND", "OR", "CONCAT"]);
   for (const fn of TABLE_FORMULA_FUNCTIONS) {
     expect(names.has(fn.name)).toBe(false);
     names.add(fn.name);
@@ -221,6 +229,103 @@ test("every catalog signature parses and round-trips with the advertised arity",
     const args = fn.arguments.map(name => JSON.stringify(name));
     const parsed = parseTableFormula(fn.name + "(" + args.join(", ") + ")");
     expect(parseTableFormula(formatTableFormula(parsed))).toEqual(parsed);
-    expect(() => parseTableFormula(fn.name + "(" + [...args, "0"].join(", ") + ")")).toThrow();
+    if (variadic.has(fn.name)) {
+      const triple = parseTableFormula(fn.name + "(" + [...args, '"extra"'].join(", ") + ")");
+      expect(parseTableFormula(formatTableFormula(triple))).toEqual(triple);
+      expect(() => parseTableFormula(fn.name + '("onlyOne")')).toThrow();
+    } else {
+      expect(() => parseTableFormula(fn.name + "(" + [...args, "0"].join(", ") + ")")).toThrow();
+    }
   }
+});
+
+test("hasTableFieldValues and clearTableFieldCells handle empty attachments, checkboxes and formula retyping", () => {
+  const base = {
+    schemaVersion: 3,
+    fields: [
+      { id: "qty", name: "Qty", type: "number" },
+      { id: "files", name: "Files", type: "attachment" },
+      { id: "done", name: "Done", type: "checkbox" },
+      { id: "note", name: "Note", type: "select", options: ["A", "B"] },
+    ],
+    views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+    records: [{ id: "r1", cells: { qty: 3, files: [], done: false, note: "" } }],
+  };
+  expect(hasTableFieldValues(base, "files")).toBe(false);
+  expect(hasTableFieldValues(base, "done")).toBe(false);
+  expect(hasTableFieldValues(base, "note")).toBe(false);
+  expect(hasTableFieldValues(base, "qty")).toBe(true);
+
+  const populated = {
+    ...base,
+    records: [{
+      id: "r1",
+      cells: {
+        qty: 3,
+        files: [{ resourceId: "res_1", filename: "a.png", mimeType: "image/png", byteSize: 10 }],
+        done: true,
+        note: "A",
+      },
+    }],
+  };
+  expect(hasTableFieldValues(populated, "files")).toBe(true);
+  expect(hasTableFieldValues(populated, "done")).toBe(true);
+  expect(hasTableFieldValues(populated, "note")).toBe(true);
+
+  const convertedAttachment = clearTableFieldCells(updateTableField(populated, "files", { type: "number" }), "files");
+  expect(convertedAttachment.fields.find(f => f.id === "files").type).toBe("number");
+  expect(convertedAttachment.records[0].cells.files).toBeNull();
+  const convertedSelect = clearTableFieldCells(updateTableField(populated, "note", { type: "text" }), "note");
+  expect(convertedSelect.fields.find(f => f.id === "note").options).toBeUndefined();
+  expect(convertedSelect.records[0].cells.note).toBe("");
+});
+
+test("TODAY, DAYS_BETWEEN, comparisons, logical short-circuiting, ABS and CONCAT support deadline and overdue formulas", () => {
+  const fields = [
+    { id: "status", name: "状态", type: "select", options: ["未开始", "进行中", "完成"] },
+    { id: "due", name: "截止日期", type: "date" },
+    { id: "daysLeft", name: "剩余天数", type: "number" },
+    { id: "overdue", name: "是否已逾期", type: "checkbox" },
+    { id: "label", name: "摘要", type: "text" },
+  ];
+  const daysLeftFormula = parseTableFormula('IF(EMPTY(FIELD("due")), null, DAYS_BETWEEN(FIELD("due"), TODAY()))');
+  const overdueFormula = parseTableFormula('AND(NOT(EMPTY(FIELD("due"))), FIELD("status") !== "完成", DAYS_BETWEEN(FIELD("due"), TODAY()) < 0)');
+  const labelFormula = parseTableFormula('IF(EMPTY(FIELD("due")), "", IF(FIELD("daysLeft") < 0, CONCAT("已逾期 ", ABS(FIELD("daysLeft")), " 天"), CONCAT("剩余 ", FIELD("daysLeft"), " 天")))');
+  const computed = { daysLeft: daysLeftFormula, overdue: overdueFormula, label: labelFormula };
+
+  checkCalculationTypes(fields, computed, []);
+  expect(formulaRequiresEngine(daysLeftFormula)).toBe(true);
+  expect(formulaUsesToday(daysLeftFormula)).toBe(true);
+  expect(formulaUsesToday(labelFormula)).toBe(false);
+
+  const today = "2026-12-16";
+  const evalRow = (cells) => ({
+    daysLeft: evaluateFormula(daysLeftFormula, { id: "r", cells }, computed, undefined, undefined, { today }),
+    overdue: evaluateFormula(overdueFormula, { id: "r", cells }, computed, undefined, undefined, { today }),
+    label: evaluateFormula(labelFormula, { id: "r", cells }, computed, undefined, undefined, { today }),
+  });
+
+  expect(evalRow({ status: "未开始", due: "" })).toEqual({ daysLeft: null, overdue: false, label: "" });
+  expect(evalRow({ status: "完成", due: "2026-12-12" })).toEqual({ daysLeft: -4, overdue: false, label: "已逾期 4 天" });
+  expect(evalRow({ status: "进行中", due: "2026-12-12" })).toEqual({ daysLeft: -4, overdue: true, label: "已逾期 4 天" });
+  expect(evalRow({ status: "未开始", due: "2026-12-16" })).toEqual({ daysLeft: 0, overdue: false, label: "剩余 0 天" });
+  expect(evalRow({ status: "未开始", due: "2026-12-20" })).toEqual({ daysLeft: 4, overdue: false, label: "剩余 4 天" });
+
+  // Logical infix syntax & OR short-circuiting
+  const infixOverdue = parseTableFormula('!EMPTY(FIELD("due")) && FIELD("status") !== "完成" && FIELD("due") < TODAY()');
+  expect(evaluateFormula(infixOverdue, { id: "r", cells: { status: "未开始", due: "" } }, {}, undefined, undefined, { today })).toBe(false);
+  expect(evaluateFormula(infixOverdue, { id: "r", cells: { status: "未开始", due: "2026-12-15" } }, {}, undefined, undefined, { today })).toBe(true);
+  const orShortCircuit = parseTableFormula('EMPTY(FIELD("due")) || DAYS_BETWEEN(FIELD("due"), TODAY()) >= 0');
+  expect(evaluateFormula(orShortCircuit, { id: "r", cells: { due: "" } }, {}, undefined, undefined, { today })).toBe(true);
+
+  // Serialization requires schemaVersion 4 for engine-only ops
+  const v4Table = {
+    schemaVersion: 4,
+    fields,
+    views: [{ id: "grid", name: "Grid", filters: [], sorts: [], match: "all" }],
+    records: [{ id: "r1", cells: { status: "进行中", due: "2026-12-12", daysLeft: null, overdue: false, label: "" } }],
+    computed,
+  };
+  expect(parseTableDocument(serializeTableDocument(v4Table))).toEqual(v4Table);
+  expect(parseTableDocument(serializeTableDocument({ ...v4Table, schemaVersion: 3 }))).toBeNull();
 });

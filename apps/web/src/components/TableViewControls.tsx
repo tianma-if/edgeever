@@ -1,4 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
+import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Filter, MoreHorizontal, Plus, Table2, X } from "lucide-react";
@@ -67,8 +68,12 @@ function FilterValue({ field, rule, onChange }: {
     return (
       <TableSelect className={selectClass} value={value} onValueChange={next => change(next)} aria-label={label}>
         <TableOption value="">{t("structuredTable.views.chooseOption")}</TableOption>
-        {value && !options.includes(value) && <TableOption value={value}>{value}</TableOption>}
-        {options.map((option) => <TableOption key={option} value={option}>{option}</TableOption>)}
+        {value && !options.includes(value) && (
+          <TableOption value={value}><SelectOptionBadge value={value} field={field} /></TableOption>
+        )}
+        {options.map((option) => (
+          <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
+        ))}
       </TableSelect>
     );
   }

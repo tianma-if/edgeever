@@ -1,19 +1,31 @@
 import { parse, type Node } from "acorn";
-import { historyFunctions, type TableFunction, type Formula } from "./table-formula";
+import { historyFunctions, type TableFunction, type Formula, type FormulaBinaryOp } from "./table-formula";
 
 export const TABLE_FORMULA_FUNCTIONS = [
   { name: "FIELD", arguments: ["fieldId"], argumentTypes: ["text"], returns: "field" },
   { name: "PREVIOUS", arguments: ["fieldId"], argumentTypes: ["text"], returns: "field?" },
   { name: "VARIABLE", arguments: ["name"], argumentTypes: ["text"], returns: "variable" },
   { name: "TRIGGER_TIME", arguments: [], argumentTypes: [], returns: "datetime" },
+  { name: "TODAY", arguments: [], argumentTypes: [], returns: "date" },
   { name: "EMPTY", arguments: ["value"], argumentTypes: ["any"], returns: "boolean" },
+  { name: "NOT", arguments: ["value"], argumentTypes: ["boolean"], returns: "boolean" },
+  { name: "ABS", arguments: ["value"], argumentTypes: ["number"], returns: "number" },
   { name: "IF", arguments: ["condition", "yes", "no"], argumentTypes: ["boolean", "any", "any"], returns: "branch" },
   { name: "EQ", arguments: ["left", "right"], argumentTypes: ["any", "any"], returns: "boolean" },
+  { name: "NEQ", arguments: ["left", "right"], argumentTypes: ["any", "any"], returns: "boolean" },
+  { name: "LT", arguments: ["left", "right"], argumentTypes: ["number | date | datetime", "number | date | datetime"], returns: "boolean" },
+  { name: "LTE", arguments: ["left", "right"], argumentTypes: ["number | date | datetime", "number | date | datetime"], returns: "boolean" },
+  { name: "GT", arguments: ["left", "right"], argumentTypes: ["number | date | datetime", "number | date | datetime"], returns: "boolean" },
+  { name: "GTE", arguments: ["left", "right"], argumentTypes: ["number | date | datetime", "number | date | datetime"], returns: "boolean" },
+  { name: "AND", arguments: ["left", "right"], argumentTypes: ["boolean", "boolean"], returns: "boolean" },
+  { name: "OR", arguments: ["left", "right"], argumentTypes: ["boolean", "boolean"], returns: "boolean" },
   { name: "ADD", arguments: ["left", "right"], argumentTypes: ["number", "number"], returns: "number" },
   { name: "SUBTRACT", arguments: ["left", "right"], argumentTypes: ["number", "number"], returns: "number" },
   { name: "MULTIPLY", arguments: ["left", "right"], argumentTypes: ["number", "number"], returns: "number" },
   { name: "DIVIDE", arguments: ["left", "right"], argumentTypes: ["number", "number"], returns: "number" },
   { name: "MINUTES_BETWEEN", arguments: ["end", "start"], argumentTypes: ["date | datetime", "date | datetime"], returns: "number" },
+  { name: "DAYS_BETWEEN", arguments: ["end", "start"], argumentTypes: ["date | datetime", "date | datetime"], returns: "number" },
+  { name: "CONCAT", arguments: ["left", "right"], argumentTypes: ["any", "any"], returns: "text" },
   { name: "HISTORY_LOG", arguments: ["fieldId"], argumentTypes: ["text"], returns: "text" },
   { name: "STATUS_PATH", arguments: ["fieldId"], argumentTypes: ["text"], returns: "text" },
   { name: "CHANGE_COUNT", arguments: ["fieldId"], argumentTypes: ["text"], returns: "number" },
@@ -22,8 +34,38 @@ export const TABLE_FORMULA_FUNCTIONS = [
   { name: "MINUTES_IN", arguments: ["fieldId", "value"], argumentTypes: ["text", "text"], returns: "number" },
 ] as const;
 
-const infix = { "===": "eq", "+": "add", "-": "subtract", "*": "multiply", "/": "divide" } as const;
-const binary = { EQ: "eq", ADD: "add", SUBTRACT: "subtract", MULTIPLY: "multiply", DIVIDE: "divide", MINUTES_BETWEEN: "minutesBetween" } as const;
+const infix: Record<string, FormulaBinaryOp> = {
+  "===": "eq",
+  "!==": "neq",
+  "<": "lt",
+  "<=": "lte",
+  ">": "gt",
+  ">=": "gte",
+  "&&": "and",
+  "||": "or",
+  "+": "add",
+  "-": "subtract",
+  "*": "multiply",
+  "/": "divide",
+};
+const binary: Record<string, FormulaBinaryOp> = {
+  EQ: "eq",
+  NEQ: "neq",
+  LT: "lt",
+  LTE: "lte",
+  GT: "gt",
+  GTE: "gte",
+  AND: "and",
+  OR: "or",
+  ADD: "add",
+  SUBTRACT: "subtract",
+  MULTIPLY: "multiply",
+  DIVIDE: "divide",
+  MINUTES_BETWEEN: "minutesBetween",
+  DAYS_BETWEEN: "daysBetween",
+  CONCAT: "concat",
+};
+const variadicBinary = new Set(["AND", "OR", "CONCAT"]);
 type ExpressionNode = Node & Record<string, any>;
 
 /** Acorn handles syntax and positions. Only the existing formula model is accepted. */
@@ -37,10 +79,11 @@ export function parseTableFormula(source: string, functions: TableFunction[] = [
       if (typeof node.value === "number" && !Number.isFinite(node.value)) return reject(node, "Expected a finite number");
       return node.value;
     }
+    if (node.type === "UnaryExpression" && node.operator === "!") return { op: "not", value: read(node.argument) };
     if (node.type === "UnaryExpression" && node.operator === "-" && node.argument.type === "Literal" && typeof node.argument.value === "number") return -(read(node.argument) as number);
     if (node.type === "ConditionalExpression") return { op: "if", condition: read(node.test), yes: read(node.consequent), no: read(node.alternate) };
-    if (node.type === "BinaryExpression") {
-      const operation = infix[node.operator as keyof typeof infix];
+    if (node.type === "BinaryExpression" || node.type === "LogicalExpression") {
+      const operation = infix[node.operator];
       if (!operation) return reject(node, "Unsupported operator");
       return { op: operation, left: read(node.left), right: read(node.right) };
     }
@@ -52,21 +95,26 @@ export function parseTableFormula(source: string, functions: TableFunction[] = [
       return { call: custom, args: node.arguments.map(read) };
     }
     const definition = TABLE_FORMULA_FUNCTIONS.find(item => item.name === name);
-    if (!definition || definition.arguments.length !== node.arguments.length || node.arguments.some((item: ExpressionNode) => item.type === "SpreadElement")) return reject(node, "Unknown function or incorrect arguments");
-    const args = node.arguments.map(read);
+    const validArity = definition && (variadicBinary.has(name) ? node.arguments.length >= 2 : definition.arguments.length === node.arguments.length);
+    if (!validArity || node.arguments.some((item: ExpressionNode) => item.type === "SpreadElement")) return reject(node, "Unknown function or incorrect arguments");
+    const args: Formula[] = node.arguments.map(read);
     const history = historyFunctions.find(item => item === name);
     if (history) {
-      if (typeof args[0] !== "string" || !args[0] || args.length > 1 && typeof args[1] !== "string") return reject(node, "Expected field ID and optional text value");
-      return { history, fieldId: args[0], ...(args.length === 2 ? { match: args[1] } : {}) };
+      if (typeof args[0] !== "string" || !args[0] || (args.length > 1 && typeof args[1] !== "string")) return reject(node, "Expected field ID and optional text value");
+      return { history, fieldId: args[0], ...(args.length === 2 ? { match: args[1] as string } : {}) };
     }
     if (["FIELD", "PREVIOUS", "VARIABLE"].includes(name)) {
       if (typeof args[0] !== "string" || !args[0]) return reject(node, "Expected a field ID or variable name");
       return name === "VARIABLE" ? { variable: args[0] } : { field: args[0], ...(name === "PREVIOUS" ? { previous: true } : {}) };
     }
     if (name === "TRIGGER_TIME") return { triggerTime: true };
-    if (name === "EMPTY") return { op: "empty", value: args[0] };
-    if (name === "IF") return { op: "if", condition: args[0], yes: args[1], no: args[2] };
-    return { op: binary[name as keyof typeof binary], left: args[0], right: args[1] };
+    if (name === "TODAY") return { today: true };
+    if (name === "EMPTY") return { op: "empty", value: args[0]! };
+    if (name === "NOT") return { op: "not", value: args[0]! };
+    if (name === "ABS") return { op: "abs", value: args[0]! };
+    if (name === "IF") return { op: "if", condition: args[0]!, yes: args[1]!, no: args[2]! };
+    const op = binary[name]!;
+    return args.slice(1).reduce<Formula>((left, right) => ({ op, left, right }), args[0]!);
   }
   return read(program.body[0].expression);
 }
@@ -78,7 +126,11 @@ export function formatTableFormula(formula: Formula): string {
   if ("field" in formula) return `${formula.previous ? "PREVIOUS" : "FIELD"}(${JSON.stringify(formula.field)})`;
   if ("variable" in formula) return `VARIABLE(${JSON.stringify(formula.variable)})`;
   if ("triggerTime" in formula) return "TRIGGER_TIME()";
-  if (formula.op === "empty") return `EMPTY(${formatTableFormula(formula.value)})`;
+  if ("today" in formula) return "TODAY()";
+  if ("value" in formula) {
+    const name = formula.op === "empty" ? "EMPTY" : formula.op === "not" ? "NOT" : "ABS";
+    return `${name}(${formatTableFormula(formula.value)})`;
+  }
   if (formula.op === "if") return `IF(${[formula.condition, formula.yes, formula.no].map(formatTableFormula).join(", ")})`;
   const name = Object.entries(binary).find(([, op]) => op === formula.op)![0];
   return `${name}(${formatTableFormula(formula.left)}, ${formatTableFormula(formula.right)})`;

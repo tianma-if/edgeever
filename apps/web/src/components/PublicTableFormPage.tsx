@@ -1,4 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
+import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
 import { Checkbox } from "./ui/checkbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -191,8 +192,10 @@ export const PublicTableFormPage = () => {
                     aria-label={field.name}
                     onValueChange={next => setValues((current) => ({ ...current, [field.id]: next }))}
                   >
-                    {!field.required && <TableOption value="">—</TableOption>}
-                    {(field.options ?? []).map((option) => <TableOption key={option} value={option}>{option}</TableOption>)}
+                    {!field.required && <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>}
+                    {(field.options ?? []).map((option) => (
+                      <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
+                    ))}
                   </TableSelect>
                 ) : field.type === "date" || field.type === "datetime" ? (
                   <DatePicker label={field.name} className="w-full" required={field.required} withTime={field.type === "datetime"}

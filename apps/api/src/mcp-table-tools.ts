@@ -1,8 +1,18 @@
 import { applyTableOperations as sharedTableOperations, tableFieldInput as fieldInput, ensureUniqueTableFieldName as unique, applyTableSchemaOperations as schema, StructuredNoteError,
-  docToText, markdownToDoc, stripTableDocumentMarker, type MemoDetail, type TableDocument,
+  docToText, formatTableFormula, markdownToDoc, stripTableDocumentMarker, type MemoDetail, type TableDocument,
 } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import type { DatabaseAdapter } from "./storage-contract";
+
+export const projectMcpTableFields = (document: TableDocument) =>
+  document.fields.map((field) => {
+    const formula = document.computed && Object.hasOwn(document.computed, field.id)
+      ? document.computed[field.id]
+      : undefined;
+    return formula === undefined
+      ? field
+      : { ...field, readOnly: true as const, formula: formatTableFormula(formula) };
+  });
 
 export const memoWithoutTablePayload = (memo: MemoDetail) => {
   const contentMarkdown = stripTableDocumentMarker(memo.contentMarkdown);

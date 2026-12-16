@@ -15,6 +15,6 @@ export function TableSelect({ value, onValueChange, children, placeholder, requi
   </Select>;
 }
 
-export function TableOption({ value, children }: { value: string; children: ReactNode }) {
-  return <SelectItem value={`:${value}`} className="break-words">{children}</SelectItem>;
+export function TableOption({ value, children, disabled }: { value: string; children: ReactNode; disabled?: boolean }) {
+  return <SelectItem value={`:${value}`} disabled={disabled} className="break-words">{children}</SelectItem>;
 }

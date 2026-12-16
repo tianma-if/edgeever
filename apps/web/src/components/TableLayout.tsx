@@ -1,4 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
+import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -50,8 +51,10 @@ export function TableLayout({ onActivity, layout, fields, records, readOnly, onM
         setTarget(null);
         setDragging(null);
       }}>
-      <h3 className="flex items-center justify-between gap-2 p-2 text-xs font-medium"><span className="break-all">{label}</span>
-        {board && <span className="text-muted-foreground">{items.length}</span>}</h3>
+      <h3 className="flex items-center justify-between gap-2 p-2 text-xs font-medium">
+        {board && value ? <SelectOptionBadge value={value} field={field} /> : <span className="break-all text-muted-foreground">{label}</span>}
+        {board && <span className="text-muted-foreground">{items.length}</span>}
+      </h3>
       {items.map(record => {
         const name = String(record.cells[title.id] || record.id);
         return <article key={record.id} draggable={!readOnly}
@@ -65,7 +68,11 @@ export function TableLayout({ onActivity, layout, fields, records, readOnly, onM
           {!board && !value && record.cells[field.id] && <span className="break-all text-xs text-muted-foreground">{String(record.cells[field.id])}</span>}
           {!readOnly && (board ? <TableSelect aria-label={`${name} · ${field.name}`} className="w-full min-w-0 bg-transparent text-xs text-muted-foreground"
             value={value} onValueChange={next => onMove(record.id, next)}>
-            {options.map(option => <TableOption key={option} value={option}>{option || empty}</TableOption>)}
+            {options.map(option => (
+              <TableOption key={option} value={option}>
+                {option ? <SelectOptionBadge value={option} field={field} /> : <span className="text-muted-foreground">{empty}</span>}
+              </TableOption>
+            ))}
           </TableSelect> : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
             onChange={next => onMove(record.id, next)} />)}
         </article>;

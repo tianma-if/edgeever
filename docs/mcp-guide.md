@@ -110,7 +110,20 @@ Obtain the target `resourceId` from `list_memo_resources`, `list_resources`, or 
    - Replace `<path-to-file>` with a local destination path and run the command. It fetches via `GET /api/public/resource-downloads` (supporting HTTP `Range`) with a dedicated download token in `Authorization`—the MCP token never appears in the command.
    - Every download re-validates live access: the URL stops working immediately if the creating token is revoked, loses `read:resources`, loses read access to the owning notebook, or the resource is deleted. A workspace can hold up to 50 active download URLs at a time.
 
-## 5. Manage and run external connectors
+## 5. Manage structured tables (formulas, automations, views, and activity)
+
+MCP exposes semantic table tools with parity to the Web workspace (all mutations require optimistic concurrency via `expectedRevision`):
+
+1. **Create and inspect (`create_table_memo` / `get_table_records`)**:
+   - `create_table_memo` accepts all 8 storage field types, optional select `optionColors`, and optional `trackHistory: true` (automatically upgrades the table to v4 with activity tracking).
+   - `get_table_records` returns fields (formula columns include `readOnly: true` and text `formula`), `schemaVersion`, named `views`, automation `rules`, and evaluated record cells. Pass `viewId` to filter and sort by a named view, or `includeHistory: true` (with optional `recordId`, `historyFieldId`, `historyLimit`) to read property change activity.
+2. **Schema, formulas, rules, history, and views (`update_table_schema`)**:
+   - Supports `add_field`, `update_field` (including select `optionColors`), `remove_field`, `set_formula` (create a formula column or convert/edit an unbound non-page column with automatic result-type inference, including `TODAY()`, `DAYS_BETWEEN`, `ABS`, `CONCAT`, comparison/logical operators, and history functions), `remove_formula` (convert back to a regular type and reset cells to empty), `add_timestamp_rule`, `add_rule`, `update_rule`, `remove_rule`, `set_track_history`, `clear_history`, `set_page_field`, `upsert_view`, and `remove_view`.
+   - Any operation that clears existing cells, removes attachments, or clears history can be previewed with `dryRun: true` (`changedCellCount`, `removedAttachmentCount`, `clearedHistoryCount`, `affectedFormulaFields`) and requires `allowDataChanges: true` to execute.
+3. **Single and batch record writes (`add_table_record` / `update_table_record` / `delete_table_record` / `batch_table_records`)**:
+   - `batch_table_records` atomically applies 1–50 `add_record` / `update_record` / `remove_record` operations in a single revision, running rules and recording property history in order.
+
+## 6. Manage and run external connectors
 
 MCP tokens with **full workspace access** (not restricted to a notebook whitelist) can configure and operate external connectors (Notion, Feishu Docs, Email IMAP, and future ecosystem providers):
 
@@ -118,7 +131,7 @@ MCP tokens with **full workspace access** (not restricted to a notebook whitelis
 2. Call `create_connector` / `update_connector` to save config and secrets (secrets are write-only, encrypted at rest, and never returned by MCP), then call `test_connector` to verify connectivity (desktop-only providers such as IMAP run from the desktop app).
 3. Call `browse_connector` to inspect remote items, `create_connector_binding` / `update_connector_binding` / `run_connector_binding` to configure destination notebooks, tags, desktop cron schedules, and incremental pulls, and `push_memo_to_connector` to create or update remote documents (remotely modified documents are protected against silent overwrite unless `force: true` is passed).
 
-## 6. Troubleshoot
+## 7. Troubleshoot
 
 | Symptom | Cause and fix |
 |---|---|

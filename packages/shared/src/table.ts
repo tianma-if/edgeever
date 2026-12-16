@@ -2,8 +2,16 @@ import { appendTableHistory, clearTableHistory, parseTableHistory, type TableHis
 export * from "./table-history";
 import { createClientUuid } from "./client-id";
 import { Base64 } from "js-base64";
-import { isTableFunction, type TableFunction, historyFunctions, applyTableRules, calculationFields, checkFormulaDependencies, checkCalculationTypes, evaluateFormula, type Formula, type TableRule } from "./table-formula";
+import {
+  isTableFunction, type TableFunction, historyFunctions, formulaUnaryOps, formulaBinaryOps, engineOnlyFormulaOps,
+  applyTableRules, calculationFields, checkFormulaDependencies, checkCalculationTypes, evaluateFormula, type Formula, type TableRule,
+} from "./table-formula";
 export * from "./table-formula";
+import {
+  cleanTableSelectOptionColors,
+  type TableSelectColor,
+} from "./table-select-color";
+export * from "./table-select-color";
 import {
   DEFAULT_TABLE_VIEW_ID, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, TABLE_VIEW_FILTER_LIMIT,
   isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
@@ -35,6 +43,7 @@ export type TableField = {
   name: string;
   type: TableFieldType;
   options?: string[];
+  optionColors?: Record<string, TableSelectColor>;
   page?: boolean;
   trackHistory?: boolean;
 };
@@ -189,6 +198,30 @@ export const coerceTableCell = (field: TableField, value: unknown): TableCellVal
 
 const emptyCell = (field: TableField): TableCellValue => coerceTableCell(field, field.type === "checkbox" ? false : null);
 
+export const hasTableFieldValues = (document: TableDocument, fieldId: string): boolean => {
+  const field = document.fields.find((item) => item.id === fieldId);
+  if (!field) return false;
+  return document.records.some((record) => {
+    const value = record.cells[fieldId];
+    if (field.type === "attachment") return Array.isArray(value) && value.length > 0;
+    if (field.type === "checkbox") return value === true;
+    return value !== null && value !== undefined && value !== "";
+  });
+};
+
+export const clearTableFieldCells = (document: TableDocument, fieldId: string): TableDocument => {
+  const field = document.fields.find((item) => item.id === fieldId);
+  if (!field) return document;
+  const blank = emptyCell(field);
+  return {
+    ...document,
+    records: document.records.map((record) => ({
+      ...record,
+      cells: { ...record.cells, [fieldId]: Array.isArray(blank) ? [] : blank },
+    })),
+  };
+};
+
 export const listTableAttachmentResourceIds = (document: TableDocument | null | undefined) => {
   const ids = new Set<string>();
   if (!document) return ids;
@@ -217,11 +250,15 @@ function parseTableCalculations(value: Record<string, unknown>, fields: TableFie
     if ("history" in node) return value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION && known(node.fieldId)
       && historyFunctions.some(name => name === node.history) && (["HISTORY_LOG", "STATUS_PATH", "CHANGE_COUNT"].includes(String(node.history)) || typeof node.match === "string");
     if ("triggerTime" in node) return !!variables && node.triggerTime === true;
+    if ("today" in node) return value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION && node.today === true;
     if ("variable" in node) return typeof node.variable === "string" && !!variables?.has(node.variable);
     if ("field" in node) return known(node.field) && (node.previous === undefined || (!!variables && typeof node.previous === "boolean"));
-    if (node.op === "empty") return valid(node.value, variables);
+    if (typeof node.op === "string" && (formulaUnaryOps as readonly string[]).includes(node.op)) {
+      return (!engineOnlyFormulaOps.has(node.op) || value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) && valid(node.value, variables);
+    }
     if (node.op === "if") return valid(node.condition, variables) && valid(node.yes, variables) && valid(node.no, variables);
-    return typeof node.op === "string" && ["eq", "add", "subtract", "multiply", "divide", "minutesBetween"].includes(node.op)
+    return typeof node.op === "string" && (formulaBinaryOps as readonly string[]).includes(node.op)
+      && (!engineOnlyFormulaOps.has(node.op) || value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION)
       && valid(node.left, variables) && valid(node.right, variables);
   }
   const config: Pick<TableData, "computed" | "rules"> = {};
@@ -256,7 +293,11 @@ const parseField = (value: unknown): TableField | null => {
   const field: TableField = { id: value.id, name: cleanName(value.name, "字段"), type };
   if (typeof value.trackHistory === "boolean") field.trackHistory = value.trackHistory;
   if (type === "text" && typeof value.page === "boolean") field.page = value.page;
-  if (type === "select") field.options = cleanOptions(value.options);
+  if (type === "select") {
+    field.options = cleanOptions(value.options);
+    const optionColors = cleanTableSelectOptionColors(value.optionColors, field.options);
+    if (optionColors) field.optionColors = optionColors;
+  }
   return field;
 };
 
@@ -690,7 +731,19 @@ export const setTablePageField = (document: TableDocument, fieldId: string | nul
 
 export const addTableField = (document: TableDocument, field: TableField): TableDocument => {
   if (document.fields.length >= TABLE_FIELD_LIMIT || document.fields.some((item) => item.id === field.id)) return document;
-  const nextField = field.type === "select" ? { ...field, options: field.options ?? [] } : { ...field, options: undefined };
+  const options = field.type === "select" ? cleanOptions(field.options ?? []) : undefined;
+  const optionColors = field.type === "select" ? cleanTableSelectOptionColors(field.optionColors, options ?? []) : undefined;
+  const nextField: TableField = {
+    ...field,
+    ...(field.type === "select" ? { options: options ?? [] } : { options: undefined }),
+    ...(optionColors ? { optionColors } : { optionColors: undefined }),
+  };
+  if (nextField.type !== "select") {
+    delete nextField.options;
+    delete nextField.optionColors;
+  } else if (!optionColors) {
+    delete nextField.optionColors;
+  }
   if (nextField.type !== "text" || (nextField.page === true && getTablePageField(document))) delete nextField.page;
   return {
     ...(field.type === "datetime" ? { ...document, schemaVersion: document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, views: getTableViews(document) } : document),
@@ -699,7 +752,7 @@ export const addTableField = (document: TableDocument, field: TableField): Table
   };
 };
 
-export const updateTableField = (document: TableDocument, fieldId: string, patch: Partial<Pick<TableField, "name" | "type" | "options">>): TableDocument => {
+export const updateTableField = (document: TableDocument, fieldId: string, patch: Partial<Pick<TableField, "name" | "type" | "options" | "optionColors">>): TableDocument => {
   const current = document.fields.find((field) => field.id === fieldId);
   if (!current) return document;
   if (patch.type && patch.type !== current.type && calculationFields(document).has(fieldId)) {
@@ -713,7 +766,16 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     name: patch.name === undefined ? current.name : cleanName(patch.name, current.name),
     type: patch.type ?? current.type,
   };
-  if (next.type === "select") next.options = cleanOptions(patch.options ?? current.options ?? []);
+  if (next.type === "select") {
+    next.options = cleanOptions(patch.options ?? current.options ?? []);
+    const mergedColors = patch.optionColors !== undefined ? patch.optionColors : current.optionColors;
+    const cleanedColors = cleanTableSelectOptionColors(mergedColors, next.options);
+    if (cleanedColors) next.optionColors = cleanedColors;
+    else delete next.optionColors;
+  } else {
+    delete next.options;
+    delete next.optionColors;
+  }
   if (next.type !== "text") delete next.page;
   const updated = document.schemaVersion !== TABLE_SCHEMA_VERSION && next.type !== current.type
     ? { ...document, views: document.views.map((view) => ({

@@ -11,16 +11,30 @@ export function isTableTimestamp(value: unknown): value is string {
 export type FormulaValue = string | number | boolean | null;
 export const historyFunctions = ["HISTORY_LOG", "STATUS_PATH", "CHANGE_COUNT", "ENTER_COUNT", "LAST_ENTERED", "MINUTES_IN"] as const;
 export type HistoryFunction = typeof historyFunctions[number];
+export const formulaUnaryOps = ["empty", "not", "abs"] as const;
+export type FormulaUnaryOp = typeof formulaUnaryOps[number];
+export const formulaBinaryOps = [
+  "eq", "neq", "lt", "lte", "gt", "gte", "and", "or",
+  "add", "subtract", "multiply", "divide", "minutesBetween", "daysBetween", "concat",
+] as const;
+export type FormulaBinaryOp = typeof formulaBinaryOps[number];
+export const engineOnlyFormulaOps = new Set<string>([
+  "not", "abs", "neq", "lt", "lte", "gt", "gte", "and", "or", "daysBetween", "concat",
+]);
 export type TableFunction = { name: string; version: number; parameters: string[]; body: Formula };
 export type Formula = FormulaValue
   | { call: TableFunction; args: Formula[] }
   | { history: HistoryFunction; fieldId: string; match?: string }
   | { field: string; previous?: boolean }
   | { triggerTime: true }
+  | { today: true }
   | { variable: string }
-  | { op: "empty"; value: Formula }
+  | { op: FormulaUnaryOp; value: Formula }
   | { op: "if"; condition: Formula; yes: Formula; no: Formula }
-  | { op: "eq" | "add" | "subtract" | "multiply" | "divide" | "minutesBetween"; left: Formula; right: Formula };
+  | { op: FormulaBinaryOp; left: Formula; right: Formula };
+
+export const localCalendarDate = (date = new Date()) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export type TableRule = {
   cascade?: boolean;
@@ -29,6 +43,8 @@ export type TableRule = {
   actions: ({ field: string; value: Formula } | { variable: string; value: Formula })[];
 };
 
+const MAX_FUNCTION_NODES = 256;
+
 export function isTableFunction(value: unknown): value is TableFunction {
   if (!value || typeof value !== "object") return false;
   const fn = value as TableFunction;
@@ -36,18 +52,58 @@ export function isTableFunction(value: unknown): value is TableFunction {
     || !Number.isSafeInteger(fn.version) || fn.version < 1 || !Array.isArray(fn.parameters)
     || fn.parameters.length > 16 || new Set(fn.parameters).size !== fn.parameters.length
     || !fn.parameters.every(param => typeof param === "string" && /^[A-Za-z_][A-Za-z_0-9]{0,47}$/.test(param))) return false;
+  let nodes = 0;
   function pure(node: Formula, depth: number): boolean {
-    if (depth > 64) return false;
+    if (depth > 64 || ++nodes > MAX_FUNCTION_NODES) return false;
     if (node === null || typeof node !== "object") return node === null || typeof node === "string" || typeof node === "boolean" || Number.isFinite(node);
     if ("field" in node) return !node.previous && fn.parameters.includes(node.field) && Object.keys(node).length === 1;
     if (!("op" in node) || Array.isArray(node)) return false;
-    const keys = node.op === "empty" ? ["op", "value"] : node.op === "if" ? ["op", "condition", "yes", "no"] : ["op", "left", "right"];
+    const isUnary = (op: string): op is FormulaUnaryOp => (formulaUnaryOps as readonly string[]).includes(op);
+    const isBinary = (op: string): op is FormulaBinaryOp => (formulaBinaryOps as readonly string[]).includes(op);
+    const keys = isUnary(node.op) ? ["op", "value"] : node.op === "if" ? ["op", "condition", "yes", "no"] : ["op", "left", "right"];
     if (Object.keys(node).length !== keys.length || !keys.every(key => Object.hasOwn(node, key))) return false;
-    if (node.op === "empty") return pure(node.value, depth + 1);
+    if ("value" in node) return pure(node.value, depth + 1);
     if (node.op === "if") return pure(node.condition, depth + 1) && pure(node.yes, depth + 1) && pure(node.no, depth + 1);
-    return ["eq","add","subtract","multiply","divide","minutesBetween"].includes(node.op) && pure(node.left, depth + 1) && pure(node.right, depth + 1);
+    return isBinary(node.op) && pure(node.left, depth + 1) && pure(node.right, depth + 1);
   }
   return pure(fn.body, 0);
+}
+
+export function formulaRequiresEngine(node: Formula): boolean {
+  if (!node || typeof node !== "object") return false;
+  if ("history" in node || "call" in node || "today" in node) return true;
+  if (!("op" in node)) return false;
+  if (engineOnlyFormulaOps.has(node.op)) return true;
+  if ("value" in node) return formulaRequiresEngine(node.value);
+  if (node.op === "if") return formulaRequiresEngine(node.condition) || formulaRequiresEngine(node.yes) || formulaRequiresEngine(node.no);
+  return formulaRequiresEngine(node.left) || formulaRequiresEngine(node.right);
+}
+
+export function formulaUsesToday(node: Formula): boolean {
+  if (!node || typeof node !== "object") return false;
+  if ("today" in node) return true;
+  if ("call" in node) return node.args.some(formulaUsesToday);
+  if (!("op" in node)) return false;
+  if ("value" in node) return formulaUsesToday(node.value);
+  if (node.op === "if") return formulaUsesToday(node.condition) || formulaUsesToday(node.yes) || formulaUsesToday(node.no);
+  return formulaUsesToday(node.left) || formulaUsesToday(node.right);
+}
+
+export function formulaReferencesHistoryField(node: Formula, fieldIds: ReadonlySet<string>): boolean {
+  if (!node || typeof node !== "object") return false;
+  if ("history" in node) return fieldIds.has(node.fieldId);
+  if ("call" in node) return node.args.some(arg => formulaReferencesHistoryField(arg, fieldIds));
+  if (!("op" in node)) return false;
+  if ("value" in node) return formulaReferencesHistoryField(node.value, fieldIds);
+  if (node.op === "if") return formulaReferencesHistoryField(node.condition, fieldIds)
+    || formulaReferencesHistoryField(node.yes, fieldIds)
+    || formulaReferencesHistoryField(node.no, fieldIds);
+  return formulaReferencesHistoryField(node.left, fieldIds) || formulaReferencesHistoryField(node.right, fieldIds);
+}
+
+export function calculationsRequireEngine({ computed = {}, rules = [] }: { computed?: Record<string, Formula>; rules?: TableRule[] }): boolean {
+  if (Object.values(computed).some(formulaRequiresEngine)) return true;
+  return rules.some(rule => !!rule.cascade || formulaRequiresEngine(rule.condition) || rule.actions.some(action => formulaRequiresEngine(action.value)));
 }
 
 function* references(node: Formula): Generator<string> {
@@ -56,7 +112,7 @@ function* references(node: Formula): Generator<string> {
   else if ("history" in node) yield node.fieldId;
   else if ("field" in node) yield node.field;
   else if ("op" in node) {
-    if (node.op === "empty") yield* references(node.value);
+    if ("value" in node) yield* references(node.value);
     else if (node.op === "if") {
       yield* references(node.condition);
       yield* references(node.yes);
@@ -130,14 +186,23 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
       if (!automation) throw new Error(`${location}: Trigger time requires an automation`);
       return ["datetime"];
     }
+    if ("today" in node) return ["date"];
     if ("variable" in node) {
       const found = variables.get(node.variable);
       if (!found) throw new Error(`${location}: ${node.variable}`);
       return found;
     }
-    if (node.op === "empty") {
-      types(node.value);
-      return ["boolean"];
+    if ("value" in node) {
+      if (node.op === "empty") {
+        types(node.value);
+        return ["boolean"];
+      }
+      if (node.op === "not") {
+        expectType(types(node.value), "boolean");
+        return ["boolean"];
+      }
+      expectType(types(node.value), "number");
+      return ["number"];
     }
     if (node.op === "if") {
       expectType(types(node.condition), "boolean");
@@ -145,8 +210,23 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
     }
     const left = types(node.left);
     const right = types(node.right);
-    if (node.op === "eq") return ["boolean"];
-    if (node.op === "minutesBetween") {
+    if (node.op === "eq" || node.op === "neq") return ["boolean"];
+    if (node.op === "and" || node.op === "or") {
+      expectType([...left, ...right], "boolean");
+      return ["boolean"];
+    }
+    if (node.op === "concat") return ["string"];
+    if (node.op === "lt" || node.op === "lte" || node.op === "gt" || node.op === "gte") {
+      const combined = [...left, ...right];
+      if (combined.includes("datetime") || combined.includes("date")) {
+        const expected = combined.includes("datetime") ? "datetime" : "date";
+        expectType(combined.filter(kind => kind !== "string"), expected);
+      } else {
+        expectType(combined, "number");
+      }
+      return ["boolean"];
+    }
+    if (node.op === "minutesBetween" || node.op === "daysBetween") {
       const expected = left.includes("datetime") || right.includes("datetime") ? "datetime" : "date";
       // Text columns can contain legacy ISO dates; their actual values are checked at evaluation.
       expectType([...left, ...right].filter(kind => kind !== "string"), expected);
@@ -197,14 +277,15 @@ export function calculationFields({ computed = {}, rules = [] }: { computed?: Re
 }
 
 export function evaluateFormula(expression: Formula, row: TableRecord, computed: Record<string, Formula>,
-  event?: { previous: TableRecord | null; time: string; variables: Map<string, FormulaValue>; previousHistory?: TableHistory }, history?: TableHistory): FormulaValue {
+  event?: { previous: TableRecord | null; time: string; variables: Map<string, FormulaValue>; previousHistory?: TableHistory }, history?: TableHistory, options?: { today?: string }): FormulaValue {
   const path = new Set<string>();
+  const resolvedToday = options?.today ?? localCalendarDate(event?.time ? new Date(event.time) : new Date());
   function read(node: Formula): FormulaValue {
     if (node === null || typeof node !== "object") return node;
     if ("call" in node) {
       if (!isTableFunction(node.call) || node.args.length !== node.call.parameters.length) throw new Error("Invalid function call");
       const cells = Object.fromEntries(node.call.parameters.map((name, index) => [name, read(node.args[index]!) ]));
-      return evaluateFormula(node.call.body, { id: row.id, cells }, {});
+      return evaluateFormula(node.call.body, { id: row.id, cells }, {}, undefined, undefined, { today: resolvedToday });
     }
     if ("history" in node) {
       const events = tableFieldHistory(history ?? { events: [], deleted: [] }, row.id, node.fieldId);
@@ -230,6 +311,7 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
       if (!event) throw new Error("Trigger time requires an automation");
       return event.time;
     }
+    if ("today" in node) return resolvedToday;
     if ("variable" in node) {
       if (!event?.variables.has(node.variable)) throw new Error(`Unknown variable: ${node.variable}`);
       return event.variables.get(node.variable)!;
@@ -252,23 +334,54 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
       if (Array.isArray(value)) throw new Error(`Attachment is not a scalar: ${id}`);
       return value;
     }
-    if (node.op === "empty") {
+    if ("value" in node) {
       const value = read(node.value);
-      return value === null || value === "";
+      if (node.op === "empty") return value === null || value === "";
+      if (node.op === "not") {
+        if (typeof value !== "boolean") throw new Error("Expected a boolean for not");
+        return !value;
+      }
+      if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Expected a number for abs");
+      return Math.abs(value);
     }
     if (node.op === "if") {
       const condition = read(node.condition);
       if (typeof condition !== "boolean") throw new Error("Expected a boolean condition");
       return read(condition ? node.yes : node.no);
     }
+    if (node.op === "and" || node.op === "or") {
+      const left = read(node.left);
+      if (typeof left !== "boolean") throw new Error(`Expected booleans for ${node.op}`);
+      if (node.op === "and" ? !left : left) return left;
+      const right = read(node.right);
+      if (typeof right !== "boolean") throw new Error(`Expected booleans for ${node.op}`);
+      return right;
+    }
     const left = read(node.left);
     const right = read(node.right);
     if (node.op === "eq") return left === right;
-    if (node.op === "minutesBetween") {
+    if (node.op === "neq") return left !== right;
+    if (node.op === "concat") return (left === null ? "" : String(left)) + (right === null ? "" : String(right));
+    if (node.op === "lt" || node.op === "lte" || node.op === "gt" || node.op === "gte") {
+      let diff: number;
+      if (typeof left === "number" && typeof right === "number") {
+        diff = left - right;
+      } else if ((isCalendarDate(left) && isCalendarDate(right)) || (isTableTimestamp(left) && isTableTimestamp(right))) {
+        diff = Date.parse(left) - Date.parse(right);
+      } else {
+        throw new Error(`Expected comparable numbers or dates for ${node.op}`);
+      }
+      if (node.op === "lt") return diff < 0;
+      if (node.op === "lte") return diff <= 0;
+      if (node.op === "gt") return diff > 0;
+      return diff >= 0;
+    }
+    if (node.op === "minutesBetween" || node.op === "daysBetween") {
       if (!((isCalendarDate(left) && isCalendarDate(right)) || (isTableTimestamp(left) && isTableTimestamp(right)))) {
         throw new Error("Expected two calendar dates or two timestamps with time zones");
       }
-      return (Date.parse(left) - Date.parse(right)) / 60000;
+      const divisor = node.op === "daysBetween" ? 86400000 : 60000;
+      return (Date.parse(left) - Date.parse(right)) / divisor;
     }
     if (typeof left !== "number" || typeof right !== "number") throw new Error(`Expected numbers for ${node.op}`);
     let result: number;
