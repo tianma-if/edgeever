@@ -35,6 +35,17 @@ test("drag, resize and reorder properties independently in two table views", asy
     await expect(edge).toBeFocused();
     await expect.poll(lineOpacity).toBe("1");
     await page.keyboard.press("Tab");
+    expect(box.width).toBe(16);
+    for (const offset of [-7, 7]) {
+      const start = x + offset;
+      await page.mouse.move(start, y);
+      await expect.poll(lineOpacity).toBe("1");
+      await page.mouse.down();
+      await page.mouse.move(start + 4, y);
+      await expect(edge).toHaveAttribute("aria-valuenow", "164");
+      await page.mouse.move(start, y);
+      await page.mouse.up();
+    }
     await page.mouse.move(x, y);
     await expect.poll(lineOpacity).toBe("1");
     await page.mouse.down();
