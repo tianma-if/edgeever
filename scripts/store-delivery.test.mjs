@@ -109,6 +109,9 @@ describe("store delivery command", () => {
     expect(workflow).toContain(
       'Build number: ${APP_STORE_BUILD_NUMBER} does not exist',
     );
+    expect(workflow).toContain(
+      "The specified pre-release build could not be added",
+    );
     expect(workflow).toContain("retrying in 60 seconds (${attempt}/20)");
     const fastfile = readFileSync(
       new URL("../apps/ios/fastlane/Fastfile", import.meta.url),

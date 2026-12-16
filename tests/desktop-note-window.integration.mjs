@@ -180,7 +180,9 @@ const focusMain = async () => {
   });
   // OS focus changes are asynchronous. The application menu ignores this
   // command while a note window is still focused, so wait before invoking it.
-  await expect.poll(focusedUrl).toMatch(/index\.html$/);
+  // Main workspace URLs may carry a hash route (e.g. #/notes/<id>) while
+  // note windows use the ?noteWindow=<id> query parameter.
+  await expect.poll(focusedUrl).toMatch(/index\.html(?:#.*)?$/);
 };
 const syncNow = () => application.evaluate(({ BrowserWindow }) => {
   BrowserWindow.getAllWindows().find((window) => !window.isDestroyed() && !window.webContents.isDestroyed() && !window.webContents.getURL().includes("noteWindow="))

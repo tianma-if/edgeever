@@ -396,10 +396,10 @@ jobs:
             if [[ "$status" -eq 0 ]]; then
               exit 0
             fi
-            if ! grep -Fq "Build number: ${APP_STORE_BUILD_NUMBER} does not exist" "$log_file" || [[ "$attempt" -eq 20 ]]; then
+            if ( ! grep -Fq "Build number: ${APP_STORE_BUILD_NUMBER} does not exist" "$log_file" && ! grep -Fq "The specified pre-release build could not be added" "$log_file" ) || [[ "$attempt" -eq 20 ]]; then
               exit "$status"
             fi
-            echo "App Store Connect has not exposed build ${APP_STORE_BUILD_NUMBER} yet; retrying in 60 seconds (${attempt}/20)."
+            echo "App Store Connect has not finished exposing build ${APP_STORE_BUILD_NUMBER} yet; retrying in 60 seconds (${attempt}/20)."
             sleep 60
           done
         working-directory: apps/ios
