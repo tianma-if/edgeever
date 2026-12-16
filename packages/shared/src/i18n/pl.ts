@@ -1651,6 +1651,7 @@ export const pl = {
     demoDisabled: "Na instancji demonstracyjnej nie można zmieniać magazynu obiektów.",
   },
   aiModel: {
+    jevUnavailable: "Ta instancja nie obsługuje jeszcze ustawień modelu JEV. Zaktualizuj instancję i spróbuj ponownie.",
     jevTitle: "Model JEV",
     jevDescription: "Używa modelu TypeSafe Jev System One do klasyfikowania notatek do jednego najbardziej odpowiedniego notatnika.",
     jevConfigured: "Skonfigurowano",

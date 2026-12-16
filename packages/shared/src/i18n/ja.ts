@@ -1651,6 +1651,7 @@ export const ja = {
     demoDisabled: "デモインスタンスではオブジェクトストレージを変更できません。",
   },
   aiModel: {
+    jevUnavailable: "このインスタンスはまだ JEV モデル設定に対応していません。インスタンスを更新してから再試行してください。",
     jevTitle: "JEV モデル",
     jevDescription: "TypeSafe Jev System One モデルを使用して、ノートを最も適切な単一のノートブックに分類します。",
     jevConfigured: "設定済み",

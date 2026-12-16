@@ -1810,6 +1810,7 @@ export const de = {
     "demoDisabled": "Objektspeicher kann auf der Demo-Instanz nicht geändert werden."
   },
   "aiModel": {
+    "jevUnavailable": "Diese Instanz unterstützt die JEV-Modelleinstellungen noch nicht. Aktualisiere die Instanz und versuche es erneut.",
     "jevTitle": "JEV-Modell",
     "jevDescription": "Nutzt das TypeSafe Jev System One Modell, um Notizen in das einzige am besten passende Notizbuch einzuordnen.",
     "jevConfigured": "Konfiguriert",

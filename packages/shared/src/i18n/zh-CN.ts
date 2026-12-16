@@ -1662,6 +1662,7 @@ export const zhCN = {
     demoDisabled: "演示实例不允许修改对象存储。",
   },
   aiModel: {
+    jevUnavailable: "当前实例尚未支持 JEV 模型设置，请更新实例后重试。",
     jevTitle: "JEV 模型",
     jevDescription: "使用 TypeSafe Jev System One 模型把笔记智能分类到最合适的单个笔记本。",
     jevConfigured: "已配置",

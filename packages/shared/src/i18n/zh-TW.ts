@@ -1662,6 +1662,7 @@ export const zhTW = {
     demoDisabled: "演示例項不允許修改物件儲存。",
   },
   aiModel: {
+    jevUnavailable: "目前實例尚未支援 JEV 模型設定，請更新實例後重試。",
     jevTitle: "JEV 模型",
     jevDescription: "使用 TypeSafe Jev System One 模型把筆記智慧分類到最合適的單一筆記本。",
     jevConfigured: "已設定",

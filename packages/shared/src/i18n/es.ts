@@ -1810,6 +1810,7 @@ export const es = {
     "demoDisabled": "El almacenamiento de objetos no se puede modificar en la instancia de demostración."
   },
   "aiModel": {
+    "jevUnavailable": "Esta instancia aún no admite la configuración del modelo JEV. Actualiza la instancia e inténtalo de nuevo.",
     "jevTitle": "Modelo JEV",
     "jevDescription": "Usa el modelo TypeSafe Jev System One para clasificar notas en el único cuaderno más adecuado.",
     "jevConfigured": "Configurado",

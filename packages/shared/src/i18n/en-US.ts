@@ -1643,6 +1643,7 @@ export const enUS = {
     demoDisabled: "Object storage cannot be changed on the demo instance.",
   },
   aiModel: {
+    jevUnavailable: "This instance does not support JEV model settings yet. Update the instance and try again.",
     jevTitle: "JEV model",
     jevDescription: "Use the TypeSafe Jev System One model to classify notes into the single most suitable notebook.",
     jevConfigured: "Configured",

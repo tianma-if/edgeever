@@ -1810,6 +1810,7 @@ export const fr = {
     demoDisabled: "Le stockage d'objets ne peut pas être modifié sur l'instance de démonstration."
   },
   aiModel: {
+    jevUnavailable: "Cette instance ne prend pas encore en charge les paramètres du modèle JEV. Mettez à jour l’instance et réessayez.",
     jevTitle: "Modèle JEV",
     jevDescription: "Utilise le modèle TypeSafe Jev System One pour classer les notes dans le seul carnet le plus approprié.",
     jevConfigured: "Configuré",

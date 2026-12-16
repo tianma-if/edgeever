@@ -82,6 +82,7 @@ export const JevModelCard = () => {
       }
       if (caught.code === "jev_credentials_rejected") return t("aiModel.jevCredentialsRejected");
       if (caught.code === "jev_network_failed") return t("aiModel.jevNetworkFailed");
+      if (caught.status === 404) return t("aiModel.jevUnavailable");
     }
     return caught instanceof Error && caught.message ? caught.message : t("aiModel.failed");
   };
@@ -118,6 +119,23 @@ export const JevModelCard = () => {
               <p className="flex items-center gap-2 text-xs leading-5 text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin" />{t("common.loading")}
               </p>
+            ) : !settings ? (
+              <div className="grid gap-3 rounded-lg border border-rose-200 bg-rose-50/50 p-3 text-xs text-rose-700" role="alert">
+                <p className="break-words font-medium">{errorText(settingsQuery.error)}</p>
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 bg-card text-xs font-normal"
+                    disabled={settingsQuery.isFetching}
+                    onClick={() => void settingsQuery.refetch()}
+                  >
+                    {settingsQuery.isFetching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {t("common.retry")}
+                  </Button>
+                </div>
+              </div>
             ) : (
               <form className="grid gap-4" onSubmit={submit}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
