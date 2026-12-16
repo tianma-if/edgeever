@@ -1290,11 +1290,14 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     previewTolariaImport: (payload: { importId: string; notes: Array<{ externalId: string; title: string; updatedAt?: string | null }> }) =>
       request<{ existingExternalIds: string[] }>("/api/v1/imports/tolaria-preview", { method: "POST", body: JSON.stringify(payload) }),
 
-    getTolariaDuplicates: () => request<TolariaDuplicatePreview>("/api/v1/imports/tolaria-duplicates"),
+    getTolariaDuplicates: (notebookId?: string) => {
+      const search = notebookId ? `?notebookId=${encodeURIComponent(notebookId)}` : "";
+      return request<TolariaDuplicatePreview>(`/api/v1/imports/tolaria-duplicates${search}`);
+    },
 
-    trashTolariaDuplicates: (memoIds: string[]) => request<{ ok: true; trashed: number }>("/api/v1/imports/tolaria-duplicates/trash", {
+    trashTolariaDuplicates: (memoIds: string[], notebookId?: string) => request<{ ok: true; trashed: number }>("/api/v1/imports/tolaria-duplicates/trash", {
       method: "POST",
-      body: JSON.stringify({ confirm: true, memoIds }),
+      body: JSON.stringify({ confirm: true, memoIds, ...(notebookId ? { notebookId } : {}) }),
     }),
 
     createMemo: (payload: {

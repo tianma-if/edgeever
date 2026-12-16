@@ -1141,6 +1141,23 @@ export const de = {
       "pullPage": "Zum Aktualisieren der Seite nach unten ziehen"
     }
   },
+  "notebookBatch": {
+    "cleanupDuplicates": "Doppelte Notizen bereinigen",
+    "smartClassify": "Intelligent klassifizieren",
+    "smartTags": "Intelligente Tags",
+    "allNotebooks": "Alle Notizbücher",
+    "loadingNotes": "Notizen werden gelesen…",
+    "confirmClassify": "{{count}} Notizen klassifizieren und jede in das passendste Notizbuch verschieben.",
+    "confirmTags": "Intelligente Tags für {{count}} Notizen erzeugen und anhängen.",
+    "start": "Starten",
+    "failed": "Der Vorgang ist fehlgeschlagen. Versuche es erneut.",
+    "classifying": "Notizen werden klassifiziert…",
+    "tagging": "Intelligente Tags werden erzeugt…",
+    "classifyDone": "Klassifizierung abgeschlossen: {{moved}} verschoben, {{unchanged}} unverändert, {{failed}} fehlgeschlagen.",
+    "tagsDone": "Intelligente Tags abgeschlossen: {{updated}} aktualisiert, {{unchanged}} unverändert, {{failed}} fehlgeschlagen.",
+    "cancelled": "Abgebrochen. {{completed}} / {{total}} Notizen verarbeitet.",
+    "noNotes": "In diesem Bereich gibt es keine Notizen zu verarbeiten.",
+  },
   "notebookPane": {
     sharedWithMe: "Für mich freigegeben",
     "notebooks": "Notizbücher",

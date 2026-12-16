@@ -539,6 +539,37 @@ Alpha,=SUM(1,2)`],
     db.close();
   });
 
+  test("Tolaria duplicate cleanup can be scoped to a notebook subtree", async () => {
+    const { client, db } = await target();
+    const { notebook: parent } = await client.createNotebook({ name: "Scoped parent" });
+    const { notebook: child } = await client.createNotebook({ name: "Scoped child", parentId: parent.id });
+    const { notebook: other } = await client.createNotebook({ name: "Other notebook" });
+    const created = [];
+    for (const [notebookId, label] of [[parent.id, "parent"], [child.id, "child"], [other.id, "other-1"], [other.id, "other-2"]]) {
+      const { memo } = await client.createMemo({ notebookId, title: "Scoped duplicate", contentMarkdown: "Body" });
+      created.push({ memo, label });
+    }
+    const workspaceId = db.query("SELECT workspace_id FROM memos WHERE id=?").get(created[0].memo.id).workspace_id;
+    for (const [index, { memo }] of created.entries()) {
+      db.query(`INSERT INTO memo_import_sources (workspace_id, source, external_id, memo_id, source_updated_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+        .run(workspaceId, "third-party-tolaria-legacy", `scoped-${index}`, memo.id, "2025-03-04T05:06:07.000Z", "2025-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z");
+      db.query("UPDATE memos SET created_at = ? WHERE id = ?").run(`2025-01-0${index + 1}T00:00:00.000Z`, memo.id);
+    }
+    expect((await client.getTolariaDuplicates()).total).toBe(3);
+    const scopedParent = await client.getTolariaDuplicates(parent.id);
+    expect(scopedParent.total).toBe(1);
+    expect(scopedParent.groups[0].duplicates.map(memo => memo.memoId)).toEqual([created[1].memo.id]);
+    const scopedOther = await client.getTolariaDuplicates(other.id);
+    expect(scopedOther.total).toBe(2);
+    await expect(client.trashTolariaDuplicates([created[2].memo.id], parent.id)).rejects.toThrow();
+    const trashed = await client.trashTolariaDuplicates([created[1].memo.id], parent.id);
+    expect(trashed).toEqual({ ok: true, trashed: 1 });
+    expect(db.query("SELECT is_deleted FROM memos WHERE id = ?").get(created[1].memo.id)).toEqual({ is_deleted: 1 });
+    expect((await client.getTolariaDuplicates(parent.id)).total).toBe(0);
+    expect((await client.getTolariaDuplicates(other.id)).total).toBe(2);
+    db.close();
+  });
+
   test("flomo ZIP uses unified retries, new-task duplicates and local timestamps", async () => {
     const { client, db, intercept } = await target();
     const memo = `<div class="memo"><div class="time">2024-02-29 12:34:56</div><div class="content"><p><strong>flomo body</strong></p><p>正文#旅行#工作 #项目/ #️⃣ https://example.com/#fragment</p></div><div class="files"><img src="file/a.png"><img src="file/v.mp4" alt="memo image"></div></div>`;

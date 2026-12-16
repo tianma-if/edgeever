@@ -1,0 +1,51 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8");
+const notebookPaneSource = readFileSync(new URL("./NotebookPane.tsx", import.meta.url), "utf8");
+const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+const dialogSource = readFileSync(new URL("./NotebookBatchActionDialog.tsx", import.meta.url), "utf8");
+const zhCN = readFileSync(new URL("../../../../packages/shared/src/i18n/zh-CN.ts", import.meta.url), "utf8");
+
+describe("notebook context and dropdown batch actions", () => {
+  test("adds cleanup, smart classify and smart tags to each notebook row menus", () => {
+    for (const label of ["cleanupDuplicates", "smartClassify", "smartTags"]) {
+      expect(treeItemSource.split(`t("notebookBatch.${label}")`).length - 1).toBe(2);
+    }
+    expect(treeItemSource).toContain("onCleanupDuplicates(node)");
+    expect(treeItemSource).toContain("onSmartClassify(node)");
+    expect(treeItemSource).toContain("onSmartTags(node)");
+    expect(treeItemSource).toContain("onCleanupDuplicates={onCleanupDuplicates}");
+    expect(treeItemSource).toContain("onSmartClassify={onSmartClassify}");
+    expect(treeItemSource).toContain("onSmartTags={onSmartTags}");
+  });
+
+  test("adds the same actions to the notebooks section header dropdown and context menu", () => {
+    for (const label of ["cleanupDuplicates", "smartClassify", "smartTags"]) {
+      expect(notebookPaneSource).toContain(`t("notebookBatch.${label}")`);
+    }
+    expect(notebookPaneSource).toContain("<ContextMenu>");
+    expect(notebookPaneSource).toContain("<DropdownMenuSeparator />");
+    expect(notebookPaneSource).toContain("onCleanupDuplicates(null)");
+    expect(notebookPaneSource).toContain("onSmartClassify(null)");
+    expect(notebookPaneSource).toContain("onSmartTags(null)");
+    expect(notebookPaneSource).toContain("onCleanupDuplicates={(notebook) => onCleanupDuplicates(notebook)}");
+    expect(notebookPaneSource).toContain("onSmartClassify={(notebook) => onSmartClassify(notebook)}");
+    expect(notebookPaneSource).toContain("onSmartTags={(notebook) => onSmartTags(notebook)}");
+  });
+
+  test("wires the notebook actions to the batch dialog and translated copy", () => {
+    expect(workspaceSource).toContain("useNotebookBatchActions");
+    expect(workspaceSource).toContain("onCleanupDuplicates={(notebook) => void notebookBatch.openDuplicates(notebook)}");
+    expect(workspaceSource).toContain("onSmartClassify={(notebook) => void notebookBatch.openClassify(notebook)}");
+    expect(workspaceSource).toContain("onSmartTags={(notebook) => void notebookBatch.openTags(notebook)}");
+    expect(workspaceSource).toContain("<NotebookBatchActionDialog");
+    expect(dialogSource).toContain("noteImport.duplicateSummary");
+    expect(dialogSource).toContain("notebookBatch.classifyDone");
+    expect(dialogSource).toContain("notebookBatch.tagsDone");
+    expect(zhCN).toContain("notebookBatch:");
+    expect(zhCN).toContain("cleanupDuplicates:");
+    expect(zhCN).toContain("smartClassify:");
+    expect(zhCN).toContain("smartTags:");
+  });
+});

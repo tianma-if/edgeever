@@ -41,7 +41,20 @@ type TolariaDuplicateGroup = {
 
 /** Duplicates only within the import provenance of this vault format; user notes
  * that merely share a title are never considered unless imported by Tolaria. */
-const findTolariaDuplicateGroups = async (context: AppContext): Promise<TolariaDuplicateGroup[]> => {
+const findNotebookScopeIds = async (context: AppContext, notebookId: string) => {
+  const workspaceId = getWorkspaceId(context);
+  const rows = await context.env.storage.db.prepare(
+    `WITH RECURSIVE scope(id) AS (
+       SELECT id FROM notebooks WHERE workspace_id = ? AND id = ? AND is_deleted = 0
+       UNION ALL
+       SELECT n.id FROM notebooks n JOIN scope s ON n.parent_id = s.id
+        WHERE n.workspace_id = ? AND n.is_deleted = 0
+     ) SELECT id FROM scope`
+  ).bind(workspaceId, notebookId, workspaceId).all<{ id: string }>();
+  return new Set(rows.results.map(row => row.id));
+};
+
+const findTolariaDuplicateGroups = async (context: AppContext, scopeNotebookIds?: Set<string> | null): Promise<TolariaDuplicateGroup[]> => {
   const workspaceId = getWorkspaceId(context);
   const rows = await context.env.storage.db.prepare(
     `SELECT m.id, m.title, m.notebook_id, m.created_at, m.updated_at,
@@ -70,11 +83,13 @@ const findTolariaDuplicateGroups = async (context: AppContext): Promise<TolariaD
     group.entries.push(entry);
     groups.set(key, group);
   }
-  return [...groups.values()].filter(group => group.entries.length > 1).map(group => {
+  return [...groups.values()].filter(group => group.entries.length > 1).flatMap(group => {
     const sorted = [...group.entries].sort((a, b) =>
       b.resourceCount - a.resourceCount || a.createdAt.localeCompare(b.createdAt) || a.memoId.localeCompare(b.memoId)
     );
-    return { title: group.title, sourceUpdatedAt: group.sourceUpdatedAt, keep: sorted[0]!, duplicates: sorted.slice(1) };
+    const duplicates = sorted.slice(1).filter(entry => !scopeNotebookIds || scopeNotebookIds.has(entry.notebookId));
+    if (duplicates.length === 0) return [];
+    return [{ title: group.title, sourceUpdatedAt: group.sourceUpdatedAt, keep: sorted[0]!, duplicates }];
   });
 };
 
@@ -134,17 +149,22 @@ export const registerImportRoutes = (app: Hono<AppEnv>) => {
     const denied = requireScopes(context, "read:memos");
     if (denied) return denied;
     context.header("Cache-Control", "no-store");
-    const groups = await findTolariaDuplicateGroups(context);
+    const notebookId = context.req.query("notebookId")?.trim() || null;
+    const scopeNotebookIds = notebookId ? await findNotebookScopeIds(context, notebookId) : null;
+    const groups = await findTolariaDuplicateGroups(context, scopeNotebookIds);
     return context.json({ groups, total: groups.reduce((sum, group) => sum + group.duplicates.length, 0) });
   });
   app.post("/api/v1/imports/tolaria-duplicates/trash", zValidator("json", z.object({
     confirm: z.literal(true),
+    notebookId: z.string().trim().min(1).optional(),
     memoIds: z.array(z.string().trim().min(1)).min(1).max(1000),
   })), async (context) => {
     const denied = requireScopes(context, "write:memos");
     if (denied) return denied;
-    const memoIds = [...new Set(context.req.valid("json").memoIds)];
-    const groups = await findTolariaDuplicateGroups(context);
+    const input = context.req.valid("json");
+    const memoIds = [...new Set(input.memoIds)];
+    const scopeNotebookIds = input.notebookId ? await findNotebookScopeIds(context, input.notebookId) : null;
+    const groups = await findTolariaDuplicateGroups(context, scopeNotebookIds);
     const allowed = new Set(groups.flatMap(group => group.duplicates.map(memo => memo.memoId)));
     if (memoIds.some(memoId => !allowed.has(memoId))) {
       return apiError(context, "invalid_duplicate_notes", "Only current Tolaria duplicate copies can be cleaned.", 400);

@@ -1141,6 +1141,23 @@ export const es = {
       "pullPage": "Desliza hacia abajo para actualizar la página"
     }
   },
+  "notebookBatch": {
+    "cleanupDuplicates": "Limpiar notas duplicadas",
+    "smartClassify": "Clasificación inteligente",
+    "smartTags": "Etiquetas inteligentes",
+    "allNotebooks": "Todos los cuadernos",
+    "loadingNotes": "Leyendo notas…",
+    "confirmClassify": "Clasificará {{count}} notas y moverá cada una a su cuaderno más adecuado.",
+    "confirmTags": "Generará y añadirá etiquetas inteligentes para {{count}} notas.",
+    "start": "Empezar",
+    "failed": "La operación falló. Inténtalo de nuevo.",
+    "classifying": "Clasificando notas…",
+    "tagging": "Generando etiquetas inteligentes…",
+    "classifyDone": "Clasificación completada: {{moved}} movidas, {{unchanged}} sin cambios, {{failed}} fallidas.",
+    "tagsDone": "Etiquetas inteligentes completadas: {{updated}} actualizadas, {{unchanged}} sin cambios, {{failed}} fallidas.",
+    "cancelled": "Cancelado. Procesadas {{completed}} / {{total}} notas.",
+    "noNotes": "No hay notas que procesar en este ámbito.",
+  },
   "notebookPane": {
     sharedWithMe: "Compartido conmigo",
     "notebooks": "Libretas",

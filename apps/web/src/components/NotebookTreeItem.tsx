@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
-import { ChevronDown, Copy, Eye, EyeOff, FileUp, MoreHorizontal, Palette, Plus, Pencil, Trash2, Share2, Globe } from "lucide-react";
+import { ChevronDown, Copy, CopyX, Eye, EyeOff, FileUp, MoreHorizontal, Palette, Plus, Pencil, Sparkles, Tags, Trash2, Share2, Globe } from "lucide-react";
 import type { NotebookNode, NotebookDropPosition } from "@/lib/app-helpers";
 import {
   hasMemoDragData,
@@ -43,6 +43,9 @@ export const NotebookTreeItem = ({
   onDeleteNotebook,
   onMoveNotebook,
   onMoveMemos,
+  onCleanupDuplicates,
+  onSmartClassify,
+  onSmartTags,
   onDragScroll,
   collapsedNotebookIds,
   onOpenChange,
@@ -65,6 +68,9 @@ export const NotebookTreeItem = ({
   onDeleteNotebook: (notebook: Notebook) => void;
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
+  onCleanupDuplicates: (notebook: Notebook) => void;
+  onSmartClassify: (notebook: Notebook) => void;
+  onSmartTags: (notebook: Notebook) => void;
   onDragScroll: (event: DragEvent<HTMLDivElement>) => void;
   collapsedNotebookIds: ReadonlySet<string>;
   onOpenChange: (notebookId: string, open: boolean) => void;
@@ -360,6 +366,45 @@ export const NotebookTreeItem = ({
                     {t("noteImport.markdownImport")}
                   </button>
                   <button
+                    className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100 disabled:opacity-50"
+                    type="button"
+                    disabled={node.pendingCreation}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setActionsOpen(false);
+                      onCleanupDuplicates(node);
+                    }}
+                  >
+                    <CopyX className="h-4 w-4" />
+                    {t("notebookBatch.cleanupDuplicates")}
+                  </button>
+                  <button
+                    className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100 disabled:opacity-50"
+                    type="button"
+                    disabled={node.pendingCreation}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setActionsOpen(false);
+                      onSmartClassify(node);
+                    }}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {t("notebookBatch.smartClassify")}
+                  </button>
+                  <button
+                    className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100 disabled:opacity-50"
+                    type="button"
+                    disabled={node.pendingCreation}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setActionsOpen(false);
+                      onSmartTags(node);
+                    }}
+                  >
+                    <Tags className="h-4 w-4" />
+                    {t("notebookBatch.smartTags")}
+                  </button>
+                  <button
                     className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100"
                     type="button"
                     onClick={(event) => {
@@ -470,6 +515,30 @@ export const NotebookTreeItem = ({
           </ContextMenuItem>
           <ContextMenuItem
             className="flex h-9 items-center gap-2 px-3 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+            disabled={node.pendingCreation}
+            onSelect={() => onCleanupDuplicates(node)}
+          >
+            <CopyX className="h-4 w-4" />
+            {t("notebookBatch.cleanupDuplicates")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            className="flex h-9 items-center gap-2 px-3 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+            disabled={node.pendingCreation}
+            onSelect={() => onSmartClassify(node)}
+          >
+            <Sparkles className="h-4 w-4" />
+            {t("notebookBatch.smartClassify")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            className="flex h-9 items-center gap-2 px-3 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+            disabled={node.pendingCreation}
+            onSelect={() => onSmartTags(node)}
+          >
+            <Tags className="h-4 w-4" />
+            {t("notebookBatch.smartTags")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            className="flex h-9 items-center gap-2 px-3 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
             onClick={() => onRenameNotebook(node)}
           >
             <Pencil className="h-4 w-4" />
@@ -547,6 +616,9 @@ export const NotebookTreeItem = ({
               onDeleteNotebook={onDeleteNotebook}
               onMoveNotebook={onMoveNotebook}
               onMoveMemos={onMoveMemos}
+              onCleanupDuplicates={onCleanupDuplicates}
+              onSmartClassify={onSmartClassify}
+              onSmartTags={onSmartTags}
               onDragScroll={onDragScroll}
               collapsedNotebookIds={collapsedNotebookIds}
               onOpenChange={onOpenChange}

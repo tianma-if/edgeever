@@ -127,6 +127,7 @@ import { useMemoLinkNavigation } from "@/hooks/useMemoLinkNavigation";
 import { useMemoSelectionReconciliation } from "@/hooks/useMemoSelectionReconciliation";
 import { useNotebookSelectionReconciliation } from "@/hooks/useNotebookSelectionReconciliation";
 import { useWorkspaceQueuedSync } from "@/hooks/useWorkspaceQueuedSync";
+import { useNotebookBatchActions } from "@/hooks/useNotebookBatchActions";
 import { useWorkspaceMemoRemoval } from "@/hooks/useWorkspaceMemoRemoval";
 import { useWorkspaceNoteWindows } from "@/hooks/useWorkspaceNoteWindows";
 import { useWorkspacePaneResize } from "@/hooks/useWorkspacePaneResize";
@@ -144,6 +145,7 @@ import {
 } from "@/lib/desktop-workspace-restore";
 import { EditorPaneErrorBoundary, EditorRecoveryPane } from "./EditorPaneErrorBoundary";
 import { NoteInSeparateWindowPane } from "./NoteInSeparateWindowPane";
+import { NotebookBatchActionDialog } from "./NotebookBatchActionDialog";
 import { isMarkdownFile, readMarkdownFile } from "@/lib/markdown-file-import";
 import { importDesktopScreenshot, type DesktopScreenshotPayload } from "@/lib/desktop-screenshot-import";
 import { importDesktopShare, type DesktopSharePayload } from "@/lib/desktop-share-import";
@@ -791,6 +793,13 @@ export const WorkspaceApp = ({
   const savedTemplates = templatesQuery.data?.templates ?? [];
 
   const notebooks = notebooksQuery.data?.notebooks ?? [];
+  const notebookBatch = useNotebookBatchActions({
+    repository,
+    notebooks,
+    locale: i18n.resolvedLanguage ?? i18n.language,
+    onRefresh: async () => { await refreshWorkspaceFromServer("manual"); },
+    onNoteMoved: (memoId, notebookId) => { followMovedMemoSelection({ id: memoId, notebookId }); },
+  });
   useEffect(() => {
     if (!startupNotebookTarget) return;
     if (selectedNotebookId || selectedMemoId || pendingQuickSwitcherMemoIdRef.current || selectedTag || memoView !== "notebook") {
@@ -3473,6 +3482,9 @@ export const WorkspaceApp = ({
                   onDeleteNotebook={handleDeleteNotebook}
                   onMoveNotebook={handleMoveNotebook}
                   onMoveMemos={handleMoveDraggedMemos}
+                  onCleanupDuplicates={(notebook) => void notebookBatch.openDuplicates(notebook)}
+                  onSmartClassify={(notebook) => void notebookBatch.openClassify(notebook)}
+                  onSmartTags={(notebook) => void notebookBatch.openTags(notebook)}
                   onBackToList={handleSelectAllMemos}
                   showSharedWithMe={showSharedWithMeEntry}
                   onOpenSharedWithMe={handleOpenSharedWithMe}
@@ -4163,6 +4175,14 @@ export const WorkspaceApp = ({
         onCloseListShareMemo={() => setListShareMemoId(null)}
         requestedPluginPanel={requestedPluginPanel}
         onClosePluginPanel={() => setRequestedPluginPanel(null)}
+      />
+      <NotebookBatchActionDialog
+        state={notebookBatch.state}
+        onConfirmDuplicates={() => void notebookBatch.confirmDuplicateCleanup()}
+        onConfirmClassify={() => void notebookBatch.confirmClassify()}
+        onConfirmTags={() => void notebookBatch.confirmTags()}
+        onCancel={notebookBatch.cancel}
+        onClose={notebookBatch.close}
       />
       {(visibleActivePane !== "editor" || showMobileSettingsNav) && !memoSelectionModeActive && (
         <MobileBottomNav

@@ -1141,6 +1141,23 @@ export const fr = {
       pullPage: "Tirez pour actualiser la page"
     }
   },
+  notebookBatch: {
+    cleanupDuplicates: "Nettoyer les notes en double",
+    smartClassify: "Classification intelligente",
+    smartTags: "Étiquettes intelligentes",
+    allNotebooks: "Tous les carnets",
+    loadingNotes: "Lecture des notes…",
+    confirmClassify: "Classer {{count}} notes et déplacer chacune dans le carnet le plus approprié.",
+    confirmTags: "Générer et ajouter des étiquettes intelligentes pour {{count}} notes.",
+    start: "Commencer",
+    failed: "L’opération a échoué. Réessayez.",
+    classifying: "Classification des notes…",
+    tagging: "Génération des étiquettes intelligentes…",
+    classifyDone: "Classification terminée : {{moved}} déplacées, {{unchanged}} inchangées, {{failed}} échouées.",
+    tagsDone: "Étiquettes intelligentes terminées : {{updated}} mises à jour, {{unchanged}} inchangées, {{failed}} échouées.",
+    cancelled: "Annulé. {{completed}} / {{total}} notes traitées.",
+    noNotes: "Aucune note à traiter dans ce périmètre.",
+  },
   notebookPane: {
     sharedWithMe: "Partagé avec moi",
     notebooks: "Carnets",
