@@ -241,6 +241,23 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
             key={memoId}
             memo={memo}
             repository={repository}
+            onCreateLinkedMemo={async (title) => {
+              if (!memo) throw new Error("No active note");
+              const { memo: created } = await repository.createMemo({
+                notebookId: memo.notebookId,
+                title,
+                contentMarkdown: "",
+                tags: [],
+              });
+              await putLocalMemo(localDataScope, created);
+              cacheMemoDetail(queryClient, created, "notebook");
+              updateMemoSummaryInLists(queryClient, memoToSummary(created));
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
+                queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
+              ]);
+              return memoToSummary(created);
+            }}
             localDataScope={localDataScope}
             pluginHost={pluginHost}
             desktopFocusMode={focusMode}
