@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildWorkspaceEditorUrl,
+  consumeIncomingWorkspaceRouteUrl,
+  createWorkspaceUrlSyncTracker,
   initialWorkspaceSelection,
   parseNotePathMemoId,
+  recordProgrammaticWorkspaceUrl,
   resolveWorkspaceRoute,
 } from "./workspace-url.ts";
 
@@ -111,4 +114,57 @@ test("a deep link selects its own note and a plain desktop reload resumes the sa
   expect(initialWorkspaceSelection(resolveWorkspaceRoute("/", ""), false, saved)).toEqual(saved);
   expect(initialWorkspaceSelection(resolveWorkspaceRoute("/notes/new", "?notebook=inbox"), false, saved))
     .toEqual({ selectedMemoId: "new", selectedNotebookId: "inbox" });
+});
+
+describe("workspace URL sync tracker", () => {
+  test("ignores delayed in-flight programmatic URLs when the user selects another note before hash routing settles", () => {
+    const tracker = createWorkspaceUrlSyncTracker("/");
+
+    // Startup auto-selects welcome note, then user immediately clicks memoA before router delivers /notes/welcome.
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/", "/notes/welcome")).toBe(true);
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/", "/notes/memoA")).toBe(true);
+    expect(tracker.pendingUrls).toEqual(["/notes/welcome", "/notes/memoA"]);
+
+    // Router delivers /notes/welcome first: must NOT overwrite memoA selection.
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/welcome")).toBe(false);
+    expect(tracker.pendingUrls).toEqual(["/notes/memoA"]);
+    // Effect 2 re-running on route=/notes/welcome must not emit a duplicate navigate for /notes/memoA.
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/notes/welcome", "/notes/memoA")).toBe(false);
+
+    // Router then delivers /notes/memoA: settled cleanly.
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/memoA")).toBe(false);
+    expect(tracker.pendingUrls).toEqual([]);
+    expect(tracker.lastSyncedUrl).toBe("/notes/memoA");
+
+    // Later browser Back to /notes/welcome IS treated as an external navigation.
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/welcome")).toBe(true);
+    expect(tracker.applyingRouteUrl).toBe("/notes/welcome");
+    expect(tracker.lastSyncedUrl).toBe("/notes/welcome");
+  });
+
+  test("prunes skipped intermediate pending URLs when router coalesces transitions", () => {
+    const tracker = createWorkspaceUrlSyncTracker("/");
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/", "/notes/a")).toBe(true);
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/", "/notes/b")).toBe(true);
+
+    // Router jumps straight to /notes/b.
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/b")).toBe(false);
+    expect(tracker.pendingUrls).toEqual([]);
+
+    // Pressing browser Back to /notes/a afterwards still applies.
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/a")).toBe(true);
+  });
+
+  test("self-heals if the user returns to the current route while an older navigation is still in flight", () => {
+    const tracker = createWorkspaceUrlSyncTracker("/notes/a");
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/notes/a", "/notes/b")).toBe(true);
+
+    // User clicks /notes/a again while route.rawUrl is still /notes/a.
+    // Pending /notes/b lands and is ignored without reverting state; then /notes/a is dispatched.
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/b")).toBe(false);
+    expect(tracker.pendingUrls).toEqual([]);
+    expect(recordProgrammaticWorkspaceUrl(tracker, "/notes/b", "/notes/a")).toBe(true);
+    expect(consumeIncomingWorkspaceRouteUrl(tracker, "/notes/a")).toBe(false);
+    expect(tracker.pendingUrls).toEqual([]);
+  });
 });

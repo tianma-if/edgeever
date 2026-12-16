@@ -147,6 +147,66 @@ export const resolveWorkspaceRoute = (pathname: string, search: string): Workspa
   };
 };
 
+export type WorkspaceUrlSyncTracker = {
+  lastSyncedUrl: string;
+  applyingRouteUrl: string | null;
+  pendingUrls: string[];
+};
+
+export const createWorkspaceUrlSyncTracker = (initialUrl: string): WorkspaceUrlSyncTracker => ({
+  lastSyncedUrl: initialUrl,
+  applyingRouteUrl: null,
+  pendingUrls: [],
+});
+
+/**
+ * Record an outgoing programmatic navigation triggered by workspace state so
+ * delayed router transitions for earlier in-flight URLs are not misread as
+ * external browser Back/Forward navigations.
+ */
+export const recordProgrammaticWorkspaceUrl = (
+  tracker: WorkspaceUrlSyncTracker,
+  currentRouteUrl: string,
+  targetUrl: string,
+): boolean => {
+  tracker.lastSyncedUrl = targetUrl;
+  tracker.applyingRouteUrl = null;
+  if (tracker.pendingUrls.length > 0 && tracker.pendingUrls[tracker.pendingUrls.length - 1] === targetUrl) {
+    return false;
+  }
+  if (targetUrl === currentRouteUrl) {
+    return false;
+  }
+  tracker.pendingUrls.push(targetUrl);
+  return true;
+};
+
+/**
+ * Reconcile an incoming router URL against pending programmatic navigations.
+ * Returns true only when the URL change originated outside workspace state
+ * sync (such as browser Back/Forward or direct route navigation).
+ */
+export const consumeIncomingWorkspaceRouteUrl = (
+  tracker: WorkspaceUrlSyncTracker,
+  incomingUrl: string,
+): boolean => {
+  const pendingIndex = tracker.pendingUrls.indexOf(incomingUrl);
+  if (pendingIndex !== -1) {
+    tracker.pendingUrls.splice(0, pendingIndex + 1);
+    if (tracker.pendingUrls.length === 0) {
+      tracker.lastSyncedUrl = incomingUrl;
+    }
+    return false;
+  }
+  if (tracker.pendingUrls.length === 0 && incomingUrl === tracker.lastSyncedUrl) {
+    return false;
+  }
+  tracker.pendingUrls = [];
+  tracker.lastSyncedUrl = incomingUrl;
+  tracker.applyingRouteUrl = incomingUrl;
+  return true;
+};
+
 export const buildWorkspaceEditorUrl = (location: Partial<WorkspaceEditorLocation>): string => {
   const memoId = normalizeNonEmpty(location.memoId);
   const memoView: MemoView =
