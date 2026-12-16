@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LockKeyhole } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { normalizeInstanceUrl } from "@edgeever/shared/public-demo";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { AuthorXLink } from "@/components/AuthorXLink";
 import { GitHubRepositoryLink } from "@/components/GitHubRepositoryLink";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type MfaLoginStepProps = {
   username: string;
@@ -19,7 +20,7 @@ interface LoginScreenProps {
   error: { message: string; diagnosticCode: string; rayId?: string } | null;
   instanceUrl?: string;
   isSubmitting: boolean;
-  onSubmit: (payload: { instanceUrl?: string; username: string; password: string }) => void;
+  onSubmit: (payload: { instanceUrl?: string; username: string; password: string; rememberPassword: boolean }) => void;
   /** Second step after the password was accepted for a TOTP account. */
   mfa?: MfaLoginStepProps | null;
 }
@@ -129,6 +130,40 @@ export const LoginScreen = ({ error, instanceUrl: initialInstanceUrl, isSubmitti
   const [instanceUrl, setInstanceUrl] = useState(initialInstanceUrl ?? "");
   const [username, setUsername] = useState(() => getDefaultLoginCredentials().username);
   const [password, setPassword] = useState(() => getDefaultLoginCredentials().password);
+  const [rememberPassword, setRememberPassword] = useState(false);
+  const canRememberPassword = Boolean(
+    window.edgeeverDesktop?.isAvailable
+    && window.edgeeverDesktop.getRememberedLogin
+    && window.edgeeverDesktop.setRememberedLogin,
+  );
+
+  useEffect(() => {
+    const bridge = window.edgeeverDesktop;
+    if (!canRememberPassword || !bridge?.getRememberedLogin) return undefined;
+    let cancelled = false;
+    void bridge.getRememberedLogin().then((saved) => {
+      if (cancelled || !saved) return;
+      setUsername(saved.username);
+      setPassword(saved.password);
+      setRememberPassword(true);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canRememberPassword]);
+
+  const handleRememberPasswordChange = (checked: boolean | "indeterminate") => {
+    const next = checked === true;
+    setRememberPassword(next);
+    if (!next) {
+      void window.edgeeverDesktop?.setRememberedLogin?.({
+        remember: false,
+        username: "",
+        password: "",
+        instanceUrl: initialInstanceUrl,
+      }).catch(() => {});
+    }
+  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -141,6 +176,7 @@ export const LoginScreen = ({ error, instanceUrl: initialInstanceUrl, isSubmitti
       ...(initialInstanceUrl !== undefined ? { instanceUrl: normalizeInstanceUrl(instanceUrl) } : {}),
       username: username.trim(),
       password,
+      rememberPassword: canRememberPassword && rememberPassword,
     });
   };
 
@@ -227,6 +263,20 @@ export const LoginScreen = ({ error, instanceUrl: initialInstanceUrl, isSubmitti
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
+
+          {canRememberPassword ? (
+            <div className="space-y-1 pt-0.5">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-700" htmlFor="edgeever-login-remember-password">
+                <Checkbox
+                  id="edgeever-login-remember-password"
+                  checked={rememberPassword}
+                  onCheckedChange={handleRememberPasswordChange}
+                />
+                <span>{t("login.rememberPassword")}</span>
+              </label>
+              <p className="pl-6 text-xs leading-5 text-slate-500">{t("login.rememberPasswordHint")}</p>
+            </div>
+          ) : null}
 
           <Button
             className={LOGIN_SUBMIT_CLASSNAME}

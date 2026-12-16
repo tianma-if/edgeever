@@ -53,6 +53,8 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   apiBaseUrl: ipcRenderer.sendSync("desktop:api-base-url-sync"),
   setApiBaseUrl: (value) => ipcRenderer.invoke("desktop:set-api-base-url", value),
   getSessionToken: () => ipcRenderer.sendSync("desktop:session-token-sync"),
+  getRememberedLogin: () => ipcRenderer.invoke("desktop:get-remembered-login"),
+  setRememberedLogin: (input) => ipcRenderer.invoke("desktop:set-remembered-login", input),
   copyText: (value) => ipcRenderer.invoke("desktop:copy-text", value),
   copyHtml: (html, plainText) => ipcRenderer.invoke("desktop:copy-html", { html, plainText }),
   copyImage: (bytes) => ipcRenderer.invoke("desktop:copy-image", bytes),

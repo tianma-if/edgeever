@@ -547,6 +547,8 @@ export const zhCN = {
     },
   },
   login: {
+    rememberPassword: "记住密码",
+    rememberPasswordHint: "使用系统安全存储保存账号和密码，仅用于当前实例。",
     title: "登录 EdgeEver",
     subtitle: "你的自托管笔记工作区",
     username: "账号",

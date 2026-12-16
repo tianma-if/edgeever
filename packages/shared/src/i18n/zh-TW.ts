@@ -547,6 +547,8 @@ export const zhTW = {
     },
   },
   login: {
+    rememberPassword: "記住密碼",
+    rememberPasswordHint: "使用系統安全儲存空間儲存帳號和密碼，僅用於目前實例。",
     title: "登入 EdgeEver",
     subtitle: "你的自託管筆記工作區",
     username: "賬號",

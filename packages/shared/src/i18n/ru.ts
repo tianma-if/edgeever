@@ -547,6 +547,8 @@ export const ru = {
     },
   },
   login: {
+    rememberPassword: "Запомнить пароль",
+    rememberPasswordHint: "Сохраняет имя пользователя и пароль в защищённом хранилище системы только для этого экземпляра.",
     title: "Вход в EdgeEver",
     subtitle: "Ваше личное self-hosted пространство заметок",
     username: "Имя пользователя",

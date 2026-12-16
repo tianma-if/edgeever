@@ -528,6 +528,8 @@ export const enUS = {
     },
   },
   login: {
+    rememberPassword: "Remember password",
+    rememberPasswordHint: "Save your username and password with secure system storage for this instance only.",
     title: "Sign in to EdgeEver",
     subtitle: "Your personal self-hosted notes workspace",
     username: "Username",

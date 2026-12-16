@@ -686,6 +686,8 @@ export const es = {
     }
   },
   "login": {
+    "rememberPassword": "Recordar contraseña",
+    "rememberPasswordHint": "Guarda tu usuario y contraseña en el almacenamiento seguro del sistema solo para esta instancia.",
     "title": "Iniciar sesión en EdgeEver",
     "subtitle": "Tu espacio personal de notas autohospedado",
     "username": "Nombre de usuario",

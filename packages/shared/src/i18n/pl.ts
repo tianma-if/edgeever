@@ -536,6 +536,8 @@ export const pl = {
     },
   },
   login: {
+    rememberPassword: "Zapamiętaj hasło",
+    rememberPasswordHint: "Zapisuje nazwę użytkownika i hasło w bezpiecznym magazynie systemowym tylko dla tej instancji.",
     title: "Zaloguj się do EdgeEver",
     subtitle: "Twój osobisty, samodzielnie hostowany obszar roboczy notatek",
     username: "Nazwa użytkownika",

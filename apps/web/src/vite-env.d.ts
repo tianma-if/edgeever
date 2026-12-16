@@ -68,6 +68,8 @@ interface EdgeEverDesktopBridge {
   apiBaseUrl: string;
   setApiBaseUrl(value: string): Promise<string>;
   getSessionToken(): string;
+  getRememberedLogin?(): Promise<{ username: string; password: string } | null>;
+  setRememberedLogin?(input: { remember: boolean; username: string; password: string; instanceUrl?: string }): Promise<{ stored: boolean }>;
   copyText(value: string): Promise<boolean>;
   copyHtml(html: string, plainText: string): Promise<boolean>;
   copyImage(bytes: Uint8Array): Promise<boolean>;

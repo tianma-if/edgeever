@@ -686,6 +686,8 @@ export const fr = {
     }
   },
   login: {
+    rememberPassword: "Mémoriser le mot de passe",
+    rememberPasswordHint: "Enregistre votre identifiant et votre mot de passe dans le stockage sécurisé du système pour cette instance uniquement.",
     title: "Se connecter à EdgeEver",
     subtitle: "Votre espace de notes personnel auto-hébergé",
     username: "Nom d'utilisateur",

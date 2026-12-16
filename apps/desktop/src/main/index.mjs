@@ -80,6 +80,7 @@ import {
 } from "./login-item.mjs";
 import { createMenuBarPreferenceController } from "./menu-bar-preference.mjs";
 import { createAutoUpdatePreferenceController } from "./auto-update-preference.mjs";
+import { readRememberedLogin, writeRememberedLogin } from "./remembered-login.mjs";
 import {
   RENDERER_HIBERNATE_PREPARE_TIMEOUT_MS,
   createRendererHibernateController,
@@ -229,6 +230,7 @@ const windowStatePath = () => join(app.getPath("userData"), "window-state.json")
 const globalShortcutPath = () => join(app.getPath("userData"), "global-shortcut.json");
 const instanceUrlPath = () => join(app.getPath("userData"), "instance-url");
 const sessionTokenPath = () => join(app.getPath("userData"), "session-token");
+const rememberedLoginPath = () => join(app.getPath("userData"), "remembered-login");
 const crashMarkerPath = () => join(app.getPath("userData"), "last-session-active");
 const installationMarkerPath = () => join(app.getPath("userData"), "installation-confirmed");
 let desktopSessionToken = "";
@@ -1623,6 +1625,54 @@ const startApplication = async () => {
     getMainWindow: () => mainWindow,
     getRendererUrl: desktopRendererEntryUrl,
   });
+  ipcMain.handle("desktop:get-remembered-login", async (event) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) return null;
+    const credential = await readRememberedLogin({
+      path: rememberedLoginPath(),
+      expectedInstanceUrl: configuredApiBaseUrl,
+      secureStorage: safeStorage,
+      readFile,
+    });
+    return credential ? { username: credential.username, password: credential.password } : null;
+  });
+  ipcMain.handle("desktop:set-remembered-login", async (event, input) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame || instanceChangePending) {
+      throw new Error("Remembered login update forbidden");
+    }
+    if (!input || typeof input !== "object" || Array.isArray(input)) return { stored: false };
+    const removeRememberedLogin = () => writeRememberedLogin({
+      path: rememberedLoginPath(),
+      credential: null,
+      secureStorage: safeStorage,
+      writeFile,
+      rename,
+      rm: async (target) => { await unlink(target).catch(() => {}); },
+    });
+    if (input.remember !== true) {
+      try {
+        await removeRememberedLogin();
+        return { stored: false };
+      } catch {
+        return { stored: false };
+      }
+    }
+    const instanceUrl = typeof input.instanceUrl === "string"
+      ? input.instanceUrl.trim().replace(/\/+$/, "")
+      : configuredApiBaseUrl;
+    if (!instanceUrl || instanceUrl !== configuredApiBaseUrl) return { stored: false };
+    try {
+      return await writeRememberedLogin({
+        path: rememberedLoginPath(),
+        credential: { instanceUrl, username: input.username, password: input.password },
+        secureStorage: safeStorage,
+        writeFile,
+        rename,
+        rm: async (target) => { await unlink(target).catch(() => {}); },
+      });
+    } catch {
+      return { stored: false };
+    }
+  });
   ipcMain.handle("desktop:set-session-token", async (event, value) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame || instanceChangePending) throw new Error("Session update forbidden");
     await saveDesktopSessionToken(value);
@@ -1856,6 +1906,14 @@ const startApplication = async () => {
         await noteWindows.closeAll();
         await backupManager.setContext(null);
         await saveDesktopSessionToken("");
+        await writeRememberedLogin({
+          path: rememberedLoginPath(),
+          credential: null,
+          secureStorage: safeStorage,
+          writeFile,
+          rename,
+          rm: async (target) => { await unlink(target).catch(() => {}); },
+        }).catch(() => {});
       }
       // Note windows save into the current instance before it changes.
       await noteWindows.closeAll();

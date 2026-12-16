@@ -536,6 +536,8 @@ export const ja = {
     },
   },
   login: {
+    rememberPassword: "パスワードを保存",
+    rememberPasswordHint: "このインスタンス専用として、ユーザー名とパスワードをシステムの安全なストレージに保存します。",
     title: "EdgeEver にサインイン",
     subtitle: "あなた専用のセルフホスト型ノートワークスペース",
     username: "ユーザー名",

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -108,9 +108,35 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
 
   const [mfaLogin, setMfaLogin] = useState<{ challenge: MfaChallenge; username: string } | null>(null);
   const [mfaExpired, setMfaExpired] = useState(false);
+  const pendingRememberedLoginRef = useRef<{
+    instanceUrl?: string;
+    username: string;
+    password: string;
+    rememberPassword?: boolean;
+  } | null>(null);
+
+  const persistRememberedLogin = async (payload: {
+    instanceUrl?: string;
+    username: string;
+    password: string;
+    rememberPassword?: boolean;
+  }) => {
+    const bridge = window.edgeeverDesktop;
+    if (!bridge?.isAvailable || !bridge.setRememberedLogin) return;
+    try {
+      await bridge.setRememberedLogin({
+        remember: payload.rememberPassword === true,
+        username: payload.username,
+        password: payload.password,
+        instanceUrl: payload.instanceUrl ?? getConfiguredDesktopApiBaseUrl(),
+      });
+    } catch {
+      // A saved password is a convenience; never fail sign-in when secure storage is unavailable.
+    }
+  };
 
   const loginMutation = useMutation({
-    mutationFn: async (payload: { instanceUrl?: string; username: string; password: string }) => {
+    mutationFn: async (payload: { instanceUrl?: string; username: string; password: string; rememberPassword?: boolean }) => {
       setMfaExpired(false);
       if (desktopBridge?.isAvailable && payload.instanceUrl !== undefined) {
         await saveDesktopApiBaseUrl(payload.instanceUrl);
@@ -123,13 +149,18 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
       await cacheDesktopSession(session);
       return session;
     },
-    onSuccess: (session) => {
+    onSuccess: (session, payload) => {
+      pendingRememberedLoginRef.current = null;
+      void persistRememberedLogin(payload);
       queryClient.clear();
       queryClient.setQueryData(["auth", "session"], session);
     },
     onError: (error, payload) => {
       const challenge = getMfaChallenge(error);
-      if (challenge) setMfaLogin({ challenge, username: payload.username });
+      if (challenge) {
+        pendingRememberedLoginRef.current = payload;
+        setMfaLogin({ challenge, username: payload.username });
+      }
     },
   });
 
@@ -145,6 +176,9 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
       return session;
     },
     onSuccess: (session) => {
+      const pending = pendingRememberedLoginRef.current;
+      pendingRememberedLoginRef.current = null;
+      if (pending) void persistRememberedLogin(pending);
       setMfaLogin(null);
       loginMutation.reset();
       queryClient.clear();
@@ -153,6 +187,7 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
     onError: (error) => {
       // A spent or expired challenge cannot be retried: ask for the password again.
       if (error instanceof ApiRequestError && error.code === "mfa_challenge_expired") {
+        pendingRememberedLoginRef.current = null;
         setMfaLogin(null);
         loginMutation.reset();
         mfaMutation.reset();
@@ -280,6 +315,7 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
               : null,
             onSubmit: (payload) => mfaMutation.mutate(payload),
             onBack: () => {
+              pendingRememberedLoginRef.current = null;
               setMfaLogin(null);
               loginMutation.reset();
               mfaMutation.reset();
