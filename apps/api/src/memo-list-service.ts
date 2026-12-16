@@ -309,6 +309,18 @@ export const listMemos = async (
     return "m.is_pinned DESC, m.updated_at DESC, m.id DESC";
   };
 
+  type Range = [string, unknown[]];
+  const titleCursorRange = (position: MemoListCursor): Range => {
+    const operator = sort === "title-desc" ? "<" : ">";
+    const pinned = position.pinned ?? 0;
+    const title = position.titleKey ?? position.title ?? "";
+    const updatedAt = position.updatedAt ?? "";
+    return [
+      `(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${operator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))))`,
+      [pinned, pinned, title, title, updatedAt, updatedAt, position.id],
+    ];
+  };
+
   const cursorConditions = [...baseConditions];
   const cursorBinds = [...baseBinds];
   if (cursor) {
@@ -325,11 +337,9 @@ export const listMemos = async (
       cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at > ? OR (m.updated_at = ? AND m.id > ?))))");
       cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
     } else if (isTitleSort(sort)) {
-      const titleOperator = sort === "title-desc" ? "<" : ">";
-      cursorConditions.push(
-        `(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${titleOperator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))))`,
-      );
-      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.titleKey ?? cursor.title ?? "", cursor.titleKey ?? cursor.title ?? "", cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+      const [condition, values] = titleCursorRange(cursor);
+      cursorConditions.push(condition);
+      cursorBinds.push(...values);
     } else {
       cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))");
       cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
@@ -542,7 +552,6 @@ export const listMemos = async (
        LIMIT ?`,
     ).bind(...(ids ? [JSON.stringify(ids)] : []), ...binds, rowLimit).all<MemoSummaryRow>();
 
-  type Range = [string, unknown[]];
   const rangesFor = (cursor: MemoListCursor | null): Range[] => {
     if ((allNotesUserId || hideRows) && !includeTrash && !isTitleSort(sort)) {
       // Fix the pin partition so either direction can seek into the same time index.
@@ -558,20 +567,16 @@ export const listMemos = async (
       return ranges;
     }
     if (!cursor) return [["1=1", []]];
-    if (!indexed) {
-      const operator = sort === "title-desc" ? "<" : ">";
-      return [[`(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${operator} ? OR (${titleSortExpression} = ? AND (m.updated_at, m.id) < (?, ?))))`,
-        [cursor.pinned, cursor.pinned, cursor.title, cursor.title, cursor.updatedAt, cursor.id]]];
-    }
+    if (!indexed) return [titleCursorRange(cursor)];
     // Each adjacent index range starts at the cursor, including long runs
     // of identical titles. Stop as soon as the lookahead row is present.
     const pinned = cursor.pinned ?? 0;
     const ranges: [string, unknown[]][] = [
       ["f.is_pinned = ? AND f.sort_key = ? AND (f.updated_at, f.id) < (?, ?)",
-        [pinned, cursor.titleKey, cursor.updatedAt, cursor.id]],
+        [pinned, cursor.titleKey, cursor.updatedAt ?? "", cursor.id]],
       [`f.is_pinned = ? AND f.sort_key ${sort === "title-desc" ? "<" : ">"} ?`, [pinned, cursor.titleKey]],
     ];
-    if (pinned) ranges.push(["f.is_pinned = 0", []]);
+    if (pinned && filter !== "pinned") ranges.push(["f.is_pinned = 0", []]);
     return ranges;
   };
 

@@ -1994,7 +1994,13 @@ export const WorkspaceApp = ({
     await runQueuedSync();
     if (window.edgeeverDesktop?.isAvailable) {
       const { openDesktopRowPage } = await import("@/lib/desktop-repository");
-      const memo = await openDesktopRowPage(tableId, recordId);
+      const { memo, cached } = await openDesktopRowPage(tableId, recordId);
+      if (!cached) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["memos"] }),
+          queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
+        ]);
+      }
       if (selectedMemoIdRef.current === tableId) await handleOpenLinkedMemo(memo.id);
       return;
     }

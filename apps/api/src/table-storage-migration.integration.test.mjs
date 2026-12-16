@@ -2415,6 +2415,67 @@ test("D1 title-index backfill and cursor traversal grow linearly with note count
   } finally { await fixture.dispose(); }
 }, 30_000);
 
+test("D1 preserves literal title cursors across backfill and skips the unpinned range for pinned lists", async () => {
+  const { listMemos } = await import("./memo-list-service");
+  const { backfillMemoTitleFeed } = await import("./memo-title-backfill");
+  const fixture = await meteredD1Fixture(["CURSORS"]);
+  try {
+    const { db, reset } = await fixture.open("CURSORS");
+    const table = setTablePageField(tables[0], tables[0].fields[0].id);
+    await db.batch([
+      db.prepare("INSERT INTO notebooks(id,name,workspace_id) VALUES('legacy','Legacy','ws_default')"),
+      db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<36)
+        INSERT INTO memos(id,title,workspace_id,notebook_id,is_pinned,row_table_id,row_record_id,updated_at)
+        SELECT 'old'||i, CASE i%4 WHEN 0 THEN '' WHEN 1 THEN 'Task 10' ELSE 'Task 2' END,
+          'ws_default','legacy',i%2=0,CASE WHEN i%5=0 THEN 'old1' END,CASE WHEN i%5=0 THEN 'r'||i END,
+          '2026-01-01T00:00:00Z' FROM seq`),
+      db.prepare(`INSERT INTO memo_contents(memo_id,content_json,content_text,content_markdown,content_hash)
+        SELECT id,'{}','',CASE WHEN id='old1' THEN ? ELSE '' END,'' FROM memos WHERE notebook_id='legacy'`).bind(serializeTableDocument(table)),
+      db.prepare("INSERT OR IGNORE INTO memo_title_backfill(id) VALUES(1)"),
+    ]);
+    const ids = page => page.memos.map(memo => memo.id);
+    const encode = cursor => Buffer.from(JSON.stringify(cursor)).toString("base64url");
+    const cases = [];
+    for (const sort of ["title-asc", "title-desc"]) {
+      for (const filter of ["all", "pinned"]) {
+        const input = { workspaceId: workspace, notebookId: "legacy", sort, filter };
+        const expected = ids(await listMemos(db, { ...input, limit: 50 })).filter(id => Number(id.slice(3)) % 5 !== 0);
+        const first = await listMemos(db, { ...input, limit: 3, hideRowPages: true });
+        expect(first.totalCount).toBe(expected.length);
+        const literal = JSON.parse(Buffer.from(first.nextCursor, "base64url").toString());
+        expect(Object.keys(literal).sort()).toEqual(["id", "pinned", "sort", "title", "updatedAt"]);
+        cases.push({ input, expected, first });
+      }
+    }
+    while (await backfillMemoTitleFeed(db)) {}
+    for (const { input, expected, first } of cases) {
+      const seen = ids(first);
+      let cursor = first.nextCursor;
+      while (cursor && seen.length <= expected.length) {
+        const page = await listMemos(db, { ...input, cursor, hideRowPages: true, includeTotal: false, limit: 3 });
+        seen.push(...ids(page));
+        cursor = page.nextCursor;
+      }
+      expect(seen).toEqual(expected);
+      expect(cursor).toBeNull();
+      if (input.filter === "pinned") {
+        const indexed = await listMemos(db, { ...input, limit: 1 });
+        reset();
+        const tail = await listMemos(db, { ...input, cursor: indexed.nextCursor, includeTotal: false, limit: 50 });
+        const queries = reset().length;
+        console.log("Pinned title queries", input.sort, queries);
+        expect(queries).toBe(2);
+        expect([...ids(indexed), ...ids(tail)]).toEqual(ids(await listMemos(db, { ...input, limit: 50 })));
+      }
+      const partial = encode({ sort: input.sort, id: "old3" });
+      const normalized = encode({ sort: input.sort, id: "old3", pinned: 0, title: "", updatedAt: "" });
+      const literalPage = await listMemos(db, { ...input, cursor: normalized, limit: 50 });
+      const hidden = await listMemos(db, { ...input, cursor: partial, hideRowPages: true, includeTotal: false, limit: 50 });
+      expect(ids(hidden)).toEqual(ids(literalPage).filter(id => Number(id.slice(3)) % 5 !== 0));
+    }
+  } finally { await fixture.dispose(); }
+}, 30_000);
+
 test("D1 filters dense row pages before each sorted page and counts visible notes once", async () => {
   const { listMemos } = await import("./memo-list-service");
   const { backfillMemoTitleFeed } = await import("./memo-title-backfill");

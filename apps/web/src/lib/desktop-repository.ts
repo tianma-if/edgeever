@@ -210,7 +210,7 @@ export const openDesktopRowPage = async (tableId: string, recordId: string) => {
   if (cached.id) {
     const { memo } = await request("memo.get", { memoId: cached.id, includeDeleted: true });
     if (memo.isDeleted) throw new ApiRequestError("Row note in trash", 409, "row_page_trashed");
-    return memo;
+    return { memo, cached: true };
   }
   if (!navigator.onLine || !getConfiguredDesktopApiBaseUrl()) {
     throw new ApiRequestError("Connection required", 0, "row_page_offline");
@@ -230,7 +230,7 @@ export const openDesktopRowPage = async (tableId: string, recordId: string) => {
   if (stored.rowPage?.tableId !== tableId || stored.rowPage.recordId !== recordId) {
     throw new Error("row_page_changed");
   }
-  return stored;
+  return { memo: stored, cached: false };
 };
 
 export const createDesktopRepository = (): EdgeEverRepository => ({
