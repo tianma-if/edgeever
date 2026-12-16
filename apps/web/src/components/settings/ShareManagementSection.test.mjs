@@ -71,6 +71,15 @@ describe("share management pagination and view reporting", () => {
   test("expands rendered Markdown attachments with the preview dialog", () => {
     expect(shareManagementCss).toContain(".esm-preview-dialog.is-expanded .esm-preview-text .asset-markdown-preview > div { max-width: none; }");
   });
+  test("keeps PDF previews scrollable inside the share preview dialog", () => {
+    expect(previewSource).toContain("contained allowDownload={!previewLocked}");
+    expect(previewSource).not.toContain("fullscreen allowDownload={!previewLocked}");
+    expect(pdfViewerSource).toContain("contained?: boolean");
+    expect(pdfViewerSource).toContain("const isFullscreen = !isContained && (fullscreen || internalFullscreen)");
+    expect(pdfViewerSource).toContain("isFullscreen || isContained ? \"min-h-0 flex-1\"");
+    expect(shareManagementCss).toContain(".esm-preview-pdf { display: flex;");
+    expect(shareManagementCss).toContain(".esm-preview-pdf > .edgeever-pdf-viewer { min-width: 0; min-height: 0; flex: 1 1 0; }");
+  });
   test("keeps preview header tooltips consistent after user interaction", () => {
     expect(previewSource).toContain("const dialogContentRef = useRef<HTMLDivElement | null>(null)");
     expect(previewSource).toContain("onOpenAutoFocus={(event) => {");

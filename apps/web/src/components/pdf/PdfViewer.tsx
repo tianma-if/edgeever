@@ -217,6 +217,7 @@ export type PdfViewerProps = {
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   fullscreen?: boolean;
+  contained?: boolean;
   allowDownload?: boolean;
   onRequestClose?: () => void;
   onPrevious?: () => void;
@@ -233,6 +234,7 @@ export const PdfViewer = ({
   expanded: controlledExpanded,
   onExpandedChange,
   fullscreen = false,
+  contained = false,
   allowDownload = true,
   onRequestClose,
   onPrevious,
@@ -248,22 +250,23 @@ export const PdfViewer = ({
   const [failed, setFailed] = useState(false);
   const [imageDecodeFailed, setImageDecodeFailed] = useState(false);
   const [internalFullscreen, setInternalFullscreen] = useState(false);
-  const isFullscreen = fullscreen || internalFullscreen;
+  const isContained = contained;
+  const isFullscreen = !isContained && (fullscreen || internalFullscreen);
   const resolvedByteSize = useAttachmentByteSize(resolvedUrl, byteSize);
   const previewAllowed = canPreviewPdfInline(resolvedByteSize);
   const restrictActions = !allowDownload;
-  const expanded = previewAllowed && (isFullscreen || (controlledExpanded ?? uncontrolledExpanded));
+  const expanded = previewAllowed && (isContained || isFullscreen || (controlledExpanded ?? uncontrolledExpanded));
   const metadata = formatAttachmentMetadata("application/pdf", filename || label, resolvedByteSize);
 
   useEffect(() => {
     const root = rootRef.current;
-    if (!root || fullscreen) return;
+    if (!root || fullscreen || isContained) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) setNearViewport(true);
     }, { rootMargin: "500px 0px" });
     observer.observe(root);
     return () => observer.disconnect();
-  }, [fullscreen]);
+  }, [fullscreen, isContained]);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -309,7 +312,7 @@ export const PdfViewer = ({
     if (controlledExpanded === undefined) setUncontrolledExpanded(nextExpanded);
     onExpandedChange?.(nextExpanded);
   };
-  const active = expanded && nearViewport && !failed;
+  const active = expanded && (isContained || nearViewport) && !failed;
 
   const viewer = (
     <span
@@ -317,6 +320,7 @@ export const PdfViewer = ({
       className={cn(
         "edgeever-pdf-viewer block overflow-hidden rounded-xl border border-slate-200 bg-card shadow-sm",
         expanded ? "w-full" : COMPACT_ATTACHMENT_WIDTH_CLASS,
+        isContained && "flex h-full min-h-0 flex-col rounded-none border-0 shadow-none",
         isFullscreen && "fixed inset-0 z-[120] flex rounded-none border-0 bg-slate-950/95 p-3 sm:p-5",
         restrictActions && "select-none",
         className,
@@ -334,7 +338,11 @@ export const PdfViewer = ({
         }
       } : undefined}
     >
-      <span className={cn("flex min-w-0 flex-col", isFullscreen && "mx-auto h-full w-full max-w-6xl overflow-hidden rounded-xl bg-card shadow-2xl")}>
+      <span className={cn(
+        "flex min-w-0 flex-col",
+        isContained && "h-full min-h-0 w-full",
+        isFullscreen && "mx-auto h-full w-full max-w-6xl overflow-hidden rounded-xl bg-card shadow-2xl",
+      )}>
         <span data-edgeever-resource-toolbar className="flex min-h-12 shrink-0 items-center gap-2 overflow-x-auto border-b border-slate-200 bg-card px-3">
           {isFullscreen && onPrevious ? (
             <ButtonTooltip title={t("pdfViewer.previous")}>
@@ -354,7 +362,7 @@ export const PdfViewer = ({
             type="button"
             className="edgeever-attachment-link flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left disabled:cursor-default"
             aria-expanded={expanded}
-            disabled={isFullscreen || !previewAllowed}
+            disabled={isContained || isFullscreen || !previewAllowed}
             onClick={() => setExpanded(!expanded)}
           >
             <AttachmentFileIcon mimeType="application/pdf" filename={filename || label} className="h-5 w-5 shrink-0" />
@@ -394,7 +402,7 @@ export const PdfViewer = ({
               </ButtonTooltip>
             </>
           ) : null}
-          {isFullscreen || (expanded && !failed) ? (
+          {isFullscreen || (expanded && !failed && !isContained) ? (
             <ButtonTooltip title={isFullscreen ? t("pdfViewer.exitFullscreen") : t("pdfViewer.fullscreen")}>
               <button type="button" className="pdf-viewer-action" aria-label={isFullscreen ? t("pdfViewer.exitFullscreen") : t("pdfViewer.fullscreen")} onClick={() => {
                 if (isFullscreen) closeFullscreen();
@@ -407,7 +415,7 @@ export const PdfViewer = ({
               </button>
             </ButtonTooltip>
           ) : null}
-          {!isFullscreen ? (
+          {!isFullscreen && !isContained ? (
             <ButtonTooltip title={expanded ? t("pdfViewer.collapse") : t("pdfViewer.expand")}>
               <button type="button" className="pdf-viewer-action" aria-label={expanded ? t("pdfViewer.collapse") : t("pdfViewer.expand")} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
                 {expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
@@ -450,7 +458,7 @@ export const PdfViewer = ({
                 ) : null}
               </span>
             ) : null}
-            <span className={cn("block overflow-auto bg-slate-100", isFullscreen ? "min-h-0 flex-1" : "h-[min(72vh,52rem)]")}>
+            <span className={cn("block overflow-auto bg-slate-100", isFullscreen || isContained ? "min-h-0 flex-1" : "h-[min(72vh,52rem)]")}>
               <PdfDocument
                 url={resolvedUrl}
                 active={active}

@@ -507,7 +507,7 @@ export const ShareManagementPreviewDialog = ({
               </div>
             ) : activeAssetType === "pdf" ? (
               <div className="esm-preview-pdf">
-                {assetUrl ? <PdfViewer url={assetUrl} label={activeAssetTitle} filename={activeAssetTitle} byteSize={activeAssetByteSize ?? 0} fullscreen allowDownload={!previewLocked} /> : <div className="flex h-full items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>}
+                {assetUrl ? <PdfViewer url={assetUrl} label={activeAssetTitle} filename={activeAssetTitle} byteSize={activeAssetByteSize ?? 0} contained allowDownload={!previewLocked} /> : <div className="flex h-full items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>}
               </div>
             ) : activeAssetType === "text" ? (
               <div className="esm-preview-text">
