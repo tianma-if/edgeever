@@ -80,4 +80,31 @@ final class MemoEditViewModelTests: XCTestCase {
         XCTAssertFalse(model.isUploading)
         XCTAssertNotNil(model.error)
     }
+
+    func testHasPersistableCreateContentDistinguishesBlankFromMeaningfulEdits() {
+        let model = MemoEditViewModel()
+        XCTAssertFalse(model.hasPersistableCreateContent())
+
+        model.title = "   \n "
+        model.contentMarkdown = "   "
+        XCTAssertFalse(model.hasPersistableCreateContent())
+
+        model.title = "无标题笔记"
+        XCTAssertFalse(model.hasPersistableCreateContent())
+
+        model.title = "Shopping list"
+        XCTAssertTrue(model.hasPersistableCreateContent())
+
+        model.title = ""
+        model.tagsText = "#inbox"
+        XCTAssertTrue(model.hasPersistableCreateContent())
+
+        model.tagsText = ""
+        model.contentMarkdown = "Buy milk"
+        XCTAssertTrue(model.hasPersistableCreateContent())
+
+        model.contentMarkdown = ""
+        model.contentJSON = "{\"type\":\"doc\",\"content\":[{\"type\":\"horizontalRule\"}]}"
+        XCTAssertTrue(model.hasPersistableCreateContent())
+    }
 }

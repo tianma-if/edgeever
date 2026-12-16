@@ -75,3 +75,24 @@ export const shouldDiscardBlankMobileNewMemo = ({
   if (contentMarkdown.trim().length > 0) return false;
   return isMobileEditorDocEmpty(contentJson);
 };
+
+/**
+ * Return true when a newly opened mobile note has meaningful user content
+ * (title, tags, text, or media/structured blocks) worth persisting locally.
+ */
+export const hasPersistableMobileNewMemoContent = ({
+  title,
+  defaultTitle,
+  contentMarkdown,
+  contentJson,
+  tags,
+}: Omit<BlankMobileNewMemoInput, "hasMaterializedMemo" | "importingSharedImages">): boolean =>
+  !shouldDiscardBlankMobileNewMemo({
+    title,
+    defaultTitle,
+    contentMarkdown,
+    contentJson,
+    tags,
+    hasMaterializedMemo: false,
+    importingSharedImages: false,
+  });

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
+  hasPersistableMobileNewMemoContent,
   isMobileEditorDocEmpty,
   resolveEditorCloseAction,
   shouldDiscardBlankMobileNewMemo,
@@ -141,5 +142,57 @@ describe("shouldDiscardBlankMobileNewMemo", () => {
     expect(createMemoSource).toContain("shouldDiscardBlankMobileNewMemo");
     expect(createMemoSource).toContain("onDismissRef.current()");
     expect(createMemoSource).toContain("void requestCloseRef.current()");
+  });
+
+  test("identifies persistable content for auto-saving non-empty new notes", () => {
+    expect(
+      hasPersistableMobileNewMemoContent({
+        title: "",
+        defaultTitle: "无标题笔记",
+        contentMarkdown: "",
+        contentJson: emptyDoc,
+        tags: [],
+      }),
+    ).toBe(false);
+
+    expect(
+      hasPersistableMobileNewMemoContent({
+        title: "无标题笔记",
+        defaultTitle: "无标题笔记",
+        contentMarkdown: "   ",
+        contentJson: emptyDoc,
+        tags: [],
+      }),
+    ).toBe(false);
+
+    expect(
+      hasPersistableMobileNewMemoContent({
+        title: "Quick thought",
+        defaultTitle: "无标题笔记",
+        contentMarkdown: "",
+        contentJson: emptyDoc,
+        tags: [],
+      }),
+    ).toBe(true);
+
+    expect(
+      hasPersistableMobileNewMemoContent({
+        title: "",
+        defaultTitle: "无标题笔记",
+        contentMarkdown: "Buy milk",
+        contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Buy milk" }] }] },
+        tags: [],
+      }),
+    ).toBe(true);
+
+    expect(
+      hasPersistableMobileNewMemoContent({
+        title: "",
+        defaultTitle: "无标题笔记",
+        contentMarkdown: "",
+        contentJson: { type: "doc", content: [{ type: "image", attrs: { src: "/api/v1/resources/1/blob" } }] },
+        tags: [],
+      }),
+    ).toBe(true);
   });
 });
