@@ -524,6 +524,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         id: viewId,
         name,
         match,
+        rowHeight: rawView.rowHeight === undefined ? existing?.rowHeight : rawView.rowHeight as NamedTableView["rowHeight"],
         columns: rawView.columns === undefined ? existing?.columns : rawView.columns as NamedTableView["columns"],
         filters: filters as NamedTableView["filters"],
         sorts: sorts as NamedTableView["sorts"],

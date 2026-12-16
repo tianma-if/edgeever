@@ -1,0 +1,37 @@
+table[data-row-height] tr[data-record-id] > td {
+  padding-block: 3px 4px;
+}
+
+table[data-row-height="low"] tr[data-record-id] > td {
+  vertical-align: middle;
+}
+
+table[data-row-height="low"] { --attachment-height: 32px; }
+table[data-row-height="medium"] { --cell-lines: 2; --attachment-height: 56px; }
+table[data-row-height="high"] { --cell-lines: 3; --attachment-height: 80px; }
+table[data-row-height="extraHigh"] { --cell-lines: 5; --attachment-height: 128px; }
+
+table[data-row-height] .grid-attachments {
+  max-height: var(--attachment-height, none);
+  overflow-y: auto;
+}
+
+table[data-row-height] .grid-attachments > * {
+  flex-shrink: 0;
+}
+
+table[data-row-height]:not([data-row-height="low"]) .grid-text-button {
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+}
+
+table[data-row-height]:not([data-row-height="low"]) .grid-cell-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cell-lines, none);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  line-height: 20px;
+}

@@ -1,6 +1,6 @@
 import { posterPatchInputSchema, posterOperationsInputSchema } from "./mcp-poster-schema";
 import { CONNECTOR_MCP_TOOL_DEFINITIONS } from "./mcp-connector-tools";
-import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS } from "@edgeever/shared";
+import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS } from "@edgeever/shared";
 
 const DIAGRAM_IR_NODE_TYPES = [
   "topic",
@@ -117,11 +117,14 @@ const tableViewSchema = {
     name: { type: "string", maxLength: 80 },
     match: { type: "string", enum: ["all", "any"] },
     filters: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: true } },
+    rowHeight: { type: "string", enum: TABLE_ROW_HEIGHTS },
     columns: {
       type: "array", maxItems: TABLE_FIELD_LIMIT,
       description: "Ordered grid columns for this view. Replaces its column layout; preserve existing widths when moving columns. Unlisted fields follow in schema order. An empty list restores defaults.",
       items: { type: "object", required: ["fieldId"], additionalProperties: false, properties: {
         fieldId: { type: "string", minLength: 1 },
+        hidden: { type: "boolean" },
+        freezeEnd: { type: "boolean", description: "Freeze visible columns through this column. Set on at most one visible column." },
         width: { type: "integer", minimum: TABLE_MIN_FIELD_WIDTH, maximum: TABLE_MAX_FIELD_WIDTH, description: "Column width in pixels." },
       } },
     },

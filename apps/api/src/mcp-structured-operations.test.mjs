@@ -53,7 +53,7 @@ describe("MCP adapters for shared structured operations", () => {
     const columns = [{ fieldId: "name", width: 320 }];
     const arranged = applyTableSchemaOperations(old, [
       { op: "upsert_view", view: { id: "default", columns } },
-      { op: "upsert_view", view: { id: "copy", name: "Copy", columns } },
+      { op: "upsert_view", view: { id: "copy", name: "Copy", rowHeight: "auto", columns } },
       { op: "upsert_view", view: { id: "default", name: "Roadmap" } },
       { op: "add_field", field: { type: "text", name: "Owner" } },
     ]);
@@ -64,6 +64,7 @@ describe("MCP adapters for shared structured operations", () => {
     const restored = parseTableDocument(serializeTableDocument(moved));
     expect(restored.views[0].columns).toEqual(columns);
     expect(getTableViewColumns(restored.fields, restored.views[0])).toEqual([...columns, { fieldId: owner }]);
+    expect(restored.views[1].rowHeight).toBe("auto");
     expect(restored.views[1].columns).toEqual([{ fieldId: owner }, { fieldId: "name", width: 96 }]);
     expect(restored.records[0].cells.name).toBe("Keep");
     const removed = applyTableSchemaOperations(restored, [{ op: "remove_field", fieldId: owner }]);

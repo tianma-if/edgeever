@@ -1,5 +1,5 @@
 import { useRef, useState, type DragEvent } from "react";
-import { ArrowDown, ArrowUp, Columns3, GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, Columns3, Eye, GripVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TableField } from "@edgeever/shared";
 import { Button } from "./ui/button";
@@ -47,14 +47,14 @@ export function useColumnDrag(vertical: boolean) {
   };
 }
 
-export function TableColumnOrder({ fields, move }: { fields: TableField[]; move: MoveColumn }) {
+export function TableColumnOrder({ fields, move, hidden, show }: { fields: TableField[]; move: MoveColumn; hidden: TableField[]; show: (id: string) => void }) {
   const { t } = useTranslation();
   const drag = useColumnDrag(true);
   return <Popover>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost">
       <Columns3 />{t("structuredTable.columnProperties")}
     </Button></PopoverTrigger>
-    <PopoverContent align="end" className="w-64 p-2" aria-label={t("structuredTable.columnProperties")}>
+    <PopoverContent align="end" className="max-h-[70vh] w-64 overflow-y-auto p-2" aria-label={t("structuredTable.columnProperties")}>
       {fields.map((field, i) => <div key={field.id} {...drag.targetProps(field.id, move)}
         className="relative flex items-center gap-1 rounded px-1">
         <div {...drag.sourceProps(field.id)} className="flex min-w-0 flex-1 cursor-grab items-center gap-2 py-2 text-sm">
@@ -68,6 +68,10 @@ export function TableColumnOrder({ fields, move }: { fields: TableField[]; move:
           onClick={() => move(field.id, fields[i + 1]!.id, true)}><ArrowDown /></Button>
         {drag.marker?.id === field.id && <span className={`pointer-events-none absolute inset-x-0 h-0.5 bg-primary ${drag.marker.after ? "bottom-0" : "top-0"}`} />}
       </div>)}
+      {hidden.length > 0 && <div className="mt-1 border-t pt-1">
+        {hidden.map(field => <Button key={field.id} size="sm" variant="ghost" className="w-full justify-start"
+          onClick={() => show(field.id)}><Eye className="size-4" /><span className="truncate">{t("structuredTable.columnMenu.show", { name: field.name })}</span></Button>)}
+      </div>}
     </PopoverContent>
   </Popover>;
 }
