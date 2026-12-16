@@ -2959,6 +2959,7 @@ export const es = {
     "importWeChatUnsupportedMessages": "WeChat solo exportó marcadores de mensajes no compatibles. Si compartiste una colección de fotos, ábrela en WeChat, guarda las fotos y añádelas a EdgeEver.",
     "importWeChatFailed": "No se pudo guardar el chat como nota. Inténtalo de nuevo.",
     "importWeChatInProgress": "Importando el chat de WeChat…",
+    "importWeChatInProgressHint": "Sincronizando y guardando los mensajes del chat y los archivos adjuntos. La nota aparecerá automáticamente cuando esté lista.",
     "importWeChatRetryHint": "La exportación del chat todavía está en Descargas. Intenta importarla de nuevo.",
     "importWeChatRetry": "Reintentar importación",
     "importSharedFileFailedTitle": "No se pudo guardar el archivo",

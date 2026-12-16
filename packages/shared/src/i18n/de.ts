@@ -2959,6 +2959,7 @@ export const de = {
     "importWeChatUnsupportedMessages": "WeChat hat nur Platzhalter für nicht unterstützte Nachrichten exportiert. Wenn du eine Fotosammlung geteilt hast, öffne sie in WeChat, speichere die Fotos und füge sie zu EdgeEver hinzu.",
     "importWeChatFailed": "Der Chat konnte nicht als Notiz gespeichert werden. Versuchen Sie es erneut.",
     "importWeChatInProgress": "WeChat-Chat wird importiert…",
+    "importWeChatInProgressHint": "Chatnachrichten und Anhänge werden synchronisiert und gespeichert. Die Notiz erscheint automatisch, sobald alles bereit ist.",
     "importWeChatRetryHint": "Der Chat-Export befindet sich noch in „Downloads“. Versuchen Sie erneut, ihn zu importieren.",
     "importWeChatRetry": "Import wiederholen",
     "importSharedFileFailedTitle": "Datei konnte nicht gespeichert werden",

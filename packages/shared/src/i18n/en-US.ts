@@ -2746,6 +2746,7 @@ export const enUS = {
     importWeChatUnsupportedMessages: "WeChat exported only placeholders for unsupported messages. If you shared a photo collection, expand it in WeChat, save the photos, and add them to EdgeEver.",
     importWeChatFailed: "Couldn't save the chat as a note. Try again.",
     importWeChatInProgress: "Importing the WeChat chat…",
+    importWeChatInProgressHint: "Syncing and saving chat messages and attachments. The note will appear automatically once ready.",
     importWeChatRetryHint: "The chat export is still in Downloads. Try importing it again.",
     importWeChatRetry: "Retry import",
     importSharedFileFailedTitle: "Could not save the file",

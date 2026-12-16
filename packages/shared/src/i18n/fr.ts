@@ -2959,6 +2959,7 @@ export const fr = {
     importWeChatUnsupportedMessages: "WeChat a uniquement exporté des textes de remplacement pour les messages non pris en charge. Si vous avez partagé un groupe de photos, ouvrez-le dans WeChat, enregistrez les photos et ajoutez-les à EdgeEver.",
     importWeChatFailed: "Impossible d'enregistrer la discussion comme note. Réessayez.",
     importWeChatInProgress: "Importation de la discussion WeChat…",
+    importWeChatInProgressHint: "Synchronisation et enregistrement des messages et pièces jointes en cours. La note s'affichera automatiquement dès qu'elle sera prête.",
     importWeChatRetryHint: "L'exportation de la discussion est toujours dans Téléchargements. Essayez de la réimporter.",
     importWeChatRetry: "Réessayer l'importation",
     importSharedFileFailedTitle: "Impossible d'enregistrer le fichier",

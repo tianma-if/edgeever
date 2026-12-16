@@ -2771,6 +2771,7 @@ export const ru = {
     importWeChatUnsupportedMessages: "WeChat экспортировал только заглушки для неподдерживаемых сообщений. Если вы поделились подборкой фотографий, откройте её в WeChat, сохраните фотографии и добавьте их в EdgeEver.",
     importWeChatFailed: "Не удалось сохранить чат как заметку. Попробуйте ещё раз.",
     importWeChatInProgress: "Импорт чата WeChat…",
+    importWeChatInProgressHint: "Синхронизация и сохранение сообщений чата и вложений. Заметка откроется автоматически после завершения.",
     importWeChatRetryHint: "Экспорт чата всё ещё в папке «Загрузки». Попробуйте импортировать его снова.",
     importWeChatRetry: "Повторить импорт",
     importSharedFileFailedTitle: "Не удалось сохранить файл",

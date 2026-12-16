@@ -2771,6 +2771,7 @@ export const zhCN = {
     importWeChatUnsupportedMessages: "微信这次只导出了「不支持的消息」占位符。如果分享的是图片合集，请在微信中展开合集，保存图片后再添加到 EdgeEver。",
     importWeChatFailed: "无法把聊天记录保存为笔记。请重试。",
     importWeChatInProgress: "正在导入微信聊天记录…",
+    importWeChatInProgressHint: "正在同步并保存聊天内容与附件，完成后会自动显示笔记。",
     importWeChatRetryHint: "聊天记录仍保存在下载目录。请重试导入。",
     importWeChatRetry: "重试导入",
     importSharedFileFailedTitle: "无法保存文件",

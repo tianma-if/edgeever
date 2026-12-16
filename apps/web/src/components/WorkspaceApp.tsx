@@ -18,7 +18,7 @@ import {
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PluginNotificationInput, PluginPanelOpenOptions } from "@edgeever/plugin-api";
-import { RefreshCw, Bell, X } from "lucide-react";
+import { RefreshCw, Bell, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
@@ -312,6 +312,7 @@ export const WorkspaceApp = ({
   }, []);
   const [wechatImportFailureId, setWeChatImportFailureId] = useState<string | null>(null);
   const [wechatImportsInProgress, setWeChatImportsInProgress] = useState(0);
+  const [pendingWeChatShareCount, setPendingWeChatShareCount] = useState(0);
   const [sharedFileImportsInProgress, setSharedFileImportsInProgress] = useState(0);
   const [pendingCatalogTrustPluginIds, setPendingCatalogTrustPluginIds] = useState<string[]>([]);
   const [isExportingSelectedMemos, setIsExportingSelectedMemos] = useState(false);
@@ -2129,7 +2130,10 @@ export const WorkspaceApp = ({
     notebookId: desktopShareNotebookId,
     repository,
     imageCompressionEnabled,
-    onPending: (item) => pendingDesktopShares.current.push(item),
+    onPending: (item) => {
+      pendingDesktopShares.current.push(item);
+      if (item.kind !== "file") setPendingWeChatShareCount((count) => count + 1);
+    },
     onStart: (kind) => {
       setTemplatesOpen(false);
       setMobileBottomNavActive("home");
@@ -2172,7 +2176,10 @@ export const WorkspaceApp = ({
 
   useEffect(() => {
     if (!desktopShareNotebookId) return;
-    for (const payload of pendingDesktopShares.current.splice(0)) {
+    const queued = pendingDesktopShares.current.splice(0);
+    if (queued.length === 0) return;
+    setPendingWeChatShareCount(0);
+    for (const payload of queued) {
       void handleImportDesktopShareRef.current(payload);
     }
   }, [desktopShareNotebookId]);
@@ -3531,15 +3538,23 @@ export const WorkspaceApp = ({
         ? t("workspace.pullToRefresh.pullNotes")
         : t("workspace.pullToRefresh.pullPage");
   const showMobileSettingsNav = visibleActivePane === "editor" && rightView === "settings";
+  const wechatImportOverlayActive = wechatImportsInProgress > 0 || pendingWeChatShareCount > 0;
 
   return (
     <WorkspaceMotionProvider>
       <div className="edgeever-workspace-shell flex h-[100dvh] overflow-hidden text-slate-950">
       <DesktopAttachmentWritebacks scope={localDataScope} />
-      {(wechatImportsInProgress > 0 || sharedFileImportsInProgress > 0) && (
-        <div className="pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center" role="status" aria-live="polite">
+      {(sharedFileImportsInProgress > 0 || (wechatImportOverlayActive && visibleActivePane !== "editor")) && (
+        <div
+          className={cn(
+            "pointer-events-none fixed inset-x-0 top-3 z-50 flex justify-center",
+            sharedFileImportsInProgress === 0 && "lg:hidden",
+          )}
+          role="status"
+          aria-live="polite"
+        >
           <div className="rounded-full border border-slate-200 bg-card px-4 py-2 text-sm font-medium text-slate-700 shadow-lg">
-            {wechatImportsInProgress > 0 ? t("memoList.importWeChatInProgress") : t("memoList.importSharedFileInProgress")}
+            {sharedFileImportsInProgress > 0 ? t("memoList.importSharedFileInProgress") : t("memoList.importWeChatInProgress")}
           </div>
         </div>
       )}
@@ -3918,7 +3933,7 @@ export const WorkspaceApp = ({
             />
           </section>
 
-          <section className={cn("edgeever-workspace-editor min-h-0 min-w-0 lg:block", visibleActivePane === "editor" ? "block" : "hidden", showMobileSettingsNav && "pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0")}>
+          <section className={cn("edgeever-workspace-editor relative min-h-0 min-w-0 lg:block", visibleActivePane === "editor" ? "block" : "hidden", showMobileSettingsNav && "pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0")}>
             {shouldRenderRightPane && (
               <Suspense fallback={<PaneLoadingFallback label={rightPaneLoadingLabel} />}>
                 <m.div key={rightView} className="h-full min-h-0 min-w-0" {...paneEnterMotion}>
@@ -4307,6 +4322,29 @@ export const WorkspaceApp = ({
                   )}
                 </m.div>
               </Suspense>
+            )}
+            {wechatImportOverlayActive && (
+              <div
+                className="absolute inset-0 z-30 flex items-center justify-center bg-background/80 p-6 backdrop-blur-sm"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+                data-testid="wechat-import-overlay"
+              >
+                <div className="flex max-w-sm flex-col items-center gap-3 rounded-2xl border border-border bg-card/95 px-6 py-5 text-center shadow-[0_18px_48px_rgba(15,23,42,0.12)]">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-foreground">
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-foreground">
+                      {t("memoList.importWeChatInProgress")}
+                    </p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t("memoList.importWeChatInProgressHint")}
+                    </p>
+                  </div>
+                </div>
+              </div>
             )}
           </section>
         </main>

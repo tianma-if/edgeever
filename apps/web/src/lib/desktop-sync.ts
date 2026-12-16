@@ -948,6 +948,7 @@ export type DesktopSyncResult = {
   synced: number;
   failed: number;
   conflicted: number;
+  paused?: boolean;
   memoIdMappings: Map<string, string>;
   syncedMemos: Map<string, DesktopRpcResponses["memo.get"]["memo"]>;
 };
@@ -991,7 +992,7 @@ export const pauseDesktopSyncForImport = async () => {
 export const syncDesktopData = () => {
   if (activeSync) return activeSync;
   if (pausedImports > 0) {
-    return Promise.resolve({ attempted: 0, synced: 0, failed: 0, conflicted: 0, memoIdMappings: new Map(), syncedMemos: new Map() });
+    return Promise.resolve({ attempted: 0, synced: 0, failed: 0, conflicted: 0, paused: true, memoIdMappings: new Map(), syncedMemos: new Map() });
   }
   activeSync = (async () => {
     const memoIdMappings = new Map<string, string>();

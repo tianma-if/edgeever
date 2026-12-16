@@ -80,6 +80,11 @@ export const importDesktopShare = async (payload: DesktopSharePayload, {
       ? (await compressImageForUpload(file)).file
       : file,
     uploadResource: async (memoId: string, file: File) => {
+      if (isDesktopResourceRuntime() && memoId.startsWith("memo_local_")) {
+        const staged = await stageDesktopResource(memoId, file);
+        if (!staged) throw new Error("Failed to stage desktop share attachment");
+        return { url: `edgeever-staged://${staged.id}`, filename: file.name };
+      }
       try {
         const { resource } = await repository.uploadMemoResource(memoId, file);
         return { url: toDesktopResourceUrl(resource.url), filename: resource.filename };

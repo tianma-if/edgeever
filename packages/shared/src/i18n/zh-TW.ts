@@ -2771,6 +2771,7 @@ export const zhTW = {
     importWeChatUnsupportedMessages: "微信這次只匯出了「不支援的訊息」預留文字。如果分享的是圖片合集，請在微信中展開合集，儲存圖片後再加入 EdgeEver。",
     importWeChatFailed: "無法把聊天記錄儲存為筆記。請重試。",
     importWeChatInProgress: "正在匯入微信聊天記錄…",
+    importWeChatInProgressHint: "正在同步並儲存聊天內容與附件，完成後會自動顯示筆記。",
     importWeChatRetryHint: "聊天記錄仍儲存在下載目錄。請重試匯入。",
     importWeChatRetry: "重試匯入",
     importSharedFileFailedTitle: "無法儲存檔案",

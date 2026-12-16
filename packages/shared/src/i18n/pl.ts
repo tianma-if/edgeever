@@ -2760,6 +2760,7 @@ export const pl = {
     importWeChatUnsupportedMessages: "WeChat wyeksportował tylko tekst zastępczy dla nieobsługiwanych wiadomości. Jeśli udostępniono kolekcję zdjęć, rozwiń ją w WeChat, zapisz zdjęcia i dodaj je do EdgeEver.",
     importWeChatFailed: "Nie udało się zapisać czatu jako notatki. Spróbuj ponownie.",
     importWeChatInProgress: "Importowanie czatu WeChat…",
+    importWeChatInProgressHint: "Trwa synchronizacja i zapisywanie wiadomości czatu oraz załączników. Notatka pojawi się automatycznie po zakończeniu.",
     importWeChatRetryHint: "Eksport czatu nadal znajduje się w folderze Pobrane. Spróbuj zaimportować go ponownie.",
     importWeChatRetry: "Ponów import",
     importSharedFileFailedTitle: "Nie udało się zapisać pliku",

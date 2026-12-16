@@ -4,7 +4,13 @@ import {
   getWritableEditorMemoFields,
   resolveEditorDraftState,
   shouldReplaceEditorDocument,
+  updateEditorMemoFieldsForRenderedMemo,
 } from "./editor-draft-state.ts";
+import {
+  createEditorInstanceMemoIdentity,
+  reconcileEditorInstanceMemoIdentity,
+  remapEditorInstanceMemoIdentity,
+} from "./editor-instance-identity.ts";
 
 const doc = (text) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
@@ -253,5 +259,54 @@ describe("editor write ownership", () => {
 
     expect(getWritableEditorMemoFields(fields, recoveredMemo.id, recoveredMemo.id, false)).toEqual(fields);
     expect(recovered.contentMarkdown).toBe("recovered body");
+  });
+
+  test("allows title and tag edits across a local-to-cloud id remap before the memo prop updates", () => {
+    const remappedIdentity = remapEditorInstanceMemoIdentity(
+      createEditorInstanceMemoIdentity("memo_local_1"),
+      new Map([["memo_local_1", "memo-cloud-1"]]),
+    );
+    const fields = { memoId: "memo-cloud-1", title: "聊天记录_20261216_142340", tagsText: "" };
+
+    const withTitle = updateEditorMemoFieldsForRenderedMemo(
+      fields,
+      remappedIdentity,
+      "memo_local_1",
+      "memo-cloud-1",
+      { title: "项目讨论备忘" },
+    );
+    expect(withTitle).toEqual({
+      memoId: "memo-cloud-1",
+      title: "项目讨论备忘",
+      tagsText: "",
+    });
+
+    const withTags = updateEditorMemoFieldsForRenderedMemo(
+      withTitle,
+      remappedIdentity,
+      "memo_local_1",
+      "memo-cloud-1",
+      { tagsText: "工作, 微信" },
+    );
+    expect(withTags).toEqual({
+      memoId: "memo-cloud-1",
+      title: "项目讨论备忘",
+      tagsText: "工作, 微信",
+    });
+  });
+
+  test("rejects title and tag edits during an actual note switch before hydration completes", () => {
+    const switchedIdentity = reconcileEditorInstanceMemoIdentity(
+      createEditorInstanceMemoIdentity("memo-a"),
+      "memo-b",
+    );
+    const previousFields = { memoId: "memo-a", title: "Title A", tagsText: "tag-a" };
+
+    expect(
+      updateEditorMemoFieldsForRenderedMemo(previousFields, switchedIdentity, "memo-b", "memo-a", { title: "Leak" }),
+    ).toBeNull();
+    expect(
+      updateEditorMemoFieldsForRenderedMemo(previousFields, switchedIdentity, "memo-b", "memo-b", { title: "Leak" }),
+    ).toBeNull();
   });
 });

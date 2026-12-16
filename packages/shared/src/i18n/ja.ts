@@ -2760,6 +2760,7 @@ export const ja = {
     importWeChatUnsupportedMessages: "WeChat は未対応のメッセージを示すテキストだけを書き出しました。写真のまとめを共有した場合は、WeChat で開いて写真を保存し、EdgeEver に追加してください。",
     importWeChatFailed: "チャットをノートとして保存できませんでした。再試行してください。",
     importWeChatInProgress: "WeChat のチャットを取り込んでいます…",
+    importWeChatInProgressHint: "チャット内容と添付ファイルを同期して保存しています。完了するとノートが自動で表示されます。",
     importWeChatRetryHint: "チャットの書き出しファイルはダウンロードフォルダに残っています。もう一度お試しください。",
     importWeChatRetry: "取り込みを再試行",
     importSharedFileFailedTitle: "ファイルを保存できませんでした",
