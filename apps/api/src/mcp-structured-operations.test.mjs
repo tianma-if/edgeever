@@ -36,6 +36,20 @@ describe("MCP adapters for shared structured operations", () => {
     expect(result.document.edges).toHaveLength(0);
   });
 
+  test("isolates layouts by view and rejects invalid batches without mutating the table", () => {
+    const original = { ...table(), schemaVersion: 2, views: ["one", "two"].map(id =>
+      ({ id, name: id, match: "all", filters: [], sorts: [] })) };
+    const change = { op: "update_view_layout", viewId: "two", fieldId: "name", width: 240, rowHeight: "high" };
+    const result = applyTableSchemaOperations(original, [change]);
+    expect(result.views[0]).toEqual(original.views[0]);
+    expect(result.views[1].columns).toEqual([{ fieldId: "name", width: 240 }]);
+    for (const patch of [{ width: 0 }, { hidden: true }, { viewId: "other" }, { freezeThrough: "missing" },
+      { rowHeight: "unknown" }, { sorts: [{ fieldId: "name", direction: "invalid" }] }]) {
+      expect(() => applyTableSchemaOperations(original, [change, { ...change, ...patch }])).toThrow(AppError);
+    }
+    expect(original.views[1].columns).toBeUndefined();
+  });
+
   test("shares schema validation without mutating the old table", () => {
     const current = table();
     const result = applyTableSchemaOperations(current, [
