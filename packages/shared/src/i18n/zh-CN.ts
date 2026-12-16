@@ -3012,6 +3012,7 @@ export const zhCN = {
     placeholder: "空格唤起 AI · / 命令 · @ 引用",
     placeholderCommands: "/ 命令 · @ 引用",
     noteBodyAria: "笔记正文",
+    collapseDetails: "收起折叠块",
     markdownSourceAria: "Markdown 源码",
     richTableSourceProtection: "这处表格单元格含有 Markdown 无法完整表示的富文本结构。刚才的修改未应用；请在富文本视图中修改该结构，表格外的源码仍可编辑。",
     loading: "加载中",

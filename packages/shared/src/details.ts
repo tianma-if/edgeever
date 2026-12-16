@@ -10,6 +10,7 @@ import { getResourceIdFromUrl } from "./resource-links";
 export const DETAILS_NODE_TYPE = "details" as const;
 export const DETAILS_SUMMARY_NODE_TYPE = "detailsSummary" as const;
 export const DETAILS_CONTENT_NODE_TYPE = "detailsContent" as const;
+export const DETAILS_RAIL_CLASS = "edgeever-details-rail" as const;
 
 const DETAILS_OPEN_PATTERN = /^<details\b([^>]*)>/i;
 const SUMMARY_PATTERN = /^\s*<summary\b[^>]*>([\s\S]*?)<\/summary\s*>\s*/i;
@@ -393,6 +394,7 @@ export const flattenDetailsForLinearHtml = (root: HTMLElement) => {
 export const DETAILS_EDITOR_CSS = `
 .ProseMirror [data-type="details"],
 .edgeever-editor-content [data-type="details"] {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 0.1em;
@@ -401,8 +403,8 @@ export const DETAILS_EDITOR_CSS = `
   border: 0;
   background: transparent;
 }
-.ProseMirror [data-type="details"] > button,
-.edgeever-editor-content [data-type="details"] > button {
+.ProseMirror [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS}),
+.edgeever-editor-content [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS}) {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -420,17 +422,17 @@ export const DETAILS_EDITOR_CSS = `
   line-height: 0;
   cursor: pointer;
 }
-.ProseMirror [data-type="details"] > button:hover,
-.edgeever-editor-content [data-type="details"] > button:hover {
+.ProseMirror [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS}):hover,
+.edgeever-editor-content [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS}):hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
-.ProseMirror [data-type="details"] > button:focus-visible,
-.edgeever-editor-content [data-type="details"] > button:focus-visible {
+.ProseMirror [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS}):focus-visible,
+.edgeever-editor-content [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS}):focus-visible {
   outline: 2px solid color-mix(in srgb, #16a06e 55%, transparent);
   outline-offset: 1px;
 }
-.ProseMirror [data-type="details"] > button::before,
-.edgeever-editor-content [data-type="details"] > button::before {
+.ProseMirror [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS})::before,
+.edgeever-editor-content [data-type="details"] > button:not(.${DETAILS_RAIL_CLASS})::before {
   content: "";
   width: 0.32em;
   height: 0.32em;
@@ -439,9 +441,64 @@ export const DETAILS_EDITOR_CSS = `
   border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
 }
-.ProseMirror [data-type="details"].is-open > button::before,
-.edgeever-editor-content [data-type="details"].is-open > button::before {
+.ProseMirror [data-type="details"].is-open > button:not(.${DETAILS_RAIL_CLASS})::before,
+.edgeever-editor-content [data-type="details"].is-open > button:not(.${DETAILS_RAIL_CLASS})::before {
   transform: rotate(45deg);
+}
+.ProseMirror [data-type="details"] > button.${DETAILS_RAIL_CLASS},
+.edgeever-editor-content [data-type="details"] > button.${DETAILS_RAIL_CLASS} {
+  display: none;
+}
+.ProseMirror [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS},
+.edgeever-editor-content [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS} {
+  position: absolute;
+  top: 1.7em;
+  bottom: 0.15em;
+  left: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 1.6em;
+  margin: 0;
+  padding: 0.15em 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.ProseMirror [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}::before,
+.edgeever-editor-content [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}::before {
+  content: "";
+  width: 1.5px;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  transition: background-color 150ms ease, width 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ProseMirror [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:hover,
+  .edgeever-editor-content [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:hover {
+    background: color-mix(in srgb, #16a06e 8%, transparent);
+  }
+  .ProseMirror [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:hover::before,
+  .edgeever-editor-content [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:hover::before {
+    width: 2px;
+    background: #16a06e;
+  }
+}
+.ProseMirror [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:focus-visible,
+.edgeever-editor-content [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:focus-visible {
+  outline: 2px solid color-mix(in srgb, #16a06e 55%, transparent);
+  outline-offset: 1px;
+  background: color-mix(in srgb, #16a06e 8%, transparent);
+}
+.ProseMirror [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:focus-visible::before,
+.edgeever-editor-content [data-type="details"].is-open > button.${DETAILS_RAIL_CLASS}:focus-visible::before {
+  width: 2px;
+  background: #16a06e;
 }
 .ProseMirror [data-type="details"] > div,
 .edgeever-editor-content [data-type="details"] > div {
@@ -472,6 +529,89 @@ export const DETAILS_EDITOR_CSS = `
   margin-top: 0.15em;
 }
 `;
+
+const DETAILS_SCROLL_PADDING_PX = 24;
+const DETAILS_VISIBLE_EDGE_MARGIN_PX = 12;
+
+export const resolveDetailsCollapseTargetScrollTop = ({
+  elementTop,
+  elementBottom,
+  containerTop,
+  containerBottom,
+  currentScrollTop,
+  padding = DETAILS_SCROLL_PADDING_PX,
+}: {
+  elementTop: number;
+  elementBottom: number;
+  containerTop: number;
+  containerBottom: number;
+  currentScrollTop: number;
+  padding?: number;
+}): number | null => {
+  const isVisible =
+    elementTop >= containerTop + DETAILS_VISIBLE_EDGE_MARGIN_PX
+    && elementBottom <= containerBottom;
+  if (isVisible) return null;
+  return Math.max(0, currentScrollTop + (elementTop - containerTop) - padding);
+};
+
+const isScrollableOverflow = (value: string) =>
+  value === "auto" || value === "scroll" || value === "overlay";
+
+const findDetailsScrollContainer = (element: HTMLElement): HTMLElement | null => {
+  if (typeof getComputedStyle === "undefined") return null;
+  for (let current = element.parentElement; current; current = current.parentElement) {
+    const style = getComputedStyle(current);
+    if (isScrollableOverflow(style.overflowY) && current.scrollHeight > current.clientHeight) {
+      return current;
+    }
+  }
+  const root = element.ownerDocument?.scrollingElement ?? element.ownerDocument?.documentElement;
+  return root instanceof HTMLElement ? root : null;
+};
+
+/**
+ * When collapsing from deep inside a tall details block, smoothly bring its
+ * summary back into view so the reader keeps context.
+ */
+export const scrollDetailsIntoViewAfterCollapse = (detailsElement: HTMLElement) => {
+  if (typeof window === "undefined") return;
+  const container = findDetailsScrollContainer(detailsElement);
+  if (!container) return;
+
+  const doc = detailsElement.ownerDocument;
+  const isRootContainer =
+    container === doc?.scrollingElement
+    || container === doc?.documentElement
+    || container === doc?.body;
+
+  const domRect = detailsElement.getBoundingClientRect();
+  const containerRect = isRootContainer ? null : container.getBoundingClientRect();
+  const containerTop = containerRect ? containerRect.top : 0;
+  const containerBottom = containerRect
+    ? containerRect.bottom
+    : (window.innerHeight || doc?.documentElement?.clientHeight || 0);
+  const currentScrollTop = isRootContainer
+    ? (window.scrollY ?? container.scrollTop ?? 0)
+    : container.scrollTop;
+
+  const targetScrollTop = resolveDetailsCollapseTargetScrollTop({
+    elementTop: domRect.top,
+    elementBottom: domRect.bottom,
+    containerTop,
+    containerBottom,
+    currentScrollTop,
+  });
+  if (targetScrollTop === null) return;
+
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  const behavior: ScrollBehavior = reducedMotion ? "auto" : "smooth";
+  if (isRootContainer) {
+    window.scrollTo?.({ top: targetScrollTop, behavior });
+  } else {
+    container.scrollTo?.({ top: targetScrollTop, behavior });
+  }
+};
 
 const parseDetailsMarkdown = (token: MarkdownToken, helpers: MarkdownParseHelpers) => {
   const summaryText = typeof token.summary === "string" ? token.summary : "";
@@ -517,6 +657,94 @@ export const EdgeEverDetails = Details.extend({
       renderToggleButton: ({ element, isOpen }) => {
         element.setAttribute("aria-label", isOpen ? "Collapse details" : "Expand details");
       },
+    };
+  },
+
+  addNodeView() {
+    const parentRenderer = this.parent?.();
+    if (!parentRenderer) return () => ({ dom: document.createElement("div") });
+
+    return (props) => {
+      const parentView = parentRenderer(props);
+      const { dom } = parentView;
+      const openClassName = this.options.openClassName || "is-open";
+      const toggleButton = dom.querySelector<HTMLButtonElement>(":scope > button");
+
+      const railButton = document.createElement("button");
+      railButton.type = "button";
+      railButton.className = DETAILS_RAIL_CLASS;
+      railButton.setAttribute("aria-label", "Collapse details");
+
+      let suppressToggleBubble = false;
+      const syncRailState = () => {
+        const isOpen = dom.classList.contains(openClassName);
+        railButton.hidden = !isOpen;
+        railButton.setAttribute("aria-expanded", String(isOpen));
+      };
+
+      toggleButton?.addEventListener("click", (event) => {
+        if (suppressToggleBubble) {
+          event.stopPropagation();
+        }
+        syncRailState();
+      });
+
+      railButton.addEventListener("mousedown", (event) => {
+        // Prevent ProseMirror selection changes or text-drag interference, and keep nested details isolated.
+        event.preventDefault();
+        event.stopPropagation();
+      });
+
+      railButton.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.stopPropagation();
+        }
+      });
+
+      railButton.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!dom.classList.contains(openClassName)) return;
+        suppressToggleBubble = true;
+        try {
+          toggleButton?.click();
+        } finally {
+          suppressToggleBubble = false;
+        }
+        syncRailState();
+        scrollDetailsIntoViewAfterCollapse(dom);
+      });
+
+      dom.appendChild(railButton);
+      syncRailState();
+
+      const classObserver = typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            syncRailState();
+          })
+        : null;
+      classObserver?.observe(dom, { attributes: true, attributeFilter: ["class"] });
+
+      return {
+        ...parentView,
+        ignoreMutation(mutation) {
+          if (railButton === mutation.target || railButton.contains(mutation.target)) {
+            return true;
+          }
+          return parentView.ignoreMutation ? parentView.ignoreMutation(mutation) : false;
+        },
+        update(updatedNode, decorations, innerDecorations) {
+          const updated = parentView.update
+            ? parentView.update(updatedNode, decorations, innerDecorations)
+            : true;
+          syncRailState();
+          return updated;
+        },
+        destroy() {
+          classObserver?.disconnect();
+          parentView.destroy?.();
+        },
+      };
     };
   },
 

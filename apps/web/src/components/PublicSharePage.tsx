@@ -36,6 +36,7 @@ import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { PdfAttachment } from "@/components/editor/PdfAttachment";
 import { FileAttachment } from "@/components/editor/FileAttachment";
 import { createVideoEmbedExtension } from "@/components/editor/VideoEmbedNode";
+import { DetailsRailTooltip } from "@/components/editor/DetailsRailTooltip";
 import { NotebookSiteCodeBlock } from "./NotebookSiteCodeBlock";
 import { NotebookSiteArticleTools } from "./NotebookSiteArticleTools";
 import { PublicArticleOutline } from "./PublicArticleOutline";
@@ -150,7 +151,9 @@ const SharedRichText = ({ content, site = false }: { content: PublicMemoShare["c
         event.preventDefault(); setImagePreview({ alt: event.target.alt, url: event.target.currentSrc });
       }
     } : undefined}>
-      <EditorContent editor={editor} />
+      <DetailsRailTooltip label={t("editor.collapseDetails")}>
+        <EditorContent editor={editor} />
+      </DetailsRailTooltip>
       {imagePreview ? (
         <Suspense fallback={null}>
           <ImageViewer

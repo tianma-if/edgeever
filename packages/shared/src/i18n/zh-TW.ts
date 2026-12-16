@@ -3012,6 +3012,7 @@ export const zhTW = {
     placeholder: "空格喚起 AI · / 命令 · @ 引用",
     placeholderCommands: "/ 命令 · @ 引用",
     noteBodyAria: "筆記正文",
+    collapseDetails: "收合折疊區塊",
     markdownSourceAria: "Markdown 原始碼",
     richTableSourceProtection: "這處表格單元格含有 Markdown 無法完整表示的富文字結構。剛才的修改未應用；請在富文字檢視中修改該結構，表格外的原始碼仍可編輯。",
     loading: "載入中",

@@ -3000,6 +3000,7 @@ export const pl = {
     placeholder: "spacja: AI · /: polecenia · @: notatki",
     placeholderCommands: "/: polecenia · @: notatki",
     noteBodyAria: "Treść notatki",
+    collapseDetails: "Zwiń zwijany blok",
     markdownSourceAria: "Źródło Markdown",
     richTableSourceProtection: "Ta komórka tabeli zawiera sformatowaną treść, której Markdown nie potrafi w pełni odwzorować. Ostatnia zmiana nie została zastosowana. Edytuj tę strukturę w widoku tekstu sformatowanego; źródło poza komórką nadal można edytować.",
     loading: "Wczytywanie",

@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditorTableContextMenu } from "@/components/EditorTableContextMenu";
+import { DetailsRailTooltip } from "@/components/editor/DetailsRailTooltip";
 import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
 import { MemoEditorHeaderActions } from "@/components/MemoEditorHeaderActions";
 import { MemoEditorMetadataRow } from "@/components/MemoEditorMetadataRow";
@@ -4937,7 +4938,9 @@ const RichEditorPane = ({
                 <EditorTableContextMenu editor={editor} readOnly={effectiveReadOnly}>
                   <AttachmentTranscriptContext.Provider value={attachmentTranscriptContext}>
                     <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
-                      <EditorContent editor={editor} />
+                      <DetailsRailTooltip label={t("editor.collapseDetails")}>
+                        <EditorContent editor={editor} />
+                      </DetailsRailTooltip>
                     </CodeCollapseMinLinesContext.Provider>
                   </AttachmentTranscriptContext.Provider>
                 </EditorTableContextMenu>

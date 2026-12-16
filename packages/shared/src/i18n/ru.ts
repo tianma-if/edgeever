@@ -3011,6 +3011,7 @@ export const ru = {
     placeholder: "пробел — ИИ · / команды · @ заметки",
     placeholderCommands: "/ команды · @ заметки",
     noteBodyAria: "Текст заметки",
+    collapseDetails: "Свернуть блок",
     markdownSourceAria: "Исходная разметка Markdown",
     richTableSourceProtection: "В этой ячейке таблицы есть оформление, которое Markdown не передаёт полностью. Последнее изменение не применено. Правьте структуру в визуальном режиме; текст вне ячейки по-прежнему можно править.",
     loading: "Загрузка",
