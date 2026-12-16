@@ -1,19 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ExternalLink, Globe, LoaderCircle, Settings2, Share2, Trash2 } from "lucide-react";
+import { ChevronDown, ExternalLink, Eye, EyeOff, Globe, LoaderCircle, Settings2, Share2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { InternalShareSection } from "./InternalShareSection";
-import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogViewStats } from "./ShareDialogFrame";
+import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogSettingSwitch, ShareDialogViewStats } from "./ShareDialogFrame";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
+import { ShareAddressLengthControl, ShareSlugControls } from "./ShareSlugControls";
 import { ShareQrCode } from "./ShareQrCode";
 import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME } from "./share-dialog-layout";
 import { NotebookSiteSettings } from "../NotebookSiteSettings";
-import type { AuthSession } from "@edgeever/shared";
-import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { SHARE_ADDRESS_DEFAULT_LENGTH, type AuthSession } from "@edgeever/shared";
+import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
 export const getPublicNotebookShareUrl = (token: string, slug?: string | null) =>
@@ -34,12 +35,14 @@ export const ShareNotebookDialog = ({
   onOpenChange: (open: boolean) => void;
   initialTab?: "public" | "internal";
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const [codeLength, setCodeLength] = useState(SHARE_ADDRESS_DEFAULT_LENGTH);
+  const [trackViews, setTrackViews] = useState(false);
   const copyResetTimerRef = useRef<number | null>(null);
 
   const queryKey = [
@@ -61,7 +64,23 @@ export const ShareNotebookDialog = ({
     queryClient.invalidateQueries({ queryKey: ["notebook-shares"] });
 
   const create = useMutation({
-    mutationFn: () => api.createNotebookShare(notebookId),
+    mutationFn: () => api.createNotebookShare(notebookId, { codeLength, trackViews }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKey, data);
+      void invalidate();
+    },
+  });
+
+  const trackingMutation = useMutation({
+    mutationFn: (enabled: boolean) => api.updateNotebookShare(notebookId, { trackViews: enabled }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKey, data);
+      void invalidate();
+    },
+  });
+
+  const slugMutation = useMutation({
+    mutationFn: (siteSlug: string | null) => api.updateNotebookSite(notebookId, { siteSlug }),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
       void invalidate();
@@ -96,10 +115,14 @@ export const ShareNotebookDialog = ({
 
   useEffect(() => {
     create.reset();
+    trackingMutation.reset();
+    slugMutation.reset();
     passwordMutation.reset();
     expiryMutation.reset();
     revoke.reset();
     setCopyState("idle");
+    setCodeLength(SHARE_ADDRESS_DEFAULT_LENGTH);
+    setTrackViews(false);
     setActiveTab(initialTab);
   }, [notebookId, open, initialTab]);
 
@@ -112,10 +135,11 @@ export const ShareNotebookDialog = ({
   const hasPassword = Boolean(share?.passwordProtected && revealedPassword);
   const shareUrl = share ? getPublicNotebookShareUrl(share.token, share.siteSlug) : "";
   const sitePath = `/notebooks/${encodeURIComponent(notebookId)}/site`;
-  const busy = query.isFetching || create.isPending || revoke.isPending || passwordMutation.isPending || expiryMutation.isPending;
-  const failed = query.isError || create.isError || revoke.isError || passwordMutation.isError || expiryMutation.isError;
-  const formatViewedAt = (value: string) =>
-    new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const busy = query.isFetching || create.isPending || trackingMutation.isPending || slugMutation.isPending || revoke.isPending || passwordMutation.isPending || expiryMutation.isPending;
+  const slugTaken = slugMutation.error instanceof ApiRequestError && slugMutation.error.code === "site_slug_conflict";
+  const expiryInvalid = expiryMutation.error instanceof ApiRequestError && expiryMutation.error.code === "share_expiry_invalid";
+  const failed = query.isError || create.isError || revoke.isError || passwordMutation.isError || (expiryInvalid ? false : expiryMutation.isError) || trackingMutation.isError || (slugTaken ? false : slugMutation.isError);
+  const shareTrackViews = share?.trackViews === true;
 
   const copyValue = async () => {
     if (!shareUrl) return;
@@ -206,18 +230,34 @@ export const ShareNotebookDialog = ({
               }}
             />
 
+            <ShareSlugControls
+              slug={share.siteSlug ?? null}
+              busy={busy}
+              taken={slugTaken}
+              prefix="/s/"
+              onChange={(siteSlug) => slugMutation.mutate(siteSlug)}
+            />
+
             <ShareExpiryControls
               expiresAt={share.expiresAt}
               expired={share.expired}
               busy={busy}
-              invalid={false}
+              invalid={expiryInvalid}
               onChange={(expiresAt) => expiryMutation.mutate(expiresAt)}
             />
 
+            <ShareDialogSettingSwitch
+              icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              label={t("sharing.trackViews")}
+              hint={t("sharing.trackViewsHint")}
+              checked={shareTrackViews}
+              disabled={busy}
+              onCheckedChange={(enabled) => trackingMutation.mutate(enabled)}
+            />
             <ShareDialogViewStats
+              trackViews={shareTrackViews}
               viewCount={share.viewCount}
               lastViewedAt={share.lastViewedAt}
-              formatDate={formatViewedAt}
             />
 
             {share.passwordProtected ? null : (
@@ -241,6 +281,7 @@ export const ShareNotebookDialog = ({
                   key={`${share.token}-${share.passwordProtected}`}
                   notebookId={notebookId}
                   share={share}
+                  showSlug={false}
                   onSaved={(data) => { queryClient.setQueryData(queryKey, data); void invalidate(); }}
                 />
               </CollapsibleContent>
@@ -250,6 +291,19 @@ export const ShareNotebookDialog = ({
       ) : !query.isError ? (
         <div className="space-y-3">
           <p className="text-xs leading-5 text-slate-600">{t(inherited ? "sharing.notebookInheritedOnlyHint" : "sharing.notebookScopeHint")}</p>
+          <ShareAddressLengthControl
+            value={codeLength}
+            disabled={busy}
+            onChange={setCodeLength}
+          />
+          <ShareDialogSettingSwitch
+            icon={trackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            label={t("sharing.trackViews")}
+            hint={t("sharing.trackViewsHint")}
+            checked={trackViews}
+            disabled={busy}
+            onCheckedChange={setTrackViews}
+          />
           <Button
             className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
             variant="solid"

@@ -82,6 +82,8 @@ export type ShareManagementRecord = {
   password?: string | null;
   viewCount: number;
   lastViewedAt: string | null;
+  trackViews: boolean;
+  showLocation: boolean;
   resourceId: string | null;
   folderId: string | null;
   assetType: ShareManagementAssetType | null;
@@ -156,6 +158,43 @@ export type InternalShareUpdateInput = {
   recipientIds: string[];
   permission: InternalSharePermission;
   expiresAt: string | null;
+  trackViews: boolean;
+  showLocation: boolean;
+};
+
+export type ShareViewRecordResponse = {
+  ok: true;
+  tracked: boolean;
+  viewCount?: number;
+  lastViewedAt?: string | null;
+};
+
+export type InternalShareBatchTarget = {
+  kind: "memo" | "notebook" | "resource" | "folder";
+  targetId: string;
+};
+
+export type InternalShareBatchInput = {
+  action: "grant" | "revoke";
+  targets: InternalShareBatchTarget[];
+  userId?: string;
+  username?: string;
+  permission?: InternalSharePermission;
+  expiresAt?: string | null;
+  trackViews?: boolean;
+  showLocation?: boolean;
+};
+
+export type InternalShareBatchResultItem = InternalShareBatchTarget & {
+  status: "granted" | "revoked" | "skipped" | "missing";
+  targetKey: string;
+};
+
+export type InternalShareBatchResponse = {
+  action: "grant" | "revoke";
+  changed: number;
+  skipped: number;
+  results: InternalShareBatchResultItem[];
 };
 
 export type ShareManagementTransferRecord = {
@@ -230,7 +269,7 @@ export type SharedContentPreview =
         id: string;
         title: string;
         notebookId: string;
-        notebookName: string;
+        notebookName: string | null;
         updatedAt: string;
       }>;
     }

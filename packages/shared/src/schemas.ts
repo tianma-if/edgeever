@@ -1,10 +1,14 @@
 import { isValidMemoShareSlug, PUBLISHED_NOTE_BODY_FONTS } from "./sharing";
+import {
+  SHARE_ADDRESS_DEFAULT_LENGTH,
+  SHARE_ADDRESS_MAX_LENGTH,
+  SHARE_ADDRESS_MIN_LENGTH,
+} from "./share-address";
 import { z } from "zod";
 import {
   ASSET_SHARE_CODE_DEFAULT_LENGTH,
   ASSET_SHARE_CODE_MAX_LENGTH,
   ASSET_SHARE_CODE_MIN_LENGTH,
-  ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH,
   isValidAssetShareCode,
   MAX_ASSET_NAME_LENGTH,
   MAX_EDITABLE_TEXT_BYTES,
@@ -386,6 +390,7 @@ export const AssetShareCreateSchema = z.object({
     .min(ASSET_SHARE_CODE_MIN_LENGTH)
     .max(ASSET_SHARE_CODE_MAX_LENGTH)
     .default(ASSET_SHARE_CODE_DEFAULT_LENGTH),
+  trackViews: z.boolean().optional().default(false),
 }).refine(
   (input) => Boolean(input.resourceId) !== Boolean(input.folderId),
   "Exactly one of resourceId or folderId is required.",
@@ -395,15 +400,22 @@ export const AssetShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
   password: z.string().trim().min(4).max(64).optional(),
   code: z.string().trim().toLowerCase()
-    .refine((value) => isValidAssetShareCode(value, ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH))
+    .refine((value) => isValidAssetShareCode(value))
     .nullable()
     .optional(),
+  codeLength: z.number().int()
+    .min(SHARE_ADDRESS_MIN_LENGTH)
+    .max(SHARE_ADDRESS_MAX_LENGTH)
+    .optional(),
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+  trackViews: z.boolean().optional(),
 }).refine(
   (input) => input.passwordProtected !== undefined
     || input.password !== undefined
     || input.code !== undefined
-    || input.expiresAt !== undefined,
+    || input.codeLength !== undefined
+    || input.expiresAt !== undefined
+    || input.trackViews !== undefined,
   "At least one field is required.",
 );
 
@@ -688,23 +700,39 @@ export const SharePasswordUpdateSchema = z.object({
   passwordProtected: z.boolean(),
 });
 
+const ShareAddressLengthSchema = z.number().int()
+  .min(SHARE_ADDRESS_MIN_LENGTH)
+  .max(SHARE_ADDRESS_MAX_LENGTH);
+
+export const MemoShareCreateSchema = z.object({
+  codeLength: ShareAddressLengthSchema.default(SHARE_ADDRESS_DEFAULT_LENGTH),
+  trackViews: z.boolean().optional().default(false),
+}).strict();
+
+export const NotebookShareCreateSchema = MemoShareCreateSchema;
+
 export const MemoShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
   password: z.string().trim().min(4).max(64).optional(),
-  slug: z.string().trim().toLowerCase().refine(isValidMemoShareSlug).nullable().optional(),
+  slug: z.string().trim().toLowerCase()
+    .refine((value) => isValidMemoShareSlug(value))
+    .nullable()
+    .optional(),
   showUpdatedAt: z.boolean().optional(),
   showBranding: z.boolean().optional(),
+  trackViews: z.boolean().optional(),
   /** ISO instant with an offset, or null to remove the expiry. The server rejects past instants. */
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
-}).refine((input) => input.passwordProtected !== undefined || input.password !== undefined || input.slug !== undefined || input.showUpdatedAt !== undefined || input.showBranding !== undefined || input.expiresAt !== undefined, {
+}).refine((input) => input.passwordProtected !== undefined || input.password !== undefined || input.slug !== undefined || input.showUpdatedAt !== undefined || input.showBranding !== undefined || input.trackViews !== undefined || input.expiresAt !== undefined, {
   message: "At least one field is required.",
 });
 export const NotebookShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
   password: z.string().trim().min(4).max(64).optional(),
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+  trackViews: z.boolean().optional(),
 }).refine(
-  (input) => input.passwordProtected !== undefined || input.password !== undefined || input.expiresAt !== undefined,
+  (input) => input.passwordProtected !== undefined || input.password !== undefined || input.expiresAt !== undefined || input.trackViews !== undefined,
   { message: "At least one field is required." },
 );
 
@@ -715,6 +743,8 @@ export const InternalShareCreateSchema = z.object({
   username: z.string().trim().min(1).max(128).optional(),
   permission: InternalSharePermissionSchema.optional().default("read"),
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+  trackViews: z.boolean().optional().default(false),
+  showLocation: z.boolean().optional().default(true),
 }).refine((input) => Boolean(input.userId || input.username), {
   message: "Either userId or username is required.",
 });
@@ -723,6 +753,31 @@ export const InternalShareUpdateSchema = z.object({
   recipientIds: z.array(z.string().trim().min(1).max(128)).min(1).max(100),
   permission: InternalSharePermissionSchema,
   expiresAt: z.string().datetime({ offset: true }).nullable(),
+  trackViews: z.boolean(),
+  showLocation: z.boolean(),
+});
+
+export const InternalShareBatchTargetSchema = z.object({
+  kind: z.enum(["memo", "notebook", "resource", "folder"]),
+  targetId: z.string().trim().min(1).max(256),
+});
+
+export const InternalShareBatchSchema = z.object({
+  action: z.enum(["grant", "revoke"]),
+  targets: z.array(InternalShareBatchTargetSchema).min(1).max(100),
+  userId: z.string().trim().min(1).max(128).optional(),
+  username: z.string().trim().min(1).max(128).optional(),
+  permission: InternalSharePermissionSchema.optional().default("read"),
+  expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
+  trackViews: z.boolean().optional().default(false),
+  showLocation: z.boolean().optional().default(true),
+}).superRefine((input, context) => {
+  if (input.action === "grant" && !input.userId && !input.username) {
+    context.addIssue({ code: "custom", path: ["userId"], message: "Either userId or username is required." });
+  }
+  if (input.action === "revoke" && !input.userId) {
+    context.addIssue({ code: "custom", path: ["userId"], message: "userId is required to revoke a share." });
+  }
 });
 
 export const ShareManagementTransferSchema = z.object({
@@ -887,7 +942,10 @@ export type AiTagSuggestionsRequestInput = z.infer<typeof AiTagSuggestionsReques
 export type AiPromptTemplateCreateInput = z.input<typeof AiPromptTemplateCreateSchema>;
 export type AiPromptTemplateUpdateInput = z.infer<typeof AiPromptTemplateUpdateSchema>;
 export type MemoShareUpdateInput = z.infer<typeof MemoShareUpdateSchema>;
+export type MemoShareCreateInput = z.infer<typeof MemoShareCreateSchema>;
+export type NotebookShareCreateInput = z.infer<typeof NotebookShareCreateSchema>;
 export type InternalShareCreateInput = z.input<typeof InternalShareCreateSchema>;
+export type InternalShareBatchInputSchema = z.input<typeof InternalShareBatchSchema>;
 export type PublicShareUnlockInput = z.infer<typeof PublicShareUnlockSchema>;
 export type TableFormUpdateInput = z.infer<typeof TableFormUpdateSchema>;
 export type PublicTableFormSubmissionInput = z.infer<typeof PublicTableFormSubmissionSchema>;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const sectionSource = readFileSync(new URL("./InternalShareSection.tsx", import.meta.url), "utf8");
+const internalShareSettingsSource = readFileSync(new URL("./InternalShareSettings.tsx", import.meta.url), "utf8");
 const memoDialogSource = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8");
 const notebookDialogSource = readFileSync(new URL("./ShareNotebookDialog.tsx", import.meta.url), "utf8");
 const assetDialogSource = readFileSync(new URL("./AssetShareDialog.tsx", import.meta.url), "utf8");
@@ -29,16 +30,19 @@ describe("Internal share UI integration", () => {
     expect(notebookDialogSource).toContain('<InternalShareSection kind="notebook" targetId={notebookId}');
   });
 
-  test("AssetShareDialog switches between public links and internal sharing", () => {
+  test("AssetShareDialog uses the shared public-address and internal-sharing controls", () => {
     expect(assetDialogSource).toContain('enabled: open && activeTab === "public"');
     expect(assetDialogSource).not.toContain("<InternalShareSection");
     expect(assetDialogSource).toContain("<BulkInternalShareSection");
     expect(assetDialogSource).toContain('prefix="/share/asset/"');
-    expect(assetDialogSource).toContain('validation="asset"');
+    expect(assetDialogSource).toContain("<ShareAddressLengthControl");
+    expect(assetDialogSource).toContain("<ShareSlugControls");
     expect(assetDialogSource).toContain('onChange={(code) => updateMutation.mutate({ code })}');
-    expect(assetDialogSource).toContain('type="range"');
+    expect(assetDialogSource).not.toContain('validation="asset"');
+    expect(assetDialogSource).not.toContain('type="range"');
     expect(assetDialogSource).toContain("ASSET_SHARE_CODE_DEFAULT_LENGTH");
     expect(assetDialogSource).toContain("codeLength");
+    expect(assetDialogSource).toContain("trackViews");
   });
 
   test("single and bulk sharing use the same target overview and public-link creation flow", () => {
@@ -62,27 +66,48 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).toContain("className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}");
   });
 
-  test("shared internal sharing applies permission and uses one state-aware action button", () => {
+  test("shared internal sharing reuses one batch endpoint and can edit existing shares", () => {
     expect(assetDialogSource).toContain("<BulkInternalShareSection");
     expect(assetDialogSource).not.toContain("assets.share.batchTargetLabel");
     expect(bulkInternalShareSource).toContain("<InternalShareTargetsPanel");
     expect(bulkInternalShareSource).toContain("<BulkAssetSharePreview");
-    expect(sectionSource).toContain("createResourceInternalShare");
-    expect(sectionSource).toContain("createFolderInternalShare");
-    expect(sectionSource).toContain("createMemoInternalShare");
-    expect(sectionSource).toContain("createNotebookInternalShare");
-    expect(sectionSource).toContain("existingPairs");
-    expect(sectionSource).toContain("permission");
-    expect(sectionSource).toContain("sharing.internalPermissionRead");
-    expect(sectionSource).toContain("sharing.internalPermissionDownload");
-    expect(sectionSource).toContain("sharing.internalPermissionReadHint");
-    expect(sectionSource).toContain("sharing.internalPermissionDownloadHint");
-    expect(sectionSource).toContain('const actionLabel = fullyShared ? t("sharing.internalRevoke") : t("sharing.internalAddAction")');
-    expect(sectionSource).toContain("if (fullyShared) revokeMutation.mutate(recipient.id)");
-    expect(sectionSource).toContain("else grantMutation.mutate({ userId: recipient.id, permission })");
+    expect(sectionSource).toContain("export const InternalShareTargetsPanel");
+    expect(sectionSource).toContain("listTargetShares");
+    expect(sectionSource).toContain("api.batchInternalShares");
+    expect(sectionSource).toContain("targets: input.targets.map(toBatchTarget)");
+    expect(sectionSource).toContain("Promise.all");
+    expect(sectionSource).toContain("partiallyShared");
+    expect(sectionSource).toContain("missingTargets");
+    expect(sectionSource).toContain('mode: "add"');
+    expect(sectionSource).toContain('mode: "update"');
+    expect(sectionSource).toContain("startEditing");
+    expect(sectionSource).not.toContain("createResourceInternalShare");
+    expect(sectionSource).not.toContain("createFolderInternalShare");
+    expect(sectionSource).not.toContain("createMemoInternalShare");
+    expect(sectionSource).not.toContain("createNotebookInternalShare");
+    expect(sectionSource).not.toContain("existingPairs");
+    expect(sectionSource).toContain("<InternalShareSettingsFields");
+    expect(internalShareSettingsSource).toContain("sharing.internalPermissionRead");
+    expect(internalShareSettingsSource).toContain("sharing.internalPermissionDownload");
+    expect(internalShareSettingsSource).toContain("sharing.internalPermissionReadHint");
+    expect(internalShareSettingsSource).toContain("sharing.internalPermissionDownloadHint");
+    expect(sectionSource).toContain('const actionLabel = partiallyShared');
+    expect(sectionSource).toContain('t("sharing.internalRevoke")');
+    expect(sectionSource).toContain('t("sharing.internalCompleteAction")');
+    expect(sectionSource).toContain('t("sharing.internalAddAction")');
     expect(sectionSource).not.toContain("Trash2");
     expect(sectionSource).not.toContain("Checkbox");
     expect(sectionSource).not.toContain("selectedUserIds");
+  });
+
+  test("existing internal shares expose tracking, location, expiry, and view summaries", () => {
+    expect(sectionSource).toContain("ShareDialogViewStats");
+    expect(sectionSource).toContain('t("sharing.internalTrackingMixed")');
+    expect(sectionSource).toContain("trackViews");
+    expect(sectionSource).toContain("showLocation");
+    expect(internalShareSettingsSource).toContain("<EyeOff");
+    expect(internalShareSettingsSource).toContain("<MapPinOff");
+    expect(sectionSource).toContain("expiryInvalid={expiryInvalid}");
   });
 
   test("batch preview expands folders on demand", () => {
@@ -105,8 +130,8 @@ describe("Internal share UI integration", () => {
   });
 
   test("InternalShareSection exposes permission selection and unified share/cancel actions", () => {
-    expect(sectionSource).toContain("sharing.internalPermissionRead");
-    expect(sectionSource).toContain("sharing.internalPermissionDownload");
+    expect(internalShareSettingsSource).toContain("sharing.internalPermissionRead");
+    expect(internalShareSettingsSource).toContain("sharing.internalPermissionDownload");
     expect(sectionSource).toContain('t("sharing.internalRevoke")');
     expect(sectionSource).toContain('t("sharing.internalAddAction")');
     expect(sectionSource).toContain("UserMinus");

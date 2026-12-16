@@ -1,5 +1,5 @@
-import { Check, Copy, Eye, Globe, Users } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { Check, Clock3, Copy, Eye, EyeOff, Globe, Users } from "lucide-react";
+import { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME,
@@ -162,25 +163,82 @@ export const ShareDialogCurrentLink = ({
   );
 };
 
+const formatShareViewDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("/");
+};
+
 export const ShareDialogViewStats = ({
+  trackViews = false,
   viewCount,
   lastViewedAt,
-  formatDate,
+  formatDate = formatShareViewDate,
 }: {
+  trackViews?: boolean;
   viewCount: number;
   lastViewedAt?: string | null;
-  formatDate: (value: string) => string;
+  formatDate?: (value: string) => string;
 }) => {
   const { t } = useTranslation();
+  if (!trackViews) {
+    return (
+      <p className="flex items-center gap-1.5 text-xs leading-5 text-slate-500">
+        <EyeOff className="h-3.5 w-3.5 shrink-0" />
+        {t("sharing.viewsNone")}
+      </p>
+    );
+  }
   return (
-    <p className="flex items-center gap-1.5 text-xs leading-5 text-slate-500">
-      <Eye className="h-3.5 w-3.5 shrink-0" />
-      {viewCount > 0
-        ? [
-            t("sharing.viewsCount", { count: viewCount }),
-            lastViewedAt ? t("sharing.viewsLast", { date: formatDate(lastViewedAt) }) : null,
-          ].filter(Boolean).join(" · ")
-        : t("sharing.viewsNone")}
-    </p>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-slate-500">
+      <span className="inline-flex items-center gap-1.5">
+        <Eye className="h-3.5 w-3.5 shrink-0" />
+        {t("sharing.viewsCount", { count: viewCount })}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Clock3 className="h-3.5 w-3.5 shrink-0" />
+        {t("sharing.viewsLast", { date: lastViewedAt ? formatDate(lastViewedAt) : "-" })}
+      </span>
+    </div>
+  );
+};
+
+export const ShareDialogSettingSwitch = ({
+  icon,
+  label,
+  hint,
+  checked,
+  disabled = false,
+  onCheckedChange,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) => {
+  const id = useId();
+  return (
+    <div className="flex items-start justify-between gap-3 border-t border-slate-100 pt-3">
+      <label htmlFor={id} className="flex min-w-0 cursor-pointer items-start gap-2 text-xs leading-5 text-slate-700">
+        <span className="mt-0.5 shrink-0 text-slate-500">{icon}</span>
+        <span className="min-w-0">
+          <span className="block font-medium text-slate-800">{label}</span>
+          {hint ? <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">{hint}</span> : null}
+        </span>
+      </label>
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        aria-label={label}
+        onCheckedChange={onCheckedChange}
+      />
+    </div>
   );
 };

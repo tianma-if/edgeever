@@ -2,6 +2,8 @@ import type {
   AssetShare,
   InternalAssetShare,
   InternalMemoShare,
+  InternalShareBatchInput,
+  InternalShareBatchResponse,
   InternalNotebookShare,
   InternalSharePermission,
   InternalShareRecipient,
@@ -39,6 +41,7 @@ import type {
   SharedWithMeNotebook,
   SharedWithMeSummary,
   SharedWithMeViewInput,
+  ShareViewRecordResponse,
   TableFormSettings,
   TableFormUpdateInput,
 } from "@edgeever/shared";
@@ -80,18 +83,22 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       request<{ share: PublicMemoShare; memoUrls: Record<string, string> }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/memos/${encodeURIComponent(memoId)}`),
     unlockPublicNotebookShare: (token: string, password: string) =>
       request<{ ok: true }>(`/api/public/notebook-shares/${encodeURIComponent(token)}/unlock`, { method: "POST", body: JSON.stringify({ password }) }),
-    updateNotebookShare: (id: string, input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null }) =>
+    updateNotebookShare: (id: string, input: { passwordProtected?: boolean; password?: string; expiresAt?: string | null; trackViews?: boolean }) =>
       request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "PATCH", body: JSON.stringify(input) }),
     listNotebookShares: () => request<{ shares: NotebookShare[] }>("/api/v1/notebook-shares"),
     getNotebookShare: (id: string) => request<{ share: NotebookShare | null }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`),
-    createNotebookShare: (id: string) => request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "POST" }),
+    createNotebookShare: (id: string, input?: { codeLength?: number; trackViews?: boolean }) =>
+      request<{ share: NotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, {
+        method: "POST",
+        ...(input ? { body: JSON.stringify(input) } : {}),
+      }),
     revokeNotebookShare: (id: string) => request<{ ok: true }>(`/api/v1/notebooks/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
 
     listInternalShareRecipients: (q?: string) =>
       request<{ recipients: InternalShareRecipient[] }>(`/api/v1/share/recipients${q ? `?q=${encodeURIComponent(q)}` : ""}`),
     listMemoInternalShares: (memoId: string) =>
       request<{ shares: InternalMemoShare[] }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares`),
-    createMemoInternalShare: (memoId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission }) =>
+    createMemoInternalShare: (memoId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission; expiresAt?: string | null; trackViews?: boolean; showLocation?: boolean }) =>
       request<{ share: InternalMemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/internal-shares`, {
         method: "POST",
         body: JSON.stringify(input),
@@ -102,7 +109,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       }),
     listNotebookInternalShares: (notebookId: string) =>
       request<{ shares: InternalNotebookShare[] }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares`),
-    createNotebookInternalShare: (notebookId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission }) =>
+    createNotebookInternalShare: (notebookId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission; expiresAt?: string | null; trackViews?: boolean; showLocation?: boolean }) =>
       request<{ share: InternalNotebookShare }>(`/api/v1/notebooks/${encodeURIComponent(notebookId)}/internal-shares`, {
         method: "POST",
         body: JSON.stringify(input),
@@ -115,7 +122,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       request<SharedWithMeSummary>("/api/v1/shared-with-me/summary"),
     listResourceInternalShares: (resourceId: string) =>
       request<{ shares: InternalAssetShare[] }>(`/api/v1/assets/files/${encodeURIComponent(resourceId)}/grants`),
-    createResourceInternalShare: (resourceId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission }) =>
+    createResourceInternalShare: (resourceId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission; expiresAt?: string | null; trackViews?: boolean; showLocation?: boolean }) =>
       request<{ share: InternalAssetShare }>(`/api/v1/assets/files/${encodeURIComponent(resourceId)}/grants`, {
         method: "POST",
         body: JSON.stringify(input),
@@ -126,7 +133,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       }),
     listFolderInternalShares: (folderId: string) =>
       request<{ shares: InternalAssetShare[] }>(`/api/v1/assets/folders/${encodeURIComponent(folderId)}/grants`),
-    createFolderInternalShare: (folderId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission }) =>
+    createFolderInternalShare: (folderId: string, input: { userId?: string; username?: string; permission?: InternalSharePermission; expiresAt?: string | null; trackViews?: boolean; showLocation?: boolean }) =>
       request<{ share: InternalAssetShare }>(`/api/v1/assets/folders/${encodeURIComponent(folderId)}/grants`, {
         method: "POST",
         body: JSON.stringify(input),
@@ -187,7 +194,12 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
     getSharedWithMeMemo: (memoId: string) =>
       request<{ memo: SharedWithMeMemoDetail }>(`/api/v1/shared-with-me/memos/${encodeURIComponent(memoId)}`),
     recordSharedWithMeView: (input: SharedWithMeViewInput) =>
-      request<{ ok: true; viewCount: number; lastViewedAt: string }>("/api/v1/shared-with-me/views", {
+      request<ShareViewRecordResponse>("/api/v1/shared-with-me/views", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    batchInternalShares: (input: InternalShareBatchInput) =>
+      request<InternalShareBatchResponse>("/api/v1/internal-shares/batch", {
         method: "POST",
         body: JSON.stringify(input),
       }),
@@ -296,7 +308,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
         : input.kind === "notebook"
           ? `/api/public/notebook-shares/${token}/views`
           : `/api/public/shares/${token}/views`;
-      return request<{ ok: true; viewCount: number; lastViewedAt: string }>(path, { method: "POST" });
+      return request<ShareViewRecordResponse>(path, { method: "POST" });
     },
 
     unlockPublicMemoShare: (token: string, password: string) =>
@@ -311,13 +323,13 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
     listMemoShares: (offset = 0, limit = 50) =>
       request<ListMemoSharesResponse>(`/api/v1/memo-shares?offset=${offset}&limit=${limit}`),
 
-    createMemoShare: (memoId: string) =>
+    createMemoShare: (memoId: string, input: { codeLength?: number; trackViews?: boolean } = {}) =>
       request<{ share: MemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`, {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify(input),
       }),
 
-    updateMemoShare: (memoId: string, payload: { passwordProtected?: boolean; password?: string; slug?: string | null; showUpdatedAt?: boolean; showBranding?: boolean; expiresAt?: string | null }) =>
+    updateMemoShare: (memoId: string, payload: { passwordProtected?: boolean; password?: string; slug?: string | null; showUpdatedAt?: boolean; showBranding?: boolean; expiresAt?: string | null; trackViews?: boolean }) =>
       request<{ share: MemoShare }>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`, {
         method: "PATCH",
         body: JSON.stringify(payload),
@@ -334,7 +346,7 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
     getAssetShare: (shareId: string) =>
       request<{ share: AssetShare }>(`/api/v1/assets/shares/${encodeURIComponent(shareId)}`),
 
-    createAssetShare: (input: { resourceId?: string; folderId?: string; codeLength?: number }) =>
+    createAssetShare: (input: { resourceId?: string; folderId?: string; codeLength?: number; trackViews?: boolean }) =>
       request<{ share: AssetShare }>("/api/v1/assets/shares", {
         method: "POST",
         body: JSON.stringify(input),
@@ -344,7 +356,9 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       passwordProtected?: boolean;
       password?: string;
       code?: string | null;
+      codeLength?: number;
       expiresAt?: string | null;
+      trackViews?: boolean;
     }) => request<{ share: AssetShare }>(`/api/v1/assets/shares/${encodeURIComponent(shareId)}`, {
       method: "PATCH",
       body: JSON.stringify(input),

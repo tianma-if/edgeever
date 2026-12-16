@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import {
   SHARE_EXPIRY_PRESET_DAYS,
   shareExpiryFromDateInput,
@@ -32,6 +33,7 @@ export const ShareExpiryControls = ({
   expired,
   busy,
   invalid,
+  className,
   onChange,
 }: {
   expiresAt: string | null;
@@ -39,6 +41,7 @@ export const ShareExpiryControls = ({
   expired: boolean;
   busy: boolean;
   invalid: boolean;
+  className?: string;
   onChange: (expiresAt: string | null) => void;
 }) => {
   const { t } = useTranslation();
@@ -55,7 +58,7 @@ export const ShareExpiryControls = ({
   const selected = customOpen ? "custom" : expiresAt ? "current" : "never";
 
   return (
-    <div className="space-y-1.5 border-t border-slate-100 pt-3">
+    <div className={cn("space-y-1.5", className ?? "border-t border-slate-100 pt-3")}>
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-xs font-medium leading-5 text-slate-800">
           <span>{t("sharing.expiryLabel")}</span>

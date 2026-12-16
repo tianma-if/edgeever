@@ -1,10 +1,14 @@
-/** Kept free of imports so server entry points loaded by Node can use it. */
+import {
+  isValidShareAddress,
+  LEGACY_MEMO_SHARE_SLUG_PATTERN,
+  RESERVED_SHARE_ADDRESSES,
+  SHARE_ADDRESS_MAX_LENGTH,
+} from "./share-address";
 
-/** 3-40 lowercase letters, digits and inner hyphens; never as long as a 43-character token. */
-export const MEMO_SHARE_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
-export const MEMO_SHARE_SLUG_MAX_LENGTH = 40;
+/** Legacy read pattern. New addresses use the shared 8-32 lowercase base36 rule. */
+export const MEMO_SHARE_SLUG_PATTERN = LEGACY_MEMO_SHARE_SLUG_PATTERN;
+export const MEMO_SHARE_SLUG_MAX_LENGTH = SHARE_ADDRESS_MAX_LENGTH;
 /** Segments that already mean something under /share/. */
-export const RESERVED_MEMO_SHARE_SLUGS: readonly string[] = ["notebook"];
+export const RESERVED_MEMO_SHARE_SLUGS = RESERVED_SHARE_ADDRESSES;
 
-export const isValidMemoShareSlug = (value: string) =>
-  MEMO_SHARE_SLUG_PATTERN.test(value) && !value.includes("--") && !RESERVED_MEMO_SHARE_SLUGS.includes(value);
+export const isValidMemoShareSlug = isValidShareAddress;

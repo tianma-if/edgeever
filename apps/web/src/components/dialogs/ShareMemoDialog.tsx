@@ -1,16 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, FileCode2, Globe, LoaderCircle, Share2, Trash2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, EyeOff, FileCode2, Globe, LoaderCircle, Share2, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { memoSharePathSegment, type AuthSession } from "@edgeever/shared";
+import { memoSharePathSegment, SHARE_ADDRESS_DEFAULT_LENGTH, type AuthSession } from "@edgeever/shared";
 import { InternalShareSection } from "./InternalShareSection";
-import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogViewStats } from "./ShareDialogFrame";
+import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogSettingSwitch, ShareDialogViewStats } from "./ShareDialogFrame";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
-import { ShareSlugControls } from "./ShareSlugControls";
+import { ShareAddressLengthControl, ShareSlugControls } from "./ShareSlugControls";
 import { ShareQrCode } from "./ShareQrCode";
 import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME } from "./share-dialog-layout";
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
@@ -38,13 +38,15 @@ export const ShareMemoDialog = ({
   onOpenChange: (open: boolean) => void;
   initialTab?: "public" | "internal";
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const location = useLocation();
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTarget, setCopyTarget] = useState<"link" | "markdown">("link");
+  const [codeLength, setCodeLength] = useState(SHARE_ADDRESS_DEFAULT_LENGTH);
+  const [trackViews, setTrackViews] = useState(false);
   const copyResetTimerRef = useRef<number | null>(null);
   const queryKey = memoShareQueryKey(memoId);
   const shareQuery = useQuery({
@@ -57,7 +59,14 @@ export const ShareMemoDialog = ({
   });
   const invalidateShares = () => void queryClient.invalidateQueries({ queryKey: ["memo-shares"] });
   const createMutation = useMutation({
-    mutationFn: () => api.createMemoShare(memoId),
+    mutationFn: () => api.createMemoShare(memoId, { codeLength, trackViews }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKey, data);
+      invalidateShares();
+    },
+  });
+  const trackingMutation = useMutation({
+    mutationFn: (enabled: boolean) => api.updateMemoShare(memoId, { trackViews: enabled }),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
       invalidateShares();
@@ -101,6 +110,7 @@ export const ShareMemoDialog = ({
   });
   useEffect(() => {
     createMutation.reset();
+    trackingMutation.reset();
     passwordMutation.reset();
     presentationMutation.reset();
     slugMutation.reset();
@@ -108,6 +118,8 @@ export const ShareMemoDialog = ({
     revokeMutation.reset();
     setCopyState("idle");
     setCopyTarget("link");
+    setCodeLength(SHARE_ADDRESS_DEFAULT_LENGTH);
+    setTrackViews(false);
     setActiveTab(initialTab);
   }, [memoId, open, initialTab]);
   useEffect(() => () => {
@@ -119,12 +131,11 @@ export const ShareMemoDialog = ({
   const hasPassword = Boolean(share?.passwordProtected && revealedPassword);
   const shareUrl = share ? getPublicShareUrl(memoSharePathSegment(share)) : "";
   const markdownUrl = shareUrl ? `${shareUrl}.md` : "";
-  const isWorking = shareQuery.isLoading || createMutation.isPending || passwordMutation.isPending || presentationMutation.isPending || slugMutation.isPending || expiryMutation.isPending || revokeMutation.isPending;
+  const isWorking = shareQuery.isLoading || createMutation.isPending || trackingMutation.isPending || passwordMutation.isPending || presentationMutation.isPending || slugMutation.isPending || expiryMutation.isPending || revokeMutation.isPending;
   const slugTaken = slugMutation.error instanceof ApiRequestError && slugMutation.error.code === "share_slug_taken";
   const expiryInvalid = expiryMutation.error instanceof ApiRequestError && expiryMutation.error.code === "share_expiry_invalid";
-  const error = shareQuery.error || createMutation.error || passwordMutation.error || presentationMutation.error || (slugTaken ? null : slugMutation.error) || (expiryInvalid ? null : expiryMutation.error) || revokeMutation.error;
-  const formatViewedAt = (value: string) =>
-    new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  const error = shareQuery.error || createMutation.error || trackingMutation.error || passwordMutation.error || presentationMutation.error || (slugTaken ? null : slugMutation.error) || (expiryInvalid ? null : expiryMutation.error) || revokeMutation.error;
+  const shareTrackViews = share?.trackViews === true;
 
   const markCopied = (target: "link" | "markdown", copied: boolean) => {
     setCopyTarget(target);
@@ -280,13 +291,19 @@ export const ShareMemoDialog = ({
                 onChange={(expiresAt) => expiryMutation.mutate(expiresAt)}
               />
 
-              {share.viewCount !== undefined ? (
-                <ShareDialogViewStats
-                  viewCount={share.viewCount}
-                  lastViewedAt={share.lastViewedAt}
-                  formatDate={formatViewedAt}
-                />
-              ) : null}
+              <ShareDialogSettingSwitch
+                icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                label={t("sharing.trackViews")}
+                hint={t("sharing.trackViewsHint")}
+                checked={shareTrackViews}
+                disabled={isWorking}
+                onCheckedChange={(enabled) => trackingMutation.mutate(enabled)}
+              />
+              <ShareDialogViewStats
+                trackViews={shareTrackViews}
+                viewCount={share.viewCount ?? 0}
+                lastViewedAt={share.lastViewedAt}
+              />
 
               <div className="space-y-3 border-t border-slate-100 pt-3">
                 <div className="flex items-center justify-between gap-3">
@@ -320,16 +337,31 @@ export const ShareMemoDialog = ({
               )}
             </div>
           ) : !shareQuery.isError ? (
-            <Button
-              className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
-              variant="solid"
-              type="button"
-              disabled={isWorking}
-              onClick={() => createMutation.mutate()}
-            >
-              {createMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-              {t("sharing.create")}
-            </Button>
+            <div className="space-y-3">
+              <ShareAddressLengthControl
+                value={codeLength}
+                disabled={isWorking}
+                onChange={setCodeLength}
+              />
+              <ShareDialogSettingSwitch
+                icon={trackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                label={t("sharing.trackViews")}
+                hint={t("sharing.trackViewsHint")}
+                checked={trackViews}
+                disabled={isWorking}
+                onCheckedChange={setTrackViews}
+              />
+              <Button
+                className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
+                variant="solid"
+                type="button"
+                disabled={isWorking}
+                onClick={() => createMutation.mutate()}
+              >
+                {createMutation.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+                {t("sharing.create")}
+              </Button>
+            </div>
           ) : null}
           {error ? (
             <div className="space-y-2 text-xs leading-5 text-rose-600" role="alert">

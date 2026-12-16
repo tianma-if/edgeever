@@ -858,40 +858,53 @@ describe("custom memo share addresses", () => {
   test("serves the note at the custom address while the token link keeps working", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const app = createShareApp(environment);
-    const updated = await patchShare(app, environment, "memo_source", { slug: "  My-Notes-2026 " });
+    const updated = await patchShare(app, environment, "memo_source", { slug: "  MyNotes2026 " });
     expect(updated.status).toBe(200);
-    expect((await updated.json()).share).toMatchObject({ token: sourceToken, slug: "my-notes-2026", passwordProtected: false });
+    expect((await updated.json()).share).toMatchObject({ token: sourceToken, slug: "mynotes2026", passwordProtected: false });
 
-    for (const segment of ["my-notes-2026", "My-Notes-2026", sourceToken]) {
+    for (const segment of ["mynotes2026", "MyNotes2026", sourceToken]) {
       const response = await app.request(`/api/public/shares/${segment}`, {}, environment);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({ share: { title: "Source" } });
     }
     expect((await (await app.request("/api/v1/memo-shares", {}, environment)).json()).shares)
-      .toContainEqual(expect.objectContaining({ memoId: "memo_source", slug: "my-notes-2026" }));
+      .toContainEqual(expect.objectContaining({ memoId: "memo_source", slug: "mynotes2026" }));
     sqlite.close();
   });
 
   test("links between public notes prefer the custom address", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const app = createShareApp(environment);
-    expect((await patchShare(app, environment, "memo_target", { slug: "target-note" })).status).toBe(200);
+    expect((await patchShare(app, environment, "memo_target", { slug: "targetnote2026" })).status).toBe(200);
     const response = await app.request(`/api/public/shares/${sourceToken}`, {}, environment);
-    expect((await response.json()).share.memoShareTokens).toEqual({ memo_target: "target-note" });
+    expect((await response.json()).share.memoShareTokens).toEqual({ memo_target: "targetnote2026" });
     sqlite.close();
   });
 
   test("rejects invalid, reserved and already used addresses", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const app = createShareApp(environment);
-    for (const slug of ["ab", "-lead", "trail-", "double--dash", "spa ce", "ünï", "x".repeat(41), "notebook", ""]) {
+    for (const slug of [
+      "short",
+      "my-notes",
+      "-lead2026",
+      "trail2026-",
+      "double--dash",
+      "spa ce",
+      "ünï",
+      "x".repeat(33),
+      "notebook",
+      "",
+    ]) {
       expect((await patchShare(app, environment, "memo_source", { slug })).status).toBe(400);
     }
-    expect((await patchShare(app, environment, "memo_source", { slug: "taken" })).status).toBe(200);
-    const conflict = await patchShare(app, environment, "memo_target", { slug: "TAKEN" });
+    expect((await patchShare(app, environment, "memo_source", { slug: "abcd1234" })).status).toBe(200);
+    expect((await patchShare(app, environment, "memo_source", { slug: "x".repeat(32) })).status).toBe(200);
+    expect((await patchShare(app, environment, "memo_source", { slug: "taken2026" })).status).toBe(200);
+    const conflict = await patchShare(app, environment, "memo_target", { slug: "TAKEN2026" });
     expect(conflict.status).toBe(409);
     expect((await conflict.json()).error.code).toBe("share_slug_taken");
-    expect((await patchShare(app, environment, "memo_source", { slug: "taken" })).status).toBe(200);
+    expect((await patchShare(app, environment, "memo_source", { slug: "taken2026" })).status).toBe(200);
     expect((await patchShare(app, environment, "memo_source", {})).status).toBe(400);
     sqlite.close();
   });
@@ -899,19 +912,33 @@ describe("custom memo share addresses", () => {
   test("clearing or changing the address retires the old one immediately", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const app = createShareApp(environment);
-    await patchShare(app, environment, "memo_source", { slug: "first-name" });
-    await patchShare(app, environment, "memo_source", { slug: "second-name" });
-    expect((await app.request("/api/public/shares/first-name", {}, environment)).status).toBe(404);
-    expect((await app.request("/api/public/shares/second-name", {}, environment)).status).toBe(200);
+    await patchShare(app, environment, "memo_source", { slug: "firstname2026" });
+    await patchShare(app, environment, "memo_source", { slug: "secondname2026" });
+    expect((await app.request("/api/public/shares/firstname2026", {}, environment)).status).toBe(404);
+    expect((await app.request("/api/public/shares/secondname2026", {}, environment)).status).toBe(200);
 
     const cleared = await patchShare(app, environment, "memo_source", { slug: null });
     expect((await cleared.json()).share.slug).toBeNull();
-    expect((await app.request("/api/public/shares/second-name", {}, environment)).status).toBe(404);
+    expect((await app.request("/api/public/shares/secondname2026", {}, environment)).status).toBe(404);
     expect((await app.request(`/api/public/shares/${sourceToken}`, {}, environment)).status).toBe(200);
 
-    await patchShare(app, environment, "memo_target", { slug: "second-name" });
+    await patchShare(app, environment, "memo_target", { slug: "secondname2026" });
     await app.request("/api/v1/memos/memo_target/share", { method: "DELETE" }, environment);
-    expect((await app.request("/api/public/shares/second-name", {}, environment)).status).toBe(404);
+    expect((await app.request("/api/public/shares/secondname2026", {}, environment)).status).toBe(404);
+    sqlite.close();
+  });
+
+  test("keeps legacy hyphenated memo slugs readable while enforcing new addresses", async () => {
+    const { sqlite, environment } = createDatabaseEnvironment();
+    sqlite.query("UPDATE memo_shares SET slug = 'legacy-notes' WHERE memo_id = 'memo_source'").run();
+    const app = createShareApp(environment);
+
+    for (const segment of ["legacy-notes", "Legacy-Notes"]) {
+      const response = await app.request(`/api/public/shares/${segment}`, {}, environment);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ share: { title: "Source" } });
+    }
+    expect((await patchShare(app, environment, "memo_source", { slug: "new-address-2026" })).status).toBe(400);
     sqlite.close();
   });
 
@@ -929,15 +956,15 @@ describe("custom memo share addresses", () => {
     });
     registerMemoShareRoutes(otherApp);
 
-    expect((await patchShare(app, environment, "memo_source", { slug: "team-handbook" })).status).toBe(200);
+    expect((await patchShare(app, environment, "memo_source", { slug: "teamhandbook2026" })).status).toBe(200);
     expect((await patchShare(app, environment, "memo_source", { slug: null })).status).toBe(200);
     await app.request("/api/v1/memos/memo_source/share", { method: "DELETE" }, environment);
 
-    const takeover = await patchShare(otherApp, environment, "memo_other", { slug: "team-handbook" });
+    const takeover = await patchShare(otherApp, environment, "memo_other", { slug: "teamhandbook2026" });
     expect(takeover.status).toBe(409);
     expect((await takeover.json()).error.code).toBe("share_slug_taken");
-    expect((await app.request("/api/public/shares/team-handbook", {}, environment)).status).toBe(404);
-    expect((await patchShare(app, environment, "memo_target", { slug: "team-handbook" })).status).toBe(200);
+    expect((await app.request("/api/public/shares/teamhandbook2026", {}, environment)).status).toBe(404);
+    expect((await patchShare(app, environment, "memo_target", { slug: "teamhandbook2026" })).status).toBe(200);
     sqlite.close();
   });
 
@@ -949,10 +976,10 @@ describe("custom memo share addresses", () => {
     };
     const app = createShareApp(environment);
     const protectedShare = (await (await patchShare(app, environment, "memo_source", { passwordProtected: true })).json()).share;
-    const renamed = (await (await patchShare(app, environment, "memo_source", { slug: "locked-note" })).json()).share;
-    expect(renamed).toMatchObject({ slug: "locked-note", passwordProtected: true, password: protectedShare.password });
+    const renamed = (await (await patchShare(app, environment, "memo_source", { slug: "lockednote2026" })).json()).share;
+    expect(renamed).toMatchObject({ slug: "lockednote2026", passwordProtected: true, password: protectedShare.password });
 
-    const base = "/api/public/shares/locked-note";
+    const base = "/api/public/shares/lockednote2026";
     expect((await app.request(base, {}, environment)).status).toBe(403);
     expect((await app.request(`${base}/resources/res_slug/blob`, {}, environment)).status).toBe(403);
     const unlocked = await app.request(`${base}/unlock`, {
@@ -1141,12 +1168,18 @@ describe("memo share expiry and views", () => {
       expect(blocked.status).toBe(403);
       expect(shareRow(sqlite).view_count).toBe(0);
 
+      const reportWhileOff = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST", headers }, environment);
+      expect(reportWhileOff.status).toBe(200);
+      expect(await reportWhileOff.json()).toEqual({ ok: true, tracked: false });
+      expect(shareRow(sqlite)).toMatchObject({ view_count: 0, last_viewed_at: null });
+
+      sqlite.query("UPDATE memo_shares SET track_views = 1 WHERE token = ?").run(sourceToken);
       const firstView = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST", headers }, environment);
       expect(firstView.status).toBe(200);
-      expect(await firstView.json()).toMatchObject({ ok: true, viewCount: 1 });
+      expect(await firstView.json()).toMatchObject({ ok: true, tracked: true, viewCount: 1 });
       const secondView = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST", headers }, environment);
       expect(secondView.status).toBe(200);
-      expect(await secondView.json()).toMatchObject({ ok: true, viewCount: 2 });
+      expect(await secondView.json()).toMatchObject({ ok: true, tracked: true, viewCount: 2 });
       expect((await app.request(`/api/public/shares/${sourceToken}`, { headers }, environment)).status).toBe(200);
 
       const row = shareRow(sqlite);
@@ -1156,6 +1189,12 @@ describe("memo share expiry and views", () => {
 
       const read = await (await app.request("/api/v1/memos/memo_source/share", {}, environment)).json();
       expect(read.share).toMatchObject({ viewCount: 2, lastViewedAt: row.last_viewed_at });
+
+      sqlite.query("UPDATE memo_shares SET track_views = 0 WHERE token = ?").run(sourceToken);
+      const reportAfterDisable = await app.request(`/api/public/shares/${sourceToken}/views`, { method: "POST", headers }, environment);
+      expect(reportAfterDisable.status).toBe(200);
+      expect(await reportAfterDisable.json()).toEqual({ ok: true, tracked: false });
+      expect(shareRow(sqlite).view_count).toBe(2);
     } finally {
       sqlite.close();
     }

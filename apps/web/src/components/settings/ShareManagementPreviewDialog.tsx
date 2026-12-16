@@ -206,6 +206,7 @@ export const ShareManagementPreviewDialog = ({
     ? `${record.kind}:${record.shareId}:${record.contentId}`
     : "";
   const incomingViewReady = Boolean(incomingViewKey)
+    && record?.trackViews === true
     && record?.status === "valid"
     && record.canPreview
     && previewQuery.isSuccess
@@ -404,7 +405,11 @@ export const ShareManagementPreviewDialog = ({
                     {notebook.notes.map((item) => (
                       <button key={item.id} type="button" className="esm-preview-notebook-row" onClick={() => setNotebookNoteId(item.id)}>
                         <FileText className="esm-icon esm-icon-xs" />
-                        <span>{item.title || "无标题笔记"} · {item.notebookName} · 最近更新：{formatShareDate(item.updatedAt)}</span>
+                        <span>
+                          {item.title || "无标题笔记"}
+                          {item.notebookName ? ` · ${item.notebookName}` : ""}
+                          {" "}· 最近更新：{formatShareDate(item.updatedAt)}
+                        </span>
                         <ChevronRight className="esm-icon esm-icon-xs" />
                       </button>
                     ))}

@@ -1,5 +1,12 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { getMemoDisplayTitle, readNotebookSiteSettings, type NotebookShare, type NotebookSiteSettings as SiteSettings } from "@edgeever/shared";
+import {
+  getMemoDisplayTitle,
+  isValidShareAddress,
+  readNotebookSiteSettings,
+  SHARE_ADDRESS_MAX_LENGTH,
+  type NotebookShare,
+  type NotebookSiteSettings as SiteSettings,
+} from "@edgeever/shared";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
@@ -11,13 +18,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { NotebookSiteMemoBrowser } from "./NotebookSiteMemoBrowser";
 import { memoNotebookSitesQueryKey } from "./MemoNotebookSites";
 
-export const NotebookSiteSettings = ({ notebookId, share, onSaved }: {
-  notebookId: string; share: NotebookShare; onSaved: (data: { share: NotebookShare }) => void;
+export const NotebookSiteSettings = ({ notebookId, share, showSlug = true, onSaved }: {
+  notebookId: string; share: NotebookShare; showSlug?: boolean; onSaved: (data: { share: NotebookShare }) => void;
 }) => {
   const { t } = useTranslation();
   const [settings, setSettings] = useState(() => share.siteSettings ?? readNotebookSiteSettings());
   const [slug, setSlug] = useState(share.siteSlug ?? "");
   const [choosingHome, setChoosingHome] = useState(false);
+  const normalizedSlug = slug.trim().toLowerCase();
+  const currentSlug = (share.siteSlug ?? "").trim().toLowerCase();
+  const slugChanged = normalizedSlug !== currentSlug;
+  const slugInvalid = showSlug && normalizedSlug !== "" && slugChanged && !isValidShareAddress(normalizedSlug);
   const selectedHome = useQuery({
     queryKey: ["notebook-site-home-title", getConfiguredDesktopApiBaseUrl(), notebookId, settings.homeMemoId],
     queryFn: () => api.getMemo(settings.homeMemoId!),
@@ -39,15 +50,18 @@ export const NotebookSiteSettings = ({ notebookId, share, onSaved }: {
   const save = useMutation({
     mutationFn: () => {
       const { homeMemoId, ...otherSettings } = settings;
-      return api.updateNotebookSite(notebookId, { siteSlug: slug || null, settings: {
-        ...otherSettings,
-        ...(homeMemoId !== share.siteSettings?.homeMemoId ? { homeMemoId } : {}),
-      } });
+      return api.updateNotebookSite(notebookId, {
+        ...(showSlug && slugChanged ? { siteSlug: normalizedSlug || null } : {}),
+        settings: {
+          ...otherSettings,
+          ...(homeMemoId !== share.siteSettings?.homeMemoId ? { homeMemoId } : {}),
+        },
+      });
     },
     onSuccess: onSaved,
   });
   const label = (key: string) => t(`notebookSite.${key}`);
-  const submit = (event: FormEvent) => { event.preventDefault(); save.mutate(); };
+  const submit = (event: FormEvent) => { event.preventDefault(); if (!slugInvalid) save.mutate(); };
   const edit = (patch: Partial<typeof settings>) => { setSettings((previous) => ({ ...previous, ...patch })); save.reset(); };
   return <Dialog open={choosingHome} onOpenChange={setChoosingHome}>
       <form onSubmit={submit} className="space-y-6">
@@ -62,8 +76,24 @@ export const NotebookSiteSettings = ({ notebookId, share, onSaved }: {
           </div>
         </section>
         <section className="grid gap-5 rounded-xl border bg-card p-4 sm:grid-cols-2 sm:p-6">
-          <label className="space-y-2 text-sm">{label("slug")}<Input value={slug} onChange={(event) => { setSlug(event.target.value); save.reset(); }} autoCapitalize="none" /></label>
-          <label className="space-y-2 text-sm">{label("logo")}<Input type="url" value={settings.logoUrl ?? ""} onChange={(event) => edit({ logoUrl: event.target.value || null })} /></label>
+          {showSlug ? (
+            <label className="space-y-2 text-sm">
+              <span>{label("slug")}</span>
+              <Input
+                value={slug}
+                maxLength={SHARE_ADDRESS_MAX_LENGTH}
+                aria-invalid={slugInvalid}
+                onChange={(event) => { setSlug(event.target.value); save.reset(); }}
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <span className={slugInvalid ? "block text-xs text-destructive" : "block text-xs text-muted-foreground"} role={slugInvalid ? "alert" : undefined}>
+                {t(slugInvalid ? "sharing.customSlugInvalid" : "sharing.customSlugHint")}
+              </span>
+            </label>
+          ) : null}
+          <label className={`space-y-2 text-sm${showSlug ? "" : " sm:col-span-2"}`}>{label("logo")}<Input type="url" value={settings.logoUrl ?? ""} onChange={(event) => edit({ logoUrl: event.target.value || null })} /></label>
           <div className="space-y-2 text-sm">
             <label htmlFor="notebook-site-order">{label("sort")}</label>
             <Select value={settings.sortMode} onValueChange={(value) => edit({ sortMode: value as SiteSettings["sortMode"] })}>
@@ -91,7 +121,7 @@ export const NotebookSiteSettings = ({ notebookId, share, onSaved }: {
           </fieldset>
         </section>
         <div className="flex flex-wrap items-center gap-4 pb-2">
-          <Button type="submit" variant="solid" disabled={save.isPending}>{label("save")}</Button><span className="text-xs text-muted-foreground">{label("saveHint")}</span>
+          <Button type="submit" variant="solid" disabled={save.isPending || slugInvalid}>{label("save")}</Button><span className="text-xs text-muted-foreground">{label("saveHint")}</span>
           {save.isSuccess && <p role="status" className="text-sm">{label("saved")}</p>}
           {save.isError && <p role="alert" className="text-sm text-destructive">{save.error.message}</p>}
         </div>

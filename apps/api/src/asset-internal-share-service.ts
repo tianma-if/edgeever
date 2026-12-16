@@ -18,6 +18,7 @@ import {
   decodeInternalShareCursor,
   encodeInternalShareCursor,
   internalShareCapabilities,
+  mapInternalShareFields,
   normalizeInternalShareExpiry,
   resolveInternalShareRecipient,
   type InternalShareRow,
@@ -72,19 +73,15 @@ const mapInternalAssetShare = (row: InternalAssetShareRow): InternalAssetShare =
   targetUserId: row.target_user_id,
   targetUsername: row.target_username,
   targetDisplayName: row.target_display_name,
-  permission: row.permission,
-  expiresAt: row.expires_at,
-  viewCount: row.view_count ?? 0,
-  lastViewedAt: row.last_viewed_at,
-  createdAt: row.created_at,
-  updatedAt: row.updated_at,
+  ...mapInternalShareFields(row),
 });
 
 const internalAssetShareSelect = `
   SELECT s.id, COALESCE(s.resource_id, s.folder_id) AS target_id,
          s.resource_id, s.folder_id, s.target_user_id,
          u.username AS target_username, u.display_name AS target_display_name,
-         s.permission, s.expires_at, s.view_count, s.last_viewed_at, s.created_at, s.updated_at
+         s.permission, s.expires_at, s.view_count, s.last_viewed_at,
+         s.track_views, s.show_location, s.created_at, s.updated_at
   FROM internal_asset_shares s
   INNER JOIN users u ON u.id = s.target_user_id`;
 
@@ -122,15 +119,19 @@ export const grantAssetInternalShare = async (
   const folderId = kind === "folder" ? targetId : null;
   const permission = input.permission ?? "read";
   const expiresAt = normalizeInternalShareExpiry(input.expiresAt);
+  const trackViews = input.trackViews ?? false;
+  const showLocation = input.showLocation ?? true;
 
   await db.prepare(
     `INSERT INTO internal_asset_shares (
        id, workspace_id, resource_id, folder_id, target_user_id, permission,
-       expires_at, created_by, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       expires_at, track_views, show_location, created_by, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT DO UPDATE SET
        permission = excluded.permission,
        expires_at = excluded.expires_at,
+       track_views = excluded.track_views,
+       show_location = excluded.show_location,
        updated_at = excluded.updated_at`,
   ).bind(
     id,
@@ -140,6 +141,8 @@ export const grantAssetInternalShare = async (
     recipient.id,
     permission,
     expiresAt,
+    Number(trackViews),
+    Number(showLocation),
     actor.actorId,
     now,
     now,
@@ -152,7 +155,7 @@ export const grantAssetInternalShare = async (
     `${target.auditPrefix}.grant`,
     target.entityType,
     targetId,
-    { targetUserId: recipient.id, permission, expiresAt },
+    { targetUserId: recipient.id, permission, expiresAt, trackViews, showLocation },
   );
 
   const saved = await db.prepare(
@@ -251,6 +254,11 @@ type SharedAssetFolderRow = {
   updated_at: string;
 };
 
+type SharedAssetFolderAccessRow = SharedAssetFolderRow & {
+  share_root_folder_id: string;
+  show_location: number;
+};
+
 type SharedAssetFolderCountRow = {
   id: string;
   parent_id: string | null;
@@ -299,39 +307,44 @@ type SharedAssetListRow = {
   folder_updated_at: string | null;
 };
 
-const sharedAssetFolderAccessSql = `EXISTS (
-  WITH RECURSIVE ancestors(id, parent_id, workspace_id, depth) AS (
-    SELECT f0.id, f0.parent_id, f0.workspace_id, 0
-    FROM resource_folders f0
-    WHERE f0.id = f.id AND f0.workspace_id = f.workspace_id AND f0.deleted_at IS NULL
-    UNION ALL
-    SELECT p.id, p.parent_id, p.workspace_id, a.depth + 1
-    FROM resource_folders p
-    INNER JOIN ancestors a ON p.id = a.parent_id AND p.workspace_id = a.workspace_id
-    WHERE p.deleted_at IS NULL AND a.depth < ${MAX_SHARED_ASSET_FOLDER_DEPTH}
-  )
-  SELECT 1
-  FROM ancestors a
-  INNER JOIN internal_asset_shares ias
-    ON ias.folder_id = a.id
-    AND ias.workspace_id = a.workspace_id
-    AND ias.target_user_id = ?
-    AND (ias.expires_at IS NULL OR ias.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-)`;
 
 const getSharedWithMeAssetFolderRow = async (
   db: DatabaseAdapter,
   targetUserId: string,
   viewerWorkspaceId: string,
   folderId: string,
-): Promise<SharedAssetFolderRow | null> => db.prepare(
-  `SELECT f.id, f.workspace_id, f.parent_id, f.name, f.revision, f.created_at, f.updated_at
+): Promise<SharedAssetFolderAccessRow | null> => db.prepare(
+  `WITH RECURSIVE ancestors(id, parent_id, workspace_id, depth) AS (
+     SELECT f0.id, f0.parent_id, f0.workspace_id, 0
+     FROM resource_folders f0
+     WHERE f0.id = ? AND f0.workspace_id <> ? AND f0.deleted_at IS NULL
+     UNION ALL
+     SELECT p.id, p.parent_id, p.workspace_id, a.depth + 1
+     FROM resource_folders p
+     INNER JOIN ancestors a ON p.id = a.parent_id AND p.workspace_id = a.workspace_id
+     WHERE p.deleted_at IS NULL AND a.depth < ${MAX_SHARED_ASSET_FOLDER_DEPTH}
+   )
+   SELECT f.id, f.workspace_id, f.parent_id, f.name, f.revision, f.created_at, f.updated_at,
+          a.id AS share_root_folder_id, ias.show_location
    FROM resource_folders f
    INNER JOIN users tu ON tu.id = ? AND tu.is_disabled = 0
+   INNER JOIN ancestors a ON a.workspace_id = f.workspace_id
+   INNER JOIN internal_asset_shares ias
+     ON ias.folder_id = a.id
+    AND ias.workspace_id = a.workspace_id
+    AND ias.target_user_id = ?
+    AND (ias.expires_at IS NULL OR ias.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
    WHERE f.id = ? AND f.workspace_id <> ? AND f.deleted_at IS NULL
-     AND ${sharedAssetFolderAccessSql}
+   ORDER BY a.depth ASC, ias.updated_at DESC
    LIMIT 1`,
-).bind(targetUserId, folderId, viewerWorkspaceId, targetUserId).first<SharedAssetFolderRow>();
+).bind(folderId, viewerWorkspaceId, targetUserId, targetUserId, folderId, viewerWorkspaceId)
+  .first<SharedAssetFolderAccessRow>();
+
+const clipSharedFolderPath = <T extends { id: string }>(path: T[], rootId: string | null | undefined) => {
+  if (!rootId) return [];
+  const rootIndex = path.findIndex((item) => item.id === rootId);
+  return rootIndex >= 0 ? path.slice(rootIndex) : [];
+};
 
 export const listSharedWithMeAssets = async (
   db: DatabaseAdapter,
@@ -556,7 +569,8 @@ export const listSharedWithMeAssets = async (
   const shareIds = Array.from(new Set(page.map((row) => row.share_id).filter(Boolean)));
   const shareRows = shareIds.length > 0
     ? await db.prepare(
-      `SELECT id, permission, expires_at, view_count, last_viewed_at
+      `SELECT id, permission, expires_at, view_count, last_viewed_at,
+              track_views, show_location, resource_id, folder_id
        FROM internal_asset_shares
        WHERE id IN (SELECT value FROM json_each(?))`,
     ).bind(JSON.stringify(shareIds)).all<{
@@ -565,6 +579,10 @@ export const listSharedWithMeAssets = async (
       expires_at: string | null;
       view_count: number;
       last_viewed_at: string | null;
+      track_views: number;
+      show_location: number;
+      resource_id: string | null;
+      folder_id: string | null;
     }>()
     : { results: [] };
   const shareMeta = new Map(shareRows.results.map((row) => [row.id, row]));
@@ -580,7 +598,10 @@ export const listSharedWithMeAssets = async (
       username: row.owner_username,
       displayName: row.owner_display_name,
     };
-    const path = row.path_folder_id ? paths.get(row.path_folder_id) ?? [] : [];
+    const fullPath = row.path_folder_id ? paths.get(row.path_folder_id) ?? [] : [];
+    const path = share?.show_location === 0
+      ? clipSharedFolderPath(fullPath, share.folder_id)
+      : fullPath;
     if (row.target_type === "folder") {
       return {
         id: row.result_id,
@@ -592,6 +613,8 @@ export const listSharedWithMeAssets = async (
         owner,
         shareId: row.share_id,
         sharedAt: row.shared_at,
+        trackViews: share?.track_views === 1,
+        showLocation: share?.show_location !== 0,
         ...internalShareCapabilities(share?.permission ?? "read", share?.expires_at ?? null),
         resource: null,
         folder: mapResourceFolder({
@@ -639,6 +662,8 @@ export const listSharedWithMeAssets = async (
       owner,
       shareId: row.share_id,
       sharedAt: row.shared_at,
+      trackViews: share?.track_views === 1,
+      showLocation: share?.show_location !== 0,
       ...internalShareCapabilities(share?.permission ?? "read", share?.expires_at ?? null),
       resource: mapResource(resourceRow),
       folder: null,
@@ -690,7 +715,7 @@ export const listSharedWithMeAssetFolderItems = async (
     binds.push(cursor.updatedAt, cursor.updatedAt, cursor.id);
   }
 
-  const [folders, rows, breadcrumb, recursiveCounts] = await Promise.all([
+  const [folders, rows, fullBreadcrumb, recursiveCounts] = await Promise.all([
     db.prepare(
       `SELECT id, workspace_id, parent_id, name, revision, created_at, updated_at
        FROM resource_folders
@@ -734,6 +759,9 @@ export const listSharedWithMeAssetFolderItems = async (
         .all<SharedAssetFolderCountRow>()
       : Promise.resolve(null),
   ]);
+  const breadcrumb = folder.show_location === 0
+    ? clipSharedFolderPath(fullBreadcrumb, folder.share_root_folder_id)
+    : fullBreadcrumb;
   const page = rows.results.slice(0, limit);
   const last = page[page.length - 1];
   const rootFolder = mapResourceFolder(folder);
@@ -745,7 +773,7 @@ export const listSharedWithMeAssetFolderItems = async (
   }]) ?? []);
   if (counts.size > 0) {
     const ordered = [...counts.entries()].sort((left, right) => right[1].depth - left[1].depth);
-    for (const [id, count] of ordered) {
+    for (const [, count] of ordered) {
       if (!count.parentId) continue;
       const parent = counts.get(count.parentId);
       if (!parent) continue;

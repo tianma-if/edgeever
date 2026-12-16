@@ -80,7 +80,10 @@ export const copyValueForRecord = (record: ShareManagementRecord) => {
     : `链接：${link}`;
 };
 
-export const recordMetadata = (record: ShareManagementRecord) => {
+export const recordMetadata = (
+  record: ShareManagementRecord,
+  direction: ShareManagementDirection,
+) => {
   if (record.kind === "notebook") {
     return [
       `${record.noteCount ?? 0} 篇笔记`,
@@ -95,7 +98,12 @@ export const recordMetadata = (record: ShareManagementRecord) => {
       `最近更新：${formatShareDate(record.updatedAt)}`,
     ].filter((item): item is string => Boolean(item));
   }
-  return [record.notebookName || "未分类", `最近更新：${formatShareDate(record.updatedAt)}`];
+  return [
+    direction === "outgoing" || record.showLocation
+      ? (record.notebookName || "未分类")
+      : "未公开",
+    `最近更新：${formatShareDate(record.updatedAt)}`,
+  ];
 };
 
 export const shareRecordCanBatch = (

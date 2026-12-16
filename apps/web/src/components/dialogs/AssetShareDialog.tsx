@@ -5,6 +5,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  EyeOff,
   FileCode2,
   FileText,
   Folder,
@@ -17,9 +18,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ASSET_SHARE_CODE_DEFAULT_LENGTH,
-  ASSET_SHARE_CODE_MAX_LENGTH,
-  ASSET_SHARE_CODE_MIN_LENGTH,
-  normalizeAssetShareCodeLength,
   type AssetShare,
   type AuthSession,
 } from "@edgeever/shared";
@@ -31,9 +29,9 @@ import { BulkAssetSharePreview } from "./BulkAssetSharePreview";
 import { BulkInternalShareSection } from "./BulkInternalShareSection";
 import { SharePasswordControls } from "./SharePasswordControls";
 import { ShareExpiryControls } from "./ShareExpiryControls";
-import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogViewStats } from "./ShareDialogFrame";
+import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogSettingSwitch, ShareDialogViewStats } from "./ShareDialogFrame";
 import { ShareQrCode } from "./ShareQrCode";
-import { ShareSlugControls } from "./ShareSlugControls";
+import { ShareAddressLengthControl, ShareSlugControls } from "./ShareSlugControls";
 import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME } from "./share-dialog-layout";
 
 export type AssetShareTarget = {
@@ -84,7 +82,7 @@ export const AssetShareDialog = ({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
@@ -95,6 +93,7 @@ export const AssetShareDialog = ({
   const [batchCopyState, setBatchCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [batchShares, setBatchShares] = useState<Record<string, AssetShare>>({});
   const [codeLength, setCodeLength] = useState(ASSET_SHARE_CODE_DEFAULT_LENGTH);
+  const [trackViews, setTrackViews] = useState(false);
   const resolvedTargets = useMemo(
     () => targets?.length ? targets : target ? [target] : [],
     [target, targets],
@@ -137,6 +136,7 @@ export const AssetShareDialog = ({
         let created = (await repository.createAssetShare({
           ...createTargetInput(item),
           codeLength,
+          trackViews,
         })).share;
         if (created.passwordProtected) {
           created = (await repository.getAssetShare(created.id)).share;
@@ -155,7 +155,7 @@ export const AssetShareDialog = ({
     },
   });
   const updateMutation = useMutation({
-    mutationFn: (input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null }) =>
+    mutationFn: (input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null; trackViews?: boolean }) =>
       repository.updateAssetShare(share!.id, input),
     onSuccess: ({ share: updated }, input) => {
       setBatchShares((current) => ({ ...current, [selectedTargetKey]: updated }));
@@ -196,6 +196,7 @@ export const AssetShareDialog = ({
     setActiveTargetKey(resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "");
     setBatchShares({});
     setCodeLength(ASSET_SHARE_CODE_DEFAULT_LENGTH);
+    setTrackViews(false);
     createAllMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
@@ -210,10 +211,10 @@ export const AssetShareDialog = ({
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createAllMutation.isPending
     || updateMutation.isPending || revokeMutation.isPending;
   const codeTaken = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "asset_share_code_taken";
+  const expiryInvalid = updateMutation.error instanceof ApiRequestError && updateMutation.error.code === "share_expiry_invalid";
   const error = sharesQuery.error || shareDetailQuery.error || createAllMutation.error
-    || (codeTaken ? null : updateMutation.error) || revokeMutation.error;
-  const locale = i18n.resolvedLanguage || i18n.language;
-  const formatViewedAt = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+    || (codeTaken || expiryInvalid ? null : updateMutation.error) || revokeMutation.error;
+  const shareTrackViews = effectiveShare?.trackViews === true;
   const preparedShares = resolvedTargets
     .map((item) => {
       const key = getAssetShareTargetKey(item);
@@ -324,32 +325,20 @@ export const AssetShareDialog = ({
             </p>
             <BulkAssetSharePreview repository={repository} targets={resolvedTargets} showTitle={false} />
             {!allPrepared ? (
-              <div className="space-y-1.5 rounded-md border border-slate-200 bg-card px-3 py-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="asset-share-code-length" className="text-xs font-medium text-slate-800">
-                    {t("assets.share.codeLength")}
-                  </label>
-                  <span className="shrink-0 text-xs font-medium tabular-nums text-slate-600">
-                    {t("assets.share.codeLengthValue", { length: codeLength })}
-                  </span>
-                </div>
-                <input
-                  id="asset-share-code-length"
-                  type="range"
-                  min={ASSET_SHARE_CODE_MIN_LENGTH}
-                  max={ASSET_SHARE_CODE_MAX_LENGTH}
-                  step={1}
+              <div className="space-y-3">
+                <ShareAddressLengthControl
                   value={codeLength}
-                  aria-label={t("assets.share.codeLength")}
-                  aria-valuetext={t("assets.share.codeLengthValue", { length: codeLength })}
-                  onChange={(event) => setCodeLength(normalizeAssetShareCodeLength(event.target.value))}
-                  className="h-1.5 w-full cursor-pointer accent-emerald-600"
+                  disabled={busy || demoMode}
+                  onChange={setCodeLength}
                 />
-                <div className="flex justify-between text-[10px] tabular-nums text-slate-400" aria-hidden="true">
-                  <span>{ASSET_SHARE_CODE_MIN_LENGTH}</span>
-                  <span>{ASSET_SHARE_CODE_MAX_LENGTH}</span>
-                </div>
-                <p className="text-[11px] leading-4 text-slate-500">{t("assets.share.codeLengthHint")}</p>
+                <ShareDialogSettingSwitch
+                  icon={trackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  label={t("sharing.trackViews")}
+                  hint={t("sharing.trackViewsHint")}
+                  checked={trackViews}
+                  disabled={busy || demoMode}
+                  onCheckedChange={setTrackViews}
+                />
               </div>
             ) : null}
             <Button
@@ -446,17 +435,14 @@ export const AssetShareDialog = ({
               onCopy={() => void copyLink()}
             />
 
-            {targetResourceId ? (
-              <ShareSlugControls
-                slug={share.code}
-                busy={busy}
-                taken={codeTaken}
-                prefix="/share/asset/"
-                validation="asset"
-                resetLabelKey="sharing.assetCodeRegenerate"
-                onChange={(code) => updateMutation.mutate({ code })}
-              />
-            ) : null}
+            <ShareSlugControls
+              slug={share.code}
+              busy={busy}
+              taken={codeTaken}
+              prefix="/share/asset/"
+              resetLabelKey="sharing.assetCodeRegenerate"
+              onChange={(code) => updateMutation.mutate({ code })}
+            />
 
             <SharePasswordControls
               passwordProtected={share.passwordProtected}
@@ -474,13 +460,21 @@ export const AssetShareDialog = ({
               expiresAt={share.expiresAt}
               expired={share.expired}
               busy={busy}
-              invalid={false}
+              invalid={expiryInvalid}
               onChange={(expiresAt) => updateMutation.mutate({ expiresAt })}
             />
+            <ShareDialogSettingSwitch
+              icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+              label={t("sharing.trackViews")}
+              hint={t("sharing.trackViewsHint")}
+              checked={shareTrackViews}
+              disabled={busy}
+              onCheckedChange={(enabled) => updateMutation.mutate({ trackViews: enabled })}
+            />
             <ShareDialogViewStats
-              viewCount={share.viewCount}
-              lastViewedAt={share.lastViewedAt}
-              formatDate={formatViewedAt}
+              trackViews={shareTrackViews}
+              viewCount={effectiveShare?.viewCount ?? share.viewCount}
+              lastViewedAt={effectiveShare?.lastViewedAt ?? share.lastViewedAt}
             />
             {rawContentAvailable ? (
               <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">

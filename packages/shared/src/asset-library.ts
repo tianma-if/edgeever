@@ -1,30 +1,28 @@
 import { resolveAttachmentKind } from "./attachment-kind";
+import {
+  isValidShareAddress,
+  normalizeShareAddressLength,
+  SHARE_ADDRESS_DEFAULT_LENGTH,
+  SHARE_ADDRESS_MAX_LENGTH,
+  SHARE_ADDRESS_MIN_LENGTH,
+} from "./share-address";
 
 export const MAX_EDITABLE_TEXT_BYTES = 20 * 1024 * 1024;
 export const MAX_ASSET_NAME_LENGTH = 160;
-export const ASSET_SHARE_CODE_MIN_LENGTH = 8;
-export const ASSET_SHARE_CODE_MAX_LENGTH = 32;
-export const ASSET_SHARE_CODE_DEFAULT_LENGTH = 16;
-export const ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH = 3;
+export const ASSET_SHARE_CODE_MIN_LENGTH = SHARE_ADDRESS_MIN_LENGTH;
+export const ASSET_SHARE_CODE_MAX_LENGTH = SHARE_ADDRESS_MAX_LENGTH;
+export const ASSET_SHARE_CODE_DEFAULT_LENGTH = SHARE_ADDRESS_DEFAULT_LENGTH;
+export const ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH = SHARE_ADDRESS_MIN_LENGTH;
 export const ASSET_SHARE_CODE_PATTERN = /^[a-z0-9]+$/;
 
-export const normalizeAssetShareCodeLength = (value: unknown) => {
-  const parsed = Math.floor(Number(value));
-  if (!Number.isFinite(parsed)) return ASSET_SHARE_CODE_DEFAULT_LENGTH;
-  return Math.min(
-    ASSET_SHARE_CODE_MAX_LENGTH,
-    Math.max(ASSET_SHARE_CODE_MIN_LENGTH, parsed),
-  );
-};
+export const normalizeAssetShareCodeLength = normalizeShareAddressLength;
 
 export const isValidAssetShareCode = (
   value: string,
-  minLength = ASSET_SHARE_CODE_MIN_LENGTH,
+  minLength = ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH,
 ) => {
   const normalized = value.trim();
-  return normalized.length >= minLength
-    && normalized.length <= ASSET_SHARE_CODE_MAX_LENGTH
-    && ASSET_SHARE_CODE_PATTERN.test(normalized);
+  return isValidShareAddress(normalized) && normalized.length >= minLength;
 };
 
 export const ASSET_CATEGORIES = ["image", "document", "other"] as const;

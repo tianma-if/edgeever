@@ -13,22 +13,25 @@ import {
   LockKeyhole,
   Paperclip,
   RefreshCw,
-  ShieldCheck,
   Trash2,
   UserPlus,
+  Users,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import type { ShareManagementRecord } from "@edgeever/shared";
+import { useTranslation } from "react-i18next";
+import { isValidShareAddress, SHARE_ADDRESS_MAX_LENGTH, type ShareManagementRecord } from "@edgeever/shared";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import { ShareDialogSettingSwitch, ShareDialogViewStats } from "../dialogs/ShareDialogFrame";
+import { InternalShareSettingsFields } from "../dialogs/InternalShareSettings";
+import { ShareExpiryControls } from "../dialogs/ShareExpiryControls";
 import { ShareQrCode } from "../dialogs/ShareQrCode";
 import {
-  SHARE_KIND_LABEL,
   SHARE_METHOD_LABEL,
   SHARE_PERMISSION_LABEL,
   SHARE_STATUS_LABEL,
@@ -36,7 +39,6 @@ import {
   copyValueForRecord,
   displayPersonName,
   formatShareDate,
-  formatShareDateTime,
 } from "./share-management-utils";
 
 type Feedback = (message: string, tone?: "success" | "error") => void;
@@ -120,8 +122,6 @@ const DetailRow = ({ label, children }: { label: string; children: ReactNode }) 
   </div>
 );
 
-const toDateInput = (value: string | null) => value ? value.slice(0, 10) : "";
-const fromDateInput = (value: string) => value ? new Date(`${value}T23:59:59.999`).toISOString() : null;
 const recordTypeLabel = (record: ShareManagementRecord) => {
   if (record.kind === "note") return "笔记";
   if (record.kind === "notebook") return "笔记本";
@@ -190,11 +190,14 @@ export const ShareManagementDetailDialog = ({
 }) => {
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
   const [permission, setPermission] = useState<"read" | "download">("read");
-  const [expiry, setExpiry] = useState("");
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [passwordRevealed, setPasswordRevealed] = useState(false);
   const [slug, setSlug] = useState("");
+  const { t } = useTranslation();
   const [recipientSearch, setRecipientSearch] = useState("");
+  const [trackViews, setTrackViews] = useState(false);
+  const [showLocation, setShowLocation] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyAction, setBusyAction] = useState<
     "cancel" | "download" | "transfer" | "save-address" | "reset-address" | "update-password" | "remove-password" | null
@@ -205,11 +208,13 @@ export const ShareManagementDetailDialog = ({
     if (!record) return;
     setRecipientIds(record.recipients.map((recipient) => recipient.id));
     setPermission(record.permission);
-    setExpiry(toDateInput(record.expiresAt));
+    setExpiresAt(record.expiresAt);
     setPassword(record.password ?? "");
     setPasswordRevealed(false);
     setSlug(record.customCode ?? "");
     setRecipientSearch("");
+    setTrackViews(record.trackViews);
+    setShowLocation(record.showLocation);
   }, [record]);
 
   const recipientsQuery = useQuery({
@@ -229,10 +234,23 @@ export const ShareManagementDetailDialog = ({
   }, [recipientIds, recipientSearch, recipientsQuery.data?.recipients]);
 
   if (!record) return null;
+  const recipientCatalog = new Map<string, { id: string; username: string; displayName: string | null }>();
+  for (const recipient of recipientsQuery.data?.recipients ?? []) recipientCatalog.set(recipient.id, recipient);
+  for (const recipient of record.recipients) recipientCatalog.set(recipient.id, recipient);
+  const selectedRecipients = recipientIds.flatMap((id) => {
+    const recipient = recipientCatalog.get(id);
+    return recipient ? [recipient] : [];
+  });
   const shareUrl = absoluteShareUrl(record.link);
   const rawUrl = absoluteShareUrl(record.rawLink);
   const incoming = direction === "incoming";
+  const normalizedSlug = slug.trim().toLowerCase();
+  const currentSlug = (record.customCode ?? "").trim().toLowerCase();
+  const slugChanged = normalizedSlug !== currentSlug;
+  const slugInvalid = normalizedSlug !== "" && slugChanged && !isValidShareAddress(normalizedSlug);
+  const canSaveAddress = slugChanged && !slugInvalid;
   const canExport = record.status === "valid" && record.canDownload;
+  const canSaveSettings = record.method === "public" || recipientIds.length > 0;
   const downloadLabel = record.kind === "note"
     ? "下载 Markdown"
     : record.kind === "notebook"
@@ -276,6 +294,11 @@ export const ShareManagementDetailDialog = ({
   };
 
   const saveAddress = async (value: string) => {
+    if (slugInvalid) {
+      onFeedback(t("sharing.customSlugInvalid"), "error");
+      return;
+    }
+    if (!slugChanged) return;
     setBusyAction("save-address");
     try {
       const next = value.trim();
@@ -305,13 +328,12 @@ export const ShareManagementDetailDialog = ({
   const savePublic = async () => {
     setSaving(true);
     try {
-      const expiresAt = expiry ? fromDateInput(expiry) : null;
       if (record.kind === "note") {
-        await api.updateMemoShare(record.contentId, { expiresAt });
+        await api.updateMemoShare(record.contentId, { expiresAt, trackViews });
       } else if (record.kind === "asset") {
-        await api.updateAssetShare(record.shareId, { expiresAt });
+        await api.updateAssetShare(record.shareId, { expiresAt, trackViews });
       } else {
-        await api.updateNotebookShare(record.contentId, { expiresAt });
+        await api.updateNotebookShare(record.contentId, { expiresAt, trackViews });
       }
       await onChanged();
       onFeedback("分享设置已保存");
@@ -324,12 +346,18 @@ export const ShareManagementDetailDialog = ({
   };
 
   const saveInternal = async () => {
+    if (recipientIds.length === 0) {
+      onFeedback("至少保留一位接收人，或使用取消分享", "error");
+      return;
+    }
     setSaving(true);
     try {
       await api.updateInternalShareManagement(record.kind, record.contentId, {
         recipientIds,
         permission,
-        expiresAt: expiry ? fromDateInput(expiry) : null,
+        expiresAt,
+        trackViews,
+        showLocation,
       });
       await onChanged();
       onFeedback("站内共享设置已保存");
@@ -368,7 +396,14 @@ export const ShareManagementDetailDialog = ({
               <Section title="内容位置">
                 <dl className="esm-dialog-detail-list">
                   <DetailRow label="类型">{recordTypeLabel(record)}</DetailRow>
-                  <DetailRow label="来源 / 路径">{record.path || "-"}</DetailRow>
+                  <DetailRow label="来源 / 路径">
+                    {record.showLocation ? (record.path || "-") : (
+                      <span className="inline-flex items-center gap-1.5 text-slate-500">
+                        <EyeOff className="esm-icon esm-icon-xs" />
+                        {t("sharing.locationHidden")}
+                      </span>
+                    )}
+                  </DetailRow>
                 </dl>
               </Section>
               <Section title="分享来源">
@@ -385,7 +420,19 @@ export const ShareManagementDetailDialog = ({
                 <dl className="esm-dialog-detail-list">
                   <DetailRow label="权限">{SHARE_PERMISSION_LABEL[record.permission]}</DetailRow>
                   <DetailRow label="有效期">{formatShareDate(record.expiresAt)}</DetailRow>
-                  <DetailRow label="最近访问">{record.lastViewedAt ? formatShareDateTime(record.lastViewedAt) : "暂无访问记录"}</DetailRow>
+                  <DetailRow label="访问统计">
+                    {record.trackViews ? (
+                      <span className="flex flex-col gap-0.5">
+                        <span>{t("sharing.viewsCount", { count: record.viewCount })}</span>
+                        <span>{t("sharing.viewsLast", { date: record.lastViewedAt ? formatShareDate(record.lastViewedAt) : "-" })}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-slate-500">
+                        <EyeOff className="esm-icon esm-icon-xs" />
+                        {t("sharing.viewsNone")}
+                      </span>
+                    )}
+                  </DetailRow>
                 </dl>
                 <p className="esm-dialog-warning">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -445,12 +492,14 @@ export const ShareManagementDetailDialog = ({
                   <div className="esm-manage-control-line esm-manage-sync-row">
                     <input
                       value={slug}
-                      placeholder="留空使用随机地址"
+                      placeholder="8–32 位小写字母或数字"
+                      maxLength={SHARE_ADDRESS_MAX_LENGTH}
+                      aria-invalid={slugInvalid}
                       className="esm-manage-input esm-manage-equal-input font-mono"
                       onChange={(event) => setSlug(event.target.value.trim())}
                     />
                     <div className="esm-manage-sync-actions">
-                      <button type="button" className="esm-button" disabled={busyAction !== null || saving} onClick={() => void saveAddress(slug)}>
+                      <button type="button" className="esm-button" disabled={!canSaveAddress || busyAction !== null || saving} onClick={() => void saveAddress(slug)}>
                         <Check className="esm-icon esm-icon-xs" />保存地址
                       </button>
                       <button type="button" className="esm-button" disabled={!record.customCode || busyAction !== null || saving} onClick={() => setResetAddressOpen(true)}>
@@ -458,6 +507,11 @@ export const ShareManagementDetailDialog = ({
                       </button>
                     </div>
                   </div>
+                  {slugInvalid ? (
+                    <p className="text-[11px] leading-4 text-rose-600" role="alert">{t("sharing.customSlugInvalid")}</p>
+                  ) : (
+                    <p className="text-[11px] leading-4 text-slate-500">{t("sharing.customSlugHint")}</p>
+                  )}
                 </div>
 
                 <div className="esm-manage-divider" />
@@ -494,37 +548,28 @@ export const ShareManagementDetailDialog = ({
                   </div>
                 </div>
 
-                <div className="esm-manage-field">
-                  <span className="esm-manage-label-line"><span>有效期</span><FieldHelp content="不设置即永久有效；自定义日期在当天 23:59 失效。" /></span>
-                  <div className={cn("esm-manage-expiry-control", expiry && "is-custom")}>
-                    <select
-                      className="esm-manage-select"
-                      value={expiry ? "custom" : "never"}
-                      onChange={(event) => {
-                        if (event.target.value === "never") setExpiry("");
-                        else {
-                          const date = new Date();
-                          date.setDate(date.getDate() + Number(event.target.value));
-                          setExpiry(toDateInput(date.toISOString()));
-                        }
-                      }}
-                    >
-                      <option value="never">永久有效</option>
-                      <option value="1">1 天</option>
-                      <option value="7">7 天</option>
-                      <option value="30">30 天</option>
-                      <option value="custom">自定义日期</option>
-                    </select>
-                    {expiry ? <input type="date" value={expiry} className="esm-manage-input" onChange={(event) => setExpiry(event.target.value)} /> : null}
-                  </div>
-                </div>
+                <ShareExpiryControls
+                  expiresAt={expiresAt}
+                  expired={Boolean(expiresAt && Date.parse(expiresAt) <= Date.now())}
+                  busy={saving || busyAction !== null}
+                  invalid={false}
+                  onChange={setExpiresAt}
+                />
 
                 <div className="esm-manage-field">
-                  <span>访问情况</span>
-                  <div className="esm-manage-stat-grid">
-                    <div className="esm-manage-stat"><span>累计访问：</span><strong>{record.viewCount} 次访问</strong></div>
-                    <div className="esm-manage-stat"><span>最近访问：</span><strong>{record.lastViewedAt ? formatShareDateTime(record.lastViewedAt) : "暂无访问记录"}</strong></div>
-                  </div>
+                  <ShareDialogSettingSwitch
+                    icon={trackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    label={t("sharing.trackViews")}
+                    hint={t("sharing.trackViewsHint")}
+                    checked={trackViews}
+                    disabled={saving || busyAction !== null}
+                    onCheckedChange={setTrackViews}
+                  />
+                  <ShareDialogViewStats
+                    trackViews={trackViews}
+                    viewCount={record.viewCount}
+                    lastViewedAt={record.lastViewedAt}
+                  />
                 </div>
 
                 <div className="esm-qr-setting">
@@ -549,20 +594,21 @@ export const ShareManagementDetailDialog = ({
                 <div className="esm-manage-field">
                   <span>已共享给</span>
                   <div className="esm-chip-list">
-                  {record.recipients.map((recipient) => (
-                    <span key={recipient.id} className="esm-person-chip">
-                      <span className="esm-avatar">{displayPersonName(recipient).slice(0, 1)}</span>
-                      {displayPersonName(recipient)}
-                      <button
-                        type="button"
-                        aria-label={`移除 ${displayPersonName(recipient)}`}
-                        onClick={() => setRecipientIds((current) => current.filter((id) => id !== recipient.id))}
-                      >
-                        <X className="esm-icon esm-icon-xs" />
-                      </button>
-                    </span>
-                  ))}
-                  {record.recipients.length === 0 ? <span className="esm-dialog-section-copy">暂无接收人</span> : null}
+                    {selectedRecipients.map((recipient) => (
+                      <span key={recipient.id} className="esm-person-chip">
+                        <span className="esm-avatar">{displayPersonName(recipient).slice(0, 1)}</span>
+                        {displayPersonName(recipient)}
+                        <button
+                          type="button"
+                          disabled={saving || busyAction !== null}
+                          aria-label={`移除 ${displayPersonName(recipient)}`}
+                          onClick={() => setRecipientIds((current) => current.filter((id) => id !== recipient.id))}
+                        >
+                          <X className="esm-icon esm-icon-xs" />
+                        </button>
+                      </span>
+                    ))}
+                    {selectedRecipients.length === 0 ? <span className="esm-dialog-section-copy">至少保留一位接收人</span> : null}
                   </div>
                 </div>
                 <label className="esm-manage-field">
@@ -575,66 +621,47 @@ export const ShareManagementDetailDialog = ({
                     onChange={(event) => setRecipientSearch(event.target.value)}
                   />
                   <div className="esm-recipient-candidate-list">
-                  {recipientsQuery.isPending ? (
-                    <div className="esm-recipient-candidate"><span className="esm-dialog-section-copy">正在加载接收人</span></div>
-                  ) : availableRecipients.length === 0 ? (
-                    <div className="esm-recipient-candidate"><span className="esm-dialog-section-copy">没有可添加的接收人</span></div>
-                  ) : availableRecipients.map((recipient) => (
-                    <div key={recipient.id} className="esm-recipient-candidate">
-                      <span className="esm-recipient-candidate-name"><strong>{displayPersonName(recipient)}</strong><span>@{recipient.username}</span></span>
-                      <button type="button" className="esm-button" onClick={() => setRecipientIds((current) => [...current, recipient.id])}>
-                        <UserPlus className="esm-icon esm-icon-xs" />添加
-                      </button>
-                    </div>
-                  ))}
+                    {recipientsQuery.isPending ? (
+                      <div className="esm-recipient-candidate"><span className="esm-dialog-section-copy">正在加载接收人</span></div>
+                    ) : availableRecipients.length === 0 ? (
+                      <div className="esm-recipient-candidate"><span className="esm-dialog-section-copy">没有可添加的接收人</span></div>
+                    ) : availableRecipients.map((recipient) => (
+                      <div key={recipient.id} className="esm-recipient-candidate">
+                        <span className="esm-recipient-candidate-name"><strong>{displayPersonName(recipient)}</strong><span>@{recipient.username}</span></span>
+                        <button type="button" className="esm-button" disabled={saving || busyAction !== null} onClick={() => setRecipientIds((current) => [...current, recipient.id])}>
+                          <UserPlus className="esm-icon esm-icon-xs" />添加
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </label>
                 <div className="esm-manage-field">
-                  <span>访问范围</span>
-                  <div className="esm-manage-stat-grid">
-                    <div className="esm-manage-stat"><span>接收人数：</span><strong>{recipientIds.length} 位</strong></div>
-                    <div className="esm-manage-stat"><span>访问情况：</span><strong>{record.viewCount} 次访问</strong></div>
+                  <div className="esm-manage-switch-row">
+                    <span>访问范围</span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <Users className="esm-icon esm-icon-xs" />
+                      接收人数：{recipientIds.length} 位
+                    </span>
                   </div>
+                  <ShareDialogViewStats
+                    trackViews={trackViews}
+                    viewCount={record.viewCount}
+                    lastViewedAt={record.lastViewedAt}
+                  />
                 </div>
-                <div className="esm-manage-two-col">
-                  <div className="esm-manage-field">
-                    <span>统一权限</span>
-                    <div className="esm-manage-segmented wide esm-manage-permission-segmented" role="group" aria-label="统一权限">
-                    {(["read", "download"] as const).map((value) => (
-                      <Tooltip key={value}>
-                        <TooltipTrigger asChild>
-                          <button type="button" aria-pressed={permission === value} onClick={() => setPermission(value)}>
-                            {SHARE_PERMISSION_LABEL[value]}
-                          </button>
-                        </TooltipTrigger>
-                        <TooltipContent side="top">
-                          {value === "read" ? "仅可预览，禁止复制、下载和转存。" : "可预览、复制、下载和转存，不可编辑。"}
-                        </TooltipContent>
-                      </Tooltip>
-                    ))}
-                    </div>
-                  </div>
-                  <div className="esm-manage-field">
-                    <span>有效期</span>
-                    <div className={cn("esm-manage-expiry-control", expiry && "is-custom")}>
-                      <select className="esm-manage-select" value={expiry ? "custom" : "never"} onChange={(event) => {
-                        if (event.target.value === "never") setExpiry("");
-                        else {
-                          const date = new Date();
-                          date.setDate(date.getDate() + Number(event.target.value));
-                          setExpiry(toDateInput(date.toISOString()));
-                        }
-                      }}>
-                      <option value="never">永久有效</option>
-                      <option value="1">1 天</option>
-                      <option value="7">7 天</option>
-                      <option value="30">30 天</option>
-                      <option value="custom">自定义</option>
-                      </select>
-                      {expiry ? <input type="date" value={expiry} className="esm-manage-input" onChange={(event) => setExpiry(event.target.value)} /> : null}
-                    </div>
-                  </div>
-                </div>
+                <InternalShareSettingsFields
+                  permission={permission}
+                  onPermissionChange={setPermission}
+                  expiresAt={expiresAt}
+                  expiryExpired={Boolean(expiresAt && Date.parse(expiresAt) <= Date.now())}
+                  expiryInvalid={false}
+                  onExpiresAtChange={setExpiresAt}
+                  trackViews={trackViews}
+                  onTrackViewsChange={setTrackViews}
+                  showLocation={showLocation}
+                  onShowLocationChange={setShowLocation}
+                  busy={saving || busyAction !== null}
+                />
               </div>
                 </Section>
               )}
@@ -661,7 +688,7 @@ export const ShareManagementDetailDialog = ({
               <button type="button" className="esm-button danger" disabled={saving || busyAction !== null} onClick={() => void (async () => { setBusyAction("cancel"); try { await onCancel(record); onOpenChange(false); } finally { setBusyAction(null); } })()}>
                 {busyAction === "cancel" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Ban className="esm-icon esm-icon-xs" />}取消分享
               </button>
-              <button type="button" className="esm-button primary" disabled={saving} onClick={() => void (record.method === "public" ? savePublic() : saveInternal())}>
+              <button type="button" className="esm-button primary" disabled={saving || !canSaveSettings} onClick={() => void (record.method === "public" ? savePublic() : saveInternal())}>
                 {saving ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Check className="esm-icon esm-icon-xs" />}保存设置
               </button>
             </>

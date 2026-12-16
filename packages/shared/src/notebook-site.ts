@@ -11,7 +11,11 @@ export const NotebookSiteSettingsSchema = z.object({
 }).strict();
 export type NotebookSiteSettings = z.infer<typeof NotebookSiteSettingsSchema>;
 export const NotebookSiteUpdateSchema = z.object({
-  siteSlug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]*$/).nullable().optional(),
+  siteSlug: z.string().trim().toLowerCase()
+    .regex(/^[a-z0-9-]*$/)
+    .max(40)
+    .nullable()
+    .optional(),
   settings: z.object({
     homeMemoId: NotebookSiteSettingsSchema.shape.homeMemoId.removeDefault().optional(),
     logoUrl: NotebookSiteSettingsSchema.shape.logoUrl.removeDefault().optional(),

@@ -320,6 +320,12 @@ describe("expiring and counted share pages", () => {
       await renderPublicMemoSharePage(new Request(`https://note.example/share/${token}.md`, { method: "HEAD" }), dbOf(sqlite), async () => new Response(shell));
       expect(viewCount(sqlite)).toBe(0);
       expect((await render(sqlite, `/share/${token}.md`)).status).toBe(200);
+      expect(viewCount(sqlite)).toBe(0);
+      sqlite.query("UPDATE memo_shares SET track_views = 1 WHERE token = ?").run(token);
+      expect((await render(sqlite, `/share/${token}.md`)).status).toBe(200);
+      expect(viewCount(sqlite)).toBe(1);
+      sqlite.query("UPDATE memo_shares SET track_views = 0 WHERE token = ?").run(token);
+      expect((await render(sqlite, `/share/${token}.md`)).status).toBe(200);
       expect(viewCount(sqlite)).toBe(1);
     } finally {
       sqlite.close();

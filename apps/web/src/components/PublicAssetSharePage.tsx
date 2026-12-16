@@ -29,7 +29,7 @@ export const PublicAssetSharePage = () => {
     retry: false,
   });
   const share = shareQuery.data?.pages[0]?.share;
-  useRecordPublicShareView("asset", code, Boolean(share));
+  useRecordPublicShareView("asset", code, Boolean(share?.share?.trackViews));
 
   useEffect(() => {
     if (share?.folder) setCurrentFolderId(share.folder.id);

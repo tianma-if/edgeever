@@ -213,9 +213,9 @@ describe("public notebook site controls", () => {
   test("old share upgrade preserves scope, token, and password while settings patch is independent", async () => {
     const f = fixture(await hashPassword("old-password"));
     const before = f.db.query("SELECT token, password_hash FROM notebook_shares").get();
-    const saved = await manage(f, "/site", { siteSlug: "My-Docs", settings: { footerText: "Example", sortMode: "title" } });
+    const saved = await manage(f, "/site", { siteSlug: "mydocs2026", settings: { footerText: "Example", sortMode: "title" } });
     expect(saved.status).toBe(200);
-    expect((await saved.json()).share.siteSlug).toBe("my-docs");
+    expect((await saved.json()).share.siteSlug).toBe("mydocs2026");
     await manage(f, "/site", { settings: { logoUrl: "https://example.org/logo.png" } });
     const { share } = await (await manage(f, "")).json();
     expect(share.siteSettings.footerText).toBe("Example");
@@ -228,15 +228,38 @@ describe("public notebook site controls", () => {
     expect(directory.share.memos).toHaveLength(3);
   });
 
+  test("keeps legacy site aliases and 43-character tokens readable while enforcing new addresses", async () => {
+    const f = fixture();
+    f.db.run("UPDATE notebook_shares SET site_slug = ? WHERE token = ?", ["legacy-site", token]);
+    expect((await f.app.request("/api/public/notebook-sites/legacy-site/resolve", {}, f.environment)).status).toBe(200);
+    expect((await f.request()).status).toBe(200);
+
+    const unchanged = await manage(f, "/site", { settings: { footerText: "legacy" } });
+    expect(unchanged.status).toBe(200);
+    expect((await unchanged.json()).share.siteSlug).toBe("legacy-site");
+
+    for (const siteSlug of ["abc", "abcde", "old-style", "notebook", "x".repeat(33)]) {
+      expect((await manage(f, "/site", { siteSlug })).status).toBe(400);
+    }
+    for (const siteSlug of ["abcdefgh", "a".repeat(32)]) {
+      expect((await manage(f, "/site", { siteSlug })).status).toBe(200);
+    }
+  });
+
   test("records notebook views only through explicit reporting and keeps password and expiry gates", async () => {
     const f = fixture();
     const viewCount = () => f.db.query("SELECT view_count FROM notebook_shares WHERE token = ?").get(token).view_count;
 
     expect((await f.request()).status).toBe(200);
     expect(viewCount()).toBe(0);
+    const untracked = await f.request("/views", { method: "POST" });
+    expect(untracked.status).toBe(200);
+    expect(await untracked.json()).toMatchObject({ ok: true, tracked: false });
+    expect(viewCount()).toBe(0);
+    f.db.run("UPDATE notebook_shares SET track_views = 1 WHERE token = ?", [token]);
     const recorded = await f.request("/views", { method: "POST" });
     expect(recorded.status).toBe(200);
-    expect(await recorded.json()).toMatchObject({ ok: true, viewCount: 1 });
+    expect(await recorded.json()).toMatchObject({ ok: true, tracked: true, viewCount: 1 });
     expect((await f.request()).status).toBe(200);
     expect(viewCount()).toBe(1);
 
@@ -424,19 +447,19 @@ describe("public notebook site controls", () => {
 
   test("homepages fall back on exclusion and aliases disclose identity only", async () => {
     const f = fixture();
-    await manage(f, "/site", { siteSlug: "My-Docs", settings: { homeMemoId: "memo_child" } });
+    await manage(f, "/site", { siteSlug: "mydocs2026", settings: { homeMemoId: "memo_child" } });
     expect((await (await f.request()).json()).share.settings.homeMemoId).toBe("memo_child");
     await manage(f, "/memos/memo_child", { excluded: true });
     expect((await (await f.request()).json()).share.settings.homeMemoId).toBeNull();
     expect((await manage(f, "/site", { settings: { homeMemoId: "memo_child" } })).status).toBe(400);
-    const alias = await f.app.request("/api/public/notebook-sites/my-docs/resolve", {}, f.environment);
+    const alias = await f.app.request("/api/public/notebook-sites/mydocs2026/resolve", {}, f.environment);
     expect(await alias.json()).toEqual({ token });
     const child = await f.app.request("/api/v1/notebooks/child/share", { method: "POST" }, f.environment);
     expect(child.status).toBe(200);
-    const collision = await f.app.request("/api/v1/notebooks/child/share/site", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ siteSlug: "MY-DOCS" }) }, f.environment);
+    const collision = await f.app.request("/api/v1/notebooks/child/share/site", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ siteSlug: "MYDOCS2026" }) }, f.environment);
     expect(collision.status).toBe(409);
     await f.app.request("/api/v1/notebooks/root/share", { method: "DELETE" }, f.environment);
-    expect((await f.app.request("/api/public/notebook-sites/my-docs/resolve", {}, f.environment)).status).toBe(404);
+    expect((await f.app.request("/api/public/notebook-sites/mydocs2026/resolve", {}, f.environment)).status).toBe(404);
     expect(f.db.query("SELECT count(*) AS count FROM notebook_share_excluded_memos").get().count).toBe(0);
   });
 
@@ -453,17 +476,17 @@ describe("public notebook site controls", () => {
   test("server HTML escapes metadata, preserves protected privacy, and denies excluded aliases", async () => {
     const f = fixture();
     f.db.run("UPDATE memos SET title = ?, excerpt = ? WHERE id = 'memo_child'", ["<script>secret()</script> $& $' $$", 'A & B "quote"']);
-    await manage(f, "/site", { siteSlug: "docs", settings: { allowIndexing: true, homeMemoId: "memo_child" } });
+    await manage(f, "/site", { siteSlug: "docs2026", settings: { allowIndexing: true, homeMemoId: "memo_child" } });
     const render = (path) => renderNotebookSitePage(new Request(`https://example.org${path}`), f.environment.storage.db,
       async () => new Response('<html><head><title>Old</title><meta name="description" content="old"></head><body><div id="root"></div></body></html>', { headers: { "content-type": "text/html" } }));
-    const visible = await render("/s/docs/memo_child");
+    const visible = await render("/s/docs2026/memo_child");
     expect(visible.status).toBe(200);
     expect(visible.headers.get("X-Robots-Tag")).toBe("index, follow");
     const html = await visible.text();
     expect(html).toContain("&lt;script&gt;secret()&lt;/script&gt;");
     expect(html).toContain("&lt;script&gt;secret()&lt;/script&gt; $&amp; $&#39; $$");
     expect(html).not.toContain("<script>secret()");
-    expect(html).toContain('rel="canonical" href="https://example.org/s/docs/memo_child"');
+    expect(html).toContain('rel="canonical" href="https://example.org/s/docs2026/memo_child"');
     expect(html).toContain('property="og:description" content="A &amp; B &quot;quote&quot;"');
     for (const suffix of ["", "/memo_child"]) {
       const tokenPage = await render(`/share/notebook/${token}${suffix}`);
@@ -471,20 +494,20 @@ describe("public notebook site controls", () => {
       expect(tokenPage.headers.get("X-Robots-Tag")).toBe(PUBLIC_PAGE_ROBOTS);
       const tokenHtml = await tokenPage.text();
       expect(tokenHtml).toContain(`<meta name="robots" content="${PUBLIC_PAGE_ROBOTS}">`);
-      expect(tokenHtml).toContain(`rel="canonical" href="https://example.org/s/docs${suffix}"`);
+      expect(tokenHtml).toContain(`rel="canonical" href="https://example.org/s/docs2026${suffix}"`);
     }
     // The stored zh-CN default title means "untitled"; the page falls back to the notebook name.
     f.db.run("UPDATE memos SET title = ? WHERE id = 'memo_child'", ["无标题笔记"]);
-    const untitledHtml = await (await render("/s/docs/memo_child")).text();
+    const untitledHtml = await (await render("/s/docs2026/memo_child")).text();
     expect(untitledHtml).not.toContain("无标题笔记");
     expect(untitledHtml).toMatch(/<title>[^<]+ · EdgeEver<\/title>/);
     await manage(f, "/memos/memo_child", { excluded: true });
-    const hidden = await render("/s/docs/memo_child");
+    const hidden = await render("/s/docs2026/memo_child");
     expect(hidden.status).toBe(404);
     expect(hidden.headers.get("X-Robots-Tag")).toBe(PUBLIC_PAGE_ROBOTS);
     expect(await hidden.text()).not.toContain("secret()");
     await manage(f, "", { passwordProtected: true });
-    const protectedPage = await render("/s/docs");
+    const protectedPage = await render("/s/docs2026");
     expect(protectedPage.headers.get("X-Robots-Tag")).toBe(PUBLIC_PAGE_ROBOTS);
     expect(await protectedPage.text()).not.toContain("secret()");
     expect(await render("/share/individual-token")).toBeNull();
@@ -620,7 +643,7 @@ describe("live recursive notebook sharing", () => {
       )
     ).json();
     expect(created.share.token).not.toBe(token);
-    expect(created.share.token).toHaveLength(43);
+    expect(created.share.token).toMatch(/^[a-z0-9]{16}$/);
     const again = await (
       await app.request(
         "/api/v1/notebooks/root/share",

@@ -12,6 +12,7 @@
     "./asset-share-paths": "./src/asset-share-paths.ts",
     "./memo-title": "./src/memo-title.ts",
     "./share-slug": "./src/share-slug.ts",
+    "./share-address": "./src/share-address.ts",
     "./ai-generation": "./src/ai-generation.ts",
     "./ai-generation-segments": "./src/ai-generation-segments.ts",
     "./ai-model-capabilities": "./src/ai-model-capabilities.ts",

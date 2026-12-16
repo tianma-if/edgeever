@@ -18,7 +18,7 @@ const render = async (props) => {
 describe("share expiry controls", () => {
   test("a share without expiry shows the picker and no expiry status", async () => {
     const html = await render();
-    expect(html).toContain('aria-label="Link expiry"');
+    expect(html).toContain('aria-label="Expiry"');
     expect(html).not.toContain("Expires ");
     expect(html).not.toContain("This link has expired");
   });

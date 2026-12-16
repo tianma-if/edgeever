@@ -26,6 +26,8 @@ export type MemoShare = {
   /** Times the note content was served to a visitor, and when that last happened. */
   viewCount?: number;
   lastViewedAt?: string | null;
+  /** Access counting is opt-in. */
+  trackViews?: boolean;
 };
 
 export { isValidMemoShareSlug, MEMO_SHARE_SLUG_MAX_LENGTH, MEMO_SHARE_SLUG_PATTERN, RESERVED_MEMO_SHARE_SLUGS } from "./share-slug";
@@ -54,6 +56,7 @@ export type NotebookShare = {
   expired: boolean;
   viewCount: number;
   lastViewedAt: string | null;
+  trackViews?: boolean;
 };
 
 export type PublicNotebookShare = {
@@ -63,6 +66,7 @@ export type PublicNotebookShare = {
   name: string;
   notebooks: Array<{ id: string; parentId: string | null; name: string }>;
   memos: Array<{ id: string; notebookId: string; title: string | null }>;
+  trackViews?: boolean;
 };
 
 export type ShareBodyAccess = {
@@ -98,6 +102,8 @@ export type PublicMemoShare = {
   /** Older servers and notebook shares may omit these; omission means visible. */
   showUpdatedAt?: boolean;
   showBranding?: boolean;
+  /** Older servers omit this; omission means access counting is disabled. */
+  trackViews?: boolean;
 };
 
 const RESOURCE_URL_PATTERN =

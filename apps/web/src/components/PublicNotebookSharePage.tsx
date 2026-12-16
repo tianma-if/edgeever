@@ -31,7 +31,7 @@ export const PublicNotebookSharePage = () => {
     refetchInterval: 30_000,
   });
   const share = directory.isError || identity.isError ? undefined : directory.data?.share;
-  useRecordPublicShareView("notebook", token, Boolean(share));
+  useRecordPublicShareView("notebook", token, Boolean(share?.trackViews));
   const memoId = routeMemoId || (new URLSearchParams(location.search).has("contents") ? undefined : share?.settings?.homeMemoId ?? undefined);
   const memo = useQuery({
     queryKey: ["public-notebook-memo", token, memoId],

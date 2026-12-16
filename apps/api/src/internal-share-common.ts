@@ -1,4 +1,4 @@
-import type { InternalShareCreateInput, InternalSharePermission } from "@edgeever/shared";
+import type { InternalSharePermission } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import type { DatabaseAdapter } from "./storage-contract";
 
@@ -18,8 +18,15 @@ export type InternalShareRow = {
   expires_at: string | null;
   view_count: number;
   last_viewed_at: string | null;
+  track_views: number;
+  show_location: number;
   created_at: string;
   updated_at: string;
+};
+
+export type InternalShareRecipientLookup = {
+  userId?: string;
+  username?: string;
 };
 
 export type InternalShareCursor = {
@@ -77,11 +84,22 @@ export const internalShareCapabilities = (
   };
 };
 
+export const mapInternalShareFields = (row: InternalShareRow) => ({
+  permission: row.permission,
+  expiresAt: row.expires_at,
+  viewCount: row.view_count ?? 0,
+  lastViewedAt: row.last_viewed_at,
+  trackViews: row.track_views === 1,
+  showLocation: row.show_location !== 0,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+});
+
 export const resolveInternalShareRecipient = async (
   db: DatabaseAdapter,
   currentUserId: string,
   workspaceId: string,
-  input: InternalShareCreateInput,
+  input: InternalShareRecipientLookup,
 ) => {
   const row = input.userId
     ? await db.prepare(
@@ -104,4 +122,29 @@ export const resolveInternalShareRecipient = async (
     throw new AppError("cannot_share_with_self", "Cannot share with your own account", 400);
   }
   return row;
+};
+
+export const resolveRecipientUsers = async (
+  db: DatabaseAdapter,
+  currentUserId: string,
+  workspaceId: string,
+  userIds: string[],
+) => {
+  const uniqueIds = [...new Set(userIds)];
+  if (uniqueIds.length === 0) return [];
+  const rows = await db.prepare(
+    `SELECT u.id, u.username, u.display_name,
+            MAX(CASE WHEN wm.workspace_id = ? THEN 1 ELSE 0 END) AS in_current_workspace
+     FROM users u
+     INNER JOIN workspace_members wm ON wm.user_id = u.id
+     WHERE u.id IN (SELECT value FROM json_each(?)) AND u.is_disabled = 0
+     GROUP BY u.id, u.username, u.display_name`,
+  ).bind(workspaceId, JSON.stringify(uniqueIds)).all<RecipientRow & { in_current_workspace: number }>();
+  if (rows.results.length !== uniqueIds.length) {
+    throw new AppError("not_found", "Target user not found or disabled", 404);
+  }
+  if (rows.results.some((row) => row.id === currentUserId || row.in_current_workspace === 1)) {
+    throw new AppError("cannot_share_with_self", "Cannot share with your own account", 400);
+  }
+  return rows.results.map(({ id, username, display_name }) => ({ id, username, display_name }));
 };

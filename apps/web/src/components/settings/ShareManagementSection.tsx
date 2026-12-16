@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   ShareManagementKind,
   ShareManagementRecord,
@@ -47,9 +48,7 @@ import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import {
-  ASSET_TYPE_LABEL,
   SHARE_KIND_LABEL,
-  SHARE_METHOD_LABEL,
   SHARE_PERMISSION_LABEL,
   SHARE_STATUS_LABEL,
   absoluteShareUrl,
@@ -137,28 +136,6 @@ const SortableHeader = ({
     </th>
   );
 };
-
-const Badge = ({
-  children,
-  tone = "slate",
-  className,
-}: {
-  children: ReactNode;
-  tone?: "slate" | "blue" | "emerald" | "rose";
-  className?: string;
-}) => (
-  <span
-    className={cn(
-      "esm-permission-badge",
-      tone === "blue" && "esm-method-badge public",
-      tone === "emerald" && "esm-status-badge valid",
-      tone === "rose" && "esm-status-badge expired",
-      className,
-    )}
-  >
-    {children}
-  </span>
-);
 
 const ActionButton = ({
   label,
@@ -290,23 +267,33 @@ const ShareInfoCell = ({
   record: ShareManagementRecord;
   onFeedback: Props["onFeedback"];
 }) => {
-  const recent = record.lastViewedAt ? `最近访问：${formatShareDate(record.lastViewedAt)}` : "暂无访问记录";
+  const { t } = useTranslation();
+  const viewText = record.trackViews
+    ? t("sharing.viewsCount", { count: record.viewCount })
+    : t("sharing.viewsNone");
+  const recent = record.trackViews
+    ? t("sharing.viewsLast", { date: record.lastViewedAt ? formatShareDate(record.lastViewedAt) : "-" })
+    : null;
   if (record.method === "public") {
     return (
       <div className="esm-share-info">
         <PasswordValue record={record} onFeedback={onFeedback} />
-        <Tip content={`访问情况：${record.viewCount} 次访问`}>
+        <Tip content={viewText}>
           <span className="esm-share-info-main" tabIndex={0}>
-            <Eye className="esm-icon esm-icon-xs" />
-            <span className="esm-truncate">{record.viewCount} 次访问</span>
+            {record.trackViews
+              ? <Eye className="esm-icon esm-icon-xs" />
+              : <EyeOff className="esm-icon esm-icon-xs" />}
+            <span className="esm-truncate">{viewText}</span>
           </span>
         </Tip>
-        <Tip content={recent}>
-          <span className="esm-share-info-end" tabIndex={0}>
-            <Clock3 className="esm-icon esm-icon-xs" />
-            {recent}
-          </span>
-        </Tip>
+        {recent ? (
+          <Tip content={recent}>
+            <span className="esm-share-info-end" tabIndex={0}>
+              <Clock3 className="esm-icon esm-icon-xs" />
+              {recent}
+            </span>
+          </Tip>
+        ) : null}
       </div>
     );
   }
@@ -319,18 +306,22 @@ const ShareInfoCell = ({
           {SHARE_PERMISSION_LABEL[record.permission]}
         </span>
       </Tip>
-      <Tip content={`访问情况：${record.viewCount} 次访问`}>
+      <Tip content={viewText}>
         <span className="esm-share-info-main" tabIndex={0}>
-          <Eye className="esm-icon esm-icon-xs" />
-          <span className="esm-truncate">{record.recipients.length} 位接收人 · {record.viewCount} 次访问</span>
+          {record.trackViews
+            ? <Eye className="esm-icon esm-icon-xs" />
+            : <EyeOff className="esm-icon esm-icon-xs" />}
+          <span className="esm-truncate">{viewText}</span>
         </span>
       </Tip>
-      <Tip content={recent}>
-        <span className="esm-share-info-end" tabIndex={0}>
-          <Clock3 className="esm-icon esm-icon-xs" />
-          {recent}
-        </span>
-      </Tip>
+      {recent ? (
+        <Tip content={recent}>
+          <span className="esm-share-info-end" tabIndex={0}>
+            <Clock3 className="esm-icon esm-icon-xs" />
+            {recent}
+          </span>
+        </Tip>
+      ) : null}
     </div>
   );
 };
@@ -458,6 +449,7 @@ const matchingSearchHits = (record: ShareManagementRecord, search: string) => {
 
 const ContentCell = ({
   record,
+  direction,
   searchHits,
   hitsExpanded,
   onToggleHits,
@@ -465,13 +457,14 @@ const ContentCell = ({
   onSelectFolder,
 }: {
   record: ShareManagementRecord;
+  direction: ShareManagementDirection;
   searchHits: ShareManagementSearchHit[];
   hitsExpanded: boolean;
   onToggleHits?: () => void;
   onPreview: (hit?: ShareManagementSearchHit | null) => void;
   onSelectFolder?: () => void;
 }) => {
-  const metadata = recordMetadata(record);
+  const metadata = recordMetadata(record, direction);
   const metadataText = metadata.join(" · ");
   const firstHit = searchHits[0];
   const multipleHits = searchHits.length > 1;
@@ -604,14 +597,21 @@ const OwnerCell = ({ record }: { record: ShareManagementRecord }) => {
   );
 };
 
-const SourceCell = ({ record }: { record: ShareManagementRecord }) => (
-  <Tip content={`来源 / 路径：${record.path || record.title}`}>
-    <span className="esm-info-line" tabIndex={0}>
-      <Folder className="esm-icon esm-icon-xs" />
-      <span className="esm-truncate">{record.path || record.title}</span>
-    </span>
-  </Tip>
-);
+const SourceCell = ({ record }: { record: ShareManagementRecord }) => {
+  const { t } = useTranslation();
+  const hidden = !record.showLocation;
+  const label = hidden ? t("sharing.locationHidden") : (record.path || record.title);
+  return (
+    <Tip content={hidden ? label : `来源 / 路径：${label}`}>
+      <span className="esm-info-line" tabIndex={0}>
+        {hidden
+          ? <EyeOff className="esm-icon esm-icon-xs" />
+          : <Folder className="esm-icon esm-icon-xs" />}
+        <span className="esm-truncate">{label}</span>
+      </span>
+    </Tip>
+  );
+};
 
 const ExpiryCell = ({ record }: { record: ShareManagementRecord }) => {
   const value = formatShareDate(record.expiresAt);
@@ -1085,6 +1085,7 @@ export const ShareManagementSection = ({
                     <td className="esm-cell-main">
                       <ContentCell
                         record={record}
+                        direction={direction}
                         searchHits={searchHits}
                         hitsExpanded={hitsExpanded}
                         onToggleHits={searchHits.length > 1 ? () => toggleSearchHits(record.id) : undefined}

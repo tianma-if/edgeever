@@ -5,14 +5,26 @@ import type {
   InternalSharePermission,
 } from "@edgeever/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoaderCircle, Search, ShieldCheck, UserMinus, UserPlus } from "lucide-react";
+import {
+  Clock3,
+  Eye,
+  LoaderCircle,
+  MapPin,
+  MapPinOff,
+  Pencil,
+  Search,
+  ShieldCheck,
+  UserMinus,
+  UserPlus,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { api, ApiRequestError } from "@/lib/api";
+import { ShareDialogViewStats } from "./ShareDialogFrame";
+import { InternalShareSettingsFields } from "./InternalShareSettings";
 
 type InternalShareEntry = InternalMemoShare | InternalNotebookShare | InternalAssetShare;
 export type InternalShareKind = "memo" | "notebook" | "resource" | "folder";
@@ -25,6 +37,12 @@ export type InternalShareTarget = {
 };
 
 type BatchShares = Record<string, InternalShareEntry[]>;
+type SharedUser = {
+  id: string;
+  username: string;
+  displayName: string | null;
+  entries: Array<{ target: InternalShareTarget; share: InternalShareEntry }>;
+};
 
 const listTargetShares = async (target: InternalShareTarget) => {
   switch (target.kind) {
@@ -35,40 +53,21 @@ const listTargetShares = async (target: InternalShareTarget) => {
   }
 };
 
-const grantTargetShare = async (
-  target: InternalShareTarget,
-  userId: string,
-  permission: InternalSharePermission,
-) => {
-  switch (target.kind) {
-    case "memo": return api.createMemoInternalShare(target.targetId, { userId, permission });
-    case "notebook": return api.createNotebookInternalShare(target.targetId, { userId, permission });
-    case "resource": return api.createResourceInternalShare(target.targetId, { userId, permission });
-    case "folder": return api.createFolderInternalShare(target.targetId, { userId, permission });
-  }
+const toBatchTarget = (target: InternalShareTarget) => ({
+  kind: target.kind,
+  targetId: target.targetId,
+});
+
+const formatInternalDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("/");
 };
 
-const revokeTargetShare = async (target: InternalShareTarget, userId: string) => {
-  switch (target.kind) {
-    case "memo": return api.revokeMemoInternalShare(target.targetId, userId);
-    case "notebook": return api.revokeNotebookInternalShare(target.targetId, userId);
-    case "resource": return api.revokeResourceInternalShare(target.targetId, userId);
-    case "folder": return api.revokeFolderInternalShare(target.targetId, userId);
-  }
-};
-
-const PERMISSION_OPTIONS = [
-  {
-    value: "read",
-    labelKey: "sharing.internalPermissionRead",
-    hintKey: "sharing.internalPermissionReadHint",
-  },
-  {
-    value: "download",
-    labelKey: "sharing.internalPermissionDownload",
-    hintKey: "sharing.internalPermissionDownloadHint",
-  },
-] as const;
 
 export const InternalShareTargetsPanel = ({
   targets,
@@ -85,8 +84,18 @@ export const InternalShareTargetsPanel = ({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [permission, setPermission] = useState<InternalSharePermission>("read");
-  const [lastResult, setLastResult] = useState<{ added: number; skipped: number } | null>(null);
-  const [lastRevokedCount, setLastRevokedCount] = useState<number | null>(null);
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
+  const [trackViews, setTrackViews] = useState(false);
+  const [showLocation, setShowLocation] = useState(true);
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editPermission, setEditPermission] = useState<InternalSharePermission>("read");
+  const [editExpiresAt, setEditExpiresAt] = useState<string | null>(null);
+  const [editTrackViews, setEditTrackViews] = useState(false);
+  const [editShowLocation, setEditShowLocation] = useState(true);
+  const [lastFeedback, setLastFeedback] = useState<{
+    key: string;
+    params?: Record<string, number>;
+  } | null>(null);
   const targetSignature = targets.map((target) => target.key).join("|");
 
   const sharesQuery = useQuery({
@@ -107,78 +116,88 @@ export const InternalShareTargetsPanel = ({
     retry: false,
   });
 
-  const loadCurrentShares = async () => {
-    const entries = await Promise.all(targets.map(async (target) => (
-      [target.key, await listTargetShares(target)] as const
-    )));
-    return Object.fromEntries(entries) as BatchShares;
+  const invalidateShares = () => {
+    void queryClient.invalidateQueries({ queryKey: ["internal-shares", "targets", targetSignature] });
+    void queryClient.invalidateQueries({ queryKey: ["share-management"] });
   };
 
   const grantMutation = useMutation({
-    mutationFn: async (input: { userId: string; permission: InternalSharePermission }) => {
-      const currentShares = await loadCurrentShares();
-      const existingPairs = new Set<string>();
-      for (const [targetKey, shares] of Object.entries(currentShares)) {
-        for (const share of shares) existingPairs.add(`${targetKey}:${share.targetUserId}`);
-      }
-
-      let added = 0;
-      let skipped = 0;
-      for (const target of targets) {
-        if (existingPairs.has(`${target.key}:${input.userId}`)) {
-          skipped += 1;
-          continue;
-        }
-        await grantTargetShare(target, input.userId, input.permission);
-        added += 1;
-      }
-      return { added, skipped };
-    },
-    onMutate: () => {
-      setLastResult(null);
-      setLastRevokedCount(null);
-    },
-    onSuccess: (result) => {
-      setLastResult(result);
-      void queryClient.invalidateQueries({ queryKey: ["internal-shares"] });
+    mutationFn: (input: {
+      mode: "add" | "update";
+      userId: string;
+      targets: InternalShareTarget[];
+      permission: InternalSharePermission;
+      expiresAt: string | null;
+      trackViews: boolean;
+      showLocation: boolean;
+    }) => api.batchInternalShares({
+      action: "grant",
+      targets: input.targets.map(toBatchTarget),
+      userId: input.userId,
+      permission: input.permission,
+      expiresAt: input.expiresAt,
+      trackViews: input.trackViews,
+      showLocation: input.showLocation,
+    }),
+    onMutate: () => setLastFeedback(null),
+    onSuccess: (result, input) => {
+      setLastFeedback(input.mode === "update"
+        ? { key: "sharing.internalUpdateResult", params: { count: result.changed } }
+        : { key: "sharing.internalBatchResult", params: { added: result.changed, skipped: result.skipped } });
+      if (input.mode === "update") setEditingUserId(null);
+      invalidateShares();
     },
   });
+
   const revokeMutation = useMutation({
-    mutationFn: async (userId: string) => {
-      const currentShares = await loadCurrentShares();
-      let removed = 0;
-      for (const targetKey of Object.keys(currentShares)) {
-        if (!currentShares[targetKey]?.some((share) => share.targetUserId === userId)) continue;
-        const target = targets.find((item) => item.key === targetKey);
-        if (!target) continue;
-        await revokeTargetShare(target, userId);
-        removed += 1;
-      }
-      return removed;
-    },
-    onMutate: () => {
-      setLastResult(null);
-      setLastRevokedCount(null);
-    },
-    onSuccess: (removed) => {
-      setLastRevokedCount(removed);
-      void queryClient.invalidateQueries({ queryKey: ["internal-shares"] });
+    mutationFn: (input: { userId: string; targets: InternalShareTarget[] }) =>
+      api.batchInternalShares({
+        action: "revoke",
+        targets: input.targets.map(toBatchTarget),
+        userId: input.userId,
+      }),
+    onMutate: () => setLastFeedback(null),
+    onSuccess: (result, input) => {
+      setLastFeedback({ key: "sharing.internalBatchRevokeResult", params: { count: result.changed } });
+      if (editingUserId === input.userId) setEditingUserId(null);
+      invalidateShares();
     },
   });
 
-  const coverageByUser = useMemo(() => {
-    const coverage = new Map<string, number>();
-    if (!sharesQuery.data) return coverage;
-    for (const shares of Object.values(sharesQuery.data)) {
-      const userIds = new Set(shares.map((share) => share.targetUserId));
-      for (const userId of userIds) coverage.set(userId, (coverage.get(userId) ?? 0) + 1);
+  const sharedUsers = useMemo(() => {
+    const byUser = new Map<string, SharedUser>();
+    for (const [targetKey, shares] of Object.entries(sharesQuery.data ?? {})) {
+      const target = targets.find((item) => item.key === targetKey);
+      if (!target) continue;
+      for (const share of shares) {
+        const user = byUser.get(share.targetUserId) ?? {
+          id: share.targetUserId,
+          username: share.targetUsername,
+          displayName: share.targetDisplayName,
+          entries: [],
+        };
+        user.entries.push({ target, share });
+        byUser.set(share.targetUserId, user);
+      }
+    }
+    return [...byUser.values()].sort((first, second) => (
+      (first.displayName || first.username).localeCompare(second.displayName || second.username)
+    ));
+  }, [sharesQuery.data, targets]);
+
+  const sharedTargetKeysByUser = useMemo(() => {
+    const coverage = new Map<string, Set<string>>();
+    for (const user of sharedUsers) {
+      coverage.set(user.id, new Set(user.entries.map((entry) => entry.target.key)));
     }
     return coverage;
-  }, [sharesQuery.data]);
+  }, [sharedUsers]);
 
   const recipients = recipientsQuery.data?.recipients ?? [];
   const normalizedSearch = search.trim().toLocaleLowerCase();
   const filteredRecipients = recipients.filter((recipient) => {
+    const sharedTargetKeys = sharedTargetKeysByUser.get(recipient.id);
+    if (targets.length > 0 && sharedTargetKeys?.size === targets.length) return false;
     if (!normalizedSearch) return true;
     return recipient.username.toLocaleLowerCase().includes(normalizedSearch)
       || (recipient.displayName ?? "").toLocaleLowerCase().includes(normalizedSearch);
@@ -186,130 +205,339 @@ export const InternalShareTargetsPanel = ({
   const sharesLoading = targets.length > 0 && sharesQuery.isPending;
   const busy = sharesLoading || recipientsQuery.isPending || grantMutation.isPending || revokeMutation.isPending;
   const error = sharesQuery.error || recipientsQuery.error || grantMutation.error || revokeMutation.error;
+  const expiryInvalid = [grantMutation.error, revokeMutation.error].some((item) => (
+    item instanceof ApiRequestError && item.code === "share_expiry_invalid"
+  ));
+
+  const startEditing = (user: SharedUser) => {
+    const permissionValues = new Set(user.entries.map((entry) => entry.share.permission));
+    const expiryValues = new Set(user.entries.map((entry) => entry.share.expiresAt ?? ""));
+    setEditPermission(permissionValues.size === 1 && permissionValues.has("download") ? "download" : "read");
+    setEditExpiresAt(expiryValues.size === 1 ? (user.entries[0]?.share.expiresAt ?? null) : null);
+    setEditTrackViews(user.entries.every((entry) => entry.share.trackViews));
+    setEditShowLocation(user.entries.every((entry) => entry.share.showLocation));
+    setEditingUserId(user.id);
+    setLastFeedback(null);
+  };
+
+  const sharedUserSummary = (user: SharedUser) => {
+    const permissions = new Set(user.entries.map((entry) => entry.share.permission));
+    const expiries = new Set(user.entries.map((entry) => entry.share.expiresAt ?? ""));
+    const tracking = new Set(user.entries.map((entry) => entry.share.trackViews));
+    const locations = new Set(user.entries.map((entry) => entry.share.showLocation));
+    const trackingState = tracking.size === 1
+      ? (tracking.has(true) ? "tracked" : "untracked")
+      : "mixed";
+    const trackedEntries = user.entries.filter((entry) => entry.share.trackViews);
+    const viewCount = trackedEntries.reduce((total, entry) => total + entry.share.viewCount, 0);
+    const lastViewedAt = trackedEntries
+      .map((entry) => entry.share.lastViewedAt)
+      .filter((value): value is string => Boolean(value))
+      .sort((first, second) => (
+        (Date.parse(second) || 0) - (Date.parse(first) || 0)
+      ))[0] ?? null;
+    const permissionLabel = permissions.size === 1
+      ? t([...permissions][0] === "download"
+        ? "sharing.internalPermissionDownload"
+        : "sharing.internalPermissionRead")
+      : t("sharing.internalMixed");
+    const expiryLabel = expiries.size === 1
+      ? ([...expiries][0] ? formatInternalDate([...expiries][0]) : t("sharing.expiryNever"))
+      : t("sharing.internalMixed");
+    return {
+      permissionLabel,
+      expiryLabel,
+      trackingState,
+      viewCount,
+      lastViewedAt,
+      locationLabel: locations.size === 1
+        ? (locations.has(true) ? t("sharing.locationVisibility") : t("sharing.locationHidden"))
+        : t("sharing.internalMixed"),
+      locationEnabled: locations.size === 1 && locations.has(true),
+    };
+  };
 
   return (
     <div className="space-y-4">
       <p className="text-xs leading-5 text-slate-600">{hint}</p>
       {preview}
 
-      <div className="space-y-1.5">
+      <section className="space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
           <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
-          <span>{t("sharing.internalPermissionLabel")}</span>
+          <span>{t("sharing.internalSharedUsersTitle")}</span>
         </div>
-        <div
-          className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
-          role="group"
-          aria-label={t("sharing.internalPermissionLabel")}
-        >
-          {PERMISSION_OPTIONS.map((option) => (
-            <Tooltip key={option.value}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-pressed={permission === option.value}
-                  disabled={busy}
-                  onClick={() => setPermission(option.value)}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60",
-                    permission === option.value
-                      ? "bg-card text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900",
-                  )}
-                >
-                  {t(option.labelKey)}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top">{t(option.hintKey)}</TooltipContent>
-            </Tooltip>
-          ))}
-        </div>
-      </div>
+        {sharesLoading ? (
+          <div className="flex items-center justify-center rounded-lg border border-slate-200 py-4 text-slate-500" role="status">
+            <LoaderCircle className="h-4 w-4 animate-spin" />
+          </div>
+        ) : sharedUsers.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-xs text-slate-500">
+            {t("sharing.internalEmpty")}
+          </p>
+        ) : (
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-card">
+            {sharedUsers.map((user) => {
+              const summary = sharedUserSummary(user);
+              const mutatingThisUser = revokeMutation.isPending && revokeMutation.variables?.userId === user.id;
+              const editing = editingUserId === user.id;
+              return (
+                <div key={user.id} className="border-b border-slate-100 last:border-b-0">
+                  <div className="flex items-start gap-2.5 px-3 py-2.5">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-medium text-slate-600">
+                      {(user.displayName || user.username).slice(0, 1).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-xs font-medium text-slate-800">
+                          {user.displayName || user.username}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-500">
+                          {user.entries.length}/{targets.length}
+                        </span>
+                      </div>
+                      {user.displayName && user.displayName !== user.username ? (
+                        <span className="block truncate text-[11px] text-slate-500">@{user.username}</span>
+                      ) : null}
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <ShieldCheck className="h-3 w-3 shrink-0" />
+                          {summary.permissionLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock3 className="h-3 w-3 shrink-0" />
+                          {summary.expiryLabel}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          {summary.locationEnabled
+                            ? <MapPin className="h-3 w-3 shrink-0" />
+                            : <MapPinOff className="h-3 w-3 shrink-0" />}
+                          {summary.locationLabel}
+                        </span>
+                      </div>
+                      <div className="mt-1">
+                        {summary.trackingState === "mixed" ? (
+                          <p className="inline-flex items-center gap-1.5 text-[11px] leading-5 text-slate-500">
+                            <Eye className="h-3.5 w-3.5 shrink-0" />
+                            {t("sharing.internalTrackingMixed")}
+                          </p>
+                        ) : (
+                          <ShareDialogViewStats
+                            trackViews={summary.trackingState === "tracked"}
+                            viewCount={summary.viewCount}
+                            lastViewedAt={summary.lastViewedAt}
+                            formatDate={formatInternalDate}
+                          />
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busy}
+                            aria-label={`${t("sharing.internalEditAction")} ${user.displayName || user.username}`}
+                            aria-pressed={editing}
+                            onClick={() => editing ? setEditingUserId(null) : startEditing(user)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t("sharing.internalEditAction")}</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busy}
+                            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            aria-label={`${t("sharing.internalRevoke")} ${user.displayName || user.username}`}
+                            onClick={() => revokeMutation.mutate({ userId: user.id, targets })}
+                          >
+                            {mutatingThisUser
+                              ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                              : <UserMinus className="h-3.5 w-3.5" />}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>{t("sharing.internalRevoke")}</TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={t("sharing.internalSearchPlaceholder")}
-          aria-label={t("sharing.internalSearchPlaceholder")}
-          className="h-8 pl-8 text-xs"
-        />
-      </div>
-
-      {recipientsQuery.isPending || sharesLoading ? (
-        <div className="flex items-center justify-center py-4 text-slate-500" role="status">
-          <LoaderCircle className="h-4 w-4 animate-spin" />
-        </div>
-      ) : recipients.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-xs text-slate-500">
-          {t("sharing.internalNoRecipients")}
-        </p>
-      ) : filteredRecipients.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-xs text-slate-500">
-          {t("sharing.internalNoMatches")}
-        </p>
-      ) : (
-        <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-card">
-          {filteredRecipients.map((recipient) => {
-            const sharedCount = coverageByUser.get(recipient.id) ?? 0;
-            const fullyShared = targets.length > 0 && sharedCount === targets.length;
-            const sharingThisRecipient = grantMutation.isPending && grantMutation.variables?.userId === recipient.id;
-            const revokingThisRecipient = revokeMutation.isPending && revokeMutation.variables === recipient.id;
-            const mutatingThisRecipient = sharingThisRecipient || revokingThisRecipient;
-            const actionLabel = fullyShared ? t("sharing.internalRevoke") : t("sharing.internalAddAction");
-            return (
-              <div
-                key={recipient.id}
-                className="flex items-center gap-3 border-b border-slate-100 px-3 py-2 last:border-b-0"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium text-slate-800">
-                    {recipient.displayName || recipient.username}
-                  </span>
-                  {recipient.displayName && recipient.displayName !== recipient.username ? (
-                    <span className="block truncate text-[11px] text-slate-500">@{recipient.username}</span>
+                  {editing ? (
+                    <div className="mx-3 mb-3 space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-slate-800">
+                          {t("sharing.internalEditTitle", { name: user.displayName || user.username })}
+                        </p>
+                        <p className="text-[11px] leading-4 text-slate-500">{t("sharing.internalEditHint")}</p>
+                      </div>
+                      <InternalShareSettingsFields
+                        permission={editPermission}
+                        onPermissionChange={setEditPermission}
+                        expiresAt={editExpiresAt}
+                        expiryExpired={Boolean(editExpiresAt && Date.parse(editExpiresAt) <= Date.now())}
+                        expiryInvalid={expiryInvalid}
+                        onExpiresAtChange={setEditExpiresAt}
+                        trackViews={editTrackViews}
+                        onTrackViewsChange={setEditTrackViews}
+                        showLocation={editShowLocation}
+                        onShowLocationChange={setEditShowLocation}
+                        busy={busy}
+                      />
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => setEditingUserId(null)}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="solid"
+                          disabled={busy}
+                          onClick={() => grantMutation.mutate({
+                            mode: "update",
+                            userId: user.id,
+                            targets: user.entries.map((entry) => entry.target),
+                            permission: editPermission,
+                            expiresAt: editExpiresAt,
+                            trackViews: editTrackViews,
+                            showLocation: editShowLocation,
+                          })}
+                        >
+                          {grantMutation.isPending && editingUserId === user.id
+                            ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                            : null}
+                          {t("sharing.internalSaveSettings")}
+                        </Button>
+                      </div>
+                    </div>
                   ) : null}
-                </span>
-                <span className="shrink-0 text-[11px] tabular-nums text-slate-500">
-                  {sharedCount}/{targets.length}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  aria-label={`${actionLabel} ${recipient.displayName || recipient.username}`}
-                  onClick={() => {
-                    if (fullyShared) revokeMutation.mutate(recipient.id);
-                    else grantMutation.mutate({ userId: recipient.id, permission });
-                  }}
-                  className={cn(
-                    "h-7 shrink-0 gap-1 px-2.5 text-xs",
-                    fullyShared && "border-rose-200 text-rose-600 hover:bg-rose-50 hover:text-rose-700",
-                  )}
-                >
-                  {mutatingThisRecipient
-                    ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                    : fullyShared
-                      ? <UserMinus className="h-3.5 w-3.5" />
-                      : <UserPlus className="h-3.5 w-3.5" />}
-                  {actionLabel}
-                </Button>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
-      {lastResult ? (
+      <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+          <UserPlus className="h-3.5 w-3.5 text-slate-500" />
+          <span>{t("sharing.internalSettingsTitle")}</span>
+        </div>
+        <InternalShareSettingsFields
+          permission={permission}
+          onPermissionChange={setPermission}
+          expiresAt={expiresAt}
+          expiryInvalid={expiryInvalid}
+          onExpiresAtChange={setExpiresAt}
+          trackViews={trackViews}
+          onTrackViewsChange={setTrackViews}
+          showLocation={showLocation}
+          onShowLocationChange={setShowLocation}
+          busy={busy}
+        />
+      </section>
+
+      <section className="space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+          <UserPlus className="h-3.5 w-3.5 text-slate-500" />
+          <span>{t("sharing.internalAddRecipientsTitle")}</span>
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t("sharing.internalSearchPlaceholder")}
+            aria-label={t("sharing.internalSearchPlaceholder")}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+
+        {recipientsQuery.isPending || sharesLoading ? (
+          <div className="flex items-center justify-center py-4 text-slate-500" role="status">
+            <LoaderCircle className="h-4 w-4 animate-spin" />
+          </div>
+        ) : recipients.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-xs text-slate-500">
+            {t("sharing.internalNoRecipients")}
+          </p>
+        ) : filteredRecipients.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2.5 text-xs text-slate-500">
+            {t("sharing.internalNoMatches")}
+          </p>
+        ) : (
+          <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-card">
+            {filteredRecipients.map((recipient) => {
+              const sharedTargetKeys = sharedTargetKeysByUser.get(recipient.id) ?? new Set<string>();
+              const sharedCount = sharedTargetKeys.size;
+              const partiallyShared = sharedCount > 0;
+              const sharingThisRecipient = grantMutation.isPending && grantMutation.variables?.userId === recipient.id;
+              const actionLabel = partiallyShared
+                ? t("sharing.internalCompleteAction")
+                : t("sharing.internalAddAction");
+              return (
+                <div
+                  key={recipient.id}
+                  className="flex items-center gap-3 border-b border-slate-100 px-3 py-2 last:border-b-0"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-slate-800">
+                      {recipient.displayName || recipient.username}
+                    </span>
+                    {recipient.displayName && recipient.displayName !== recipient.username ? (
+                      <span className="block truncate text-[11px] text-slate-500">@{recipient.username}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-slate-500">
+                    {sharedCount}/{targets.length}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    aria-label={`${actionLabel} ${recipient.displayName || recipient.username}`}
+                    onClick={() => {
+                      const missingTargets = targets.filter((target) => !sharedTargetKeys.has(target.key));
+                      grantMutation.mutate({
+                        mode: "add",
+                        userId: recipient.id,
+                        targets: missingTargets,
+                        permission,
+                        expiresAt,
+                        trackViews,
+                        showLocation,
+                      });
+                    }}
+                    className="h-7 shrink-0 gap-1 px-2.5 text-xs"
+                  >
+                    {sharingThisRecipient
+                      ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                      : <UserPlus className="h-3.5 w-3.5" />}
+                    {actionLabel}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {lastFeedback ? (
         <p className="text-xs leading-5 text-emerald-700" role="status">
-          {t("sharing.internalBatchResult", { added: lastResult.added, skipped: lastResult.skipped })}
-        </p>
-      ) : null}
-      {lastRevokedCount !== null ? (
-        <p className="text-xs leading-5 text-emerald-700" role="status">
-          {t("sharing.internalBatchRevokeResult", { count: lastRevokedCount })}
+          {t(lastFeedback.key, lastFeedback.params)}
         </p>
       ) : null}
       {error ? (

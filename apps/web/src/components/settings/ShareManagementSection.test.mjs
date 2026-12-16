@@ -5,6 +5,7 @@ const sectionSource = readFileSync(new URL("./ShareManagementSection.tsx", impor
 const cardSource = readFileSync(new URL("./ShareManagementCard.tsx", import.meta.url), "utf8");
 const previewSource = readFileSync(new URL("./ShareManagementPreviewDialog.tsx", import.meta.url), "utf8");
 const detailDialogSource = readFileSync(new URL("./ShareManagementDetailDialog.tsx", import.meta.url), "utf8");
+const internalShareSettingsSource = readFileSync(new URL("../dialogs/InternalShareSettings.tsx", import.meta.url), "utf8");
 const shareManagementCss = readFileSync(new URL("./share-management.css", import.meta.url), "utf8");
 const hookSource = readFileSync(new URL("../../hooks/useRecordPublicShareView.ts", import.meta.url), "utf8");
 const publicNoteSource = readFileSync(new URL("../PublicSharePage.tsx", import.meta.url), "utf8");
@@ -119,12 +120,22 @@ describe("share management pagination and view reporting", () => {
     expect(previewSource).toContain('<ButtonTooltip title="关闭预览">');
     expect(previewSource).toContain('aria-label="关闭预览"');
   });
-  test("reports public note, notebook, and attachment views after content loads", () => {
+  test("reports public note, notebook, and attachment views only when tracking is enabled", () => {
     expect(hookSource).toContain("api.recordPublicShareView");
     expect(hookSource).toContain("reportedRef.current === key");
-    expect(publicNoteSource).toContain('useRecordPublicShareView("note", token, Boolean(share))');
-    expect(publicNotebookSource).toContain('useRecordPublicShareView("notebook", token, Boolean(share))');
-    expect(publicAssetSource).toContain('useRecordPublicShareView("asset", code, Boolean(share))');
+    expect(publicNoteSource).toContain('useRecordPublicShareView("note", token, Boolean(share?.trackViews))');
+    expect(publicNotebookSource).toContain('useRecordPublicShareView("notebook", token, Boolean(share?.trackViews))');
+    expect(publicAssetSource).toContain('useRecordPublicShareView("asset", code, Boolean(share?.share?.trackViews))');
+  });
+
+  test("shows explicit hidden-location and untracked states with matching icons", () => {
+    expect(sectionSource).toContain('t("sharing.locationHidden")');
+    expect(sectionSource).toContain('t("sharing.viewsNone")');
+    expect(sectionSource).toContain("<EyeOff");
+    expect(detailDialogSource).toContain('t("sharing.locationHidden")');
+    expect(detailDialogSource).toContain('t("sharing.viewsNone")');
+    expect(detailDialogSource).toContain("<InternalShareSettingsFields");
+    expect(internalShareSettingsSource).toContain("<MapPinOff");
   });
   test("share previews reuse shared read-only note, text, media, and image viewers", () => {
     expect(previewSource).toContain("<AssetMarkdownPreview");

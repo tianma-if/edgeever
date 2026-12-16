@@ -179,7 +179,7 @@ export const registerAssetShareRoutes = (app: Hono<AppEnv>) => {
     if (row.password_hash && !(await allowPasswordProtectedShare(c, row.token, row.password_hash))) {
       return sharePasswordRequired(c);
     }
-    const result = await incrementAssetShareView(c.env.storage.db, row.id);
+    const result = await incrementAssetShareView(c.env.storage.db, row.id, row.track_views === 1);
     if (!result) return notFound(c, "Shared item not found");
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");

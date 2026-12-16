@@ -547,7 +547,7 @@ describe("attachment library service", () => {
     const firstShare = await createAssetShare(context(), { resourceId: first.id });
     await updateAssetShare(context(), firstShare.id, { code: "releasedfile" });
     const regenerated = await updateAssetShare(context(), firstShare.id, { code: null });
-    expect(regenerated.code).toMatch(/^[a-z0-9]{12}$/);
+    expect(regenerated.code).toMatch(/^[a-z0-9]{16}$/);
     expect(regenerated.code).not.toBe("releasedfile");
 
     sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_other', 'Other workspace', 1)").run();
@@ -724,10 +724,24 @@ describe("attachment library service", () => {
     expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
       .toEqual({ view_count: 0 });
 
+    const untracked = await app.request("/share/asset/pagedshare/views", { method: "POST" }, { storage });
+    expect(untracked.status).toBe(200);
+    expect(await untracked.json()).toMatchObject({ ok: true, tracked: false });
+    expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
+      .toEqual({ view_count: 0 });
+
+    sqlite.query("UPDATE asset_shares SET track_views = 1 WHERE id = 'share_paged'").run();
     const recorded = await app.request("/share/asset/pagedshare/views", { method: "POST" }, { storage });
     expect(recorded.status).toBe(200);
-    expect(await recorded.json()).toMatchObject({ ok: true, viewCount: 1 });
+    expect(await recorded.json()).toMatchObject({ ok: true, tracked: true, viewCount: 1 });
     expect((await app.request("/share/asset/pagedshare/data?limit=2", {}, { storage })).status).toBe(200);
+    expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
+      .toEqual({ view_count: 1 });
+
+    sqlite.query("UPDATE asset_shares SET track_views = 0 WHERE id = 'share_paged'").run();
+    const paused = await app.request("/share/asset/pagedshare/views", { method: "POST" }, { storage });
+    expect(paused.status).toBe(200);
+    expect(await paused.json()).toMatchObject({ ok: true, tracked: false });
     expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
       .toEqual({ view_count: 1 });
 
@@ -735,6 +749,41 @@ describe("attachment library service", () => {
     expect((await app.request("/share/asset/pagedshare/views", { method: "POST" }, { storage })).status).toBe(410);
     expect(sqlite.query("SELECT view_count FROM asset_shares WHERE id = 'share_paged'").get())
       .toEqual({ view_count: 1 });
+  });
+
+  test("keeps legacy short codes readable while rejecting them for new addresses", async () => {
+    const { context, sqlite, storage, userAuth } = createFixture();
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "legacy.txt",
+      bytes: new TextEncoder().encode("legacy"),
+    });
+    const share = await createAssetShare(context(), { resourceId: resource.id });
+    sqlite.query("UPDATE asset_shares SET public_code = 'abc' WHERE id = ?").run(share.id);
+
+    const app = new Hono();
+    app.use("/api/v1/*", async (c, next) => {
+      c.set("auth", userAuth);
+      await next();
+    });
+    registerAssetShareRoutes(app);
+
+    expect((await app.request("/share/asset/abc/data", {}, { storage })).status).toBe(200);
+    for (const code of ["abc", "abcde", "bad-code", "notebook"]) {
+      const response = await app.request(`/api/v1/assets/shares/${share.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code }),
+      }, { storage });
+      expect(response.status).toBe(400);
+    }
+    const updated = await app.request(`/api/v1/assets/shares/${share.id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "custom2026" }),
+    }, { storage });
+    expect(updated.status).toBe(200);
+    expect((await updated.json()).share).toMatchObject({ code: "custom2026" });
   });
 
   test("serves shared text source inline without changing attachment content", async () => {

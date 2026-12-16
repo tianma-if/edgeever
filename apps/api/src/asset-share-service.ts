@@ -1,5 +1,5 @@
 import {
-  normalizeAssetShareCodeLength,
+  generateShareAddress,
   type AssetShare,
   type AssetShareTarget,
   type ManagedAssetShare,
@@ -38,6 +38,7 @@ export type AssetShareRow = {
   expires_at: string | null;
   view_count: number;
   last_viewed_at: string | null;
+  track_views: number;
   created_at: string;
   updated_at: string;
 };
@@ -50,7 +51,7 @@ type AssetShareTargetRow = AssetShareRow & {
 const assetShareColumns = `sh.id, sh.workspace_id, sh.resource_id, sh.folder_id, sh.token, sh.public_code,
   sh.created_by, sh.password_hash, sh.password_encrypted, sh.unlock_failed_count,
   sh.unlock_window_started_at, sh.unlock_blocked_until, sh.expires_at, sh.view_count,
-  sh.last_viewed_at, sh.created_at, sh.updated_at`;
+  sh.last_viewed_at, sh.track_views, sh.created_at, sh.updated_at`;
 
 const resourceSelect = `r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id,
   r.bucket_name, r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
@@ -71,29 +72,13 @@ export const mapAssetShare = (row: AssetShareRow): AssetShare => ({
   expired: isAssetShareExpired(row.expires_at),
   viewCount: row.view_count ?? 0,
   lastViewedAt: row.last_viewed_at,
+  trackViews: row.track_views === 1,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 });
 
-const ASSET_SHARE_CODE_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
-const ASSET_SHARE_CODE_RANDOM_LIMIT =
-  Math.floor(256 / ASSET_SHARE_CODE_ALPHABET.length) * ASSET_SHARE_CODE_ALPHABET.length;
-
 /** Cryptographically secure, unbiased base36 code generation. */
-export const generateAssetShareCode = (length: unknown) => {
-  const normalizedLength = normalizeAssetShareCodeLength(length);
-  const result: string[] = [];
-  const bytes = new Uint8Array(Math.max(16, normalizedLength * 2));
-  while (result.length < normalizedLength) {
-    globalThis.crypto.getRandomValues(bytes);
-    for (const byte of bytes) {
-      if (byte >= ASSET_SHARE_CODE_RANDOM_LIMIT) continue;
-      result.push(ASSET_SHARE_CODE_ALPHABET[byte % ASSET_SHARE_CODE_ALPHABET.length]);
-      if (result.length === normalizedLength) break;
-    }
-  }
-  return result.join("");
-};
+export const generateAssetShareCode = (length: unknown) => generateShareAddress(length);
 
 const createUniqueAssetShareCode = async (db: DatabaseAdapter, length: unknown) => {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -186,7 +171,7 @@ export const listAssetShares = async (
 
 export const createAssetShare = async (
   context: AppContext,
-  input: { resourceId?: string; folderId?: string; codeLength?: number },
+  input: { resourceId?: string; folderId?: string; codeLength?: number; trackViews?: boolean },
 ): Promise<AssetShare> => {
   const db = context.env.storage.db;
   const workspaceId = context.get("auth").workspaceId;
@@ -206,8 +191,8 @@ export const createAssetShare = async (
   const publicCode = await createUniqueAssetShareCode(db, input.codeLength);
   await db.prepare(
     `INSERT INTO asset_shares (
-       id, workspace_id, resource_id, folder_id, token, public_code, created_by, created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       id, workspace_id, resource_id, folder_id, token, public_code, track_views, created_by, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(
     id,
     workspaceId,
@@ -215,6 +200,7 @@ export const createAssetShare = async (
     target.folder?.id ?? null,
     token,
     publicCode,
+    Number(input.trackViews ?? false),
     context.get("auth").actorId,
     now,
     now,
@@ -261,7 +247,7 @@ export const getAssetShareByCode = async (
 export const updateAssetShare = async (
   context: AppContext,
   shareId: string,
-  input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null },
+  input: { passwordProtected?: boolean; password?: string; code?: string | null; codeLength?: number; expiresAt?: string | null; trackViews?: boolean },
 ): Promise<AssetShare> => {
   const db = context.env.storage.db;
   const workspaceId = context.get("auth").workspaceId;
@@ -274,7 +260,7 @@ export const updateAssetShare = async (
   let publicCode = existing.public_code;
   if (input.code !== undefined) {
     publicCode = input.code === null
-      ? await createUniqueAssetShareCode(db, existing.public_code.length)
+      ? await createUniqueAssetShareCode(db, input.codeLength)
       : input.code;
   }
   if (publicCode !== existing.public_code) {
@@ -300,7 +286,7 @@ export const updateAssetShare = async (
   const updateStatement = db.prepare(
     `UPDATE asset_shares
      SET password_hash = ?, password_encrypted = ?, public_code = ?, expires_at = ?,
-         unlock_failed_count = 0, unlock_window_started_at = NULL, unlock_blocked_until = NULL,
+         track_views = ?, unlock_failed_count = 0, unlock_window_started_at = NULL, unlock_blocked_until = NULL,
          updated_at = ?
      WHERE id = ? AND workspace_id = ?`,
   );
@@ -310,6 +296,7 @@ export const updateAssetShare = async (
       passwordEncrypted,
       publicCode,
       input.expiresAt !== undefined ? input.expiresAt : existing.expires_at,
+      input.trackViews === undefined ? existing.track_views : Number(input.trackViews),
       now,
       shareId,
       workspaceId,
@@ -474,16 +461,17 @@ export const getPublicAssetTargetResource = async (
    LIMIT 1`,
 ).bind(code).first<ResourceRow>();
 
-export const incrementAssetShareView = async (db: DatabaseAdapter, shareId: string) => {
+export const incrementAssetShareView = async (db: DatabaseAdapter, shareId: string, trackViews = false) => {
+  if (!trackViews) return { tracked: false } as const;
   const now = isoNow();
   const row = await db.prepare(
     `UPDATE asset_shares
      SET view_count = view_count + 1, last_viewed_at = ?
-     WHERE id = ?
+     WHERE id = ? AND track_views = 1
      RETURNING view_count, last_viewed_at`,
   ).bind(now, shareId).first<{ view_count: number; last_viewed_at: string | null }>();
   return row
-    ? { viewCount: Number(row.view_count ?? 0), lastViewedAt: row.last_viewed_at ?? now }
+    ? { tracked: true as const, viewCount: Number(row.view_count ?? 0), lastViewedAt: row.last_viewed_at ?? now }
     : null;
 };
 

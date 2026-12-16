@@ -1,9 +1,8 @@
 import {
-  ASSET_SHARE_CODE_MAX_LENGTH,
-  ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH,
-  isValidAssetShareCode,
-  isValidMemoShareSlug,
-  MEMO_SHARE_SLUG_MAX_LENGTH,
+  isValidShareAddress,
+  normalizeShareAddressLength,
+  SHARE_ADDRESS_MAX_LENGTH,
+  SHARE_ADDRESS_MIN_LENGTH,
 } from "@edgeever/shared";
 import { Check, LoaderCircle, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -12,12 +11,56 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
+export const ShareAddressLengthControl = ({
+  value,
+  disabled = false,
+  onChange,
+}: {
+  value: number;
+  disabled?: boolean;
+  onChange: (length: number) => void;
+}) => {
+  const { t } = useTranslation();
+  const inputId = useId();
+  const length = normalizeShareAddressLength(value);
+
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <label htmlFor={inputId} className="text-xs font-medium leading-5 text-slate-800">
+          {t("sharing.addressLength")}
+        </label>
+        <span className="shrink-0 text-xs font-medium tabular-nums text-slate-600">
+          {t("sharing.addressLengthValue", { length })}
+        </span>
+      </div>
+      <input
+        id={inputId}
+        type="range"
+        min={SHARE_ADDRESS_MIN_LENGTH}
+        max={SHARE_ADDRESS_MAX_LENGTH}
+        step={1}
+        value={length}
+        disabled={disabled}
+        aria-label={t("sharing.addressLength")}
+        aria-valuetext={t("sharing.addressLengthValue", { length })}
+        onChange={(event) => onChange(normalizeShareAddressLength(event.target.value))}
+        className="h-1.5 w-full cursor-pointer accent-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
+      />
+      <div className="flex justify-between text-[10px] tabular-nums text-slate-400" aria-hidden="true">
+        <span>{SHARE_ADDRESS_MIN_LENGTH}</span>
+        <span>{SHARE_ADDRESS_MAX_LENGTH}</span>
+      </div>
+      <p className="text-[11px] leading-4 text-slate-500">{t("sharing.addressLengthHint")}</p>
+    </div>
+  );
+};
+
 export const ShareSlugControls = ({
   slug,
   busy,
   taken,
   prefix = "/share/",
-  validation = "memo",
   resetLabelKey = "sharing.customSlugClear",
   onChange,
 }: {
@@ -25,26 +68,22 @@ export const ShareSlugControls = ({
   busy: boolean;
   taken: boolean;
   prefix?: string;
-  validation?: "memo" | "asset";
   resetLabelKey?: string;
   onChange: (slug: string | null) => void;
 }) => {
   const { t } = useTranslation();
   const inputId = useId();
+  const current = (slug ?? "").trim().toLowerCase();
   const [draft, setDraft] = useState(slug ?? "");
   const [submitted, setSubmitted] = useState<string | null>(null);
   useEffect(() => setDraft(slug ?? ""), [slug]);
 
   const normalized = draft.trim().toLowerCase();
-  const assetValidation = validation === "asset";
-  const invalid = normalized !== "" && (assetValidation
-    ? !isValidAssetShareCode(normalized, ASSET_SHARE_CUSTOM_CODE_MIN_LENGTH)
-    : !isValidMemoShareSlug(normalized));
+  const unchanged = normalized === current;
+  const invalid = normalized !== "" && !unchanged && !isValidShareAddress(normalized);
   // A taken address only describes the value that was sent; editing the field clears it.
   const showTaken = taken && normalized === submitted;
-  const canSave = !busy && normalized !== "" && !invalid && normalized !== slug;
-  const hintKey = assetValidation ? "sharing.assetCodeHint" : "sharing.customSlugHint";
-  const invalidKey = assetValidation ? "sharing.assetCodeInvalid" : "sharing.customSlugInvalid";
+  const canSave = !busy && normalized !== "" && !invalid && !unchanged;
 
   return (
     <form
@@ -64,7 +103,7 @@ export const ShareSlugControls = ({
         <Input
           id={inputId}
           value={draft}
-          maxLength={assetValidation ? ASSET_SHARE_CODE_MAX_LENGTH : MEMO_SHARE_SLUG_MAX_LENGTH}
+          maxLength={SHARE_ADDRESS_MAX_LENGTH}
           autoCapitalize="off"
           autoComplete="off"
           spellCheck={false}
@@ -108,10 +147,10 @@ export const ShareSlugControls = ({
       </div>
       {invalid || showTaken ? (
         <p className="text-xs leading-5 text-rose-600" role="alert">
-          {t(invalid ? invalidKey : "sharing.customSlugTaken")}
+          {t(invalid ? "sharing.customSlugInvalid" : "sharing.customSlugTaken")}
         </p>
       ) : (
-        <p className="text-xs leading-5 text-slate-500">{t(hintKey)}</p>
+        <p className="text-xs leading-5 text-slate-500">{t("sharing.customSlugHint")}</p>
       )}
     </form>
   );

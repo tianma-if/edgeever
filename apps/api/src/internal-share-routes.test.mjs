@@ -356,7 +356,7 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
 
 describe("internal read-only sharing (Phase 1)", () => {
   test("lists active recipients excluding self and disabled users, and blocks agent tokens", async () => {
-    const { db, requestAs } = createFixture();
+    const { requestAs } = createFixture();
     const res = await requestAs("bob", "/api/v1/share/recipients");
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -615,7 +615,7 @@ describe("internal read-only sharing (Phase 1)", () => {
     const { requestAs } = createFixture();
     const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
       method: "POST",
-      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+      body: JSON.stringify({ userId: "usr_bob", permission: "download", showLocation: false }),
     });
     expect(grant.status).toBe(201);
     const secondGrant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
@@ -630,6 +630,8 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(incoming.incoming.assets.records).toHaveLength(1);
     expect(incoming.incoming.assets.records[0]).toMatchObject({
       title: "Shared assets",
+      path: "Shared assets",
+      showLocation: false,
       folderId: "rf_alice_shared",
       searchHits: [{
         resourceId: "res_shared",
@@ -650,6 +652,211 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(outgoing.outgoing.assets.records[0]?.searchHits).toHaveLength(1);
   });
 
+  test("hides shared paths and search metadata while keeping content searchable", async () => {
+    const { requestAs } = createFixture();
+    expect((await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", showLocation: false }),
+    })).status).toBe(201);
+    expect((await requestAs("alice", "/api/v1/assets/files/res_private/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", showLocation: false }),
+    })).status).toBe(201);
+
+    expect((await (await requestAs("bob", "/api/v1/share-management/incoming/note?q=Q4%20Specs")).json()).records)
+      .toHaveLength(0);
+    expect((await (await requestAs("bob", "/api/v1/share-management/incoming/note?q=Architecture")).json()).records[0])
+      .toMatchObject({
+        contentId: "memo_alice_child",
+        path: "Architecture RFC",
+        notebookName: null,
+        showLocation: false,
+      });
+    expect((await (await requestAs("bob", "/api/v1/share-management/incoming/asset?q=Private%20assets")).json()).records)
+      .toHaveLength(0);
+    expect((await (await requestAs("bob", "/api/v1/share-management/incoming/asset?q=secret.png")).json()).records[0])
+      .toMatchObject({
+        contentId: "res_private",
+        path: "secret.png",
+        showLocation: false,
+      });
+
+    const reveal = await requestAs("alice", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "grant",
+        userId: "usr_bob",
+        targets: [
+          { kind: "memo", targetId: "memo_alice_child" },
+          { kind: "resource", targetId: "res_private" },
+        ],
+        permission: "read",
+        expiresAt: null,
+        trackViews: false,
+        showLocation: true,
+      }),
+    });
+    expect(reveal.status).toBe(200);
+    expect(await reveal.json()).toMatchObject({ changed: 2 });
+    expect((await (await requestAs("bob", "/api/v1/share-management/incoming/note?q=Q4%20Specs")).json()).records[0])
+      .toMatchObject({
+        path: "Q4 Specs / Architecture RFC",
+        notebookName: "Q4 Specs",
+        showLocation: true,
+      });
+    expect((await (await requestAs("bob", "/api/v1/share-management/incoming/asset?q=Private%20assets")).json()).records[0])
+      .toMatchObject({
+        path: "附件 / Private assets / secret.png",
+        showLocation: true,
+      });
+  });
+
+  test("batches grants, updates, revocations, deduplication, and missing targets", async () => {
+    const { db, requestAs, getDbOperationCount } = createFixture();
+    const initial = await requestAs("alice", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "grant",
+        userId: "usr_bob",
+        targets: [
+          { kind: "memo", targetId: "memo_alice_child" },
+          { kind: "memo", targetId: "memo_alice_child" },
+          { kind: "notebook", targetId: "nb_alice_root" },
+          { kind: "resource", targetId: "res_shared" },
+          { kind: "folder", targetId: "rf_alice_shared" },
+          { kind: "memo", targetId: "memo_missing" },
+        ],
+        permission: "read",
+        expiresAt: "2999-01-01T00:00:00.000Z",
+        trackViews: true,
+        showLocation: false,
+      }),
+    });
+    expect(initial.status).toBe(200);
+    expect(await initial.json()).toMatchObject({ action: "grant", changed: 4, skipped: 1 });
+    expect(getDbOperationCount()).toBeLessThanOrEqual(3);
+    expect(db.query(
+      "SELECT permission, expires_at, track_views, show_location, created_by FROM internal_memo_shares WHERE memo_id = ? AND target_user_id = ?",
+    ).get("memo_alice_child", "usr_bob")).toMatchObject({
+      permission: "read",
+      expires_at: "2999-01-01T00:00:00.000Z",
+      track_views: 1,
+      show_location: 0,
+      created_by: "usr_alice",
+    });
+    expect(db.query(
+      "SELECT track_views, show_location FROM internal_notebook_shares WHERE notebook_id = ? AND target_user_id = ?",
+    ).get("nb_alice_root", "usr_bob")).toEqual({ track_views: 1, show_location: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM internal_asset_shares WHERE target_user_id = ? AND (resource_id IS NOT NULL OR folder_id IS NOT NULL)",
+    ).get("usr_bob").count).toBe(2);
+
+    const update = await requestAs("alice", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "grant",
+        userId: "usr_bob",
+        targets: [
+          { kind: "memo", targetId: "memo_alice_child" },
+          { kind: "resource", targetId: "res_shared" },
+        ],
+        permission: "download",
+        expiresAt: null,
+        trackViews: false,
+        showLocation: true,
+      }),
+    });
+    expect(update.status).toBe(200);
+    expect(await update.json()).toMatchObject({ changed: 2, skipped: 0 });
+    expect(db.query(
+      "SELECT permission, expires_at, track_views, show_location FROM internal_memo_shares WHERE memo_id = ? AND target_user_id = ?",
+    ).get("memo_alice_child", "usr_bob")).toEqual({
+      permission: "download",
+      expires_at: null,
+      track_views: 0,
+      show_location: 1,
+    });
+    expect(db.query(
+      "SELECT track_views, show_location FROM internal_notebook_shares WHERE notebook_id = ? AND target_user_id = ?",
+    ).get("nb_alice_root", "usr_bob")).toEqual({ track_views: 1, show_location: 0 });
+
+    const unchanged = await requestAs("alice", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "grant",
+        userId: "usr_bob",
+        targets: [
+          { kind: "memo", targetId: "memo_alice_child" },
+          { kind: "resource", targetId: "res_shared" },
+        ],
+        permission: "download",
+        expiresAt: null,
+        trackViews: false,
+        showLocation: true,
+      }),
+    });
+    expect(await unchanged.json()).toMatchObject({ changed: 0, skipped: 2 });
+
+    const revoke = await requestAs("alice", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "revoke",
+        userId: "usr_bob",
+        targets: [
+          { kind: "folder", targetId: "rf_alice_shared" },
+          { kind: "memo", targetId: "memo_bob_own" },
+        ],
+      }),
+    });
+    expect(revoke.status).toBe(200);
+    expect(await revoke.json()).toMatchObject({ action: "revoke", changed: 1, skipped: 1 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM internal_asset_shares WHERE folder_id = ? AND target_user_id = ?",
+    ).get("rf_alice_shared", "usr_bob").count).toBe(0);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM internal_memo_shares WHERE memo_id = ? AND target_user_id = ?",
+    ).get("memo_alice_child", "usr_bob").count).toBe(1);
+
+    expect((await requestAs("bobAgent", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({ action: "grant", userId: "usr_carol", targets: [{ kind: "memo", targetId: "memo_bob_own" }] }),
+    })).status).toBe(403);
+  });
+  test("batch sharing cannot edit or revoke shares created by another user", async () => {
+    const { db, requestAs } = createFixture();
+    const initial = await requestAs("alice", "/api/v1/internal-shares/batch", {
+      method: "POST",
+      body: JSON.stringify({
+        action: "grant",
+        userId: "usr_bob",
+        targets: [{ kind: "memo", targetId: "memo_alice_child" }],
+        permission: "read",
+      }),
+    });
+    expect(initial.status).toBe(200);
+    db.run(
+      "UPDATE internal_memo_shares SET created_by = 'usr_other' WHERE memo_id = 'memo_alice_child' AND target_user_id = 'usr_bob'",
+    );
+
+    for (const action of ["grant", "revoke"]) {
+      const response = await requestAs("alice", "/api/v1/internal-shares/batch", {
+        method: "POST",
+        body: JSON.stringify({
+          action,
+          userId: "usr_bob",
+          targets: [{ kind: "memo", targetId: "memo_alice_child" }],
+          ...(action === "grant" ? { permission: "download" } : {}),
+        }),
+      });
+      expect(response.status).toBe(403);
+    }
+    expect(db.query(
+      "SELECT permission, created_by FROM internal_memo_shares WHERE memo_id = ? AND target_user_id = ?",
+    ).get("memo_alice_child", "usr_bob")).toEqual({
+      permission: "read",
+      created_by: "usr_other",
+    });
+  });
   test("share management download checks permission and file transfer creates an independent copy", async () => {
     const { db, requestAs } = createFixture();
     const readGrant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
@@ -1322,17 +1529,42 @@ describe("internal read-only sharing (Phase 1)", () => {
         .find((record) => record.shareId === item.shareId);
       expect(afterPreview.viewCount).toBe(0);
 
+      const table = item.kind === "note"
+        ? "internal_memo_shares"
+        : item.kind === "notebook"
+          ? "internal_notebook_shares"
+          : "internal_asset_shares";
+      const reportWhileOff = await requestAs("bob", "/api/v1/shared-with-me/views", {
+        method: "POST",
+        body: JSON.stringify({ kind: item.kind, shareId: item.shareId }),
+      });
+      expect(reportWhileOff.status).toBe(200);
+      expect(await reportWhileOff.json()).toEqual({ ok: true, tracked: false });
+      const afterOff = (await (await requestAs("bob", item.section)).json()).records
+        .find((record) => record.shareId === item.shareId);
+      expect(afterOff.viewCount).toBe(0);
+      expect(afterOff.lastViewedAt).toBeNull();
+
+      db.run(`UPDATE ${table} SET track_views = 1 WHERE id = ?`, [item.shareId]);
       const report = await requestAs("bob", "/api/v1/shared-with-me/views", {
         method: "POST",
         body: JSON.stringify({ kind: item.kind, shareId: item.shareId }),
       });
       expect(report.status).toBe(200);
-      expect(await report.json()).toMatchObject({ ok: true, viewCount: 1 });
-
+      expect(await report.json()).toMatchObject({ ok: true, tracked: true, viewCount: 1 });
       const afterReport = (await (await requestAs("bob", item.section)).json()).records
         .find((record) => record.shareId === item.shareId);
       expect(afterReport.viewCount).toBe(1);
       expect(afterReport.lastViewedAt).toBeTruthy();
+
+      db.run(`UPDATE ${table} SET track_views = 0 WHERE id = ?`, [item.shareId]);
+      const reportAfterDisable = await requestAs("bob", "/api/v1/shared-with-me/views", {
+        method: "POST",
+        body: JSON.stringify({ kind: item.kind, shareId: item.shareId }),
+      });
+      expect(reportAfterDisable.status).toBe(200);
+      expect(await reportAfterDisable.json()).toEqual({ ok: true, tracked: false });
+      expect(db.query(`SELECT view_count FROM ${table} WHERE id = ?`).get(item.shareId).view_count).toBe(1);
 
       const forbidden = await requestAs("carol", "/api/v1/shared-with-me/views", {
         method: "POST",

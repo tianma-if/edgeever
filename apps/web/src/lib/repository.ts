@@ -124,8 +124,8 @@ export type EdgeEverRepository = {
   saveEditableResourceContent(resourceId: string, content: string | Uint8Array, etag: string): Promise<{ resource: Resource; etag: string }>;
   listAssetShares(offset?: number, limit?: number): Promise<{ shares: ManagedAssetShare[]; nextOffset: number | null }>;
   getAssetShare(shareId: string): Promise<{ share: AssetShare }>;
-  createAssetShare(input: { resourceId?: string; folderId?: string; codeLength?: number }): Promise<{ share: AssetShare }>;
-  updateAssetShare(shareId: string, input: { passwordProtected?: boolean; password?: string; code?: string | null; expiresAt?: string | null }): Promise<{ share: AssetShare }>;
+  createAssetShare(input: { resourceId?: string; folderId?: string; codeLength?: number; trackViews?: boolean }): Promise<{ share: AssetShare }>;
+  updateAssetShare(shareId: string, input: { passwordProtected?: boolean; password?: string; code?: string | null; codeLength?: number; expiresAt?: string | null; trackViews?: boolean }): Promise<{ share: AssetShare }>;
   revokeAssetShare(shareId: string): Promise<{ ok: true }>;
   renameAssetFile(resourceId: string, filename: string): Promise<{ resource: Resource }>;
   deleteAssetFile(resourceId: string): Promise<{ ok: true }>;

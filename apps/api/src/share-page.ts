@@ -1,11 +1,13 @@
 import { getMemoDisplayTitle } from "@edgeever/shared/memo-title";
-import { isValidMemoShareSlug } from "@edgeever/shared/share-slug";
+import {
+  isLegacyShareToken,
+  isResolvableMemoShareSegment,
+} from "@edgeever/shared/share-address";
 import { PUBLIC_PAGE_HEADERS, PUBLIC_PAGE_ROBOTS } from "@edgeever/shared/public-page-headers";
 import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
 import type { DatabaseAdapter } from "./storage-contract";
 
 const SHARE_PAGE_PATH = /^\/share\/([^/]+?)(\.md)?\/?$/;
-const SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
 type SharePageRow = {
   title: string | null;
@@ -18,6 +20,7 @@ type SharePageRow = {
   updated_at: string;
   show_updated_at: number;
   show_branding: number;
+  track_views: number;
 };
 
 export type PublicMemoSharePageTarget = {
@@ -41,18 +44,19 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => ({
  */
 export const normalizeMemoSharePathSegment = (value: string) => {
   const segment = value.trim();
-  if (SHARE_TOKEN_PATTERN.test(segment)) return segment;
+  if (isLegacyShareToken(segment)) return segment;
   const slug = segment.toLowerCase();
-  return isValidMemoShareSlug(slug) ? slug : null;
+  return isResolvableMemoShareSegment(slug) ? slug : null;
 };
 
 /** Resolves a public link segment to the share token, or null when nothing matches. */
 export const resolveMemoShareToken = async (db: DatabaseAdapter, value: string) => {
   const segment = normalizeMemoSharePathSegment(value);
-  if (!segment || SHARE_TOKEN_PATTERN.test(segment)) return segment;
+  if (!segment) return null;
+  if (isLegacyShareToken(segment)) return segment;
   const row = await db.prepare(
-    `SELECT token FROM memo_shares WHERE slug = ? LIMIT 1`,
-  ).bind(segment).first<{ token: string }>();
+    `SELECT token FROM memo_shares WHERE token = ? OR slug = ? LIMIT 1`,
+  ).bind(segment, segment).first<{ token: string }>();
   return row?.token ?? null;
 };
 
@@ -100,7 +104,8 @@ export const publicShareMarkdown = (title: string | null, body: string) => {
 
 const loadShare = (db: DatabaseAdapter, token: string) => db.prepare(
   `SELECT m.title, m.id AS memo_id, ms.workspace_id, mc.content_markdown,
-          mc.shared_table_revision, ms.password_hash, ms.expires_at, m.updated_at, ms.show_updated_at, ms.show_branding
+          mc.shared_table_revision, ms.password_hash, ms.expires_at, m.updated_at, ms.show_updated_at, ms.show_branding,
+          ms.track_views
    FROM memo_shares ms
    INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
    INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id
@@ -171,7 +176,7 @@ export const renderPublicMemoSharePage = async (
       return new Response(request.method === "HEAD" ? null : PUBLIC_SHARE_MARKDOWN_PASSWORD, { status: 403, headers });
     }
     // The HTML shell below is not counted: a browser opening it counts once through the share API.
-    if (request.method === "GET" && token) await recordMemoShareView(db, token);
+    if (request.method === "GET" && token && row?.track_views === 1) await recordMemoShareView(db, token, true);
     headers.set("Content-Disposition", "inline");
     return new Response(request.method === "HEAD" ? null : publicShareMarkdown(row.title, body), { status: 200, headers });
   }

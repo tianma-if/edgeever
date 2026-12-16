@@ -27,6 +27,7 @@ import {
   decodeInternalShareCursor,
   encodeInternalShareCursor,
   internalShareCapabilities,
+  mapInternalShareFields,
   isInternalShareExpired,
   normalizeInternalShareExpiry,
   resolveInternalShareRecipient,
@@ -58,6 +59,8 @@ type SharedNotebookTreeRow = {
   owner_username: string;
   owner_display_name: string | null;
   depth: number;
+  track_views: number;
+  show_location: number;
 };
 
 type SharedMemoSummaryRow = MemoSummaryRow & {
@@ -69,6 +72,8 @@ type SharedMemoSummaryRow = MemoSummaryRow & {
   direct_share_id: string | null;
   direct_permission: InternalSharePermission | null;
   direct_expires_at: string | null;
+  direct_track_views: number | null;
+  direct_show_location: number | null;
   share_sort_at: string;
 };
 
@@ -111,6 +116,12 @@ const mapSharedMemoSummary = (
     : notebookActive
       ? nbShare?.expiresAt ?? null
       : row.direct_expires_at ?? nbShare?.expiresAt ?? null;
+  const showLocation = directActive
+    ? row.direct_show_location !== 0
+    : nbShare?.showLocation !== false;
+  const trackViews = directActive
+    ? row.direct_track_views === 1
+    : nbShare?.trackViews === true;
   const tableSummary = getTableSummary(row.content_markdown);
   if (tableSummary.tablePreview && row.shared_table_count != null) {
     tableSummary.tablePreview.recordCount = row.shared_table_count;
@@ -143,10 +154,12 @@ const mapSharedMemoSummary = (
       username: row.owner_username,
       displayName: row.owner_display_name,
     },
-    notebookName: row.notebook_name,
+    notebookName: showLocation ? row.notebook_name : null,
     shareSource,
     shareId: row.direct_share_id ?? nbShare?.shareId ?? "",
     sharedAt,
+    trackViews,
+    showLocation,
     ...internalShareCapabilities(permission, expiresAt),
   };
 };
@@ -192,7 +205,8 @@ export const listMemoInternalShares = async (
   const rows = await db.prepare(
     `SELECT s.id, s.memo_id AS target_id, s.target_user_id, u.username AS target_username,
             u.display_name AS target_display_name, s.permission, s.expires_at,
-            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
+            s.view_count, s.last_viewed_at, s.track_views, s.show_location,
+            s.created_at, s.updated_at
      FROM internal_memo_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.memo_id = ? AND s.workspace_id = ? AND u.is_disabled = 0
@@ -205,12 +219,7 @@ export const listMemoInternalShares = async (
     targetUserId: row.target_user_id,
     targetUsername: row.target_username,
     targetDisplayName: row.target_display_name,
-    permission: row.permission,
-    expiresAt: row.expires_at,
-    viewCount: row.view_count ?? 0,
-    lastViewedAt: row.last_viewed_at,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    ...mapInternalShareFields(row),
   }));
 };
 
@@ -235,28 +244,36 @@ export const grantMemoInternalShare = async (
   const id = createId("ish");
   const permission = input.permission ?? "read";
   const expiresAt = normalizeInternalShareExpiry(input.expiresAt);
+  const trackViews = input.trackViews ?? false;
+  const showLocation = input.showLocation ?? true;
 
   await db.prepare(
     `INSERT INTO internal_memo_shares (
-       id, memo_id, workspace_id, target_user_id, permission, expires_at, created_by, created_at, updated_at
+       id, memo_id, workspace_id, target_user_id, permission, expires_at,
+       track_views, show_location, created_by, created_at, updated_at
      )
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(memo_id, target_user_id) DO UPDATE SET
        permission = excluded.permission,
        expires_at = excluded.expires_at,
+       track_views = excluded.track_views,
+       show_location = excluded.show_location,
        updated_at = excluded.updated_at`,
-  ).bind(id, memoId, workspaceId, recipient.id, permission, expiresAt, actor.actorId, now, now).run();
+  ).bind(id, memoId, workspaceId, recipient.id, permission, expiresAt, Number(trackViews), Number(showLocation), actor.actorId, now, now).run();
 
   await audit(db, actor.actorType, actor.actorId, "internal_memo_share.grant", "memo", memoId, {
     targetUserId: recipient.id,
     permission,
     expiresAt,
+    trackViews,
+    showLocation,
   });
 
   const saved = await db.prepare(
     `SELECT s.id, s.memo_id AS target_id, s.target_user_id, u.username AS target_username,
             u.display_name AS target_display_name, s.permission, s.expires_at,
-            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
+            s.view_count, s.last_viewed_at, s.track_views, s.show_location,
+            s.created_at, s.updated_at
      FROM internal_memo_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.memo_id = ? AND s.workspace_id = ? AND s.target_user_id = ?`,
@@ -269,12 +286,7 @@ export const grantMemoInternalShare = async (
     targetUserId: saved.target_user_id,
     targetUsername: saved.target_username,
     targetDisplayName: saved.target_display_name,
-    permission: saved.permission,
-    expiresAt: saved.expires_at,
-    viewCount: saved.view_count ?? 0,
-    lastViewedAt: saved.last_viewed_at,
-    createdAt: saved.created_at,
-    updatedAt: saved.updated_at,
+    ...mapInternalShareFields(saved),
   };
 };
 
@@ -313,7 +325,8 @@ export const listNotebookInternalShares = async (
   const rows = await db.prepare(
     `SELECT s.id, s.notebook_id AS target_id, s.target_user_id, u.username AS target_username,
             u.display_name AS target_display_name, s.permission, s.expires_at,
-            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
+            s.view_count, s.last_viewed_at, s.track_views, s.show_location,
+            s.created_at, s.updated_at
      FROM internal_notebook_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.notebook_id = ? AND s.workspace_id = ? AND u.is_disabled = 0
@@ -326,12 +339,7 @@ export const listNotebookInternalShares = async (
     targetUserId: row.target_user_id,
     targetUsername: row.target_username,
     targetDisplayName: row.target_display_name,
-    permission: row.permission,
-    expiresAt: row.expires_at,
-    viewCount: row.view_count ?? 0,
-    lastViewedAt: row.last_viewed_at,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    ...mapInternalShareFields(row),
   }));
 };
 
@@ -353,28 +361,36 @@ export const grantNotebookInternalShare = async (
   const id = createId("inb");
   const permission = input.permission ?? "read";
   const expiresAt = normalizeInternalShareExpiry(input.expiresAt);
+  const trackViews = input.trackViews ?? false;
+  const showLocation = input.showLocation ?? true;
 
   await db.prepare(
     `INSERT INTO internal_notebook_shares (
-       id, notebook_id, workspace_id, target_user_id, permission, expires_at, created_by, created_at, updated_at
+       id, notebook_id, workspace_id, target_user_id, permission, expires_at,
+       track_views, show_location, created_by, created_at, updated_at
      )
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(notebook_id, target_user_id) DO UPDATE SET
        permission = excluded.permission,
        expires_at = excluded.expires_at,
+       track_views = excluded.track_views,
+       show_location = excluded.show_location,
        updated_at = excluded.updated_at`,
-  ).bind(id, notebookId, workspaceId, recipient.id, permission, expiresAt, actor.actorId, now, now).run();
+  ).bind(id, notebookId, workspaceId, recipient.id, permission, expiresAt, Number(trackViews), Number(showLocation), actor.actorId, now, now).run();
 
   await audit(db, actor.actorType, actor.actorId, "internal_notebook_share.grant", "notebook", notebookId, {
     targetUserId: recipient.id,
     permission,
     expiresAt,
+    trackViews,
+    showLocation,
   });
 
   const saved = await db.prepare(
     `SELECT s.id, s.notebook_id AS target_id, s.target_user_id, u.username AS target_username,
             u.display_name AS target_display_name, s.permission, s.expires_at,
-            s.view_count, s.last_viewed_at, s.created_at, s.updated_at
+            s.view_count, s.last_viewed_at, s.track_views, s.show_location,
+            s.created_at, s.updated_at
      FROM internal_notebook_shares s
      INNER JOIN users u ON u.id = s.target_user_id
      WHERE s.notebook_id = ? AND s.workspace_id = ? AND s.target_user_id = ?`,
@@ -387,12 +403,7 @@ export const grantNotebookInternalShare = async (
     targetUserId: saved.target_user_id,
     targetUsername: saved.target_username,
     targetDisplayName: saved.target_display_name,
-    permission: saved.permission,
-    expiresAt: saved.expires_at,
-    viewCount: saved.view_count ?? 0,
-    lastViewedAt: saved.last_viewed_at,
-    createdAt: saved.created_at,
-    updatedAt: saved.updated_at,
+    ...mapInternalShareFields(saved),
   };
 };
 
@@ -485,11 +496,11 @@ export const listSharedWithMeNotebooks = async (
   const rows = await db.prepare(
     `WITH RECURSIVE tree(
        id, parent_id, workspace_id, name, sort_order, root_shared_notebook_id,
-       share_id, permission, expires_at, shared_at, owner_user_id, owner_username,
-       owner_display_name, depth
+       share_id, permission, expires_at, track_views, show_location, shared_at,
+       owner_user_id, owner_username, owner_display_name, depth
      ) AS (
        SELECT n.id, n.parent_id, n.workspace_id, n.name, n.sort_order, n.id,
-              ins.id, ins.permission, ins.expires_at, ins.created_at,
+              ins.id, ins.permission, ins.expires_at, ins.track_views, ins.show_location, ins.created_at,
               u.id, u.username, u.display_name, 0
        FROM internal_notebook_shares ins
        INNER JOIN users tu ON tu.id = ins.target_user_id AND tu.is_disabled = 0
@@ -501,15 +512,15 @@ export const listSharedWithMeNotebooks = async (
        UNION
 
        SELECT c.id, c.parent_id, c.workspace_id, c.name, c.sort_order, t.root_shared_notebook_id,
-              t.share_id, t.permission, t.expires_at, t.shared_at,
+              t.share_id, t.permission, t.expires_at, t.track_views, t.show_location, t.shared_at,
               t.owner_user_id, t.owner_username, t.owner_display_name, t.depth + 1
        FROM notebooks c
        INNER JOIN tree t ON c.parent_id = t.id AND c.workspace_id = t.workspace_id
        WHERE c.is_deleted = 0 AND t.depth < ?
      )
      SELECT id, parent_id, name, sort_order, root_shared_notebook_id,
-            share_id, permission, expires_at, shared_at, owner_user_id,
-            owner_username, owner_display_name, depth
+            share_id, permission, expires_at, track_views, show_location, shared_at,
+            owner_user_id, owner_username, owner_display_name, depth
      FROM tree
      ORDER BY depth ASC, shared_at DESC, sort_order ASC, name ASC`,
   ).bind(targetUserId, viewerWorkspaceId, MAX_NOTEBOOK_DEPTH).all<SharedNotebookTreeRow>();
@@ -534,6 +545,8 @@ export const listSharedWithMeNotebooks = async (
       displayName: row.owner_display_name,
     },
     sharedAt: row.shared_at,
+    trackViews: row.track_views === 1,
+    showLocation: row.show_location !== 0,
     ...internalShareCapabilities(row.permission, row.expires_at),
   }));
 };
@@ -658,6 +671,7 @@ export const listSharedWithMeMemos = async (
            u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
            ims.created_at AS direct_shared_at, ims.id AS direct_share_id,
            ims.permission AS direct_permission, ims.expires_at AS direct_expires_at,
+           ims.track_views AS direct_track_views, ims.show_location AS direct_show_location,
            m.updated_at AS share_sort_at
     FROM memos m
     INNER JOIN memo_contents mc ON mc.memo_id = m.id
@@ -778,6 +792,7 @@ export const getSharedWithMeMemoDetail = async (
             u.id AS owner_user_id, u.username AS owner_username, u.display_name AS owner_display_name,
             ims.created_at AS direct_shared_at, ims.id AS direct_share_id,
             ims.permission AS direct_permission, ims.expires_at AS direct_expires_at,
+            ims.track_views AS direct_track_views, ims.show_location AS direct_show_location,
             COALESCE(
               ims.created_at,
               (

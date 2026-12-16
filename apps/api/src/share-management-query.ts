@@ -404,6 +404,7 @@ const incomingNoteSource = (userId: string, workspaceId: string): SourceSql => (
       COALESCE(NULLIF(TRIM(m.title), ''), s.memo_id) AS title_text,
       COALESCE(NULLIF(TRIM(u.display_name), ''), u.username, '') AS owner_text,
       CASE
+        WHEN s.show_location = 0 THEN COALESCE(NULLIF(TRIM(m.title), ''), s.memo_id)
         WHEN n.name IS NOT NULL AND n.name <> ''
           THEN n.name || ' / ' || COALESCE(NULLIF(TRIM(m.title), ''), s.memo_id)
         ELSE COALESCE(NULLIF(TRIM(m.title), ''), s.memo_id)
@@ -413,7 +414,8 @@ const incomingNoteSource = (userId: string, workspaceId: string): SourceSql => (
       s.expires_at AS expires_at,
       COALESCE(s.view_count, 0) AS view_count,
       TRIM(
-        COALESCE(m.title, '') || ' ' || COALESCE(n.name, '') || ' ' ||
+        COALESCE(m.title, '') || ' ' ||
+        CASE WHEN s.show_location = 0 THEN '' ELSE COALESCE(n.name, '') END || ' ' ||
         COALESCE(u.display_name, '') || ' ' || COALESCE(u.username, '')
       ) AS search_text,
       NULL AS folder_id,
@@ -481,6 +483,7 @@ const incomingAssetSource = (userId: string, workspaceId: string): SourceSql => 
       COALESCE(r.filename, f.name, '') AS title_text,
       COALESCE(NULLIF(TRIM(u.display_name), ''), u.username, '') AS owner_text,
       CASE
+        WHEN s.show_location = 0 THEN COALESCE(r.filename, f.name, '')
         WHEN pf.name IS NOT NULL AND pf.name <> '' AND COALESCE(r.filename, f.name, '') <> ''
           THEN pf.name || ' / ' || COALESCE(r.filename, f.name, '')
         ELSE COALESCE(pf.name, r.filename, f.name, '')
@@ -490,7 +493,8 @@ const incomingAssetSource = (userId: string, workspaceId: string): SourceSql => 
       s.expires_at AS expires_at,
       COALESCE(s.view_count, 0) AS view_count,
       TRIM(
-        COALESCE(r.filename, '') || ' ' || COALESCE(f.name, '') || ' ' || COALESCE(pf.name, '') || ' ' ||
+        COALESCE(r.filename, '') || ' ' || COALESCE(f.name, '') || ' ' ||
+        CASE WHEN s.show_location = 0 THEN '' ELSE COALESCE(pf.name, '') END || ' ' ||
         COALESCE(u.display_name, '') || ' ' || COALESCE(u.username, '')
       ) AS search_text,
       s.folder_id AS folder_id,

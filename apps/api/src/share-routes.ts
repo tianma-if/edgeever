@@ -1,10 +1,10 @@
 import { hydrateSharedMemo } from "./table-memo-storage";
-import { accountNoteProseFromRow, collectMemoLinkIds, MemoShareUpdateSchema, NoteBodyFontUpdateSchema, NoteProseUpdateSchema, parsePublishedNoteBodyFont, publicNoteProseFromAccount, PublicShareUnlockSchema, resolveMemoContentDoc, sanitizeNoteProseCss, type AccountNoteProse, type ManagedMemoShare, type MemoShare, type NoteProseAccountRow, type PublicMemoShare, type TiptapDoc } from "@edgeever/shared";
+import { accountNoteProseFromRow, collectMemoLinkIds, generateShareAddress, isValidMemoShareSlug, MemoShareCreateSchema, MemoShareUpdateSchema, NoteBodyFontUpdateSchema, NoteProseUpdateSchema, parsePublishedNoteBodyFont, publicNoteProseFromAccount, PublicShareUnlockSchema, resolveMemoContentDoc, sanitizeNoteProseCss, type AccountNoteProse, type ManagedMemoShare, type MemoShare, type NoteProseAccountRow, type PublicMemoShare, type TiptapDoc } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv, Bindings } from "./api-context";
 import { audit } from "./audit";
-import { hashPassword, randomToken, verifyPassword } from "./auth-crypto";
+import { hashPassword, verifyPassword } from "./auth-crypto";
 import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
 import { isDemoModeEnabled } from "./demo-mode";
 import { createId, isoNow, parseJsonArray } from "./entity-utils";
@@ -22,8 +22,6 @@ import { encryptSharePassword, readSharePassword } from "./share-password-encryp
 import { resolveMemoShareToken } from "./share-page";
 import { generateSharePassword } from "./share-password";
 
-const SHARE_TOKEN_BYTES = 32;
-
 type MemoShareRow = {
   password_encrypted?: string | null;
   memo_id: string;
@@ -37,6 +35,7 @@ type MemoShareRow = {
   expires_at?: string | null;
   view_count?: number | null;
   last_viewed_at?: string | null;
+  track_views?: number | null;
 };
 type ManagedMemoShareRow = MemoShareRow & {
   title: string | null;
@@ -57,6 +56,7 @@ type PublicMemoShareRow = {
   expires_at: string | null;
   show_updated_at?: number | null;
   show_branding?: number | null;
+  track_views?: number | null;
   note_body_font: string | null;
 } & NoteProseAccountRow;
 type ShareGateRow = {
@@ -93,6 +93,7 @@ const mapMemoShare = (row: MemoShareRow, password?: string): MemoShare => ({
   expired: isMemoShareExpired(row.expires_at),
   viewCount: row.view_count ?? 0,
   lastViewedAt: row.last_viewed_at ?? null,
+  trackViews: row.track_views === 1,
   ...(password ? { password } : {}),
 });
 
@@ -127,8 +128,43 @@ const loadShareGate = async (c: AppContext, token: string) =>
   ).bind(token).first<ShareGateRow>();
 
 const selectMemoShareSql = `SELECT memo_id, token, slug, created_at, updated_at, password_hash, password_encrypted, show_updated_at, show_branding,
-         expires_at, view_count, last_viewed_at
+         expires_at, view_count, last_viewed_at, track_views
   FROM memo_shares WHERE memo_id = ? AND workspace_id = ?`;
+
+export const readOptionalCreateInput = async <T>(
+  c: AppContext,
+  schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false } },
+): Promise<{ ok: true; data: T } | { ok: false; response: Response }> => {
+  const contentType = c.req.header("content-type")?.toLowerCase() ?? "";
+  const contentLength = c.req.header("content-length");
+  let raw: unknown = {};
+  if (contentType.includes("application/json") && contentLength !== "0") {
+    try {
+      raw = await c.req.json();
+    } catch {
+      return { ok: false, response: apiError(c, "invalid_json", "Request body must be valid JSON", 400) };
+    }
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, response: apiError(c, "invalid_share_settings", "Invalid share settings", 400) };
+  }
+  return { ok: true, data: parsed.data };
+};
+
+const createUniqueMemoShareAddress = async (db: AppContext["env"]["storage"]["db"], length: number) => {
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const address = generateShareAddress(length);
+    const taken = await db.prepare(
+      `SELECT 1 AS taken FROM memo_shares WHERE token = ? OR slug = ?
+       UNION ALL
+       SELECT 1 AS taken FROM memo_share_slug_claims WHERE slug = ?
+       LIMIT 1`,
+    ).bind(address, address, address).first<{ taken: number }>();
+    if (!taken) return address;
+  }
+  throw new Error("Could not allocate a unique memo share address");
+};
 
 const NOTE_PROSE_COLUMNS = `note_prose_font_size, note_prose_line_height, note_prose_palette, note_prose_custom_css, note_prose_custom_colors, note_prose_code_collapse_style, note_prose_code_collapse_min_lines`;
 
@@ -202,7 +238,7 @@ export const registerPublicShareRoutes = (
     if (!token) return notFound(c, "Shared note not found");
 
     const row = await c.env.storage.db.prepare(
-      `SELECT ms.workspace_id, m.id AS memo_id, m.title, mc.content_json, mc.content_markdown, mc.content_text, mc.shared_table_revision, m.tags_json, m.updated_at, ms.password_hash, ms.expires_at, ms.show_updated_at, ms.show_branding,
+      `SELECT ms.workspace_id, m.id AS memo_id, m.title, mc.content_json, mc.content_markdown, mc.content_text, mc.shared_table_revision, m.tags_json, m.updated_at, ms.password_hash, ms.expires_at, ms.show_updated_at, ms.show_branding, ms.track_views,
               u.note_body_font, u.note_prose_font_size, u.note_prose_line_height, u.note_prose_palette,
               u.note_prose_custom_css, u.note_prose_custom_colors, u.note_prose_code_collapse_style,
               u.note_prose_code_collapse_min_lines
@@ -250,6 +286,7 @@ export const registerPublicShareRoutes = (
       prose: publicNoteProseFromAccount(presentAccountNoteProse(row)),
       showUpdatedAt: row.show_updated_at !== 0,
       showBranding: row.show_branding !== 0,
+      trackViews: row.track_views === 1,
     };
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -260,19 +297,24 @@ export const registerPublicShareRoutes = (
     const token = await resolveShareToken(c, c.req.param("token"));
     if (!token) return notFound(c, "Shared note not found");
     const gate = await c.env.storage.db.prepare(
-      `SELECT ms.password_hash, ms.expires_at
+      `SELECT ms.password_hash, ms.expires_at, ms.track_views
        FROM memo_shares ms
        INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
        INNER JOIN memo_contents mc ON mc.memo_id = m.id
        WHERE ms.token = ? AND m.is_deleted = 0
        LIMIT 1`,
-    ).bind(token).first<{ password_hash: string | null; expires_at: string | null }>();
+    ).bind(token).first<{ password_hash: string | null; expires_at: string | null; track_views: number }>();
     if (!gate) return notFound(c, "Shared note not found");
     if (isMemoShareExpired(gate.expires_at)) return shareExpired(c);
     if (gate.password_hash && !(await allowPasswordProtectedShare(c, token, gate.password_hash))) {
       return sharePasswordRequired(c);
     }
-    const result = await incrementMemoShareView(c.env.storage.db, token);
+    if (gate.track_views !== 1) {
+      c.header("Cache-Control", "private, no-store");
+      c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
+      return c.json({ ok: true as const, tracked: false });
+    }
+    const result = await incrementMemoShareView(c.env.storage.db, token, gate.track_views === 1);
     if (!result) return notFound(c, "Shared note not found");
     c.header("Cache-Control", "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow, noarchive");
@@ -356,7 +398,7 @@ export const registerMemoShareRoutes = (
     const offset = Number.isSafeInteger(parsedOffset) ? Math.min(1_000_000, Math.max(0, parsedOffset)) : 0;
     const rows = await c.env.storage.db.prepare(
       `SELECT ms.memo_id, ms.token, ms.slug, ms.created_at, ms.updated_at, ms.password_hash, ms.show_updated_at, ms.show_branding,
-              ms.expires_at, ms.view_count, ms.last_viewed_at,
+              ms.expires_at, ms.view_count, ms.last_viewed_at, ms.track_views,
               m.title, m.notebook_id, n.name AS notebook_name
        FROM memo_shares ms
        INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
@@ -456,7 +498,7 @@ export const registerMemoShareRoutes = (
     c.header("Cache-Control", "private, no-store");
     const row = await c.env.storage.db.prepare(
       `SELECT ms.memo_id, ms.token, ms.slug, ms.created_at, ms.updated_at, ms.password_hash, ms.password_encrypted, ms.show_updated_at, ms.show_branding,
-              ms.expires_at, ms.view_count, ms.last_viewed_at
+              ms.expires_at, ms.view_count, ms.last_viewed_at, ms.track_views
        FROM memo_shares ms
        INNER JOIN memos m ON m.id = ms.memo_id AND m.workspace_id = ms.workspace_id
        WHERE ms.memo_id = ? AND ms.workspace_id = ? AND m.is_deleted = 0
@@ -472,6 +514,10 @@ export const registerMemoShareRoutes = (
       return apiError(c, "demo_mode_restricted", "Public sharing is disabled in demo mode.", 403);
     }
 
+    const parsed = await readOptionalCreateInput(c, MemoShareCreateSchema);
+    if (!parsed.ok) return parsed.response;
+    const { codeLength, trackViews } = parsed.data;
+
     c.header("Cache-Control", "private, no-store");
     const memoId = c.req.param("id");
     const workspaceId = getWorkspaceId(c);
@@ -485,12 +531,12 @@ export const registerMemoShareRoutes = (
     if (existing) return c.json({ share: mapMemoShare(existing, existing.password_hash ? await readSharePassword(existing.password_encrypted, existing.token, c.env, existing.password_hash) : undefined) });
 
     const now = isoNow();
-    const token = randomToken(SHARE_TOKEN_BYTES);
+    const token = await createUniqueMemoShareAddress(c.env.storage.db, codeLength);
     const actor = getAuditActor(c);
     await c.env.storage.db.prepare(
-      `INSERT OR IGNORE INTO memo_shares (id, memo_id, workspace_id, token, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).bind(createId("share"), memoId, workspaceId, token, actor.actorId, now, now).run();
+      `INSERT OR IGNORE INTO memo_shares (id, memo_id, workspace_id, token, track_views, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(createId("share"), memoId, workspaceId, token, Number(trackViews), actor.actorId, now, now).run();
     const created = await c.env.storage.db.prepare(selectMemoShareSql)
       .bind(memoId, workspaceId).first<MemoShareRow>();
     if (!created) {
@@ -522,13 +568,22 @@ export const registerMemoShareRoutes = (
 
     const now = isoNow();
     const actor = getAuditActor(c);
-    const { passwordProtected, password, slug, showUpdatedAt, showBranding, expiresAt } = c.req.valid("json");
+    const { passwordProtected, password, slug, showUpdatedAt, showBranding, trackViews, expiresAt } = c.req.valid("json");
     const nextExpiresAt = expiresAt ? new Date(expiresAt).toISOString() : expiresAt;
     if (nextExpiresAt && nextExpiresAt <= now) {
       return apiError(c, "share_expiry_invalid", "The expiry must be in the future", 400);
     }
     if (slug !== undefined && slug !== (existing.slug ?? null)) {
       if (slug !== null) {
+        if (!isValidMemoShareSlug(slug)) {
+          return apiError(c, "share_slug_invalid", "Share address must be 8-32 lowercase letters or digits", 400);
+        }
+        const owner = await c.env.storage.db.prepare(
+          `SELECT memo_id FROM memo_shares
+           WHERE (token = ? OR slug = ?) AND NOT (memo_id = ? AND workspace_id = ?)
+           LIMIT 1`
+        ).bind(slug, slug, memoId, workspaceId).first<{ memo_id: string }>();
+        if (owner) return shareSlugTaken(c);
         await c.env.storage.db.prepare(
           `INSERT OR IGNORE INTO memo_share_slug_claims (slug, workspace_id, created_at) VALUES (?, ?, ?)`
         ).bind(slug, workspaceId, now).run();
@@ -536,10 +591,6 @@ export const registerMemoShareRoutes = (
           `SELECT workspace_id FROM memo_share_slug_claims WHERE slug = ?`
         ).bind(slug).first<{ workspace_id: string }>();
         if (claim?.workspace_id !== workspaceId) return shareSlugTaken(c);
-        const owner = await c.env.storage.db.prepare(
-          `SELECT memo_id FROM memo_shares WHERE slug = ? LIMIT 1`
-        ).bind(slug).first<{ memo_id: string }>();
-        if (owner) return shareSlugTaken(c);
       }
       try {
         await c.env.storage.db.prepare(
@@ -553,14 +604,17 @@ export const registerMemoShareRoutes = (
       await audit(c.env.storage.db, actor.actorType, actor.actorId, slug ? "memo.share_slug_set" : "memo.share_slug_clear", "memo", memoId, {});
     }
     if ((showUpdatedAt !== undefined && showUpdatedAt !== (existing.show_updated_at !== 0)) ||
-        (showBranding !== undefined && showBranding !== (existing.show_branding !== 0))) {
+        (showBranding !== undefined && showBranding !== (existing.show_branding !== 0)) ||
+        (trackViews !== undefined && trackViews !== (existing.track_views === 1))) {
       await c.env.storage.db.prepare(
         `UPDATE memo_shares
-         SET show_updated_at = COALESCE(?, show_updated_at), show_branding = COALESCE(?, show_branding), updated_at = ?
+         SET show_updated_at = COALESCE(?, show_updated_at), show_branding = COALESCE(?, show_branding),
+             track_views = COALESCE(?, track_views), updated_at = ?
          WHERE memo_id = ? AND workspace_id = ?`
       ).bind(
         showUpdatedAt === undefined ? null : Number(showUpdatedAt),
         showBranding === undefined ? null : Number(showBranding),
+        trackViews === undefined ? null : Number(trackViews),
         now, memoId, workspaceId,
       ).run();
       await audit(
@@ -570,7 +624,7 @@ export const registerMemoShareRoutes = (
         "memo.share_presentation_update",
         "memo",
         memoId,
-        { showUpdatedAt, showBranding },
+        { showUpdatedAt, showBranding, trackViews },
       );
     }
     if (nextExpiresAt !== undefined && nextExpiresAt !== (existing.expires_at ?? null)) {

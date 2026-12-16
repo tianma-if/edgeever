@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Clock3, Eye, FileText, Folder, LoaderCircle, LockKeyhole, Share2 } from "lucide-react";
+import { Clock3, Eye, EyeOff, FileText, Folder, LoaderCircle, LockKeyhole, Share2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AuthSession, ManagedAssetShare } from "@edgeever/shared";
@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { ShareManagementActions } from "./ShareManagementActions";
+import { formatShareDate } from "./share-management-utils";
 
 export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [managed, setManaged] = useState<AssetShareTarget | null>(null);
@@ -25,8 +26,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
     enabled: !demoMode,
   });
   const shares = query.data?.pages.flatMap((page) => page.shares) ?? [];
-  const locale = i18n.resolvedLanguage || i18n.language;
-  const formatDate = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
+
   const shareUrl = (share: ManagedAssetShare) => {
     const url = getPublicAssetShareUrl(share);
     return share.passwordProtected && share.password
@@ -85,7 +85,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                     {share.path.length > 0 ? <span className="truncate">{share.path.map((item) => item.name).join(" / ")}</span> : null}
                     {share.path.length > 0 ? <span aria-hidden="true">·</span> : null}
-                    <span>{t("sharing.sharedOn", { date: formatDate(share.createdAt) })}</span>
+                    <span>{t("sharing.sharedOn", { date: formatShareDate(share.createdAt) })}</span>
                     {share.passwordProtected ? (
                       <span className="inline-flex items-center gap-1 text-slate-600">
                         <LockKeyhole className="h-3 w-3" />{t("sharing.passwordProtected")}
@@ -94,16 +94,18 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                     {share.expiresAt ? (
                       <span className={`inline-flex items-center gap-1 ${share.expired ? "text-rose-600" : "text-slate-600"}`}>
                         <Clock3 className="h-3 w-3" />
-                        {share.expired ? t("sharing.expiredBadge") : t("sharing.expiresOn", { date: formatDate(share.expiresAt) })}
+                        {share.expired ? t("sharing.expiredBadge") : t("sharing.expiresOn", { date: formatShareDate(share.expiresAt) })}
                       </span>
                     ) : null}
                     <span className="inline-flex items-center gap-1">
-                      <Eye className="h-3 w-3" />
-                      {share.viewCount > 0
+                      {share.trackViews ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                      {share.trackViews
                         ? [
                             t("sharing.viewsCount", { count: share.viewCount }),
-                            share.lastViewedAt ? t("sharing.viewsLast", { date: formatDate(share.lastViewedAt) }) : null,
-                          ].filter(Boolean).join(" · ")
+                            t("sharing.viewsLast", {
+                              date: share.lastViewedAt ? formatShareDate(share.lastViewedAt) : "-",
+                            }),
+                          ].join(" · ")
                         : t("sharing.viewsNone")}
                     </span>
                   </p>
