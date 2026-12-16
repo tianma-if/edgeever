@@ -1189,7 +1189,9 @@ export const WorkspaceApp = ({
   }, [mobilePullToRefreshActive, refreshLatestMemos]);
 
   useWorkspaceSyncLifecycle({
-    failedSyncCount: syncSummary.error,
+    // Keep retrying while any local item is still pending or failed; a hung or
+    // interrupted upload can otherwise leave a queued item without new events.
+    failedSyncCount: syncSummary.error + syncSummary.pending,
     backgroundRefreshKey: localDataScope,
     refreshWorkspace: refreshWorkspaceFromServer,
     runQueuedSync,

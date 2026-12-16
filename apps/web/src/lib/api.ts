@@ -363,15 +363,25 @@ const desktopAiDirectEnabled = Boolean(
 export const directProviderFetch: typeof fetch = (input, init) =>
   client.fetchAiProvider(input, init);
 
-const client = createEdgeEverClient({
+const baseClientOptions = {
   baseUrl: getConfiguredDesktopApiBaseUrl,
   token: getDesktopSessionToken,
   beforeRequest,
-  shouldAttachToken: (path) => !isLoginRequest(path),
+  shouldAttachToken: (path: string) => !isLoginRequest(path),
   onUnauthorized: handleUnauthorized,
+};
+
+const client = createEdgeEverClient({
+  ...baseClientOptions,
   directAiGeneration: desktopAiDirectEnabled,
   allowAiServerFallback: !desktopAiDirectEnabled,
   providerFetch: desktopAiDirectEnabled ? desktopProviderFetch : undefined,
+});
+
+/** Desktop sync requests must fail fast and abort dead sockets so retries use fresh connections. */
+export const syncApi = createEdgeEverClient({
+  ...baseClientOptions,
+  requestTimeoutMs: 45_000,
 });
 
 export const openPosterRenderEvents = () => {

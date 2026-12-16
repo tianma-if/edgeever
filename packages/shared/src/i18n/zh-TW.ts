@@ -1059,6 +1059,7 @@ export const zhTW = {
       description: "失敗項會安全保留在本地；它們不會再阻止其他裝置上的更改同步到此桌面端。",
       empty: "當前沒有需要處理的同步項。",
       globalFailure: "桌面同步流程失敗",
+      networkFailure: "無法連線到同步伺服器。請檢查網路或代理設定；本機變更已保留，恢復連線後會自動重試。",
       attempts: "已嘗試 {{count}} 次",
       unknownError: "未知同步錯誤",
       errorCode: "錯誤程式碼：{{code}}",

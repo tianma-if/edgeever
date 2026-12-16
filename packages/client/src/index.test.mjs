@@ -1534,3 +1534,14 @@ describe("AI model output budgets (#652)", () => {
     }]);
   });
 });
+
+test("requestTimeoutMs aborts stalled transport requests", async () => {
+  const client = createEdgeEverClient({
+    baseUrl: "https://example.test",
+    requestTimeoutMs: 10,
+    fetch: (_url, init) => new Promise((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+    }),
+  });
+  await expect(client.getSession()).rejects.toMatchObject({ name: "TimeoutError" });
+});

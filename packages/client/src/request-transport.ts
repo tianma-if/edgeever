@@ -80,9 +80,15 @@ export const createRequestTransport = (options: EdgeEverClientOptions) => {
     }
 
     const requestUrl = isAbsoluteHttpUrl(path) ? path : `${getBaseUrl()}${path}`;
+    const timeoutMs = options.requestTimeoutMs;
+    const timeoutSignal = timeoutMs && timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined;
+    const signal = init?.signal && timeoutSignal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : init?.signal ?? timeoutSignal;
     const response = await getFetch()(requestUrl, {
       credentials: "include",
       ...init,
+      ...(signal ? { signal } : {}),
       headers,
     });
 

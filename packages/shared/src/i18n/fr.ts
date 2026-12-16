@@ -1198,6 +1198,7 @@ export const fr = {
       description: "Les éléments en échec restent stockés en toute sécurité sur cet appareil et n'empêchent plus les modifications d'autres appareils d'atteindre l'application de bureau.",
       empty: "Aucun élément de synchronisation ne requiert votre attention.",
       globalFailure: "Échec du processus de synchronisation de l'application de bureau",
+      networkFailure: "Impossible de joindre le serveur de synchronisation. Vérifiez le réseau ou le proxy. Les modifications locales sont conservées et seront réessayées automatiquement dès le retour de la connexion.",
       attempts: "{{count}} tentatives effectuées",
       unknownError: "Erreur de synchronisation inconnue",
       errorCode: "Code d'erreur : {{code}}",

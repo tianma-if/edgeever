@@ -1048,6 +1048,7 @@ export const pl = {
       description: "Nieudane elementy pozostają bezpiecznie zapisane na tym urządzeniu i nie blokują już docierania zmian z innych urządzeń do aplikacji desktopowej.",
       empty: "Brak elementów synchronizacji wymagających uwagi.",
       globalFailure: "Proces synchronizacji aplikacji desktopowej nie powiódł się",
+      networkFailure: "Nie można połączyć się z serwerem synchronizacji. Sprawdź sieć lub ustawienia proxy. Zmiany lokalne zostaną zachowane i ponowione automatycznie po odzyskaniu połączenia.",
       attempts: "Liczba prób: {{count}}",
       unknownError: "Nieznany błąd synchronizacji",
       errorCode: "Kod błędu: {{code}}",

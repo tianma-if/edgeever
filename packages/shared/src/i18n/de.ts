@@ -1198,6 +1198,7 @@ export const de = {
       "description": "Fehlgeschlagene Elemente bleiben sicher auf diesem Gerät gespeichert und verhindern nicht mehr, dass Änderungen von anderen Geräten die Desktop-App erreichen.",
       "empty": "Es gibt keine Synchronisierungselemente, die Aufmerksamkeit erfordern.",
       "globalFailure": "Desktop-Synchronisierungsprozess fehlgeschlagen",
+      "networkFailure": "Der Synchronisierungsserver ist nicht erreichbar. Prüfe Netzwerk- oder Proxy-Einstellungen. Lokale Änderungen bleiben erhalten und werden nach Wiederherstellung der Verbindung automatisch erneut versucht.",
       "attempts": "{{count}}-mal versucht",
       "unknownError": "Unbekannter Synchronisierungsfehler",
       "errorCode": "Fehlercode: {{code}}",

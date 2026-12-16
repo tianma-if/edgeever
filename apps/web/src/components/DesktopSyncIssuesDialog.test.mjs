@@ -15,4 +15,9 @@ describe("desktop sync issue reporting", () => {
     expect(source).toContain("&& !collectingSystemInfo");
     expect(source).toContain("asChild={canReportIssue}");
   });
+
+  test("shows a friendly message for transient network failures", () => {
+    expect(source).toContain('globalIssue.errorCode === "network_error" ? t("notebookPane.syncDetails.networkFailure")');
+    expect(source).toContain('item.lastErrorCode === "network_error" ? t("notebookPane.syncDetails.networkFailure")');
+  });
 });

@@ -1198,6 +1198,7 @@ export const es = {
       "description": "Los elementos fallidos permanecen guardados de forma segura en este dispositivo y ya no impiden que los cambios de otros dispositivos lleguen a la aplicación de escritorio.",
       "empty": "No hay elementos de sincronización que requieran atención.",
       "globalFailure": "Error en el proceso de sincronización de escritorio",
+      "networkFailure": "No se pudo conectar con el servidor de sincronización. Comprueba la red o el proxy. Los cambios locales se conservan y se reintentarán automáticamente cuando vuelva la conexión.",
       "attempts": "{{count}} intentos realizados",
       "unknownError": "Error de sincronización desconocido",
       "errorCode": "Código de error: {{code}}",

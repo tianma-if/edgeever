@@ -35,12 +35,12 @@ const {
   shouldAttemptDesktopRecoveryPull,
   shouldPullDesktopChanges,
 } = await import("./desktop-sync.ts");
-const { api, ApiRequestError } = await import("./api.ts");
+const { syncApi, ApiRequestError } = await import("./api.ts");
 
 test("desktop notebook create announces its durable id after sidecar acknowledgment", async () => {
   const previousWindow = globalThis.window;
   const previousNavigator = globalThis.navigator;
-  const originalCreateNotebook = api.createNotebook;
+  const originalCreateNotebook = syncApi.createNotebook;
   const events = [];
   const calls = [];
   let outboxReads = 0;
@@ -64,7 +64,7 @@ test("desktop notebook create announces its durable id after sidecar acknowledgm
     },
   };
   globalThis.navigator = { onLine: true };
-  api.createNotebook = async () => ({ notebook: { id: "nb_remote_1", name: "测试", parentId: null } });
+  syncApi.createNotebook = async () => ({ notebook: { id: "nb_remote_1", name: "测试", parentId: null } });
   try {
     const result = await syncDesktopData();
     expect(result.failed).toBe(0);
@@ -75,7 +75,7 @@ test("desktop notebook create announces its durable id after sidecar acknowledgm
     });
     expect(calls.indexOf("sync.outbox.ack")).toBeLessThan(calls.indexOf("sync.status"));
   } finally {
-    api.createNotebook = originalCreateNotebook;
+    syncApi.createNotebook = originalCreateNotebook;
     globalThis.navigator = previousNavigator;
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
@@ -85,8 +85,8 @@ test("desktop notebook create announces its durable id after sidecar acknowledgm
 test("desktop creates notebooks before notes and rereads remapped queue versions", async () => {
   const previousWindow = globalThis.window;
   const previousNavigator = globalThis.navigator;
-  const originalCreateNotebook = api.createNotebook;
-  const originalCreateMemo = api.createMemo;
+  const originalCreateNotebook = syncApi.createNotebook;
+  const originalCreateMemo = syncApi.createMemo;
   const calls = [];
   const createdPayloads = [];
   const contentJson = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "body 2" }] }] };
@@ -117,11 +117,11 @@ test("desktop creates notebooks before notes and rereads remapped queue versions
     },
   };
   globalThis.navigator = { onLine: true };
-  api.createNotebook = async () => {
+  syncApi.createNotebook = async () => {
     calls.push("notebook");
     return { notebook: { id: "nb_cloud", name: "对对对", parentId: null } };
   };
-  api.createMemo = async (payload) => {
+  syncApi.createMemo = async (payload) => {
     expect(payload.notebookId).toBe("nb_cloud");
     createdPayloads.push(payload);
     calls.push(payload.contentMarkdown);
@@ -136,8 +136,8 @@ test("desktop creates notebooks before notes and rereads remapped queue versions
     expect(createdPayloads[1].contentJson).toBeUndefined();
     expect(queue).toEqual([]);
   } finally {
-    api.createNotebook = originalCreateNotebook;
-    api.createMemo = originalCreateMemo;
+    syncApi.createNotebook = originalCreateNotebook;
+    syncApi.createMemo = originalCreateMemo;
     globalThis.navigator = previousNavigator;
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
@@ -147,8 +147,8 @@ test("desktop creates notebooks before notes and rereads remapped queue versions
 test("desktop leaves dependent notes pending when their notebook upload fails", async () => {
   const previousWindow = globalThis.window;
   const previousNavigator = globalThis.navigator;
-  const originalCreateNotebook = api.createNotebook;
-  const originalCreateMemo = api.createMemo;
+  const originalCreateNotebook = syncApi.createNotebook;
+  const originalCreateMemo = syncApi.createMemo;
   const failures = [];
   let notebookEligible = true;
   const notebook = { id: 1, version: 1, attemptCount: 0, kind: "notebook.create", entityId: "nb_local_failed", payload: { name: "Pending" } };
@@ -168,16 +168,16 @@ test("desktop leaves dependent notes pending when their notebook upload fails", 
     },
   };
   globalThis.navigator = { onLine: true };
-  api.createNotebook = async () => { throw new TypeError("Network unavailable"); };
-  api.createMemo = async () => { throw new Error("Dependent notes must wait"); };
+  syncApi.createNotebook = async () => { throw new TypeError("Network unavailable"); };
+  syncApi.createMemo = async () => { throw new Error("Dependent notes must wait"); };
   try {
     const result = await syncDesktopData();
     expect(result.failed).toBe(1);
     expect(result.attempted).toBe(1);
     expect(failures).toEqual([notebook.id]);
   } finally {
-    api.createNotebook = originalCreateNotebook;
-    api.createMemo = originalCreateMemo;
+    syncApi.createNotebook = originalCreateNotebook;
+    syncApi.createMemo = originalCreateMemo;
     globalThis.navigator = previousNavigator;
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
@@ -186,7 +186,7 @@ test("desktop leaves dependent notes pending when their notebook upload fails", 
 
 test("desktop explicit discard clears a conflict whose cloud note is gone", async () => {
   const previousWindow = globalThis.window;
-  const originalGetMemo = api.getMemo;
+  const originalGetMemo = syncApi.getMemo;
   const calls = [];
   globalThis.window = {
     edgeeverDesktop: {
@@ -198,13 +198,13 @@ test("desktop explicit discard clears a conflict whose cloud note is gone", asyn
       },
     },
   };
-  api.getMemo = async () => { throw new ApiRequestError("Not found", 404, "not_found"); };
+  syncApi.getMemo = async () => { throw new ApiRequestError("Not found", 404, "not_found"); };
   try {
     expect(await discardDesktopConflicts()).toBe(1);
     expect(calls.map((call) => call.method)).toEqual(["sync.outbox.list", "sync.outbox.discard"]);
     expect(calls[1].params).toEqual({ id: 7, version: 2 });
   } finally {
-    api.getMemo = originalGetMemo;
+    syncApi.getMemo = originalGetMemo;
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   }
@@ -566,8 +566,8 @@ const runWithDesktopSidecar = async (options, run) => {
   const previousNavigator = globalThis.navigator;
   const originalApi = {};
   for (const [key, value] of Object.entries(apiOverrides)) {
-    originalApi[key] = api[key];
-    api[key] = value;
+    originalApi[key] = syncApi[key];
+    syncApi[key] = value;
   }
   const state = { queue: initialQueue.map((item) => ({ attemptCount: 0, status: "pending", ...item })), calls: [], acks: [], failures: [], applied: [], events: [], removedStaged: [], aliasesRecorded: [] };
   const handle = async (method, params) => {
@@ -634,7 +634,7 @@ const runWithDesktopSidecar = async (options, run) => {
   try {
     await run(state);
   } finally {
-    Object.assign(api, originalApi);
+    Object.assign(syncApi, originalApi);
     globalThis.navigator = previousNavigator;
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
@@ -1084,6 +1084,35 @@ describe("desktop remote pulls", () => {
       expect(bootstraps).toBe(1);
       expect(state.calls.filter((call) => call.method === "sync.cursor.set").map((call) => call.params)).toEqual([{ cursor: 2, syncIdentity: "workspace-a" }]);
     });
+  });
+});
+
+describe("desktop sync request timeouts", () => {
+  test("treats timeout as a retryable network error", () => {
+    expect(classifyDesktopSyncFailure(
+      { kind: "memo.update" },
+      new DOMException("Sync request timed out", "TimeoutError"),
+    )).toEqual({ conflict: false, retryable: true, errorCode: "network_error" });
+  });
+
+  test("reports a timed-out pull as a network error", async () => {
+    const previousConsoleError = console.error;
+    console.error = () => {};
+    try {
+      await runWithDesktopSidecar({
+        status: settledStatus,
+        api: { syncChanges: async () => { throw new DOMException("Sync request timed out", "TimeoutError"); } },
+      }, async () => {
+        expect((await syncDesktopData()).failed).toBe(1);
+        expect((await getDesktopSyncIssues()).globalIssue).toMatchObject({
+          phase: "pull_remote_changes",
+          errorCode: "network_error",
+          message: "Sync request timed out",
+        });
+      });
+    } finally {
+      console.error = previousConsoleError;
+    }
   });
 });
 

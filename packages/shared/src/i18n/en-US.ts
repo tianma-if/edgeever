@@ -1040,6 +1040,7 @@ export const enUS = {
       description: "Failed items remain safely stored on this device and no longer prevent changes from other devices from reaching the desktop app.",
       empty: "There are no sync items that need attention.",
       globalFailure: "Desktop sync process failed",
+      networkFailure: "Could not reach the sync server. Check your network or proxy settings. Local changes are kept and will retry automatically when the connection returns.",
       attempts: "Attempted {{count}} times",
       unknownError: "Unknown sync error",
       errorCode: "Error code: {{code}}",

@@ -161,6 +161,8 @@ export type EdgeEverClientOptions = {
   tryDirectAiGeneration?: boolean;
   /** Web only: retry initial network/CORS failures through the instance. */
   allowAiServerFallback?: boolean;
+  /** Optional default timeout applied to non-streaming transport requests. */
+  requestTimeoutMs?: number;
   /** Used only for the model provider request; defaults to `fetch`. */
   providerFetch?: typeof fetch;
   /**
