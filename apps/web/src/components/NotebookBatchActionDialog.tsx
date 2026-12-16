@@ -41,8 +41,8 @@ export const NotebookBatchActionDialog = ({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="grid-cols-1 min-w-0 sm:max-w-xl">
+        <DialogHeader className="min-w-0">
           <DialogTitle className="flex items-center gap-2">
             <ActionIcon action={state.action} />
             {t(actionKeys[state.action])} · {targetName}
@@ -52,7 +52,7 @@ export const NotebookBatchActionDialog = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 text-xs text-slate-600">
+        <div className="min-w-0 space-y-4 text-xs text-slate-600">
           {state.action === "duplicates" ? (
             <>
               {state.phase === "loading" || state.phase === "running" ? (
@@ -72,9 +72,9 @@ export const NotebookBatchActionDialog = ({
                       : t("noteImport.noDuplicates")}
                   </p>
                   {state.duplicates.groups.length ? (
-                    <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-border/60 bg-muted/20 p-3 text-muted-foreground">
+                    <ul className="max-h-40 min-w-0 space-y-1 overflow-y-auto rounded-lg border border-border/60 bg-muted/20 p-3 text-muted-foreground">
                       {state.duplicates.groups.slice(0, 8).map((group, index) => (
-                        <li key={`${group.title}-${group.sourceUpdatedAt ?? ""}-${index}`} className="truncate">
+                        <li key={`${group.title}-${group.sourceUpdatedAt ?? ""}-${index}`} className="max-w-full min-w-0 truncate">
                           {group.title || t("noteImport.duplicateUntitled")} · {group.duplicates.length}
                         </li>
                       ))}
@@ -107,20 +107,20 @@ export const NotebookBatchActionDialog = ({
                 </p>
               ) : null}
               {state.phase === "running" ? (
-                <div className="space-y-2.5 rounded-lg border border-border/60 bg-muted/20 p-4" role="status" aria-live="polite">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="flex items-center gap-2 font-medium text-slate-900">
+                <div className="min-w-0 space-y-2.5 overflow-hidden rounded-lg border border-border/60 bg-muted/20 p-4" role="status" aria-live="polite">
+                  <div className="flex min-w-0 items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2 font-medium text-slate-900">
                       <LoaderCircle className="h-4 w-4 animate-spin" />
                       {t(state.action === "classify" ? "notebookBatch.classifying" : "notebookBatch.tagging")}
                     </span>
-                    <span className="font-mono tabular-nums text-muted-foreground">
+                    <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
                       {progress?.completed ?? 0} / {progress?.total ?? 0}
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${progressPercent}%` }} />
                   </div>
-                  {progress?.currentTitle ? <p className="truncate font-mono text-muted-foreground">{progress.currentTitle}</p> : null}
+                  {progress?.currentTitle ? <p className="max-w-full min-w-0 truncate font-mono text-muted-foreground">{progress.currentTitle}</p> : null}
                 </div>
               ) : null}
               {state.phase === "done" && state.action === "classify" && state.classify ? (
@@ -150,7 +150,7 @@ export const NotebookBatchActionDialog = ({
                 </p>
               ) : null}
               {errors.length ? (
-                <ul className="space-y-1 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-amber-900">
+                <ul className="min-w-0 space-y-1 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-amber-900">
                   {errors.map((message, index) => <li key={index} className="break-words">{message}</li>)}
                 </ul>
               ) : null}
@@ -165,7 +165,7 @@ export const NotebookBatchActionDialog = ({
           ) : null}
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="min-w-0 gap-2">
           {state.action === "duplicates" && state.phase === "ready" ? (
             <>
               <Button type="button" variant="outline" size="sm" onClick={onClose}>{t("common.cancel")}</Button>

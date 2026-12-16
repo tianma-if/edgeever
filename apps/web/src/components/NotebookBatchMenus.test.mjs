@@ -59,6 +59,14 @@ describe("notebook context and dropdown batch actions", () => {
     expect(notebookPaneSource).not.toMatch(/<Sparkles[^>]*\/>\s*\{t\("notebookBatch\.smartClassify"\)\}/);
   });
 
+  test("keeps long classification note titles clipped inside the dialog", () => {
+    expect(dialogSource).toContain('className="grid-cols-1 min-w-0 sm:max-w-xl"');
+    expect(dialogSource).toContain('className="min-w-0 space-y-4 text-xs text-slate-600"');
+    expect(dialogSource).toContain('min-w-0 space-y-2.5 overflow-hidden rounded-lg');
+    expect(dialogSource).toContain('max-w-full min-w-0 truncate font-mono text-muted-foreground');
+    expect(dialogSource).toContain('shrink-0 font-mono tabular-nums');
+  });
+
   test("wires the notebook actions to the batch dialog and translated copy", () => {
     expect(workspaceSource).toContain("useNotebookBatchActions");
     expect(workspaceSource).toContain("onCleanupDuplicates={(notebook) => void notebookBatch.openDuplicates(notebook)}");
