@@ -118,6 +118,10 @@ export const zhCN = {
   },
   structuredTable: {
     ...shared.structuredTable,
+    columnProperties: "属性",
+    moveColumnUp: "上移「{{name}}」",
+    moveColumnDown: "下移「{{name}}」",
+    resizeColumn: "调整「{{name}}」列宽",
     addOption: "添加选项",
     addOptionHint: "输入选项名称（支持逗号批量添加）",
     removeOption: "删除选项",

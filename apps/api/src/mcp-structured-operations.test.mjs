@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { getTableViewColumns, parseTableDocument, serializeTableDocument } from "@edgeever/shared";
 import { AppError } from "./app-error";
 import { applyDiagramOperations, parseDiagramMemoIr } from "./mcp-diagram-tools";
 import { applyTableSchemaOperations, applyMcpTableOperations } from "./mcp-table-tools";
@@ -45,6 +46,31 @@ describe("MCP adapters for shared structured operations", () => {
     expect(current).toEqual(table());
     expect(() => applyTableSchemaOperations(current, [{ op: "remove_field", fieldId: "name" }])).toThrow(AppError);
     expect(() => applyTableSchemaOperations(current, [{ op: "add_field", field: { name: "name", type: "text" } }])).toThrow(AppError);
+  });
+
+  test("column layout upgrades old tables and survives independent view and schema edits", () => {
+    const old = table();
+    const columns = [{ fieldId: "name", width: 320 }];
+    const arranged = applyTableSchemaOperations(old, [
+      { op: "upsert_view", view: { id: "default", columns } },
+      { op: "upsert_view", view: { id: "copy", name: "Copy", columns } },
+      { op: "upsert_view", view: { id: "default", name: "Roadmap" } },
+      { op: "add_field", field: { type: "text", name: "Owner" } },
+    ]);
+    const owner = arranged.fields[1].id;
+    const moved = applyTableSchemaOperations(arranged, [
+      { op: "upsert_view", view: { id: "copy", columns: [{ fieldId: owner }, { fieldId: "name", width: 96 }] } },
+    ]);
+    const restored = parseTableDocument(serializeTableDocument(moved));
+    expect(restored.views[0].columns).toEqual(columns);
+    expect(getTableViewColumns(restored.fields, restored.views[0])).toEqual([...columns, { fieldId: owner }]);
+    expect(restored.views[1].columns).toEqual([{ fieldId: owner }, { fieldId: "name", width: 96 }]);
+    expect(restored.records[0].cells.name).toBe("Keep");
+    const removed = applyTableSchemaOperations(restored, [{ op: "remove_field", fieldId: owner }]);
+    expect(removed.views[1].columns).toEqual([{ fieldId: "name", width: 96 }]);
+    for (const invalid of [[{ fieldId: "missing" }], [...columns, ...columns], [{ fieldId: "name", width: 0 }]]) {
+      expect(() => applyTableSchemaOperations(old, [{ op: "upsert_view", view: { id: "default", columns: invalid } }])).toThrow(AppError);
+    }
   });
 
   test("uses the database ownership check for attachment cells and rejects invalid cell types", async () => {

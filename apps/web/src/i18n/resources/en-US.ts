@@ -118,6 +118,10 @@ export const enUS = {
   },
   structuredTable: {
     ...shared.structuredTable,
+    columnProperties: "Properties",
+    moveColumnUp: "Move {{name}} up",
+    moveColumnDown: "Move {{name}} down",
+    resizeColumn: "Resize {{name}} column",
     addOption: "Add option",
     addOptionHint: "Add an option (comma-separated supported)",
     removeOption: "Remove option",

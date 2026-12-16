@@ -31,7 +31,11 @@ export type TypedTableFilter = {
 };
 export type TableViewFilter = TypedTableFilter | (TableFilter & { legacy: true });
 export type TableViewSort = TableSort & { legacy?: true };
+export const TABLE_MIN_FIELD_WIDTH = 80;
+export const TABLE_MAX_FIELD_WIDTH = 1200;
+export type TableViewColumn = { fieldId: string; width?: number };
 export type NamedTableView = {
+  columns?: TableViewColumn[];
   layout?: { type: "board" | "calendar"; fieldId: string };
   id: string;
   /** Empty only for the inherited, localized default view. */

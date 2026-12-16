@@ -15,7 +15,7 @@ export * from "./table-select-color";
 import {
   DEFAULT_TABLE_VIEW_ID, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, TABLE_VIEW_FILTER_LIMIT,
   isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
-  type NamedTableView, type TableViewFilter, type TableViewOperator, type TableViewSort, type TypedTableFilter,
+  TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, type TableViewColumn, type NamedTableView, type TableViewFilter, type TableViewOperator, type TableViewSort, type TypedTableFilter,
 } from "./table-view";
 
 export * from "./table-view";
@@ -365,6 +365,20 @@ const parseNamedTableViews = (value: unknown, fields: TableField[]): NamedTableV
       sorts.push({ fieldId: rule.fieldId, direction: rule.direction, ...(rule.legacy === true ? { legacy: true } : {}) });
     }
     const parsed: NamedTableView = { id: view.id, name: view.name.trim(), match: view.match, filters, sorts };
+    if (view.columns !== undefined) {
+      if (!Array.isArray(view.columns) || view.columns.length > fields.length) return null;
+      const columns: TableViewColumn[] = [];
+      const seen = new Set<string>();
+      for (const column of view.columns) {
+        if (!isRecord(column) || typeof column.fieldId !== "string" || !fieldIds.has(column.fieldId) || seen.has(column.fieldId)) return null;
+        const width = column.width;
+        if (width !== undefined && (typeof width !== "number" || !Number.isInteger(width)
+          || width < TABLE_MIN_FIELD_WIDTH || width > TABLE_MAX_FIELD_WIDTH)) return null;
+        seen.add(column.fieldId);
+        columns.push({ fieldId: column.fieldId, ...(width !== undefined ? { width } : {}) });
+      }
+      if (columns.length) parsed.columns = columns;
+    }
     const layout = view.layout;
     if (layout !== undefined) {
       if (!isRecord(layout) || (layout.type !== "board" && layout.type !== "calendar") || typeof layout.fieldId !== "string") return null;
@@ -385,6 +399,13 @@ export const getTableViews = (document: TableDocument): NamedTableView[] => docu
     filters: document.view.filters.map((filter) => ({ ...filter, legacy: true })),
     sorts: document.view.sort ? [{ ...document.view.sort, legacy: true }] : [],
   }];
+
+/** Append fields created since this view was last arranged in schema order. */
+export function getTableViewColumns(fields: TableField[], view?: NamedTableView): TableViewColumn[] {
+  const columns = view?.columns ?? [];
+  const configured = new Set(columns.map(column => column.fieldId));
+  return [...columns, ...fields.filter(field => !configured.has(field.id)).map(field => ({ fieldId: field.id }))];
+}
 
 const legacyViewProjection = (view: NamedTableView, fields: TableField[]): TableView | null => {
   if (view.match !== "all" || view.sorts.length > 1) return null;
@@ -412,7 +433,7 @@ export const saveTableViews = (document: TableDocument, views: NamedTableView[])
   const validated = parseNamedTableViews(views, document.fields);
   if (!validated) throw new Error("Invalid table views");
   const first = validated[0]!;
-  if (document.schemaVersion === TABLE_SCHEMA_VERSION && !first.layout && validated.length === 1 && first.id === DEFAULT_TABLE_VIEW_ID && !first.name) {
+  if (document.schemaVersion === TABLE_SCHEMA_VERSION && !first.layout && !first.columns && validated.length === 1 && first.id === DEFAULT_TABLE_VIEW_ID && !first.name) {
     const view = legacyViewProjection(first, document.fields);
     if (view) return { ...document, view };
   }
@@ -814,6 +835,7 @@ export const removeTableField = (document: TableDocument, fieldId: string): Tabl
     ...document, fields, records,
     views: document.views.map((view) => ({
       ...view,
+      ...(view.columns && { columns: view.columns.filter(column => column.fieldId !== fieldId) }),
       filters: view.filters.filter((filter) => filter.fieldId !== fieldId),
       sorts: view.sorts.filter((sort) => sort.fieldId !== fieldId),
     })),

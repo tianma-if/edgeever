@@ -29,6 +29,8 @@ import {
   formulaUsesToday,
   getTablePageField,
   getTableViews,
+  getTableViewColumns,
+  type TableViewColumn,
   saveTableViews,
   setTablePageField,
   listTableAttachmentResourceIds,
@@ -36,6 +38,8 @@ import {
   TABLE_FIELD_LIMIT,
   TABLE_ENGINE_SCHEMA_VERSION,
   TABLE_FIELD_TYPES,
+  TABLE_MIN_FIELD_WIDTH,
+  TABLE_MAX_FIELD_WIDTH,
   TABLE_RECORD_LIMIT,
   tableAttachmentUrl,
   tableDocumentToCsv,
@@ -57,6 +61,7 @@ import { IconTooltip } from "@/components/editor/EditorPaneChrome";
 import { MemoTitleInput } from "@/components/MemoTitleInput";
 import { TableCellPopover } from "@/components/TableCellPopover";
 import { TableFormDialog } from "@/components/dialogs/TableFormDialog";
+import { TableColumnOrder, useColumnDrag, type MoveColumn } from "./TableColumnOrder";
 import { TableViewControls } from "@/components/TableViewControls";
 import { TableLayout } from "@/components/TableLayout";
 import { TableHistoryDialog } from "./TableHistoryDialog";
@@ -122,6 +127,53 @@ const TABLE_FIELD_WIDTH = 160;
 const TABLE_ATTACHMENT_WIDTH = 240;
 const TABLE_ACTION_WIDTH = 118;
 
+const clampColumnWidth = (width: number) =>
+  Math.max(TABLE_MIN_FIELD_WIDTH, Math.min(TABLE_MAX_FIELD_WIDTH, Math.round(width)));
+
+function ColumnResizeHandle({ name, width, preview, commit }: {
+  name: string;
+  width: number;
+  preview: (width: number | null) => void;
+  commit: (width: number) => void;
+}) {
+  const { t } = useTranslation();
+  const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null);
+  const draggedWidth = (clientX: number) => {
+    const start = drag.current!;
+    return clampColumnWidth(start.width + clientX - start.x);
+  };
+  return <span role="separator" tabIndex={0} aria-orientation="vertical"
+    aria-label={t("structuredTable.resizeColumn", { name })}
+    aria-valuemin={TABLE_MIN_FIELD_WIDTH} aria-valuemax={TABLE_MAX_FIELD_WIDTH} aria-valuenow={width}
+    className="absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none select-none border-r border-border hover:border-primary focus-visible:border-primary focus-visible:outline-none"
+    onPointerDown={event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      drag.current = { pointerId: event.pointerId, x: event.clientX, width };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={event => {
+      if (drag.current?.pointerId === event.pointerId) preview(draggedWidth(event.clientX));
+    }}
+    onPointerUp={event => {
+      if (drag.current?.pointerId !== event.pointerId) return;
+      const next = draggedWidth(event.clientX);
+      if (next !== drag.current.width) commit(next);
+      drag.current = null;
+      preview(null);
+    }}
+    onLostPointerCapture={() => {
+      if (drag.current) {
+        drag.current = null;
+        preview(null);
+      }
+    }}
+    onKeyDown={event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      commit(clampColumnWidth(width + (event.key === "ArrowRight" ? 8 : -8)));
+    }} />;
+}
+
 const VirtualRowGap = ({ height, columns }: { height: number; columns: number }) =>
   height > 0 ? <tr aria-hidden="true"><td colSpan={columns} style={{ height }} /></tr> : null;
 
@@ -157,7 +209,7 @@ function FieldHeader({ document, field, readOnly, commit }: FieldEditorProps) {
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <Button variant={field ? "ghost" : "outline"} size="sm" type="button" aria-label={title} disabled={readOnly || full}
-        className={field ? "flex w-full min-w-36 justify-start gap-1.5 px-2 text-xs font-medium" : undefined}>
+        className={field ? "flex w-full min-w-0 justify-start gap-1.5 px-2 text-xs font-medium" : undefined}>
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="truncate">{field?.name ?? title}</span>
       </Button>
@@ -364,7 +416,7 @@ const AttachmentCell = ({
   };
 
   return (
-    <div className="flex min-w-36 flex-col gap-1 px-2">
+    <div className="flex min-w-0 flex-col gap-1 px-2">
       {items.map((item) => {
         const href = toDesktopResourceUrl(tableAttachmentUrl(item.resourceId));
         const image = isImageAttachment(item);
@@ -566,7 +618,7 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="flex h-8 w-full min-w-36 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="flex h-8 w-full min-w-0 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
           <span className="truncate">{text}</span>
         </div>
@@ -577,7 +629,7 @@ const RecordCell = ({
     const safeUrl = field.type === "url" ? resolveSafeTableUrl(text) : null;
     if (safeUrl) {
       return (
-        <div className="group/url-cell flex h-8 w-full min-w-36 items-center gap-1 px-2">
+        <div className="group/url-cell flex h-8 w-full min-w-0 items-center gap-1 px-2">
           <Tooltip>
             <TooltipTrigger asChild>
               <a
@@ -616,7 +668,7 @@ const RecordCell = ({
     return (
       <Button variant="ghost" size="sm"
         type="button"
-        className="block h-8 w-full min-w-36 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
+        className="block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
         disabled={readOnly && !canInspectReadOnly}
         onClick={() => {
           if (readOnly) {
@@ -646,7 +698,7 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="flex h-8 w-full min-w-36 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="flex h-8 w-full min-w-0 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
           <span className="truncate">{draft || "—"}</span>
         </div>
@@ -656,7 +708,7 @@ const RecordCell = ({
   return (
     <Input
       autoFocus
-      className={`${controlClassName} w-full min-w-36`}
+      className={`${controlClassName} w-full min-w-0`}
       type={field.type === "number" ? "number" : field.type === "url" ? "url" : "text"}
       value={draft}
       aria-label={field.name}
@@ -1076,9 +1128,15 @@ export const TableEditorPane = ({
     useAnimationFrameWithResizeObserver: true,
   });
   const virtualRows = rowVirtualizer.getVirtualItems();
-  const fieldWidths = useMemo(() => (document?.fields ?? []).map(
-    (field) => field.type === "attachment" ? TABLE_ATTACHMENT_WIDTH : TABLE_FIELD_WIDTH,
-  ), [document?.fields]);
+  const [previewWidth, setPreviewWidth] = useState<{ fieldId: string; width: number } | null>(null);
+  const drag = useColumnDrag(false);
+  const columns = useMemo(() => getTableViewColumns(document?.fields ?? [], activeView), [document?.fields, activeView]);
+  const gridFields = useMemo(() => {
+    const byId = new Map(document?.fields.map(field => [field.id, field]));
+    return columns.map(column => byId.get(column.fieldId)!);
+  }, [columns, document?.fields]);
+  const fieldWidths = columns.map((column, index) => previewWidth?.fieldId === column.fieldId ? previewWidth.width
+    : column.width ?? (gridFields[index]!.type === "attachment" ? TABLE_ATTACHMENT_WIDTH : TABLE_FIELD_WIDTH));
   const assistantMarkdown = aiAssistantOpen && document ? markdownFor(document).markdown : memo.contentMarkdown;
   const assistantLauncher = !readOnly && !aiAssistantOpen ? (
     <IconTooltip
@@ -1149,6 +1207,29 @@ export const TableEditorPane = ({
     formula || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? withActivity(next, true) : next,
     activeView.id,
   );
+  const editColumns = async (edit: (columns: TableViewColumn[]) => void) => {
+    const current = documentRef.current;
+    if (!current || readOnly) return;
+    const views = getTableViews(current);
+    const view = views.find(candidate => candidate.id === activeView.id);
+    if (!view) return;
+    const columns = getTableViewColumns(current.fields, view);
+    edit(columns);
+    try {
+      await commitDefinition(saveTableViews(current, views.map(item => item.id === view.id ? { ...view, columns } : item)), view.id);
+    } catch (error) {
+      setEditError(String(error));
+    }
+  };
+  const moveColumn: MoveColumn = (source, target, after) => {
+    if (source === target) return;
+    void editColumns(columns => {
+      const from = columns.findIndex(column => column.fieldId === source);
+      if (from < 0 || !columns.some(column => column.fieldId === target)) return;
+      const [moved] = columns.splice(from, 1);
+      columns.splice(columns.findIndex(column => column.fieldId === target) + Number(after), 0, moved!);
+    });
+  };
   const recordLimitReached = document.records.length >= TABLE_RECORD_LIMIT;
 
   const refreshBlocked = refreshing || saving || dirty || Boolean(editing) || isLocalMemoId(memo.id);
@@ -1399,6 +1480,7 @@ export const TableEditorPane = ({
         views={views} active={activeView} readOnly={readOnly}
         onSelect={selectView} onCommit={(next, selected) => commitDefinition(saveTableViews(document, next), selected)}
         actions={!readOnly ? <>
+          {!activeView.layout && <TableColumnOrder fields={gridFields} move={moveColumn} />}
           {undoDocument && <Tooltip>
             <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.undo")}
               disabled={!!editing} onClick={() => {
@@ -1449,14 +1531,23 @@ export const TableEditorPane = ({
           aria-rowcount={rows.length + 1}
         >
           <colgroup>
-            {document.fields.map((field, index) => <col key={field.id} style={{ width: fieldWidths[index] }} />)}
-            <col style={{ width: TABLE_ACTION_WIDTH }} />
+            {gridFields.map((field, index) => <col key={field.id} style={{ width: fieldWidths[index] }} />)}
+            <col />
           </colgroup>
           <thead className="sticky top-0 z-10 bg-card">
             <tr>
-              {document.fields.map((field) => (
-                <th key={field.id} scope="col" className="border-b border-slate-200 bg-muted/40 px-2 py-1 text-left font-medium">
-                  <FieldHeader document={document} field={field} readOnly={readOnly} commit={commitField} />
+              {gridFields.map((field, index) => (
+                <th key={field.id} {...(readOnly ? {} : drag.targetProps(field.id, moveColumn))} scope="col" className="relative border-b border-slate-200 bg-muted/40 px-2 py-1 text-left font-medium">
+                  <div {...(readOnly ? {} : drag.sourceProps(field.id))}>
+                    <FieldHeader document={document} field={field} readOnly={readOnly} commit={commitField} />
+                  </div>
+                  {drag.marker?.id === field.id && <span className={`pointer-events-none absolute inset-y-0 z-20 w-0.5 bg-primary ${drag.marker.after ? "right-0" : "left-0"}`} />}
+                  {!readOnly && <ColumnResizeHandle key={memo.id} name={field.name} width={fieldWidths[index]!}
+                    preview={width => setPreviewWidth(width === null ? null : { fieldId: field.id, width })}
+                    commit={width => void editColumns(columns => {
+                      const index = columns.findIndex(column => column.fieldId === field.id);
+                      if (index >= 0) columns[index] = { fieldId: field.id, width };
+                    })} />}
                 </th>
               ))}
               <th scope="col" className="border-b border-slate-200 bg-muted/40" />
@@ -1482,8 +1573,8 @@ export const TableEditorPane = ({
                     aria-rowindex={item.index + 2}
                     className="hover:bg-muted/25"
                   >
-                    {document.fields.map((field) => (
-                      <td key={field.id} className="border-b border-border/70 px-2 py-1 align-top">
+                    {gridFields.map((field) => (
+                      <td key={field.id} className="overflow-hidden border-b border-border/70 px-2 py-1 align-top">
                         {field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id)
                           ? renderPageTitle(field, row) : renderRecordCell(field, row)}
                       </td>
