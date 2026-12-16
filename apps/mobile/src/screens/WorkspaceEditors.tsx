@@ -45,6 +45,7 @@ import {
   MOBILE_EDITOR_AUTOSAVE_DELAY_MS,
   shouldScheduleMobileEditorAutosave,
 } from "../hooks/mobile-editor-save-chrome";
+import { shouldDiscardBlankMobileNewMemo } from "../hooks/mobile-editor-close";
 import { showEdgeEverKeyboard } from "../../modules/edgeever-keyboard";
 import { MobileResourceActions } from "../components/MobileResourceActions";
 import { MobileTemplatePickerModal } from "../components/MobileTemplatePicker";
@@ -164,6 +165,7 @@ export const CreateMemoModal = ({
   initialSharedImages = [],
   notebooks,
   onCreated,
+  onDismiss,
   onQueued,
   syncQueueScope,
   updateMutation,
@@ -245,6 +247,8 @@ export const CreateMemoModal = ({
   const titleRef = useRef(title);
   const tagsTextRef = useRef(tagsText);
   const targetNotebookIdRef = useRef(targetNotebookId);
+  const onDismissRef = useRef(onDismiss);
+  const importingSharedImagesRef = useRef(importingSharedImages);
   const userEditedSinceOpenRef = useRef(false);
   const notebooksRef = useRef(notebooks);
   notebooksRef.current = notebooks;
@@ -252,6 +256,8 @@ export const CreateMemoModal = ({
   tagsTextRef.current = tagsText;
   targetNotebookIdRef.current = targetNotebookId;
   imageOperationRef.current = imageOperation;
+  onDismissRef.current = onDismiss;
+  importingSharedImagesRef.current = importingSharedImages;
 
   const { aiPromptsJson, cancelSelectionAi, requestSelectionAi } = useMobileSelectionAi({
     client,
@@ -923,7 +929,7 @@ export const CreateMemoModal = ({
     return () => subscription.remove();
   }, [flushEditor, saveMaterializedMemo]);
 
-  const submitCreateMemo = async () => {
+  const closeOrSubmitCreateMemo = async (allowDiscardBlank: boolean) => {
     if (submitStartedRef.current || createPendingRef.current || imageOperationRef.current !== "idle") {
       return;
     }
@@ -936,6 +942,27 @@ export const CreateMemoModal = ({
     try {
       await flushEditor();
       await draftsDrained;
+      if (allowDiscardBlank && shouldDiscardBlankMobileNewMemo({
+        title: titleRef.current,
+        defaultTitle: DEFAULT_MEMO_TITLE,
+        contentMarkdown: contentMarkdownRef.current,
+        contentJson: contentJsonRef.current,
+        tags: parseTags(tagsTextRef.current),
+        hasMaterializedMemo: Boolean(materializedMemoRef.current),
+        importingSharedImages: importingSharedImagesRef.current,
+      })) {
+        if (!isWebClipDraft) {
+          await clearMobileNewMemoDraft(dataScope).catch(() => undefined);
+        }
+        clearFocusTimers();
+        dirtyRef.current = false;
+        setDirty(false);
+        submitStartedRef.current = false;
+        draftWriteBarrier.unblock();
+        setSubmitStarted(false);
+        onDismissRef.current();
+        return;
+      }
       createMutation.mutate();
     } catch {
       submitStartedRef.current = false;
@@ -944,7 +971,10 @@ export const CreateMemoModal = ({
     }
   };
 
-  const requestClose = () => submitCreateMemo();
+  const submitCreateMemo = () => closeOrSubmitCreateMemo(false);
+  const requestClose = () => closeOrSubmitCreateMemo(true);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
 
   useEffect(() => {
     if (!finishForIncomingShare) {
@@ -963,7 +993,7 @@ export const CreateMemoModal = ({
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      void requestClose();
+      void requestCloseRef.current();
       return true;
     });
     return () => {
@@ -1046,7 +1076,7 @@ export const CreateMemoModal = ({
   return (
     <SafeAreaView edges={["top", "left", "right", "bottom"]} style={styles.createMemoSafeArea}>
       <View style={styles.createMemoHeader}>
-        <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={submitStarted || createMutation.isPending || imageOperation !== "idle"} onPress={() => void requestClose()} style={styles.createMemoBackButton}>
+        <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={submitStarted || createMutation.isPending || imageOperation !== "idle"} onPress={() => void requestCloseRef.current()} style={styles.createMemoBackButton}>
           <ChevronLeft color={submitStarted || createMutation.isPending || imageOperation !== "idle" ? "#cbd5e1" : "#0f172a"} size={30} />
         </Pressable>
         <View style={styles.createMemoHeaderActions}>
