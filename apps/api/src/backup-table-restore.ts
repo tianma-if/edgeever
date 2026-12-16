@@ -296,7 +296,7 @@ export class ChunkedTableRestore {
           WHERE p.job_id=${id} AND p.kind=0 AND h.event_json IS NOT p.event_json)`,
         sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
           SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1 FROM ee_table_restore_property_history p
-          WHERE p.job_id=${id} AND p.kind=1 GROUP BY p.event_id ON CONFLICT(workspace_id,table_id,event_id) DO UPDATE SET revision=excluded.revision`,
+          WHERE p.job_id=${id} AND p.kind=1 GROUP BY p.event_id ON CONFLICT DO NOTHING`,
         // Drive the record joins by snapshot ordinal to keep index reads bounded.
         sql`WITH ordered AS (SELECT ordinal, LAG(ordinal) OVER (ORDER BY ordinal) AS previous
             FROM ee_table_restore_snapshots WHERE job_id = ${id} AND header_json IS NOT NULL)

@@ -239,6 +239,7 @@ test("chunked backup restore isolates restored property history from later targe
       await next();
     });
     registerBackupRoutes(app, { clampNumber, mapMemoDetail, getMemoDetail, restoreJsonNotebooks, restoreJsonMemos });
+    registerSharedTableRoutes(app);
     const client = createEdgeEverClient({
       baseUrl: "https://restore.local",
       fetch: (input, init) => app.fetch(new Request(input, init), { storage: { db } }),
@@ -257,10 +258,12 @@ test("chunked backup restore isolates restored property history from later targe
     const beforeEdit = await getMemoDetail(db, workspace, id);
     const currentDoc = parseTableDocument(beforeEdit.contentMarkdown);
     expect(tableFieldHistory(currentDoc.history, "task", "state").map(event => event.newValue)).toEqual(["new", "working"]);
+    const clearedEvent = backupTable.history.events.find(event => event.newValue === "new");
+    expect(clearedEvent).toBeDefined();
     let edited = updateTableCell(currentDoc, "task", "state", "testing", {
       occurredAt: "2026-12-15T11:00Z", operationId: "after-backup-edit",
     });
-    edited = clearTableDocumentHistory(edited, [backupTable.history.events[0].id]);
+    edited = clearTableDocumentHistory(edited, [clearedEvent.id]);
     const saved = await updateMemoRecord(db, workspace, id, {
       expectedRevision: beforeEdit.revision, contentMarkdown: serializeTableDocument(edited),
     }, actor, "test");
@@ -271,11 +274,37 @@ test("chunked backup restore isolates restored property history from later targe
       restorePrompts: client.restoreJsonAiPrompts, tableRestore: client.jsonTableRestore,
       createResourceRestoreSink: async () => { throw new Error("No resources in history fixture"); },
     });
-    const restored = parseTableDocument((await getMemoDetail(db, workspace, id)).contentMarkdown);
+    const restoredMemo = await getMemoDetail(db, workspace, id);
+    const restored = parseTableDocument(restoredMemo.contentMarkdown);
     expect(restored.records[0].cells.state).toBe("working");
-    expect(restored.history.deleted).not.toContain(backupTable.history.events[0].id);
+    expect(restored.history.deleted).not.toContain(clearedEvent.id);
     expect(tableFieldHistory(restored.history, "task", "state").map(event => event.newValue)).toEqual(["new", "working"]);
     expect(restored.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
+
+    const readHistory = async (through, since = 0) => {
+      const response = await app.request(`/api/v1/memos/${id}/table/history`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ through, since }),
+      }, { storage: { db } });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const restoredRevision = restoredMemo.sharedTableRevision;
+    const snapshotBeforeAdvance = await readHistory(restoredRevision);
+    expect(snapshotBeforeAdvance.history.events.map(event => event.id)).toEqual(backupTable.history.events.map(event => event.id));
+    expect(snapshotBeforeAdvance.history.deleted).toEqual([]);
+
+    const deletedAgain = clearTableDocumentHistory(restored, [clearedEvent.id]);
+    const resaved = await updateMemoRecord(db, workspace, id, {
+      expectedRevision: restoredMemo.revision, contentMarkdown: serializeTableDocument(deletedAgain),
+    }, actor, "test");
+    expect(resaved).toHaveProperty("memo");
+    const rereadMemo = await getMemoDetail(db, workspace, id);
+    const reread = parseTableDocument(rereadMemo.contentMarkdown);
+    expect(rereadMemo.sharedTableRevision).toBe(restoredRevision + 1);
+    expect(reread.history.deleted).toContain(clearedEvent.id);
+    expect(tableFieldHistory(reread.history, "task", "state").map(event => event.newValue)).toEqual(["working"]);
+    expect((await readHistory(restoredRevision + 1)).history.deleted).toContain(clearedEvent.id);
+    expect(await readHistory(restoredRevision)).toEqual(snapshotBeforeAdvance);
   } finally {
     sqlite.close();
     fixture.cleanup();

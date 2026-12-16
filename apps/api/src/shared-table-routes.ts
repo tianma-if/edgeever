@@ -215,8 +215,12 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
     if (!current) return notFound(c, "Shared table not found");
     assertNotebookAccess(await resolveRequestNotebookAccess(c), "read", current.notebook_id, "read property history");
     if (input.through > current.shared_table_revision) throw tableConflict();
-    const head = JSON.parse(current.header_json) as TableDocument;
-    const historySince = input.through === current.shared_table_revision && head.historyRef !== undefined ? head.historySince ?? 0 : 0;
+    const commit = await c.env.storage.db.prepare(
+      `SELECT header_json FROM ee_table_commits WHERE workspace_id = ? AND table_id = ? AND revision = ?`,
+    ).bind(workspace, id, input.through).first<{ header_json: string }>();
+    if (!commit) throw tableConflict();
+    const snapshot = JSON.parse(commit.header_json) as TableDocument;
+    const historySince = snapshot.historyRef !== undefined ? snapshot.historySince ?? 0 : 0;
     const since = Math.max(input.since, historySince);
     if (since > input.through) throw tableConflict();
     return c.json(await new TablePropertyHistoryStore(c.env.storage.db).page(workspace, id, input.through, since, input.after));

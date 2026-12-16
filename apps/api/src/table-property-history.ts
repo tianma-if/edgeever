@@ -36,7 +36,7 @@ export class TablePropertyHistoryStore {
       statements.push(
         this.sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
           SELECT ${workspace},${table},value,${revision} FROM json_each(${JSON.stringify(validated.deleted)}) WHERE true
-          ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+          ON CONFLICT DO NOTHING`,
       );
     }
     return statements;
