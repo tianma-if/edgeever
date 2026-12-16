@@ -17,24 +17,22 @@ import {
   infographicFallbackMarkdown,
   infographicSyntaxTemplate,
   markdownToDoc,
-  addTableRecord,
   createTableId,
   getTableSummary,
   hasDiagramDocumentMarker,
   TABLE_FIELD_LIMIT,
-  TABLE_RECORD_LIMIT,
   TABLE_SCHEMA_VERSION,
   hasTableDocumentMarker,
   parseDiagramDocument,
   parseInfographicDocument,
   parseTableDocument,
-  removeTableRecord,
   serializeDiagramDocument,
   serializeInfographicDocument,
   serializeTableDocument,
   stripInfographicDocumentMarker,
   tableFallbackMarkdown,
-  updateTableCell,
+  addTableField,
+  tableDisplayRecord,
   type MemoDetail,
   type MemoSummary,
   type TableDocument,
@@ -56,10 +54,10 @@ import {
 } from "./mcp-json-rpc";
 import {
   applyTableSchemaOperations,
+  applyMcpTableOperations,
   ensureUniqueTableFieldName,
   memoWithoutTablePayload,
   requiredTableRevision,
-  tableCellPatch,
   tableFieldInput,
   tableSchemaImpact,
 } from "./mcp-table-tools";
@@ -401,7 +399,7 @@ export const callMcpTool = async (
         memoId,
         revision: memo.revision,
         fields: document.fields,
-        records: record ? [record] : document.records.slice(offset, offset + limit),
+        records: (record ? [record] : document.records.slice(offset, offset + limit)).map(row => tableDisplayRecord(document, row)),
         totalRecords: document.records.length,
         ...(recordId ? {} : { offset, limit }),
       };
@@ -415,11 +413,11 @@ export const callMcpTool = async (
       if (!Array.isArray(args.fields) || args.fields.length < 1 || args.fields.length > TABLE_FIELD_LIMIT) {
         throw new AppError("invalid_params", `fields must include 1–${TABLE_FIELD_LIMIT} fields`, 400);
       }
-      const document: TableDocument = { schemaVersion: TABLE_SCHEMA_VERSION, fields: [], records: [], view: { filters: [], sort: null } };
+      let document: TableDocument = { schemaVersion: TABLE_SCHEMA_VERSION, fields: [], records: [], view: { filters: [], sort: null } };
       for (const value of args.fields) {
         const field = tableFieldInput(value);
         ensureUniqueTableFieldName(document, field.name);
-        document.fields.push(field);
+        document = addTableField(document, field);
       }
       const memo = await createMemoRecord(c.env.storage.db, auth.workspaceId, {
         notebookId,
@@ -480,26 +478,11 @@ export const callMcpTool = async (
       if (memo.revision !== expectedRevision) {
         throw new AppError("revision_conflict", "Table changed since it was read. Read it again before writing.", 409);
       }
-      let next = document;
-      let recordId: string;
-      if (name === "add_table_record") {
-        if (document.records.length >= TABLE_RECORD_LIMIT) throw new AppError("table_record_limit", "Table record limit reached", 409);
-        const cells = await tableCellPatch(c.env.storage.db, memoId, document, args.cells, true);
-        recordId = createTableId("rec");
-        next = addTableRecord(document, recordId);
-        for (const [fieldId, value] of Object.entries(cells)) next = updateTableCell(next, recordId, fieldId, value);
-      } else {
-        recordId = getRequiredString(args.recordId, "recordId");
-        if (!document.records.some((record) => record.id === recordId)) {
-          throw new AppError("not_found", "Table record not found", 404);
-        }
-        if (name === "update_table_record") {
-          const cells = await tableCellPatch(c.env.storage.db, memoId, document, args.cells, false);
-          for (const [fieldId, value] of Object.entries(cells)) next = updateTableCell(next, recordId, fieldId, value);
-        } else {
-          next = removeTableRecord(document, recordId);
-        }
-      }
+      const recordId = name === "add_table_record" ? createTableId("rec") : getRequiredString(args.recordId, "recordId");
+      const operation = name === "add_table_record" ? "add_record" : name === "update_table_record" ? "update_record" : "remove_record";
+      const { document: next } = await applyMcpTableOperations(c.env.storage.db, memoId, document, [{
+        op: operation, recordId, ...(operation === "remove_record" ? {} : { cells: args.cells }),
+      }]);
       const result = await updateMemoRecord(c.env.storage.db, auth.workspaceId, memoId, {
         expectedRevision,
         contentMarkdown: serializeTableDocument(next),
@@ -511,7 +494,7 @@ export const callMcpTool = async (
         memoId,
         revision: result.memo.revision,
         recordId,
-        ...(name === "delete_table_record" ? { deleted: true } : { record: next.records.find((item) => item.id === recordId) }),
+        ...(name === "delete_table_record" ? { deleted: true } : { record: tableDisplayRecord(next, next.records.find((item) => item.id === recordId)!) }),
       };
     }
     case "create_memo": {

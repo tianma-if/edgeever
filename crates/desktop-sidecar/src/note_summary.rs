@@ -345,7 +345,7 @@ fn preview_labels(kind: &str, nodes: &[SummaryNode]) -> Vec<String> {
 fn table_preview(markdown: &str) -> Option<TablePreview> {
     let value = decode_json(&marker_payload(markdown, "edgeever-table-v1")?)?;
     let document = value.as_object()?;
-    if document.get("schemaVersion").and_then(Value::as_u64) != Some(1) {
+    if !matches!(document.get("schemaVersion").and_then(Value::as_u64), Some(1..=4)) {
         return None;
     }
     let raw_fields = document.get("fields")?.as_array()?;
@@ -388,7 +388,7 @@ fn parse_field(value: &Value) -> Option<(String, String)> {
         || js_len(id) > 80
         || !matches!(
             kind,
-            "text" | "number" | "checkbox" | "date" | "select" | "url" | "attachment"
+            "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "url" | "attachment"
         )
     {
         return None;
@@ -644,6 +644,14 @@ mod tests {
             serde_json::json!(["名称", "字段"])
         );
         assert!(metadata.get("contentMarkdown").is_none());
+        for version in [2, 3, 4] {
+            let payload = encode_json(&format!(
+                r#"{{"schemaVersion":{version},"fields":[{{"id":"stamp","name":"Time","type":"{}"}}],"records":[{{"id":"row","cells":{{}}}}]}}"#, if version >= 3 { "datetime" } else { "date" },
+            ));
+            let metadata = note_list_metadata(&wrap("edgeever-table-v1", &payload));
+            assert_eq!(metadata["structuredTable"], true);
+            assert_eq!(metadata["tablePreview"]["fieldNames"], serde_json::json!(["Time"]));
+        }
     }
 
     fn encode_json(json: &str) -> String {

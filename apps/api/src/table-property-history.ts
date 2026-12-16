@@ -1,0 +1,90 @@
+import { parseTableHistory, type TableDocument, type TableHistory } from "@edgeever/shared";
+import { AppError } from "./app-error";
+import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
+import { tableStatement } from "./table-query-sql";
+
+export type PropertyHistoryCursor = { revision: number; kind: number; eventId: string };
+export type PropertyHistoryPage = {
+  history: TableHistory;
+  next: PropertyHistoryCursor | null;
+};
+
+/** Indexed keyset pages read each event once across an operation. */
+export class TablePropertyHistoryStore {
+  private readonly sql: ReturnType<typeof tableStatement>;
+  constructor(readonly db: DatabaseAdapter) { this.sql = tableStatement(db); }
+
+  plan(workspace: string, table: string, revision: number, history: TableHistory): PreparedStatementAdapter[] {
+    const validated = parseTableHistory(history);
+    const statements: PreparedStatementAdapter[] = [];
+    for (const event of validated.events) {
+      const payload = JSON.stringify(event);
+      statements.push(
+        this.sql`INSERT INTO ee_table_property_history(workspace_id,table_id,event_id,created_revision,record_id,field_id,event_json)
+          VALUES(${workspace},${table},${event.id},${revision},${event.recordId},${event.fieldId},${payload})
+          ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+        this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
+          SELECT 1 FROM ee_table_property_history WHERE workspace_id=${workspace} AND table_id=${table}
+          AND event_id=${event.id} AND event_json=${payload})`,
+      );
+    }
+    for (const eventId of validated.deleted) statements.push(
+      this.sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
+        VALUES(${workspace},${table},${eventId},${revision}) ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+    );
+    return statements;
+  }
+
+  async page(workspace: string, table: string, through: number, since = 0, after?: PropertyHistoryCursor): Promise<PropertyHistoryPage> {
+    if (!Number.isSafeInteger(through) || through < 1 || !Number.isSafeInteger(since) || since < 0 || since > through
+      || after && (!Number.isSafeInteger(after.revision) || after.revision < since || after.revision > through
+        || ![0, 1].includes(after.kind) || typeof after.eventId !== "string")) throw new AppError("bad_request", "Invalid property history cursor", 400);
+    type Row = { revision: number; kind: number; event_id: string; event_json: string | null };
+    // Drain each covering range independently. A UNION sort re-reads both ranges on every page.
+    const start = { revision: since + 1, eventId: "" };
+    const cursor = after && after.revision > since ? after : start;
+    const results = after?.kind === 1 ? [] : (await this.sql`SELECT created_revision AS revision,0 AS kind,event_id,event_json
+      FROM ee_table_property_history WHERE workspace_id=${workspace} AND table_id=${table}
+      AND (created_revision,event_id)>(${cursor.revision},${cursor.eventId}) AND created_revision<=${through}
+      ORDER BY created_revision,event_id LIMIT 51`.all<Row>()).results;
+    if (results.length < 51) {
+      const marker = after?.kind === 1 ? cursor : start;
+      const deleted = await this.sql`SELECT revision,1 AS kind,event_id,NULL AS event_json
+        FROM ee_table_property_history_deletions WHERE workspace_id=${workspace} AND table_id=${table}
+        AND (revision,event_id)>(${marker.revision},${marker.eventId}) AND revision<=${through}
+        ORDER BY revision,event_id LIMIT ${51 - results.length}`.all<Row>();
+      results.push(...deleted.results);
+    }
+    const visible = results.slice(0, 50);
+    const last = visible.at(-1);
+    return { history: parseTableHistory({
+      events: visible.filter(row => row.kind === 0).map(row => JSON.parse(row.event_json!)),
+      deleted: visible.filter(row => row.kind === 1).map(row => row.event_id),
+    }), next: results.length > 50 && last ? { revision: last.revision, kind: last.kind, eventId: last.event_id } : null };
+  }
+
+  async read(workspace: string, table: string, through: number): Promise<TableHistory> {
+    const history: TableHistory = { events: [], deleted: [] };
+    let after: PropertyHistoryCursor | undefined;
+    do {
+      const page = await this.page(workspace, table, through, 0, after);
+      history.events.push(...page.history.events);
+      history.deleted.push(...page.history.deleted);
+      after = page.next ?? undefined;
+    } while (after);
+    return parseTableHistory(history);
+  }
+
+  async record(workspace: string, table: string, through: number, recordId: string): Promise<TableHistory> {
+    const { results } = await this.sql`SELECT h.event_json FROM ee_table_property_history h
+      WHERE h.workspace_id=${workspace} AND h.table_id=${table} AND h.record_id=${recordId} AND h.created_revision<=${through}
+      AND NOT EXISTS (SELECT 1 FROM ee_table_property_history_deletions d WHERE d.workspace_id=h.workspace_id
+        AND d.table_id=h.table_id AND d.event_id=h.event_id AND d.revision<=${through})`.all<{ event_json: string }>();
+    return parseTableHistory({ events: results.map(row => JSON.parse(row.event_json)), deleted: [] });
+  }
+
+  async hydrate(workspace: string, table: string, document: TableDocument): Promise<TableDocument> {
+    if (document.historyRef === undefined) return document;
+    return { ...document, history: await this.read(workspace, table, document.historyRef) };
+  }
+}

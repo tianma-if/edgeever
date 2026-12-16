@@ -35,7 +35,7 @@ export type PluginDiagramOperation =
   | { op: "update_edge"; edgeId: string; changes: Partial<Omit<PluginDiagramEdge, "id" | "label" | "type" | "bidirectional">> & { label?: string | null; type?: PluginDiagramEdge["type"] | null; bidirectional?: boolean | null } }
   | { op: "remove_edge"; edgeId: string };
 export interface PluginDiagramEditInput extends PluginStructuredEditInput { operations: PluginDiagramOperation[]; reflow?: "preserve" | "all" }
-export type PluginTableFieldType = "text" | "number" | "checkbox" | "date" | "select" | "url" | "attachment";
+export type PluginTableFieldType = "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "url" | "attachment";
 export interface PluginTableField { id: string; name: string; type: PluginTableFieldType; options?: string[] }
 export interface PluginTableAttachment { resourceId: string; filename: string; mimeType: string; byteSize: number }
 export type PluginTableCell = string | number | boolean | null | PluginTableAttachment[];

@@ -94,6 +94,7 @@ export function compileView(
   const field = (id: string) => {
     const f = fields.get(id);
     if (!f) throw bad();
+    if (Object.hasOwn(header.computed ?? {}, id)) throw new AppError("table_formula_query_not_supported", "Formula fields cannot be filtered or sorted by the server. Use the local table view.", 400);
     return f;
   };
   const filters = view.filters.map((rule: any) => {

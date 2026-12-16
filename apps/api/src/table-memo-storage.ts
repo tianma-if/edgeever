@@ -6,6 +6,7 @@ import {
   serializeTableDocument,
   type TableDocument,
 } from "@edgeever/shared";
+import { TablePropertyHistoryStore } from "./table-property-history";
 import { AppError } from "./app-error";
 import { SharedTableStore } from "./shared-table-store";
 import type { DatabaseAdapter } from "./storage-contract";
@@ -80,7 +81,7 @@ export const readSharedMemoMarkdown = async (
   );
 
 export const compactSharedMemo = (table: TableDocument) => ({
-  content_markdown: serializeTableDocument({ ...table, records: [] }),
+  content_markdown: serializeTableDocument({ ...table, records: [], history: undefined }),
   content_json: JSON.stringify(emptyDoc()),
   content_text: table.fields.map((field) => field.name).join(" "),
 });
@@ -191,7 +192,7 @@ export const hydrateSharedMemoRows = async <
           "Table snapshot record count does not match its revision",
           409,
         );
-      return project(row, found.table);
+      return project(row, await new TablePropertyHistoryStore(db).hydrate(workspaceId, id, found.table));
     }),
   );
 };

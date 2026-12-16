@@ -218,6 +218,25 @@ describe("database write optimizations", () => {
     sqlite.close();
   });
 
+  test("a layout table refuses both older table formats without losing its board", async () => {
+    const { database, sqlite } = createDatabase();
+    const memo = getSeedMemo(sqlite);
+    const legacy = createDefaultTableDocument();
+    const grid = { id: "grid", name: "Grid", match: "all", filters: [], sorts: [] };
+    const named = { schemaVersion: 2, fields: legacy.fields, records: legacy.records, views: [grid] };
+    const board = { ...grid, id: "board", name: "Board", layout: { type: "board", fieldId: "fld_status" } };
+    const current = { ...named, schemaVersion: 3, views: [grid, board] };
+    const save = document => updateMemoRecord(database, memo.workspace_id, memo.id,
+      { contentMarkdown: serializeTableDocument(document) }, { actorType: "user", actorId: "user_owner" }, "owner");
+    const result = await save(current);
+    expect(result.memo.contentMarkdown).toBe(serializeTableDocument(current));
+    expect((await save(named)).error).toBe("content_conflict");
+    expect((await save(legacy)).error).toBe("content_conflict");
+    expect(sqlite.query("SELECT content_markdown FROM memo_contents WHERE memo_id = ?").get(memo.id).content_markdown)
+      .toBe(result.memo.contentMarkdown);
+    sqlite.close();
+  });
+
   test("keeps a structured table intact and retires an attachment removed from it", async () => {
     const { database, sqlite } = createDatabase();
     const memo = getSeedMemo(sqlite);

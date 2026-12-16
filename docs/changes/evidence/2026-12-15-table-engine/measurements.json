@@ -1,0 +1,40 @@
+{
+  "kind": "Local candidate measurement, not a product migration or D1 meter",
+  "formulas": [
+    {
+      "records": 250,
+      "medianFormulaMilliseconds": 0.1334500000000034,
+      "documentBytes": 20152,
+      "lastValue": 498
+    },
+    {
+      "records": 1000,
+      "medianFormulaMilliseconds": 0.41244999999999976,
+      "documentBytes": 81152,
+      "lastValue": 1998
+    },
+    {
+      "records": 2000,
+      "medianFormulaMilliseconds": 0.5630500000000005,
+      "documentBytes": 166486,
+      "lastValue": 3998
+    }
+  ],
+  "history": [
+    {
+      "events": 10,
+      "embeddedSnapshotBytes": 9230,
+      "appendEventBytes": 1610
+    },
+    {
+      "events": 100,
+      "embeddedSnapshotBytes": 829490,
+      "appendEventBytes": 16280
+    },
+    {
+      "events": 1000,
+      "embeddedSnapshotBytes": 82904990,
+      "appendEventBytes": 164780
+    }
+  ]
+}

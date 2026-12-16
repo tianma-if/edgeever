@@ -22,11 +22,37 @@ import {
   getTablePageField,
   getTableSummary,
   getTableViews,
+  isCalendarDate,
   saveTableViews,
   setTablePageField,
 } from "./table.ts";
 
 describe("structured table documents", () => {
+  test("calendar placement only accepts real days, not timestamps or normalized overflow dates", () => {
+    expect(isCalendarDate("2028-02-29")).toBe(true);
+    for (const value of ["2026-02-29", "2026-04-31", "2026-12-12T00:00:00Z", "TBD", "", null]) {
+      expect(isCalendarDate(value)).toBe(false);
+    }
+  });
+
+  test("layout views upgrade on demand, retain field bindings and never downgrade on removal", () => {
+    const seed = createDefaultTableDocument();
+    const [grid] = getTableViews(seed);
+    const board = { ...grid, id: "board", name: "Board", layout: { type: "board", fieldId: "fld_status" } };
+    const calendar = { ...grid, id: "calendar", name: "Calendar", layout: { type: "calendar", fieldId: "fld_date" } };
+    expect(saveTableViews(seed, [grid]).schemaVersion).toBe(1);
+    const upgraded = saveTableViews(seed, [grid, board, calendar]);
+    expect(upgraded.schemaVersion).toBe(3);
+    const renamed = updateTableField(upgraded, "fld_status", { name: "Phase" });
+    const restored = parseTableDocument(serializeTableDocument(renamed));
+    expect(getTableViews(restored)).toEqual([grid, board, calendar]);
+    expect(restored.records).toEqual(seed.records);
+    expect(() => removeTableField(restored, "fld_date")).toThrow();
+    expect(() => updateTableField(restored, "fld_status", { type: "text" })).toThrow();
+    expect(saveTableViews(restored, [grid]).schemaVersion).toBe(3);
+    expect(() => saveTableViews(seed, [{ ...board, layout: { type: "board", fieldId: "fld_date" } }])).toThrow();
+  });
+
   test("round-trips fields, records, filters, and sort through the markdown envelope", () => {
     const seeded = createDefaultTableDocument();
     const withView = replaceTableView(updateTableCell(seeded, "rec_sample", "fld_name", "阅读清单"), {
@@ -244,4 +270,23 @@ test("row note entry supports any single text column and stays mutually exclusiv
   });
   const parsed = parseTableDocument("<!-- edgeever-table-v1:" + Base64.encodeURI(duplicateRaw) + " -->");
   expect(parsed?.fields.filter((field) => field.page === true).map((field) => field.id)).toEqual(["fld_notes"]);
+});
+
+
+test("v3 layouts and datetime fields preserve mutually exclusive row note columns", () => {
+  let doc = addTableField(createDefaultTableDocument(), { id: "fld_notes", name: "Notes", type: "text" });
+  doc = addTableField(doc, { id: "fld_started", name: "Started", type: "datetime" });
+  doc = setTablePageField(doc, "fld_name");
+  const grid = getTableViews(doc)[0];
+  doc = saveTableViews(doc, [grid, { ...grid, id: "board", name: "Board", layout: { type: "board", fieldId: "fld_status" } }]);
+  doc = updateTableCell(doc, "rec_sample", "fld_started", "2026-12-15T09:00:00+08:00");
+  const roundTrip = parseTableDocument(serializeTableDocument(doc));
+  expect(roundTrip.schemaVersion).toBe(3);
+  expect(getTablePageField(roundTrip)?.id).toBe("fld_name");
+  expect(getTableViews(roundTrip)[1].layout).toEqual({ type: "board", fieldId: "fld_status" });
+  expect(roundTrip.records).toEqual(doc.records);
+  const changed = updateTableField(roundTrip, "fld_name", { type: "number" });
+  expect(getTablePageField(changed)).toBeNull();
+  expect(changed.schemaVersion).toBe(3);
+  expect(getTablePageField(setTablePageField(changed, "fld_notes"))?.id).toBe("fld_notes");
 });

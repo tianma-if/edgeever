@@ -2,6 +2,8 @@ import type { TableCellValue, TableField, TableFilter, TableSort } from "./table
 
 export const DEFAULT_TABLE_VIEW_ID = "default";
 export const TABLE_VIEW_SCHEMA_VERSION = 2 as const;
+export const TABLE_LAYOUT_SCHEMA_VERSION = 3 as const;
+export const TABLE_ENGINE_SCHEMA_VERSION = 4 as const;
 export const TABLE_VIEW_FILTER_LIMIT = 8;
 
 const TEXT_OPERATORS = ["contains", "notContains", "eq", "neq", "empty", "notEmpty"] as const;
@@ -13,6 +15,7 @@ export const TABLE_VIEW_OPERATORS = {
   url: TEXT_OPERATORS,
   number: [...COMPARISON_OPERATORS, ...EMPTY_OPERATORS],
   date: ["eq", "lt", "gt", "between", "thisWeek", ...EMPTY_OPERATORS],
+  datetime: EMPTY_OPERATORS,
   select: ["eq", "neq", ...EMPTY_OPERATORS],
   checkbox: ["eq"],
   attachment: EMPTY_OPERATORS,
@@ -29,6 +32,7 @@ export type TypedTableFilter = {
 export type TableViewFilter = TypedTableFilter | (TableFilter & { legacy: true });
 export type TableViewSort = TableSort & { legacy?: true };
 export type NamedTableView = {
+  layout?: { type: "board" | "calendar"; fieldId: string };
   id: string;
   /** Empty only for the inherited, localized default view. */
   name: string;
@@ -40,7 +44,7 @@ export type NamedTableView = {
 export const tableFilterNeedsValue = (operator: TableViewOperator) =>
   operator !== "empty" && operator !== "notEmpty" && operator !== "thisWeek";
 
-const isCalendarDate = (value: unknown): value is string =>
+export const isCalendarDate = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 

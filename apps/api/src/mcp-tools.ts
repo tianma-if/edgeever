@@ -261,7 +261,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "update_table_schema",
-    description: "Apply field changes to one structured table memo. First use dryRun to preview changedCellCount and removedAttachmentCount. If existing cell values would change, pass allowDataChanges=true to execute. Operations run in order and use stable field IDs from get_table_records.",
+    description: "Apply field changes to one structured table memo. add_timestamp_rule writes the trigger time to datetime targetFieldId when select fieldId changes to value. First use dryRun to preview changedCellCount and removedAttachmentCount. If existing cell values would change, pass allowDataChanges=true to execute. Operations run in order and use stable field IDs from get_table_records.",
     inputSchema: {
       type: "object", required: ["memoId", "expectedRevision", "operations"], additionalProperties: false,
       properties: {
@@ -274,7 +274,9 @@ const MCP_TOOL_DEFINITIONS = [
           items: {
             type: "object", required: ["op"], additionalProperties: false,
             properties: {
-              op: { type: "string", enum: ["add_field", "update_field", "remove_field"] },
+              op: { type: "string", enum: ["add_field", "update_field", "remove_field", "add_timestamp_rule"] },
+              targetFieldId: { type: "string", minLength: 1 },
+              value: { type: "string", minLength: 1 },
               fieldId: { type: "string", minLength: 1 },
               field: tableFieldSchema,
               changes: {

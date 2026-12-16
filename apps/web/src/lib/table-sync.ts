@@ -1,4 +1,4 @@
-import { buildTableDocumentMarkdown, createExcerpt, docToText, getTableSummary, markdownToDoc, parseTableDocument, type MemoDetail, type SyncChange, type TableChangeCursor, type TableDocument, type TableRowChange, type TableRowMutation, type TableRowReceipt, type TableSyncBase, type TiptapDoc } from "@edgeever/shared";
+import { mergeTableHistory, buildTableDocumentMarkdown, createExcerpt, docToText, getTableSummary, markdownToDoc, parseTableDocument, type MemoDetail, type SyncChange, type TableChangeCursor, type TableDocument, type TableRowChange, type TableRowMutation, type TableRowReceipt, type TableSyncBase, type TiptapDoc } from "@edgeever/shared";
 import { ApiRequestError, api } from "@/lib/api";
 import { sha256Hex } from "./plugins/plugin-sha256";
 
@@ -21,8 +21,8 @@ export const queuedTableMutation = async (draft: QueuedTableDraft, editSessionId
   const previous = parseTableDocument(base.contentMarkdown);
   const next = parseTableDocument(draft.contentMarkdown);
   if (!previous || !next) return null;
-  const { records: oldRows, cellEncoding: _oldEncoding, ...oldHeader } = previous;
-  const { records: newRows, cellEncoding: _newEncoding, ...newHeader } = next;
+  const { records: oldRows, history: oldHistory, historyRef: _oldHistoryRef, cellEncoding: _oldEncoding, ...oldHeader } = previous;
+  const { records: newRows, history: newHistory, historyRef: _newHistoryRef, cellEncoding: _newEncoding, ...newHeader } = next;
   if (JSON.stringify(oldHeader) !== JSON.stringify(newHeader)) return null;
 
   const old = new Map(oldRows.map((record) => [record.id, record]));
@@ -31,10 +31,17 @@ export const queuedTableMutation = async (draft: QueuedTableDraft, editSessionId
   if (newRows.some(({ id }, index) => expectedOrder[index]?.id !== id)) return null;
   const puts = newRows.filter((record) => JSON.stringify(record.cells) !== JSON.stringify(old.get(record.id)?.cells));
   const deletes = oldRows.filter(({ id }) => !remaining.has(id)).map(({ id }) => id);
-  if (!puts.length && !deletes.length) return null;
+  const knownEvents = new Set(oldHistory?.events.map(event => event.id));
+  const knownDeleted = new Set(oldHistory?.deleted);
+  const history = newHistory ? {
+    events: newHistory.events.filter(event => !knownEvents.has(event.id)),
+    deleted: newHistory.deleted.filter(eventId => !knownDeleted.has(eventId)),
+  } : undefined;
+  const historyDelta = history && (history.events.length || history.deleted.length) ? history : undefined;
+  if (!puts.length && !deletes.length && !historyDelta) return null;
   const { expectedRevision, expectedContentHash } = draft;
-  const mutationId = await sha256Hex(JSON.stringify([expectedRevision, expectedContentHash, puts, deletes]));
-  return { expectedRevision, expectedContentHash, editSessionId, mutationId, puts, deletes };
+  const mutationId = await sha256Hex(JSON.stringify([expectedRevision, expectedContentHash, puts, deletes, ...(historyDelta ? [historyDelta] : [])]));
+  return { expectedRevision, expectedContentHash, editSessionId, mutationId, puts, deletes, ...(historyDelta ? { history: historyDelta } : {}), tableSchemaVersion: next.schemaVersion };
 };
 
 const tableMemoContent = (contentMarkdown: string, contentJson: TiptapDoc) => {
@@ -127,13 +134,24 @@ export const materializeTableChanges = async (
           count = page.recordCount;
           after = page.next ?? undefined;
         } while (after);
+        table = { ...table, records: applyTableRowChanges(document, records) };
+        if (table.historyRef !== undefined) {
+          const added: import("@edgeever/shared").TableHistory = { events: [], deleted: [] };
+          let historyAfter: import("@edgeever/shared").TableHistoryCursor | undefined;
+          do {
+            const page = await api.tablePropertyHistory(memo.id, { through, since: document.history ? since : 0, after: historyAfter });
+            added.events.push(...page.history.events);
+            added.deleted.push(...page.history.deleted);
+            historyAfter = page.next ?? undefined;
+          } while (historyAfter);
+          table = { ...table, history: mergeTableHistory(document.history ?? { events: [], deleted: [] }, added) };
+        }
       } catch (error) {
         // An instance reset or deletion can invalidate an already fetched change page.
         if (!(error instanceof ApiRequestError) || (error.status !== 404 && error.code !== "revision_conflict")) throw error;
         results.push(await readSnapshot());
         continue;
       }
-      table = { ...table, records: applyTableRowChanges(document, records) };
     }
     if (table.records.length !== count) throw new Error("Shared table sync returned an incomplete revision");
     const { markdown, fallback } = buildTableDocumentMarkdown(table);

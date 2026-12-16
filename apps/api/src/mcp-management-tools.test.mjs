@@ -661,6 +661,53 @@ describe("MCP template and AI instruction management", () => {
     expect(parseDiagramDocument(stored.content_markdown).nodes.map((node) => node.id)).toContain("redis");
   });
 
+  // API record writes used to trigger create rules before inputs and change rules once per field.
+  for (const version of [3, 4]) test(`MCP creates readable datetime tables and applies record rules atomically (v${version})`, async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_rules', 'ws_mcp', 'Rules')").run();
+    const call = (tool, args) => callMcpTool(context, auth, tool, args);
+    const created = await call("create_table_memo", {
+      notebookId: "nb_rules", title: "Times", fields: [{ name: "Started", type: "datetime" }],
+    });
+    expect((await call("get_table_records", { memoId: created.memo.id })).fields[0].type).toBe("datetime");
+    const document = {
+      schemaVersion: version, views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+      ...(version === 4 && { history: { events: [], deleted: [] } }),
+      fields: ["quantity", "total", "count"].map(id => ({ id, name: id, type: "number", ...(version === 4 && id !== "total" && { trackHistory: true }) })), records: [],
+      computed: { total: { op: "multiply", left: { field: "quantity" }, right: 2 } },
+      rules: [
+        { trigger: "create", condition: { op: "eq", left: { field: "total" }, right: 4 }, actions: [{ field: "count", value: 1 }] },
+        { trigger: { field: "quantity" }, condition: { op: "eq", left: { field: "total" }, right: 8 },
+          actions: [{ field: "count", value: { op: "add", left: { field: "count" }, right: 1 } }] },
+      ],
+    };
+    const { memo } = await call("create_memo", { notebookId: "nb_rules", title: "Rules", contentMarkdown: serializeTableDocument(document) });
+    const added = await call("add_table_record", { memoId: memo.id, expectedRevision: memo.revision, cells: { quantity: 2, count: 0 } });
+    expect(added.record.cells).toMatchObject({ quantity: 2, total: 4, count: 1 });
+    const updated = await call("update_table_record", { memoId: memo.id, recordId: added.recordId,
+      expectedRevision: added.revision, cells: { quantity: 4, count: 10 } });
+    expect(updated.record.cells).toMatchObject({ quantity: 4, total: 8, count: 11 });
+    await expect(call("update_table_record", { memoId: memo.id, recordId: added.recordId,
+      expectedRevision: updated.revision, cells: { quantity: 8, total: 1 } })).rejects.toMatchObject({ code: "invalid_params", status: 400 });
+    const read = await call("get_table_records", { memoId: memo.id });
+    expect(read.revision).toBe(updated.revision);
+    expect(read.records[0].cells).toMatchObject({ quantity: 4, total: 8, count: 11 });
+    if (version === 4) {
+      const stored = sqlite.query("SELECT content_markdown FROM memo_contents WHERE memo_id=?").get(memo.id);
+      const { events } = parseTableDocument(stored.content_markdown).history;
+      expect(events.filter(event => event.source === "automation")).toHaveLength(2);
+      expect(events.filter(event => event.source === "api")).toHaveLength(4);
+      expect(new Set(events.map(event => event.operationId)).size).toBe(2);
+    }
+    const invalid = { ...document, computed: { total: { op: "if", condition: true, yes: 1, no: "wrong" } } };
+    await expect(call("create_memo", { notebookId: "nb_rules", contentMarkdown: serializeTableDocument(invalid) }))
+      .rejects.toMatchObject({ code: "invalid_table_calculation", status: 400 });
+    const pageFormula = { ...document, fields: [...document.fields, { id: "name", name: "Name", type: "text", page: true }],
+      computed: { ...document.computed, name: "Computed title" } };
+    await expect(call("create_memo", { notebookId: "nb_rules", contentMarkdown: serializeTableDocument(pageFormula) }))
+      .rejects.toMatchObject({ code: "invalid_table_calculation", status: 400 });
+  });
+
   test("refuses to replace a structured table through update_memo", async () => {
     const { sqlite, auth, context } = createFixture();
     sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)")
