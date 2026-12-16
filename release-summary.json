@@ -1,5 +1,5 @@
 {
-  "version": "2.60.0",
+  "version": "2.61.0",
   "changes": {
     "en-US": [
       "Added named table/board/calendar views, inline formulas and custom functions, automation rules, property change history, Notion-style select option colors, full MCP table read/write/batch parity, and workspace URL sync for active notes, list context, and table views across reloads and browser navigation (includes new database migrations; back up before upgrading). Thanks to @bhwa233 (#1101).",
