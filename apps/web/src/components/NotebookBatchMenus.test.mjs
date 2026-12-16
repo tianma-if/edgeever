@@ -8,10 +8,10 @@ const dialogSource = readFileSync(new URL("./NotebookBatchActionDialog.tsx", imp
 const zhCN = readFileSync(new URL("../../../../packages/shared/src/i18n/zh-CN.ts", import.meta.url), "utf8");
 
 describe("notebook context and dropdown batch actions", () => {
-  test("keeps a visible vertical-dots actions button at the right of each notebook row", () => {
-    expect(treeItemSource).toContain("MoreVertical");
-    expect(treeItemSource).not.toContain("MoreHorizontal");
-    expect(treeItemSource).toContain("edgeever-reveal-on-touch flex h-6 w-6 items-center justify-center");
+  test("shows the horizontal dots actions button on each notebook row only on hover or focus", () => {
+    expect(treeItemSource).toContain("MoreHorizontal");
+    expect(treeItemSource).not.toContain("MoreVertical");
+    expect(treeItemSource).toContain("hidden group-focus-within:flex group-hover:flex");
     expect(treeItemSource).toContain("aria-expanded={actionsOpen}");
   });
 
@@ -27,12 +27,15 @@ describe("notebook context and dropdown batch actions", () => {
     expect(treeItemSource).toContain("onSmartTags={onSmartTags}");
   });
 
-  test("adds the same actions to the notebooks section header dropdown and context menu", () => {
+  test("adds the same actions to a dedicated notebooks section header ... menu and context menu", () => {
     for (const label of ["cleanupDuplicates", "smartClassify", "smartTags"]) {
       expect(notebookPaneSource).toContain(`t("notebookBatch.${label}")`);
+      expect(notebookPaneSource.split(`t("notebookBatch.${label}")`).length - 1).toBe(2);
     }
+    expect(notebookPaneSource).toContain("MoreHorizontal");
+    expect(notebookPaneSource).toContain('aria-label={t("notebookTree.actionsAria", { name: t("notebookPane.notebooks") })}');
     expect(notebookPaneSource).toContain("<ContextMenu>");
-    expect(notebookPaneSource).toContain("<DropdownMenuSeparator />");
+    expect(notebookPaneSource).toContain("<DropdownMenuContent align=\"end\" className=\"w-36\">");
     expect(notebookPaneSource).toContain("onCleanupDuplicates(null)");
     expect(notebookPaneSource).toContain("onSmartClassify(null)");
     expect(notebookPaneSource).toContain("onSmartTags(null)");

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
-import { ChevronDown, Copy, CopyX, Eye, EyeOff, FileUp, MoreVertical, Palette, Plus, Pencil, FolderInput, Tags, Trash2, Share2, Globe } from "lucide-react";
+import { ChevronDown, Copy, CopyX, Eye, EyeOff, FileUp, Palette, Plus, Pencil, MoreHorizontal, FolderInput, Tags, Trash2, Share2, Globe } from "lucide-react";
 import type { NotebookNode, NotebookDropPosition } from "@/lib/app-helpers";
 import {
   hasMemoDragData,
@@ -324,12 +324,9 @@ export const NotebookTreeItem = ({
                 <TooltipProvider><Tooltip><TooltipTrigger asChild>
                   <button
                     className={cn(
-                      "edgeever-reveal-on-touch flex h-6 w-6 items-center justify-center rounded-md transition-colors duration-150",
-                      node.rowInverted
-                        ? "text-white/80 hover:bg-white/15"
-                        : selected
-                          ? "text-slate-700 hover:bg-slate-200"
-                          : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                      "edgeever-reveal-on-touch h-6 w-6 items-center justify-center rounded-md transition-colors duration-150",
+                      directlyShared ? "flex" : "hidden group-focus-within:flex group-hover:flex",
+                      selected ? "hover:bg-slate-200" : "hover:bg-slate-100"
                     )}
                     type="button"
                     aria-label={t("notebookTree.actionsAria", { name: node.name })}
@@ -339,11 +336,11 @@ export const NotebookTreeItem = ({
                       setActionsOpen((openValue) => !openValue);
                     }}
                   >
-                    <MoreVertical className="h-3.5 w-3.5" />
+                    <MoreHorizontal className="h-3.5 w-3.5" />
                   </button>
                 </TooltipTrigger><TooltipContent>{t("notebookTree.actions")}</TooltipContent></Tooltip></TooltipProvider>
               {actionsOpen && (
-                <m.div className="absolute right-0 top-8 z-50 w-48 overflow-hidden rounded-md border border-slate-200 bg-card p-1 text-slate-950 shadow-lg" {...contentEnterMotion}>
+                <m.div className="absolute right-0 top-8 z-50 w-44 overflow-hidden rounded-md border border-slate-200 bg-card p-1 text-slate-950 shadow-lg" {...contentEnterMotion}>
                   <button
                     className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100"
                     type="button"

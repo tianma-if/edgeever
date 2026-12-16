@@ -22,6 +22,7 @@ import {
   FolderInput,
   Sparkles,
   LayoutTemplate,
+  MoreHorizontal,
   GitFork,
   Component,
   PieChart,
@@ -1033,7 +1034,7 @@ export const NotebookPane = ({
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
-                  <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuContent align="end" className="w-36">
                     {notebookSortOptions.map((option) => (
                       <DropdownMenuCheckboxItem
                         key={option.value}
@@ -1043,7 +1044,26 @@ export const NotebookPane = ({
                         {option.label}
                       </DropdownMenuCheckboxItem>
                     ))}
-                    <DropdownMenuSeparator />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <DropdownMenu>
+                  <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            className="flex h-6 w-6 items-center justify-center rounded-md text-slate-500 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+                            type="button"
+                            aria-label={t("notebookTree.actionsAria", { name: t("notebookPane.notebooks") })}
+                          >
+                            <MoreHorizontal className="h-3.5 w-3.5" />
+                          </button>
+                        </DropdownMenuTrigger>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom">{t("notebookTree.actions")}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                  <DropdownMenuContent align="end" className="w-48">
                     <DropdownMenuItem className="gap-2" onSelect={() => onCleanupDuplicates(null)}>
                       <CopyX className="h-4 w-4" />
                       {t("notebookBatch.cleanupDuplicates")}
