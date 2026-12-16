@@ -82,8 +82,6 @@ export const createRefreshSingleFlight = <T>({
   };
 };
 
-export const shouldNavigateHomeWhenOpeningMemo = (view: WorkspaceMemoView) => view !== "trash";
-
 export const resolveSyncedMemoId = (
   memoIdMappings: ReadonlyMap<string, string>,
   memoId: string | null,

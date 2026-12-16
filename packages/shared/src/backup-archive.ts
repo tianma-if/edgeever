@@ -1,3 +1,5 @@
+import { parseTableHistory, type TableHistory } from "./table-history";
+import type { TableHistoryCursor, TableHistoryPage } from "./table-sync";
 import { BACKUP_TABLE_ROW_BATCH, EDGEEVER_ZIP_FORMAT, EDGEEVER_ZIP_FORMAT_VERSION, EDGEEVER_TABLE_ZIP_FORMAT_VERSION, JsonBackupManifestSchema, JsonBackupAiPromptSchema, JsonBackupMemoSchema, JsonBackupNotebookSchema, JsonBackupRevisionSchema, type BackupTableChangesPage, type BackupTablePage, type BackupTableRestoreSnapshot, type BackupTableRestoreStart, type BackupTableRow, type BackupTableSnapshot, type JsonBackupManifest, type JsonBackupAiPrompt, type JsonBackupMemo, type JsonBackupNotebook, type JsonBackupResource, type JsonBackupRevision } from "./backup";
 import type { MemoDetail, Notebook, Resource } from "./types";
 import { Reader, ZipReader, ZipWriter, Uint8ArrayReader, Uint8ArrayWriter, type CreateReadableOptions } from "@zip.js/zip.js/index-native.js";
@@ -59,6 +61,7 @@ export type JsonBackupSource = {
   readRevisions?: (memoId: string, after: string) => Promise<{ revisions: JsonBackupRevision[]; nextCursor: string | null }>;
   readTable?: (memoId: string, revisionId: string | null, after: string, versions?: [number, number][]) => Promise<BackupTablePage>;
   readTableChanges?: (memoId: string, revisionId: string, after: string) => Promise<BackupTableChangesPage>;
+  readPropertyHistory?: (memoId: string, since: number, through: number, after?: TableHistoryCursor) => Promise<TableHistoryPage>;
   verifyVersion?: () => Promise<unknown>;
 };
 
@@ -66,6 +69,8 @@ export const createBackupTableReaders = (read: <T>(query: Record<string, string>
   readTable: (memoId: string, revisionId: string | null, after: string, versions?: [number, number][]) =>
     read<BackupTablePage>({ kind: "table", memoId, after, ...(revisionId === null ? {} : { revisionId }),
       ...(versions === undefined ? {} : { versions: JSON.stringify(versions) }) }),
+  readPropertyHistory: (memoId: string, since: number, through: number, after?: TableHistoryCursor) =>
+    read<TableHistoryPage>({ kind: "tablePropertyHistory", memoId, since: String(since), through: String(through), ...(after ? { after: JSON.stringify(after) } : {}) }),
   readTableChanges: (memoId: string, revisionId: string, after: string) =>
     read<BackupTableChangesPage>({ kind: "tableChanges", memoId, revisionId, after }),
 });
@@ -89,6 +94,7 @@ type JsonRestoreTarget = {
     start: (input: BackupTableRestoreStart) => Promise<unknown>;
     snapshot: (restoreId: string, snapshot: BackupTableRestoreSnapshot) => Promise<unknown>;
     rows: (restoreId: string, ordinal: number, rows: BackupTableRow[]) => Promise<unknown>;
+    propertyHistory?: (restoreId: string, ordinal: number, history: TableHistory) => Promise<unknown>;
     publish: (restoreId: string) => Promise<unknown>;
     cancel: (restoreId: string) => Promise<unknown>;
   };
@@ -210,6 +216,7 @@ function historicalTablePages(
 const writeTableSnapshot = async (
   pages: AsyncIterable<BackupTablePage>, add: (path: string, value: unknown) => Promise<unknown>,
   memoId: string, revisionId: string | null,
+  propertyHistory?: { read: JsonBackupSource["readPropertyHistory"]; since: number },
 ) => {
   const path = tablePath(memoId, revisionId);
   let snapshot: BackupTableSnapshot | undefined;
@@ -219,6 +226,28 @@ const writeTableSnapshot = async (
     if (page.rows.length) {
       await add(`${path}${String(index++).padStart(6, "0")}.json`, page.rows);
     }
+  }
+  if (snapshot?.header.historyRef !== undefined) {
+    if (!propertyHistory?.read) throw new EdgeEverZipImportError("incompleteData");
+    const through = snapshot.header.historyRef;
+    const since = Math.max(propertyHistory.since, snapshot.header.historySince ?? 0);
+    if (through < since) throw new EdgeEverZipImportError("invalidData");
+    const historyPaths: string[] = [];
+    let count = 0;
+    let after: TableHistoryCursor | undefined;
+    do {
+      const page = await propertyHistory.read(memoId, since, through, after);
+      const history = parseTableHistory(page.history);
+      count += history.events.length + history.deleted.length;
+      if (history.events.length || history.deleted.length) {
+        const historyPath = `${path}history-${String(historyPaths.length).padStart(6, "0")}.json`;
+        await add(historyPath, history);
+        historyPaths.push(historyPath);
+      }
+      after = page.next ?? undefined;
+    } while (after);
+    snapshot = { ...snapshot, propertyHistoryCount: count, propertyHistoryPaths: historyPaths };
+    propertyHistory.since = through;
   }
   await add(`${path}snapshot.json`, snapshot);
 };
@@ -321,12 +350,13 @@ export const createEdgeEverZipStream = async (
             const last = history.at(-1);
             const historyPages = last && page.tableHistoryDeltas && source.readTableChanges
               ? historicalTablePages(readTable, source.readTableChanges, memo.id, last.id) : undefined;
+            const propertyHistory = { read: source.readPropertyHistory, since: 0 };
             for (const revision of history) {
               const pages = historyPages ? historyPages(revision) : readTableSnapshotPages(readTable, memo.id, revision.id);
-              await writeTableSnapshot(pages, addJson, memo.id, revision.id);
+              await writeTableSnapshot(pages, addJson, memo.id, revision.id, propertyHistory);
             }
             if (memo.sharedTableRevision != null) {
-              await writeTableSnapshot(readTableSnapshotPages(readTable, memo.id, null), addJson, memo.id, null);
+              await writeTableSnapshot(readTableSnapshotPages(readTable, memo.id, null), addJson, memo.id, null, propertyHistory);
             }
           }
           const resources: JsonBackupResource[] = [];
@@ -458,12 +488,13 @@ const CURRENT_RESTORE_BATCH_BYTES = 256 * 1024;
 const memoEntry = /^memos\/[^/]+\.json$/;
 const revisionEntry = /^revisions\/[^/]+\/[^/]+\.json$/;
 const tableSnapshotEntry = /^tables\/[^/]+\/[^/]+\/snapshot\.json$/;
+const propertyHistoryEntry = /^tables\/[^/]+\/[^/]+\/history-\d{6}\.json$/;
 const tableRowsEntry = /^(tables\/[^/]+\/[^/]+\/)\d{6}\.json$/;
 
 const isStructuredZipEntry = (path: string) => path === "manifest.json"
   || path === "notebooks.json"
   || path === "prompts.json"
-  || memoEntry.test(path) || revisionEntry.test(path) || tableSnapshotEntry.test(path) || tableRowsEntry.test(path);
+  || memoEntry.test(path) || revisionEntry.test(path) || tableSnapshotEntry.test(path) || tableRowsEntry.test(path) || propertyHistoryEntry.test(path);
 
 const parseTableRows = (bytes: Uint8Array): BackupTableRow[] => {
   try {
@@ -662,12 +693,21 @@ export const parseEdgeEverZip = async (
         if (!value || value.revisionId !== revisionId || !header || header.records.length || value.rowCount !== (group?.ids.size ?? 0)) {
           throw new EdgeEverZipImportError("incompleteData");
         }
+        const historyPaths = value.propertyHistoryPaths ?? [];
+        if (!Array.isArray(historyPaths) || historyPaths.some(historyPath => typeof historyPath !== "string" || !historyPath.startsWith(base) || !propertyHistoryEntry.test(historyPath) || usedPaths.has(historyPath))) throw new EdgeEverZipImportError("invalidData");
+        let historyCount = 0;
+        for (const historyPath of historyPaths) {
+          usedPaths.add(historyPath);
+          const history = parseTableHistory(parseJsonEntry(structuredEntries, historyPath));
+          historyCount += history.events.length + history.deleted.length;
+        }
+        if (historyCount !== (value.propertyHistoryCount ?? 0) || header.historyRef !== undefined && value.propertyHistoryCount === undefined) throw new EdgeEverZipImportError("incompleteData");
         rowGroups.delete(base);
-        return { revisionId, header, rowCount: value.rowCount, rowPaths: group?.paths.sort() ?? [] };
+        return { revisionId, header, rowCount: value.rowCount, rowPaths: group?.paths.sort() ?? [], propertyHistoryCount: historyCount, propertyHistoryPaths: historyPaths };
       });
       tableSnapshots.set(memo.id, snapshots);
     }
-    if (rowGroups.size || [...structuredEntries.keys()].some((path) => tableSnapshotEntry.test(path) && !usedPaths.has(path)) || !tableSnapshots.size) {
+    if (rowGroups.size || [...structuredEntries.keys()].some((path) => (tableSnapshotEntry.test(path) || propertyHistoryEntry.test(path)) && !usedPaths.has(path)) || !tableSnapshots.size) {
       throw new EdgeEverZipImportError("invalidData");
     }
   }
@@ -773,7 +813,14 @@ const restoreBackupMemos = async (backup: ParsedEdgeEverZip, target: JsonRestore
         await restore.start({ restoreId, memo: item.memo, snapshots: snapshots.length });
         for (const [ordinal, revision] of snapshots.entries()) {
           const table = byRevision.get(revision?.id ?? null);
-          await restore.snapshot(restoreId, { ordinal, revision, table: table ? { header: table.header, rowCount: table.rowCount } : null });
+          await restore.snapshot(restoreId, { ordinal, revision, table: table ? { header: table.header, rowCount: table.rowCount, propertyHistoryCount: table.propertyHistoryCount } : null });
+          for (const historyPath of table?.propertyHistoryPaths ?? []) {
+            if (!restore.propertyHistory) throw new EdgeEverZipImportError("unsupportedVersion");
+            const entry = entries.get(historyPath);
+            if (!entry || entry.directory || entry.uncompressedSize > MAX_ZIP_METADATA_ENTRY_BYTES) throw new EdgeEverZipImportError("incompleteData");
+            const history = parseTableHistory(JSON.parse(strFromU8(await entry.getData(new Uint8ArrayWriter(), { checkCrc32: true }))));
+            await restore.propertyHistory(restoreId, ordinal, history);
+          }
           for (const path of table?.rowPaths ?? []) {
             const entry = entries.get(path);
             if (!entry || entry.directory || entry.uncompressedSize > MAX_ZIP_METADATA_ENTRY_BYTES) throw new EdgeEverZipImportError("incompleteData");

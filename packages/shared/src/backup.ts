@@ -59,7 +59,7 @@ export type BackupTablePage = {
   nextCursor: string | null;
 };
 export type BackupVersion = { identity: string; backupRevision: string };
-export type BackupTableSnapshot = { revisionId: string | null; header: TableDocument; rowCount: number };
+export type BackupTableSnapshot = { revisionId: string | null; header: TableDocument; rowCount: number; propertyHistoryCount?: number; propertyHistoryPaths?: string[] };
 export type BackupTableRestoreStart = { restoreId: string; memo: MemoDetail; snapshots: number };
 export type BackupTableRestoreSnapshot = {
   ordinal: number;

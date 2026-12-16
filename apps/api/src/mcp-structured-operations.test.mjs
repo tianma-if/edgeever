@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { AppError } from "./app-error";
 import { applyDiagramOperations, parseDiagramMemoIr } from "./mcp-diagram-tools";
-import { applyTableSchemaOperations, tableCellPatch } from "./mcp-table-tools";
+import { applyTableSchemaOperations, applyMcpTableOperations } from "./mcp-table-tools";
 
 const diagram = () => ({ schemaVersion: 1, kind: "mind-map", theme: "marine", structure: "tree", nodes: [
   { id: "root", label: "Root", shape: "topic", x: 10, y: 20, width: 100, height: 40 },
@@ -52,10 +52,12 @@ describe("MCP adapters for shared structured operations", () => {
     current.fields.push({ id: "attachment", name: "File", type: "attachment" });
     const bindings = [];
     const db = { prepare: () => ({ bind: (...args) => { bindings.push(args); return { first: async () => ({ id: "res", filename: "file.pdf", mime_type: "application/pdf", byte_size: 12 }) }; } }) };
-    const cells = await tableCellPatch(db, "memo", current, { attachment: ["res"] }, false);
+    const patch = cells => applyMcpTableOperations(db, "memo", current, [{ op: "update_record", recordId: "row", cells }]);
+    const { document } = await patch({ attachment: ["res"] });
+    const cells = document.records[0].cells;
     expect(bindings).toEqual([["res", "memo"]]);
     expect(cells.attachment).toEqual([{ resourceId: "res", filename: "file.pdf", mimeType: "application/pdf", byteSize: 12 }]);
-    await expect(tableCellPatch(db, "memo", current, { name: 12 }, false)).rejects.toBeInstanceOf(AppError);
-    await expect(tableCellPatch(db, "memo", current, { attachment: ["res", "res"] }, false)).rejects.toMatchObject({ code: "invalid_params" });
+    await expect(patch({ name: 12 })).rejects.toBeInstanceOf(AppError);
+    await expect(patch({ attachment: ["res", "res"] })).rejects.toMatchObject({ code: "invalid_params" });
   });
 });

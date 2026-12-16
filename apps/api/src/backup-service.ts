@@ -162,13 +162,13 @@ export const restoreJsonMemos = async (
     if (table) snapshots.push(table);
     const active = snapshots.length ? await readActiveTableStorage(db, workspaceId, memo.id) : null;
     const shared = active ? await new SharedTableStore(db).planMemoSnapshotRestore(workspaceId, memo.id, active.run_id, snapshots) : null;
-    const stored = shared && table ? compactSharedMemo(table) : {
+    const stored = shared && table ? compactSharedMemo(shared.headers.at(-1)!) : {
       content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
     };
     const reference = shared && table ? shared.revisions.at(-1)! : null;
     let tableRevisionIndex = 0;
     const revisionStatements = historical.map(({ revision, doc, markdown, table: historicalTable }) => {
-      const stored = shared && historicalTable ? compactSharedMemo(historicalTable) : {
+      const stored = shared && historicalTable ? compactSharedMemo(shared.headers[tableRevisionIndex]!) : {
         content_json: JSON.stringify(doc), content_markdown: markdown, content_text: docToText(doc),
       };
       const reference = shared && historicalTable ? shared.revisions[tableRevisionIndex++] : null;

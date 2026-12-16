@@ -46,6 +46,8 @@ export const createBackupRestoreEndpoints = (
         tableRestoreAction(restoreId, { action: "start", ...input }),
       snapshot: (id: string, input: BackupTableRestoreSnapshot) =>
         tableRestoreAction(id, { action: "snapshot", ...input }),
+      propertyHistory: (id: string, ordinal: number, history: import("@edgeever/shared").TableHistory) =>
+        tableRestoreAction(id, { action: "propertyHistory", ordinal, history }),
       rows: (id: string, ordinal: number, rows: BackupTableRow[]) =>
         tableRestoreAction(id, { action: "rows", ordinal, rows }),
       publish: (id: string) => tableRestoreAction(id, { action: "publish" }),

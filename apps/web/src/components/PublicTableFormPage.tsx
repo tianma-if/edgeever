@@ -1,3 +1,7 @@
+import { TableSelect, TableOption } from "./TableSelect";
+import { SelectOptionBadge } from "./SelectOptionBadge";
+import { DatePicker } from "./ui/date-picker";
+import { Checkbox } from "./ui/checkbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -14,6 +18,7 @@ const FORM_FILE_LIMIT = 20 * 1024 * 1024;
 const submissionCells = (form: PublicTableForm, values: Record<string, unknown>) =>
   Object.fromEntries(form.fields.map((field) => {
     const value = values[field.id] ?? emptyValue(field);
+    if (field.type === "datetime" && typeof value === "string" && value) return [field.id, new Date(value).toISOString()];
     if (field.type === "attachment" && Array.isArray(value)) {
       return [field.id, value.map((file: { id: string }) => ({ resourceId: file.id }))];
     }
@@ -172,31 +177,35 @@ export const PublicTableFormPage = () => {
                 <span className="font-medium text-slate-800">{label}</span>
                 {field.type === "checkbox" ? (
                   <div className="pt-0.5">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900/20"
+                    <Checkbox
+                      required={field.required}
                       checked={value === true}
                       aria-label={field.name}
-                      onChange={(event) => setValues((current) => ({ ...current, [field.id]: event.target.checked }))}
+                      onCheckedChange={checked => setValues(current => ({ ...current, [field.id]: checked === true }))}
                     />
                   </div>
                 ) : field.type === "select" ? (
-                  <select
+                  <TableSelect
                     className="h-10 w-full rounded-md border border-slate-200 bg-card px-3 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                     value={typeof value === "string" ? value : ""}
-                    required={field.required}
+                    required={field.required} placeholder={t("structuredTable.views.chooseOption")}
                     aria-label={field.name}
-                    onChange={(event) => setValues((current) => ({ ...current, [field.id]: event.target.value }))}
+                    onValueChange={next => setValues((current) => ({ ...current, [field.id]: next }))}
                   >
-                    <option value="" />
-                    {(field.options ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
-                  </select>
+                    {!field.required && <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>}
+                    {(field.options ?? []).map((option) => (
+                      <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
+                    ))}
+                  </TableSelect>
+                ) : field.type === "date" || field.type === "datetime" ? (
+                  <DatePicker label={field.name} className="w-full" required={field.required} withTime={field.type === "datetime"}
+                    value={typeof value === "string" ? value : ""} onChange={next => setValues(current => ({ ...current, [field.id]: next }))} />
                 ) : field.type === "attachment" ? (
                   <div className="space-y-1">
                     {Array.isArray(value) ? value.map((file) => (
                       <p key={file.id} className="truncate text-slate-600">{file.filename}</p>
                     )) : null}
-                    <input
+                    <Input
                       type="file"
                       multiple
                       aria-label={field.name}
@@ -207,7 +216,7 @@ export const PublicTableFormPage = () => {
                   </div>
                 ) : (
                   <Input
-                    type={field.type === "number" ? "number" : field.type === "date" ? "date" : field.type === "url" ? "url" : "text"}
+                    type={field.type === "number" ? "number" : field.type === "url" ? "url" : "text"}
                     value={typeof value === "string" || typeof value === "number" ? String(value) : ""}
                     required={field.required}
                     aria-label={field.name}

@@ -104,7 +104,7 @@ describe("desktop create-note wiring", () => {
   test("restores the last desktop memo after a renderer hibernate reload", () => {
     expect(workspaceSource).toContain("readDesktopWorkspaceRestoreState");
     expect(workspaceSource).toContain("writeDesktopWorkspaceRestoreState");
-    expect(workspaceSource).toContain("useWorkspaceSelection(desktopWorkspaceRestore)");
+    expect(workspaceSource).toContain("useWorkspaceSelection(initialSelection)");
     expect(editorSource).toContain("onHibernatePrepare");
   });
 

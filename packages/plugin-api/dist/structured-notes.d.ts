@@ -88,7 +88,7 @@ export interface PluginDiagramEditInput extends PluginStructuredEditInput {
     operations: PluginDiagramOperation[];
     reflow?: "preserve" | "all";
 }
-export type PluginTableFieldType = "text" | "number" | "checkbox" | "date" | "select" | "url" | "attachment";
+export type PluginTableFieldType = "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "url" | "attachment";
 export interface PluginTableField {
     id: string;
     name: string;

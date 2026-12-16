@@ -47,6 +47,29 @@ describe("mobile visual diagram viewer", () => {
     expect(JSON.stringify(resolveMobileMemoViewerContent(null, broken))).not.toContain("edgeever-table-v1");
   });
 
+  test("protects v3 boards from rich-text editing and renders computed values from the table marker", () => {
+    const markdown = serializeTableDocument({
+      schemaVersion: 3,
+      fields: [
+        { id: "status", name: "Status", type: "select", options: ["Done"] },
+        { id: "stamp", name: "Finished", type: "datetime" },
+        { id: "summary", name: "Summary", type: "text" },
+      ],
+      views: [{ id: "board", name: "Board", match: "all", filters: [], sorts: [], layout: { type: "board", fieldId: "status" } }],
+      records: [{ id: "task", cells: { status: "Done", stamp: "2026-12-12T03:00:00.000Z", summary: "old value" } }],
+      computed: { summary: { op: "if", condition: { op: "eq", left: { field: "status" }, right: "Done" }, yes: "Delivered", no: "Pending" } },
+      rules: [{ trigger: { field: "status" }, condition: true, actions: [{ field: "stamp", value: { triggerTime: true } }] }],
+    });
+    const stale = `Stale preview\n\n${markdown.slice(markdown.indexOf("<!-- edgeever-table-v1:"))}`;
+    expect(hasMobileStructuredTable(stale)).toBe(true);
+    const preview = JSON.stringify(resolveMobileMemoViewerContent(null, stale));
+    expect(preview).toContain("Delivered");
+    expect(preview).toContain("2026-12-12T03:00:00.000Z");
+    expect(preview).not.toContain("old value");
+    expect(preview).not.toContain("Stale preview");
+    expect(preview).not.toContain("edgeever-table-v1");
+  });
+
   test("shows a poster preview and keeps editable source out of the native reader", () => {
     const markdown = serializePosterDocument({ ...createPosterDocument("Poster"), previewResourceId: "res_preview" });
     expect(hasMobilePoster(markdown)).toBe(true);

@@ -2,10 +2,13 @@ import {
   buildTableDocumentMarkdown,
   docToText,
   emptyDoc,
+  mergeTableHistory,
+  type TableHistory,
   markdownToDoc,
   serializeTableDocument,
   type TableDocument,
 } from "@edgeever/shared";
+import { TablePropertyHistoryStore } from "./table-property-history";
 import { AppError } from "./app-error";
 import { SharedTableStore } from "./shared-table-store";
 import type { DatabaseAdapter } from "./storage-contract";
@@ -80,7 +83,7 @@ export const readSharedMemoMarkdown = async (
   );
 
 export const compactSharedMemo = (table: TableDocument) => ({
-  content_markdown: serializeTableDocument({ ...table, records: [] }),
+  content_markdown: serializeTableDocument({ ...table, records: [], history: undefined }),
   content_json: JSON.stringify(emptyDoc()),
   content_text: table.fields.map((field) => field.name).join(" "),
 });
@@ -177,6 +180,27 @@ export const hydrateSharedMemoRows = async <
             cells: JSON.parse(row.cells_json!),
           });
       }
+    }
+  }
+  const groups = new Map<string, { id: string; since: number; tables: TableDocument[] }>();
+  for (const [key, { table }] of projections) {
+    if (table.historyRef === undefined) continue;
+    const [id] = JSON.parse(key) as [string, number];
+    const since = table.historySince ?? 0;
+    const groupKey = keyOf(id, since);
+    const group = groups.get(groupKey) ?? { id, since, tables: [] };
+    group.tables.push(table);
+    groups.set(groupKey, group);
+  }
+  const store = new TablePropertyHistoryStore(db);
+  for (const group of groups.values()) {
+    let since = group.since;
+    let history: TableHistory = { events: [], deleted: [] };
+    for (const table of group.tables.sort((a, b) => a.historyRef! - b.historyRef!)) {
+      const through = table.historyRef!;
+      if (through > since) history = mergeTableHistory(history, await store.read(workspaceId, group.id, through, since));
+      table.history = history;
+      since = through;
     }
   }
   return Promise.all(
