@@ -2833,6 +2833,16 @@ export const zhCN = {
     uploadSucceeded: "已上传 {{count}} 个文件。",
     uploadFailed: "{{count}} 个文件上传失败；已成功上传的文件仍保留在当前目录。",
     emptyFilesSkipped: "空文件不能上传，已跳过 {{count}} 个文件。",
+    "uploadBatchProgress": "已完成 {{completed}} / {{total}} 个文件",
+    "uploadBatchResult": "成功 {{succeeded}} · 失败 {{failed}} · 跳过 {{skipped}}",
+    "retryFailedUploads": "重试失败项（{{count}}）",
+    "uploadStatus": {
+      "queued": "排队中",
+      "uploading": "上传中 {{percent}}%",
+      "succeeded": "已上传",
+      "failed": "上传失败",
+      "skipped": "已跳过（空文件）"
+    },
     loadFailed: "附件库加载失败。",
     loadMore: "加载更多",
     openFolder: "打开文件夹 {{name}}",

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   AlertCircle, AlertTriangle, Check, CheckSquare, ChevronLeft, ChevronRight, Download, ExternalLink, FilePlus2,
   Folder, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
-  Search, Share2, TextCursorInput, Trash2, Upload, Users, X,
+  RotateCcw, Search, Share2, TextCursorInput, Trash2, Upload, Users, X,
 } from "lucide-react";
 import {
   MAX_EDITABLE_TEXT_BYTES, isPdfAttachment, type AssetCategory, type Resource,
@@ -23,6 +23,12 @@ import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/format-bytes";
 import { isKnownEmptyFolderDeleteError } from "@/lib/asset-errors";
 import { buildAssetArchiveFilename, buildSelectionArchiveFilename, downloadAssetArchive, downloadAssetFile } from "@/lib/asset-download";
+import {
+  createAssetUploadItems,
+  resetFailedAssetUploadItems,
+  runAssetUploadBatch,
+  type AssetUploadItem,
+} from "@/lib/asset-upload-batch";
 import { isResourceInUseError, parseResourceInUseError, type ResourceInUseDetails } from "@/lib/asset-delete-references";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resource-summary-cache";
@@ -64,6 +70,18 @@ const EMPTY_SUMMARY: ResourceStorageSummary = {
   totalCount: 0, totalBytes: 0, imageCount: 0, attachmentCount: 0, documentCount: 0, otherCount: 0,
 };
 const canEditResource = (resource: ResourceListItem) => resource.editable && resource.byteSize <= MAX_EDITABLE_TEXT_BYTES;
+const countAssetUploadItems = (items: AssetUploadItem[]) => {
+  const counts: Record<AssetUploadItem["status"], number> = {
+    queued: 0, uploading: 0, succeeded: 0, failed: 0, skipped: 0,
+  };
+  for (const item of items) counts[item.status] += 1;
+  return counts;
+};
+const getUploadErrorMessage = (error: unknown) => {
+  if (error instanceof Error) return error.message.trim() || null;
+  if (typeof error === "string") return error.trim() || null;
+  return null;
+};
 const toResourceListItem = (resource: Resource): ResourceListItem => ({
   ...resource, memoTitle: null, memoExcerpt: null, memoDeleted: false,
 });
@@ -466,7 +484,10 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "info" | "error"; message: string } | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<{ filename: string; percent: number } | null>(null);
+  const [uploadItems, setUploadItems] = useState<AssetUploadItem[]>([]);
+  const [uploadBatchFolderId, setUploadBatchFolderId] = useState<string | null>(null);
+  const [uploadBatchRunning, setUploadBatchRunning] = useState(false);
+  const uploadBatchRunningRef = useRef(false);
   const [downloadPending, setDownloadPending] = useState(false);
 
   const treeQuery = useQuery({
@@ -531,6 +552,8 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const selected = [...selectedEntries.values()];
   const selectedResources = selected.filter((entry): entry is Extract<AssetEntry, { type: "resource" }> => entry.type === "resource");
   const selectedFolders = selected.filter((entry): entry is Extract<AssetEntry, { type: "folder" }> => entry.type === "folder");
+  const uploadBatchCounts = useMemo(() => countAssetUploadItems(uploadItems), [uploadItems]);
+  const uploadBatchFinished = uploadBatchCounts.succeeded + uploadBatchCounts.failed + uploadBatchCounts.skipped;
 
   const refresh = useCallback(async () => {
     await Promise.all([
@@ -666,30 +689,52 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const beginSelection = (entry: AssetEntry) => { setSelectedEntries((current) => new Map(current).set(entryKey(entry), entry)); setSelectionMode(true); };
   const allVisibleSelected = entries.length > 0 && entries.every((entry) => selectedEntries.has(entryKey(entry)));
 
-  const uploadFiles = async (files: File[]) => {
-    if (!currentFolderId || files.length === 0) return;
-    const emptyCount = files.filter((file) => file.size === 0).length;
-    const uploadable = files.filter((file) => file.size > 0);
-    let failed = 0;
+  const runUploadBatch = async (items: AssetUploadItem[], folderId: string) => {
+    uploadBatchRunningRef.current = true;
+    setUploadBatchRunning(true);
     setFeedback(null);
-    for (const file of uploadable) {
-      setUploadProgress({ filename: file.name, percent: 0 });
-      try {
-        await repository.uploadFolderResource(currentFolderId, file, {
-          onPartUploaded: (uploaded, total = file.size) => setUploadProgress({
-            filename: file.name,
-            percent: Math.min(100, Math.round((uploaded / Math.max(1, total)) * 100)),
-          }),
-        });
-      } catch {
-        failed += 1;
-      }
+    try {
+      const result = await runAssetUploadBatch({
+        items,
+        folderId,
+        uploadFolderResource: (targetFolderId, file, options) =>
+          repository.uploadFolderResource(targetFolderId, file, options),
+        onItemChange: (id, patch) => {
+          setUploadItems((current) => current.map((item) => (
+            item.id === id ? { ...item, ...patch } : item
+          )));
+        },
+      });
+      if (result.succeeded > 0) await refresh();
+    } finally {
+      uploadBatchRunningRef.current = false;
+      setUploadBatchRunning(false);
     }
-    setUploadProgress(null);
-    if (failed > 0) setFeedback({ tone: "error", message: t("assets.uploadFailed", { count: failed }) });
-    else if (emptyCount > 0) setFeedback({ tone: "error", message: t("assets.emptyFilesSkipped", { count: emptyCount }) });
-    else setFeedback({ tone: "info", message: t("assets.uploadSucceeded", { count: uploadable.length }) });
-    await refresh();
+  };
+
+  const uploadFiles = async (files: File[]) => {
+    if (!currentFolderId || files.length === 0 || uploadBatchRunningRef.current) return;
+    const folderId = currentFolderId;
+    const items = createAssetUploadItems(files);
+    setUploadBatchFolderId(folderId);
+    setUploadItems(items);
+    await runUploadBatch(items, folderId);
+  };
+
+  const retryFailedUploads = () => {
+    if (uploadBatchRunningRef.current) return;
+    const folderId = uploadBatchFolderId ?? currentFolderId;
+    if (!folderId) return;
+    const retried = resetFailedAssetUploadItems(uploadItems);
+    if (!retried.some((item) => item.status === "queued")) return;
+    setUploadItems(retried);
+    void runUploadBatch(retried, folderId);
+  };
+
+  const dismissUploadBatch = () => {
+    if (uploadBatchRunningRef.current) return;
+    setUploadItems([]);
+    setUploadBatchFolderId(null);
   };
 
   const imageResources = useMemo(() => resources.filter((resource) => resource.kind === "image"), [resources]);
@@ -855,8 +900,8 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
             <div className="flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
               <ToolbarIconButton title={t("assets.newFolder")} disabled={!currentFolderId} onClick={() => setNameDialog({ mode: "create-folder", parentId: currentFolderId! })}><FolderPlus className="h-4 w-4" /></ToolbarIconButton>
               <ToolbarIconButton title={t("assets.newText.action")} disabled={!currentFolderId} onClick={() => setNewTextOpen(true)}><FilePlus2 className="h-4 w-4" /></ToolbarIconButton>
-              <ToolbarIconButton title={t("assets.upload")} disabled={!currentFolderId || Boolean(uploadProgress)} onClick={() => fileInputRef.current?.click()}>
-                {uploadProgress ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              <ToolbarIconButton title={t("assets.upload")} disabled={!currentFolderId || uploadBatchRunning} onClick={() => fileInputRef.current?.click()}>
+                {uploadBatchRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
               </ToolbarIconButton>
             </div>
             <ButtonTooltip title={selectionMode ? t("assets.exitSelection") : t("assets.select")}>
@@ -893,12 +938,87 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
             </div>
           ) : null}
 
-          {uploadProgress ? (
-            <div className="mx-auto mt-3 flex w-full max-w-6xl items-center gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800" role="status">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span className="min-w-0 flex-1 truncate">{t("assets.uploading", { filename: uploadProgress.filename, percent: uploadProgress.percent })}</span>
-              <span className="font-mono">{uploadProgress.percent}%</span>
-            </div>
+          {uploadItems.length > 0 ? (
+            <section className="mx-auto mt-3 w-full max-w-6xl overflow-hidden rounded-lg border border-slate-200 bg-card" aria-label={t("assets.upload")}>
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-2">
+                {uploadBatchRunning ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-600" />
+                ) : uploadBatchCounts.failed > 0 ? (
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                ) : uploadBatchCounts.succeeded > 0 ? (
+                  <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-800" role="status" aria-live="polite">
+                    {t("assets.uploadBatchProgress", { completed: uploadBatchFinished, total: uploadItems.length })}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {t("assets.uploadBatchResult", uploadBatchCounts)}
+                  </p>
+                </div>
+                {uploadBatchCounts.failed > 0 ? (
+                  <Button size="sm" variant="outline" disabled={uploadBatchRunning} onClick={retryFailedUploads}>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {t("assets.retryFailedUploads", { count: uploadBatchCounts.failed })}
+                  </Button>
+                ) : null}
+                {!uploadBatchRunning ? (
+                  <ButtonTooltip title={t("common.close")}>
+                    <Button size="icon-sm" variant="ghost" aria-label={t("common.close")} onClick={dismissUploadBatch}>
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </ButtonTooltip>
+                ) : null}
+              </div>
+              <div className="max-h-60 overflow-y-auto">
+                {uploadItems.map((item) => {
+                  const errorMessage = item.status === "failed" ? getUploadErrorMessage(item.error) : null;
+                  const statusLabel = item.status === "uploading"
+                    ? t("assets.uploadStatus.uploading", { percent: item.percent })
+                    : t(`assets.uploadStatus.${item.status}`);
+                  return (
+                    <div key={item.id} className="flex items-start gap-2.5 border-b border-slate-100 px-3 py-2 last:border-b-0">
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+                        {item.status === "uploading" ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
+                        ) : item.status === "succeeded" ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : item.status === "failed" ? (
+                          <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                        ) : item.status === "skipped" ? (
+                          <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                        ) : (
+                          <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="truncate text-xs font-medium text-slate-700">{item.file.name}</span>
+                          <span className={cn(
+                            "shrink-0 text-[11px] font-medium",
+                            item.status === "failed" ? "text-rose-600"
+                              : item.status === "succeeded" ? "text-emerald-700"
+                                : item.status === "skipped" ? "text-amber-700"
+                                  : "text-slate-500",
+                          )}>{statusLabel}</span>
+                        </div>
+                        {item.status === "uploading" ? (
+                          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-sky-100" role="progressbar"
+                            aria-label={item.file.name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.percent}>
+                            <div className="h-full rounded-full bg-sky-500 transition-[width] duration-200" style={{ width: `${item.percent}%` }} />
+                          </div>
+                        ) : null}
+                        {errorMessage ? (
+                          <p className="mt-1 max-h-8 overflow-hidden break-words text-[11px] leading-4 text-rose-600">{errorMessage}</p>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           ) : null}
           {feedback ? (
             <div role="status" className={cn("mx-auto mt-3 flex w-full max-w-6xl items-start gap-2 rounded-md border px-3 py-2 text-xs", feedback.tone === "error" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-700")}>
@@ -926,7 +1046,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
               <Paperclip className="h-9 w-9 text-slate-300" />
               <p className="mt-3 text-sm font-semibold text-slate-600">{search ? t("assets.noMatches") : t("assets.empty")}</p>
               <p className="mt-1 max-w-md text-xs leading-5 text-slate-400">{search ? t("assets.noMatchesDescription") : t("assets.emptyDescription")}</p>
-              {!search ? <Button className="mt-4" size="sm" variant="solid" onClick={() => fileInputRef.current?.click()}><Upload className="h-3.5 w-3.5" />{t("assets.upload")}</Button> : null}
+              {!search ? <Button className="mt-4" size="sm" variant="solid" disabled={!currentFolderId || uploadBatchRunning} onClick={() => fileInputRef.current?.click()}>{uploadBatchRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}{t("assets.upload")}</Button> : null}
             </div>
           ) : layoutMode === "grid" ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">

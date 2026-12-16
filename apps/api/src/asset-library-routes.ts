@@ -46,6 +46,7 @@ type AssetLibraryRouteDependencies = {
   createAttachmentResource: (context: AppContext, input: {
     workspaceId: string;
     folderId: string;
+    resourceId?: string;
     filename: string;
     mimeType: string;
     bytes: Uint8Array;
@@ -54,6 +55,7 @@ type AssetLibraryRouteDependencies = {
   createImageResource: (context: AppContext, input: {
     workspaceId: string;
     folderId: string;
+    resourceId?: string;
     filename: string;
     mimeType: string;
     bytes: Uint8Array;
@@ -208,6 +210,11 @@ export const registerAssetLibraryRoutes = (
     }
     const form = await context.req.raw.formData();
     const file = form.get("file");
+    const formResourceId = form.get("resourceId");
+    if (formResourceId !== null && typeof formResourceId !== "string") {
+      return badRequest(context, "resourceId must be a string.");
+    }
+    const resourceId = typeof formResourceId === "string" ? formResourceId.trim() || undefined : undefined;
     if (!(file instanceof File)) return badRequest(context, "Expected multipart form field named file.");
     if (file.size > MAX_SINGLE_REQUEST_UPLOAD_BYTES) {
       return apiError(context, "multipart_upload_required", "Files larger than 100 MiB must use the resumable upload API.", 413);
@@ -225,6 +232,7 @@ export const registerAssetLibraryRoutes = (
       const input = {
         workspaceId,
         folderId,
+        ...(resourceId ? { resourceId } : {}),
         filename: file.name,
         mimeType: resolveResourceUploadMimeType(file.name, file.type, bytes),
         bytes,
@@ -248,6 +256,12 @@ export const registerAssetLibraryRoutes = (
       ? payload.mimeType.trim()
       : "application/octet-stream";
     const byteSize = Number(payload?.byteSize);
+    if (payload?.resourceId !== undefined && payload.resourceId !== null && typeof payload.resourceId !== "string") {
+      return badRequest(context, "resourceId must be a string.");
+    }
+    const resourceId = typeof payload?.resourceId === "string"
+      ? payload.resourceId.trim() || undefined
+      : undefined;
     if (!filename.trim() || !Number.isSafeInteger(byteSize) || byteSize <= 0) {
       return badRequest(context, "filename and a positive integer byteSize are required.");
     }
@@ -261,6 +275,7 @@ export const registerAssetLibraryRoutes = (
       );
       const upload = await dependencies.initiateResourceUpload(context, {
         folderId,
+        ...(resourceId ? { resourceId } : {}),
         filename,
         mimeType,
         byteSize,

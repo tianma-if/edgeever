@@ -455,8 +455,29 @@ describe("EdgeEver client HTTP contract", () => {
     expect(progress).toEqual([[4, 10], [8, 10], [10, 10]]);
     expect(completingCount).toBe(1);
 
-    // Post-complete response lost: recovers existing resource from metadata instead of re-uploading.
+    // Post-complete response lost: recover only the verified committed resource.
     const recoveryCalls = [];
+    const recoveredResource = {
+      id: "res_done",
+      publicCode: "",
+      workspaceId: "ws_1",
+      folderId: "rf_root_ws_1",
+      memoId: "memo_1",
+      originalMemoId: null,
+      kind: "attachment",
+      assetCategory: "other",
+      mimeType: "application/octet-stream",
+      filename: "big (2).bin",
+      byteSize: 10,
+      sha256: null,
+      width: null,
+      height: null,
+      createdAt: "2026-12-03T12:00:00.000Z",
+      updatedAt: "2026-12-03T12:00:00.000Z",
+      url: "/api/v1/resources/res_done/blob",
+      revision: 1,
+      editable: false,
+    };
     const recoveryClient = createEdgeEverClient({
       fetch: async (input, init) => {
         const path = String(input);
@@ -465,13 +486,8 @@ describe("EdgeEver client HTTP contract", () => {
         if (path === "/api/v1/resource-uploads/upload_done") {
           return jsonResponse({ error: { code: "upload_not_found", message: "missing" } }, { status: 404 });
         }
-        if (path === "/api/v1/resources/res_done/metadata") {
-          return jsonResponse({ byteSize: 10, updatedAt: "2026-12-03T12:00:00.000Z" });
-        }
-        if (path === "/api/v1/resources?limit=100") {
-          return jsonResponse({
-            resources: [{ id: "res_done", memoId: "memo_1", byteSize: 10, url: "/api/v1/resources/res_done/blob" }],
-          });
+        if (path === "/api/v1/resources/res_done/upload-recovery") {
+          return jsonResponse({ resource: recoveredResource, originalFilename: "big.bin" });
         }
         throw new Error(`Unexpected call: ${method} ${path}`);
       },
@@ -482,11 +498,10 @@ describe("EdgeEver client HTTP contract", () => {
       resourceId: "res_done",
       recoverCompleted: true,
     });
-    expect(recovered.resource.id).toBe("res_done");
+    expect(recovered.resource).toEqual(recoveredResource);
     expect(recoveryCalls).toEqual([
       "GET /api/v1/resource-uploads/upload_done",
-      "GET /api/v1/resources/res_done/metadata",
-      "GET /api/v1/resources?limit=100",
+      "GET /api/v1/resources/res_done/upload-recovery",
     ]);
 
     // Non-recoverable 400 error aborts the upload session cleanly.
@@ -536,6 +551,114 @@ describe("EdgeEver client HTTP contract", () => {
     expect(uploaded.type).toBe(file.type);
     expect(await uploaded.text()).toBe(await file.text());
     expect(calls[0].init.headers.get("Content-Type")).toBeNull();
+  });
+
+  test("adds the stable resource id to small folder uploads", async () => {
+    let request;
+    const client = createEdgeEverClient({
+      fetch: async (input, init) => {
+        request = { path: String(input), init };
+        return jsonResponse({ resource: { id: "resource_small" } }, { status: 201 });
+      },
+    });
+    const resourceId = "res_00000000000040008000000000000001";
+    const file = new File(["small"], "small.txt", { type: "text/plain" });
+
+    await client.uploadFolderResource("folder/1", file, { resourceId });
+
+    expect(request.path).toBe("/api/v1/assets/folders/folder%2F1/files");
+    expect(request.init.body.get("resourceId")).toBe(resourceId);
+    expect(await request.init.body.get("file").text()).toBe("small");
+  });
+
+  test("passes resource ids into multipart uploads and recovers an already committed resource", async () => {
+    const resourceId = "res_00000000000040008000000000000002";
+    const file = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "archive.bin", { type: "application/octet-stream" });
+    const resource = {
+      id: resourceId,
+      publicCode: "",
+      workspaceId: "ws_1",
+      folderId: "folder/1",
+      memoId: null,
+      originalMemoId: null,
+      kind: "attachment",
+      assetCategory: "other",
+      mimeType: "application/octet-stream",
+      filename: "archive (2).bin",
+      byteSize: file.size,
+      sha256: null,
+      width: null,
+      height: null,
+      createdAt: "2026-12-03T12:00:00.000Z",
+      updatedAt: "2026-12-03T12:00:00.000Z",
+      url: `/api/v1/resources/${resourceId}/blob`,
+      revision: 1,
+      editable: false,
+    };
+    let initBody;
+    const uploadCalls = [];
+    const client = createEdgeEverClient({
+      fetch: async (input, init) => {
+        const path = String(input);
+        const method = init?.method ?? "GET";
+        uploadCalls.push(`${method} ${path}`);
+        if (method === "POST" && path === "/api/v1/assets/folders/folder%2F1/uploads") {
+          initBody = JSON.parse(init.body);
+          return jsonResponse({
+            upload: {
+              id: "upload_resume",
+              resourceId,
+              partSize: 5 * 1024 * 1024,
+              partCount: 2,
+              byteSize: file.size,
+              expiresAt: "2026-12-31T00:00:00.000Z",
+            },
+          }, { status: 201 });
+        }
+        if (method === "PUT") {
+          return jsonResponse({ part: { partNumber: Number(path.split("/").at(-1)), byteSize: init.body.size } });
+        }
+        if (method === "POST" && path.endsWith("/complete")) {
+          return jsonResponse({ resource }, { status: 201 });
+        }
+        throw new Error(`Unexpected call: ${method} ${path}`);
+      },
+    });
+
+    expect((await client.uploadFolderResource("folder/1", file, { resourceId })).resource.id).toBe(resourceId);
+    expect(initBody).toEqual({
+      filename: "archive.bin",
+      mimeType: "application/octet-stream",
+      byteSize: file.size,
+      resourceId,
+    });
+    expect(uploadCalls).toEqual([
+      "POST /api/v1/assets/folders/folder%2F1/uploads",
+      "PUT /api/v1/resource-uploads/upload_resume/parts/1",
+      "PUT /api/v1/resource-uploads/upload_resume/parts/2",
+      "POST /api/v1/resource-uploads/upload_resume/complete",
+    ]);
+
+    const recoveryOnlyCalls = [];
+    const alreadyCommittedClient = createEdgeEverClient({
+      fetch: async (input, init) => {
+        const path = String(input);
+        const method = init?.method ?? "GET";
+        recoveryOnlyCalls.push(`${method} ${path}`);
+        if (method === "POST" && path === "/api/v1/assets/folders/folder%2F1/uploads") {
+          return jsonResponse({ error: { code: "resource_already_exists", message: "already committed" } }, { status: 409 });
+        }
+        if (method === "GET" && path === `/api/v1/resources/${resourceId}/upload-recovery`) {
+          return jsonResponse({ resource, originalFilename: "archive.bin" });
+        }
+        throw new Error(`Unexpected call: ${method} ${path}`);
+      },
+    });
+    expect((await alreadyCommittedClient.uploadFolderResource("folder/1", file, { resourceId })).resource.id).toBe(resourceId);
+    expect(recoveryOnlyCalls).toEqual([
+      "POST /api/v1/assets/folders/folder%2F1/uploads",
+      `GET /api/v1/resources/${resourceId}/upload-recovery`,
+    ]);
   });
 
   test("replaces resource content with a multipart concurrency baseline", async () => {

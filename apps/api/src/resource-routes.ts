@@ -12,6 +12,8 @@ import { getPendingResourceBlobRow } from "./pending-resource-service";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
   createResourceBlobResponse,
+  getRequestedResourceFilename,
+  mapResource,
   type ResourceRow,
 } from "./resource-service";
 import {
@@ -39,6 +41,7 @@ type ResourceRouteDependencies = {
   clampNumber: (value: number, min: number, max: number) => number;
   createAttachmentResource: (context: AppContext, input: {
     memoId: string;
+    resourceId?: string;
     filename: string;
     mimeType: string;
     bytes: Uint8Array;
@@ -46,6 +49,7 @@ type ResourceRouteDependencies = {
   }) => Promise<Resource>;
   createImageResource: (context: AppContext, input: {
     memoId: string;
+    resourceId?: string;
     filename: string;
     mimeType: string;
     bytes: Uint8Array;
@@ -242,9 +246,15 @@ export const registerResourceRoutes = (
       );
     }
 
+    const formResourceId = form.get("resourceId");
+    if (formResourceId !== null && typeof formResourceId !== "string") {
+      return badRequest(context, "resourceId must be a string.");
+    }
+    const resourceId = typeof formResourceId === "string" ? formResourceId.trim() || undefined : undefined;
     const bytes = new Uint8Array(await file.arrayBuffer());
     const input = {
       memoId,
+      ...(resourceId ? { resourceId } : {}),
       filename: file.name,
       mimeType: resolveResourceUploadMimeType(file.name, file.type, bytes),
       bytes,
@@ -294,10 +304,18 @@ export const registerResourceRoutes = (
     if (!filename.trim() || !Number.isSafeInteger(byteSize) || byteSize <= 0) {
       return badRequest(context, "filename and a positive integer byteSize are required.");
     }
+    if (payload?.resourceId !== undefined && payload.resourceId !== null && typeof payload.resourceId !== "string") {
+      return badRequest(context, "resourceId must be a string.");
+    }
+    const resourceId = typeof payload?.resourceId === "string"
+      ? payload.resourceId.trim() || undefined
+      : undefined;
+
 
     try {
       const upload = await dependencies.initiateResourceUpload(context, {
         memoId,
+        ...(resourceId ? { resourceId } : {}),
         filename,
         mimeType,
         byteSize,
@@ -402,6 +420,42 @@ export const registerResourceRoutes = (
     } catch (error) {
       return appErrorResponse(context, error);
     }
+  });
+
+  app.get("/api/v1/resources/:id/upload-recovery", async (context) => {
+    const denied = requireAnyScopes(context, ["read:resources"], ["write:resources"], ["write:memos"]);
+    if (denied) return denied;
+    const resourceId = context.req.param("id");
+    const resource = await dependencies.getResourceRow(
+      context.env.storage.db,
+      getWorkspaceId(context),
+      resourceId,
+    );
+    if (!resource) return apiError(context, "resource_not_found", "Resource not found", 404);
+    try {
+      assertResourceFolderAccess(
+        await resolveRequestResourceAccess(context),
+        "read",
+        resource.folder_id,
+        "recover this resource upload",
+      );
+      if (resource.memo_id) {
+        await assertResourceMemoAccess(
+          context,
+          resource.memo_id,
+          "read",
+          await resolveRequestNotebookAccess(context),
+          "recover this resource upload",
+        );
+      }
+    } catch (error) {
+      return appErrorResponse(context, error);
+    }
+    context.header("Cache-Control", "no-store");
+    return context.json({
+      resource: mapResource(resource),
+      originalFilename: getRequestedResourceFilename(resource.metadata_json, resource.filename),
+    });
   });
 
   app.get("/api/v1/resources/:id/metadata", async (context) => {

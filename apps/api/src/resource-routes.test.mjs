@@ -971,3 +971,152 @@ describe("self-hosted HTTP range and validator headers", () => {
     }
   });
 });
+
+describe("resource upload recovery routes", () => {
+  const recoveryResourceRow = {
+    ...resourceRow,
+    workspace_id: "ws_1",
+    folder_id: "rf_root_ws_1",
+    asset_category: "document",
+    revision: 1,
+    is_deleted: 0,
+    filename: "report (2).pdf",
+    metadata_json: JSON.stringify({
+      requestedFilename: "report.pdf",
+      originalFilename: "report (2).pdf",
+    }),
+  };
+
+  test("returns owned committed upload metadata for recovery", async () => {
+    const environment = createEnvironment();
+    const app = createApp(
+      agentAuth,
+      async (_database, workspaceId, resourceId) => (
+        workspaceId === "ws_1" && resourceId === "res_1" ? recoveryResourceRow : null
+      ),
+    );
+    const response = await app.request("/api/v1/resources/res_1/upload-recovery", {}, environment);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({
+      resource: {
+        id: "res_1",
+        workspaceId: "ws_1",
+        folderId: "rf_root_ws_1",
+        memoId: "memo_1",
+        filename: "report (2).pdf",
+        url: "/api/v1/resources/res_1/blob",
+      },
+      originalFilename: "report.pdf",
+    });
+  });
+
+  test("allows upload-capable tokens to recover their committed uploads", async () => {
+    const environment = createEnvironment();
+    for (const scopes of [["write:resources"], ["write:memos"]]) {
+      const response = await createApp(
+        { ...agentAuth, scopes },
+        async () => recoveryResourceRow,
+      ).request("/api/v1/resources/res_1/upload-recovery", {}, environment);
+      expect(response.status).toBe(200);
+    }
+
+    const denied = await createApp(
+      { ...agentAuth, scopes: [] },
+      async () => { throw new Error("Unauthorized database lookup"); },
+    ).request("/api/v1/resources/res_1/upload-recovery", {}, environment);
+    expect(denied.status).toBe(403);
+  });
+
+  test("does not recover a resource from another workspace", async () => {
+    const environment = createEnvironment();
+    const app = createApp(
+      { ...agentAuth, workspaceId: "ws_other" },
+      async (_database, workspaceId) => workspaceId === "ws_1" ? recoveryResourceRow : null,
+    );
+    const response = await app.request("/api/v1/resources/res_1/upload-recovery", {}, environment);
+    expect(response.status).toBe(404);
+  });
+
+  test("enforces folder access when recovering an upload", async () => {
+    const environment = createEnvironment();
+    const app = createApp(
+      { ...agentAuth, resourceAccess: [], resourceAccessLevel: "read" },
+      async () => recoveryResourceRow,
+    );
+    const response = await app.request("/api/v1/resources/res_1/upload-recovery", {}, environment);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("resource_access_denied");
+  });
+
+  test("enforces notebook access when recovering a memo attachment", async () => {
+    const environment = notebookEnvironment({ memoNotebookId: "nb_blocked", grantedIds: ["nb_allowed"] });
+    const app = createApp(
+      restrictedAuth([notebookGrant("nb_allowed")]),
+      async () => recoveryResourceRow,
+    );
+    const response = await app.request("/api/v1/resources/res_1/upload-recovery", {}, environment);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("notebook_access_denied");
+  });
+
+  test("forwards client resource ids through direct and multipart memo uploads", async () => {
+    let directInput = null;
+    const form = new FormData();
+    form.append("file", new File(["hello"], "hello.txt", { type: "text/plain" }));
+    form.append("resourceId", "res_client_direct");
+    const directResponse = await createApp(
+      { ...agentAuth, scopes: ["write:memos"] },
+      async () => null,
+      {
+        getMemoDetail: async () => ({ id: "memo_1" }),
+        createAttachmentResource: async (_context, input) => {
+          directInput = input;
+          return { id: input.resourceId };
+        },
+      },
+    ).request(
+      "/api/v1/memos/memo_1/resources",
+      { method: "POST", body: form },
+      createEnvironment(),
+    );
+    expect(directResponse.status).toBe(201);
+    expect(directInput).toMatchObject({ memoId: "memo_1", resourceId: "res_client_direct" });
+
+    let multipartInput = null;
+    const multipartResponse = await createApp(
+      { ...agentAuth, scopes: ["write:resources"] },
+      async () => null,
+      {
+        getMemoDetail: async () => ({ id: "memo_1" }),
+        initiateResourceUpload: async (_context, input) => {
+          multipartInput = input;
+          return {
+            id: "upload_1",
+            resourceId: input.resourceId,
+            partSize: 5 * 1024 * 1024,
+            partCount: 2,
+            byteSize: input.byteSize,
+            expiresAt: "2026-09-01T00:00:00.000Z",
+          };
+        },
+      },
+    ).request(
+      "/api/v1/memos/memo_1/resource-uploads",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: "archive.zip",
+          mimeType: "application/zip",
+          byteSize: 6 * 1024 * 1024,
+          resourceId: "res_client_multipart",
+        }),
+      },
+      createEnvironment(),
+    );
+    expect(multipartResponse.status).toBe(201);
+    expect(multipartInput).toMatchObject({ memoId: "memo_1", resourceId: "res_client_multipart" });
+  });
+});

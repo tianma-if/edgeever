@@ -3,9 +3,12 @@ import {
   MAX_ATTACHMENT_UPLOAD_BYTES,
   MAX_IMAGE_UPLOAD_BYTES,
   contentDispositionAttachment,
+  getRequestedResourceFilename,
   inferImageExtension,
   mapResourceListItem,
+  matchesResourceUploadIdentity,
   normalizeFilename,
+  normalizeRequestedResourceId,
   replaceResourceContent,
   validateAttachmentUpload,
   validateImageUpload,
@@ -180,5 +183,31 @@ describe("resource service contracts", () => {
       actor: { actorType: "agent", actorId: "token_1" },
     })).rejects.toMatchObject({ code: "resource_conflict", status: 409 });
     expect(stored).toHaveLength(1);
+  });
+
+  test("validates client upload ids and matches original upload identity", () => {
+    expect(normalizeRequestedResourceId(" res_upload-1 ")).toBe("res_upload-1");
+    expect(normalizeRequestedResourceId("  ")).toBeUndefined();
+    expect(() => normalizeRequestedResourceId("upload_1")).toThrow();
+    expect(getRequestedResourceFilename(
+      JSON.stringify({ requestedFilename: "report.pdf", originalFilename: "report (2).pdf" }),
+      "report (2).pdf",
+    )).toBe("report.pdf");
+    const existing = {
+      ...resourceRow,
+      metadata_json: JSON.stringify({ requestedFilename: "report.png" }),
+    };
+    const identity = {
+      workspaceId: "ws_1",
+      folderId: "rf_root_ws_1",
+      memoId: "memo_1",
+      kind: "image",
+      mimeType: "image/png",
+      byteSize: 128,
+      filename: "report.png",
+    };
+    expect(matchesResourceUploadIdentity(existing, identity)).toBe(true);
+    expect(matchesResourceUploadIdentity(existing, { ...identity, filename: "other.png" })).toBe(false);
+    expect(matchesResourceUploadIdentity(existing, { ...identity, byteSize: 129 })).toBe(false);
   });
 });

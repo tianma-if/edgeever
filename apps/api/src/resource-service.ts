@@ -37,7 +37,7 @@ import {
   type ResourceAccess,
 } from "./token-resource-access";
 import type { ByteRangeResult } from "./byte-range";
-import type { BlobObjectAdapter, DatabaseAdapter } from "./storage-contract";
+import type { BlobObjectAdapter, BlobStoreAdapter, DatabaseAdapter } from "./storage-contract";
 import { synchronizeRenamedResourceLabels } from "./resource-reference-service";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -68,6 +68,7 @@ export type ResourceRow = {
   created_at: string;
   updated_at: string;
   is_deleted?: number;
+  metadata_json?: string | null;
 };
 
 export type ResourceListRow = ResourceRow & {
@@ -196,6 +197,98 @@ export const normalizeFilename = (filename: string) => filename
   .replace(/[\u0000-\u001f\u007f]/g, "")
   .slice(0, 160);
 
+const REQUESTED_RESOURCE_ID_PATTERN = /^res_[A-Za-z0-9_-]{1,96}$/;
+
+export const normalizeRequestedResourceId = (value?: string | null) => {
+  const normalized = value?.trim();
+  if (!normalized) return undefined;
+  if (!REQUESTED_RESOURCE_ID_PATTERN.test(normalized)) {
+    throw new AppError(
+      "invalid_resource_id",
+      "Resource id must start with res_ and contain only letters, digits, underscores, or hyphens.",
+      400,
+    );
+  }
+  return normalized;
+};
+
+const parseResourceMetadata = (metadataJson?: string | null): Record<string, unknown> => {
+  if (!metadataJson) return {};
+  try {
+    const parsed: unknown = JSON.parse(metadataJson);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+export const getRequestedResourceFilename = (
+  metadataJson: string | null | undefined,
+  fallbackFilename: string | null | undefined,
+) => {
+  const metadata = parseResourceMetadata(metadataJson);
+  for (const key of ["requestedFilename", "originalFilename"]) {
+    const value = metadata[key];
+    if (typeof value !== "string") continue;
+    const normalized = normalizeFilename(value);
+    if (normalized) return normalized;
+  }
+  return normalizeFilename(fallbackFilename ?? "") || null;
+};
+
+export const matchesResourceUploadIdentity = (
+  existing: {
+    workspace_id: string;
+    folder_id: string;
+    memo_id: string | null;
+    kind: "image" | "attachment";
+    mime_type: string | null;
+    byte_size: number;
+    filename: string | null;
+    metadata_json?: string | null;
+  },
+  identity: {
+    workspaceId: string;
+    folderId: string;
+    memoId?: string | null;
+    kind: "image" | "attachment";
+    mimeType: string;
+    byteSize: number;
+    filename: string;
+  },
+) => {
+  const expectedFilename = normalizeFilename(identity.filename);
+  return existing.workspace_id === identity.workspaceId
+    && existing.folder_id === identity.folderId
+    && (existing.memo_id ?? null) === (identity.memoId ?? null)
+    && existing.kind === identity.kind
+    && existing.mime_type === identity.mimeType
+    && existing.byte_size === identity.byteSize
+    && getRequestedResourceFilename(existing.metadata_json, existing.filename) === expectedFilename;
+};
+
+export const deleteResourceObjectIfUnreferenced = async (
+  database: DatabaseAdapter,
+  store: Pick<BlobStoreAdapter, "delete">,
+  objectKey: string,
+) => {
+  try {
+    const referencedResource = await database.prepare(
+      "SELECT id FROM resources WHERE object_key = ? LIMIT 1",
+    ).bind(objectKey).first<{ id: string }>();
+    if (referencedResource) return;
+    const referencedUpload = await database.prepare(
+      "SELECT id FROM resource_uploads WHERE object_key = ? LIMIT 1",
+    ).bind(objectKey).first<{ id: string }>();
+    if (referencedUpload) return;
+    await store.delete(objectKey);
+  } catch {
+    // Keep the object when its reference state cannot be verified.
+  }
+};
+
 export const inferImageExtension = (filename: string, mimeType: string) => {
   const extension = /\.(png|jpe?g|gif|webp|avif|svg)$/i.exec(filename)?.[0]?.toLowerCase();
   if (extension) return extension === ".jpeg" ? ".jpg" : extension;
@@ -243,12 +336,29 @@ export const getResourceRow = async (
       `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
               r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
               r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
-              r.created_at, r.updated_at, r.is_deleted
+              r.created_at, r.updated_at, r.is_deleted, r.metadata_json
        FROM resources r
        WHERE r.id = ? AND r.workspace_id = ?${includeDeleted ? "" : " AND r.is_deleted = 0"}`,
     )
     .bind(resourceId, workspaceId)
     .first<ResourceRow>();
+
+export const getResourceRowAnyWorkspace = async (
+  database: DatabaseAdapter,
+  resourceId: string,
+): Promise<ResourceRow | null> =>
+  database
+    .prepare(
+      `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
+              r.object_key, r.storage_config_id, r.kind, r.asset_category, r.mime_type,
+              r.filename, r.name_key, r.byte_size, r.sha256, r.width, r.height, r.revision,
+              r.created_at, r.updated_at, r.is_deleted, r.metadata_json
+       FROM resources r
+       WHERE r.id = ? LIMIT 1`,
+    )
+    .bind(resourceId)
+    .first<ResourceRow>();
+
 
 export const listResourcesForMemo = async (
   database: DatabaseAdapter,
@@ -410,7 +520,8 @@ const storeResource = async (
     objectKeyExtension?: string;
   },
 ) => {
-  const resourceId = input.resourceId?.trim() || createId("res");
+  const requestedResourceId = normalizeRequestedResourceId(input.resourceId);
+  const resourceId = requestedResourceId ?? createId("res");
   const now = isoNow();
   const workspaceId = input.workspaceId ?? getWorkspaceId(context);
   const requestedFolderId = input.folderId?.trim()
@@ -429,13 +540,39 @@ const storeResource = async (
     "store a resource",
   );
   const requestedName = normalizeFilename(input.filename) || `${resourceId}${input.objectKeyExtension ?? ""}`;
+  const checksum = await sha256Bytes(input.bytes);
+  const identity = {
+    workspaceId,
+    folderId: folder.id,
+    memoId: input.memoId ?? null,
+    kind: input.kind,
+    mimeType: input.mimeType,
+    byteSize: input.bytes.byteLength,
+    filename: requestedName,
+  };
+  const existingResource = await getResourceRowAnyWorkspace(context.env.storage.db, resourceId);
+  if (existingResource) {
+    if (existingResource.workspace_id !== workspaceId) {
+      throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+    }
+    if (existingResource.is_deleted) {
+      throw new AppError("resource_id_conflict", "This resource id belongs to a deleted resource.", 409);
+    }
+    if (
+      matchesResourceUploadIdentity(existingResource, identity)
+      && (!existingResource.sha256 || existingResource.sha256 === checksum)
+    ) {
+      return mapResource(existingResource);
+    }
+    throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+  }
   let usedNames = await listUsedAssetNameKeys(context.env.storage.db, workspaceId, folder.id);
   let filename = nextAvailableAssetName(requestedName, usedNames);
+  const objectVersion = requestedResourceId ? `-${checksum}` : "";
   const objectKey = input.memoId
-    ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${input.objectKeyExtension ?? ""}`
-    : `workspaces/${workspaceId}/library/${folder.id}/${resourceId}${input.objectKeyExtension ?? ""}`;
+    ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${objectVersion}${input.objectKeyExtension ?? ""}`
+    : `workspaces/${workspaceId}/library/${folder.id}/${resourceId}${objectVersion}${input.objectKeyExtension ?? ""}`;
   const destination = await resolveObjectStorage(context.env);
-  const checksum = await sha256Bytes(input.bytes);
   const customMetadata: Record<string, string> = { resourceId, filename };
   if (input.memoId) customMetadata.memoId = input.memoId;
 
@@ -451,8 +588,8 @@ const storeResource = async (
     const nameKey = resourceNameKey(filename);
     const assetCategory = classifyAssetCategory(input.mimeType, filename);
     const metadata = input.kind === "attachment"
-      ? { ...input.metadata, originalFilename: filename }
-      : input.metadata;
+      ? { ...input.metadata, originalFilename: filename, requestedFilename: requestedName }
+      : { ...input.metadata, requestedFilename: requestedName };
     try {
       const statements = [
         context.env.storage.db.prepare(
@@ -507,8 +644,29 @@ const storeResource = async (
       await context.env.storage.db.batch(statements);
       break;
     } catch (error) {
+      let racedResource: ResourceRow | null;
+      try {
+        racedResource = await getResourceRowAnyWorkspace(context.env.storage.db, resourceId);
+      } catch {
+        throw error;
+      }
+      if (racedResource) {
+        if (racedResource.workspace_id !== workspaceId) {
+          await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, objectKey);
+          throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+        }
+        if (
+          !racedResource.is_deleted
+          && matchesResourceUploadIdentity(racedResource, identity)
+          && (!racedResource.sha256 || racedResource.sha256 === checksum)
+        ) {
+          return mapResource(racedResource);
+        }
+        await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, objectKey);
+        throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+      }
       if (!isAssetNameConflictError(error) || attempt >= 4) {
-        await destination.store.delete(objectKey);
+        await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, objectKey);
         if (isAssetNameConflictError(error)) {
           throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
         }

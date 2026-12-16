@@ -16,17 +16,22 @@ import { createId, isoNow } from "./entity-utils";
 import { resolveObjectStorage } from "./object-storage";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,
+  deleteResourceObjectIfUnreferenced,
   getResourceRow,
+  getResourceRowAnyWorkspace,
   inferImageExtension,
   mapResource,
   getWorkspaceRootFolderId,
   listUsedAssetNameKeys,
   MAX_ATTACHMENT_UPLOAD_BYTES,
   MAX_IMAGE_UPLOAD_BYTES,
+  matchesResourceUploadIdentity,
   normalizeFilename,
+  normalizeRequestedResourceId,
   validateRestoredResourceMimeType,
   validateAttachmentUpload,
   validateImageUpload,
+  type ResourceRow,
 } from "./resource-service";
 import { getWorkspaceId } from "./request-auth";
 import type { BlobUploadedPart } from "./storage-contract";
@@ -79,6 +84,77 @@ const uploadHttpMetadata = (mimeType: string) => ({
     cacheControl: "private, max-age=3600",
   },
 });
+
+const mapInitiatedResourceUpload = (upload: ResourceUploadRow) => ({
+  id: upload.id,
+  resourceId: upload.resource_id,
+  folderId: upload.folder_id,
+  partSize: upload.part_size,
+  partCount: upload.part_count,
+  byteSize: upload.byte_size,
+  expiresAt: upload.expires_at,
+});
+
+const getResourceUploadByResourceId = (context: AppContext, resourceId: string) =>
+  context.env.storage.db.prepare(
+    `SELECT id, workspace_id, memo_id, folder_id, resource_id, storage_config_id, bucket_name, object_key,
+            provider_upload_id, kind, mime_type, filename, byte_size, part_size, part_count, restore_metadata_json,
+            created_at, updated_at, expires_at
+     FROM resource_uploads WHERE resource_id = ? LIMIT 1`,
+  ).bind(resourceId).first<ResourceUploadRow>();
+
+const resourceUploadIdentity = (upload: ResourceUploadRow) => ({
+  workspaceId: upload.workspace_id,
+  folderId: upload.folder_id,
+  memoId: upload.memo_id,
+  kind: upload.kind as "image" | "attachment",
+  mimeType: upload.mime_type,
+  byteSize: upload.byte_size,
+  filename: upload.filename,
+});
+
+const discardExpiredResourceUpload = async (context: AppContext, upload: ResourceUploadRow) => {
+  try {
+    const destination = await resolveObjectStorage(context.env, upload.storage_config_id);
+    await destination.store.resumeMultipartUpload(upload.object_key, upload.provider_upload_id).abort();
+  } catch {
+    // Remove the application session even if the provider already expired it.
+  }
+  await context.env.storage.db.prepare(
+    "DELETE FROM resource_uploads WHERE id = ? AND expires_at <= ?",
+  ).bind(upload.id, isoNow()).run();
+};
+const discardCompletedResourceUpload = async (context: AppContext, upload: ResourceUploadRow) => {
+  try {
+    const destination = await resolveObjectStorage(context.env, upload.storage_config_id);
+    await destination.store.resumeMultipartUpload(upload.object_key, upload.provider_upload_id).abort();
+  } catch {
+    // Removing the session is sufficient when the provider upload is already gone.
+  }
+  await context.env.storage.db
+    .prepare("DELETE FROM resource_uploads WHERE id = ?")
+    .bind(upload.id)
+    .run()
+    .catch(() => undefined);
+};
+
+const getCompletedResourceForUpload = async (
+  context: AppContext,
+  upload: ResourceUploadRow,
+) => {
+  const existing = await getResourceRowAnyWorkspace(context.env.storage.db, upload.resource_id);
+  if (!existing) return null;
+  if (existing.workspace_id !== upload.workspace_id) {
+    throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+  }
+  if (existing.is_deleted) {
+    throw new AppError("resource_id_conflict", "This resource id belongs to a deleted resource.", 409);
+  }
+  if (!matchesResourceUploadIdentity(existing, resourceUploadIdentity(upload))) {
+    throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+  }
+  return mapResource(existing);
+};
 
 const cleanupExpiredResourceUploads = async (context: AppContext) => {
   const expired = await context.env.storage.db.prepare(
@@ -145,6 +221,7 @@ export const initiateResourceUpload = async (
   input: {
     memoId?: string | null;
     folderId?: string | null;
+    resourceId?: string;
     filename: string;
     mimeType: string;
     byteSize: number;
@@ -156,12 +233,15 @@ export const initiateResourceUpload = async (
   if (filenameError) throw new AppError("invalid_asset_name", filenameError, 400);
   input = { ...input, filename: hasFilename ? normalizeAssetName(input.filename) : "" };
   input = { ...input, mimeType: resolveResourceUploadMimeType(input.filename, input.mimeType) };
-  const kind = SUPPORTED_IMAGE_MIME_TYPES.has(input.mimeType) ? "image" : "attachment";
+  const kind: "image" | "attachment" = SUPPORTED_IMAGE_MIME_TYPES.has(input.mimeType)
+    ? "image"
+    : "attachment";
   if (kind === "image") validateImageUpload(input.mimeType, input.byteSize);
   else validateAttachmentUpload(input.byteSize);
 
   const uploadId = createId("upload");
-  const resourceId = createId("res");
+  const requestedResourceId = normalizeRequestedResourceId(input.resourceId);
+  const resourceId = requestedResourceId ?? createId("res");
   const workspaceId = getWorkspaceId(context);
   const folderId = input.folderId?.trim()
     || await getWorkspaceRootFolderId(context.env.storage.db, workspaceId);
@@ -178,6 +258,43 @@ export const initiateResourceUpload = async (
     "start a resource upload",
   );
   const filename = input.filename || resourceId;
+  const identity = {
+    workspaceId,
+    folderId: folder.id,
+    memoId: input.memoId ?? null,
+    kind,
+    mimeType: input.mimeType,
+    byteSize: input.byteSize,
+    filename,
+  };
+  if (requestedResourceId) {
+    const existingResource = await getResourceRowAnyWorkspace(context.env.storage.db, resourceId);
+    if (existingResource) {
+      if (existingResource.workspace_id !== workspaceId) {
+        throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+      }
+      if (existingResource.is_deleted) {
+        throw new AppError("resource_id_conflict", "This resource id belongs to a deleted resource.", 409);
+      }
+      if (matchesResourceUploadIdentity(existingResource, identity)) {
+        throw new AppError("resource_already_exists", "This resource upload has already completed.", 409);
+      }
+      throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+    }
+    const existingUpload = await getResourceUploadByResourceId(context, resourceId);
+    if (existingUpload) {
+      if (existingUpload.workspace_id !== workspaceId) {
+        throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+      }
+      if (Date.parse(existingUpload.expires_at) <= Date.now()) {
+        await discardExpiredResourceUpload(context, existingUpload);
+      } else if (matchesResourceUploadIdentity(existingUpload, identity)) {
+        return mapInitiatedResourceUpload(existingUpload);
+      } else {
+        throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+      }
+    }
+  }
   const extension = kind === "image" ? inferImageExtension(filename, input.mimeType) : "";
   const objectKey = input.memoId
     ? `workspaces/${workspaceId}/memos/${input.memoId}/${resourceId}${extension}`
@@ -221,6 +338,35 @@ export const initiateResourceUpload = async (
     ).run();
   } catch (error) {
     await multipart.abort().catch(() => undefined);
+    if (!requestedResourceId) throw error;
+    let racedResource: ResourceRow | null;
+    try {
+      racedResource = await getResourceRowAnyWorkspace(context.env.storage.db, resourceId);
+    } catch {
+      throw error;
+    }
+    if (racedResource) {
+      if (racedResource.workspace_id !== workspaceId) {
+        throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+      }
+      if (racedResource.is_deleted) {
+        throw new AppError("resource_id_conflict", "This resource id belongs to a deleted resource.", 409);
+      }
+      if (matchesResourceUploadIdentity(racedResource, identity)) {
+        throw new AppError("resource_already_exists", "This resource upload has already completed.", 409);
+      }
+      throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+    }
+    const racedUpload = await getResourceUploadByResourceId(context, resourceId);
+    if (racedUpload) {
+      if (racedUpload.workspace_id !== workspaceId) {
+        throw new AppError("cross_workspace_id_conflict", "Resource id is already used by another workspace.", 409);
+      }
+      if (Date.parse(racedUpload.expires_at) > Date.now() && matchesResourceUploadIdentity(racedUpload, identity)) {
+        return mapInitiatedResourceUpload(racedUpload);
+      }
+      throw new AppError("resource_id_conflict", "This resource id is already used by a different upload.", 409);
+    }
     throw error;
   }
 
@@ -501,7 +647,7 @@ const completeRestoredResourceUpload = async (
     await context.env.storage.db.batch(statements);
   } catch (error) {
     const destination = await resolveObjectStorage(context.env, upload.storage_config_id);
-    await destination.store.delete(upload.object_key).catch(() => undefined);
+    await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, upload.object_key);
     throw error;
   }
 
@@ -547,9 +693,32 @@ export const completeResourceUpload = async (
 
   // Revalidate sessions persisted by an older server before assembling any bytes.
   const restoredMetadata = upload.restore_metadata_json ? parseRestoredResourceMetadata(upload) : null;
+  if (!restoredMetadata) {
+    const completed = await getCompletedResourceForUpload(context, upload);
+    if (completed) {
+      await discardCompletedResourceUpload(context, upload);
+      return completed;
+    }
+  }
   const destination = await resolveObjectStorage(context.env, upload.storage_config_id);
   const multipart = destination.store.resumeMultipartUpload(upload.object_key, upload.provider_upload_id);
-  await multipart.complete(parts);
+  try {
+    await multipart.complete(parts);
+  } catch (error) {
+    if (!restoredMetadata) {
+      let completed: Resource | null;
+      try {
+        completed = await getCompletedResourceForUpload(context, upload);
+      } catch {
+        throw error;
+      }
+      if (completed) {
+        await discardCompletedResourceUpload(context, upload);
+        return completed;
+      }
+    }
+    throw error;
+  }
 
   if (restoredMetadata) {
     return completeRestoredResourceUpload(context, upload, actor, restoredMetadata);
@@ -564,11 +733,12 @@ export const completeResourceUpload = async (
       ? {
           source: "upload",
           originalFilename: filename,
+          requestedFilename: upload.filename,
           originalMimeType: upload.mime_type,
           originalByteSize: upload.byte_size,
           compression: "disabled",
         }
-      : { originalFilename: filename };
+      : { originalFilename: filename, requestedFilename: upload.filename };
     try {
       const statements = [
         context.env.storage.db.prepare(
@@ -624,8 +794,19 @@ export const completeResourceUpload = async (
       await context.env.storage.db.batch(statements);
       break;
     } catch (error) {
+      let completed: Resource | null;
+      try {
+        completed = await getCompletedResourceForUpload(context, upload);
+      } catch (lookupError) {
+        if (lookupError instanceof AppError) throw lookupError;
+        throw error;
+      }
+      if (completed) {
+        await discardCompletedResourceUpload(context, upload);
+        return completed;
+      }
       if (!isAssetNameConflictError(error) || attempt >= 4) {
-        await destination.store.delete(upload.object_key).catch(() => undefined);
+        await deleteResourceObjectIfUnreferenced(context.env.storage.db, destination.store, upload.object_key);
         if (isAssetNameConflictError(error)) {
           throw new AppError("asset_name_conflict", "A file or folder with this name already exists here.", 409);
         }
