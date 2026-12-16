@@ -254,20 +254,19 @@
     const articles = marked ? [marked] : document.querySelectorAll("article");
     for (const article of articles) {
       if (article.parentElement?.closest('article, form, [data-composer], [role="link"]')) continue;
-      const root = Array.from(article.children).find((child) => child.matches(postSelector)) ?? (marked ? article : null);
-      if (!root) continue;
-      let main = postFields(root, marked ? "" : statusId);
+      let main = postFields(article, marked ? "" : statusId);
       if (!main) continue;
+      if (!marked && ![...article.querySelectorAll(postSelector)].some(main.owns)) continue;
       const more = main.body?.querySelector<HTMLButtonElement>("button[lang].text-brand");
       if (more && more.parentElement === main.body) {
         more.click();
         const deadline = Date.now() + 4000;
         while (more.isConnected && Date.now() < deadline) await sleep(80);
-        if (more.isConnected || !root.isConnected) return null;
-        main = postFields(root, main.path.slice(main.path.lastIndexOf("/") + 1));
+        if (more.isConnected || !article.isConnected) return null;
+        main = postFields(article, main.path.slice(main.path.lastIndexOf("/") + 1));
         if (!main?.body || main.body.querySelector("button[lang].text-brand")) return null;
       }
-      const card = [...root.querySelectorAll('[role="link"]')].find((node) =>
+      const card = [...article.querySelectorAll('[role="link"]')].find((node) =>
         node.closest("article") === article && !node.closest(excluded) &&
         node.querySelector('a[href*="/status/"]'));
       const quote = card ? postFields(card, "") : null;

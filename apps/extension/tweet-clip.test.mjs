@@ -194,12 +194,62 @@ describe("capture-tweet DOM image collection", () => {
     </body></html>`);
     const { document, Element, Node } = w;
     Object.getPrototypeOf(document.querySelectorAll("*"))[Symbol.iterator] ??= Array.prototype[Symbol.iterator];
-    runInContext(script, createContext({ document, Element, Node }));
     const overlays = document.querySelectorAll(".absolute");
+    document.addEventListener("contextmenu", (event) => {
+      if (event.target === overlays[1] && event.target.hasAttribute("data-detach")) event.target.remove();
+    }, true);
+    runInContext(script, createContext({ document, Element, Node }));
     overlays[0].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
     expect(document.querySelector("[data-edgeever-tweet-target]")).toBe(document.querySelector("article"));
     overlays[1].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
     expect(document.querySelectorAll("[data-edgeever-tweet-target]")).toHaveLength(0);
+    overlays[0].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    overlays[1].setAttribute("data-detach", "");
+    overlays[1].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    expect(overlays[1].parentElement).toBeFalsy();
+    expect(document.querySelectorAll("[data-edgeever-tweet-target]")).toHaveLength(0);
+  });
+
+  test("targets the outer timeline post from a nested quote and clears stale targets on replies", async () => {
+    const [script] = bundleTestScripts(["tweet-target"]);
+    const w = createWindow(`<article data-edgeever-tweet-target="1"><a href="/other/status/123">Other</a></article>
+      <article id="main"><div data-post-avatar></div><a href="/user_1">Alice</a>
+        <a href="${status}">Date</a>${liveText("Original")}${overlayPhoto(status, "main")}
+        <div role="link"><a href="/bob/status/456"></a><article>
+          <div data-post-avatar></div>${liveText("Quoted")}${overlayPhoto("/bob/status/456", "quoted")}
+        </article></div>
+        <form><input></form><div data-composer><span>Reply</span></div>
+      </article>`, "https://x.com/home");
+    const { document, Element, Node } = w;
+    Object.getPrototypeOf(document.querySelectorAll("*"))[Symbol.iterator] ??= Array.prototype[Symbol.iterator];
+    runInContext(script, createContext({ document, Element, Node }));
+    const menu = (selector) => document.querySelector(selector).dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    for (const reply of ["input", "[data-composer] span"]) {
+      menu("article article [lang]");
+      expect(document.querySelector("[data-edgeever-tweet-target]")?.id).toBe("main");
+      menu(reply);
+      expect(document.querySelectorAll("[data-edgeever-tweet-target]")).toHaveLength(0);
+      document.querySelector("article article [data-post-avatar]")?.remove();
+    }
+    menu("article article [lang]");
+    const result = await runCaptureTweet(document.body.innerHTML, "");
+    expect(result).toMatchObject({ displayName: "Alice", handle: "user_1", text: "Original",
+      statusUrl: `https://x.com${status}`, quotedHandle: "bob", quotedText: "Quoted" });
+    expect(result.images.map(({ url, quoted }) => [url, quoted])).toEqual([
+      ["https://pbs.twimg.com/media/main", false], ["https://pbs.twimg.com/media/quoted", true],
+    ]);
+  });
+
+  test("matches an unmarked wrapped detail by its own permalink only", async () => {
+    const link = `<a href="${status}">Date</a>`;
+    const container = `<div class="@container/post">${link}</div>`;
+    const other = `<article><div><div role="link">${container}</div>
+      <article>${container}</article><form>${container}</form>
+      <a href="${status}0">Other</a>${liveText("Other")}</div></article>`;
+    expect(await runCaptureTweet(other, detailId)).toEqual({ ok: false, reason: "not-found" });
+    const result = await runCaptureTweet(`${other}<article><div><div>${container}
+      ${liveText("Selected")}</div></div></article>`, detailId);
+    expect(result).toMatchObject({ ok: true, handle: "user_1", text: "Selected", statusUrl: `https://x.com${status}` });
   });
 
   test("reads only the marked timeline post without a page status ID", async () => {
