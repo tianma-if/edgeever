@@ -129,6 +129,8 @@ const recordSearchText = (header: TableDocument, record: TableRecord) =>
 type PreparedSnapshot = { header: TableDocument; records: TableRecord[]; history?: TableDocument["history"] };
 const prepareSnapshot = (document: TableDocument): PreparedSnapshot => {
   const header = tableHeader(document);
+  delete header.historySince;
+  delete header.historyRef;
   if (!Array.isArray(document.records)) throw bad();
   const records = document.records.map((r) => normalizeSharedRecord(header, r));
   if (new Set(records.map((r) => r.id)).size !== records.length)
@@ -562,11 +564,12 @@ export class SharedTableStore {
     current: TableDocument | null,
     next: TableDocument,
     related: PreparedStatementAdapter[],
+    restoring = false,
   ) {
-    if (!current) {
+    if (!current || (restoring && (next.history || current.history))) {
       const head = await this.head(workspace, id);
       if (head.revision !== expectedRevision) throw tableConflict();
-      await this.replaceSnapshot(head, next, related);
+      await this.replaceSnapshot(head, next, related, true);
       return;
     }
     const oldById = new Map(
@@ -807,7 +810,7 @@ export class SharedTableStore {
     if (h.revision !== expectedRevision) throw tableConflict();
     return this.replaceSnapshot(
       h,
-      await this.snapshot(workspace, id, revision),
+      await this.snapshot(workspace, id, revision), [], true,
     );
   }
   async planMemoSnapshotRestore(
@@ -820,6 +823,7 @@ export class SharedTableStore {
       .sql`SELECT * FROM ee_table_heads WHERE workspace_id = ${workspace} AND table_id = ${id} AND migration_run_id = ${runId}`.first<SharedHead>();
     const statements: PreparedStatementAdapter[] = [];
     const revisions: number[] = [];
+    const headers: TableDocument[] = [];
     let head = previous;
     let current = previous
       ? (
@@ -835,11 +839,12 @@ export class SharedTableStore {
     for (const snapshot of snapshots) {
       const prepared = prepareSnapshot(snapshot);
       const plan = head
-        ? this.replacementPlan(head, prepared, current)
+        ? this.replacementPlan(head, prepared, current, true)
         : this.initialPlan(workspace, id, prepared);
       statements.push(...plan.statements);
       head = plan.head;
       revisions.push(head.revision);
+      headers.push(JSON.parse(head.header_json) as TableDocument);
       current = prepared.records.map((record, index) => ({
         record_id: record.id,
         position: index + 1,
@@ -850,23 +855,28 @@ export class SharedTableStore {
       this
         .sql`UPDATE ee_table_heads SET migration_run_id = ${runId} WHERE workspace_id = ${workspace} AND table_id = ${id}`,
     );
-    return { statements, revisions };
+    return { statements, revisions, headers };
   }
 
   private replacementPlan(
     h: SharedHead,
     prepared: PreparedSnapshot,
     current: StoredSharedRecord[],
+    restoring: boolean,
   ) {
     const { records } = prepared,
       revision = h.revision + 1,
-      header = { ...prepared.header, ...(prepared.history ? { historyRef: revision } : {}) };
+      header = { ...prepared.header, ...(prepared.history ? { historyRef: revision, historySince: restoring ? h.revision : (JSON.parse(h.header_json) as TableDocument).historySince } : {}) };
     // Full replacement is reserved for explicit history/backup restore, never ordinary edits.
     const statements: PreparedStatementAdapter[] = [
       this
         .sql`DELETE FROM ee_table_records WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id}`,
     ];
     if (prepared.history) statements.push(...new TablePropertyHistoryStore(this.db).plan(h.workspace_id, h.table_id, revision, prepared.history));
+    if (restoring && prepared.history?.events.length) statements.push(this.sql`INSERT INTO ee_table_property_history_restorations(workspace_id,table_id,event_id,revision)
+      SELECT workspace_id,table_id,event_id,${revision} FROM ee_table_property_history
+      WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id} AND created_revision<${revision}
+        AND event_id IN (SELECT value FROM json_each(${JSON.stringify(prepared.history.events.map(event => event.id))}))`);
     const ids = new Set(records.map((r) => r.id));
     for (const row of current)
       if (!ids.has(row.record_id))
@@ -927,6 +937,7 @@ export class SharedTableStore {
     h: SharedHead,
     document: TableDocument,
     related: PreparedStatementAdapter[] = [],
+    restoring = false,
   ) {
     const prepared = prepareSnapshot(document),
       current = (
@@ -934,7 +945,7 @@ export class SharedTableStore {
           .sql`SELECT hex(record_id) AS record_id,position,cells_json FROM ee_table_records
    WHERE workspace_id=${h.workspace_id} AND table_id=${h.table_id}`.all<StoredSharedRecord>()
       ).results.map(readStoredRecord);
-    const plan = this.replacementPlan(h, prepared, current);
+    const plan = this.replacementPlan(h, prepared, current, restoring);
     await this.batch(h, [...plan.statements, ...related]);
     return plan.head;
   }

@@ -68,6 +68,15 @@ export const parseNotePathMemoId = (pathname: string): string | null => {
   }
 };
 
+export function initialWorkspaceSelection(
+  route: Pick<WorkspaceRouteState, "memoId" | "notebookId" | "hasExplicitWorkspaceState">,
+  mobileReturn: boolean,
+  restored: { selectedMemoId?: string | null; selectedNotebookId?: string | null } | null,
+) {
+  if (route.hasExplicitWorkspaceState && !mobileReturn) return { selectedMemoId: route.memoId, selectedNotebookId: route.notebookId };
+  return restored;
+}
+
 export const resolveWorkspaceRoute = (pathname: string, search: string): WorkspaceRouteState => {
   const normalizedPathname = pathname || WORKSPACE_HOME_PATH;
   const normalizedSearch = search || "";

@@ -329,3 +329,23 @@ test("TODAY, DAYS_BETWEEN, comparisons, logical short-circuiting, ABS and CONCAT
   expect(parseTableDocument(serializeTableDocument(v4Table))).toEqual(v4Table);
   expect(parseTableDocument(serializeTableDocument({ ...v4Table, schemaVersion: 3 }))).toBeNull();
 });
+
+test("formula parsers enforce one bounded expression and unambiguous node shapes", async () => {
+  const { validFormulaShape } = await import("./table-formula");
+  expect(parseTableFormula(" ((2)) /* note */ ")).toBe(2);
+  expect(() => parseTableFormula("1) + (2")).toThrow();
+  expect(() => parseTableFormula("1; 2")).toThrow();
+  expect(validFormulaShape({ op: "add", left: 1, right: 2, value: 3 })).toBe(false);
+  expect(validFormulaShape({ triggerTime: true, field: "cost" })).toBe(false);
+  expect(() => parseTableFormula("ABS(".repeat(65) + "1" + ")".repeat(65))).toThrow();
+});
+
+test("computed fields reuse one value per evaluation and PREVIOUS uses the event day", () => {
+  let reads = 0;
+  const computed = { get subtotal() { reads++; return 3; }, day: { today: true } };
+  const row = { id: "r", cells: {} };
+  expect(evaluateFormula({ op: "add", left: { field: "subtotal" }, right: { field: "subtotal" } }, row, computed)).toBe(6);
+  expect(reads).toBe(1);
+  expect(evaluateFormula({ field: "day", previous: true }, row, computed,
+    { previous: row, variables: new Map(), time: "2020-05-10T12:00Z" }, undefined, { today: "2020-05-10" })).toBe("2020-05-10");
+});

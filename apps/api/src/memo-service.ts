@@ -1744,7 +1744,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
   const sharedRevision = activeTable
     ? (activeTable.revision ?? 0) + 1
     : nextTable ? current.shared_table_revision ?? null : null;
-  const stored = sharedRevision !== null && nextTable ? compactSharedMemo({ ...nextTable, ...(nextTable.history ? { historyRef: sharedRevision } : {}) }) : {
+  const stored = sharedRevision !== null && nextTable ? compactSharedMemo({ ...nextTable, ...(nextTable.history ? { historyRef: sharedRevision, ...(commit?.restoreRevision && activeTable?.revision != null ? { historySince: activeTable.revision } : {}) } : {}) }) : {
     content_json: JSON.stringify(contentJson), content_markdown: contentMarkdown, content_text: contentText,
   };
   const nextRevision = current.revision + 1;
@@ -1894,7 +1894,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
         if ("error" in saved) return saved;
       }
     } else if (activeTable && nextTable && activeTable.revision !== null) {
-      await new SharedTableStore(db).saveMemoDocument(workspaceId, id, activeTable.revision, currentTable, nextTable, statements);
+      await new SharedTableStore(db).saveMemoDocument(workspaceId, id, activeTable.revision, currentTable, nextTable, statements, Boolean(commit?.restoreRevision));
     } else {
       const initialization = activeTable && nextTable
         ? new SharedTableStore(db).planMemoInitialization(workspaceId, id, nextTable, activeTable.run_id)

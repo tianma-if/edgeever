@@ -204,8 +204,8 @@ test("v4 property history survives legacy migration, atomic edits, cleanup and h
     const head = await store.head(workspace, seeded.id);
     await store.restore(workspace, seeded.id, 1, head.revision);
     const restored = await store.snapshot(workspace, seeded.id);
-    expect(restored.history.events).toHaveLength(2);
-    expect(restored.history.deleted).toContain(table.history.events[0].id);
+    expect(restored.history).toEqual(first.history);
+    expect((await store.snapshot(workspace, seeded.id, 1)).history).toEqual(first.history);
     expect(restored.records[0].cells.state).toBe("working");
     expect(sqlite.query("PRAGMA integrity_check").get().integrity_check).toBe("ok");
     expect(sqlite.query("PRAGMA foreign_key_check").all()).toEqual([]);
@@ -2092,11 +2092,14 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
 
       if (count === 250) {
         const one = await createMemoRecord(db, workspace, {
-          notebookId: "nb_inbox", contentMarkdown: serializeTableDocument({ ...table, records: table.records.slice(0, 1) }),
+          notebookId: "nb_inbox", contentMarkdown: serializeTableDocument(setTableHistoryTracking({ ...table, records: table.records.slice(0, 1) }, "f0", true)),
         }, actor, "test");
         const snapshots = [];
         for (let revision = 1; revision <= 80; revision++) {
-          await store.apply(workspace, one.id, { expectedRevision: revision, puts: [{ id: "record_0", cells: { f0: revision } }] });
+          const event = { id: String(revision), recordId: "record_0", fieldId: "f0", fieldName: "F0",
+            oldValue: revision - 1, newValue: revision, occurredAt: "2026-12-15T10:00Z", operationId: String(revision), source: "api", parents: [] };
+          await store.apply(workspace, one.id, { expectedRevision: revision, puts: [{ id: "record_0", cells: { f0: revision } }],
+            history: { events: [event], deleted: [] } });
           snapshots.push({ id: one.id, shared_table_revision: revision + 1, content_markdown: "", content_json: "", content_text: "" });
         }
         const historyCosts = [];
@@ -2104,6 +2107,7 @@ test("local D1 meters cumulative migration, saved-view pages, deltas and backups
           reset();
           const archive = await hydrateSharedMemoRows(db, workspace, snapshots.slice(0, length), true);
           expect(archive.map(({ content_markdown }) => parseTableDocument(content_markdown).records[0].cells.f0)).toEqual(Array.from({ length }, (_, index) => index + 1));
+          expect(parseTableDocument(archive.at(-1).content_markdown).history.events).toHaveLength(length);
           historyCosts.push(report().readRows);
         }
         console.log("Shared table archive reads at 20, 40 and 80 revisions", historyCosts);

@@ -1,3 +1,4 @@
+import { initialWorkspaceSelection } from "@/lib/workspace-url";
 import { DesktopAttachmentWritebacks } from "./attachments/DesktopAttachmentWritebacks";
 import { useNoteImport } from "@/lib/note-import/use-note-import";
 import { getRecentNotebookUpdate, getStartupNotebookTarget, resolveStartupNotebook, type StartupNotebookPreference } from "@edgeever/shared";
@@ -255,9 +256,7 @@ export const WorkspaceApp = ({
   const [memoView, setMemoView] = useState<MemoView>(() => (
     hasInitialUrlWorkspaceState ? route.memoView : desktopWorkspaceRestore?.memoView ?? "notebook"
   ));
-  const initialSelection = hasInitialUrlWorkspaceState
-    ? { selectedMemoId: route.memoId, selectedNotebookId: route.notebookId }
-    : desktopWorkspaceRestore;
+  const initialSelection = initialWorkspaceSelection(route, isInitialMobileEditorReturn, desktopWorkspaceRestore);
   const {
     beginMemoSelection,
     clearMemoSelection,

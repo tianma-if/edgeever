@@ -462,16 +462,12 @@ export const callMcpTool = async (
         throw new AppError("invalid_params", `fields must include 1–${TABLE_FIELD_LIMIT} fields`, 400);
       }
       let document: TableDocument = { schemaVersion: TABLE_SCHEMA_VERSION, fields: [], records: [], view: { filters: [], sort: null } };
-      const trackedIds: string[] = [];
       for (const value of args.fields) {
         const field = tableFieldInput(value);
         ensureUniqueTableFieldName(document, field.name);
         const { trackHistory, ...baseField } = field;
         document = addTableField(document, baseField);
-        if (trackHistory) trackedIds.push(baseField.id);
-      }
-      for (const fieldId of trackedIds) {
-        document = setTableHistoryTracking(document, fieldId, true);
+        if (trackHistory !== undefined) document = setTableHistoryTracking(document, baseField.id, trackHistory);
       }
       const memo = await createMemoRecord(c.env.storage.db, auth.workspaceId, {
         notebookId,

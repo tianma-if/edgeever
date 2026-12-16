@@ -12,34 +12,11 @@
 
 - P1 已接入 API MCP 的原子记录操作、配置写入校验和行笔记标题写回。规则条件及动作按顺序读取当前结果，触发判定仍只看原始修改。空值按已有 `nullable-v1` 编码保存，旧编码按字段转换空值。函数目录与文本语法已开始接入。
 - P2 服务端公式列筛选和排序返回 `table_formula_query_not_supported`，共享表全文检索排除公式列。公式字段集合变化时刷新已有记录的检索投影，继续使用分页遍历。
-- P3 Web 在确认服务端支持 v4 后，编辑记录时自动记录可写属性的实际变更。表格行、看板和日历卡片中的「活动」展示本条记录的变更，可按字段过滤。旧表离线且无法确认版本时保留原格式。历史不补录，已有快照和备份仍可能保留清理前的数据。
+- P3 Web 在确认服务端支持 v4 后，编辑记录时自动记录可写属性的实际变更。表格行、看板和日历卡片中的「活动」展示本条记录的变更，可按字段过滤。普通编辑保留旧表格式，显式启用 v4 功能时升级。历史不补录，已有快照和备份仍可能保留清理前的数据。
 - P4 提供 `HISTORY_LOG`、`STATUS_PATH`、`CHANGE_COUNT`、`ENTER_COUNT`、`LAST_ENTERED` 和 `MINUTES_IN`。停留分钟仅统计已结束区间。
 - P5 Web 将公式输入框内嵌在字段类型下方。输入时支持补全和错误提示，点击应用后名称和公式一同保存，关闭则丢弃草稿。自动化的高级规则仍支持可视化编辑。
 - P6 纯函数按名称与版本固定在表内，简版公式弹窗隐藏发布和导入入口，已有调用可继续使用。级联默认关闭，显式开启后检测循环并限制执行步数。
 - P7 已验证 Web、API MCP、公开表单服务、SQLite、Miniflare D1 和 Rust 摘要。Windows 桌面开发版离线重连已通过。
-
-## 当前工作区验证
-
-- 共享模型、公式、历史、同步及 MCP 测试通过 78 项。完整表格存储集成测试按原时限通过 43 项（579 个断言），包括 0116 / 0118 升级、ZIP 恢复、v4 表单、工作区函数权限及 D1 累计读取预算。
-- 最新工作树 Chromium 单进程合跑 8 项通过（4.2 分钟），覆盖离线冲突、公式预览与模式切换、升级重试、布局、撤销、行笔记、追踪与清理、匿名表单。首次本地 API 健康检查超时，重跑未调整超时。
-- `bun run typecheck`、`bun run typecheck:mobile`、`bun run build:web` 通过。历史核心加入后的类型与 Web 构建检查也已通过。Rust 表格摘要用例通过，修改文件的 Lint 已通过。
-- 全量 `test:bulk` 在 Windows 上出现 147 项失败，包含 Fork 工作流契约、平台脚本、文件锁、欢迎笔记 Migration 路径及 Xcode Cloud 控制用例。输出停止后已中断，未报告全套通过。这些失败仍需按平台与基线分别诊断。
-
-## 2026-12-15 合并后初次核对记录
-
-- 核对范围包括 Web 编辑器、共享模型与规则执行、API MCP、共享存储查询、公开表单和桌面摘要解析。后续引擎设计仍适用。
-- `bun test packages/shared/src/table-formula.test.mjs packages/shared/src/table.test.mjs apps/web/src/lib/table-sync.test.mjs apps/web/src/lib/table-cell-popover.test.mjs` 通过 43 项。新增的 v3 与行笔记组合用例验证日期时间、看板配置、页面字段标记的序列化和字段类型变更，不覆盖真实行笔记创建或双向改名。
-- `bun test apps/api/src/table-form-routes.test.mjs apps/api/src/database-write-optimizations.test.mjs` 通过 18 项。`bun run typecheck` 和 `bun run build:web` 通过。`bun run typecheck:mobile` 在 React Native 依赖的 `index.js` 报语法错误，未通过。
-- 本轮补跑 `bun test apps/api/src/table-storage-migration.integration.test.mjs -t 'an active table form|bound row writes|row pages only'`，4 项在建库阶段报 `no such table: memos`。Windows 的 `globSync` 返回反斜杠路径，与测试中的 `migrations/0100` 字符串比较导致初始迁移未执行。这次失败没有验证到产品行为，须在修正测试路径或适用环境中重跑。
-- 本轮未重跑浏览器端到端、真实桌面、移动端真机和跨版本数据库升级。下节保留合并前记录，不能作为当前合并结果的端到端通过证据。
-
-## 合并前验收记录
-
-- 基线 `4723797e` 的 v1、v2 样本可由新版读取。未启用新功能时重新序列化结果与原版一致。升级看板后字段与记录保留。原版解析器拒绝 v3，因此旧客户端的所有回写入口仍需单独验证。
-- [浏览器验收](../tests/e2e/table-layout.spec.ts)覆盖公式和规则配置、看板拖动及撤销、日历排期、双浏览器离线冲突和采用云端版本。持续在线与联网重试路径均验证了服务器写入响应及读回结果。
-- 工作区沿用原有延迟同步策略。本地显示已保存不等于服务器已经收到写入。
-- 桌面桥接验收使用模拟接口，不能替代 Rust Sidecar 的真实运行验证。移动端读取、回写及两台物理设备之间的离线返工流程尚未完成验证。
-- 离线返工时间线通过共享逻辑和增量重放测试。迁移、历史恢复、备份恢复和公开表单排除公式列已通过测试。大数据量计量用例曾在合跑时超时，单独复跑通过，仍需保留性能风险记录。
 
 ## 数据版本与端能力
 

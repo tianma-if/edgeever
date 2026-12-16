@@ -3,7 +3,7 @@ export * from "./table-history";
 import { createClientUuid } from "./client-id";
 import { Base64 } from "js-base64";
 import {
-  isTableFunction, type TableFunction, historyFunctions, formulaUnaryOps, formulaBinaryOps, engineOnlyFormulaOps,
+  isTableTimestamp, validFormulaShape, isTableFunction, type TableFunction, historyFunctions, formulaUnaryOps, formulaBinaryOps, engineOnlyFormulaOps,
   applyTableRules, calculationFields, checkFormulaDependencies, checkCalculationTypes, evaluateFormula, type Formula, type TableRule,
 } from "./table-formula";
 export * from "./table-formula";
@@ -263,7 +263,7 @@ function parseTableCalculations(value: Record<string, unknown>, fields: TableFie
   }
   const config: Pick<TableData, "computed" | "rules"> = {};
   if (value.computed !== undefined) {
-    if (!isRecord(value.computed) || !Object.entries(value.computed).every(([id, expression]) => known(id) && valid(expression))) return null;
+    if (!isRecord(value.computed) || !Object.entries(value.computed).every(([id, expression]) => known(id) && validFormulaShape(expression) && valid(expression))) return null;
     config.computed = value.computed as Record<string, Formula>;
     checkFormulaDependencies(config.computed);
   }
@@ -272,9 +272,9 @@ function parseTableCalculations(value: Record<string, unknown>, fields: TableFie
     for (const rule of value.rules) {
       const variables = new Set<string>();
       if (!isRecord(rule) || (rule.cascade !== undefined && (typeof rule.cascade !== "boolean" || value.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION)) || (rule.trigger !== "create" && (!isRecord(rule.trigger) || !known(rule.trigger.field)))
-        || !valid(rule.condition, variables) || !Array.isArray(rule.actions)) return null;
+        || !validFormulaShape(rule.condition) || !valid(rule.condition, variables) || !Array.isArray(rule.actions)) return null;
       for (const action of rule.actions) {
-        if (!isRecord(action) || !valid(action.value, variables)) return null;
+        if (!isRecord(action) || !validFormulaShape(action.value) || !valid(action.value, variables)) return null;
         if ("variable" in action) {
           if (typeof action.variable !== "string" || !action.variable.trim()) return null;
           variables.add(action.variable);
@@ -624,6 +624,7 @@ const cellSortText = (field: TableField, value: TableCellValue) => {
     return names.length ? `${String(names.length).padStart(4, "0")} ${names.join(" ")}` : null;
   }
   if (value === null || value === undefined || value === "") return null;
+  if (field.type === "datetime") return isTableTimestamp(value) ? Date.parse(value) : null;
   if (field.type === "number") return typeof value === "number" ? value : null;
   if (field.type === "checkbox") return value === true ? 1 : 0;
   return String(value);

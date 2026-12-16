@@ -209,6 +209,7 @@ const validTableValueForField = (field: TableField, value: unknown) => {
   if (value === null || value === "") return true;
   if (field.type === "select") return typeof value === "string" && Boolean(field.options?.includes(value));
   if (field.type === "date") return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (field.type === "datetime") return isTableTimestamp(value);
   if (field.type === "url") return typeof value === "string" && /^https?:\/\//i.test(value);
   return true;
 };
@@ -563,7 +564,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
       if (patch.name !== undefined) ensureUniqueTableFieldName(next, patch.name, fieldId);
       next = wrapCalculationError(() => updateTableField(next, fieldId, patch));
       const finalField = next.fields.find((field) => field.id === fieldId)!;
-      if ((patch.type !== undefined || patch.options !== undefined) && ["select", "date", "url"].includes(finalField.type)) {
+      if ((patch.type !== undefined || patch.options !== undefined) && ["select", "date", "datetime", "url"].includes(finalField.type)) {
         next = {
           ...next,
           records: next.records.map((record) => validTableValueForField(finalField, record.cells[fieldId])

@@ -150,6 +150,14 @@ export const getTableFormSource = async (db: DatabaseAdapter, workspaceId: strin
   return { title: memo?.title, document: metadata && { fields: tableFormFields(metadata), recordCount: metadata.recordCount } };
 };
 
+function createFormRecord(document: TableDocument, id: string, values: Record<string, TableCellValue>) {
+  try {
+    return addTableRecord(document, id, values, { source: "api" });
+  } catch (error) {
+    throw new AppError("invalid_table_calculation", error instanceof Error ? error.message : "Table automation failed", 400);
+  }
+}
+
 export const appendTableFormSubmission = async (
   db: DatabaseAdapter,
   form: TableFormRow,
@@ -162,7 +170,7 @@ export const appendTableFormSubmission = async (
       if (shared.row_count >= TABLE_RECORD_LIMIT) throw new AppError("table_record_limit", "This form is no longer accepting responses.", 409);
       const header = JSON.parse(shared.header_json) as TableDocument;
       const values = buildTableFormSubmission(header, parseTableFormFields(form.fields_json), cells, attachments);
-      const next = addTableRecord({ ...header, history: { events: [], deleted: [] } }, createTableId("rec"), values, { source: "api" });
+      const next = createFormRecord({ ...header, history: { events: [], deleted: [] } }, createTableId("rec"), values);
       const record = next.records[0];
       try {
         await applySharedMemoRecords(db, form.workspace_id, shared, header, { puts: [record], deletes: [], ...(header.schemaVersion === 4 ? { history: next.history } : {}) },
@@ -182,7 +190,7 @@ export const appendTableFormSubmission = async (
     }
     const nextCells = buildTableFormSubmission(document, parseTableFormFields(form.fields_json), cells, attachments);
     const recordId = createTableId("rec");
-    const next = addTableRecord(document, recordId, nextCells);
+    const next = createFormRecord(document, recordId, nextCells);
     const saved = await updateMemoRecord(
       db,
       form.workspace_id,

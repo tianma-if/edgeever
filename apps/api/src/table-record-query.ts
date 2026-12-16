@@ -258,7 +258,8 @@ export function compileView(
         sql = options.length
           ? `CASE ${sql} ${options.map((_, i) => `WHEN ${optionsParam}->>'$[${i}]' THEN ${i}`).join(" ")} ELSE NULL END`
           : "NULL";
-      } else if (!indexed && ["date", "text", "url", "select"].includes(f.type))
+      } else if (f.type === "datetime") sql = `julianday(${sql})`;
+      else if (!indexed && ["date", "text", "url", "select"].includes(f.type))
         sql = `NULLIF(${sql},'') COLLATE BINARY`;
       else if (f.type === "attachment") {
         // Legacy display order is attachment count, then filenames in stored order.

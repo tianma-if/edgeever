@@ -752,8 +752,8 @@ export const TableEditorPane = ({
     staleTime: 300000, retry: false,
   });
   const activityVersion = desktop && !desktopRemote ? TABLE_ENGINE_SCHEMA_VERSION : (capability.data ?? 0);
-  const withActivity = (table: TableDocument): TableDocument => {
-    if (table.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION && activityVersion < TABLE_ENGINE_SCHEMA_VERSION) return table;
+  const withActivity = (table: TableDocument, enable = false): TableDocument => {
+    if (table.schemaVersion !== TABLE_ENGINE_SCHEMA_VERSION && (!enable || activityVersion < TABLE_ENGINE_SCHEMA_VERSION)) return table;
     if (table.historyRef !== undefined && !table.history) throw new Error(t("calculations.activityMissing"));
     return defaultTableHistoryTracking(table);
   };
@@ -1146,7 +1146,7 @@ export const TableEditorPane = ({
     : t("structuredTable.recordCount", { count: document.records.length });
   const saveLabel = saveError ? saveError : saving ? t("structuredTable.saving") : dirty ? t("structuredTable.unsaved") : !readOnly && document ? t("structuredTable.saved") : "";
   const commitField = (next: TableDocument, formula = false) => commitDefinition(
-    formula || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? withActivity(next) : next,
+    formula || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? withActivity(next, true) : next,
     activeView.id,
   );
   const recordLimitReached = document.records.length >= TABLE_RECORD_LIMIT;
@@ -1202,16 +1202,27 @@ export const TableEditorPane = ({
         const existing = attachmentItems(rowRecord?.cells[field.id] ?? null);
         if (!current || !rowRecord || !current.fields.some((candidate) => candidate.id === field.id && candidate.type === "attachment")
           || existing.length >= TABLE_ATTACHMENT_LIMIT || existing.some((item) => item.resourceId === attachment.resourceId)) return false;
-        changeDocument(updateTableCell(withActivity(current), record.id, field.id, [...existing, attachment]));
-        return true;
+        try {
+          changeDocument(updateTableCell(withActivity(current), record.id, field.id, [...existing, attachment]));
+          return true;
+        } catch (error) {
+          setEditError(String(error));
+          return false;
+        }
       }}
       onRemove={(resourceId) => {
         const current = documentRef.current;
         const rowRecord = current?.records.find((item) => item.id === record.id);
         if (!current || !rowRecord) return;
-        const next = updateTableCell(withActivity(current), record.id, field.id,
-          attachmentItems(rowRecord.cells[field.id] ?? null).filter((item) => item.resourceId !== resourceId));
-        changeDocument(next);
+        let next: TableDocument;
+        try {
+          next = updateTableCell(withActivity(current), record.id, field.id,
+            attachmentItems(rowRecord.cells[field.id] ?? null).filter((item) => item.resourceId !== resourceId));
+          changeDocument(next);
+        } catch (error) {
+          setEditError(String(error));
+          return;
+        }
         // The active snapshot may still need this file. Its acknowledgement
         // will either transfer ownership or retire the abandoned upload.
         if (!savingRef.current && pendingUploadIdsRef.current.has(resourceId)
@@ -1399,7 +1410,7 @@ export const TableEditorPane = ({
             <TooltipContent>{t("calculations.undo")}</TooltipContent>
           </Tooltip>}
           <TableCalculations key={memo.id} document={document}
-            commit={next => commitDefinition(withActivity(next), activeView.id)} />
+            commit={next => commitDefinition(withActivity(next, true), activeView.id)} />
         </> : undefined} />
       {activityRow && <TableHistoryDialog key={activityRow} document={document} recordId={activityRow}
         close={() => setActivityRow(null)} readOnly={readOnly} commit={next => commitDefinition(next, activeView.id)} />}

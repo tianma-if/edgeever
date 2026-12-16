@@ -1,5 +1,5 @@
-import { parse, type Node } from "acorn";
-import { historyFunctions, type TableFunction, type Formula, type FormulaBinaryOp } from "./table-formula";
+import { parseExpressionAt, tokenizer, type Node } from "acorn";
+import { validFormulaShape, MAX_FORMULA_NODES, historyFunctions, type TableFunction, type Formula, type FormulaBinaryOp } from "./table-formula";
 
 export const TABLE_FORMULA_FUNCTIONS = [
   { name: "FIELD", arguments: ["fieldId"], argumentTypes: ["text"], returns: "field" },
@@ -70,11 +70,15 @@ type ExpressionNode = Node & Record<string, any>;
 
 /** Acorn handles syntax and positions. Only the existing formula model is accepted. */
 export function parseTableFormula(source: string, functions: TableFunction[] = []): Formula {
-  const program = parse(`(${source}\n)`, { ecmaVersion: "latest" }) as ExpressionNode;
+  const expression = parseExpressionAt(source, 0, { ecmaVersion: "latest", preserveParens: true }) as ExpressionNode;
+  if (tokenizer(source.slice(expression.end), { ecmaVersion: "latest" }).getToken().type.label !== "eof") throw new Error("Expected one formula expression");
+  let nodes = 0;
   const reject = (node: ExpressionNode, message: string): never => {
     throw new Error(`${message} (${Math.max(1, node.start)})`);
   };
   function read(node: ExpressionNode): Formula {
+    if (++nodes > MAX_FORMULA_NODES * 3) throw new Error("Formula is too complex");
+    if (node.type === "ParenthesizedExpression") return read(node.expression);
     if (node.type === "Literal" && (node.value === null || ["string", "boolean", "number"].includes(typeof node.value))) {
       if (typeof node.value === "number" && !Number.isFinite(node.value)) return reject(node, "Expected a finite number");
       return node.value;
@@ -116,7 +120,9 @@ export function parseTableFormula(source: string, functions: TableFunction[] = [
     const op = binary[name]!;
     return args.slice(1).reduce<Formula>((left, right) => ({ op, left, right }), args[0]!);
   }
-  return read(program.body[0].expression);
+  const formula = read(expression);
+  if (!validFormulaShape(formula)) throw new Error("Invalid or oversized formula");
+  return formula;
 }
 
 export function formatTableFormula(formula: Formula): string {

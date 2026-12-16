@@ -52,6 +52,7 @@ export function sortExpression(
       ? `CASE ${cell} ${options.map((o, i) => `WHEN ${sqlLiteral(o)} THEN ${direction === "asc" ? i : options.length - 1 - i}`).join(" ")} ELSE ${options.length} END`
       : `${options.length}`;
   }
+  if (field.type === "datetime") return `julianday(${cell})`;
   return ["text", "url", "date"].includes(field.type)
     ? `NULLIF(${cell},'') COLLATE BINARY`
     : cell;

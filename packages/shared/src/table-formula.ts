@@ -43,7 +43,28 @@ export type TableRule = {
   actions: ({ field: string; value: Formula } | { variable: string; value: Formula })[];
 };
 
-const MAX_FUNCTION_NODES = 256;
+export const MAX_FORMULA_NODES = 256;
+export const MAX_FORMULA_DEPTH = 64;
+
+// Validate portable JSON before recursive semantic checks or evaluation.
+export function validFormulaShape(root: unknown): boolean {
+  let count = 0;
+  function visit(value: unknown, depth: number): boolean {
+    if (++count > MAX_FORMULA_NODES || depth > MAX_FORMULA_DEPTH) return false;
+    if (value === null || typeof value !== "object") return value === null || typeof value === "string" || typeof value === "boolean" || Number.isFinite(value);
+    const node = value as Record<string, unknown>;
+    const keys = (...allowed: string[]) => Object.keys(node).every(key => allowed.includes(key));
+    const child = (part: unknown) => visit(part, depth + 1);
+    if ("call" in node) return keys("call", "args") && isTableFunction(node.call) && Array.isArray(node.args) && node.args.every(child);
+    if ("history" in node) return keys("history", "fieldId", "match");
+    if ("field" in node) return keys("field", "previous");
+    if ("today" in node || "triggerTime" in node || "variable" in node) return Object.keys(node).length === 1;
+    if (formulaUnaryOps.some(op => op === node.op)) return keys("op", "value") && child(node.value);
+    if (node.op === "if") return keys("op", "condition", "yes", "no") && child(node.condition) && child(node.yes) && child(node.no);
+    return formulaBinaryOps.some(op => op === node.op) && keys("op", "left", "right") && child(node.left) && child(node.right);
+  }
+  return visit(root, 0);
+}
 
 export function isTableFunction(value: unknown): value is TableFunction {
   if (!value || typeof value !== "object") return false;
@@ -54,7 +75,7 @@ export function isTableFunction(value: unknown): value is TableFunction {
     || !fn.parameters.every(param => typeof param === "string" && /^[A-Za-z_][A-Za-z_0-9]{0,47}$/.test(param))) return false;
   let nodes = 0;
   function pure(node: Formula, depth: number): boolean {
-    if (depth > 64 || ++nodes > MAX_FUNCTION_NODES) return false;
+    if (depth > MAX_FORMULA_DEPTH || ++nodes > MAX_FORMULA_NODES) return false;
     if (node === null || typeof node !== "object") return node === null || typeof node === "string" || typeof node === "boolean" || Number.isFinite(node);
     if ("field" in node) return !node.previous && fn.parameters.includes(node.field) && Object.keys(node).length === 1;
     if (!("op" in node) || Array.isArray(node)) return false;
@@ -279,6 +300,7 @@ export function calculationFields({ computed = {}, rules = [] }: { computed?: Re
 export function evaluateFormula(expression: Formula, row: TableRecord, computed: Record<string, Formula>,
   event?: { previous: TableRecord | null; time: string; variables: Map<string, FormulaValue>; previousHistory?: TableHistory }, history?: TableHistory, options?: { today?: string }): FormulaValue {
   const path = new Set<string>();
+  const cached = new Map<string, FormulaValue>();
   const resolvedToday = options?.today ?? localCalendarDate(event?.time ? new Date(event.time) : new Date());
   function read(node: Formula): FormulaValue {
     if (node === null || typeof node !== "object") return node;
@@ -320,13 +342,15 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
       const id = node.field;
       if (node.previous) {
         if (!event) throw new Error("Previous values require an automation");
-        return event.previous ? evaluateFormula({ field: id }, event.previous, computed, undefined, event.previousHistory) : null;
+        return event.previous ? evaluateFormula({ field: id }, event.previous, computed, undefined, event.previousHistory, { today: resolvedToday }) : null;
       }
       if (Object.hasOwn(computed, id)) {
+        if (cached.has(id)) return cached.get(id)!;
         if (path.has(id)) throw new Error(`Circular formula: ${[...path, id].join(" -> ")}`);
         path.add(id);
         const result = read(computed[id]!);
         path.delete(id);
+        cached.set(id, result);
         return result;
       }
       if (!Object.hasOwn(row.cells, id)) throw new Error(`Unknown field: ${id}`);

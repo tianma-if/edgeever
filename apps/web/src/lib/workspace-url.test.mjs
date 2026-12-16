@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildWorkspaceEditorUrl,
+  initialWorkspaceSelection,
   parseNotePathMemoId,
   resolveWorkspaceRoute,
 } from "./workspace-url.ts";
@@ -103,4 +104,11 @@ describe("workspace URL codec", () => {
       memoView: "notebook",
     });
   });
+});
+
+test("a deep link selects its own note and a plain desktop reload resumes the saved note", () => {
+  const saved = { selectedMemoId: "last", selectedNotebookId: "old" };
+  expect(initialWorkspaceSelection(resolveWorkspaceRoute("/", ""), false, saved)).toEqual(saved);
+  expect(initialWorkspaceSelection(resolveWorkspaceRoute("/notes/new", "?notebook=inbox"), false, saved))
+    .toEqual({ selectedMemoId: "new", selectedNotebookId: "inbox" });
 });
