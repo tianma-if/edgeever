@@ -256,14 +256,34 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
   let activeAuth = authProfiles.alice;
   let sqlPrepareCount = 0;
   let preparedSql = [];
+  let dbOperationCount = 0;
+  const wrapStatement = (statement) => ({
+    raw: statement,
+    bind(...bindings) {
+      return wrapStatement(statement.bind(...bindings));
+    },
+    async first(...args) {
+      dbOperationCount += 1;
+      return statement.first(...args);
+    },
+    async all() {
+      dbOperationCount += 1;
+      return statement.all();
+    },
+    async run() {
+      dbOperationCount += 1;
+      return statement.run();
+    },
+  });
   const wrappedDb = {
     prepare(sql) {
       sqlPrepareCount += 1;
       preparedSql.push(sql);
-      return storage.db.prepare(sql);
+      return wrapStatement(storage.db.prepare(sql));
     },
-    batch(statements) {
-      return storage.db.batch(statements);
+    async batch(statements) {
+      dbOperationCount += 1;
+      return storage.db.batch(statements.map((statement) => statement.raw));
     },
     exec(sql) {
       return storage.db.exec(sql);
@@ -323,6 +343,10 @@ const createFixture = ({ upgradeFromPre0110 = true } = {}) => {
     seedMemo,
     getSqlPrepareCount: () => sqlPrepareCount,
     getPreparedSql: () => preparedSql,
+    getDbOperationCount: () => dbOperationCount,
+    resetDbOperationCount: () => {
+      dbOperationCount = 0;
+    },
     resetSqlPrepareCount: () => {
       sqlPrepareCount = 0;
       preparedSql = [];
@@ -1330,5 +1354,262 @@ describe("internal read-only sharing (Phase 1)", () => {
     });
     expect(expired.status).toBe(410);
     expect(db.query("SELECT view_count FROM internal_memo_shares WHERE id = ?").get(cases[0].shareId).view_count).toBe(1);
+  });
+});
+
+describe("share management batch cancellation", () => {
+  test("cancels mixed outgoing shares and records each internal recipient revoke", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by)
+       VALUES
+         ('ms_cancel_public', 'memo_alice_root', 'ws_alice', 'tok_cancel_public', 'usr_alice'),
+         ('ms_cancel_keep', 'memo_alice_private', 'ws_alice', 'tok_cancel_keep', 'usr_alice')`,
+    );
+    db.run(
+      `INSERT INTO notebook_shares (id, notebook_id, workspace_id, token, created_by)
+       VALUES ('ns_cancel_public', 'nb_alice_root', 'ws_alice', 'tok_nb_cancel', 'usr_alice')`,
+    );
+    db.run(
+      `INSERT INTO asset_shares (id, workspace_id, resource_id, token, public_code, created_by)
+       VALUES ('as_cancel_public', 'ws_alice', 'res_shared', 'tok_asset_cancel', 'cancelasset', 'usr_alice')`,
+    );
+    db.run(
+      `INSERT INTO internal_memo_shares (
+         id, memo_id, workspace_id, target_user_id, permission, created_by
+       )
+       VALUES
+         ('ims_cancel_bob', 'memo_alice_child', 'ws_alice', 'usr_bob', 'read', 'usr_alice'),
+         ('ims_cancel_carol', 'memo_alice_child', 'ws_alice', 'usr_carol', 'read', 'usr_alice')`,
+    );
+    db.run(
+      `INSERT INTO internal_asset_shares (
+         id, workspace_id, folder_id, target_user_id, permission, created_by
+       )
+       VALUES
+         ('ias_cancel_bob', 'ws_alice', 'rf_alice_shared', 'usr_bob', 'read', 'usr_alice'),
+         ('ias_cancel_carol', 'ws_alice', 'rf_alice_shared', 'usr_carol', 'read', 'usr_alice')`,
+    );
+    db.run(
+      `INSERT INTO internal_asset_shares (
+         id, workspace_id, resource_id, target_user_id, permission, created_by
+       )
+       VALUES ('ias_cancel_resource_bob', 'ws_alice', 'res_shared', 'usr_bob', 'read', 'usr_alice')`,
+    );
+
+    const items = [
+      { method: "public", kind: "note", contentId: "memo_alice_root" },
+      { method: "public", kind: "notebook", contentId: "nb_alice_root" },
+      { method: "public", kind: "asset", contentId: "res_shared" },
+      { method: "internal", kind: "note", contentId: "memo_alice_child" },
+      { method: "internal", kind: "asset", contentId: "rf_alice_shared" },
+      { method: "internal", kind: "asset", contentId: "res_shared" },
+    ];
+    const response = await requestAs("alice", "/api/v1/share-management/outgoing/batch-cancel", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, cancelled: 6, missing: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM memo_shares WHERE id = 'ms_cancel_public'").get().count).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM memo_shares WHERE id = 'ms_cancel_keep'").get().count).toBe(1);
+    expect(db.query("SELECT COUNT(*) AS count FROM notebook_shares WHERE id = 'ns_cancel_public'").get().count).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM asset_shares WHERE id = 'as_cancel_public'").get().count).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM internal_memo_shares WHERE memo_id = 'memo_alice_child'").get().count).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM internal_asset_shares WHERE folder_id = 'rf_alice_shared'").get().count).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM internal_asset_shares WHERE resource_id = 'res_shared'").get().count).toBe(0);
+
+    const audits = db.query(
+      `SELECT action, entity_type, entity_id, metadata_json
+       FROM audit_events
+       WHERE action LIKE 'internal_%_share.revoke'
+       ORDER BY action, metadata_json`,
+    ).all();
+    expect(audits).toEqual([
+      {
+        action: "internal_folder_share.revoke",
+        entity_type: "resource_folder",
+        entity_id: "rf_alice_shared",
+        metadata_json: '{"targetUserId":"usr_bob"}',
+      },
+      {
+        action: "internal_folder_share.revoke",
+        entity_type: "resource_folder",
+        entity_id: "rf_alice_shared",
+        metadata_json: '{"targetUserId":"usr_carol"}',
+      },
+      {
+        action: "internal_memo_share.revoke",
+        entity_type: "memo",
+        entity_id: "memo_alice_child",
+        metadata_json: '{"targetUserId":"usr_bob"}',
+      },
+      {
+        action: "internal_memo_share.revoke",
+        entity_type: "memo",
+        entity_id: "memo_alice_child",
+        metadata_json: '{"targetUserId":"usr_carol"}',
+      },
+      {
+        action: "internal_resource_share.revoke",
+        entity_type: "resource",
+        entity_id: "res_shared",
+        metadata_json: '{"targetUserId":"usr_bob"}',
+      },
+    ]);
+
+    const retry = await requestAs("alice", "/api/v1/share-management/outgoing/batch-cancel", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ ok: true, cancelled: 0, missing: 6 });
+  });
+
+  test("keeps one audit event per recipient when duplicate cancellation requests race", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO internal_memo_shares (
+         id, memo_id, workspace_id, target_user_id, permission, created_by
+       )
+       VALUES
+         ('ims_race_bob', 'memo_alice_child', 'ws_alice', 'usr_bob', 'read', 'usr_alice'),
+         ('ims_race_carol', 'memo_alice_child', 'ws_alice', 'usr_carol', 'read', 'usr_alice')`,
+    );
+
+    const path = "/api/v1/share-management/outgoing/batch-cancel";
+    const init = {
+      method: "POST",
+      body: JSON.stringify({
+        items: [{ method: "internal", kind: "note", contentId: "memo_alice_child" }],
+      }),
+    };
+    const responses = await Promise.all([
+      requestAs("alice", path, init),
+      requestAs("alice", path, init),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM internal_memo_shares WHERE memo_id = 'memo_alice_child'",
+    ).get().count).toBe(0);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM audit_events WHERE action = 'internal_memo_share.revoke'",
+    ).get().count).toBe(2);
+  });
+});
+
+describe("share management cancellation performance", () => {
+  test("cancels a single internal group with many recipients in constant database operations", async () => {
+    const { db, requestAs, getDbOperationCount, resetDbOperationCount } = createFixture();
+    for (let index = 0; index < 20; index += 1) {
+      db.run(
+        "INSERT INTO users (id, username, password_hash, display_name, is_disabled) VALUES (?, ?, 'hash', ?, 0)",
+        [`usr_recipient_${index}`, `recipient${index}`, `Recipient ${index}`],
+      );
+      db.run(
+        `INSERT INTO internal_notebook_shares (
+           id, notebook_id, workspace_id, target_user_id, permission, created_by
+         ) VALUES (?, 'nb_alice_root', 'ws_alice', ?, 'read', 'usr_alice')`,
+        [`ins_bulk_${index}`, `usr_recipient_${index}`],
+      );
+    }
+
+    resetDbOperationCount();
+    const response = await requestAs(
+      "alice",
+      "/api/v1/share-management/outgoing/notebook/nb_alice_root?method=internal",
+      { method: "DELETE" },
+    );
+
+    expect(response.status).toBe(200);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM internal_notebook_shares WHERE notebook_id = 'nb_alice_root'",
+    ).get().count).toBe(0);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM audit_events WHERE action = 'internal_notebook_share.revoke'",
+    ).get().count).toBe(20);
+    expect(getDbOperationCount()).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("share management batch cancellation safeguards", () => {
+  test("rejects a mixed batch before deleting any share when one item belongs to another creator", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by)
+       VALUES
+         ('ms_owned_cancel', 'memo_alice_root', 'ws_alice', 'tok_owned_cancel', 'usr_alice'),
+         ('ms_foreign_cancel', 'memo_alice_private', 'ws_alice', 'tok_foreign_cancel', 'usr_carol')`,
+    );
+
+    const response = await requestAs("alice", "/api/v1/share-management/outgoing/batch-cancel", {
+      method: "POST",
+      body: JSON.stringify({
+        items: [
+          { method: "public", kind: "note", contentId: "memo_alice_root" },
+          { method: "public", kind: "note", contentId: "memo_alice_private" },
+        ],
+      }),
+    });
+
+    expect(response.status).toBe(403);
+    expect(db.query("SELECT COUNT(*) AS count FROM memo_shares").get().count).toBe(2);
+  });
+
+  test("cancels fifty public shares in a single database batch", async () => {
+    const { db, requestAs, seedMemo, getDbOperationCount, resetDbOperationCount } = createFixture();
+    const items = [];
+    for (let index = 0; index < 50; index += 1) {
+      const memoId = `memo_bulk_cancel_${index}`;
+      seedMemo({
+        id: memoId,
+        notebookId: "nb_alice_root",
+        workspaceId: "ws_alice",
+        title: `Bulk cancel ${index}`,
+        text: "bulk cancel",
+      });
+      db.run(
+        `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by)
+         VALUES (?, ?, 'ws_alice', ?, 'usr_alice')`,
+        [`ms_bulk_cancel_${index}`, memoId, `tok_bulk_cancel_${index}`],
+      );
+      items.push({ method: "public", kind: "note", contentId: memoId });
+    }
+
+    resetDbOperationCount();
+    const response = await requestAs("alice", "/api/v1/share-management/outgoing/batch-cancel", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true, cancelled: 50, missing: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM memo_shares").get().count).toBe(0);
+    expect(getDbOperationCount()).toBeLessThanOrEqual(3);
+  });
+
+  test("rejects more than one hundred cancellation items before touching shares", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by)
+       VALUES ('ms_limit_cancel', 'memo_alice_root', 'ws_alice', 'tok_limit_cancel', 'usr_alice')`,
+    );
+    const items = Array.from({ length: 101 }, (_, index) => ({
+      method: "public",
+      kind: "note",
+      contentId: index === 0 ? "memo_alice_root" : `memo_limit_missing_${index}`,
+    }));
+
+    const response = await requestAs("alice", "/api/v1/share-management/outgoing/batch-cancel", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM memo_shares WHERE id = 'ms_limit_cancel'",
+    ).get().count).toBe(1);
   });
 });

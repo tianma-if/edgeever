@@ -176,4 +176,14 @@ describe("share management pagination and view reporting", () => {
     expect(notebookSiteCodeSource).toContain("attachmentPolicy.allowCopy ?");
     expect(transcriptSource).toContain("attachmentPolicy.allowCopy ?");
   });
+
+  test("cancels selected outgoing shares in batches and updates local caches", () => {
+    expect(cardSource).toContain("const CANCEL_SHARE_BATCH_SIZE = 100");
+    expect(cardSource).toContain("api.cancelShareManagementBatch(batch)");
+    expect(cardSource).not.toContain("api.cancelShareManagement(");
+    expect(cardSource).toContain(
+      "queryClient.setQueriesData<InfiniteData<ShareManagementSectionData, string | null>>",
+    );
+    expect(cardSource).toContain("queryClient.setQueryData<ShareManagementCounts>");
+  });
 });

@@ -1,5 +1,6 @@
 import {
   InternalShareUpdateSchema,
+  ShareManagementBatchCancelSchema,
   ShareManagementTransferSchema,
   type InternalSharePermission,
   type ShareManagementKind,
@@ -21,6 +22,7 @@ import { resolveObjectStorage } from "./object-storage";
 import {
   assertShareManagementDownload,
   cancelOutgoingShare,
+  cancelOutgoingShares,
   deleteIncomingShareRecord,
   getShareManagementCounts,
   getShareManagementPreview,
@@ -263,6 +265,27 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
       try {
         const result = await transferShareManagementRecords(c, {
           ...c.req.valid("json"),
+          userId: user.userId,
+          workspaceId: getWorkspaceId(c),
+          actor: getAuditActor(c),
+        });
+        c.header("Cache-Control", "private, no-store");
+        return c.json(result);
+      } catch (error) {
+        return handleError(c, error);
+      }
+    },
+  );
+
+  app.post(
+    "/api/v1/share-management/outgoing/batch-cancel",
+    zValidator("json", ShareManagementBatchCancelSchema),
+    async (c) => {
+      const user = requireUserContext(c);
+      if (user instanceof Response) return user;
+      try {
+        const result = await cancelOutgoingShares(c, {
+          items: c.req.valid("json").items,
           userId: user.userId,
           workspaceId: getWorkspaceId(c),
           actor: getAuditActor(c),

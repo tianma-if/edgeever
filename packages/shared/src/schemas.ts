@@ -739,6 +739,14 @@ export const ShareManagementTransferSchema = z.object({
   targetFolderId: z.string().trim().min(1).max(256).nullable().optional(),
 });
 
+export const ShareManagementBatchCancelSchema = z.object({
+  items: z.array(z.object({
+    method: z.enum(["public", "internal"]),
+    kind: z.enum(["note", "notebook", "asset"]),
+    contentId: z.string().trim().min(1).max(256),
+  })).min(1).max(100),
+});
+
 export const SharedWithMeViewSchema = z.object({
   shareId: z.string().trim().min(1).max(256),
   kind: z.enum(["note", "notebook", "asset"]),

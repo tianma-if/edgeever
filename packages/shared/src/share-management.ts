@@ -165,6 +165,18 @@ export type ShareManagementTransferRecord = {
   assetSelection?: ShareManagementAssetSelection;
 };
 
+export type ShareManagementCancelItem = {
+  method: ShareManagementMethod;
+  kind: ShareManagementKind;
+  contentId: string;
+};
+
+export type ShareManagementBatchCancelResponse = {
+  ok: true;
+  cancelled: number;
+  missing: number;
+};
+
 export type ShareManagementAssetSelection = {
   includeNodeIds: string[];
   excludeNodeIds: string[];

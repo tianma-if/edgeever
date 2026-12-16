@@ -1,13 +1,16 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { FileText, Link2, NotebookText, Paperclip, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
   ResolvedNoteProse,
   ShareManagementAssetSelection,
+  ShareManagementCancelItem,
+  ShareManagementCounts,
   ShareManagementKind,
   ShareManagementRecord,
   ShareManagementSearchHit,
+  ShareManagementSection as ShareManagementSectionData,
 } from "@edgeever/shared";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { api } from "@/lib/api";
@@ -33,6 +36,8 @@ const SECTION_KEYS = {
   notebook: "notebooks",
   asset: "assets",
 } as const;
+
+const CANCEL_SHARE_BATCH_SIZE = 100;
 
 const KindHeadingIcon = ({ kind }: { kind: ShareManagementKind }) => {
   if (kind === "note") return <FileText className="h-4 w-4" />;
@@ -101,16 +106,81 @@ export const ShareManagementCard = ({
     setSearchParams(params, { replace: true });
   };
   const cancelShares = async (records: ShareManagementRecord[]) => {
+    if (records.length === 0) return;
+    const items: ShareManagementCancelItem[] = records.map((record) => ({
+      method: record.method,
+      kind: record.kind,
+      contentId: shareRecordContentId(record),
+    }));
+    let cancelled = 0;
+    let missing = 0;
+    let processed = 0;
     try {
-      for (const record of records) {
-        await api.cancelShareManagement(record.method, record.kind, shareRecordContentId(record));
+      for (let index = 0; index < items.length; index += CANCEL_SHARE_BATCH_SIZE) {
+        const batch = items.slice(index, index + CANCEL_SHARE_BATCH_SIZE);
+        const result = await api.cancelShareManagementBatch(batch);
+        cancelled += result.cancelled;
+        missing += result.missing;
+        processed += batch.length;
       }
-      await refresh();
-      feedback(records.length === 1 ? `已取消分享：${records[0]?.title}` : `已取消 ${records.length} 项分享`);
     } catch {
-      feedback("取消分享失败", "error");
+      if (processed > 0) {
+        void refresh();
+        feedback(`已处理 ${processed} 项，其余取消失败`, "error");
+      } else {
+        feedback("取消分享失败", "error");
+      }
       throw new Error("cancel failed");
     }
+
+    const removedIds = new Set(records.map((record) => record.id));
+    queryClient.setQueriesData<InfiniteData<ShareManagementSectionData, string | null>>(
+      { queryKey: ["share-management", "outgoing"] },
+      (current) => {
+        if (!current) return current;
+        let removed = 0;
+        const pages = current.pages.map((page) => {
+          const nextRecords = page.records.filter((record) => !removedIds.has(record.id));
+          removed += page.records.length - nextRecords.length;
+          return {
+            ...page,
+            records: nextRecords,
+          };
+        });
+        if (removed === 0) return current;
+        return {
+          ...current,
+          pages: pages.map((page) => ({
+            ...page,
+            totalCount: page.totalCount === null ? null : Math.max(0, page.totalCount - removed),
+          })),
+        };
+      },
+    );
+    queryClient.setQueryData<ShareManagementCounts>(
+      ["share-management", "counts", userId],
+      (current) => {
+        if (!current) return current;
+        const decrements: Record<ShareManagementKind, number> = { note: 0, notebook: 0, asset: 0 };
+        for (const record of records) decrements[record.kind] += 1;
+        return {
+          ...current,
+          outgoing: {
+            notes: Math.max(0, current.outgoing.notes - decrements.note),
+            notebooks: Math.max(0, current.outgoing.notebooks - decrements.notebook),
+            assets: Math.max(0, current.outgoing.assets - decrements.asset),
+          },
+        };
+      },
+    );
+    void refresh();
+    if (records.length === 1) {
+      feedback(cancelled > 0 ? `已取消分享：${records[0]?.title}` : "分享已不存在");
+      return;
+    }
+    if (cancelled === 0) feedback(`${missing} 项分享已不存在`);
+    else if (missing > 0) feedback(`已取消 ${cancelled} 项分享，${missing} 项已不存在`);
+    else feedback(`已取消 ${cancelled} 项分享`);
   };
   const deleteRecords = async () => {
     const records = pendingDeleteRecords.filter((record) => record.canDeleteRecord);

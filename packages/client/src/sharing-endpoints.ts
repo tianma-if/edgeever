@@ -21,6 +21,8 @@ import type {
   PublicShareViewInput,
   PublicTableForm,
   ResourceFolderItemsResponse,
+  ShareManagementBatchCancelResponse,
+  ShareManagementCancelItem,
   ShareManagementCounts,
   ShareManagementKind,
   ShareManagementRecord,
@@ -232,6 +234,12 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       `/api/v1/share-management/outgoing/${kind}/${encodeURIComponent(contentId)}?method=${method}`,
       { method: "DELETE" },
     ),
+
+    cancelShareManagementBatch: (items: ShareManagementCancelItem[]) =>
+      request<ShareManagementBatchCancelResponse>("/api/v1/share-management/outgoing/batch-cancel", {
+        method: "POST",
+        body: JSON.stringify({ items }),
+      }),
 
     transferShareManagement: (input: ShareManagementTransferInput) =>
       request<ShareManagementTransferResponse>("/api/v1/share-management/transfers", {

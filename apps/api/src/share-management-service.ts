@@ -4,6 +4,8 @@ import {
   type InternalSharePermission,
   type InternalShareUpdateInput,
   type ShareManagementAssetType,
+  type ShareManagementBatchCancelResponse,
+  type ShareManagementCancelItem,
   type ShareManagementCounts,
   type ShareManagementKind,
   type ShareManagementMethod,
@@ -22,7 +24,7 @@ import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { getResourceFolderBreadcrumbs } from "./asset-library-service";
 import { isoNow } from "./entity-utils";
-import type { DatabaseAdapter } from "./storage-contract";
+import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import {
   getSharedWithMeAssetResourceRow,
   grantAssetInternalShare,
@@ -1660,6 +1662,259 @@ export const updateOutgoingInternalShare = async (
 
 const rowsEmpty = <T>(rows: T[]) => rows.length === 0;
 
+type CancelOutgoingShareRow = {
+  method: ShareManagementMethod;
+  kind: ShareManagementKind;
+  content_id: string;
+  asset_target: "resource" | "folder" | null;
+  has_foreign: number;
+};
+
+const cancelShareKey = (
+  method: ShareManagementMethod,
+  kind: ShareManagementKind,
+  contentId: string,
+) => `${method}:${kind}:${contentId}`;
+
+export const cancelOutgoingShares = async (
+  context: AppContext,
+  input: {
+    items: ShareManagementCancelItem[];
+    userId: string;
+    workspaceId: string;
+    actor: AuditActor;
+  },
+): Promise<ShareManagementBatchCancelResponse> => {
+  const db = context.env.storage.db;
+  const uniqueItems = [...new Map(input.items.map((item) => [
+    cancelShareKey(item.method, item.kind, item.contentId),
+    item,
+  ])).values()];
+  if (uniqueItems.length === 0) return { ok: true, cancelled: 0, missing: 0 };
+
+  const requestedIds = (method: ShareManagementMethod, kind: ShareManagementKind) => (
+    uniqueItems
+      .filter((item) => item.method === method && item.kind === kind)
+      .map((item) => item.contentId)
+  );
+  const requested = {
+    publicNote: requestedIds("public", "note"),
+    publicNotebook: requestedIds("public", "notebook"),
+    publicAsset: requestedIds("public", "asset"),
+    internalNote: requestedIds("internal", "note"),
+    internalNotebook: requestedIds("internal", "notebook"),
+    internalAsset: requestedIds("internal", "asset"),
+  };
+
+  const lookupQueries: string[] = [];
+  const lookupBinds: unknown[] = [];
+  const addLookup = (ids: string[], query: string) => {
+    if (ids.length === 0) return;
+    lookupQueries.push(query);
+    lookupBinds.push(input.userId, input.workspaceId, JSON.stringify(ids));
+  };
+  addLookup(
+    requested.publicNote,
+    `SELECT 'public' AS method, 'note' AS kind,
+            s.memo_id AS content_id, NULL AS asset_target,
+            CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END AS has_foreign
+     FROM memo_shares s
+     WHERE s.workspace_id = ?
+       AND s.memo_id IN (SELECT value FROM json_each(?))`,
+  );
+  addLookup(
+    requested.publicNotebook,
+    `SELECT 'public' AS method, 'notebook' AS kind,
+            s.notebook_id AS content_id, NULL AS asset_target,
+            CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END AS has_foreign
+     FROM notebook_shares s
+     WHERE s.workspace_id = ?
+       AND s.notebook_id IN (SELECT value FROM json_each(?))`,
+  );
+  addLookup(
+    requested.publicAsset,
+    `SELECT 'public' AS method, 'asset' AS kind,
+            s.resource_id AS content_id, 'resource' AS asset_target,
+            CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END AS has_foreign
+     FROM asset_shares s
+     WHERE s.workspace_id = ?
+       AND s.resource_id IN (SELECT value FROM json_each(?))`,
+  );
+  addLookup(
+    requested.publicAsset,
+    `SELECT 'public' AS method, 'asset' AS kind,
+            s.folder_id AS content_id, 'folder' AS asset_target,
+            CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END AS has_foreign
+     FROM asset_shares s
+     WHERE s.workspace_id = ?
+       AND s.folder_id IN (SELECT value FROM json_each(?))`,
+  );
+  addLookup(
+    requested.internalNote,
+    `SELECT 'internal' AS method, 'note' AS kind,
+            s.memo_id AS content_id, NULL AS asset_target,
+            MAX(CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END) AS has_foreign
+     FROM internal_memo_shares s
+     WHERE s.workspace_id = ?
+       AND s.memo_id IN (SELECT value FROM json_each(?))
+     GROUP BY s.memo_id`,
+  );
+  addLookup(
+    requested.internalNotebook,
+    `SELECT 'internal' AS method, 'notebook' AS kind,
+            s.notebook_id AS content_id, NULL AS asset_target,
+            MAX(CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END) AS has_foreign
+     FROM internal_notebook_shares s
+     WHERE s.workspace_id = ?
+       AND s.notebook_id IN (SELECT value FROM json_each(?))
+     GROUP BY s.notebook_id`,
+  );
+  addLookup(
+    requested.internalAsset,
+    `SELECT 'internal' AS method, 'asset' AS kind,
+            s.resource_id AS content_id, 'resource' AS asset_target,
+            MAX(CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END) AS has_foreign
+     FROM internal_asset_shares s
+     WHERE s.workspace_id = ?
+       AND s.resource_id IN (SELECT value FROM json_each(?))
+     GROUP BY s.resource_id`,
+  );
+  addLookup(
+    requested.internalAsset,
+    `SELECT 'internal' AS method, 'asset' AS kind,
+            s.folder_id AS content_id, 'folder' AS asset_target,
+            MAX(CASE WHEN s.created_by IS NOT NULL AND s.created_by <> ? THEN 1 ELSE 0 END) AS has_foreign
+     FROM internal_asset_shares s
+     WHERE s.workspace_id = ?
+       AND s.folder_id IN (SELECT value FROM json_each(?))
+     GROUP BY s.folder_id`,
+  );
+
+  const rows = await db.prepare(lookupQueries.join("\nUNION ALL\n"))
+    .bind(...lookupBinds)
+    .all<CancelOutgoingShareRow>();
+  for (const row of rows.results) {
+    if (Number(row.has_foreign) > 0) {
+      throw new AppError("forbidden", "You can only cancel shares you created", 403);
+    }
+  }
+  const existingKeys = new Set(
+    rows.results.map((row) => cancelShareKey(row.method, row.kind, row.content_id)),
+  );
+  if (existingKeys.size === 0) {
+    return { ok: true, cancelled: 0, missing: uniqueItems.length };
+  }
+
+  const publicNoteIds = new Set<string>();
+  const publicNotebookIds = new Set<string>();
+  const publicAssetResourceIds = new Set<string>();
+  const publicAssetFolderIds = new Set<string>();
+  const internalNoteIds = new Set<string>();
+  const internalNotebookIds = new Set<string>();
+  const internalAssetResourceIds = new Set<string>();
+  const internalAssetFolderIds = new Set<string>();
+  for (const row of rows.results) {
+    if (row.method === "public") {
+      if (row.kind === "note") publicNoteIds.add(row.content_id);
+      else if (row.kind === "notebook") publicNotebookIds.add(row.content_id);
+      else if (row.asset_target === "resource") publicAssetResourceIds.add(row.content_id);
+      else if (row.asset_target === "folder") publicAssetFolderIds.add(row.content_id);
+      continue;
+    }
+    if (row.kind === "note") internalNoteIds.add(row.content_id);
+    else if (row.kind === "notebook") internalNotebookIds.add(row.content_id);
+    else if (row.asset_target === "resource") internalAssetResourceIds.add(row.content_id);
+    else if (row.asset_target === "folder") internalAssetFolderIds.add(row.content_id);
+  }
+
+  const statements: PreparedStatementAdapter[] = [];
+  const auditQueries: string[] = [];
+  const auditBinds: unknown[] = [];
+  const addAudit = (
+    table: string,
+    column: string,
+    action: string,
+    entityType: string,
+    ids: Set<string>,
+  ) => {
+    if (ids.size === 0) return;
+    auditQueries.push(
+      `SELECT '${action}' AS action, '${entityType}' AS entity_type,
+              s.${column} AS entity_id, s.target_user_id
+       FROM ${table} s
+       WHERE s.workspace_id = ?
+         AND s.${column} IN (SELECT value FROM json_each(?))
+         AND (s.created_by = ? OR s.created_by IS NULL)`,
+    );
+    auditBinds.push(input.workspaceId, JSON.stringify([...ids]), input.userId);
+  };
+  addAudit(
+    "internal_memo_shares",
+    "memo_id",
+    "internal_memo_share.revoke",
+    "memo",
+    internalNoteIds,
+  );
+  addAudit(
+    "internal_notebook_shares",
+    "notebook_id",
+    "internal_notebook_share.revoke",
+    "notebook",
+    internalNotebookIds,
+  );
+  addAudit(
+    "internal_asset_shares",
+    "resource_id",
+    "internal_resource_share.revoke",
+    "resource",
+    internalAssetResourceIds,
+  );
+  addAudit(
+    "internal_asset_shares",
+    "folder_id",
+    "internal_folder_share.revoke",
+    "resource_folder",
+    internalAssetFolderIds,
+  );
+  if (auditQueries.length > 0) {
+    statements.push(db.prepare(
+      `INSERT INTO audit_events (
+         id, actor_type, actor_id, action, entity_type, entity_id, metadata_json, created_at
+       )
+       SELECT
+         'audit_' || lower(hex(randomblob(16))),
+         ?, ?, revoked.action, revoked.entity_type, revoked.entity_id,
+         json_object('targetUserId', revoked.target_user_id), ?
+       FROM (${auditQueries.join("\nUNION ALL\n")}) revoked`,
+    ).bind(input.actor.actorType, input.actor.actorId, isoNow(), ...auditBinds));
+  }
+
+  const addContentDelete = (table: string, column: string, ids: Set<string>) => {
+    if (ids.size === 0) return;
+    statements.push(db.prepare(
+      `DELETE FROM ${table}
+       WHERE workspace_id = ?
+         AND ${column} IN (SELECT value FROM json_each(?))
+         AND (created_by = ? OR created_by IS NULL)`,
+    ).bind(input.workspaceId, JSON.stringify([...ids]), input.userId));
+  };
+  addContentDelete("memo_shares", "memo_id", publicNoteIds);
+  addContentDelete("notebook_shares", "notebook_id", publicNotebookIds);
+  addContentDelete("asset_shares", "resource_id", publicAssetResourceIds);
+  addContentDelete("asset_shares", "folder_id", publicAssetFolderIds);
+  addContentDelete("internal_memo_shares", "memo_id", internalNoteIds);
+  addContentDelete("internal_notebook_shares", "notebook_id", internalNotebookIds);
+  addContentDelete("internal_asset_shares", "resource_id", internalAssetResourceIds);
+  addContentDelete("internal_asset_shares", "folder_id", internalAssetFolderIds);
+  await db.batch(statements);
+
+  return {
+    ok: true,
+    cancelled: existingKeys.size,
+    missing: uniqueItems.length - existingKeys.size,
+  };
+};
+
 export const cancelOutgoingShare = async (
   context: AppContext,
   input: {
@@ -1671,88 +1926,17 @@ export const cancelOutgoingShare = async (
     actor: AuditActor;
   },
 ) => {
-  const db = context.env.storage.db;
-  if (input.method === "public") {
-    if (input.kind === "asset") {
-      const share = await db.prepare(
-        `SELECT created_by FROM asset_shares
-         WHERE workspace_id = ? AND (resource_id = ? OR folder_id = ?)`,
-      ).bind(input.workspaceId, input.contentId, input.contentId)
-        .first<{ created_by: string | null }>();
-      if (!share) return false;
-      if (share.created_by && share.created_by !== input.userId) {
-        throw new AppError("forbidden", "You can only cancel shares you created", 403);
-      }
-      const deleted = await db.prepare(
-        `DELETE FROM asset_shares
-         WHERE workspace_id = ? AND (resource_id = ? OR folder_id = ?)
-           AND (created_by = ? OR created_by IS NULL)`,
-      ).bind(input.workspaceId, input.contentId, input.contentId, input.userId).run();
-      return Number(deleted.meta?.changes ?? 0) > 0;
-    }
-    const target = input.kind === "note"
-      ? { table: "memo_shares", contentColumn: "memo_id" }
-      : { table: "notebook_shares", contentColumn: "notebook_id" };
-    const share = await db.prepare(
-      `SELECT created_by FROM ${target.table}
-       WHERE workspace_id = ? AND ${target.contentColumn} = ?`,
-    ).bind(input.workspaceId, input.contentId).first<{ created_by: string | null }>();
-    if (!share) return false;
-    if (share.created_by && share.created_by !== input.userId) {
-      throw new AppError("forbidden", "You can only cancel shares you created", 403);
-    }
-    const deleted = await db.prepare(
-      `DELETE FROM ${target.table}
-       WHERE workspace_id = ? AND ${target.contentColumn} = ?
-         AND (created_by = ? OR created_by IS NULL)`,
-    ).bind(input.workspaceId, input.contentId, input.userId).run();
-    return Number(deleted.meta?.changes ?? 0) > 0;
-  }
-
-  if (input.kind === "asset") {
-    const rows = await db.prepare(
-      `SELECT target_user_id, created_by, resource_id, folder_id
-       FROM internal_asset_shares
-       WHERE workspace_id = ? AND (resource_id = ? OR folder_id = ?)`,
-    ).bind(input.workspaceId, input.contentId, input.contentId)
-      .all<{ target_user_id: string; created_by: string | null; resource_id: string | null; folder_id: string | null }>();
-    if (rowsEmpty(rows.results)) return false;
-    if (rows.results.some((row) => row.created_by && row.created_by !== input.userId)) {
-      throw new AppError("forbidden", "You can only cancel shares you created", 403);
-    }
-    const targetIds = new Set(rows.results.map((row) => row.target_user_id));
-    const shareKind = rows.results[0]?.resource_id ? "resource" : "folder";
-    for (const targetUserId of targetIds) {
-      await revokeAssetInternalShare(
-        db,
-        input.workspaceId,
-        shareKind,
-        input.contentId,
-        targetUserId,
-        input.actor,
-      );
-    }
-    return targetIds.size > 0;
-  }
-
-  const { table, contentColumn } = internalShareTable(input.kind);
-  const rows = await db.prepare(
-    `SELECT target_user_id, created_by FROM ${table}
-     WHERE workspace_id = ? AND ${contentColumn} = ?`,
-  ).bind(input.workspaceId, input.contentId)
-    .all<{ target_user_id: string; created_by: string | null }>();
-  if (rowsEmpty(rows.results)) return false;
-  if (rows.results.some((row) => row.created_by && row.created_by !== input.userId)) {
-    throw new AppError("forbidden", "You can only cancel shares you created", 403);
-  }
-  for (const row of rows.results) {
-    if (input.kind === "note") {
-      await revokeMemoInternalShare(db, input.workspaceId, input.contentId, row.target_user_id, input.actor);
-    } else {
-      await revokeNotebookInternalShare(db, input.workspaceId, input.contentId, row.target_user_id, input.actor);
-    }
-  }
-  return rows.results.length > 0;
+  const result = await cancelOutgoingShares(context, {
+    items: [{
+      method: input.method,
+      kind: input.kind,
+      contentId: input.contentId,
+    }],
+    userId: input.userId,
+    workspaceId: input.workspaceId,
+    actor: input.actor,
+  });
+  return result.cancelled > 0;
 };
 
 export const deleteIncomingShareRecord = async (

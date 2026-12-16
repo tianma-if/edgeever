@@ -739,6 +739,7 @@ const jsonEndpointCases = [
   ["recordSharedWithMeView", [{ shareId: "share_1", kind: "note" }], "POST", "/api/v1/shared-with-me/views", { shareId: "share_1", kind: "note" }],
   ["getShareManagementCounts", [], "GET", "/api/v1/share-management/counts", undefined],
   ["getShareManagementSection", ["outgoing", "note", { cursor: "c1", limit: 20, q: "plan", method: "public", permission: "read", status: "valid", sharedFrom: "2026-01-01", sharedTo: "2026-01-31", sortBy: "viewCount", sortDir: "desc" }], "GET", "/api/v1/share-management/outgoing/note?cursor=c1&limit=20&q=plan&method=public&permission=read&status=valid&sharedFrom=2026-01-01&sharedTo=2026-01-31&sortBy=viewCount&sortDir=desc", undefined],
+  ["cancelShareManagementBatch", [[{ method: "public", kind: "note", contentId: "m1" }]], "POST", "/api/v1/share-management/outgoing/batch-cancel", { items: [{ method: "public", kind: "note", contentId: "m1" }] }],
   ["recordPublicShareView", [{ kind: "note", token: "t/1" }], "POST", "/api/public/shares/t%2F1/views", undefined],
   ["recordPublicShareView", [{ kind: "notebook", token: "nb_token" }], "POST", "/api/public/notebook-shares/nb_token/views", undefined],
   ["recordPublicShareView", [{ kind: "asset", token: "asset_code" }], "POST", "/share/asset/asset_code/views", undefined],
