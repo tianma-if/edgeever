@@ -1537,6 +1537,7 @@ export const WorkspaceScreen = ({
         onCloseEditor={closeRichEditor}
         onDelete={handleDeleteMemo}
         onDeleteResource={handleDeleteResource}
+        onOpenLinkedMemo={(target) => setSelectedMemoId(target.memoId)}
         onRichEdit={openRichEditor}
         onOpenRevisions={setRevisionMemo}
         onRenameResource={handleRenameResource}

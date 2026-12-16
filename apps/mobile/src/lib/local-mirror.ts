@@ -472,7 +472,7 @@ const setSyncIdentity = (db: Pick<SQLite.SQLiteDatabase, "runAsync">, scope: str
     identity
   );
 
-const toMemoSummary = (memo: MemoDetail): MemoSummary => ({
+export const toMemoSummary = (memo: MemoDetail): MemoSummary => ({
   id: memo.id,
   notebookId: memo.notebookId,
   title: memo.title,

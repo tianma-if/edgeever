@@ -57,6 +57,7 @@ import {
 } from "../lib/mobile-protected-resources";
 import { useMobileNoteImagePreferences } from "../hooks/useMobileNoteImagePreferences";
 import { useMobileRichEditor, type MobileMemoUpdateMutation } from "../hooks/useMobileRichEditor";
+import { useMobileNoteLinkActions } from "../hooks/useMobileNoteLinkActions";
 import type { MobileMemoDraft } from "../lib/mobile-drafts";
 import { createMobileDataScope } from "../lib/local-mirror";
 import { resolveMobileThemeStyles, useMobileTheme } from "../lib/mobile-theme";
@@ -455,6 +456,7 @@ export const MemoDetailModal = ({
   onCopyLocalDraft,
   onDelete,
   onDeleteResource,
+  onOpenLinkedMemo,
   onRichEdit,
   onOpenRevisions,
   onRenameResource,
@@ -492,6 +494,7 @@ export const MemoDetailModal = ({
   onCopyLocalDraft: (memo: MemoDetail) => void;
   onDelete: (memo: MemoDetail) => void;
   onDeleteResource: (memo: MemoDetail, target: MobileResourceTarget) => Promise<void>;
+  onOpenLinkedMemo?: (target: { memoId: string; heading: string | null }) => void;
   onRichEdit: (memo: MemoDetail, initialFocus?: "body" | "title", initialBodyTargetJson?: string | null) => void;
   onOpenRevisions: (memo: MemoDetail) => void;
   onRenameResource: (memo: MemoDetail, target: MobileResourceTarget, filename: string) => Promise<void>;
@@ -617,6 +620,10 @@ export const MemoDetailModal = ({
   );
 
   const baseUrl = session?.baseUrl.replace(/\/+$/, "") ?? "";
+  const noteLinkDataScope = useMemo(
+    () => createMobileDataScope(session?.baseUrl ?? baseUrl, session?.user?.id),
+    [baseUrl, session?.baseUrl, session?.user?.id],
+  );
   const viewerContent = useMemo<TiptapDoc>(
     () => (memo ? resolveMobileMemoViewerContent(memo.contentJson, memo.contentMarkdown) : { type: "doc", content: [{ type: "paragraph" }] }),
     [memo]
@@ -660,6 +667,17 @@ export const MemoDetailModal = ({
     onClose: onCloseEditor,
     updateMutation,
   });
+  const {
+    searchMemos: searchLinkMemos,
+    createMemo: createLinkedMemo,
+  } = useMobileNoteLinkActions({
+    client,
+    dataScope: noteLinkDataScope,
+    notebookId: isEditing ? editor.notebookId : (viewerNotebookId || memo?.notebookId),
+  });
+  const handleOpenLinkedMemo = useCallback(async (memoId: string, heading: string | null) => {
+    onOpenLinkedMemo?.({ memoId, heading });
+  }, [onOpenLinkedMemo]);
 
   const downloadResource = useCallback(async (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => {
     if (!client) throw new Error(getMobileCatalog(resolvedLocale).mobile.common.resourceUnavailable);
@@ -1587,6 +1605,7 @@ export const MemoDetailModal = ({
                 onAiCancel={isEditing ? editor.cancelSelectionAi : undefined}
                 onAiRequest={isEditing ? editor.requestSelectionAi : undefined}
                 onChange={isEditing ? editor.persistDraft : undefined}
+                onCreateLinkedMemo={createLinkedMemo}
                 onImagePreview={isEditing ? undefined : onImagePreview}
                 onDoublePress={isEditing || locksRichTextEdit || memo.isDeleted ? undefined : async (targetJson) => {
                   beginEditorStartup();
@@ -1606,12 +1625,15 @@ export const MemoDetailModal = ({
                 }}
                 onOutlineChange={isEditing || isVisualDiagram ? undefined : handleOutlineChange}
                 onReaderScroll={isEditing ? undefined : handleReaderScroll}
+                onOpenMemo={isEditing ? undefined : handleOpenLinkedMemo}
                 onResourcePress={isEditing ? editor.selectResource : onResourcePress}
+                onSearchMemos={searchLinkMemos}
                 onSearchResult={async (count, _index, resultQuery) => {
                   if (resultQuery === searchQuery) {
                     setBodySearchMatchCount(count);
                   }
                 }}
+                memoId={memo.id}
                 ref={domViewerRef}
                 theme={resolvedTheme}
                 visualDiagramJson={isEditing ? undefined : visualDiagramJson}
