@@ -297,7 +297,7 @@ app.get("/api/health", async (c) => {
   return c.json({
     ok: true,
     name: "edgeever",
-    tableSchemaVersion: Number(migration) >= 120 ? TABLE_ENGINE_SCHEMA_VERSION : 3,
+    tableSchemaVersion: Number(migration) >= 122 ? TABLE_ENGINE_SCHEMA_VERSION : 3,
     runtime,
     ...(runtime === "self-hosted-bun"
       ? {

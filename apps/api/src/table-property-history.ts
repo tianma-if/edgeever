@@ -48,34 +48,22 @@ export class TablePropertyHistoryStore {
         || ![0, 1].includes(after.kind) || typeof after.eventId !== "string")) throw new AppError("bad_request", "Invalid property history cursor", 400);
     type EventRow = { revision: number; event_id: string; event_json: string | null };
     type Row = EventRow & { kind: number };
-    // Drain each covering range independently. A UNION sort re-reads both ranges on every page.
     const start = { revision: since + 1, eventId: "" };
     const cursor = after && after.revision > since ? after : start;
     let events: EventRow[] = [];
     if (after?.kind !== 1) {
-      const direct = (await this.sql`SELECT created_revision AS revision,event_id,event_json
+      // Let SQLite merge both indexed ranges with the same collation as the page cursor.
+      events = (await this.sql`SELECT created_revision AS revision,event_id,event_json
         FROM ee_table_property_history WHERE workspace_id=${workspace} AND table_id=${table}
         AND (created_revision,event_id)>(${cursor.revision},${cursor.eventId}) AND created_revision<=${through}
-        ORDER BY created_revision,event_id LIMIT 51`.all<EventRow>()).results;
-      const restored = (await this.sql`SELECT r.revision AS revision,h.event_id,h.event_json
+        UNION ALL
+        SELECT r.revision AS revision,r.event_id,h.event_json
         FROM ee_table_property_history_restorations r
         JOIN ee_table_property_history h ON h.workspace_id=r.workspace_id AND h.table_id=r.table_id AND h.event_id=r.event_id
         WHERE r.workspace_id=${workspace} AND r.table_id=${table}
           AND (r.revision,r.event_id)>(${cursor.revision},${cursor.eventId}) AND r.revision<=${through}
           AND h.created_revision<=${since}
-        ORDER BY r.revision,r.event_id LIMIT 51`.all<EventRow>()).results;
-      const compare = (left: EventRow, right: EventRow) => left.revision - right.revision || (left.event_id < right.event_id ? -1 : left.event_id > right.event_id ? 1 : 0);
-      let left = 0, right = 0;
-      while (events.length < 51 && (left < direct.length || right < restored.length)) {
-        const nextDirect = direct[left], nextRestored = restored[right];
-        if (nextRestored === undefined || nextDirect !== undefined && compare(nextDirect, nextRestored) <= 0) {
-          events.push(nextDirect!);
-          left++;
-        } else {
-          events.push(nextRestored);
-          right++;
-        }
-      }
+        ORDER BY revision,event_id LIMIT 51`.all<EventRow>()).results;
     }
     const results: Row[] = events.map(row => ({ ...row, kind: 0 }));
     if (results.length < 51) {

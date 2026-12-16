@@ -14,7 +14,7 @@ EdgeEver has extended its existing table model with multiple views, basic formul
 
 ## 2. Boundary between the first version and future design
 
-The first version includes multiple views, basic formulas, conditions and record rules. The worktree adds dual-mode editing and v4 support for property history, history calculations, explicit cascades and custom functions. The server advertises v4 after migration 0120.
+The first version includes multiple views, basic formulas, conditions and record rules. The worktree adds dual-mode editing and v4 support for property history, history calculations, explicit cascades and custom functions. The server advertises v4 after migration 0122.
 
 The design remains applicable after merging upstream. API MCP now uses shared atomic record operations. Memo and shared-table write boundaries validate new or changed calculation configuration. Existing expressions have a function catalog, an Acorn whitelist parser, and visual/text switching. The first-version plan records worktree status and validation gaps.
 

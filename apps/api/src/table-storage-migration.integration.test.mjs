@@ -2446,6 +2446,33 @@ test("workspace function versions are immutable, isolated and require interactiv
 
 import { TablePropertyHistoryStore } from "./table-property-history";
 
+test("mixed restored and new event IDs use SQLite ordering across page boundaries", async () => {
+  const fixture = await seededInstallation();
+  try {
+    const migration = new SharedTableMigration(fixture.db);
+    let status = await migration.start();
+    while (status.phase === "copying") status = await migration.advance();
+    await migration.activate();
+    const table = "fixture_0";
+    const store = new TablePropertyHistoryStore(fixture.db);
+    const direct = [...Array.from({ length: 49 }, (_, i) => String(i)), "😀"];
+    const restored = "\uE000";
+    const event = id => ({ id, recordId: "r", fieldId: "f", fieldName: "State", oldValue: null, newValue: id,
+      occurredAt: "2026-12-15T10:00Z", operationId: "import", source: "import", parents: [] });
+    await fixture.db.batch([
+      ...store.plan(workspace, table, 1, { events: [event(restored)], deleted: [] }),
+      ...store.plan(workspace, table, 2, { events: direct.map(event), deleted: [] }),
+      fixture.db.prepare("INSERT INTO ee_table_property_history_restorations VALUES (?, ?, ?, 2)").bind(workspace, table, restored),
+    ]);
+    const first = await store.page(workspace, table, 2, 1);
+    expect(first.history.events).toHaveLength(50);
+    expect(first.next?.eventId).toBe(restored);
+    const second = await store.page(workspace, table, 2, 1, first.next);
+    expect(second.history.events.map(event => event.id)).toEqual(["😀"]);
+    expect(second.next).toBeNull();
+  } finally { fixture.sqlite.close(); fixture.cleanup(); }
+});
+
 test("D1 property history keysets keep cumulative reads linear even within one revision", async () => {
   const { createRequire } = await import("node:module");
   const wrangler = createRequire(new URL("../../../packages/wrangler/package.json", import.meta.url)).resolve("edgeever-wrangler-cli");

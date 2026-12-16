@@ -48,7 +48,7 @@ This plan covers first-version prerequisites and P1–P7 in the [engine design](
 | v1 | Legacy single-view table | Default view, basic fields, and records | Legacy clients can read and write it. It cannot express named views, layouts, `datetime`, formulas, or rules. |
 | v2 | Named-view table | Multiple grid views, filters, and sorts | It can express named views. It cannot express layout views, `datetime`, formulas, or rules. |
 | v3 | Layout and calculation table | Board, calendar, `datetime`, formulas, and record rules | Shared Web code and the server support parsing and version protection. Write-back behavior still requires per-client validation. |
-| v4 | History and versioned calculations | Property tracking, history functions, custom functions and explicit cascades | Upgrade on use. Requires server migration 0120. |
+| v4 | History and versioned calculations | Property tracking, history functions, custom functions and explicit cascades | Upgrade on use. Requires server migration 0122. |
 
 | Entry point | v1 | v2 | v3 | v4 | Conclusion |
 | --- | --- | --- | --- | --- | --- |
