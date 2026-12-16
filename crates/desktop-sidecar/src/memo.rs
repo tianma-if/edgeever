@@ -37,7 +37,7 @@ fn memo_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
     let tags: String = row.get("tags_json")?;
     let source_ids: String = row.get("source_memo_ids")?;
     let content_json: String = row.get("content_json")?;
-    Ok(json!({
+    let mut detail = json!({
         "id": row.get::<_, String>("id")?, "notebookId": row.get::<_, String>("notebook_id")?,
         "title": row.get::<_, Option<String>>("title")?, "excerpt": row.get::<_, String>("excerpt")?,
         "tags": tags_from_json(&tags), "isPinned": row.get::<_, i64>("is_pinned")? != 0,
@@ -48,7 +48,14 @@ fn memo_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
         "contentMarkdown": row.get::<_, String>("content_markdown")?, "contentText": row.get::<_, String>("content_text")?,
         "contentHash": row.get::<_, String>("content_hash")?, "sourceMemoIds": tags_from_json(&source_ids),
         "mergeSourceCount": row.get::<_, i64>("merge_source_count")?, "mergedIntoMemoId": row.get::<_, Option<String>>("merged_into_memo_id")?,
-    }))
+    });
+    if let (Some(table), Some(record)) = (
+        row.get::<_, Option<String>>("row_table_id")?,
+        row.get::<_, Option<String>>("row_record_id")?,
+    ) {
+        detail["rowPage"] = json!({"tableId": table, "recordId": record});
+    }
+    Ok(detail)
 }
 
 pub(crate) fn memo_value(
@@ -59,7 +66,7 @@ pub(crate) fn memo_value(
     let mut statement = database.prepare(
         "SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
                 m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.created_at, m.updated_at, m.deleted_at,
-                c.content_json, c.content_markdown, c.content_text, c.content_hash, c.revision, c.shared_table_revision
+                c.content_json, c.content_markdown, c.content_text, c.content_hash, c.revision, c.shared_table_revision, m.row_table_id, m.row_record_id
            FROM memos m JOIN memo_contents c ON c.memo_id = m.id
           WHERE m.id = ?1 AND (?2 OR m.is_deleted = 0)",
     ).map_err(|e| e.to_string())?;
@@ -76,7 +83,7 @@ pub(crate) fn list_todo_memos(database: &Connection) -> Result<Value, String> {
         .prepare(
             r#"SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned, m.is_archived, m.is_deleted,
                       m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.created_at, m.updated_at, m.deleted_at,
-                      c.content_json, c.content_markdown, c.content_text, c.content_hash, c.revision, c.shared_table_revision
+                      c.content_json, c.content_markdown, c.content_text, c.content_hash, c.revision, c.shared_table_revision, m.row_table_id, m.row_record_id
                  FROM memos m JOIN memo_contents c ON c.memo_id = m.id
                 WHERE m.is_deleted = 0
                   AND (
@@ -1311,6 +1318,7 @@ mod search_tests {
         let conn = Connection::open_in_memory().expect("open in-memory sqlite");
         conn.execute_batch(
             "CREATE TABLE memos (
+               row_table_id TEXT, row_record_id TEXT,
                id TEXT PRIMARY KEY,
                notebook_id TEXT NOT NULL,
                title TEXT,

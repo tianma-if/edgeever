@@ -1958,11 +1958,12 @@ export const WorkspaceApp = ({
     clearMemoSelection();
     setSelectedMemoId(null);
   }, [listScope, selectedMemo, hiddenNotebookIds, clearPendingMemoSelection, clearMemoSelection, setSelectedMemoId]);
-  const rowPage = memoView === "notebook" && !window.edgeeverDesktop?.isAvailable ? selectedMemo?.rowPage : undefined;
+  const rowPage = memoView === "notebook" ? selectedMemo?.rowPage : undefined;
   const parentTable = useQuery({
     queryKey: rowPage ? memoDetailQueryKey(rowPage.tableId, "notebook") : ["no-parent-table"],
     queryFn: () => repository.getMemo(rowPage!.tableId),
     enabled: !!rowPage,
+    networkMode: "offlineFirst",
     retry: false,
   });
   const saveTableSnapshot = async (memo: MemoDetail, syncPages?: boolean) => {
@@ -1977,6 +1978,12 @@ export const WorkspaceApp = ({
   };
   const openRowPage = async (tableId: string, recordId: string) => {
     await runQueuedSync();
+    if (window.edgeeverDesktop?.isAvailable) {
+      const { openDesktopRowPage } = await import("@/lib/desktop-repository");
+      const memo = await openDesktopRowPage(tableId, recordId);
+      if (selectedMemoIdRef.current === tableId) await handleOpenLinkedMemo(memo.id);
+      return;
+    }
     const mapping = await localDb.idMappings.get([localDataScope, tableId]);
     const id = mapping?.remoteId ?? tableId;
     const pendingChange = (memoId: string) => localDb.syncQueue.where("memoId").equals(memoId)
@@ -4206,7 +4213,7 @@ export const WorkspaceApp = ({
                             setActivePane("memos");
                           }}
                           onSaved={saveTableSnapshot}
-                          onOpenPage={window.edgeeverDesktop?.isAvailable ? undefined : openRowPage}
+                          onOpenPage={openRowPage}
                         />
                       ) : (
                       <EditorPane

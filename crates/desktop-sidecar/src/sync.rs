@@ -141,18 +141,60 @@ pub(crate) fn sync_outbox_list(database: &Connection, params: &Value) -> Result<
         .unwrap_or(50)
         .clamp(1, 200);
     let include_conflicts = bool_param(params, "includeConflicts", false);
+    let entity_id = params["entityId"].as_str();
     let sql = if include_conflicts {
-        "SELECT id, kind, entity_id, payload_json, attempt_count, status, last_error, version, last_error_code, retryable, next_attempt_at, created_at, updated_at FROM _edgeever_sidecar_outbox WHERE status IN ('pending', 'error', 'conflict') ORDER BY id LIMIT ?1"
+        "SELECT o.id, o.kind, o.entity_id, o.payload_json, o.attempt_count, o.status, o.last_error,
+                o.version, o.last_error_code, o.retryable, o.next_attempt_at, o.created_at, o.updated_at,
+                m.row_table_id, m.row_record_id,
+                o.status='conflict' AND o.kind='memo.update' AND m.id IS NULL
+         FROM _edgeever_sidecar_outbox o
+         LEFT JOIN memos m ON o.status='conflict' AND o.kind='memo.update' AND m.id=o.entity_id
+         WHERE (?2 IS NULL OR o.entity_id=?2) AND o.status IN ('pending', 'error', 'conflict')
+         ORDER BY o.id LIMIT ?1"
     } else {
-        "SELECT id, kind, entity_id, payload_json, attempt_count, status, last_error, version, last_error_code, retryable, next_attempt_at, created_at, updated_at FROM _edgeever_sidecar_outbox WHERE status = 'pending' OR (status = 'error' AND retryable = 1 AND (next_attempt_at IS NULL OR next_attempt_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now'))) ORDER BY id LIMIT ?1"
+        "SELECT id, kind, entity_id, payload_json, attempt_count, status, last_error, version, last_error_code, retryable, next_attempt_at, created_at, updated_at FROM _edgeever_sidecar_outbox WHERE (?2 IS NULL OR entity_id = ?2) AND (status = 'pending' OR (status = 'error' AND retryable = 1 AND (next_attempt_at IS NULL OR next_attempt_at <= strftime('%Y-%m-%dT%H:%M:%fZ','now')))) ORDER BY id LIMIT ?1"
     };
     let mut statement = database.prepare(sql).map_err(|e| e.to_string())?;
-    let rows = statement.query_map([limit], |row| {
+    let rows = statement.query_map(rusqlite::params![limit, entity_id], |row| {
         let payload: String = row.get(3)?;
-        Ok(json!({ "id": row.get::<_, i64>(0)?, "kind": row.get::<_, String>(1)?, "entityId": row.get::<_, String>(2)?, "payload": serde_json::from_str::<Value>(&payload).unwrap_or_else(|_| json!({})), "attemptCount": row.get::<_, i64>(4)?, "status": row.get::<_, String>(5)?, "lastError": row.get::<_, Option<String>>(6)?, "version": row.get::<_, i64>(7)?, "lastErrorCode": row.get::<_, Option<String>>(8)?, "retryable": row.get::<_, bool>(9)?, "nextAttemptAt": row.get::<_, Option<String>>(10)?, "createdAt": row.get::<_, String>(11)?, "updatedAt": row.get::<_, String>(12)? }))
+        let mut item = json!({ "id": row.get::<_, i64>(0)?, "kind": row.get::<_, String>(1)?, "entityId": row.get::<_, String>(2)?, "payload": serde_json::from_str::<Value>(&payload).unwrap_or_else(|_| json!({})), "attemptCount": row.get::<_, i64>(4)?, "status": row.get::<_, String>(5)?, "lastError": row.get::<_, Option<String>>(6)?, "version": row.get::<_, i64>(7)?, "lastErrorCode": row.get::<_, Option<String>>(8)?, "retryable": row.get::<_, bool>(9)?, "nextAttemptAt": row.get::<_, Option<String>>(10)?, "createdAt": row.get::<_, String>(11)?, "updatedAt": row.get::<_, String>(12)? });
+        if include_conflicts {
+            if row.get::<_, bool>(15)? {
+                item["memoMissing"] = json!(true);
+            }
+            if let (Some(table), Some(record)) = (row.get::<_, Option<String>>(13)?, row.get::<_, Option<String>>(14)?) {
+                item["rowPage"] = json!({"tableId": table, "recordId": record});
+            }
+        }
+        Ok(item)
     }).map_err(|e| e.to_string())?;
     let items: Result<Vec<_>, _> = rows.collect();
     Ok(json!({ "items": items.map_err(|e| e.to_string())? }))
+}
+
+fn remove_memo_conflict(
+    database: &Connection,
+    id: i64,
+    version: i64,
+    memo_id: &str,
+    params: &Value,
+) -> rusqlite::Result<usize> {
+    let Some(page) = params.get("expectedRowPage") else {
+        return Ok(0);
+    };
+    database.execute(
+        "DELETE FROM _edgeever_sidecar_outbox
+         WHERE id=?1 AND version=?2 AND entity_id=?3 AND kind='memo.update' AND status='conflict'
+           AND EXISTS (SELECT 1 FROM memos WHERE id=entity_id
+                       AND row_table_id IS ?4 AND row_record_id IS ?5)",
+        rusqlite::params![
+            id,
+            version,
+            memo_id,
+            page["tableId"].as_str(),
+            page["recordId"].as_str()
+        ],
+    )
 }
 
 pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<Value, String> {
@@ -186,56 +228,123 @@ pub(crate) fn sync_outbox_ack(database: &Connection, params: &Value) -> Result<V
         None
     };
 
-    if kind == "memo.update" && superseded {
-        if let Some(remote) = remote_memo.as_ref() {
-            let remote_revision = remote.get("revision").and_then(Value::as_i64).unwrap_or(0);
-            let remote_hash = remote
-                .get("contentHash")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            let mut payload: Value =
-                serde_json::from_str(&payload_json).unwrap_or_else(|_| json!({}));
-            if let Some(table_version) = payload
-                .pointer("/tableAttempt/version")
-                .and_then(Value::as_i64)
-            {
-                if Some(table_version) != requested_version {
-                    return Ok(json!({ "ok": true, "superseded": true, "memo": null }));
-                }
-            }
-            if let Some(object) = payload.as_object_mut() {
-                object.remove("tableAttempt");
-            }
-            payload["expectedRevision"] = json!(remote_revision);
-            payload["expectedContentHash"] = json!(remote_hash);
-            if payload.get("tableBase").is_some_and(Value::is_object) {
-                payload["tableBase"] = json!({
-                    "title": remote.get("title").and_then(Value::as_str).unwrap_or(""),
-                    "tags": remote.get("tags"),
-                    "contentMarkdown": remote.get("contentMarkdown"),
-                });
-            }
+    if kind == "memo.update" {
+        let version = requested_version.ok_or("Missing memo update version")?;
+        let remote = remote_memo.as_ref().ok_or("Missing remote memo")?;
+        if string_param(remote, "id")? != entity_id {
+            return Err("Mismatched memo acknowledgement".to_owned());
+        }
+        let adopt = bool_param(params, "adoptCloud", false);
+        if !superseded {
             let tx = database
                 .unchecked_transaction()
                 .map_err(|e| e.to_string())?;
-            // Preserve the successor draft's content while advancing only its
-            // acknowledged cloud base. The next flush will send that draft on
-            // top of the response that just succeeded.
-            tx.execute(
-                "UPDATE memo_contents SET revision = ?1 WHERE memo_id = ?2",
-                rusqlite::params![remote_revision, entity_id],
-            )
+            let deleted = if adopt {
+                remove_memo_conflict(&tx, id, version, &entity_id, params)
+            } else {
+                tx.execute(
+                    "DELETE FROM _edgeever_sidecar_outbox WHERE id=?1 AND version=?2
+                     AND kind='memo.update' AND entity_id=?3",
+                    rusqlite::params![id, version, entity_id],
+                )
+            }
             .map_err(|e| e.to_string())?;
-            tx.execute(
+            if deleted != 1 {
+                return Err("Memo update changed during acknowledgement".to_owned());
+            }
+            // A body upload cannot recreate a link removed while it was in flight.
+            let mut remote = remote.clone();
+            if !adopt && remote["rowPage"].is_object() {
+                let page = tx
+                    .query_row(
+                        "SELECT row_table_id, row_record_id FROM memos WHERE id=?1",
+                        [&entity_id],
+                        |row| {
+                            Ok((
+                                row.get::<_, Option<String>>(0)?,
+                                row.get::<_, Option<String>>(1)?,
+                            ))
+                        },
+                    )
+                    .map_err(|e| e.to_string())?;
+                if let (Some(table), Some(record)) = page {
+                    remote["rowPage"] = json!({"tableId":table,"recordId":record});
+                } else if let Some(object) = remote.as_object_mut() {
+                    object.remove("rowPage");
+                }
+            }
+            apply_one_sync_change(
+                &tx,
+                &json!({
+                    "entityType":"memo", "operation":"upsert", "entityId":entity_id, "memo":remote
+                }),
+                false,
+                true,
+            )?;
+            tx.commit().map_err(|e| e.to_string())?;
+            return Ok(
+                json!({"ok":true, "superseded":false, "memo":remote, "notebook":null, "template":null}),
+            );
+        }
+        if adopt || version > current_version {
+            return Err("Memo update changed during acknowledgement".to_owned());
+        }
+        let remote_revision = remote.get("revision").and_then(Value::as_i64).unwrap_or(0);
+        let remote_hash = remote
+            .get("contentHash")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let mut payload: Value = serde_json::from_str(&payload_json).unwrap_or_else(|_| json!({}));
+        if payload["expectedRevision"]
+            .as_i64()
+            .is_some_and(|base| remote_revision < base)
+        {
+            return Ok(json!({ "ok": true, "superseded": true, "memo": null }));
+        }
+        if let Some(table_version) = payload
+            .pointer("/tableAttempt/version")
+            .and_then(Value::as_i64)
+        {
+            if Some(table_version) != requested_version {
+                return Ok(json!({ "ok": true, "superseded": true, "memo": null }));
+            }
+        }
+        if let Some(object) = payload.as_object_mut() {
+            object.remove("tableAttempt");
+        }
+        payload["expectedRevision"] = json!(remote_revision);
+        payload["expectedContentHash"] = json!(remote_hash);
+        if payload.get("tableBase").is_some_and(Value::is_object) {
+            payload["tableBase"] = json!({
+                "title": remote.get("title").and_then(Value::as_str).unwrap_or(""),
+                "tags": remote.get("tags"),
+                "contentMarkdown": remote.get("contentMarkdown"),
+            });
+        }
+        let tx = database
+            .unchecked_transaction()
+            .map_err(|e| e.to_string())?;
+        // Preserve the successor draft's content while advancing only its
+        // acknowledged cloud base. The next flush will send that draft on
+        // top of the response that just succeeded.
+        tx.execute(
+            "UPDATE memo_contents SET revision = ?1 WHERE memo_id = ?2",
+            rusqlite::params![remote_revision, entity_id],
+        )
+        .map_err(|e| e.to_string())?;
+        let updated = tx
+            .execute(
                 "UPDATE _edgeever_sidecar_outbox
                  SET payload_json = ?1, status = 'pending', last_error = NULL,
                      updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-                 WHERE id = ?2",
-                rusqlite::params![payload.to_string(), id],
+                 WHERE id = ?2 AND version = ?3 AND status <> 'conflict'",
+                rusqlite::params![payload.to_string(), id, current_version],
             )
             .map_err(|e| e.to_string())?;
-            tx.commit().map_err(|e| e.to_string())?;
+        if updated != 1 {
+            return Err("Memo update changed during acknowledgement".to_owned());
         }
+        tx.commit().map_err(|e| e.to_string())?;
         return Ok(json!({
             "ok": true,
             "superseded": true,
@@ -727,7 +836,24 @@ pub(crate) fn sync_outbox_discard(database: &Connection, params: &Value) -> Resu
         .get("id")
         .and_then(Value::as_i64)
         .ok_or_else(|| "Missing outbox id".to_owned())?;
-    let removed = if let Some(version) = params.get("version").and_then(Value::as_i64) {
+    let version = params.get("version").and_then(Value::as_i64);
+    let removed = if params.get("expectedRowPage").is_some() || params.get("expectedMemoId").is_some() {
+        let version = version.ok_or("Missing memo update version")?;
+        let memo_id = string_param(params, "expectedMemoId")?;
+        if bool_param(params, "expectedMemoMissing", false) {
+            if !params["expectedRowPage"].is_null() {
+                return Err("Invalid missing memo snapshot".to_owned());
+            }
+            database.execute(
+                "DELETE FROM _edgeever_sidecar_outbox
+                 WHERE id=?1 AND version=?2 AND entity_id=?3 AND kind='memo.update' AND status='conflict'
+                   AND NOT EXISTS (SELECT 1 FROM memos WHERE id=?3)",
+                rusqlite::params![id, version, memo_id],
+            )
+        } else {
+            remove_memo_conflict(database, id, version, &memo_id, params)
+        }
+    } else if let Some(version) = version {
         database.execute(
             "DELETE FROM _edgeever_sidecar_outbox WHERE id = ?1 AND version = ?2",
             rusqlite::params![id, version],
@@ -906,6 +1032,7 @@ fn apply_one_sync_change(
     tx: &Transaction<'_>,
     change: &Value,
     rebuilding: bool,
+    require_clean: bool,
 ) -> Result<(), String> {
     let entity_type = string_param(change, "entityType")?;
     let operation = string_param(change, "operation")?;
@@ -987,12 +1114,26 @@ fn apply_one_sync_change(
         return Ok(());
     }
     if operation == "delete" {
-        tx.execute("UPDATE memos SET is_deleted = 1, deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1", [&entity_id]).map_err(|e| e.to_string())?;
+        tx.execute("UPDATE memos SET row_table_id = NULL, row_record_id = NULL, is_deleted = 1, deleted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1", [&entity_id]).map_err(|e| e.to_string())?;
         return Ok(());
     }
     let memo = change
         .get("memo")
         .ok_or_else(|| "Missing memo change payload".to_owned())?;
+    let page = &memo["rowPage"];
+    if tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM _edgeever_sidecar_outbox WHERE entity_id=?1 AND kind='memo.update')",
+        [&entity_id], |row| row.get::<_, bool>(0),
+    ).map_err(|e| e.to_string())? {
+        if require_clean {
+            return Err("Memo update changed during acknowledgement".to_owned());
+        }
+        tx.execute(
+            "UPDATE memos SET row_table_id=?2, row_record_id=?3 WHERE id=?1 AND (row_table_id IS NOT ?2 OR row_record_id IS NOT ?3)",
+            rusqlite::params![entity_id, page["tableId"].as_str(), page["recordId"].as_str()],
+        ).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
     let tags = memo
         .get("tags")
         .cloned()
@@ -1029,6 +1170,16 @@ fn apply_one_sync_change(
     let notebook_id = resolve_active_notebook_id(tx, &requested_notebook_id)?;
     tx.execute("INSERT INTO memos (id, notebook_id, title, excerpt, tags_json, is_pinned, is_archived, is_deleted, source_memo_ids, merge_source_count, merged_into_memo_id, created_at, updated_at, deleted_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) ON CONFLICT(id) DO UPDATE SET notebook_id=excluded.notebook_id, title=excluded.title, excerpt=excluded.excerpt, tags_json=excluded.tags_json, is_pinned=excluded.is_pinned, is_archived=excluded.is_archived, is_deleted=excluded.is_deleted, source_memo_ids=excluded.source_memo_ids, merge_source_count=excluded.merge_source_count, merged_into_memo_id=excluded.merged_into_memo_id, updated_at=excluded.updated_at, deleted_at=excluded.deleted_at", rusqlite::params![entity_id, notebook_id, memo.get("title").and_then(Value::as_str), string_param(memo, "excerpt")?, tags, memo.get("isPinned").and_then(Value::as_bool).unwrap_or(false) as i64, memo.get("isArchived").and_then(Value::as_bool).unwrap_or(false) as i64, memo.get("isDeleted").and_then(Value::as_bool).unwrap_or(false) as i64, source_ids, memo.get("mergeSourceCount").and_then(Value::as_i64).unwrap_or(0), merge_target, string_param(memo, "createdAt")?, string_param(memo, "updatedAt")?, memo.get("deletedAt").and_then(Value::as_str)]).map_err(|e| e.to_string())?;
     tx.execute("INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, shared_table_revision) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(memo_id) DO UPDATE SET content_json=excluded.content_json, content_markdown=excluded.content_markdown, content_text=excluded.content_text, content_hash=excluded.content_hash, revision=excluded.revision, shared_table_revision=excluded.shared_table_revision, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')", rusqlite::params![entity_id, content_json.to_string(), string_param(memo, "contentMarkdown")?, string_param(memo, "contentText")?, string_param(memo, "contentHash")?, memo.get("revision").and_then(Value::as_i64).unwrap_or(0), memo.get("sharedTableRevision").and_then(Value::as_i64)]).map_err(|e| e.to_string())?;
+    tx.execute(
+        "UPDATE memos SET row_table_id = ?2, row_record_id = ?3 WHERE id = ?1
+         AND (row_table_id IS NOT ?2 OR row_record_id IS NOT ?3)",
+        rusqlite::params![
+            entity_id,
+            page["tableId"].as_str(),
+            page["recordId"].as_str()
+        ],
+    )
+    .map_err(|e| e.to_string())?;
     for source_id in source_memo_ids.iter().filter_map(Value::as_str) {
         tx.execute(
             "UPDATE memos SET merged_into_memo_id = ?1 WHERE id = ?2",
@@ -1050,7 +1201,52 @@ pub(crate) fn apply_sync_changes(database: &Connection, params: &Value) -> Resul
         .unchecked_transaction()
         .map_err(|e| e.to_string())?;
     for index in ordered {
-        apply_one_sync_change(&tx, &changes[index], rebuilding)?;
+        if let Some(since) = params["cacheRowPageSince"].as_i64() {
+            let memo = &changes[index]["memo"];
+            let page = &memo["rowPage"];
+            let id = string_param(memo, "id")?;
+            let table = string_param(page, "tableId")?;
+            let record = string_param(page, "recordId")?;
+            let linked = tx
+                .query_row(
+                    "SELECT row_table_id IS ?2 AND row_record_id IS ?3 FROM memos WHERE id = ?1",
+                    rusqlite::params![id, table, record],
+                    |row| row.get::<_, bool>(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            if linked == Some(true) {
+                continue;
+            }
+            let changed = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM mobile_sync_changes
+                 WHERE id > ?1 AND entity_type = 'memo' AND entity_id IN (?2, ?3))",
+                    rusqlite::params![since, id, table],
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(|e| e.to_string())?;
+            if changed {
+                return Err("row_page_changed".to_owned());
+            }
+            if linked.is_some() {
+                let updated = tx.execute(
+                    "UPDATE memos SET row_table_id = ?2, row_record_id = ?3
+                     WHERE id = ?1 AND row_table_id IS NULL AND row_record_id IS NULL AND is_deleted = 0",
+                    rusqlite::params![id, table, record],
+                ).map_err(|e| e.to_string())?;
+                if updated != 1 {
+                    return Err("row_page_changed".to_owned());
+                }
+                continue;
+            }
+        }
+        apply_one_sync_change(
+            &tx,
+            &changes[index],
+            rebuilding,
+            bool_param(params, "adoptCloud", false),
+        )?;
     }
     tx.commit().map_err(|e| e.to_string())?;
     Ok(json!({ "applied": changes.len() }))
