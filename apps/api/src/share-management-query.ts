@@ -426,7 +426,7 @@ const incomingNoteSource = (userId: string, workspaceId: string): SourceSql => (
     INNER JOIN memo_contents mc ON mc.memo_id = m.id
     INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
     INNER JOIN workspace_members wm
-      ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+      ON wm.workspace_id = s.workspace_id
     INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
     WHERE s.target_user_id = ? AND s.workspace_id <> ?
       AND m.is_deleted = 0 AND n.is_deleted = 0
@@ -457,7 +457,7 @@ const incomingNotebookSource = (userId: string, workspaceId: string): SourceSql 
     INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
     INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
     INNER JOIN workspace_members wm
-      ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+      ON wm.workspace_id = s.workspace_id
     INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
     WHERE s.target_user_id = ? AND s.workspace_id <> ? AND n.is_deleted = 0
       AND NOT EXISTS (
@@ -509,7 +509,7 @@ const incomingAssetSource = (userId: string, workspaceId: string): SourceSql => 
       ON pf.id = COALESCE(r.folder_id, f.parent_id)
      AND pf.workspace_id = s.workspace_id AND pf.deleted_at IS NULL
     INNER JOIN workspace_members wm
-      ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+      ON wm.workspace_id = s.workspace_id
     INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
     WHERE s.target_user_id = ? AND s.workspace_id <> ?
       AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL) OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))
@@ -746,11 +746,15 @@ export const queryShareManagementCounts = async (
        INNER JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id
        INNER JOIN memo_contents mc ON mc.memo_id = m.id
        INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
+       INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
        WHERE s.target_user_id = ? AND s.workspace_id <> ?
          AND m.is_deleted = 0 AND n.is_deleted = 0) AS incoming_notes,
       (SELECT COUNT(*) FROM internal_notebook_shares s
        INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
        INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
+       INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
        WHERE s.target_user_id = ? AND s.workspace_id <> ? AND n.is_deleted = 0
          AND NOT EXISTS (
            ${INCOMING_NOTEBOOK_PARENT_CTE}
@@ -764,6 +768,8 @@ export const queryShareManagementCounts = async (
        INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
        LEFT JOIN resources r ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
        LEFT JOIN resource_folders f ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
+       INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
        WHERE s.target_user_id = ? AND s.workspace_id <> ?
          AND ((s.resource_id IS NOT NULL AND r.id IS NOT NULL) OR (s.folder_id IS NOT NULL AND f.id IS NOT NULL))) AS incoming_assets
     `,

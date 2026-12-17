@@ -548,6 +548,59 @@ describe("internal read-only sharing (Phase 1)", () => {
     ]);
   });
 
+  test("lists incoming shares from member workspaces and keeps counts aligned", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+         kind, asset_category, mime_type, filename, name_key, byte_size, sha256
+       )
+       VALUES (
+         'res_bob', 'ws_bob', 'rf_root_ws_bob', 'memo_bob_own', 'builtin', 'obj_bob', 'builtin',
+         'attachment', 'other', 'text/plain', 'bob.txt', 'bob.txt', 12, 'sha_bob'
+       )`,
+    );
+
+    const grants = [
+      await requestAs("bob", "/api/v1/memos/memo_bob_own/internal-shares", {
+        method: "POST",
+        body: JSON.stringify({ userId: "usr_alice" }),
+      }),
+      await requestAs("bob", "/api/v1/notebooks/nb_bob_root/internal-shares", {
+        method: "POST",
+        body: JSON.stringify({ userId: "usr_alice" }),
+      }),
+      await requestAs("bob", "/api/v1/assets/files/res_bob/grants", {
+        method: "POST",
+        body: JSON.stringify({ userId: "usr_alice" }),
+      }),
+    ];
+    for (const grant of grants) expect(grant.status).toBe(201);
+
+    db.run("UPDATE users SET display_name = 'Bob Renamed' WHERE id = 'usr_bob'");
+
+    const counts = await (await requestAs("alice", "/api/v1/share-management/counts")).json();
+    expect(counts.incoming).toEqual({ notes: 1, notebooks: 1, assets: 1 });
+
+    const sections = await Promise.all([
+      requestAs("alice", "/api/v1/share-management/incoming/note").then((response) => response.json()),
+      requestAs("alice", "/api/v1/share-management/incoming/notebook").then((response) => response.json()),
+      requestAs("alice", "/api/v1/share-management/incoming/asset").then((response) => response.json()),
+    ]);
+    expect(sections.map((section) => section.totalCount)).toEqual([1, 1, 1]);
+    expect(sections.map((section) => section.records[0]?.owner)).toEqual([
+      { id: "usr_bob", username: "bob", displayName: "Bob Renamed" },
+      { id: "usr_bob", username: "bob", displayName: "Bob Renamed" },
+      { id: "usr_bob", username: "bob", displayName: "Bob Renamed" },
+    ]);
+
+    db.run("UPDATE users SET is_disabled = 1 WHERE id = 'usr_bob'");
+    const disabledCounts = await (await requestAs("alice", "/api/v1/share-management/counts")).json();
+    expect(disabledCounts.incoming).toEqual({ notes: 0, notebooks: 0, assets: 0 });
+    const disabledNotes = await (await requestAs("alice", "/api/v1/share-management/incoming/note")).json();
+    expect(disabledNotes.records).toEqual([]);
+  });
+
   test("asset shares expose only the granted file or folder subtree to the recipient", async () => {
     const { requestAs } = createFixture();
 

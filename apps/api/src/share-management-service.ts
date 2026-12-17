@@ -805,7 +805,7 @@ const hydrateIncomingRecords = async (
        INNER JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id
        INNER JOIN memo_contents mc ON mc.memo_id = m.id
        INNER JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
-       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
        INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
        WHERE s.id IN (SELECT value FROM json_each(?))
          AND s.target_user_id = ? AND s.workspace_id <> ?
@@ -883,7 +883,7 @@ const hydrateIncomingRecords = async (
        FROM internal_notebook_shares s
        INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
        INNER JOIN notebooks n ON n.id = s.notebook_id AND n.workspace_id = s.workspace_id
-       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+       INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
        INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
        WHERE s.id IN (SELECT value FROM json_each(?))
          AND s.target_user_id = ? AND s.workspace_id <> ?
@@ -957,7 +957,7 @@ const hydrateIncomingRecords = async (
      INNER JOIN users tu ON tu.id = s.target_user_id AND tu.is_disabled = 0
      LEFT JOIN resources r ON r.id = s.resource_id AND r.workspace_id = s.workspace_id AND r.is_deleted = 0
      LEFT JOIN resource_folders f ON f.id = s.folder_id AND f.workspace_id = s.workspace_id AND f.deleted_at IS NULL
-     INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id AND wm.role = 'owner'
+     INNER JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
      INNER JOIN users u ON u.id = wm.user_id AND u.is_disabled = 0
      WHERE s.id IN (SELECT value FROM json_each(?))
        AND s.target_user_id = ? AND s.workspace_id <> ?
