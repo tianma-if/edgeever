@@ -3384,7 +3384,8 @@ export const WorkspaceApp = ({
         return;
       }
 
-      if ((action === "focusSearch" || action === "focusReplace") && isTextEntryTarget(event.target) && !isEditorTextTarget) {
+      if ((action === "focusSearch" || action === "focusReplace") && isTextEntryTarget(event.target) && !isEditorTextTarget
+        && !(action === "focusSearch" && targetElement?.closest("[data-table-workspace]"))) {
         return;
       }
 
@@ -4181,6 +4182,7 @@ export const WorkspaceApp = ({
                           notebooks={notebooks}
                           repository={repository}
                           readOnly={memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted}
+                          searchFocusToken={noteSearchFocusToken}
                           requestedViewId={selectedTableView?.memoId === selectedMemo.id ? selectedTableView.viewId : null}
                           onSelectViewId={(viewId, options) => {
                             if (options?.userInitiated) {

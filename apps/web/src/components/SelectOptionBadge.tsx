@@ -1,4 +1,5 @@
 import { resolveTableSelectOptionColor, type TableSelectColor } from "@edgeever/shared";
+import { TableMatch } from "./TableSearch";
 import { SELECT_OPTION_THEME } from "@/lib/select-option-theme";
 
 export function SelectOptionBadge({
@@ -18,7 +19,7 @@ export function SelectOptionBadge({
     <span
       className={`inline-flex max-w-full items-center rounded-[5px] px-2 py-0.5 text-xs font-medium leading-[1.35] ${tokens.badgeClassName} ${className}`}
     >
-      <span className="truncate">{value}</span>
+      <span className="truncate"><TableMatch text={value} /></span>
     </span>
   );
 }

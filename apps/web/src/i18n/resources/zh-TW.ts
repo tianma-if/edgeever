@@ -114,6 +114,7 @@ export const zhTW = {
       teal: "青色",
       pink: "粉色",
       gray: "灰色",
+    search: { label: "搜尋表格內容", close: "關閉表格搜尋", empty: "找不到符合的記錄", count: "共 {{total}} 筆，符合 {{count}} 筆" },
     },
     columnProperties: "屬性",
     moveColumnUp: "上移「{{name}}」",

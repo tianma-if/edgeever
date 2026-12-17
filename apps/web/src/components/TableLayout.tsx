@@ -1,3 +1,4 @@
+import { TableMatch } from "./TableSearch";
 import { TableSelect, TableOption } from "./TableSelect";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
@@ -62,7 +63,7 @@ export function TableLayout({ onActivity, layout, fields, records, readOnly, onM
           onDragEnd={() => { setDragging(null); setTarget(null); }}
           className={`mb-1.5 grid gap-2 rounded-md border bg-card p-2 text-card-foreground ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}>
           <div className="flex items-start justify-between gap-1">
-            <span className="min-w-0 break-words text-sm font-medium">{name}</span>
+            <span className="min-w-0 break-words text-sm font-medium"><TableMatch text={name} /></span>
             <button type="button" className="shrink-0 text-xs text-muted-foreground hover:text-foreground" onClick={() => onActivity(record.id)}>{t("calculations.activity")}</button>
           </div>
           {!board && !value && record.cells[field.id] && <span className="break-all text-xs text-muted-foreground">{String(record.cells[field.id])}</span>}

@@ -1,6 +1,9 @@
 import "../styles/table-row-height.css";
 import { TableColumnMenu, type ColumnAction } from "./TableColumnMenu";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
+import { useTablePinyin } from "@/lib/use-table-pinyin";
+import { TableMatch, TableSearch, TableSearchPattern } from "./TableSearch";
+import { searchTableRows, tableSearchPattern } from "@/lib/table-search";
 import { TableSelect, TableOption } from "./TableSelect";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { SelectOptionsEditor, appendSelectOptionsFromText } from "./SelectOptionsEditor";
@@ -94,6 +97,7 @@ type TableEditorPaneProps = {
   onBackToList: () => void;
   onOpenPage?: (tableId: string, recordId: string) => Promise<void>;
   onSaved: (memo: MemoDetail, syncPages?: boolean) => Promise<void>;
+  searchFocusToken: number;
   requestedViewId?: string | null;
   onSelectViewId?: (viewId: string | null, options?: { userInitiated?: boolean }) => void;
   aiAssistantOpenToken: number;
@@ -460,7 +464,7 @@ const AttachmentCell = ({
             ) : (
               <>
                 <Paperclip className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                <a href={href} className="min-w-0 flex-1 truncate text-sm text-slate-800 underline-offset-2 hover:underline" target="_blank" rel="noreferrer">{item.filename}</a>
+                <a href={href} className="min-w-0 flex-1 truncate text-sm text-slate-800 underline-offset-2 hover:underline" target="_blank" rel="noreferrer"><TableMatch text={item.filename} /></a>
               </>
             )}
             <div className="hidden items-center gap-1 group-hover/attachment:flex group-focus-within/attachment:flex">
@@ -584,7 +588,7 @@ const RecordCell = ({
   const canInspectReadOnly = readOnly && canInspectTableCellReadOnly(field, text);
   if (field.type === "datetime" || field.type === "date") {
     return <DatePicker className="h-8 w-full border-transparent bg-transparent text-xs shadow-none" label={field.name}
-      value={text} withTime={field.type === "datetime"} disabled={readOnly} onChange={onChange} />;
+      renderValue={value => <TableMatch text={value} />} value={text} withTime={field.type === "datetime"} disabled={readOnly} onChange={onChange} />;
   }
   if (field.type === "select") {
     const options = field.options ?? [];
@@ -638,7 +642,7 @@ const RecordCell = ({
           aria-hidden="true"
           className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
-          <span className="grid-cell-text truncate">{text}</span>
+          <span className="grid-cell-text truncate"><TableMatch text={text} /></span>
         </div>
       </TableCellPopover>
     );
@@ -657,7 +661,7 @@ const RecordCell = ({
                 className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-sm text-sm text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                 aria-label={t("structuredTable.openUrl", { url: safeUrl })}
               >
-                <span className="grid-cell-text truncate">{text}</span>
+                <span className="grid-cell-text truncate"><TableMatch text={text} /></span>
                 <ExternalLink className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
               </a>
             </TooltipTrigger>
@@ -696,7 +700,7 @@ const RecordCell = ({
           onEdit({ recordId: record.id, fieldId: field.id });
         }}
       >
-        <span className="grid-cell-text">{text || <span className="text-slate-300">—</span>}</span>
+        <span className="grid-cell-text">{text ? <TableMatch text={text} /> : <span className="text-slate-300">—</span>}</span>
       </Button>
     );
   }
@@ -755,6 +759,7 @@ export const TableEditorPane = ({
   onBackToList,
   onOpenPage,
   onSaved,
+  searchFocusToken,
   requestedViewId,
   onSelectViewId,
   aiAssistantOpenToken,
@@ -1076,11 +1081,18 @@ export const TableEditorPane = ({
     const timer = window.setTimeout(() => refreshDay((value) => value + 1), Math.max(1000, nextMidnight.getTime() - now.getTime()));
     return () => window.clearTimeout(timer);
   }, [dayRevision, usesToday]);
-  const visibleRecords = useMemo(() => {
+  const viewRecords = useMemo(() => {
     if (!document || !activeView) return [];
     const records = document.computed ? document.records.map(row => tableDisplayRecord(document, row)) : document.records;
     return applyTableView(document, records, activeView);
   }, [activeView, dayRevision, document, weekRevision]);
+  const [query, setQuery] = useState("");
+  const pattern = useMemo(() => tableSearchPattern(query), [query]);
+  const matches = useTablePinyin(query, viewRecords, document?.fields);
+  const highlight = useMemo(() => ({ pattern, matches }), [pattern, matches]);
+  const visibleRecords = useMemo(() => searchTableRows(viewRecords, document?.fields ?? [], pattern, matches),
+    [viewRecords, document?.fields, pattern, matches]);
+  useLayoutEffect(() => setQuery(""), [activeView?.id]);
   const previousRequestedViewIdRef = useRef<string | null | undefined>(requestedViewId);
   useEffect(() => {
     if (views.length === 0) return;
@@ -1132,6 +1144,9 @@ export const TableEditorPane = ({
   };
   const scrollRef = useRef<HTMLDivElement>(null);
   const [focusedRecordId, setFocusedRecordId] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (pattern && scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [pattern]);
   const rows = visibleRecords;
   const rowIndices = useMemo(() => new Map(rows.map((row, index) => [row.id, index])), [rows]);
   const editingIndex = editing ? rowIndices.get(editing.recordId) : undefined;
@@ -1235,7 +1250,7 @@ export const TableEditorPane = ({
   if (!document || !activeView) {
     return (
       <div className="relative flex h-full min-h-0 min-w-0 bg-card">
-        <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+        <div data-table-workspace="" className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
             <Button type="button" variant="ghost" size="sm" onClick={onBackToList}>
               <ChevronLeft className="h-4 w-4" />
@@ -1251,7 +1266,7 @@ export const TableEditorPane = ({
   }
 
   const filtered = activeView.filters.length > 0;
-  const countLabel = filtered
+  const countLabel = pattern ? t("structuredTable.search.count", { count: visibleRecords.length, total: viewRecords.length }) : filtered
     ? t("structuredTable.recordCountFiltered", { count: visibleRecords.length, total: document.records.length })
     : t("structuredTable.recordCount", { count: document.records.length });
   const saveLabel = saveError ? saveError : saving ? t("structuredTable.saving") : dirty ? t("structuredTable.unsaved") : !readOnly && document ? t("structuredTable.saved") : "";
@@ -1454,7 +1469,7 @@ export const TableEditorPane = ({
         <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
           className="grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
           <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label || t("common.untitledMemo")}</span>
+          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label ? <TableMatch text={label} /> : t("common.untitledMemo")}</span>
         </button>
         <IconTooltip label={t("structuredTable.editPageTitle")}>
           <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
@@ -1494,7 +1509,7 @@ export const TableEditorPane = ({
   );
 
   const exportCsv = () => {
-    const blob = new Blob([tableDocumentToCsv(document, visibleRecords)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob([tableDocumentToCsv(document, viewRecords)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = window.document.createElement("a");
     const fileName = (title.trim() || t("structuredTable.name")).replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
@@ -1506,7 +1521,7 @@ export const TableEditorPane = ({
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 overflow-clip bg-card">
-    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <div data-table-workspace="" className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1530,7 +1545,7 @@ export const TableEditorPane = ({
             }}
           />
         </div>
-        <span className="text-xs text-slate-500">{countLabel}</span>
+        <span role="status" className="text-xs text-slate-500">{countLabel}</span>
         {saveLabel ? <span className={saveError ? "text-xs text-rose-600" : "text-xs text-slate-400"}>{saveLabel}</span> : null}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1613,7 +1628,7 @@ export const TableEditorPane = ({
           const next = views.map(view => view.id === activeView.id ? { ...view, rowHeight: height } : view);
           void commitDefinition(saveTableViews(document, next), activeView.id).catch(error => setEditError(String(error)));
         }}
-        actions={!readOnly ? <>
+        actions={<>{!readOnly && <>
           {!activeView.layout && <TableColumnOrder fields={gridFields} move={moveColumn}
             hidden={document.fields.filter(field => allColumns.some(column => column.fieldId === field.id && column.hidden))}
             show={id => void editColumns(items => {
@@ -1632,7 +1647,9 @@ export const TableEditorPane = ({
           </Tooltip>}
           <TableCalculations key={memo.id} document={document}
             commit={next => commitDefinition(withActivity(next, true), activeView.id)} />
-        </> : undefined} />
+        </>}
+          <TableSearch key={activeView.id} focusToken={searchFocusToken} onQuery={setQuery} />
+        </>} />
       {activityRow && <TableHistoryDialog key={activityRow} document={document} recordId={activityRow}
         close={() => setActivityRow(null)} readOnly={readOnly} commit={next => commitDefinition(next, activeView.id)} />}
       {conflict && <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-1 text-sm text-destructive">
@@ -1660,6 +1677,7 @@ export const TableEditorPane = ({
         open={formOpen}
         onOpenChange={setFormOpen}
       />
+      <TableSearchPattern.Provider value={highlight}>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
         {activeView.layout ? <TableLayout onActivity={setActivityRow} key={activeView.id} layout={activeView.layout} fields={document.fields}
           records={visibleRecords} readOnly={readOnly || Object.hasOwn(document.computed ?? {}, activeView.layout.fieldId)}
@@ -1744,9 +1762,10 @@ export const TableEditorPane = ({
         </table>
         </>}
         {visibleRecords.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-slate-500">{filtered ? t("structuredTable.noMatches") : t("structuredTable.empty")}</p>
+          <p className="px-4 py-8 text-sm text-slate-500">{pattern ? t("structuredTable.search.empty") : filtered ? t("structuredTable.noMatches") : t("structuredTable.empty")}</p>
         ) : null}
       </div>
+      </TableSearchPattern.Provider>
       {assistantLauncher}
     </div>
     {assistantSidebar}
