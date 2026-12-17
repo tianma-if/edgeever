@@ -212,3 +212,48 @@ test("row pages share a title and properties, retain a separate body and follow 
     await request.post(`${parentPath}/trash`);
   }
 });
+
+test("blank row titles open the same note after per-view column and height changes", async ({ page }) => {
+  const { request } = page;
+  const { notebook } = await (await request.post("/api/v1/notebooks", { data: { name: `Row views ${Date.now()}` } })).json();
+  const table: TableDocument = {
+    schemaVersion: 2,
+    fields: [{ id: "task", name: "Task", type: "text", page: true }, { id: "owner", name: "Owner", type: "text" }],
+    records: [{ id: "blank", cells: { task: "   ", owner: "Alex" } }],
+    views: ["Planning", "Delivery"].map(name => ({ id: name, name, match: "all", filters: [], sorts: [] })),
+  };
+  try {
+    const { memo } = await (await request.post("/api/v1/memos", { data: {
+      notebookId: notebook.id, title: "Row views", contentMarkdown: serializeTableDocument(table),
+      contentJson: markdownToDoc(tableFallbackMarkdown(table)),
+    } })).json();
+    await page.goto("/notes/" + memo.id);
+    const headers = page.locator(".edgeever-workspace-editor thead th");
+    const row = page.locator('tr[data-record-id="blank"]');
+    const link = row.locator("button .grid-cell-text.underline");
+    const source = page.getByTestId("row-table-link");
+    let noteId: string | undefined;
+    for (const [view, height, px] of [["Planning", "高", 88], ["Delivery", "中等", 64]] as const) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      await expect(headers.first()).toHaveText("Task");
+      await headers.first().click({ button: "right", position: { x: 24, y: 15 } });
+      await page.getByRole("menuitem", { name: "右移一列", exact: true }).click();
+      await expect(headers.nth(1)).toHaveText("Task");
+      await page.getByRole("button", { name: "行高", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: height, exact: true }).click();
+      await expect(row).toHaveCSS("height", px + "px");
+      await expect(link).toHaveText("无标题笔记");
+      await link.click();
+      await expect(source).toContainText("Row views");
+      const { memos } = await (await request.get(`/api/v1/memos?notebookId=${notebook.id}`)).json();
+      expect(memos).toHaveLength(2);
+      const id = memos.find((item: { id: string }) => item.id !== memo.id).id;
+      noteId ??= id;
+      expect(id).toBe(noteId);
+      await expect(page.locator(`[data-memo-id="${id}"]`)).toHaveClass(/edgeever-workspace-selection/);
+      await source.click();
+    }
+  } finally {
+    await request.post(`/api/v1/notebooks/${notebook.id}/trash`);
+  }
+});
