@@ -2010,6 +2010,30 @@ export const fr = {
     retry: "Réessayer la transcription",
     attachmentNotice: "L'audio est extrait et découpé sur ce client, puis envoyé segment par segment directement au service vocal sélectionné."
   },
+  voiceRecorder: {
+    recording: "Enregistrement audio",
+    paused: "Enregistrement en pause",
+    saving: "Enregistrement en cours…",
+    pause: "Pause",
+    resume: "Reprendre",
+    stopAndInsert: "Arrêter et insérer",
+    discard: "Supprimer",
+    autoTranscribeToggle: "Transcription automatique",
+    errors: {
+      unsupported: "L'enregistrement audio n'est pas pris en charge dans ce navigateur.",
+      permissionDenied: "L'accès au microphone a été refusé. Autorisez l'accès et réessayez.",
+      deviceNotFound: "Aucun microphone détecté sur cet appareil.",
+      deviceInUse: "Le microphone est indisponible ou utilisé par une autre application.",
+      empty: "Aucun audio capturé. Veuillez réessayer.",
+      failed: "Impossible d'enregistrer le fichier audio.",
+    },
+    notices: {
+      limitDurationReached: "L'enregistrement a atteint la limite de 8 heures et a été enregistré automatiquement.",
+      limitSizeReached: "L'enregistrement a atteint la limite de taille et a été enregistré automatiquement.",
+      savedWithoutSpeechService: "Enregistrement sauvegardé. Configurez un modèle vocal dans les Paramètres pour activer la transcription automatique.",
+      noteChangedDownloaded: "La note active a changé pendant l'enregistrement ; le fichier audio a donc été téléchargé localement.",
+    },
+  },
   aiPrompts: {
     title: "Bibliothèque de prompts",
     description: "Gérez des prompts réutilisables pour le traitement des notes. Les nouveaux espaces de travail commencent avec des modèles initiaux modifiables que vous pouvez modifier ou supprimer.",
@@ -3866,6 +3890,7 @@ export const fr = {
     switchToMarkdown: "Passer en mode Markdown",
     switchToRichText: "Passer en mode texte enrichi",
     attachment: "Téléverser une pièce jointe",
+    voiceRecording: "Enregistrer l'audio",
     noteLink: "Lier une note",
     externalLink: "Insérer un lien",
     externalLinkEdit: "Modifier le lien",

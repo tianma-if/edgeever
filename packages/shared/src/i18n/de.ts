@@ -2010,6 +2010,30 @@ export const de = {
     "retry": "Transkription wiederholen",
     "attachmentNotice": "Audio wird auf diesem Client extrahiert, aufgeteilt und dann Segment für Segment direkt an den ausgewählten Sprachdienst gesendet."
   },
+  "voiceRecorder": {
+    "recording": "Audioaufnahme läuft",
+    "paused": "Aufnahme pausiert",
+    "saving": "Aufnahme wird gespeichert…",
+    "pause": "Pause",
+    "resume": "Fortsetzen",
+    "stopAndInsert": "Stoppen & einfügen",
+    "discard": "Verwerfen",
+    "autoTranscribeToggle": "Automatisch transkribieren",
+    "errors": {
+      "unsupported": "Audioaufnahme wird in diesem Browser nicht unterstützt.",
+      "permissionDenied": "Der Zugriff auf das Mikrofon wurde verweigert. Bitte erlauben und erneut versuchen.",
+      "deviceNotFound": "Auf diesem Gerät wurde kein Mikrofon gefunden.",
+      "deviceInUse": "Das Mikrofon ist nicht verfügbar oder wird von einer anderen App verwendet.",
+      "empty": "Es wurde kein Audio aufgenommen. Bitte erneut versuchen.",
+      "failed": "Die Audioaufnahme konnte nicht gespeichert werden.",
+    },
+    "notices": {
+      "limitDurationReached": "Die maximale Aufnahmedauer von 8 Stunden wurde erreicht; die Aufnahme wurde automatisch gespeichert.",
+      "limitSizeReached": "Das Größenlimit wurde erreicht; die Aufnahme wurde automatisch gespeichert.",
+      "savedWithoutSpeechService": "Aufnahme gespeichert. Konfigurieren Sie ein Spracherkennungsmodell in den Einstellungen, um die automatische Transkription zu aktivieren.",
+      "noteChangedDownloaded": "Die aktive Notiz hat während der Aufnahme gewechselt, daher wurde die Audiodatei lokal heruntergeladen.",
+    },
+  },
   "aiPrompts": {
     "title": "Prompt-Bibliothek",
     "description": "Verwalten Sie wiederverwendbare Prompts zur Notizverarbeitung. Neue Arbeitsbereiche starten mit bearbeitbaren Vorlagen, die Sie ändern oder löschen können.",
@@ -3866,6 +3890,7 @@ export const de = {
     "switchToMarkdown": "In den Markdown-Modus wechseln",
     "switchToRichText": "In den Rich-Text-Modus wechseln",
     "attachment": "Anhang hochladen",
+    "voiceRecording": "Audio aufnehmen",
     "noteLink": "Notiz verlinken",
     "externalLink": "Link einfügen",
     "externalLinkEdit": "Link bearbeiten",

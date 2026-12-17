@@ -15,14 +15,21 @@ describe("desktop session permission policy", () => {
     isApp = true,
     destroyed = false,
     contentsUrl = rendererUrl,
+    mediaTypes,
+    requestAudioAccess,
   }) => {
     const contents = createContents(contentsUrl, destroyed);
     const handler = createPermissionRequestHandler({
       isAppWebContents: (candidate) => isApp && candidate === contents,
       getRendererUrl: () => rendererUrl,
+      requestAudioAccess,
     });
     let allowed;
-    const details = { isMainFrame, ...(requestingUrl === undefined ? {} : { requestingUrl }) };
+    const details = {
+      isMainFrame,
+      ...(requestingUrl === undefined ? {} : { requestingUrl }),
+      ...(mediaTypes === undefined ? {} : { mediaTypes }),
+    };
     handler(contents, permission, (value) => { allowed = value; }, details);
     return allowed;
   };
@@ -32,6 +39,33 @@ describe("desktop session permission policy", () => {
       expect(check({ rendererUrl, requestingUrl: `${rendererUrl}#/memo/note-1` })).toBe(true);
       expect(check({ rendererUrl, contentsUrl: `${rendererUrl}#/memo/note-1` })).toBe(true);
     }
+  });
+
+  test("allows audio-only media permission for trusted app main frames and rejects video or untrusted frames", async () => {
+    expect(check({
+      permission: "media",
+      mediaTypes: ["audio"],
+      requestingUrl: "edgeever-app://app/index.html",
+    })).toBe(true);
+
+    expect(check({ permission: "media", mediaTypes: ["video"], requestingUrl: "edgeever-app://app/index.html" })).toBe(false);
+    expect(check({ permission: "media", mediaTypes: ["audio", "video"], requestingUrl: "edgeever-app://app/index.html" })).toBe(false);
+    expect(check({ permission: "media", mediaTypes: [], requestingUrl: "edgeever-app://app/index.html" })).toBe(false);
+    expect(check({ permission: "media", mediaTypes: ["audio"], isMainFrame: false, requestingUrl: "edgeever-app://app/index.html" })).toBe(false);
+    expect(check({ permission: "media", mediaTypes: ["audio"], requestingUrl: "https://example.org/" })).toBe(false);
+
+    const contents = createContents("edgeever-app://app/index.html");
+    const runAsyncMedia = async (requestAudioAccess) => new Promise((resolve) => {
+      const handler = createPermissionRequestHandler({
+        isAppWebContents: (candidate) => candidate === contents,
+        getRendererUrl: () => "edgeever-app://app/index.html",
+        requestAudioAccess,
+      });
+      handler(contents, "media", resolve, { isMainFrame: true, requestingUrl: "edgeever-app://app/index.html", mediaTypes: ["audio"] });
+    });
+    expect(await runAsyncMedia(async () => true)).toBe(true);
+    expect(await runAsyncMedia(async () => false)).toBe(false);
+    expect(await runAsyncMedia(async () => { throw new Error("tcc failed"); })).toBe(false);
   });
 
   test("denies fullscreen for untrusted windows, subframes, destroyed contents, and foreign origins", () => {
@@ -52,7 +86,7 @@ describe("desktop session permission policy", () => {
     }
   });
 
-  test("keeps all non-fullscreen permissions denied even for trusted app main frames", () => {
+  test("keeps all non-fullscreen non-audio permissions denied even for trusted app main frames", () => {
     for (const permission of [
       "clipboard-read",
       "clipboard-sanitized-write",

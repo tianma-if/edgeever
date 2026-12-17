@@ -19,6 +19,7 @@ import {
   SquareCode,
   ChartNoAxesCombined,
   Minus,
+  Mic,
   Paperclip,
   Link,
   Link2,
@@ -189,6 +190,8 @@ export const EditorToolbar = ({
   onMarkdownModeChange,
   markdownModeShortcut,
   onPickAttachment,
+  onRecordAudio,
+  recordingAudio = false,
   onPickExternalLink,
   onPickNoteLink,
   onPickMathFormula,
@@ -206,6 +209,8 @@ export const EditorToolbar = ({
   onMarkdownModeChange?: () => void;
   markdownModeShortcut?: ShortcutBinding;
   onPickAttachment?: () => void;
+  onRecordAudio?: () => void;
+  recordingAudio?: boolean;
   /** Insert or edit an external hyperlink (not a note reference). */
   onPickExternalLink?: () => void;
   onPickNoteLink?: () => void;
@@ -383,6 +388,16 @@ export const EditorToolbar = ({
               >
                 <Paperclip className="h-4 w-4" />
               </EditorToolbarButton>
+              {showFormattingTools && onRecordAudio && (
+                <EditorToolbarButton
+                  title={recordingAudio ? t("voiceRecorder.stopAndInsert") : t("editorToolbar.voiceRecording")}
+                  active={recordingAudio}
+                  disabled={readOnly}
+                  onClick={onRecordAudio}
+                >
+                  <Mic className={cn("h-4 w-4", recordingAudio && "text-rose-600")} />
+                </EditorToolbarButton>
+              )}
               <MemoEditorToolbarDivider className="hidden sm:block" />
             </>
           )}

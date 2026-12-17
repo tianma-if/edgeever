@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Trash2,
   ReplaceAll,
+  Mic,
   Paperclip,
   Pencil,
   Sparkles,
@@ -339,7 +340,13 @@ import {
   type ResourceDialogState,
   type ResourceMenuTarget,
 } from "./editor/useEditorResourceActions";
-import { useEditorResourceUpload } from "./editor/useEditorResourceUpload";
+import {
+  useEditorResourceUpload,
+  type InsertedEditorResource,
+} from "./editor/useEditorResourceUpload";
+import { EditorVoiceRecorderBar } from "./editor/EditorVoiceRecorderBar";
+import { useEditorVoiceRecorder, type VoiceRecordingNoticeCode } from "./editor/useEditorVoiceRecorder";
+import { downloadVoiceRecordingFallback } from "./editor/voice-recorder";
 import { useEditorLinkAndMathDialogs } from "./editor/useEditorLinkAndMathDialogs";
 import { useEditorAttachmentTranscript } from "./editor/useEditorAttachmentTranscript";
 import { removeAttachmentAt, renameAttachmentAt } from "./editor/attachment-editor-range";
@@ -894,6 +901,7 @@ const RichEditorPane = ({
       "current-time": "",
       "current-date-time": "",
       attachment: "",
+      "voice-recording": "",
       "note-link": "",
       "external-link": "",
       "bookmark-card": "",
@@ -932,6 +940,7 @@ const RichEditorPane = ({
       "current-time": t("slashMenu.items.currentTime"),
       "current-date-time": t("slashMenu.items.currentDateTime"),
       attachment: t("editorToolbar.attachment"),
+      "voice-recording": t("editorToolbar.voiceRecording"),
       "note-link": t("editorToolbar.noteLink"),
       "external-link": t("editorToolbar.externalLink"),
       "bookmark-card": t("slashMenu.items.bookmarkCard"),
@@ -939,11 +948,13 @@ const RichEditorPane = ({
     },
   };
   const insertEmbeddedWhiteboardRef = useRef<() => void>(() => undefined);
+  const startVoiceRecordingRef = useRef<() => void>(() => undefined);
   const slashCommandActionsRef = useRef<SlashCommandActions | null>(null);
   if (!slashCommandActionsRef.current) {
     slashCommandActionsRef.current = {
       openAi: () => openAiAssistantRef.current(),
       openAttachmentPicker: () => fileInputRef.current?.click(),
+      startVoiceRecording: () => startVoiceRecordingRef.current(),
       openExternalLinkPicker: () => openExternalLinkDialogRef.current(),
       openNoteLinkPicker: () => {
         setNoteLinkPickerError(null);
@@ -3654,6 +3665,89 @@ const RichEditorPane = ({
     t,
   });
 
+  const canRecordVoice = Boolean(memo?.id && !effectiveReadOnly && !useMarkdownSourceEditor && !useMobilePlainTextEditor);
+
+  const handleSaveVoiceRecording = useCallback(async (
+    file: File,
+    { autoTranscribe, originMemoId }: { autoTranscribe: boolean; originMemoId: string },
+  ): Promise<{ notice?: VoiceRecordingNoticeCode | null }> => {
+    const activeEditor = editorRef.current;
+    if (
+      memoRef.current?.id !== originMemoId
+      || !isEditorReady(activeEditor)
+      || !activeEditor.isEditable
+    ) {
+      downloadVoiceRecordingFallback(file);
+      return { notice: "noteChangedDownloaded" };
+    }
+
+    const insertedItems = await new Promise<InsertedEditorResource[]>((resolve) => {
+      let captured: InsertedEditorResource[] = [];
+      const queued = insertResourceFiles([file], undefined, {
+        onInserted: (items) => {
+          captured = items;
+        },
+        onSettled: () => resolve(captured),
+      });
+      if (!queued) resolve([]);
+    });
+
+    const inserted = insertedItems[0];
+    if (!inserted) {
+      downloadVoiceRecordingFallback(file);
+      throw new Error("Voice recording upload failed");
+    }
+
+    if (!autoTranscribe) return {};
+
+    try {
+      const settings = await queryClient.fetchQuery({
+        queryKey: ["ai-transcription-settings"],
+        queryFn: api.getAiTranscriptionSettings,
+        staleTime: 30_000,
+      });
+      const hasConfiguredSpeechModel = Boolean(
+        settings.enabled
+        && settings.defaultModelId
+        && settings.providers.some((provider) => (
+          provider.isEnabled
+          && provider.hasApiKey
+          && provider.models.some((model) => model.id === settings.defaultModelId)
+        )),
+      );
+      if (!hasConfiguredSpeechModel) {
+        return { notice: "savedWithoutSpeechService" };
+      }
+      void handleResourceTranscribe({
+        kind: "attachment",
+        url: inserted.url,
+        filename: inserted.filename,
+        resourceId: inserted.resourceId,
+        position: { left: 0, top: 0, placement: "below" },
+      }, inserted.file);
+      return {};
+    } catch {
+      return { notice: "savedWithoutSpeechService" };
+    }
+  }, [editorRef, handleResourceTranscribe, insertResourceFiles, memoRef, queryClient]);
+
+  const voiceRecorder = useEditorVoiceRecorder({
+    memoId: memo?.id,
+    canRecord: canRecordVoice,
+    onSaveRecording: handleSaveVoiceRecording,
+  });
+  startVoiceRecordingRef.current = () => {
+    void voiceRecorder.startRecording();
+  };
+  const isVoiceRecordingActive = voiceRecorder.status === "recording" || voiceRecorder.status === "paused";
+  const handleToggleVoiceRecording = useCallback(() => {
+    if (isVoiceRecordingActive) {
+      voiceRecorder.stopAndSaveRecording();
+      return;
+    }
+    void voiceRecorder.startRecording();
+  }, [isVoiceRecordingActive, voiceRecorder]);
+
   const showResourceCopyNotice = useCallback((status: "copied" | "error") => {
     if (resourceCopyNoticeTimerRef.current !== null) window.clearTimeout(resourceCopyNoticeTimerRef.current);
     setResourceCopyNotice(status);
@@ -4640,6 +4734,20 @@ const RichEditorPane = ({
                 <Paperclip className="h-4 w-4" />
               </Button>
             )}
+            {mobileEditingActive && canRecordVoice && (
+              <Button
+                className="sm:hidden"
+                size="icon"
+                variant={isVoiceRecordingActive ? "soft" : "ghost"}
+                title={isVoiceRecordingActive ? t("voiceRecorder.stopAndInsert") : t("editorToolbar.voiceRecording")}
+                aria-label={isVoiceRecordingActive ? t("voiceRecorder.stopAndInsert") : t("editorToolbar.voiceRecording")}
+                aria-pressed={isVoiceRecordingActive}
+                disabled={mobileDoneDisabled || effectiveReadOnly || voiceRecorder.status === "saving"}
+                onClick={handleToggleVoiceRecording}
+              >
+                <Mic className={cn("h-4 w-4", isVoiceRecordingActive && "text-rose-600")} />
+              </Button>
+            )}
             {mobileEditingActive && !readOnly && (
               <Button
                 className="sm:hidden"
@@ -4941,6 +5049,8 @@ const RichEditorPane = ({
             onMarkdownModeChange={handleMarkdownModeChange}
             markdownModeShortcut={shortcutSettings.toggleEditorMode}
             onPickAttachment={() => fileInputRef.current?.click()}
+            onRecordAudio={canRecordVoice ? handleToggleVoiceRecording : undefined}
+            recordingAudio={isVoiceRecordingActive}
             onPickExternalLink={openExternalLinkDialog}
             externalLinkActive={externalLinkActive}
             onPickNoteLink={() => {
@@ -4986,6 +5096,20 @@ const RichEditorPane = ({
             </div>
           </div>
         ) : null}
+        <EditorVoiceRecorderBar
+          status={voiceRecorder.status}
+          elapsedSeconds={voiceRecorder.elapsedSeconds}
+          canPause={voiceRecorder.canPause}
+          autoTranscribe={voiceRecorder.autoTranscribe}
+          errorCode={voiceRecorder.errorCode}
+          noticeCode={voiceRecorder.noticeCode}
+          onAutoTranscribeChange={voiceRecorder.setAutoTranscribe}
+          onPause={voiceRecorder.pauseRecording}
+          onResume={voiceRecorder.resumeRecording}
+          onStopAndSave={voiceRecorder.stopAndSaveRecording}
+          onCancel={voiceRecorder.cancelRecording}
+          onDismissFeedback={voiceRecorder.clearFeedback}
+        />
         <EditorSaveRecoveryBanner
           saveState={saveState}
           conflictReason={saveConflictReason}

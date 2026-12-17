@@ -1,4 +1,4 @@
-import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, utilityProcess } from "electron";
+import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, systemPreferences, utilityProcess } from "electron";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -1373,6 +1373,11 @@ const startApplication = async () => {
   session.defaultSession.setPermissionRequestHandler(createPermissionRequestHandler({
     isAppWebContents,
     getRendererUrl: desktopRendererEntryUrl,
+    requestAudioAccess: () => (
+      process.platform === "darwin" && typeof systemPreferences?.askForMediaAccess === "function"
+        ? systemPreferences.askForMediaAccess("microphone")
+        : Promise.resolve(true)
+    ),
   }));
   registerDesktopAppProtocol();
   registerResourceProtocol();

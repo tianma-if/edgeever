@@ -40,6 +40,7 @@ const labels = {
     "current-time": "当前时间",
     "current-date-time": "当前日期和时间",
     attachment: "上传附件",
+    "voice-recording": "录音",
     "note-link": "引用笔记",
     "external-link": "插入超链接",
     "bookmark-card": "外部链接卡片",
@@ -54,7 +55,7 @@ describe("slash command menu", () => {
     const unfilteredItems = filterSlashCommandItems(items, "");
     const heading6Index = unfilteredItems.findIndex((item) => item.id === "heading-6");
 
-    expect(unfilteredItems).toHaveLength(26);
+    expect(unfilteredItems).toHaveLength(27);
     expect(unfilteredItems.slice(heading6Index + 1, heading6Index + 4).map((item) => item.id)).toEqual([
       "current-date",
       "current-time",
@@ -95,6 +96,7 @@ describe("slash command menu", () => {
       "math",
       "equation",
       "upload",
+      "record",
       "note",
       "link",
       "bookmark",
@@ -114,6 +116,8 @@ describe("slash command menu", () => {
     expect(filterSlashCommandItems(items, "draw").map((item) => item.id)).toEqual(["embedded-whiteboard"]);
     expect(filterSlashCommandItems(items, "书签").map((item) => item.id)).toEqual(["bookmark-card"]);
     expect(filterSlashCommandItems(items, "bookmark").map((item) => item.id)).toEqual(["bookmark-card"]);
+    expect(filterSlashCommandItems(items, "录音").map((item) => item.id)).toEqual(["voice-recording"]);
+    expect(filterSlashCommandItems(items, "record").map((item) => item.id)).toEqual(["voice-recording"]);
   });
 
   test("formats local date and time as stable static text", () => {

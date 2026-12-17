@@ -34,9 +34,11 @@ export const useEditorAttachmentTranscript = ({
 }: UseEditorAttachmentTranscriptOptions) => {
   const [attachmentTranscript, setAttachmentTranscript] = useState<AttachmentTranscript | null>(null);
   const attachmentTranscriptAbortRef = useRef<AbortController | null>(null);
+  const retryLocalFileRef = useRef<File | undefined>(undefined);
 
   useEffect(() => {
     setAttachmentTranscript(null);
+    retryLocalFileRef.current = undefined;
   }, [memoId, isMarkdownMode]);
 
   useEffect(() => () => {
@@ -44,22 +46,26 @@ export const useEditorAttachmentTranscript = ({
     attachmentTranscriptAbortRef.current = null;
   }, [memoId, isMarkdownMode]);
 
-  const handleResourceTranscribe = useCallback(async (target: ResourceMenuTarget) => {
+  const handleResourceTranscribe = useCallback(async (target: ResourceMenuTarget, localFile?: File) => {
     const currentMemoId = memoRef.current?.id;
-    if (!currentMemoId || target.kind !== "attachment" || !target.resourceId) return;
+    if (!currentMemoId || target.kind !== "attachment" || (!target.resourceId && !localFile)) return;
     attachmentTranscriptAbortRef.current?.abort();
     const controller = new AbortController();
     attachmentTranscriptAbortRef.current = controller;
+    retryLocalFileRef.current = localFile;
     hideResourceMenu();
     setAttachmentTranscript({ memoId: currentMemoId, target, text: "", loading: true, completedSegments: 0, error: null });
     try {
-      const { transcribeNoteResource } = await import("@/lib/transcribe-note-resource");
-      const result = await transcribeNoteResource(currentMemoId, target.resourceId, controller.signal, (completedSegments) => {
+      const { transcribeMediaBlob, transcribeNoteResource } = await import("@/lib/transcribe-note-resource");
+      const onProgress = (completedSegments: number) => {
         if (attachmentTranscriptAbortRef.current !== controller) return;
-        setAttachmentTranscript((current) => current?.memoId === currentMemoId && current.target.element === target.element
+        setAttachmentTranscript((current) => current?.memoId === currentMemoId && current.target === target
           ? { ...current, completedSegments }
           : current);
-      });
+      };
+      const result = localFile
+        ? await transcribeMediaBlob(localFile, controller.signal, { onProgress })
+        : await transcribeNoteResource(currentMemoId, target.resourceId!, controller.signal, onProgress);
       if (attachmentTranscriptAbortRef.current !== controller) return;
       const activeEditor = editorRef.current;
       if (result.text.trim() && activeEditor?.isEditable && memoRef.current?.id === currentMemoId) {
@@ -71,6 +77,7 @@ export const useEditorAttachmentTranscript = ({
             t("speechTranscription.resultTitle"),
             target.element,
           )) {
+            retryLocalFileRef.current = undefined;
             setAttachmentTranscript(null);
             return;
           }
@@ -78,7 +85,7 @@ export const useEditorAttachmentTranscript = ({
           // Keep the recognized text available in the inline card if insertion fails.
         }
       }
-      setAttachmentTranscript((current) => current?.memoId === currentMemoId && current.target.element === target.element
+      setAttachmentTranscript((current) => current?.memoId === currentMemoId && current.target === target
         ? {
           ...current,
           text: result.text,
@@ -88,7 +95,7 @@ export const useEditorAttachmentTranscript = ({
         : current);
     } catch (error) {
       if (attachmentTranscriptAbortRef.current !== controller || controller.signal.aborted) return;
-      setAttachmentTranscript((current) => current?.memoId === currentMemoId && current.target.element === target.element
+      setAttachmentTranscript((current) => current?.memoId === currentMemoId && current.target === target
         ? {
           ...current,
           loading: false,
@@ -107,11 +114,12 @@ export const useEditorAttachmentTranscript = ({
   const dismissAttachmentTranscript = useCallback(() => {
     attachmentTranscriptAbortRef.current?.abort();
     attachmentTranscriptAbortRef.current = null;
+    retryLocalFileRef.current = undefined;
     setAttachmentTranscript(null);
   }, []);
 
   const retryAttachmentTranscript = useCallback(() => {
-    if (attachmentTranscript) void handleResourceTranscribe(attachmentTranscript.target);
+    if (attachmentTranscript) void handleResourceTranscribe(attachmentTranscript.target, retryLocalFileRef.current);
   }, [attachmentTranscript, handleResourceTranscribe]);
 
   const insertAttachmentTranscript = useCallback(() => {

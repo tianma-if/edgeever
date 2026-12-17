@@ -2010,6 +2010,30 @@ export const es = {
     "retry": "Reintentar transcripción",
     "attachmentNotice": "El audio se extrae y divide en este cliente, y luego se envía por segmentos directamente al servicio de voz seleccionado."
   },
+  "voiceRecorder": {
+    "recording": "Grabando audio",
+    "paused": "Grabación en pausa",
+    "saving": "Guardando grabación…",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "stopAndInsert": "Detener e insertar",
+    "discard": "Descartar",
+    "autoTranscribeToggle": "Transcribir automáticamente",
+    "errors": {
+      "unsupported": "La grabación de audio no es compatible con este navegador.",
+      "permissionDenied": "Se denegó el acceso al micrófono. Permite el acceso e inténtalo de nuevo.",
+      "deviceNotFound": "No se encontró ningún micrófono en este dispositivo.",
+      "deviceInUse": "El micrófono no está disponible o está siendo usado por otra aplicación.",
+      "empty": "No se capturó audio. Inténtalo de nuevo.",
+      "failed": "No se pudo guardar la grabación de audio.",
+    },
+    "notices": {
+      "limitDurationReached": "La grabación alcanzó el límite de 8 horas y se guardó automáticamente.",
+      "limitSizeReached": "La grabación alcanzó el límite de tamaño y se guardó automáticamente.",
+      "savedWithoutSpeechService": "Grabación guardada. Configura un modelo de reconocimiento de voz en Ajustes para habilitar la transcripción automática.",
+      "noteChangedDownloaded": "La nota activa cambió durante la grabación, por lo que el archivo de audio se descargó localmente.",
+    },
+  },
   "aiPrompts": {
     "title": "Biblioteca de prompts",
     "description": "Gestiona prompts reutilizables para el procesamiento de notas. Los nuevos espacios de trabajo comienzan con plantillas iniciales que puedes modificar o eliminar.",
@@ -3866,6 +3890,7 @@ export const es = {
     "switchToMarkdown": "Cambiar a modo Markdown",
     "switchToRichText": "Cambiar a modo de texto enriquecido",
     "attachment": "Subir archivo adjunto",
+    "voiceRecording": "Grabar audio",
     "noteLink": "Vincular nota",
     "externalLink": "Insertar enlace",
     "externalLinkEdit": "Editar enlace",

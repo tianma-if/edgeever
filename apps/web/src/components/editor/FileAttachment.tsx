@@ -2,8 +2,10 @@ import {
   FileAttachment as BaseFileAttachment,
   formatAttachmentMetadata,
   getAttachmentFilenameFromLabel,
+  getResourceIdFromUrl,
   resolveAttachmentKind,
   resolveFileDisplayMode,
+  resourceUrlsReferToSameAttachment,
 } from "@edgeever/shared";
 import { useContext, useState } from "react";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
@@ -28,10 +30,17 @@ const FileAttachmentNodeView = ({ node, updateAttributes }: NodeViewProps) => {
   const [viewerElement, setViewerElement] = useState<HTMLSpanElement | null>(null);
   const [docxExpanded, setDocxExpanded] = useState(false);
   const transcriptContext = useContext(AttachmentTranscriptContext);
-  const activeTranscript = transcriptContext?.transcript?.target.element
-    && viewerElement?.contains(transcriptContext.transcript.target.element)
-    ? transcriptContext.transcript : null;
   const url = typeof node.attrs.url === "string" ? node.attrs.url : "";
+  const transcriptTarget = transcriptContext?.transcript?.target;
+  const activeTranscript = transcriptTarget && (
+    (transcriptTarget.element && viewerElement?.contains(transcriptTarget.element))
+    || (!transcriptTarget.element && (
+      resourceUrlsReferToSameAttachment(url, transcriptTarget.url)
+      || Boolean(transcriptTarget.resourceId && getResourceIdFromUrl(url) === transcriptTarget.resourceId)
+    ))
+  )
+    ? transcriptContext.transcript
+    : null;
   const label = typeof node.attrs.label === "string" ? node.attrs.label : "Attachment";
   const filename = typeof node.attrs.filename === "string" && node.attrs.filename
     ? node.attrs.filename
