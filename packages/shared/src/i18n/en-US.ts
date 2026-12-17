@@ -650,6 +650,8 @@ export const enUS = {
     editPageTitle: "Edit row title",
     pageProperties: "Row properties",
     linkedTableTooltip: "Linked table: {{name}}",
+    hideRowPages: "Hide table row notes",
+    pageOffline: "Connect to open this row note for the first time. Cached row notes can be edited offline.",
     pageTrashed: "Restore the note from Trash to open it.",
     pageTitleLimit: "Shorten the title to 160 characters to open the note.",
     editUrlTooltip: "Edit URL",

@@ -329,7 +329,7 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
       <div className="flex justify-end"><Button size="sm" disabled={busy} onClick={apply}>{t("structuredTable.views.apply")}</Button></div>}
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     {field && <div className="border-t pt-1">
-      {field.type === "text" && type === "text" && !computed && !window.edgeeverDesktop?.isAvailable && (
+      {field.type === "text" && type === "text" && !computed && (
         <Button variant="ghost" size="sm" className="w-full justify-start" disabled={busy}
           onClick={() => void save(() => setTablePageField(document, field.page ? null : field.id))}>
           <FileText className="size-4" />{t(field.page ? "structuredTable.disablePages" : "structuredTable.enablePages")}
@@ -1010,7 +1010,7 @@ export const TableEditorPane = ({
       acknowledgeUploads(nextDocument);
       const hasNewChanges = titleRef.current !== next.title || documentRef.current !== next.document;
       setDirty(hasNewChanges);
-      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument)));
+      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument) || getTablePageField(parsed)));
       return true;
     } catch (error) {
       setSaveFailed(true);
@@ -1040,6 +1040,10 @@ export const TableEditorPane = ({
     } catch (error) {
       const code = error instanceof ApiRequestError ? error.code : null;
       setSaveError(code === "row_page_trashed" ? t("structuredTable.pageTrashed")
+        : code === "row_page_offline" ? t("structuredTable.pageOffline")
+        : code === "row_page_pending" ? t("structuredTable.unsaved")
+        : error instanceof ApiRequestError && (error.status === 401 || error.status === 403) ? t("noteLinkPicker.cardForbidden")
+        : error instanceof ApiRequestError && error.status >= 500 ? t("login.instanceServerError")
         : code === "row_page_title_invalid" ? t("structuredTable.pageTitleLimit") : t("workspaceDialogs.openMemoFailed"));
     } finally {
       setOpening(null);
@@ -1454,7 +1458,7 @@ export const TableEditorPane = ({
         <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
           className="grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
           <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label || t("common.untitledMemo")}</span>
+          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}</span>
         </button>
         <IconTooltip label={t("structuredTable.editPageTitle")}>
           <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"

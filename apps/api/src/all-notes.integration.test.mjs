@@ -1,3 +1,4 @@
+import { createDefaultTableDocument, serializeTableDocument } from "@edgeever/shared";
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { globSync, readFileSync } from "node:fs";
@@ -81,6 +82,38 @@ test("upgrades an existing workspace and applies the signed-in user's All notes 
     await setHidden("child", false);
     expect(await count({})).toBe(320);
     expect(sqlite.query("SELECT * FROM all_notes_hidden_notebooks").all()).toEqual([]);
+    sqlite.exec("UPDATE memos SET row_table_id='note-2', row_record_id='one' WHERE id='note-1'");
+    const table = createDefaultTableDocument();
+    const enable = (value) => {
+      table.fields[0].page = value;
+      sqlite.query("UPDATE memo_contents SET content_markdown=? WHERE memo_id='note-2'").run(serializeTableDocument(table));
+    };
+    enable(true);
+    const parentList = async (options) => listMemos(db, {
+      ...input, notebookId: "parent", limit: 200, hideRowPages: false, ...options,
+    });
+    const row = async (options) => (await parentList(options)).memos.find(memo => memo.id === "note-1");
+    expect((await row({})).rowSource).toEqual({ id: "note-2", title: "Record 2" });
+    expect((await parentList({ hideRowPages: true })).totalCount).toBe(159);
+    sqlite.exec("INSERT INTO memo_tags(memo_id,workspace_id,name,normalized_name) VALUES ('note-1','ws','Row','row')");
+    expect((await row({ tag: "Row", hideRowPages: true })).rowSource.id).toBe("note-2");
+    sqlite.exec("UPDATE memos SET is_deleted=1 WHERE id='note-1'");
+    expect((await row({ includeTrash: true, hideRowPages: true })).rowSource.id).toBe("note-2");
+    sqlite.exec("UPDATE memos SET is_deleted=0 WHERE id='note-1'");
+    enable(false);
+    expect((await row({ hideRowPages: true })).rowSource.id).toBe("note-2");
+    enable(true);
+    expect(await row({ hideRowPages: true })).toBeUndefined();
+    const notebookAccess = { restricted: true, readableNotebookIds: ["parent"], writableNotebookIds: [] };
+    expect((await row({ notebookAccess })).rowSource).toBeUndefined();
+    expect((await parentList({ notebookAccess, hideRowPages: true })).totalCount).toBe(160);
+    sqlite.exec("UPDATE memos SET is_deleted=1 WHERE id='note-2'");
+    expect((await row({ hideRowPages: true })).rowSource).toBeUndefined();
+    sqlite.exec("UPDATE memos SET is_deleted=0 WHERE id='note-2'");
+    expect(await row({ hideRowPages: true })).toBeUndefined();
+    sqlite.exec("DELETE FROM memos WHERE id='note-2'");
+    expect((await row({ hideRowPages: true })).rowSource).toBeUndefined();
+    expect(sqlite.query("SELECT row_table_id FROM memos WHERE id='note-1'").get().row_table_id).toBeNull();
   } finally {
     sqlite.close();
   }

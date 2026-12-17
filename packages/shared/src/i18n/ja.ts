@@ -664,6 +664,8 @@ export const ja = {
     editPageTitle: "行のタイトルを編集",
     pageProperties: "行のプロパティ",
     linkedTableTooltip: "関連テーブル: {{name}}",
+    hideRowPages: "テーブルの行ノートを非表示",
+    pageOffline: "行ノートを初めて開くには接続が必要です。キャッシュ済みのノートはオフラインで編集できます。",
     pageTrashed: "ゴミ箱からノートを復元してください。",
     pageTitleLimit: "タイトルを160文字以内にしてからノートを開いてください。",
     editUrlTooltip: "URL を編集",
