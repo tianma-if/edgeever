@@ -7,8 +7,15 @@ import type { ImportFile } from "@edgeever/shared/note-import/types";
  */
 export const tolariaResumeIdentity = (files: readonly ImportFile[], folderName?: string) => {
   const folder = folderName?.trim();
-  if (folder) return `tolaria:v1:folder:${folder}`;
-  if (files.length === 1) return `tolaria:v1:archive:${files[0]!.path.replace(/\.zip$/i, "")}`;
+  // The display name alone can collide (two vaults named "Tolaria"). Bind the
+  // identity to the selected paths and file metadata so different archives or
+  // folders get different import sources.
+  const fileIdentity = files
+    .map(file => `${file.path}\0${file.file.size}`)
+    .sort()
+    .join("\0");
+  if (folder) return `tolaria:v1:folder:${folder}\0${fileIdentity}`;
+  if (files.length === 1) return `tolaria:v1:archive:${files[0]!.path.replace(/\.zip$/i, "")}\0${fileIdentity}`;
   return "";
 };
 
