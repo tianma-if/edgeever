@@ -179,6 +179,7 @@ export const zhTW = {
       default: "預設檢視",
       new: "新增檢視",
       addTitle: "新增檢視",
+      addSubtitle: "檢視的本質是同一份結構化資料的不同展現形態",
       back: "返回",
       chooseGroupField: "選擇分組欄位",
       chooseDateField: "選擇日期欄位",

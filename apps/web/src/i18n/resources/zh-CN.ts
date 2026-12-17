@@ -196,6 +196,7 @@ export const zhCN = {
       default: "默认视图",
       new: "新建视图",
       addTitle: "添加新视图",
+      addSubtitle: "视图的本质是同一份结构化数据的不同展现形态",
       back: "返回",
       chooseGroupField: "选择分组字段",
       chooseDateField: "选择日期字段",

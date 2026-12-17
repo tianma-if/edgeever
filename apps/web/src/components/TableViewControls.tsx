@@ -236,9 +236,14 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
       >
         {pickedLayout === null ? (
           <div>
-            <p className="px-1.5 pb-2 text-xs font-medium text-muted-foreground">
-              {t("structuredTable.views.addTitle")}
-            </p>
+            <div className="px-1.5 pb-2.5">
+              <p className="text-xs font-medium text-foreground">
+                {t("structuredTable.views.addTitle")}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                {t("structuredTable.views.addSubtitle")}
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
               {TABLE_VIEW_PRESET_KINDS.map((kind) => {
                 const Icon = viewLayoutIcons[kind];

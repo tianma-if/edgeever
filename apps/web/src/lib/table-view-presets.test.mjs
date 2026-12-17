@@ -160,6 +160,7 @@ describe("table view preset helpers", () => {
     expect(source).toContain("LayoutGrid");
     expect(source).toContain("BarChart3");
     expect(source).toContain("tableViewLayoutKind(view)");
+    expect(source).toContain("structuredTable.views.addSubtitle");
     expect(source).toContain("structuredTable.views.boardNeedsField");
     expect(source).toContain("structuredTable.views.calendarNeedsField");
     expect(source).toContain("structuredTable.views.chartNeedsField");

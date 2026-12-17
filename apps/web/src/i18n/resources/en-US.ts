@@ -196,6 +196,7 @@ export const enUS = {
       default: "Default view",
       new: "New view",
       addTitle: "Add new view",
+      addSubtitle: "Views are different ways to present the same structured data",
       back: "Back",
       chooseGroupField: "Group by",
       chooseDateField: "Date field",
