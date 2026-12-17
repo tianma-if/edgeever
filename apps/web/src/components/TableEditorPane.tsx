@@ -848,6 +848,7 @@ export const TableEditorPane = ({
   });
   const formAccepting = formQuery.data?.form?.enabled === true;
   const memoRef = useRef(memo);
+  const supersededMemoRef = useRef<MemoDetail | null>(null);
   const acknowledgedMemoRef = useRef<MemoDetail | null>(null);
   const titleRef = useRef(title);
   const documentRef = useRef(document);
@@ -879,7 +880,15 @@ export const TableEditorPane = ({
   useEffect(() => {
     // Keep the displayed table and its save base in sync after AI/server edits.
     // An active local edit must retain its original revision for conflict checks.
-    if (!parsed || dirty || saving || editing || memo.revision < memoRef.current.revision) return;
+    if (
+      !parsed
+      || dirty
+      || saving
+      || editing
+      || memo.revision < memoRef.current.revision
+      || (!conflict && memo.revision === memoRef.current.revision
+        && (memo === supersededMemoRef.current || memo.updatedAt < memoRef.current.updatedAt))
+    ) return;
     const next = { title: memo.title ?? "", document: parsed };
     memoRef.current = memo;
     if (isSameDraft(savedDraftRef.current, next)) return;
@@ -892,7 +901,7 @@ export const TableEditorPane = ({
     savedDraftRef.current = next;
     setSaveError(null);
     setSaveFailed(false);
-  }, [dirty, editing, memo, parsed, saving]);
+  }, [conflict, dirty, editing, memo, parsed, saving]);
 
   useEffect(() => {
     if (handledAiAssistantOpenTokenRef.current === aiAssistantOpenToken) return;
@@ -995,6 +1004,7 @@ export const TableEditorPane = ({
         tags: currentMemo.tags,
         tableBase: tableSyncBase(base),
       });
+      if (result.memo !== currentMemo) supersededMemoRef.current = currentMemo;
       memoRef.current = retainNewerStructuredMemoSyncBase(result.memo, memoRef.current);
       savedDraftRef.current = next;
       acknowledgeUploads(nextDocument);
