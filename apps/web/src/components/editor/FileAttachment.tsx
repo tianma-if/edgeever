@@ -125,6 +125,7 @@ const FileAttachmentNodeView = ({ node, updateAttributes }: NodeViewProps) => {
               src={resolvedUrl}
               label={t("audioPlayer.label", { filename: filename || label })}
               unavailableMessage={t("audioPlayer.unavailable")}
+              playbackRateLabel={(rate) => t("audioPlayer.playbackRate", { rate })}
             />
           </span>
         ) : null}

@@ -2958,6 +2958,7 @@ export const ja = {
   audioPlayer: {
     label: "音声プレーヤー：{{filename}}",
     unavailable: "この端末ではこの音声形式を再生できません。ダウンロードするか、外部で開くことはできます。",
+    playbackRate: "再生速度: {{rate}}x",
   },
   videoPlayer: {
     label: "動画プレーヤー：{{filename}}",

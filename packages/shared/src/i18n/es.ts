@@ -3156,7 +3156,8 @@ export const es = {
   },
   "audioPlayer": {
     "label": "Reproductor de audio: {{filename}}",
-    "unavailable": "Este formato de audio no se puede reproducir en este dispositivo. Aún puedes descargarlo o abrirlo externamente."
+    "unavailable": "Este formato de audio no se puede reproducir en este dispositivo. Aún puedes descargarlo o abrirlo externamente.",
+    playbackRate: "Velocidad de reproducción: {{rate}}x",
   },
   "videoPlayer": {
     "label": "Reproductor de vídeo: {{filename}}",

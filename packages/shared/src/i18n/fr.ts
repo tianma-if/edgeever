@@ -3156,7 +3156,8 @@ export const fr = {
   },
   audioPlayer: {
     label: "Lecteur audio : {{filename}}",
-    unavailable: "Ce format audio ne peut pas être lu sur cet appareil. Vous pouvez toujours le télécharger ou l'ouvrir en externe."
+    unavailable: "Ce format audio ne peut pas être lu sur cet appareil. Vous pouvez toujours le télécharger ou l'ouvrir en externe.",
+    playbackRate: "Vitesse de lecture : {{rate}}x",
   },
   videoPlayer: {
     label: "Lecteur vidéo : {{filename}}",

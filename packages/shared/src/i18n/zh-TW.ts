@@ -2970,6 +2970,7 @@ export const zhTW = {
   audioPlayer: {
     label: "音訊播放器：{{filename}}",
     unavailable: "當前裝置無法播放此音訊格式，你仍可下載或在外部開啟。",
+    playbackRate: "播放倍速：{{rate}}x",
   },
   videoPlayer: {
     label: "影片播放器：{{filename}}",

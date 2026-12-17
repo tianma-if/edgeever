@@ -2970,6 +2970,7 @@ export const zhCN = {
   audioPlayer: {
     label: "音频播放器：{{filename}}",
     unavailable: "当前设备无法播放此音频格式，你仍可下载或在外部打开。",
+    playbackRate: "播放倍速：{{rate}}x",
   },
   videoPlayer: {
     label: "视频播放器：{{filename}}",

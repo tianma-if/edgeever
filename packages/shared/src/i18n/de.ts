@@ -3156,7 +3156,8 @@ export const de = {
   },
   "audioPlayer": {
     "label": "Audioplayer: {{filename}}",
-    "unavailable": "Dieses Audioformat kann auf diesem Gerät nicht abgespielt werden. Sie können es weiterhin herunterladen oder extern öffnen."
+    "unavailable": "Dieses Audioformat kann auf diesem Gerät nicht abgespielt werden. Sie können es weiterhin herunterladen oder extern öffnen.",
+    playbackRate: "Wiedergabegeschwindigkeit: {{rate}}x",
   },
   "videoPlayer": {
     "label": "Videoplayer: {{filename}}",

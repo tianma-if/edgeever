@@ -2958,6 +2958,7 @@ export const pl = {
   audioPlayer: {
     label: "Odtwarzacz audio: {{filename}}",
     unavailable: "Tego formatu audio nie można odtworzyć na tym urządzeniu. Nadal możesz go pobrać lub otworzyć w innej aplikacji.",
+    playbackRate: "Prędkość odtwarzania: {{rate}}x",
   },
   videoPlayer: {
     label: "Odtwarzacz wideo: {{filename}}",
