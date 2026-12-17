@@ -47,6 +47,22 @@ test("desktop decision settings and classification work without decision routes 
   }
 });
 
+test("first save creates a missing account data directory", async () => {
+  const root = await mkdtemp(join(tmpdir(), "edgeever-decision-dir-"));
+  const directory = join(root, "accounts", "scope");
+  try {
+    const saved = await localDecisionModel({
+      directory, scope: "instance/account", storage, assertCurrent() {},
+    }, "save", {
+      provider: "typesafe", baseUrl: "https://api.typesafe.ai/v1", modelId: "jev-latest", apiKey: "secret", isEnabled: true,
+    });
+    expect(saved).toMatchObject({ configured: true, hasApiKey: true });
+    expect((await readFile(join(directory, "decision-model.enc"))).length).toBeGreaterThan(0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("unavailable secure storage is reported without breaking settings loading", async () => {
   const directory = await mkdtemp(join(tmpdir(), "edgeever-decision-storage-"));
   const context = {
