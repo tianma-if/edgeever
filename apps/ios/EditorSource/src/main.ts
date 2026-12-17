@@ -33,13 +33,22 @@ import {
   type DiagramDocument,
 } from "@edgeever/shared";
 import {
+  MOBILE_EDITOR_TOOLBAR_ACTIONS,
   VIEWER_TAP_MAX_MOVE_PX,
   clearMobileEditorUndoHistory,
+  executeMobileBlockAction,
+  filterMobileSlashCommands,
+  getMobileEditorCopy,
+  getMobileEditorToolbarActionLabel,
+  getMobileSlashTrigger,
   isInteractiveViewerBodyTarget,
   isViewerTapWithinThreshold,
   resolveEditorFocusPosition,
   resolveViewerBodyCursorTarget,
   type MobileEditorLocale,
+  type MobileEditorToolbarActionId,
+  type MobileSlashCommandId,
+  type MobileSlashTrigger,
   type MobileViewerBodyFocusTarget,
 } from "@edgeever/shared/mobile-editor";
 import {
@@ -237,8 +246,13 @@ const SUPPORTED_EDITOR_LOCALES = new Set<MobileEditorLocale>([
 
 function refreshToolbarLabels() {
   toolbarEl.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach((btn) => {
-    const id = btn.dataset.action ?? "";
-    btn.setAttribute("aria-label", TOOLBAR_LABELS[id]?.[locale] ?? id);
+    const id = (btn.dataset.sharedAction ?? btn.dataset.action ?? "") as MobileEditorToolbarActionId;
+    btn.setAttribute(
+      "aria-label",
+      id in MOBILE_EDITOR_TOOLBAR_ICONS
+        ? getMobileEditorToolbarActionLabel(id, locale)
+        : (TOOLBAR_LABELS[btn.dataset.action ?? ""]?.[locale] ?? id),
+    );
   });
 }
 
@@ -843,8 +857,121 @@ function buildExtensions(placeholder: string) {
   ];
 }
 
+const shellEl = document.getElementById("shell")!;
 const editorEl = document.getElementById("editor")!;
 const toolbarEl = document.getElementById("toolbar")!;
+const slashMenuEl = document.createElement("div");
+slashMenuEl.id = "slash-menu";
+slashMenuEl.setAttribute("role", "listbox");
+slashMenuEl.hidden = true;
+shellEl.appendChild(slashMenuEl);
+let activeSlashTrigger: MobileSlashTrigger | null = null;
+let dismissedSlashFrom: number | null = null;
+let slashSelectedIndex = 0;
+
+const MOBILE_EDITOR_TOOLBAR_ICONS: Record<MobileEditorToolbarActionId, { dataAction: string; label: string }> = {
+  undo: { dataAction: "undo", label: "↩" },
+  redo: { dataAction: "redo", label: "↪" },
+  image: { dataAction: "image", label: "▧+" },
+  bold: { dataAction: "bold", label: "B" },
+  heading1: { dataAction: "heading1", label: "H1" },
+  heading2: { dataAction: "heading2", label: "H2" },
+  heading3: { dataAction: "heading3", label: "H3" },
+  bulletList: { dataAction: "bullet", label: "•" },
+  orderedList: { dataAction: "orderedList", label: "1." },
+  taskList: { dataAction: "task", label: "☑" },
+  increaseListIndent: { dataAction: "indent", label: "⇥" },
+  decreaseListIndent: { dataAction: "outdent", label: "⇤" },
+  blockquote: { dataAction: "quote", label: "❝" },
+  codeBlock: { dataAction: "codeBlock", label: "</>" },
+  table: { dataAction: "table", label: "⊞" },
+  details: { dataAction: "details", label: "▸" },
+  horizontalRule: { dataAction: "hr", label: "—" },
+};
+
+function hideSlashMenu() {
+  activeSlashTrigger = null;
+  slashMenuEl.hidden = true;
+  slashMenuEl.innerHTML = "";
+}
+
+function runSlashCommand(commandId: MobileSlashCommandId, trigger: MobileSlashTrigger) {
+  dismissedSlashFrom = null;
+  hideSlashMenu();
+  editor.chain().focus().deleteRange({ from: trigger.from, to: trigger.to }).run();
+  if (commandId === "image") {
+    post({ type: "pickImage" });
+    return;
+  }
+  executeMobileBlockAction(editor, commandId);
+  emitChange(editor);
+  refreshToolbarState();
+}
+
+function syncSlashMenu() {
+  if (mode !== "editor") {
+    dismissedSlashFrom = null;
+    hideSlashMenu();
+    return;
+  }
+  const trigger = getMobileSlashTrigger(editor.state);
+  if (!trigger) {
+    dismissedSlashFrom = null;
+    hideSlashMenu();
+    return;
+  }
+  if (dismissedSlashFrom === trigger.from) {
+    hideSlashMenu();
+    return;
+  }
+  activeSlashTrigger = trigger;
+  const items = filterMobileSlashCommands(trigger.query, locale);
+  slashSelectedIndex = 0;
+  slashMenuEl.setAttribute("aria-label", getMobileEditorCopy(locale).slash.title);
+  slashMenuEl.innerHTML = "";
+  slashMenuEl.classList.remove("is-above");
+  try {
+    const shellRect = shellEl.getBoundingClientRect();
+    const coords = editor.view.coordsAtPos(trigger.to);
+    const spaceBelow = shellRect.bottom - coords.bottom;
+    const spaceAbove = coords.top - shellRect.top;
+    if (spaceBelow < 210 && spaceAbove > spaceBelow) {
+      slashMenuEl.classList.add("is-above");
+      slashMenuEl.style.top = `${Math.max(48, coords.top - shellRect.top - 8)}px`;
+    } else {
+      slashMenuEl.style.top = `${Math.min(Math.max(48, coords.bottom - shellRect.top + 6), Math.max(48, shellRect.height - 64))}px`;
+    }
+  } catch {
+    slashMenuEl.style.top = "56px";
+  }
+
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "slash-empty";
+    empty.textContent = getMobileEditorCopy(locale).slash.empty;
+    slashMenuEl.appendChild(empty);
+  } else {
+    items.forEach((item, index) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = index === slashSelectedIndex ? "slash-item is-selected" : "slash-item";
+      btn.setAttribute("role", "option");
+      btn.setAttribute("aria-selected", String(index === slashSelectedIndex));
+      const badge = document.createElement("span");
+      badge.className = "slash-badge";
+      badge.textContent = item.badge;
+      const label = document.createElement("span");
+      label.className = "slash-label";
+      label.textContent = item.label;
+      btn.append(badge, label);
+      btn.addEventListener("pointerdown", (e) => e.preventDefault());
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+      btn.addEventListener("click", () => runSlashCommand(item.id, trigger));
+      slashMenuEl.appendChild(btn);
+    });
+  }
+  slashMenuEl.hidden = false;
+}
 let readerCollapsed = false;
 let outlineItems: OutlineItem[] = [];
 let outlineActivePos: number | null = null;
@@ -1020,11 +1147,15 @@ const editor = new Editor({
   content: { type: "doc", content: [{ type: "paragraph" }] },
   onUpdate: ({ editor: ed }) => {
     refreshToolbarState();
+    syncSlashMenu();
     requestAnimationFrame(() => decorateAttachmentLinks(editorEl));
     if (suppressChange || mode !== "editor") return;
     emitChange(ed);
   },
-  onSelectionUpdate: () => refreshToolbarState(),
+  onSelectionUpdate: () => {
+    refreshToolbarState();
+    syncSlashMenu();
+  },
   editorProps: {
     attributes: {
       class: "edgeever-prose",
@@ -1039,6 +1170,42 @@ const editor = new Editor({
     handleDOMEvents: {
       contextmenu(_view, event) {
         return handleResourcePointer(event, "contextmenu");
+      },
+      keydown(_view, event) {
+        if (slashMenuEl.hidden || !activeSlashTrigger) return false;
+        const items = filterMobileSlashCommands(activeSlashTrigger.query, locale);
+        if (event.key === "Escape") {
+          event.preventDefault();
+          dismissedSlashFrom = activeSlashTrigger.from;
+          hideSlashMenu();
+          return true;
+        }
+        if (items.length === 0) return false;
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          slashSelectedIndex = (slashSelectedIndex + 1) % items.length;
+          slashMenuEl.querySelectorAll<HTMLButtonElement>(".slash-item").forEach((el, idx) => {
+            el.classList.toggle("is-selected", idx === slashSelectedIndex);
+            el.setAttribute("aria-selected", String(idx === slashSelectedIndex));
+          });
+          return true;
+        }
+        if (event.key === "ArrowUp") {
+          event.preventDefault();
+          slashSelectedIndex = (slashSelectedIndex - 1 + items.length) % items.length;
+          slashMenuEl.querySelectorAll<HTMLButtonElement>(".slash-item").forEach((el, idx) => {
+            el.classList.toggle("is-selected", idx === slashSelectedIndex);
+            el.setAttribute("aria-selected", String(idx === slashSelectedIndex));
+          });
+          return true;
+        }
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const chosen = items[Math.min(slashSelectedIndex, items.length - 1)];
+          if (chosen) runSlashCommand(chosen.id, activeSlashTrigger);
+          return true;
+        }
+        return false;
       },
     },
   },
@@ -1440,56 +1607,31 @@ const activeListItemType = () => editor.isActive("taskItem") ? "taskItem" : "lis
 function setToolbarVisible(visible: boolean) {
   toolbarEl.classList.toggle("editor-mode", visible);
   toolbarEl.innerHTML = "";
-  if (!visible) return;
-  const actions: Array<{ id: string; label: string; run: () => void }> = [
-    { id: "undo", label: "↩", run: () => editor.chain().focus().undo().run() },
-    { id: "redo", label: "↪", run: () => editor.chain().focus().redo().run() },
-    {
-      id: "image",
-      label: "▧+",
-      run: () => post({ type: "pickImage" }),
-    },
-    { id: "bold", label: "B", run: () => editor.chain().focus().toggleBold().run() },
-    {
-      id: "bullet",
-      label: "•",
-      run: () => editor.chain().focus().toggleBulletList().run(),
-    },
-    {
-      id: "task",
-      label: "☑",
-      run: () => editor.chain().focus().toggleTaskList().run(),
-    },
-    {
-      id: "indent",
-      label: "⇥",
-      run: () => editor.chain().focus().sinkListItem(activeListItemType()).run(),
-    },
-    {
-      id: "outdent",
-      label: "⇤",
-      run: () => editor.chain().focus().liftListItem(activeListItemType()).run(),
-    },
-    {
-      id: "quote",
-      label: "❝",
-      run: () => editor.chain().focus().toggleBlockquote().run(),
-    },
-    {
-      id: "hr",
-      label: "—",
-      run: () => editor.chain().focus().setHorizontalRule().run(),
-    },
-  ];
-  for (const action of actions) {
+  if (!visible) {
+    hideSlashMenu();
+    return;
+  }
+  const runAction = (actionId: MobileEditorToolbarActionId) => {
+    if (actionId === "undo") editor.chain().focus().undo().run();
+    else if (actionId === "redo") editor.chain().focus().redo().run();
+    else if (actionId === "image") post({ type: "pickImage" });
+    else if (actionId === "increaseListIndent") editor.chain().focus().sinkListItem(activeListItemType()).run();
+    else if (actionId === "decreaseListIndent") editor.chain().focus().liftListItem(activeListItemType()).run();
+    else executeMobileBlockAction(editor, actionId);
+  };
+  for (const { id } of MOBILE_EDITOR_TOOLBAR_ACTIONS) {
+    const meta = MOBILE_EDITOR_TOOLBAR_ICONS[id];
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.textContent = action.label;
-    btn.dataset.action = action.id;
-    btn.setAttribute("aria-label", TOOLBAR_LABELS[action.id]?.[locale] ?? action.id);
+    btn.textContent = meta.label;
+    btn.dataset.action = meta.dataAction;
+    btn.dataset.sharedAction = id;
+    btn.setAttribute("aria-label", getMobileEditorToolbarActionLabel(id, locale));
+    btn.addEventListener("pointerdown", (e) => e.preventDefault());
+    btn.addEventListener("mousedown", (e) => e.preventDefault());
     btn.addEventListener("click", () => {
-      action.run();
-      if (action.id !== "image") emitChange(editor);
+      runAction(id);
+      if (id !== "image") emitChange(editor);
       refreshToolbarState();
     });
     toolbarEl.appendChild(btn);
@@ -1500,9 +1642,16 @@ function setToolbarVisible(visible: boolean) {
 function refreshToolbarState() {
   const active: Record<string, boolean> = {
     bold: editor.isActive("bold"),
+    heading1: editor.isActive("heading", { level: 1 }),
+    heading2: editor.isActive("heading", { level: 2 }),
+    heading3: editor.isActive("heading", { level: 3 }),
     bullet: editor.isActive("bulletList"),
+    orderedList: editor.isActive("orderedList"),
     task: editor.isActive("taskList"),
     quote: editor.isActive("blockquote"),
+    codeBlock: editor.isActive("codeBlock"),
+    table: editor.isActive("table"),
+    details: editor.isActive("details"),
   };
   const historyEnabled = (command: "undo" | "redo") => {
     try {
@@ -1975,16 +2124,22 @@ const api: EdgeEverEditorAPI = {
 
   exec(actionId) {
     const map: Record<string, () => void> = {
-      bold: () => editor.chain().focus().toggleBold().run(),
-      bulletList: () => editor.chain().focus().toggleBulletList().run(),
-      taskList: () => editor.chain().focus().toggleTaskList().run(),
-      blockquote: () => editor.chain().focus().toggleBlockquote().run(),
-      horizontalRule: () => editor.chain().focus().setHorizontalRule().run(),
-      heading2: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
-      codeBlock: () => editor.chain().focus().toggleCodeBlock().run(),
+      bold: () => executeMobileBlockAction(editor, "bold"),
+      heading1: () => executeMobileBlockAction(editor, "heading1"),
+      heading2: () => executeMobileBlockAction(editor, "heading2"),
+      heading3: () => executeMobileBlockAction(editor, "heading3"),
+      bulletList: () => executeMobileBlockAction(editor, "bulletList"),
+      orderedList: () => executeMobileBlockAction(editor, "orderedList"),
+      taskList: () => executeMobileBlockAction(editor, "taskList"),
+      blockquote: () => executeMobileBlockAction(editor, "blockquote"),
+      horizontalRule: () => executeMobileBlockAction(editor, "horizontalRule"),
+      codeBlock: () => executeMobileBlockAction(editor, "codeBlock"),
+      table: () => executeMobileBlockAction(editor, "table"),
+      details: () => executeMobileBlockAction(editor, "details"),
     };
     map[actionId]?.();
     emitChange(editor);
+    refreshToolbarState();
   },
 
   beginImageUpload(uploadId, previewDataUrl) {

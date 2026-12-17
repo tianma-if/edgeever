@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { getSchema } from "@tiptap/core";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
 import {
   MOBILE_EDITOR_ACTIVE_FLAGS,
   MOBILE_EDITOR_TOOLBAR_ACTIONS,
+  executeMobileBlockAction,
+  filterMobileSlashCommands,
   findEditorPosForTextOffset,
   getMobileEditorCopy,
   getMobileEditorInputAttributes,
@@ -11,6 +14,7 @@ import {
   getMobileEditorPlaceholder,
   getMobileEditorToolbarActionLabel,
   getMobileEditorToolbarLabel,
+  getMobileSlashTrigger,
   isInteractiveViewerBodyTarget,
   isViewerTapWithinThreshold,
   resolveEditorFocusPosition,
@@ -27,11 +31,18 @@ describe("mobile editor contract", () => {
       "redo",
       "image",
       "bold",
+      "heading1",
+      "heading2",
+      "heading3",
       "bulletList",
+      "orderedList",
       "taskList",
       "increaseListIndent",
       "decreaseListIndent",
       "blockquote",
+      "codeBlock",
+      "table",
+      "details",
       "horizontalRule",
     ]);
     expect(MOBILE_EDITOR_TOOLBAR_ACTIONS.find(({ id }) => id === "bold")?.activeFlag).toBe(
@@ -179,5 +190,65 @@ describe("viewer body tap-to-edit helpers", () => {
     expect(
       isViewerTapWithinThreshold({ startX: 10, startY: 20, endX: 10, endY: 20, durationMs: 520 })
     ).toBe(false);
+  });
+});
+
+describe("mobile slash command and block execution helpers", () => {
+  const schema = getSchema(
+    createEdgeEverDocumentExtensions({
+      mathematics: createEdgeEverMarkdownMathematics(),
+      markdown: true,
+    })
+  );
+
+  test("detects slash triggers at start of paragraph or after whitespace", () => {
+    const startDoc = schema.nodeFromJSON(markdownToDoc("/hea"));
+    const s1 = EditorState.create({ doc: startDoc, selection: TextSelection.create(startDoc, 5) });
+    expect(getMobileSlashTrigger(s1)).toEqual({ from: 1, to: 5, query: "hea" });
+
+    const midDoc = schema.nodeFromJSON(markdownToDoc("hello /tab"));
+    const s2 = EditorState.create({ doc: midDoc, selection: TextSelection.create(midDoc, 11) });
+    expect(getMobileSlashTrigger(s2)).toEqual({ from: 7, to: 11, query: "tab" });
+
+    const urlDoc = schema.nodeFromJSON(markdownToDoc("https://edgeever.dev/test"));
+    const s3 = EditorState.create({ doc: urlDoc, selection: TextSelection.create(urlDoc, 25) });
+    expect(getMobileSlashTrigger(s3)).toBeNull();
+
+    const codeDoc = schema.nodeFromJSON(markdownToDoc("```ts\n/h1\n```"));
+    const s4 = EditorState.create({ doc: codeDoc, selection: TextSelection.create(codeDoc, 4) });
+    expect(getMobileSlashTrigger(s4)).toBeNull();
+  });
+
+  test("filters slash commands across localized labels and aliases", () => {
+    expect(filterMobileSlashCommands("", "zh-CN").length).toBeGreaterThanOrEqual(10);
+    expect(filterMobileSlashCommands("h2", "en-US").map((item) => item.id)).toContain("heading2");
+    expect(filterMobileSlashCommands("表格", "zh-CN").map((item) => item.id)).toEqual(["table"]);
+    expect(filterMobileSlashCommands("not-a-command", "en-US")).toEqual([]);
+  });
+
+  test("dispatches block action commands cleanly", () => {
+    const calls = [];
+    const chain = {
+      focus: () => chain,
+      toggleHeading: (opts) => { calls.push(["heading", opts]); return chain; },
+      toggleOrderedList: () => { calls.push(["orderedList"]); return chain; },
+      toggleCodeBlock: () => { calls.push(["codeBlock"]); return chain; },
+      insertTable: (opts) => { calls.push(["table", opts]); return chain; },
+      setDetails: () => { calls.push(["details"]); return chain; },
+      run: () => true,
+    };
+    const fakeEditor = { isActive: () => false, chain: () => chain };
+    expect(executeMobileBlockAction(fakeEditor, "heading2")).toBe(true);
+    expect(executeMobileBlockAction(fakeEditor, "orderedList")).toBe(true);
+    expect(executeMobileBlockAction(fakeEditor, "codeBlock")).toBe(true);
+    expect(executeMobileBlockAction(fakeEditor, "table")).toBe(true);
+    expect(executeMobileBlockAction(fakeEditor, "details")).toBe(true);
+    expect(calls).toEqual([
+      ["heading", { level: 2 }],
+      ["orderedList"],
+      ["codeBlock"],
+      ["table", { rows: 3, cols: 3, withHeaderRow: true }],
+      ["details"],
+    ]);
   });
 });

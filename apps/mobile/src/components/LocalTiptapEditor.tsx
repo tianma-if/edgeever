@@ -67,8 +67,13 @@ import {
   parseImageWidth,
 } from "@edgeever/shared/image-display";
 import {
-  MOBILE_EDITOR_ACTIVE_FLAGS,
   MOBILE_EDITOR_TOOLBAR_ACTIONS,
+  executeMobileBlockAction,
+  filterMobileSlashCommands,
+  getMobileEditorToolbarActiveState,
+  getMobileSlashTrigger,
+  type MobileSlashCommandId,
+  type MobileSlashTrigger,
   VIEWER_TAP_MAX_MOVE_PX,
   clearMobileEditorUndoHistory,
   getMobileEditorInputAttributes,
@@ -706,6 +711,10 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const aiSelectionHintTimerRef = useRef<number | null>(null);
   const [aiUndoFingerprint, setAiUndoFingerprint] = useState<string | null>(null);
   const aiUndoTimerRef = useRef<number | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [slashMenu, setSlashMenu] = useState<{ trigger: MobileSlashTrigger; top: number; placeAbove: boolean } | null>(null);
+  const [slashSelectedIndex, setSlashSelectedIndex] = useState(0);
+  const dismissedSlashFromRef = useRef<number | null>(null);
 
   useEffect(() => {
     setAiPanel((current) => {
@@ -1983,11 +1992,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
 
   const toolbarState = useEditorState({
     editor,
-    selector: ({ editor: activeEditor }) =>
-      (activeEditor?.isActive("bold") ? MOBILE_EDITOR_ACTIVE_FLAGS.bold : 0) |
-      (activeEditor?.isActive("bulletList") ? MOBILE_EDITOR_ACTIVE_FLAGS.bulletList : 0) |
-      (activeEditor?.isActive("taskList") ? MOBILE_EDITOR_ACTIVE_FLAGS.taskList : 0) |
-      (activeEditor?.isActive("blockquote") ? MOBILE_EDITOR_ACTIVE_FLAGS.blockquote : 0),
+    selector: ({ editor: activeEditor }) => getMobileEditorToolbarActiveState(activeEditor),
   });
   const historyState = useEditorState({
     editor,
@@ -2039,16 +2044,125 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     }
   };
 
+  const slashItems = useMemo(
+    () => (slashMenu ? filterMobileSlashCommands(slashMenu.trigger.query, props.locale) : []),
+    [props.locale, slashMenu],
+  );
+  const slashMenuRef = useRef(slashMenu);
+  slashMenuRef.current = slashMenu;
+  const slashItemsRef = useRef(slashItems);
+  slashItemsRef.current = slashItems;
+  const slashSelectedIndexRef = useRef(slashSelectedIndex);
+  slashSelectedIndexRef.current = slashSelectedIndex;
+
+  const runSlashCommand = useCallback((commandId: MobileSlashCommandId, overrideTrigger?: MobileSlashTrigger) => {
+    const activeTrigger = overrideTrigger ?? slashMenuRef.current?.trigger;
+    if (!editor || editor.isDestroyed || !activeTrigger) return;
+    dismissedSlashFromRef.current = null;
+    setSlashMenu(null);
+    editor.chain().focus().deleteRange({ from: activeTrigger.from, to: activeTrigger.to }).run();
+    if (commandId === "image") {
+      void insertImage();
+      return;
+    }
+    executeMobileBlockAction(editor, commandId);
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || isViewer) {
+      setSlashMenu(null);
+      return;
+    }
+
+    const syncSlashMenu = () => {
+      const trigger = getMobileSlashTrigger(editor.state);
+      if (!trigger) {
+        dismissedSlashFromRef.current = null;
+        setSlashMenu(null);
+        return;
+      }
+      if (dismissedSlashFromRef.current === trigger.from) {
+        setSlashMenu(null);
+        return;
+      }
+      const shellEl = shellRef.current;
+      let top = 56;
+      let placeAbove = false;
+      if (shellEl) {
+        try {
+          const shellRect = shellEl.getBoundingClientRect();
+          const coords = editor.view.coordsAtPos(trigger.to);
+          const spaceBelow = shellRect.bottom - coords.bottom;
+          const spaceAbove = coords.top - shellRect.top;
+          if (spaceBelow < 210 && spaceAbove > spaceBelow) {
+            placeAbove = true;
+            top = Math.max(48, coords.top - shellRect.top - 8);
+          } else {
+            top = Math.min(Math.max(48, coords.bottom - shellRect.top + 6), Math.max(48, shellRect.height - 64));
+          }
+        } catch {
+          top = 56;
+        }
+      }
+      setSlashSelectedIndex(0);
+      setSlashMenu({ trigger, top, placeAbove });
+    };
+
+    const handleDomKeyDown = (event: KeyboardEvent) => {
+      const activeMenu = slashMenuRef.current;
+      if (!activeMenu) return;
+      const items = slashItemsRef.current;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismissedSlashFromRef.current = activeMenu.trigger.from;
+        setSlashMenu(null);
+        return;
+      }
+      if (items.length === 0) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setSlashSelectedIndex((index) => (index + 1) % items.length);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setSlashSelectedIndex((index) => (index - 1 + items.length) % items.length);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const chosen = items[Math.min(slashSelectedIndexRef.current, items.length - 1)];
+        if (chosen) {
+          runSlashCommand(chosen.id, activeMenu.trigger);
+        }
+      }
+    };
+
+    const dom = editor.view.dom;
+    syncSlashMenu();
+    editor.on("selectionUpdate", syncSlashMenu);
+    editor.on("transaction", syncSlashMenu);
+    dom.addEventListener("keydown", handleDomKeyDown, true);
+    return () => {
+      editor.off("selectionUpdate", syncSlashMenu);
+      editor.off("transaction", syncSlashMenu);
+      dom.removeEventListener("keydown", handleDomKeyDown, true);
+    };
+  }, [editor, isViewer, runSlashCommand]);
+
   const toolbarIcons: Record<MobileEditorToolbarActionId, ReactNode> = {
     undo: <UndoIcon />,
     redo: <RedoIcon />,
     image: <ImagePlusIcon />,
     bold: <BoldIcon />,
+    heading1: <HeadingLabelIcon label="H1" />,
+    heading2: <HeadingLabelIcon label="H2" />,
+    heading3: <HeadingLabelIcon label="H3" />,
     bulletList: <ListIcon />,
+    orderedList: <OrderedListIcon />,
     taskList: <ListTodoIcon />,
     increaseListIndent: <ListIndentIncreaseIcon />,
     decreaseListIndent: <ListIndentDecreaseIcon />,
     blockquote: <QuoteIcon />,
+    codeBlock: <CodeBlockIcon />,
+    table: <TableIcon />,
+    details: <DetailsIcon />,
     horizontalRule: <MinusIcon />,
   };
   const activeListItemType = editor?.isActive("taskItem") ? "taskItem" : "listItem";
@@ -2056,17 +2170,24 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     undo: () => editor?.chain().focus().undo().run(),
     redo: () => editor?.chain().focus().redo().run(),
     image: () => void insertImage(),
-    bold: () => editor?.chain().focus().toggleBold().run(),
-    bulletList: () => editor?.chain().focus().toggleBulletList().run(),
-    taskList: () => editor?.chain().focus().toggleTaskList().run(),
-    increaseListIndent: () => editor?.chain().focus().sinkListItem(activeListItemType).run(),
-    decreaseListIndent: () => editor?.chain().focus().liftListItem(activeListItemType).run(),
-    blockquote: () => editor?.chain().focus().toggleBlockquote().run(),
-    horizontalRule: () => editor?.chain().focus().setHorizontalRule().run(),
+    bold: () => executeMobileBlockAction(editor, "bold"),
+    heading1: () => executeMobileBlockAction(editor, "heading1"),
+    heading2: () => executeMobileBlockAction(editor, "heading2"),
+    heading3: () => executeMobileBlockAction(editor, "heading3"),
+    bulletList: () => executeMobileBlockAction(editor, "bulletList"),
+    orderedList: () => executeMobileBlockAction(editor, "orderedList"),
+    taskList: () => executeMobileBlockAction(editor, "taskList"),
+    increaseListIndent: () => executeMobileBlockAction(editor, "increaseListIndent"),
+    decreaseListIndent: () => executeMobileBlockAction(editor, "decreaseListIndent"),
+    blockquote: () => executeMobileBlockAction(editor, "blockquote"),
+    codeBlock: () => executeMobileBlockAction(editor, "codeBlock"),
+    table: () => executeMobileBlockAction(editor, "table"),
+    details: () => executeMobileBlockAction(editor, "details"),
+    horizontalRule: () => executeMobileBlockAction(editor, "horizontalRule"),
   };
 
   return (
-    <div data-grid-height={height} className={isViewer ? "edgeever-editor-shell edgeever-viewer-shell" : "edgeever-editor-shell"}>
+    <div ref={shellRef} data-grid-height={height} className={isViewer ? "edgeever-editor-shell edgeever-viewer-shell" : "edgeever-editor-shell"}>
       <style>{getEditorStyles(props.theme, { viewer: isViewer })}</style>
       {height && <label className="grid-height-picker">
         {heights[0]}
@@ -2137,6 +2258,31 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
           <button onClick={undoAiSelectionDraft} onMouseDown={(event) => event.preventDefault()} type="button">
             {getMobileEditorCopy(props.locale).actions.undo}
           </button>
+        </div>
+      ) : null}
+      {!isViewer && slashMenu ? (
+        <div
+          aria-label={getMobileEditorCopy(props.locale).slash.title}
+          className={slashMenu.placeAbove ? "edgeever-slash-menu is-above" : "edgeever-slash-menu"}
+          role="listbox"
+          style={{ top: slashMenu.top }}
+        >
+          {slashItems.length > 0 ? slashItems.map((item, index) => (
+            <button
+              key={item.id}
+              aria-selected={index === slashSelectedIndex}
+              className={index === slashSelectedIndex ? "edgeever-slash-item is-selected" : "edgeever-slash-item"}
+              onClick={() => runSlashCommand(item.id)}
+              onMouseDown={(event) => event.preventDefault()}
+              role="option"
+              type="button"
+            >
+              <span className="edgeever-slash-badge">{item.badge}</span>
+              <span className="edgeever-slash-label">{item.label}</span>
+            </button>
+          )) : (
+            <div className="edgeever-slash-empty">{getMobileEditorCopy(props.locale).slash.empty}</div>
+          )}
         </div>
       ) : null}
       {aiPanel ? (
@@ -2577,6 +2723,35 @@ const QuoteIcon = () => (
 const MinusIcon = () => (
   <EditorIcon size={18} strokeWidth={2.4}>
     <path d="M5 12h14" />
+  </EditorIcon>
+);
+
+const HeadingLabelIcon = ({ label }: { label: string }) => (
+  <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1 }}>{label}</span>
+);
+
+const OrderedListIcon = () => (
+  <EditorIcon size={18} strokeWidth={2.1}>
+    <path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
+  </EditorIcon>
+);
+
+const CodeBlockIcon = () => (
+  <EditorIcon size={17} strokeWidth={2.1}>
+    <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 6l-2 12" />
+  </EditorIcon>
+);
+
+const TableIcon = () => (
+  <EditorIcon size={17} strokeWidth={2.1}>
+    <rect height="16" rx="2" width="18" x="3" y="4" />
+    <path d="M3 10h18M9 4v16M15 4v16" />
+  </EditorIcon>
+);
+
+const DetailsIcon = () => (
+  <EditorIcon size={17} strokeWidth={2.1}>
+    <path d="m6 9 6 6 6-6" />
   </EditorIcon>
 );
 
@@ -3501,6 +3676,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     -webkit-overflow-scrolling: touch;
   }
   .edgeever-ai-selection-hint { position: absolute; z-index: 15; top: 64px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 9px 13px; border-radius: 999px; background: ${theme === "dark" ? "#1e293b" : "#0f172a"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(15 23 42 / 24%); }
+  .edgeever-slash-menu { position: absolute; z-index: 19; right: 12px; left: 12px; display: grid; max-height: 224px; gap: 2px; overflow-y: auto; padding: 6px; border: 1px solid ${theme === "dark" ? "#334155" : "#dbe4df"}; border-radius: 14px; background: ${theme === "dark" ? "#111c18" : "#fff"}; box-shadow: 0 12px 32px rgb(2 6 23 / 20%); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .edgeever-slash-menu.is-above { transform: translateY(-100%); }
+  .edgeever-slash-item { display: flex; min-height: 42px; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; text-align: left; font: inherit; font-size: 14px; font-weight: 600; }
+  .edgeever-slash-item.is-selected, .edgeever-slash-item:active { background: ${theme === "dark" ? "#0b3328" : "#ecfdf5"}; color: ${theme === "dark" ? "#6ee7b7" : "#047857"}; }
+  .edgeever-slash-badge { display: inline-flex; min-width: 34px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; color: ${theme === "dark" ? "#94a3b8" : "#475569"}; font-size: 12px; font-weight: 800; }
+  .edgeever-slash-empty { padding: 12px 10px; color: ${theme === "dark" ? "#94a3b8" : "#64748b"}; font-size: 13px; text-align: center; }
   .edgeever-ai-undo { position: absolute; z-index: 15; top: 64px; right: 14px; left: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 13px; border-radius: 10px; background: ${theme === "dark" ? "#1e293b" : "#0f172a"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(15 23 42 / 24%); }
   .edgeever-ai-undo button { min-height: 32px; padding: 0 11px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 8px; background: transparent; color: #6ee7b7; font: inherit; font-weight: 750; }
   .edgeever-ai-panel { position: absolute; z-index: 20; inset: 0; display: flex; min-width: 0; flex-direction: column; background: ${theme === "dark" ? "#0f172a" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; }
