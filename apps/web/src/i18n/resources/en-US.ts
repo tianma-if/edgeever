@@ -144,6 +144,7 @@ export const enUS = {
       confirm: "Delete “{{name}}” and all its values from every view?",
     },
     resizeColumn: "Resize {{name}} column",
+    search: { label: "Search table", close: "Close table search", empty: "No matching records", count: "{{count}} of {{total}} records match" },
     addOption: "Add option",
     addOptionHint: "Add an option (comma-separated supported)",
     removeOption: "Remove option",

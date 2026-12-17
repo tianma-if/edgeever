@@ -142,6 +142,7 @@ export const zhTW = {
       confirm: "確定從所有檢視刪除「{{name}}」及整欄資料嗎？",
     },
     resizeColumn: "調整「{{name}}」欄寬",
+    search: { label: "搜尋表格內容", close: "關閉表格搜尋", empty: "找不到符合的記錄", count: "共 {{total}} 筆，符合 {{count}} 筆" },
     views: {
       grid: "表格", board: "看板", calendar: "日曆", unassigned: "未分組", unscheduled: "未排程", today: "今天", previousMonth: "上個月", nextMonth: "下個月",
       label: "檢視",

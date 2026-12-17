@@ -511,7 +511,7 @@ export function TableViewControls(props: Props) {
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-1.5">
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5" role="group" aria-label={t("structuredTable.views.label")}>
             {views.map((view) => {
               const ViewIcon = viewLayoutIcons[tableViewLayoutKind(view)];

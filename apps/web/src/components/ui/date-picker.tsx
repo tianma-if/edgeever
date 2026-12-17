@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { tableDateTimeText } from "../../lib/table-search";
+import { useState, type ReactNode } from "react";
 import { CalendarDays, Clock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (day: Date) => `${String(day.getFullYear()).padStart(4, "0")}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 
-export function DatePicker({ value, onChange, label, withTime, disabled, className, required }: {
+export function DatePicker({ value, onChange, label, withTime, disabled, className, required, renderValue }: {
+  renderValue?: (text: string) => ReactNode;
   value: string; onChange: (value: string) => void; label: string; withTime?: boolean;
   disabled?: boolean; className?: string; required?: boolean;
 }) {
@@ -31,7 +33,7 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
     setDraft(next);
     setMonth(next);
   };
-  const display = selected && withTime ? `${dayKey(selected)} ${pad(selected.getHours())}:${pad(selected.getMinutes())}` : value;
+  const display = withTime ? tableDateTimeText(value) : value;
   return <Popover open={open} onOpenChange={next => {
     if (next) {
       const initial = selected ?? new Date();
@@ -44,7 +46,7 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
     <PopoverTrigger asChild>
       <Button type="button" variant="outline" disabled={disabled} aria-label={label} data-value={value}
         className={cn("h-9 min-w-0 justify-start gap-2 px-2 font-normal tabular-nums", !value && "text-muted-foreground", className)}>
-        <CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{display || t("datePicker.choose")}</span>
+        <CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{display ? renderValue?.(display) ?? display : t("datePicker.choose")}</span>
       </Button>
     </PopoverTrigger>
     {required && <input type="text" className="sr-only" tabIndex={-1} aria-label={label} required value={value} onChange={() => {}} />}

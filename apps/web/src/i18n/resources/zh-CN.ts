@@ -144,6 +144,7 @@ export const zhCN = {
       confirm: "确定从所有视图删除「{{name}}」及整列数据吗？",
     },
     resizeColumn: "调整「{{name}}」列宽",
+    search: { label: "搜索表格内容", close: "关闭表格搜索", empty: "未找到匹配的记录", count: "共 {{total}} 条，匹配 {{count}} 条" },
     addOption: "添加选项",
     addOptionHint: "输入选项名称（支持逗号批量添加）",
     removeOption: "删除选项",
