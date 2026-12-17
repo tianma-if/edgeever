@@ -119,4 +119,13 @@ describe("shared memo editor header actions", () => {
     expect(connectorHeaderBlock).toContain("aria-label={connectorButtonTooltip}");
     expect(connectorHeaderBlock).not.toContain("primaryConnectorLink.connectorName");
   });
+
+  test("prevents dropdown close focus restoration from stealing focus when opening note search", () => {
+    expect(actionsSource).toContain("suppressCloseAutoFocusRef");
+    expect(actionsSource).toContain("onCloseAutoFocus");
+    expect(actionsSource).toContain("event.preventDefault()");
+    expect(actionsSource).toContain("onSearch?.()");
+    expect(editorSource).toContain("focusRequestToken={noteSearchFocusRequestToken}");
+    expect(diagramSource).toContain("focusRequestToken={searchFocusRequestToken}");
+  });
 });

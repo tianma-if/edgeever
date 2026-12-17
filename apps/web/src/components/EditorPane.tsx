@@ -1979,6 +1979,7 @@ const RichEditorPane = ({
     regexInvalid: noteSearchRegexInvalid,
     toggleRegex: toggleNoteSearchRegex,
     closeSearch: closeNoteSearch,
+    focusRequestToken: noteSearchFocusRequestToken,
     inputRef: noteSearchInputRef,
     matchLabel: noteSearchMatchLabel,
     matches: noteSearchMatches,
@@ -4805,6 +4806,7 @@ const RichEditorPane = ({
           <Suspense fallback={null}>
             <EditorNoteSearchBar
               inputRef={noteSearchInputRef}
+              focusRequestToken={noteSearchFocusRequestToken}
               query={noteSearchQuery}
               replacement={noteSearchReplacement}
               replaceOpen={noteSearchReplaceOpen}
