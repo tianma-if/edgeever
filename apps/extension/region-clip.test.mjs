@@ -65,3 +65,31 @@ test("a region the user picks may live inside an aria-hidden wrapper", async () 
   expect(regionMarkdown(hidden,window.location.href)).toBe("正文");
   expect(selectableRegion(window.document.getElementById("gone"))).toBe(false);
 });
+
+test("control-only overlays are skipped so page content beneath them can be selected", async () => {
+  const { regionMarkdown, selectableRegion, smallestSelectableRegion } = await import("./src/region-selection");
+  const window = createWindow(
+    '<section id="article"><h2>文章正文</h2><p>这是要剪辑的内容。</p></section><div id="overlay"><button type="button">Copy as Markdown</button><button type="button">Write from this article</button></div>',
+    "https://x.com/user/status/1",
+  );
+  const article = window.document.getElementById("article");
+  const overlay = window.document.getElementById("overlay");
+  for (const [element, width, height] of [
+    [article, 566, 400],
+    [overlay, 240, 40],
+    [window.document.body, 800, 600],
+  ]) {
+    element.getBoundingClientRect = () => ({ width, height, left: 0, top: 0, right: width, bottom: height });
+  }
+
+  expect(selectableRegion(overlay)).toBe(false);
+  expect(regionMarkdown(overlay, window.location.href)).toBe("");
+
+  const stacked = [overlay, article, window.document.body];
+  window.document.elementsFromPoint = () => stacked;
+  expect(smallestSelectableRegion(window.document, 100, 20)).toBe(article);
+  expect(regionMarkdown(article, window.location.href)).toContain("文章正文");
+
+  window.document.elementsFromPoint = () => [overlay];
+  expect(smallestSelectableRegion(window.document, 100, 20)).toBeNull();
+});

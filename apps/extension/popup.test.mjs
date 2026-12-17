@@ -96,7 +96,7 @@ test("popup retains background failures and localized success fallback", async (
   });
 });
 
-const withPopup = async (mode, run) => {
+const withPopup = async (mode, run, options = {}) => {
   const { parseHTML } = await import("linkedom");
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const globals = { window, document: window.document, Node: window.Node, Element: window.Element, HTMLElement: window.HTMLElement, MutationObserver: window.MutationObserver, IS_REACT_ACT_ENVIRONMENT: true };
@@ -106,14 +106,25 @@ const withPopup = async (mode, run) => {
   const { createRoot } = await import("react-dom/client");
   const { Popup } = await import("./src/ui/popup.tsx");
   let root;
+  let messageListener;
   try {
     await withChrome({
       storage: { local: { get: async () => settings } },
       permissions: { request: async () => true },
-      runtime: { sendMessage: async message => message.type === "getCurrentPageCaptureMode" ? mode : { ok: true, message: "Saved selected content" } },
+      runtime: {
+        sendMessage: async message => message.type === "getCurrentPageCaptureMode" ? mode : options.saveResponse || { ok: true, message: "Saved selected content" },
+        onMessage: {
+          addListener: listener => { messageListener = listener; },
+          removeListener: listener => { if (messageListener === listener) messageListener = null; },
+        },
+      },
     }, async () => {
       await act(async () => { root = createRoot(window.document.getElementById("root")); root.render(createElement(Popup)); });
-      await run({ document: window.document, click: async () => { await act(async () => window.document.getElementById("save").dispatchEvent(new window.Event("click", { bubbles: true }))); } });
+      await run({
+        document: window.document,
+        click: async () => { await act(async () => window.document.getElementById("save").dispatchEvent(new window.Event("click", { bubbles: true }))); },
+        update: async message => { await act(async () => { messageListener?.(message); }); },
+      });
     });
   } finally {
     if (root) await act(async () => root.unmount());
@@ -135,6 +146,16 @@ for (const [access, label, hint] of [["login-required", "pageCaptureLoginRequire
     });
   });
 }
+
+test("React popup updates the status when background image archival finishes", async () => {
+  const clip = { memoId: "memo_1", notebookId: "inbox", tags: ["web-clip"], instanceUrl: "https://other.test" };
+  await withPopup({ kind: "page" }, async ({ document, click, update }) => {
+    await click();
+    expect(document.getElementById("status").textContent).toBe("savedImagesInBackground");
+    await update({ type: "clipImagesUpdated", memoId: "memo_1", message: "platformSavedWithImages", embedded: 2, total: 2 });
+    expect(document.getElementById("status").textContent).toBe("platformSavedWithImages");
+  }, { saveResponse: { ok: true, message: "savedImagesInBackground", clip } });
+});
 
 test("React popup does not label an unknown page adapted from a platform name alone", async () => {
   await withPopup({ kind: "unknown", platform: "BOSS", access: "login-required" }, async ({ document }) => {

@@ -29,6 +29,9 @@
   "savedToEdgeEver": {
     "message": "已保存到 EdgeEver。"
   },
+  "savedImagesInBackground": {
+    "message": "已保存到 EdgeEver，图片正在后台转存……"
+  },
   "saveFailed": {
     "message": "保存失败。"
   },

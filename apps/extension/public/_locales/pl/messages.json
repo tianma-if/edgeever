@@ -29,6 +29,9 @@
   "savedToEdgeEver": {
     "message": "Zapisano w EdgeEver."
   },
+  "savedImagesInBackground": {
+    "message": "Zapisano w EdgeEver. Obrazy są archiwizowane w tle…"
+  },
   "saveFailed": {
     "message": "Nie udało się zapisać."
   },
