@@ -26,6 +26,7 @@ export const ExternalLinkDialog = ({
   canRemove = false,
   showTextField = true,
   onApply,
+  onApplyBookmark,
   onRemove,
 }: {
   open: boolean;
@@ -36,6 +37,7 @@ export const ExternalLinkDialog = ({
   /** When false, only the URL field is shown (selection already has text). */
   showTextField?: boolean;
   onApply: (values: ExternalLinkDialogValues) => void;
+  onApplyBookmark?: (values: ExternalLinkDialogValues) => void;
   onRemove?: () => void;
 }) => {
   const { t } = useTranslation();
@@ -60,7 +62,7 @@ export const ExternalLinkDialog = ({
     return () => window.clearTimeout(timer);
   }, [open, initialHref, initialText]);
 
-  const submit = () => {
+  const resolveValidDraft = (): ExternalLinkDialogValues | null => {
     const normalized = normalizeExternalLinkHref(href);
     if (!normalized.ok) {
       setError(
@@ -70,12 +72,25 @@ export const ExternalLinkDialog = ({
             ? t("externalLinkDialog.errorUnsupported")
             : t("externalLinkDialog.errorInvalid")
       );
-      return;
+      return null;
     }
-    onApply({
+    return {
       href: normalized.href,
       text: text.trim() || normalized.href,
-    });
+    };
+  };
+
+  const submit = () => {
+    const resolved = resolveValidDraft();
+    if (!resolved) return;
+    onApply(resolved);
+    onOpenChange(false);
+  };
+
+  const submitBookmark = () => {
+    const resolved = resolveValidDraft();
+    if (!resolved || !onApplyBookmark) return;
+    onApplyBookmark(resolved);
     onOpenChange(false);
   };
 
@@ -158,6 +173,11 @@ export const ExternalLinkDialog = ({
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 {t("common.cancel")}
               </Button>
+              {onApplyBookmark && !canRemove ? (
+                <Button type="button" variant="outline" onClick={submitBookmark}>
+                  {t("externalLinkDialog.insertAsBookmark")}
+                </Button>
+              ) : null}
               <Button type="submit" variant="solid">
                 {t("externalLinkDialog.apply")}
               </Button>

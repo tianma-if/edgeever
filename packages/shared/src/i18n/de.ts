@@ -3162,6 +3162,14 @@ export const de = {
     "label": "Videoplayer: {{filename}}",
     "unavailable": "Dieses Videoformat kann auf diesem Gerät nicht abgespielt werden. Sie können es weiterhin herunterladen oder extern öffnen."
   },
+  bookmarkCard: {
+    loading: "Linkvorschau wird abgerufen…",
+    refresh: "Linkvorschau aktualisieren",
+    openExternal: "Link in neuem Tab öffnen",
+    revertToLink: "In normalen Link umwandeln",
+    pastePrompt: "Externer Link eingefügt. In Lesezeichen-Karte umwandeln?",
+    convertAction: "In Lesezeichen-Karte umwandeln",
+  },
   "videoEmbed": {
     "bilibili": "Bilibili",
     "youtube": "YouTube",
@@ -3772,7 +3780,8 @@ export const de = {
       "ai": "KI fragen",
       "currentDate": "Aktuelles Datum",
       "currentTime": "Aktuelle Uhrzeit",
-      "currentDateTime": "Aktuelles Datum und Uhrzeit"
+      "currentDateTime": "Aktuelles Datum und Uhrzeit",
+      bookmarkCard: "Lesezeichen-Karte",
     }
   },
   "editorToolbar": {
@@ -3869,6 +3878,7 @@ export const de = {
     "urlPlaceholder": "https://example.com",
     "textLabel": "Anzeigetext",
     "textPlaceholder": "Optional – Standard ist die URL",
+    insertAsBookmark: "Als Lesezeichen-Karte einfügen",
     "apply": "Anwenden",
     "remove": "Link entfernen",
     "errorEmpty": "Geben Sie eine URL ein.",

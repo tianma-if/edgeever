@@ -88,6 +88,14 @@ interface EdgeEverDesktopBridge {
   publicNetworkFetch(requestId: string, input: import("@edgeever/shared").PluginPublicFetchRequest): Promise<import("@edgeever/shared").PluginPublicFetchResponse>;
   cancelPublicNetworkFetch(requestId: string): Promise<void>;
   resolveVideoShortUrl?(url: string): Promise<{ resolvedUrl: string } | null>;
+  fetchLinkPreview?(url: string): Promise<{
+    url: string;
+    title: string;
+    description: string;
+    faviconUrl: string;
+    imageUrl: string;
+    fallback?: boolean;
+  } | null>;
   openAiProviderStream(requestId: string, input: {
     url: string;
     method?: string;

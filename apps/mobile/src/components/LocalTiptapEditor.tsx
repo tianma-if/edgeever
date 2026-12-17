@@ -3701,6 +3701,56 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-editor-content .edgeever-unsupported-content--block { display: block; margin: 8px 0; padding: 12px; }
   .edgeever-editor-content .edgeever-unsupported-content--inline { display: inline-block; margin: 0 2px; padding: 2px 6px; }
   .edgeever-editor-content .edgeever-unsupported-mark { border-bottom: 1px dashed ${theme === "dark" ? "#94a3b8" : "#64748b"}; }
+  .edgeever-editor-content .edgeever-bookmark-card {
+    margin: 12px 0;
+    border: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
+    border-radius: 12px;
+    overflow: hidden;
+    background: ${theme === "dark" ? "#0f172a" : "#ffffff"};
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-link {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 12px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+    padding: 12px 14px;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: ${theme === "dark" ? "#f1f5f9" : "#1e293b"};
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-description {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: ${theme === "dark" ? "#94a3b8" : "#64748b"};
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-domain {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: ${theme === "dark" ? "#94a3b8" : "#64748b"};
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-favicon { width: 14px; height: 14px; border-radius: 2px; object-fit: contain; }
+  .edgeever-editor-content .edgeever-bookmark-card-cover { width: 104px; max-height: 96px; object-fit: cover; flex-shrink: 0; }
   .edgeever-editor-content a.edgeever-attachment-link::after, .edgeever-editor-content a[href*="/api/v1/resources/"]::after {
     margin-left: auto;
     flex: 0 0 auto;

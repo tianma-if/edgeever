@@ -2963,6 +2963,14 @@ export const ja = {
     label: "動画プレーヤー：{{filename}}",
     unavailable: "この端末ではこの動画形式を再生できません。ダウンロードするか、外部で開くことはできます。",
   },
+  bookmarkCard: {
+    loading: "リンクのプレビューを取得中…",
+    refresh: "プレビューを更新",
+    openExternal: "新しいタブで開く",
+    revertToLink: "通常のリンクに変換",
+    pastePrompt: "外部リンクを貼り付けました。ブックマークカードに変換しますか？",
+    convertAction: "ブックマークカードに変換",
+  },
   videoEmbed: {
     bilibili: "Bilibili",
     youtube: "YouTube",
@@ -3575,6 +3583,7 @@ export const ja = {
       currentDate: "今日の日付",
       currentTime: "現在時刻",
       currentDateTime: "現在の日時",
+      bookmarkCard: "ブックマークカード",
     },
   },
   editorToolbar: {
@@ -3671,6 +3680,7 @@ export const ja = {
     urlPlaceholder: "https://example.com",
     textLabel: "表示テキスト",
     textPlaceholder: "任意 — 空欄なら URL を使います",
+    insertAsBookmark: "ブックマークカードとして挿入",
     apply: "適用",
     remove: "リンクを外す",
     errorEmpty: "URL を入力してください。",

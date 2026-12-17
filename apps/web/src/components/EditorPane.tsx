@@ -246,7 +246,7 @@ import {
   parseHeadingAnchorHref,
   scrollEditorToHeadingAnchor,
 } from "@/lib/editor-heading-anchor";
-import { pasteBlockMarkdown, pasteExternalVideoEmbed, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
+import { pasteBlockMarkdown, pasteExternalVideoEmbed, extractStandaloneBookmarkPasteUrl, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
 import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import { useStandaloneMobileEditor } from "@/hooks/useStandaloneMobileEditor";
 import { statusSettleMotion } from "@/lib/motion";
@@ -287,8 +287,9 @@ import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
 import { createVideoEmbedExtension } from "./editor/VideoEmbedNode";
+import { createBookmarkCardExtension } from "./editor/BookmarkCardNode";
 import { createEmbeddedCanvasExtension, requestAutoEditNextEmbeddedCanvas } from "./editor/EmbeddedCanvasNode";
-import { EMBEDDED_CANVAS_NODE_TYPE } from "@edgeever/shared";
+import { BOOKMARK_CARD_NODE_TYPE, EMBEDDED_CANVAS_NODE_TYPE } from "@edgeever/shared";
 import { useEditorDocumentActions } from "./editor/useEditorDocumentActions";
 import { useEditorSaveStatus } from "./editor/useEditorSaveStatus";
 import { getEditorSaveChrome } from "./editor/editor-save-chrome";
@@ -895,6 +896,7 @@ const RichEditorPane = ({
       attachment: "",
       "note-link": "",
       "external-link": "",
+      "bookmark-card": "",
       "embedded-whiteboard": "",
     },
   });
@@ -932,6 +934,7 @@ const RichEditorPane = ({
       attachment: t("editorToolbar.attachment"),
       "note-link": t("editorToolbar.noteLink"),
       "external-link": t("editorToolbar.externalLink"),
+      "bookmark-card": t("slashMenu.items.bookmarkCard"),
       "embedded-whiteboard": t("editorToolbar.embeddedWhiteboard"),
     },
   };
@@ -1242,6 +1245,10 @@ const RichEditorPane = ({
     () => createVideoEmbedExtension({ resolveShortUrl: (url) => api.resolveVideoShortUrl(url) }),
     [],
   );
+  const bookmarkCardExtension = useMemo(
+    () => createBookmarkCardExtension({ fetchLinkPreview: (url) => api.fetchLinkPreview(url) }),
+    [],
+  );
   const embeddedCanvasExtension = useMemo(
     () => createEmbeddedCanvasExtension({
       getMemoId: () => currentNoteIdRef.current,
@@ -1271,6 +1278,7 @@ const RichEditorPane = ({
         file: FileAttachment,
         pluginEmbed: pluginEmbedExtension,
         videoEmbed: videoEmbedExtension,
+        bookmarkCard: bookmarkCardExtension,
         embeddedCanvas: embeddedCanvasExtension,
         table: { table: { renderWrapper: true } },
       }),
@@ -1437,8 +1445,22 @@ const RichEditorPane = ({
         const files = getResourceFilesFromDataTransfer(event.clipboardData);
 
         if (files.length === 0 || shouldPreferClipboardTableOverFiles(event.clipboardData, files)) {
-          return pasteExternalVideoEmbed(view, event.clipboardData)
-            || pasteBlockMarkdown(view, event.clipboardData);
+          if (pasteExternalVideoEmbed(view, event.clipboardData)) return true;
+          const bookmarkPasteUrl = extractStandaloneBookmarkPasteUrl(view, event.clipboardData);
+          const handledBlock = pasteBlockMarkdown(view, event.clipboardData);
+          if (bookmarkPasteUrl && !handledBlock && memoRef.current?.id) {
+            const targetMemoId = memoRef.current.id;
+            setPastedBookmarkPrompt({ memoId: targetMemoId, url: bookmarkPasteUrl });
+            if (pastedBookmarkDismissTimerRef.current !== null) {
+              window.clearTimeout(pastedBookmarkDismissTimerRef.current);
+            }
+            pastedBookmarkDismissTimerRef.current = window.setTimeout(() => {
+              setPastedBookmarkPrompt((current) => (current?.url === bookmarkPasteUrl ? null : current));
+            }, 8000);
+          } else {
+            setPastedBookmarkPrompt(null);
+          }
+          return handledBlock;
         }
 
         event.preventDefault();
@@ -1635,12 +1657,62 @@ const RichEditorPane = ({
       .run();
   };
 
+  const [pastedBookmarkPrompt, setPastedBookmarkPrompt] = useState<{ memoId: string; url: string } | null>(null);
+  const pastedBookmarkDismissTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setPastedBookmarkPrompt(null);
+  }, [memo?.id]);
+
+  useEffect(() => () => {
+    if (pastedBookmarkDismissTimerRef.current !== null) {
+      window.clearTimeout(pastedBookmarkDismissTimerRef.current);
+    }
+  }, []);
+
+  const convertPastedUrlToBookmarkCard = useCallback(() => {
+    const prompt = pastedBookmarkPrompt;
+    setPastedBookmarkPrompt(null);
+    if (!prompt || !isEditorReady(editor) || effectiveReadOnly || memoRef.current?.id !== prompt.memoId) {
+      return;
+    }
+    let replaced = false;
+    editor.state.doc.descendants((node, pos) => {
+      if (replaced || node.type.name !== "paragraph") return true;
+      const text = node.textContent.trim();
+      const hasMatchingLink = text === prompt.url || (() => {
+        let matched = false;
+        node.forEach((child) => {
+          if (child.isText && child.marks.some((mark) => mark.type.name === "link" && mark.attrs?.href === prompt.url)) {
+            matched = true;
+          }
+        });
+        return matched && text.length > 0 && text.length <= 2000 && !/\s/.test(text);
+      })();
+      if (!hasMatchingLink) return false;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(
+          { from: pos, to: pos + node.nodeSize },
+          [
+            { type: BOOKMARK_CARD_NODE_TYPE, attrs: { url: prompt.url } },
+            { type: "paragraph" },
+          ],
+        )
+        .run();
+      replaced = true;
+      return false;
+    });
+  }, [editor, effectiveReadOnly, pastedBookmarkPrompt]);
+
   const {
     externalLinkDialogOpen,
     setExternalLinkDialogOpen,
     externalLinkDraft,
     openExternalLinkDialog,
     applyExternalLink,
+    applyBookmarkCard,
     removeExternalLink,
     externalLinkActive,
     mathFormulaOpen,
@@ -4141,6 +4213,11 @@ const RichEditorPane = ({
             showTextField={externalLinkDraft.showTextField}
             canRemove={externalLinkDraft.canRemove}
             onApply={applyExternalLink}
+            onApplyBookmark={
+              !useMarkdownSourceEditor && !useMobilePlainTextEditor
+                ? applyBookmarkCard
+                : undefined
+            }
             onRemove={removeExternalLink}
           />
         </Suspense>
@@ -4881,6 +4958,34 @@ const RichEditorPane = ({
             {t("editor.readingStyleSaveFailed")}
           </p>
         )}
+        {pastedBookmarkPrompt && pastedBookmarkPrompt.memoId === memo.id && !effectiveReadOnly && !useMarkdownSourceEditor && !useMobilePlainTextEditor ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/90 px-4 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          >
+            <span className="truncate">{t("bookmarkCard.pastePrompt")}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                onClick={convertPastedUrlToBookmarkCard}
+              >
+                {t("bookmarkCard.convertAction")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs text-slate-500"
+                onClick={() => setPastedBookmarkPrompt(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
         <EditorSaveRecoveryBanner
           saveState={saveState}
           conflictReason={saveConflictReason}

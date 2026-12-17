@@ -2950,6 +2950,14 @@ export const enUS = {
     label: "Video player: {{filename}}",
     unavailable: "This video format cannot be played on this device. You can still download it or open it externally.",
   },
+  bookmarkCard: {
+    loading: "Fetching link preview…",
+    refresh: "Refresh link preview",
+    openExternal: "Open link in new tab",
+    revertToLink: "Convert to plain link",
+    pastePrompt: "External link pasted. Convert it to a bookmark card?",
+    convertAction: "Convert to bookmark card",
+  },
   videoEmbed: {
     bilibili: "Bilibili",
     youtube: "YouTube",
@@ -3562,6 +3570,7 @@ export const enUS = {
       currentDate: "Current date",
       currentTime: "Current time",
       currentDateTime: "Current date and time",
+      bookmarkCard: "Bookmark card",
     },
   },
   editorToolbar: {
@@ -3658,6 +3667,7 @@ export const enUS = {
     urlPlaceholder: "https://example.com",
     textLabel: "Display text",
     textPlaceholder: "Optional — defaults to the URL",
+    insertAsBookmark: "Insert as bookmark card",
     apply: "Apply",
     remove: "Remove link",
     errorEmpty: "Enter a URL.",

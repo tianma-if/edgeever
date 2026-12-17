@@ -3162,6 +3162,14 @@ export const fr = {
     label: "Lecteur vidéo : {{filename}}",
     unavailable: "Ce format vidéo ne peut pas être lu sur cet appareil. Vous pouvez toujours le télécharger ou l'ouvrir en externe."
   },
+  bookmarkCard: {
+    loading: "Récupération de l'aperçu du lien…",
+    refresh: "Actualiser l'aperçu du lien",
+    openExternal: "Ouvrir le lien dans un nouvel onglet",
+    revertToLink: "Convertir en lien simple",
+    pastePrompt: "Lien externe collé. Le convertir en carte de signet ?",
+    convertAction: "Convertir en carte de signet",
+  },
   videoEmbed: {
     bilibili: "Bilibili",
     youtube: "YouTube",
@@ -3772,7 +3780,8 @@ export const fr = {
       ai: "Demander à l'IA",
       currentDate: "Date actuelle",
       currentTime: "Heure actuelle",
-      currentDateTime: "Date et heure actuelles"
+      currentDateTime: "Date et heure actuelles",
+      bookmarkCard: "Carte de signet",
     }
   },
   editorToolbar: {
@@ -3869,6 +3878,7 @@ export const fr = {
     urlPlaceholder: "https://example.com",
     textLabel: "Texte affiché",
     textPlaceholder: "Facultatif — utilise l'URL par défaut",
+    insertAsBookmark: "Insérer en carte de signet",
     apply: "Appliquer",
     remove: "Supprimer le lien",
     errorEmpty: "Veuillez saisir une URL.",

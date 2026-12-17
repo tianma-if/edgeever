@@ -3162,6 +3162,14 @@ export const es = {
     "label": "Reproductor de vídeo: {{filename}}",
     "unavailable": "Este formato de vídeo no se puede reproducir en este dispositivo. Aún puedes descargarlo o abrirlo externamente."
   },
+  bookmarkCard: {
+    loading: "Obteniendo vista previa del enlace…",
+    refresh: "Actualizar vista previa",
+    openExternal: "Abrir enlace en una pestaña nueva",
+    revertToLink: "Convertir en enlace normal",
+    pastePrompt: "Se pegó un enlace externo. ¿Convertirlo en tarjeta de marcador?",
+    convertAction: "Convertir en tarjeta",
+  },
   "videoEmbed": {
     "bilibili": "Bilibili",
     "youtube": "YouTube",
@@ -3772,7 +3780,8 @@ export const es = {
       "ai": "Preguntar a la IA",
       "currentDate": "Fecha actual",
       "currentTime": "Hora actual",
-      "currentDateTime": "Fecha y hora actuales"
+      "currentDateTime": "Fecha y hora actuales",
+      bookmarkCard: "Tarjeta de marcador",
     }
   },
   "editorToolbar": {
@@ -3869,6 +3878,7 @@ export const es = {
     "urlPlaceholder": "https://ejemplo.com",
     "textLabel": "Texto para mostrar",
     "textPlaceholder": "Opcional: por defecto se usará la URL",
+    insertAsBookmark: "Insertar como tarjeta",
     "apply": "Aplicar",
     "remove": "Eliminar enlace",
     "errorEmpty": "Introduce una URL.",

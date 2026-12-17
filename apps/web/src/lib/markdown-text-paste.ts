@@ -1,9 +1,11 @@
 import {
+  BOOKMARK_CARD_NODE_TYPE,
   VIDEO_EMBED_NODE_TYPE,
   docToMarkdown,
   extractClipboardTable,
   markdownToDoc,
   normalizeVideoEmbedAttributes,
+  parseExternalBookmarkUrl,
   parseExternalVideoUrl,
   promoteFirstRowTableHeader,
 } from "@edgeever/shared";
@@ -118,6 +120,42 @@ export const pasteExternalVideoEmbed = (
     .scrollIntoView()
     .setMeta("paste", true));
   return true;
+};
+
+/**
+ * Detects a standalone pasted HTTP(S) URL eligible to convert to a bookmark card.
+ */
+export const extractStandaloneBookmarkPasteUrl = (
+  view: { state: EditorState },
+  data: DataTransfer | null,
+): string | null => {
+  const input = (view as { input?: { shiftKey?: boolean; lastKeyCode?: number | null } }).input;
+  if (input?.shiftKey && input.lastKeyCode !== 45) return null;
+  if (!data || data.getData("vscode-editor-data")) return null;
+
+  const { $from, $to } = view.state.selection;
+  if ($from.parent.type.spec.code || !$from.sameParent($to)) return null;
+  if ($from.parent.type.name !== "paragraph") return null;
+  const coversEntireParagraph = $from.parent.content.size === 0
+    || ($from.parentOffset === 0 && $to.parentOffset === $from.parent.content.size);
+  if (!coversEntireParagraph) return null;
+
+  const plainText = data.getData("text/plain").trim();
+  if (!plainText || /[\r\n]/.test(plainText)) return null;
+  if (parseExternalVideoUrl(plainText)) return null;
+  const parsed = parseExternalBookmarkUrl(plainText);
+  if (!parsed) return null;
+  if (!isPlainCopiedVideoLinkHtml(data.getData("text/html"), plainText)) return null;
+
+  const bookmarkType = view.state.schema.nodes[BOOKMARK_CARD_NODE_TYPE];
+  if (!bookmarkType) return null;
+  const parentDepth = $from.depth - 1;
+  if (parentDepth < 0) return null;
+  const grandParent = $from.node(parentDepth);
+  const index = $from.index(parentDepth);
+  if (!grandParent.canReplaceWith(index, index + 1, bookmarkType)) return null;
+
+  return parsed.url;
 };
 
 /**

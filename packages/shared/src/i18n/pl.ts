@@ -2963,6 +2963,14 @@ export const pl = {
     label: "Odtwarzacz wideo: {{filename}}",
     unavailable: "Tego formatu wideo nie można odtworzyć na tym urządzeniu. Nadal możesz go pobrać lub otworzyć w innej aplikacji.",
   },
+  bookmarkCard: {
+    loading: "Pobieranie podglądu linku…",
+    refresh: "Odśwież podgląd linku",
+    openExternal: "Otwórz link w nowej karcie",
+    revertToLink: "Zamień na zwykły link",
+    pastePrompt: "Wklejono zewnętrzny link. Zamienić na kartę zakładki?",
+    convertAction: "Zamień na kartę zakładki",
+  },
   videoEmbed: {
     bilibili: "Bilibili",
     youtube: "YouTube",
@@ -3575,6 +3583,7 @@ export const pl = {
       currentDate: "Bieżąca data",
       currentTime: "Bieżąca godzina",
       currentDateTime: "Bieżąca data i godzina",
+      bookmarkCard: "Karta zakładki",
     },
   },
   editorToolbar: {
@@ -3671,6 +3680,7 @@ export const pl = {
     urlPlaceholder: "https://example.com",
     textLabel: "Wyświetlany tekst",
     textPlaceholder: "Opcjonalnie — domyślnie adres URL",
+    insertAsBookmark: "Wstaw jako kartę zakładki",
     apply: "Zastosuj",
     remove: "Usuń link",
     errorEmpty: "Wpisz adres URL.",

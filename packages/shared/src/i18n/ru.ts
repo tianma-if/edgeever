@@ -2974,6 +2974,14 @@ export const ru = {
     label: "Видеоплеер: {{filename}}",
     unavailable: "Этот видеоформат нельзя воспроизвести на этом устройстве. Вы всё ещё можете скачать файл или открыть его во внешней программе.",
   },
+  bookmarkCard: {
+    loading: "Загрузка превью ссылки…",
+    refresh: "Обновить превью ссылки",
+    openExternal: "Открыть ссылку в новой вкладке",
+    revertToLink: "Преобразовать в обычную ссылку",
+    pastePrompt: "Вставлена внешняя ссылка. Преобразовать в карточку?",
+    convertAction: "Преобразовать в карточку",
+  },
   videoEmbed: {
     bilibili: "Bilibili",
     youtube: "YouTube",
@@ -3586,6 +3594,7 @@ export const ru = {
       currentDate: "Текущая дата",
       currentTime: "Текущее время",
       currentDateTime: "Дата и время",
+      bookmarkCard: "Карточка ссылки",
     },
   },
   editorToolbar: {
@@ -3682,6 +3691,7 @@ export const ru = {
     urlPlaceholder: "https://example.com",
     textLabel: "Отображаемый текст",
     textPlaceholder: "Необязательно — по умолчанию URL",
+    insertAsBookmark: "Вставить как карточку",
     apply: "Применить",
     remove: "Удалить ссылку",
     errorEmpty: "Введите URL.",

@@ -2975,6 +2975,14 @@ export const zhCN = {
     label: "视频播放器：{{filename}}",
     unavailable: "当前设备无法播放此视频格式，你仍可下载或在外部打开。",
   },
+  bookmarkCard: {
+    loading: "正在获取链接摘要…",
+    refresh: "刷新链接预览",
+    openExternal: "在新标签页打开链接",
+    revertToLink: "切换为普通链接",
+    pastePrompt: "已粘贴外部链接，是否转为书签卡片？",
+    convertAction: "转为书签卡片",
+  },
   videoEmbed: {
     bilibili: "B 站视频",
     youtube: "YouTube",
@@ -3585,6 +3593,7 @@ export const zhCN = {
       currentDate: "当前日期",
       currentTime: "当前时间",
       currentDateTime: "当前日期和时间",
+      bookmarkCard: "外部链接卡片",
     },
   },
   editorToolbar: {
@@ -3681,6 +3690,7 @@ export const zhCN = {
     urlPlaceholder: "https://example.com",
     textLabel: "显示文字",
     textPlaceholder: "可选，默认使用网址",
+    insertAsBookmark: "插入为书签卡片",
     apply: "应用",
     remove: "移除链接",
     errorEmpty: "请输入网址。",

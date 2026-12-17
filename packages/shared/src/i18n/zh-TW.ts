@@ -2975,6 +2975,14 @@ export const zhTW = {
     label: "影片播放器：{{filename}}",
     unavailable: "當前裝置無法播放此影片格式，你仍可下載或在外部開啟。",
   },
+  bookmarkCard: {
+    loading: "正在取得連結摘要…",
+    refresh: "重新整理連結預覽",
+    openExternal: "在新分頁開啟連結",
+    revertToLink: "切換為普通連結",
+    pastePrompt: "已貼上外部連結，是否轉為書籤卡片？",
+    convertAction: "轉為書籤卡片",
+  },
   videoEmbed: {
     bilibili: "B 站影片",
     youtube: "YouTube",
@@ -3585,6 +3593,7 @@ export const zhTW = {
       currentDate: "當前日期",
       currentTime: "當前時間",
       currentDateTime: "當前日期和時間",
+      bookmarkCard: "外部連結卡片",
     },
   },
   editorToolbar: {
@@ -3681,6 +3690,7 @@ export const zhTW = {
     urlPlaceholder: "https://example.com",
     textLabel: "顯示文字",
     textPlaceholder: "可選，預設使用網址",
+    insertAsBookmark: "插入為書籤卡片",
     apply: "應用",
     remove: "移除連結",
     errorEmpty: "請輸入網址。",
