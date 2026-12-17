@@ -70,7 +70,7 @@ test("clicking a long text cell expands a floating popover for reading, copying,
     expect(cellBox).not.toBeNull();
     await titleButton.click();
 
-    const dialog = grid.getByRole("dialog", { name: "热点标题", exact: true });
+    const dialog = page.getByRole("dialog", { name: "热点标题", exact: true });
     const textarea = dialog.getByRole("textbox", { name: "热点标题", exact: true });
     await expect(dialog).toBeVisible();
     await expect(textarea).toBeFocused();
@@ -90,7 +90,7 @@ test("clicking a long text cell expands a floating popover for reading, copying,
     const bodyButton = grid.getByRole("button", { name: longMultilineBody.replace(/\n/g, " "), exact: true });
     await bodyButton.click();
 
-    const bodyDialog = grid.getByRole("dialog", { name: "候选推文正文", exact: true });
+    const bodyDialog = page.getByRole("dialog", { name: "候选推文正文", exact: true });
     const bodyTextarea = bodyDialog.getByRole("textbox", { name: "候选推文正文", exact: true });
     await expect(bodyTextarea).toHaveValue(longMultilineBody);
 
@@ -126,7 +126,7 @@ test("clicking a long text cell expands a floating popover for reading, copying,
     await expect(readOnlyTitleButton).toBeEnabled();
     await readOnlyTitleButton.click();
 
-    const readOnlyDialog = grid.getByRole("dialog", { name: "热点标题", exact: true });
+    const readOnlyDialog = page.getByRole("dialog", { name: "热点标题", exact: true });
     await expect(readOnlyDialog).toBeVisible();
     await expect(readOnlyDialog).toContainText(longTitle);
     await expect(readOnlyDialog.getByRole("textbox")).toHaveCount(0);
