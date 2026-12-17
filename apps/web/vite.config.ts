@@ -1,4 +1,4 @@
-import { workspaceRoute } from "./src/lib/workspace-route.ts";
+import { isWorkspaceNavigation } from "./src/lib/workspace-route.ts";
 import { automaticPosterThumbnails } from "./poster-thumbnails.ts";
 import { pdfjsWasmAssets } from "./pdfjs-wasm.ts";
 import react from "@vitejs/plugin-react";
@@ -227,9 +227,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Cache the entry graph with its HTML revision. Keep optional editors
+        // Precache only fingerprinted assets plus the web manifest. Keep optional editors
         // and the large workspace dependency tree out of the install path.
-        globPatterns: ["index.html"],
+        globPatterns: [],
         manifestTransforms: [async (entries) => ({
           manifest: [
             ...entries,
@@ -242,11 +242,17 @@ export default defineConfig({
           warnings: [],
         })],
         cleanupOutdatedCaches: true,
-        navigateFallback: "index.html",
-        // Only authenticated SPA routes share this static shell. Share pages,
-        // forms, API endpoints and independent HTML entries must reach the server.
-        navigateFallbackAllowlist: [workspaceRoute],
+        navigateFallback: null,
+        navigationPreload: true,
         runtimeCaching: [
+          {
+            urlPattern: isWorkspaceNavigation,
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "edgeever-app-shell",
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             urlPattern: ({ url }) => /^\/api\/v1\/resources\/[^/]+\/blob$/.test(url.pathname),
             handler: "CacheFirst",

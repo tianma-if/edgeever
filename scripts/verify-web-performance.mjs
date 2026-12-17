@@ -17,9 +17,10 @@ const precacheStart = serviceWorker.indexOf("precacheAndRoute(");
 assert.ok(precacheStart >= 0, "Web service worker must still register a precache route so outdated caches can be cleaned up");
 const precacheCall = serviceWorker.slice(precacheStart, serviceWorker.indexOf(");", precacheStart) + 2);
 const precacheURLs = [...precacheCall.matchAll(/\{url:"([^"]+)"/g)].map((match) => match[1]);
-assert.match(serviceWorker, /NavigationRoute\(.+createHandlerBoundToURL\("index.html"\),\{allowlist:/,
-  "Only explicitly allowed workspace navigations may use the cached shell");
-assert.match(precacheCall, /url:"index.html",revision:"[^"]+"/, "The HTML shell must be versioned");
+assert.match(serviceWorker, /NetworkFirst/, "Navigation must prefer the current deployment");
+assert.match(serviceWorker, /edgeever-app-shell/, "Keep the navigation cache separate");
+assert.doesNotMatch(serviceWorker, /NavigationRoute|PrecacheFallbackPlugin/, "Never force a cached HTML shell");
+assert.ok(!precacheURLs.some(url => url.endsWith(".html")), "HTML entrypoints must not be precached");
 const modulePreloads = indexHtml.match(/<link rel="modulepreload"[^>]+>/g)?.join("\n") ?? "";
 const initialOptionalPattern = /vendor-code-highlight|vendor-D3|beautiful-mermaid|vendor-(?:mermaid|tiptap|prosemirror|floating|codemirror|x6|infographic|excalidraw|streamdown)|vendor~(?:wasm|emacs-lisp)-|ui-primitives|mermaid\.core|[^"']*Diagram(?:EditorPane)?-/;
 assert.doesNotMatch(modulePreloads, initialOptionalPattern, "Optional editor and diagram chunks must remain out of the initial HTML modulepreload list");
@@ -47,7 +48,7 @@ const settingsEntry = assets.find(name => /^SettingsPane-.*\.js$/.test(name));
 const workspaceEntry = assets.find(name => /^WorkspaceApp-.*\.js$/.test(name));
 assert.ok(settingsEntry && workspaceEntry, "Settings and workspace entries must exist");
 const shellFiles = [
-  "index.html", "manifest.webmanifest", 'assets/' + workspaceEntry,
+  "manifest.webmanifest", 'assets/' + workspaceEntry,
   ...startupGraph.initialJavaScriptFiles,
   ...Array.from(indexHtml.matchAll(/href="\/(assets\/[^"]+\.css)"/g), match => match[1]),
 ];
