@@ -8,6 +8,9 @@ import {
   getPosterSummary,
   getWhiteboardSummary,
   getTableSummary,
+  getTablePageField,
+  parseTableDocumentMetadata,
+  tablePageEntryFromPrefix,
   resolveMemoListScope,
   type MemoSummary,
 } from "@edgeever/shared";
@@ -62,6 +65,7 @@ export type ListMemosInput = {
   workspaceId: string;
   scope?: string;
   userId?: string;
+  hideRowPages?: boolean;
   includeTotal?: boolean;
   notebookId?: string;
   includeNotebookDescendants?: boolean;
@@ -240,7 +244,12 @@ export const listMemos = async (
   const orderTable = indexed ? "f" : "m";
   const baseConditions = ["m.workspace_id = ?", deletedClause];
   const baseBinds: unknown[] = [input.workspaceId];
-
+  const access = input.notebookAccess;
+  const sourceAccess = access?.restricted ? memoNotebookAccessSql("p.notebook_id", access, "read") : "1 = 1";
+  const sourceBinds = access?.restricted ? notebookAccessBinds(access, "read") : [];
+  const liveSource = `p.workspace_id = m.workspace_id AND p.id = m.row_table_id AND m.row_record_id IS NOT NULL
+    AND p.is_deleted = 0 AND ${sourceAccess}`;
+  const hideRows = input.hideRowPages && (scope || notebookId) && !query && !tag && !includeTrash;
   if (allNotesUserId) {
     baseConditions.push(`m.notebook_id NOT IN (${allNotesHiddenIdsSql})`);
     baseBinds.push(allNotesUserId);
@@ -300,6 +309,18 @@ export const listMemos = async (
     return "m.is_pinned DESC, m.updated_at DESC, m.id DESC";
   };
 
+  type Range = [string, unknown[]];
+  const titleCursorRange = (position: MemoListCursor): Range => {
+    const operator = sort === "title-desc" ? "<" : ">";
+    const pinned = position.pinned ?? 0;
+    const title = position.titleKey ?? position.title ?? "";
+    const updatedAt = position.updatedAt ?? "";
+    return [
+      `(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${operator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))))`,
+      [pinned, pinned, title, title, updatedAt, updatedAt, position.id],
+    ];
+  };
+
   const cursorConditions = [...baseConditions];
   const cursorBinds = [...baseBinds];
   if (cursor) {
@@ -316,11 +337,9 @@ export const listMemos = async (
       cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at > ? OR (m.updated_at = ? AND m.id > ?))))");
       cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
     } else if (isTitleSort(sort)) {
-      const titleOperator = sort === "title-desc" ? "<" : ">";
-      cursorConditions.push(
-        `(m.is_pinned < ? OR (m.is_pinned = ? AND (${titleSortExpression} ${titleOperator} ? OR (${titleSortExpression} = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))))`,
-      );
-      cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.titleKey ?? cursor.title ?? "", cursor.titleKey ?? cursor.title ?? "", cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
+      const [condition, values] = titleCursorRange(cursor);
+      cursorConditions.push(condition);
+      cursorBinds.push(...values);
     } else {
       cursorConditions.push("(m.is_pinned < ? OR (m.is_pinned = ? AND (m.updated_at < ? OR (m.updated_at = ? AND m.id < ?))))");
       cursorBinds.push(cursor.pinned ?? 0, cursor.pinned ?? 0, cursor.updatedAt ?? "", cursor.updatedAt ?? "", cursor.id);
@@ -328,10 +347,24 @@ export const listMemos = async (
   }
 
   const pageLimit = limit + 1;
-  const finish = (rows: MemoSummaryRow[], totalCount: number | undefined, relaxed = false): ListMemosResult => {
+  const finish = async (rows: MemoSummaryRow[], totalCount: number | undefined, relaxed = false): Promise<ListMemosResult> => {
     const page = rows.slice(0, limit);
+    const memos = page.map(mapMemoSummary);
+    if (input.hideRowPages !== undefined && page.length) {
+      const sources = await database.prepare(
+        `SELECT m.id AS memo_id, p.id, p.title FROM json_each(?) ids
+         CROSS JOIN memos m ON m.id = ids.value CROSS JOIN memos p ON ${liveSource}
+         WHERE m.workspace_id = ?`,
+      ).bind(JSON.stringify(page.map(row => row.id)), ...sourceBinds, input.workspaceId)
+        .all<{ memo_id: string; id: string; title: string | null }>();
+      const byMemo = new Map(sources.results.map(row => [row.memo_id, { id: row.id, title: row.title }]));
+      for (const memo of memos) {
+        const source = byMemo.get(memo.id);
+        if (source) memo.rowSource = source;
+      }
+    }
     return {
-      memos: page.map(mapMemoSummary),
+      memos,
       ...(input.includeTotal === false ? {} : { totalCount: totalCount ?? page.length }),
       nextCursor: rows.length > limit
         ? encodeMemoListCursor(page[page.length - 1], sort, includeTrash, relaxed)
@@ -462,7 +495,48 @@ export const listMemos = async (
     return finish(rows.results, totalRow?.count);
   }
 
-  const readPage = (conditions: string[], binds: unknown[], rowLimit: number) =>
+  const enabledEntries = new Map<string, boolean>();
+  const checkEntries = async (ids: Array<string | null>) => {
+    const missing = [...new Set(ids.filter((id): id is string => !!id && !enabledEntries.has(id)))];
+    if (!missing.length) return;
+    const readParents = (keys: string[], markdown: string) => database.prepare(
+      `SELECT p.id, CASE WHEN h.table_id IS NULL AND c.shared_table_revision IS NULL THEN ${markdown} END AS markdown,
+              h.header_json AS header
+       FROM json_each(?) ids CROSS JOIN memos p ON p.id = ids.value CROSS JOIN memo_contents c ON c.memo_id = p.id
+       LEFT JOIN ee_table_heads h ON h.table_id = p.id AND h.workspace_id = p.workspace_id
+         AND (c.shared_table_revision IS NOT NULL OR EXISTS (SELECT 1 FROM ee_table_activation WHERE id = 1))
+       WHERE p.workspace_id = ? AND p.is_deleted = 0 AND ${sourceAccess}`,
+    ).bind(JSON.stringify(keys), input.workspaceId, ...sourceBinds)
+      .all<{ id: string; markdown: string | null; header: string | null }>();
+    const parents = await readParents(missing, "substr(c.content_markdown, instr(c.content_markdown, '<!-- edgeever-table-v1:'), 4096)");
+    for (const id of missing) enabledEntries.set(id, false);
+    const incomplete: string[] = [];
+    for (const parent of parents.results) {
+      const enabled = parent.header ? Boolean(getTablePageField(JSON.parse(parent.header)))
+        : parent.markdown == null ? false : tablePageEntryFromPrefix(parent.markdown);
+      if (enabled === null) incomplete.push(parent.id);
+      else enabledEntries.set(parent.id, enabled);
+    }
+    if (incomplete.length) {
+      const full = await readParents(incomplete, "c.content_markdown");
+      for (const parent of full.results) {
+        const table = parent.header ? JSON.parse(parent.header) : parseTableDocumentMetadata(parent.markdown);
+        enabledEntries.set(parent.id, Boolean(getTablePageField(table)));
+      }
+    }
+  };
+
+  const parentId = "CASE WHEN m.row_record_id IS NOT NULL THEN m.row_table_id END";
+  let visibleCount: number | undefined;
+  if (hideRows && input.includeTotal !== false) {
+    const groups = await database.prepare(
+      `SELECT ${parentId} AS parent, COUNT(*) AS n FROM memos m WHERE ${baseConditions.join(" AND ")} GROUP BY parent`,
+    ).bind(...baseBinds).all<{ parent: string | null; n: number }>();
+    await checkEntries(groups.results.map(group => group.parent));
+    visibleCount = groups.results.reduce((n, group) => group.parent && enabledEntries.get(group.parent) ? n : n + group.n, 0);
+  }
+
+  const readPage = (conditions: string[], binds: unknown[], rowLimit: number, ids?: string[]) =>
     database.prepare(
       `SELECT m.id, ${titleSelect} m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
               m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
@@ -471,25 +545,15 @@ export const listMemos = async (
                     SELECT row_count FROM ee_table_heads WHERE workspace_id = m.workspace_id AND table_id = m.id
                   ) END AS shared_table_count,
                   ${CONNECTOR_PROVIDERS_SELECT_SQL}
-       FROM memos m ${feedJoin}
+       FROM ${ids ? "json_each(?) picked CROSS JOIN memos m ON m.id = picked.value" : "memos m"} ${feedJoin}
        INNER JOIN memo_contents mc ON mc.memo_id = m.id
        WHERE ${conditions.join(" AND ")}
-       ORDER BY ${getOrderBy()}
+       ORDER BY ${ids ? "picked.key" : getOrderBy()}
        LIMIT ?`,
-    ).bind(...binds, rowLimit).all<MemoSummaryRow>();
+    ).bind(...(ids ? [JSON.stringify(ids)] : []), ...binds, rowLimit).all<MemoSummaryRow>();
 
-  const readRanges = async (ranges: [string, unknown[]][]) => {
-    const result: MemoSummaryRow[] = [];
-    for (const [condition, binds] of ranges) {
-      const page = await readPage([...baseConditions, condition], [...baseBinds, ...binds], pageLimit - result.length);
-      result.push(...page.results);
-      if (result.length === pageLimit) break;
-    }
-    return result;
-  };
-
-  const readRows = async () => {
-    if (allNotesUserId && !isTitleSort(sort)) {
+  const rangesFor = (cursor: MemoListCursor | null): Range[] => {
+    if ((allNotesUserId || hideRows) && !includeTrash && !isTitleSort(sort)) {
       // Fix the pin partition so either direction can seek into the same time index.
       const created = sort === "created-asc" || sort === "created-desc";
       const column = created ? "created_at" : "updated_at";
@@ -500,28 +564,84 @@ export const listMemos = async (
           [pinned, (created ? cursor.createdAt : cursor.updatedAt) ?? "", cursor.id]]
         : ["m.is_pinned = 1", []]];
       if (pinned && filter !== "pinned") ranges.push(["m.is_pinned = 0", []]);
-      return readRanges(ranges);
+      return ranges;
     }
-    if (!indexed || !cursor) return (await readPage(cursorConditions, cursorBinds, pageLimit)).results;
+    if (!cursor) return [["1=1", []]];
+    if (!indexed) return [titleCursorRange(cursor)];
     // Each adjacent index range starts at the cursor, including long runs
     // of identical titles. Stop as soon as the lookahead row is present.
     const pinned = cursor.pinned ?? 0;
     const ranges: [string, unknown[]][] = [
       ["f.is_pinned = ? AND f.sort_key = ? AND (f.updated_at, f.id) < (?, ?)",
-        [pinned, cursor.titleKey, cursor.updatedAt, cursor.id]],
+        [pinned, cursor.titleKey, cursor.updatedAt ?? "", cursor.id]],
       [`f.is_pinned = ? AND f.sort_key ${sort === "title-desc" ? "<" : ">"} ?`, [pinned, cursor.titleKey]],
     ];
-    if (pinned) ranges.push(["f.is_pinned = 0", []]);
-    return readRanges(ranges);
+    if (pinned && filter !== "pinned") ranges.push(["f.is_pinned = 0", []]);
+    return ranges;
+  };
+
+  const readRows = async () => {
+    if (!hideRows && (!indexed || !cursor) && (!allNotesUserId || isTitleSort(sort))) {
+      return (await readPage(cursorConditions, cursorBinds, pageLimit)).results;
+    }
+    if (!hideRows || visibleCount !== undefined) {
+      const result: MemoSummaryRow[] = [];
+      const excluded = [...enabledEntries].filter(([, enabled]) => enabled).map(([id]) => id);
+      for (const [condition, values] of rangesFor(cursor)) {
+        const conditions = [...baseConditions, condition];
+        const binds = [...baseBinds, ...values];
+        if (excluded.length) {
+          conditions.push("(m.row_record_id IS NULL OR m.row_table_id IS NULL OR m.row_table_id NOT IN (SELECT value FROM json_each(?)))");
+          binds.push(JSON.stringify(excluded));
+        }
+        const page = await readPage(conditions, binds, pageLimit - result.length);
+        result.push(...page.results);
+        if (result.length === pageLimit) break;
+      }
+      return result;
+    }
+
+    // Advance by the last inspected key, including hidden rows. Fetch bodies
+    // only for the visible page and its lookahead.
+    const ids: string[] = [];
+    let after = cursor;
+    let batchSize = Math.max(24, pageLimit);
+    while (ids.length < pageLimit) {
+      let last: MemoListCursor | null = null;
+      for (const [condition, values] of rangesFor(after)) {
+        const batch = await database.prepare(
+          `SELECT m.id, m.is_pinned AS pinned, m.created_at AS createdAt, m.updated_at AS updatedAt,
+                  ${indexed ? "f.sort_key AS titleKey," : isTitleSort(sort) ? titleSortExpression + " AS title," : ""}
+                  ${parentId} AS parent
+           FROM memos m ${feedJoin}
+           WHERE ${baseConditions.join(" AND ")} AND ${condition}
+           ORDER BY ${getOrderBy()} LIMIT ?`,
+        ).bind(...baseBinds, ...values, batchSize).all<MemoListCursor & { parent: string | null }>();
+        await checkEntries(batch.results.map(row => row.parent));
+        for (const row of batch.results) {
+          if (!row.parent || !enabledEntries.get(row.parent)) ids.push(row.id);
+          if (ids.length === pageLimit) break;
+        }
+        if (ids.length === pageLimit) break;
+        if (batch.results.length === batchSize) {
+          last = batch.results[batchSize - 1];
+          break;
+        }
+      }
+      if (!last) break;
+      after = last;
+      batchSize = Math.min(1024, batchSize * 2);
+    }
+    return ids.length ? (await readPage(baseConditions, baseBinds, pageLimit, ids)).results : [];
   };
 
   const [rows, totalRow] = await Promise.all([
     readRows(),
-    input.includeTotal === false ? Promise.resolve(null) : database.prepare(
+    hideRows || input.includeTotal === false ? Promise.resolve(null) : database.prepare(
       `SELECT COUNT(*) AS count
        FROM memos m
        WHERE ${baseConditions.join(" AND ")}`,
     ).bind(...baseBinds).first<{ count: number }>(),
   ]);
-  return finish(rows, totalRow?.count);
+  return finish(rows, visibleCount ?? totalRow?.count);
 };

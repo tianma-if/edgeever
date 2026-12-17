@@ -1,9 +1,5 @@
 import type { ImportMemosInput, ImportMemosResponse } from "@edgeever/shared/note-import/types";
 import type { MemoListScope, NotebookUpdateInput } from "@edgeever/shared";
-import {
-  parsePreparedAiGeneration,
-  streamDirectAiGeneration,
-} from "./ai-direct-stream";
 import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
@@ -171,6 +167,7 @@ export type EdgeEverClientOptions = {
 export type InstanceHealth = {
   ok: true;
   tableSchemaVersion?: number;
+  tableViewLayouts?: string[];
   name: string;
   runtime?: string | null;
   containerImageSource?: "official-ghcr" | "custom" | "unknown" | string | null;
@@ -992,6 +989,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     streamAiGeneration: async (payload: AiGenerateInput, streamOptions: { signal?: AbortSignal; onEvent: (event: AiStreamEvent) => void }) => {
       throwIfAborted(streamOptions.signal);
+      const { parsePreparedAiGeneration, streamDirectAiGeneration } = await import("./ai-direct-stream");
       const prepare = async (run: AiRunRequest = { segmentation: {} }) => {
         const { context, response } = await send("/api/v1/ai/generate/prepare", {
           // This client can send a request without an output limit when none is known, and can run
@@ -1188,6 +1186,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     listMemos: (params: {
       scope?: MemoListScope;
       notebookId?: string | null;
+      hideRowPages?: boolean;
       includeTotal?: boolean;
       includeDescendants?: boolean;
       q?: string;
@@ -1238,6 +1237,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         search.set("limit", String(params.limit));
       }
 
+      if (params.hideRowPages !== undefined) search.set("hideRowPages", params.hideRowPages ? "1" : "0");
       if (params.includeTotal === false) search.set("includeTotal", "0");
       return request<ListMemosResponse>(`/api/v1/memos?${search.toString()}`);
     },

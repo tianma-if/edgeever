@@ -1,5 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
+import { TableConditionOptions } from "./TableConditionOptions";
 import { Checkbox } from "./ui/checkbox";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
@@ -7,7 +7,7 @@ import { autocompletion, type CompletionContext } from "@codemirror/autocomplete
 import { useAppearanceTheme } from "./ThemeProvider";
 import { Zap, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
+import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, tableViewLayoutRequiredFieldIds, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -26,6 +26,14 @@ function VisualExpression({ value, change, fields, variables }: {
   const kind = !node ? value === null ? "null" : typeof value : "call" in node ? functionName(node.call) : "history" in node ? node.history : "op" in node ? node.op : "field" in node ? node.previous ? "previous" : "field" : "variable" in node ? "variable" : "today" in node ? "today" : "triggerTime";
   const choices: Record<string, Formula> = { field: { field: fields[0]!.id }, today: { today: true }, string: "", number: 0, boolean: true, null: null,
     empty: { op: "empty", value: "" }, not: { op: "not", value: true }, abs: { op: "abs", value: 0 }, if: { op: "if", condition: true, yes: "", no: "" } };
+  const selects = fields.filter(field => field.type === "select");
+  const membership = node && "values" in node ? node : null;
+  const ref = membership?.value;
+  const selected = ref && typeof ref === "object" && "field" in ref ? ref : null;
+  const source = selects.find(field => field.id === selected?.field);
+  if (selects.length) for (const op of ["in", "notIn"] as const) {
+    choices[op] = { op, value: selected ?? { field: selects[0]!.id }, values: membership?.values ?? [] };
+  }
   for (const fn of functions) choices[functionName(fn)] = { call: fn, args: fn.parameters.map(() => 0) };
   for (const name of historyFunctions) choices[name] = { history: name, fieldId: fields.find(field => field.trackHistory)?.id ?? fields[0]!.id,
     ...(["ENTER_COUNT", "LAST_ENTERED", "MINUTES_IN"].includes(name) ? { match: "" } : {}) };
@@ -45,7 +53,7 @@ function VisualExpression({ value, change, fields, variables }: {
   return <div className="grid min-w-0 gap-2">
     <div className="flex flex-wrap items-center gap-2">
       <TableSelect aria-label={t("calculations.expression")} className={control} value={kind} onValueChange={next => change(choices[next]!)}>
-        {Object.keys(choices).map(key => <TableOption key={key} value={key}>{key.startsWith("FN_") ? key : t(`calculations.${key}`)}</TableOption>)}
+        {Object.keys(choices).map(key => <TableOption key={key} value={key}>{key.startsWith("FN_") ? key : key === "in" || key === "notIn" ? t(`structuredTable.operators.${key}`) : t(`calculations.${key}`)}</TableOption>)}
       </TableSelect>
       {node && "field" in node && <TableSelect aria-label={t("calculations.field")} className={control} value={node.field} onValueChange={next => change({ ...node, field: next })}>
         {fields.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
@@ -67,7 +75,16 @@ function VisualExpression({ value, change, fields, variables }: {
       <span className="text-xs text-muted-foreground">{node.call.parameters[index]}</span>
       <VisualExpression value={arg} fields={fields} variables={variables} change={value => change({ ...node, args: node.args.map((item, i) => i === index ? value : item) })} />
     </div>)}
-    {node && "op" in node && ("value" in node ? child("value", node.value, value => change({ ...node, value })) : node.op === "if" ? <>
+    {node && "op" in node && ("values" in node ? <div className="flex flex-wrap items-center gap-2">
+      <TableSelect aria-label={t("calculations.field")} value={selected?.field ?? ""} onValueChange={field => change({ ...node, value: { ...selected, field }, values: [] })}>
+        {selects.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
+      </TableSelect>
+      {variables && selected && <label className="flex items-center gap-1 text-sm">
+        <Checkbox checked={!!selected.previous} onCheckedChange={previous => change({ ...node, value: { field: selected.field, ...(previous ? { previous: true } : {}) } })} />
+        {t("calculations.previous")}
+      </label>}
+      {source && <TableConditionOptions field={source} label={t("calculations.value")} values={node.values} change={values => change({ ...node, values })} />}
+    </div> : "value" in node ? child("value", node.value, value => change({ ...node, value })) : node.op === "if" ? <>
       {child("condition", node.condition, condition => change({ ...node, condition }))}
       {child("yes", node.yes, yes => change({ ...node, yes }))}
       {child("no", node.no, no => change({ ...node, no }))}
@@ -123,20 +140,23 @@ function Expression(props: Parameters<typeof VisualExpression>[0] & { column?: b
   const completion = useMemo(() => autocompletion({ override: [(context: CompletionContext) => {
     const word = context.matchBefore(/[A-Za-z_][A-Za-z_0-9]*/);
     if (!word && !context.explicit) return null;
+    const select = props.fields.find(field => field.type === "select" && field.options?.length);
     const functions = TABLE_FORMULA_FUNCTIONS.filter(item => props.variables !== undefined || !["PREVIOUS", "VARIABLE", "TRIGGER_TIME"].includes(item.name));
     return { from: word?.from ?? context.pos, options: [
       ...custom.map(fn => ({ label: functionName(fn), type: "function", detail: "(" + fn.parameters.join(", ") + ")", apply: functionName(fn) + "(" + fn.parameters.map(() => "0").join(", ") + ")" })),
       ...functions.map(item => ({ label: item.name, type: "function", detail: `(${item.arguments.map((arg, index) => arg + ": " + item.argumentTypes[index]).join(", ")}) → ${item.returns}`,
-        info: t("calculations.functionHelp." + item.name), apply: `${item.name}(${item.arguments.map(() => '""').join(", ")})` })),
+        info: t("calculations.functionHelp." + item.name), apply: select && (item.name === "IN" || item.name === "NOT_IN")
+          ? formatTableFormula({ op: item.name === "IN" ? "in" : "notIn", value: { field: label(select.id) }, values: select.options!.slice(0, 2) })
+          : `${item.name}(${item.arguments.map(() => '""').join(", ")})` })),
       ...props.fields.map(field => ({ label: field.name, type: "variable", detail: field.type, apply: `FIELD(${JSON.stringify(label(field.id))})` })),
       ...(props.variables ?? []).map(name => ({ label: name, type: "variable", apply: `VARIABLE(${JSON.stringify(name)})` })),
     ] };
   }] }), [custom, props.fields, props.variables, t]);
   return <div className="grid min-w-0 gap-2">
-    {!props.column && <div className="flex gap-2">
-      <Button size="sm" variant={textMode ? "ghost" : "soft"} disabled={!!error} onClick={() => setTextMode(false)}>{t("calculations.visual")}</Button>
+    <div className="flex gap-2">
+      <Button size="sm" variant={textMode ? "ghost" : "soft"} disabled={!!error || !props.fields.length} onClick={() => setTextMode(false)}>{t("calculations.visual")}</Button>
       <Button size="sm" variant={textMode ? "soft" : "ghost"} onClick={() => { if (!textMode) setDraft(format()); setTextMode(true); }}>{t("calculations.textMode")}</Button>
-    </div>}
+    </div>
     {textMode ? <>
       <CodeMirror className="min-w-0 overflow-hidden rounded-lg border bg-muted/25 text-sm focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
         placeholder={t("calculations.placeholder")} value={draft} theme={resolvedTheme} aria-label={t("calculations.expression")} minHeight={props.column ? "100px" : "72px"} maxHeight="200px"
@@ -176,7 +196,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
     const computed = { ...source.computed };
     delete computed[selectedId];
     return !calculationFields({ ...source, computed }).has(selectedId)
-      && !getTableViews(source).some(view => view.layout?.fieldId === selectedId);
+      && !getTableViews(source).some(view => tableViewLayoutRequiredFieldIds(view.layout).includes(selectedId));
   }, [original, source, selectedId]);
   const [written, setWritten] = useState(wasFormula);
   const document = useMemo(() => {
@@ -221,7 +241,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   };
   return <Functions.Provider value={source.functions ?? []}><ExpressionValidity.Provider value={validity}>
     <div className="grid min-w-0 gap-2">
-      <span className="text-xs text-muted-foreground">{t("calculations.textMode")}</span>
+
         <Expression column fresh={!written} value={value} fields={fields.filter(f => f.id !== selectedId)}
           change={value => {
             setWritten(true);
@@ -270,8 +290,8 @@ export function TableCalculations({ document: source, commit }: CalculationProps
   const update = (index: number, rule: TableRule) => setRules(rules.map((item, i) => i === index ? rule : item));
   const selects = targets.filter(field => field.type === "select" && field.options?.length);
   const timestamps = targets.filter(field => field.type === "datetime");
-  const timestampRule = (field: string, value: string, target: string): TableRule => ({
-    trigger: { field }, condition: { op: "eq", left: { field }, right: value },
+  const timestampRule = (field: string, values: string[], target: string): TableRule => ({
+    trigger: { field }, condition: values.length === 1 ? { op: "eq", left: { field }, right: values[0]! } : { op: "in", value: { field }, values },
     actions: [{ field: target, value: { triggerTime: true } }],
   });
   const simpleRule = (rule: TableRule) => {
@@ -279,12 +299,12 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     const source = selects.find(item => item.id === field);
     const condition = rule.condition;
     const action = rule.actions[0];
-    if (!source || rule.cascade || !condition || typeof condition !== "object" || !("op" in condition) || condition.op !== "eq"
-      || typeof condition.right !== "string" || !source.options?.includes(condition.right)
-      || !condition.left || typeof condition.left !== "object" || !("field" in condition.left)
-      || condition.left.previous || condition.left.field !== field || rule.actions.length !== 1 || !action || !("field" in action)
+    if (!source || rule.cascade || !condition || typeof condition !== "object" || !("op" in condition)) return null;
+    const values = condition.op === "in" ? condition.values : condition.op === "eq" && typeof condition.right === "string" ? [condition.right] : null;
+    const ref = condition.op === "in" ? condition.value : condition.op === "eq" ? condition.left : null;
+    if (!values || !ref || typeof ref !== "object" || !("field" in ref) || ref.previous || ref.field !== field || rule.actions.length !== 1 || !action || !("field" in action)
       || !timestamps.some(item => item.id === action.field) || !action.value || typeof action.value !== "object" || !("triggerTime" in action.value)) return null;
-    return { source, value: condition.right, target: action.field };
+    return { source, values, target: action.field };
   };
   const newTimestamp = () => {
     if (document.fields.length >= TABLE_FIELD_LIMIT) return;
@@ -306,7 +326,7 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     const target = timestamps.find(item => item.name === t("calculations.completedAt"))?.id ?? extra?.id ?? newTimestamp() ?? timestamps[0]?.id;
     if (!target) return addAdvanced();
     const value = field.options!.find(option => /^(完成|已完成|done|completed)$/i.test(option)) ?? field.options![0]!;
-    setRules([...rules, timestampRule(field.id, value, target)]);
+    setRules([...rules, timestampRule(field.id, [value], target)]);
   };
   const save = async () => {
     if (invalidExpressions.size) return;
@@ -340,23 +360,19 @@ export function TableCalculations({ document: source, commit }: CalculationProps
             {t("calculations.on")}
             <TableSelect aria-label={t("calculations.when")} value={simple.source.id} onValueChange={id => {
               const field = selects.find(item => item.id === id)!;
-              update(index, timestampRule(id, field.options![0]!, simple.target));
+              update(index, timestampRule(id, [field.options![0]!], simple.target));
             }}>
               {selects.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
             </TableSelect>
             {t("calculations.becomes")}
-            <TableSelect aria-label={t("calculations.becomes")} value={simple.value}
-              onValueChange={value => update(index, timestampRule(simple.source.id, value, simple.target))}>
-              {simple.source.options!.map(value => (
-                <TableOption key={value} value={value}><SelectOptionBadge value={value} field={simple.source} /></TableOption>
-              ))}
-            </TableSelect>
+            <TableConditionOptions label={t("calculations.becomes")} field={simple.source} values={simple.values}
+              change={values => update(index, timestampRule(simple.source.id, values, simple.target))} />
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {t("calculations.set")}
             <TableSelect aria-label={t("calculations.set")} value={simple.target} onValueChange={id => {
               const target = id || newTimestamp();
-              if (target) update(index, timestampRule(simple.source.id, simple.value, target));
+              if (target) update(index, timestampRule(simple.source.id, simple.values, target));
             }}>
               {timestamps.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
               {!extra && document.fields.length < TABLE_FIELD_LIMIT && <TableOption value="">{t("calculations.newTimestamp")}</TableOption>}
@@ -408,7 +424,7 @@ export function TableCalculations({ document: source, commit }: CalculationProps
           <Button variant="outline" onClick={addRule}><Plus />{t("calculations.rule")}</Button>
           <Button variant="ghost" onClick={addAdvanced}>{t("calculations.advancedRule")}</Button>
         </div>
-        <Button disabled={busy || invalidExpressions.size > 0 || rules.some(rule => !rule.actions.length)} onClick={save}>{t("structuredTable.views.apply")}</Button>
+        <Button disabled={busy || invalidExpressions.size > 0 || rules.some(rule => !rule.actions.length || simpleRule(rule)?.values.length === 0)} onClick={save}>{t("structuredTable.views.apply")}</Button>
       </div>
     </DialogContent>
   </Dialog></ExpressionValidity.Provider></Functions.Provider>;

@@ -50,7 +50,7 @@ assert.ok(settingsEntry && workspaceEntry, "Settings and workspace entries must 
 const shellFiles = [
   "manifest.webmanifest", 'assets/' + workspaceEntry,
   ...startupGraph.initialJavaScriptFiles,
-  ...Array.from(indexHtml.matchAll(/href="\/(assets\/[^"]+\.css)"/g), match => match[1]),
+  ...Array.from(indexHtml.matchAll(/href="(?:\.\/|\/)(assets\/[^"]+\.css)"/g), match => match[1]),
 ];
 assert.deepEqual(new Set(precacheURLs), new Set(shellFiles),
   "Precache the static app graph and workspace entry only, excluding optional tools and locales");

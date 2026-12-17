@@ -7,6 +7,9 @@ import { filenameForImage, MAX_IMAGE_BYTES, type ImageNoteClient, type StoredIma
 // a clip bounded; the remaining images keep their original addresses.
 export const MAX_PAGE_IMAGES = 30;
 export const MAX_PAGE_IMAGE_TOTAL_BYTES = 60 * 1024 * 1024;
+// Copy several images at once so a long article is not limited by one round
+// trip per image. Memory stays bounded by this worker count and per-image cap.
+export const PAGE_IMAGE_CONCURRENCY = 4;
 // The whole copy, from the first download to the rewritten note, finishes
 // within this budget so the popup or selection feedback never waits longer.
 export const PAGE_IMAGE_BUDGET_MS = 45_000;
@@ -154,8 +157,8 @@ export type PageImageDownload = (
  * runs: any image that cannot be downloaded or uploaded keeps its original
  * address, and a failed rewrite leaves the first version untouched.
  *
- * Images are downloaded and uploaded one at a time so at most one is held in
- * memory, and the byte and time limits cover the whole operation.
+ * Images are downloaded and uploaded in parallel with a small bounded worker
+ * pool, and the byte and time limits cover the whole operation.
  */
 export const embedPageImages = async (
   client: Pick<ImageNoteClient, "uploadImage" | "createEditSession" | "saveMemo">,
@@ -179,32 +182,52 @@ export const embedPageImages = async (
 
   const uploaded: Array<{ href: string; resourceId: string }> = [];
   let remainingBytes = MAX_PAGE_IMAGE_TOTAL_BYTES;
-  for (const image of input.images.slice(0, MAX_PAGE_IMAGES)) {
-    if (transfers.aborted || remainingBytes <= 0) break;
-    try {
-      const maxBytes = Math.min(MAX_IMAGE_BYTES, remainingBytes);
-      const timeoutMs = Math.min(PAGE_IMAGE_REQUEST_TIMEOUT_MS, transferDeadline - Date.now());
-      const file = await untilAborted(input.download(image, { maxBytes, timeoutMs, signal: transfers }), transfers);
-      if (!file || file.bytes.byteLength > maxBytes) continue;
-      const resource = await untilAborted(client.uploadImage(input.memoId, {
-        bytes: file.bytes,
-        mimeType: file.mimeType,
-        filename: filenameForImage(image.url, file.mimeType),
-      }, transfers), transfers);
-      remainingBytes -= file.bytes.byteLength;
-      if (resource.id) uploaded.push({ href: image.href, resourceId: resource.id });
-    } catch {
-      // Keep the remote address for this image.
+  const queue = input.images.slice(0, MAX_PAGE_IMAGES);
+  let nextIndex = 0;
+  const reserve = (bytes: number) => {
+    if (bytes > remainingBytes) return false;
+    remainingBytes -= bytes;
+    return true;
+  };
+  const worker = async () => {
+    for (;;) {
+      if (transfers.aborted || remainingBytes <= 0) return;
+      const image = queue[nextIndex];
+      nextIndex += 1;
+      if (!image) return;
+      let reserved = 0;
+      try {
+        const maxBytes = Math.min(MAX_IMAGE_BYTES, remainingBytes);
+        const timeoutMs = Math.min(PAGE_IMAGE_REQUEST_TIMEOUT_MS, transferDeadline - Date.now());
+        if (timeoutMs <= 0) return;
+        const file = await untilAborted(input.download(image, { maxBytes, timeoutMs, signal: transfers }), transfers);
+        if (!file || file.bytes.byteLength > maxBytes || !reserve(file.bytes.byteLength)) continue;
+        reserved = file.bytes.byteLength;
+        const resource = await untilAborted(client.uploadImage(input.memoId, {
+          bytes: file.bytes,
+          mimeType: file.mimeType,
+          filename: filenameForImage(image.url, file.mimeType),
+        }, transfers), transfers);
+        if (resource.id) {
+          uploaded.push({ href: image.href, resourceId: resource.id });
+          reserved = 0;
+        }
+      } catch {
+        // Keep the remote address for this image.
+      } finally {
+        if (reserved > 0) remainingBytes += reserved;
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(PAGE_IMAGE_CONCURRENCY, queue.length) }, () => worker()));
   if (uploaded.length === 0) return { embedded: 0, total };
 
   try {
     const { editSession } = await untilAborted(client.createEditSession(input.memoId), workflow);
-    // Someone edited the note while its images were copied: keep their
-    // version instead of writing the clip over it.
-    if (editSession.baseRevision !== input.created.revision
-      || editSession.baseContentHash !== input.created.contentHash) {
+    // Someone edited the note body while its images were copied: keep their
+    // version instead of writing the clip over it. Metadata-only changes keep
+    // the original content hash and are preserved by saving from this session.
+    if (editSession.baseContentHash !== input.created.contentHash) {
       return { embedded: 0, total };
     }
     await untilAborted(client.saveMemo(input.memoId, {

@@ -342,6 +342,20 @@ fn preview_labels(kind: &str, nodes: &[SummaryNode]) -> Vec<String> {
         .collect()
 }
 
+pub(crate) fn has_row_entry(markdown: &str) -> bool {
+    let Some(value) =
+        marker_payload(markdown, "edgeever-table-v1").and_then(|payload| decode_json(&payload))
+    else {
+        return false;
+    };
+    matches!(value["schemaVersion"].as_u64(), Some(1..=4))
+        && value["fields"].as_array().is_some_and(|fields| {
+            fields
+                .iter()
+                .any(|field| field["type"] == "text" && field["page"] == true)
+        })
+}
+
 fn table_preview(markdown: &str) -> Option<TablePreview> {
     let value = decode_json(&marker_payload(markdown, "edgeever-table-v1")?)?;
     let document = value.as_object()?;
@@ -657,6 +671,19 @@ mod tests {
             assert_eq!(
                 metadata["tablePreview"]["fieldNames"],
                 serde_json::json!(["Time"])
+            );
+        }
+    }
+
+    #[test]
+    fn row_entry_supports_all_table_versions() {
+        for version in 1..=5 {
+            let payload = encode_json(&format!(
+                r#"{{"schemaVersion":{version},"fields":[{{"id":"name","name":"Name","type":"text","page":true}}]}}"#,
+            ));
+            assert_eq!(
+                super::has_row_entry(&wrap("edgeever-table-v1", &payload)),
+                version <= 4
             );
         }
     }

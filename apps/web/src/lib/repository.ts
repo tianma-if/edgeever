@@ -567,6 +567,7 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
 
     const remote = await api.listMemos({
       scope: params.scope,
+      hideRowPages: params.hideRowPages,
       notebookId: params.notebookId,
       includeTotal: params.includeTotal,
       // The scope reaches sub-notebooks only when it lists more than the notebook itself.

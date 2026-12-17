@@ -31,6 +31,8 @@ export type Notebook = {
 };
 
 export type MemoSummary = {
+  rowPage?: { tableId: string; recordId: string };
+  rowSource?: { id: string; title: string | null };
   id: string;
   notebookId: string;
   title: string | null;
@@ -55,7 +57,6 @@ export type MemoSummary = {
 };
 
 export type MemoDetail = MemoSummary & {
-  rowPage?: { tableId: string; recordId: string };
   contentJson: TiptapDoc;
   contentMarkdown: string;
   contentText: string;

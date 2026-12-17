@@ -1,4 +1,8 @@
-import { DEFAULT_TABLE_VIEW_ID, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, type NamedTableView } from "./table-view";
+import {
+  isOptionList, DEFAULT_TABLE_VIEW_ID, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION,
+  TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES,
+  tableViewLayoutRequiredFieldIds, type NamedTableView, type TableViewLayout,
+} from "./table-view";
 import {
   applyTableView, tableDisplayRecord, getTableViewColumns, FIELD_NAME_LIMIT, TABLE_MIN_FIELD_WIDTH,
   addTableField,
@@ -426,20 +430,21 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
     } else if (item.op === "add_timestamp_rule") {
       const field = next.fields.find(f => f.id === item.fieldId);
       const target = next.fields.find(f => f.id === item.targetFieldId);
-      const match = getRequiredString(item.value, "value");
-      if (field?.type !== "select" || !field.options?.includes(match) || target?.type !== "datetime"
+      const matches = item.values === undefined ? [getRequiredString(item.value, "value")] : item.values;
+      if (field?.type !== "select" || !isOptionList(matches) || !matches.every(value => field.options?.includes(value)) || target?.type !== "datetime"
         || [field, target].some(f => Object.hasOwn(next.computed ?? {}, f.id))) {
         throw new StructuredNoteError("invalid_params", "Expected a stored select option and a writable datetime target", 400);
       }
       const rule = {
         trigger: { field: field.id },
-        condition: { op: "eq" as const, left: { field: field.id }, right: match },
+        condition: matches.length === 1 ? { op: "eq" as const, left: { field: field.id }, right: matches[0]! }
+          : { op: "in" as const, value: { field: field.id }, values: matches },
         actions: [{ field: target.id, value: { triggerTime: true as const } }],
       };
       const rules = next.rules ?? [];
       if (!rules.some(existing => JSON.stringify(existing) === JSON.stringify(rule))) {
         next = { ...next, views: getTableViews(next), rules: [...rules, rule],
-          schemaVersion: next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
+          schemaVersion: matches.length > 1 || next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
       }
     } else if (item.op === "set_formula") {
       const expression = parseFormulaTextOrThrow(item.formula, next);
@@ -462,7 +467,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         const otherComputed = { ...working.computed };
         delete otherComputed[targetId];
         const boundByOthers = calculationFields({ ...working, computed: otherComputed }).has(targetId)
-          || getTableViews(working).some((view) => view.layout?.fieldId === targetId);
+          || getTableViews(working).some((view) => tableViewLayoutRequiredFieldIds(view.layout).includes(targetId));
         if (!wasFormula && boundByOthers) {
           throw new StructuredNoteError("invalid_params", `Field is used by a view layout, formula, or automation: ${current.name}`, 400);
         }
@@ -622,16 +627,56 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
       if (match !== "all" && match !== "any") throw new StructuredNoteError("invalid_params", "view.match must be 'all' or 'any'", 400);
       const filters = rawView.filters === undefined ? (existing?.filters ?? []) : rawView.filters;
       const sorts = rawView.sorts === undefined ? (existing?.sorts ?? []) : rawView.sorts;
-      let layout = existing?.layout;
+      let layout: TableViewLayout | undefined = existing?.layout;
       if (rawView.layout === null) {
         layout = undefined;
       } else if (rawView.layout !== undefined) {
         const rawLayout = tableObject(rawView.layout, "view.layout");
-        if (rawLayout.type !== "board" && rawLayout.type !== "calendar") {
-          throw new StructuredNoteError("invalid_params", "view.layout.type must be 'board' or 'calendar'", 400);
+        if (rawLayout.type === "board" || rawLayout.type === "calendar") {
+          const fieldId = getRequiredString(rawLayout.fieldId, "view.layout.fieldId");
+          layout = { type: rawLayout.type, fieldId };
+        } else if (rawLayout.type === "list") {
+          layout = { type: "list" };
+        } else if (rawLayout.type === "gallery") {
+          const galleryLayout: Extract<TableViewLayout, { type: "gallery" }> = { type: "gallery" };
+          if (rawLayout.coverFieldId !== undefined && rawLayout.coverFieldId !== null) {
+            galleryLayout.coverFieldId = getRequiredString(rawLayout.coverFieldId, "view.layout.coverFieldId");
+          }
+          if (rawLayout.cardSize !== undefined) {
+            const cardSize = TABLE_GALLERY_CARD_SIZES.find((size) => size === rawLayout.cardSize);
+            if (!cardSize) throw new StructuredNoteError("invalid_params", "view.layout.cardSize must be 'small', 'medium', or 'large'", 400);
+            galleryLayout.cardSize = cardSize;
+          }
+          if (rawLayout.coverFit !== undefined) {
+            const coverFit = TABLE_GALLERY_COVER_FITS.find((fit) => fit === rawLayout.coverFit);
+            if (!coverFit) throw new StructuredNoteError("invalid_params", "view.layout.coverFit must be 'cover' or 'contain'", 400);
+            galleryLayout.coverFit = coverFit;
+          }
+          layout = galleryLayout;
+        } else if (rawLayout.type === "chart") {
+          const chartType = TABLE_CHART_TYPES.find((kind) => kind === rawLayout.chartType);
+          if (!chartType) throw new StructuredNoteError("invalid_params", "view.layout.chartType must be 'bar', 'line', or 'donut'", 400);
+          const groupFieldId = getRequiredString(rawLayout.groupFieldId, "view.layout.groupFieldId");
+          const aggregation = TABLE_CHART_AGGREGATIONS.find((agg) => agg === rawLayout.aggregation);
+          if (!aggregation) throw new StructuredNoteError("invalid_params", "view.layout.aggregation must be 'count', 'sum', or 'avg'", 400);
+          const chartLayout: Extract<TableViewLayout, { type: "chart" }> = {
+            type: "chart",
+            chartType,
+            groupFieldId,
+            aggregation,
+          };
+          if (rawLayout.valueFieldId !== undefined && rawLayout.valueFieldId !== null) {
+            chartLayout.valueFieldId = getRequiredString(rawLayout.valueFieldId, "view.layout.valueFieldId");
+          }
+          if (rawLayout.dateGranularity !== undefined && rawLayout.dateGranularity !== null) {
+            const dateGranularity = TABLE_CHART_DATE_GRANULARITIES.find((unit) => unit === rawLayout.dateGranularity);
+            if (!dateGranularity) throw new StructuredNoteError("invalid_params", "view.layout.dateGranularity must be 'day', 'week', or 'month'", 400);
+            chartLayout.dateGranularity = dateGranularity;
+          }
+          layout = chartLayout;
+        } else {
+          throw new StructuredNoteError("invalid_params", "view.layout.type must be 'board', 'calendar', 'gallery', 'list', or 'chart'", 400);
         }
-        const fieldId = getRequiredString(rawLayout.fieldId, "view.layout.fieldId");
-        layout = { type: rawLayout.type, fieldId };
       }
       const candidate: NamedTableView = {
         id: viewId,

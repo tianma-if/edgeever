@@ -1,10 +1,63 @@
-import type { TableCellValue, TableField, TableFilter, TableSort } from "./table";
+import type { TableCellValue, TableField, TableFieldType, TableFilter, TableSort } from "./table";
 
 export const DEFAULT_TABLE_VIEW_ID = "default";
 export const TABLE_VIEW_SCHEMA_VERSION = 2 as const;
 export const TABLE_LAYOUT_SCHEMA_VERSION = 3 as const;
 export const TABLE_ENGINE_SCHEMA_VERSION = 4 as const;
 export const TABLE_VIEW_FILTER_LIMIT = 8;
+
+export const TABLE_VIEW_LAYOUT_TYPES = ["board", "calendar", "gallery", "list", "chart"] as const;
+export type TableViewLayoutType = (typeof TABLE_VIEW_LAYOUT_TYPES)[number];
+export const TABLE_VIEW_EXTENDED_LAYOUT_TYPES = ["gallery", "list", "chart"] as const;
+export type TableViewExtendedLayoutType = (typeof TABLE_VIEW_EXTENDED_LAYOUT_TYPES)[number];
+export const TABLE_VIEW_SUPPORTED_LAYOUTS = ["grid", ...TABLE_VIEW_LAYOUT_TYPES] as const;
+export type TableViewSupportedLayout = (typeof TABLE_VIEW_SUPPORTED_LAYOUTS)[number];
+
+export const TABLE_GALLERY_CARD_SIZES = ["small", "medium", "large"] as const;
+export type TableGalleryCardSize = (typeof TABLE_GALLERY_CARD_SIZES)[number];
+export const TABLE_GALLERY_COVER_FITS = ["cover", "contain"] as const;
+export type TableGalleryCoverFit = (typeof TABLE_GALLERY_COVER_FITS)[number];
+
+export const TABLE_CHART_TYPES = ["bar", "line", "donut"] as const;
+export type TableChartType = (typeof TABLE_CHART_TYPES)[number];
+export const TABLE_CHART_AGGREGATIONS = ["count", "sum", "avg"] as const;
+export type TableChartAggregation = (typeof TABLE_CHART_AGGREGATIONS)[number];
+export const TABLE_CHART_DATE_GRANULARITIES = ["day", "week", "month"] as const;
+export type TableChartDateGranularity = (typeof TABLE_CHART_DATE_GRANULARITIES)[number];
+
+export type TableViewLayout =
+  | { type: "board"; fieldId: string }
+  | { type: "calendar"; fieldId: string }
+  | {
+    type: "gallery";
+    coverFieldId?: string;
+    cardSize?: TableGalleryCardSize;
+    coverFit?: TableGalleryCoverFit;
+  }
+  | { type: "list" }
+  | {
+    type: "chart";
+    chartType: TableChartType;
+    groupFieldId: string;
+    aggregation: TableChartAggregation;
+    valueFieldId?: string;
+    dateGranularity?: TableChartDateGranularity;
+  };
+
+export const isTableViewExtendedLayoutType = (type: string | undefined): type is TableViewExtendedLayoutType =>
+  type === "gallery" || type === "list" || type === "chart";
+
+export const isChartGroupFieldType = (type: TableFieldType): boolean =>
+  type !== "attachment";
+
+export const tableViewLayoutRequiredFieldIds = (layout: TableViewLayout | undefined): string[] => {
+  if (!layout) return [];
+  if (layout.type === "board" || layout.type === "calendar") return [layout.fieldId];
+  if (layout.type === "chart") {
+    return layout.valueFieldId ? [layout.groupFieldId, layout.valueFieldId] : [layout.groupFieldId];
+  }
+  return [];
+};
 
 const TEXT_OPERATORS = ["contains", "notContains", "eq", "neq", "empty", "notEmpty"] as const;
 const COMPARISON_OPERATORS = ["eq", "neq", "lt", "lte", "gt", "gte"] as const;
@@ -16,7 +69,7 @@ export const TABLE_VIEW_OPERATORS = {
   number: [...COMPARISON_OPERATORS, ...EMPTY_OPERATORS],
   date: ["eq", "lt", "gt", "between", "thisWeek", ...EMPTY_OPERATORS],
   datetime: EMPTY_OPERATORS,
-  select: ["eq", "neq", ...EMPTY_OPERATORS],
+  select: ["in", "notIn", "eq", "neq", ...EMPTY_OPERATORS],
   checkbox: ["eq"],
   attachment: EMPTY_OPERATORS,
 } as const;
@@ -26,6 +79,7 @@ export type TypedTableFilter = {
   fieldId: string;
   operator: TableViewOperator;
   value?: string | number | boolean;
+  values?: string[];
   endValue?: string;
   legacy?: never;
 };
@@ -39,7 +93,7 @@ export type TableRowHeight = typeof TABLE_ROW_HEIGHTS[number];
 export type NamedTableView = {
   rowHeight?: TableRowHeight;
   columns?: TableViewColumn[];
-  layout?: { type: "board" | "calendar"; fieldId: string };
+  layout?: TableViewLayout;
   id: string;
   /** Empty only for the inherited, localized default view. */
   name: string;
@@ -55,8 +109,15 @@ export const isCalendarDate = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
+export const TABLE_OPTION_LIMIT = 40;
+export const isOptionList = (values: unknown): values is string[] =>
+  Array.isArray(values) && values.length > 0 && values.length <= TABLE_OPTION_LIMIT
+  && values.every(value => typeof value === "string" && value.trim() && value.length <= 80)
+  && new Set(values).size === values.length;
+
 export const isValidTypedTableFilter = (field: TableField, filter: TypedTableFilter) => {
   if (!(TABLE_VIEW_OPERATORS[field.type] as readonly string[]).includes(filter.operator)) return false;
+  if (filter.operator === "in" || filter.operator === "notIn") return isOptionList(filter.values);
   if (!tableFilterNeedsValue(filter.operator)) return true;
   if (field.type === "checkbox") return typeof filter.value === "boolean";
   if (field.type === "number") return typeof filter.value === "number" && Number.isFinite(filter.value);
@@ -87,6 +148,8 @@ export const matchesTypedTableFilter = (
   switch (filter.operator) {
     case "empty": return empty;
     case "notEmpty": return !empty;
+    case "in":
+    case "notIn": return !!filter.values?.length && filter.values.includes(String(value ?? "")) === (filter.operator === "in");
     case "eq": return value === expected;
     case "neq": return value !== expected;
     case "contains":

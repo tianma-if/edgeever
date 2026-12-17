@@ -858,7 +858,6 @@ describe("desktop repository notes", () => {
 
   test("adopts the cloud copy by acknowledging the update conflict and discarding other conflicts of the note", async () => {
     await withSidecar({
-      "sync.apply": () => ({ ok: true }),
       "sync.outbox.list": () => ({ items: [
         { id: 1, kind: "memo.update", entityId: "memo-1", status: "conflict", version: 3 },
         { id: 2, kind: "memo.delete", entityId: "memo-1", status: "conflict", version: 1 },
@@ -872,9 +871,10 @@ describe("desktop repository notes", () => {
       stubApi({ getMemo: async () => ({ memo: cloud }) });
       const { memo } = await createDesktopRepository().adoptCloudMemo("memo-1");
       expect(memo.title).toBe("Cloud");
-      expect(calls.map((call) => call.method)).toEqual(["sync.apply", "sync.outbox.list", "sync.outbox.ack", "sync.outbox.discard"]);
-      expect(calls[2].params).toEqual({ id: 1, version: 3, remoteMemo: cloud });
-      expect(calls[3].params).toEqual({ id: 2 });
+      expect(calls.map((call) => call.method)).toEqual(["sync.outbox.list", "sync.outbox.ack", "sync.outbox.discard"]);
+      expect(calls[0].params.entityId).toBe("memo-1");
+      expect(calls[1].params).toEqual({ id: 1, version: 3, adoptCloud: true, expectedRowPage: null, remoteMemo: cloud });
+      expect(calls[2].params).toEqual({ id: 2 });
       expect(events).toEqual(["edgeever:sync-queue-changed"]);
     });
   });

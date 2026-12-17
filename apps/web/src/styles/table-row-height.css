@@ -35,3 +35,37 @@ table[data-row-height]:not([data-row-height="low"]) .grid-cell-text {
   overflow: hidden;
   line-height: 20px;
 }
+
+/* The table cell (including a frozen one) is the containing block. Extend
+   native controls without changing their layout or synthesizing clicks. */
+.grid-data-cell {
+  isolation: isolate;
+}
+
+.grid-data-cell .grid-hit:enabled {
+  position: static;
+  scale: none;
+}
+
+.grid-data-cell .grid-hit:enabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.grid-data-cell:has(.grid-hit:enabled):hover {
+  background-image: linear-gradient(hsl(var(--muted) / 0.4), hsl(var(--muted) / 0.4));
+}
+
+.grid-data-cell .grid-inline-editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8px 15px;
+  line-height: 20px;
+  border: 1px solid hsl(var(--primary));
+  border-radius: 4px;
+  outline: none;
+}

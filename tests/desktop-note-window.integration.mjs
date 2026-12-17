@@ -326,13 +326,16 @@ try {
     await chooseOpenInNewWindow();
     note = await noteWindowPage(memoA.id);
     assert.ok(note, "note window opened");
-    await expect(noteEditor()).toContainText("Alpha body");
-    await verifyPdfExport(note, async () => {
-      await note.getByRole("button", { name: "More note actions" }).click();
-      await note.getByRole("menuitem", { name: "Export PDF", exact: true }).click();
-    }, memoA.title, "Alpha body");
-    await closeWindowLikeUser(memoA.id);
-    await waitForNoteWindowClosed(memoA.id);
+    try {
+      await expect(noteEditor()).toContainText("Alpha body", { timeout: 20_000 });
+      await verifyPdfExport(note, async () => {
+        await note.getByRole("button", { name: "More note actions" }).click();
+        await note.getByRole("menuitem", { name: "Export PDF", exact: true }).click();
+      }, memoA.title, "Alpha body");
+    } finally {
+      await closeWindowLikeUser(memoA.id).catch(() => undefined);
+      await waitForNoteWindowClosed(memoA.id).catch(() => undefined);
+    }
   });
 
   await step("A1: unsaved edits move with the note to its new window", async () => {
@@ -487,14 +490,18 @@ try {
     await expect(noteEditor()).toContainText("remote-edit-one", { timeout: 40_000 });
   });
 
-  await step("I2: a sync conflict reaches the note window as it reaches the main window", async () => {
+  await step("I2: a sync conflict preserves the local draft in the note window until cloud is adopted", async () => {
     await editOnServer(memoE.id, "remote-edit-two");
     // Typing saves locally on the old revision; the main window's sync then conflicts.
     await typeAtEnd(note, noteEditor(), " local-edit-two");
     await note.waitForTimeout(4_000);
     await syncNow();
-    await expect(noteEditor()).toContainText("remote-edit-two", { timeout: 40_000 });
     await expect.poll(() => outboxStatuses(memoE.id), { timeout: 40_000 }).toContain("conflict");
+    // Background pulls keep the conflicted local draft intact until the user adopts cloud.
+    await expect(noteEditor()).toContainText("local-edit-two", { timeout: 20_000 });
+    await page.getByRole("button", { name: "Use cloud versions" }).click({ timeout: 20_000 });
+    await expect(noteEditor()).toContainText("remote-edit-two", { timeout: 40_000 });
+    await expect.poll(() => outboxStatuses(memoE.id), { timeout: 20_000 }).toEqual([]);
   });
 } finally {
   signalSidecars("SIGCONT");

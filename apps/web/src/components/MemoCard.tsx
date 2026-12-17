@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { FileText, Component, GitFork, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
-import { getMemoDisplayTitleWithCreatedAt, getMemoListTimestamp, type MemoSummary } from "@edgeever/shared";
+import { Component, GitFork, Image as ImageIcon, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { getMemoDisplayTitle, getMemoDisplayTitleWithCreatedAt, getMemoListTimestamp, type MemoSummary } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConnectorProviderIcon, formatConnectorProviderShortName } from "@/components/settings/ConnectorProviderIcon";
 import { cn } from "@/lib/utils";
@@ -91,7 +91,15 @@ export const MemoCard = ({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressPointRef = useRef<{ x: number; y: number } | null>(null);
   const [modifierHoverActive, setModifierHoverActive] = useState(false);
-  const memoTitle = getMemoDisplayTitleWithCreatedAt(
+  const sourceName = memo.rowSource && getMemoDisplayTitle(memo.rowSource.title, t("structuredTable.name"));
+  const sourceBadge = sourceName && (
+    <span className="flex max-w-[40%] items-center gap-1 text-xs font-normal text-muted-foreground"
+      aria-label={t("structuredTable.linkedTableTooltip", { name: sourceName })}>
+      <Table2 className="size-3 shrink-0" aria-hidden="true" />
+      <span className="truncate">{sourceName}</span>
+    </span>
+  );
+  const memoTitle = sourceName ? getMemoDisplayTitle(memo.title, t("common.untitledMemo")) : getMemoDisplayTitleWithCreatedAt(
     memo.title,
     memo.createdAt,
     t("common.untitledMemo"),
@@ -356,7 +364,7 @@ export const MemoCard = ({
     : tableLabel
       ? Table2
       : memo.poster
-        ? FileText
+        ? ImageIcon
         : memo.whiteboard
           ? PenTool
           : memo.infographic
@@ -409,6 +417,7 @@ export const MemoCard = ({
         {memo.isPinned && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
         {CompactTypeIcon && <CompactTypeIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
         <span className="min-w-0 flex-1 truncate">{memoTitle}</span>
+        {sourceBadge}
         {connectorBadges}
         {sharedOwnerLabel ? (
           <span className="max-w-[7rem] shrink-0 truncate rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
@@ -500,6 +509,7 @@ export const MemoCard = ({
           <div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-[14px] font-semibold tracking-[-0.012em] leading-snug text-slate-950">
             {memo.isPinned && <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-500" />}
             <span className="min-w-0 truncate">{memoTitle}</span>
+            {sourceBadge}
           </div>
           {diagramLabel ? (
             <div className="space-y-1.5">
@@ -523,7 +533,7 @@ export const MemoCard = ({
               ) : null}
             </div>
           ) : memo.poster ? (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("poster.name")}</span></div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500"><ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("poster.name")}</span></div>
           ) : memo.whiteboard ? (
             <div className="flex items-center gap-1.5 text-xs text-slate-500"><PenTool className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("whiteboard.name")}</span></div>
           ) : memo.infographic ? (

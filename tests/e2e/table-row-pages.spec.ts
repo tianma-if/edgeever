@@ -74,6 +74,43 @@ test("row pages share a title and properties, retain a separate body and follow 
     await noteTitle.fill("Confirm agenda");
     await expect.poll(async () => (await rows())[0].cells.name).toBe("Confirm agenda");
     await expect.poll(async () => (await read(notePath)).contentText).toContain(secret);
+    const card = page.locator(`[data-memo-id="${id}"]`);
+    const toggle = async () => {
+      await page.getByRole("button", { name: "列表更多操作" }).click();
+      await page.getByRole("menuitemcheckbox", { name: "隐藏表格行笔记" }).click();
+    };
+    await expect(card).toContainText(notebook.name);
+    await expect(card).toHaveClass(/edgeever-workspace-selection/);
+    await toggle();
+    await expect(card).toHaveCount(0);
+    await expect(tableLink).toHaveCount(0);
+    await expect(page.locator("[data-memo-id].edgeever-workspace-selection")).toHaveCount(1);
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await expect(card).toHaveCount(0);
+    await page.getByPlaceholder("搜索笔记").fill("Confirm agenda");
+    await expect(card).toBeVisible();
+    await page.getByPlaceholder("搜索笔记").fill("");
+    await expect(card).toHaveCount(0);
+    await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
+    await row.getByText("Confirm agenda").click();
+    await expect(tableLink).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await openTable();
+    for (const enabled of [false, true]) {
+      await grid.getByRole("button", { name: "编辑字段 Task" }).click();
+      await page.getByRole("button", { name: enabled ? "设为笔记入口" : "取消笔记入口" }).click();
+      await expect.poll(async () => Boolean(parseTableDocument((await read(path)).contentMarkdown)?.fields[0].page)).toBe(enabled);
+      await expect(card).toHaveCount(enabled ? 0 : 1);
+      await expect(row).toContainText("Confirm agenda");
+      await expect(page.locator(`[data-memo-id="${memo.id}"]`)).toHaveClass(/edgeever-workspace-selection/);
+      const saved = await read(notePath);
+      expect(saved.contentText).toContain(secret);
+      expect(saved.rowPage.tableId).toBe(memo.id);
+    }
+    await row.getByText("Confirm agenda").click();
+    await expect(tableLink).toBeVisible();
+    await toggle();
+    await expect(card).toBeVisible();
     await body.click();
     await openTable();
     await row.getByRole("combobox", { name: "Status" }).click();
@@ -173,5 +210,50 @@ test("row pages share a title and properties, retain a separate body and follow 
     await request.delete(`${bookPath}/share`);
     await request.delete(`${parentPath}/share`);
     await request.post(`${parentPath}/trash`);
+  }
+});
+
+test("blank row titles open the same note after per-view column and height changes", async ({ page }) => {
+  const { request } = page;
+  const { notebook } = await (await request.post("/api/v1/notebooks", { data: { name: `Row views ${Date.now()}` } })).json();
+  const table: TableDocument = {
+    schemaVersion: 2,
+    fields: [{ id: "task", name: "Task", type: "text", page: true }, { id: "owner", name: "Owner", type: "text" }],
+    records: [{ id: "blank", cells: { task: "   ", owner: "Alex" } }],
+    views: ["Planning", "Delivery"].map(name => ({ id: name, name, match: "all", filters: [], sorts: [] })),
+  };
+  try {
+    const { memo } = await (await request.post("/api/v1/memos", { data: {
+      notebookId: notebook.id, title: "Row views", contentMarkdown: serializeTableDocument(table),
+      contentJson: markdownToDoc(tableFallbackMarkdown(table)),
+    } })).json();
+    await page.goto("/notes/" + memo.id);
+    const headers = page.locator(".edgeever-workspace-editor thead th");
+    const row = page.locator('tr[data-record-id="blank"]');
+    const link = row.locator("button .grid-cell-text.underline");
+    const source = page.getByTestId("row-table-link");
+    let noteId: string | undefined;
+    for (const [view, height, px] of [["Planning", "高", 88], ["Delivery", "中等", 64]] as const) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      await expect(headers.first()).toHaveText("Task");
+      await headers.first().click({ button: "right", position: { x: 24, y: 15 } });
+      await page.getByRole("menuitem", { name: "右移一列", exact: true }).click();
+      await expect(headers.nth(1)).toHaveText("Task");
+      await page.getByRole("button", { name: "行高", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: height, exact: true }).click();
+      await expect(row).toHaveCSS("height", px + "px");
+      await expect(link).toHaveText("无标题笔记");
+      await link.click();
+      await expect(source).toContainText("Row views");
+      const { memos } = await (await request.get(`/api/v1/memos?notebookId=${notebook.id}`)).json();
+      expect(memos).toHaveLength(2);
+      const id = memos.find((item: { id: string }) => item.id !== memo.id).id;
+      noteId ??= id;
+      expect(id).toBe(noteId);
+      await expect(page.locator(`[data-memo-id="${id}"]`)).toHaveClass(/edgeever-workspace-selection/);
+      await source.click();
+    }
+  } finally {
+    await request.post(`/api/v1/notebooks/${notebook.id}/trash`);
   }
 });

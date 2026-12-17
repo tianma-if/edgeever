@@ -52,7 +52,7 @@ import {
 } from "@/lib/mobile-editor";
 import { cn } from "@/lib/utils";
 import { isBrowserOffline, isBrowserOnline } from "@/lib/network-status";
-import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createDefaultTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
+import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createStarterTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import type {
   Pane,
@@ -1362,6 +1362,14 @@ export const WorkspaceApp = ({
     scope: memoView === "notebook" ? "all-notes" : undefined,
     notebookId: selectedNotebookId, q: search, tag: selectedTag,
   });
+  const rowPreferenceKey = `edgeever.hideRowPages.${preferenceScope}`;
+  const storedRowPreference = useMemo(() => {
+    try { return localStorage.getItem(rowPreferenceKey) === "1"; } catch { return false; }
+  }, [rowPreferenceKey]);
+  const [rowPreference, setRowPreference] = useState({ key: rowPreferenceKey, hidden: storedRowPreference });
+  const canHideRows = memoView === "notebook" && !search.trim() && !selectedTag;
+  const hideRowPages = canHideRows && (rowPreference.key === rowPreferenceKey
+    ? rowPreference.hidden : storedRowPreference);
   const hiddenNotebookIds = useMemo(() => excludedNotebookIds("all-notes", notebooks), [notebooks]);
   const hiddenNotebookKey = JSON.stringify(hiddenNotebookIds);
   useEffect(() => {
@@ -1387,6 +1395,7 @@ export const WorkspaceApp = ({
       selectedTag,
       listScope,
       listScope ? hiddenNotebookIds : undefined,
+      hideRowPages,
     ],
     enabled: !startupNotebookTarget && (memoView !== "shared" || (sharedWithMeAvailable && isOnline)),
     queryFn: async ({ pageParam }) => {
@@ -1404,6 +1413,7 @@ export const WorkspaceApp = ({
       }
       return repository.listMemos({
         scope: listScope,
+        hideRowPages,
         includeTotal: !pageParam,
         cursor: pageParam,
         notebookId: memoView === "notebook" && !selectedTag ? selectedNotebookId : null,
@@ -1699,7 +1709,11 @@ export const WorkspaceApp = ({
       setSelectedNotebookId(targetNotebookId);
     }
     cacheMemoDetail(queryClient, memo, "notebook");
-    updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+    const summary = memoToSummary(memo);
+    if (memo.rowPage?.tableId === selectedMemo?.id && selectedMemo) {
+      summary.rowSource = { id: selectedMemo.id, title: selectedMemo.title };
+    }
+    updateMemoSummaryInLists(queryClient, summary);
     void Promise.all([
       queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
       queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
@@ -1958,11 +1972,12 @@ export const WorkspaceApp = ({
     clearMemoSelection();
     setSelectedMemoId(null);
   }, [listScope, selectedMemo, hiddenNotebookIds, clearPendingMemoSelection, clearMemoSelection, setSelectedMemoId]);
-  const rowPage = memoView === "notebook" && !window.edgeeverDesktop?.isAvailable ? selectedMemo?.rowPage : undefined;
+  const rowPage = memoView === "notebook" ? selectedMemo?.rowPage : undefined;
   const parentTable = useQuery({
     queryKey: rowPage ? memoDetailQueryKey(rowPage.tableId, "notebook") : ["no-parent-table"],
     queryFn: () => repository.getMemo(rowPage!.tableId),
     enabled: !!rowPage,
+    networkMode: "offlineFirst",
     retry: false,
   });
   const saveTableSnapshot = async (memo: MemoDetail, syncPages?: boolean) => {
@@ -1977,6 +1992,18 @@ export const WorkspaceApp = ({
   };
   const openRowPage = async (tableId: string, recordId: string) => {
     await runQueuedSync();
+    if (window.edgeeverDesktop?.isAvailable) {
+      const { openDesktopRowPage } = await import("@/lib/desktop-repository");
+      const { memo, cached } = await openDesktopRowPage(tableId, recordId);
+      if (!cached) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["memos"] }),
+          queryClient.invalidateQueries({ queryKey: ["notebooks"] }),
+        ]);
+      }
+      if (selectedMemoIdRef.current === tableId) await handleOpenLinkedMemo(memo.id);
+      return;
+    }
     const mapping = await localDb.idMappings.get([localDataScope, tableId]);
     const id = mapping?.remoteId ?? tableId;
     const pendingChange = (memoId: string) => localDb.syncQueue.where("memoId").equals(memoId)
@@ -2243,11 +2270,17 @@ export const WorkspaceApp = ({
       return;
     }
     if (kind === "table") {
-      const table = createDefaultTableDocument({
+      const table = createStarterTableDocument({
         name: t("structuredTable.defaultFields.name"),
         status: t("structuredTable.defaultFields.status"),
         date: t("structuredTable.defaultFields.date"),
-        sample: t("structuredTable.defaultFields.sample"),
+        effort: t("structuredTable.starterFields.effort"),
+        cover: t("structuredTable.starterFields.cover"),
+        sampleRows: [
+          t("structuredTable.starterRows.first"),
+          t("structuredTable.starterRows.second"),
+          t("structuredTable.starterRows.third"),
+        ],
         notStarted: t("structuredTable.defaultFields.notStarted"),
         inProgress: t("structuredTable.defaultFields.inProgress"),
         done: t("structuredTable.defaultFields.done"),
@@ -3786,6 +3819,17 @@ export const WorkspaceApp = ({
               selectionMode={memoSelectionModeActive}
               search={search}
               filterMode={memoFilterMode}
+              hideRowPages={canHideRows ? hideRowPages : undefined}
+              onHideRowPagesChange={(hidden) => {
+                try { localStorage.setItem(rowPreferenceKey, hidden ? "1" : "0"); } catch {
+                  // Keep the session preference when storage is unavailable.
+                }
+                setRowPreference({ key: rowPreferenceKey, hidden });
+                setCreatedMemoEditId(null);
+                clearPendingCreatedMemo();
+                clearMemoSelection();
+                clearPendingMemoSelection();
+              }}
               sortMode={memoSortMode}
               mobileSearchActive={mobileSearchActive}
               searchFocusToken={mobileSearchFocusToken}
@@ -4206,7 +4250,7 @@ export const WorkspaceApp = ({
                             setActivePane("memos");
                           }}
                           onSaved={saveTableSnapshot}
-                          onOpenPage={window.edgeeverDesktop?.isAvailable ? undefined : openRowPage}
+                          onOpenPage={openRowPage}
                         />
                       ) : (
                       <EditorPane
