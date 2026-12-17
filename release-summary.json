@@ -1,5 +1,5 @@
 {
-  "version": "2.62.0",
+  "version": "2.63.0",
   "changes": {
     "en-US": [
       "Added gallery, list, and chart views to structured tables (with onboarding presets, demo cover data, and an anchored add-view popover), along with matching MCP support.",
