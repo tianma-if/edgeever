@@ -7,14 +7,14 @@ import {
   type NotebookShare,
   type NotebookSiteSettings as SiteSettings,
 } from "@edgeever/shared";
-import { LoaderCircle, Plus, X } from "lucide-react";
+import { Check, FileText, ListTree, LoaderCircle, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { NotebookSiteMemoBrowser } from "./NotebookSiteMemoBrowser";
@@ -62,6 +62,11 @@ export const NotebookSiteSettings = ({
     || (homeSites.isSuccess && !homeSites.data.sites.some((site) => site.notebookId === notebookId && !site.excluded))
   );
   const homeError = Boolean(settings.homeMemoId) && !homeUnavailable && (selectedHome.isError || homeSites.isError);
+  const directorySelected = !settings.homeMemoId || homeUnavailable;
+  const homepageNoteSelected = Boolean(settings.homeMemoId) && !homeUnavailable;
+  const homepageNoteTitle = selectedHome.data?.memo
+    ? getMemoDisplayTitle(selectedHome.data.memo.title, t("common.untitledMemo"))
+    : t("notebookSite.homepageSelected");
   const save = useMutation({
     mutationFn: () => {
       const { homeMemoId, ...otherSettings } = settings;
@@ -101,20 +106,79 @@ export const NotebookSiteSettings = ({
     <form onSubmit={submit} className="space-y-3.5">
       <div className="space-y-1.5">
         <div className="text-xs font-medium leading-5 text-slate-800">{label("homepage")}</div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="min-w-[120px] flex-1 break-words text-[13px] text-slate-600">
-            {settings.homeMemoId && !homeUnavailable
-              ? (selectedHome.data?.memo
-                ? getMemoDisplayTitle(selectedHome.data.memo.title, t("common.untitledMemo"))
-                : label("homepageSelected"))
-              : label("directory")}
-          </span>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm">{label("chooseHomepage")}</Button>
-          </DialogTrigger>
-          <Button type="button" variant="ghost" size="sm" disabled={!settings.homeMemoId} onClick={() => edit({ homeMemoId: null })}>
-            {label("useDirectory")}
-          </Button>
+        <div role="group" aria-label={label("homepage")} className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            aria-pressed={directorySelected}
+            className={`group flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 ${
+              directorySelected
+                ? "border-[var(--brand-green-border)] bg-[var(--brand-green-soft)]"
+                : "border-slate-200 bg-card hover:border-slate-300 hover:bg-slate-50"
+            }`}
+            onClick={() => { if (settings.homeMemoId) edit({ homeMemoId: null }); }}
+          >
+            <span
+              className={`flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                directorySelected
+                  ? "border-[var(--brand-green-border)] bg-card text-[var(--brand-green-text)]"
+                  : "border-slate-200 bg-slate-50 text-slate-500 group-hover:text-slate-700"
+              }`}
+            >
+              <ListTree className="size-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium leading-5 text-slate-800">{label("directory")}</span>
+              <span className="block truncate text-[11px] leading-4 text-slate-500">{label("useDirectory")}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                directorySelected
+                  ? "border-[var(--brand-green-text)] bg-card text-[var(--brand-green-text)]"
+                  : "border-slate-300 bg-card"
+              }`}
+            >
+              {directorySelected ? <Check className="size-3 stroke-[2.5]" /> : null}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={homepageNoteSelected}
+            className={`group flex min-h-[58px] w-full cursor-pointer items-center gap-3 rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 ${
+              homepageNoteSelected
+                ? "border-[var(--brand-green-border)] bg-[var(--brand-green-soft)]"
+                : "border-slate-200 bg-card hover:border-slate-300 hover:bg-slate-50"
+            }`}
+            onClick={() => setChoosingHome(true)}
+          >
+            <span
+              className={`flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                homepageNoteSelected
+                  ? "border-[var(--brand-green-border)] bg-card text-[var(--brand-green-text)]"
+                  : "border-slate-200 bg-slate-50 text-slate-500 group-hover:text-slate-700"
+              }`}
+            >
+              {homepageNoteSelected && selectedHome.isPending
+                ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                : <FileText className="size-4" aria-hidden="true" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium leading-5 text-slate-800">{label("homepageNote")}</span>
+              <span className="block truncate text-[11px] leading-4 text-slate-500">
+                {homepageNoteSelected ? homepageNoteTitle : label("chooseHomepage")}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                homepageNoteSelected
+                  ? "border-[var(--brand-green-text)] bg-card text-[var(--brand-green-text)]"
+                  : "border-slate-300 bg-card"
+              }`}
+            >
+              {homepageNoteSelected ? <Check className="size-3 stroke-[2.5]" /> : null}
+            </span>
+          </button>
         </div>
         {homeUnavailable ? <p role="status" className="text-xs leading-5 text-slate-500">{label("homepageFallback")}</p> : null}
         {homeError ? (
