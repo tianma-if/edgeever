@@ -1,9 +1,10 @@
-import { useRef, useState, type DragEvent } from "react";
-import { ArrowDown, ArrowUp, Columns3, Eye, GripVertical } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import { ArrowDown, ArrowUp, Columns3, Eye, EyeOff, GripVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TableField } from "@edgeever/shared";
 import { Button } from "./ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 export type MoveColumn = (source: string, target: string, after: boolean) => void;
 
@@ -47,29 +48,70 @@ export function useColumnDrag(vertical: boolean) {
   };
 }
 
-export function TableColumnOrder({ fields, move, hidden, show }: { fields: TableField[]; move: MoveColumn; hidden: TableField[]; show: (id: string) => void }) {
+export function TableColumnOrder({
+  fields,
+  move,
+  hidden,
+  show,
+  hide,
+}: {
+  fields: TableField[];
+  move: MoveColumn;
+  hidden: TableField[];
+  show: (id: string) => void;
+  hide?: (id: string) => void;
+}) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   const drag = useColumnDrag(true);
-  return <Popover>
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open]);
+  return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild><Button type="button" size="sm" variant="ghost">
       <Columns3 />{t("structuredTable.columnProperties")}
     </Button></PopoverTrigger>
-    <PopoverContent align="end" className="max-h-[70vh] w-64 overflow-y-auto p-2" aria-label={t("structuredTable.columnProperties")}>
+    <PopoverContent align="end" className="max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto p-2" aria-label={t("structuredTable.columnProperties")}>
       {fields.map((field, i) => <div key={field.id} {...drag.targetProps(field.id, move)}
         className="relative flex items-center gap-1 rounded px-1">
         <div {...drag.sourceProps(field.id)} className="flex min-w-0 flex-1 cursor-grab items-center gap-2 py-2 text-sm">
           <GripVertical className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{field.name}</span>
         </div>
-        <Button size="icon" variant="ghost" className="size-7" disabled={!i}
+        <Button type="button" size="icon" variant="ghost" className="size-7" disabled={!i}
           aria-label={t("structuredTable.moveColumnUp", { name: field.name })}
           onClick={() => move(field.id, fields[i - 1]!.id, false)}><ArrowUp /></Button>
-        <Button size="icon" variant="ghost" className="size-7" disabled={i === fields.length - 1}
+        <Button type="button" size="icon" variant="ghost" className="size-7" disabled={i === fields.length - 1}
           aria-label={t("structuredTable.moveColumnDown", { name: field.name })}
           onClick={() => move(field.id, fields[i + 1]!.id, true)}><ArrowDown /></Button>
+        {hide && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7"
+                disabled={fields.length <= 1}
+                aria-label={t("structuredTable.columnMenu.hideField", { name: field.name })}
+                onClick={() => hide(field.id)}
+              >
+                <EyeOff className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent onEscapeKeyDown={() => setOpen(false)}>
+              {t("structuredTable.columnMenu.hideField", { name: field.name })}
+            </TooltipContent>
+          </Tooltip>
+        )}
         {drag.marker?.id === field.id && <span className={`pointer-events-none absolute inset-x-0 h-0.5 bg-primary ${drag.marker.after ? "bottom-0" : "top-0"}`} />}
       </div>)}
       {hidden.length > 0 && <div className="mt-1 border-t pt-1">
-        {hidden.map(field => <Button key={field.id} size="sm" variant="ghost" className="w-full justify-start"
+        {hidden.map(field => <Button key={field.id} type="button" size="sm" variant="ghost" className="w-full justify-start"
           onClick={() => show(field.id)}><Eye className="size-4" /><span className="truncate">{t("structuredTable.columnMenu.show", { name: field.name })}</span></Button>)}
       </div>}
     </PopoverContent>

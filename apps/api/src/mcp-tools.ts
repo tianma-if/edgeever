@@ -1,6 +1,6 @@
 import { posterPatchInputSchema, posterOperationsInputSchema } from "./mcp-poster-schema";
 import { CONNECTOR_MCP_TOOL_DEFINITIONS } from "./mcp-connector-tools";
-import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS } from "@edgeever/shared";
+import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS, TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES } from "@edgeever/shared";
 
 const DIAGRAM_IR_NODE_TYPES = [
   "topic",
@@ -151,6 +151,38 @@ const tableViewSchema = {
           properties: {
             type: { type: "string", enum: ["board", "calendar"] },
             fieldId: { type: "string", minLength: 1 },
+          },
+        },
+        {
+          type: "object",
+          required: ["type"],
+          additionalProperties: false,
+          properties: {
+            type: { type: "string", enum: ["list"] },
+          },
+        },
+        {
+          type: "object",
+          required: ["type"],
+          additionalProperties: false,
+          properties: {
+            type: { type: "string", enum: ["gallery"] },
+            coverFieldId: { type: "string", minLength: 1 },
+            cardSize: { type: "string", enum: [...TABLE_GALLERY_CARD_SIZES] },
+            coverFit: { type: "string", enum: [...TABLE_GALLERY_COVER_FITS] },
+          },
+        },
+        {
+          type: "object",
+          required: ["type", "chartType", "groupFieldId", "aggregation"],
+          additionalProperties: false,
+          properties: {
+            type: { type: "string", enum: ["chart"] },
+            chartType: { type: "string", enum: [...TABLE_CHART_TYPES] },
+            groupFieldId: { type: "string", minLength: 1 },
+            aggregation: { type: "string", enum: [...TABLE_CHART_AGGREGATIONS] },
+            valueFieldId: { type: "string", minLength: 1 },
+            dateGranularity: { type: "string", enum: [...TABLE_CHART_DATE_GRANULARITIES] },
           },
         },
       ],
