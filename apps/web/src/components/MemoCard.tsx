@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { FileText, Component, GitFork, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { Component, GitFork, Image as ImageIcon, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { getMemoDisplayTitle, getMemoDisplayTitleWithCreatedAt, getMemoListTimestamp, type MemoSummary } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConnectorProviderIcon, formatConnectorProviderShortName } from "@/components/settings/ConnectorProviderIcon";
@@ -364,7 +364,7 @@ export const MemoCard = ({
     : tableLabel
       ? Table2
       : memo.poster
-        ? FileText
+        ? ImageIcon
         : memo.whiteboard
           ? PenTool
           : memo.infographic
@@ -533,7 +533,7 @@ export const MemoCard = ({
               ) : null}
             </div>
           ) : memo.poster ? (
-            <div className="flex items-center gap-1.5 text-xs text-slate-500"><FileText className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("poster.name")}</span></div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500"><ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("poster.name")}</span></div>
           ) : memo.whiteboard ? (
             <div className="flex items-center gap-1.5 text-xs text-slate-500"><PenTool className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("whiteboard.name")}</span></div>
           ) : memo.infographic ? (

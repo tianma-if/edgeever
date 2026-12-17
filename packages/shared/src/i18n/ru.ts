@@ -774,6 +774,11 @@ export const ru = {
     architecture: "Архитектурная схема",
     createType: "Выбрать тип заметки",
     moreTypes: "Ещё",
+    createGroups: {
+      docsAndData: "Документы и данные",
+      diagramsAndWhiteboard: "Схемы и доска",
+      visuals: "Визуальные материалы",
+    },
     back: "К списку заметок",
     title: "Название схемы",
     canvas: "Холст: {{type}}",

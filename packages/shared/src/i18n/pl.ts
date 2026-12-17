@@ -763,6 +763,11 @@ export const pl = {
     architecture: "Diagram architektury",
     createType: "Wybierz typ notatki",
     moreTypes: "Więcej",
+    createGroups: {
+      docsAndData: "Dokumenty i dane",
+      diagramsAndWhiteboard: "Diagramy i tablica",
+      visuals: "Wizualizacje",
+    },
     back: "Wróć do listy notatek",
     title: "Tytuł diagramu",
     canvas: "Kanwa: {{type}}",

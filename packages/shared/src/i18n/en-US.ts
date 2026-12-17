@@ -749,6 +749,11 @@ export const enUS = {
     architecture: "Architecture diagram",
     createType: "Choose note type",
     moreTypes: "More",
+    createGroups: {
+      docsAndData: "Documents & data",
+      diagramsAndWhiteboard: "Diagrams & whiteboard",
+      visuals: "Visuals",
+    },
     back: "Back to note list",
     title: "Diagram title",
     canvas: "{{type}} canvas",

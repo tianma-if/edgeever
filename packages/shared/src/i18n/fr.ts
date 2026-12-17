@@ -913,6 +913,11 @@ export const fr = {
     architecture: "Diagramme d'architecture",
     createType: "Choisir le type de note",
     moreTypes: "Plus",
+    createGroups: {
+      docsAndData: "Documents et données",
+      diagramsAndWhiteboard: "Diagrammes et tableau blanc",
+      visuals: "Visuels",
+    },
     back: "Retour à la liste des notes",
     title: "Titre du diagramme",
     canvas: "Canevas {{type}}",
