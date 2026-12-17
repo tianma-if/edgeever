@@ -93,6 +93,29 @@ export const es = {
     "emptyCanvas": "El lienzo está vacío. Dibuja algo primero.",
     "downloadSource": "Descargar fuente original"
   },
+  embeddedCanvas: {
+    titlePlaceholder: "Título del lienzo (opcional)",
+    titleLabel: "Título del lienzo incrustado",
+    previewOnlyBadge: "Solo vista previa",
+    compactHeight: "Reducir altura del lienzo",
+    expandHeight: "Ampliar altura del lienzo",
+    cancel: "Cancelar",
+    done: "Guardar",
+    edit: "Editar",
+    startDrawing: "Empezar a dibujar",
+    remove: "Eliminar lienzo",
+    emptyPrompt: "Haz clic para dibujar en línea",
+    emptyReadOnly: "Bloque de dibujo vacío",
+    missingNote: "Selecciona o crea una nota antes de guardar el dibujo.",
+    unsupportedKindPlaceholder: "La edición en línea para {{kind}} estará disponible en una próxima actualización.",
+    kinds: {
+      whiteboard: "Pizarra",
+      "mind-map": "Mapa mental",
+      flowchart: "Diagrama de flujo",
+      architecture: "Diagrama de arquitectura",
+      infographic: "Infografía",
+    },
+  },
   "poster": {
     "design": {
       "downloadSource": "Descargar archivo de origen original",
@@ -3787,6 +3810,7 @@ export const es = {
     "codeCopyFailed": "Error al copiar",
     "codeLanguage": "Lenguaje de programación",
     "plainText": "Texto sin formato",
+    embeddedWhiteboard: "Pizarra incrustada",
     "mermaidDiagram": "Insertar diagrama de Mermaid",
     "mermaidPreview": "Vista previa del diagrama de Mermaid",
     "mermaidRendering": "Renderizando diagrama...",

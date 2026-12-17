@@ -287,6 +287,8 @@ import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
 import { createVideoEmbedExtension } from "./editor/VideoEmbedNode";
+import { createEmbeddedCanvasExtension, requestAutoEditNextEmbeddedCanvas } from "./editor/EmbeddedCanvasNode";
+import { EMBEDDED_CANVAS_NODE_TYPE } from "@edgeever/shared";
 import { useEditorDocumentActions } from "./editor/useEditorDocumentActions";
 import { useEditorSaveStatus } from "./editor/useEditorSaveStatus";
 import { getEditorSaveChrome } from "./editor/editor-save-chrome";
@@ -893,6 +895,7 @@ const RichEditorPane = ({
       attachment: "",
       "note-link": "",
       "external-link": "",
+      "embedded-whiteboard": "",
     },
   });
   slashCommandLabelsRef.current = {
@@ -929,8 +932,10 @@ const RichEditorPane = ({
       attachment: t("editorToolbar.attachment"),
       "note-link": t("editorToolbar.noteLink"),
       "external-link": t("editorToolbar.externalLink"),
+      "embedded-whiteboard": t("editorToolbar.embeddedWhiteboard"),
     },
   };
+  const insertEmbeddedWhiteboardRef = useRef<() => void>(() => undefined);
   const slashCommandActionsRef = useRef<SlashCommandActions | null>(null);
   if (!slashCommandActionsRef.current) {
     slashCommandActionsRef.current = {
@@ -943,6 +948,7 @@ const RichEditorPane = ({
         setNoteLinkPickerOpen(true);
       },
       openMathFormula: (kind, range) => openMathFormulaRef.current(kind, range),
+      insertEmbeddedWhiteboard: () => insertEmbeddedWhiteboardRef.current(),
     };
   }
   const slashCommandExtensionRef = useRef<ReturnType<typeof createSlashCommandExtension> | null>(null);
@@ -1236,6 +1242,13 @@ const RichEditorPane = ({
     () => createVideoEmbedExtension({ resolveShortUrl: (url) => api.resolveVideoShortUrl(url) }),
     [],
   );
+  const embeddedCanvasExtension = useMemo(
+    () => createEmbeddedCanvasExtension({
+      getMemoId: () => currentNoteIdRef.current,
+      repository,
+    }),
+    [repository],
+  );
   const inlineFieldExtension = useMemo(
     () => createInlineFieldExtension(i18n.getFixedT(i18n.language), {
       pluginHost,
@@ -1258,6 +1271,7 @@ const RichEditorPane = ({
         file: FileAttachment,
         pluginEmbed: pluginEmbedExtension,
         videoEmbed: videoEmbedExtension,
+        embeddedCanvas: embeddedCanvasExtension,
         table: { table: { renderWrapper: true } },
       }),
       EdgeEverLink.configure({ openOnClick: false }),
@@ -1605,6 +1619,21 @@ const RichEditorPane = ({
     setNoteLinkPickerError(null);
     setNoteLinkQuery("");
   }, [editor, effectiveReadOnly, getNoteLinkInsertBlockedMessage, memo?.id, t, validateTargetForInsert]);
+
+  insertEmbeddedWhiteboardRef.current = () => {
+    if (!isEditorReady(editor) || effectiveReadOnly || useMarkdownSourceEditor || useMobilePlainTextEditor) {
+      return;
+    }
+    requestAutoEditNextEmbeddedCanvas();
+    editor
+      .chain()
+      .focus()
+      .insertContent([
+        { type: EMBEDDED_CANVAS_NODE_TYPE, attrs: { kind: "whiteboard" } },
+        { type: "paragraph" },
+      ])
+      .run();
+  };
 
   const {
     externalLinkDialogOpen,
@@ -4843,6 +4872,7 @@ const RichEditorPane = ({
               setNoteLinkPickerOpen(true);
             }}
             onPickMathFormula={() => openMathFormula()}
+            onInsertEmbeddedWhiteboard={() => insertEmbeddedWhiteboardRef.current()}
             pluginTaskActions={pluginTaskActions}
           />
         )}

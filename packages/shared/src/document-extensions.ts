@@ -13,6 +13,7 @@ import { LeeefExcerptTimestamps } from "./leeef-excerpt-timestamps";
 import { PdfAttachment } from "./pdf-attachment";
 import { PluginEmbed } from "./plugin-embed";
 import { VideoEmbed } from "./video-embed";
+import { EmbeddedCanvas } from "./embedded-canvas";
 import { EmptyExternalLink } from "./empty-external-link";
 import { EdgeEverLink } from "./editor-link";
 import { EdgeEverInlineMarkdownEdit } from "./inline-markdown-edit";
@@ -29,6 +30,7 @@ export type CreateEdgeEverDocumentExtensionsOptions = {
   file?: AnyExtension | false;
   pluginEmbed?: AnyExtension | false;
   videoEmbed?: AnyExtension | false;
+  embeddedCanvas?: AnyExtension | false;
   table?: Parameters<typeof TableKit.configure>[0];
   markdown?: boolean;
 };
@@ -66,6 +68,7 @@ export const createEdgeEverDocumentExtensions = (
   ...createEdgeEverDetailsExtensions(),
   ...withOptional(options.pluginEmbed, PluginEmbed),
   ...withOptional(options.videoEmbed, VideoEmbed),
+  ...withOptional(options.embeddedCanvas, EmbeddedCanvas),
   ...options.mathematics,
   MathCodeFence,
   ...(options.markdown

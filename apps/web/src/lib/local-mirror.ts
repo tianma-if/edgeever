@@ -17,7 +17,9 @@ import {
   getPosterSummary,
   getWhiteboardSummary,
   hasWhiteboardDocumentMarker,
+  isEmbeddedCanvasInternalResourceFilename,
   isWhiteboardInternalResourceFilename,
+  listEmbeddedCanvasResourceIds,
   getTableSummary,
   getNotebookDescendantIds,
   excludedNotebookIds,
@@ -551,21 +553,30 @@ export const listLocalResources = async (scope: string): Promise<{ resources: Re
   const rawResources = stored.reverse().map(({ scope: _scope, ...resource }) => resource);
   const candidateMemoIds = [...new Set(
     rawResources
-      .filter((resource) => isWhiteboardInternalResourceFilename(resource.filename))
+      .filter((resource) => (
+        isWhiteboardInternalResourceFilename(resource.filename)
+        || isEmbeddedCanvasInternalResourceFilename(resource.filename)
+      ))
       .map((resource) => resource.memoId),
   )];
   const whiteboardMemoIds = new Set<string>();
+  const embeddedCanvasMemoIds = new Set<string>();
   if (candidateMemoIds.length > 0) {
     const memos = await localDb.memos.bulkGet(candidateMemoIds.map((id) => [scope, id]));
     for (const memo of memos) {
       if (memo && (memo.whiteboard || hasWhiteboardDocumentMarker(memo.contentMarkdown))) {
         whiteboardMemoIds.add(memo.id);
       }
+      if (memo && listEmbeddedCanvasResourceIds(memo.contentJson).length > 0) {
+        embeddedCanvasMemoIds.add(memo.id);
+      }
     }
   }
-  const resources = whiteboardMemoIds.size > 0
+  const resources = whiteboardMemoIds.size > 0 || embeddedCanvasMemoIds.size > 0
     ? rawResources.filter(
-      (resource) => !(isWhiteboardInternalResourceFilename(resource.filename) && whiteboardMemoIds.has(resource.memoId)),
+      (resource) =>
+        !(isWhiteboardInternalResourceFilename(resource.filename) && whiteboardMemoIds.has(resource.memoId))
+        && !(isEmbeddedCanvasInternalResourceFilename(resource.filename) && embeddedCanvasMemoIds.has(resource.memoId)),
     )
     : rawResources;
   return { resources, summary: summarizeResources(resources) };

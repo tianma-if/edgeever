@@ -15,6 +15,7 @@ import {
 import { projectNativeUnknownContentForMarkdown } from "./mobile-content-compatibility";
 import { PLUGIN_EMBED_NODE_TYPE } from "./plugin-embed";
 import { VIDEO_EMBED_NODE_TYPE } from "./video-embed";
+import { EMBEDDED_CANVAS_NODE_TYPE } from "./embedded-canvas";
 import { NEW_IMAGE_WIDTH_PERCENT, parseImageWidth } from "./image-display";
 import { IMAGE_GALLERY_NODE_TYPE, groupConsecutiveImagesIntoGalleries, normalizeImageGalleries, prepareImageListsForMarkdown } from "./image-gallery";
 import { EMPTY_EXTERNAL_LINK_NODE_TYPE } from "./empty-external-link";
@@ -71,6 +72,23 @@ export {
   upgradeStandaloneFileLinks,
 } from "./file-attachment";
 export type { FileDisplayMode } from "./file-attachment";
+
+export {
+  EmbeddedCanvas,
+  EMBEDDED_CANVAS_NODE_TYPE,
+  EMBEDDED_CANVAS_KINDS,
+  EMBEDDED_CANVAS_SCENE_FILENAME,
+  EMBEDDED_CANVAS_PREVIEW_FILENAME,
+  isEmbeddedCanvasKind,
+  isEmbeddedCanvasInternalResourceFilename,
+  defaultEmbeddedCanvasLabel,
+  resolveEmbeddedCanvasPreviewSrc,
+  normalizeEmbeddedCanvasAttributes,
+  embeddedCanvasFallbackMarkdown,
+  listEmbeddedCanvasNodes,
+  listEmbeddedCanvasResourceIds,
+} from "./embedded-canvas";
+export type { EmbeddedCanvasAttributes, EmbeddedCanvasKind } from "./embedded-canvas";
 
 export type TiptapTextNode = {
   type: "text";
@@ -248,6 +266,7 @@ export const resolveMemoContentDoc = (
     docContainsNodeType(currentDoc, MERGE_DIVIDER_NODE_TYPE) ||
     docContainsNodeType(currentDoc, PLUGIN_EMBED_NODE_TYPE) ||
     docContainsNodeType(currentDoc, VIDEO_EMBED_NODE_TYPE) ||
+    docContainsNodeType(currentDoc, EMBEDDED_CANVAS_NODE_TYPE) ||
     docContainsNodeType(currentDoc, BLOCK_MATH_NODE_TYPE) ||
     docContainsNodeType(currentDoc, INLINE_MATH_NODE_TYPE)
     || docContainsNodeType(currentDoc, PDF_ATTACHMENT_NODE_TYPE)
@@ -362,6 +381,16 @@ export const docToText = (doc: unknown): string => {
       if (label) pieces.push(label);
     }
 
+    if (current.type === EMBEDDED_CANVAS_NODE_TYPE) {
+      const title = getStringAttr(current.attrs, "title");
+      if (title) pieces.push(title);
+      if (Array.isArray(current.attrs?.texts)) {
+        for (const entry of current.attrs.texts) {
+          if (typeof entry === "string" && entry.trim()) pieces.push(entry.trim());
+        }
+      }
+    }
+
     if (current.type === BLOCK_MATH_NODE_TYPE || current.type === INLINE_MATH_NODE_TYPE) {
       const latex = getStringAttr(current.attrs, "latex");
       if (latex) {
@@ -425,6 +454,16 @@ export const countMemoCharacters = (doc: unknown): number => {
         || getStringAttr(current.attrs, "resolvedUrl")
         || getStringAttr(current.attrs, "url");
       if (label) pieces.push(label);
+    }
+
+    if (current.type === EMBEDDED_CANVAS_NODE_TYPE) {
+      const title = getStringAttr(current.attrs, "title");
+      if (title) pieces.push(title);
+      if (Array.isArray(current.attrs?.texts)) {
+        for (const entry of current.attrs.texts) {
+          if (typeof entry === "string" && entry.trim()) pieces.push(entry.trim());
+        }
+      }
     }
 
     if (Array.isArray(current.content)) {

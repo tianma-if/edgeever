@@ -93,6 +93,29 @@ export const de = {
     "emptyCanvas": "Die Zeichenfläche ist leer. Zeichne zuerst etwas.",
     "downloadSource": "Originalquelle herunterladen"
   },
+  embeddedCanvas: {
+    titlePlaceholder: "Zeichenflächentitel (optional)",
+    titleLabel: "Titel der eingebetteten Zeichenfläche",
+    previewOnlyBadge: "Nur Vorschau",
+    compactHeight: "Zeichenflächenhöhe verringern",
+    expandHeight: "Zeichenflächenhöhe vergrößern",
+    cancel: "Abbrechen",
+    done: "Speichern",
+    edit: "Bearbeiten",
+    startDrawing: "Zeichnen starten",
+    remove: "Zeichenfläche entfernen",
+    emptyPrompt: "Klicken, um direkt zu zeichnen",
+    emptyReadOnly: "Leerer Zeichenblock",
+    missingNote: "Wähle oder erstelle eine Notiz, bevor du die Zeichnung speicherst.",
+    unsupportedKindPlaceholder: "Die direkte Bearbeitung für {{kind}} wird in einem zukünftigen Update unterstützt.",
+    kinds: {
+      whiteboard: "Whiteboard",
+      "mind-map": "Mindmap",
+      flowchart: "Flussdiagramm",
+      architecture: "Architekturdiagramm",
+      infographic: "Infografik",
+    },
+  },
   "poster": {
     "design": {
       "downloadSource": "Originalquelle herunterladen",
@@ -3787,6 +3810,7 @@ export const de = {
     "codeCopyFailed": "Kopieren fehlgeschlagen",
     "codeLanguage": "Codesprache",
     "plainText": "Reiner Text",
+    embeddedWhiteboard: "Eingebettetes Whiteboard",
     "mermaidDiagram": "Mermaid-Diagramm einfügen",
     "mermaidPreview": "Mermaid-Diagrammvorschau",
     "mermaidRendering": "Diagramm wird gerendert...",

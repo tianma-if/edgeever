@@ -42,6 +42,7 @@ const labels = {
     attachment: "上传附件",
     "note-link": "引用笔记",
     "external-link": "插入超链接",
+    "embedded-whiteboard": "内嵌手写白板",
   },
 };
 
@@ -52,7 +53,7 @@ describe("slash command menu", () => {
     const unfilteredItems = filterSlashCommandItems(items, "");
     const heading6Index = unfilteredItems.findIndex((item) => item.id === "heading-6");
 
-    expect(unfilteredItems).toHaveLength(24);
+    expect(unfilteredItems).toHaveLength(25);
     expect(unfilteredItems.slice(heading6Index + 1, heading6Index + 4).map((item) => item.id)).toEqual([
       "current-date",
       "current-time",
@@ -95,6 +96,7 @@ describe("slash command menu", () => {
       "upload",
       "note",
       "link",
+      "draw",
     ]);
     expect(items.every((item) => /^[a-z][a-z0-9]*$/.test(item.command))).toBe(true);
     expect(new Set(items.map((item) => item.command)).size).toBe(items.length);
@@ -106,6 +108,8 @@ describe("slash command menu", () => {
     expect(filterSlashCommandItems(items, "equation").map((item) => item.id)).toEqual(["block-math"]);
     expect(filterSlashCommandItems(items, "卡片").map((item) => item.id)).toEqual(["note-link"]);
     expect(filterSlashCommandItems(items, "card").map((item) => item.id)).toEqual(["note-link"]);
+    expect(filterSlashCommandItems(items, "手写").map((item) => item.id)).toEqual(["embedded-whiteboard"]);
+    expect(filterSlashCommandItems(items, "draw").map((item) => item.id)).toEqual(["embedded-whiteboard"]);
   });
 
   test("formats local date and time as stable static text", () => {
@@ -184,7 +188,7 @@ describe("slash command menu", () => {
         { value: "paragraph", heading: null, options: { block: "nearest" } },
       ]);
 
-      // ArrowUp wraps to the last item ("external-link")
+      // ArrowUp wraps to the last item ("embedded-whiteboard")
       scrolled.length = 0;
       await act(async () => {
         expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
@@ -193,7 +197,7 @@ describe("slash command menu", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
       });
       await flushFrame();
-      expect(scrolled.at(-1)).toEqual({ value: "external-link", heading: null, options: { block: "nearest" } });
+      expect(scrolled.at(-1)).toEqual({ value: "embedded-whiteboard", heading: null, options: { block: "nearest" } });
 
       // Pointer hover (pointermove) selects an item without triggering scrollIntoView
       scrolled.length = 0;
@@ -319,9 +323,9 @@ describe("slash command menu", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
       });
 
-      const noteLink = container.querySelector('[cmdk-item][data-value="note-link"]');
+      const externalLink = container.querySelector('[cmdk-item][data-value="external-link"]');
       const heading2 = container.querySelector('[cmdk-item][data-value="heading-2"]');
-      expect(noteLink.getAttribute("aria-selected")).toBe("true");
+      expect(externalLink.getAttribute("aria-selected")).toBe("true");
 
       // First stationary synthetic pointermove after scroll must not hijack selection.
       await act(async () => {
@@ -330,12 +334,12 @@ describe("slash command menu", () => {
       await act(async () => {
         dispatchPointerMove(heading2, 80, 180);
       });
-      expect(noteLink.getAttribute("aria-selected")).toBe("true");
+      expect(externalLink.getAttribute("aria-selected")).toBe("true");
 
       await act(async () => {
         expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
       });
-      expect(executed).toEqual(["note-link"]);
+      expect(executed).toEqual(["external-link"]);
     });
   });
 });

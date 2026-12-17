@@ -858,4 +858,116 @@ describe("self-hosted HTTP range and validator headers", () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  test("excludes embedded canvas snapshot resources from list and cleans up unreferenced snapshots", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "edgeever-1079-test-"));
+    const database = new Database(":memory:");
+    try {
+      database.exec("PRAGMA foreign_keys = ON");
+      const migrations = new URL("../../../migrations/", import.meta.url);
+      for (const name of (await readdir(migrations)).filter((item) => item.endsWith(".sql")).sort()) {
+        database.exec(await readFile(new URL(name, migrations), "utf8"));
+      }
+      database.run("INSERT OR IGNORE INTO workspaces (id, name, is_personal) VALUES ('ws_default', 'Personal', 1)");
+      const storage = createSelfHostedStorageAdapter(database, directory);
+      const environment = {
+        storage,
+        EDGE_EVER_ALLOW_UNAUTHENTICATED: "true",
+        EDGE_EVER_RUNTIME: "self-hosted-bun",
+      };
+      const executionContext = { waitUntil() {}, passThroughOnException() {} };
+      const { EMBEDDED_CANVAS_NODE_TYPE, EMBEDDED_CANVAS_PREVIEW_FILENAME, EMBEDDED_CANVAS_SCENE_FILENAME } =
+        await import("@edgeever/shared");
+      const { updateMemoRecord } = await import("./memo-service.ts");
+
+      database.run("INSERT INTO notebooks (id, workspace_id, name, created_at, updated_at) VALUES ('nb_1', 'ws_default', 'NB', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
+
+      const docWithCanvas = (resourceId, previewResourceId) => ({
+        type: "doc",
+        content: [
+          { type: "paragraph", content: [{ type: "text", text: "Sketch" }] },
+          {
+            type: EMBEDDED_CANVAS_NODE_TYPE,
+            attrs: { kind: "whiteboard", resourceId, previewResourceId, title: "Block" },
+          },
+        ],
+      });
+
+      const docV1 = docWithCanvas("res_ec_rev1", "res_ec_rev1_png");
+      const docV2 = docWithCanvas("res_ec_cur", "res_ec_cur_png");
+      const docV3 = docWithCanvas("res_ec_next", "res_ec_next_png");
+
+      database.run(
+        "INSERT INTO memos (id, workspace_id, notebook_id, title, excerpt, created_at, updated_at) VALUES ('memo_ec', 'ws_default', 'nb_1', 'Rich', '', '2026-01-01T00:00:00Z', '2026-01-01T00:10:00Z')",
+      );
+      database.run(
+        "INSERT INTO memo_contents (memo_id, content_json, content_markdown, content_text, content_hash, revision, created_at, updated_at) VALUES ('memo_ec', ?, 'Sketch', 'Sketch', 'hash_v2', 2, '2026-01-01T00:00:00Z', '2026-01-01T00:10:00Z')",
+        [JSON.stringify(docV2)],
+      );
+      database.run(
+        "INSERT INTO memo_revisions (id, memo_id, revision, title, content_json, content_markdown, content_hash, created_by, created_at) VALUES ('rev_ec_1', 'memo_ec', 1, 'Rich', ?, 'Sketch', 'hash_v1', 'user', '2026-01-01T00:10:00Z')",
+        [JSON.stringify(docV1)],
+      );
+
+      const putRes = async (id, filename, mimeType, kind, createdAt) => {
+        const key = `workspaces/ws_default/memos/memo_ec/${id}`;
+        await storage.resources.put(key, new TextEncoder().encode("payload"));
+        database.run(
+          "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, created_at, updated_at) VALUES (?, 'memo_ec', 'builtin', ?, 'builtin', ?, ?, ?, 7, ?, ?)",
+          [id, key, kind, mimeType, filename, createdAt, createdAt],
+        );
+      };
+
+      await putRes("res_ec_rev1", EMBEDDED_CANVAS_SCENE_FILENAME, "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:00:00Z");
+      await putRes("res_ec_rev1_png", EMBEDDED_CANVAS_PREVIEW_FILENAME, "image/png", "image", "2026-01-01T00:00:01Z");
+      await putRes("res_ec_orphan", EMBEDDED_CANVAS_SCENE_FILENAME, "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:05:00Z");
+      await putRes("res_ec_cur", EMBEDDED_CANVAS_SCENE_FILENAME, "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:10:00Z");
+      await putRes("res_ec_cur_png", EMBEDDED_CANVAS_PREVIEW_FILENAME, "image/png", "image", "2026-01-01T00:10:00Z");
+      await putRes("res_ec_next", EMBEDDED_CANVAS_SCENE_FILENAME, "application/vnd.excalidraw+json", "attachment", "2026-01-01T00:11:00Z");
+      await putRes("res_ec_next_png", EMBEDDED_CANVAS_PREVIEW_FILENAME, "image/png", "image", "2026-01-01T00:11:00Z");
+      await putRes("res_ec_user_img", "photo.png", "image/png", "image", "2026-01-01T00:06:00Z");
+
+      const listResponse = await fetchEdgeEverApp(new Request("http://localhost/api/v1/resources"), environment, executionContext);
+      expect(listResponse.status).toBe(200);
+      const listBody = await listResponse.json();
+      expect(listBody.resources.map((item) => item.id)).toEqual(["res_ec_user_img"]);
+
+      const updated = await updateMemoRecord(
+        storage.db,
+        "ws_default",
+        "memo_ec",
+        {
+          expectedRevision: 2,
+          contentMarkdown: "Sketch",
+          contentJson: docV3,
+          updatedAt: "2026-01-01T00:11:05Z",
+        },
+        { actorType: "user", actorId: "user_1" },
+        "user:user_1",
+      );
+      expect("memo" in updated).toBe(true);
+      expect(updated.releasedResources.map((item) => item.id).sort()).toEqual([
+        "res_ec_cur",
+        "res_ec_cur_png",
+        "res_ec_orphan",
+      ]);
+
+      const remaining = database.query(
+        "SELECT id, is_deleted FROM resources WHERE memo_id = 'memo_ec' ORDER BY id",
+      ).all();
+      expect(remaining).toEqual([
+        { id: "res_ec_cur", is_deleted: 1 },
+        { id: "res_ec_cur_png", is_deleted: 1 },
+        { id: "res_ec_next", is_deleted: 0 },
+        { id: "res_ec_next_png", is_deleted: 0 },
+        { id: "res_ec_orphan", is_deleted: 1 },
+        { id: "res_ec_rev1", is_deleted: 0 },
+        { id: "res_ec_rev1_png", is_deleted: 0 },
+        { id: "res_ec_user_img", is_deleted: 0 },
+      ]);
+    } finally {
+      database.close();
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

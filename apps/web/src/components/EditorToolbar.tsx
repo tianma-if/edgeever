@@ -29,6 +29,7 @@ import {
   FileText,
   Heading,
   Palette,
+  PenTool,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MEMO_EDITOR_TOOLBAR_COLLAPSED_CLASS_NAME } from "@/components/MemoEditorChromeDensity";
@@ -191,6 +192,7 @@ export const EditorToolbar = ({
   onPickExternalLink,
   onPickNoteLink,
   onPickMathFormula,
+  onInsertEmbeddedWhiteboard,
   pluginTaskActions = [],
   externalLinkActive = false,
 }: {
@@ -208,6 +210,7 @@ export const EditorToolbar = ({
   onPickExternalLink?: () => void;
   onPickNoteLink?: () => void;
   onPickMathFormula?: () => void;
+  onInsertEmbeddedWhiteboard?: () => void;
   pluginTaskActions?: Array<{
     key: string;
     title: string;
@@ -617,6 +620,16 @@ export const EditorToolbar = ({
           >
             <ChartNoAxesCombined className="h-4 w-4" />
           </EditorToolbarButton>
+          {onInsertEmbeddedWhiteboard && (
+            <EditorToolbarButton
+              title={t("editorToolbar.embeddedWhiteboard")}
+              active={isActive("edgeeverEmbeddedCanvas")}
+              disabled={disabled}
+              onClick={onInsertEmbeddedWhiteboard}
+            >
+              <PenTool className="h-4 w-4" />
+            </EditorToolbarButton>
+          )}
           <EditorToolbarButton
             title={t("editorToolbar.horizontalRule")}
             disabled={disabled}
