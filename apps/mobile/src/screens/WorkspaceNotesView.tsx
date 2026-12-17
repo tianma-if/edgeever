@@ -5,7 +5,9 @@ import { toggleMobileMemoFilterMode } from "@edgeever/shared/mobile-ui";
 import { FlatList, Platform, RefreshControl, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector, MouseButton, PointerType } from "react-native-gesture-handler";
 import { ActivityIndicator, Check, ChevronDown, ChevronLeft, LayoutTemplate, MoreHorizontal, Plus, RotateCcw, Search, Sparkles, Tag, X } from "../components/icons";
+import { NotebookAppearanceBadge } from "../components/NotebookAppearanceBadge";
 import { Pressable, Text, TextInput } from "../components/LocalizedText";
+import { resolveMobileNotebookPresentation } from "../lib/mobile-notebook-appearance";
 import type { MobileBootstrapProgress } from "../lib/local-mirror";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
 import { useMobileTheme } from "../lib/mobile-theme";
@@ -127,9 +129,26 @@ export const NotesView = ({
             style={styles.mobileNotebookTitleButton}
           >
             {memoView === "trash" || selectedTag ? <ChevronLeft color="#475569" size={18} /> : null}
-            <Text numberOfLines={1} style={styles.mobileNotebookTitle}>
-              {memoView === "trash" ? "回收站" : selectedTag ? `#${selectedTag}` : activeNotebook?.name ?? "全部笔记"}
-            </Text>
+            {memoView === "notebook" && !selectedTag && activeNotebook ? (
+              <NotebookAppearanceBadge notebook={activeNotebook} size={16} />
+            ) : null}
+            {(() => {
+              const titlePresentation = memoView === "notebook" && !selectedTag && activeNotebook
+                ? resolveMobileNotebookPresentation(activeNotebook, { dark: resolvedTheme === "dark" })
+                : null;
+              return (
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.mobileNotebookTitle,
+                    titlePresentation?.titleColor ? { color: titlePresentation.titleColor } : null,
+                    titlePresentation?.isBold ? { fontWeight: "800" } : null,
+                  ]}
+                >
+                  {memoView === "trash" ? "回收站" : selectedTag ? `#${selectedTag}` : activeNotebook?.name ?? "全部笔记"}
+                </Text>
+              );
+            })()}
             {memoView === "notebook" && !selectedTag ? <ChevronDown color="#64748b" size={16} /> : null}
           </Pressable>
           <Pressable accessibilityLabel={selectionMode ? "批量操作" : "列表选项"} accessibilityRole="button" onPress={onOpenActions} style={styles.mobileMoreButton}>
