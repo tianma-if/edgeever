@@ -30,6 +30,6 @@ describe("note editor failure containment", () => {
     expect(boundarySource).toContain("copyErrorDetails");
     expect(boundarySource).toContain("retryNonce");
     expect(workspaceSource).toContain("const TableEditorPane = lazyWithRetry(");
-    expect(workspaceSource).toContain("const EditorPane = lazyWithRetry(");
+    expect(readFileSync(new URL("../lib/workspace-panes.ts", import.meta.url), "utf8")).toContain("const EditorPane = lazyWithRetry(");
   });
 });

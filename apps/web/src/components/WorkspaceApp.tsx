@@ -4,6 +4,7 @@ import {
   initialWorkspaceSelection,
   recordProgrammaticWorkspaceUrl,
 } from "@/lib/workspace-url";
+import { EditorPane, NotebookPane } from "@/lib/workspace-panes";
 import { DesktopAttachmentWritebacks } from "./attachments/DesktopAttachmentWritebacks";
 import { useNoteImport } from "@/lib/note-import/use-note-import";
 import { getRecentNotebookUpdate, getStartupNotebookTarget, resolveStartupNotebook, type StartupNotebookPreference } from "@edgeever/shared";
@@ -168,7 +169,6 @@ import { prefersChineseContent } from "@/lib/bilingual-content-locale";
 const findInboxNotebookId = (notebooks: Notebook[]) =>
   notebooks.find((notebook) => notebook.id === "nb_inbox" || notebook.slug === "inbox" || notebook.name === "等待分类")?.id ?? null;
 
-const EditorPane = lazyWithRetry(() => import("./EditorPane").then((module) => ({ default: module.EditorPane })));
 const DiagramEditorPane = lazyWithRetry(() => import("./DiagramEditorPane"));
 const TableEditorPane = lazyWithRetry(() => import("./TableEditorPane"));
 const PosterEditorPane = lazyWithRetry(() => import("./PosterEditorPane"));
@@ -177,7 +177,6 @@ const InfographicEditorPane = lazyWithRetry(() => import("./InfographicEditorPan
 const AssetsPane = lazyWithRetry(() => import("./AssetsPane").then((module) => ({ default: module.AssetsPane })));
 const SettingsPane = lazyWithRetry(() => import("./SettingsPane").then((module) => ({ default: module.SettingsPane })));
 const PluginMarketplacePane = lazyWithRetry(() => import("./PluginMarketplacePane").then((module) => ({ default: module.PluginMarketplacePane })));
-const NotebookPane = lazyWithRetry(() => import("./NotebookPane").then((module) => ({ default: module.NotebookPane })));
 const WeChatImportSetupNotice = lazyWithRetry(() => import("./settings/WeChatImportSetup").then((module) => ({ default: module.WeChatImportSetupNotice })));
 const EvernoteImportGuidePane = lazyWithRetry(() =>
   import("./EvernoteImportGuidePane").then((module) => ({ default: module.EvernoteImportGuidePane }))
@@ -1016,7 +1015,7 @@ export const WorkspaceApp = ({
     let timeoutId: number | null = null;
     let idleId: number | null = null;
     const prefetchEditor = () => {
-      void import("./EditorPane");
+      void EditorPane.preload().catch(() => undefined);
     };
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
