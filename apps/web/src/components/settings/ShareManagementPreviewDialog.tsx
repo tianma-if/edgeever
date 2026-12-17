@@ -30,8 +30,10 @@ import {
 } from "@edgeever/shared";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
+import { canRenderAssetMarkdown, isMarkdownAssetLanguage } from "@/components/asset-text-document";
 import { AssetMarkdownPreview } from "@/components/AssetMarkdownPreview";
 import { AssetTextPreview } from "@/components/AssetTextPreview";
+import { WideContentToggle } from "@/components/WideContentToggle";
 import { AudioAttachmentPlayer } from "@/components/attachments/AudioAttachmentPlayer";
 import { VideoAttachmentPlayer } from "@/components/attachments/VideoAttachmentPlayer";
 import { PdfViewer } from "@/components/pdf/PdfViewer";
@@ -121,12 +123,14 @@ export const ShareManagementPreviewDialog = ({
   } | null>(null);
   const [imagePreviewOpen, setImagePreviewOpen] = useState(false);
   const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [wideContent, setWideContent] = useState(false);
   const [exporting, setExporting] = useState<"download" | "transfer" | null>(null);
 
   useEffect(() => {
     setNotebookNoteId(null);
     setImagePreviewOpen(false);
     setPreviewExpanded(false);
+    setWideContent(false);
     setFolderId(initialSearchHit?.folderId ?? record?.folderId ?? null);
     setFolderSearch("");
     setPreviewResource(initialSearchHit ? {
@@ -236,6 +240,18 @@ export const ShareManagementPreviewDialog = ({
   const activeAssetTitle = previewResource?.filename || asset?.title || record.title;
   const activeAssetMimeType = previewResource?.mimeType ?? asset?.mimeType ?? record.mimeType;
   const activeAssetByteSize = previewResource?.byteSize ?? asset?.byteSize ?? record.byteSize;
+  const activeTextLanguage = activeAssetType === "text"
+    ? resolveCodeLanguage(activeAssetTitle, activeAssetMimeType)
+    : null;
+  const activeTextByteSize = activeAssetByteSize ?? assetBlobQuery.data?.size ?? null;
+  const activeMarkdownPreview = resolvedText !== null
+    && activeTextLanguage !== null
+    && isMarkdownAssetLanguage(activeTextLanguage)
+    && canRenderAssetMarkdown(activeTextLanguage, activeTextByteSize ?? 0);
+  const wideContentAvailable = !previewQuery.isPending
+    && !previewQuery.isError
+    && Boolean(note || selectedNote || activeMarkdownPreview);
+  const applyWideContent = wideContent && wideContentAvailable;
   const folderPages = folderQuery.data?.pages ?? [];
   const folderItems = folderPages[0];
   const visibleFolders = (folderItems?.folders ?? []).filter((folder) => folder.name.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
@@ -329,6 +345,13 @@ export const ShareManagementPreviewDialog = ({
             <DialogDescription className="esm-dialog-subtitle">{previewSubtitle}</DialogDescription>
           </div>
           <div className="esm-preview-header-actions">
+            {wideContentAvailable ? (
+              <WideContentToggle
+                wideContent={applyWideContent}
+                onToggle={() => setWideContent((current) => !current)}
+                className="esm-wide-toggle"
+              />
+            ) : null}
             <ButtonTooltip title={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}>
               <button
                 type="button"
@@ -370,7 +393,7 @@ export const ShareManagementPreviewDialog = ({
             ) : previewQuery.isError ? (
               <div className="esm-preview-state error">无法加载预览，请检查分享状态后重试。</div>
             ) : note ? (
-              <div className="esm-preview-document">
+              <div className={cn("esm-preview-document", applyWideContent && "is-wide")}>
                 <AssetMarkdownPreview
                   key={note.id}
                   markdown={note.contentMarkdown}
@@ -380,12 +403,13 @@ export const ShareManagementPreviewDialog = ({
                   allowCopy={!previewLocked}
                   allowImagePreview
                   linkPolicy="share"
+                  wideContent={applyWideContent}
                   onRenderError={() => onFeedback("预览渲染失败", "error")}
                 />
               </div>
             ) : notebook ? (
               selectedNote ? (
-                <div className="esm-preview-document">
+                <div className={cn("esm-preview-document", applyWideContent && "is-wide")}>
                   <AssetMarkdownPreview
                     key={selectedNote.id}
                     markdown={selectedNote.contentMarkdown}
@@ -395,6 +419,7 @@ export const ShareManagementPreviewDialog = ({
                     allowCopy={!previewLocked}
                     allowImagePreview
                     linkPolicy="share"
+                    wideContent={applyWideContent}
                     onRenderError={() => onFeedback("预览渲染失败", "error")}
                   />
                 </div>
@@ -515,19 +540,20 @@ export const ShareManagementPreviewDialog = ({
                 {assetUrl ? <PdfViewer url={assetUrl} label={activeAssetTitle} filename={activeAssetTitle} byteSize={activeAssetByteSize ?? 0} contained allowDownload={!previewLocked} /> : <div className="flex h-full items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>}
               </div>
             ) : activeAssetType === "text" ? (
-              <div className="esm-preview-text">
+              <div className={cn("esm-preview-text", applyWideContent && "is-wide")}>
                 {resolvedText === null ? (
                   <div className="flex h-full items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>
                 ) : (
                   <AssetTextPreview
                     text={resolvedText}
                     filename={activeAssetTitle}
-                    language={resolveCodeLanguage(activeAssetTitle, activeAssetMimeType)}
-                    byteSize={activeAssetByteSize ?? assetBlobQuery.data?.size ?? null}
+                    language={activeTextLanguage}
+                    byteSize={activeTextByteSize}
                     noteProse={noteProse}
                     attachmentDownloads={!previewLocked}
                     allowCopy={!previewLocked}
                     allowImagePreview
+                    wideContent={applyWideContent}
                   />
                 )}
               </div>

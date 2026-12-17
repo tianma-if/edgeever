@@ -15,11 +15,11 @@ describe("ShareMemoDialog raw markdown link support", () => {
     try {
       delete globalThis.window;
       const url = getPublicShareUrl("my-custom-note");
-      expect(url).toBe("/share/my-custom-note");
-      expect(`${url}.md`).toBe("/share/my-custom-note.md");
+      expect(url).toBe("/share/note/my-custom-note");
+      expect(`${url}.md`).toBe("/share/note/my-custom-note.md");
 
       globalThis.window = { location: { origin: "https://notes.example.com" } };
-      expect(getPublicShareUrl("我的笔记")).toBe(`https://notes.example.com/share/${encodeURIComponent("我的笔记")}`);
+      expect(getPublicShareUrl("我的笔记")).toBe(`https://notes.example.com/share/note/${encodeURIComponent("我的笔记")}`);
     } finally {
       if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
       else delete globalThis.window;

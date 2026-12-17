@@ -68,30 +68,38 @@ const render = (sqlite, path, accept) => renderPublicMemoSharePage(
 );
 
 describe("public memo share pages", () => {
-  test("recognizes only a single-note share path", () => {
+  test("recognizes canonical and legacy single-note share paths", () => {
+    expect(parsePublicMemoSharePagePath(`/share/note/${token}`)).toEqual({ segment: token, markdown: false });
+    expect(parsePublicMemoSharePagePath(`/share/note/${token}.md`)).toEqual({ segment: token, markdown: true });
+    expect(parsePublicMemoSharePagePath(`/share/note/${token}/`)).toEqual({ segment: token, markdown: false });
+    expect(parsePublicMemoSharePagePath("/share/note/Meeting-Notes.md")).toEqual({ segment: "meeting-notes", markdown: true });
+    expect(parsePublicMemoSharePagePath("/share/note/Meeting%2DNotes.md")).toEqual({ segment: "meeting-notes", markdown: true });
     expect(parsePublicMemoSharePagePath(`/share/${token}`)).toEqual({ segment: token, markdown: false });
     expect(parsePublicMemoSharePagePath(`/share/${token}.md`)).toEqual({ segment: token, markdown: true });
     expect(parsePublicMemoSharePagePath(`/share/${token}/`)).toEqual({ segment: token, markdown: false });
     expect(parsePublicMemoSharePagePath("/share/Meeting-Notes.md")).toEqual({ segment: "meeting-notes", markdown: true });
+    expect(parsePublicMemoSharePagePath("/share/note")).toEqual({ segment: "note", markdown: false });
+    expect(isPublicMemoSharePagePath(`/share/note/${token}`)).toBe(true);
     expect(isPublicMemoSharePagePath(`/share/notebook/${token}`)).toBe(false);
     expect(isPublicMemoSharePagePath("/share/notebook")).toBe(false);
+    expect(parsePublicMemoSharePagePath("/share/note/notebook")).toBeNull();
     expect(isPublicMemoSharePagePath("/share/not_a_token")).toBe(false);
     expect(parsePublicMemoSharePagePath("/share/%2e%2e/secret")).toBeNull();
   });
 
-  test("puts the note in the first HTML response and keeps the app shell", async () => {
+  test("keeps legacy note links working and points their metadata to /share/note", async () => {
     const response = await render(createDatabase(), `/share/${token}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(response.headers.get("x-robots-tag")).toBe(PUBLIC_PAGE_ROBOTS);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(response.headers.get("link")).toBe(`<https://note.example/share/${token}.md>; rel="alternate"; type="text/markdown"`);
+    expect(response.headers.get("link")).toBe(`<https://note.example/share/note/${token}.md>; rel="alternate"; type="text/markdown"`);
     expect(response.headers.get("etag")).toBeNull();
     const html = await response.text();
     expect(html).toContain(`<title>A $&amp; $&#39; $$ &lt;script&gt; · EdgeEver</title>`);
     expect(html).toContain(`<meta name="robots" content="${PUBLIC_PAGE_ROBOTS}">`);
-    expect(html).toContain(`rel="canonical" href="https://note.example/share/${token}"`);
-    expect(html).toContain(`rel="alternate" type="text/markdown" href="https://note.example/share/${token}.md"`);
+    expect(html).toContain(`rel="canonical" href="https://note.example/share/note/${token}"`);
+    expect(html).toContain(`rel="alternate" type="text/markdown" href="https://note.example/share/note/${token}.md"`);
     expect(html).toContain("Hello &lt;script&gt;secret()&lt;/script&gt;");
     expect(html).not.toContain("<script>secret()");
     expect(html).toContain('<div id="root"><article id="edgeever-shared-note"');
@@ -137,7 +145,7 @@ describe("public memo share pages", () => {
 
   test("returns markdown for the direct link and for an explicit markdown accept", async () => {
     const sqlite = createDatabase();
-    const direct = await render(sqlite, `/share/${token}.md`, "text/html");
+    const direct = await render(sqlite, `/share/note/${token}.md`, "text/html");
     expect(direct.status).toBe(200);
     expect(direct.headers.get("content-type")).toContain("text/markdown");
     expect(direct.headers.get("x-content-type-options")).toBe("nosniff");
@@ -191,14 +199,23 @@ describe("public memo share pages", () => {
     const page = await render(sqlite, "/share/Meeting-Notes");
     const html = await page.text();
     expect(html).toContain("Hello &lt;script&gt;secret()&lt;/script&gt;");
-    expect(html).toContain('rel="canonical" href="https://note.example/share/meeting-notes"');
-    expect(page.headers.get("link")).toBe('<https://note.example/share/meeting-notes.md>; rel="alternate"; type="text/markdown"');
+    expect(html).toContain('rel="canonical" href="https://note.example/share/note/meeting-notes"');
+    expect(page.headers.get("link")).toBe('<https://note.example/share/note/meeting-notes.md>; rel="alternate"; type="text/markdown"');
+
+    const canonicalPage = await render(sqlite, "/share/note/Meeting-Notes");
+    const canonicalHtml = await canonicalPage.text();
+    expect(canonicalHtml).toContain("Hello &lt;script&gt;secret()&lt;/script&gt;");
+    expect(canonicalHtml).toContain('rel="canonical" href="https://note.example/share/note/meeting-notes"');
+    expect(canonicalPage.headers.get("link")).toBe('<https://note.example/share/note/meeting-notes.md>; rel="alternate"; type="text/markdown"');
 
     const markdown = await render(sqlite, "/share/meeting-notes.md");
     expect(markdown.status).toBe(200);
     expect(await markdown.text()).toContain("Hello <script>secret()</script>");
+    const encodedMarkdown = await render(sqlite, "/share/note/Meeting%2DNotes.md");
+    expect(encodedMarkdown.status).toBe(200);
+    expect(await encodedMarkdown.text()).toContain("Hello <script>secret()</script>");
 
-    const missing = await render(sqlite, "/share/other-notes.md");
+    const missing = await render(sqlite, "/share/note/other-notes.md");
     expect(missing.status).toBe(404);
 
     sqlite.query("UPDATE memo_shares SET password_hash = ? WHERE token = ?").run("hash", token);
@@ -272,7 +289,7 @@ describe("public memo share pages", () => {
     expect(wrangler).toContain('"/share/*"');
     expect(webConfig).toContain("urlPattern: isWorkspaceNavigation");
     const { isWorkspaceNavigation } = await import("../../web/src/lib/workspace-route.ts");
-    for (const path of ["/share/token", "/s/slug", "/form/token", "/mobile-edit.html", "/note-print.html", "/tiptap-ime-test.html"]) {
+    for (const path of ["/share/token", "/share/note/token", "/s/slug", "/form/token", "/mobile-edit.html", "/note-print.html", "/tiptap-ime-test.html"]) {
       expect(isWorkspaceNavigation({ request: { mode: "navigate" }, url: new URL(path, "https://example.org"), sameOrigin: true })).toBe(false);
     }
   });

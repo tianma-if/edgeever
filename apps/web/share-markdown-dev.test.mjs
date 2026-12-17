@@ -11,9 +11,13 @@ const jsonResponse = (status, body, contentType = "application/json") => new Res
 describe("local share markdown", () => {
   test("recognizes the markdown suffix on a real share token", () => {
     expect(devShareMarkdownToken(`/share/${token}.md`)).toBe(token);
+    expect(devShareMarkdownToken(`/share/note/${token}.md`)).toBe(token);
     expect(devShareMarkdownToken(`/share/${token}`)).toBeNull();
+    expect(devShareMarkdownToken(`/share/note/${token}`)).toBeNull();
     expect(devShareMarkdownToken(`/share/${token}.md/extra`)).toBeNull();
+    expect(devShareMarkdownToken(`/share/note/${token}.md/extra`)).toBeNull();
     expect(devShareMarkdownToken("/share/Meeting-Notes.md")).toBe("meeting-notes");
+    expect(devShareMarkdownToken("/share/note/Meeting-Notes.md")).toBe("meeting-notes");
   });
 
   test("uses the worker markdown response when it is already markdown", async () => {

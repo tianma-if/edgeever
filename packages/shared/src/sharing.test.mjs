@@ -74,8 +74,8 @@ describe("shared memo resources", () => {
 
     const rewritten = rewriteMemoResourcesForShare(source, "source_token", { memo_public: "target_token" });
 
-    expect(rewritten.content[0].content[0].marks[0].attrs.href).toBe("/share/target_token");
-    expect(rewritten.content[0].content[1].marks[0].attrs.href).toBe("/share/target_token#%E7%AE%80%E4%BB%8B");
+    expect(rewritten.content[0].content[0].marks[0].attrs.href).toBe("/share/note/target_token");
+    expect(rewritten.content[0].content[1].marks[0].attrs.href).toBe("/share/note/target_token#%E7%AE%80%E4%BB%8B");
     expect(rewritten.content[0].content[2].marks[0].attrs.href).toBe("#memo=memo_private");
   });
 });

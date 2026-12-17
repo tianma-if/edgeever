@@ -1,6 +1,7 @@
 import {
   isValidShareAddress,
   normalizeShareAddressLength,
+  PUBLIC_NOTE_SHARE_PREFIX,
   SHARE_ADDRESS_MAX_LENGTH,
   SHARE_ADDRESS_MIN_LENGTH,
 } from "@edgeever/shared";
@@ -60,7 +61,7 @@ export const ShareSlugControls = ({
   slug,
   busy,
   taken,
-  prefix = "/share/",
+  prefix = PUBLIC_NOTE_SHARE_PREFIX,
   resetLabelKey = "sharing.customSlugClear",
   onChange,
 }: {

@@ -18,6 +18,7 @@ const markdownPreviewSource = readFileSync(new URL("./AssetMarkdownPreview.tsx",
 const readOnlyNoteSource = readFileSync(new URL("./ReadOnlyNoteBody.tsx", import.meta.url), "utf8");
 const textPreviewSource = readFileSync(new URL("./AssetTextPreview.tsx", import.meta.url), "utf8");
 const assetsPaneSource = readFileSync(new URL("./AssetsPane.tsx", import.meta.url), "utf8");
+const wideContentToggleSource = readFileSync(new URL("./WideContentToggle.tsx", import.meta.url), "utf8");
 
 describe("asset text document", () => {
   test("keeps the complete document when Enter is inserted", () => {
@@ -131,5 +132,17 @@ describe("asset text document", () => {
     expect(textPreviewSource).toContain("<AssetMarkdownPreview");
     expect(textPreviewSource).toContain("allowCopy");
     expect(textPreviewSource).not.toContain("contentEditable");
+  });
+
+  test("attachment Markdown reading mode can widen the rendered body", () => {
+    expect(wideContentToggleSource).toContain('t("sharing.wideContent")');
+    expect(wideContentToggleSource).toContain("<ButtonTooltip title={label}>");
+    expect(wideContentToggleSource).toContain("aria-pressed={wideContent}");
+    expect(editorSource).toContain("const [wideContent, setWideContent] = useState(false)");
+    expect(editorSource).toContain("<WideContentToggle");
+    expect(editorSource).toContain("wideContent={wideContent}");
+    expect(markdownPreviewSource).toContain("wideContent?: boolean");
+    expect(markdownPreviewSource).toContain('wideContent ? "max-w-none"');
+    expect(textPreviewSource).toContain("wideContent={wideContent}");
   });
 });

@@ -16,6 +16,7 @@ import {
 import { CodeCollapseMinLinesContext } from "@/lib/code-collapse-min-lines";
 import { sanitizeAndScopeCss } from "@/lib/css-sandbox";
 import { useNoteProseStylePreference } from "@/lib/note-prose-style-preference";
+import { cn } from "@/lib/utils";
 import { resolveReadOnlyNoteBody, type PublicShareBody } from "@/lib/public-share-body";
 import { ReadOnlyNoteBody, type ReadOnlyNoteLinkPolicy } from "./ReadOnlyNoteBody";
 
@@ -28,6 +29,7 @@ type AssetMarkdownPreviewProps = {
   allowCopy?: boolean;
   allowImagePreview?: boolean;
   linkPolicy?: ReadOnlyNoteLinkPolicy;
+  wideContent?: boolean;
 };
 
 type PreviewErrorBoundaryProps = {
@@ -61,6 +63,7 @@ export const AssetMarkdownPreview = ({
   allowCopy = true,
   allowImagePreview = true,
   linkPolicy = "asset",
+  wideContent = false,
 }: AssetMarkdownPreviewProps) => {
   const { t } = useTranslation();
   const noteProseStyle = useNoteProseStylePreference();
@@ -110,7 +113,10 @@ export const AssetMarkdownPreview = ({
           />
         ) : null}
         <CodeCollapseMinLinesContext.Provider value={noteProse.codeCollapseMinLines}>
-          <div className="mx-auto min-h-full w-full max-w-[var(--editor-content-max-width,72rem)] px-5 py-6 sm:px-8">
+          <div className={cn(
+            "mx-auto min-h-full w-full px-5 py-6 sm:px-8",
+            wideContent ? "max-w-none" : "max-w-[var(--editor-content-max-width,72rem)]",
+          )}>
             <ReadOnlyNoteBody
               body={parsed.body}
               site={false}

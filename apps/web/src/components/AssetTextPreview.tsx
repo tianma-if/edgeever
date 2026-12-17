@@ -43,6 +43,7 @@ type AssetTextPreviewProps = {
   allowCopy?: boolean;
   allowImagePreview?: boolean;
   className?: string;
+  wideContent?: boolean;
 };
 
 const blockCopy = (event: ClipboardEvent | MouseEvent) => {
@@ -66,6 +67,7 @@ export const AssetTextPreview = ({
   allowCopy = true,
   allowImagePreview = true,
   className,
+  wideContent = false,
 }: AssetTextPreviewProps) => {
   const { t } = useTranslation();
   const { markdownTheme } = useMarkdownTheme();
@@ -140,6 +142,7 @@ export const AssetTextPreview = ({
             attachmentDownloads={attachmentDownloads}
             allowCopy={allowCopy}
             allowImagePreview={allowImagePreview}
+            wideContent={wideContent}
             onRenderError={() => setPreviewFailed(true)}
           />
         </Suspense>

@@ -213,4 +213,20 @@ describe("share management pagination and view reporting", () => {
     );
     expect(cardSource).toContain("queryClient.setQueryData<ShareManagementCounts>");
   });
+
+  test("supports widening Markdown content in public, attachment, and share-management previews", () => {
+    expect(publicNoteSource).toContain("<WideContentToggle");
+    expect(publicNoteSource).not.toContain('title={t("sharing.wideContent")}');
+    expect(previewSource).toContain("const [wideContent, setWideContent] = useState(false)");
+    expect(previewSource).toContain("isMarkdownAssetLanguage(activeTextLanguage)");
+    expect(previewSource).toContain("Boolean(note || selectedNote || activeMarkdownPreview)");
+    expect(previewSource).toContain("<WideContentToggle");
+    expect(previewSource).toContain("wideContent={applyWideContent}");
+    expect(previewSource).toContain('className={cn("esm-preview-document", applyWideContent && "is-wide")}');
+    expect(previewSource).toContain('className={cn("esm-preview-text", applyWideContent && "is-wide")}');
+    expect(assetTextPreviewSource).toContain("wideContent={wideContent}");
+    expect(shareManagementCss).toContain(".esm-preview-document.is-wide, .esm-preview-text.is-wide { width: 100%; max-width: none; }");
+    expect(shareManagementCss).toContain(".esm-preview-document.is-wide .edgeever-editor > div, .esm-preview-text.is-wide .asset-markdown-preview > div { max-width: none; }");
+    expect(shareManagementCss).toContain(".esm-preview-header-actions .esm-wide-toggle");
+  });
 });

@@ -384,6 +384,7 @@ struct MemoRevision: Codable, Equatable, Sendable, Identifiable {
 struct MemoShare: Codable, Equatable, Sendable {
     var memoId: String
     var token: String
+    var slug: String?
     var createdAt: String
     var updatedAt: String
     var passwordProtected: Bool?

@@ -230,7 +230,7 @@ extension MemoDetailView {
         do {
             let share = try await env.session.client.createMemoShare(memoId: memo.id)
             let base = env.session.session?.baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) ?? ""
-            guard let url = URL(string: "\(base)/share/\(share.token)") else { return }
+            guard let url = URL(string: "\(base)/share/note/\(share.slug ?? share.token)") else { return }
             let title = memo.title?.trimmingCharacters(in: .whitespacesAndNewlines)
             let displayTitle = title?.isEmpty == false
                 ? title!

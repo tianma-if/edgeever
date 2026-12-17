@@ -5,6 +5,7 @@ import { parseMemoLinkHref, parseMemoLinkTarget } from "./note-links";
 import type { NotebookSiteSettings } from "./notebook-site";
 import { getImageLink } from "./image-link";
 import { EMBEDDED_CANVAS_NODE_TYPE } from "./embedded-canvas";
+import { publicNoteSharePath } from "./share-address";
 
 export type MemoShare = {
   memoId: string;
@@ -130,7 +131,7 @@ const rewriteAttributeValue = (
   const shareToken = target ? memoShareTokens[target.memoId] : null;
   if (!shareToken) return value;
   const suffix = target?.heading ? `#${encodeURIComponent(target.heading)}` : "";
-  return `/share/${encodeURIComponent(shareToken)}${suffix}`;
+  return `${publicNoteSharePath(shareToken)}${suffix}`;
 };
 
 /** Rewrites EdgeEver-owned resources and publicly shared memo links for anonymous viewers. */

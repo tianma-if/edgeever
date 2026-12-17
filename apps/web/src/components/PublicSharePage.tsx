@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ChevronsDownUp, ChevronsLeftRight, ChevronsUpDown, Clock3, FileText, LoaderCircle, LockKeyhole } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, Clock3, FileText, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
@@ -28,6 +28,7 @@ import { NotebookSiteArticleTools } from "./NotebookSiteArticleTools";
 import { PublicArticleOutline } from "./PublicArticleOutline";
 import { NotebookSiteSearchContext } from "./NotebookSiteSearch";
 import { ReadOnlyNoteBody } from "./ReadOnlyNoteBody";
+import { WideContentToggle } from "./WideContentToggle";
 
 export const isSharePasswordError = (error: unknown, code: string) =>
   error instanceof ApiRequestError && error.code === code;
@@ -256,17 +257,10 @@ export const PublicShareArticle = ({
                   </Tooltip>
                 </TooltipProvider>
               ) : null}
-              <Button
-                type="button"
-                variant={wideContent ? "solid" : "ghost"}
-                size="icon"
-                aria-label={t("sharing.wideContent")}
-                title={t("sharing.wideContent")}
-                aria-pressed={wideContent}
-                onClick={() => setWideContent(current => !current)}
-              >
-                <ChevronsLeftRight className="size-4" />
-              </Button>
+              <WideContentToggle
+                wideContent={wideContent}
+                onToggle={() => setWideContent(current => !current)}
+              />
             </div>
           </div>
           {showUpdatedAt ? (

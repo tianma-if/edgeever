@@ -171,6 +171,8 @@
 .esm-preview-document { width: min(100%, 620px); min-height: 440px; margin: 0 auto; overflow: hidden; padding: 44px 48px; border: 1px solid var(--esm-border); border-radius: 4px; background: white; color: var(--esm-slate-700); }
 .esm-preview-document .edgeever-editor { height: auto; overflow: visible; }
 .esm-preview-document .edgeever-editor > div { min-height: 0; max-width: none; padding: 0; }
+.esm-preview-document.is-wide, .esm-preview-text.is-wide { width: 100%; max-width: none; }
+.esm-preview-document.is-wide .edgeever-editor > div, .esm-preview-text.is-wide .asset-markdown-preview > div { max-width: none; }
 .esm-preview-notebook { width: min(100%, 620px); margin: 0 auto; overflow: hidden; border: 1px solid var(--esm-border); border-radius: 6px; background: white; }
 .esm-preview-notebook-header { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--esm-slate-100); background: var(--esm-slate-50); color: var(--esm-slate-500); font-size: 10px; }
 .esm-preview-notebook-row { display: flex; width: 100%; align-items: center; gap: 9px; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--esm-slate-100); background: white; color: var(--esm-slate-700); font: inherit; text-align: left; }
@@ -222,6 +224,9 @@
 .esm-preview-folder-pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--esm-slate-100); color: var(--esm-slate-500); font-size: 10px; }
 
 .esm-preview-header-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.esm-preview-header-actions .esm-wide-toggle { width: 30px; height: 30px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--esm-slate-500); }
+.esm-preview-header-actions .esm-wide-toggle:hover { border-color: var(--esm-border); background: var(--esm-slate-50); color: var(--esm-slate-900); }
+.esm-preview-header-actions .esm-wide-toggle[aria-pressed='true'] { border-color: var(--esm-border-strong); background: var(--esm-slate-100); color: var(--esm-slate-900); }
 .esm-dialog.esm-preview-dialog.is-expanded { width: calc(100vw - 24px); height: calc(100vh - 24px); height: calc(100dvh - 24px); max-width: none; max-height: none; }
 .esm-preview-dialog.is-expanded .esm-preview-body { display: flex; flex-direction: column; padding: 24px 32px; }
 .esm-preview-dialog.is-expanded .esm-preview-state { flex: 1; min-height: 0; }

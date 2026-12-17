@@ -9,6 +9,14 @@ export const SHARE_ADDRESS_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 /** Path segments that already have meaning below /share/. */
 export const RESERVED_SHARE_ADDRESSES: readonly string[] = ["notebook"];
 
+export const PUBLIC_NOTE_SHARE_PREFIX = "/share/note/";
+
+/** Canonical public note path. Legacy single-segment links stay readable. */
+export const publicNoteSharePath = (
+  segment: string,
+  options: { markdown?: boolean } = {},
+) => `${PUBLIC_NOTE_SHARE_PREFIX}${encodeURIComponent(segment)}${options.markdown ? ".md" : ""}`;
+
 /** Pre-unification random tokens stayed 43 base64url characters. */
 export const LEGACY_SHARE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 /** Pre-unification note addresses allowed hyphens and 3-40 characters. */

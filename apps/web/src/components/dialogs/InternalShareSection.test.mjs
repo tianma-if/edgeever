@@ -143,7 +143,10 @@ describe("Internal share UI integration", () => {
 
   test("asset sharing uses public code routes without colliding with note short links", () => {
     expect(appSource).toContain('path="/share/asset/:code"');
+    expect(appSource).toContain('path="/share/note/:token"');
+    expect(appSource).toContain('path="/share/notebook/:token/:memoId?"');
     expect(appSource).toContain('path="/share/:token"');
+    expect(memoDialogSource).toContain("prefix={PUBLIC_NOTE_SHARE_PREFIX}");
     expect(publicAssetShareSource).toContain('const { code = "" } = useParams()');
     expect(publicAssetShareSource).toContain("location.search");
     expect(publicAssetShareSource).toContain("navigate(`${target.pathname}${target.search}${target.hash}`, { replace: true })");

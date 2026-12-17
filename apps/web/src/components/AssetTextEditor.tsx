@@ -19,6 +19,7 @@ import {
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
+import { WideContentToggle } from "@/components/WideContentToggle";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { getAssetTextLanguageLabel } from "@/lib/asset-language-label";
@@ -94,6 +95,7 @@ export const AssetTextEditor = ({
   const [confirmClose, setConfirmClose] = useState(false);
   const [previewMarkdown, setPreviewMarkdown] = useState("");
   const [previewFailed, setPreviewFailed] = useState(false);
+  const [wideContent, setWideContent] = useState(false);
 
   onCloseRef.current = onClose;
   onSavedRef.current = onSaved;
@@ -482,6 +484,14 @@ export const AssetTextEditor = ({
             </button>
           </div>
 
+          {mode === "read" && !loading && !loadError && markdownPreviewAvailable ? (
+            <WideContentToggle
+              wideContent={wideContent}
+              onToggle={() => setWideContent((current) => !current)}
+              className="h-8 w-8"
+            />
+          ) : null}
+
           <Button
             variant="solid"
             size="sm"
@@ -506,6 +516,7 @@ export const AssetTextEditor = ({
             <AssetMarkdownPreview
               markdown={previewMarkdown}
               noteProse={noteProse}
+              wideContent={wideContent}
               onRenderError={handlePreviewRenderError}
             />
           </Suspense>

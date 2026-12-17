@@ -179,7 +179,7 @@ export function useWorkspaceMutations({
       }
 
       const response = await client.createMemoShare(memo.id);
-      const shareUrl = `${sessionBaseUrl.replace(/\/+$/, "")}/share/${encodeURIComponent(response.share.token)}`;
+      const shareUrl = `${sessionBaseUrl.replace(/\/+$/, "")}/share/note/${encodeURIComponent(response.share.slug ?? response.share.token)}`;
       const shareTitle = localizeUntitledMemoTitle(memo.title, resolvedLocale);
       await NativeShare.share({
         message: `${shareTitle}\n${shareUrl}`,

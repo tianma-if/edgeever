@@ -30,7 +30,7 @@ Users must be able to:
 - Public attachment links use `/share/asset/{code}`, and single-file raw content uses `/share/asset/{code}/raw`.
 - New attachment routes use semantic single-word path segments instead of hyphenated words, such as `grants`, `received`, and `recipients`.
 - Random codes use only `[a-z0-9]`; creation offers 8–32 characters with a default of 16. A custom code is 3–32 characters and directly replaces the random code.
-- Note short links still match the single-segment `/share/{slug}`, so `/share/asset` remains a valid note address and `asset` does not need to be reserved.
+- Public note links use `/share/note/{slug}` with `.md` alternates. Legacy single-segment `/share/{slug}` links stay readable, so `/share/asset` remains a valid note address and `asset` does not need to be reserved.
 - Internal attachment sharing must support revocation; both public and internal sharing have a complete lifecycle.
 - Attachment folder browsing and write operations require an online connection in the first release. Cached resource bytes can still be read offline when available.
 - Folder deletion is limited to empty folders in the first release.

@@ -13,7 +13,13 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { memoSharePathSegment, SHARE_ADDRESS_DEFAULT_LENGTH, type AuthSession } from "@edgeever/shared";
+import {
+  memoSharePathSegment,
+  PUBLIC_NOTE_SHARE_PREFIX,
+  publicNoteSharePath,
+  SHARE_ADDRESS_DEFAULT_LENGTH,
+  type AuthSession,
+} from "@edgeever/shared";
 import { InternalShareSection } from "./InternalShareSection";
 import {
   ShareDialogCard,
@@ -34,9 +40,9 @@ import { MemoNotebookSites } from "../MemoNotebookSites";
 
 import { memoShareQueryKey } from "@/lib/memo-share-query";
 
-export const getPublicShareUrl = (token: string) => {
+export const getPublicShareUrl = (segment: string) => {
   const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${baseUrl.replace(/\/$/, "")}/share/${encodeURIComponent(token)}`;
+  return `${baseUrl.replace(/\/$/, "")}${publicNoteSharePath(segment)}`;
 };
 
 export { memoShareQueryKey } from "@/lib/memo-share-query";
@@ -288,6 +294,7 @@ export const ShareMemoDialog = ({
                   slug={share.slug ?? null}
                   busy={isWorking}
                   taken={slugTaken}
+                  prefix={PUBLIC_NOTE_SHARE_PREFIX}
                   onChange={(slug) => slugMutation.mutate(slug)}
                 />
                 <div className="h-px bg-slate-100" />

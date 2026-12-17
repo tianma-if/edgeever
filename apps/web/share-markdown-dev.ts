@@ -19,9 +19,10 @@ const isMarkdownResponse = (response: Response) =>
   (response.headers.get("content-type") ?? "").toLowerCase().includes("text/markdown");
 
 /**
- * Local Vite serves the app shell for every `/share/` path, so `/share/<token>.md`
- * used to reach the page with `.md` glued onto the token. Ask the API for the
- * note and answer with the Markdown body instead.
+ * Local Vite serves the app shell for every `/share/` path, so canonical
+ * `/share/note/<segment>.md` and legacy `/share/<segment>.md` URLs used to
+ * reach the page with `.md` glued onto the segment. Ask the API for the note
+ * and answer with the Markdown body instead.
  */
 export const loadDevShareMarkdown = async (
   token: string,
