@@ -64,6 +64,15 @@ describe("tweet note content", () => {
     expect(markdown).not.toContain("pbs.twimg.com");
   });
 
+  test("keeps quoted photos inside the quote block after main photos", () => {
+    const markdown = tweetNoteMarkdown({
+      ...tweet,
+      images: [{ resourceId: "main", alt: "Main" }, { resourceId: "quote", alt: "Quote", quoted: true }],
+    });
+    expect(markdown).toContain("![Main](/api/v1/resources/main/blob)\n\n> Jianying");
+    expect(markdown).toContain("> ![Quote](/api/v1/resources/quote/blob)");
+  });
+
   test("reads a quote author from the visible name block when it has no links", () => {
     expect(visibleTweetAuthor("yetone\n@yetone\n·\n9月25日")).toEqual({ displayName: "yetone", handle: "yetone" });
     expect(visibleTweetAuthor("Geek\n@geekbb\n·\n2小时")).toEqual({ displayName: "Geek", handle: "geekbb" });
@@ -116,6 +125,180 @@ describe("capture-tweet DOM image collection", () => {
     return captured;
   };
 
+  const detailId = "1000000000000000001";
+  const status = `/user_1/status/${detailId}`;
+  const photo = (position, src) => `<a data-engagement-action="media" href="${status}/photo/${position}"><img src="https://pbs.twimg.com/media/${src}"></a>`;
+  const detail = (content) => `<article><div class="@container/post">${content}</div></article>`;
+
+  test("reads an X detail without test IDs or time, preserving carousel order and ignoring the composer", async () => {
+    const images = Array.from({ length: 7 }, (_, i) => photo(i + 1, `image_${i + 1}?name=large`));
+    const result = await runCaptureTweet(detail(`
+      <div data-post-avatar="true"><a href="/user_1"><img src="https://pbs.twimg.com/media/avatar"></a></div>
+      <a href="/user_1"><div dir="auto">TEXT_1</div></a><a href="/user_1">@user_1</a>
+      <div role="link"><a href="/user_1">Quoted</a><div dir="auto" lang="en" class="whitespace-pre-wrap">Quote</div>${photo(8, "quote")}</div>
+      <div class="whitespace-pre-wrap" dir="auto" lang="zh"><span>TEXT_3</span></div>
+      ${images.join("")}${photo(1, "image_1?name=small")}${photo(9, "image_2?name=large")}
+      ${photo("1/analytics", "invalid")}${photo(8, "foreign").replace(status, "/other/status/2")}
+      <a href="${status}" aria-current="page">TEXT_4</a>
+      <form><div data-composer="v1"><a href="/user_2">@user_2</a>${photo(10, "reply")}</div></form>
+    `), detailId);
+    expect(result).toMatchObject({
+      ok: true, displayName: "TEXT_1", handle: "user_1", text: "TEXT_3",
+      quotedText: "", quotedHandle: "", datetime: "", statusUrl: `https://x.com${status}`,
+    });
+    expect(result.images.map((image) => image.url)).toEqual(images.map((_, i) => `https://pbs.twimg.com/media/image_${i + 1}?name=large`));
+  });
+
+  test("rejects status lookalikes, inline links, nested posts and reply links as detail permalinks", async () => {
+    const link = `<a href="${status}" aria-current="page">Time</a>`;
+    const result = await runCaptureTweet(detail(`
+      <a href="/user_1">@user_1</a>
+      <a href="${status}0">Other ID</a><a href="${status}/analytics">Analytics</a><a href="${status}/quotes">Quotes</a>
+      ${photo(1, "other")}
+      <div class="whitespace-pre-wrap" dir="auto" lang="en">${link}</div>
+      <div role="link">${link}</div><form>${link}</form><div data-composer="v1">${link}</div>
+      ${detail(link)}
+    `), detailId);
+    expect(result).toEqual({ ok: false, reason: "not-found" });
+  });
+
+  const overlayPhoto = (path, name) => `<div class="relative"><div><img src="https://pbs.twimg.com/media/${name}"></div><a class="absolute inset-0" href="${path}/photo/1">View</a></div>`;
+  const liveText = (text) => `<div class="whitespace-pre-wrap" dir="auto" lang="en">${text}</div>`;
+
+  test("matches overlay photos to their own post and quote and ignores adjacent images", async () => {
+    const result = await runCaptureTweet(detail(`
+      <a href="/user_1">Alice</a>${liveText("Main")}
+      ${overlayPhoto(status, "main")}
+      <div role="link"><a href="/bob/status/456"></a><article>Bob<br>@bob<br>
+        ${liveText("Quoted")}${overlayPhoto("/bob/status/456", "quoted")}</article>
+      </div>
+      <a href="${status}">Date</a>
+      <div data-composer="v1">${overlayPhoto(status, "draft")}</div>
+      ${overlayPhoto("/bob/status/456", "unrelated")}
+    `), detailId);
+    expect(result).toMatchObject({ displayName: "Alice", text: "Main", quotedHandle: "bob", quotedText: "Quoted" });
+    expect(result.images.map((image) => [image.url, !!image.quoted])).toEqual([
+      ["https://pbs.twimg.com/media/main", false], ["https://pbs.twimg.com/media/quoted", true],
+    ]);
+  });
+
+  test("binds a timeline menu overlay only to its sibling post with the same permalink", () => {
+    const [script] = bundleTestScripts(["tweet-target"]);
+    const w = createWindow(`<html lang="en"><body>
+      <div><a class="absolute inset-0" href="${status}"></a>
+        <article><div data-post-avatar></div><a href="${status}">Date</a></article></div>
+      <div><a class="absolute inset-0" href="${status}"></a>
+        <article><div data-post-avatar></div><a href="${status}0">Other</a>
+          <div role="link"><a href="${status}">Quote</a></div>
+          <form><a href="${status}">Reply</a></form></article></div>
+    </body></html>`);
+    const { document, Element, Node } = w;
+    Object.getPrototypeOf(document.querySelectorAll("*"))[Symbol.iterator] ??= Array.prototype[Symbol.iterator];
+    const overlays = document.querySelectorAll(".absolute");
+    document.addEventListener("contextmenu", (event) => {
+      if (event.target === overlays[1] && event.target.hasAttribute("data-detach")) event.target.remove();
+    }, true);
+    runInContext(script, createContext({ document, Element, Node }));
+    overlays[0].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    expect(document.querySelector("[data-edgeever-tweet-target]")).toBe(document.querySelector("article"));
+    overlays[1].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    expect(document.querySelectorAll("[data-edgeever-tweet-target]")).toHaveLength(0);
+    overlays[0].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    overlays[1].setAttribute("data-detach", "");
+    overlays[1].dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    expect(overlays[1].parentElement).toBeFalsy();
+    expect(document.querySelectorAll("[data-edgeever-tweet-target]")).toHaveLength(0);
+  });
+
+  test("targets the outer timeline post from a nested quote and clears stale targets on replies", async () => {
+    const [script] = bundleTestScripts(["tweet-target"]);
+    const w = createWindow(`<article data-edgeever-tweet-target="1"><a href="/other/status/123">Other</a></article>
+      <article id="main"><div data-post-avatar></div><a href="/user_1">Alice</a>
+        <a href="${status}">Date</a>${liveText("Original")}${overlayPhoto(status, "main")}
+        <div role="link"><a href="/bob/status/456"></a><article>
+          <div data-post-avatar></div>${liveText("Quoted")}${overlayPhoto("/bob/status/456", "quoted")}
+        </article></div>
+        <form><input></form><div data-composer><span>Reply</span></div>
+      </article>`, "https://x.com/home");
+    const { document, Element, Node } = w;
+    Object.getPrototypeOf(document.querySelectorAll("*"))[Symbol.iterator] ??= Array.prototype[Symbol.iterator];
+    runInContext(script, createContext({ document, Element, Node }));
+    const menu = (selector) => document.querySelector(selector).dispatchEvent(new w.Event("contextmenu", { bubbles: true }));
+    for (const reply of ["input", "[data-composer] span"]) {
+      menu("article article [lang]");
+      expect(document.querySelector("[data-edgeever-tweet-target]")?.id).toBe("main");
+      menu(reply);
+      expect(document.querySelectorAll("[data-edgeever-tweet-target]")).toHaveLength(0);
+      document.querySelector("article article [data-post-avatar]")?.remove();
+    }
+    menu("article article [lang]");
+    const result = await runCaptureTweet(document.body.innerHTML, "");
+    expect(result).toMatchObject({ displayName: "Alice", handle: "user_1", text: "Original",
+      statusUrl: `https://x.com${status}`, quotedHandle: "bob", quotedText: "Quoted" });
+    expect(result.images.map(({ url, quoted }) => [url, quoted])).toEqual([
+      ["https://pbs.twimg.com/media/main", false], ["https://pbs.twimg.com/media/quoted", true],
+    ]);
+  });
+
+  test("matches an unmarked wrapped detail by its own permalink only", async () => {
+    const link = `<a href="${status}">Date</a>`;
+    const container = `<div class="@container/post">${link}</div>`;
+    const other = `<article><div><div role="link">${container}</div>
+      <article>${container}</article><form>${container}</form>
+      <a href="${status}0">Other</a>${liveText("Other")}</div></article>`;
+    expect(await runCaptureTweet(other, detailId)).toEqual({ ok: false, reason: "not-found" });
+    const result = await runCaptureTweet(`${other}<article><div><div>${container}
+      ${liveText("Selected")}</div></div></article>`, detailId);
+    expect(result).toMatchObject({ ok: true, handle: "user_1", text: "Selected", statusUrl: `https://x.com${status}` });
+  });
+
+  test("reads only the marked timeline post without a page status ID", async () => {
+    const result = await runCaptureTweet(`
+      <article><a href="/other/status/456">Date</a>${liveText("Other")}</article>
+      <article data-edgeever-tweet-target="1"><div class="flex gap-2">
+        <div data-post-avatar="true"></div><div class="@container/post"><a href="/user_1">Alice</a>
+        <a href="${status}">Date</a></div>${liveText("Selected")}
+      </div></article>`, "");
+    expect(result).toMatchObject({ ok: true, handle: "user_1", text: "Selected", statusUrl: `https://x.com${status}` });
+  });
+
+  const quote = `
+    <div role="link">
+      <div data-testid="User-Name"><a href="/bob">Bob</a><a href="/bob/status/456"><time></time></a></div>
+      <div data-testid="tweetText">Quote only</div>
+    </div>`;
+
+  test("keeps quote fields separate when the main post only has media", async () => {
+    const result = await runCaptureTweet(`
+      <article data-testid="tweet">
+        <a href="/alice/status/123"><time></time></a>
+        <img src="https://pbs.twimg.com/media/example.jpg">
+        ${quote}
+      </article>`);
+    expect(result).toMatchObject({ ok: true, handle: "", text: "", quotedHandle: "bob", quotedText: "Quote only" });
+    expect(result.images).toHaveLength(1);
+  });
+
+  test("keeps the main text when only its author is missing", async () => {
+    const result = await runCaptureTweet(`
+      <article data-testid="tweet">
+        <a href="/alice/status/123"><time></time></a>
+        <div data-testid="tweetText">Main</div>
+        ${quote}
+      </article>`);
+    expect(result).toMatchObject({ ok: true, displayName: "", handle: "", text: "Main", quotedHandle: "bob", quotedText: "Quote only" });
+  });
+
+  test("does not select a post by its quote or an unrelated article", async () => {
+    const result = await runCaptureTweet(`
+      <article>
+        <a href="/bob/status/456"><time></time></a>
+        <div data-testid="tweetText">Unrelated</div>
+      </article>
+      <article data-testid="tweet">${quote}<a href="/alice/status/123"><time></time></a></article>`, "456");
+    expect(result).toEqual({ ok: false, reason: "not-found" });
+  });
+
   test("collects all 8 images from a 4-image post quoting a 4-image post while excluding unrelated media", async () => {
     const mainPhotos = [1, 2, 3, 4]
       .map((i) => `<div data-testid="tweetPhoto"><img src="https://pbs.twimg.com/media/main_${i}?format=jpg&name=large" alt="main ${i}"></div>`)
@@ -152,10 +335,10 @@ describe("capture-tweet DOM image collection", () => {
       { url: "https://pbs.twimg.com/media/main_2?format=jpg&name=large", alt: "main 2" },
       { url: "https://pbs.twimg.com/media/main_3?format=jpg&name=large", alt: "main 3" },
       { url: "https://pbs.twimg.com/media/main_4?format=jpg&name=large", alt: "main 4" },
-      { url: "https://pbs.twimg.com/media/quote_1?format=jpg&name=large", alt: "quote 1" },
-      { url: "https://pbs.twimg.com/media/quote_2?format=jpg&name=large", alt: "quote 2" },
-      { url: "https://pbs.twimg.com/media/quote_3?format=jpg&name=large", alt: "quote 3" },
-      { url: "https://pbs.twimg.com/media/quote_4?format=jpg&name=large", alt: "quote 4" },
+      { url: "https://pbs.twimg.com/media/quote_1?format=jpg&name=large", alt: "quote 1", quoted: true },
+      { url: "https://pbs.twimg.com/media/quote_2?format=jpg&name=large", alt: "quote 2", quoted: true },
+      { url: "https://pbs.twimg.com/media/quote_3?format=jpg&name=large", alt: "quote 3", quoted: true },
+      { url: "https://pbs.twimg.com/media/quote_4?format=jpg&name=large", alt: "quote 4", quoted: true },
     ]);
   });
 

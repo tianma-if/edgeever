@@ -14,11 +14,24 @@
       : rawTarget instanceof Node
         ? rawTarget.parentElement
         : null;
-    if (!element) return;
-    const article = element.closest('article[data-testid="tweet"]');
     for (const node of document.querySelectorAll("[data-edgeever-tweet-target]")) {
       node.removeAttribute("data-edgeever-tweet-target");
     }
-    if (article) article.setAttribute("data-edgeever-tweet-target", "1");
+    if (!element || element.closest("form, [data-composer]")) return;
+    let article: Element | null = element.closest("article");
+    while (article?.parentElement?.closest("article")) {
+      article = article.parentElement.closest("article");
+    }
+    if (!article && element.matches("a.absolute.inset-0")) {
+      const path = element.getAttribute("href") || "";
+      if (/^\/[A-Za-z0-9_]{1,15}\/status\/\d+$/.test(path)) {
+        article = Array.from(element.parentElement?.children ?? []).find((child) =>
+          child.matches("article") && Array.from(child.querySelectorAll("a[href]")).some((link) =>
+            link.getAttribute("href") === path && link.closest("article") === child &&
+            !link.closest('[role="link"], form, [data-composer], div[lang]'))) ?? null;
+      }
+    }
+    if (!article) return;
+    if (article.matches('[data-testid="tweet"]') || article.querySelector("[data-post-avatar]")) article.setAttribute("data-edgeever-tweet-target", "1");
   }, true);
 })();
