@@ -526,8 +526,9 @@ export const MemoDetailModal = ({
     source: string;
     images: PreviewImageItem[];
     index: number;
+    diagramImage: boolean;
   } | null>(null);
-  const [resourceTarget, setResourceTarget] = useState<MobileResourceTarget | null>(null);
+  const [resourceTarget, setResourceTarget] = useState<(MobileResourceTarget & { diagramImage?: boolean }) | null>(null);
   const [viewerReady, setViewerReady] = useState(false);
   const [titleCollapsed, setTitleCollapsed] = useState(false);
   const [isExportingImage, setIsExportingImage] = useState(false);
@@ -640,6 +641,9 @@ export const MemoDetailModal = ({
     return diagram ? JSON.stringify(diagram) : undefined;
   }, [memo]);
   const isEditing = Boolean(editingSession);
+  // Keep read-only provenance on the target across modal transitions. Mutating a
+  // diagram attachment as a TipTap node could overwrite its serialized graph.
+  const readOnlyDiagramImage = !isEditing && resourceTarget?.diagramImage;
   const noteBodyDom = useMemo(() => ({
     ...SAFE_DOM_WEBVIEW_PROPS,
     bounces: true,
@@ -742,6 +746,7 @@ export const MemoDetailModal = ({
         source?: unknown;
         images?: unknown;
         index?: unknown;
+        diagramImage?: unknown;
       };
       if (typeof parsed.source === "string" && parsed.source) {
         const source = parsed.source;
@@ -781,6 +786,7 @@ export const MemoDetailModal = ({
           source: images[activeIndex].source || source,
           images,
           index: activeIndex,
+          diagramImage: parsed.diagramImage === true,
         });
       }
     } catch {
@@ -1594,6 +1600,7 @@ export const MemoDetailModal = ({
                 onAiRequest={isEditing ? editor.requestSelectionAi : undefined}
                 onChange={isEditing ? editor.persistDraft : undefined}
                 onImagePreview={isEditing ? undefined : onImagePreview}
+                previewImageLabel={getMobileCatalog(resolvedLocale).editor.previewImage}
                 onDoublePress={isEditing || locksRichTextEdit || memo.isDeleted ? undefined : async (targetJson) => {
                   beginEditorStartup();
                   onRichEdit(memo, "body", targetJson ?? null);
@@ -2109,7 +2116,7 @@ export const MemoDetailModal = ({
                   const activeItem = imagePreview.images[imagePreview.index] ?? imagePreview;
                   const target = getMobileImageTarget(activeItem.source, activeItem.alt);
                   if (target) {
-                    setResourceTarget(target);
+                    setResourceTarget(imagePreview.diagramImage ? { ...target, diagramImage: true } : target);
                   }
                 }}
                 renderImage={(onDimensions, resizeMultiplier) => {
@@ -2143,7 +2150,7 @@ export const MemoDetailModal = ({
         <MobileResourceActions
           canMutate={Boolean(memo && !memo.isDeleted && !memo.id.startsWith("local:"))}
           onClose={() => isEditing ? editor.setResourceTarget(null) : setResourceTarget(null)}
-          onDelete={async (target) => {
+          onDelete={readOnlyDiagramImage ? undefined : async (target) => {
             if (isEditing) {
               await editor.deleteResource(target);
               return;
@@ -2153,7 +2160,7 @@ export const MemoDetailModal = ({
           }}
           onDownload={isEditing ? editor.downloadResource : downloadResource}
           onOpenWith={isEditing ? editor.openResourceWithApp : openResourceWithApp}
-          onRename={async (target, filename) => {
+          onRename={readOnlyDiagramImage ? undefined : async (target, filename) => {
             if (isEditing) {
               await editor.renameResource(target, filename);
               return;

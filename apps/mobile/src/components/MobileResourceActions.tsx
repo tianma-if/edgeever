@@ -19,10 +19,10 @@ import { useMobileTheme } from "../lib/mobile-theme";
 type MobileResourceActionsProps = {
   canMutate: boolean;
   onClose: () => void;
-  onDelete: (target: MobileResourceTarget) => Promise<void>;
+  onDelete?: (target: MobileResourceTarget) => Promise<void>;
   onDownload: (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => Promise<void>;
   onOpenWith: (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => Promise<void>;
-  onRename: (target: MobileResourceTarget, filename: string) => Promise<void>;
+  onRename?: (target: MobileResourceTarget, filename: string) => Promise<void>;
   onSaveAs: (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => Promise<void>;
   target: MobileResourceTarget | null;
 };
@@ -475,6 +475,7 @@ export const MobileResourceActions = ({
   };
 
   const confirmDelete = () => {
+    if (!onDelete) return;
     Alert.alert(deleteTitle, deleteConfirm, [
       { text: labels.cancel, style: "cancel" },
       { text: labels.delete, style: "destructive", onPress: () => void run(() => onDelete(target)) },
@@ -539,10 +540,14 @@ export const MobileResourceActions = ({
                 onPress={() => void runSystemUiAction((current, hooks) => onSaveAs(current, hooks), labels.downloadFailed)}
                 pending={pending}
               />
-              <ResourceActionRow disabled={!canMutate} icon={<Pencil color={canMutate ? "#0f172a" : "#94a3b8"} size={19} />} label={labels.rename} onPress={() => setMode("rename")} pending={pending} />
-              <View style={styles.divider} />
-              <ResourceActionRow danger disabled={!canMutate} icon={<Trash2 color={canMutate ? "#be123c" : "#94a3b8"} size={19} />} label={labels.delete} onPress={confirmDelete} pending={pending} />
-              {!canMutate ? <Text style={styles.hint}>{labels.syncedOnly}</Text> : null}
+              {onRename && onDelete ? (
+                <>
+                  <ResourceActionRow disabled={!canMutate} icon={<Pencil color={canMutate ? "#0f172a" : "#94a3b8"} size={19} />} label={labels.rename} onPress={() => setMode("rename")} pending={pending} />
+                  <View style={styles.divider} />
+                  <ResourceActionRow danger disabled={!canMutate} icon={<Trash2 color={canMutate ? "#be123c" : "#94a3b8"} size={19} />} label={labels.delete} onPress={confirmDelete} pending={pending} />
+                  {!canMutate ? <Text style={styles.hint}>{labels.syncedOnly}</Text> : null}
+                </>
+              ) : null}
             </View>
           ) : mode === "downloading" ? (
             <View style={styles.downloadPanel}>
@@ -564,7 +569,7 @@ export const MobileResourceActions = ({
                 </Pressable>
               </View>
             </View>
-          ) : (
+          ) : onRename ? (
             <View style={styles.renameForm}>
               <Text style={styles.inputLabel}>{labels.filename}</Text>
               <TextInput
@@ -589,7 +594,7 @@ export const MobileResourceActions = ({
                 </Pressable>
               </View>
             </View>
-          )}
+          ) : null}
           {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
         </Pressable>
       </Pressable>

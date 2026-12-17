@@ -78,6 +78,7 @@ const touchCenter = (left: Touch, right: Touch, bounds: DOMRect) => ({
 export const attachDiagramReader = (
   graph: ReaderGraph, container: HTMLElement, diagram: DiagramDocument,
   _locale: string, _dark: boolean,
+  onImagePreview?: (resourceId: string, label: string) => void,
 ) => {
   const detachScroll = attachDiagramScroll(container, graph);
   const host = container.parentElement;
@@ -98,7 +99,36 @@ export const attachDiagramReader = (
   };
   const update = () => { container.dataset.scale = `${Math.round(graph.scale().sx * 100)}`; };
   graph.on("scale", update);
-  const onNodeFocus = (args?: { node?: ReaderNode }) => {
+  const previewImage = (target: EventTarget | null | undefined) => {
+    if (!onImagePreview || diagram.kind !== "mind-map" || !(target instanceof Element)
+      || !target.matches("image[data-mind-map-image]")) return false;
+    const id = target.closest("[data-cell-id]")?.getAttribute("data-cell-id");
+    const node = diagram.nodes.find((item) => item.id === id);
+    if (!node?.imageResourceId) return false;
+    onImagePreview(node.imageResourceId, node.label);
+    return true;
+  };
+  const onImageKeyDown = (event: KeyboardEvent) => {
+    if ((event.key === "Enter" || event.key === " ") && previewImage(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  // Assistive technology may activate an SVG button without pointer events.
+  const onImageActivate = (event: MouseEvent) => {
+    if (event.detail === 0 && previewImage(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  let skipClick = false;
+  const onNodeFocus = (args?: { node?: ReaderNode; e?: { target?: EventTarget | null; preventDefault: () => void } }) => {
+    // X6 already suppresses clicks after a drag. A pinch can end without a move.
+    if (skipClick) return;
+    if (previewImage(args?.e?.target)) {
+      args?.e?.preventDefault();
+      return;
+    }
     const box = args?.node?.getBBox?.();
     if (!box) return;
     applyFocus(box, Math.max(1, graph.scale().sx));
@@ -106,6 +136,7 @@ export const attachDiagramReader = (
   graph.on("node:click", onNodeFocus);
   let pinch: { distance: number; scale: number } | null = null;
   const onTouchStart = (event: TouchEvent) => {
+    skipClick = event.touches.length > 1;
     if (event.touches.length === 2) {
       pinch = { distance: touchDistance(event.touches[0], event.touches[1]), scale: graph.scale().sx };
       graph.disablePanning?.();
@@ -119,11 +150,16 @@ export const attachDiagramReader = (
     graph.zoomTo(scale, { center: touchCenter(event.touches[0], event.touches[1], container.getBoundingClientRect()) });
   };
   const onTouchEnd = (event: TouchEvent) => {
+    if (event.type === "touchcancel") skipClick = true;
     if (event.touches.length < 2) {
       pinch = null;
       graph.enablePanning?.();
     }
   };
+  const resetClick = () => { skipClick = false; };
+  container.addEventListener("mousedown", resetClick);
+  container.addEventListener("keydown", onImageKeyDown);
+  container.addEventListener("click", onImageActivate);
   container.addEventListener("touchstart", onTouchStart, { passive: true });
   container.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
   container.addEventListener("touchend", onTouchEnd);
@@ -150,6 +186,9 @@ export const attachDiagramReader = (
       detachScroll();
       graph.off("scale", update);
       graph.off("node:click", onNodeFocus);
+      container.removeEventListener("mousedown", resetClick);
+      container.removeEventListener("keydown", onImageKeyDown);
+      container.removeEventListener("click", onImageActivate);
       container.removeEventListener("touchstart", onTouchStart);
       container.removeEventListener("touchmove", onTouchMove, true);
       container.removeEventListener("touchend", onTouchEnd);
