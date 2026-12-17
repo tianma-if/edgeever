@@ -3643,6 +3643,8 @@ export const ja = {
     viewsCount: "閲覧回数：{{count}}回",
     viewsLast: "最終閲覧：{{date}}",
     viewsNone: "追跡なし",
+    viewsCountUntracked: "閲覧回数：未集計",
+    viewsTimeUntracked: "閲覧時間：未記録",
     trackViews: "閲覧統計",
     trackViewsHint: "閲覧回数と最終閲覧日時を記録します。オフにすると新しい記録は停止し、既存データは保持されます。",
     locationVisibility: "場所を表示",

@@ -3630,6 +3630,8 @@ export const enUS = {
     viewsCount: "Views: {{count}}",
     viewsLast: "Last visited: {{date}}",
     viewsNone: "Not tracked",
+    viewsCountUntracked: "Views: Not counted",
+    viewsTimeUntracked: "Visit time: Not recorded",
     trackViews: "View tracking",
     trackViewsHint: "Record view count and last visit time. Turning it off stops new tracking and keeps existing data.",
     locationVisibility: "Show location",

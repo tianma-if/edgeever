@@ -3654,6 +3654,8 @@ export const ru = {
     viewsCount: "Просмотры: {{count}}",
     viewsLast: "Последний визит: {{date}}",
     viewsNone: "Не отслеживается",
+    viewsCountUntracked: "Просмотры: не подсчитываются",
+    viewsTimeUntracked: "Время посещения: не записано",
     trackViews: "Статистика просмотров",
     trackViewsHint: "Записывает число просмотров и время последнего визита. Отключение останавливает запись, но сохраняет данные.",
     locationVisibility: "Показывать расположение",

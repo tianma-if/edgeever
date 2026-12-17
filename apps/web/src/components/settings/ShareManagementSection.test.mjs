@@ -38,6 +38,12 @@ describe("share management pagination and view reporting", () => {
     expect(sectionSource).toContain("sharedTo: sharedTo || undefined");
   });
 
+  test("keeps tab counts synchronized from refreshed section totals", () => {
+    expect(cardSource).toContain("queryClient.getQueryCache().subscribe");
+    expect(cardSource).toContain("const filtersActive = queryKey.slice(4, 10).some(Boolean);");
+    expect(cardSource).toContain("queryClient.setQueryData<ShareManagementCounts>(countsKey");
+  });
+
   test("makes sortable column headers and exposes load more with retry states", () => {
     expect(sectionSource).toContain("const SortableHeader = (");
     expect(sectionSource).toContain('column="title"');
@@ -130,10 +136,13 @@ describe("share management pagination and view reporting", () => {
 
   test("shows explicit hidden-location and untracked states with matching icons", () => {
     expect(sectionSource).toContain('t("sharing.locationHidden")');
-    expect(sectionSource).toContain('t("sharing.viewsNone")');
+    expect(sectionSource).toContain('t("sharing.viewsCountUntracked")');
+    expect(sectionSource).toContain('t("sharing.viewsTimeUntracked")');
     expect(sectionSource).toContain("<EyeOff");
     expect(detailDialogSource).toContain('t("sharing.locationHidden")');
-    expect(detailDialogSource).toContain('t("sharing.viewsNone")');
+    expect(detailDialogSource).not.toContain('label="访问统计"');
+    expect(detailDialogSource).not.toContain("访问范围");
+    expect(detailDialogSource).toContain("接收人数：{recipientIds.length} 位");
     expect(detailDialogSource).toContain("<InternalShareSettingsFields");
     expect(internalShareSettingsSource).toContain("<MapPinOff");
   });

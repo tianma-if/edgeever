@@ -3643,6 +3643,8 @@ export const pl = {
     viewsCount: "Liczba wyświetleń: {{count}}",
     viewsLast: "Ostatnia wizyta: {{date}}",
     viewsNone: "Nie śledzono",
+    viewsCountUntracked: "Liczba wyświetleń: nie liczona",
+    viewsTimeUntracked: "Czas wizyty: nie zapisano",
     trackViews: "Statystyki wyświetleń",
     trackViewsHint: "Zapisuje liczbę wyświetleń i czas ostatniej wizyty. Wyłączenie zatrzymuje nowe zapisy, ale zachowuje dane.",
     locationVisibility: "Pokaż lokalizację",

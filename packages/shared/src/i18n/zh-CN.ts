@@ -3653,6 +3653,8 @@ export const zhCN = {
     viewsCount: "访问次数：{{count}}次",
     viewsLast: "最近访问：{{date}}",
     viewsNone: "未追踪",
+    viewsCountUntracked: "访问次数：未统计",
+    viewsTimeUntracked: "访问时间：未记录",
     trackViews: "访问统计",
     trackViewsHint: "记录访问次数与最近访问时间；关闭后停止写入，已有数据保留。",
     locationVisibility: "显示位置",

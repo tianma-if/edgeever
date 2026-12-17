@@ -270,10 +270,10 @@ const ShareInfoCell = ({
   const { t } = useTranslation();
   const viewText = record.trackViews
     ? t("sharing.viewsCount", { count: record.viewCount })
-    : t("sharing.viewsNone");
+    : t("sharing.viewsCountUntracked");
   const recent = record.trackViews
     ? t("sharing.viewsLast", { date: record.lastViewedAt ? formatShareDate(record.lastViewedAt) : "-" })
-    : null;
+    : t("sharing.viewsTimeUntracked");
   if (record.method === "public") {
     return (
       <div className="esm-share-info">
@@ -286,14 +286,12 @@ const ShareInfoCell = ({
             <span className="esm-truncate">{viewText}</span>
           </span>
         </Tip>
-        {recent ? (
-          <Tip content={recent}>
-            <span className="esm-share-info-end" tabIndex={0}>
-              <Clock3 className="esm-icon esm-icon-xs" />
-              {recent}
-            </span>
-          </Tip>
-        ) : null}
+        <Tip content={recent}>
+          <span className="esm-share-info-end" tabIndex={0}>
+            <Clock3 className="esm-icon esm-icon-xs" />
+            {recent}
+          </span>
+        </Tip>
       </div>
     );
   }
@@ -314,14 +312,12 @@ const ShareInfoCell = ({
           <span className="esm-truncate">{viewText}</span>
         </span>
       </Tip>
-      {recent ? (
-        <Tip content={recent}>
-          <span className="esm-share-info-end" tabIndex={0}>
-            <Clock3 className="esm-icon esm-icon-xs" />
-            {recent}
-          </span>
-        </Tip>
-      ) : null}
+      <Tip content={recent}>
+        <span className="esm-share-info-end" tabIndex={0}>
+          <Clock3 className="esm-icon esm-icon-xs" />
+          {recent}
+        </span>
+      </Tip>
     </div>
   );
 };

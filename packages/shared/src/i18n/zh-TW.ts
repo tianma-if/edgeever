@@ -3653,6 +3653,8 @@ export const zhTW = {
     viewsCount: "存取次數：{{count}}次",
     viewsLast: "最近存取：{{date}}",
     viewsNone: "未追蹤",
+    viewsCountUntracked: "存取次數：未統計",
+    viewsTimeUntracked: "存取時間：未記錄",
     trackViews: "存取統計",
     trackViewsHint: "記錄存取次數與最近存取時間；關閉後停止寫入，既有資料保留。",
     locationVisibility: "顯示位置",

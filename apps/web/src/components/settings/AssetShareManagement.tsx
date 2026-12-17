@@ -100,13 +100,16 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                     <span className="inline-flex items-center gap-1">
                       {share.trackViews ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
                       {share.trackViews
-                        ? [
-                            t("sharing.viewsCount", { count: share.viewCount }),
-                            t("sharing.viewsLast", {
-                              date: share.lastViewedAt ? formatShareDate(share.lastViewedAt) : "-",
-                            }),
-                          ].join(" · ")
-                        : t("sharing.viewsNone")}
+                        ? t("sharing.viewsCount", { count: share.viewCount })
+                        : t("sharing.viewsCountUntracked")}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock3 className="h-3 w-3" />
+                      {share.trackViews
+                        ? t("sharing.viewsLast", {
+                            date: share.lastViewedAt ? formatShareDate(share.lastViewedAt) : "-",
+                          })
+                        : t("sharing.viewsTimeUntracked")}
                     </span>
                   </p>
                 </div>

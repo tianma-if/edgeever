@@ -420,19 +420,6 @@ export const ShareManagementDetailDialog = ({
                 <dl className="esm-dialog-detail-list">
                   <DetailRow label="权限">{SHARE_PERMISSION_LABEL[record.permission]}</DetailRow>
                   <DetailRow label="有效期">{formatShareDate(record.expiresAt)}</DetailRow>
-                  <DetailRow label="访问统计">
-                    {record.trackViews ? (
-                      <span className="flex flex-col gap-0.5">
-                        <span>{t("sharing.viewsCount", { count: record.viewCount })}</span>
-                        <span>{t("sharing.viewsLast", { date: record.lastViewedAt ? formatShareDate(record.lastViewedAt) : "-" })}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 text-slate-500">
-                        <EyeOff className="esm-icon esm-icon-xs" />
-                        {t("sharing.viewsNone")}
-                      </span>
-                    )}
-                  </DetailRow>
                 </dl>
                 <p className="esm-dialog-warning">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -636,18 +623,16 @@ export const ShareManagementDetailDialog = ({
                   </div>
                 </label>
                 <div className="esm-manage-field">
-                  <div className="esm-manage-switch-row">
-                    <span>访问范围</span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
-                      <Users className="esm-icon esm-icon-xs" />
-                      接收人数：{recipientIds.length} 位
-                    </span>
-                  </div>
                   <ShareDialogViewStats
                     trackViews={trackViews}
                     viewCount={record.viewCount}
                     lastViewedAt={record.lastViewedAt}
-                  />
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 shrink-0" />
+                      接收人数：{recipientIds.length} 位
+                    </span>
+                  </ShareDialogViewStats>
                 </div>
                 <InternalShareSettingsFields
                   permission={permission}

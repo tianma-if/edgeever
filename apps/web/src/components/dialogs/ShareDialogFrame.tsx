@@ -178,31 +178,34 @@ export const ShareDialogViewStats = ({
   viewCount,
   lastViewedAt,
   formatDate = formatShareViewDate,
+  children,
 }: {
   trackViews?: boolean;
   viewCount: number;
   lastViewedAt?: string | null;
   formatDate?: (value: string) => string;
+  children?: ReactNode;
 }) => {
   const { t } = useTranslation();
-  if (!trackViews) {
-    return (
-      <p className="flex items-center gap-1.5 text-xs leading-5 text-slate-500">
-        <EyeOff className="h-3.5 w-3.5 shrink-0" />
-        {t("sharing.viewsNone")}
-      </p>
-    );
-  }
+  const countText = trackViews
+    ? t("sharing.viewsCount", { count: viewCount })
+    : t("sharing.viewsCountUntracked");
+  const timeText = trackViews
+    ? t("sharing.viewsLast", { date: lastViewedAt ? formatDate(lastViewedAt) : "-" })
+    : t("sharing.viewsTimeUntracked");
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs leading-5 text-slate-500">
       <span className="inline-flex items-center gap-1.5">
-        <Eye className="h-3.5 w-3.5 shrink-0" />
-        {t("sharing.viewsCount", { count: viewCount })}
+        {trackViews
+          ? <Eye className="h-3.5 w-3.5 shrink-0" />
+          : <EyeOff className="h-3.5 w-3.5 shrink-0" />}
+        {countText}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <Clock3 className="h-3.5 w-3.5 shrink-0" />
-        {t("sharing.viewsLast", { date: lastViewedAt ? formatDate(lastViewedAt) : "-" })}
+        {timeText}
       </span>
+      {children}
     </div>
   );
 };

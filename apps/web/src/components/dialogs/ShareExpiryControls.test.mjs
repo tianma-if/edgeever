@@ -72,9 +72,11 @@ describe("share dialog expiry and views", () => {
   test("the dialog and the share list show how often a link was opened", () => {
     expect(dialog).toContain("<ShareDialogViewStats");
     expect(frame).toContain('t("sharing.viewsCount", { count: viewCount })');
-    expect(frame).toContain('t("sharing.viewsNone")');
+    expect(frame).toContain('t("sharing.viewsCountUntracked")');
+    expect(frame).toContain('t("sharing.viewsTimeUntracked")');
     expect(settings).toContain('t("sharing.viewsCount", { count: share.viewCount })');
-    expect(settings).toContain('t("sharing.viewsNone")');
+    expect(settings).toContain('t("sharing.viewsCountUntracked")');
+    expect(settings).toContain('t("sharing.viewsTimeUntracked")');
     expect(settings).toContain('t("sharing.expiredBadge")');
   });
 });

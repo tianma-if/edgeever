@@ -3841,6 +3841,8 @@ export const de = {
     "viewsCount": "Aufrufe: {{count}}",
     "viewsLast": "Letzter Besuch: {{date}}",
     "viewsNone": "Nicht verfolgt",
+    "viewsCountUntracked": "Aufrufe: nicht gezählt",
+    "viewsTimeUntracked": "Besuchszeit: nicht erfasst",
     "trackViews": "Aufrufstatistik",
     "trackViewsHint": "Zeichnet Aufrufe und den letzten Besuch auf. Beim Ausschalten werden keine neuen Daten geschrieben; vorhandene bleiben erhalten.",
     "locationVisibility": "Ort anzeigen",

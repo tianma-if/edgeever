@@ -3841,6 +3841,8 @@ export const es = {
     "viewsCount": "Visitas: {{count}}",
     "viewsLast": "Última visita: {{date}}",
     "viewsNone": "Sin seguimiento",
+    "viewsCountUntracked": "Visitas: no contabilizadas",
+    "viewsTimeUntracked": "Hora de visita: no registrada",
     "trackViews": "Estadísticas de visitas",
     "trackViewsHint": "Registra el número de visitas y la última visita. Al desactivarlo se detiene el registro y se conservan los datos.",
     "locationVisibility": "Mostrar ubicación",

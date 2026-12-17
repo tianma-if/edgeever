@@ -98,6 +98,57 @@ export const ShareManagementCard = ({
       queryClient.invalidateQueries({ queryKey: ["shared-with-me-summary"] }),
     ]);
   };
+  useEffect(() => {
+    if (!userId || assetListOnly) return;
+    const countsKey = ["share-management", "counts", userId] as const;
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success") return;
+      const queryKey = event.query.queryKey as readonly unknown[];
+      const [scope, sectionDirection, sectionKind, sectionUserId] = queryKey;
+      if (
+        scope !== "share-management"
+        || (sectionDirection !== "incoming" && sectionDirection !== "outgoing")
+        || (sectionKind !== "note" && sectionKind !== "notebook" && sectionKind !== "asset")
+        || sectionUserId !== userId
+      ) return;
+
+      const filtersActive = queryKey.slice(4, 10).some(Boolean);
+      if (filtersActive) {
+        if (
+          event.query.state.dataUpdateCount > 1
+          && queryClient.getQueryState(countsKey)?.fetchStatus !== "fetching"
+        ) {
+          void queryClient.invalidateQueries({ queryKey: countsKey, exact: true });
+        }
+        return;
+      }
+
+      const data = event.query.state.data as InfiniteData<ShareManagementSectionData> | undefined;
+      const totalCount = data?.pages[0]?.totalCount;
+      if (typeof totalCount !== "number") return;
+
+      queryClient.setQueryData<ShareManagementCounts>(countsKey, (current) => {
+        if (!current) return current;
+        const currentSection = current[sectionDirection];
+        const currentCount = sectionKind === "note"
+          ? currentSection.notes
+          : sectionKind === "notebook"
+            ? currentSection.notebooks
+            : currentSection.assets;
+        if (currentCount === totalCount) return current;
+
+        const nextSection = sectionKind === "note"
+          ? { ...currentSection, notes: totalCount }
+          : sectionKind === "notebook"
+            ? { ...currentSection, notebooks: totalCount }
+            : { ...currentSection, assets: totalCount };
+
+        return sectionDirection === "incoming"
+          ? { ...current, incoming: nextSection }
+          : { ...current, outgoing: nextSection };
+      });
+    });
+  }, [assetListOnly, queryClient, userId]);
   const activateDirection = (next: Direction) => {
     setManualDirection(next);
     const params = new URLSearchParams(searchParams);

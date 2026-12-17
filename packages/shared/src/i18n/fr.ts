@@ -3841,6 +3841,8 @@ export const fr = {
     viewsCount: "Visites : {{count}}",
     viewsLast: "Dernière visite : {{date}}",
     viewsNone: "Non suivi",
+    viewsCountUntracked: "Visites : non comptées",
+    viewsTimeUntracked: "Heure de visite : non enregistrée",
     trackViews: "Statistiques de visite",
     trackViewsHint: "Enregistre le nombre de visites et la dernière visite. La désactivation arrête les nouveaux enregistrements et conserve les données.",
     locationVisibility: "Afficher l'emplacement",
