@@ -40,6 +40,11 @@ export type SyncMemoDetailRow = {
   content_bytes?: number | null;
 };
 
+type SyncMemoPageRef = {
+  id: string;
+  content_bytes: number | null;
+};
+
 type SyncRouteDependencies = {
   clampNumber: (value: number, min: number, max: number) => number;
   mapMemoDetail: (row: SyncMemoDetailRow) => MemoDetail;
@@ -127,6 +132,12 @@ const splitSyncDetailIds = (ids: string[]) => {
   return batches;
 };
 
+// A NULL body column would otherwise make the whole sum NULL, which the budget
+// would read as zero and happily ship an oversized page.
+const syncMemoContentBytesSql = `COALESCE(length(mc.content_json), 0)
+  + COALESCE(length(mc.content_markdown), 0)
+  + COALESCE(length(mc.content_text), 0)`;
+
 export const registerSyncRoutes = (
   app: Hono<AppEnv>,
   dependencies: SyncRouteDependencies,
@@ -168,18 +179,18 @@ export const registerSyncRoutes = (
          GROUP BY n.id, n.parent_id, n.name, n.slug, n.icon, n.color, n.text_color, n.color_target, n.is_bold, n.icon_inverted, n.row_inverted, n.sort_order, n.created_at, n.updated_at
          ORDER BY n.sort_order ASC, n.name ASC`,
       ).bind(...visibility.binds, workspaceId).all<NotebookRow>() : Promise.resolve({ results: [] as NotebookRow[] }),
+      // Bootstrap must not pull bodies it is about to discard: selecting the
+      // full page first made D1 transfer the whole unbudgeted page (~30 MB in
+      // the #1137 repro) into Worker memory before the budget trimmed it.
+      // Read ids and sizes only, then hydrate the kept ids below.
       context.env.storage.db.prepare(
-        `SELECT m.id, ${syncMemoNotebookIdSql} AS notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
-                m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
-                mc.content_json, mc.content_markdown, mc.content_text, mc.content_hash, mc.shared_table_revision,
-                length(mc.content_json) + length(mc.content_markdown) + length(mc.content_text) AS content_bytes,
-                m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id
+        `SELECT m.id AS id, ${syncMemoContentBytesSql} AS content_bytes
          FROM memos m
          INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id
          WHERE m.workspace_id = ? AND m.id > ?
          ORDER BY m.id ASC
          LIMIT ?`,
-      ).bind(workspaceId, afterId, limit + 1).all<SyncMemoDetailRow>(),
+      ).bind(workspaceId, afterId, limit + 1).all<SyncMemoPageRef>(),
       includeMetadata ? context.env.storage.db.prepare(
         `SELECT COUNT(*) AS count FROM memos WHERE workspace_id = ?`,
       ).bind(workspaceId).first<{ count: number }>() : Promise.resolve(null),
@@ -199,7 +210,26 @@ export const registerSyncRoutes = (
     // Worker's memory headroom is cut short and the client continues from
     // nextAfterId instead of retrying a response that cannot be built.
     const budgeted = takeWithinContentBudget(requested, (row) => row.content_bytes ?? 0);
-    const page = await hydrateSharedMemoRows(context.env.storage.db, workspaceId, budgeted);
+    const detailRows: SyncMemoDetailRow[] = [];
+    for (const batch of splitSyncDetailIds(budgeted.map((row) => row.id))) {
+      const placeholders = batch.map(() => "?").join(", ");
+      const details = await context.env.storage.db.prepare(
+        `SELECT m.id, ${syncMemoNotebookIdSql} AS notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
+                m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, mc.revision,
+                mc.content_json, mc.content_markdown, mc.content_text, mc.content_hash, mc.shared_table_revision,
+                m.source_memo_ids, m.merge_source_count, m.merged_into_memo_id, m.row_table_id, m.row_record_id
+         FROM memos m
+         INNER JOIN memo_contents_for_read mc ON mc.memo_id = m.id
+         WHERE m.workspace_id = ? AND m.id IN (${placeholders})`,
+      ).bind(workspaceId, ...batch).all<SyncMemoDetailRow>();
+      detailRows.push(...details.results);
+    }
+    // Restore page order: the IN query returns rows in whatever order D1 picks.
+    const detailsById = new Map(detailRows.map((row) => [row.id, row]));
+    const ordered = budgeted
+      .map((row) => detailsById.get(row.id))
+      .filter((row): row is SyncMemoDetailRow => row !== undefined);
+    const page = await hydrateSharedMemoRows(context.env.storage.db, workspaceId, ordered);
     return context.json({
       notebooks: notebookRows.results.map(mapNotebook),
       memos: page.map(dependencies.mapMemoDetail),
@@ -269,7 +299,7 @@ export const registerSyncRoutes = (
       const placeholders = batch.map(() => "?").join(", ");
       const sizes = await context.env.storage.db.prepare(
         `SELECT mc.memo_id AS memo_id,
-                length(mc.content_json) + length(mc.content_markdown) + length(mc.content_text) AS content_bytes
+                ${syncMemoContentBytesSql} AS content_bytes
          FROM memo_contents_for_read mc
          WHERE mc.memo_id IN (${placeholders})`,
       ).bind(...batch).all<{ memo_id: string; content_bytes: number | null }>();
@@ -352,7 +382,7 @@ export const registerSyncRoutes = (
     return context.json({
       changes,
       cursor: page.at(-1)?.id ?? cursor,
-      hasMore: rows.results.length > limit || page.length < compactedPage.length,
+      hasMore: rawChanges.length > limit || page.length < compactedPage.length,
       serverCursor: cursorRow?.server_cursor ?? 0,
       syncIdentity: cursorRow?.sync_identity,
     });
