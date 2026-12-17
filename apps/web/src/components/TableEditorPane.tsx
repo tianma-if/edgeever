@@ -251,6 +251,7 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
     || calculationFields(document).has(field.id));
   const save = async (build: () => TableDocument) => {
     setBusy(true);
+    setError("");
     try { if (await commit(build())) close(); }
     catch (failure) { setError(String(failure)); }
     finally { setBusy(false); }
@@ -258,7 +259,7 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
   const apply = () => {
     if (type === "formula") return;
     const nextName = name.trim() || (field ? "" : t("structuredTable.newField", { index: document.fields.length + 1 }));
-    if (!nextName || document.fields.some(f => f.id !== field?.id && f.name === nextName)) {
+    if (!nextName || document.fields.some(f => f.id !== field?.id && f.name.toLocaleLowerCase() === nextName.toLocaleLowerCase())) {
       setError(t("calculations.uniqueName"));
       return;
     }
@@ -1158,6 +1159,7 @@ export const TableEditorPane = ({
   const [previewWidth, setPreviewWidth] = useState<{ fieldId: string; width: number } | null>(null);
   const drag = useColumnDrag(false);
   const [filterField, setFilterField] = useState<TableField>();
+  const [inserting, setInserting] = useState(false);
   const [insert, setInsert] = useState<{ id: string; after: boolean }>();
   const allColumns = useMemo(() => getTableViewColumns(document?.fields ?? [], activeView), [document?.fields, activeView]);
   const columns = useMemo(() => allColumns.filter(column => !column.hidden), [allColumns]);
@@ -1272,7 +1274,7 @@ export const TableEditorPane = ({
   };
   const placeField = (next: TableDocument, id: string, after: boolean, formula = false) => {
     const added = next.fields.find(field => !document.fields.some(old => old.id === field.id));
-    if (!added) return Promise.resolve(false);
+    if (!added) throw new Error(t("structuredTable.fieldLimit"));
     const views = getTableViews(next).map(view => {
       if (view.id !== activeView.id) return view;
       const columns = getTableViewColumns(next.fields, view).filter(item => item.fieldId !== added.id);
@@ -1301,7 +1303,7 @@ export const TableEditorPane = ({
       for (let i = 1; ; i++) {
         const suffix = " " + t("structuredTable.columnMenu.suffix") + (i === 1 ? "" : " " + i);
         name = field.name.slice(0, FIELD_NAME_LIMIT - suffix.length) + suffix;
-        if (!document.fields.some(item => item.name === name)) break;
+        if (!document.fields.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) break;
       }
       const next = addTableField(document, { ...field, id: copyId, name, page: undefined });
       const formula = document.computed?.[id];
@@ -1576,11 +1578,22 @@ export const TableEditorPane = ({
           <TooltipContent>{recordLimitReached ? t("structuredTable.recordLimit") : t("structuredTable.addRecord")}</TooltipContent>
         </Tooltip>
       </div>
-      {insert && <Dialog open onOpenChange={open => { if (!open) setInsert(undefined); }}>
-        <DialogContent className="max-w-sm" aria-describedby={undefined}>
+      {insert && <Dialog open onOpenChange={open => { if (!open && !inserting) setInsert(undefined); }}>
+        <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
           <DialogTitle>{t(insert.after ? "structuredTable.columnMenu.insertRight" : "structuredTable.columnMenu.insertLeft")}</DialogTitle>
-          <FieldEditor document={document} close={() => setInsert(undefined)}
-            commit={(next, formula) => placeField(next, insert.id, insert.after, formula)} />
+          <fieldset className="min-w-0 space-y-2" disabled={inserting} aria-busy={inserting}>
+            <FieldEditor document={document} close={() => setInsert(undefined)}
+              commit={async (next, formula) => {
+                setInserting(true);
+                try {
+                  if (!await placeField(next, insert.id, insert.after, formula)) throw new Error(t("structuredTable.views.changed"));
+                  return true;
+                } finally { setInserting(false); }
+              }} />
+          </fieldset>
+          <Button variant="ghost" disabled={inserting} onClick={() => setInsert(undefined)}>
+            {t("structuredTable.views.cancel")}
+          </Button>
         </DialogContent>
       </Dialog>}
       <TableViewControls filterField={filterField} clearFilterField={() => setFilterField(undefined)} fields={document.fields.map(field => ({ ...field, computed: Object.hasOwn(document.computed ?? {}, field.id) }))}

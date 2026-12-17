@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeft, ArrowRight, ArrowLeftToLine, ArrowRightToLine, ArrowDownAZ, ArrowUpZA,
@@ -27,14 +27,14 @@ export function TableColumnMenu({ name, disabled, run, children, readOnly }: {
     <ContextMenuContent className="max-h-[var(--radix-context-menu-content-available-height)] w-52 overflow-y-auto">
       {(Object.keys(actions) as ColumnAction[]).map(action => {
         const Icon = actions[action];
-        return <div key={action}>
+        return <Fragment key={action}>
           {["insertLeft", "fit", "asc", "remove"].includes(action) && <ContextMenuSeparator />}
           <ContextMenuItem disabled={disabled[action]} onSelect={() => run(action)}
             className={action === "remove" ? "gap-2 text-destructive focus:text-destructive" : "gap-2"}>
             <Icon className="size-4 shrink-0" />
             <span className="truncate">{t(`structuredTable.columnMenu.${action}`, { name })}</span>
           </ContextMenuItem>
-        </div>;
+        </Fragment>;
       })}
     </ContextMenuContent>
   </ContextMenu>;

@@ -25,6 +25,18 @@ test("column menu preserves header interactions and view settings", async ({ pag
       await expect(page.getByRole("menuitem")).toHaveCount(15);
       await page.getByRole("menuitem", { name: action, exact: true }).click();
     };
+    const trigger = header("Task").getByRole("button");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await run("Task", "向左插入列");
+    const insert = page.getByRole("dialog");
+    await insert.getByRole("textbox").first().fill("task");
+    await insert.getByRole("button", { name: "应用" }).click();
+    await expect(insert.getByRole("alert")).toBeVisible();
+    await insert.getByRole("button", { name: "取消" }).click();
+    await expect(insert).toHaveCount(0);
     await run("Owner", "冻结至此列");
     const scroller = headers.first().locator("xpath=ancestor::table/..");
     const x = (name: string) => header(name).evaluate(el => el.getBoundingClientRect().x);
