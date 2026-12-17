@@ -742,6 +742,7 @@ fn parse_search_plan(params: &Value, q: &str) -> Option<MemoSearchPlan> {
     fallback_search_plan(q)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn ordered_memo_page(
     database: &Connection,
     notebooks: Option<String>,
