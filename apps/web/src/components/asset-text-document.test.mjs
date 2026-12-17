@@ -137,10 +137,18 @@ describe("asset text document", () => {
   test("attachment Markdown reading mode can widen the rendered body", () => {
     expect(wideContentToggleSource).toContain('t("sharing.wideContent")');
     expect(wideContentToggleSource).toContain("<ButtonTooltip title={label}>");
+    expect(wideContentToggleSource).toContain('<span className="truncate">{label}</span>');
     expect(wideContentToggleSource).toContain("aria-pressed={wideContent}");
+    expect(wideContentToggleSource).toContain('variant?: "icon" | "segment"');
     expect(editorSource).toContain("const [wideContent, setWideContent] = useState(false)");
+    expect(editorSource).toContain('const showWideContentToggle = mode === "read" && markdownAsset && markdownPreviewAvailable;');
     expect(editorSource).toContain("<WideContentToggle");
     expect(editorSource).toContain("wideContent={wideContent}");
+    expect(editorSource).toContain('variant="segment"');
+    expect(editorSource).toContain('className={modeButtonClassName}');
+    expect(editorSource).not.toContain('disabled={controlsDisabled || mode !== "read"}');
+    expect(editorSource.indexOf('variant="segment"')).toBeLessThan(editorSource.indexOf('{t("assets.editor.read")}'));
+    expect(editorSource).not.toContain('className="h-8 w-8"');
     expect(markdownPreviewSource).toContain("wideContent?: boolean");
     expect(markdownPreviewSource).toContain('wideContent ? "max-w-none"');
     expect(textPreviewSource).toContain("wideContent={wideContent}");

@@ -352,6 +352,7 @@ export const AssetTextEditor = ({
   const markdownPreviewAvailable = markdownAsset
     && !previewFailed
     && canRenderAssetMarkdown(metadata?.language, byteSize);
+  const showWideContentToggle = mode === "read" && markdownAsset && markdownPreviewAvailable;
   const modeStatus = mode === "read"
     ? t("assets.editor.readStatus")
     : mode === "source"
@@ -421,12 +422,23 @@ export const AssetTextEditor = ({
 
         <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <div
-            className={cn("grid min-w-0 flex-1 rounded-md bg-slate-100 p-0.5 sm:flex-none", markdownAsset ? "grid-cols-3" : "grid-cols-2")}
+            className={cn(
+              "grid min-w-0 flex-1 rounded-md bg-slate-100 p-0.5 sm:flex-none",
+              showWideContentToggle ? "grid-cols-4" : markdownAsset ? "grid-cols-3" : "grid-cols-2",
+            )}
             role="group"
             aria-label={t("assets.editor.modeLabel")}
           >
             {markdownAsset ? (
               <>
+                {showWideContentToggle ? (
+                  <WideContentToggle
+                    variant="segment"
+                    wideContent={wideContent}
+                    onToggle={() => setWideContent((current) => !current)}
+                    className={modeButtonClassName}
+                  />
+                ) : null}
                 <button
                   type="button"
                   aria-pressed={mode === "read"}
@@ -483,14 +495,6 @@ export const AssetTextEditor = ({
               <span className="truncate">{t("common.edit")}</span>
             </button>
           </div>
-
-          {mode === "read" && !loading && !loadError && markdownPreviewAvailable ? (
-            <WideContentToggle
-              wideContent={wideContent}
-              onToggle={() => setWideContent((current) => !current)}
-              className="h-8 w-8"
-            />
-          ) : null}
 
           <Button
             variant="solid"
