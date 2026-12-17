@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rename, writeFile, unlink } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -63,6 +63,7 @@ export const localDecisionModel = async ({ directory, scope, storage, assertCurr
     if (!apiKey) throw new Error("decision_model_api_key_required");
     saved = { ...config, apiKey };
     const encrypted = storage.encryptString(JSON.stringify({ scope, config: saved }));
+    await mkdir(directory, { recursive: true });
     const temporary = `${path}.${randomUUID()}.tmp`;
     await writeFile(temporary, encrypted, { flag: "wx", mode: 0o600 });
     try {
