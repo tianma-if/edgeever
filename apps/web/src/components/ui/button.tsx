@@ -13,6 +13,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         solid: "bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85",
+        brand: "bg-[var(--brand-button)] text-[var(--brand-button-fg)] hover:bg-[var(--brand-button-hover)] border-transparent",
         soft: "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200",
         ghost: "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900 border-transparent",
         outline: "bg-card text-slate-700 hover:bg-slate-50 border border-slate-200",

@@ -11,6 +11,7 @@ import {
   Folder,
   Globe,
   LoaderCircle,
+  LockKeyhole,
   Share2,
   Trash2,
 } from "lucide-react";
@@ -29,10 +30,11 @@ import { BulkAssetSharePreview } from "./BulkAssetSharePreview";
 import { BulkInternalShareSection } from "./BulkInternalShareSection";
 import { SharePasswordControls } from "./SharePasswordControls";
 import { ShareExpiryControls } from "./ShareExpiryControls";
-import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogSettingSwitch, ShareDialogViewStats } from "./ShareDialogFrame";
+import { ShareDialogCard, ShareDialogCurrentLink, ShareDialogFrame, ShareDialogSettingSwitch, ShareDialogViewStats } from "./ShareDialogFrame";
 import { ShareQrCode } from "./ShareQrCode";
 import { ShareAddressLengthControl, ShareSlugControls } from "./ShareSlugControls";
 import { SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME } from "./share-dialog-layout";
+import { cn } from "@/lib/utils";
 
 export type AssetShareTarget = {
   resourceId?: string;
@@ -205,7 +207,7 @@ export const AssetShareDialog = ({
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
   const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share) : "";
   const rawContentAvailable = Boolean(
-    targetResourceId && activeTarget?.textResource && !effectiveShare?.passwordProtected,
+    targetResourceId && activeTarget?.textResource,
   );
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createAllMutation.isPending
@@ -311,7 +313,7 @@ export const AssetShareDialog = ({
     >
 
         {showPublicOverview ? (
-          <div className="flex flex-col gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+          <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-card p-3.5">
             <p className="truncate text-xs text-slate-600">
               <span className="font-medium text-slate-800">
                 {t("assets.selectedCount", { count: resolvedTargets.length })}
@@ -362,7 +364,7 @@ export const AssetShareDialog = ({
         ) : null}
 
         {isBatch && activeTab === "public" && batchView === "manage" ? (
-          <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div className="space-y-2 rounded-lg border border-slate-200 bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <Button type="button" size="sm" variant="ghost" onClick={() => setBatchView("overview")}>
                 <ArrowLeft className="h-4 w-4" />
@@ -425,80 +427,101 @@ export const AssetShareDialog = ({
             <LoaderCircle className="h-5 w-5 animate-spin" />
           </div>
         ) : share ? (
-          <div className="space-y-4">
-            <ShareDialogCurrentLink
-              url={shareUrl}
-              copyState={copyState}
-              copyLabel={t(hasCopyablePassword ? "sharing.copyLinkAndPassword" : "sharing.copy")}
-              copiedLabel={t("sharing.copied")}
-              copyFailedLabel={t("sharing.copyFailed")}
-              onCopy={() => void copyLink()}
-            />
-
-            <ShareSlugControls
-              slug={share.code}
-              busy={busy}
-              taken={codeTaken}
-              prefix="/share/asset/"
-              resetLabelKey="sharing.assetCodeRegenerate"
-              onChange={(code) => updateMutation.mutate({ code })}
-            />
-
-            <SharePasswordControls
-              passwordProtected={share.passwordProtected}
-              password={effectiveShare?.password ?? ""}
-              busy={busy}
-              shareUrl={shareUrl}
-              hideCopyBoth
-              allowCustomPassword
-              onChange={(enabled, password) => updateMutation.mutateAsync({
-                passwordProtected: enabled,
-                ...(password ? { password } : {}),
-              }).then(() => undefined)}
-            />
-            <ShareExpiryControls
-              expiresAt={share.expiresAt}
-              expired={share.expired}
-              busy={busy}
-              invalid={expiryInvalid}
-              onChange={(expiresAt) => updateMutation.mutate({ expiresAt })}
-            />
-            <ShareDialogSettingSwitch
-              icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              label={t("sharing.trackViews")}
-              hint={t("sharing.trackViewsHint")}
-              checked={shareTrackViews}
-              disabled={busy}
-              onCheckedChange={(enabled) => updateMutation.mutate({ trackViews: enabled })}
-            />
-            <ShareDialogViewStats
-              trackViews={shareTrackViews}
-              viewCount={effectiveShare?.viewCount ?? share.viewCount}
-              lastViewedAt={effectiveShare?.lastViewedAt ?? share.lastViewedAt}
-            />
-            {rawContentAvailable ? (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                <span className="flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
-                  <FileCode2 className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate font-medium">{t("assets.share.rawLabel")}</span>
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={rawCopyState === "copied" ? "solid" : rawCopyState === "error" ? "danger" : "outline"}
-                  aria-live="polite"
-                  className="h-7 shrink-0 px-2.5 text-xs"
-                  onClick={() => void copyRawContent()}
+          <div className="space-y-3">
+            <ShareDialogCard
+              title={t("sharing.publicLinkTitle")}
+              icon={<Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
+              status={(
+                <span
+                  className={cn(
+                    "inline-flex h-[22px] items-center rounded-full px-2 text-[11px] font-medium",
+                    share.expired
+                      ? "bg-rose-50 text-rose-700"
+                      : share.passwordProtected
+                        ? "bg-slate-100 text-slate-600"
+                        : "bg-[var(--brand-green-soft)] text-[var(--brand-green-text)]",
+                  )}
                 >
-                  {rawCopyState === "copied" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {t(rawCopyState === "copied"
-                    ? "sharing.copied"
-                    : rawCopyState === "error"
-                      ? "sharing.copyFailed"
-                      : "assets.share.copyRaw")}
-                </Button>
-              </div>
-            ) : null}
+                  {share.expired
+                    ? t("sharing.expiredBadge")
+                    : share.passwordProtected
+                      ? t("sharing.passwordProtected")
+                      : t("sharing.active")}
+                </span>
+              )}
+            >
+              <ShareDialogCurrentLink
+                url={shareUrl}
+                copyState={copyState}
+                copyLabel={t(hasCopyablePassword ? "sharing.copyLinkAndPassword" : "sharing.copy")}
+                copiedLabel={t("sharing.copied")}
+                copyFailedLabel={t("sharing.copyFailed")}
+                onCopy={() => void copyLink()}
+              />
+              {rawContentAvailable ? (
+                <ShareDialogCurrentLink
+                  url={rawContentUrl}
+                  label={t("sharing.rawTextLinkLabel")}
+                  copyState={rawCopyState}
+                  copyLabel={t("assets.share.copyRaw")}
+                  copiedLabel={t("sharing.copied")}
+                  copyFailedLabel={t("sharing.copyFailed")}
+                  onCopy={() => void copyRawContent()}
+                />
+              ) : null}
+            </ShareDialogCard>
+
+            <ShareDialogCard
+              title={t("sharing.accessControlTitle")}
+              icon={<LockKeyhole className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
+            >
+              <ShareSlugControls
+                slug={share.code}
+                busy={busy}
+                taken={codeTaken}
+                prefix="/share/asset/"
+                resetLabelKey="sharing.assetCodeRegenerate"
+                onChange={(code) => updateMutation.mutate({ code })}
+              />
+              <div className="h-px bg-slate-100" />
+              <SharePasswordControls
+                passwordProtected={share.passwordProtected}
+                password={effectiveShare?.password ?? ""}
+                busy={busy}
+                onChange={(enabled, password) => updateMutation.mutateAsync({
+                  passwordProtected: enabled,
+                  ...(password ? { password } : {}),
+                }).then(() => undefined)}
+              />
+              <div className="h-px bg-slate-100" />
+              <ShareExpiryControls
+                expiresAt={share.expiresAt}
+                expired={share.expired}
+                busy={busy}
+                invalid={expiryInvalid}
+                onChange={(expiresAt) => updateMutation.mutate({ expiresAt })}
+              />
+            </ShareDialogCard>
+
+            <ShareDialogCard
+              title={t("sharing.statsDisplayTitle")}
+              icon={<Eye className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
+            >
+              <ShareDialogSettingSwitch
+                icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                label={t("sharing.trackViews")}
+                hint={t("sharing.trackViewsHint")}
+                checked={shareTrackViews}
+                disabled={busy}
+                onCheckedChange={(enabled) => updateMutation.mutate({ trackViews: enabled })}
+              />
+              <ShareDialogViewStats
+                trackViews={shareTrackViews}
+                viewCount={effectiveShare?.viewCount ?? share.viewCount}
+                lastViewedAt={effectiveShare?.lastViewedAt ?? share.lastViewedAt}
+              />
+            </ShareDialogCard>
+
             {!share.passwordProtected ? <ShareQrCode url={shareUrl} hint={t("sharing.qrCodeHint")} /> : null}
           </div>
         ) : null}

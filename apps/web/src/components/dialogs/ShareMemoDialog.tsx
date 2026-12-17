@@ -1,13 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, ExternalLink, Eye, EyeOff, FileCode2, Globe, LoaderCircle, Share2, Trash2 } from "lucide-react";
+import {
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileCode2,
+  Globe,
+  LoaderCircle,
+  LockKeyhole,
+  Share2,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import { memoSharePathSegment, SHARE_ADDRESS_DEFAULT_LENGTH, type AuthSession } from "@edgeever/shared";
 import { InternalShareSection } from "./InternalShareSection";
-import { ShareDialogCurrentLink, ShareDialogFrame, ShareDialogSettingSwitch, ShareDialogViewStats } from "./ShareDialogFrame";
+import {
+  ShareDialogCard,
+  ShareDialogCurrentLink,
+  ShareDialogFrame,
+  ShareDialogSettingSwitch,
+  ShareDialogViewStats,
+} from "./ShareDialogFrame";
 import { ShareExpiryControls } from "./ShareExpiryControls";
 import { SharePasswordControls } from "./SharePasswordControls";
 import { ShareAddressLengthControl, ShareSlugControls } from "./ShareSlugControls";
@@ -39,7 +53,6 @@ export const ShareMemoDialog = ({
   initialTab?: "public" | "internal";
 }) => {
   const { t } = useTranslation();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
@@ -164,6 +177,11 @@ export const ShareMemoDialog = ({
   const title = activeTab === "internal"
     ? t("sharing.internalTitle")
     : share ? t("sharing.manage") : t("sharing.title");
+  const statusLabel = share?.expired
+    ? t("sharing.expiredBadge")
+    : share?.passwordProtected
+      ? t("sharing.passwordProtected")
+      : t("sharing.active");
   const footer = share && activeTab === "public" ? (
     <>
       <Button
@@ -220,117 +238,112 @@ export const ShareMemoDialog = ({
               <LoaderCircle className="h-5 w-5 animate-spin" aria-label={t("sharing.publicLoading")} />
             </div>
           ) : share ? (
-            <div className="space-y-3.5">
-              <ShareDialogCurrentLink
-                url={shareUrl}
-                copyState={copyTarget === "link" ? copyState : "idle"}
-                copyLabel={t(hasPassword ? "sharing.copyLinkAndPassword" : "sharing.copy")}
-                copiedLabel={t("sharing.copied")}
-                copyFailedLabel={t("sharing.copyFailed")}
-                onCopy={() => void copyLinkValue()}
-              />
-
-              <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
-                <span className="flex min-w-0 items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                  <FileCode2 className="h-4 w-4 shrink-0 text-slate-500" />
-                  <span className="font-medium">{t("sharing.markdownRawLabel")}</span>
-                  <span className="truncate text-[11px] text-slate-400">
-                    · {share.passwordProtected
-                      ? t("sharing.markdownPasswordProtectedHint")
-                      : t("sharing.markdownHint")}
+            <div className="space-y-3">
+              <ShareDialogCard
+                title={t("sharing.publicLinkTitle")}
+                icon={<Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
+                status={(
+                  <span
+                    className={cn(
+                      "inline-flex h-[22px] items-center rounded-full px-2 text-[11px] font-medium",
+                      share.expired
+                        ? "bg-rose-50 text-rose-700"
+                        : share.passwordProtected
+                          ? "bg-slate-100 text-slate-600"
+                          : "bg-[var(--brand-green-soft)] text-[var(--brand-green-text)]",
+                    )}
+                  >
+                    {statusLabel}
                   </span>
-                </span>
-                <Button
-                  type="button"
-                  variant={copyTarget === "markdown" && copyState === "copied" ? "solid" : copyTarget === "markdown" && copyState === "error" ? "danger" : "outline"}
-                  size="sm"
-                  className={cn(
-                    "h-7 shrink-0 px-2.5 text-xs",
-                    copyTarget === "markdown" && copyState === "copied" && SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME,
-                  )}
-                  disabled={Boolean(share.passwordProtected)}
-                  onClick={() => void copyValue("markdown", markdownUrl)}
-                >
-                  {copyTarget === "markdown" && copyState === "copied" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {t(copyTarget === "markdown" && copyState === "copied"
-                    ? "sharing.copied"
-                    : copyTarget === "markdown" && copyState === "error"
-                      ? "sharing.copyFailed"
-                      : "sharing.copyMarkdownLink")}
-                </Button>
-              </div>
+                )}
+              >
+                <ShareDialogCurrentLink
+                  url={shareUrl}
+                  copyState={copyTarget === "link" ? copyState : "idle"}
+                  copyLabel={t(hasPassword ? "sharing.copyLinkAndPassword" : "sharing.copy")}
+                  copiedLabel={t("sharing.copied")}
+                  copyFailedLabel={t("sharing.copyFailed")}
+                  onCopy={() => void copyLinkValue()}
+                />
 
-              <ShareSlugControls
-                slug={share.slug ?? null}
-                busy={isWorking}
-                taken={slugTaken}
-                onChange={(slug) => slugMutation.mutate(slug)}
-              />
-
-              <SharePasswordControls
-                passwordProtected={share.passwordProtected}
-                password={revealedPassword}
-                busy={isWorking}
-                shareUrl={shareUrl}
-                hideCopyBoth
-                allowCustomPassword
-                onChange={(enabled, password) => {
-                  const payload = { passwordProtected: enabled, password };
-                  if (password !== undefined) {
-                    return passwordMutation.mutateAsync(payload).then(() => undefined);
-                  }
-                  passwordMutation.mutate(payload);
-                }}
-              />
-
-              <ShareExpiryControls
-                expiresAt={share.expiresAt ?? null}
-                expired={share.expired === true}
-                busy={isWorking}
-                invalid={expiryInvalid}
-                onChange={(expiresAt) => expiryMutation.mutate(expiresAt)}
-              />
-
-              <ShareDialogSettingSwitch
-                icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                label={t("sharing.trackViews")}
-                hint={t("sharing.trackViewsHint")}
-                checked={shareTrackViews}
-                disabled={isWorking}
-                onCheckedChange={(enabled) => trackingMutation.mutate(enabled)}
-              />
-              <ShareDialogViewStats
-                trackViews={shareTrackViews}
-                viewCount={share.viewCount ?? 0}
-                lastViewedAt={share.lastViewedAt}
-              />
-
-              <div className="space-y-3 border-t border-slate-100 pt-3">
-                <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="share-show-updated-at" className="text-xs font-normal leading-5 text-slate-600">
-                    {t("sharing.showUpdatedAt")}
-                  </label>
-                  <Switch
-                    id="share-show-updated-at"
-                    aria-label={t("sharing.showUpdatedAt")}
-                    checked={share.showUpdatedAt !== false}
-                    disabled={isWorking}
-                    onCheckedChange={(enabled) => presentationMutation.mutate({ showUpdatedAt: enabled })}
+                {share.passwordProtected ? null : (
+                  <ShareDialogCurrentLink
+                    url={markdownUrl}
+                    label={t("sharing.rawMarkdownLinkLabel")}
+                    help={t("sharing.markdownHint")}
+                    copyState={copyTarget === "markdown" ? copyState : "idle"}
+                    copyLabel={t("sharing.copyMarkdownLink")}
+                    copiedLabel={t("sharing.copied")}
+                    copyFailedLabel={t("sharing.copyFailed")}
+                    onCopy={() => void copyValue("markdown", markdownUrl)}
                   />
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="share-show-branding" className="text-xs font-normal leading-5 text-slate-600">
-                    {t("sharing.showBranding")}
-                  </label>
-                  <Switch
-                    id="share-show-branding"
-                    aria-label={t("sharing.showBranding")}
-                    checked={share.showBranding !== false}
-                    disabled={isWorking}
-                    onCheckedChange={(enabled) => presentationMutation.mutate({ showBranding: enabled })}
-                  />
-                </div>
-              </div>
+                )}
+              </ShareDialogCard>
+
+              <ShareDialogCard
+                title={t("sharing.accessControlTitle")}
+                icon={<LockKeyhole className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
+              >
+                <ShareSlugControls
+                  slug={share.slug ?? null}
+                  busy={isWorking}
+                  taken={slugTaken}
+                  onChange={(slug) => slugMutation.mutate(slug)}
+                />
+                <div className="h-px bg-slate-100" />
+                <SharePasswordControls
+                  passwordProtected={share.passwordProtected}
+                  password={revealedPassword}
+                  busy={isWorking}
+                  onChange={(enabled, password) => {
+                    const payload = { passwordProtected: enabled, password };
+                    if (password !== undefined) {
+                      return passwordMutation.mutateAsync(payload).then(() => undefined);
+                    }
+                    passwordMutation.mutate(payload);
+                  }}
+                />
+                <div className="h-px bg-slate-100" />
+                <ShareExpiryControls
+                  expiresAt={share.expiresAt ?? null}
+                  expired={share.expired === true}
+                  busy={isWorking}
+                  invalid={expiryInvalid}
+                  onChange={(expiresAt) => expiryMutation.mutate(expiresAt)}
+                />
+              </ShareDialogCard>
+
+              <ShareDialogCard
+                title={t("sharing.statsDisplayTitle")}
+                icon={<Eye className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />}
+              >
+                <ShareDialogSettingSwitch
+                  icon={shareTrackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  label={t("sharing.trackViews")}
+                  hint={t("sharing.trackViewsHint")}
+                  checked={shareTrackViews}
+                  disabled={isWorking}
+                  onCheckedChange={(enabled) => trackingMutation.mutate(enabled)}
+                />
+                <ShareDialogViewStats
+                  trackViews={shareTrackViews}
+                  viewCount={share.viewCount ?? 0}
+                  lastViewedAt={share.lastViewedAt}
+                />
+                <div className="h-px bg-slate-100" />
+                <ShareDialogSettingSwitch
+                  label={t("sharing.showUpdatedAt")}
+                  checked={share.showUpdatedAt !== false}
+                  disabled={isWorking}
+                  onCheckedChange={(enabled) => presentationMutation.mutate({ showUpdatedAt: enabled })}
+                />
+                <ShareDialogSettingSwitch
+                  label={t("sharing.showBranding")}
+                  checked={share.showBranding !== false}
+                  disabled={isWorking}
+                  onCheckedChange={(enabled) => presentationMutation.mutate({ showBranding: enabled })}
+                />
+              </ShareDialogCard>
 
               {share.passwordProtected ? null : (
                 <ShareQrCode key={`qr-${share.token}`} url={shareUrl} hint={t("sharing.qrCodeHint")} />
@@ -338,21 +351,24 @@ export const ShareMemoDialog = ({
             </div>
           ) : !shareQuery.isError ? (
             <div className="space-y-3">
+              <p className="text-xs leading-5 text-slate-600">{t("sharing.description")}</p>
               <ShareAddressLengthControl
                 value={codeLength}
                 disabled={isWorking}
                 onChange={setCodeLength}
               />
-              <ShareDialogSettingSwitch
-                icon={trackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                label={t("sharing.trackViews")}
-                hint={t("sharing.trackViewsHint")}
-                checked={trackViews}
-                disabled={isWorking}
-                onCheckedChange={setTrackViews}
-              />
+              <ShareDialogCard bodyClassName="px-3.5 py-3">
+                <ShareDialogSettingSwitch
+                  icon={trackViews ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  label={t("sharing.trackViews")}
+                  hint={t("sharing.trackViewsHint")}
+                  checked={trackViews}
+                  disabled={isWorking}
+                  onCheckedChange={setTrackViews}
+                />
+              </ShareDialogCard>
               <Button
-                className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
+                className={`h-10 w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}
                 variant="solid"
                 type="button"
                 disabled={isWorking}
@@ -377,17 +393,6 @@ export const ShareMemoDialog = ({
                   {t("sharing.retry")}
                 </Button>
               ) : null}
-            </div>
-          ) : null}
-          {location.pathname !== "/settings" ? (
-            <div className="pt-1 text-center">
-              <Link
-                to="/settings?tab=sharing"
-                onClick={() => onOpenChange(false)}
-                className="inline-flex items-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-              >
-                {t("sharing.viewAll")}
-              </Link>
             </div>
           ) : null}
         </>

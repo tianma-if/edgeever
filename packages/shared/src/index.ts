@@ -41,6 +41,7 @@ export * from "./revision-diff";
 export * from "./resource-links";
 export * from "./schemas";
 export * from "./sharing";
+export * from "./share-password";
 export * from "./share-address";
 export * from "./share-management";
 export * from "./search-segmentation";

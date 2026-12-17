@@ -522,9 +522,9 @@ describe("attachment library service", () => {
     });
     const share = await createAssetShare(managedContext(), { resourceId: resource.id });
     const generated = await updateAssetShare(managedContext(), share.id, { passwordProtected: true });
-    expect(generated.password).toBeTruthy();
+    expect(generated.password).toMatch(/^[a-z0-9]{4}-[a-z0-9]{4}$/);
     const rotated = await updateAssetShare(managedContext(), share.id, { passwordProtected: true });
-    expect(rotated.password).toBeTruthy();
+    expect(rotated.password).toMatch(/^[a-z0-9]{4}-[a-z0-9]{4}$/);
     expect(rotated.password).not.toBe(generated.password);
 
     const listed = await listAssetShares(managedContext().env.storage.db, "ws_assets", 10, 0);

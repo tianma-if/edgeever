@@ -19,6 +19,7 @@ import {
   mapResourceFolder,
 } from "./asset-library-service";
 import { encryptSharePassword, readSharePassword } from "./share-password-encryption";
+import { generateSharePassword } from "./share-password";
 import { getResourceRow, mapResource, type ResourceRow } from "./resource-service";
 import type { DatabaseAdapter } from "./storage-contract";
 
@@ -276,7 +277,7 @@ export const updateAssetShare = async (
     passwordHash = null;
     passwordEncrypted = null;
   } else if (input.password !== undefined || input.passwordProtected === true) {
-    password = input.password ?? randomToken(6);
+    password = input.password ?? generateSharePassword();
     if (password) {
       passwordHash = await hashPassword(password);
       passwordEncrypted = await encryptSharePassword(password, existing.token, context.env);

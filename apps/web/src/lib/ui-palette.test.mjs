@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { contrastRatio } from "./color-contrast";
 
-const globals = readGlobalsCss();
+const globals = readGlobalsCss().replace(/\r\n?/g, "\n");
 
 describe("application color system", () => {
   test("uses the same restrained brand green throughout the application", () => {
@@ -14,6 +14,21 @@ describe("application color system", () => {
     expect(globals).not.toContain("--brand-green: #00a82d;");
     expect(mobileEditor).toContain("color: #16a06e;");
     expect(contrastRatio("#11694a", "#f0f8f4")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("reserves the brand button for in-card save actions with readable contrast", () => {
+    const button = readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8");
+    expect(globals).toContain("--brand-button: #12845b;");
+    expect(globals).toContain("--brand-button-hover: #11694a;");
+    expect(globals).toContain("--brand-button-fg: #ffffff;");
+    expect(globals).toContain("--brand-button: #24b986;");
+    expect(globals).toContain("--brand-button-hover: #3ecf9b;");
+    expect(globals).toContain("--brand-button-fg: #071a14;");
+    expect(button).toContain('brand: "bg-[var(--brand-button)] text-[var(--brand-button-fg)] hover:bg-[var(--brand-button-hover)] border-transparent"');
+    expect(contrastRatio("#ffffff", "#12845b")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#ffffff", "#11694a")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#071a14", "#24b986")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#071a14", "#3ecf9b")).toBeGreaterThanOrEqual(4.5);
   });
 
   test("keeps menus, switches, solid buttons, and secondary icons in ink", () => {

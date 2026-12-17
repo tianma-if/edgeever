@@ -1,5 +1,10 @@
 import { isValidMemoShareSlug, PUBLISHED_NOTE_BODY_FONTS } from "./sharing";
 import {
+  isValidSharePassword,
+  SHARE_PASSWORD_MAX_LENGTH,
+  SHARE_PASSWORD_MIN_LENGTH,
+} from "./share-password";
+import {
   SHARE_ADDRESS_DEFAULT_LENGTH,
   SHARE_ADDRESS_MAX_LENGTH,
   SHARE_ADDRESS_MIN_LENGTH,
@@ -36,6 +41,10 @@ import {
 import { AI_MODEL_OUTPUT_BUDGET_LIMITS, type AiModelOutputBudgetField } from "./ai-output-budgets";
 import { AI_MODEL_CAPABILITY_MAX_TOKENS, AI_MODEL_CAPABILITY_SOURCES } from "./ai-model-capabilities";
 import { normalizeAiRequestHeaders, validateAiRequestHeaders } from "./ai-request-headers";
+
+const SharePasswordSchema = z.string().refine(isValidSharePassword, {
+  message: `Share passwords must be ${SHARE_PASSWORD_MIN_LENGTH}-${SHARE_PASSWORD_MAX_LENGTH} characters using letters, digits, or - _ . ! @ # $ % & *.`,
+});
 
 export const NotebookCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -398,7 +407,7 @@ export const AssetShareCreateSchema = z.object({
 
 export const AssetShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
-  password: z.string().trim().min(4).max(64).optional(),
+  password: SharePasswordSchema.optional(),
   code: z.string().trim().toLowerCase()
     .refine((value) => isValidAssetShareCode(value))
     .nullable()
@@ -713,7 +722,7 @@ export const NotebookShareCreateSchema = MemoShareCreateSchema;
 
 export const MemoShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
-  password: z.string().trim().min(4).max(64).optional(),
+  password: SharePasswordSchema.optional(),
   slug: z.string().trim().toLowerCase()
     .refine((value) => isValidMemoShareSlug(value))
     .nullable()
@@ -728,7 +737,7 @@ export const MemoShareUpdateSchema = z.object({
 });
 export const NotebookShareUpdateSchema = z.object({
   passwordProtected: z.boolean().optional(),
-  password: z.string().trim().min(4).max(64).optional(),
+  password: SharePasswordSchema.optional(),
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
   trackViews: z.boolean().optional(),
 }).refine(

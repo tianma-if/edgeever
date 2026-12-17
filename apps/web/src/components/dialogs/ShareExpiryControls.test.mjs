@@ -44,6 +44,13 @@ describe("share expiry controls", () => {
   test("a rejected date is reported", async () => {
     expect(await render({ invalid: true })).toContain("Choose a date in the future.");
   });
+
+  test("the custom date picker shares the row and waits for the saved value", () => {
+    const source = readFileSync(new URL("./ShareExpiryControls.tsx", import.meta.url), "utf8");
+    expect(source).toContain("sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_36px]");
+    expect(source).toContain("submittedCustomExpiresAt");
+    expect(source).toContain("expiresAt !== submittedCustomExpiresAt");
+  });
 });
 
 describe("share dialog expiry and views", () => {
@@ -59,7 +66,8 @@ describe("share dialog expiry and views", () => {
       expect(source).toContain("<ShareDialogCurrentLink");
       expect(source).toContain("<ShareDialogViewStats");
     }
-    expect(notebookDialog).toContain("allowCustomPassword");
+    expect(notebookDialog).not.toContain("allowCustomPassword");
+    expect(notebookDialog).toContain("<SharePasswordControls");
     expect(notebookDialog).toContain("api.updateNotebookShare(notebookId, { expiresAt })");
   });
 
@@ -67,6 +75,22 @@ describe("share dialog expiry and views", () => {
     expect(dialog).toContain("expired={share.expired === true}");
     expect(dialog).toContain("api.updateMemoShare(memoId, { expiresAt })");
     expect(dialog).toContain('expiryMutation.error.code === "share_expiry_invalid"');
+  });
+
+  test("the asset dialog keeps the raw text link and open action available under password protection", () => {
+    expect(assetDialog).toContain('t("sharing.rawTextLinkLabel")');
+    expect(assetDialog).toContain('t("assets.share.openRaw")');
+    expect(assetDialog).not.toContain("!effectiveShare?.passwordProtected");
+  });
+
+  test("share dialogs expose the compact view-all shortcut and normal clickable links", () => {
+    expect(frame).toContain('to="/settings?tab=sharing"');
+    expect(frame).toContain('t("sharing.viewAll")');
+    expect(frame).toContain("<a");
+    expect(frame).toContain('target="_blank"');
+    expect(frame).toContain('rel="noopener noreferrer"');
+    expect(frame).toContain("group-hover:opacity-100");
+    expect(frame).not.toContain("extraActions");
   });
 
   test("the dialog and the share list show how often a link was opened", () => {

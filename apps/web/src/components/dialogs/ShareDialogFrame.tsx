@@ -1,19 +1,23 @@
-import { Check, Clock3, Copy, Eye, EyeOff, Globe, Users } from "lucide-react";
+import { Check, Clock3, Copy, Eye, EyeOff, Globe, Info, Link2, List, Users, X } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
-  SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME,
+  SHARE_DIALOG_CARD_BODY_CLASS_NAME,
+  SHARE_DIALOG_CARD_CLASS_NAME,
+  SHARE_DIALOG_CARD_TITLE_CLASS_NAME,
   SHARE_DIALOG_WIDTH_CLASS_NAME,
 } from "./share-dialog-layout";
 
@@ -44,34 +48,67 @@ export const ShareDialogFrame = ({
   footer?: ReactNode;
 }) => {
   const { t } = useTranslation();
+  const location = useLocation();
   const dialogContentRef = useRef<HTMLDivElement>(null);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         ref={dialogContentRef}
-        className={`${SHARE_DIALOG_WIDTH_CLASS_NAME} max-h-[85dvh] overflow-y-auto`}
+        showCloseButton={false}
+        className={`${SHARE_DIALOG_WIDTH_CLASS_NAME} flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-[14px] border-slate-200 p-0`}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           dialogContentRef.current?.focus({ preventScroll: true });
         }}
       >
-        <DialogHeader className="space-y-1.5 text-left">
-          <DialogTitle className="flex items-center gap-2 text-base font-semibold">
-            {activeTab === "internal"
-              ? <Users className="h-5 w-5 text-slate-700" />
-              : publicIcon ?? <Globe className="h-5 w-5 text-slate-700" />}
-            <span className="truncate">{title}</span>
-          </DialogTitle>
+        <DialogHeader className="shrink-0 space-y-1 px-4 pb-2.5 pt-3.5 text-left">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <DialogTitle className="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-semibold">
+              {activeTab === "internal"
+                ? <Users className="h-5 w-5 shrink-0 text-slate-700" />
+                : publicIcon ?? <Globe className="h-5 w-5 shrink-0 text-slate-700" />}
+              <span className="truncate">{title}</span>
+            </DialogTitle>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {location.pathname !== "/settings" ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Link
+                      to="/settings?tab=sharing"
+                      onClick={() => onOpenChange(false)}
+                      aria-label={t("sharing.viewAll")}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600 transition-colors hover:border-[var(--brand-green-border)] hover:bg-[var(--brand-green-soft)] hover:text-[var(--brand-green-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                    >
+                      <List className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">{t("sharing.viewAll")}</span>
+                    </Link>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{t("sharing.viewAll")}</TooltipContent>
+                </Tooltip>
+              ) : null}
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-8 w-8 text-slate-500"
+                  aria-label={t("common.close")}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </DialogClose>
+            </div>
+          </div>
           {description ? (
-            <DialogDescription className="text-xs leading-5 text-slate-500">
+            <DialogDescription className="truncate pl-[26px] text-xs leading-5 text-slate-500">
               {description}
             </DialogDescription>
           ) : null}
         </DialogHeader>
 
         <div
-          className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
+          className="mx-4 grid shrink-0 grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
           role="tablist"
           aria-label={tabLabel}
         >
@@ -80,7 +117,7 @@ export const ShareDialogFrame = ({
             role="tab"
             aria-selected={activeTab === "public"}
             onClick={() => onTabChange("public")}
-            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
               activeTab === "public"
                 ? "bg-card text-slate-900 shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
@@ -94,7 +131,7 @@ export const ShareDialogFrame = ({
             role="tab"
             aria-selected={activeTab === "internal"}
             onClick={() => onTabChange("internal")}
-            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
               activeTab === "internal"
                 ? "bg-card text-slate-900 shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
@@ -105,9 +142,11 @@ export const ShareDialogFrame = ({
           </button>
         </div>
 
-        <div className="min-w-0 space-y-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-2 pt-3.5">
+          <div className="min-w-0 space-y-3">{children}</div>
+        </div>
         {footer ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-4 pt-3">
             {footer}
           </div>
         ) : null}
@@ -116,49 +155,113 @@ export const ShareDialogFrame = ({
   );
 };
 
+export const ShareDialogCard = ({
+  title,
+  icon,
+  status,
+  children,
+  className,
+  bodyClassName,
+}: {
+  title?: string;
+  icon?: ReactNode;
+  status?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) => (
+  <section className={cn(SHARE_DIALOG_CARD_CLASS_NAME, className)}>
+    {title ? (
+      <div className={SHARE_DIALOG_CARD_TITLE_CLASS_NAME}>
+        {icon ? <span className="shrink-0">{icon}</span> : null}
+        <span>{title}</span>
+        {status ? <span className="ml-auto">{status}</span> : null}
+      </div>
+    ) : null}
+    <div className={cn(SHARE_DIALOG_CARD_BODY_CLASS_NAME, bodyClassName)}>
+      {children}
+    </div>
+  </section>
+);
+
 export const ShareDialogCurrentLink = ({
   url,
+  label,
+  help,
   copyState,
   copyLabel,
   copyFailedLabel,
   copiedLabel,
   onCopy,
-  extraActions,
 }: {
   url: string;
+  label?: string;
+  help?: string;
   copyState: ShareCopyState;
   copyLabel: string;
   copyFailedLabel: string;
   copiedLabel: string;
   onCopy: () => void;
-  extraActions?: ReactNode;
 }) => {
   const { t } = useTranslation();
+  const tooltipLabel = copyState === "copied"
+    ? copiedLabel
+    : copyState === "error"
+      ? copyFailedLabel
+      : copyLabel;
+
   return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <Input
-        value={url}
-        readOnly
-        aria-label={t("sharing.linkLabel")}
-        className="min-w-0 font-mono text-xs"
-      />
-      {extraActions}
-      <Button
-        variant={copyState === "copied" ? "solid" : copyState === "error" ? "danger" : "outline"}
-        className={cn(
-          "min-w-28 shrink-0 self-end sm:self-auto",
-          copyState === "copied" && SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME,
-        )}
-        aria-live="polite"
-        onClick={onCopy}
-      >
-        {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-        {copyState === "copied"
-          ? copiedLabel
-          : copyState === "error"
-            ? copyFailedLabel
-            : copyLabel}
-      </Button>
+    <div className="space-y-1.5">
+      <div className="flex min-h-5 items-center gap-1.5">
+        <span className="text-xs font-medium leading-5 text-slate-800">
+          {label ?? t("sharing.currentLinkLabel")}
+        </span>
+        {help ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                aria-label={help}
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-72 whitespace-normal leading-4">
+              {help}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+      </div>
+      <div className="group flex h-10 items-center gap-2.5 rounded-md border border-slate-200 bg-card px-3 transition-[border-color,box-shadow] focus-within:border-[var(--brand-green-border)] focus-within:ring-[3px] focus-within:ring-[var(--brand-green-soft)] hover:border-[var(--brand-green-border)]">
+        <Link2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="min-w-0 flex-1 truncate font-mono text-xs text-slate-800 hover:text-[var(--brand-green-text)] hover:underline focus-visible:outline-none"
+        >
+          {url}
+        </a>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="edgeever-reveal-on-touch h-8 w-8 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+              aria-label={tooltipLabel}
+              aria-live="polite"
+              onClick={onCopy}
+            >
+              {copyState === "copied"
+                ? <Check className="h-4 w-4 text-[var(--brand-green-text)]" />
+                : <Copy className="h-4 w-4" />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="whitespace-nowrap">{tooltipLabel}</TooltipContent>
+        </Tooltip>
+      </div>
     </div>
   );
 };
@@ -218,7 +321,7 @@ export const ShareDialogSettingSwitch = ({
   disabled = false,
   onCheckedChange,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   label: string;
   hint?: string;
   checked: boolean;
@@ -227,9 +330,9 @@ export const ShareDialogSettingSwitch = ({
 }) => {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-3 border-t border-slate-100 pt-3">
-      <label htmlFor={id} className="flex min-w-0 cursor-pointer items-start gap-2 text-xs leading-5 text-slate-700">
-        <span className="mt-0.5 shrink-0 text-slate-500">{icon}</span>
+    <div className="flex items-start justify-between gap-3">
+      <label htmlFor={id} className="flex min-w-0 cursor-pointer items-start gap-2.5 text-xs leading-5 text-slate-700">
+        {icon ? <span className="mt-0.5 shrink-0 text-slate-500">{icon}</span> : null}
         <span className="min-w-0">
           <span className="block font-medium text-slate-800">{label}</span>
           {hint ? <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">{hint}</span> : null}
@@ -240,6 +343,7 @@ export const ShareDialogSettingSwitch = ({
         checked={checked}
         disabled={disabled}
         aria-label={label}
+        className="mt-0.5"
         onCheckedChange={onCheckedChange}
       />
     </div>

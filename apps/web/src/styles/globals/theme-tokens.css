@@ -294,6 +294,9 @@
     --brand-green-soft: #f0f8f4;
     --brand-green-border: #b8dfd0;
     --brand-green-text: #11694a;
+    --brand-button: #12845b;
+    --brand-button-hover: #11694a;
+    --brand-button-fg: #ffffff;
     --brand-green-rgb: 22 160 110;
     --brand-green-hover-rgb: 18 132 91;
     --brand-green-50-rgb: 240 248 244;
@@ -488,6 +491,9 @@
   --brand-green-soft: #122a24;
   --brand-green-border: #286451;
   --brand-green-text: #68d6b0;
+  --brand-button: #24b986;
+  --brand-button-hover: #3ecf9b;
+  --brand-button-fg: #071a14;
   --brand-green-rgb: 22 160 110;
   --brand-green-hover-rgb: 36 185 134;
   --brand-green-50-rgb: 18 42 36;

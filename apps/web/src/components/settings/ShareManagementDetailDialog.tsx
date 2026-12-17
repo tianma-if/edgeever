@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { isValidShareAddress, SHARE_ADDRESS_MAX_LENGTH, type ShareManagementRecord } from "@edgeever/shared";
+import { generateSharePassword, isValidShareAddress, isValidSharePassword, SHARE_ADDRESS_MAX_LENGTH, SHARE_PASSWORD_MAX_LENGTH, type ShareManagementRecord } from "@edgeever/shared";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -146,7 +146,9 @@ const PasswordEditor = ({
       <input
         type={revealed ? "text" : "password"}
         value={value}
-        autoComplete="new-password"
+        maxLength={SHARE_PASSWORD_MAX_LENGTH}
+        autoComplete="off"
+        spellCheck={false}
         placeholder="未设置密码"
         className="esm-manage-input font-mono"
         onChange={(event) => onChange(event.target.value)}
@@ -258,8 +260,8 @@ export const ShareManagementDetailDialog = ({
       : "下载";
 
   const updatePassword = async (passwordProtected: boolean, nextPassword?: string) => {
-    if (passwordProtected && (nextPassword?.trim().length ?? 0) < 4) {
-      onFeedback("访问密码至少需要 4 个字符", "error");
+    if (passwordProtected && (!nextPassword || !isValidSharePassword(nextPassword))) {
+      onFeedback("密码需为 4–64 位，仅限字母、数字和 - _ . ! @ # $ % & *，不含空格", "error");
       return;
     }
     setBusyAction(passwordProtected ? "update-password" : "remove-password");
@@ -521,9 +523,7 @@ export const ShareManagementDetailDialog = ({
                         className="esm-button"
                         disabled={busyAction !== null || saving}
                         onClick={() => {
-                          const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-                          const bytes = crypto.getRandomValues(new Uint8Array(8));
-                          setPassword(`EV${Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("")}`);
+                          setPassword(generateSharePassword());
                           setPasswordRevealed(true);
                         }}
                       >

@@ -42,7 +42,50 @@
 .esm-dialog h2 { margin: 0; color: var(--esm-slate-900); font-size: 14px; font-weight: 600; line-height: 1.5; }
 .esm-dialog h2 + p { margin: 4px 0 0; color: var(--esm-slate-500); font-size: 11px; line-height: 1.5; }
 .esm-dialog input, .esm-dialog select, .esm-dialog textarea { font-size: 11px; }
-.esm-dialog.esm-management-dialog { display: flex; width: min(720px, calc(100vw - 32px)); max-width: 720px; max-height: min(84vh, 780px); flex-direction: column; gap: 0; overflow: hidden; padding: 0; border-radius: 10px; }
+.esm-dialog.esm-management-dialog {
+  --background: 0 0% 100%;
+  --foreground: 213 13% 16%;
+  --card: 0 0% 100%;
+  --card-foreground: 213 13% 16%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 213 13% 16%;
+  --primary: 213 13% 16%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 96%;
+  --secondary-foreground: 214 11% 20%;
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 40%;
+  --accent: 210 16% 89%;
+  --accent-foreground: 213 13% 16%;
+  --border: 0 0% 88%;
+  --input: 0 0% 88%;
+  --ring: 213 12% 24%;
+  --slate-50-rgb: 250 250 250;
+  --slate-100-rgb: 245 245 245;
+  --slate-200-rgb: 229 229 229;
+  --slate-300-rgb: 212 212 212;
+  --slate-400-rgb: 166 166 166;
+  --slate-500-rgb: 115 115 115;
+  --slate-600-rgb: 82 82 82;
+  --slate-700-rgb: 64 64 64;
+  --slate-800-rgb: 54 60 68;
+  --slate-900-rgb: 42 48 55;
+  --slate-950-rgb: 36 41 47;
+  --rose-50-rgb: 255 241 242;
+  --rose-700-rgb: 190 18 60;
+  --brand-green-soft: #f0f8f4;
+  --brand-green-text: #11694a;
+  display: flex;
+  width: min(720px, calc(100vw - 32px));
+  max-width: 720px;
+  max-height: min(84vh, 780px);
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--esm-panel);
+}
 .esm-dialog .esm-dialog-header { display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px; border-bottom: 1px solid var(--esm-border); }
 .esm-dialog .esm-dialog-header > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
 .esm-dialog-heading { min-width: 0; }
@@ -577,6 +620,11 @@ button.esm-method-badge:hover { border-color: #93c5fd; background: #dbeafe; colo
   .esm-folder-picker-footer { align-items: stretch; flex-direction: column; }
   .esm-folder-picker-actions { width: 100%; }
   .esm-folder-picker-actions .esm-button { flex: 1; }
+  .esm-manage-sync-row { flex-wrap: wrap; align-items: stretch; }
+  .esm-manage-sync-row > .esm-manage-equal-input,
+  .esm-manage-sync-row > .esm-manage-password-input { width: 100%; max-width: none; flex: 1 1 100%; }
+  .esm-manage-sync-actions { width: 100%; }
+  .esm-manage-sync-row .esm-manage-sync-actions .esm-button { flex: 1 1 0; padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .esm-page *, .esm-page *::before, .esm-page *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

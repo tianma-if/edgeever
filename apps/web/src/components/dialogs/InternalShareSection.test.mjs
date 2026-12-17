@@ -81,6 +81,9 @@ describe("Internal share UI integration", () => {
     expect(sectionSource).toContain('mode: "add"');
     expect(sectionSource).toContain('mode: "update"');
     expect(sectionSource).toContain("startEditing");
+    expect(sectionSource).toContain("editingUserId === null ? (");
+    expect(sectionSource).toContain('variant="brand"');
+    expect(sectionSource).toContain('t("sharing.internalNewRecipientTitle")');
     expect(sectionSource).not.toContain("createResourceInternalShare");
     expect(sectionSource).not.toContain("createFolderInternalShare");
     expect(sectionSource).not.toContain("createMemoInternalShare");

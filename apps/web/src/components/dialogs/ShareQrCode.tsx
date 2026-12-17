@@ -54,55 +54,6 @@ export const ShareQrCode = ({ url, hint, embedded = false }: { url: string; hint
     downloadBlob(new Blob([markup], { type: "image/svg+xml;charset=utf-8" }), shareQrCodeFileName(url, "svg"));
   };
 
-  const content = (
-    <figure className="flex w-full flex-col items-center gap-3">
-      <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <QRCodeSVG
-          value={url}
-          size={176}
-          level="M"
-          marginSize={0}
-          bgColor="#ffffff"
-          fgColor="#000000"
-          role="img"
-          aria-label={t("sharing.qrCodeLabel")}
-        />
-      </div>
-      {embedded ? null : <figcaption className="text-center text-xs leading-5 text-muted-foreground">{hint}</figcaption>}
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button variant="outline" size="sm" onClick={() => void downloadPng()}>
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("sharing.qrCodeDownloadPng")}
-        </Button>
-        <Button variant="outline" size="sm" onClick={downloadSvg}>
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          {t("sharing.qrCodeDownloadSvg")}
-        </Button>
-      </div>
-      <div hidden aria-hidden="true">
-        <QRCodeCanvas
-          ref={canvasRef}
-          value={url}
-          size={QR_DOWNLOAD_SIZE}
-          level="M"
-          marginSize={QR_DOWNLOAD_MARGIN}
-          bgColor="#ffffff"
-          fgColor="#000000"
-        />
-        <QRCodeSVG
-          ref={svgRef}
-          value={url}
-          size={QR_DOWNLOAD_SIZE}
-          level="M"
-          marginSize={QR_DOWNLOAD_MARGIN}
-          bgColor="#ffffff"
-          fgColor="#000000"
-          xmlns="http://www.w3.org/2000/svg"
-        />
-      </div>
-    </figure>
-  );
-
   if (embedded) {
     return (
       <figure className="esm-qr-setting-body">
@@ -157,15 +108,71 @@ export const ShareQrCode = ({ url, hint, embedded = false }: { url: string; hint
   }
 
   return (
-    <Collapsible>
-      <CollapsibleTrigger asChild>
-        <Button variant="ghost" size="sm" className="group -ml-2.5">
-          <QrCode className="h-4 w-4" aria-hidden="true" />
-          {t("sharing.qrCode")}
-          <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="pt-2">{content}</CollapsibleContent>
-    </Collapsible>
+    <section className="overflow-hidden rounded-lg border border-slate-200 bg-card">
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="group flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-900/20"
+          >
+            <span className="flex items-center gap-1.5">
+              <QrCode className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              {t("sharing.qrCode")}
+            </span>
+            <ChevronDown className="h-4 w-4 text-slate-500 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="border-t border-slate-100 px-3.5 py-3">
+          <figure className="flex flex-col items-start gap-3.5 sm:flex-row sm:items-center">
+            <div className="shrink-0 rounded-lg border border-slate-200 bg-white p-1.5">
+              <QRCodeSVG
+                value={url}
+                size={96}
+                level="M"
+                marginSize={0}
+                bgColor="#ffffff"
+                fgColor="#000000"
+                role="img"
+                aria-label={t("sharing.qrCodeLabel")}
+              />
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <figcaption className="text-xs leading-5 text-slate-500">{hint}</figcaption>
+              <div className="flex flex-wrap gap-1.5">
+                <Button variant="outline" size="sm" onClick={() => void downloadPng()}>
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("sharing.qrCodeDownloadPng")}
+                </Button>
+                <Button variant="outline" size="sm" onClick={downloadSvg}>
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("sharing.qrCodeDownloadSvg")}
+                </Button>
+              </div>
+            </div>
+          </figure>
+          <div hidden aria-hidden="true">
+            <QRCodeCanvas
+              ref={canvasRef}
+              value={url}
+              size={QR_DOWNLOAD_SIZE}
+              level="M"
+              marginSize={QR_DOWNLOAD_MARGIN}
+              bgColor="#ffffff"
+              fgColor="#000000"
+            />
+            <QRCodeSVG
+              ref={svgRef}
+              value={url}
+              size={QR_DOWNLOAD_SIZE}
+              level="M"
+              marginSize={QR_DOWNLOAD_MARGIN}
+              bgColor="#ffffff"
+              fgColor="#000000"
+              xmlns="http://www.w3.org/2000/svg"
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </section>
   );
 };

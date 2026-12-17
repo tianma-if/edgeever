@@ -26,11 +26,13 @@ describe("ShareMemoDialog raw markdown link support", () => {
     }
   });
 
-  test("renders compact raw markdown strip with copy button and i18n labels", () => {
-    expect(source).toContain('t("sharing.markdownRawLabel")');
-    expect(source).toContain('"sharing.copyMarkdownLink"');
-    expect(source).toContain('disabled={Boolean(share.passwordProtected)}');
-    expect(source).toContain('onClick={() => void copyValue("markdown", markdownUrl)}');
+  test("renders the raw markdown link row with a copy control and i18n labels", () => {
+    expect(source).toContain('t("sharing.rawMarkdownLinkLabel")');
+    expect(source).toContain('help={t("sharing.markdownHint")}');
+    expect(source).toContain('copyLabel={t("sharing.copyMarkdownLink")}');
+    expect(source).toContain('onCopy={() => void copyValue("markdown", markdownUrl)}');
+    expect(source).toContain("{share.passwordProtected ? null : (");
+    expect(source).not.toContain("disabled={Boolean(share.passwordProtected)}");
   });
 
   test("renders open markdown button in actions footer when not password protected", () => {
@@ -39,7 +41,9 @@ describe("ShareMemoDialog raw markdown link support", () => {
     expect(source).toContain('!share.passwordProtected');
   });
 
-  test("switches compact hint text when password protection is active", () => {
-    expect(source).toMatch(/share\.passwordProtected\s*\?\s*t\("sharing\.markdownPasswordProtectedHint"\)\s*:\s*t\("sharing\.markdownHint"\)/);
+  test("hides the raw markdown row and markdown action when password protection is active", () => {
+    expect(source).not.toContain("markdownPasswordProtectedHint");
+    expect(source).toContain("{share.passwordProtected ? null : (");
+    expect(source).toContain("{!share.passwordProtected ? (");
   });
 });

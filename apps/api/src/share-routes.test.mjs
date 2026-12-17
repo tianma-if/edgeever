@@ -579,7 +579,7 @@ describe("memo share management", () => {
 });
 
 describe("password-protected memo shares", () => {
-  test("accepts an owner-chosen password, trims it, and keeps the password gate", async () => {
+  test("accepts an owner-chosen safe password and keeps the password gate", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const app = createShareApp(environment);
     const path = "/api/v1/memos/memo_source/share";
@@ -587,7 +587,7 @@ describe("password-protected memo shares", () => {
     const enabled = await app.request(path, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: "  custom-pass  " }),
+      body: JSON.stringify({ password: "custom-pass" }),
     }, environment);
     expect(enabled.status).toBe(200);
     expect((await enabled.json()).share).toMatchObject({ passwordProtected: true, password: "custom-pass" });
@@ -609,14 +609,34 @@ describe("password-protected memo shares", () => {
       body: JSON.stringify({ passwordProtected: true, password: "new-pass" }),
     }, environment);
     expect((await rotated.json()).share.password).toBe("new-pass");
+
+    for (const password of ["aB3_", "A".repeat(31) + "-" + "b".repeat(32)]) {
+      const boundary = await app.request(path, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passwordProtected: true, password }),
+      }, environment);
+      expect(boundary.status).toBe(200);
+      expect((await boundary.json()).share.password).toBe(password);
+    }
     sqlite.close();
   });
 
-  test("rejects custom passwords outside the supported length", async () => {
+  test("rejects passwords outside the length range or with disallowed characters", async () => {
     const { sqlite, environment } = createDatabaseEnvironment();
     const app = createShareApp(environment);
     const path = "/api/v1/memos/memo_source/share";
-    for (const password of ["   ", "abc", "x".repeat(65)]) {
+    for (const password of [
+      "   ",
+      "abc",
+      "x".repeat(65),
+      "  custom-pass  ",
+      "ab cd",
+      "custom/pass",
+      'custom"pass',
+      "custom\\pass",
+      "custom:pass",
+    ]) {
       const response = await app.request(path, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -644,7 +664,7 @@ describe("password-protected memo shares", () => {
     expect(enabled.status).toBe(200);
     const enabledBody = await enabled.json();
     expect(enabledBody.share.passwordProtected).toBe(true);
-    expect(enabledBody.share.password).toHaveLength(8);
+    expect(enabledBody.share.password).toMatch(/^[a-z0-9]{4}-[a-z0-9]{4}$/);
     expect(enabledBody.share).not.toHaveProperty("passwordHash");
 
     const locked = await app.request(`/api/public/shares/${sourceToken}`, {}, environment);

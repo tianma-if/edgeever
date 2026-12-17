@@ -86,6 +86,13 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain(".esm-manage-link-action-label { display: none; }");
   });
 
+  test("keeps management dialog controls readable and unclipped across themes and narrow screens", () => {
+    expect(shareManagementCss).toContain("background: var(--esm-panel);");
+    expect(shareManagementCss).toContain("--slate-800-rgb: 54 60 68;");
+    expect(shareManagementCss).toContain(".esm-manage-sync-row { flex-wrap: wrap; align-items: stretch; }");
+    expect(shareManagementCss).toContain(".esm-manage-sync-actions { width: 100%; }");
+  });
+
   test("records received views only after content is shown", () => {
     expect(previewSource).toContain("api.recordSharedWithMeView");
     expect(previewSource).toContain("incomingViewReady");
