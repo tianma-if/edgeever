@@ -3,6 +3,7 @@ import { ChevronDown, Notebook as NotebookIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { NotebookMoveOption } from "@/lib/app-helpers";
 import type { EdgeEverRepository } from "@/lib/repository";
+import { EditorNotebookClassifier } from "@/components/EditorNotebookClassifier";
 import { EditorTagPicker } from "@/components/EditorTagPicker";
 import { IconTooltip, MobileNotebookSelectSheet } from "@/components/editor/EditorPaneChrome";
 import { cn } from "@/lib/utils";
@@ -150,6 +151,15 @@ export const MemoEditorMetadataRow = ({
             </SelectContent>
           </Select>
         </div>
+        <EditorNotebookClassifier
+          contentMarkdown={contentMarkdown}
+          disabled={disabled}
+          notebookOptions={notebookOptions}
+          selectedNotebookId={selectedNotebookId}
+          tagsText={tagsText}
+          title={title}
+          onNotebookChange={onNotebookChange}
+        />
         <EditorTagPicker
           contentMarkdown={contentMarkdown}
           disabled={disabled}

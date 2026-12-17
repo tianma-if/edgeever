@@ -60,6 +60,7 @@ const TwoFactorCard = lazy(() => import("./settings/TwoFactorCard").then((module
 const UserManagementCard = lazy(() => import("./settings/UserManagementCard").then((module) => ({ default: module.UserManagementCard })));
 const ObjectStorageCard = lazy(() => import("./settings/ObjectStorageCard").then((module) => ({ default: module.ObjectStorageCard })));
 const AiModelCard = lazy(() => import("./settings/AiModelCard").then((module) => ({ default: module.AiModelCard })));
+const DecisionModelCard = lazy(() => import("./settings/DecisionModelCard").then((module) => ({ default: module.DecisionModelCard })));
 const SpeechTranscriptionCard = lazy(() => import("./settings/SpeechTranscriptionCard").then((module) => ({ default: module.SpeechTranscriptionCard })));
 const DesktopAcpAgentCard = lazy(() => import("./settings/DesktopAcpAgentCard").then((module) => ({ default: module.DesktopAcpAgentCard })));
 
@@ -334,6 +335,7 @@ export const SettingsPane = ({
           <SettingsGroup>
             <DesktopAcpAgentCard />
             <AiModelCard />
+            <DecisionModelCard demoMode={demoMode} />
           </SettingsGroup>
         );
       case "speech":

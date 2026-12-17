@@ -1,4 +1,8 @@
 import type {
+  AiDecisionModelSettings,
+  AiDecisionModelSettingsUpdateInput,
+  AiNotebookClassificationInput,
+  AiPreparedDecisionModel,
   AiProvider,
   AiTranscriptionStandard,
   ApiToken,
@@ -40,6 +44,12 @@ export type EdgeEverClientOptions = {
   allowAiServerFallback?: boolean;
   /** Used only for the model provider request; defaults to `fetch`. */
   providerFetch?: typeof fetch;
+  localDecisionModel?: {
+    (action: "prepare"): Promise<AiPreparedDecisionModel>;
+    (action: "get" | "save" | "delete", input?: AiDecisionModelSettingsUpdateInput): Promise<
+      Omit<AiDecisionModelSettings, "provider" | "baseUrl" | "modelId"> & Partial<AiDecisionModelSettings>
+    >;
+  };
   /**
    * Reads the public models.dev catalogue when a model service reports no limits (#652);
    * defaults to the global `fetch`, and `null` turns the fallback off.

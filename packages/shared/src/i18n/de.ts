@@ -1725,6 +1725,11 @@ export const de = {
     "demoDisabled": "Objektspeicher kann auf der Demo-Instanz nicht geändert werden."
   },
   "aiModel": {
+    "decisionTitle": "Entscheidungsmodell",
+    "decisionLocal": "Nur auf diesem Gerät für das aktuelle Konto gespeichert.",
+    "decisionHint": "Die Klassifizierung sendet Notiz, Tags und Notizbuchpfade an diesen Dienst. Vor dem Test speichern.",
+    "decisionDelete": "Einstellungen und Schlüssel löschen?",
+    "decisionDemoDisabled": "Entscheidungsmodell-Einstellungen können im Demo-Modus nicht geändert werden.",
     "title": "KI-Modelldienste",
     "provider": "API-Protokoll",
     "providers": {
@@ -3221,6 +3226,21 @@ export const de = {
       "uploadConfirmed": "Upload bestätigt"
     },
     "notebookFallback": "Notizbuch",
+    "notebookClassifier": {
+      "title": "In Notizbuch einordnen",
+      "classifying": "Wird klassifiziert…",
+      "success": "In {{name}} eingeordnet",
+      "unchanged": "Bereits im besten Notizbuch: {{name}}",
+      "failed": "Intelligente Klassifizierung fehlgeschlagen.",
+      "configure": "Zuerst ein Entscheidungsmodell einrichten.",
+      "credentialsRejected": "Schlüssel abgelehnt.",
+      "rateLimited": "Zu viele Anfragen. Später erneut versuchen.",
+      "credentialsUnavailable": "KI-Anmeldeinformationen sind nicht verfügbar. Prüfe die Modelleinstellungen.",
+      "noNotebooks": "Es gibt kein geeignetes Notizbuch für die Klassifizierung.",
+      "tooManyNotebooks": "Es gibt zu viele Notizbücher für die KI-Klassifizierung.",
+      "invalidResponse": "Die KI lieferte eine nicht verstehbare Klassifizierung.",
+      "networkFailed": "Der KI-Anbieter konnte nicht erreicht werden. Prüfe Netzwerk und Modell.",
+    },
     "saveAndBack": "Speichern und zurück zur Liste",
     "backToList": "Zurück zur Liste",
     "previousMemo": "Vorherige Notiz",
