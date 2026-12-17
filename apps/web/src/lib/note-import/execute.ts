@@ -37,7 +37,11 @@ export const executeNoteImport = async (input: {
   pauseSync?: () => Promise<() => void>; refresh?: () => Promise<void>;
   onProgress?: (progress: ImportProgress) => void;
 }): Promise<ImportRunResult> => {
-  const { reader, index, client, signal, onProgress } = input;
+  const { reader, index, client, onProgress } = input;
+  // A worker failure must stop in-flight siblings promptly without changing
+  // the user's own cancellation signal.
+  const importAbort = new AbortController();
+  const signal = input.signal ? AbortSignal.any([input.signal, importAbort.signal]) : importAbort.signal;
   const result: ImportRunResult = { completed: 0, failed: 0, resources: 0, cancelled: false, syncPending: false };
   let release: (() => void) | undefined;
   let writesStarted = false;
@@ -162,6 +166,24 @@ export const executeNoteImport = async (input: {
   }
   let notesProcessed = 0;
   let resourcesProcessed = 0;
+  // Attachments can be shared by several vault notes. Only release staged
+  // chunks after the final referring note has completed or failed.
+  const stagedResourceUses = new Map<string, number>();
+  if (reader.format === "tolaria" || reader.format === "obsidian") {
+    for (const descriptor of noteDescriptors) {
+      for (const resource of descriptor.resources) {
+        stagedResourceUses.set(resource.key, (stagedResourceUses.get(resource.key) ?? 0) + 1);
+      }
+    }
+  }
+  const releaseSharedResources = async (note: ImportNote) => {
+    for (const resource of note.resources) {
+      const remaining = (stagedResourceUses.get(resource.key) ?? 1) - 1;
+      stagedResourceUses.set(resource.key, remaining);
+      if (remaining > 0) continue;
+      await reader.releaseNote({ ...note, resources: [resource] });
+    }
+  };
   const reportProgress = (progress: Omit<ImportProgress, "counts">) => {
     onProgress?.({
       ...progress,
@@ -292,25 +314,33 @@ export const executeNoteImport = async (input: {
         notesProcessed++;
         reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
       } catch (error) {
-        if (!signal?.aborted || state || createAttempted) result.failed++;
+        const userAborted = input.signal?.aborted === true;
+        const stoppedForFailure = importAbort.signal.aborted && !userAborted;
+        if (!stoppedForFailure && (!signal?.aborted || state || createAttempted)) result.failed++;
         if (state) {
-          state.error = signal?.aborted ? "incomplete" : error instanceof Error ? error.message : String(error);
+          state.error = userAborted ? "incomplete" : stoppedForFailure ? "importStopped" : error instanceof Error ? error.message : String(error);
           state.uncertain = priorUncertainty || (uploadCompleting || finalAttempted) && (statusOf(error) === undefined || statusOf(error)! >= 500);
           await index.put("result", note.key, state);
           result.failure = { key: note.key, path: note.path, message: state.error, uncertain: state.uncertain ?? false };
         }
-        if (!state && (!signal?.aborted || createAttempted)) {
+        if (!state && !stoppedForFailure && (!signal?.aborted || createAttempted)) {
           result.failure = {
             key: note.key, path: note.path,
-            message: signal?.aborted ? "incomplete" : error instanceof Error ? error.message : String(error),
+            message: userAborted ? "incomplete" : error instanceof Error ? error.message : String(error),
             uncertain: createAttempted && !createBodyRejected && statusOf(error) === undefined,
           };
         }
-        if (signal?.aborted) result.cancelled = true;
-        // A failed note is not a successful import; retain the rest unstarted.
-        stopNotes = true;
+        if (userAborted) result.cancelled = true;
+        // A failed note is not a successful import; stop queued work and abort
+        // in-flight siblings so a shared staged resource cannot be released
+        // underneath them.
+        if (!stoppedForFailure) {
+          result.failure ??= undefined;
+          stopNotes = true;
+          importAbort.abort();
+        }
         return;
-      } finally { await reader.releaseNote(note); }
+      } finally { await releaseSharedResources(note); }
     };
     const concurrency = Math.max(1, Math.min(8, Math.floor(input.concurrency ?? 1)));
     const runWorker = async () => {

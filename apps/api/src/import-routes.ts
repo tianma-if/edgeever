@@ -8,7 +8,10 @@ import { deleteMemosRecord, importMemosRecord } from "./memo-service";
 import { getActorLabel, getAuditActor, getWorkspaceId, requireScopes } from "./request-auth";
 import {
   assertNotebookAccess,
+  memoNotebookAccessSql,
+  notebookAccessBinds,
   resolveRequestNotebookAccess,
+  type NotebookAccess,
 } from "./token-notebook-access";
 
 const importSchema = z.object({
@@ -39,29 +42,37 @@ type TolariaDuplicateGroup = {
   duplicates: TolariaDuplicateMemo[];
 };
 
-/** Duplicates only within the import provenance of this vault format; user notes
- * that merely share a title are never considered unless imported by Tolaria. */
-const findTolariaDuplicateGroups = async (context: AppContext): Promise<TolariaDuplicateGroup[]> => {
+/**
+ * Duplicates are identified by the stable Tolaria path id and original note
+ * time/content, never by title alone. One aggregate query avoids per-row
+ * correlated subqueries; restricted tokens only ever see readable notebooks.
+ */
+const findTolariaDuplicateGroups = async (
+  context: AppContext,
+  notebookAccess?: NotebookAccess,
+): Promise<TolariaDuplicateGroup[]> => {
   const workspaceId = getWorkspaceId(context);
+  const access = notebookAccess ?? await resolveRequestNotebookAccess(context);
   const rows = await context.env.storage.db.prepare(
     `SELECT m.id, m.title, m.notebook_id, m.created_at, m.updated_at,
-       (SELECT COUNT(*) FROM resources r WHERE r.memo_id = m.id AND r.is_deleted = 0) AS resource_count,
-       (SELECT s.source_updated_at FROM memo_import_sources s
-         WHERE s.workspace_id = m.workspace_id AND s.memo_id = m.id AND s.source LIKE 'third-party-tolaria-%'
-         ORDER BY s.created_at ASC LIMIT 1) AS source_updated_at
-     FROM memos m
-     WHERE m.workspace_id = ? AND m.is_deleted = 0
-       AND EXISTS (SELECT 1 FROM memo_import_sources s
-         WHERE s.workspace_id = m.workspace_id AND s.memo_id = m.id AND s.source LIKE 'third-party-tolaria-%')
-     ORDER BY m.created_at ASC, m.id ASC`
-  ).bind(workspaceId).all<{
+       s.external_id, s.content_hash,
+       MIN(s.source_updated_at) AS source_updated_at,
+       (SELECT COUNT(*) FROM resources r WHERE r.memo_id = m.id AND r.is_deleted = 0) AS resource_count
+     FROM memo_import_sources s
+     JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id AND m.is_deleted = 0
+     LEFT JOIN resources r ON r.memo_id = m.id AND r.is_deleted = 0
+     WHERE s.workspace_id = ? AND s.source LIKE 'third-party-tolaria-%'
+       AND ${memoNotebookAccessSql("m.notebook_id", access, "read")}
+     GROUP BY m.id, m.title, m.notebook_id, m.created_at, m.updated_at, s.external_id, s.content_hash
+     ORDER BY MIN(s.created_at) ASC, m.id ASC`
+  ).bind(workspaceId, ...notebookAccessBinds(access, "read")).all<{
     id: string; title: string | null; notebook_id: string; created_at: string; updated_at: string;
-    resource_count: number; source_updated_at: string | null;
+    external_id: string; content_hash: string | null; source_updated_at: string | null; resource_count: number;
   }>();
   const groups = new Map<string, { title: string; sourceUpdatedAt: string | null; entries: TolariaDuplicateMemo[] }>();
   for (const row of rows.results) {
     const title = row.title ?? "";
-    const key = JSON.stringify([title, row.source_updated_at]);
+    const key = JSON.stringify([row.external_id, title, row.source_updated_at, row.content_hash]);
     const entry = {
       memoId: row.id, notebookId: row.notebook_id, createdAt: row.created_at, updatedAt: row.updated_at,
       resourceCount: Number(row.resource_count) || 0,
@@ -110,19 +121,28 @@ export const registerImportRoutes = (app: Hono<AppEnv>) => {
     const input = context.req.valid("json");
     const workspaceId = getWorkspaceId(context);
     const source = `third-party-tolaria-${input.importId}`;
+    const access = await resolveRequestNotebookAccess(context);
+    const inputJson = JSON.stringify(input.notes.map(({ externalId, title, updatedAt }) => ({
+      externalId, title, updatedAt: updatedAt ?? null,
+    })));
     const [mapped, imported] = await Promise.all([
       context.env.storage.db.prepare(
-        `SELECT external_id FROM memo_import_sources WHERE workspace_id = ? AND source = ?`
-      ).bind(workspaceId, source).all<{ external_id: string }>(),
+        `SELECT external_id FROM memo_import_sources WHERE workspace_id = ? AND source = ?
+           AND external_id IN (SELECT value FROM json_each(?))`
+      ).bind(workspaceId, source, inputJson).all<{ external_id: string }>(),
       context.env.storage.db.prepare(
-        `SELECT m.title, s.source_updated_at
+        `SELECT s.memo_id, m.notebook_id, m.title, s.source_updated_at
          FROM memo_import_sources s JOIN memos m ON m.id = s.memo_id
          WHERE s.workspace_id = ? AND m.workspace_id = ? AND m.is_deleted = 0
-           AND s.source LIKE 'third-party-tolaria-%'`
-      ).bind(workspaceId, workspaceId).all<{ title: string | null; source_updated_at: string | null }>(),
+           AND s.source LIKE 'third-party-tolaria-%'
+           AND ${memoNotebookAccessSql("m.notebook_id", access, "read")}`
+      ).bind(workspaceId, workspaceId, ...notebookAccessBinds(access, "read")).all<{
+        memo_id: string; notebook_id: string; title: string | null; source_updated_at: string | null;
+      }>(),
     ]);
     const mappedIds = new Set(mapped.results.map(row => row.external_id));
-    const importedKeys = new Set(imported.results.map(row => JSON.stringify([row.title ?? "", row.source_updated_at])));
+    const importedNotes = new Map(imported.results.map(row => [row.memo_id, row]));
+    const importedKeys = new Set([...importedNotes.values()].map(row => JSON.stringify([row.title ?? "", row.source_updated_at])));
     const existingExternalIds = input.notes.filter(note =>
       mappedIds.has(note.externalId)
       || importedKeys.has(JSON.stringify([note.title, note.updatedAt ?? null]))
@@ -134,7 +154,8 @@ export const registerImportRoutes = (app: Hono<AppEnv>) => {
     const denied = requireScopes(context, "read:memos");
     if (denied) return denied;
     context.header("Cache-Control", "no-store");
-    const groups = await findTolariaDuplicateGroups(context);
+    const notebookAccess = await resolveRequestNotebookAccess(context);
+    const groups = await findTolariaDuplicateGroups(context, notebookAccess);
     return context.json({ groups, total: groups.reduce((sum, group) => sum + group.duplicates.length, 0) });
   });
   app.post("/api/v1/imports/tolaria-duplicates/trash", zValidator("json", z.object({
