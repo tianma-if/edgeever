@@ -13,6 +13,7 @@ import {
   AiProviderConfigCreateSchema,
   AiProviderConfigUpdateSchema,
   AiProviderConnectionTestSchema,
+  AiDecisionModelSettingsUpdateSchema,
   AiTagSuggestionsRequestSchema,
   buildAiTagSuggestionRequest,
   getDefaultAiTagSuggestionPrompt,
@@ -65,6 +66,11 @@ import {
   videoOutlineInputChars,
 } from "./video-outline";
 import { encryptSecret } from "./secret-encryption";
+import {
+  getDecisionModelConfig,
+  getDecisionModelSettings,
+  resolveDecisionModelCredentials,
+} from "./decision-model-service";
 import { listTagSummaries } from "./tag-service";
 import { prepareNoteResourceTranscription } from "./resource-transcription";
 import { registerAiProviderRelay } from "./ai-provider-relay";
@@ -1037,6 +1043,104 @@ export const registerAiRoutes = (app: Hono<AppEnv>, dependencies: AiRouteDepende
       }
     },
   );
+
+  app.get("/api/v1/ai/decision-model/settings", async (context) => {
+    const denied = requireUser(context);
+    if (denied) return denied;
+    return context.json(await getDecisionModelSettings(
+      context.env.storage.db,
+      getWorkspaceId(context),
+      encryptionConfigured(context),
+      dependencies.isDemoMode(context.env),
+      context.env,
+    ));
+  });
+
+  app.put("/api/v1/ai/decision-model/settings", zValidator("json", AiDecisionModelSettingsUpdateSchema), async (context) => {
+    const denied = denyMutation(context, dependencies);
+    if (denied) return denied;
+    try {
+      const input = context.req.valid("json");
+      const workspaceId = getWorkspaceId(context);
+      const existing = await getDecisionModelConfig(context.env.storage.db, workspaceId);
+      if (!input.apiKey && (!existing?.api_key_encrypted || existing.provider !== input.provider
+        || existing.base_url !== normalizeAiBaseUrl(input.baseUrl))) {
+        return apiError(context, "decision_model_api_key_required", "Enter a decision model API key before saving.", 400);
+      }
+      const now = isoNow();
+      const apiKeyEncrypted = input.apiKey
+        ? await encryptSecret(input.apiKey, requireEncryptionKey(context))
+        : existing!.api_key_encrypted;
+      await context.env.storage.db.batch([
+        context.env.storage.db.prepare(
+          `INSERT INTO ai_decision_model_configs (
+             workspace_id, provider, base_url, model_id, api_key_encrypted, is_enabled, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(workspace_id) DO UPDATE SET
+             provider = excluded.provider,
+             base_url = excluded.base_url,
+             model_id = excluded.model_id,
+             api_key_encrypted = excluded.api_key_encrypted,
+             is_enabled = excluded.is_enabled,
+             updated_at = excluded.updated_at`,
+        ).bind(
+          workspaceId,
+          input.provider,
+          normalizeAiBaseUrl(input.baseUrl),
+          input.modelId,
+          apiKeyEncrypted,
+          input.isEnabled ? 1 : 0,
+          now,
+          now,
+        ),
+        auditStatement(
+          context.env.storage.db,
+          "user",
+          context.get("auth").actorId,
+          "workspace.ai_decision_model_config.update",
+          "workspace",
+          workspaceId,
+          { provider: input.provider, modelId: input.modelId, isEnabled: input.isEnabled, apiKeyUpdated: Boolean(input.apiKey) },
+        ),
+      ]);
+      return context.json(await getDecisionModelSettings(
+        context.env.storage.db,
+        workspaceId,
+        encryptionConfigured(context),
+        dependencies.isDemoMode(context.env),
+        context.env,
+      ));
+    } catch (error) {
+      return withAiError(context, error, "decision_model_settings_update_failed");
+    }
+  });
+
+  app.delete("/api/v1/ai/decision-model/settings", async (context) => {
+    const denied = denyMutation(context, dependencies);
+    if (denied) return denied;
+    const db = context.env.storage.db;
+    const workspaceId = getWorkspaceId(context);
+    await db.batch([
+      db.prepare("DELETE FROM ai_decision_model_configs WHERE workspace_id = ?").bind(workspaceId),
+      auditStatement(db, "user", context.get("auth").actorId, "workspace.ai_decision_model_config.delete", "workspace", workspaceId, {}),
+    ]);
+    return context.json(await getDecisionModelSettings(db, workspaceId, encryptionConfigured(context), false));
+  });
+
+  app.post("/api/v1/ai/decision-model/prepare", async (context) => {
+    const denied = denyMutation(context, dependencies);
+    if (denied) return denied;
+    try {
+      context.header("Cache-Control", "no-store");
+      return context.json(await resolveDecisionModelCredentials(
+        context.env.storage.db,
+        getWorkspaceId(context),
+        context.env,
+      ));
+    } catch (error) {
+      return withAiError(context, error, "decision_model_request_failed");
+    }
+  });
 
   app.get(
     "/api/v1/ai/direct-target",

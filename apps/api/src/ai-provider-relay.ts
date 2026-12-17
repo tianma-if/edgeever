@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "./api-context";
 import { apiError } from "./http-errors";
-import { getWorkspaceId, requireScopes } from "./request-auth";
+import { getWorkspaceId, requireScopes, requireUser } from "./request-auth";
 import { decryptAiRequestHeaders } from "./ai-service";
 
 type Provider = {
@@ -24,6 +24,9 @@ export const isConfiguredAiEndpoint = (target: URL, method: string, config: Prov
   try { base = new URL(config.base_url); } catch { return false; }
   if (target.origin !== base.origin) return false;
   const root = base.pathname.replace(/\/+$/, "");
+  if (config.provider === "system-one") {
+    return method === "POST" && !target.search && target.pathname === `${root}/systemone`;
+  }
   // Read-only model metadata used to detect output limits (#652): one model by id.
   const isModelMetadata = method === "GET" && target.pathname.startsWith(`${root}/models/`)
     && /^[A-Za-z0-9._:@%-]+$/.test(target.pathname.slice(`${root}/models/`.length));
@@ -68,7 +71,14 @@ export const registerAiProviderRelay = (app: Hono<AppEnv>, fetchProvider: typeof
     // Deterministic first-match order: oldest provider first, then id as tie-breaker.
     // Known limitation: if multiple enabled providers in one workspace share the same base URL,
     // custom headers come only from the first matching config; the relay protocol is unchanged.
-    const rows = await c.env.storage.db.prepare(
+    const decision = target.pathname.endsWith("/systemone");
+    if (decision) {
+      const denied = requireUser(c);
+      if (denied) return denied;
+    }
+    const rows = decision ? await c.env.storage.db.prepare(
+      "SELECT 'system-one' AS provider, base_url, provider AS id FROM ai_decision_model_configs WHERE workspace_id = ? AND is_enabled = 1",
+    ).bind(workspaceId).all<Provider>() : await c.env.storage.db.prepare(
       `SELECT provider, base_url, custom_headers_encrypted, created_at, id FROM ai_provider_configs WHERE workspace_id = ? AND is_enabled = 1
        UNION ALL SELECT 'openai-compatible' AS provider, base_url, NULL AS custom_headers_encrypted, created_at, id FROM ai_transcription_providers WHERE workspace_id = ? AND is_enabled = 1
        ORDER BY created_at ASC, id ASC`,
@@ -78,6 +88,7 @@ export const registerAiProviderRelay = (app: Hono<AppEnv>, fetchProvider: typeof
       return apiError(c, "ai_relay_target_denied", "Save and enable this model service before using the browser fallback.", 403);
     }
     try {
+      if (decision && matched.id === "volcengine-ark") headers.set("ark-beta-systemone-api", "true");
       const savedHeaders = await decryptAiRequestHeaders(matched.custom_headers_encrypted, c.env);
       for (const [name, value] of Object.entries(savedHeaders ?? {})) headers.set(name, value);
     } catch {

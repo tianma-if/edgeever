@@ -96,6 +96,7 @@ interface EdgeEverDesktopBridge {
     imageUrl: string;
     fallback?: boolean;
   } | null>;
+  decisionModel?: import("@edgeever/client").EdgeEverClientOptions["localDecisionModel"];
   openAiProviderStream(requestId: string, input: {
     url: string;
     method?: string;

@@ -369,6 +369,7 @@ const client = createEdgeEverClient({
   beforeRequest,
   shouldAttachToken: (path) => !isLoginRequest(path),
   onUnauthorized: handleUnauthorized,
+  localDecisionModel: typeof window !== "undefined" ? window.edgeeverDesktop?.decisionModel : undefined,
   directAiGeneration: desktopAiDirectEnabled,
   allowAiServerFallback: !desktopAiDirectEnabled,
   providerFetch: desktopAiDirectEnabled ? desktopProviderFetch : undefined,
