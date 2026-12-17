@@ -14,7 +14,7 @@
 
 ## 处理规则
 
-- 代码修改在巡检 worktree 中基于 `origin/main` 以分离头指针进行，验证通过后非强制直推 `origin/main`（`HEAD:refs/heads/main`），推送后保留干净 worktree 复用，不主动同步主工作区。
+- 代码修改在写入专用 worktree 中基于 `origin/main` 以分离头指针进行，验证通过后非强制直推 `origin/main`（`HEAD:refs/heads/main`），推送后保留干净 worktree 复用，不主动同步主工作区；仅用于诊断或因阻塞中止实现时，收尾须还原本次产生的未提交改动与构建副产物，保持写入 worktree 干净。
 - 同一打开的 Issue 含 2 项及以上彼此独立的问题或需求时，自动拆分为独立子 Issue（超过 6 项不自动建单，评论请维护者确认；纯咨询及与现有 Issue/PR 重复项不拆）。建单前查远端防重，子 Issue 注明来源与 `@原作者` 并尝试挂载为 Sub-issues，不自动添加或继承 `awaiting-implementation` / `awaiting-plan-confirmation`。拆完后在原 Issue 发汇总评论（原单若带这两类巡检标签则移除并请维护者按子单重贴），已拆项改由各子 Issue 跟进；不满足拆分条件的多项反馈仍在原单逐项推进。
 - 已确认的低风险产品缺陷默认当轮自动修复，无需另外确认。改代码前在巡检状态中记录 worktree 路径、Issue 编号、起始 `origin/main` 提交和计划修改的文件。验证通过后当轮在巡检 worktree 内提交并推送至 `origin/main`，在提交说明中写 `Refs #<编号>`，避开自动关闭关键词。确认远端已包含该提交后，才记为已推送，并在 Issue 回复提交链接、验证结果和发布状态。
 - 打开且带 `awaiting-implementation` 标签的 Issue 视为维护者已批准自动实现，按上条相同的状态记录、验证、直推 `origin/main`（`Refs #<编号>`）和回复流程逐个顺序推进；多个排队时完成一个提交推送后再处理下一个，未轮到的保留标签由下轮继续。若该 Issue 同时带有 `awaiting-plan-confirmation` 且此前阻塞点已获维护者确认解决，先移除 `awaiting-plan-confirmation` 并核对后再推进；确认提交已推送且回复发出后，移除 `awaiting-implementation` 标签并核对已生效。

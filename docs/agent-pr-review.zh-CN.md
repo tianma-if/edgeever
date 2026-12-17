@@ -24,7 +24,8 @@
 
 ## 评审边界
 
-执行待审代码须在当前工作区之外。修改作者代码须另行授权。
+- 执行待审代码（lint、测试、构建等）须使用 PR 巡检独占的本地验证 worktree（默认 `${XDG_CACHE_HOME:-~/.cache}/agent-patrol/<仓库目录>/pr-verify-worktree`，不可写时回退 `${TMPDIR:-/tmp}/agent-patrol/<仓库目录>/pr-verify-worktree`），禁止修改主工作区，也禁止复用或检出 Issue/重构巡检共用的写入 `worktree` 与 `workspace-write.lock`。
+- 每次检出待审提交前与本地验证结束后（含命令失败或上次中断遗留），须执行 `git reset --hard` 与 `git clean -fd` 清理构建/测试副产物（如自动刷新的预览图）并停留在分离头指针。修改作者代码须另行授权。
 
 ## 合并确认
 

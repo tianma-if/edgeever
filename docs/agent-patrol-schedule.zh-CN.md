@@ -2,7 +2,7 @@
 
 巡检规则全部维护在仓库文档中，不绑定具体 Agent 客户端或调度工具（任意支持定时的 Agent、自动化或 cron + CLI 均可触发并无缝交接）。
 
-- **共享状态与隔离**：各调度器共用 `$(git rev-parse --git-common-dir)/agent-patrol/<仓库目录>/` 状态与锁，代码写入统一在独立 `git worktree` 中执行，见 [AGENTS.md](../AGENTS.md#巡检共用约定)。
+- **共享状态与隔离**：各调度器共用 `$(git rev-parse --git-common-dir)/agent-patrol/<仓库目录>/` 状态与锁；代码写入（Issue/重构巡检）与 PR 本地验证分别使用独立 `git worktree`，互不复用，见 [AGENTS.md](../AGENTS.md#巡检共用约定)。
 - **薄入口原则**：调度器中只填写下方极薄标准入口提示词（仅指定任务类型与规则文档），授权边界、标签、分支、worktree 与流程细节全部落在仓库文档中，避免调整规则时同步改调度器。
 
 ## 标准入口提示词
