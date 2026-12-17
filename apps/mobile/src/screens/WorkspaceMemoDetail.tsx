@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_MEMO_TITLE, parseDiagramDocument, type MemoDetail, type Notebook, type TiptapDoc } from "@edgeever/shared/mobile-native";
+import { DEFAULT_MEMO_TITLE, getTableViews, parseTableDocument, parseDiagramDocument, type MemoDetail, type Notebook, type TiptapDoc } from "@edgeever/shared/mobile-native";
 import {
   NOTE_IMAGE_THEMES,
   NOTE_IMAGE_THEME_OPTIONS,
@@ -629,6 +629,11 @@ export const MemoDetailModal = ({
     () => (memo ? hasMobileStructuredTable(memo.contentMarkdown) : false),
     [memo]
   );
+  const tableRowHeight = useMemo(() => {
+    if (!isStructuredTable || !memo) return undefined;
+    const table = parseTableDocument(memo.contentMarkdown);
+    return table ? getTableViews(table)[0]?.rowHeight ?? "low" : undefined;
+  }, [isStructuredTable, memo?.contentMarkdown]);
   const locksRichTextEdit = isVisualDiagram || isStructuredTable || Boolean(memo && (hasMobileInfographic(memo.contentMarkdown) || hasMobilePoster(memo.contentMarkdown)));
   const visualDiagramJson = useMemo(() => {
     const diagram = memo ? parseDiagramDocument(memo.contentMarkdown) : null;
@@ -1580,6 +1585,7 @@ export const MemoDetailModal = ({
                 autoFocus={isEditing && editingSession?.initialFocus === "body"}
                 baseUrl={baseUrl}
                 content={viewerContent}
+                tableRowHeight={tableRowHeight}
                 dom={noteBodyDom}
                 initialBodyTargetJson={isEditing ? (editingSession?.initialBodyTargetJson ?? undefined) : undefined}
                 locale={resolvedLocale}

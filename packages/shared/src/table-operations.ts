@@ -1,5 +1,6 @@
 import { DEFAULT_TABLE_VIEW_ID, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, type NamedTableView } from "./table-view";
 import {
+  applyTableView, tableDisplayRecord, getTableViewColumns, FIELD_NAME_LIMIT, TABLE_MIN_FIELD_WIDTH,
   addTableField,
   getTableViews,
   saveTableViews,
@@ -303,6 +304,115 @@ const wrapCalculationError = <T>(fn: () => T): T => {
   }
 };
 
+// Workers have no browser font metrics. Estimate each line at the grid's 14px font size.
+function estimateColumnWidth(document: TableDocument, view: NamedTableView, field: TableField) {
+  function measure(line: string) {
+    let pixels = 0;
+    for (const char of line) pixels += char.charCodeAt(0) > 255 ? 14 : 8;
+    return pixels;
+  }
+  let width = measure(field.name) + 64;
+  for (const row of applyTableView(document, document.computed ? document.records.map(row => tableDisplayRecord(document, row)) : document.records, view)) {
+    const value = row.cells[field.id];
+    const text = Array.isArray(value) ? value.map(file => file.filename).join(", ") : String(value ?? "");
+    for (const line of text.split("\n")) {
+      width = Math.max(width, measure(line) + (field.type === "text" ? 44 : 80));
+      if (width >= 600) return 600;
+    }
+  }
+  return Math.max(TABLE_MIN_FIELD_WIDTH, Math.min(width, 600));
+}
+
+function applyGridOperation(document: TableDocument, item: Record<string, unknown>): TableDocument {
+  const views = getTableViews(document);
+  const view = item.viewId === undefined ? views[0] : views.find(v => v.id === item.viewId);
+  if (!view) throw new StructuredNoteError("not_found", "Table view not found", 404);
+  const columns = getTableViewColumns(document.fields, view).map(column => ({ ...column }));
+  const updated = { ...view };
+  const indexOf = (id: unknown) => {
+    const index = columns.findIndex(column => column.fieldId === id);
+    if (index < 0) throw new StructuredNoteError("invalid_params", "Expected an existing field ID", 400);
+    return index;
+  };
+  let next = document;
+  if (item.op === "update_view_layout") {
+    if (!["width", "hidden", "freezeThrough", "rowHeight", "match", "filters", "sorts"].some(key => item[key] !== undefined)) {
+      throw new StructuredNoteError("invalid_params", "Specify at least one layout change", 400);
+    }
+    if (item.width !== undefined || item.hidden !== undefined) {
+      const column = columns[indexOf(item.fieldId)]!;
+      if (item.width === null) delete column.width;
+      else if (item.width !== undefined) column.width = item.width as number;
+      if (item.hidden !== undefined) {
+        column.hidden = item.hidden as boolean;
+        if (column.hidden) delete column.freezeEnd;
+      }
+      updated.columns = columns;
+    }
+    if (item.freezeThrough !== undefined) {
+      for (const column of columns) delete column.freezeEnd;
+      if (item.freezeThrough !== null) columns[indexOf(item.freezeThrough)]!.freezeEnd = true;
+      updated.columns = columns;
+    }
+    // saveTableViews validates every supplied property against the existing field types.
+    if (item.rowHeight !== undefined) updated.rowHeight = item.rowHeight as NamedTableView["rowHeight"];
+    if (item.match !== undefined) updated.match = item.match as NamedTableView["match"];
+    if (item.filters !== undefined) updated.filters = item.filters as NamedTableView["filters"];
+    if (item.sorts !== undefined) updated.sorts = item.sorts as NamedTableView["sorts"];
+  } else if (item.op === "auto_fit_column") {
+    const column = columns[indexOf(item.fieldId)]!;
+    const field = document.fields.find(field => field.id === column.fieldId)!;
+    column.width = estimateColumnWidth(document, view, field);
+    updated.columns = columns;
+  } else {
+    if (item.position !== undefined && item.position !== "left" && item.position !== "right") {
+      throw new StructuredNoteError("invalid_params", "position must be left or right", 400);
+    }
+    if (item.op === "move_field") {
+      const [column] = columns.splice(indexOf(item.fieldId), 1);
+      columns.splice(indexOf(item.targetFieldId) + Number(item.position !== "left"), 0, column!);
+    } else {
+      if (document.fields.length >= TABLE_FIELD_LIMIT) throw new StructuredNoteError("table_field_limit", "Table field limit reached", 409);
+      const duplicate = item.op === "duplicate_field";
+      const anchor = indexOf(duplicate ? item.fieldId : item.targetFieldId);
+      let field: TableField;
+      if (duplicate) {
+        const source = document.fields.find(field => field.id === item.fieldId)!;
+        let name = "";
+        if (item.name !== undefined) name = tableFieldName(item.name);
+        else {
+          for (let n = 1; ; n++) {
+            const suffix = n === 1 ? " copy" : " copy " + n;
+            name = source.name.slice(0, FIELD_NAME_LIMIT - suffix.length) + suffix;
+            if (!document.fields.some(f => f.name.toLocaleLowerCase() === name.toLocaleLowerCase())) break;
+          }
+        }
+        field = { ...source, id: createTableId("fld"), name, page: undefined };
+      } else field = tableFieldInput(item.field);
+      ensureUniqueTableFieldName(document, field.name);
+      next = addTableField(document, field);
+      if (!duplicate && (field.trackHistory !== undefined || next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION)) {
+        next = wrapCalculationError(() => setTableHistoryTracking(next, field.id, field.trackHistory ?? true));
+      }
+      if (duplicate) {
+        const sourceId = columns[anchor]!.fieldId;
+        if (Object.hasOwn(document.computed ?? {}, sourceId)) {
+          next.computed = { ...document.computed, [field.id]: document.computed![sourceId]! };
+        } else {
+          for (const row of next.records) row.cells[field.id] = row.cells[sourceId] ?? null;
+        }
+      }
+      columns.splice(anchor + Number(item.position !== "left"), 0, { fieldId: field.id });
+    }
+    updated.columns = columns;
+  }
+  try {
+    return saveTableViews(next, views.map(v => v.id === view.id ? updated : v));
+  } catch {
+    throw new StructuredNoteError("invalid_params", "Invalid table layout, sort or filter. Keep at least one column visible.", 400);
+  }
+}
+
 export const applyTableSchemaOperations = (document: TableDocument, value: unknown) => {
   if (!Array.isArray(value) || value.length < 1 || value.length > 40) {
     throw new StructuredNoteError("invalid_params", "operations must include 1–40 changes", 400);
@@ -310,7 +420,10 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
   let next = document;
   for (const valueItem of value) {
     const item = tableObject(valueItem, "operation");
-    if (item.op === "add_timestamp_rule") {
+    if (item.op === "duplicate_field" || item.op === "insert_field" || item.op === "move_field"
+      || item.op === "auto_fit_column" || item.op === "update_view_layout") {
+      next = applyGridOperation(next, item);
+    } else if (item.op === "add_timestamp_rule") {
       const field = next.fields.find(f => f.id === item.fieldId);
       const target = next.fields.find(f => f.id === item.targetFieldId);
       const match = getRequiredString(item.value, "value");
@@ -524,6 +637,8 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         id: viewId,
         name,
         match,
+        rowHeight: rawView.rowHeight === undefined ? existing?.rowHeight : rawView.rowHeight as NamedTableView["rowHeight"],
+        columns: rawView.columns === undefined ? existing?.columns : rawView.columns as NamedTableView["columns"],
         filters: filters as NamedTableView["filters"],
         sorts: sorts as NamedTableView["sorts"],
         ...(layout ? { layout } : {}),

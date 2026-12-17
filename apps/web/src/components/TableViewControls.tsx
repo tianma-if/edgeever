@@ -2,21 +2,24 @@ import { TableSelect, TableOption } from "./TableSelect";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowDownUp, ArrowUp, Filter, MoreHorizontal, Plus, Table2, X } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ChevronsUpDown, Rows2, Rows3, Rows4, Square, ArrowUp, Filter, MoreHorizontal, Plus, Table2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
-  createTableId, isValidTypedTableFilter, tableFilterNeedsValue, TABLE_VIEW_FILTER_LIMIT, TABLE_VIEW_OPERATORS,
+  TABLE_ROW_HEIGHTS, createTableId, isValidTypedTableFilter, tableFilterNeedsValue, TABLE_VIEW_FILTER_LIMIT, TABLE_VIEW_OPERATORS,
   type NamedTableView, type TableField, type TableViewFilter, type TableViewOperator, type TableViewSort,
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Mode = "filter" | "sort" | "new" | "copy" | "rename" | "delete";
 type FilterDraft = { id: number; rule: TableViewFilter };
 type Props = {
+  filterField?: TableField;
+  clearFilterField: () => void;
+  onRowHeight: (height: typeof TABLE_ROW_HEIGHTS[number]) => void;
   fields: (TableField & { computed?: boolean })[];
   views: NamedTableView[];
   active: NamedTableView;
@@ -93,7 +96,7 @@ function FilterValue({ field, rule, onChange }: {
   );
 }
 
-function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, focusOpener }: Props & {
+function ViewDialog({ filterField, mode, fields, views, active, readOnly, onCommit, close, focusOpener }: Props & {
   mode: Mode; close: () => void; focusOpener: () => void;
 }) {
   const { t } = useTranslation();
@@ -101,8 +104,12 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
   const [name, setName] = useState(() => mode === "copy" ? t("structuredTable.views.copyName", { name: label(active) }) : mode === "rename" ? label(active) : "");
   const [match, setMatch] = useState(active.match);
   const [layoutField, setLayoutField] = useState("");
-  const nextId = useRef(active.filters.length);
-  const [filters, setFilters] = useState<FilterDraft[]>(() => active.filters.map((rule, id) => ({ id, rule })));
+  const [filters, setFilters] = useState<FilterDraft[]>(() => {
+    const rules = active.filters.map((rule, id) => ({ id, rule }));
+    if (filterField) rules.unshift({ id: rules.length, rule: newRule(filterField) });
+    return rules;
+  });
+  const nextId = useRef(filters.length);
   const [sorts, setSorts] = useState(active.sorts);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -268,10 +275,14 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
   );
 }
 
+const heightIcons = { low: Rows4, medium: Rows3, high: Rows2, extraHigh: Square, auto: ChevronsUpDown };
+
 export function TableViewControls(props: Props) {
   const { t } = useTranslation();
   const { views, active, readOnly, onSelect, actions } = props;
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [dialogMode, setMode] = useState<Mode | null>(null);
+  const mode = props.filterField ? "filter" : dialogMode;
+  const close = () => { setMode(null); props.clearFilterField(); };
   const opener = useRef<HTMLButtonElement | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const open = (next: Mode, button: HTMLButtonElement | null) => {
@@ -279,7 +290,7 @@ export function TableViewControls(props: Props) {
     setMode(next);
   };
   return (
-    <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) setMode(null); }}>
+    <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3">
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto" role="group" aria-label={t("structuredTable.views.label")}>
@@ -312,7 +323,7 @@ export function TableViewControls(props: Props) {
             </>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1 py-1">
+        <div className="flex max-w-full flex-wrap items-center gap-1 py-1">
           {(["filter", "sort"] as const).map((item) => {
             const count = item === "filter" ? active.filters.length : active.sorts.length;
             const Icon = item === "filter" ? Filter : ArrowDownUp;
@@ -324,10 +335,36 @@ export function TableViewControls(props: Props) {
               </Button>
             );
           })}
+          {!readOnly && !active.layout && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="ghost">
+                  <ChevronsUpDown className="size-3.5" /> {t("structuredTable.rowHeight.label")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuLabel>{t("structuredTable.rowHeight.title")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={active.rowHeight ?? "low"}>
+                  {TABLE_ROW_HEIGHTS.map(height => {
+                    const Icon = heightIcons[height];
+                    return (
+                      <DropdownMenuRadioItem key={height} value={height}
+                        className="gap-2 data-[state=checked]:text-blue-600 dark:data-[state=checked]:text-blue-400"
+                        onSelect={() => {
+                          if (height !== (active.rowHeight ?? "low")) props.onRowHeight(height);
+                        }}>
+                        <Icon className="size-4" />{t(`structuredTable.rowHeight.${height}`)}
+                      </DropdownMenuRadioItem>
+                    );
+                  })}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {actions}
         </div>
       </div>
-      {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={() => setMode(null)} focusOpener={() => opener.current?.focus()} />}
+      {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={close} focusOpener={() => opener.current?.focus()} />}
     </Dialog>
   );
 }

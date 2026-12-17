@@ -31,7 +31,14 @@ export type TypedTableFilter = {
 };
 export type TableViewFilter = TypedTableFilter | (TableFilter & { legacy: true });
 export type TableViewSort = TableSort & { legacy?: true };
+export const TABLE_MIN_FIELD_WIDTH = 80;
+export const TABLE_MAX_FIELD_WIDTH = 1200;
+export type TableViewColumn = { fieldId: string; width?: number; hidden?: boolean; freezeEnd?: boolean };
+export const TABLE_ROW_HEIGHTS = ["low", "medium", "high", "extraHigh", "auto"] as const;
+export type TableRowHeight = typeof TABLE_ROW_HEIGHTS[number];
 export type NamedTableView = {
+  rowHeight?: TableRowHeight;
+  columns?: TableViewColumn[];
   layout?: { type: "board" | "calendar"; fieldId: string };
   id: string;
   /** Empty only for the inherited, localized default view. */

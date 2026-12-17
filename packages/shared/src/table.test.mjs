@@ -35,6 +35,34 @@ describe("structured table documents", () => {
     }
   });
 
+  test("hidden and frozen columns cannot leave a grid inaccessible", () => {
+    const seed = createDefaultTableDocument();
+    const [grid] = getTableViews(seed);
+    const columns = seed.fields.map(({ id }) => ({ fieldId: id, hidden: true }));
+    expect(() => saveTableViews(seed, [{ ...grid, columns }])).toThrow();
+    columns[0] = { fieldId: seed.fields[0].id, freezeEnd: true };
+    const saved = saveTableViews(seed, [{ ...grid, columns }]);
+    const restored = parseTableDocument(serializeTableDocument(saved));
+    expect(getTableViews(restored)[0].columns).toEqual(columns);
+    const removed = removeTableField(restored, seed.fields[0].id);
+    expect(getTableViews(parseTableDocument(serializeTableDocument(removed)))[0].columns[0].hidden).toBeUndefined();
+    columns[1] = { ...columns[1], freezeEnd: true };
+    expect(() => saveTableViews(seed, [{ ...grid, columns }])).toThrow();
+    columns[1].hidden = false;
+    expect(() => saveTableViews(seed, [{ ...grid, columns }])).toThrow();
+  });
+
+  test("row heights upgrade legacy grids and round-trip per view", () => {
+    const seed = createDefaultTableDocument();
+    const [grid] = getTableViews(seed);
+    expect(grid.rowHeight).toBeUndefined();
+    for (const rowHeight of ["low", "medium", "high", "extraHigh", "auto"]) {
+      const updated = saveTableViews(seed, [{ ...grid, rowHeight }]);
+      expect(getTableViews(parseTableDocument(serializeTableDocument(updated)))[0].rowHeight).toBe(rowHeight);
+    }
+    expect(() => saveTableViews(seed, [{ ...grid, rowHeight: "invalid" }])).toThrow();
+  });
+
   test("layout views upgrade on demand, retain field bindings and never downgrade on removal", () => {
     const seed = createDefaultTableDocument();
     const [grid] = getTableViews(seed);
