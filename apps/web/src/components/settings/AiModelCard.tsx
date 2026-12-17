@@ -146,6 +146,7 @@ export const AiModelCard = () => {
                           defaultModelId={settings.defaultModelId}
                           readOnly={readOnly}
                           onChanged={refresh}
+                          customHeadersSupported={settings?.customRequestHeadersSupported === true}
                         />
                       ))}
                     </div>
@@ -162,6 +163,7 @@ export const AiModelCard = () => {
                   existingProviderIds={settings?.providers.map((item) => item.id) ?? []}
                   suggestedDisplayName={getDefaultProviderName(settings?.providers.length ?? 0)}
                   onSettingsChanged={refresh}
+                  customHeadersSupported={settings?.customRequestHeadersSupported === true}
                 />
 
                 {error ? <p className="text-xs font-medium text-rose-600" role="alert">{aiErrorMessage(error, t("aiModel.failed"), t("aiModel.encryptionKeyMissing"), t("aiModel.savedCredentialsUnavailable"))}</p> : null}

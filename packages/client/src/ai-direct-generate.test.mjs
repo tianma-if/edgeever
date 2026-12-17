@@ -1,6 +1,148 @@
 import { describe, expect, test } from "bun:test";
 import { createEdgeEverClient } from "./index.ts";
-import { enrichAiProviderCallError, parsePreparedTagSuggestions, suggestionsFromDirectText } from "./ai-direct-generate.ts";
+import {
+  enrichAiProviderCallError,
+  generateDirectAiText,
+  generateDirectDiscoveryOutput,
+  parsePreparedAiText,
+  parsePreparedDiscovery,
+  parsePreparedTagSuggestions,
+  suggestionsFromDirectText,
+} from "./ai-direct-generate.ts";
+
+describe("direct text request headers", () => {
+  const preparedText = {
+    provider: "openai-compatible",
+    baseUrl: "https://opencode.ai/inference/go/openai/v1",
+    apiKey: "model-key",
+    modelId: "deepseek-v4.1-flash",
+    system: "Translate",
+    prompt: "hello",
+    maxOutputTokens: 100,
+  };
+
+  test("parsePreparedAiText and parsePreparedDiscovery copy validated requestHeaders", () => {
+    expect(parsePreparedAiText({
+      ...preparedText,
+      requestHeaders: { "X-OpenCode-Session": " ses_text " },
+    })?.requestHeaders).toEqual({ "x-opencode-session": "ses_text" });
+    const withoutHeaders = parsePreparedAiText(preparedText);
+    expect(withoutHeaders && "requestHeaders" in withoutHeaders).toBe(false);
+    expect(parsePreparedAiText({
+      ...preparedText,
+      requestHeaders: { "x-opencode-session": "ses_text", referer: "https://evil.example" },
+    })?.requestHeaders).toBeUndefined();
+
+    const discovery = {
+      quiet: false,
+      turnId: "turn-1",
+      provider: "openai-compatible",
+      baseUrl: preparedText.baseUrl,
+      apiKey: preparedText.apiKey,
+      modelId: preparedText.modelId,
+      instructions: "Find discoveries",
+      prompt: "Check notes",
+      maxOutputTokens: 100,
+    };
+    expect(parsePreparedDiscovery({
+      ...discovery,
+      requestHeaders: { "X-OpenCode-Session": " ses_discovery " },
+    })?.requestHeaders).toEqual({ "x-opencode-session": "ses_discovery" });
+    const discoveryWithoutHeaders = parsePreparedDiscovery(discovery);
+    expect(discoveryWithoutHeaders && "requestHeaders" in discoveryWithoutHeaders).toBe(false);
+    expect(parsePreparedDiscovery({
+      ...discovery,
+      requestHeaders: { "x-opencode-session": "ses_discovery", origin: "https://evil.example" },
+    })?.requestHeaders).toBeUndefined();
+  });
+
+  test("direct text generation sends requestHeaders with the provider request", async () => {
+    let providerHeaders;
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      directAiGeneration: true,
+      fetch: async () => Response.json({ ...preparedText, requestHeaders: { "x-opencode-session": "ses_text_123" } }),
+      providerFetch: async (_url, init) => {
+        providerHeaders = new Headers(init.headers);
+        return Response.json({ choices: [{ message: { content: "bonjour" } }] });
+      },
+    });
+    const result = await client.pluginAi.generate({ system: "Translate", prompt: "hello", maxOutputTokens: 100 });
+    expect(result.text).toBe("bonjour");
+    expect(providerHeaders.get("x-opencode-session")).toBe("ses_text_123");
+    expect(providerHeaders.get("authorization")).toBe("Bearer model-key");
+    expect(providerHeaders.get("content-type")).toBe("application/json");
+  });
+
+  test("direct Google text generation filters requestHeaders and keeps built-in auth", async () => {
+    let providerHeaders;
+    const text = await generateDirectAiText({
+      provider: "google",
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+      apiKey: "google-model-key",
+      modelId: "gemini-2.5-flash",
+      system: "Translate",
+      prompt: "hello",
+      maxOutputTokens: 100,
+      requestHeaders: {
+        "X-OpenCode-Session": " ses_google ",
+        "cf-aig-authorization": "Bearer gateway",
+        "x-goog-api-key": "attacker-key",
+        authorization: "Bearer attacker",
+        "x-api-key": "attacker-api-key",
+        cookie: "session=secret",
+        "x-forwarded-for": "203.0.113.5",
+        "bad\nname": "value",
+        "x-bad-value": "bad\nvalue",
+      },
+    }, {
+      fetch: async (_url, init) => {
+        providerHeaders = new Headers(init.headers);
+        return Response.json({
+          candidates: [{ content: { parts: [{ text: "bonjour" }] }, finishReason: "STOP" }],
+        });
+      },
+    });
+    expect(text).toBe("bonjour");
+    expect(providerHeaders.get("x-opencode-session")).toBe("ses_google");
+    expect(providerHeaders.get("cf-aig-authorization")).toBe("Bearer gateway");
+    expect(providerHeaders.get("x-goog-api-key")).toBe("google-model-key");
+    expect(providerHeaders.has("authorization")).toBe(false);
+    expect(providerHeaders.has("x-api-key")).toBe(false);
+    expect(providerHeaders.has("cookie")).toBe(false);
+    expect(providerHeaders.has("x-forwarded-for")).toBe(false);
+    expect(providerHeaders.has("x-bad-value")).toBe(false);
+  });
+
+  test("direct discovery generation sends requestHeaders with the provider request", async () => {
+    let providerHeaders;
+    const prepared = parsePreparedDiscovery({
+      quiet: false,
+      turnId: "turn-1",
+      provider: "openai-compatible",
+      baseUrl: preparedText.baseUrl,
+      apiKey: preparedText.apiKey,
+      modelId: preparedText.modelId,
+      instructions: "Find discoveries",
+      prompt: "Check notes",
+      maxOutputTokens: 100,
+      requestHeaders: { "x-opencode-session": "ses_discovery_123" },
+    });
+    expect(prepared).not.toBeNull();
+    const output = await generateDirectDiscoveryOutput(prepared, {
+      fetch: async (_url, init) => {
+        providerHeaders = new Headers(init.headers);
+        return Response.json({
+          choices: [{ message: { content: JSON.stringify({ suggestion: null }) }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 1, completion_tokens: 1 },
+        });
+      },
+    });
+    expect(output).toEqual({ suggestion: null });
+    expect(providerHeaders.get("x-opencode-session")).toBe("ses_discovery_123");
+    expect(providerHeaders.get("authorization")).toBe("Bearer model-key");
+  });
+});
 
 describe("direct tag suggestions", () => {
   test("prepares on the instance then calls the model provider", async () => {

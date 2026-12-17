@@ -1,7 +1,14 @@
 import type { AiModelCapabilityLimits, AiModelMetadataEndpoint, AiProvider } from "@edgeever/shared";
+import { mergeAiRequestHeaders } from "@edgeever/shared/ai-generation";
 import { AI_MODEL_CAPABILITY_NONE, parseAiModelCapabilityLimits } from "@edgeever/shared/ai-model-capabilities";
 
-type DetectionTarget = { provider: AiProvider; baseUrl: string; apiKey: string; modelId: string };
+type DetectionTarget = {
+  provider: AiProvider;
+  baseUrl: string;
+  apiKey: string;
+  modelId: string;
+  requestHeaders?: Record<string, string>;
+};
 
 const providerHeaders = (target: DetectionTarget) => {
   const headers = new Headers({ Accept: "application/json" });
@@ -13,6 +20,9 @@ const providerHeaders = (target: DetectionTarget) => {
     headers.set("x-goog-api-key", target.apiKey);
   } else {
     headers.set("Authorization", `Bearer ${target.apiKey}`);
+  }
+  for (const [name, value] of Object.entries(mergeAiRequestHeaders(undefined, target.requestHeaders))) {
+    headers.set(name, value);
   }
   return headers;
 };

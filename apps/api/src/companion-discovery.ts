@@ -385,7 +385,7 @@ export async function checkDiscoveries(db: DatabaseAdapter, scope: CompanionScop
 
 export const discoveryPreparePayload = (args: {
   turnId: string; generationInput: DiscoveryContextInput;
-  credentials: { provider: "openai-compatible" | "anthropic" | "google"; baseUrl: string; apiKey: string; modelId: string };
+  credentials: { provider: "openai-compatible" | "anthropic" | "google"; baseUrl: string; apiKey: string; modelId: string; requestHeaders?: Record<string, string> };
 }) => {
   const context = discoveryContext(args.generationInput);
   return {

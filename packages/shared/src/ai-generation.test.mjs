@@ -6,6 +6,7 @@ import {
   createAiGenerationStreamNormalizer,
   describeAiProviderHttpFailure,
   extractAiDirectStreamDelta,
+  parseAiRequestHeaders,
 } from "./ai-generation.ts";
 
 const prepared = {
@@ -45,6 +46,67 @@ describe("direct AI provider requests", () => {
     });
     expect(google.url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
     expect(google.headers["x-goog-api-key"]).toBe("secret-key");
+  });
+
+  test("merges prepared request headers into all three provider requests without changing bodies", () => {
+    const requestHeaders = {
+      "X-Opencode-Session": "  ses_example  ",
+      "CF-AIG-Authorization": "Bearer gateway",
+    };
+    const variants = [
+      { provider: "anthropic", baseUrl: "https://api.anthropic.com/v1" },
+      { provider: "google", baseUrl: "https://generativelanguage.googleapis.com/v1beta", modelId: "models/gemini-2.5-flash" },
+      { provider: "openai-compatible", baseUrl: "https://integrate.api.nvidia.com/v1" },
+    ];
+
+    for (const variant of variants) {
+      const base = buildAiDirectProviderRequest({ ...prepared, ...variant });
+      const withHeaders = buildAiDirectProviderRequest({ ...prepared, ...variant, requestHeaders });
+      expect(withHeaders.url).toBe(base.url);
+      expect(withHeaders.body).toBe(base.body);
+      expect(withHeaders.headers["x-opencode-session"]).toBe("ses_example");
+      expect(withHeaders.headers["cf-aig-authorization"]).toBe("Bearer gateway");
+    }
+
+    expect(parseAiRequestHeaders({ "X-Test": " value " })).toEqual({ "x-test": "value" });
+  });
+
+  test("never injects forbidden headers from prepared request headers", () => {
+    const requestHeaders = {
+      authorization: "Bearer injected",
+      "x-api-key": "injected",
+      "x-goog-api-key": "injected",
+      "x-forwarded-for": "203.0.113.1",
+      "cf-ray": "ray",
+      "x-edgeever-ai-headers": "evil",
+      "x-opencode-session": "ses_ok",
+    };
+    const anthropic = buildAiDirectProviderRequest({
+      ...prepared,
+      provider: "anthropic",
+      baseUrl: "https://api.anthropic.com/v1",
+      requestHeaders,
+    });
+    expect(anthropic.headers["x-api-key"]).toBe("secret-key");
+    expect(anthropic.headers.authorization).toBeUndefined();
+    expect(anthropic.headers["x-forwarded-for"]).toBeUndefined();
+    expect(anthropic.headers["x-opencode-session"]).toBe("ses_ok");
+
+    const google = buildAiDirectProviderRequest({
+      ...prepared,
+      provider: "google",
+      modelId: "models/gemini-2.5-flash",
+      requestHeaders,
+    });
+    expect(google.headers["x-goog-api-key"]).toBe("secret-key");
+    expect(google.headers["x-api-key"]).toBeUndefined();
+    expect(google.headers["cf-ray"]).toBeUndefined();
+    expect(google.headers["x-opencode-session"]).toBe("ses_ok");
+
+    const openai = buildAiDirectProviderRequest({ ...prepared, requestHeaders });
+    expect(openai.headers.authorization).toBe("Bearer secret-key");
+    expect(openai.headers["x-edgeever-ai-headers"]).toBeUndefined();
+    expect(openai.headers["x-opencode-session"]).toBe("ses_ok");
   });
 
   test("extracts text deltas from OpenAI, Anthropic, and Google payloads", () => {

@@ -4,6 +4,7 @@ import {
   createAiGenerationStreamNormalizer,
   describeAiProviderHttpFailure,
   extractAiDirectStreamDelta,
+  parseAiRequestHeaders,
 } from "@edgeever/shared/ai-generation";
 import { isAiTruncatedFinishReason, parseAiOutputLimitFromError } from "@edgeever/shared/ai-model-capabilities";
 import type { AiGenerationSegment } from "@edgeever/shared/ai-generation-segments";
@@ -187,6 +188,7 @@ export const parsePreparedAiGeneration = (value: unknown): (AiPreparedGeneration
       : [];
   }) : [];
   const budget = asRecord(record.outputBudget);
+  const requestHeaders = parseAiRequestHeaders(record.requestHeaders);
   return {
     provider: record.provider,
     baseUrl: record.baseUrl,
@@ -196,6 +198,7 @@ export const parsePreparedAiGeneration = (value: unknown): (AiPreparedGeneration
     prompt: record.prompt,
     maxOutputTokens: record.maxOutputTokens,
     resultBoundary: { start: boundary.start, end: boundary.end },
+    ...(requestHeaders ? { requestHeaders } : {}),
     ...(budget && typeof budget.mode === "string" ? {
       outputBudget: {
         mode: budget.mode as NonNullable<AiPreparedGeneration["outputBudget"]>["mode"],

@@ -2,6 +2,54 @@ const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_AUDIO_REQUEST_BYTES = 25_000_000;
 const MAX_CONCURRENT = 2;
 
+// Keep aligned with the shared custom request header denylist, except headers that the AI
+// transport itself must send (authorization, x-api-key, x-goog-api-key, content-type, accept,
+// user-agent, anthropic-*. HTTP-Referer is distinct from referer). The shared request-header
+// parser/merger rejects forbidden custom headers before they reach this transport, so these
+// transport-required headers are allowed here and cannot cause valid AI SDK requests to fail.
+const FORBIDDEN_AI_PROVIDER_HEADER_NAMES = new Set([
+  "host",
+  "content-length",
+  "connection",
+  "keep-alive",
+  "transfer-encoding",
+  "te",
+  "trailer",
+  "upgrade",
+  "proxy-authorization",
+  "proxy-connection",
+  "via",
+  "cookie",
+  "cookie2",
+  "set-cookie",
+  "origin",
+  "referer",
+  "accept-encoding",
+  "content-encoding",
+  "content-language",
+  "expect",
+  "date",
+  "range",
+  "forwarded",
+  "x-real-ip",
+  "true-client-ip",
+]);
+
+const FORBIDDEN_AI_PROVIDER_HEADER_PREFIXES = [
+  "proxy-",
+  "x-forwarded-",
+  "sec-",
+  "x-edgeever-",
+  "cf-",
+];
+
+const isForbiddenAiProviderHeader = (name) => {
+  const normalizedName = name.toLowerCase();
+  if (normalizedName === "cf-aig-authorization") return false;
+  return FORBIDDEN_AI_PROVIDER_HEADER_NAMES.has(normalizedName)
+    || FORBIDDEN_AI_PROVIDER_HEADER_PREFIXES.some((prefix) => normalizedName.startsWith(prefix));
+};
+
 // AI endpoints are user-configured and may be on the client's private network.
 // Keep this separate from the public-only policy used by plugin requests.
 export const validateAiProviderUrl = (value) => {
@@ -40,7 +88,7 @@ export const createAiDirectRuntime = ({ fetchImpl = globalThis.fetch, maxConcurr
           if (typeof key !== "string" || typeof value !== "string" || /[\r\n\0]/.test(key) || /[\r\n\0]/.test(value)) {
             throw new Error("Invalid AI provider header.");
           }
-          if (["host", "connection", "transfer-encoding", "content-length", "upgrade", "proxy-authorization"].includes(key.toLowerCase())) {
+          if (isForbiddenAiProviderHeader(key)) {
             throw new Error("Invalid AI provider header.");
           }
           headers[key] = value;

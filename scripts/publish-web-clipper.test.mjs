@@ -357,6 +357,7 @@ describe("web clipper store command", () => {
   });
 
   test("review source contains shared UI imports without copying the whole Web app", () => {
+    expect(SHARED_EXTENSION_SOURCE_FILES).toContain("packages/shared/src/ai-request-headers.ts");
     const staging = mkdtempSync(join(tmpdir(), "edgeever-source-test-"));
     try {
       copySourceArchive(new URL("..", import.meta.url).pathname, staging);
@@ -388,6 +389,7 @@ describe("web clipper store command", () => {
 
   test("extension CI covers shared UI and verifies the review archive on the official repository", () => {
     const build = readFileSync(new URL("../.github/workflows/extension-build.yml", import.meta.url), "utf8");
+    expect(build.match(/"packages\/shared\/src\/ai-request-headers\.ts"/g)).toHaveLength(2);
     expect(build.match(/"packages\/shared\/src\/client-id\.ts"/g)).toHaveLength(2);
     expect(build.match(/"apps\/web\/src\/components\/ui\/\*\*"/g)).toHaveLength(2);
     expect(build.match(/"apps\/web\/src\/lib\/utils.ts"/g)).toHaveLength(2);

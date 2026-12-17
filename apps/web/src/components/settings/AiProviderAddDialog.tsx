@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { AiProvider } from "@edgeever/shared";
+import { AI_REQUEST_HEADER_LIMITS, type AiProvider } from "@edgeever/shared";
 import { Check, Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { aiErrorMessage, providerDefaults, trimAiText } from "./ai-provider-options";
+import {
+  customHeadersErrorMessageKey,
+  resolveCustomHeadersDraft,
+} from "./ai-provider-headers";
 import {
   nextMainModelId,
   pickCreatedProviderId,
@@ -17,6 +21,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +37,9 @@ export type AiProviderAddConnectionStepProps = {
   pending: boolean;
   submitDisabled: boolean;
   createError: unknown;
+  customHeadersSupported?: boolean;
+  customHeadersText?: string;
+  onCustomHeadersTextChange?: (value: string) => void;
   onProviderChange: (next: AiProvider) => void;
   onDisplayNameChange: (value: string) => void;
   onBaseUrlChange: (value: string) => void;
@@ -50,6 +58,9 @@ export const AiProviderAddConnectionStep = ({
   pending,
   submitDisabled,
   createError,
+  customHeadersSupported = false,
+  customHeadersText = "",
+  onCustomHeadersTextChange,
   onProviderChange,
   onDisplayNameChange,
   onBaseUrlChange,
@@ -59,6 +70,17 @@ export const AiProviderAddConnectionStep = ({
 }: AiProviderAddConnectionStepProps) => {
   const { t } = useTranslation();
   const addDisabledReason = !encryptionConfigured ? t("aiModel.addDisabledReason") : undefined;
+  const customHeadersDraft = resolveCustomHeadersDraft({
+    text: customHeadersText,
+    clear: false,
+    supported: customHeadersSupported,
+  });
+  const customHeadersErrorMessage = customHeadersDraft.error
+    ? t(customHeadersErrorMessageKey(customHeadersDraft.error.issue), {
+      name: customHeadersDraft.error.header ?? "",
+      count: AI_REQUEST_HEADER_LIMITS.maxHeaders,
+    })
+    : null;
   const handleProviderChange = (next: AiProvider) => {
     const previous = providerDefaults[provider];
     const defaults = providerDefaults[next];
@@ -71,7 +93,7 @@ export const AiProviderAddConnectionStep = ({
       className="grid gap-5"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        if (!canAddProvider) return;
+        if (!canAddProvider || customHeadersDraft.error) return;
         onSubmit();
       }}
     >
@@ -102,6 +124,22 @@ export const AiProviderAddConnectionStep = ({
             <Input className="h-9 text-xs" type="password" value={apiKey} onChange={(event) => onApiKeyChange(event.target.value)} required autoComplete="new-password" />
           </Field>
         </div>
+        {customHeadersSupported ? (
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Field label={t("aiModel.customHeaders")} hint={t("aiModel.customHeadersCreateHint")}>
+              <Textarea
+                className="min-h-20 font-mono text-xs"
+                rows={3}
+                value={customHeadersText}
+                onChange={(event) => onCustomHeadersTextChange?.(event.target.value)}
+                placeholder={t("aiModel.customHeadersPlaceholder")}
+              />
+            </Field>
+            {customHeadersErrorMessage ? (
+              <p className="text-xs font-medium text-rose-600" role="alert">{customHeadersErrorMessage}</p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {createError ? (
         <p className="text-xs font-medium text-rose-600" role="alert">
@@ -111,7 +149,7 @@ export const AiProviderAddConnectionStep = ({
       <DialogFooter className="gap-2 sm:space-x-0">
         <Button type="button" variant="outline" className="text-xs font-normal" onClick={onCancel}>{t("common.cancel")}</Button>
         <DisabledActionTooltip label={!canAddProvider ? addDisabledReason : undefined}>
-          <Button type="submit" variant="solid" className="text-xs font-normal" disabled={submitDisabled}>
+          <Button type="submit" variant="solid" className="text-xs font-normal" disabled={submitDisabled || Boolean(customHeadersDraft.error)}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{t("aiModel.createProvider")}
           </Button>
         </DisabledActionTooltip>
@@ -260,6 +298,7 @@ export const AiProviderAddDialog = ({
   existingProviderIds,
   suggestedDisplayName,
   onSettingsChanged,
+  customHeadersSupported = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -268,6 +307,7 @@ export const AiProviderAddDialog = ({
   existingProviderIds: readonly string[];
   suggestedDisplayName: string;
   onSettingsChanged: () => Promise<unknown>;
+  customHeadersSupported?: boolean;
 }) => {
   const { t } = useTranslation();
   const [step, setStep] = useState<1 | 2>(1);
@@ -275,6 +315,7 @@ export const AiProviderAddDialog = ({
   const [displayName, setDisplayName] = useState(suggestedDisplayName);
   const [baseUrl, setBaseUrl] = useState(providerDefaults["openai-compatible"].baseUrl);
   const [apiKey, setApiKey] = useState("");
+  const [customHeadersText, setCustomHeadersText] = useState("");
   const [created, setCreated] = useState<CreatedProvider | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [mainModelId, setMainModelId] = useState<string | null>(null);
@@ -288,11 +329,27 @@ export const AiProviderAddDialog = ({
   const addedModelIdsRef = useRef<Set<string>>(new Set());
   const lastSettingsRef = useRef<Awaited<ReturnType<typeof api.addAiModel>> | null>(null);
 
+  const customHeadersDraft = resolveCustomHeadersDraft({
+    text: customHeadersText,
+    clear: false,
+    supported: customHeadersSupported,
+  });
+
   const createMutation = useMutation({
-    mutationFn: () => api.createAiProvider({ provider, displayName, baseUrl, apiKey, isEnabled: true }),
+    mutationFn: () => api.createAiProvider({
+      provider,
+      displayName,
+      baseUrl,
+      apiKey,
+      isEnabled: true,
+      ...(customHeadersDraft.customHeaders && Object.keys(customHeadersDraft.customHeaders).length > 0
+        ? { customHeaders: customHeadersDraft.customHeaders }
+        : {}),
+    }),
     onSuccess: async (settings) => {
       const createdId = pickCreatedProviderId(existingProviderIds, settings);
       setApiKey("");
+      setCustomHeadersText("");
       await onSettingsChanged();
       if (createdId) {
         setCreated({ id: createdId, name: trimAiText(displayName) });
@@ -320,6 +377,7 @@ export const AiProviderAddDialog = ({
     setDisplayName(suggestedDisplayName);
     setBaseUrl(providerDefaults["openai-compatible"].baseUrl);
     setApiKey("");
+    setCustomHeadersText("");
     setCreated(null);
     setSelectedIds([]);
     setMainModelId(null);
@@ -404,6 +462,11 @@ export const AiProviderAddDialog = ({
     onOpenChange(next);
   };
 
+  const submitCreate = () => {
+    if (customHeadersDraft.error) return;
+    createMutation.mutate();
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[calc(100vh-2rem)] overflow-y-auto sm:max-w-2xl">
@@ -433,13 +496,16 @@ export const AiProviderAddDialog = ({
             encryptionConfigured={encryptionConfigured}
             canAddProvider={canAddProvider}
             pending={createMutation.isPending}
-            submitDisabled={!canAddProvider || createMutation.isPending}
+            submitDisabled={!canAddProvider || createMutation.isPending || Boolean(customHeadersDraft.error)}
             createError={createMutation.error}
+            customHeadersSupported={customHeadersSupported}
+            customHeadersText={customHeadersText}
+            onCustomHeadersTextChange={setCustomHeadersText}
             onProviderChange={setProvider}
             onDisplayNameChange={setDisplayName}
             onBaseUrlChange={setBaseUrl}
             onApiKeyChange={setApiKey}
-            onSubmit={() => createMutation.mutate()}
+            onSubmit={submitCreate}
             onCancel={() => handleOpenChange(false)}
           />
         ) : created ? (
