@@ -165,18 +165,24 @@ export class NoteImportController {
             offset += page.length;
           }
           try {
-            const preview = await api.previewTolariaImport({
-              importId: id,
-              notes: previewNotes.map(note => ({ externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null })),
-            });
-            const existing = new Set(preview.existingExternalIds);
+            const notes = previewNotes.map(note => ({ externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null }));
+            const existing = new Set<string>();
+            // The API accepts at most 5,000 notes per preview. Large vaults are
+            // sent in bounded chunks so identity checking never becomes a 4xx.
+            for (let offset = 0; offset < notes.length; offset += 5000) {
+              const preview = await api.previewTolariaImport({
+                importId: id,
+                notes: notes.slice(offset, offset + 5000),
+              });
+              preview.existingExternalIds.forEach(externalId => existing.add(externalId));
+            }
             let remainingNotes = 0, remainingResources = 0;
             for (const note of previewNotes) {
               if (existing.has(note.externalId ?? note.key)) continue;
               remainingNotes += 1;
               remainingResources += note.resources.length;
             }
-            tolariaPreview = { existingExternalIds: preview.existingExternalIds, remainingNotes, remainingResources };
+            tolariaPreview = { existingExternalIds: [...existing], remainingNotes, remainingResources };
           } catch {
             // Offline preflight keeps scan totals; import still rechecks identity.
           }
@@ -278,9 +284,14 @@ export class NoteImportController {
     const memoIds = duplicates.groups.flatMap(group => group.duplicates.map(memo => memo.memoId));
     this.update({ duplicateCleanup: "running", duplicateError: undefined });
     try {
-      const result = await api.trashTolariaDuplicates(memoIds);
+      // The cleanup endpoint accepts at most 1,000 IDs per call.
+      let trashed = 0;
+      for (let offset = 0; offset < memoIds.length; offset += 1000) {
+        const result = await api.trashTolariaDuplicates(memoIds.slice(offset, offset + 1000));
+        trashed += result.trashed;
+      }
       if (!isCurrent()) return;
-      this.update({ duplicateCleanup: "done", duplicateTrashed: result.trashed, duplicates: undefined });
+      this.update({ duplicateCleanup: "done", duplicateTrashed: trashed, duplicates: undefined });
       try { await this.refresh(); } catch { /* The trash write is already complete. */ }
     } catch (error) {
       if (isCurrent()) this.update({

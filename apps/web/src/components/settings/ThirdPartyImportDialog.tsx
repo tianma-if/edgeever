@@ -457,7 +457,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                     ))}
                   </ul>
                   )}
-                  {summary && remainingFolders.length < summary.notebooks ? (
+                  {summary && state.folders.length < summary.notebooks ? (
                     <Button variant="ghost" size="sm" className="mt-2 text-xs" onClick={() => void controller.more("notebook")}>
                       {t("noteImport.more")}
                     </Button>
