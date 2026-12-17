@@ -112,6 +112,10 @@ export function compileView(
       empty = `(${x} IS NULL OR ${x}=''${f.type === "attachment" ? ` OR json_array_length(${x})=0` : ""})`;
     const effectiveEmpty =
       rule.legacy && f.type === "checkbox" ? `(${x} IS NOT 1)` : empty;
+    if (rule.operator === "in" || rule.operator === "notIn") {
+      const options = bind(JSON.stringify(rule.values));
+      return `(COALESCE(${x},'') ${rule.operator === "in" ? "IN" : "NOT IN"} (SELECT value FROM json_each(${options})))`;
+    }
     if (rule.operator === "empty") return effectiveEmpty;
     if (rule.operator === "notEmpty") return `(NOT ${effectiveEmpty})`;
     if (

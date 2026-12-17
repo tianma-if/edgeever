@@ -333,7 +333,7 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
       <div className="flex justify-end"><Button size="sm" disabled={busy} onClick={apply}>{t("structuredTable.views.apply")}</Button></div>}
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     {field && <div className="border-t pt-1">
-      {field.type === "text" && type === "text" && !computed && !window.edgeeverDesktop?.isAvailable && (
+      {field.type === "text" && type === "text" && !computed && (
         <Button variant="ghost" size="sm" className="w-full justify-start" disabled={busy}
           onClick={() => void save(() => setTablePageField(document, field.page ? null : field.id))}>
           <FileText className="size-4" />{t(field.page ? "structuredTable.disablePages" : "structuredTable.enablePages")}
@@ -542,6 +542,24 @@ const AttachmentCell = ({
   );
 };
 
+function handleCellTab(event: React.KeyboardEvent<HTMLTableCellElement>) {
+  if (event.key !== "Tab" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (!(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) return;
+  if (!event.target.closest(".grid-inline-editor, [role=dialog]")) return;
+  const cell = event.currentTarget;
+  const cells = cell.closest("table")?.querySelectorAll<HTMLTableCellElement>("td.grid-data-cell");
+  if (!cells) return;
+  const step = event.shiftKey ? -1 : 1;
+  for (let i = Array.prototype.indexOf.call(cells, cell) + step; cells[i]; i += step) {
+    const trigger = cells[i].querySelector<HTMLButtonElement>("button.grid-hit:enabled");
+    if (!trigger) continue;
+    event.preventDefault();
+    trigger.focus();
+    if (trigger.hasAttribute("data-edit-cell")) trigger.click();
+    return;
+  }
+}
+
 const RecordCell = ({
   field,
   record,
@@ -587,12 +605,12 @@ const RecordCell = ({
   const FieldIcon = FIELD_ICONS[field.type];
   const canInspectReadOnly = readOnly && canInspectTableCellReadOnly(field, text);
   if (field.type === "datetime" || field.type === "date") {
-    return <DatePicker className="h-8 w-full border-transparent bg-transparent text-xs shadow-none" label={field.name}
+    return <DatePicker className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none" label={field.name}
       renderValue={value => <TableMatch text={value} />} value={text} withTime={field.type === "datetime"} disabled={readOnly} onChange={onChange} />;
   }
   if (field.type === "select") {
     const options = field.options ?? [];
-    return <TableSelect className="h-8 w-full border-transparent bg-transparent text-xs shadow-none" aria-label={field.name}
+    return <TableSelect className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none" aria-label={field.name}
       disabled={readOnly} value={text} onValueChange={onChange}>
       <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>
       {text && !options.includes(text) && (
@@ -622,6 +640,7 @@ const RecordCell = ({
   if (field.type === "checkbox") {
     return (
       <Checkbox
+        className="grid-hit"
         checked={value === true}
         disabled={readOnly}
         aria-label={field.name}
@@ -640,7 +659,7 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md ring-1 ring-inset ring-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
           <span className="grid-cell-text truncate"><TableMatch text={text} /></span>
         </div>
@@ -658,7 +677,7 @@ const RecordCell = ({
                 href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-sm text-sm text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                className="relative z-[1] inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                 aria-label={t("structuredTable.openUrl", { url: safeUrl })}
               >
                 <span className="grid-cell-text truncate"><TableMatch text={text} /></span>
@@ -674,7 +693,7 @@ const RecordCell = ({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0 opacity-70 transition-opacity md:opacity-0 md:group-hover/url-cell:opacity-100 md:group-focus-within/url-cell:opacity-100 focus-visible:opacity-100"
+                  className="grid-hit ml-auto h-7 w-7 shrink-0 opacity-70 transition-opacity md:opacity-0 md:group-hover/url-cell:opacity-100 md:group-focus-within/url-cell:opacity-100 focus-visible:opacity-100"
                   aria-label={t("structuredTable.editUrl", { name: field.name })}
                   onClick={() => onEdit({ recordId: record.id, fieldId: field.id })}
                 >
@@ -690,7 +709,8 @@ const RecordCell = ({
     return (
       <Button variant="ghost" size="sm"
         type="button"
-        className="grid-text-button block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
+        data-edit-cell={readOnly ? undefined : ""}
+        className="grid-hit grid-text-button block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
         disabled={readOnly && !canInspectReadOnly}
         onClick={() => {
           if (readOnly) {
@@ -720,9 +740,9 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md ring-1 ring-inset ring-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
-          <span className="grid-cell-text truncate">{draft || "—"}</span>
+          <span className="grid-cell-text truncate">{text || "—"}</span>
         </div>
       </TableCellPopover>
     );
@@ -730,7 +750,7 @@ const RecordCell = ({
   return (
     <Input
       autoFocus
-      className={`${controlClassName} w-full min-w-0`}
+      className={`${controlClassName} grid-inline-editor w-full min-w-0`}
       type={field.type === "number" ? "number" : field.type === "url" ? "url" : "text"}
       value={draft}
       aria-label={field.name}
@@ -1015,7 +1035,7 @@ export const TableEditorPane = ({
       acknowledgeUploads(nextDocument);
       const hasNewChanges = titleRef.current !== next.title || documentRef.current !== next.document;
       setDirty(hasNewChanges);
-      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument)));
+      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument) || getTablePageField(parsed)));
       return true;
     } catch (error) {
       setSaveFailed(true);
@@ -1045,6 +1065,10 @@ export const TableEditorPane = ({
     } catch (error) {
       const code = error instanceof ApiRequestError ? error.code : null;
       setSaveError(code === "row_page_trashed" ? t("structuredTable.pageTrashed")
+        : code === "row_page_offline" ? t("structuredTable.pageOffline")
+        : code === "row_page_pending" ? t("structuredTable.unsaved")
+        : error instanceof ApiRequestError && (error.status === 401 || error.status === 403) ? t("noteLinkPicker.cardForbidden")
+        : error instanceof ApiRequestError && error.status >= 500 ? t("login.instanceServerError")
         : code === "row_page_title_invalid" ? t("structuredTable.pageTitleLimit") : t("workspaceDialogs.openMemoFailed"));
     } finally {
       setOpening(null);
@@ -1464,15 +1488,16 @@ export const TableEditorPane = ({
 
   const renderPageTitle = (field: TableField, record: TableRecord) => {
     const label = displayCell(field, record.cells[field.id] ?? null);
+    const title = label.trim();
     return (
       <div className="group/page flex items-center gap-1">
         <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
-          className="grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
+          className="grid-hit grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
           <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label ? <TableMatch text={label} /> : t("common.untitledMemo")}</span>
+          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : title ? <TableMatch text={title} /> : t("common.untitledMemo")}</span>
         </button>
         <IconTooltip label={t("structuredTable.editPageTitle")}>
-          <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
+          <Button type="button" size="icon" variant="ghost" className="relative z-[1] size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
             aria-label={t("structuredTable.editPageTitle")}
             onClick={() => {
               const nextCell = { recordId: record.id, fieldId: field.id };
@@ -1744,7 +1769,7 @@ export const TableEditorPane = ({
                     className="hover:bg-muted/25"
                   >
                     {gridFields.map((field, index) => (
-                      <td key={field.id} style={sticky[index]} className="overflow-hidden border-b border-border/70 px-2 py-1 align-top">
+                      <td key={field.id} style={sticky[index]} onKeyDown={handleCellTab} className="grid-data-cell relative overflow-hidden border-b border-border/70 px-2 py-1 align-top">
                         {field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id)
                           ? renderPageTitle(field, row) : renderRecordCell(field, row)}
                       </td>

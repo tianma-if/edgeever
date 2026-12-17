@@ -675,6 +675,8 @@ export const zhCN = {
     editPageTitle: "编辑行标题",
     pageProperties: "行属性",
     linkedTableTooltip: "关联的多维表格：{{name}}",
+    hideRowPages: "隐藏表格行笔记",
+    pageOffline: "首次打开行笔记需要联网。已缓存的行笔记可离线编辑。",
     pageTrashed: "请先从回收站恢复这篇笔记。",
     pageTitleLimit: "请将标题缩短至 160 个字符以内再打开笔记。",
     editUrlTooltip: "编辑地址",

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
-import { createPosterDocument, serializePosterDocument, createDefaultDiagramDocument, createDefaultTableDocument, diagramFallbackMarkdown, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown } from "@edgeever/shared";
+import { createMobileDiagramImageBridge } from "./mobile-diagram-images";
+import { diagramDocumentToX6Cells, createPosterDocument, serializePosterDocument, createDefaultDiagramDocument, createDefaultTableDocument, diagramFallbackMarkdown, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown } from "@edgeever/shared";
 import { hasMobilePoster, getMobileVisualDiagramKind, hasMobileInfographic, hasMobileStructuredTable, hasMobileVisualDiagram, resolveMobileMemoViewerContent } from "./mobile-diagram";
 
 const hasMermaidCodeBlock = (doc: { content?: Array<{ type?: string; attrs?: { language?: string } }> }) =>
@@ -115,5 +116,70 @@ describe("mobile visual diagram viewer", () => {
       globalThis.TextDecoder = originalTextDecoder;
       globalThis.TextEncoder = originalTextEncoder;
     }
+  });
+});
+
+describe("mobile mind-map image bridge", () => {
+  const mindMap = createDefaultDiagramDocument("mind-map");
+  const diagram = {
+    ...mindMap,
+    nodes: ["res_one", "res_two", "res_one", undefined, "res_three"].map((imageResourceId, index) => ({
+      ...mindMap.nodes[0],
+      id: `node_${index}`,
+      imageResourceId,
+    })),
+  };
+
+  test("does not offer destructive rich-text actions when long-pressing a diagram image", () => {
+    const detail = readFileSync(new URL("../screens/WorkspaceMemoDetail.tsx", import.meta.url), "utf8");
+    const actions = readFileSync(new URL("../components/MobileResourceActions.tsx", import.meta.url), "utf8");
+    expect(detail).toContain("diagramImage: parsed.diagramImage === true");
+    expect(detail).toContain("setResourceTarget(imagePreview.diagramImage ? { ...target, diagramImage: true } : target)");
+    expect(detail).toContain("onDelete={readOnlyDiagramImage ? undefined :");
+    expect(detail).toContain("onRename={readOnlyDiagramImage ? undefined :");
+    expect(actions).toMatch(/onRename && onDelete \? \([\s\S]*?labels\.rename[\s\S]*?labels\.delete/);
+  });
+
+  test("resolves the stored attachment instead of the placeholder or a rasterized node", () => {
+    const previews: string[] = [];
+    const bridge = createMobileDiagramImageBridge(async () => null, (payload) => previews.push(payload));
+    const cells = diagramDocumentToX6Cells(diagram, "light", {
+      resolveResourceUrl: bridge.resolveResourceUrl,
+      previewImageLabel: "Preview image",
+    });
+    expect(cells.nodes[0].attrs.nodeImage?.href).toStartWith("data:image/");
+    expect(cells.nodes[0].attrs.nodeImage?.role).toBe("button");
+    bridge.preview?.("res_one", "节点");
+    const item = { source: "/api/v1/resources/res_one/blob", alt: "节点" };
+    expect(previews.map((value) => JSON.parse(value))).toEqual([{ ...item, images: [item], index: 0, diagramImage: true }]);
+  });
+
+  test("uses the protected loader once per resource and isolates failed thumbnails", async () => {
+    const paths: string[] = [];
+    const applied: string[] = [];
+    const bridge = createMobileDiagramImageBridge(async (source) => {
+      paths.push(source);
+      if (source.includes("res_two")) throw new Error("load failed");
+      return source.includes("res_three") ? null : "data:image/png;base64,AA==";
+    });
+    await bridge.hydrate(diagram, (id, data) => applied.push(`${id}:${data}`), new AbortController().signal);
+    expect(paths).toEqual(["res_one", "res_two", "res_three"].map((id) => `/api/v1/resources/${id}/blob`));
+    expect(applied).toEqual(["node_0:data:image/png;base64,AA==", "node_2:data:image/png;base64,AA=="]);
+    expect(bridge.preview).toBeUndefined();
+  });
+
+  test("does not update a disposed graph or start queued loads after switching notes", async () => {
+    const controller = new AbortController();
+    let requested = 0;
+    let applied = 0;
+    const bridge = createMobileDiagramImageBridge(async () => {
+      requested += 1;
+      return "data:image/png;base64,AA==";
+    });
+    const loading = bridge.hydrate(diagram, () => { applied += 1; }, controller.signal);
+    controller.abort();
+    await loading;
+    expect(requested).toBe(2);
+    expect(applied).toBe(0);
   });
 });

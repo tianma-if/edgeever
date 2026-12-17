@@ -16,7 +16,7 @@ export const TABLE_VIEW_OPERATORS = {
   number: [...COMPARISON_OPERATORS, ...EMPTY_OPERATORS],
   date: ["eq", "lt", "gt", "between", "thisWeek", ...EMPTY_OPERATORS],
   datetime: EMPTY_OPERATORS,
-  select: ["eq", "neq", ...EMPTY_OPERATORS],
+  select: ["in", "notIn", "eq", "neq", ...EMPTY_OPERATORS],
   checkbox: ["eq"],
   attachment: EMPTY_OPERATORS,
 } as const;
@@ -26,6 +26,7 @@ export type TypedTableFilter = {
   fieldId: string;
   operator: TableViewOperator;
   value?: string | number | boolean;
+  values?: string[];
   endValue?: string;
   legacy?: never;
 };
@@ -55,8 +56,15 @@ export const isCalendarDate = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
+export const TABLE_OPTION_LIMIT = 40;
+export const isOptionList = (values: unknown): values is string[] =>
+  Array.isArray(values) && values.length > 0 && values.length <= TABLE_OPTION_LIMIT
+  && values.every(value => typeof value === "string" && value.trim() && value.length <= 80)
+  && new Set(values).size === values.length;
+
 export const isValidTypedTableFilter = (field: TableField, filter: TypedTableFilter) => {
   if (!(TABLE_VIEW_OPERATORS[field.type] as readonly string[]).includes(filter.operator)) return false;
+  if (filter.operator === "in" || filter.operator === "notIn") return isOptionList(filter.values);
   if (!tableFilterNeedsValue(filter.operator)) return true;
   if (field.type === "checkbox") return typeof filter.value === "boolean";
   if (field.type === "number") return typeof filter.value === "number" && Number.isFinite(filter.value);
@@ -87,6 +95,8 @@ export const matchesTypedTableFilter = (
   switch (filter.operator) {
     case "empty": return empty;
     case "notEmpty": return !empty;
+    case "in":
+    case "notIn": return !!filter.values?.length && filter.values.includes(String(value ?? "")) === (filter.operator === "in");
     case "eq": return value === expected;
     case "neq": return value !== expected;
     case "contains":

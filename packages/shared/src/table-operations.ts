@@ -1,4 +1,4 @@
-import { DEFAULT_TABLE_VIEW_ID, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, type NamedTableView } from "./table-view";
+import { isOptionList, DEFAULT_TABLE_VIEW_ID, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, type NamedTableView } from "./table-view";
 import {
   applyTableView, tableDisplayRecord, getTableViewColumns, FIELD_NAME_LIMIT, TABLE_MIN_FIELD_WIDTH,
   addTableField,
@@ -426,20 +426,21 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
     } else if (item.op === "add_timestamp_rule") {
       const field = next.fields.find(f => f.id === item.fieldId);
       const target = next.fields.find(f => f.id === item.targetFieldId);
-      const match = getRequiredString(item.value, "value");
-      if (field?.type !== "select" || !field.options?.includes(match) || target?.type !== "datetime"
+      const matches = item.values === undefined ? [getRequiredString(item.value, "value")] : item.values;
+      if (field?.type !== "select" || !isOptionList(matches) || !matches.every(value => field.options?.includes(value)) || target?.type !== "datetime"
         || [field, target].some(f => Object.hasOwn(next.computed ?? {}, f.id))) {
         throw new StructuredNoteError("invalid_params", "Expected a stored select option and a writable datetime target", 400);
       }
       const rule = {
         trigger: { field: field.id },
-        condition: { op: "eq" as const, left: { field: field.id }, right: match },
+        condition: matches.length === 1 ? { op: "eq" as const, left: { field: field.id }, right: matches[0]! }
+          : { op: "in" as const, value: { field: field.id }, values: matches },
         actions: [{ field: target.id, value: { triggerTime: true as const } }],
       };
       const rules = next.rules ?? [];
       if (!rules.some(existing => JSON.stringify(existing) === JSON.stringify(rule))) {
         next = { ...next, views: getTableViews(next), rules: [...rules, rule],
-          schemaVersion: next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
+          schemaVersion: matches.length > 1 || next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
       }
     } else if (item.op === "set_formula") {
       const expression = parseFormulaTextOrThrow(item.formula, next);

@@ -202,7 +202,7 @@ test("desktop explicit discard clears a conflict whose cloud note is gone", asyn
   try {
     expect(await discardDesktopConflicts()).toBe(1);
     expect(calls.map((call) => call.method)).toEqual(["sync.outbox.list", "sync.outbox.discard"]);
-    expect(calls[1].params).toEqual({ id: 7, version: 2 });
+    expect(calls[1].params).toEqual({ id: 7, version: 2, expectedMemoId: "memo-gone", expectedMemoMissing: false, expectedRowPage: null });
   } finally {
     api.getMemo = originalGetMemo;
     if (previousWindow === undefined) delete globalThis.window;
@@ -1299,8 +1299,8 @@ describe("desktop sync issue actions", () => {
       api: { getMemo: async () => ({ memo: cloud }) },
     }, async (state) => {
       expect(await discardDesktopConflicts()).toBe(2);
-      expect(state.applied).toEqual([{ entityType: "memo", operation: "upsert", entityId: "memo-1", memo: cloud, notebook: null }]);
-      expect(state.acks).toEqual([{ id: 1, version: 2, remoteMemo: cloud }]);
+      expect(state.applied).toEqual([]);
+      expect(state.acks).toEqual([{ id: 1, version: 2, adoptCloud: true, expectedRowPage: null, remoteMemo: cloud }]);
       expect(state.calls.filter((call) => call.method === "sync.outbox.discard").map((call) => call.params)).toEqual([{ id: 2 }]);
     });
   });
@@ -1327,7 +1327,7 @@ describe("desktop sync issue actions", () => {
       api: { getMemo: async () => ({ memo: cloud }) },
     }, async (state) => {
       expect(await discardDesktopMemoConflict("memo-1")).toEqual(cloud);
-      expect(state.acks).toEqual([{ id: 1, version: 2, remoteMemo: cloud }]);
+      expect(state.acks).toEqual([{ id: 1, version: 2, adoptCloud: true, expectedRowPage: null, remoteMemo: cloud }]);
       expect(state.calls.filter((call) => call.method === "sync.outbox.discard").map((call) => call.params)).toEqual([{ id: 2 }]);
       expect(state.events).toEqual(["edgeever:sync-queue-changed"]);
     });

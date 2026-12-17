@@ -11,6 +11,7 @@ import {
   hasTableDocumentMarker,
   parseTableDocument,
   parseTableDocumentMetadata,
+  tablePageEntryFromPrefix,
   removeTableField,
   replaceTableView,
   serializeTableDocument,
@@ -300,6 +301,22 @@ test("row note entry supports any single text column and stays mutually exclusiv
   expect(parsed?.fields.filter((field) => field.page === true).map((field) => field.id)).toEqual(["fld_notes"]);
 });
 
+test("reads a complete entry field from a legacy marker prefix and defers wide headers", () => {
+  const table = createDefaultTableDocument();
+  const prefix = () => serializeTableDocument(table).split("\n\n").at(-1).slice(0, 4096);
+  table.records = Array.from({ length: 200 }, (_, i) => ({ id: String(i), cells: { fld_name: "内容".repeat(100) } }));
+  table.fields[0].page = true;
+  for (const schemaVersion of [1, 2, 3, 4]) {
+    table.schemaVersion = schemaVersion;
+    expect(tablePageEntryFromPrefix(prefix())).toBe(true);
+  }
+  table.schemaVersion = 1;
+  table.fields[0].page = false;
+  expect(tablePageEntryFromPrefix(prefix())).toBe(false);
+  table.fields = Array.from({ length: 100 }, (_, i) => ({ id: String(i), name: "长字段名".repeat(10), type: "text", page: i === 99 }));
+  expect(tablePageEntryFromPrefix(prefix())).toBeNull();
+  expect(getTablePageField(parseTableDocumentMetadata(serializeTableDocument(table))).id).toBe("99");
+});
 
 test("v3 layouts and datetime fields preserve mutually exclusive row note columns", () => {
   let doc = addTableField(createDefaultTableDocument(), { id: "fld_notes", name: "Notes", type: "text" });

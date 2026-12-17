@@ -220,13 +220,14 @@ test("published functions are pure and calls stay pinned across upgrades", () =>
 
 test("every catalog signature parses and round-trips with the advertised arity", () => {
   const names = new Set();
-  const variadic = new Set(["AND", "OR", "CONCAT"]);
+  const variadic = new Set(["IN", "NOT_IN", "AND", "OR", "CONCAT"]);
   for (const fn of TABLE_FORMULA_FUNCTIONS) {
     expect(names.has(fn.name)).toBe(false);
     names.add(fn.name);
     expect(fn.argumentTypes).toHaveLength(fn.arguments.length);
     expect(fn.returns).toBeTruthy();
     const args = fn.arguments.map(name => JSON.stringify(name));
+    if (fn.name === "IN" || fn.name === "NOT_IN") args[0] = 'FIELD("status")';
     const parsed = parseTableFormula(fn.name + "(" + args.join(", ") + ")");
     expect(parseTableFormula(formatTableFormula(parsed))).toEqual(parsed);
     if (variadic.has(fn.name)) {

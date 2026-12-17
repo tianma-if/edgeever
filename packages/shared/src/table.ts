@@ -14,7 +14,7 @@ import {
 export * from "./table-select-color";
 import {
   DEFAULT_TABLE_VIEW_ID, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, TABLE_VIEW_FILTER_LIMIT,
-  isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
+  TABLE_OPTION_LIMIT, isOptionList, isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
   TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_ROW_HEIGHTS, type TableViewColumn, type NamedTableView, type TableViewFilter, type TableViewOperator, type TableViewSort, type TypedTableFilter,
 } from "./table-view";
 
@@ -98,7 +98,6 @@ export type TableSummaryPreview = {
 const TABLE_MARKER = "edgeever-table-v1";
 const TABLE_COMMENT = new RegExp(`<!--\\s*${TABLE_MARKER}:([\\s\\S]*?)\\s*-->`);
 export const FIELD_NAME_LIMIT = 80;
-const OPTION_LIMIT = 40;
 export const CELL_TEXT_LIMIT = 2000;
 const ATTACHMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 const ATTACHMENT_BYTE_LIMIT = 1024 * 1024 * 1024;
@@ -147,7 +146,7 @@ const cleanOptions = (value: unknown) => {
     const option = item.replace(/\s+/g, " ").trim().slice(0, FIELD_NAME_LIMIT);
     if (!option || options.includes(option)) continue;
     options.push(option);
-    if (options.length >= OPTION_LIMIT) break;
+    if (options.length >= TABLE_OPTION_LIMIT) break;
   }
   return options;
 };
@@ -253,6 +252,11 @@ function parseTableCalculations(value: Record<string, unknown>, fields: TableFie
     if ("today" in node) return value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION && node.today === true;
     if ("variable" in node) return typeof node.variable === "string" && !!variables?.has(node.variable);
     if ("field" in node) return known(node.field) && (node.previous === undefined || (!!variables && typeof node.previous === "boolean"));
+    if (node.op === "in" || node.op === "notIn") {
+      const ref = node.value;
+      return value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION && isOptionList(node.values)
+        && isRecord(ref) && fields.some(field => field.id === ref.field && field.type === "select") && valid(ref, variables);
+    }
     if (typeof node.op === "string" && (formulaUnaryOps as readonly string[]).includes(node.op)) {
       return (!engineOnlyFormulaOps.has(node.op) || value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) && valid(node.value, variables);
     }
@@ -349,7 +353,8 @@ const parseNamedTableViews = (value: unknown, fields: TableField[]): NamedTableV
         const value = typeof rule.value === "string" ? rule.value.slice(0, CELL_TEXT_LIMIT)
           : typeof rule.value === "number" || typeof rule.value === "boolean" ? rule.value : undefined;
         const filter: TypedTableFilter = { fieldId: field.id, operator,
-          ...(tableFilterNeedsValue(operator) && value !== undefined ? { value } : {}),
+          ...(operator === "in" || operator === "notIn" ? { values: rule.values as string[] } :
+            tableFilterNeedsValue(operator) && value !== undefined ? { value } : {}),
           ...(operator === "between" && typeof rule.endValue === "string" ? { endValue: rule.endValue } : {}),
         };
         if (!isValidTypedTableFilter(field, filter)) return null;
@@ -548,6 +553,28 @@ function readTableDocumentJson(json: string | null, includeRecords: boolean): Ta
 export { readTableDocumentJson as parseTableDocumentJson };
 export const parseTableDocument = (markdown: string | null | undefined) => readTableDocumentJson(decodeTableDocumentMarker(markdown), true);
 export const parseTableDocumentMetadata = (markdown: string | null | undefined) => readTableDocumentJson(decodeTableDocumentMarker(markdown), false);
+
+// Canonical markers put fields before records. A wide or differently ordered
+// header needs the full legacy parser instead of a guess from a truncated field.
+export const tablePageEntryFromPrefix = (prefix: string): boolean | null => {
+  if (prefix.includes("-->")) return Boolean(getTablePageField(parseTableDocumentMetadata(prefix)));
+  const start = `<!-- ${TABLE_MARKER}:`;
+  if (!prefix.startsWith(start)) return null;
+  try {
+    const raw = prefix.slice(start.length);
+    const json = decodeBase64Url(raw.slice(0, raw.length - raw.length % 4));
+    const end = json.indexOf(',"records":[');
+    if (end < 0) return null;
+    const header = JSON.parse(json.slice(0, end) + "}");
+    if (![TABLE_SCHEMA_VERSION, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION].includes(header.schemaVersion)
+      || !Array.isArray(header.fields)) return null;
+    const fields = header.fields.map(parseField);
+    if (fields.includes(null)) return null;
+    return Boolean(getTablePageField({ fields }));
+  } catch {
+    return null;
+  }
+};
 
 export const hasTableDocumentMarker = (markdown: string | null | undefined) =>
   Boolean(markdown?.match(TABLE_COMMENT));

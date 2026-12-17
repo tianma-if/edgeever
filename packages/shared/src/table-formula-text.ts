@@ -1,3 +1,4 @@
+import { isOptionList } from "./table-view";
 import { parseExpressionAt, tokenizer, type Node } from "acorn";
 import { validFormulaShape, MAX_FORMULA_NODES, historyFunctions, type TableFunction, type Formula, type FormulaBinaryOp } from "./table-formula";
 
@@ -7,6 +8,8 @@ export const TABLE_FORMULA_FUNCTIONS = [
   { name: "VARIABLE", arguments: ["name"], argumentTypes: ["text"], returns: "variable" },
   { name: "TRIGGER_TIME", arguments: [], argumentTypes: [], returns: "datetime" },
   { name: "TODAY", arguments: [], argumentTypes: [], returns: "date" },
+  { name: "IN", arguments: ["field", "option", "..."], argumentTypes: ["field", "text", "text"], returns: "boolean" },
+  { name: "NOT_IN", arguments: ["field", "option", "..."], argumentTypes: ["field", "text", "text"], returns: "boolean" },
   { name: "EMPTY", arguments: ["value"], argumentTypes: ["any"], returns: "boolean" },
   { name: "NOT", arguments: ["value"], argumentTypes: ["boolean"], returns: "boolean" },
   { name: "ABS", arguments: ["value"], argumentTypes: ["number"], returns: "number" },
@@ -99,7 +102,7 @@ export function parseTableFormula(source: string, functions: TableFunction[] = [
       return { call: custom, args: node.arguments.map(read) };
     }
     const definition = TABLE_FORMULA_FUNCTIONS.find(item => item.name === name);
-    const validArity = definition && (variadicBinary.has(name) ? node.arguments.length >= 2 : definition.arguments.length === node.arguments.length);
+    const validArity = definition && (variadicBinary.has(name) || name === "IN" || name === "NOT_IN" ? node.arguments.length >= 2 : definition.arguments.length === node.arguments.length);
     if (!validArity || node.arguments.some((item: ExpressionNode) => item.type === "SpreadElement")) return reject(node, "Unknown function or incorrect arguments");
     const args: Formula[] = node.arguments.map(read);
     const history = historyFunctions.find(item => item === name);
@@ -113,6 +116,11 @@ export function parseTableFormula(source: string, functions: TableFunction[] = [
     }
     if (name === "TRIGGER_TIME") return { triggerTime: true };
     if (name === "TODAY") return { today: true };
+    if (name === "IN" || name === "NOT_IN") {
+      const [value, ...values] = args;
+      if (!value || typeof value !== "object" || !("field" in value) || !isOptionList(values)) return reject(node, "Expected a field and unique options");
+      return { op: name === "IN" ? "in" : "notIn", value, values };
+    }
     if (name === "EMPTY") return { op: "empty", value: args[0]! };
     if (name === "NOT") return { op: "not", value: args[0]! };
     if (name === "ABS") return { op: "abs", value: args[0]! };
@@ -133,6 +141,7 @@ export function formatTableFormula(formula: Formula): string {
   if ("variable" in formula) return `VARIABLE(${JSON.stringify(formula.variable)})`;
   if ("triggerTime" in formula) return "TRIGGER_TIME()";
   if ("today" in formula) return "TODAY()";
+  if ("values" in formula) return (formula.op === "in" ? "IN" : "NOT_IN") + "(" + [formula.value, ...formula.values].map(formatTableFormula).join(", ") + ")";
   if ("value" in formula) {
     const name = formula.op === "empty" ? "EMPTY" : formula.op === "not" ? "NOT" : "ABS";
     return `${name}(${formatTableFormula(formula.value)})`;

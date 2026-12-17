@@ -135,6 +135,7 @@ import {
   type MobileOutlineItem,
 } from "../lib/mobile-outline";
 import { planMobileNoteImageRender } from "../lib/mobile-note-image-export";
+import { createMobileDiagramImageBridge } from "../lib/mobile-diagram-images";
 import { toProtectedResourceLoadPath } from "../lib/mobile-protected-resources";
 
 type EditorDoc = TiptapDoc;
@@ -187,6 +188,7 @@ type LocalTiptapEditorSharedProps = {
   onAiCancel?: (requestId: string) => Promise<void>;
   visualDiagramJson?: string;
   visualDiagramNote?: boolean;
+  previewImageLabel?: string;
   onImagePreview?: (payloadJson: string) => Promise<void>;
   onDoublePress?: (targetJson?: string) => Promise<void>;
   onTapPress?: (targetJson?: string) => Promise<void>;
@@ -463,14 +465,19 @@ Graph.registerConnector(MIND_MAP_CONNECTOR_NAME, mindMapConnector, true);
 
 const ReadOnlyX6Diagram = ({
   diagram,
+  images,
   locale,
+  previewImageLabel,
   theme,
 }: {
   diagram: DiagramDocument;
+  images: ReturnType<typeof createMobileDiagramImageBridge>;
   locale: MobileEditorLocale;
+  previewImageLabel?: string;
   theme: "light" | "dark";
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const interactiveImages = Boolean(images.preview && diagram.kind === "mind-map" && diagram.nodes.some((node) => node.imageResourceId));
 
   useEffect(() => {
     const container = containerRef.current;
@@ -486,7 +493,10 @@ const ReadOnlyX6Diagram = ({
         + Number.parseFloat(containerStyle.marginRight || "0");
       return Math.max(1, parent.clientWidth - horizontalPadding - horizontalMargin);
     };
-    const cells = diagramDocumentToX6Cells(diagram, theme);
+    const cells = diagramDocumentToX6Cells(diagram, theme, {
+      resolveResourceUrl: images.resolveResourceUrl,
+      previewImageLabel: images.preview ? previewImageLabel : undefined,
+    });
     const graph = new Graph({
       container,
       // The empty mount node can report 0 before X6 assigns its own inline size.
@@ -502,18 +512,26 @@ const ReadOnlyX6Diagram = ({
     graph.addNodes(cells.nodes);
     graph.addEdges(cells.edges);
 
-    const reader = attachDiagramReader(graph, container, { ...diagram, nodes: diagram.nodes.map((node, index) => ({ ...node, width: cells.nodes[index].width, height: cells.nodes[index].height })) }, locale, theme === "dark");
+    const loading = new AbortController();
+    void images.hydrate(diagram, (id, href) => {
+      graph.getCellById(id)?.attr({ nodeImage: { href, xlinkHref: href } });
+    }, loading.signal);
+    const reader = attachDiagramReader(graph, container, {
+      ...diagram,
+      nodes: diagram.nodes.map((node, index) => ({ ...node, width: cells.nodes[index].width, height: cells.nodes[index].height })),
+    }, locale, theme === "dark", images.preview);
     const fit = () => reader.resize(measureWidth(), Math.max(1, container.clientHeight));
     const frame = window.requestAnimationFrame(fit);
     const observer = new ResizeObserver(fit);
     observer.observe(parent ?? container);
     return () => {
+      loading.abort();
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       reader.dispose();
       graph.dispose();
     };
-  }, [diagram, theme, locale]);
+  }, [diagram, images, theme, locale, previewImageLabel]);
 
   const title = diagram.kind === "mind-map"
     ? getMobileEditorCopy(locale).diagram.mindMap
@@ -522,7 +540,7 @@ const ReadOnlyX6Diagram = ({
       : getMobileEditorCopy(locale).diagram.flowchart;
   return (
     <section className="edgeever-x6-document">
-      <div aria-label={title} className="edgeever-x6-diagram" key={diagram.kind} ref={containerRef} role="img" />
+      <div aria-label={title} className="edgeever-x6-diagram" key={diagram.kind} ref={containerRef} role={interactiveImages ? "group" : "img"} />
     </section>
   );
 };
@@ -768,6 +786,11 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onOutlineChangeRef.current = props.onOutlineChange;
   onReaderScrollRef.current = props.onReaderScroll;
   onImageExportEventRef.current = props.onImageExportEvent;
+  const canPreviewImages = Boolean(isViewer && props.onImagePreview);
+  const diagramImages = useMemo(() => createMobileDiagramImageBridge(
+    (source) => onLoadResourceRef.current(source),
+    canPreviewImages ? (payload) => void onImagePreviewRef.current?.(payload) : undefined,
+  ), [canPreviewImages]);
   const protectedImageExtension = useMemo(
     () => createProtectedImageExtension(
       props.baseUrl,
@@ -2228,7 +2251,13 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       ) : null}
       {isViewer && visualDiagram ? (
         <div className="edgeever-editor-scroll">
-          <ReadOnlyX6Diagram diagram={visualDiagram} locale={props.locale} theme={props.theme} />
+          <ReadOnlyX6Diagram
+            diagram={visualDiagram}
+            images={diagramImages}
+            locale={props.locale}
+            previewImageLabel={props.previewImageLabel}
+            theme={props.theme}
+          />
         </div>
       ) : (
         <EditorContent className="edgeever-editor-scroll" editor={editor} />

@@ -814,6 +814,8 @@ export const es = {
     editPageTitle: "Editar título de fila",
     pageProperties: "Propiedades de fila",
     linkedTableTooltip: "Tabla vinculada: {{name}}",
+    hideRowPages: "Ocultar notas de filas de tabla",
+    pageOffline: "Conéctate para abrir la nota de fila por primera vez. Las notas en caché se pueden editar sin conexión.",
     pageTrashed: "Restaura la nota desde la papelera para abrirla.",
     pageTitleLimit: "Acorta el título a 160 caracteres para abrir la nota.",
     "editUrlTooltip": "Editar URL",

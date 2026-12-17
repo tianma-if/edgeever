@@ -118,6 +118,163 @@ await request("sync.apply", {
 });
 inbox = (await request("notebook.list")).notebooks.find((notebook) => notebook.id === "ws_1_inbox");
 assert.ok(inbox, "sidecar should keep the workspace inbox even when its remote slug was renamed");
+const rowPage = { tableId: "table-1072", recordId: "record-1072" };
+const linked = { ...remoteMemo("page-1072"), tags: ["Row"], rowPage, contentMarkdown: "preserved body" };
+await applyRemoteMemo({ ...linked, rowPage: undefined });
+const initialLink = await request("memo.rowPage", rowPage);
+assert.equal(initialLink.id, null);
+await request("sync.apply", {
+  cacheRowPageSince: initialLink.observedChange,
+  changes: [{ entityType: "memo", operation: "upsert", entityId: linked.id, memo: { ...linked, contentMarkdown: "" } }],
+});
+assert.equal((await request("memo.rowPage", rowPage)).id, linked.id);
+const reopened = (await request("memo.get", { memoId: linked.id })).memo;
+assert.deepEqual(reopened.rowPage, rowPage);
+assert.equal(reopened.contentMarkdown, linked.contentMarkdown);
+const rowList = async (options) => (await request("memo.list", {
+  scope: "all-notes", hideRowPages: true, ...options,
+})).memos.find(item => item.id === linked.id);
+assert.ok(await rowList({}));
+const tableDoc = createDefaultTableDocument();
+tableDoc.fields[0].page = true;
+const sourceTable = { ...remoteMemo(rowPage.tableId), contentMarkdown: serializeTableDocument(tableDoc) };
+await applyRemoteMemo(sourceTable);
+assert.equal(await rowList({}), undefined);
+assert.equal(await rowList({ notebookId: inbox.id }), undefined);
+assert.equal((await rowList({ hideRowPages: false })).rowSource.id, sourceTable.id);
+assert.equal((await rowList({ q: "page-1072" })).rowSource.id, sourceTable.id);
+assert.equal((await rowList({ tag: "Row" })).rowSource.id, sourceTable.id);
+await applyRemoteMemo({ ...linked, isDeleted: true });
+assert.equal((await rowList({ trash: true })).rowSource.id, sourceTable.id);
+await applyRemoteMemo(linked);
+tableDoc.fields[0].page = false;
+await applyRemoteMemo({ ...sourceTable, contentMarkdown: serializeTableDocument(tableDoc) });
+assert.equal((await rowList({})).id, linked.id);
+assert.equal((await request("memo.rowPage", rowPage)).id, linked.id);
+await applyRemoteMemo(sourceTable);
+assert.equal(await rowList({}), undefined);
+await applyRemoteMemo({ ...sourceTable, isDeleted: true });
+assert.ok(await rowList({}));
+await applyRemoteMemo(sourceTable);
+assert.equal(await rowList({}), undefined);
+await applyRemoteMemo({ ...linked, rowPage: undefined });
+assert.ok(await rowList({}));
+assert.equal((await request("memo.rowPage", rowPage)).id, null);
+assert.equal((await request("memo.get", { memoId: linked.id })).memo.contentMarkdown, linked.contentMarkdown);
+await assert.rejects(request("sync.apply", {
+  cacheRowPageSince: initialLink.observedChange,
+  changes: [{ entityType: "memo", operation: "upsert", entityId: linked.id, memo: linked }],
+}), /row_page_changed/);
+assert.equal((await request("memo.rowPage", rowPage)).id, null);
+for (const linkedPage of [undefined, rowPage]) {
+  const base = { ...remoteMemo(linkedPage ? "linked-ack" : "plain-ack"), rowPage: linkedPage };
+  const read = async () => (await request("memo.get", { memoId: base.id })).memo;
+  const queued = async () => (await request("sync.outbox.list", { limit: 200, includeConflicts: true })).items.find(item => item.entityId === base.id);
+  const edit = async (contentMarkdown) => {
+    const current = await read();
+    await request("memo.update", {
+      memoId: base.id, title: base.title, tags: [], contentMarkdown, contentText: contentMarkdown,
+      expectedRevision: current.revision, expectedContentHash: current.contentHash,
+    });
+    return queued();
+  };
+  const ack = (item, remoteMemo, adoptCloud = false) =>
+    request("sync.outbox.ack", { id: item.id, version: item.version, remoteMemo, adoptCloud, expectedRowPage: item.rowPage ?? null });
+  await applyRemoteMemo(base);
+  const first = await edit("local conflict");
+  await request("sync.outbox.fail", { id: first.id, version: first.version, conflict: true, error: "conflict" });
+  const cloud = { ...base, contentMarkdown: "cloud", contentHash: "cloud", revision: 5 };
+  await applyRemoteMemo(cloud);
+  assert.equal((await read()).contentMarkdown, "local conflict");
+  const changed = await edit("later edit");
+  const scoped = await request("sync.outbox.list", { entityId: base.id, includeConflicts: true });
+  assert.deepEqual(scoped.items, [changed]);
+  await assert.rejects(request("sync.apply", {
+    adoptCloud: true,
+    changes: [{ entityType: "memo", operation: "upsert", entityId: base.id, memo: cloud }],
+  }), /changed during acknowledgement/);
+  await assert.rejects(ack(first, cloud, true), /changed during acknowledgement/);
+  assert.deepEqual(await queued(), changed);
+  await assert.rejects(ack(changed, { ...cloud, excerpt: null }, true), /excerpt/);
+  assert.deepEqual(await queued(), changed);
+  assert.equal((await read()).contentMarkdown, "later edit");
+  if (linkedPage) {
+    for (const scope of [{ entityId: base.id }, {}]) {
+      const snapshot = await request("sync.outbox.list", { ...scope, limit: 200, includeConflicts: true });
+      const conflict = snapshot.items.find(item => item.id === changed.id);
+      assert.deepEqual(conflict.rowPage, linkedPage);
+      await applyRemoteMemo({ ...cloud, rowPage: undefined });
+      await assert.rejects(ack(conflict, cloud, true), /changed during acknowledgement/);
+      await assert.rejects(request("sync.outbox.discard", {
+        id: conflict.id, version: conflict.version, expectedMemoId: base.id, expectedRowPage: conflict.rowPage,
+      }), /changed before it was discarded/);
+      assert.equal((await read()).rowPage, undefined);
+      assert.equal((await read()).contentMarkdown, "later edit");
+      const { rowPage: previousPage, ...expectedQueue } = conflict;
+      assert.deepEqual(await queued(), expectedQueue);
+      await applyRemoteMemo(cloud);
+    }
+  }
+  await ack(changed, cloud, true);
+  assert.equal((await read()).contentMarkdown, "cloud");
+  assert.equal(await queued(), undefined);
+  const upload = await edit("upload");
+  assert.equal(upload.payload.expectedRevision, 5);
+  const successor = await edit("successor");
+  await ack(upload, { ...cloud, revision: 6, contentMarkdown: "upload", contentHash: "upload" });
+  assert.equal((await read()).contentMarkdown, "successor");
+  assert.equal((await queued()).payload.expectedRevision, 6);
+  await applyRemoteMemo({ ...cloud, rowPage: undefined });
+  assert.equal((await read()).rowPage, undefined);
+  assert.equal((await read()).contentMarkdown, "successor");
+  const confirmed = await ack(successor, { ...cloud, revision: 7, contentMarkdown: "successor", contentHash: "successor" });
+  assert.equal(confirmed.memo.rowPage, undefined);
+  assert.equal((await read()).revision, 7);
+  assert.equal((await read()).rowPage, undefined, "an in-flight update cannot reattach a detached row");
+  assert.equal(await queued(), undefined);
+  if (linkedPage) continue;
+  const discard404 = (item) => request("sync.outbox.discard", {
+    id: item.id, version: item.version, expectedMemoId: item.entityId,
+    expectedMemoMissing: item.memoMissing === true, expectedRowPage: item.rowPage ?? null,
+  });
+  const draft = await edit("before purge");
+  await request("sync.outbox.fail", { id: draft.id, version: draft.version, conflict: true, error: "conflict" });
+  const stale = await queued();
+  const latest = await edit("newer draft");
+  await assert.rejects(discard404(stale), /changed before it was discarded/);
+  assert.deepEqual(await queued(), latest);
+  assert.equal((await read()).contentMarkdown, "newer draft");
+  await request("sync.apply", { changes: [{ entityType: "memo", entityId: base.id, operation: "delete" }] });
+  assert.equal((await request("memo.get", { memoId: base.id, includeDeleted: true })).memo.isDeleted, true);
+  const db = new Database(join(dataDir, "edgeever.sqlite"));
+  db.run("CREATE TEMP TABLE saved_memo AS SELECT * FROM memos WHERE id=?", [base.id]);
+  db.run("CREATE TEMP TABLE saved_body AS SELECT * FROM memo_contents WHERE memo_id=?", [base.id]);
+  const present = await queued();
+  assert.equal(present.memoMissing, undefined);
+  await request("memo.delete", { memoId: base.id, permanent: true });
+  const items = async () => (await request("sync.outbox.list", { entityId: base.id, includeConflicts: true })).items;
+  const [missing, deletion] = await items();
+  assert.deepEqual(missing, { ...present, memoMissing: true });
+  assert.equal(deletion.kind, "memo.delete");
+  await assert.rejects(discard404(present), /changed before it was discarded/);
+  await assert.rejects(discard404({ ...missing, entityId: "different" }), /changed before it was discarded/);
+  await assert.rejects(ack(missing, cloud, true), /changed during acknowledgement/);
+  await applyRemoteMemo(cloud);
+  assert.deepEqual(await items(), [missing, deletion]);
+  db.run("INSERT INTO memos SELECT * FROM saved_memo");
+  db.run("INSERT INTO memo_contents SELECT * FROM saved_body");
+  await assert.rejects(discard404(missing), /changed before it was discarded/);
+  assert.deepEqual(await items(), [present, deletion]);
+  assert.equal((await request("memo.get", { memoId: base.id, includeDeleted: true })).memo.contentMarkdown, "newer draft");
+  db.run("PRAGMA foreign_keys=ON");
+  db.run("DELETE FROM memos WHERE id=?", [base.id]);
+  db.close();
+  const [refreshed] = await items();
+  assert.deepEqual(refreshed, missing);
+  await discard404(refreshed);
+  assert.deepEqual(await items(), [deletion]);
+  await request("sync.outbox.discard", { id: deletion.id });
+}
 const cancelledImport = (await request("memo.create", {
   notebookId: inbox.id, title: "Failed screenshot import", contentMarkdown: "", tags: [],
 })).memo;
@@ -764,4 +921,4 @@ assert.ok(!todoMemos.some((memo) => memo.id === plainCreated.id), "memo.listTodo
 
 child.stdin.end();
 await new Promise((resolve) => child.once("close", resolve));
-console.log(JSON.stringify({ ok: true, checked: ["notebook.appearance.roundtrip-sync-rollback", "memo.create", "memo.list.search", "memo.list.untitled", "memo.list.noteKind", "memo.table.v4.edit-restore", "memo.list.tag", "memo.list.subtree", "memo.listTodoMemos", "memo.update", "memo.update.coalesce", "memo.revisions", "memo.restoreRevision", "memo.revision.cache", "tag.rename", "memo.moveBatch", "memo.pinBatch", "memo.deleteBatch", "memo.restore", "memo.emptyTrash", "memo.merge", "template.cache", "template.create.payload", "template.delete", "storage.backup", "storage.backups", "storage.restore", "sync.apply.merge-page-order", "sync.apply.deleted-notebook", "sync.apply.renamed-inbox", "sync.outbox", "sync.outbox.notebook-remap", "sync.outbox.notebook-remap-rollback", "sync.outbox.retry", "sync.outbox.recoverMemoUpdate", "sync.outbox.discard", "notebook.delete.empty-tree", "notebook.delete.not-empty"] }));
+console.log(JSON.stringify({ ok: true, checked: ["notebook.appearance.roundtrip-sync-rollback", "memo.create", "memo.list.search", "memo.list.untitled", "memo.list.noteKind", "memo.table.v4.edit-restore", "memo.list.tag", "memo.list.subtree", "memo.listTodoMemos", "memo.update", "memo.update.coalesce", "memo.revisions", "memo.restoreRevision", "memo.revision.cache", "tag.rename", "memo.moveBatch", "memo.pinBatch", "memo.deleteBatch", "memo.restore", "memo.emptyTrash", "memo.merge", "template.cache", "template.create.payload", "template.delete", "storage.backup", "storage.backups", "storage.restore", "sync.apply.merge-page-order", "sync.apply.deleted-notebook", "sync.apply.renamed-inbox", "sync.outbox", "sync.outbox.notebook-remap", "sync.outbox.notebook-remap-rollback", "sync.outbox.retry", "sync.outbox.recoverMemoUpdate", "sync.outbox.discard", "notebook.delete.empty-tree", "notebook.delete.not-empty", "sync.outbox.adopt-and-ack", "sync.outbox.missing-404"] }));

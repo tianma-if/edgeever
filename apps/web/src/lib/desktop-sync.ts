@@ -457,7 +457,7 @@ const acknowledge = async (
   remoteTemplate?: DesktopRpcResponses["template.list"]["templates"][number],
 ) => {
   if (remoteNotebook) await applyRemoteNotebook(remoteNotebook);
-  await request("sync.outbox.ack", { id: item.id, version: item.version, remoteMemo, remoteNotebook, remoteTemplate });
+  return request("sync.outbox.ack", { id: item.id, version: item.version, remoteMemo, remoteNotebook, remoteTemplate });
 };
 
 type DesktopTableAttempt = {
@@ -570,8 +570,8 @@ const syncOutboxItem = async (item: DesktopOutboxItem, stagedRewrites: StagedRes
         localRevisions,
       });
       if (recovery === "ack") {
-        await acknowledge(item, remote.memo);
-        return remote.memo;
+        const result = await acknowledge(item, remote.memo);
+        return result.memo ?? remote.memo;
       }
       if (recovery !== "rebase") {
         throw new ApiRequestError(
@@ -595,8 +595,8 @@ const syncOutboxItem = async (item: DesktopOutboxItem, stagedRewrites: StagedRes
       contentMarkdown: typeof payload.contentMarkdown === "string" ? payload.contentMarkdown : undefined,
       tags: Array.isArray(payload.tags) ? payload.tags.filter((tag): tag is string => typeof tag === "string") : [],
     });
-    await acknowledge(item, data.memo);
-    return data.memo;
+    const result = await acknowledge(item, data.memo);
+    return result.memo ?? data.memo;
   }
 
   if (item.kind === "memo.delete") {
@@ -1151,6 +1151,13 @@ export const createDesktopSyncDiagnosticText = (items: DesktopOutboxItem[], glob
   })),
 }, null, 2);
 
+const adoptDesktopConflict = async (item: DesktopOutboxItem, remoteMemo: MemoDetail) => {
+  if (item.memoMissing) throw new Error("Memo update changed during acknowledgement");
+  await request("sync.outbox.ack", {
+    id: item.id, version: item.version, adoptCloud: true, expectedRowPage: item.rowPage ?? null, remoteMemo,
+  });
+};
+
 export const discardDesktopConflicts = async () => {
   const response = await request("sync.outbox.list", { limit: 200, includeConflicts: true });
   const conflicts = response.items.filter((item) => item.status === "conflict");
@@ -1158,9 +1165,6 @@ export const discardDesktopConflicts = async () => {
 
   for (const item of conflicts) {
     if (item.kind === "memo.update") {
-      // Replace the local conflicted draft with the authoritative remote memo
-      // before removing the queue item. Keep the conflict on read failures
-      // unless the server confirms that the note no longer exists.
       let remote: Awaited<ReturnType<typeof api.getMemo>>;
       try {
         remote = await api.getMemo(item.entityId, { includeDeleted: true });
@@ -1168,14 +1172,14 @@ export const discardDesktopConflicts = async () => {
         if (!(error instanceof ApiRequestError) || error.status !== 404) throw error;
         // Explicit discard can resolve a conflict left behind after the note
         // was permanently deleted and no cloud version exists to adopt.
-        await request("sync.outbox.discard", { id: item.id, version: item.version });
+        await request("sync.outbox.discard", {
+          id: item.id, version: item.version, expectedMemoId: item.entityId,
+          expectedMemoMissing: item.memoMissing === true, expectedRowPage: item.rowPage ?? null,
+        });
         discarded += 1;
         continue;
       }
-      await request("sync.apply", {
-        changes: [{ entityType: "memo", operation: "upsert", entityId: remote.memo.id, memo: remote.memo, notebook: null }],
-      });
-      await request("sync.outbox.ack", { id: item.id, version: item.version, remoteMemo: remote.memo });
+      await adoptDesktopConflict(item, remote.memo);
     } else {
       await request("sync.outbox.discard", { id: item.id });
     }
@@ -1190,18 +1194,21 @@ export const discardDesktopConflicts = async () => {
  * store with the authoritative cloud memo.
  */
 export const discardDesktopMemoConflict = async (memoId: string) => {
+  const response = await request("sync.outbox.list", { limit: 200, includeConflicts: true, entityId: memoId });
   const remote = await api.getMemo(memoId, { includeDeleted: true });
-  await request("sync.apply", {
-    changes: [{ entityType: "memo", operation: "upsert", entityId: remote.memo.id, memo: remote.memo, notebook: null }],
-  });
-
-  const response = await request("sync.outbox.list", { limit: 200, includeConflicts: true });
+  const update = response.items.find(item => item.entityId === memoId && item.kind === "memo.update" && item.status === "conflict");
+  if (!update) {
+    await request("sync.apply", {
+      adoptCloud: true,
+      changes: [{ entityType: "memo", operation: "upsert", entityId: remote.memo.id, memo: remote.memo, notebook: null }],
+    });
+  }
   for (const item of response.items) {
     if (item.entityId !== memoId || item.status !== "conflict") {
       continue;
     }
     if (item.kind === "memo.update") {
-      await request("sync.outbox.ack", { id: item.id, version: item.version, remoteMemo: remote.memo });
+      await adoptDesktopConflict(item, remote.memo);
     } else {
       await request("sync.outbox.discard", { id: item.id });
     }

@@ -21,6 +21,8 @@ import {
   isWhiteboardInternalResourceFilename,
   listEmbeddedCanvasResourceIds,
   getTableSummary,
+  getTablePageField,
+  parseTableDocumentMetadata,
   getNotebookDescendantIds,
   excludedNotebookIds,
   resolveMemoListScope,
@@ -55,6 +57,7 @@ import { getLocalActionQueueId } from "@/lib/sync-queue";
 export type LocalMemoListParams = {
   scope?: MemoListScope;
   notebookId?: string | null;
+  hideRowPages?: boolean;
   includeTotal?: boolean;
   /** Remote continuation token; local mirrors use offset instead. */
   cursor?: string | null;
@@ -292,14 +295,27 @@ export const listLocalMemos = async (
   const tag = params.tag?.trim().toLocaleLowerCase();
   const offset = Math.max(0, params.offset ?? 0);
   const limit = params.limit ?? 50;
+  const hideRows = params.hideRowPages && (listScope || notebookIds?.length) && !params.trash && !tag && !params.q?.trim();
+  const sources = new Map<string, LocalMemo>();
+  const enabled = new Map<string, boolean>();
+  const hasEntry = (id: string) => {
+    if (!enabled.has(id)) enabled.set(id, Boolean(getTablePageField(parseTableDocumentMetadata(sources.get(id)?.contentMarkdown))));
+    return enabled.get(id);
+  };
   const pageResult = (page: LocalMemo[], totalCount: number) => ({
-    memos: page.map(toSummary),
+    memos: page.map(memo => {
+      const parent = memo.rowPage && sources.get(memo.rowPage.tableId);
+      const summary = toSummary(memo);
+      if (parent && !parent.isDeleted) summary.rowSource = { id: parent.id, title: parent.title };
+      return summary;
+    }),
     ...(params.includeTotal === false ? {} : { totalCount }),
     nextCursor: offset + page.length < totalCount ? String(offset + page.length) : null,
   });
 
   const matches = (memo: LocalMemo) => {
     if (memo.isDeleted !== Boolean(params.trash)) return false;
+    if (hideRows && memo.rowPage && hasEntry(memo.rowPage.tableId)) return false;
     if (excluded.has(memo.notebookId)) return false;
     if (notebookIds?.length && !notebookIds.includes(memo.notebookId)) return false;
     if (tag && !memo.tags.some((memoTag) => memoTag.toLocaleLowerCase() === tag)) return false;
@@ -310,15 +326,25 @@ export const listLocalMemos = async (
   };
 
   // Keep only the ordered IDs between pages. A first-page refresh always rebuilds the order.
-  const orderKey = listScope && JSON.stringify([scope, listScope, params.sort, params.filter, ...excluded]);
+  const orderKey = (listScope || hideRows)
+    && JSON.stringify([scope, listScope, notebookIds, params.sort, params.filter, hideRows, ...excluded]);
   if (order && order.key === orderKey && offset > 0) {
     const keys = order.ids.slice(offset, offset + limit).map((id): [string, string] => [scope, id]);
     const page = await localDb.memos.bulkGet(keys);
+    const ids = new Set(page.flatMap(memo => memo?.rowPage ? [memo.rowPage.tableId] : []));
+    if (ids.size) {
+      const parents = await localDb.memos.bulkGet(Array.from(ids, (id): [string, string] => [scope, id]));
+      for (const parent of parents) if (parent && !parent.isDeleted) sources.set(parent.id, parent);
+    }
     if (page.every((memo): memo is LocalMemo => Boolean(memo && matches(memo)))) {
       return pageResult(page, order.ids.length);
     }
   }
-  let memos = (await localDb.memos.where("scope").equals(scope).toArray()).filter(matches);
+  const all = await localDb.memos.where("scope").equals(scope).toArray();
+  enabled.clear();
+  sources.clear();
+  for (const memo of all) if (!memo.isDeleted) sources.set(memo.id, memo);
+  let memos = all.filter(matches);
 
   const compareMemos = (left: LocalMemo, right: LocalMemo) => {
     if (params.trash) return (right.deletedAt ?? "").localeCompare(left.deletedAt ?? "") || right.id.localeCompare(left.id);

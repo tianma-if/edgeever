@@ -102,7 +102,7 @@ const tableRuleSchema = {
         { type: "boolean" },
         { type: "string", minLength: 1 },
       ],
-      description: 'Boolean or formula text condition, e.g. FIELD("fld_status") === "Done". Defaults to true.',
+      description: 'Boolean or formula text condition, e.g. IN(FIELD("fld_status"), "Done", "Closed"). Defaults to true.',
     },
     cascade: { type: "boolean", description: "Allow rule writes to trigger downstream rules (upgrades table to v4)." },
     actions: { type: "array", minItems: 1, maxItems: 40, items: tableRuleActionSchema },
@@ -354,7 +354,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "update_table_schema",
-    description: 'Apply schema, formula, automation rule, property history, row-note page, and view changes to one structured table memo. Operations: add_field, update_field, remove_field, set_formula (create a new formula column with name+formula or convert/edit an existing non-page column with fieldId+formula using stable field IDs like FIELD("fld_x"), TODAY(), IF, ===, !==, <, <=, >, >=, &&, ||, !, +, -, *, /, ABS, CONCAT, MINUTES_BETWEEN, DAYS_BETWEEN, HISTORY_LOG, STATUS_PATH, CHANGE_COUNT, ENTER_COUNT, LAST_ENTERED, MINUTES_IN), remove_formula (convert formula column back to a regular type, resetting cells to empty), add_timestamp_rule, add_rule, update_rule, remove_rule, set_track_history, clear_history, set_page_field, upsert_view, remove_view. duplicate_field copies fieldId and all values beside it. insert_field places field beside targetFieldId. move_field moves fieldId beside targetFieldId. auto_fit_column estimates fieldId width from filtered rows. update_view_layout patches width/hidden for fieldId, freezeThrough, rowHeight, match, filters or sorts. Arrays replace existing rules, [] clears them. First use dryRun to preview changedCellCount, removedAttachmentCount, and clearedHistoryCount. If existing values or history would be cleared, pass allowDataChanges=true to execute.',
+    description: 'Apply schema, formula, automation rule, property history, row-note page, and view changes to one structured table memo. Operations: add_field, update_field, remove_field, set_formula (create a new formula column with name+formula or convert/edit an existing non-page column with fieldId+formula using stable field IDs like FIELD("fld_x"), TODAY(), IF, IN, NOT_IN, ===, !==, <, <=, >, >=, &&, ||, !, +, -, *, /, ABS, CONCAT, MINUTES_BETWEEN, DAYS_BETWEEN, HISTORY_LOG, STATUS_PATH, CHANGE_COUNT, ENTER_COUNT, LAST_ENTERED, MINUTES_IN), remove_formula (convert formula column back to a regular type, resetting cells to empty), add_timestamp_rule, add_rule, update_rule, remove_rule, set_track_history, clear_history, set_page_field, upsert_view, remove_view. duplicate_field copies fieldId and all values beside it. insert_field places field beside targetFieldId. move_field moves fieldId beside targetFieldId. auto_fit_column estimates fieldId width from filtered rows. update_view_layout patches width/hidden for fieldId, freezeThrough, rowHeight, match, filters or sorts. Arrays replace existing rules, [] clears them. First use dryRun to preview changedCellCount, removedAttachmentCount, and clearedHistoryCount. If existing values or history would be cleared, pass allowDataChanges=true to execute.',
     inputSchema: {
       type: "object", required: ["memoId", "expectedRevision", "operations"], additionalProperties: false,
       properties: {
@@ -379,6 +379,7 @@ const MCP_TOOL_DEFINITIONS = [
               },
               targetFieldId: { type: "string", minLength: 1 },
               value: { type: "string", minLength: 1 },
+              values: { type: "array", minItems: 1, maxItems: 40, uniqueItems: true, items: { type: "string" }, description: "For add_timestamp_rule, match any of these select options instead of value." },
               fieldId: { oneOf: [{ type: "string", minLength: 1 }, { type: "null" }] },
               name: { type: "string", minLength: 1, maxLength: 80 },
               formula: { type: "string", minLength: 1 },
@@ -400,6 +401,7 @@ const MCP_TOOL_DEFINITIONS = [
                 type: "object", required: ["fieldId", "operator"], properties: {
                   fieldId: { type: "string" }, operator: { type: "string", enum: [...new Set(Object.values(TABLE_VIEW_OPERATORS).flat())] },
                   value: { type: ["string", "number", "boolean"] }, endValue: { type: "string" },
+                  values: { type: "array", minItems: 1, maxItems: 40, uniqueItems: true, items: { type: "string" }, description: "Select options for in or notIn." },
                 },
               } },
               sorts: { type: "array", items: { type: "object", required: ["fieldId", "direction"], properties: {
