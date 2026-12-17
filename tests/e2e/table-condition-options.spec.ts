@@ -36,6 +36,8 @@ test("filter single-select rows by multiple options and reopen saved choices", a
     await page.reload();
     await expect(page.locator("tr[data-record-id]")).toHaveCount(2);
     await page.getByRole("button", { name: /^筛选/ }).click();
+    await button("筛选值").focus();
+    await expect(page.getByRole("tooltip")).toHaveText("Ready, Done");
     await button("筛选值").click();
     for (const name of options.slice(0, 2)) await expect(page.getByRole("checkbox", { name })).toBeChecked();
   } finally {

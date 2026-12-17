@@ -60,6 +60,8 @@ export const zhTW = {
       VARIABLE: "引用前序動作設置的變量。",
       TRIGGER_TIME: "返回本次操作的觸發時間。",
       TODAY: "返回當前本地日期（YYYY-MM-DD）。",
+      IN: "判斷單選欄位的值是否為指定選項之一。",
+      NOT_IN: "判斷單選欄位的值是否不在指定選項中。",
       EMPTY: "判斷值是否為空。",
       NOT: "對布林值取反。",
       ABS: "返回數字的絕對值。",

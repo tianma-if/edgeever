@@ -21,8 +21,10 @@ test("switch row heights independently and wrap multiline text", async ({ page }
     const row = page.locator('tr[data-record-id="row"]');
     const height = () => row.evaluate(el => el.getBoundingClientRect().height);
     const choose = async (name: string) => {
-      await page.getByRole("button", { name: "行高", exact: true }).click();
+      const trigger = page.getByRole("button", { name: "行高", exact: true });
+      await trigger.click();
       await page.getByRole("menuitemradio", { name, exact: true }).click();
+      await expect(trigger).toBeFocused();
     };
     await expect.poll(height).toBe(40);
     for (const [name, px] of [["中等", 64], ["高", 88], ["超高", 136], ["低", 40]] as const) {

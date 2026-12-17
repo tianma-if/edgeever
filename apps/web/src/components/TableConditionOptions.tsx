@@ -6,6 +6,7 @@ import { SelectOptionBadge } from "./SelectOptionBadge";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 export function TableConditionOptions({ field, values, change, label }: {
   field: TableField; values: string[]; change: (values: string[]) => void; label: string;
@@ -29,14 +30,21 @@ export function TableConditionOptions({ field, values, change, label }: {
   const visible = [...missing, ...options].filter(value => value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const search = t("structuredTable.optionSearch");
   return <Popover modal open={open} onOpenChange={next => { setOpen(next); setQuery(""); }}>
-    <PopoverTrigger aria-label={label} title={values.join(", ")}
-      className="flex h-9 min-w-0 max-w-full flex-1 items-center gap-1 rounded-md border bg-card px-2 text-sm">
-      {!values.length && <span className="truncate text-muted-foreground">{t("structuredTable.chooseOptions")}</span>}
-      {values.slice(0, 2).map(value => <SelectOptionBadge className="min-w-0" key={value} field={field} value={value} />)}
-      {values.length > 2 && <span>+{values.length - 2}</span>}
-      {missing.length > 0 && <span className="text-destructive" title={t("structuredTable.optionDeleted")}>!</span>}
-      <ChevronDown className="ml-auto size-4 shrink-0" />
-    </PopoverTrigger>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <PopoverTrigger aria-label={label}
+          className="flex h-9 min-w-0 max-w-full flex-1 items-center gap-1 rounded-md border bg-card px-2 text-sm">
+          {!values.length && <span className="truncate text-muted-foreground">{t("structuredTable.chooseOptions")}</span>}
+          {values.slice(0, 2).map(value => <SelectOptionBadge className="min-w-0" key={value} field={field} value={value} />)}
+          {values.length > 2 && <span>+{values.length - 2}</span>}
+          {missing.length > 0 && <span className="text-destructive" aria-hidden="true">!</span>}
+          <ChevronDown className="ml-auto size-4 shrink-0" />
+        </PopoverTrigger>
+      </TooltipTrigger>
+      <TooltipContent className="z-[100] max-w-xs break-words">
+        {values.length ? values.map(value => missing.includes(value) ? `${value} (${t("structuredTable.optionDeleted")})` : value).join(", ") : t("structuredTable.chooseOptions")}
+      </TooltipContent>
+    </Tooltip>
     <PopoverContent className="z-[100] w-64 space-y-2 p-2">
       <Input aria-label={search} placeholder={search} value={query} onChange={event => setQuery(event.target.value)} />
       <div className="flex justify-between px-1 text-xs text-primary">
