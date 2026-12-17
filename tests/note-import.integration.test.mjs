@@ -523,7 +523,7 @@ Alpha,=SUM(1,2)`],
     const workspaceId = db.query("SELECT workspace_id FROM memos WHERE id=?").get(created[0].id).workspace_id;
     for (const [index, memo] of created.entries()) {
       db.query(`INSERT INTO memo_import_sources (workspace_id, source, external_id, memo_id, source_updated_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-        .run(workspaceId, "third-party-tolaria-legacy", `note-${index}`, memo.id, "2025-01-02T03:04:05.000Z", "2025-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z");
+        .run(workspaceId, `third-party-tolaria-legacy-${index}`, "stable-note", memo.id, "2025-01-02T03:04:05.000Z", "2025-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z");
     }
     const preview = await client.getTolariaDuplicates();
     expect(preview.total).toBe(2);
@@ -536,6 +536,32 @@ Alpha,=SUM(1,2)`],
     expect(db.query("SELECT is_deleted FROM memos WHERE id=?").get(preview.groups[0].keep.memoId)).toEqual({ is_deleted: 0 });
     expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE is_deleted=1").get().n).toBe(2);
     expect((await client.getTolariaDuplicates()).total).toBe(0);
+    db.close();
+  });
+
+  test("Tolaria resume and duplicate cleanup use stable paths, not title alone", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Tolaria path identity" });
+    const workspaceId = db.query("SELECT workspace_id FROM notebooks WHERE id=?").get(notebook.id).workspace_id;
+    const imported = await client.importMemos({
+      importId: crypto.randomUUID(), format: "tolaria", notebookId: notebook.id,
+      items: [{ externalId: "path-a", title: "Same title", contentMarkdown: "Path A" }],
+    });
+    expect(imported.results[0]).toMatchObject({ status: "created" });
+
+    const differentPath = await client.importMemos({
+      importId: crypto.randomUUID(), format: "tolaria", notebookId: notebook.id, resumeExisting: true,
+      items: [{ externalId: "path-b", title: "Same title", contentMarkdown: "Path B" }],
+    });
+    expect(differentPath.results[0]).toMatchObject({ status: "created" });
+    expect((await client.getTolariaDuplicates()).total).toBe(0);
+
+    const samePathNewSource = await client.importMemos({
+      importId: crypto.randomUUID(), format: "tolaria", notebookId: notebook.id, resumeExisting: true,
+      items: [{ externalId: "path-a", title: "Same title", contentMarkdown: "Path A changed body" }],
+    });
+    expect(samePathNewSource.results[0]).toMatchObject({ status: "skipped", reason: "resumed" });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE title='Same title' AND is_deleted=0").get().n).toBe(2);
     db.close();
   });
 

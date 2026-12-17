@@ -120,20 +120,24 @@ const getMemoImportSource = async (db: DatabaseAdapter, workspaceId: string, sou
 const findResumableTolariaMemo = async (
   db: DatabaseAdapter,
   workspaceId: string,
-  title: string,
-  sourceUpdatedAt: string | null,
+  input: {
+    source: string;
+    externalId: string;
+    notebookAccess?: NotebookAccess | null;
+  },
 ) => db.prepare(
   `SELECT s.memo_id, s.source_updated_at
-   FROM memo_import_sources s
+   FROM memo_import_sources s INDEXED BY idx_memo_import_sources_tolaria_resume
    JOIN memos m ON m.id = s.memo_id
    WHERE s.workspace_id = ? AND m.workspace_id = ?
      AND m.is_deleted = 0
+     AND s.external_id = ?
+     AND s.source <> ?
      AND s.source LIKE 'third-party-tolaria-%'
-     AND m.title = ?
-     AND (? IS NULL OR s.source_updated_at IS NULL OR s.source_updated_at = ?)
+     AND ${memoNotebookAccessSql("m.notebook_id", input.notebookAccess ?? null, "read")}
    ORDER BY s.created_at ASC, s.memo_id ASC
    LIMIT 1`
-).bind(workspaceId, workspaceId, title, sourceUpdatedAt, sourceUpdatedAt).first<{ memo_id: string; source_updated_at: string | null }>();
+).bind(workspaceId, workspaceId, input.externalId, input.source, ...notebookAccessBinds(input.notebookAccess ?? null, "read")).first<{ memo_id: string; source_updated_at: string | null }>();
 
 const discardUnlinkedImportedMemo = async (db: DatabaseAdapter, workspaceId: string, memoId: string) => {
   await db.batch([
@@ -211,7 +215,11 @@ export const importMemosRecord = async (
       }
 
       if (input.resumeExisting && !input.dryRun && source.startsWith("third-party-tolaria-")) {
-        const adopted = await findResumableTolariaMemo(db, workspaceId, item.title?.trim() || DEFAULT_MEMO_TITLE, item.updatedAt ?? null);
+        const adopted = await findResumableTolariaMemo(db, workspaceId, {
+          source,
+          externalId,
+          notebookAccess: input.notebookAccess,
+        });
         if (adopted) {
           const now = isoNow();
           await db.prepare(
