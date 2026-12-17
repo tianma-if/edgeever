@@ -3976,7 +3976,12 @@ export const fr = {
     loadingHeadings: "Chargement des titres...",
     noHeadings: "Cette note ne contient aucun titre",
     emptyHeadings: "Aucun titre correspondant",
-    backToNotes: "Retour aux notes"
+    backToNotes: "Retour aux notes",
+    createNote: "Nouvelle note",
+    createNotePlaceholder: "Nommez la nouvelle note",
+    createNoteHint: "Entrée pour créer et lier",
+    createNoteCreating: "Création de la note...",
+    createNoteFailed: "Impossible de créer la note. Réessayez.",
   },
   mobileNotebookPicker: {
     title: "Changer de carnet",

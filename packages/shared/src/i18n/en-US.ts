@@ -3766,6 +3766,11 @@ export const enUS = {
     noHeadings: "No headings in this note yet",
     emptyHeadings: "No matching headings",
     backToNotes: "Back to notes",
+    createNote: "New note",
+    createNotePlaceholder: "Name the new note",
+    createNoteHint: "Enter to create and link",
+    createNoteCreating: "Creating note...",
+    createNoteFailed: "Could not create the note. Try again.",
   },
   mobileNotebookPicker: {
     title: "Switch notebook",

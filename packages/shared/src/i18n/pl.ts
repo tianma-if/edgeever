@@ -3779,6 +3779,11 @@ export const pl = {
     noHeadings: "Ta notatka nie ma jeszcze nagłówków",
     emptyHeadings: "Brak pasujących nagłówków",
     backToNotes: "Wróć do notatek",
+    createNote: "Nowa notatka",
+    createNotePlaceholder: "Wpisz nazwę nowej notatki",
+    createNoteHint: "Enter, aby utworzyć i połączyć",
+    createNoteCreating: "Tworzenie notatki...",
+    createNoteFailed: "Nie udało się utworzyć notatki. Spróbuj ponownie.",
   },
   mobileNotebookPicker: {
     title: "Przełącz notatnik",

@@ -65,6 +65,7 @@ import {
 import { useMobileEditorResourceActions } from "../hooks/useMobileEditorResourceActions";
 import { useMobileEditorUploadAsset } from "../hooks/useMobileEditorUploadAsset";
 import { useMobileSelectionAi } from "../hooks/useMobileSelectionAi";
+import { useMobileNoteLinkActions } from "../hooks/useMobileNoteLinkActions";
 import { parseTags } from "./workspace-utils";
 import { createOptimisticMemo, type MobileMemoUpdatePayload } from "./workspace-memo-cache";
 import { styles } from "./workspace-styles";
@@ -289,6 +290,10 @@ export const CreateMemoModal = ({
   const editorStartup = useMobileEditorStartupGuard({ active: draftLoaded && Boolean(baseUrl), ready: editorReady });
   const { pickUploadAssets, uploadSourcePicker } = useMobileEditorUploadAsset();
   const targetNotebookId = notebookId || fallbackNotebookId;
+  const {
+    searchMemos: searchLinkMemos,
+    createMemo: createLinkedMemo,
+  } = useMobileNoteLinkActions({ client, dataScope, notebookId: targetNotebookId });
   const selectedNotebookName = notebooks.find((notebook) => notebook.id === targetNotebookId)?.name ?? "选择笔记本";
   const titleRef = useRef(title);
   const tagsTextRef = useRef(tagsText);
@@ -1292,6 +1297,8 @@ export const CreateMemoModal = ({
       }}
       onAiCancel={cancelSelectionAi}
       onAiRequest={requestSelectionAi}
+      onCreateLinkedMemo={createLinkedMemo}
+      onSearchMemos={searchLinkMemos}
       onResourcePress={selectResource}
       onLoadResource={loadEditorResource}
       onPickImage={pickAndUploadImage}
@@ -1307,7 +1314,7 @@ export const CreateMemoModal = ({
       locale={resolvedLocale}
       theme={resolvedTheme}
     />
-  ) : null, [aiPromptsJson, baseUrl, cancelSelectionAi, draftLoaded, editorStartup.attempt, loadEditorResource, pushBodyToEditor, requestSelectionAi, resolvedLocale, resolvedTheme, scheduleBodyKeyboard, selectResource]);
+  ) : null, [aiPromptsJson, baseUrl, cancelSelectionAi, createLinkedMemo, draftLoaded, editorStartup.attempt, loadEditorResource, pushBodyToEditor, requestSelectionAi, resolvedLocale, resolvedTheme, scheduleBodyKeyboard, searchLinkMemos, selectResource]);
 
   return (
     <SafeAreaView edges={["top", "left", "right", "bottom"]} style={styles.createMemoSafeArea}>
@@ -1495,6 +1502,14 @@ export const RichEditorModal = ({
   const [title, setTitle] = useState(resolveEditableMemoTitle(restoredDraft?.title ?? memo?.title));
   const [tagsText, setTagsText] = useState(restoredDraft?.tagsText ?? memo?.tags.join(", ") ?? "");
   const [notebookId, setNotebookId] = useState(restoredDraft?.notebookId ?? memo?.notebookId ?? "");
+  const noteLinkDataScope = useMemo(
+    () => createMobileDataScope(session?.baseUrl ?? baseUrl, session?.user?.id),
+    [baseUrl, session?.baseUrl, session?.user?.id],
+  );
+  const {
+    searchMemos: searchLinkMemos,
+    createMemo: createLinkedMemo,
+  } = useMobileNoteLinkActions({ client, dataScope: noteLinkDataScope, notebookId });
   const [notebookPickerOpen, setNotebookPickerOpen] = useState(false);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
   const [draftRestored, setDraftRestored] = useState(Boolean(restoredDraft));
@@ -1783,9 +1798,11 @@ export const RichEditorModal = ({
         onChange={persistDraft}
         onAiCancel={cancelSelectionAi}
         onAiRequest={requestSelectionAi}
+        onCreateLinkedMemo={createLinkedMemo}
         onResourcePress={selectResource}
         onLoadResource={loadEditorResource}
         onPickImage={pickAndUploadImage}
+        onSearchMemos={searchLinkMemos}
         onReady={async (elapsedMs) => {
           setStartupMs(elapsedMs);
           setReady(true);
@@ -1803,12 +1820,13 @@ export const RichEditorModal = ({
           }
         }}
         key={editorStartup.attempt}
+        memoId={memo?.id}
         ref={editorRef}
         locale={resolvedLocale}
         theme={resolvedTheme}
       />
     ) : null,
-    [aiPromptsJson, baseUrl, cancelSelectionAi, editorStartup.attempt, initialFocus, loadEditorResource, memo?.id, requestSelectionAi, resolvedLocale, resolvedTheme, selectResource]
+    [aiPromptsJson, baseUrl, cancelSelectionAi, createLinkedMemo, editorStartup.attempt, initialFocus, loadEditorResource, memo?.id, requestSelectionAi, resolvedLocale, resolvedTheme, searchLinkMemos, selectResource]
   );
 
   useEffect(() => {

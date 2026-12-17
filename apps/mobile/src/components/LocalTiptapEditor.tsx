@@ -42,6 +42,7 @@ import {
   getImageReferrerPolicy,
   ImageGallery,
   getResourceIdFromUrl,
+  parseMemoLinkTarget,
   DIAGRAM_CANVAS_DARK,
   DIAGRAM_CANVAS_LIGHT,
   diagramDocumentToX6Cells,
@@ -57,6 +58,7 @@ import {
   type AiTone,
   type TiptapDoc,
   type DiagramDocument,
+  type MemoSummary,
 } from "@edgeever/shared";
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import {
@@ -91,6 +93,7 @@ import {
   resolveViewerBodyCursorTarget,
   type MobileEditorToolbarActionId,
 } from "@edgeever/shared/mobile-editor";
+import { createNoteLinkSuggestionExtension } from "./MobileNoteLinkSuggestion";
 import { formatAiPartList, type AiDraftIncompleteReason } from "@edgeever/shared/ai-generation";
 import {
   type NoteImageTheme,
@@ -190,6 +193,12 @@ type LocalTiptapEditorSharedProps = {
   onImagePreview?: (payloadJson: string) => Promise<void>;
   onDoublePress?: (targetJson?: string) => Promise<void>;
   onTapPress?: (targetJson?: string) => Promise<void>;
+  /** Link suggestions offered by the @ menu and creation of linked notes. */
+  onSearchMemos?: (query: string) => Promise<MemoSummary[]>;
+  onCreateLinkedMemo?: (title: string) => Promise<MemoSummary>;
+  /** Viewer-only navigation for the internal #memo= link format. */
+  onOpenMemo?: (memoId: string, heading: string | null) => Promise<void>;
+  memoId?: string;
 };
 
 type LocalTiptapEditorProps = LocalTiptapEditorSharedProps;
@@ -701,6 +710,12 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const onOutlineChangeRef = useRef(props.onOutlineChange);
   const onReaderScrollRef = useRef(props.onReaderScroll);
   const onImageExportEventRef = useRef(props.onImageExportEvent);
+  const onSearchMemosRef = useRef(props.onSearchMemos);
+  const onCreateLinkedMemoRef = useRef(props.onCreateLinkedMemo);
+  const onOpenMemoRef = useRef(props.mode === "viewer" ? props.onOpenMemo : undefined);
+  const memoIdRef = useRef(props.memoId);
+  const editorLocaleRef = useRef(props.locale);
+  const editorThemeRef = useRef(props.theme);
   const searchStateRef = useRef({ activeIndex: -1, query: "" });
   const outlineItemsRef = useRef<MobileOutlineItem[]>([]);
   const outlineActivePosRef = useRef<number | null>(null);
@@ -768,6 +783,12 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onOutlineChangeRef.current = props.onOutlineChange;
   onReaderScrollRef.current = props.onReaderScroll;
   onImageExportEventRef.current = props.onImageExportEvent;
+  onSearchMemosRef.current = props.onSearchMemos;
+  onCreateLinkedMemoRef.current = props.onCreateLinkedMemo;
+  onOpenMemoRef.current = props.mode === "viewer" ? props.onOpenMemo : undefined;
+  memoIdRef.current = props.memoId;
+  editorLocaleRef.current = props.locale;
+  editorThemeRef.current = props.theme;
   const protectedImageExtension = useMemo(
     () => createProtectedImageExtension(
       props.baseUrl,
@@ -800,6 +821,20 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     }),
     []
   );
+  const noteLinkExtension = useMemo(
+    () => createNoteLinkSuggestionExtension({
+      getCurrentMemoId: () => memoIdRef.current ?? null,
+      getLabels: () => getMobileEditorCopy(editorLocaleRef.current).noteLink,
+      getTheme: () => editorThemeRef.current,
+      searchMemos: async (query) => (await onSearchMemosRef.current?.(query)) ?? [],
+      createMemo: (title) => {
+        const create = onCreateLinkedMemoRef.current;
+        if (!create) return Promise.reject(new Error("Note creation is unavailable"));
+        return create(title);
+      },
+    }),
+    []
+  );
 
   const editor = useEditor({
     editable: !isViewer,
@@ -823,6 +858,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       NativeAttachmentMetadata,
       mermaidCodeBlockExtension,
       searchHighlightExtension,
+      noteLinkExtension,
       ...createNativeUnsupportedContentExtensions(),
       Placeholder.configure({
         placeholder: () => isViewerRef.current ? "" : getMobileEditorPlaceholder(props.locale),
@@ -840,10 +876,26 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       handleDOMEvents: {
         // Intercept attachment anchors before ProseMirror's later click phase so
         // the embedded file:// WebView never follows relative resource URLs.
-        click: (_view, event) => handleMobileResourceEvent(event, onResourcePressRef.current, {
-          allowImagePreview: isViewerRef.current,
-          onImagePreview: onImagePreviewRef.current,
-        }),
+        click: (_view, event) => {
+          if (handleMobileResourceEvent(event, onResourcePressRef.current, {
+            allowImagePreview: isViewerRef.current,
+            onImagePreview: onImagePreviewRef.current,
+          })) {
+            return true;
+          }
+          const openMemo = onOpenMemoRef.current;
+          if (openMemo && event.target instanceof Element) {
+            const link = event.target.closest<HTMLAnchorElement>('a.edgeever-note-link, a[href*="#memo="]');
+            const target = parseMemoLinkTarget(link?.getAttribute("href"));
+            if (target) {
+              event.preventDefault();
+              event.stopPropagation();
+              void openMemo(target.memoId, target.heading);
+              return true;
+            }
+          }
+          return false;
+        },
         contextmenu: (_view, event) => handleMobileResourceEvent(event, onResourcePressRef.current, {
           allowImagePreview: false,
           onImagePreview: onImagePreviewRef.current,

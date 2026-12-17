@@ -1,9 +1,17 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import { ReactRenderer } from "@tiptap/react";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
-import { ChevronRight, Link2 } from "lucide-react";
+import { ChevronRight, FilePlus2, Link2, Loader2 } from "lucide-react";
 import { createMemoLinkHref, getMemoDisplayTitleWithCreatedAt, type MemoSummary } from "@edgeever/shared";
 import {
   Command,
@@ -34,6 +42,11 @@ export type NoteLinkSuggestionLabels = NoteLinkHeadingLabels & {
   close: string;
   untitled: string;
   locale: string;
+  createNote: string;
+  createNotePlaceholder: string;
+  createNoteHint: string;
+  createNoteCreating: string;
+  createNoteFailed: string;
 };
 
 export type NoteLinkSuggestionSelection = MemoSummary & {
@@ -43,9 +56,13 @@ export type NoteLinkSuggestionSelection = MemoSummary & {
 type NoteLinkSuggestionProps = SuggestionProps<MemoSummary, NoteLinkSuggestionSelection> & {
   labels: NoteLinkSuggestionLabels;
   onLoadHeadings?: LoadTargetMemoHeadings;
+  createMemo?: (title: string) => Promise<MemoSummary>;
+  onClose?: () => void;
 };
 
-export type NoteLinkSuggestionHandle = CommandSuggestionMenuHandle;
+export type NoteLinkSuggestionHandle = CommandSuggestionMenuHandle & {
+  createNewNote: () => Promise<void>;
+};
 
 const noteLinkSuggestionPluginKey = new PluginKey("edgeever-note-link-suggestion");
 
@@ -53,13 +70,24 @@ export const filterNoteLinkSuggestions = (items: MemoSummary[], currentMemoId: s
   items.filter((memo) => memo.id !== currentMemoId && !memo.isDeleted);
 
 export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkSuggestionProps>(
-  ({ command, editor, items, labels, onLoadHeadings, query = "" }, ref) => {
+  ({ command, editor, items, labels, onLoadHeadings, query = "", createMemo, onClose }, ref) => {
     const [headingMemo, setHeadingMemo] = useState<MemoSummary | null>(null);
     const [headingMode, setHeadingMode] = useState<"inline" | "input">("input");
     const [headingFilter, setHeadingFilter] = useState("");
+    const [newNoteName, setNewNoteName] = useState(query);
+    const [creatingNote, setCreatingNote] = useState(false);
+    const [createError, setCreateError] = useState(false);
     const suppressRowSelectRef = useRef(false);
     const prevHasDelimiterRef = useRef(false);
     const noteMenuRef = useRef<CommandSuggestionMenuHandle | null>(null);
+    const mountedRef = useRef(true);
+
+    useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+      };
+    }, []);
 
     const { headingQuery, hasHeadingDelimiter } = splitNoteLinkQuery(query);
     const chooseSectionLabel = labels.chooseSection ?? "Choose section";
@@ -108,6 +136,36 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
       }
     }, [command, headingMemo]);
 
+    const createNewNote = useCallback(async () => {
+      if (!createMemo || creatingNote) return;
+      const title = newNoteName.trim();
+      if (!title) return;
+      setCreatingNote(true);
+      setCreateError(false);
+      try {
+        const created = await createMemo(title);
+        if (mountedRef.current) command(created);
+      } catch {
+        if (mountedRef.current) setCreateError(true);
+      } finally {
+        if (mountedRef.current) setCreatingNote(false);
+      }
+    }, [command, createMemo, creatingNote, newNoteName]);
+
+    const handleNewNoteKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        void createNewNote();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose?.();
+      }
+    };
+
     const headingMenu = useHeadingOptionMenu({
       memo: headingMemo,
       headings: headingsState.headings,
@@ -130,6 +188,7 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
     }, [exitHeadingStep, headingMemo, headingMenu, headingMode, headingQuery]);
 
     useImperativeHandle(ref, () => ({
+      createNewNote,
       onKeyDown: (props) => {
         const { event } = props;
         if (headingMemo) {
@@ -145,7 +204,7 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
         }
         return noteMenuRef.current?.onKeyDown(props) ?? false;
       },
-    }), [enterHeadingStep, handleHeadingStepKey, hasHeadingDelimiter, headingMemo, noteMenu.selectedItem, onLoadHeadings]);
+    }), [createNewNote, enterHeadingStep, handleHeadingStepKey, hasHeadingDelimiter, headingMemo, noteMenu.selectedItem, onLoadHeadings]);
 
     if (headingMemo) {
       const memoTitle = getMemoDisplayTitleWithCreatedAt(
@@ -198,6 +257,38 @@ export const NoteLinkSuggestion = forwardRef<NoteLinkSuggestionHandle, NoteLinkS
         onPointerMove={noteMenu.handlePointerMove}
         onValueChange={noteMenu.handleValueChange}
       >
+        {createMemo ? (
+          <div className="border-b border-slate-100 p-2">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 focus-within:border-slate-400">
+              <FilePlus2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <input
+                type="text"
+                value={newNoteName}
+                onChange={(event) => {
+                  setNewNoteName(event.target.value);
+                  setCreateError(false);
+                }}
+                onKeyDown={handleNewNoteKeyDown}
+                placeholder={labels.createNotePlaceholder}
+                aria-label={labels.createNote}
+                disabled={creatingNote}
+                maxLength={200}
+                className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 disabled:opacity-60"
+              />
+              {creatingNote ? (
+                <span className="flex shrink-0 items-center gap-1 text-[11px] text-slate-400">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  {labels.createNoteCreating}
+                </span>
+              ) : (
+                <span className="shrink-0 text-[11px] text-slate-400">{labels.createNoteHint}</span>
+              )}
+            </div>
+            {createError ? (
+              <p role="alert" className="mt-1.5 px-1 text-xs text-red-600">{labels.createNoteFailed}</p>
+            ) : null}
+          </div>
+        ) : null}
         <CommandList ref={noteMenu.listRef} className="max-h-[min(22rem,55dvh)] p-1.5">
           <CommandEmpty>{labels.empty}</CommandEmpty>
           <CommandGroup>
@@ -291,12 +382,14 @@ export const createNoteLinkSuggestionExtension = ({
   searchMemos,
   validateTarget,
   loadTargetHeadings,
+  createMemo,
 }: {
   getCurrentMemoId: () => string | null;
   getLabels: () => NoteLinkSuggestionLabels;
   searchMemos: (query: string) => Promise<MemoSummary[]>;
   validateTarget?: (item: MemoSummary) => Promise<boolean>;
   loadTargetHeadings?: LoadTargetMemoHeadings;
+  createMemo?: (title: string) => Promise<MemoSummary>;
 }) => Extension.create({
   name: "edgeeverNoteLinkSuggestion",
   addProseMirrorPlugins() {
@@ -355,15 +448,32 @@ export const createNoteLinkSuggestionExtension = ({
       render: () => {
         let renderer: ReactRenderer<NoteLinkSuggestionHandle, NoteLinkSuggestionProps> | null = null;
         let unmount: (() => void) | null = null;
+        const close = (editor: Editor) => {
+          const view = editor.view;
+          if (view) view.dispatch(view.state.tr.setMeta(noteLinkSuggestionPluginKey, { exit: true }));
+          editor.commands.focus();
+        };
         return {
           onStart: (props) => {
             renderer = new ReactRenderer(NoteLinkSuggestion, {
               editor: props.editor,
-              props: { ...props, labels: getLabels(), onLoadHeadings: loadTargetHeadings },
+              props: {
+                ...props,
+                labels: getLabels(),
+                onLoadHeadings: loadTargetHeadings,
+                createMemo,
+                onClose: () => close(props.editor),
+              },
             });
             unmount = props.mount(renderer.element);
           },
-          onUpdate: (props) => renderer?.updateProps({ ...props, labels: getLabels(), onLoadHeadings: loadTargetHeadings }),
+          onUpdate: (props) => renderer?.updateProps({
+            ...props,
+            labels: getLabels(),
+            onLoadHeadings: loadTargetHeadings,
+            createMemo,
+            onClose: () => close(props.editor),
+          }),
           onKeyDown: (props) => renderer?.ref?.onKeyDown(props) ?? false,
           onExit: () => {
             unmount?.();

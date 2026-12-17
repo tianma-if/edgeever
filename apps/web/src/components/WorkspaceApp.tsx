@@ -4211,6 +4211,23 @@ export const WorkspaceApp = ({
                       ) : (
                       <EditorPane
                       rowTableLink={linkedRowTable}
+                      onCreateLinkedMemo={async (title) => {
+                        if (!selectedMemo) throw new Error("No active note");
+                        const { memo } = await repository.createMemo({
+                          notebookId: selectedMemo.notebookId,
+                          title,
+                          contentMarkdown: "",
+                          tags: [],
+                        });
+                        await putLocalMemo(localDataScope, memo);
+                        cacheMemoDetail(queryClient, memo, memoView);
+                        updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+                        await Promise.all([
+                          queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
+                          queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
+                        ]);
+                        return memoToSummary(memo);
+                      }}
                       onCreatePoster={async (source, text) => {
                         const { buildPosterDesign } = await import("@/lib/poster-design/templates");
                         const poster = { ...await buildPosterDesign({ id: "folio", title: (source.title ?? t("poster.defaultHeading")).slice(0, 160), subtitle: text.slice(0, 240), width: 1080, height: 1440, zh: prefersChineseContent(i18n.language) }), sourceMemoId: source.id };

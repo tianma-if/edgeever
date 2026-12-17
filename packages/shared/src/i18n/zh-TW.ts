@@ -3789,6 +3789,11 @@ export const zhTW = {
     noHeadings: "此筆記暫無標題章節",
     emptyHeadings: "沒有符合的標題章節",
     backToNotes: "返回筆記列表",
+    createNote: "新筆記",
+    createNotePlaceholder: "輸入新筆記名稱",
+    createNoteHint: "Enter 建立並引用",
+    createNoteCreating: "正在建立筆記...",
+    createNoteFailed: "建立筆記失敗，請重試。",
   },
   mobileNotebookPicker: {
     title: "切換筆記本",

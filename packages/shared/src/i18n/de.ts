@@ -3976,7 +3976,12 @@ export const de = {
     "loadingHeadings": "Überschriften werden geladen...",
     "noHeadings": "Diese Notiz enthält noch keine Überschriften",
     "emptyHeadings": "Keine passenden Überschriften",
-    "backToNotes": "Zurück zu den Notizen"
+    "backToNotes": "Zurück zu den Notizen",
+    "createNote": "Neue Notiz",
+    "createNotePlaceholder": "Namen der neuen Notiz eingeben",
+    "createNoteHint": "Enter zum Erstellen und Verlinken",
+    "createNoteCreating": "Notiz wird erstellt...",
+    "createNoteFailed": "Die Notiz konnte nicht erstellt werden. Versuchen Sie es erneut.",
   },
   "mobileNotebookPicker": {
     "title": "Notizbuch wechseln",

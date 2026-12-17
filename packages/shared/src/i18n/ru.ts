@@ -3790,6 +3790,11 @@ export const ru = {
     noHeadings: "В этой заметке пока нет заголовков",
     emptyHeadings: "Подходящие заголовки не найдены",
     backToNotes: "Назад к заметкам",
+    createNote: "Новая заметка",
+    createNotePlaceholder: "Введите название новой заметки",
+    createNoteHint: "Enter — создать и связать",
+    createNoteCreating: "Создание заметки...",
+    createNoteFailed: "Не удалось создать заметку. Попробуйте снова.",
   },
   mobileNotebookPicker: {
     title: "Сменить блокнот",

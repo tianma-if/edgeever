@@ -21,6 +21,11 @@ const labels = {
   close: "关闭引用笔记",
   untitled: "无标题笔记",
   locale: "en-US",
+  createNote: "New note",
+  createNotePlaceholder: "Name the new note",
+  createNoteHint: "Enter to create and link",
+  createNoteCreating: "Creating note...",
+  createNoteFailed: "Could not create the note. Try again.",
 };
 
 const memo = (overrides) => ({
@@ -467,6 +472,50 @@ describe("note link suggestion", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
       });
       expect(picked).toEqual(["memo-8"]);
+    });
+
+    test("creates a new note from the top input and inserts its link", async () => {
+      const { window } = parseHTML("<!DOCTYPE html><html><head></head><body><div id='root'></div></body></html>");
+      Object.defineProperty(window.document, "activeElement", { configurable: true, value: window.document.body });
+      globalThis.window = window;
+      globalThis.document = window.document;
+      globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+      globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
+      globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+      globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+      window.Element.prototype.scrollIntoView = () => {};
+
+      const picked = [];
+      const createdTitles = [];
+      const menuRef = createRef();
+      const container = window.document.getElementById("root");
+      root = createRoot(container);
+      const created = memo({ id: "memo-created", title: "新笔记" });
+
+      await act(async () => {
+        root.render(createElement(NoteLinkSuggestion, {
+          ref: menuRef,
+          items: [],
+          query: "新笔记",
+          createMemo: async (title) => {
+            createdTitles.push(title);
+            return created;
+          },
+          command: (item) => picked.push(item.id),
+          labels,
+        }));
+      });
+
+      expect(container.textContent).toContain("Enter to create and link");
+      const input = container.querySelector('input[aria-label="New note"]');
+      expect(input).toBeTruthy();
+
+      await act(async () => {
+        await menuRef.current.createNewNote();
+      });
+
+      expect(createdTitles).toEqual(["新笔记"]);
+      expect(picked).toEqual(["memo-created"]);
     });
   });
 });

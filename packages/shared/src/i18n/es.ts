@@ -3976,7 +3976,12 @@ export const es = {
     "loadingHeadings": "Cargando encabezados...",
     "noHeadings": "Esta nota aún no tiene encabezados",
     "emptyHeadings": "No hay encabezados coincidentes",
-    "backToNotes": "Volver a las notas"
+    "backToNotes": "Volver a las notas",
+    "createNote": "Nueva nota",
+    "createNotePlaceholder": "Escribe el nombre de la nueva nota",
+    "createNoteHint": "Enter para crear y enlazar",
+    "createNoteCreating": "Creando nota...",
+    "createNoteFailed": "No se pudo crear la nota. Inténtalo de nuevo.",
   },
   "mobileNotebookPicker": {
     "title": "Cambiar de libreta",

@@ -3789,6 +3789,11 @@ export const zhCN = {
     noHeadings: "该笔记暂无标题章节",
     emptyHeadings: "没有匹配的标题章节",
     backToNotes: "返回笔记列表",
+    createNote: "新笔记",
+    createNotePlaceholder: "输入新笔记名称",
+    createNoteHint: "Enter 创建并引用",
+    createNoteCreating: "正在创建笔记...",
+    createNoteFailed: "创建笔记失败，请重试。",
   },
   mobileNotebookPicker: {
     title: "切换笔记本",

@@ -378,6 +378,7 @@ import {
 
 type EditorPaneProps = {
   onCreatePoster?: (memo: MemoDetail, text: string) => Promise<void>;
+  onCreateLinkedMemo?: (title: string) => Promise<MemoSummary>;
   memo: MemoDetail | null;
   repository: EdgeEverRepository;
   /** `instance|user` scope of this device's local data; keeps unapplied AI drafts (#652 PR B). */
@@ -503,6 +504,7 @@ const RichEditorPane = ({
   onOpenInNewWindow,
   onRegisterPendingSave,
   onCreatePoster,
+  onCreateLinkedMemo,
   searchFocusToken,
   replaceFocusToken,
   aiAssistantOpenToken,
@@ -978,6 +980,11 @@ const RichEditorPane = ({
     close: "",
     untitled: "",
     locale: "",
+    createNote: "",
+    createNotePlaceholder: "",
+    createNoteHint: "",
+    createNoteCreating: "",
+    createNoteFailed: "",
   });
   noteLinkSuggestionLabelsRef.current = {
     menu: t("noteLinkPicker.title"),
@@ -993,9 +1000,16 @@ const RichEditorPane = ({
     noHeadings: t("noteLinkPicker.noHeadings"),
     emptyHeadings: t("noteLinkPicker.emptyHeadings"),
     backToNotes: t("noteLinkPicker.backToNotes"),
+    createNote: t("noteLinkPicker.createNote"),
+    createNotePlaceholder: t("noteLinkPicker.createNotePlaceholder"),
+    createNoteHint: t("noteLinkPicker.createNoteHint"),
+    createNoteCreating: t("noteLinkPicker.createNoteCreating"),
+    createNoteFailed: t("noteLinkPicker.createNoteFailed"),
   };
   const repositoryRef = useRef(repository);
   repositoryRef.current = repository;
+  const createLinkedMemoRef = useRef(onCreateLinkedMemo);
+  createLinkedMemoRef.current = onCreateLinkedMemo;
   const validateSuggestedNoteTargetRef = useRef<(item: MemoSummary) => Promise<boolean>>(async () => true);
   const loadTargetMemoHeadingsRef = useRef<LoadTargetMemoHeadings>(async () => ({ ok: true, headings: [] }));
   const noteReferenceCardLabels = useMemo<NoteReferenceCardLabels>(() => ({
@@ -1023,6 +1037,10 @@ const RichEditorPane = ({
       },
       validateTarget: (item) => validateSuggestedNoteTargetRef.current(item),
       loadTargetHeadings: (item) => loadTargetMemoHeadingsRef.current(item),
+      createMemo: (title) => {
+        if (!createLinkedMemoRef.current) return Promise.reject(new Error("Creating notes is unavailable in this view."));
+        return createLinkedMemoRef.current(title);
+      },
     });
   }
   const hydratingRef = useRef(false);

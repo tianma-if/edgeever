@@ -98,6 +98,17 @@ export const MOBILE_SLASH_COMMANDS: ReadonlyArray<{
 const MOBILE_EDITOR_COPY = {
   "zh-CN": {
     placeholder: "开始记录...",
+    noteLink: {
+      menu: "引用笔记",
+      empty: "没有找到可引用的笔记",
+      close: "关闭",
+      untitled: "无标题笔记",
+      createNote: "新建笔记",
+      createNotePlaceholder: "输入新笔记名称",
+      createNoteHint: "按回车创建并引用",
+      createNoteCreating: "正在创建…",
+      createNoteFailed: "创建失败，请重试。",
+    },
     toolbar: "编辑器工具栏",
     actions: {
       undo: "撤销",
@@ -225,6 +236,17 @@ const MOBILE_EDITOR_COPY = {
   },
 "zh-TW": {
     placeholder: "開始記錄...",
+    noteLink: {
+      menu: "引用筆記",
+      empty: "找不到可引用的筆記",
+      close: "關閉",
+      untitled: "無標題筆記",
+      createNote: "新建筆記",
+      createNotePlaceholder: "輸入新筆記名稱",
+      createNoteHint: "按 Enter 建立並引用",
+      createNoteCreating: "正在建立…",
+      createNoteFailed: "建立失敗，請重試。",
+    },
     toolbar: "編輯器工具欄",
     actions: {
       undo: "撤銷",
@@ -352,6 +374,17 @@ const MOBILE_EDITOR_COPY = {
   },
   "en-US": {
     placeholder: "Start writing...",
+    noteLink: {
+      menu: "Link a note",
+      empty: "No notes found",
+      close: "Close",
+      untitled: "Untitled note",
+      createNote: "New note",
+      createNotePlaceholder: "Name the new note",
+      createNoteHint: "Enter to create and link",
+      createNoteCreating: "Creating note…",
+      createNoteFailed: "Could not create the note. Try again.",
+    },
     toolbar: "Editor toolbar",
     actions: {
       undo: "Undo",
@@ -479,6 +512,17 @@ const MOBILE_EDITOR_COPY = {
   },
   ja: {
     placeholder: "書き始める...",
+    noteLink: {
+      menu: "ノートを引用",
+      empty: "引用できるノートがありません",
+      close: "閉じる",
+      untitled: "無題のノート",
+      createNote: "新規ノート",
+      createNotePlaceholder: "新しいノートの名前",
+      createNoteHint: "Enter で作成して引用",
+      createNoteCreating: "作成中…",
+      createNoteFailed: "作成に失敗しました。もう一度お試しください。",
+    },
     toolbar: "エディタのツールバー",
     actions: {
       undo: "元に戻す",
@@ -606,6 +650,17 @@ const MOBILE_EDITOR_COPY = {
   },
   pl: {
     placeholder: "Zacznij pisać...",
+    noteLink: {
+      menu: "Połącz notatkę",
+      empty: "Nie znaleziono notatek",
+      close: "Zamknij",
+      untitled: "Notatka bez tytułu",
+      createNote: "Nowa notatka",
+      createNotePlaceholder: "Nazwa nowej notatki",
+      createNoteHint: "Enter, aby utworzyć i połączyć",
+      createNoteCreating: "Tworzenie notatki…",
+      createNoteFailed: "Nie udało się utworzyć notatki. Spróbuj ponownie.",
+    },
     toolbar: "Pasek narzędzi edytora",
     actions: {
       undo: "Cofnij",
@@ -733,6 +788,17 @@ const MOBILE_EDITOR_COPY = {
   },
   ru: {
     placeholder: "Начните запись...",
+    noteLink: {
+      menu: "Связать заметку",
+      empty: "Заметки не найдены",
+      close: "Закрыть",
+      untitled: "Заметка без названия",
+      createNote: "Новая заметка",
+      createNotePlaceholder: "Название новой заметки",
+      createNoteHint: "Enter — создать и связать",
+      createNoteCreating: "Создание заметки…",
+      createNoteFailed: "Не удалось создать заметку. Попробуйте ещё раз.",
+    },
     toolbar: "Панель редактора",
     actions: {
       undo: "Отменить",
@@ -860,6 +926,17 @@ const MOBILE_EDITOR_COPY = {
   },
   es: {
     placeholder: "Empieza a escribir...",
+    noteLink: {
+      menu: "Vincular nota",
+      empty: "No se encontraron notas",
+      close: "Cerrar",
+      untitled: "Nota sin título",
+      createNote: "Nueva nota",
+      createNotePlaceholder: "Nombre de la nueva nota",
+      createNoteHint: "Pulsa Enter para crear y vincular",
+      createNoteCreating: "Creando nota…",
+      createNoteFailed: "No se pudo crear la nota. Inténtalo de nuevo.",
+    },
     toolbar: "Barra de herramientas del editor",
     actions: {
       undo: "Deshacer",
@@ -987,6 +1064,17 @@ const MOBILE_EDITOR_COPY = {
   },
   de: {
     placeholder: "Beginnen Sie mit dem Schreiben...",
+    noteLink: {
+      menu: "Notiz verlinken",
+      empty: "Keine Notizen gefunden",
+      close: "Schließen",
+      untitled: "Unbenannte Notiz",
+      createNote: "Neue Notiz",
+      createNotePlaceholder: "Name der neuen Notiz",
+      createNoteHint: "Enter zum Erstellen und Verlinken",
+      createNoteCreating: "Notiz wird erstellt…",
+      createNoteFailed: "Die Notiz konnte nicht erstellt werden. Versuche es erneut.",
+    },
     toolbar: "Editor-Symbolleiste",
     actions: {
       undo: "Rückgängig",
@@ -1114,6 +1202,17 @@ const MOBILE_EDITOR_COPY = {
   },
   fr: {
     placeholder: "Commencez à écrire...",
+    noteLink: {
+      menu: "Lier une note",
+      empty: "Aucune note trouvée",
+      close: "Fermer",
+      untitled: "Note sans titre",
+      createNote: "Nouvelle note",
+      createNotePlaceholder: "Nom de la nouvelle note",
+      createNoteHint: "Entrée pour créer et lier",
+      createNoteCreating: "Création de la note…",
+      createNoteFailed: "Impossible de créer la note. Réessayez.",
+    },
     toolbar: "Barre d'outils de l'éditeur",
     actions: {
       undo: "Annuler",

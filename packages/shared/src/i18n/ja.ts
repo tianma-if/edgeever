@@ -3779,6 +3779,11 @@ export const ja = {
     noHeadings: "このノートにはまだ見出しがありません",
     emptyHeadings: "一致する見出しがありません",
     backToNotes: "ノート一覧へ戻る",
+    createNote: "新規ノート",
+    createNotePlaceholder: "新しいノートの名前を入力",
+    createNoteHint: "Enter で作成してリンク",
+    createNoteCreating: "ノートを作成中...",
+    createNoteFailed: "ノートを作成できませんでした。もう一度お試しください。",
   },
   mobileNotebookPicker: {
     title: "ノートブックを切り替え",
