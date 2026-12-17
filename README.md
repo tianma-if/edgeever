@@ -319,7 +319,9 @@ Welcome to the EdgeEver community, bringing together developers and creators exp
 
 ## Sponsor & Support
 
-EdgeEver is a free and open-source project. Sustaining cross-platform client development, continuous device testing, code signing, and multi-runtime ecosystem maintenance requires ongoing dedication and resources.
+**What if a passion-only project burns out and stops being maintained?**
+
+EdgeEver's core software and self-hosting capabilities will **always remain free and open source under AGPL-3.0**, with no existing features removed and lossless native data export guaranteed. At the same time, to sustain ongoing R&D and ecosystem growth across all platforms (macOS, Windows, Linux, iOS, Android), we plan to introduce **optional official managed hosting** (for users who prefer not to self-host) and **optional creator add-ons** (such as multi-platform publishing and curated visual/site templates) to build sustainable revenue for the long haul.
 
 - [Support EdgeEver](docs/sponsor.md) — Voluntary donation via WeChat Pay or Alipay
 - [Sponsors & Partners](docs/partners.md) — Support infrastructure, developer tools, services, or community collaboration

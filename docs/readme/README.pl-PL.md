@@ -320,7 +320,9 @@ Zapraszamy do społeczności EdgeEver, skupiającej twórców i pasjonatów vibe
 
 ## Wsparcie projektu
 
-EdgeEver jest darmowym projektem o otwartym kodzie. Rozwijanie aplikacji na różne platformy, testy na urządzeniach, podpisywanie kodu i utrzymywanie kilku środowisk uruchomieniowych wymagają czasu i środków.
+**Co jeśli projekt rozwijany wyłącznie z pasji wypali się i nagle przestanie być utrzymywany?**
+
+Rdzeń EdgeEver i możliwości samodzielnego hostingu **na zawsze pozostaną darmowe i otwartoźródłowe na licencji AGPL-3.0**—bez odbierania istniejących funkcji i z gwarancją bezstratnego, natywnego eksportu danych. Jednocześnie, aby finansować ciągłe prace badawczo-rozwojowe oraz rozwój ekosystemu na wszystkich platformach (macOS, Windows, Linux, iOS, Android), planujemy wprowadzić **opcjonalny oficjalny hosting zarządzany** (dla osób, które nie chcą konfigurować własnego serwera) oraz **opcjonalne dodatki dla twórców** (takie jak publikacja na wielu platformach oraz dopracowane szablony wizualne i stron), budując zdrowe, stabilne źródło utrzymania projektu.
 
 - [Wesprzyj EdgeEver](../sponsor.md) — dobrowolne wpłaty przez WeChat Pay lub Alipay.
 - [Sponsorzy i partnerzy](../partners.md) — wsparcie infrastruktury, narzędzi, usług i współpracy ze społecznością.
