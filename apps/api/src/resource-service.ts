@@ -253,6 +253,7 @@ export const listWorkspaceResources = async (
   workspaceId: string,
   limit: number,
   notebookAccess?: NotebookAccess,
+  memoId?: string,
 ) => {
   const accessFilter = notebookAccess?.restricted
     ? `AND ${memoNotebookAccessSql("m.notebook_id", notebookAccess, "read")}`
@@ -260,6 +261,8 @@ export const listWorkspaceResources = async (
   const accessBinds = notebookAccess?.restricted
     ? notebookAccessBinds(notebookAccess, "read")
     : [];
+  const memoFilter = memoId ? "AND r.memo_id = ?" : "";
+  const memoBinds = memoId ? [memoId] : [];
   const internalResourceBinds = [
     WHITEBOARD_SCENE_FILENAME,
     WHITEBOARD_PREVIEW_FILENAME,
@@ -275,10 +278,10 @@ export const listWorkspaceResources = async (
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
        LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}
+       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER} ${memoFilter}
        ORDER BY r.created_at DESC
        LIMIT ?`,
-    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds, limit).all<ResourceListRow>(),
+    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds, ...memoBinds, limit).all<ResourceListRow>(),
     database.prepare(
       `SELECT COUNT(*) AS total_count,
               COALESCE(SUM(r.byte_size), 0) AS total_bytes,
@@ -287,8 +290,8 @@ export const listWorkspaceResources = async (
        FROM resources r
        INNER JOIN memos m ON m.id = r.memo_id
        LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}`,
-    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds).first<ResourceStatsRow>(),
+       WHERE m.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER} ${memoFilter}`,
+    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds, ...memoBinds).first<ResourceStatsRow>(),
   ]);
 
   return {
