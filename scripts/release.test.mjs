@@ -11,7 +11,9 @@ import {
   draftRunResumeAction,
   extractTrackingIssueNumber,
   findSupersededDraftReleases,
+  listDraftReleases,
   nextVersion,
+  parseJsonLines,
   parseReleaseCheckpoint,
   updateIosMarketingVersion,
   updateIosProjectMarketingVersion,
@@ -24,6 +26,7 @@ import {
   RELEASE_VALIDATIONS,
   resolveReleaseVersion,
   reusedAssetMatches,
+  runCommand,
   selectPublishedDmg,
   signedWindowsUpdateAuditPassed,
   shouldCancelSupersededRun,
@@ -902,5 +905,48 @@ describe("release automation", () => {
     expect(result.closedIssues).toEqual([982, 985]);
     expect(result.errors).toEqual(["delete Draft v2.42.1: transient API error"]);
     expect(warnings).toHaveLength(1);
+  });
+
+  test("filters draft releases inside gh jq without --slurp and parses NDJSON output", () => {
+    const calls = [];
+    const drafts = listDraftReleases({
+      repository: "tianma-if/edgeever",
+      runCommand: (executable, args, options) => {
+        calls.push({ executable, args, options });
+        return [
+          JSON.stringify({ id: 101, draft: true, prerelease: false, tag_name: "v2.58.0", target_commitish: "a".repeat(40), body: "Related Issue: #1127" }),
+          JSON.stringify({ id: 102, draft: true, prerelease: false, tag_name: "v2.59.0", target_commitish: "b".repeat(40), body: "Related Issue: #1128" }),
+        ].join("\n");
+      },
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].executable).toBe("gh");
+    expect(calls[0].args).toContain("--paginate");
+    expect(calls[0].args).not.toContain("--slurp");
+    expect(calls[0].args).toContain("--jq");
+    expect(calls[0].options).toEqual({ capture: true });
+    expect(drafts.map((entry) => entry.tag_name)).toEqual(["v2.58.0", "v2.59.0"]);
+    expect(parseJsonLines("")).toEqual([]);
+  });
+
+  test("runCommand captures outputs larger than 1 MiB and reports spawnSync buffer errors cleanly", () => {
+    const output = runCommand(process.execPath, ["-e", 'process.stdout.write("x".repeat(1_500_000))'], {
+      capture: true,
+    });
+    expect(output.length).toBe(1_500_000);
+
+    let capturedError;
+    try {
+      runCommand(process.execPath, ["-e", 'process.stdout.write("y".repeat(32_768))'], {
+        capture: true,
+        maxBuffer: 4_096,
+      });
+    } catch (error) {
+      capturedError = error;
+    }
+    expect(capturedError).toBeInstanceOf(Error);
+    expect(capturedError.message).toMatch(/ENOBUFS|maxBuffer/i);
+    expect(capturedError.message.length).toBeLessThan(5_000);
   });
 });
