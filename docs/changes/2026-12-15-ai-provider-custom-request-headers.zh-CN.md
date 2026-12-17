@@ -1,6 +1,6 @@
 # AI 模型服务自定义请求头（#1069）
 
-[English](2026-12-15-ai-provider-custom-request-headers.md) · 基线 `833e495e`
+[English](2026-12-15-ai-provider-custom-request-headers.md) · 基线 `63e3f50b`
 
 ## 问题与目标
 
@@ -22,13 +22,13 @@ OpenCode Go 等服务会在协议固定请求头之外要求额外请求头，�
 
 - 直连：Web、桌面和 Android 共用 `packages/client`。客户端从 `direct-credential` 和 prepare 响应解析校验后的 `requestHeaders`，并合并到模型发现、连接测试、流式/非流式生成、标签建议、伴读和能力探测请求中；内置认证头保持协议生成，不被自定义头覆盖。
 - Web relay：`/api/v1/ai/provider-relay` 仍只接受固定白名单内的客户端请求头，浏览器传入的自定义头不会被信任或转发。匹配到当前工作区已启用模型服务后，relay 在服务端解密并注入该服务保存的请求头，流式转发、取消和拒绝重定向行为不变。
-- 双向兼容：迁移 `0119` 只给 `ai_provider_configs` 增加可空列 `custom_headers_encrypted TEXT`（LF，旧数据为 `NULL`）。新服务端返回 `customRequestHeadersSupported: true`，并在有头时返回 `customHeaderNames`（无头则省略该字段）。新 Web 客户端只在支持标志为 `true` 时显示并提交自定义请求头，因此旧服务端不显示输入框，也不会收到 `customHeaders`。响应缺少 `requestHeaders` 时客户端视为没有自定义头，原有直连行为不变；旧客户端忽略新增字段，Web 兜底仍由新版服务端注入已保存头，但旧桌面/iOS 直连不会携带这些头。
+- 双向兼容：迁移 `0123` 只给 `ai_provider_configs` 增加可空列 `custom_headers_encrypted TEXT`（LF，旧数据为 `NULL`）。新服务端返回 `customRequestHeadersSupported: true`，并在有头时返回 `customHeaderNames`（无头则省略该字段）。新 Web 客户端只在支持标志为 `true` 时显示并提交自定义请求头，因此旧服务端不显示输入框，也不会收到 `customHeaders`。响应缺少 `requestHeaders` 时客户端视为没有自定义头，原有直连行为不变；旧客户端忽略新增字段，Web 兜底仍由新版服务端注入已保存头，但旧桌面/iOS 直连不会携带这些头。
 
 ## 验证结果
 
 - `bun run lint` 通过（`oxlint --deny-warnings apps packages`，无告警）；`bun run typecheck`、`bun run typecheck:mobile`、`bun run build:web` 通过。Web 构建输出既有告警：Vite 配置加载器的无扩展名导入提示、`sax` 的 Node `stream` 外部化提示以及部分分包体积较大。
 - 定向测试通过：共享 2 个文件 26 项、客户端 5 个文件 65 项、API 3 个文件 126 项、Web/i18n 3 个文件 23 项、桌面 1 个文件 8 项，共 14 个文件 248 项通过、0 项失败。将 14 个文件放在同一条 `bun test` 命令中再次运行仍为 248 项通过、0 项失败（1371 个断言，16.19s）。客户端测试日志有一条既有 AI SDK 告警：`deepseek-v4.1-flash` 不支持 `responseFormat`。
-- 本地迁移验证：在迁移编号调整为 `0119` 后重新初始化本地 D1；执行 `bun run dev` 时应用迁移至 `0119`（包含上游 `0118_resource_download_tokens.sql`）；`/api/health` 报告 `migration: "0119"`，通过 Web 端口请求 `/api/v1/auth/session` 返回 `authenticated: true`。本地模型服务/模型表没有数据行，因此没有既有 provider/model 记录可比对；表结构检查确认 `custom_headers_encrypted` 可空且默认 `NULL`。相关单测覆盖保留、替换、清空、密文存储、只返回名称和密文损坏。
+- 本地迁移验证：在迁移编号调整为 `0123` 后重新初始化本地 D1；执行 `bun run dev` 时应用迁移至 `0123`（包含上游 `0118_resource_download_tokens.sql` 至 `0122_table_history_restorations.sql`）；`/api/health` 报告 `migration: "0123"`，通过 Web 端口请求 `/api/v1/auth/session` 返回 `authenticated: true`。本地模型服务/模型表没有数据行，因此没有既有 provider/model 记录可比对；表结构检查确认 `custom_headers_encrypted` 可空且默认 `NULL`。相关单测覆盖保留、替换、清空、密文存储、只返回名称和密文损坏。
 - 真实 OpenCode Go 手动验证：在本地 Web 界面使用用户自己的 API Key 和 `x-opencode-session` 自定义头完成验证。添加 `openai-compatible` 服务（Base URL `https://opencode.ai/inference/go/openai/v1`），拉取模型并选择 `deepseek-v4.1-flash`，连接测试、摘要和标签建议均成功；DevTools 可见浏览器直连因 CORS 失败后落到 `/api/v1/ai/provider-relay`，由服务端注入已保存的请求头并返回成功。测试所用的 Key 和请求头值未写入仓库、文档或日志。
 - 兼容性单测证据：`AiProviderAddDialog.test.mjs` 验证未声明支持时隐藏输入框且不提交字段；`ai-provider-headers.test.mjs` 运行 `AiProviderCard.fixture.mjs`，其中旧服务端场景不带支持标志和 `customHeaderNames`，验证界面隐藏且不崩溃；`ai-direct-stream.test.mjs`、`ai-direct-generate.test.mjs`、`companion-direct-stream.test.mjs` 验证缺少 `requestHeaders` 的响应不产生该字段且原有请求正常；`ai-routes.test.mjs` 验证省略 `customHeaders` 时行为不变以及旧格式 `direct-credential` 精确响应；`ai-service.test.mjs` 验证未配置头时不返回 `requestHeaders`；`ai-provider-relay.test.mjs` 验证丢弃客户端伪造头并由服务端注入已保存头。
 
