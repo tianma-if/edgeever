@@ -21,7 +21,7 @@ describe("lazy Japanese catalog", () => {
   });
 
   test("keeps the Japanese chunk out of HTML modulepreload and caches it after first use", () => {
-    expect(viteConfig).toContain("globPatterns: []");
+    expect(viteConfig).toContain("manifestTransforms:");
     expect(viteConfig).toContain("name: \"i18n-ja\"");
     expect(viteConfig).toContain("edgeever-optional-locales");
     expect(viteConfig).toContain("i18n-(?:en-US|ja|pl|ru|zh-TW|es|de|fr)-");
