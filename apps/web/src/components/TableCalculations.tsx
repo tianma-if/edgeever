@@ -7,7 +7,7 @@ import { autocompletion, type CompletionContext } from "@codemirror/autocomplete
 import { useAppearanceTheme } from "./ThemeProvider";
 import { Zap, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
+import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, tableViewLayoutRequiredFieldIds, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -196,7 +196,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
     const computed = { ...source.computed };
     delete computed[selectedId];
     return !calculationFields({ ...source, computed }).has(selectedId)
-      && !getTableViews(source).some(view => view.layout?.fieldId === selectedId);
+      && !getTableViews(source).some(view => tableViewLayoutRequiredFieldIds(view.layout).includes(selectedId));
   }, [original, source, selectedId]);
   const [written, setWritten] = useState(wasFormula);
   const document = useMemo(() => {

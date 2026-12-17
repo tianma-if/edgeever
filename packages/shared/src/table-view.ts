@@ -1,10 +1,63 @@
-import type { TableCellValue, TableField, TableFilter, TableSort } from "./table";
+import type { TableCellValue, TableField, TableFieldType, TableFilter, TableSort } from "./table";
 
 export const DEFAULT_TABLE_VIEW_ID = "default";
 export const TABLE_VIEW_SCHEMA_VERSION = 2 as const;
 export const TABLE_LAYOUT_SCHEMA_VERSION = 3 as const;
 export const TABLE_ENGINE_SCHEMA_VERSION = 4 as const;
 export const TABLE_VIEW_FILTER_LIMIT = 8;
+
+export const TABLE_VIEW_LAYOUT_TYPES = ["board", "calendar", "gallery", "list", "chart"] as const;
+export type TableViewLayoutType = (typeof TABLE_VIEW_LAYOUT_TYPES)[number];
+export const TABLE_VIEW_EXTENDED_LAYOUT_TYPES = ["gallery", "list", "chart"] as const;
+export type TableViewExtendedLayoutType = (typeof TABLE_VIEW_EXTENDED_LAYOUT_TYPES)[number];
+export const TABLE_VIEW_SUPPORTED_LAYOUTS = ["grid", ...TABLE_VIEW_LAYOUT_TYPES] as const;
+export type TableViewSupportedLayout = (typeof TABLE_VIEW_SUPPORTED_LAYOUTS)[number];
+
+export const TABLE_GALLERY_CARD_SIZES = ["small", "medium", "large"] as const;
+export type TableGalleryCardSize = (typeof TABLE_GALLERY_CARD_SIZES)[number];
+export const TABLE_GALLERY_COVER_FITS = ["cover", "contain"] as const;
+export type TableGalleryCoverFit = (typeof TABLE_GALLERY_COVER_FITS)[number];
+
+export const TABLE_CHART_TYPES = ["bar", "line", "donut"] as const;
+export type TableChartType = (typeof TABLE_CHART_TYPES)[number];
+export const TABLE_CHART_AGGREGATIONS = ["count", "sum", "avg"] as const;
+export type TableChartAggregation = (typeof TABLE_CHART_AGGREGATIONS)[number];
+export const TABLE_CHART_DATE_GRANULARITIES = ["day", "week", "month"] as const;
+export type TableChartDateGranularity = (typeof TABLE_CHART_DATE_GRANULARITIES)[number];
+
+export type TableViewLayout =
+  | { type: "board"; fieldId: string }
+  | { type: "calendar"; fieldId: string }
+  | {
+    type: "gallery";
+    coverFieldId?: string;
+    cardSize?: TableGalleryCardSize;
+    coverFit?: TableGalleryCoverFit;
+  }
+  | { type: "list" }
+  | {
+    type: "chart";
+    chartType: TableChartType;
+    groupFieldId: string;
+    aggregation: TableChartAggregation;
+    valueFieldId?: string;
+    dateGranularity?: TableChartDateGranularity;
+  };
+
+export const isTableViewExtendedLayoutType = (type: string | undefined): type is TableViewExtendedLayoutType =>
+  type === "gallery" || type === "list" || type === "chart";
+
+export const isChartGroupFieldType = (type: TableFieldType): boolean =>
+  type !== "attachment";
+
+export const tableViewLayoutRequiredFieldIds = (layout: TableViewLayout | undefined): string[] => {
+  if (!layout) return [];
+  if (layout.type === "board" || layout.type === "calendar") return [layout.fieldId];
+  if (layout.type === "chart") {
+    return layout.valueFieldId ? [layout.groupFieldId, layout.valueFieldId] : [layout.groupFieldId];
+  }
+  return [];
+};
 
 const TEXT_OPERATORS = ["contains", "notContains", "eq", "neq", "empty", "notEmpty"] as const;
 const COMPARISON_OPERATORS = ["eq", "neq", "lt", "lte", "gt", "gte"] as const;
@@ -40,7 +93,7 @@ export type TableRowHeight = typeof TABLE_ROW_HEIGHTS[number];
 export type NamedTableView = {
   rowHeight?: TableRowHeight;
   columns?: TableViewColumn[];
-  layout?: { type: "board" | "calendar"; fieldId: string };
+  layout?: TableViewLayout;
   id: string;
   /** Empty only for the inherited, localized default view. */
   name: string;

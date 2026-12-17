@@ -774,6 +774,11 @@ export const zhCN = {
     architecture: "架构图",
     createType: "选择笔记类型",
     moreTypes: "更多类型",
+    createGroups: {
+      docsAndData: "文档与数据",
+      diagramsAndWhiteboard: "图表与白板",
+      visuals: "视觉展示",
+    },
     back: "返回笔记列表",
     title: "图表标题",
     canvas: "{{type}}画布",

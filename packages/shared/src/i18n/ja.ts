@@ -763,6 +763,11 @@ export const ja = {
     architecture: "アーキテクチャ図",
     createType: "ノートの種類を選択",
     moreTypes: "その他",
+    createGroups: {
+      docsAndData: "ドキュメント・データ",
+      diagramsAndWhiteboard: "図・ホワイトボード",
+      visuals: "ビジュアル",
+    },
     back: "ノート一覧に戻る",
     title: "図のタイトル",
     canvas: "{{type}}キャンバス",

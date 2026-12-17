@@ -1,9 +1,5 @@
 import type { ImportMemosInput, ImportMemosResponse } from "@edgeever/shared/note-import/types";
 import type { MemoListScope, NotebookUpdateInput } from "@edgeever/shared";
-import {
-  parsePreparedAiGeneration,
-  streamDirectAiGeneration,
-} from "./ai-direct-stream";
 import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
@@ -163,6 +159,7 @@ export type EdgeEverClientOptions = {
 export type InstanceHealth = {
   ok: true;
   tableSchemaVersion?: number;
+  tableViewLayouts?: string[];
   name: string;
   runtime?: string | null;
   containerImageSource?: "official-ghcr" | "custom" | "unknown" | string | null;
@@ -1036,6 +1033,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     streamAiGeneration: async (payload: AiGenerateInput, streamOptions: { signal?: AbortSignal; onEvent: (event: AiStreamEvent) => void }) => {
       throwIfAborted(streamOptions.signal);
+      const { parsePreparedAiGeneration, streamDirectAiGeneration } = await import("./ai-direct-stream");
       const prepare = async (run: AiRunRequest = { segmentation: {} }) => {
         const { context, response } = await send("/api/v1/ai/generate/prepare", {
           // This client can send a request without an output limit when none is known, and can run

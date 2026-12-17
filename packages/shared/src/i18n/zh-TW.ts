@@ -774,6 +774,11 @@ export const zhTW = {
     architecture: "架構圖",
     createType: "選擇筆記型別",
     moreTypes: "更多型別",
+    createGroups: {
+      docsAndData: "文件與資料",
+      diagramsAndWhiteboard: "圖表與白板",
+      visuals: "視覺展示",
+    },
     back: "返回筆記列表",
     title: "圖表標題",
     canvas: "{{type}}畫布",

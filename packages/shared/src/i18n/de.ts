@@ -913,6 +913,11 @@ export const de = {
     "architecture": "Architekturdiagramm",
     "createType": "Notiztyp auswählen",
     "moreTypes": "Mehr",
+    "createGroups": {
+      "docsAndData": "Dokumente & Daten",
+      "diagramsAndWhiteboard": "Diagramme & Whiteboard",
+      "visuals": "Visuelle Inhalte",
+    },
     "back": "Zurück zur Notizliste",
     "title": "Diagrammtitel",
     "canvas": "{{type}}-Arbeitsfläche",

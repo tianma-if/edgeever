@@ -21,10 +21,6 @@ import {
   Rss,
   Sparkles,
   LayoutTemplate,
-  GitFork,
-  Component,
-  PieChart,
-  Table2,
   BookPlus,
   ArrowDownWideNarrow,
   Notebook as NotebookIcon,
@@ -38,10 +34,6 @@ import {
   CircleUserRound,
   Download,
   RotateCcw,
-  FileText,
-  PenTool,
-  Upload,
-  Workflow,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,10 +42,9 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { CreateMemoTypeItems } from "./CreateMemoTypeItems";
 import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
 import { SidebarStarMilestoneCard } from "./SidebarStarMilestoneCard";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -368,72 +359,6 @@ const SidebarRailButton = ({
     <TooltipContent side="right">{label}</TooltipContent>
   </Tooltip>
 );
-
-const CreateMemoTypeItems = ({
-  onCreateMemo,
-  onOpenTemplates,
-  onOpenImport,
-}: {
-  onCreateMemo: (kind?: NoteCreateKind) => void;
-  onOpenTemplates?: () => void;
-  onOpenImport?: () => void;
-}) => {
-  const { t } = useTranslation();
-
-  return (
-    <>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo()}>
-        <FileText className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("diagram.normalNote")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("mind-map")}>
-        <GitFork className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("diagram.mindMap")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("flowchart")}>
-        <Workflow className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("diagram.flowchart")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("architecture")}>
-        <Component className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("diagram.architecture")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("infographic")}>
-        <PieChart className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("infographic.name")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("poster")}>
-        <FileText className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("poster.name")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("whiteboard")}>
-        <PenTool className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("whiteboard.menuLabel")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("table")}>
-        <Table2 className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("structuredTable.name")}</span>
-      </DropdownMenuItem>
-      {(onOpenTemplates || onOpenImport) && (
-        <>
-          <DropdownMenuSeparator />
-          {onOpenTemplates && (
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenTemplates}>
-              <LayoutTemplate className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("templates.useTemplate")}</span>
-            </DropdownMenuItem>
-          )}
-          {onOpenImport && (
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={onOpenImport}>
-              <Upload className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("noteImport.importNotes")}</span>
-            </DropdownMenuItem>
-          )}
-        </>
-      )}
-    </>
-  );
-};
 
 const getSyncStatusLabel = (summary: SyncQueueSummary, isOnline: boolean, isSyncing: boolean, t: ReturnType<typeof useTranslation>["t"]) => {
   if (!isOnline) {
@@ -917,7 +842,7 @@ export const NotebookPane = ({
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" sideOffset={8} className="w-60">
+            <DropdownMenuContent align="start" sideOffset={8} className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-60 overflow-y-auto">
               <CreateMemoTypeItems
                 onCreateMemo={onCreateMemo}
                 onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}
@@ -1101,7 +1026,7 @@ export const NotebookPane = ({
                   </TooltipTrigger>
                   <TooltipContent side="right">{t("diagram.createType")}</TooltipContent>
                 </Tooltip>
-                <DropdownMenuContent align="start" side="right" sideOffset={8} className="w-60">
+                <DropdownMenuContent align="start" side="right" sideOffset={8} className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-60 overflow-y-auto">
                   <CreateMemoTypeItems
                     onCreateMemo={onCreateMemo}
                     onOpenTemplates={showTemplateEntry ? onOpenTemplates : undefined}

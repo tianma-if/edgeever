@@ -681,7 +681,10 @@ mod tests {
             let payload = encode_json(&format!(
                 r#"{{"schemaVersion":{version},"fields":[{{"id":"name","name":"Name","type":"text","page":true}}]}}"#,
             ));
-            assert_eq!(super::has_row_entry(&wrap("edgeever-table-v1", &payload)), version <= 4);
+            assert_eq!(
+                super::has_row_entry(&wrap("edgeever-table-v1", &payload)),
+                version <= 4
+            );
         }
     }
 

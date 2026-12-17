@@ -51,22 +51,51 @@ test("keeps the desktop sync status bar and sidebar chrome compact and folds tem
   expect(source).not.toContain('className="mb-2 space-y-1"');
 });
 
-test("lists diagram, whiteboard, template, and import entries in the create menu without beta badges", () => {
-  const createTypeMenu = source.split("const CreateMemoTypeItems")[1]?.split("const getSyncStatusLabel")[0];
-  const diagramSection = createTypeMenu?.split('onCreateMemo("infographic")')[0];
+test("groups create-menu entries consistently across desktop and mobile without beta badges", () => {
+  const createTypeMenu = readFileSync(new URL("./CreateMemoTypeItems.tsx", import.meta.url), "utf8");
+  const mobileChrome = readFileSync(new URL("./WorkspaceMobileChrome.tsx", import.meta.url), "utf8");
+  const memoCard = readFileSync(new URL("./MemoCard.tsx", import.meta.url), "utf8");
   const workspace = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
 
-  expect(createTypeMenu).toContain('onCreateMemo()');
-  expect(createTypeMenu).toContain('onCreateMemo("mind-map")');
-  expect(createTypeMenu).toContain('onCreateMemo("flowchart")');
-  expect(createTypeMenu).toContain('onCreateMemo("architecture")');
-  expect(createTypeMenu).toContain('onCreateMemo("whiteboard")');
-  expect(createTypeMenu).toContain('onCreateMemo("table")');
-  expect(createTypeMenu).toContain('t("templates.useTemplate")');
+  expect(source).toContain('import { CreateMemoTypeItems } from "./CreateMemoTypeItems";');
+  expect(source).toContain("<CreateMemoTypeItems");
+  expect(mobileChrome).toContain('import { CreateMemoTypeItems } from "./CreateMemoTypeItems";');
+  expect(mobileChrome).toContain("<CreateMemoTypeItems onCreateMemo={onCreateMemo} />");
+
+  const docsGroupIndex = createTypeMenu.indexOf('t("diagram.createGroups.docsAndData")');
+  const diagramsGroupIndex = createTypeMenu.indexOf('t("diagram.createGroups.diagramsAndWhiteboard")');
+  const visualsGroupIndex = createTypeMenu.indexOf('t("diagram.createGroups.visuals")');
+  const templatesIndex = createTypeMenu.indexOf('t("templates.useTemplate")');
+
+  expect(docsGroupIndex).toBeGreaterThan(-1);
+  expect(diagramsGroupIndex).toBeGreaterThan(docsGroupIndex);
+  expect(visualsGroupIndex).toBeGreaterThan(diagramsGroupIndex);
+  expect(templatesIndex).toBeGreaterThan(visualsGroupIndex);
+
+  expect(createTypeMenu.indexOf("onCreateMemo()")).toBeGreaterThan(docsGroupIndex);
+  expect(createTypeMenu.indexOf('onCreateMemo("table")')).toBeGreaterThan(createTypeMenu.indexOf("onCreateMemo()"));
+  expect(createTypeMenu.indexOf('onCreateMemo("table")')).toBeLessThan(diagramsGroupIndex);
+
+  expect(createTypeMenu.indexOf('onCreateMemo("mind-map")')).toBeGreaterThan(diagramsGroupIndex);
+  expect(createTypeMenu.indexOf('onCreateMemo("flowchart")')).toBeGreaterThan(createTypeMenu.indexOf('onCreateMemo("mind-map")'));
+  expect(createTypeMenu.indexOf('onCreateMemo("architecture")')).toBeGreaterThan(createTypeMenu.indexOf('onCreateMemo("flowchart")'));
+  expect(createTypeMenu.indexOf('onCreateMemo("whiteboard")')).toBeGreaterThan(createTypeMenu.indexOf('onCreateMemo("architecture")'));
+  expect(createTypeMenu.indexOf('onCreateMemo("whiteboard")')).toBeLessThan(visualsGroupIndex);
+
+  expect(createTypeMenu.indexOf('onCreateMemo("infographic")')).toBeGreaterThan(visualsGroupIndex);
+  expect(createTypeMenu.indexOf('onCreateMemo("poster")')).toBeGreaterThan(createTypeMenu.indexOf('onCreateMemo("infographic")'));
+  expect(createTypeMenu.indexOf('onCreateMemo("poster")')).toBeLessThan(templatesIndex);
+
+  const posterItem = createTypeMenu.split('onCreateMemo("poster")')[1]?.split("</DropdownMenuItem>")[0] ?? "";
+  expect(posterItem).toContain("<ImageIcon");
+  expect(posterItem).not.toContain("<FileText");
+  expect(memoCard).toContain("<ImageIcon");
+  expect(memoCard).not.toContain("FileText");
+
   expect(createTypeMenu).toContain('t("noteImport.importNotes")');
   expect(createTypeMenu).toContain("onSelect={onOpenImport}");
   expect(workspace).toContain("onOpenImport={() => noteImport.open(");
-  expect(diagramSection).not.toContain("DiagramBetaBadge");
+  expect(createTypeMenu).not.toContain("DiagramBetaBadge");
   expect(createTypeMenu).not.toContain("Beta");
 });
 

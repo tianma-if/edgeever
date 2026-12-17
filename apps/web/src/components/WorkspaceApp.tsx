@@ -52,7 +52,7 @@ import {
 } from "@/lib/mobile-editor";
 import { cn } from "@/lib/utils";
 import { isBrowserOffline, isBrowserOnline } from "@/lib/network-status";
-import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createDefaultTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
+import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createStarterTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import type {
   Pane,
@@ -2270,11 +2270,17 @@ export const WorkspaceApp = ({
       return;
     }
     if (kind === "table") {
-      const table = createDefaultTableDocument({
+      const table = createStarterTableDocument({
         name: t("structuredTable.defaultFields.name"),
         status: t("structuredTable.defaultFields.status"),
         date: t("structuredTable.defaultFields.date"),
-        sample: t("structuredTable.defaultFields.sample"),
+        effort: t("structuredTable.starterFields.effort"),
+        cover: t("structuredTable.starterFields.cover"),
+        sampleRows: [
+          t("structuredTable.starterRows.first"),
+          t("structuredTable.starterRows.second"),
+          t("structuredTable.starterRows.third"),
+        ],
         notStarted: t("structuredTable.defaultFields.notStarted"),
         inProgress: t("structuredTable.defaultFields.inProgress"),
         done: t("structuredTable.defaultFields.done"),

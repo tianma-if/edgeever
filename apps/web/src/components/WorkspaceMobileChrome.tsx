@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, Component, FileText, GitFork, Home, PenTool, PieChart, Plus, Search, Table2, UserRound, Workflow, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Home, Plus, Search, UserRound, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CreateMemoTypeItems } from "./CreateMemoTypeItems";
 import {
   Drawer,
   DrawerContent,
@@ -93,39 +94,8 @@ export const MobileBottomNav = ({
               <span>{t("nav.createMemo")}</span>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="center" side="top" sideOffset={8} className="w-60">
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo()}>
-              <FileText className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("diagram.normalNote")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("mind-map")}>
-              <GitFork className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("diagram.mindMap")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("flowchart")}>
-              <Workflow className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("diagram.flowchart")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("architecture")}>
-              <Component className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("diagram.architecture")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("infographic")}>
-              <PieChart className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("infographic.name")}</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("poster")}>
-        <FileText className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("poster.name")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("whiteboard")}>
-        <PenTool className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("whiteboard.menuLabel")}</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem className="gap-2 text-xs leading-5" onSelect={() => onCreateMemo("table")}>
-              <Table2 className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 flex-1 truncate">{t("structuredTable.name")}</span>
-            </DropdownMenuItem>
+          <DropdownMenuContent align="center" side="top" sideOffset={8} className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-60 overflow-y-auto">
+            <CreateMemoTypeItems onCreateMemo={onCreateMemo} />
           </DropdownMenuContent>
         </DropdownMenu>
         <MobileBottomNavButton active={activeItem === "settings"} icon={<UserRound className="h-5 w-5" />} label={t("nav.mine")} notice={deployedUpdateUnseen} onClick={onOpenSettings} />

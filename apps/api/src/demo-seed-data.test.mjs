@@ -55,11 +55,14 @@ describe("demo seed catalog", () => {
       const tableMemo = DEMO_SEED_MEMOS.find((c) => c.id === `memo_demo_table${suffix}`);
       expect(tableMemo).toBeDefined();
       const table = parseTableDocument(tableMemo?.markdown);
-      expect(table?.schemaVersion).toBe(2);
+      expect(table?.schemaVersion).toBe(3);
       expect(table && "views" in table ? table.views.map((view) => view.id) : []).toEqual([
         "default",
-        "view_ai_ecosystem",
-        "view_with_specs",
+        "view_gallery",
+        "view_board",
+        "view_list",
+        "view_calendar",
+        "view_chart",
       ]);
       expect(table?.fields.length).toBeGreaterThan(0);
       expect(table?.records.length).toBeGreaterThan(0);

@@ -101,4 +101,38 @@ describe("MCP adapters for shared structured operations", () => {
     await expect(patch({ name: 12 })).rejects.toBeInstanceOf(AppError);
     await expect(patch({ attachment: ["res", "res"] })).rejects.toMatchObject({ code: "invalid_params" });
   });
+
+  test("upserts gallery, list, and chart views via MCP operations and guards bound fields", () => {
+    const withFields = applyTableSchemaOperations(table(), [
+      { op: "add_field", field: { name: "Status", type: "select", options: ["Open", "Done"] } },
+      { op: "add_field", field: { name: "Score", type: "number" } },
+      { op: "add_field", field: { name: "Cover", type: "attachment" } },
+    ]);
+    const statusId = withFields.fields.find((f) => f.name === "Status").id;
+    const scoreId = withFields.fields.find((f) => f.name === "Score").id;
+    const coverId = withFields.fields.find((f) => f.name === "Cover").id;
+
+    const updated = applyTableSchemaOperations(withFields, [
+      { op: "upsert_view", view: { id: "v_gallery", name: "Cards", layout: { type: "gallery", coverFieldId: coverId, cardSize: "small", coverFit: "cover" } } },
+      { op: "upsert_view", view: { id: "v_list", name: "Index", layout: { type: "list" } } },
+      { op: "upsert_view", view: { id: "v_chart", name: "Summary", layout: { type: "chart", chartType: "donut", groupFieldId: statusId, aggregation: "sum", valueFieldId: scoreId } } },
+    ]);
+    expect(updated.schemaVersion).toBe(3);
+    expect(updated.views.find((v) => v.id === "v_gallery")?.layout).toEqual({
+      type: "gallery",
+      coverFieldId: coverId,
+      cardSize: "small",
+      coverFit: "cover",
+    });
+    expect(updated.views.find((v) => v.id === "v_list")?.layout).toEqual({ type: "list" });
+    expect(updated.views.find((v) => v.id === "v_chart")?.layout).toEqual({
+      type: "chart",
+      chartType: "donut",
+      groupFieldId: statusId,
+      aggregation: "sum",
+      valueFieldId: scoreId,
+    });
+    expect(() => applyTableSchemaOperations(updated, [{ op: "remove_field", fieldId: scoreId }])).toThrow(AppError);
+    expect(() => applyTableSchemaOperations(updated, [{ op: "upsert_view", view: { id: "bad", name: "Bad", layout: { type: "chart", chartType: "pie", groupFieldId: statusId, aggregation: "count" } } }])).toThrow(AppError);
+  });
 });
