@@ -47,12 +47,89 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  notebook-appearance:
+  browser-chromium:
     if: github.repository == 'tianma-if/edgeever'
-    name: Notebook appearance (Chromium and WebKit)
+    name: Browser tests (Chromium on Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install Electron display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2t64 libatk-bridge2.0-0 libdrm2 libgbm1 libgtk-3-0 libnss3 xvfb
+
+      - name: Install dependencies
+        run: |
+          for attempt in 1 2 3; do
+            if bun install --frozen-lockfile; then
+              exit 0
+            fi
+            if [[ "$attempt" = "3" ]]; then
+              exit 1
+            fi
+            sleep "$((15 * attempt))"
+          done
+
+      - name: Configure Electron sandbox on the Linux runner
+        working-directory: apps/desktop
+        run: |
+          electron="$(bun -e 'console.log(require("electron"))' | tail -n 1)"
+          sandbox="$(dirname "$electron")/chrome-sandbox"
+          sudo chown root:root "$sandbox"
+          sudo chmod 4755 "$sandbox"
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Build the Web bundle
+        run: bun run build:web
+
+      - name: Verify note print pagination and PDF content
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x960x24" bun run verify:note-print
+
+      - name: Test notebook appearance, memo sort persistence and note focus shortcuts (Chromium)
+        if: inputs.notebook_validation_rounds != '3'
+        env:
+          EDGE_EVER_E2E_BUILT_WEB: "1"
+        run: bun run test:e2e --project=chromium --retries=0 tests/e2e/notebook-appearance.spec.ts tests/e2e/memo-sort-preference.spec.ts tests/e2e/note-focus-shortcuts.spec.ts tests/e2e/ai-model-output-budgets.spec.ts tests/e2e/memo-list-density.spec.ts tests/e2e/memo-startup-selection.spec.ts
+
+      - name: Test editor sync races
+        if: inputs.notebook_validation_rounds != '3'
+        env:
+          EDGE_EVER_E2E_BUILT_WEB: "1"
+        run: bun run test:e2e --project=chromium --retries=0 tests/e2e/memo-sync-race.spec.ts tests/e2e/infographic-sync-race.spec.ts
+
+      - name: Repeat notebook appearance tests (Chromium) without retries
+        if: inputs.notebook_validation_rounds == '3'
+        env:
+          EDGE_EVER_E2E_BUILT_WEB: "1"
+        run: bun run test:e2e --project=chromium --retries=0 --repeat-each=3 tests/e2e/notebook-appearance.spec.ts
+
+      - name: Upload browser failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-diagnostics-chromium
+          path: |
+            test-results/**/trace.zip
+            test-results/**/test-failed-*.png
+            test-results/**/error-context.md
+          if-no-files-found: ignore
+
+  notebook-appearance-webkit:
+    if: github.repository == 'tianma-if/edgeever'
+    name: Notebook appearance (WebKit on macOS)
     # Safari's mouse-focus behavior differs from Chromium and from Linux WebKit.
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -74,38 +151,29 @@ jobs:
             sleep "$((15 * attempt))"
           done
 
-      - name: Install Chromium and WebKit
-        run: bun run test:e2e:install
+      - name: Install WebKit
+        run: bunx playwright install webkit
 
       - name: Build the Web bundle for notebook appearance
         run: bun run build:web
 
-      - name: Verify note print pagination and PDF content
-        run: bun run verify:note-print
-
-      - name: Test notebook appearance, memo sort persistence and note focus shortcuts
+      - name: Test notebook appearance (WebKit)
         if: inputs.notebook_validation_rounds != '3'
         env:
           EDGE_EVER_E2E_BUILT_WEB: "1"
-        run: bun run test:e2e --retries=0 tests/e2e/notebook-appearance.spec.ts tests/e2e/memo-sort-preference.spec.ts tests/e2e/note-focus-shortcuts.spec.ts tests/e2e/ai-model-output-budgets.spec.ts tests/e2e/memo-list-density.spec.ts tests/e2e/memo-startup-selection.spec.ts
+        run: bun run test:e2e --project=webkit --retries=0 tests/e2e/notebook-appearance.spec.ts
 
-      - name: Test editor sync races
-        if: inputs.notebook_validation_rounds != '3'
-        env:
-          EDGE_EVER_E2E_BUILT_WEB: "1"
-        run: bun run test:e2e --project=chromium --retries=0 tests/e2e/memo-sync-race.spec.ts tests/e2e/infographic-sync-race.spec.ts
-
-      - name: Repeat notebook appearance tests without retries
+      - name: Repeat notebook appearance tests (WebKit) without retries
         if: inputs.notebook_validation_rounds == '3'
         env:
           EDGE_EVER_E2E_BUILT_WEB: "1"
-        run: bun run test:e2e --retries=0 --repeat-each=3 tests/e2e/notebook-appearance.spec.ts
+        run: bun run test:e2e --project=webkit --retries=0 --repeat-each=3 tests/e2e/notebook-appearance.spec.ts
 
       - name: Upload browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-failure-diagnostics
+          name: browser-failure-diagnostics-webkit
           path: |
             test-results/**/trace.zip
             test-results/**/test-failed-*.png
