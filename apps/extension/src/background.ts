@@ -488,13 +488,18 @@ const downloadImage = async (
 
 type CreatedClipMemo = { id?: string; revision?: number; contentHash?: string };
 
+const isTabOnPage = async (tabId: number | null, pageUrl: string) => {
+  if (tabId === null) return true;
+  try { return (await chrome.tabs.get(tabId)).url === pageUrl; } catch { return false; }
+};
+
 const downloadPageImage = (tabId: number | null, frameId: number | null, pageUrl: string): PageImageDownload =>
   async (image, { maxBytes, timeoutMs, signal }) => {
     if (!isFeishuDocument(pageUrl)) {
       const file = await downloadImage([image.url], { maxBytes, timeoutMs, signal });
       if (!("error" in file)) return file;
     }
-    if (tabId === null || signal.aborted) return null;
+    if (tabId === null || signal.aborted || !await isTabOnPage(tabId, pageUrl)) return null;
     try {
       const [injection] = await chrome.scripting.executeScript({
         target: scriptTarget(tabId, frameId),
@@ -566,6 +571,26 @@ const notifyClipImagesUpdated = async (update: ClipImageUpdate) => {
   }
 };
 
+const watchTabForOriginalPage = (tabId: number | null, pageUrl: string) => {
+  if (tabId === null) return () => true;
+  let allowed = true;
+  const listeners: Array<() => void> = [];
+  const stop = () => { for (const remove of listeners.splice(0)) remove(); };
+  try {
+    const onUpdated = (updatedTabId: number, changeInfo: { url?: string }) => {
+      if (updatedTabId === tabId && changeInfo.url && changeInfo.url !== pageUrl) { allowed = false; stop(); }
+    };
+    const onRemoved = (removedTabId: number) => {
+      if (removedTabId === tabId) { allowed = false; stop(); }
+    };
+    chrome.tabs.onUpdated?.addListener(onUpdated);
+    chrome.tabs.onRemoved?.addListener(onRemoved);
+    listeners.push(() => chrome.tabs.onUpdated?.removeListener?.(onUpdated));
+    listeners.push(() => chrome.tabs.onRemoved?.removeListener?.(onRemoved));
+  } catch { allowed = false; }
+  return () => { stop(); return allowed; };
+};
+
 const archiveClipImages = (
   settings: ExtensionSettings,
   memo: CreatedClipMemo | undefined,
@@ -576,6 +601,7 @@ const archiveClipImages = (
   onDone?: (images: ClipImageProgress) => void | Promise<void>,
 ) => {
   beginClipArchive();
+  const canSendFeedback = watchTabForOriginalPage(tabId, pageUrl);
   void (async () => {
     let images: ClipImageProgress = {
       embedded: 0,
@@ -587,7 +613,9 @@ const archiveClipImages = (
       // Keep the saved note with its remote image addresses.
     }
     try {
-      await onDone?.(images);
+      // Background archival can outlive the original tab. Never inject a
+      // feedback toast into a page the user navigated to afterwards.
+      if (canSendFeedback()) await onDone?.(images);
     } catch {
       // Feedback or notification failure must not leave the keepalive running.
     }
