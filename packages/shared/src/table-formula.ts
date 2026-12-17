@@ -1,6 +1,6 @@
 import { tableFieldHistory, type TableHistory } from "./table-history";
 import type { TableField, TableRecord } from "./table";
-import { isCalendarDate } from "./table-view";
+import { isOptionList, isCalendarDate } from "./table-view";
 
 export function isTableTimestamp(value: unknown): value is string {
   return typeof value === "string" && isCalendarDate(value.slice(0, 10))
@@ -19,7 +19,7 @@ export const formulaBinaryOps = [
 ] as const;
 export type FormulaBinaryOp = typeof formulaBinaryOps[number];
 export const engineOnlyFormulaOps = new Set<string>([
-  "not", "abs", "neq", "lt", "lte", "gt", "gte", "and", "or", "daysBetween", "concat",
+  "in", "notIn", "not", "abs", "neq", "lt", "lte", "gt", "gte", "and", "or", "daysBetween", "concat",
 ]);
 export type TableFunction = { name: string; version: number; parameters: string[]; body: Formula };
 export type Formula = FormulaValue
@@ -29,6 +29,7 @@ export type Formula = FormulaValue
   | { triggerTime: true }
   | { today: true }
   | { variable: string }
+  | { op: "in" | "notIn"; value: Formula; values: string[] }
   | { op: FormulaUnaryOp; value: Formula }
   | { op: "if"; condition: Formula; yes: Formula; no: Formula }
   | { op: FormulaBinaryOp; left: Formula; right: Formula };
@@ -59,6 +60,7 @@ export function validFormulaShape(root: unknown): boolean {
     if ("history" in node) return keys("history", "fieldId", "match");
     if ("field" in node) return keys("field", "previous");
     if ("today" in node || "triggerTime" in node || "variable" in node) return Object.keys(node).length === 1;
+    if (node.op === "in" || node.op === "notIn") return keys("op", "value", "values") && isOptionList(node.values) && child(node.value);
     if (formulaUnaryOps.some(op => op === node.op)) return keys("op", "value") && child(node.value);
     if (node.op === "if") return keys("op", "condition", "yes", "no") && child(node.condition) && child(node.yes) && child(node.no);
     return formulaBinaryOps.some(op => op === node.op) && keys("op", "left", "right") && child(node.left) && child(node.right);
@@ -214,6 +216,13 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
       return found;
     }
     if ("value" in node) {
+      if ("values" in node) {
+        const ref = node.value;
+        if (!ref || typeof ref !== "object" || !("field" in ref) || byId.get(ref.field)?.type !== "select"
+          || !isOptionList(node.values)) throw new Error(location + ": Invalid select condition");
+        types(ref);
+        return ["boolean"];
+      }
       if (node.op === "empty") {
         types(node.value);
         return ["boolean"];
@@ -360,6 +369,7 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
     }
     if ("value" in node) {
       const value = read(node.value);
+      if ("values" in node) return node.values.length > 0 && node.values.includes(String(value ?? "")) === (node.op === "in");
       if (node.op === "empty") return value === null || value === "";
       if (node.op === "not") {
         if (typeof value !== "boolean") throw new Error("Expected a boolean for not");

@@ -1,5 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
+import { TableConditionOptions } from "./TableConditionOptions";
 import { DatePicker } from "./ui/date-picker";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -277,6 +277,8 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
   );
 }
 
+const optionValues = (rule: TableViewFilter) => (!rule.legacy && rule.values) || (rule.value ? [String(rule.value)] : []);
+
 function FilterValue({ field, rule, onChange }: {
   field: TableField; rule: TableViewFilter; onChange: (rule: TableViewFilter) => void;
 }) {
@@ -296,19 +298,10 @@ function FilterValue({ field, rule, onChange }: {
       </TableSelect>
     );
   }
-  if (field.type === "select" && (rule.operator === "eq" || rule.operator === "neq")) {
-    const options = field.options ?? [];
-    return (
-      <TableSelect className={selectClass} value={value} onValueChange={next => change(next)} aria-label={label}>
-        <TableOption value="">{t("structuredTable.views.chooseOption")}</TableOption>
-        {value && !options.includes(value) && (
-          <TableOption value={value}><SelectOptionBadge value={value} field={field} /></TableOption>
-        )}
-        {options.map((option) => (
-          <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
-        ))}
-      </TableSelect>
-    );
+  if (field.type === "select" && (rule.operator === "eq" || rule.operator === "neq" || rule.operator === "in" || rule.operator === "notIn")) {
+    const operator = rule.operator === "neq" || rule.operator === "notIn" ? "notIn" : "in";
+    return <TableConditionOptions field={field} label={label} values={optionValues(rule)}
+      change={values => onChange({ fieldId: field.id, operator, values })} />;
   }
   const type = field.type === "number" && (!rule.legacy || (rule.operator === "eq" && Number.isFinite(Number(value)))) ? "number"
     : field.type === "date" && (!rule.legacy || (rule.operator === "eq" && /^\d{4}-\d{2}-\d{2}$/.test(value))) ? "date" : "text";
@@ -422,15 +415,18 @@ function ViewDialog({ filterField, mode, fields, views, active, readOnly, onComm
                 const field = byId.get(rule.fieldId);
                 if (!field) return null;
                 const available: readonly TableViewOperator[] = TABLE_VIEW_OPERATORS[field.type];
-                const operators = available.includes(rule.operator) ? available : [...available, rule.operator];
+                const current = field.type !== "select" ? rule.operator : rule.operator === "eq" ? "in" : rule.operator === "neq" ? "notIn" : rule.operator;
+                const operators = available.filter(op => field.type !== "select" || (op !== "eq" && op !== "neq"));
+                if (!operators.includes(current)) operators.push(current);
                 return (
                   <div key={id} className="grid min-w-0 grid-cols-[1fr_1fr_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.7fr)_auto]">
                     <TableSelect className={selectClass} aria-label={t("structuredTable.fieldName")} value={field.id}
                       onValueChange={next => changeFilter(id, newRule(byId.get(next)!))}>
                       {fields.map((option) => <TableOption key={option.id} value={option.id}>{option.name}</TableOption>)}
                     </TableSelect>
-                    <TableSelect className={selectClass} aria-label={t("structuredTable.views.operator")} value={rule.operator}
-                      onValueChange={next => changeFilter(id, newRule(field, next as TableViewOperator))}>
+                    <TableSelect className={selectClass} aria-label={t("structuredTable.views.operator")} value={current}
+                      onValueChange={next => changeFilter(id, next === "in" || next === "notIn"
+                        ? { fieldId: field.id, operator: next, values: optionValues(rule) } : newRule(field, next as TableViewOperator))}>
                       {operators.map((operator) => {
                         const label = field.type === "date" && operator === "lt" ? "before" : field.type === "date" && operator === "gt" ? "after" : operator;
                         return <TableOption key={operator} value={operator}>{t(`structuredTable.operators.${label}`)}</TableOption>;
