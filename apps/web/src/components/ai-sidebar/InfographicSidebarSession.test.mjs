@@ -60,4 +60,29 @@ describe("infographic sidebar note links", () => {
     expect(markup).toContain(">文档</button>");
     expect(markup).not.toContain('href="https://example.com/docs"');
   });
+
+  test("renders with a desktop bridge that has no browser storage", async () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+    globalThis.window = { edgeeverDesktop: { listAcpAdapters: async () => [] } };
+    try {
+      const i18n = createInstance();
+      await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zhCN } } });
+      const markup = renderToStaticMarkup(createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(InfographicSidebarSession, {
+            session,
+            onOpenNote() {},
+          }),
+        ),
+      ));
+      expect(markup).toContain('href="#memo=memo_demo_infographic"');
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "window", previous);
+      else delete globalThis.window;
+    }
+  });
 });

@@ -471,6 +471,49 @@ Alpha,=SUM(1,2)`],
     await first.close(); await reselected.close(); db.close();
   });
 
+  test("Tolaria preflight and resume complete attachments after an interrupted upload", async () => {
+    const { client, db, intercept } = await target();
+    const files = [
+      { path: "note.md", file: new File(["# Note\n\n![pic](attachments/pic.svg)"], "note.md") },
+      { path: "attachments/pic.svg", file: new File(["<svg>pic</svg>"], "pic.svg") },
+    ];
+    const importId = crypto.randomUUID();
+    const memosBefore = db.query("SELECT COUNT(*) AS n FROM memos").get().n;
+    const resourcesBefore = db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n;
+    const first = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
+    expect(await first.scan()).toMatchObject({ notes: 1, resources: 1, errors: 0 });
+    intercept((url, init) => init?.method === "POST" && new URL(url).pathname.endsWith("/resource-uploads")
+      ? Response.json({ error: { message: "interrupted" } }, { status: 503 })
+      : null);
+    expect(await executeNoteImport({ reader: first, index: first.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 0, failed: 1 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(memosBefore + 1);
+    expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n).toBe(resourcesBefore);
+
+    intercept(null);
+    const resumed = new NoteImportSession("tolaria", files, new MemoryImportIndex(), importId);
+    expect(await resumed.scan()).toMatchObject({ notes: 1, resources: 1, errors: 0 });
+    const notes = await resumed.index.page("note", 0, 100);
+    const preview = await client.previewTolariaImport({
+      importId,
+      notes: notes.map(note => ({
+        externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null,
+        resourceCount: note.resources.length,
+      })),
+    });
+    expect(preview.existingExternalIds).toEqual([]);
+    expect(await executeNoteImport({
+      reader: resumed, index: resumed.index, client, convertEnml: convertImportEnml,
+      existingExternalIds: preview.existingExternalIds,
+    })).toMatchObject({ completed: 1, failed: 0, resources: 1 });
+    expect(db.query("SELECT COUNT(*) AS n FROM memos").get().n).toBe(memosBefore + 1);
+    expect(db.query("SELECT COUNT(*) AS n FROM resources WHERE is_deleted=0").get().n).toBe(resourcesBefore + 1);
+    const [result] = await resumed.index.page("result");
+    const memo = (await client.getMemo(result.memo.id)).memo;
+    expect(memo.contentMarkdown).toContain("/api/v1/resources/");
+    expect(memo.contentMarkdown).not.toContain("attachments/pic.svg");
+    await first.close(); await resumed.close(); db.close();
+  });
+
   test("Tolaria parallel import bounds concurrency and still completes every note", async () => {
     const { client, db, intercept } = await target();
     const files = Array.from({ length: 8 }, (_, index) => ({
@@ -525,9 +568,14 @@ Alpha,=SUM(1,2)`],
       db.query(`INSERT INTO memo_import_sources (workspace_id, source, external_id, memo_id, source_updated_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
         .run(workspaceId, `third-party-tolaria-legacy-${index}`, "stable-note", memo.id, "2025-01-02T03:04:05.000Z", "2025-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z");
     }
+    for (const index of [0, 1]) {
+      db.query(`INSERT INTO resources (id, memo_id, object_key, kind, filename, byte_size, metadata_json) VALUES (?, ?, ?, 'attachment', ?, 3, '{}')`)
+        .run(`res_tolaria_dup_${index}`, created[1].id, `tolaria-dup-${index}.txt`, `file${index}.txt`);
+    }
     const preview = await client.getTolariaDuplicates();
     expect(preview.total).toBe(2);
     expect(preview.groups).toMatchObject([{ title: "Same imported note", sourceUpdatedAt: "2025-01-02T03:04:05.000Z" }]);
+    expect(preview.groups[0].keep).toMatchObject({ memoId: created[1].id, resourceCount: 2 });
     expect(preview.groups[0].duplicates).toHaveLength(2);
     await expect(client.trashTolariaDuplicates([preview.groups[0].keep.memoId])).rejects.toThrow();
     expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE is_deleted=1").get().n).toBe(0);
@@ -562,6 +610,51 @@ Alpha,=SUM(1,2)`],
     });
     expect(samePathNewSource.results[0]).toMatchObject({ status: "skipped", reason: "resumed" });
     expect(db.query("SELECT COUNT(*) AS n FROM memos WHERE title='Same title' AND is_deleted=0").get().n).toBe(2);
+    db.close();
+  });
+
+  test("Tolaria preflight matches stable path IDs even when titles and times collide", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Tolaria preview identity" });
+    const importId = crypto.randomUUID();
+    const imported = await client.importMemos({
+      importId, format: "tolaria", notebookId: notebook.id,
+      items: [{ externalId: "path-a", title: "Original title", contentMarkdown: "Path A" }],
+    });
+    db.query("UPDATE memos SET title = 'Renamed in EdgeEver' WHERE id = ?").run(imported.results[0].memo.id);
+    const notes = [
+      { externalId: "path-b", title: "Original title", updatedAt: null },
+      { externalId: "path-a", title: "Original title", updatedAt: null },
+    ];
+    expect((await client.previewTolariaImport({ importId, notes })).existingExternalIds.sort()).toEqual(["path-a"]);
+    expect((await client.previewTolariaImport({ importId: crypto.randomUUID(), notes })).existingExternalIds.sort()).toEqual(["path-a"]);
+    expect((await client.previewTolariaImport({
+      importId: crypto.randomUUID(),
+      notes: [{ externalId: "path-b", title: "Original title", updatedAt: null }],
+    })).existingExternalIds).toEqual([]);
+    db.close();
+  });
+
+  test("Tolaria duplicate cleanup keeps one group when a memo has resumed and legacy mappings", async () => {
+    const { client, db } = await target();
+    const { notebook } = await client.createNotebook({ name: "Tolaria resumed duplicate group" });
+    const items = [{ externalId: "same-path", title: "Same title", contentMarkdown: "Same body" }];
+    const created = [];
+    for (let index = 0; index < 2; index += 1) {
+      created.push(await client.importMemos({
+        importId: crypto.randomUUID(), format: "tolaria", notebookId: notebook.id, items,
+      }));
+    }
+    const workspaceId = db.query("SELECT workspace_id FROM notebooks WHERE id=?").get(notebook.id).workspace_id;
+    for (const [index, imported] of created.entries()) {
+      db.query(`INSERT INTO memo_import_sources (workspace_id, source, external_id, memo_id, source_updated_at, content_hash, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`)
+        .run(workspaceId, `third-party-tolaria-resumed-map-${index}`, "same-path", imported.results[0].memo.id, "2025-01-01T00:00:00.000Z", "2025-01-01T00:00:00.000Z");
+    }
+    const preview = await client.getTolariaDuplicates();
+    expect(preview.total).toBe(1);
+    expect(preview.groups).toHaveLength(1);
+    expect(preview.groups[0]).toMatchObject({ title: "Same title" });
+    expect(preview.groups[0].duplicates).toHaveLength(1);
     db.close();
   });
 

@@ -55,15 +55,15 @@ const findTolariaDuplicateGroups = async (
   const access = notebookAccess ?? await resolveRequestNotebookAccess(context);
   const rows = await context.env.storage.db.prepare(
     `SELECT m.id, m.title, m.notebook_id, m.created_at, m.updated_at,
-       s.external_id, s.content_hash,
+       s.external_id, MAX(s.content_hash) AS content_hash,
        MIN(s.source_updated_at) AS source_updated_at,
-       (SELECT COUNT(*) FROM resources r WHERE r.memo_id = m.id AND r.is_deleted = 0) AS resource_count
+       COUNT(DISTINCT r.id) AS resource_count
      FROM memo_import_sources s
      JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id AND m.is_deleted = 0
      LEFT JOIN resources r ON r.memo_id = m.id AND r.is_deleted = 0
      WHERE s.workspace_id = ? AND s.source LIKE 'third-party-tolaria-%'
        AND ${memoNotebookAccessSql("m.notebook_id", access, "read")}
-     GROUP BY m.id, m.title, m.notebook_id, m.created_at, m.updated_at, s.external_id, s.content_hash
+     GROUP BY m.id, m.title, m.notebook_id, m.created_at, m.updated_at, s.external_id
      ORDER BY MIN(s.created_at) ASC, m.id ASC`
   ).bind(workspaceId, ...notebookAccessBinds(access, "read")).all<{
     id: string; title: string | null; notebook_id: string; created_at: string; updated_at: string;
@@ -114,41 +114,40 @@ export const registerImportRoutes = (app: Hono<AppEnv>) => {
       externalId: z.string().trim().min(1).max(512),
       title: z.string(),
       updatedAt: z.string().nullable().optional(),
+      resourceCount: z.number().int().min(0).max(100000).optional(),
     })).max(5000),
   })), async (context) => {
     const denied = requireScopes(context, "read:memos");
     if (denied) return denied;
     const input = context.req.valid("json");
     const workspaceId = getWorkspaceId(context);
-    const source = `third-party-tolaria-${input.importId}`;
     const access = await resolveRequestNotebookAccess(context);
-    const inputJson = JSON.stringify(input.notes.map(({ externalId, title, updatedAt }) => ({
-      externalId, title, updatedAt: updatedAt ?? null,
-    })));
-    const [mapped, imported] = await Promise.all([
-      context.env.storage.db.prepare(
-        `SELECT external_id FROM memo_import_sources WHERE workspace_id = ? AND source = ?
-           AND external_id IN (SELECT value FROM json_each(?))`
-      ).bind(workspaceId, source, inputJson).all<{ external_id: string }>(),
-      context.env.storage.db.prepare(
-        `SELECT s.memo_id, m.notebook_id, m.title, s.source_updated_at
-         FROM memo_import_sources s JOIN memos m ON m.id = s.memo_id
-         WHERE s.workspace_id = ? AND m.workspace_id = ? AND m.is_deleted = 0
-           AND s.source LIKE 'third-party-tolaria-%'
-           AND ${memoNotebookAccessSql("m.notebook_id", access, "read")}`
-      ).bind(workspaceId, workspaceId, ...notebookAccessBinds(access, "read")).all<{
-        memo_id: string; notebook_id: string; title: string | null; source_updated_at: string | null;
-      }>(),
-    ]);
-    const mappedIds = new Set(mapped.results.map(row => row.external_id));
-    const importedNotes = new Map(imported.results.map(row => [row.memo_id, row]));
-    const importedKeys = new Set([...importedNotes.values()].map(row => JSON.stringify([row.title ?? "", row.source_updated_at])));
+    const externalIds = [...new Set(input.notes.map(note => note.externalId))];
+    const existing = externalIds.length === 0 ? [] : (await context.env.storage.db.prepare(
+      `SELECT s.external_id, m.id AS memo_id, COUNT(DISTINCT r.id) AS resource_count
+       FROM memo_import_sources s INDEXED BY idx_memo_import_sources_tolaria_resume
+       JOIN memos m ON m.id = s.memo_id AND m.workspace_id = s.workspace_id AND m.is_deleted = 0
+       LEFT JOIN resources r ON r.memo_id = m.id AND r.is_deleted = 0
+       WHERE s.workspace_id = ?
+         AND s.source LIKE 'third-party-tolaria-%'
+         AND s.external_id IN (SELECT value FROM json_each(?))
+         AND ${memoNotebookAccessSql("m.notebook_id", access, "read")}
+       GROUP BY s.external_id, m.id`
+    ).bind(workspaceId, JSON.stringify(externalIds), ...notebookAccessBinds(access, "read")).all<{
+      external_id: string; memo_id: string; resource_count: number;
+    }>()).results;
+    const resourceCounts = new Map<string, number>();
+    for (const row of existing) {
+      const current = resourceCounts.get(row.external_id);
+      if (current === undefined || Number(row.resource_count) > current) {
+        resourceCounts.set(row.external_id, Number(row.resource_count) || 0);
+      }
+    }
     const existingExternalIds = input.notes.filter(note =>
-      mappedIds.has(note.externalId)
-      || importedKeys.has(JSON.stringify([note.title, note.updatedAt ?? null]))
+      (resourceCounts.get(note.externalId) ?? -1) >= (note.resourceCount ?? 0)
     ).map(note => note.externalId);
     context.header("Cache-Control", "no-store");
-    return context.json({ existingExternalIds });
+    return context.json({ existingExternalIds: [...new Set(existingExternalIds)] });
   });
   app.get("/api/v1/imports/tolaria-duplicates", async (context) => {
     const denied = requireScopes(context, "read:memos");

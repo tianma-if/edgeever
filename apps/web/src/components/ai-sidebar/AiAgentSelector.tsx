@@ -39,7 +39,14 @@ export function AiAgentSelector({ source, adapterId, disabled, onPendingChange }
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
-  const customPath = desktop ? window.localStorage.getItem(AI_SIDEBAR_ADAPTER_PATH_KEY) ?? "" : "";
+  const customPath = (() => {
+    if (!desktop || typeof window === "undefined") return "";
+    try {
+      return window.localStorage?.getItem(AI_SIDEBAR_ADAPTER_PATH_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  })();
   const listedAgents = (agents.data ?? []).filter((agent) => desktopAcpSelectorVisible(agent, customPath));
   const probeInputs = listedAgents.map((agent) => desktopAcpAutomaticProbeInput(agent, customPath));
   const probes = useQueries({

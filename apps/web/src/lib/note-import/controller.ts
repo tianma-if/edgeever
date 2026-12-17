@@ -165,7 +165,10 @@ export class NoteImportController {
             offset += page.length;
           }
           try {
-            const notes = previewNotes.map(note => ({ externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null }));
+            const notes = previewNotes.map(note => ({
+              externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null,
+              resourceCount: note.resources.length,
+            }));
             const existing = new Set<string>();
             // The API accepts at most 5,000 notes per preview. Large vaults are
             // sent in bounded chunks so identity checking never becomes a 4xx.

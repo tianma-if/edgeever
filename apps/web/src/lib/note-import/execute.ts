@@ -14,7 +14,7 @@ export type ImportProgress = {
     resources: { completed: number; total: number };
   };
 };
-type ImportClient = Pick<ReturnType<typeof createEdgeEverClient>, "getImportCapabilities" | "listNotebooks" | "createNotebook" | "importMemos" | "uploadMemoResourceParts" | "getMemo" | "createMemoEditSession" | "updateMemo">;
+type ImportClient = Pick<ReturnType<typeof createEdgeEverClient>, "getImportCapabilities" | "listNotebooks" | "createNotebook" | "importMemos" | "uploadMemoResourceParts" | "getMemo" | "createMemoEditSession" | "updateMemo" | "listResources">;
 type FolderResult = { id?: string; uncertain?: boolean };
 const statusOf = (error: unknown) => typeof error === "object" && error && "status" in error ? Number(error.status) : undefined;
 const conflict = () => new Error("importConflict");
@@ -113,17 +113,19 @@ export const executeNoteImport = async (input: {
     if (!folder) throw new Error("missingNotebook");
     const parentId = folder.parentKey ? await ensureFolder(folder.parentKey) : input.parentId;
     const folderKey = `${parentId ?? ""}\0${folder.name}`;
-    const reusedId = reusableFolders.get(folderKey);
-    if (reusedId) {
-      await index.put<FolderResult>("folderResult", resultKey, { id: reusedId });
-      return reusedId;
+    if (reader.format === "tolaria") {
+      const reusedId = reusableFolders.get(folderKey);
+      if (reusedId) {
+        await index.put<FolderResult>("folderResult", resultKey, { id: reusedId });
+        return reusedId;
+      }
     }
     await bindDestination();
     await index.put<FolderResult>("folderResult", resultKey, { uncertain: true });
     try {
       writesStarted = true;
       const { notebook } = await client.createNotebook({ name: folder.name, parentId });
-      reusableFolders.set(folderKey, notebook.id);
+      if (reader.format === "tolaria") reusableFolders.set(folderKey, notebook.id);
       await index.put<FolderResult>("folderResult", resultKey, { id: notebook.id });
       return notebook.id;
     } catch (error) {
@@ -250,15 +252,38 @@ export const executeNoteImport = async (input: {
             createBodyRejected = item?.status === "failed" && /^D1_ERROR:.*\bSQLITE_TOOBIG\b/.test(item.error ?? "");
             throw new Error(createBodyRejected ? "noteBodyTooLarge" : item?.error || "createFailed");
           }
-          if (reader.format !== "spreadsheet" && reader.format !== "tolaria" && item.status === "skipped" && (item.memo.contentMarkdown !== original || item.memo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(item.memo.tags) !== JSON.stringify(note.tags))) throw conflict();
-          state = { key: note.key, path: note.path, memo: memoBaseline(item.memo), urls: {}, complete: false };
+          const importedMemo = item.memo;
+          if (reader.format !== "spreadsheet" && reader.format !== "tolaria" && item.status === "skipped" && (importedMemo.contentMarkdown !== original || importedMemo.title !== (note.title.trim() || DEFAULT_MEMO_TITLE) || JSON.stringify(importedMemo.tags) !== JSON.stringify(note.tags))) throw conflict();
+          state = { key: note.key, path: note.path, memo: memoBaseline(importedMemo), urls: {}, complete: false };
           if (reader.format !== "spreadsheet") await index.put("result", note.key, state);
           if (reader.format === "tolaria" && item.status === "skipped") {
-            await recordCompletion(state, false);
-            resourcesProcessed += note.resources.length;
-            notesProcessed++;
-            reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
-            return;
+            if (note.resources.length === 0 || importedMemo.contentMarkdown !== original) {
+              await recordCompletion(state, false);
+              resourcesProcessed += note.resources.length;
+              notesProcessed++;
+              reportProgress({ phase: "notes", path: note.path, completed: notesProcessed, total });
+              return;
+            }
+            // The note was created by an interrupted import before its
+            // attachments finished uploading or before the final Markdown
+            // rewrite. Reuse resources that already exist and complete the rest.
+            const existing = await client.listResources({ memoId: importedMemo.id }).then(
+              response => [...response.resources],
+              () => [],
+            );
+            for (const resource of note.resources) {
+              const index = existing.findIndex(candidate =>
+                !candidate.memoDeleted && candidate.memoId === importedMemo.id
+                && candidate.filename === resource.filename && candidate.byteSize === resource.byteSize
+                && (candidate.mimeType ?? "application/octet-stream") === (resource.mimeType || "application/octet-stream")
+              );
+              if (index < 0) continue;
+              const [match] = existing.splice(index, 1);
+              Object.defineProperty(state.urls, resource.key, {
+                value: match.url, enumerable: true, configurable: true, writable: true,
+              });
+              resourcesProcessed++;
+            }
           }
         }
         // The creation receipt covers the whole worksheet, including on retry.
