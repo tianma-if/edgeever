@@ -165,4 +165,67 @@ final class LocalMirrorTests: XCTestCase {
         XCTAssertEqual(payload.contentMarkdown, "two")
         XCTAssertEqual(payload.tags, ["t"])
     }
+
+    func testPromoteCreateToUpdatePreservesNewerLocalContentOnRemappedMemo() throws {
+        let db = try AppDatabase.makeEmpty()
+        let outbox = SyncOutboxRepository(dbQueue: db)
+        let scope = "s"
+        let now = EdgeEverDate.nowString()
+        try outbox.enqueueCreate(
+            scope: scope,
+            payload: MemoCreatePayload(
+                memoId: "local:promote-1",
+                title: "Initial",
+                contentMarkdown: "first version",
+                notebookId: "nb",
+                tags: ["a"],
+                createdAt: now
+            )
+        )
+        // User kept typing while create v1 was syncing.
+        try outbox.enqueueUpdate(
+            scope: scope,
+            payload: MemoUpdatePayload(
+                memoId: "local:promote-1",
+                expectedRevision: 0,
+                expectedContentHash: "local:promote-1",
+                title: "Updated",
+                contentMarkdown: "newer local content",
+                notebookId: "nb",
+                tags: ["a", "b"]
+            )
+        )
+
+        var serverMemo = MemoDetail.localPlaceholder(
+            id: "srv-promote-1",
+            notebookId: "nb",
+            title: "Initial",
+            contentMarkdown: "first version",
+            tags: ["a"],
+            createdAt: now
+        )
+        serverMemo.revision = 1
+        serverMemo.contentHash = "srv-hash-1"
+
+        let remapped = try outbox.promoteCreateToUpdate(
+            scope: scope,
+            createId: SyncOutboxRepository.createQueueId(memoId: "local:promote-1"),
+            expectedVersion: 1,
+            memo: serverMemo
+        )
+
+        XCTAssertEqual(remapped?.id, "srv-promote-1")
+        XCTAssertEqual(remapped?.revision, 1)
+        XCTAssertEqual(remapped?.contentHash, "srv-hash-1")
+        XCTAssertEqual(remapped?.title, "Updated")
+        XCTAssertEqual(remapped?.contentMarkdown, "newer local content")
+        XCTAssertEqual(remapped?.tags, ["a", "b"])
+
+        let items = try outbox.listItems(scope: scope)
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items[0].kind, .memoUpdate)
+        XCTAssertEqual(items[0].memoId, "srv-promote-1")
+        let updatePayload = try items[0].updatePayload()
+        XCTAssertEqual(updatePayload.contentMarkdown, "newer local content")
+    }
 }

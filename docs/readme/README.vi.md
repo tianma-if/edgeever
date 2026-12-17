@@ -139,7 +139,7 @@ Deploy EdgeEver entirely through GitHub and Cloudflare:
 
 Thực hiện lần lượt đúng theo 7 bước sau trên giao diện web:
 
-1. **Fork kho mã nguồn**: Nhấn **Fork** ở góc trên bên phải GitHub để fork EdgeEver về tài khoản cá nhân của bạn.
+1. **Fork kho mã nguồn**: Nhấn **Fork** ở góc trên bên phải GitHub để fork EdgeEver về tài khoản cá nhân của bạn (bạn cũng có thể nhấn **Star** tiện tay để dễ tìm lại kho chính thức khi xem cập nhật).
 2. **Tạo tài nguyên Cloudflare**: Tạo D1 `edgeever` và R2 `edgeever-resources`.
 3. **Tạo Worker**: Trong Cloudflare Workers & Pages, chọn Create application → Start with Hello World! để tạo và triển khai một Worker giữ chỗ tên là `edgeever`. Chưa kết nối kho Git ở bước này.
 4. **Thiết lập mật khẩu quản trị**: Trong mục Settings → Variables and Secrets của Worker, thêm `EDGE_EVER_AUTH_PASSWORD` ở dạng Secret rồi nhấn Deploy. Giá trị là mật khẩu đăng nhập bạn chọn, khuyến nghị dài tối thiểu 32 ký tự. Hoàn tất bước này trước khi kết nối Fork.
@@ -369,6 +369,7 @@ EdgeEver là phần mềm tự lưu trữ. Ngoại trừ các bản demo chính 
   <a href="https://github.com/mookim-eth"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/97934198?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@mookim-eth" /></a>
   <a href="https://github.com/xinyang920"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/43229479?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@xinyang920" /></a>
   <a href="https://github.com/imgdown"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/348032096?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@imgdown" /></a>
+  <a href="https://github.com/bhwa233"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/19898669?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@bhwa233" /></a>
   <a href="https://github.com/X77seven"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/171017641?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@X77seven" /></a>
   <a href="https://github.com/geekqq"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/53326015?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@geekqq" /></a>
   <a href="https://github.com/Sergmay911"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/304439776?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Sergmay911" /></a>

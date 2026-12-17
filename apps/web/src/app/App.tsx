@@ -12,6 +12,7 @@ import {
   cacheDesktopSession,
   clearCachedDesktopSession,
   getConfiguredDesktopApiBaseUrl,
+  getInitialDesktopWorkspaceSession,
   getWorkspaceSession,
   saveDesktopApiBaseUrl,
 } from "@/lib/api";
@@ -75,6 +76,8 @@ const AuthenticatedWorkspace = ({ siteManagement = false }: { siteManagement?: b
   const sessionQuery = useQuery({
     queryKey: ["auth", "session"],
     queryFn: getWorkspaceSession,
+    initialData: getInitialDesktopWorkspaceSession,
+    initialDataUpdatedAt: 0,
     enabled: !desktopBridge?.isAvailable || Boolean(configuredDesktopApiBaseUrl),
     retry: false,
   });
@@ -352,6 +355,7 @@ export const App = () => {
           <Route path="/form/:token" element={<Suspense fallback={<AuthLoadingScreen />}><PublicTableFormPage /></Suspense>} />
           <Route path={EVERNOTE_MIGRATION_PATH} element={<EvernoteMigrationRoute />} />
           <Route path="/" element={<AuthenticatedWorkspace />} />
+          <Route path="/notes/:memoId" element={<AuthenticatedWorkspace />} />
           <Route path="/settings" element={<AuthenticatedWorkspace />} />
           <Route path="/notebooks/:notebookId/site" element={<AuthenticatedWorkspace siteManagement />} />
           <Route path="/plugins" element={<AuthenticatedWorkspace />} />
@@ -359,6 +363,8 @@ export const App = () => {
           <Route path="/templates" element={<AuthenticatedWorkspace />} />
           <Route path="/ai-prompts" element={<AuthenticatedWorkspace />} />
           <Route path="/execution-center" element={<AuthenticatedWorkspace />} />
+          <Route path="/assets" element={<AuthenticatedWorkspace />} />
+          <Route path="/tags" element={<AuthenticatedWorkspace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <PwaUpdateNotice />

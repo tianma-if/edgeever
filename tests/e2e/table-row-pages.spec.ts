@@ -51,7 +51,7 @@ test("row pages share a title and properties, retain a separate body and follow 
     await page.getByPlaceholder("搜索笔记").fill(memo.title);
     await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
     await grid.getByRole("button", { name: "编辑字段 Task" }).click();
-    await page.getByRole("menuitem", { name: "设为笔记入口" }).click();
+    await page.getByRole("button", { name: "设为笔记入口" }).click();
     await expect.poll(async () => parseTableDocument((await read(path)).contentMarkdown)?.fields[0].page).toBe(true);
     expect(await list()).toHaveLength(1);
     await expect(grid.locator("tr[data-record-id]").first()).toHaveAttribute("data-record-id", "two");
@@ -76,8 +76,8 @@ test("row pages share a title and properties, retain a separate body and follow 
     await expect.poll(async () => (await read(notePath)).contentText).toContain(secret);
     await body.click();
     await openTable();
-    await row.getByText("Todo").click();
-    await row.getByRole("combobox", { name: "Status" }).selectOption("Done");
+    await row.getByRole("combobox", { name: "Status" }).click();
+    await page.getByRole("option", { name: "Done", exact: true }).click();
     await expect.poll(async () => (await rows())[0].cells.status).toBe("Done");
     await expect(row).toContainText("Done");
     await expect(grid.locator("tr[data-record-id]").first()).toHaveAttribute("data-record-id", "one");
@@ -90,9 +90,9 @@ test("row pages share a title and properties, retain a separate body and follow 
     expect((await read(notePath)).title).toBe("Confirm agenda");
     await row.getByRole("textbox", { name: "Task" }).fill("Publish agenda");
     await row.getByRole("textbox", { name: "Task" }).press("Enter");
-    await row.getByText("2026-12-13").click();
-    await row.locator("input[type=date]").fill("2026-12-20");
-    await row.locator("input[type=date]").press("Enter");
+    await row.getByRole("button", { name: "Due", exact: true }).click();
+    await page.locator('[data-day="2026-12-20"] button').click();
+    await expect.poll(async () => (await rows())[0].cells.due).toBe("2026-12-20");
     await expect.poll(async () => (await read(notePath)).title).toBe("Publish agenda");
     await row.getByText("Publish agenda").hover();
     await screenshot("table");
@@ -137,6 +137,7 @@ test("row pages share a title and properties, retain a separate body and follow 
     expect((await visitor.request.get(sitePage)).status()).toBe(404);
     const memoItem = page.locator(`[data-memo-id="${id}"] button`).first();
     const findTable = async () => {
+      await page.goto("/");
       await page.getByRole("button", { name: "全部笔记", exact: true }).click();
       await page.getByPlaceholder("搜索笔记").fill(memo.title);
       await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();

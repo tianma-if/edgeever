@@ -1,8 +1,11 @@
+import { DEFAULT_TABLE_VIEW_ID, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, type NamedTableView } from "./table-view";
 import {
   addTableField,
+  getTableViews,
+  saveTableViews,
   addTableRecord,
   removeTableRecord,
-  updateTableCell,
+  updateTableCells,
   TABLE_RECORD_LIMIT,
   createTableId,
   listTableAttachmentResourceIds,
@@ -12,12 +15,31 @@ import {
   TABLE_ATTACHMENT_LIMIT,
   TABLE_FIELD_LIMIT,
   TABLE_FIELD_TYPES,
+  TABLE_SELECT_COLORS,
+  cleanTableSelectOptionColors,
+  isTableSelectColor,
+  isTableTimestamp,
   updateTableField,
+  setTableHistoryTracking,
+  clearTableDocumentHistory,
+  setTablePageField,
+  clearTableFieldCells,
+  calculationFields,
+  calculationsRequireEngine,
+  checkCalculationTypes,
+  evaluateFormula,
+  formulaReferencesHistoryField,
+  formulaRequiresEngine,
+  tableFieldHistory,
+  type Formula,
   type TableAttachment,
   type TableDocument,
   type TableField,
   type TableFieldType,
+  type TableRule,
+  type TableSelectColor,
 } from "./table";
+import { formatTableFormula, parseTableFormula } from "./table-formula-text";
 import { StructuredNoteError, requiredStructuredString as getRequiredString } from "./structured-note-error";
 
 
@@ -63,6 +85,9 @@ export const validateTableCells = async (
       }
     } else if (cell !== null && (typeof cell !== "string" || cell.length > 2000)) {
       throw new StructuredNoteError("invalid_params", `${fieldId} requires a string of at most 2000 characters or null`, 400);
+    }
+    if (field.type === "datetime" && cell && !isTableTimestamp(cell)) {
+      throw new StructuredNoteError("invalid_params", `${fieldId} requires a timestamp with a time zone`, 400);
     }
     if (field.type === "select" && cell && !field.options?.includes(cell as string)) {
       throw new StructuredNoteError("invalid_params", `${fieldId} requires an existing option`, 400);
@@ -111,20 +136,41 @@ const tableFieldOptions = (value: unknown) => {
   return options;
 };
 
+const tableOptionColors = (value: unknown, options: readonly string[]): Record<string, TableSelectColor> | undefined => {
+  const map = tableObject(value, "optionColors");
+  const optionSet = new Set(options);
+  for (const [option, color] of Object.entries(map)) {
+    if (!optionSet.has(option)) {
+      throw new StructuredNoteError("invalid_params", `optionColors references unknown option: ${option}`, 400);
+    }
+    if (!isTableSelectColor(color)) {
+      throw new StructuredNoteError("invalid_params", `Unsupported select option color: ${String(color)} (allowed: ${TABLE_SELECT_COLORS.join(", ")})`, 400);
+    }
+  }
+  return cleanTableSelectOptionColors(map, options);
+};
+
 export const tableFieldInput = (value: unknown): TableField => {
   const input = tableObject(value, "field");
-  if (Object.keys(input).some((key) => !["name", "type", "options"].includes(key))) {
-    throw new StructuredNoteError("invalid_params", "field must include only name, type, or options", 400);
+  if (Object.keys(input).some((key) => !["name", "type", "options", "optionColors", "trackHistory"].includes(key))) {
+    throw new StructuredNoteError("invalid_params", "field must include only name, type, options, optionColors, or trackHistory", 400);
   }
   const type = tableFieldType(input.type);
-  if (type !== "select" && input.options !== undefined) {
-    throw new StructuredNoteError("invalid_params", "Only select fields can have options", 400);
+  if (type !== "select" && (input.options !== undefined || input.optionColors !== undefined)) {
+    throw new StructuredNoteError("invalid_params", "Only select fields can have options or optionColors", 400);
   }
+  if (input.trackHistory !== undefined && typeof input.trackHistory !== "boolean") {
+    throw new StructuredNoteError("invalid_params", "trackHistory must be a boolean", 400);
+  }
+  const options = type === "select" ? tableFieldOptions(input.options) : undefined;
+  const optionColors = type === "select" && input.optionColors !== undefined ? tableOptionColors(input.optionColors, options ?? []) : undefined;
   return {
     id: createTableId("fld"),
     name: tableFieldName(input.name),
     type,
-    ...(type === "select" ? { options: tableFieldOptions(input.options) } : {}),
+    ...(options ? { options } : {}),
+    ...(optionColors ? { optionColors } : {}),
+    ...(input.trackHistory !== undefined ? { trackHistory: input.trackHistory } : {}),
   };
 };
 
@@ -134,22 +180,28 @@ export const ensureUniqueTableFieldName = (document: TableDocument, name: string
   }
 };
 
-const tableFieldPatch = (current: TableField, value: unknown): Partial<Pick<TableField, "name" | "type" | "options">> => {
+const tableFieldPatch = (current: TableField, value: unknown): Partial<Pick<TableField, "name" | "type" | "options" | "optionColors">> => {
   const changes = tableObject(value, "changes");
-  if (!Object.keys(changes).length || Object.keys(changes).some((key) => !["name", "type", "options"].includes(key))) {
-    throw new StructuredNoteError("invalid_params", "changes must include only name, type, or options", 400);
+  if (!Object.keys(changes).length || Object.keys(changes).some((key) => !["name", "type", "options", "optionColors"].includes(key))) {
+    throw new StructuredNoteError("invalid_params", "changes must include only name, type, options, or optionColors", 400);
   }
   const type = changes.type === undefined ? current.type : tableFieldType(changes.type);
-  if (type !== "select" && changes.options !== undefined) {
-    throw new StructuredNoteError("invalid_params", "Only select fields can have options", 400);
+  if (type !== "select" && (changes.options !== undefined || changes.optionColors !== undefined)) {
+    throw new StructuredNoteError("invalid_params", "Only select fields can have options or optionColors", 400);
   }
   if (type === "select" && current.type !== "select" && changes.options === undefined) {
     throw new StructuredNoteError("invalid_params", "Changing to select requires options", 400);
   }
+  const nextOptions = type === "select"
+    ? (changes.options !== undefined ? tableFieldOptions(changes.options) : current.options ?? [])
+    : undefined;
   return {
     ...(changes.name === undefined ? {} : { name: tableFieldName(changes.name) }),
     ...(changes.type === undefined ? {} : { type }),
-    ...(type === "select" && changes.options !== undefined ? { options: tableFieldOptions(changes.options) } : {}),
+    ...(type === "select" && changes.options !== undefined ? { options: nextOptions } : {}),
+    ...(type === "select" && changes.optionColors !== undefined
+      ? { optionColors: tableOptionColors(changes.optionColors, nextOptions ?? []) ?? {} }
+      : {}),
   };
 };
 
@@ -157,8 +209,98 @@ const validTableValueForField = (field: TableField, value: unknown) => {
   if (value === null || value === "") return true;
   if (field.type === "select") return typeof value === "string" && Boolean(field.options?.includes(value));
   if (field.type === "date") return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  if (field.type === "datetime") return isTableTimestamp(value);
   if (field.type === "url") return typeof value === "string" && /^https?:\/\//i.test(value);
   return true;
+};
+
+const parseFormulaTextOrThrow = (source: unknown, document: TableDocument): Formula => {
+  if (typeof source !== "string" || !source.trim()) {
+    throw new StructuredNoteError("invalid_params", "formula must be a non-empty formula string", 400);
+  }
+  try {
+    return parseTableFormula(source, document.functions ?? []);
+  } catch (error) {
+    throw new StructuredNoteError("invalid_params", error instanceof Error ? error.message : String(error), 400);
+  }
+};
+
+const parseRuleInput = (value: unknown, document: TableDocument): TableRule => {
+  const input = tableObject(value, "rule");
+  let trigger: TableRule["trigger"];
+  if (input.trigger === "create") {
+    trigger = "create";
+  } else {
+    const triggerObj = tableObject(input.trigger, "rule.trigger");
+    const fieldId = getRequiredString(triggerObj.fieldId ?? triggerObj.field, "rule.trigger.fieldId");
+    trigger = { field: fieldId };
+  }
+  const condition = input.condition === undefined
+    ? true
+    : typeof input.condition === "boolean"
+      ? input.condition
+      : parseFormulaTextOrThrow(input.condition, document);
+  if (input.cascade !== undefined && typeof input.cascade !== "boolean") {
+    throw new StructuredNoteError("invalid_params", "rule.cascade must be a boolean", 400);
+  }
+  if (!Array.isArray(input.actions) || input.actions.length < 1 || input.actions.length > 40) {
+    throw new StructuredNoteError("invalid_params", "rule.actions must include 1–40 actions", 400);
+  }
+  const actions: TableRule["actions"] = input.actions.map((rawAction) => {
+    const action = tableObject(rawAction, "rule.action");
+    const expr = parseFormulaTextOrThrow(action.formula, document);
+    if (action.variable !== undefined) {
+      return { variable: getRequiredString(action.variable, "rule.action.variable"), value: expr };
+    }
+    return { field: getRequiredString(action.fieldId ?? action.field, "rule.action.fieldId"), value: expr };
+  });
+  return {
+    ...(input.cascade ? { cascade: true } : {}),
+    trigger,
+    condition,
+    actions,
+  };
+};
+
+export const formatTableRuleSummary = (rule: TableRule, index: number) => ({
+  index,
+  trigger: rule.trigger === "create" ? "create" : { fieldId: rule.trigger.field },
+  ...(rule.cascade ? { cascade: true } : {}),
+  condition: formatTableFormula(rule.condition),
+  actions: rule.actions.map((action) => "variable" in action
+    ? { variable: action.variable, formula: formatTableFormula(action.value) }
+    : { fieldId: action.field, formula: formatTableFormula(action.value) }),
+});
+
+const inferFormulaResultType = (
+  fields: TableField[],
+  fieldId: string,
+  expression: Formula,
+  preferredType?: TableFieldType,
+): TableFieldType => {
+  const candidates: TableFieldType[] = ["number", "checkbox", "datetime", "date", "text"];
+  if (preferredType && (preferredType === "select" || preferredType === "url")) candidates.unshift(preferredType);
+  const scalarFields = fields.filter((field) => field.id === fieldId || field.type !== "attachment");
+  for (const candidate of candidates) {
+    try {
+      checkCalculationTypes(
+        scalarFields.map((field) => field.id === fieldId ? { ...field, type: candidate } : field),
+        { [fieldId]: expression },
+        [],
+      );
+      return candidate;
+    } catch { /* try next compatible result type */ }
+  }
+  return "text";
+};
+
+const wrapCalculationError = <T>(fn: () => T): T => {
+  try {
+    return fn();
+  } catch (error) {
+    if (error instanceof StructuredNoteError) throw error;
+    throw new StructuredNoteError("invalid_params", error instanceof Error ? error.message : String(error), 400);
+  }
 };
 
 export const applyTableSchemaOperations = (document: TableDocument, value: unknown) => {
@@ -168,24 +310,261 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
   let next = document;
   for (const valueItem of value) {
     const item = tableObject(valueItem, "operation");
-    if (item.op === "add_field") {
+    if (item.op === "add_timestamp_rule") {
+      const field = next.fields.find(f => f.id === item.fieldId);
+      const target = next.fields.find(f => f.id === item.targetFieldId);
+      const match = getRequiredString(item.value, "value");
+      if (field?.type !== "select" || !field.options?.includes(match) || target?.type !== "datetime"
+        || [field, target].some(f => Object.hasOwn(next.computed ?? {}, f.id))) {
+        throw new StructuredNoteError("invalid_params", "Expected a stored select option and a writable datetime target", 400);
+      }
+      const rule = {
+        trigger: { field: field.id },
+        condition: { op: "eq" as const, left: { field: field.id }, right: match },
+        actions: [{ field: target.id, value: { triggerTime: true as const } }],
+      };
+      const rules = next.rules ?? [];
+      if (!rules.some(existing => JSON.stringify(existing) === JSON.stringify(rule))) {
+        next = { ...next, views: getTableViews(next), rules: [...rules, rule],
+          schemaVersion: next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
+      }
+    } else if (item.op === "set_formula") {
+      const expression = parseFormulaTextOrThrow(item.formula, next);
+      const existingId = item.fieldId === undefined ? null : getRequiredString(item.fieldId, "fieldId");
+      let targetId: string;
+      let working = next;
+      if (existingId === null) {
+        if (working.fields.length >= TABLE_FIELD_LIMIT) throw new StructuredNoteError("table_field_limit", "Table field limit reached", 409);
+        const name = tableFieldName(item.name);
+        ensureUniqueTableFieldName(working, name);
+        targetId = createTableId("fld");
+        const inferred = inferFormulaResultType([...working.fields, { id: targetId, name, type: "text" }], targetId, expression);
+        working = addTableField(working, { id: targetId, name, type: inferred });
+      } else {
+        targetId = existingId;
+        const current = working.fields.find((field) => field.id === targetId);
+        if (!current) throw new StructuredNoteError("not_found", `Table field not found: ${targetId}`, 404);
+        if (current.page) throw new StructuredNoteError("invalid_params", "Row note title columns cannot be formulas", 400);
+        const wasFormula = Object.hasOwn(working.computed ?? {}, targetId);
+        const otherComputed = { ...working.computed };
+        delete otherComputed[targetId];
+        const boundByOthers = calculationFields({ ...working, computed: otherComputed }).has(targetId)
+          || getTableViews(working).some((view) => view.layout?.fieldId === targetId);
+        if (!wasFormula && boundByOthers) {
+          throw new StructuredNoteError("invalid_params", `Field is used by a view layout, formula, or automation: ${current.name}`, 400);
+        }
+        const nextName = item.name === undefined ? current.name : tableFieldName(item.name);
+        if (nextName !== current.name) ensureUniqueTableFieldName(working, nextName, targetId);
+        const inferred = !boundByOthers
+          ? inferFormulaResultType(working.fields, targetId, expression, current.type)
+          : current.type;
+        if (inferred !== current.type || nextName !== current.name) {
+          const base = { ...working, computed: otherComputed };
+          working = wrapCalculationError(() => updateTableField(base, targetId, { name: nextName, type: inferred }));
+        }
+        if (!wasFormula) working = clearTableFieldCells(working, targetId);
+        if (working.fields.find((field) => field.id === targetId)?.trackHistory) {
+          working = {
+            ...working,
+            fields: working.fields.map((field) => {
+              if (field.id !== targetId) return field;
+              const { trackHistory: _removed, ...rest } = field;
+              return rest;
+            }),
+          };
+        }
+      }
+      const nextComputed = { ...working.computed, [targetId]: expression };
+      const scalarFields = working.fields.filter((field) => field.type !== "attachment");
+      wrapCalculationError(() => {
+        checkCalculationTypes(scalarFields, nextComputed, working.rules ?? []);
+        for (const row of working.records) evaluateFormula({ field: targetId }, row, nextComputed, undefined, working.history);
+      });
+      const needsEngine = working.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || formulaRequiresEngine(expression);
+      next = {
+        ...working,
+        views: getTableViews(working),
+        computed: nextComputed,
+        schemaVersion: needsEngine ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION,
+        ...(needsEngine && !working.history ? { history: { events: [], deleted: [] } } : {}),
+      };
+    } else if (item.op === "remove_formula") {
+      const fieldId = getRequiredString(item.fieldId, "fieldId");
+      const current = next.fields.find((field) => field.id === fieldId);
+      if (!current) throw new StructuredNoteError("not_found", `Table field not found: ${fieldId}`, 404);
+      if (!Object.hasOwn(next.computed ?? {}, fieldId)) {
+        throw new StructuredNoteError("invalid_params", `Field is not a formula column: ${fieldId}`, 400);
+      }
+      const targetType = item.type === undefined ? current.type : tableFieldType(item.type);
+      if (targetType !== "select" && item.options !== undefined) {
+        throw new StructuredNoteError("invalid_params", "Only select fields can have options", 400);
+      }
+      if (targetType === "select" && current.type !== "select" && item.options === undefined) {
+        throw new StructuredNoteError("invalid_params", "Changing to select requires options", 400);
+      }
+      const nextComputed = { ...next.computed };
+      delete nextComputed[fieldId];
+      const base: TableDocument = { ...next, computed: nextComputed };
+      if (targetType === "attachment" && calculationFields(base).has(fieldId)) {
+        throw new StructuredNoteError("invalid_params", "Field is referenced by another formula or automation and cannot be changed to attachment", 400);
+      }
+      const patch = {
+        type: targetType,
+        ...(targetType === "select" && item.options !== undefined ? { options: tableFieldOptions(item.options) } : {}),
+      };
+      let updated = wrapCalculationError(() => clearTableFieldCells(updateTableField(base, fieldId, patch), fieldId));
+      wrapCalculationError(() => checkCalculationTypes(updated.fields.filter((f) => f.type !== "attachment"), updated.computed ?? {}, updated.rules ?? []));
+      if (updated.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) {
+        updated = {
+          ...updated,
+          fields: updated.fields.map((field) => field.id === fieldId ? { ...field, trackHistory: true } : field),
+        };
+      }
+      next = updated;
+    } else if (item.op === "add_rule") {
+      const rule = parseRuleInput(item.rule, next);
+      const nextRules = [...(next.rules ?? []), rule];
+      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment"), next.computed ?? {}, nextRules));
+      const needsEngine = next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed: next.computed, rules: nextRules });
+      next = {
+        ...next,
+        views: getTableViews(next),
+        rules: nextRules,
+        schemaVersion: needsEngine ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION,
+        ...(needsEngine && !next.history ? { history: { events: [], deleted: [] } } : {}),
+      };
+    } else if (item.op === "update_rule") {
+      const index = item.ruleIndex;
+      const rules = next.rules ?? [];
+      if (!Number.isSafeInteger(index) || (index as number) < 0 || (index as number) >= rules.length) {
+        throw new StructuredNoteError("not_found", `Automation rule index out of range: ${String(index)}`, 404);
+      }
+      const rule = parseRuleInput(item.rule, next);
+      const nextRules = rules.map((existing, i) => i === index ? rule : existing);
+      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment"), next.computed ?? {}, nextRules));
+      const needsEngine = next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed: next.computed, rules: nextRules });
+      next = {
+        ...next,
+        views: getTableViews(next),
+        rules: nextRules,
+        schemaVersion: needsEngine ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION,
+        ...(needsEngine && !next.history ? { history: { events: [], deleted: [] } } : {}),
+      };
+    } else if (item.op === "remove_rule") {
+      const index = item.ruleIndex;
+      const rules = next.rules ?? [];
+      if (!Number.isSafeInteger(index) || (index as number) < 0 || (index as number) >= rules.length) {
+        throw new StructuredNoteError("not_found", `Automation rule index out of range: ${String(index)}`, 404);
+      }
+      next = { ...next, rules: rules.filter((_, i) => i !== index) };
+    } else if (item.op === "set_track_history") {
+      const fieldId = getRequiredString(item.fieldId, "fieldId");
+      if (typeof item.enabled !== "boolean") throw new StructuredNoteError("invalid_params", "enabled must be a boolean", 400);
+      if (!next.fields.some((field) => field.id === fieldId)) {
+        throw new StructuredNoteError("not_found", `Table field not found: ${fieldId}`, 404);
+      }
+      next = wrapCalculationError(() => setTableHistoryTracking(next, fieldId, item.enabled as boolean));
+    } else if (item.op === "clear_history") {
+      const history = next.history ?? { events: [], deleted: [] };
+      let eventIds: string[];
+      if (item.eventIds !== undefined) {
+        if (!Array.isArray(item.eventIds) || !item.eventIds.length || !item.eventIds.every((id) => typeof id === "string" && id.length > 0)) {
+          throw new StructuredNoteError("invalid_params", "eventIds must be a non-empty array of strings", 400);
+        }
+        eventIds = item.eventIds;
+      } else {
+        const recordId = getRequiredString(item.recordId, "recordId");
+        const fieldId = item.fieldId === undefined ? undefined : getRequiredString(item.fieldId, "fieldId");
+        const targetFields = fieldId
+          ? [fieldId]
+          : [...new Set(history.events.filter((event) => event.recordId === recordId).map((event) => event.fieldId))];
+        eventIds = targetFields.flatMap((id) => tableFieldHistory(history, recordId, id).map((event) => event.id));
+      }
+      if (eventIds.length) {
+        next = wrapCalculationError(() => clearTableDocumentHistory(next, eventIds));
+      }
+    } else if (item.op === "set_page_field") {
+      if (item.fieldId !== null && typeof item.fieldId !== "string") {
+        throw new StructuredNoteError("invalid_params", "fieldId must be a text field ID or null", 400);
+      }
+      const pageFieldId: string | null = item.fieldId;
+      if (pageFieldId !== null) {
+        const target = next.fields.find((field) => field.id === pageFieldId);
+        if (!target) throw new StructuredNoteError("not_found", `Table field not found: ${pageFieldId}`, 404);
+        if (target.type !== "text") throw new StructuredNoteError("invalid_params", "Row note title field must be a text field", 400);
+      }
+      next = wrapCalculationError(() => setTablePageField(next, pageFieldId));
+    } else if (item.op === "upsert_view") {
+      const rawView = tableObject(item.view, "view");
+      const views = getTableViews(next);
+      const viewId = rawView.id === undefined ? createTableId("view") : getRequiredString(rawView.id, "view.id");
+      const existing = views.find((v) => v.id === viewId);
+      const name = rawView.name === undefined
+        ? (existing?.name ?? "")
+        : (typeof rawView.name === "string" ? rawView.name.trim() : "");
+      if (!name && viewId !== DEFAULT_TABLE_VIEW_ID) {
+        throw new StructuredNoteError("invalid_params", "Non-default views require a non-empty name", 400);
+      }
+      const match = rawView.match === undefined ? (existing?.match ?? "all") : rawView.match;
+      if (match !== "all" && match !== "any") throw new StructuredNoteError("invalid_params", "view.match must be 'all' or 'any'", 400);
+      const filters = rawView.filters === undefined ? (existing?.filters ?? []) : rawView.filters;
+      const sorts = rawView.sorts === undefined ? (existing?.sorts ?? []) : rawView.sorts;
+      let layout = existing?.layout;
+      if (rawView.layout === null) {
+        layout = undefined;
+      } else if (rawView.layout !== undefined) {
+        const rawLayout = tableObject(rawView.layout, "view.layout");
+        if (rawLayout.type !== "board" && rawLayout.type !== "calendar") {
+          throw new StructuredNoteError("invalid_params", "view.layout.type must be 'board' or 'calendar'", 400);
+        }
+        const fieldId = getRequiredString(rawLayout.fieldId, "view.layout.fieldId");
+        layout = { type: rawLayout.type, fieldId };
+      }
+      const candidate: NamedTableView = {
+        id: viewId,
+        name,
+        match,
+        filters: filters as NamedTableView["filters"],
+        sorts: sorts as NamedTableView["sorts"],
+        ...(layout ? { layout } : {}),
+      };
+      const nextViews = existing
+        ? views.map((v) => v.id === viewId ? candidate : v)
+        : [...views, candidate];
+      next = wrapCalculationError(() => saveTableViews(next, nextViews));
+    } else if (item.op === "remove_view") {
+      const viewId = getRequiredString(item.viewId, "viewId");
+      if (viewId === DEFAULT_TABLE_VIEW_ID) {
+        throw new StructuredNoteError("invalid_params", "The default view cannot be removed", 400);
+      }
+      const views = getTableViews(next);
+      if (!views.some((v) => v.id === viewId)) {
+        throw new StructuredNoteError("not_found", `Table view not found: ${viewId}`, 404);
+      }
+      if (views.length <= 1) {
+        throw new StructuredNoteError("invalid_params", "A table must keep at least one view", 400);
+      }
+      next = wrapCalculationError(() => saveTableViews(next, views.filter((v) => v.id !== viewId)));
+    } else if (item.op === "add_field") {
       if (next.fields.length >= TABLE_FIELD_LIMIT) throw new StructuredNoteError("table_field_limit", "Table field limit reached", 409);
       const field = tableFieldInput(item.field);
       ensureUniqueTableFieldName(next, field.name);
-      next = addTableField(next, field);
+      const { trackHistory, ...baseField } = field;
+      next = addTableField(next, baseField);
+      if (trackHistory !== undefined) {
+        next = wrapCalculationError(() => setTableHistoryTracking(next, baseField.id, trackHistory));
+      } else if (next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) {
+        next = wrapCalculationError(() => setTableHistoryTracking(next, baseField.id, true));
+      }
     } else if (item.op === "update_field") {
       const fieldId = getRequiredString(item.fieldId, "fieldId");
       const current = next.fields.find((field) => field.id === fieldId);
       if (!current) throw new StructuredNoteError("not_found", `Table field not found: ${fieldId}`, 404);
       const patch = tableFieldPatch(current, item.changes);
       if (patch.name !== undefined) ensureUniqueTableFieldName(next, patch.name, fieldId);
-      next = updateTableField(next, fieldId, patch);
-      const updated = next.fields.find((field) => field.id === fieldId)!;
-      if (updated.type !== "select" && updated.options !== undefined) {
-        next = { ...next, fields: next.fields.map((field) => field.id === fieldId ? { id: field.id, name: field.name, type: field.type } : field) };
-      }
+      next = wrapCalculationError(() => updateTableField(next, fieldId, patch));
       const finalField = next.fields.find((field) => field.id === fieldId)!;
-      if ((patch.type !== undefined || patch.options !== undefined) && ["select", "date", "url"].includes(finalField.type)) {
+      if ((patch.type !== undefined || patch.options !== undefined) && ["select", "date", "datetime", "url"].includes(finalField.type)) {
         next = {
           ...next,
           records: next.records.map((record) => validTableValueForField(finalField, record.cells[fieldId])
@@ -199,7 +578,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         throw new StructuredNoteError("not_found", `Table field not found: ${fieldId}`, 404);
       }
       if (next.fields.length === 1) throw new StructuredNoteError("invalid_params", "A table must keep at least one field", 400);
-      next = removeTableField(next, fieldId);
+      next = wrapCalculationError(() => removeTableField(next, fieldId));
     } else {
       throw new StructuredNoteError("invalid_params", "Unknown table schema operation", 400);
     }
@@ -223,9 +602,21 @@ export const tableSchemaImpact = (before: TableDocument, after: TableDocument) =
     }
   }
   const retainedResources = listTableAttachmentResourceIds(after);
+  const afterEventIds = new Set(after.history?.events.map((event) => event.id) ?? []);
+  const clearedEvents = (before.history?.events ?? []).filter((event) => !afterEventIds.has(event.id));
+  const clearedFieldIds = new Set(clearedEvents.map((event) => event.fieldId));
+  const affectedFormulaFields = clearedEvents.length
+    ? after.fields
+      .filter((field) => {
+        const expr = after.computed?.[field.id];
+        return expr !== undefined && formulaReferencesHistoryField(expr, clearedFieldIds);
+      })
+      .map((field) => field.name)
+    : [];
   return {
     changedCellCount,
     removedAttachmentCount: [...listTableAttachmentResourceIds(before)].filter((id) => !retainedResources.has(id)).length,
+    ...(clearedEvents.length ? { clearedHistoryCount: clearedEvents.length, affectedFormulaFields } : {}),
   };
 };
 
@@ -260,13 +651,21 @@ export const applyTableOperations = async (
     if (item.op === "add_record") {
       if (exists) throw new StructuredNoteError("invalid_params", "Table record ID already exists", 400);
       if (next.records.length >= TABLE_RECORD_LIMIT) throw new StructuredNoteError("table_record_limit", "Table record limit reached", 409);
-      next = addTableRecord(next, recordId);
     } else if (!exists) throw new StructuredNoteError("not_found", "Table record not found", 404);
     if (item.op === "remove_record") {
       next = removeTableRecord(next, recordId);
     } else {
+      for (const fieldId of Object.keys(next.computed ?? {})) {
+        if (item.cells && Object.hasOwn(item.cells, fieldId)) {
+          throw new StructuredNoteError("invalid_params", `Formula field is read-only: ${fieldId}`, 400);
+        }
+      }
       const cells = await validateTableCells(resolveAttachment, next, item.cells ?? (item.op === "add_record" ? {} : undefined), item.op === "add_record");
-      for (const [fieldId, cell] of Object.entries(cells)) next = updateTableCell(next, recordId, fieldId, cell);
+      try {
+        next = item.op === "add_record" ? addTableRecord(next, recordId, cells, { source: "api" }) : updateTableCells(next, recordId, cells, { source: "api" });
+      } catch (error) {
+        throw new StructuredNoteError("invalid_params", error instanceof Error ? error.message : String(error), 400);
+      }
     }
   }
   if (!parseTableDocument(serializeTableDocument(next))) throw new StructuredNoteError("invalid_params", "Invalid resulting table", 400);

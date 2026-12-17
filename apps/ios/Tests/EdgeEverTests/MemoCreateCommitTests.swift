@@ -214,4 +214,126 @@ final class MemoCreateCommitTests: XCTestCase {
             )
         )
     }
+
+    /// Regression: autosave / background flush creates a `local:` memo first, then Done/Back
+    /// updates that exact `local:` memo without minting a second duplicate note.
+    func testDoneReusesAlreadyPersistedLocalMemoWithoutCreatingDuplicate() throws {
+        let initial = try MemoCreateCommit.commit(
+            scope: scope,
+            memoId: nil,
+            expectedRevision: nil,
+            expectedContentHash: nil,
+            notebookId: "nb1",
+            title: "Draft 1",
+            contentMarkdown: "Initial body",
+            contentJSON: nil,
+            tags: ["first"],
+            mirror: mirror,
+            outbox: outbox,
+            drafts: drafts
+        )
+        guard case .createdLocal(let localId) = initial else {
+            return XCTFail("expected createdLocal, got \(initial)")
+        }
+
+        let updated = try MemoCreateCommit.commit(
+            scope: scope,
+            memoId: localId,
+            expectedRevision: 0,
+            expectedContentHash: "local:\(localId)",
+            notebookId: "nb1",
+            title: "Draft 1 final",
+            contentMarkdown: "Initial body + more text",
+            contentJSON: nil,
+            tags: ["first", "second"],
+            mirror: mirror,
+            outbox: outbox,
+            drafts: drafts
+        )
+        XCTAssertEqual(updated, .createdLocal(memoId: localId))
+
+        let all = try mirror.listMemos(scope: scope, params: LocalMemoListParams(filter: .all))
+        XCTAssertEqual(all.memos.count, 1, "must not mint a duplicate local memo")
+        XCTAssertEqual(all.memos.first?.id, localId)
+        XCTAssertEqual(all.memos.first?.title, "Draft 1 final")
+
+        let stored = try mirror.resolveMemo(scope: scope, id: localId)
+        XCTAssertEqual(stored?.contentMarkdown, "Initial body + more text")
+        XCTAssertEqual(stored?.tags, ["first", "second"])
+
+        let items = try outbox.listItems(scope: scope)
+        XCTAssertEqual(items.count, 1, "update must fold into the existing memo.create outbox row")
+        XCTAssertEqual(items[0].kind, .memoCreate)
+        XCTAssertEqual(items[0].memoId, localId)
+        let createPayload = try items[0].createPayload()
+        XCTAssertEqual(createPayload.title, "Draft 1 final")
+        XCTAssertEqual(createPayload.contentMarkdown, "Initial body + more text")
+        XCTAssertEqual(createPayload.tags, ["first", "second"])
+    }
+
+    /// Regression: autosave creates `local:`, background sync remaps it to a server id, and Done
+    /// still holds the old `local:` id — must resolve via id mapping and update the server memo.
+    func testDoneWithRemappedLocalIdUpdatesServerMemoWithoutDuplicate() throws {
+        let initial = try MemoCreateCommit.commit(
+            scope: scope,
+            memoId: nil,
+            expectedRevision: nil,
+            expectedContentHash: nil,
+            notebookId: "nb1",
+            title: "Draft",
+            contentMarkdown: "v1",
+            contentJSON: nil,
+            tags: [],
+            mirror: mirror,
+            outbox: outbox,
+            drafts: drafts
+        )
+        guard case .createdLocal(let localId) = initial else {
+            return XCTFail("expected createdLocal, got \(initial)")
+        }
+
+        // Simulate background outbox flush remapping local: → server id.
+        var synced = MemoDetail.localPlaceholder(
+            id: "srv-remapped-42",
+            notebookId: "nb1",
+            title: "Draft",
+            contentMarkdown: "v1",
+            tags: [],
+            createdAt: EdgeEverDate.nowString()
+        )
+        synced.revision = 1
+        synced.contentHash = "srv-hash-1"
+        try mirror.replaceLocalMemoId(scope: scope, temporaryId: localId, memo: synced)
+        try outbox.cancelMemo(scope: scope, memoId: localId)
+
+        let finalOutcome = try MemoCreateCommit.commit(
+            scope: scope,
+            memoId: localId,
+            expectedRevision: 0,
+            expectedContentHash: "local:\(localId)",
+            notebookId: "nb1",
+            title: "Draft v2",
+            contentMarkdown: "v2 after sync",
+            contentJSON: nil,
+            tags: ["synced"],
+            mirror: mirror,
+            outbox: outbox,
+            drafts: drafts
+        )
+        XCTAssertEqual(finalOutcome, .updatedMaterialized(memoId: "srv-remapped-42"))
+
+        let all = try mirror.listMemos(scope: scope, params: LocalMemoListParams(filter: .all))
+        XCTAssertEqual(all.memos.count, 1)
+        XCTAssertEqual(all.memos.first?.id, "srv-remapped-42")
+        XCTAssertEqual(all.memos.first?.title, "Draft v2")
+
+        let items = try outbox.listItems(scope: scope)
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items[0].kind, .memoUpdate)
+        XCTAssertEqual(items[0].memoId, "srv-remapped-42")
+        let updatePayload = try items[0].updatePayload()
+        XCTAssertEqual(updatePayload.expectedRevision, 1)
+        XCTAssertEqual(updatePayload.expectedContentHash, "srv-hash-1")
+        XCTAssertEqual(updatePayload.contentMarkdown, "v2 after sync")
+    }
 }

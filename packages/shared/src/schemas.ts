@@ -1,5 +1,6 @@
 import { isValidMemoShareSlug, PUBLISHED_NOTE_BODY_FONTS } from "./sharing";
 import { z } from "zod";
+import type { TableSelectColor } from "./table-select-color";
 import {
   MAX_NOTE_PROSE_CSS_BYTES,
   NOTE_PROSE_CODE_COLLAPSE_STYLES,
@@ -687,9 +688,10 @@ export type TableFormSettings = {
 export type PublicTableFormField = {
   id: string;
   name: string;
-  type: "text" | "number" | "checkbox" | "date" | "select" | "url" | "attachment";
+  type: "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "url" | "attachment";
   required: boolean;
   options?: string[];
+  optionColors?: Record<string, TableSelectColor>;
 };
 
 export type PublicTableForm = {

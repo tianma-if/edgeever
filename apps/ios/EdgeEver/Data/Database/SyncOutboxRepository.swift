@@ -249,26 +249,27 @@ final class SyncOutboxRepository: @unchecked Sendable {
         }
     }
 
-    func promoteCreateToUpdate(scope: String, createId: String, expectedVersion: Int, memo: MemoDetail) throws -> Bool {
+    func promoteCreateToUpdate(scope: String, createId: String, expectedVersion: Int, memo: MemoDetail) throws -> MemoDetail? {
         // If create row still exists at same version, remove it (caller remaps id).
-        // If version advanced (user edited during sync), convert remaining create payload to update.
+        // If version advanced (user edited during sync), convert remaining create payload to update
+        // and return a merged MemoDetail preserving newer local content on the server's id/revision.
         try dbQueue.write { db in
             guard let row = try Row.fetchOne(
                 db,
                 sql: "SELECT * FROM mobile_sync_outbox WHERE scope = ? AND id = ?",
                 arguments: [scope, createId]
-            ) else { return false }
+            ) else { return nil }
 
             let version: Int = row["version"]
             if version == expectedVersion {
                 try db.execute(sql: "DELETE FROM mobile_sync_outbox WHERE scope = ? AND id = ?", arguments: [scope, createId])
-                return true
+                return memo
             }
             // Rebase: convert create → update with new revision base
             guard let createPayload = try? EdgeEverJSON.decoder.decode(
                 MemoCreatePayload.self,
                 from: Data((row["payload_json"] as String).utf8)
-            ) else { return false }
+            ) else { return nil }
             let update = MemoUpdatePayload(
                 memoId: memo.id,
                 expectedRevision: memo.revision,
@@ -292,7 +293,18 @@ final class SyncOutboxRepository: @unchecked Sendable {
                 """,
                 arguments: [scope, updateId, memo.id, json, now, now]
             )
-            return true
+            var merged = memo
+            merged.notebookId = createPayload.notebookId
+            merged.title = createPayload.title
+            merged.contentMarkdown = createPayload.contentMarkdown
+            merged.contentText = createPayload.contentMarkdown
+            merged.excerpt = String(createPayload.contentMarkdown.prefix(160))
+            merged.tags = createPayload.tags
+            merged.updatedAt = (row["updated_at"] as String?) ?? now
+            if let rawJson = createPayload.contentJson, let parsed = try? JSONValue.parse(rawJson) {
+                merged.contentJson = parsed
+            }
+            return merged
         }
     }
 

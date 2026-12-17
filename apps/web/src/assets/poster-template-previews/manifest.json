@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "sourceHash": "d5aab1fe93f0319e85bd71287e94fd727ca21f0136d8753448f828d5121f3d26",
+  "sourceHash": "fd7cc439a7acddb18edc85126a34590db62bc2032064ad0c9cc96623821f4198",
   "painterHash": "776e6d0d9b7d65e9f14b930d672baef4fec0bc9eb8c8df7e3284412604dabfff",
   "width": 480,
   "height": 640,
@@ -472,13 +472,13 @@
       "recommended": true,
       "zh": {
         "file": "seal.zh.webp",
-        "sha256": "7a39546a9999ccf01cf10844e7e9b797301cd5711be975aa152859a93609833e",
-        "renderHash": "dc4ebcc4f9d428266096a461ecb761fe3276b42565b2eba4f0b70cefe6cc15f8"
+        "sha256": "9d7a0a7ebb767063021843b35d7490b516de290bccc7e2af29fa4147e56c3dca",
+        "renderHash": "b724d627c920dd344e665c68951e146e23fa8925b7e1317895a8c3fdaa22c0fe"
       },
       "en": {
         "file": "seal.en.webp",
-        "sha256": "f5bfe677cc210572f4f3020eeef68d69ea3b7a0bd064747b27d1753220df15dc",
-        "renderHash": "b833b347cd4d824153f54f134b84f2678316273d906087ec1aab581d827acdd0"
+        "sha256": "f31e7b09570605e62c17bebc59ee041f84dfe152623ec35c345131fb3f512980",
+        "renderHash": "e33238b2bc729e617acfd0121f81120e9a41780e91f11c9b4451d6db934ea9d3"
       }
     },
     {

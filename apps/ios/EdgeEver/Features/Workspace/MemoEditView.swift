@@ -26,11 +26,33 @@ enum MemoEditInitialFocus: Hashable {
     }
 }
 
+@MainActor
+private final class BackgroundFlushTaskGuard {
+    private var identifier: UIBackgroundTaskIdentifier = .invalid
+
+    func begin(name: String) {
+        guard identifier == .invalid else { return }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            Task { @MainActor in
+                self?.end()
+            }
+        }
+    }
+
+    func end() {
+        guard identifier != .invalid else { return }
+        let current = identifier
+        identifier = .invalid
+        UIApplication.shared.endBackgroundTask(current)
+    }
+}
+
 /// Android CreateMemoModal / rich-edit shell parity (createMemo* tokens).
 struct MemoEditView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     let mode: MemoEditMode
     var initialFocus: MemoEditInitialFocus = .body
@@ -247,6 +269,7 @@ struct MemoEditView: View {
             ResourceActionSheet(
                 target: target,
                 canMutate: {
+                    if let id = memoId { return !id.hasPrefix("local:") }
                     if case .edit(let id) = mode { return !id.hasPrefix("local:") }
                     return false
                 }(),
@@ -330,16 +353,28 @@ struct MemoEditView: View {
             shareHandoffStarted = true
             Task { await handleDone() }
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active else { return }
+            handleAppLeavingForeground()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
+            handleAppLeavingForeground()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            handleAppLeavingForeground()
+        }
         .onDisappear {
             smartTagTask?.cancel()
             smartTagTask = nil
             viewModel.cancelScheduledSave()
-            // Create commit is owned by Back / Done (Android `requestClose` = createMutation).
-            // Only flush edit sessions, or create-after-image-materialize if still dirty and
-            // the cover was dismissed without going through handleBack.
             if suppressPersistence { return }
-            if isDirty, contentHydrated, (!isCreate || hasMaterializedServerMemo) {
-                Task { await flushPending() }
+            if contentHydrated,
+               (isDirty || (isCreate && memoId == nil && viewModel.hasPersistableCreateContent(untitledTitle: untitledNoteTitle)))
+            {
+                let persisted = persistLocalToStore(allowCreateLocal: true)
+                if persisted {
+                    Task { await syncPersistedEdits() }
+                }
             }
         }
         .preferredColorScheme(env.preferences.colorScheme)
@@ -777,6 +812,10 @@ struct MemoEditView: View {
         return env.preferences.t("选择笔记本", en: "Choose notebook", pl: "Wybierz notatnik")
     }
 
+    private var untitledNoteTitle: String {
+        env.preferences.t("无标题笔记", en: "Untitled note", pl: "Notatka bez tytułu")
+    }
+
     private var tags: [String] {
         viewModel.tags
     }
@@ -915,12 +954,6 @@ struct MemoEditView: View {
         }
     }
 
-    /// True once `materializeForImage` (or edit open) holds a real server memo id.
-    private var hasMaterializedServerMemo: Bool {
-        guard let memoId else { return false }
-        return !memoId.hasPrefix("local:")
-    }
-
     /// Pull markdown/JSON from TipTap so saves don't race the async change bridge.
     private func pullEditorSnapshotIfPossible() async {
         guard let snap = await SharedTipTapRuntime.editor.snapshotContent() else { return }
@@ -1035,10 +1068,14 @@ struct MemoEditView: View {
         }
     }
 
-    private func persistDraftOrQueue() async {
-        guard let scope = env.session.dataScope else { return }
-        guard contentHydrated, !suppressPersistence else { return }
-        guard !isSaving else { return }
+    /// Synchronously persist the latest editor state to local SQLite (`mirror` + `outbox`).
+    /// Never awaits network I/O and never blocks on an in-flight sync cycle, so background
+    /// transitions and process kills cannot drop unsaved notes or edits.
+    @discardableResult
+    private func persistLocalToStore(allowCreateLocal: Bool) -> Bool {
+        guard let scope = env.session.dataScope else { return false }
+        guard contentHydrated, !suppressPersistence else { return false }
+
         let generationAtStart = editGeneration
         // Last chance: only backfill Markdown when the editor supplied none. Never replace
         // valid TipTap Markdown with the intentionally limited native compatibility serializer.
@@ -1050,35 +1087,91 @@ struct MemoEditView: View {
                 EditorContentCodec.plainText(markdown: contentMarkdown, json: contentJSON).count
             )
             isDirty = false
-            return
+            return false
         }
-        isSaving = true
-        defer {
-            isSaving = false
-            if generationAtStart == editGeneration {
-                isDirty = false
-            } else if !suppressPersistence {
-                scheduleSave()
-            }
-        }
+
         let now = EdgeEverDate.nowString()
 
-        // A non-materialized create remains in memory until Done/Back commits it.
-        // Persisting it under the shared `new` key would leak this content into a
-        // later create session.
-        if isCreate, !hasMaterializedServerMemo {
-            return
+        // Non-empty new notes auto-persist as real `local:` memos in SQLite + outbox
+        // instead of using the shared `new` draft key, so a background kill preserves
+        // the note in the list while the next "+" still starts blank.
+        if isCreate, memoId == nil {
+            guard allowCreateLocal else { return false }
+            guard viewModel.hasPersistableCreateContent(untitledTitle: untitledNoteTitle) else {
+                if generationAtStart == editGeneration {
+                    isDirty = false
+                }
+                return false
+            }
+            guard !notebookId.isEmpty else {
+                return false
+            }
+            do {
+                let outcome = try MemoCreateCommit.commit(
+                    scope: scope,
+                    memoId: nil,
+                    expectedRevision: nil,
+                    expectedContentHash: nil,
+                    notebookId: notebookId,
+                    title: title,
+                    untitledTitle: untitledNoteTitle,
+                    contentMarkdown: contentMarkdown,
+                    contentJSON: contentJSON,
+                    tags: tags,
+                    mirror: env.mirror,
+                    outbox: env.outbox,
+                    drafts: env.drafts,
+                    now: now
+                )
+                switch outcome {
+                case .createdLocal(let id), .updatedMaterialized(let id):
+                    memoId = id
+                    expectedRevision = 0
+                    expectedContentHash = "local:\(id)"
+                }
+                if generationAtStart == editGeneration {
+                    isDirty = false
+                }
+                NSLog(
+                    "MemoEditView persist auto-create memo=%@ mdLen=%d",
+                    memoId ?? "",
+                    contentMarkdown.count
+                )
+                return true
+            } catch {
+                NSLog("MemoEditView persist auto-create failed: %@", error.localizedDescription)
+                return false
+            }
         }
 
-        guard let memoId, !memoId.hasPrefix("local:") else {
-            return
+        guard let currentMemoId = memoId else {
+            return false
         }
 
-        guard var memo = try? env.mirror.resolveMemo(scope: scope, id: memoId) else {
-            NSLog("MemoEditView persist: mirror miss for \(memoId)")
-            return
+        guard var memo = try? env.mirror.resolveMemo(scope: scope, id: currentMemoId) else {
+            NSLog("MemoEditView persist: mirror miss for \(currentMemoId)")
+            return false
         }
-        memo.title = title.isEmpty ? env.preferences.t("无标题笔记", en: "Untitled note", pl: "Notatka bez tytułu") : title
+        memoId = memo.id
+
+        let nextTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? untitledNoteTitle : title
+        let existingTitle = (memo.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? untitledNoteTitle
+            : (memo.title ?? "")
+        let matchesMirror = existingTitle == nextTitle
+            && memo.contentMarkdown == contentMarkdown
+            && memo.notebookId == notebookId
+            && memo.tags == tags
+        if matchesMirror && !isDirty {
+            return false
+        }
+
+        // Capture server base BEFORE writing local content. Never prefer a stale
+        // in-memory expectedRevision that lagged behind a completed sync — that was
+        // causing endless "Note changed before the offline draft could sync" conflicts.
+        let rev = memo.revision
+        let hash = memo.contentHash
+        memo.title = nextTitle
         memo.contentMarkdown = contentMarkdown
         memo.contentText = contentMarkdown
         memo.tags = tags
@@ -1088,26 +1181,27 @@ struct MemoEditView: View {
         if let json = try? JSONValue.parse(contentJSON) {
             memo.contentJson = json
         }
-        // Capture server base BEFORE writing local content. Never prefer a stale
-        // in-memory expectedRevision that lagged behind a completed sync — that was
-        // causing endless "Note changed before the offline draft could sync" conflicts.
-        let rev = memo.revision
-        let hash = memo.contentHash
-        try? env.mirror.upsertMemo(scope: scope, memo: memo)
 
-        try? env.outbox.enqueueUpdate(
-            scope: scope,
-            payload: MemoUpdatePayload(
-                memoId: memo.id,
-                expectedRevision: rev,
-                expectedContentHash: hash,
-                title: memo.title ?? title,
-                contentMarkdown: contentMarkdown,
-                contentJson: contentJSON,
-                notebookId: notebookId,
-                tags: tags
+        do {
+            try env.mirror.upsertMemo(scope: scope, memo: memo)
+            try env.outbox.enqueueUpdate(
+                scope: scope,
+                payload: MemoUpdatePayload(
+                    memoId: memo.id,
+                    expectedRevision: rev,
+                    expectedContentHash: hash,
+                    title: nextTitle,
+                    contentMarkdown: contentMarkdown,
+                    contentJson: contentJSON,
+                    notebookId: notebookId,
+                    tags: tags
+                )
             )
-        )
+        } catch {
+            NSLog("MemoEditView persist update failed memo=%@ error=%@", memo.id, error.localizedDescription)
+            return false
+        }
+
         expectedRevision = rev
         expectedContentHash = hash
         if !isCreate {
@@ -1120,6 +1214,9 @@ struct MemoEditView: View {
                 )
             )
         }
+        if generationAtStart == editGeneration {
+            isDirty = false
+        }
         NSLog(
             "MemoEditView persist update memo=%@ baseRev=%d mdLen=%d hasImg=%d jsonHasImg=%d",
             memo.id,
@@ -1128,12 +1225,55 @@ struct MemoEditView: View {
             contentMarkdown.contains("/api/v1/resources/") ? 1 : 0,
             contentJSON.contains("/api/v1/resources/") ? 1 : 0
         )
+        return true
+    }
+
+    private func syncPersistedEdits() async {
+        guard let scope = env.session.dataScope else { return }
+        guard !isSaving else { return }
+        isSaving = true
+        defer {
+            isSaving = false
+            if isDirty, !suppressPersistence {
+                scheduleSave()
+            }
+        }
         await env.runSyncCycle()
         // Refresh base from mirror after flush so the next keystroke doesn't reuse a dead revision.
-        if let refreshed = try? env.mirror.resolveMemo(scope: scope, id: memoId) {
+        if let id = memoId, let refreshed = try? env.mirror.resolveMemo(scope: scope, id: id) {
+            memoId = refreshed.id
             expectedRevision = refreshed.revision
             expectedContentHash = refreshed.contentHash
+            if !isCreate, !isDirty {
+                try? env.drafts.clear(scope: scope, key: DraftRepository.memoKey(refreshed.id))
+            }
         }
+    }
+
+    private func handleAppLeavingForeground() {
+        guard contentHydrated, !suppressPersistence, !isCreating, !isUploading else { return }
+        viewModel.cancelScheduledSave()
+        // Stage 1: write synchronously to GRDB SQLite before iOS suspends or terminates the app.
+        let persistedNow = persistLocalToStore(allowCreateLocal: true)
+        // Stage 2: best-effort background task to pull any final WKWebView IME snapshot
+        // and flush the outbox to the server if time permits.
+        let bgGuard = BackgroundFlushTaskGuard()
+        bgGuard.begin(name: "EdgeEverEditorBackgroundFlush")
+        Task { @MainActor in
+            defer { bgGuard.end() }
+            await pullEditorSnapshotIfPossible()
+            let persistedAfterSnapshot = persistLocalToStore(allowCreateLocal: true)
+            if persistedNow || persistedAfterSnapshot {
+                await syncPersistedEdits()
+            }
+        }
+    }
+
+    private func persistDraftOrQueue() async {
+        guard contentHydrated, !suppressPersistence else { return }
+        let persisted = persistLocalToStore(allowCreateLocal: true)
+        guard persisted else { return }
+        await syncPersistedEdits()
     }
 
     private func commitCreate() async {
@@ -1186,7 +1326,8 @@ struct MemoEditView: View {
 
     private func flushPending() async {
         await drainPendingSave()
-        await env.runSyncCycle()
+        _ = persistLocalToStore(allowCreateLocal: false)
+        await syncPersistedEdits()
     }
 
     /// Wait for an in-flight autosave before forcing the latest editor generation to disk.
@@ -1211,20 +1352,27 @@ struct MemoEditView: View {
         isMaterializing = true
         defer { isMaterializing = false }
 
-        if let localId = memoId, localId.hasPrefix("local:"),
-           let pending = try env.outbox.pendingCreate(scope: scope, memoId: localId)
-        {
-            if pending.status == .syncing {
-                await env.runSyncCycle()
-                if let resolved = try env.mirror.resolveMemo(scope: scope, id: localId), !resolved.id.hasPrefix("local:") {
-                    memoId = resolved.id
-                    expectedRevision = resolved.revision
-                    expectedContentHash = resolved.contentHash
-                    return resolved.id
-                }
+        var existingLocalId: String?
+        if let localId = memoId, localId.hasPrefix("local:") {
+            // Check whether a background sync already remapped this local: memo to a server id.
+            if let resolved = try env.mirror.resolveMemo(scope: scope, id: localId), !resolved.id.hasPrefix("local:") {
+                memoId = resolved.id
+                expectedRevision = resolved.revision
+                expectedContentHash = resolved.contentHash
+                return resolved.id
             }
-            try env.outbox.cancelMemo(scope: scope, memoId: localId)
-            try env.mirror.deleteMemo(scope: scope, id: localId)
+            // Flush latest edits into the local memo and try syncing it via the outbox first
+            // so we avoid racing the outbox or minting a duplicate server note.
+            await pullEditorSnapshotIfPossible()
+            _ = persistLocalToStore(allowCreateLocal: false)
+            await env.runSyncCycle()
+            if let resolved = try env.mirror.resolveMemo(scope: scope, id: localId), !resolved.id.hasPrefix("local:") {
+                memoId = resolved.id
+                expectedRevision = resolved.revision
+                expectedContentHash = resolved.contentHash
+                return resolved.id
+            }
+            existingLocalId = localId
         }
 
         // Capture latest editor body before minting the server memo (avoid stale empty markdown).
@@ -1232,11 +1380,16 @@ struct MemoEditView: View {
         viewModel.reconcileMarkdownWithJSON()
         let memo = try await env.session.client.createMemo(
             notebookId: notebookId.isEmpty ? (availableNotebooks.first?.id ?? "") : notebookId,
-            title: title.isEmpty ? env.preferences.t("无标题笔记", en: "Untitled note", pl: "Notatka bez tytułu") : title,
+            title: title.isEmpty ? untitledNoteTitle : title,
             contentMarkdown: contentMarkdown,
             tags: tags
         )
-        try env.mirror.upsertMemo(scope: scope, memo: memo)
+        if let localId = existingLocalId {
+            try env.outbox.cancelMemo(scope: scope, memoId: localId)
+            try env.mirror.replaceLocalMemoId(scope: scope, temporaryId: localId, memo: memo)
+        } else {
+            try env.mirror.upsertMemo(scope: scope, memo: memo)
+        }
         try env.drafts.clear(scope: scope, key: DraftRepository.newKey)
         memoId = memo.id
         expectedRevision = memo.revision

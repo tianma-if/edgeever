@@ -37,6 +37,52 @@ final class MemoEditViewModel {
             .map { $0 }
     }
 
+    /// True when a new note has meaningful content (title, tags, text, or
+    /// structured/media TipTap nodes) worth auto-persisting to local SQLite.
+    func hasPersistableCreateContent(untitledTitle: String = "无标题笔记") -> Bool {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedTitle.isEmpty && trimmedTitle != untitledTitle {
+            return true
+        }
+        if !tags.isEmpty {
+            return true
+        }
+        if !contentMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return true
+        }
+        if !EditorContentCodec.plainText(markdown: contentMarkdown, json: contentJSON)
+            .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return true
+        }
+        if EditorContentCodec.containsImageNode(contentJSON) {
+            return true
+        }
+        return Self.hasNonEmptyStructuredNode(in: contentJSON)
+    }
+
+    private static func hasNonEmptyStructuredNode(in jsonString: String) -> Bool {
+        guard let data = jsonString.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return false }
+        return !isEmptyTipTapNode(root)
+    }
+
+    private static func isEmptyTipTapNode(_ node: [String: Any]) -> Bool {
+        let type = node["type"] as? String ?? ""
+        if type == "text" {
+            let text = node["text"] as? String ?? ""
+            return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if type == "doc" || type == "paragraph" {
+            guard let children = node["content"] as? [[String: Any]], !children.isEmpty else {
+                return true
+            }
+            return children.allSatisfy(isEmptyTipTapNode)
+        }
+        return false
+    }
+
     func markDirty() {
         guard !suppressPersistence else { return }
         editGeneration &+= 1

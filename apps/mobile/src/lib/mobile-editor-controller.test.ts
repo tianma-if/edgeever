@@ -145,4 +145,40 @@ describe("mobile editor controller", () => {
     expect(createMemoSource).toContain("if (materializedSavePromiseRef.current)");
     expect(createMemoSource).not.toContain("if (written && !submitStartedRef.current && draftVersionRef.current === draftVersion) {\n          setDirty(false);");
   });
+
+  test("auto-persists non-empty new notes and flushes local-first on background across mobile editors", () => {
+    const editorsSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
+    const richEditorHookSource = readFileSync(new URL("../hooks/useMobileRichEditor.ts", import.meta.url), "utf8");
+    const screenSource = readFileSync(new URL("../screens/WorkspaceScreen.tsx", import.meta.url), "utf8");
+    const tiptapSource = readFileSync(new URL("../components/LocalTiptapEditor.tsx", import.meta.url), "utf8");
+    const createMemoSource = editorsSource.slice(
+      editorsSource.indexOf("export const CreateMemoModal ="),
+      editorsSource.indexOf("export const RichEditorModal ="),
+    );
+    const richEditorModalSource = editorsSource.slice(
+      editorsSource.indexOf("export const RichEditorModal ="),
+    );
+
+    // CreateMemoModal: auto-creates local memo on autosave and background without writing legacy new draft.
+    expect(createMemoSource).toContain("saveMaterializedMemo({ allowCreateLocal: true })");
+    expect(createMemoSource).toContain("saveMaterializedMemo({ allowCreateLocal: true, localOnly: true })");
+    expect(createMemoSource).toContain("hasPersistableMobileNewMemoContent");
+    expect(createMemoSource).not.toContain("writeMobileNewMemoDraft");
+    // Image materialization reuses / remaps already-persisted local: memos instead of creating duplicates.
+    expect(createMemoSource).toContain("resolveLocalMemo(dataScope,");
+    expect(createMemoSource).toContain("replaceLocalMemoId(dataScope, existing.id, response.memo)");
+
+    // Existing-note editors flush local-first on AppState change even within WebView debounce.
+    expect(richEditorHookSource).toContain("save({ localOnly: true })");
+    expect(richEditorHookSource).toContain("flushMobileEditor(editorRef, flushResolverRef, 300)");
+    expect(richEditorModalSource).toContain("AppState.addEventListener(\"change\"");
+    expect(richEditorModalSource).toContain("save({ localOnly: true })");
+
+    // WorkspaceScreen localOnly path persists to SQLite + outbox without waiting for online HTTP.
+    expect(screenSource).toContain("localOnly = false");
+    expect(screenSource).toContain("if (!localOnly && client && !syncBaseMemo.id.startsWith(\"local:\"))");
+
+    // WebView flushes pending debounced edits on blur in addition to pagehide / visibilitychange.
+    expect(tiptapSource).toContain("window.addEventListener(\"blur\", handleBlur)");
+  });
 });

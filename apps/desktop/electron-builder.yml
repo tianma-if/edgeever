@@ -129,6 +129,12 @@ linux:
   icon: assets/icon-desktop.png
   category: Utility
   syncDesktopName: true
+  desktop:
+    entry:
+      X-AppImage-Homepage: https://github.com/tianma-if/edgeever
+      X-AppImage-Name: EdgeEver
+      X-AppImage-Arch: x86_64
+      X-AppImage-UpdateURL: https://github.com/tianma-if/edgeever
   target:
     - AppImage
   artifactName: EdgeEver-${version}-linux-x64.${ext}

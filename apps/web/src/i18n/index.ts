@@ -76,6 +76,7 @@ void i18n.use(initReactI18next).init({
     ru: ["en-US"],
     es: ["en-US"],
     de: ["en-US"],
+    fr: ["en-US"],
     default: [defaultLocale],
   },
   supportedLngs: supportedLocales,

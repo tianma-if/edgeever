@@ -1477,6 +1477,15 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         body: JSON.stringify({}),
       }),
 
+    tableFunctions: () => request<{ functions: import("@edgeever/shared").TableFunction[] }>("/api/v1/table-functions"),
+    publishTableFunction: (fn: import("@edgeever/shared").TableFunction) =>
+      request<{ published: import("@edgeever/shared").TableFunction }>("/api/v1/table-functions", { method: "POST", body: JSON.stringify(fn) }),
+
+    tablePropertyHistory: (memoId: string, payload: { since?: number; through: number; after?: import("@edgeever/shared").TableHistoryCursor }) =>
+      request<import("@edgeever/shared").TableHistoryPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/history`, {
+        method: "POST", body: JSON.stringify(payload),
+      }),
+
     tableRecordChanges: (memoId: string, payload: { since: number; through?: number; after?: import("@edgeever/shared").TableChangeCursor }) =>
       request<import("@edgeever/shared").TableChangesPage>(`/api/v1/memos/${encodeURIComponent(memoId)}/table/changes`, {
         method: "POST", body: JSON.stringify(payload),

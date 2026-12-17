@@ -536,6 +536,8 @@ export default defineConfig({
               test: /node_modules[\\/](@radix-ui|cmdk|vaul)[\\/]/,
               priority: 15,
               entriesAware: true,
+              // Avoid a request per tiny shared Radix helper while keeping optional overlays deferred.
+              entriesAwareMergeThreshold: 4 * 1024,
             },
             {
               name: "vendor-ui-utils",

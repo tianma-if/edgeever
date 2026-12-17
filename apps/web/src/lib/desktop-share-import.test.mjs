@@ -91,3 +91,28 @@ test("uses the PNG format for a WeChat image exported as JPEG", async () => with
   expect(uploaded[0].type).toBe("image/png");
   expect(new Uint8Array(await uploaded[0].arrayBuffer())).toEqual(bytes);
 }));
+
+test("stages desktop local-id WeChat attachments directly without doomed cloud uploads", async () => withImport(async (options, calls) => {
+  let remoteUploadAttempts = 0;
+  options.repository.createMemo = async () => ({
+    memo: { id: "memo_local_chat_1", revision: 0, contentHash: "empty", title: "聊天记录_20261216_142340", tags: [] },
+  });
+  options.repository.uploadMemoResource = async () => {
+    remoteUploadAttempts += 1;
+    throw new Error("should not attempt remote upload for memo_local_ id");
+  };
+  await importDesktopShare(
+    {
+      ok: true,
+      importId: "chat_local",
+      title: "聊天记录_20261216_142340",
+      markdown: "![图.png](edgeever-wechat-media://m1)",
+      media: [{ id: "m1", filename: "图.png", mimeType: "image/png", byteSize: 3 }],
+    },
+    options,
+  );
+  expect(remoteUploadAttempts).toBe(0);
+  expect(calls).toContainEqual(["ack", "chat_local", true]);
+  const revealCall = calls.find((entry) => Array.isArray(entry) && entry[0] === "reveal");
+  expect(revealCall?.[1]?.contentMarkdown).toContain("edgeever-staged://stage1");
+}));

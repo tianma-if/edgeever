@@ -24,8 +24,8 @@ import {
 } from "../lib/mobile-drafts";
 import { localizeMissingNotebookName, useMobileLocale, getMobileCatalog, formatMobileCopy, type MobileLocale } from "../lib/mobile-locale";
 import { useSession } from "../lib/session";
-import { queueMobileMemoCreate, queueMobileMemoUpdate } from "../lib/sync-queue";
-import { createMobileDataScope, upsertLocalMemo } from "../lib/local-mirror";
+import { cancelMobileMemoQueueItems, queueMobileMemoCreate, queueMobileMemoUpdate } from "../lib/sync-queue";
+import { createMobileDataScope, replaceLocalMemoId, resolveLocalMemo, upsertLocalMemo } from "../lib/local-mirror";
 import { recordEditorStartup } from "../lib/startup-performance";
 import { prepareUploadAsset, type MobileImageUploadAsset } from "../lib/mobile-image-upload";
 import { uploadMobileResource } from "../lib/mobile-resource-upload";
@@ -45,6 +45,7 @@ import {
   MOBILE_EDITOR_AUTOSAVE_DELAY_MS,
   shouldScheduleMobileEditorAutosave,
 } from "../hooks/mobile-editor-save-chrome";
+import { hasPersistableMobileNewMemoContent, shouldDiscardBlankMobileNewMemo } from "../hooks/mobile-editor-close";
 import { showEdgeEverKeyboard } from "../../modules/edgeever-keyboard";
 import { MobileResourceActions } from "../components/MobileResourceActions";
 import { MobileTemplatePickerModal } from "../components/MobileTemplatePicker";
@@ -76,7 +77,52 @@ import {
   type ProtectedResourceLoadFailure,
 } from "../lib/mobile-protected-resources";
 
-type MobileMemoUpdateMutation = UseMutationResult<MemoDetail, Error, { memo: MemoDetail; payload: MobileMemoUpdatePayload }>;
+type MobileMemoUpdateMutation = UseMutationResult<
+  MemoDetail,
+  Error,
+  { localOnly?: boolean; memo: MemoDetail; payload: MobileMemoUpdatePayload }
+>;
+
+const buildLocalCreatedMemo = ({
+  contentJson,
+  contentMarkdown,
+  notebookId,
+  now,
+  tags,
+  title,
+}: {
+  contentJson: TiptapDoc;
+  contentMarkdown: string;
+  notebookId: string;
+  now: string;
+  tags: string[];
+  title: string;
+}): MemoDetail => {
+  const temporaryId = `local:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 10)}`;
+  const markdown = contentMarkdown.trim();
+  const contentText = docToText(contentJson);
+  return {
+    id: temporaryId,
+    notebookId,
+    title: title.trim() || DEFAULT_MEMO_TITLE,
+    excerpt: createExcerpt(contentText),
+    tags,
+    isPinned: false,
+    isArchived: false,
+    isDeleted: false,
+    revision: 0,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+    contentJson,
+    contentMarkdown: markdown,
+    contentText,
+    contentHash: `local:${temporaryId}`,
+    sourceMemoIds: [],
+    mergeSourceCount: 0,
+    mergedIntoMemoId: null,
+  };
+};
 
 const MOBILE_EDITOR_STARTUP_TIMEOUT_MS = 10_000;
 
@@ -164,6 +210,7 @@ export const CreateMemoModal = ({
   initialSharedImages = [],
   notebooks,
   onCreated,
+  onDismiss,
   onQueued,
   syncQueueScope,
   updateMutation,
@@ -207,6 +254,7 @@ export const CreateMemoModal = ({
   const flushResolverRef = useRef<(() => void) | null>(null);
   const materializedMemoRef = useRef<MemoDetail | null>(null);
   const [hasMaterializedMemo, setHasMaterializedMemo] = useState(false);
+  const [hasServerMemo, setHasServerMemo] = useState(false);
   const savingMaterializedRef = useRef(false);
   const materializedSavePromiseRef = useRef<Promise<MemoDetail | null> | null>(null);
   const [savingMaterialized, setSavingMaterialized] = useState(false);
@@ -245,6 +293,8 @@ export const CreateMemoModal = ({
   const titleRef = useRef(title);
   const tagsTextRef = useRef(tagsText);
   const targetNotebookIdRef = useRef(targetNotebookId);
+  const onDismissRef = useRef(onDismiss);
+  const importingSharedImagesRef = useRef(importingSharedImages);
   const userEditedSinceOpenRef = useRef(false);
   const notebooksRef = useRef(notebooks);
   notebooksRef.current = notebooks;
@@ -252,6 +302,8 @@ export const CreateMemoModal = ({
   tagsTextRef.current = tagsText;
   targetNotebookIdRef.current = targetNotebookId;
   imageOperationRef.current = imageOperation;
+  onDismissRef.current = onDismiss;
+  importingSharedImagesRef.current = importingSharedImages;
 
   const { aiPromptsJson, cancelSelectionAi, requestSelectionAi } = useMobileSelectionAi({
     client,
@@ -425,34 +477,71 @@ export const CreateMemoModal = ({
 
   const flushEditor = useCallback(() => flushMobileEditor(editorRef, flushResolverRef), []);
 
-  const saveMaterializedMemo = useCallback(async (options?: { force?: boolean }): Promise<MemoDetail | null> => {
-    if (materializedSavePromiseRef.current) {
+  const saveMaterializedMemo = useCallback(async (options?: {
+    allowCreateLocal?: boolean;
+    force?: boolean;
+    localOnly?: boolean;
+  }): Promise<MemoDetail | null> => {
+    if (options?.localOnly && materializedMemoRef.current && materializedSavePromiseRef.current) {
+      // Do not wait on a slow foreground HTTP save before checkpointing the
+      // latest edits to SQLite + outbox when the app is backgrounding.
+      const nextNotebookId = targetNotebookIdRef.current;
+      if (!nextNotebookId) {
+        return null;
+      }
+      const existing = await resolveLocalMemo(dataScope, materializedMemoRef.current.id) ?? materializedMemoRef.current;
+      const payload: MobileMemoUpdatePayload = {
+        title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
+        contentJson: contentJsonRef.current,
+        contentMarkdown: contentMarkdownRef.current.trim(),
+        notebookId: nextNotebookId,
+        tags: parseTags(tagsTextRef.current),
+      };
+      const optimisticMemo = createOptimisticMemo(existing, payload);
+      await upsertLocalMemo(dataScope, optimisticMemo);
+      await queueMobileMemoUpdate(syncQueueScope, {
+        memoId: existing.id,
+        expectedRevision: existing.revision,
+        expectedContentHash: existing.contentHash,
+        title: optimisticMemo.title ?? DEFAULT_MEMO_TITLE,
+        contentMarkdown: optimisticMemo.contentMarkdown,
+        notebookId: optimisticMemo.notebookId,
+        tags: optimisticMemo.tags,
+      });
+      materializedMemoRef.current = optimisticMemo;
+      void onQueued();
+      return optimisticMemo;
+    }
+
+    while (materializedSavePromiseRef.current) {
       const previous = await materializedSavePromiseRef.current.catch(() => null);
-      if (!dirtyRef.current && !options?.force) {
+      if (
+        !dirtyRef.current
+        && !options?.force
+        && !(options?.allowCreateLocal && !materializedMemoRef.current)
+      ) {
         return materializedMemoRef.current ?? previous;
       }
     }
-    const currentMemo = materializedMemoRef.current;
-    if (!currentMemo || !targetNotebookIdRef.current) {
+
+    if (!targetNotebookIdRef.current) {
       return null;
     }
-    const nextTitle = titleRef.current.trim() || DEFAULT_MEMO_TITLE;
-    const nextMarkdown = contentMarkdownRef.current.trim();
-    const nextTags = parseTags(tagsTextRef.current);
-    const nextNotebookId = targetNotebookIdRef.current;
-    const matchesCurrent =
-      (currentMemo.title?.trim() || DEFAULT_MEMO_TITLE) === nextTitle
-      && currentMemo.contentMarkdown.trim() === nextMarkdown
-      && currentMemo.notebookId === nextNotebookId
-      && JSON.stringify(currentMemo.tags) === JSON.stringify(nextTags);
-    if (matchesCurrent && !dirtyRef.current) {
-      return currentMemo;
-    }
-    if (matchesCurrent && !options?.force) {
-      dirtyRef.current = false;
-      setDirty(false);
-      setMaterializedSaveError(null);
-      return currentMemo;
+
+    const canCreateLocal = Boolean(options?.allowCreateLocal || options?.force);
+    if (!materializedMemoRef.current) {
+      if (!canCreateLocal) {
+        return null;
+      }
+      if (!options?.force && !hasPersistableMobileNewMemoContent({
+        title: titleRef.current,
+        defaultTitle: DEFAULT_MEMO_TITLE,
+        contentMarkdown: contentMarkdownRef.current,
+        contentJson: contentJsonRef.current,
+        tags: parseTags(tagsTextRef.current),
+      })) {
+        return null;
+      }
     }
 
     const versionAtStart = draftVersionRef.current;
@@ -462,6 +551,88 @@ export const CreateMemoModal = ({
 
     const runPromise = (async () => {
       try {
+        const nextTitle = titleRef.current.trim() || DEFAULT_MEMO_TITLE;
+        const nextMarkdown = contentMarkdownRef.current.trim();
+        const nextTags = parseTags(tagsTextRef.current);
+        const nextNotebookId = targetNotebookIdRef.current;
+        if (!nextNotebookId) {
+          return null;
+        }
+
+        const existingRef = materializedMemoRef.current;
+        const currentMemo = existingRef
+          ? (await resolveLocalMemo(dataScope, existingRef.id) ?? existingRef)
+          : null;
+
+        if (!currentMemo) {
+          if (!options?.force && !hasPersistableMobileNewMemoContent({
+            title: titleRef.current,
+            defaultTitle: DEFAULT_MEMO_TITLE,
+            contentMarkdown: contentMarkdownRef.current,
+            contentJson: contentJsonRef.current,
+            tags: nextTags,
+          })) {
+            return null;
+          }
+          const now = new Date().toISOString();
+          const memo = buildLocalCreatedMemo({
+            contentJson: contentJsonRef.current,
+            contentMarkdown: nextMarkdown,
+            notebookId: nextNotebookId,
+            now,
+            tags: nextTags,
+            title: titleRef.current,
+          });
+          await upsertLocalMemo(dataScope, memo);
+          await queueMobileMemoCreate(syncQueueScope, {
+            memoId: memo.id,
+            notebookId: memo.notebookId,
+            title: memo.title ?? DEFAULT_MEMO_TITLE,
+            contentMarkdown: memo.contentMarkdown,
+            tags: memo.tags,
+            createdAt: now,
+          });
+          materializedMemoRef.current = memo;
+          setHasMaterializedMemo(true);
+          setHasServerMemo(false);
+          if (!isWebClipDraft) {
+            void clearMobileNewMemoDraft(dataScope).catch(() => undefined);
+          }
+          void Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }),
+            queryClient.invalidateQueries({ queryKey: ["mobile", "memos"] }),
+          ]);
+          void onQueued();
+          if (draftVersionRef.current === versionAtStart) {
+            dirtyRef.current = false;
+            setDirty(false);
+          } else {
+            dirtyRef.current = true;
+            setDirty(true);
+            setAutosaveGeneration((current) => current + 1);
+          }
+          return memo;
+        }
+
+        materializedMemoRef.current = currentMemo;
+        setHasMaterializedMemo(true);
+        setHasServerMemo(!currentMemo.id.startsWith("local:"));
+
+        const matchesCurrent =
+          (currentMemo.title?.trim() || DEFAULT_MEMO_TITLE) === nextTitle
+          && currentMemo.contentMarkdown.trim() === nextMarkdown
+          && currentMemo.notebookId === nextNotebookId
+          && JSON.stringify(currentMemo.tags) === JSON.stringify(nextTags);
+        if (matchesCurrent && !dirtyRef.current) {
+          return currentMemo;
+        }
+        if (matchesCurrent && !options?.force) {
+          dirtyRef.current = false;
+          setDirty(false);
+          setMaterializedSaveError(null);
+          return currentMemo;
+        }
+
         const payload: MobileMemoUpdatePayload = {
           title: nextTitle,
           contentJson: contentJsonRef.current,
@@ -471,7 +642,11 @@ export const CreateMemoModal = ({
         };
         let savedMemo: MemoDetail;
         if (updateMutation) {
-          savedMemo = await updateMutation.mutateAsync({ memo: currentMemo, payload });
+          savedMemo = await updateMutation.mutateAsync({
+            localOnly: Boolean(options?.localOnly),
+            memo: currentMemo,
+            payload,
+          });
         } else {
           const optimisticMemo = createOptimisticMemo(currentMemo, payload);
           await upsertLocalMemo(dataScope, optimisticMemo);
@@ -488,6 +663,8 @@ export const CreateMemoModal = ({
           savedMemo = optimisticMemo;
         }
         materializedMemoRef.current = savedMemo;
+        setHasMaterializedMemo(true);
+        setHasServerMemo(!savedMemo.id.startsWith("local:"));
         if (options?.force) {
           await clearMobileMemoDraft(savedMemo.id);
         } else {
@@ -517,7 +694,7 @@ export const CreateMemoModal = ({
 
     materializedSavePromiseRef.current = runPromise;
     return runPromise;
-  }, [dataScope, draftWriteBarrier, onQueued, syncQueueScope, updateMutation]);
+  }, [dataScope, draftWriteBarrier, isWebClipDraft, onQueued, queryClient, syncQueueScope, updateMutation]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -532,34 +709,17 @@ export const CreateMemoModal = ({
         return saved;
       }
       const now = new Date().toISOString();
-      const temporaryId = `local:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 10)}`;
-      const markdown = contentMarkdownRef.current.trim();
-      const contentJson = contentJsonRef.current;
-      const contentText = docToText(contentJson);
-      const memo: MemoDetail = {
-        id: temporaryId,
+      const memo = buildLocalCreatedMemo({
+        contentJson: contentJsonRef.current,
+        contentMarkdown: contentMarkdownRef.current,
         notebookId: targetNotebookId,
-        title: title.trim() || DEFAULT_MEMO_TITLE,
-        excerpt: createExcerpt(contentText),
+        now,
         tags: parseTags(tagsText),
-        isPinned: false,
-        isArchived: false,
-        isDeleted: false,
-        revision: 0,
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-        contentJson,
-        contentMarkdown: markdown,
-        contentText,
-        contentHash: `local:${temporaryId}`,
-        sourceMemoIds: [],
-        mergeSourceCount: 0,
-        mergedIntoMemoId: null,
-      };
+        title,
+      });
       await upsertLocalMemo(dataScope, memo);
       await queueMobileMemoCreate(syncQueueScope, {
-        memoId: temporaryId,
+        memoId: memo.id,
         notebookId: memo.notebookId,
         title: memo.title ?? DEFAULT_MEMO_TITLE,
         contentMarkdown: memo.contentMarkdown,
@@ -579,6 +739,9 @@ export const CreateMemoModal = ({
       if (materializedMemoId) {
         await clearMobileMemoDraft(materializedMemoId);
       }
+      if (memo.id !== materializedMemoId) {
+        await clearMobileMemoDraft(memo.id);
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }),
         queryClient.invalidateQueries({ queryKey: ["mobile", "memos"] }),
@@ -591,6 +754,7 @@ export const CreateMemoModal = ({
       contentSnapshotRef.current = JSON.stringify(contentJsonRef.current);
       materializedMemoRef.current = null;
       setHasMaterializedMemo(false);
+      setHasServerMemo(false);
       draftVersionRef.current += 1;
       dirtyRef.current = false;
       setDirty(false);
@@ -615,14 +779,57 @@ export const CreateMemoModal = ({
   const canUseTemplate = editorReady && imageOperation === "idle" && !submitStarted && !createMutation.isPending;
 
   const materializeMemoForImage = async () => {
-    if (materializedMemoRef.current) {
-      return materializedMemoRef.current;
+    while (materializedSavePromiseRef.current) {
+      await materializedSavePromiseRef.current.catch(() => null);
+    }
+    let existing = materializedMemoRef.current
+      ? (await resolveLocalMemo(dataScope, materializedMemoRef.current.id) ?? materializedMemoRef.current)
+      : null;
+    if (existing) {
+      materializedMemoRef.current = existing;
+      setHasMaterializedMemo(true);
+      if (!existing.id.startsWith("local:")) {
+        setHasServerMemo(true);
+        return existing;
+      }
     }
     if (!client || !targetNotebookIdRef.current) {
       throw new Error("当前无法连接实例，请稍后重试");
     }
     setImageOperation("creating");
     await flushEditor();
+    if (existing && existing.id.startsWith("local:")) {
+      // Flush any latest edits into the pending local memo and try syncing it
+      // through the single outbox loop first so we never create a server duplicate.
+      await saveMaterializedMemo({ localOnly: true });
+      await onQueued();
+      const afterSync = await resolveLocalMemo(dataScope, existing.id);
+      if (afterSync && !afterSync.id.startsWith("local:")) {
+        materializedMemoRef.current = afterSync;
+        setHasMaterializedMemo(true);
+        setHasServerMemo(true);
+        return afterSync;
+      }
+      const response = await client.createMemo({
+        notebookId: targetNotebookIdRef.current,
+        title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
+        contentMarkdown: contentMarkdownRef.current.trim(),
+        tags: parseTags(tagsTextRef.current),
+      });
+      await cancelMobileMemoQueueItems(syncQueueScope, existing.id);
+      await replaceLocalMemoId(dataScope, existing.id, response.memo);
+      materializedMemoRef.current = response.memo;
+      setHasMaterializedMemo(true);
+      setHasServerMemo(true);
+      if (!isWebClipDraft) {
+        await clearMobileNewMemoDraft(dataScope);
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }),
+        queryClient.invalidateQueries({ queryKey: ["mobile", "memos"] }),
+      ]);
+      return response.memo;
+    }
     const response = await client.createMemo({
       notebookId: targetNotebookIdRef.current,
       title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
@@ -631,6 +838,7 @@ export const CreateMemoModal = ({
     });
     materializedMemoRef.current = response.memo;
     setHasMaterializedMemo(true);
+    setHasServerMemo(true);
     await upsertLocalMemo(dataScope, response.memo);
     if (!isWebClipDraft) {
       await clearMobileNewMemoDraft(dataScope);
@@ -874,7 +1082,14 @@ export const CreateMemoModal = ({
   };
 
   useEffect(() => {
-    if (!hasMaterializedMemo || !materializedMemoRef.current || !shouldScheduleMobileEditorAutosave({
+    const canPersistContent = hasMaterializedMemo || hasPersistableMobileNewMemoContent({
+      title,
+      defaultTitle: DEFAULT_MEMO_TITLE,
+      contentMarkdown,
+      contentJson: contentJsonRef.current,
+      tags: parseTags(tagsText),
+    });
+    if (!targetNotebookId || !canPersistContent || !shouldScheduleMobileEditorAutosave({
       active: draftLoaded,
       closing: submitStarted,
       dirty,
@@ -885,7 +1100,7 @@ export const CreateMemoModal = ({
       return;
     }
     const timeout = setTimeout(() => {
-      void flushEditor().then(() => saveMaterializedMemo());
+      void flushEditor().then(() => saveMaterializedMemo({ allowCreateLocal: true }));
     }, MOBILE_EDITOR_AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [
@@ -910,20 +1125,44 @@ export const CreateMemoModal = ({
     const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
       if (
         nextState === "active"
-        || !materializedMemoRef.current
-        || !dirtyRef.current
         || submitStartedRef.current
         || createPendingRef.current
         || imageOperationRef.current !== "idle"
       ) {
         return;
       }
-      void flushEditor().then(() => saveMaterializedMemo());
+      const hasUnsavedContent = () =>
+        materializedMemoRef.current
+          ? dirtyRef.current
+          : hasPersistableMobileNewMemoContent({
+            title: titleRef.current,
+            defaultTitle: DEFAULT_MEMO_TITLE,
+            contentMarkdown: contentMarkdownRef.current,
+            contentJson: contentJsonRef.current,
+            tags: parseTags(tagsTextRef.current),
+          });
+      // Stage 1: persist already-captured state durably to SQLite + outbox immediately.
+      if (hasUnsavedContent()) {
+        void saveMaterializedMemo({ allowCreateLocal: true, localOnly: true });
+      }
+      // Stage 2: short-timeout WebView flush catches keystrokes still inside the 500ms debounce.
+      void flushMobileEditor(editorRef, flushResolverRef, 300).then(() => {
+        if (
+          submitStartedRef.current
+          || createPendingRef.current
+          || imageOperationRef.current !== "idle"
+        ) {
+          return;
+        }
+        if (hasUnsavedContent()) {
+          void saveMaterializedMemo({ allowCreateLocal: true, localOnly: true });
+        }
+      });
     });
     return () => subscription.remove();
-  }, [flushEditor, saveMaterializedMemo]);
+  }, [saveMaterializedMemo]);
 
-  const submitCreateMemo = async () => {
+  const closeOrSubmitCreateMemo = async (allowDiscardBlank: boolean) => {
     if (submitStartedRef.current || createPendingRef.current || imageOperationRef.current !== "idle") {
       return;
     }
@@ -936,6 +1175,27 @@ export const CreateMemoModal = ({
     try {
       await flushEditor();
       await draftsDrained;
+      if (allowDiscardBlank && shouldDiscardBlankMobileNewMemo({
+        title: titleRef.current,
+        defaultTitle: DEFAULT_MEMO_TITLE,
+        contentMarkdown: contentMarkdownRef.current,
+        contentJson: contentJsonRef.current,
+        tags: parseTags(tagsTextRef.current),
+        hasMaterializedMemo: Boolean(materializedMemoRef.current),
+        importingSharedImages: importingSharedImagesRef.current,
+      })) {
+        if (!isWebClipDraft) {
+          await clearMobileNewMemoDraft(dataScope).catch(() => undefined);
+        }
+        clearFocusTimers();
+        dirtyRef.current = false;
+        setDirty(false);
+        submitStartedRef.current = false;
+        draftWriteBarrier.unblock();
+        setSubmitStarted(false);
+        onDismissRef.current();
+        return;
+      }
       createMutation.mutate();
     } catch {
       submitStartedRef.current = false;
@@ -944,7 +1204,10 @@ export const CreateMemoModal = ({
     }
   };
 
-  const requestClose = () => submitCreateMemo();
+  const submitCreateMemo = () => closeOrSubmitCreateMemo(false);
+  const requestClose = () => closeOrSubmitCreateMemo(true);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
 
   useEffect(() => {
     if (!finishForIncomingShare) {
@@ -963,7 +1226,7 @@ export const CreateMemoModal = ({
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      void requestClose();
+      void requestCloseRef.current();
       return true;
     });
     return () => {
@@ -972,7 +1235,10 @@ export const CreateMemoModal = ({
     };
   }, [clearFocusTimers]);
 
-  const canMutateEditorResource = useCallback(() => Boolean(materializedMemoRef.current), []);
+  const canMutateEditorResource = useCallback(
+    () => Boolean(materializedMemoRef.current && !materializedMemoRef.current.id.startsWith("local:")),
+    []
+  );
   const {
     deleteResource,
     downloadResource,
@@ -1046,7 +1312,7 @@ export const CreateMemoModal = ({
   return (
     <SafeAreaView edges={["top", "left", "right", "bottom"]} style={styles.createMemoSafeArea}>
       <View style={styles.createMemoHeader}>
-        <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={submitStarted || createMutation.isPending || imageOperation !== "idle"} onPress={() => void requestClose()} style={styles.createMemoBackButton}>
+        <Pressable accessibilityLabel="返回" accessibilityRole="button" disabled={submitStarted || createMutation.isPending || imageOperation !== "idle"} onPress={() => void requestCloseRef.current()} style={styles.createMemoBackButton}>
           <ChevronLeft color={submitStarted || createMutation.isPending || imageOperation !== "idle" ? "#cbd5e1" : "#0f172a"} size={30} />
         </Pressable>
         <View style={styles.createMemoHeaderActions}>
@@ -1157,7 +1423,7 @@ export const CreateMemoModal = ({
         visible={tagPickerOpen}
       />
       <MobileResourceActions
-        canMutate={Boolean(materializedMemoRef.current)}
+        canMutate={hasServerMemo}
         onClose={() => setResourceTarget(null)}
         onDelete={deleteResource}
         onDownload={downloadResource}
@@ -1312,9 +1578,12 @@ export const RichEditorModal = ({
     });
   };
 
-  const save = async () => {
+  const save = async (options?: { localOnly?: boolean }) => {
     const currentMemo = memoBaseRef.current;
-    if (!currentMemo || savingRef.current || !notebookIdRef.current) {
+    if (!currentMemo || !notebookIdRef.current) {
+      return null;
+    }
+    if (!options?.localOnly && savingRef.current) {
       return null;
     }
     if (!dirtyRef.current) {
@@ -1323,12 +1592,16 @@ export const RichEditorModal = ({
     // Capture whether the user kept typing while this save is in flight so we
     // do not clear the dirty flag and drop their next autosave.
     const dirtyGenerationAtStart = contentSnapshotRef.current;
-    savingRef.current = true;
-    setSaving(true);
-    setError(null);
+    const isBackgroundLocalOnly = Boolean(options?.localOnly);
+    if (!isBackgroundLocalOnly) {
+      savingRef.current = true;
+      setSaving(true);
+      setError(null);
+    }
 
     try {
       const savedMemo = await updateMutation.mutateAsync({
+        localOnly: isBackgroundLocalOnly,
         memo: currentMemo,
         payload: {
           title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
@@ -1351,14 +1624,18 @@ export const RichEditorModal = ({
       setDraftRestored(false);
       return savedMemo;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "保存失败");
+      if (!isBackgroundLocalOnly) {
+        setError(saveError instanceof Error ? saveError.message : "保存失败");
+      }
       return null;
     } finally {
-      savingRef.current = false;
-      setSaving(false);
-      if (closingRef.current) {
-        closingRef.current = false;
-        void requestCloseRef.current();
+      if (!isBackgroundLocalOnly) {
+        savingRef.current = false;
+        setSaving(false);
+        if (closingRef.current) {
+          closingRef.current = false;
+          void requestCloseRef.current();
+        }
       }
     }
   };
@@ -1553,6 +1830,46 @@ export const RichEditorModal = ({
     return () => clearTimeout(timeout);
   }, [dirty, memo, notebookId, tagsText, title]);
 
+  const saveForBackgroundRef = useRef<() => void>(() => undefined);
+  saveForBackgroundRef.current = () => {
+    if (!memoBaseRef.current || uploadingRef.current || closingRef.current) {
+      return;
+    }
+    const persistLocalNow = () => {
+      const activeMemo = memoBaseRef.current;
+      if (!activeMemo || !dirtyRef.current) {
+        return;
+      }
+      void writeMobileMemoDraft({
+        memoId: activeMemo.id,
+        expectedRevision: activeMemo.revision,
+        title: titleRef.current.trim(),
+        contentMarkdown: contentMarkdownRef.current,
+        notebookId: notebookIdRef.current,
+        tagsText: tagsTextRef.current,
+        updatedAt: new Date().toISOString(),
+      }).catch(() => undefined);
+      void save({ localOnly: true });
+    };
+    persistLocalNow();
+    void flushMobileEditor(editorRef, flushResolverRef, 300).then(() => {
+      if (uploadingRef.current || closingRef.current) {
+        return;
+      }
+      persistLocalNow();
+    });
+  };
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
+      if (nextState === "active") {
+        return;
+      }
+      saveForBackgroundRef.current();
+    });
+    return () => subscription.remove();
+  }, []);
+
   useEffect(() => {
     if (!memoBaseRef.current || !shouldScheduleMobileEditorAutosave({
       active: true,
@@ -1565,7 +1882,7 @@ export const RichEditorModal = ({
       return;
     }
     const timeout = setTimeout(() => {
-      void flushEditor().then(save);
+      void flushEditor().then(() => save());
     }, MOBILE_EDITOR_AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [autosaveGeneration, dirty, memo, notebookId, ready, tagsText, title]);

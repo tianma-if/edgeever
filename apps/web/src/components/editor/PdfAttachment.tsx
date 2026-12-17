@@ -1,12 +1,13 @@
-import { Suspense, lazy } from "react";
+import { Suspense } from "react";
 import {
   getAttachmentFilenameFromLabel,
   PdfAttachment as BasePdfAttachment,
   resolvePdfDisplayMode,
 } from "@edgeever/shared";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import { lazyWithRetry } from "@/lib/lazy-with-retry";
 
-const PdfViewer = lazy(() =>
+const PdfViewer = lazyWithRetry(() =>
   import("@/components/pdf/PdfViewer").then((module) => ({ default: module.PdfViewer })),
 );
 

@@ -35,14 +35,13 @@ actor OutboxFlusher {
                         try mirror.upsertMemo(scope: scope, memo: memo)
                     }
                 } else if item.kind == .memoCreate {
-                    let promoted = try outbox.promoteCreateToUpdate(
+                    if let promotedMemo = try outbox.promoteCreateToUpdate(
                         scope: scope,
                         createId: item.id,
                         expectedVersion: item.version,
                         memo: memo
-                    )
-                    if promoted {
-                        try mirror.replaceLocalMemoId(scope: scope, temporaryId: item.memoId, memo: memo)
+                    ) {
+                        try mirror.replaceLocalMemoId(scope: scope, temporaryId: item.memoId, memo: promotedMemo)
                     } else {
                         // User cancelled while in flight — soft-delete remote orphan.
                         try? await client.deleteMemo(id: memo.id, permanent: false)

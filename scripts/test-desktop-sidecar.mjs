@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { docToMarkdown, docToText, markdownToDoc, mergeMemoDocs } from "../packages/shared/src/content.ts";
 import { createDefaultDiagramDocument, getDiagramSummary, serializeDiagramDocument } from "../packages/shared/src/diagram.ts";
 import { createDefaultInfographicDocument, getInfographicSummary, serializeInfographicDocument } from "../packages/shared/src/infographic.ts";
-import { createDefaultTableDocument, getTableSummary, serializeTableDocument } from "../packages/shared/src/table.ts";
+import { createDefaultTableDocument, getTableSummary, serializeTableDocument, parseTableDocument, updateTableCell, tableFallbackMarkdown } from "../packages/shared/src/table.ts";
 
 const sidecarPath = process.env.EDGE_EVER_SIDECAR_PATH ?? join(process.cwd(), "crates/desktop-sidecar/target/debug/edgeever-sidecar");
 const migrationsPath = process.env.EDGE_EVER_MIGRATIONS_PATH ?? join(process.cwd(), "migrations");
@@ -227,6 +227,7 @@ const assertListMetadata = async (title, markdown) => {
   assert.equal(listed.structuredTable, expected.structuredTable, title);
   assert.deepEqual(listed.tablePreview, expected.tablePreview, title);
   assert.equal(Object.hasOwn(listed, "contentMarkdown"), false, `${title} list row must not include the document payload`);
+  return created.memo;
 };
 await assertListMetadata("Infographic list icon", serializeInfographicDocument({
   schemaVersion: 1,
@@ -238,6 +239,27 @@ await assertListMetadata("Mind map list icon", serializeDiagramDocument(createDe
 await assertListMetadata("Flowchart list icon", serializeDiagramDocument(createDefaultDiagramDocument("flowchart")));
 await assertListMetadata("Architecture list icon", serializeDiagramDocument(createDefaultDiagramDocument("architecture")));
 await assertListMetadata("Table list icon", serializeTableDocument(createDefaultTableDocument()));
+const trackedTable = {
+  schemaVersion: 4,
+  fields: [{ id: "state", name: "State", type: "text", trackHistory: true }, { id: "count", name: "Count", type: "number" }],
+  views: [{ id: "grid", name: "Grid", match: "all", filters: [], sorts: [] }],
+  records: [{ id: "row", cells: { state: "open", count: null } }],
+  computed: { count: { history: "CHANGE_COUNT", fieldId: "state" } },
+  history: { events: [], deleted: [] },
+};
+const trackedMemo = await assertListMetadata("Tracked table on desktop", serializeTableDocument(trackedTable));
+const readTracked = async () => (await request("memo.get", { memoId: trackedMemo.id })).memo;
+const openedTable = await readTracked();
+const editedTable = updateTableCell(parseTableDocument(openedTable.contentMarkdown), "row", "state", "done");
+const editedDoc = markdownToDoc(tableFallbackMarkdown(editedTable));
+await request("memo.update", {
+  memoId: trackedMemo.id, expectedRevision: openedTable.revision, expectedContentHash: openedTable.contentHash,
+  title: openedTable.title, contentJson: editedDoc, contentText: docToText(editedDoc),
+  contentMarkdown: serializeTableDocument(editedTable), tags: [],
+});
+const reopenedTable = parseTableDocument((await readTracked()).contentMarkdown);
+assert.deepEqual(reopenedTable, editedTable);
+assert.equal(reopenedTable.history.events.length, 1);
 await assertListMetadata("Broken infographic list icon", "<!-- edgeever-infographic-v1:broken -->");
 await request("memo.create", { notebookId: inbox.id, title: "Local daily", contentMarkdown: "prefix overlap", tags: ["local-daily"] });
 const tagged = await request("memo.list", { tag: "local", limit: 20 });
@@ -506,6 +528,7 @@ const backups = await request("storage.backups");
 assert.ok(backups.backups.some((item) => item.path === backupWithResource.path));
 const afterBackup = await request("memo.create", { notebookId: inbox.id, title: "After backup", contentMarkdown: "should disappear after restore", tags: [] });
 await request("storage.restore", { path: backupWithResource.path });
+assert.deepEqual(parseTableDocument((await readTracked()).contentMarkdown), editedTable);
 await assert.rejects(() => request("memo.get", { memoId: afterBackup.memo.id }), /Query returned no rows/);
 assert.equal(readFileSync(join(stagedResourceDirectory, "stage-test.bin"), "utf8"), "offline attachment snapshot", "restore should recover staged resources");
 const outbox = await request("sync.outbox.list", { limit: 100 });
@@ -741,4 +764,4 @@ assert.ok(!todoMemos.some((memo) => memo.id === plainCreated.id), "memo.listTodo
 
 child.stdin.end();
 await new Promise((resolve) => child.once("close", resolve));
-console.log(JSON.stringify({ ok: true, checked: ["notebook.appearance.roundtrip-sync-rollback", "memo.create", "memo.list.search", "memo.list.untitled", "memo.list.noteKind", "memo.list.tag", "memo.list.subtree", "memo.listTodoMemos", "memo.update", "memo.update.coalesce", "memo.revisions", "memo.restoreRevision", "memo.revision.cache", "tag.rename", "memo.moveBatch", "memo.pinBatch", "memo.deleteBatch", "memo.restore", "memo.emptyTrash", "memo.merge", "template.cache", "template.create.payload", "template.delete", "storage.backup", "storage.backups", "storage.restore", "sync.apply.merge-page-order", "sync.apply.deleted-notebook", "sync.apply.renamed-inbox", "sync.outbox", "sync.outbox.notebook-remap", "sync.outbox.notebook-remap-rollback", "sync.outbox.retry", "sync.outbox.recoverMemoUpdate", "sync.outbox.discard", "notebook.delete.empty-tree", "notebook.delete.not-empty"] }));
+console.log(JSON.stringify({ ok: true, checked: ["notebook.appearance.roundtrip-sync-rollback", "memo.create", "memo.list.search", "memo.list.untitled", "memo.list.noteKind", "memo.table.v4.edit-restore", "memo.list.tag", "memo.list.subtree", "memo.listTodoMemos", "memo.update", "memo.update.coalesce", "memo.revisions", "memo.restoreRevision", "memo.revision.cache", "tag.rename", "memo.moveBatch", "memo.pinBatch", "memo.deleteBatch", "memo.restore", "memo.emptyTrash", "memo.merge", "template.cache", "template.create.payload", "template.delete", "storage.backup", "storage.backups", "storage.restore", "sync.apply.merge-page-order", "sync.apply.deleted-notebook", "sync.apply.renamed-inbox", "sync.outbox", "sync.outbox.notebook-remap", "sync.outbox.notebook-remap-rollback", "sync.outbox.retry", "sync.outbox.recoverMemoUpdate", "sync.outbox.discard", "notebook.delete.empty-tree", "notebook.delete.not-empty"] }));

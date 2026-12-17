@@ -141,6 +141,20 @@ final class ChromeParityTests: XCTestCase {
         )
     }
 
+    func testMemoEditViewAutoPersistsNonEmptyCreatesAndFlushesOnBackground() throws {
+        let src = try readShippedSource("Features/Workspace/MemoEditView.swift")
+
+        XCTAssertTrue(src.contains("@Environment(\\.scenePhase)"), "editor must observe scenePhase")
+        XCTAssertTrue(src.contains("willResignActiveNotification"), "editor must flush immediately on resignActive")
+        XCTAssertTrue(src.contains("didEnterBackgroundNotification"), "editor must flush on entering background")
+        XCTAssertTrue(src.contains("handleAppLeavingForeground()"), "background handler must run synchronous local persist")
+        XCTAssertTrue(src.contains("hasPersistableCreateContent"), "non-empty creates auto-persist without creating blank notes")
+        XCTAssertFalse(
+            src.contains("guard let memoId, !memoId.hasPrefix(\"local:\") else {"),
+            "editing an offline local: memo must persist updates instead of dropping them"
+        )
+    }
+
     func testMemoDetailViewUsesDetailChromeAndEditFab() throws {
         let src = try readShippedSource("Features/Workspace/MemoDetailView.swift")
         XCTAssertTrue(src.contains("DetailMemoChrome.header") || src.contains("detailHeader"), src)

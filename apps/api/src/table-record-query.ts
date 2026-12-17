@@ -94,6 +94,7 @@ export function compileView(
   const field = (id: string) => {
     const f = fields.get(id);
     if (!f) throw bad();
+    if (Object.hasOwn(header.computed ?? {}, id)) throw new AppError("table_formula_query_not_supported", "Formula fields cannot be filtered or sorted by the server. Use the local table view.", 400);
     return f;
   };
   const filters = view.filters.map((rule: any) => {
@@ -257,7 +258,8 @@ export function compileView(
         sql = options.length
           ? `CASE ${sql} ${options.map((_, i) => `WHEN ${optionsParam}->>'$[${i}]' THEN ${i}`).join(" ")} ELSE NULL END`
           : "NULL";
-      } else if (!indexed && ["date", "text", "url", "select"].includes(f.type))
+      } else if (f.type === "datetime") sql = `julianday(${sql})`;
+      else if (!indexed && ["date", "text", "url", "select"].includes(f.type))
         sql = `NULLIF(${sql},'') COLLATE BINARY`;
       else if (f.type === "attachment") {
         // Legacy display order is attachment count, then filenames in stored order.

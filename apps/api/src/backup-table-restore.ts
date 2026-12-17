@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  parseTableHistory, type TableHistory,
   BACKUP_TABLE_ROW_BATCH, BackupMemoDetailSchema, emptyDoc, JsonBackupRevisionSchema, normalizeTags,
   type BackupTableRestoreSnapshot, type BackupTableRestoreStart, type BackupTableRow, type MemoDetail, type TableDocument,
 } from "@edgeever/shared";
@@ -15,10 +16,11 @@ import { compactSharedMemo } from "./table-memo-storage";
 import { tableStatement } from "./table-query-sql";
 
 const ordinal = z.number().int().nonnegative();
-const tableShape = z.object({ header: z.unknown(), rowCount: ordinal });
+const tableShape = z.object({ header: z.unknown(), rowCount: ordinal, propertyHistoryCount: ordinal.optional() });
 export const tableRestoreActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), memo: BackupMemoDetailSchema, snapshots: ordinal.positive() }),
   z.object({ action: z.literal("snapshot"), ordinal, revision: JsonBackupRevisionSchema.nullable(), table: tableShape.nullable() }),
+  z.object({ action: z.literal("propertyHistory"), ordinal, history: z.object({ events: z.array(z.unknown()), deleted: z.array(z.string()) }) }),
   z.object({ action: z.literal("rows"), ordinal, rows: z.array(z.object({
     id: z.string().min(1).max(80), position: ordinal.positive(), cells: z.record(z.string(), z.unknown()),
   })).min(1).max(BACKUP_TABLE_ROW_BATCH) }),
@@ -112,6 +114,9 @@ export class ChunkedTableRestore {
     if (!stale) return;
     // Bound a later restore's cleanup work even if the abandoned archive had many revisions.
     await this.db.batch([
+      this.sql`DELETE FROM ee_table_restore_property_history WHERE (job_id,ordinal,kind,event_id) IN (
+        SELECT p.job_id,p.ordinal,p.kind,p.event_id FROM ee_table_restore_property_history p JOIN ee_table_restore_jobs j ON j.id = p.job_id
+        WHERE j.id = ${stale.id} AND j.updated_at <= ${cutoff} ORDER BY p.ordinal,p.kind,p.event_id LIMIT 250)`,
       this.sql`DELETE FROM ee_table_restore_rows WHERE (job_id,ordinal,position) IN (
         SELECT r.job_id,r.ordinal,r.position FROM ee_table_restore_rows r JOIN ee_table_restore_jobs j ON j.id = r.job_id
         WHERE j.id = ${stale.id} AND j.updated_at <= ${cutoff} ORDER BY r.ordinal,r.position LIMIT 250)`,
@@ -121,6 +126,7 @@ export class ChunkedTableRestore {
           SELECT 1 FROM ee_table_restore_rows r WHERE r.job_id = v.job_id AND r.value_hash = v.value_hash
         ) ORDER BY v.value_hash LIMIT 250)`,
       this.sql`DELETE FROM ee_table_restore_jobs WHERE id = ${stale.id} AND updated_at <= ${cutoff}
+        AND NOT EXISTS (SELECT 1 FROM ee_table_restore_property_history WHERE job_id = ${stale.id})
         AND NOT EXISTS (SELECT 1 FROM ee_table_restore_rows WHERE job_id = ${stale.id})
         AND NOT EXISTS (SELECT 1 FROM ee_table_restore_values WHERE job_id = ${stale.id})`,
     ]);
@@ -136,6 +142,7 @@ export class ChunkedTableRestore {
         Boolean(table) !== ((revision ?? memo).sharedTableRevision != null)) throw invalid("A backup snapshot does not match its memo.");
     const header = table ? tableHeader(table.header) : null;
     const headerJson = header ? JSON.stringify(header) : null;
+    const propertyHistoryCount = table?.propertyHistoryCount ?? 0;
     const detached = revision ? splitBody(revision) : null;
     const revisionJson = JSON.stringify(detached?.metadata ?? {});
     const body = !header && detached ? detached.body : blankBody;
@@ -143,12 +150,39 @@ export class ChunkedTableRestore {
     await this.db.batch([
       this.stagingGuard(),
       this.sql`INSERT OR IGNORE INTO ee_table_restore_snapshots
-        (job_id,ordinal,revision_id,revision_json,header_json,row_count,content_json,content_markdown,content_text)
-        VALUES(${this.id},${ordinal},${revision?.id ?? null},${revisionJson},${headerJson},${count},${body.content_json},${body.content_markdown},${body.content_text})`,
+        (job_id,ordinal,revision_id,revision_json,header_json,row_count,content_json,content_markdown,content_text,property_history_count)
+        VALUES(${this.id},${ordinal},${revision?.id ?? null},${revisionJson},${headerJson},${count},${body.content_json},${body.content_markdown},${body.content_text},${propertyHistoryCount})`,
       this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
         SELECT 1 FROM ee_table_restore_snapshots WHERE job_id = ${this.id} AND ordinal = ${ordinal}
           AND revision_id IS ${revision?.id ?? null} AND revision_json = ${revisionJson} AND header_json IS ${headerJson}
-          AND row_count = ${count} AND content_json = ${body.content_json} AND content_markdown = ${body.content_markdown} AND content_text = ${body.content_text})`,
+          AND property_history_count = ${propertyHistoryCount} AND row_count = ${count} AND content_json = ${body.content_json} AND content_markdown = ${body.content_markdown} AND content_text = ${body.content_text})`,
+      this.touch(),
+    ]);
+  }
+
+  async propertyHistory(ordinal: number, value: unknown) {
+    const job = await this.requireJob();
+    if (job.published) return;
+    let history: TableHistory;
+    try { history = parseTableHistory(value); } catch { throw invalid("Invalid property history."); }
+    if (history.events.length + history.deleted.length > 50) throw invalid("Property history batches contain at most 50 entries.");
+    const snapshot = await this.sql`SELECT property_history_count FROM ee_table_restore_snapshots WHERE job_id=${this.id} AND ordinal=${ordinal}`.first<{ property_history_count: number }>();
+    if (!snapshot) throw incomplete();
+    const entries = [
+      ...history.events.map(event => ({ kind: 0, id: event.id, json: JSON.stringify(event) })),
+      ...history.deleted.map(id => ({ kind: 1, id, json: null })),
+    ];
+    await this.db.batch([
+      this.stagingGuard(),
+      ...entries.flatMap(entry => [
+        this.sql`INSERT OR IGNORE INTO ee_table_restore_property_history(job_id,ordinal,kind,event_id,event_json)
+          VALUES(${this.id},${ordinal},${entry.kind},${entry.id},${entry.json})`,
+        this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
+          SELECT 1 FROM ee_table_restore_property_history WHERE job_id=${this.id} AND ordinal=${ordinal}
+          AND kind=${entry.kind} AND event_id=${entry.id} AND event_json IS ${entry.json})`,
+      ]),
+      this.sql`INSERT INTO ee_table_assertion SELECT 0 WHERE (SELECT count(*) FROM ee_table_restore_property_history
+        WHERE job_id=${this.id} AND ordinal=${ordinal})>${snapshot.property_history_count}`,
       this.touch(),
     ]);
   }
@@ -192,7 +226,9 @@ export class ChunkedTableRestore {
     const memo = JSON.parse(job.memo_json) as MemoDetail;
     const completeSql = `(SELECT count(*) FROM ee_table_restore_snapshots WHERE job_id = ?1) = ?2
       AND NOT EXISTS (SELECT 1 FROM ee_table_restore_snapshots s WHERE s.job_id = ?1 AND s.row_count <> (
-        SELECT count(*) FROM ee_table_restore_rows r WHERE r.job_id = s.job_id AND r.ordinal = s.ordinal))`;
+        SELECT count(*) FROM ee_table_restore_rows r WHERE r.job_id = s.job_id AND r.ordinal = s.ordinal))
+      AND NOT EXISTS (SELECT 1 FROM ee_table_restore_snapshots s WHERE s.job_id=?1 AND s.property_history_count <> (
+        SELECT count(*) FROM ee_table_restore_property_history p WHERE p.job_id=s.job_id AND p.ordinal=s.ordinal))`;
     const complete = () => this.db.prepare(`SELECT (${completeSql}) AS ok`).bind(id, job.snapshot_count).first<{ ok: number }>();
     if (!(await complete())?.ok) throw incomplete();
     const currentTarget = () => this.db.prepare(`SELECT ${targetToken} AS token ${target} WHERE m.id = ?`).bind(memoId).first<{ token: string }>();
@@ -207,7 +243,10 @@ export class ChunkedTableRestore {
     const base = previous?.revision ?? 0;
     const schemaBase = previous?.schema_revision ?? 0;
     const latestRevision = base + latest.ordinal + 1;
-    const header = JSON.parse(latest.header_json) as TableDocument;
+    const parsedHeader = JSON.parse(latest.header_json) as TableDocument;
+    const { historySince: _staleHistorySince, ...restoredHeader } = parsedHeader;
+    const header = { ...restoredHeader, ...(parsedHeader.historyRef !== undefined
+      ? { historyRef: latestRevision, ...(base > 0 ? { historySince: base } : {}) } : {}) };
     const currentIsTable = latest.ordinal === job.snapshot_count - 1;
     const stored = currentIsTable ? compactSharedMemo(header) : job;
     const reference = currentIsTable ? latestRevision : null;
@@ -233,14 +272,37 @@ export class ChunkedTableRestore {
             updated_by = 'restore',updated_at = excluded.updated_at`,
         sql`INSERT INTO ee_table_heads(workspace_id,table_id,revision,schema_revision,row_count,max_position,header_json,indexes_json,migration_run_id)
           SELECT ${workspace},${memoId},${latestRevision},${schemaBase + latest.ordinal + 1},${latest.row_count},COALESCE(MAX(position),0),
-            ${latest.header_json},${JSON.stringify(indexes.next)},${active.run_id} FROM ee_table_restore_rows WHERE job_id = ${id} AND ordinal = ${latest.ordinal}
+            ${JSON.stringify(header)},${JSON.stringify(indexes.next)},${active.run_id} FROM ee_table_restore_rows WHERE job_id = ${id} AND ordinal = ${latest.ordinal}
           ON CONFLICT(workspace_id,table_id) DO UPDATE SET revision = excluded.revision,schema_revision = excluded.schema_revision,
             row_count = excluded.row_count,max_position = excluded.max_position,header_json = excluded.header_json,indexes_json = excluded.indexes_json,
             migration_run_id = excluded.migration_run_id`,
         sql`INSERT INTO ee_table_commits(workspace_id,table_id,revision,schema_revision,row_count,max_position,header_json)
           SELECT ${workspace},${memoId},${base} + s.ordinal + 1,${schemaBase} + s.ordinal + 1,s.row_count,
-            COALESCE((SELECT MAX(position) FROM ee_table_restore_rows r WHERE r.job_id = s.job_id AND r.ordinal = s.ordinal),0),s.header_json
+            COALESCE((SELECT MAX(position) FROM ee_table_restore_rows r WHERE r.job_id = s.job_id AND r.ordinal = s.ordinal),0),
+            CASE WHEN json_type(s.header_json,'$.historyRef') IS NOT NULL THEN
+              CASE WHEN ${base} > 0
+                THEN json_set(s.header_json,'$.historyRef',${base}+s.ordinal+1,'$.historySince',${base})
+                ELSE json_remove(json_set(s.header_json,'$.historyRef',${base}+s.ordinal+1),'$.historySince')
+              END
+            ELSE json_remove(s.header_json,'$.historySince') END
           FROM ee_table_restore_snapshots s WHERE s.job_id = ${id} AND s.header_json IS NOT NULL`,
+        sql`INSERT INTO ee_table_property_history(workspace_id,table_id,event_id,created_revision,record_id,field_id,event_json)
+          SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1,json_extract(p.event_json,'$.recordId'),json_extract(p.event_json,'$.fieldId'),p.event_json
+          FROM ee_table_restore_property_history p WHERE p.job_id=${id} AND p.kind=0 GROUP BY p.event_id
+          ON CONFLICT(workspace_id,table_id,event_id) DO NOTHING`,
+        sql`INSERT INTO ee_table_property_history_restorations(workspace_id,table_id,event_id,revision)
+          SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1
+          FROM ee_table_restore_property_history p JOIN ee_table_property_history h
+            ON h.workspace_id=${workspace} AND h.table_id=${memoId} AND h.event_id=p.event_id
+          WHERE p.job_id=${id} AND p.kind=0 AND h.created_revision<=${base}
+          GROUP BY p.event_id ON CONFLICT DO NOTHING`,
+        sql`INSERT INTO ee_table_assertion SELECT 0 WHERE EXISTS (
+          SELECT 1 FROM ee_table_restore_property_history p JOIN ee_table_property_history h
+          ON h.workspace_id=${workspace} AND h.table_id=${memoId} AND h.event_id=p.event_id
+          WHERE p.job_id=${id} AND p.kind=0 AND h.event_json IS NOT p.event_json)`,
+        sql`INSERT INTO ee_table_property_history_deletions(workspace_id,table_id,event_id,revision)
+          SELECT ${workspace},${memoId},p.event_id,${base}+MIN(p.ordinal)+1 FROM ee_table_restore_property_history p
+          WHERE p.job_id=${id} AND p.kind=1 GROUP BY p.event_id ON CONFLICT DO NOTHING`,
         // Drive the record joins by snapshot ordinal to keep index reads bounded.
         sql`WITH ordered AS (SELECT ordinal, LAG(ordinal) OVER (ORDER BY ordinal) AS previous
             FROM ee_table_restore_snapshots WHERE job_id = ${id} AND header_json IS NOT NULL)

@@ -18,7 +18,7 @@ Complete the following steps strictly in order.
 ### Step 1: Fork the Repository
 
 1. Visit the official EdgeEver repository: `https://github.com/tianma-if/edgeever`.
-2. Click the **Fork** button at the top right to fork the repository into your GitHub account.
+2. Click the **Fork** button at the top right to fork the repository into your GitHub account (feel free to click **Star** while you are there so you can easily find the official repository for future updates).
 
 ---
 

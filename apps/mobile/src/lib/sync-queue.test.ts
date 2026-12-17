@@ -202,7 +202,12 @@ test("promotes an edit made while an offline create is syncing", async () => {
       return createResponse.then((memo) => ({ memo }));
     },
   };
-  const sync = syncMobileQueuedChanges(client as never, scope);
+  let syncedMemo: MemoDetail | null = null;
+  const sync = syncMobileQueuedChanges(client as never, scope, {
+    onSynced: (memo) => {
+      syncedMemo = memo;
+    },
+  });
   await createStarted;
   await queueMobileMemoUpdate(scope, {
     ...basePayload,
@@ -218,6 +223,13 @@ test("promotes an edit made while an offline create is syncing", async () => {
   expect(queued?.memoId).toBe("memo-remote");
   expect(queued?.payload.title).toBe("Newest");
   expect(queued?.payload.expectedContentHash).toBe("hash-remote");
+  expect(syncedMemo).toMatchObject({
+    id: "memo-remote",
+    revision: 0,
+    contentHash: "hash-remote",
+    title: "Newest",
+    contentMarkdown: "newest",
+  });
 });
 
 test("cancels queue items for a memo", async () => {

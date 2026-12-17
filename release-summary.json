@@ -1,55 +1,58 @@
 {
-  "version": "2.57.0",
+  "version": "2.61.0",
   "changes": {
     "en-US": [
-      "Added image attachments to mind-map nodes on Web and desktop (supporting text-and-image or image-only nodes) with public share rendering, memo duplication, and PNG/SVG export.",
-      "Added embedded video playback on Web and desktop when pasting Bilibili (including b23.tv short links), YouTube, or direct .mp4/.webm video URLs, with options to open externally or revert to a plain link.",
-      "Converted pasted Excel and WPS spreadsheet selections into editable or Markdown tables in rich-text and source editors instead of uploading clipboard snapshot images.",
-      "Added memo resource reading (read_resource) and scoped temporary download links (create_resource_download_url) for MCP and AI companion tools so agents can inspect images and text attachments or fetch large files securely (includes a new database migration; back up before upgrading).",
-      "Added left-edge swipe-back navigation in iOS note detail views and expanded the iOS client to all 9 UI languages.",
-      "Added Android clipping support for WeChat multi-image picture posts, extracting captions and images in order while automatically rehosting WeChat CDN images as note attachments.",
-      "Improved Android login error diagnostics to distinguish DNS failures, connection refused, TLS certificate errors, connection resets, timeouts, and cleartext HTTP blocks.",
-      "Fixed keyboard ArrowUp scrolling in the Web and desktop \"/\" command menu and \"@\" note-link picker so a stationary mouse pointer no longer pulls selection back to the bottom.",
-      "Added desktop support for the new Antigravity CLI release format from the official ACP registry across macOS, Linux, and Windows, fixing managed adapter installation and updates. Thanks to @renduoduo0725 (#1088)."
+      "Added named table/board/calendar views, inline formulas and custom functions, automation rules, property change history, Notion-style select option colors, full MCP table read/write/batch parity, and workspace URL sync for active notes, list context, and table views across reloads and browser navigation (includes new database migrations; back up before upgrading). Thanks to @bhwa233 (#1101).",
+      "Added a left vertical collapse rail to expanded details blocks across Web, desktop, public share pages, and the iOS editor so long or nested sections can be collapsed from anywhere and smoothly scrolled back to the heading.",
+      "Added focus-mode global zoom on Web and desktop using Ctrl/Cmd + mouse wheel (50%–250%) with a brief percentage badge and Ctrl/Cmd + 0 reset for presentations and screen sharing.",
+      "Improved desktop cold startup speed when online by opening the workspace immediately from a valid cached session and local mirror while revalidating the session in the background.",
+      "Improved Web and desktop note error boundaries and lazy pane recovery to distinguish chunk loading failures from render errors, display readable error details, add Reload page and Copy error details actions, and retry/reset failed lazy chunks without a full refresh.",
+      "Fixed an issue on Web and desktop where newly created note titles and tags could stop responding to edits while syncing remapped their IDs, and added a progress overlay during desktop WeChat chat imports.",
+      "Improved Android and iOS autosave and background exit persistence so active new and edited notes save reliably to the local mirror, queue for sync, and flush before backgrounding without creating duplicates.",
+      "Automatically discarded blank new notes and cleared local drafts when backing out of the Android note composer without entering content.",
+      "Added X-AppImage-Homepage, X-AppImage-Name, X-AppImage-Arch, and X-AppImage-UpdateURL desktop entry metadata to the Linux AppImage (alongside build-time X-AppImage-Version) for AppImage managers.",
+      "Added a GitHub Star link in Web and desktop settings, a dismissible sidebar milestone prompt, and updated Fork guide tips across docs and the website."
     ],
     "zh-CN": [
-      "Web 与桌面端的思维导图节点支持附带图片（支持图文混排或纯图片节点），并同步支持公开分享渲染、导图复制及 PNG/SVG 离线导出。",
-      "Web 与桌面端笔记编辑器支持粘贴 B 站（含 b23.tv 短链）、YouTube 及直链视频（.mp4 / .webm）并转为内嵌播放器直接播放，同时保留外部打开与还原普通链接入口。",
-      "优化富文本与 Markdown 源码编辑器粘贴体验，从 Excel 或 WPS 复制单元格粘贴时自动转换为可编辑表格或 Markdown 表格，不再误传为图片快照。",
-      "MCP 与 AI 伴读工具新增笔记附件读取（read_resource）与临时下载链接（create_resource_download_url）能力，支持直接读取图片与文本附件或生成带权限校验的限时下载链接（包含新数据库迁移，升级前建议先备份）。",
-      "iOS 客户端新增笔记详情页左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
-      "Android 端剪藏支持微信公众号「多图贴图消息（小绿书）」，可按顺序提取全部图片与配文并自动下载转存微信图片为笔记附件。",
-      "改进 Android 端登录错误诊断，细化区分域名解析失败、连接拒绝、TLS 证书错误、连接重置、超时与明文 HTTP 拦截等常见网络异常提示。",
-      "修复 Web 与桌面端编辑器中「/」命令菜单与「@」笔记引用列表使用方向键上翻滚动时，静止鼠标指针导致选中项跳回底部的问题。",
-      "修复桌面端托管 Antigravity ACP 适配器对官方 ACP Registry 新版 CLI 分发格式的支持，兼容 macOS/Linux 压缩包与 Windows 可执行文件安装及自动更新。感谢 @renduoduo0725（#1088）。"
+      "多维表格新增表格/看板/日历命名视图、内联公式与自定义函数引擎、自动化规则、属性变更历史追踪、Notion 风格单选选项配色及 MCP 完整读写与批量原子写入支持，同时支持工作区 URL 同步当前打开的笔记、列表上下文与表格视图，刷新与浏览器前进/后退可原地恢复（包含新数据库迁移，升级前建议先备份）。感谢 @bhwa233（#1101）。",
+      "展开的折叠块新增左侧竖向快速折叠引导轨（覆盖 Web、桌面端、公开分享页与 iOS 编辑器），支持在长内容任意浏览位置一键收起当前嵌套层级并在折叠后平滑滚回标题附近。",
+      "Web 与桌面端专注模式新增全局缩放，支持使用 Ctrl/Cmd + 鼠标滚轮在 50%–250% 区间等比例缩放笔记内容并短暂显示百分比徽标，支持 Ctrl/Cmd + 0 一键恢复默认比例，方便投屏演示。",
+      "优化桌面端联网冷启动速度：本地已有有效登录会话缓存时直接加载本地镜像进入工作区，同时在后台异步校验服务端会话并在会话失效时自动回退登录页。",
+      "改进 Web 与桌面端笔记错误边界与懒加载恢复：区分资源加载失败与渲染异常、展示可读错误摘要、新增「刷新页面」与「复制错误详情」按钮，并支持动态资源加载失败自动重试及切换笔记后重置恢复。",
+      "修复 Web 与桌面端新建笔记在同步重映射服务端 ID 过程中标题和标签偶发不可编辑的问题，并为桌面端微信聊天记录导入过程新增进度遮罩提示。",
+      "改进 Android 与 iOS 客户端的自动保存与切后台持久化机制，编辑新建或已有笔记时自动写入本地镜像并排队同步，切后台或退出前主动冲刷修改且避免重复创建笔记。",
+      "Android 端在新建笔记页未输入任何实际内容直接返回退出时，默认自动放弃创建并清理本地草稿，避免误触产生空白笔记。",
+      "Linux AppImage 的 .desktop 元数据新增 X-AppImage-Homepage、X-AppImage-Name、X-AppImage-Arch 与 X-AppImage-UpdateURL 字段（配合构建时自动生成的 X-AppImage-Version），便于第三方 AppImage 管理器识别应用信息与更新来源。",
+      "Web 与桌面端设置页新增 GitHub Star 快捷入口，并在达到笔记数量里程碑时于侧边栏提供可关闭的 Star 提示卡片，同时同步更新部署文档与官网的 Fork 引导提示。"
     ],
     "ja": [
-      "Web・デスクトップ版のマインドマップノードに画像を添付できるようになり（テキスト併用・画像のみ対応）、公開共有表示、複製、PNG/SVG書き出しに対応しました。",
-      "Web・デスクトップ版エディタでBilibili（b23.tv短縮URL対応）、YouTube、直リンク動画（.mp4 / .webm）の埋め込み再生に対応し、外部ブラウザで開く・通常リンクに戻す操作も用意しました。",
-      "ExcelやWPSからコピーしたセルを貼り付ける際、画像スナップショットとしてアップロードせず、編集可能な表やMarkdownテーブルへ自動変換するようにしました。",
-      "MCPおよびAIコンパニオンでノート添付ファイルの読み取り（read_resource）と期限付きダウンロードURL生成（create_resource_download_url）に対応しました（新しいデータベースマイグレーションが含まれるため、アップグレード前のバックアップを推奨します）。",
-      "iOSアプリでノート詳細画面の左端スワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
-      "Android版のWebクリップでWeChat複数画像投稿に対応し、画像とキャプションを順に抽出して画像をノート添付ファイルとして自動保存するようにしました。",
-      "Android版のログインエラー分類を改善し、DNS解決失敗、接続拒否、TLS証明書エラー、接続リセット、タイムアウト、平文HTTPブロックを分かりやすく案内するようにしました。",
-      "Web・デスクトップ版エディタの「/」コマンドメニューや「@」ノート参照一覧で上矢印キーによるスクロール時、静止したカーソルに選択が引き戻される不具合を修正しました。",
-      "デスクトップ版の管理対象Antigravity ACPアダプタが公式ACPレジストリの新しいCLI配布形式（macOS・Linux・Windows）に対応し、インストールと自動更新の失敗を修正しました（@renduoduo0725、#1088）。"
+      "構造化テーブルにテーブル・ボード・カレンダーの名前付きビュー、インライン数式とカスタム関数、自動化ルール、プロパティ変更履歴、Notion風セレクト配色、MCPの完全な読み書き・一括更新対応を追加し、開いているノート・一覧コンテキスト・テーブルビューのワークスペースURL同期にも対応しました（新しいデータベースマイグレーションが含まれるため、アップグレード前のバックアップを推奨します）（@bhwa233、#1101）。",
+      "Web・デスクトップ・公開共有ページ・iOSエディタで展開中の折りたたみブロック左側にクイック折りたたみガイドを追加し、長い内容の途中からでも現在の階層を閉じて見出し付近へスムーズに戻れるようにしました。",
+      "Web・デスクトップ版のフォーカスモードに全体ズームを追加し、Ctrl/Cmd＋マウスホイールで50%〜250%の拡大縮小（倍率バッジを一時表示）とCtrl/Cmd＋0でのリセットに対応しました。",
+      "デスクトップ版のオンライン起動を高速化し、有効なキャッシュ済みセッションがある場合はローカルミラーから即座にワークスペースを開きつつ、バックグラウンドでセッションを再検証するようにしました。",
+      "Web・デスクトップ版のノートエラー画面と遅延読み込み復旧を改善し、リソース読み込み失敗と描画エラーを区別して詳細を表示、「ページを再読み込み」「エラー詳細をコピー」ボタンと自動リトライ・状態リセットを追加しました。",
+      "Web・デスクトップ版で新規ノートの同期によるID再割り当て中にタイトルやタグが編集できなくなる不具合を修正し、デスクトップ版のWeChatチャット取り込み中に進行状況オーバーレイを表示するようにしました。",
+      "Android・iOS版の自動保存とバックグラウンド移行時の永続化を改善し、新規・編集中のノートを確実にローカル保存して同期キューへ登録し、重複作成を防ぐようにしました。",
+      "Android版の新規ノート作成画面で内容を入力せずに戻った場合、自動的に作成を破棄してローカル下書きを削除し、空ノートの誤作成を防ぐようにしました。",
+      "Linux AppImageの.desktopメタデータにX-AppImage-Homepage・X-AppImage-Name・X-AppImage-Arch・X-AppImage-UpdateURL（ビルド時生成のX-AppImage-Versionと併用）を追加し、AppImageマネージャーでの識別を改善しました。",
+      "Web・デスクトップ版の設定にGitHub Starリンクを追加し、ノート数のマイルストーン達成時に閉じられるサイドバー案内カードとドキュメント・公式サイトのForkガイド案内を更新しました。"
     ]
   },
   "appStoreChanges": {
     "en-US": [
-      "Added left-edge swipe-back navigation in note detail views and expanded the iOS app to all 9 UI languages.",
-      "Added MCP and AI companion support for reading note images and text attachments and generating scoped temporary download links.",
-      "Added mind-map node image attachments, embedded Bilibili/YouTube/direct video playback, and spreadsheet table paste conversion on Web and macOS."
+      "Improved iOS autosave and background persistence so active new and edited notes save reliably to the local mirror, queue for sync, and flush before backgrounding without creating duplicates.",
+      "Added a left vertical collapse rail to expanded details blocks in the editor so long or nested sections can be collapsed from anywhere and smoothly scrolled back to the heading.",
+      "Added multi-view structured tables with inline formulas, automation, property history, colored select options, full MCP parity, workspace URL sync, focus-mode zoom, cached macOS startup, and improved note error recovery on Web and macOS."
     ],
     "zh-CN": [
-      "笔记详情页新增左边缘右滑返回手势，并将界面语言完整扩展至全部 9 种语言（简体中文、繁體中文、English、日本語、Polski、Русский、Español、Deutsch、Français）。",
-      "MCP 与 AI 伴读工具新增笔记图片与文本附件读取以及限时下载链接能力。",
-      "Web 与 macOS 端新增思维导图节点插图、B 站/YouTube/直链视频内嵌播放，以及表格复制自动转换为可编辑表格。"
+      "改进 iOS 端自动保存与切后台持久化机制，编辑新建或已有笔记时自动写入本地镜像并排队同步，切后台或退出前主动保存修改且避免重复创建笔记。",
+      "编辑器中展开的折叠块新增左侧竖向快速折叠引导轨，支持在长内容任意位置一键收起当前嵌套层级并平滑滚回折叠块标题附近。",
+      "Web 与 macOS 端新增多维表格多视图/内联公式/自动化规则/属性历史/单选配色与 MCP 完整对齐、工作区 URL 同步、专注模式全局缩放、冷启动缓存直进以及笔记错误恢复改进。"
     ],
     "ja": [
-      "ノート詳細画面で左端からのスワイプ戻るに対応し、UI言語を全9言語へ拡張しました。",
-      "MCPおよびAIコンパニオンでノート添付画像・テキストの読み取りと期限付きダウンロードURL生成に対応しました。",
-      "WebおよびmacOS版でマインドマップノードの画像添付、Bilibili・YouTube・直リンク動画の埋め込み再生、表データの自動テーブル変換に対応しました。"
+      "iOS版の自動保存とバックグラウンド移行時の永続化を改善し、新規・編集中のノートを確実にローカル保存して同期キューへ登録し、重複作成を防ぐようにしました。",
+      "エディタで展開中の折りたたみブロック左側にクイック折りたたみガイドを追加し、長い内容の途中からでも現在の階層を閉じて見出し付近へスムーズに戻れるようにしました。",
+      "WebおよびmacOS版で構造化テーブルのマルチビュー・数式・自動化・履歴・カラー選択肢とMCP完全対応、ワークスペースURL同期、フォーカスモードのズーム、キャッシュ起動高速化、エラー復旧改善を追加しました。"
     ]
   }
 }

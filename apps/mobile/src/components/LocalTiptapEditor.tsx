@@ -1550,16 +1550,23 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
 
     void onReadyRef.current(Math.round(performance.now() - startedAtRef.current));
     const handlePageHide = () => flush();
+    const handleBlur = () => {
+      if (changeTimerRef.current !== null) {
+        flush();
+      }
+    };
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
         flush();
       }
     };
     window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("blur", handleBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("blur", handleBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (changeTimerRef.current !== null) {
         window.clearTimeout(changeTimerRef.current);

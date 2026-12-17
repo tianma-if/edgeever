@@ -3,10 +3,13 @@ import { ApiRequestError, type createMobileEdgeEverClient } from "@edgeever/clie
 import {
   createEmptySyncQueueSummary,
   createEmptySyncRunResult,
+  createExcerpt,
+  docToText,
   formatLocalDraftClipboardText,
   getNextSyncQueueRetryDelay,
   getSyncRetryAt,
   isMemoSyncBaseCurrent,
+  markdownToDoc,
   summarizeSyncQueue,
   type MemoDetail,
   type SyncQueueSummary,
@@ -329,9 +332,9 @@ export const syncMobileQueuedChanges = async (
       if (removed) {
         await options.onSynced?.(memo, item);
       } else if (item.kind === "memo.create") {
-        const promoted = await promoteQueuedMemoCreate(scope, item.id, itemVersion, memo);
-        if (promoted) {
-          await options.onSynced?.(memo, item);
+        const promotedMemo = await promoteQueuedMemoCreate(scope, item.id, itemVersion, memo);
+        if (promotedMemo) {
+          await options.onSynced?.(promotedMemo, item);
         } else {
           // User cancelled the offline create while it was in flight. The local
           // row is already gone; soft-delete the remote orphan so it does not
@@ -503,15 +506,29 @@ const promoteQueuedMemoCreate = async (
   id: string,
   syncedVersion: number,
   memo: MemoDetail
-): Promise<boolean> => {
-  let promoted = false;
+): Promise<MemoDetail | null> => {
+  let promotedMemo: MemoDetail | null = null;
   await mutateMobileSyncQueue(scope, (items) => {
     const current = items.find((item) => item.id === id);
     if (!current || current.kind !== "memo.create" || current.version <= syncedVersion) {
       return items;
     }
-    promoted = true;
     const now = new Date().toISOString();
+    const contentJson = markdownToDoc(current.payload.contentMarkdown);
+    const contentText = docToText(contentJson);
+    // Preserve newer local edits on the remapped mirror row while keeping the
+    // server's authoritative id, revision, and contentHash for the follow-up update.
+    promotedMemo = {
+      ...memo,
+      notebookId: current.payload.notebookId,
+      title: current.payload.title,
+      contentMarkdown: current.payload.contentMarkdown,
+      contentJson,
+      contentText,
+      excerpt: createExcerpt(contentText),
+      tags: current.payload.tags,
+      updatedAt: current.updatedAt || now,
+    };
     const promotedItem: MobileMemoUpdateSyncQueueItem = {
       id: getMobileMemoUpdateQueueId(memo.id),
       kind: "memo.update",
@@ -535,7 +552,7 @@ const promoteQueuedMemoCreate = async (
     };
     return [promotedItem, ...items.filter((item) => item.id !== id && item.id !== promotedItem.id)];
   });
-  return promoted;
+  return promotedMemo;
 };
 
 const mutateMobileSyncQueue = async (scope: string, mutate: (items: MobileSyncQueueItem[]) => MobileSyncQueueItem[]) => {

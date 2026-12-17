@@ -48,7 +48,7 @@ import { uploadMobileResource } from "../lib/mobile-resource-upload";
 export type MobileMemoUpdateMutation = UseMutationResult<
   MemoDetail,
   Error,
-  { memo: MemoDetail; payload: MobileMemoUpdatePayload }
+  { localOnly?: boolean; memo: MemoDetail; payload: MobileMemoUpdatePayload }
 >;
 
 export const resolveEditableMemoTitle = (title?: string | null) => {
@@ -262,21 +262,28 @@ export const useMobileRichEditor = ({
     });
   };
 
-  const save = async () => {
+  const save = async (options?: { localOnly?: boolean }) => {
     const currentMemo = memoBaseRef.current;
-    if (!currentMemo || savingRef.current || !notebookIdRef.current) {
+    if (!currentMemo || !notebookIdRef.current) {
+      return null;
+    }
+    if (!options?.localOnly && savingRef.current) {
       return null;
     }
     if (!dirtyRef.current) {
       return currentMemo;
     }
     const dirtyGenerationAtStart = contentSnapshotRef.current;
-    savingRef.current = true;
-    setSaving(true);
-    setError(null);
+    const isBackgroundLocalOnly = Boolean(options?.localOnly);
+    if (!isBackgroundLocalOnly) {
+      savingRef.current = true;
+      setSaving(true);
+      setError(null);
+    }
 
     try {
       const savedMemo = await updateMutation.mutateAsync({
+        localOnly: isBackgroundLocalOnly,
         memo: currentMemo,
         payload: {
           title: titleRef.current.trim() || DEFAULT_MEMO_TITLE,
@@ -302,15 +309,19 @@ export const useMobileRichEditor = ({
       setDraftRestored(false);
       return savedMemo;
     } catch (saveError) {
-      closingRef.current = false;
-      setError(saveError instanceof Error ? saveError.message : "保存失败");
+      if (!isBackgroundLocalOnly) {
+        closingRef.current = false;
+        setError(saveError instanceof Error ? saveError.message : "保存失败");
+      }
       return null;
     } finally {
-      savingRef.current = false;
-      setSaving(false);
-      // A back/done tap during autosave is remembered and finished here.
-      if (closingRef.current && !closeInFlightRef.current) {
-        void requestCloseRef.current();
+      if (!isBackgroundLocalOnly) {
+        savingRef.current = false;
+        setSaving(false);
+        // A back/done tap during autosave is remembered and finished here.
+        if (closingRef.current && !closeInFlightRef.current) {
+          void requestCloseRef.current();
+        }
       }
     }
   };
@@ -499,27 +510,53 @@ export const useMobileRichEditor = ({
       return;
     }
     const timeout = setTimeout(() => {
-      void flushEditor().then(save);
+      void flushEditor().then(() => save());
     }, MOBILE_EDITOR_AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timeout);
   }, [active, autosaveGeneration, dirty, memo, notebookId, ready, tagsText, title]);
+
+  const saveForBackgroundRef = useRef<() => void>(() => undefined);
+  saveForBackgroundRef.current = () => {
+    const currentMemo = memoBaseRef.current;
+    if (!currentMemo || uploadingRef.current || closingRef.current) {
+      return;
+    }
+    const persistLocalNow = () => {
+      const activeMemo = memoBaseRef.current;
+      if (!activeMemo || !dirtyRef.current) {
+        return;
+      }
+      void writeMobileMemoDraft({
+        memoId: activeMemo.id,
+        expectedRevision: activeMemo.revision,
+        title: titleRef.current.trim(),
+        contentMarkdown: contentMarkdownRef.current,
+        notebookId: notebookIdRef.current,
+        tagsText: tagsTextRef.current,
+        updatedAt: new Date().toISOString(),
+      }).catch(() => undefined);
+      void save({ localOnly: true });
+    };
+    // Stage 1: persist already-known native/WebView state to SQLite + outbox immediately.
+    persistLocalNow();
+    // Stage 2: short-timeout WebView flush catches keystrokes still inside the 500ms debounce window.
+    void flushMobileEditor(editorRef, flushResolverRef, 300).then(() => {
+      if (uploadingRef.current || closingRef.current) {
+        return;
+      }
+      persistLocalNow();
+    });
+  };
 
   useEffect(() => {
     if (!active) {
       return;
     }
     const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
-      if (
-        nextState === "active"
-        || !memoBaseRef.current
-        || !dirtyRef.current
-        || uploadingRef.current
-        || savingRef.current
-        || closingRef.current
-      ) {
+      if (nextState === "active") {
         return;
       }
-      void flushEditor().then(save);
+      saveForBackgroundRef.current();
     });
     return () => subscription.remove();
   }, [active]);

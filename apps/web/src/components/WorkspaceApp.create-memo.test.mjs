@@ -64,9 +64,19 @@ describe("desktop create-note wiring", () => {
     expect(workspaceSource).toContain("createMemoInFlightRef.current = false");
   });
 
-  test("remaps the memo list when a local create id becomes the durable id", () => {
+  test("remaps the memo list and active selection immediately when a local create id becomes the durable id", () => {
     expect(queuedSyncSource).toContain("remapMemoIdsInLists(queryClient, memoIdMappings)");
     expect(queuedSyncSource).toContain("MEMO_ID_REMAPPED_EVENT");
+    expect(queuedSyncSource).toContain("if (mappings instanceof Map) applyWorkspaceMemoIdMappings(mappings);");
+    expect(queuedSyncSource).toContain("if (result.paused) return;");
+    expect(editorSource).toContain("updateEditorMemoFieldsForRenderedMemo(");
+  });
+
+  test("shows a content-area overlay while a WeChat chat import is pending or running", () => {
+    expect(workspaceSource).toContain('data-testid="wechat-import-overlay"');
+    expect(workspaceSource).toContain("wechatImportOverlayActive");
+    expect(workspaceSource).toContain('t("memoList.importWeChatInProgress")');
+    expect(workspaceSource).toContain('t("memoList.importWeChatInProgressHint")');
   });
 
   test("remaps a newly selected notebook before creating notes in it", () => {
@@ -104,7 +114,7 @@ describe("desktop create-note wiring", () => {
   test("restores the last desktop memo after a renderer hibernate reload", () => {
     expect(workspaceSource).toContain("readDesktopWorkspaceRestoreState");
     expect(workspaceSource).toContain("writeDesktopWorkspaceRestoreState");
-    expect(workspaceSource).toContain("useWorkspaceSelection(desktopWorkspaceRestore)");
+    expect(workspaceSource).toContain("useWorkspaceSelection(initialSelection)");
     expect(editorSource).toContain("onHibernatePrepare");
   });
 

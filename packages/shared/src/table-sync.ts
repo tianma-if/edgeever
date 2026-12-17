@@ -1,10 +1,15 @@
+import type { TableHistory } from "./table-history";
 import type { TableDocument, TableRecord } from "./table";
 
+export const TABLE_HISTORY_MUTATION_LIMIT = 500;
+
 export type TableRowMutation = {
+  tableSchemaVersion?: number;
   expectedRevision: number;
   expectedContentHash: string;
   mutationId: string;
   editSessionId: string;
+  history?: TableHistory;
   puts: TableRecord[];
   deletes: string[];
 };
@@ -35,3 +40,6 @@ export type TableChangesPage = {
   changes: TableRowChange[];
   next: TableChangeCursor | null;
 };
+
+export type TableHistoryCursor = { revision: number; kind: number; eventId: string };
+export type TableHistoryPage = { history: TableHistory; next: TableHistoryCursor | null };

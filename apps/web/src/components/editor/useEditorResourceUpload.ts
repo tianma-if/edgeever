@@ -7,11 +7,8 @@ import { NEW_IMAGE_WIDTH_PERCENT } from "@edgeever/shared/image-display";
 import { MAX_SINGLE_REQUEST_UPLOAD_BYTES, type ResourceUploadProgressOptions } from "@/lib/api";
 import { formatTransferBytes, isDesktopResourceRuntime, stageDesktopResource, toDesktopResourceUrl } from "@/lib/desktop-resources";
 import { createFileBatchQueue, processFileUploadBatch } from "@/lib/file-batch";
-import { compressImageForUpload } from "@/lib/image-compression";
-import { resourceToMarkdown } from "@/lib/markdown-resource-paste";
-import { activeExternalImageHost, uploadImageWithPicGo, type BrowserImgBedFailureChoice } from "@/lib/picgo";
+import type { BrowserImgBedFailureChoice } from "@/lib/picgo";
 import type { EdgeEverRepository } from "@/lib/repository";
-import { insertUploadedResources } from "@/lib/resource-insertion";
 import {
   clampResourceInsertionTarget,
   clearNodeSelectionAtDocumentEnd,
@@ -102,11 +99,12 @@ export const useEditorResourceUpload = ({
     if (mimeType !== uploadFile.type) {
       uploadFile = new File([uploadFile], uploadFile.name, { type: mimeType, lastModified: uploadFile.lastModified });
     }
-    const imageHost = isImage ? activeExternalImageHost() : null;
-    if (imageHost) {
+    const picgoModule = isImage ? await import("@/lib/picgo") : null;
+    const imageHost = picgoModule ? picgoModule.activeExternalImageHost() : null;
+    if (imageHost && picgoModule) {
       const instanceKey = editorInstanceMemoIdentityRef.current.instanceKey;
       const failure = imageHost === "imgbed" ? "settings.picgo.imgbed" : "settings.picgo";
-      const external = await uploadImageWithPicGo(uploadFile, {
+      const external = await picgoModule.uploadImageWithPicGo(uploadFile, {
         title: t(`${failure}.failedTitle`),
         message: t(`${failure}.failedMessage`),
         retry: t("settings.picgo.retry"),
@@ -235,7 +233,9 @@ export const useEditorResourceUpload = ({
             );
           }
           setImageUploadState(shouldCompress ? "compressing" : "uploading");
-          const preparedFile = shouldCompress ? (await compressImageForUpload(file)).file : file;
+          const preparedFile = shouldCompress
+            ? (await (await import("@/lib/image-compression")).compressImageForUpload(file)).file
+            : file;
           if (placeholder) {
             updateImageUploadPlaceholder(
               editorRef.current,
@@ -358,6 +358,7 @@ export const useEditorResourceUpload = ({
             interactionVersionAtRequest,
             editorCanvasInteractionVersionRef.current,
           );
+          const { insertUploadedResources } = await import("@/lib/resource-insertion");
           const insertion = activeEditor.chain();
           if (updateSelection) {
             insertion.focus();
@@ -433,6 +434,7 @@ export const useEditorResourceUpload = ({
       const shouldCompress = SUPPORTED_PASTE_IMAGE_TYPES.has(resolveResourceUploadMimeType(file.name, file.type)) && imageCompressionEnabledRef.current;
       if (!shouldCompress) return file;
       setImageUploadState("compressing");
+      const { compressImageForUpload } = await import("@/lib/image-compression");
       return (await compressImageForUpload(file)).file;
     }, async (uploadFile, file) => {
       if (memoRef.current?.id !== targetMemoId) throw new Error("The active note changed during upload");
@@ -445,8 +447,10 @@ export const useEditorResourceUpload = ({
     const failed = results.some((result) => result.status === "rejected");
     setImageUploadState(failed ? "error" : "idle");
     if (failed) window.setTimeout(() => setImageUploadState("idle"), 2200);
-    return results
-      .filter((result) => result.status === "fulfilled")
+    const fulfilled = results.filter((result) => result.status === "fulfilled");
+    if (fulfilled.length === 0) return "";
+    const { resourceToMarkdown } = await import("@/lib/markdown-resource-paste");
+    return fulfilled
       .map((result) => resourceToMarkdown(result.value, result.file.name))
       .join("\n\n");
   }, [effectiveReadOnly, imageCompressionEnabledRef, memoRef, queryClient, uploadEditorResource]);
