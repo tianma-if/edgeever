@@ -449,6 +449,99 @@ describe("sync route contracts", () => {
     expect(body.changes.at(-1)).toMatchObject({ entityId: "memo_200", operation: "upsert" });
     expect(detailQueryBindingCounts).toEqual([91, 91, 21]);
   });
+
+  test("truncates a change page by content budget so clients advance instead of retrying", async () => {
+    const MEGABYTE = 1024 * 1024;
+    // 40 memos of 1 MB each: 200-per-page would serialize 40 MB and the Worker
+    // would return 503 before the client could store anything.
+    const changes = Array.from({ length: 40 }, (_, index) => ({
+      id: index + 1,
+      entity_type: "memo",
+      entity_id: `memo_${String(index + 1).padStart(3, "0")}`,
+      operation: "upsert",
+      server_cursor: 400,
+      sync_identity: "workspace-created-at",
+    }));
+    const database = {
+      prepare: (sql) => ({
+        bind: () => ({
+          all: async () => {
+            if (sql.includes("WITH workspace_state")) return { results: changes };
+            if (sql.includes("content_bytes")) {
+              return { results: changes.map((change) => ({ memo_id: change.entity_id, content_bytes: MEGABYTE })) };
+            }
+            if (sql.includes("FROM memos m")) {
+              return { results: [{ id: "unused", title: "unused" }] };
+            }
+            return { results: [] };
+          },
+          first: async () => null,
+        }),
+      }),
+    };
+    const response = await createApp().request(
+      "/api/v1/sync/changes?cursor=0&limit=200",
+      {},
+      { storage: { db: database, resources: {} } },
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    // A 2 MB budget holds two 1 MB bodies, and hasMore tells the client to ask
+    // for the next cursor rather than closing the loop early.
+    expect(body.changes).toHaveLength(2);
+    expect(body.cursor).toBe(2);
+    expect(body.hasMore).toBe(true);
+    expect(body.serverCursor).toBe(400);
+  });
+
+  test("keeps a single oversized memo so the cursor still advances", async () => {
+    const changes = [{
+      id: 7,
+      entity_type: "memo",
+      entity_id: "memo_huge",
+      operation: "upsert",
+      server_cursor: 9,
+      sync_identity: "workspace-created-at",
+    }, {
+      id: 8,
+      entity_type: "memo",
+      entity_id: "memo_next",
+      operation: "upsert",
+      server_cursor: 9,
+      sync_identity: "workspace-created-at",
+    }];
+    const database = {
+      prepare: (sql) => ({
+        bind: () => ({
+          all: async () => {
+            if (sql.includes("WITH workspace_state")) return { results: changes };
+            if (sql.includes("content_bytes")) {
+              return {
+                results: [
+                  { memo_id: "memo_huge", content_bytes: 12 * 1024 * 1024 },
+                  { memo_id: "memo_next", content_bytes: 1024 },
+                ],
+              };
+            }
+            return { results: [{ id: "memo_huge", title: "Huge" }] };
+          },
+          first: async () => null,
+        }),
+      }),
+    };
+    const response = await createApp().request(
+      "/api/v1/sync/changes?cursor=0&limit=200",
+      {},
+      { storage: { db: database, resources: {} } },
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.changes).toHaveLength(1);
+    expect(body.cursor).toBe(7);
+    expect(body.hasMore).toBe(true);
+  });
 });
 
 test("bootstrap request/read budget aggregates the notebook catalog and total only once across large snapshots", async () => {
