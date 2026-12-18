@@ -100,5 +100,6 @@ Related Issue: #<issue-number>
 
 - **Logo**：以 `assets/brand/edgeever-icon.svg` 为准；修改后执行 `bun run prepare:brand:icons` 同步各平台资源。
 - **浅色炭灰基调（全端共用）**：以柔和炭灰替代纯黑，浅色模式避免纯黑文字和大面积纯黑按钮。
-- **产品 UI（`apps/web`）**：复用 `apps/web/src/styles/globals.css` 现有语义色与品牌绿 token，不另起色系；调整色阶时同步维护 `apps/web/src/lib/ui-palette.test.mjs`。
+- **品牌绿仅限新建笔记主按钮（全端产品 UI 严禁滥用）**：产品 UI 中，品牌绿（`--brand-green*`、`emerald-*`、`green-*`、`#16a06e` 及相近绿色）**仅允许用于“新建笔记”主按钮**，严禁在其他任何位置出现（包括子功能/工具栏的新建或添加按钮如“添加记录”、视图 Tab、激活/选中态、图标、开关、复选框、角标与装饰高亮）；其余控件与强调一律使用中性炭灰及现有中性语义色（`foreground` / `muted-foreground` / `primary` / `accent`）。仅用户数据多色标签（如表格单选字段色卡）不在此限。
+- **产品 UI（`apps/web`）**：复用 `apps/web/src/styles/globals.css` 现有中性语义色 token，不另起色系（品牌绿 token 仅限上述新建笔记主按钮）；调整色阶时同步维护 `apps/web/src/lib/ui-palette.test.mjs`。
 - **官网（`apps/site`）**：遵循 Bear 编辑风克制留白（纯白底、无边框浅灰卡片、炭灰排版、青瓷绿强调），复用 `apps/site/src/styles/global.css` 与 `brand.css`（保持 `brand-gamut.test.mjs` 通过）；叙事区可配低饱和有机色块，避免炫光渐变、粒子动效与密集描边。
