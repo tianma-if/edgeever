@@ -85,7 +85,7 @@ export function TableColumnOrder({
           type="button"
           size="sm"
           variant={hidden.length > 0 ? "soft" : "ghost"}
-          className="h-8 gap-1.5 text-xs"
+          className="h-7 gap-1.5 px-2 text-xs"
         >
           <Columns3 className="size-3.5" />
           {t("structuredTable.columnProperties")}
@@ -95,7 +95,7 @@ export function TableColumnOrder({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        align="end"
+        align="start"
         className="max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto p-2"
         aria-label={t("structuredTable.columnProperties")}
       >

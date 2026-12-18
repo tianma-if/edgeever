@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileSpreadsheet, FileText, Form, Loader2, MoreHorizontal, Plus, Zap } from "lucide-react";
+import { FileSpreadsheet, FileText, Form, Loader2, MoreHorizontal, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { NamedTableView, TableDocument, TableRecord } from "@edgeever/shared";
 import { Button } from "./ui/button";
@@ -19,11 +19,9 @@ export function TableHeaderMoreMenu({
   view,
   title,
   readOnly,
-  recordLimitReached,
   formAccepting,
   canOpenAutomation,
   automationCount,
-  onAddRecord,
   onOpenForm,
   onOpenAutomation,
   onError,
@@ -33,11 +31,9 @@ export function TableHeaderMoreMenu({
   view: NamedTableView | undefined;
   title: string;
   readOnly: boolean;
-  recordLimitReached: boolean;
   formAccepting: boolean;
   canOpenAutomation: boolean;
   automationCount: number;
-  onAddRecord: () => void;
   onOpenForm: () => void;
   onOpenAutomation: () => void;
   onError?: (message: string) => void;
@@ -92,17 +88,6 @@ export function TableHeaderMoreMenu({
           event.preventDefault();
         }}
       >
-        <DropdownMenuItem
-          className="gap-2"
-          disabled={readOnly || recordLimitReached}
-          onSelect={() => runDialogAction(onAddRecord)}
-        >
-          <Plus className="size-4 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">
-            {t(recordLimitReached ? "structuredTable.recordLimit" : "structuredTable.addRecord")}
-          </span>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
         <DropdownMenuItem
           className="gap-2"
           disabled={readOnly}

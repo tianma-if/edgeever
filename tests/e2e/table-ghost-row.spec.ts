@@ -209,7 +209,7 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
   }
 });
 
-test("removes the top-bar add-record button and supports inline add in gallery, list, and header more menu", async ({ page }) => {
+test("places view tabs and Feishu-style toolbar on separate rows and supports toolbar plus inline add entries", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 900 });
   const { notebooks } = await (await page.request.get("/api/v1/notebooks")).json();
@@ -246,22 +246,45 @@ test("removes the top-bar add-record button and supports inline add in gallery, 
   try {
     await page.goto(`/notes/${memo.id}`);
     const editor = page.locator(".edgeever-workspace-editor");
+    const viewTabs = editor.locator("[data-table-view-tabs]");
+    const viewToolbar = editor.locator("[data-table-view-toolbar]");
 
-    // 1. Default grid view has no standalone top-right "添加记录" button; more menu provides fallback.
-    await expect(editor.getByRole("button", { name: "添加记录", exact: true })).toHaveCount(0);
+    // 1. View tabs and view toolbar occupy two separate stacked rows, with active view actions inside the tabs row and Feishu-style left-to-right toolbar order.
+    await expect(viewTabs).toBeVisible();
+    await expect(viewToolbar).toBeVisible();
+    const tabsBox = await viewTabs.boundingBox();
+    const toolbarBox = await viewToolbar.boundingBox();
+    expect(tabsBox && toolbarBox && toolbarBox.y >= tabsBox.y + tabsBox.height - 1).toBe(true);
+    await expect(viewTabs.getByRole("button", { name: "视图操作", exact: true })).toBeVisible();
+
+    const orderedLeftButtons = ["添加记录", "字段配置", "筛选", "分组", "排序", "行高", "多选"];
+    const boxes = await Promise.all(
+      orderedLeftButtons.map((name) => viewToolbar.getByRole("button", { name, exact: true }).boundingBox()),
+    );
+    for (let index = 1; index < boxes.length; index += 1) {
+      expect(boxes[index - 1] && boxes[index] && boxes[index]!.x > boxes[index - 1]!.x).toBe(true);
+    }
+    const searchBox = await viewToolbar.getByRole("button", { name: "搜索记录", exact: true }).boundingBox();
+    expect(searchBox && boxes.at(-1) && searchBox.x > boxes.at(-1)!.x).toBe(true);
+
+    // Header more menu no longer duplicates "添加记录".
     await editor.getByRole("button", { name: "更多表操作", exact: true }).click();
-    await page.getByRole("menuitem", { name: "添加记录", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "添加记录", exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    // 2. Clicking toolbar "+ 添加记录" in grid view creates a record and opens the detail dialog.
+    await viewToolbar.getByRole("button", { name: "添加记录", exact: true }).click();
     const detailDialog = page.getByRole("dialog");
     await expect(detailDialog).toBeVisible();
-    await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("菜单新建条目");
+    await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("工具栏新建条目");
     await detailDialog.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(detailDialog).toHaveCount(0);
     await expect(editor.locator("tbody tr[data-record-id]")).toHaveCount(2);
 
-    // 2. Gallery view renders a dashed "+ 添加记录" card that creates a record and opens the detail dialog.
-    await editor.getByRole("button", { name: "画廊视图", exact: true }).click();
+    // 3. Gallery view keeps its dashed inline "+ 添加记录" card alongside the toolbar button.
+    await viewTabs.getByRole("button", { name: "画廊视图", exact: true }).click();
     await expect(editor.locator("article")).toHaveCount(2);
-    await editor.getByRole("button", { name: "添加记录", exact: true }).click();
+    await editor.getByRole("button", { name: "添加记录", exact: true }).last().click();
     await expect(detailDialog).toBeVisible();
     await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("画廊新建卡片");
     await detailDialog.getByRole("button", { name: "关闭", exact: true }).click();
@@ -269,12 +292,12 @@ test("removes the top-bar add-record button and supports inline add in gallery, 
     await expect(editor.locator("article")).toHaveCount(3);
     await expect(editor.locator("article").filter({ hasText: "画廊新建卡片" })).toHaveCount(1);
 
-    // 3. List view renders a trailing "+ 添加记录" row that creates a record and opens the detail dialog.
+    // 4. List view keeps its trailing inline "+ 添加记录" row alongside the toolbar button.
     const finalSave = page.waitForResponse((response) => response.request().method() === "PATCH"
       && new URL(response.url()).pathname === path);
-    await editor.getByRole("button", { name: "列表视图", exact: true }).click();
+    await viewTabs.getByRole("button", { name: "列表视图", exact: true }).click();
     await expect(editor.locator("article")).toHaveCount(3);
-    await editor.getByRole("button", { name: "添加记录", exact: true }).click();
+    await editor.getByRole("button", { name: "添加记录", exact: true }).last().click();
     await expect(detailDialog).toBeVisible();
     await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("列表新建行");
     await detailDialog.getByRole("button", { name: "关闭", exact: true }).click();

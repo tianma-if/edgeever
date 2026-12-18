@@ -1591,11 +1591,9 @@ export const TableEditorPane = ({
           view={activeView}
           title={title}
           readOnly={readOnly}
-          recordLimitReached={recordLimitReached}
           formAccepting={formAccepting}
           canOpenAutomation={document.fields.some((field) => field.type !== "attachment" && field.type !== "multiSelect")}
           automationCount={document.rules?.length ?? 0}
-          onAddRecord={addRecordAndOpenDetail}
           onOpenForm={() => setFormOpen(true)}
           onOpenAutomation={() => setAutomationOpen(true)}
           onError={setEditError}
@@ -1632,6 +1630,8 @@ export const TableEditorPane = ({
       </Dialog>}
       <TableViewControls filterField={filterField} clearFilterField={() => setFilterField(undefined)} fields={document.fields.map(field => ({ ...field, computed: Object.hasOwn(document.computed ?? {}, field.id) }))}
         views={views} active={activeView} readOnly={readOnly}
+        onAddRecord={addRecordAndOpenDetail}
+        recordLimitReached={recordLimitReached}
         searchQuery={searchQuery} onSearchQueryChange={setSearchQuery}
         onGroupBy={updateGroupBy}
         onSelect={selectView} onCommit={(next, selected) => commitDefinition(saveTableViews(document, next), selected)}
@@ -1639,8 +1639,8 @@ export const TableEditorPane = ({
           const next = views.map(view => view.id === activeView.id ? { ...view, rowHeight: height } : view);
           void commitDefinition(saveTableViews(document, next), activeView.id).catch(error => setEditError(String(error)));
         }}
-        actions={!readOnly ? <>
-          {activeView.layout?.type !== "chart" && <TableColumnOrder fields={gridFields} move={moveColumn}
+        columnConfig={!readOnly && activeView.layout?.type !== "chart" ? (
+          <TableColumnOrder fields={gridFields} move={moveColumn}
             hidden={document.fields.filter(field => allColumns.some(column => column.fieldId === field.id && column.hidden))}
             show={id => void editColumns(items => {
               const index = items.findIndex(item => item.fieldId === id);
@@ -1652,31 +1652,34 @@ export const TableEditorPane = ({
               if (index >= 0) items[index] = { ...items[index]!, hidden: true, freezeEnd: false };
             })}
             onAddField={() => setAddFieldOpen(true)}
-            addFieldDisabled={document.fields.length >= TABLE_FIELD_LIMIT} />}
-          {!activeView.layout && (
-            <Button
-              type="button"
-              size="sm"
-              variant={selection.selectionMode ? "soft" : "ghost"}
-              aria-pressed={selection.selectionMode}
-              disabled={!selection.selectionMode && visibleRecords.length === 0}
-              onClick={selection.toggleSelectionMode}
-            >
-              <CheckSquare className="size-3.5" />
-              {t("structuredTable.batch.selectMode")}
-              {selection.selectionMode && selection.activeSelectedIds.size > 0 && (
-                <span className="tabular-nums">{selection.activeSelectedIds.size}</span>
-              )}
-            </Button>
-          )}
+            addFieldDisabled={document.fields.length >= TABLE_FIELD_LIMIT} />
+        ) : undefined}
+        leftActions={!readOnly && !activeView.layout ? (
+          <Button
+            type="button"
+            size="sm"
+            variant={selection.selectionMode ? "soft" : "ghost"}
+            aria-pressed={selection.selectionMode}
+            disabled={!selection.selectionMode && visibleRecords.length === 0}
+            className="h-7 px-2 text-xs"
+            onClick={selection.toggleSelectionMode}
+          >
+            <CheckSquare className="size-3.5" />
+            {t("structuredTable.batch.selectMode")}
+            {selection.selectionMode && selection.activeSelectedIds.size > 0 && (
+              <span className="tabular-nums">{selection.activeSelectedIds.size}</span>
+            )}
+          </Button>
+        ) : undefined}
+        rightActions={!readOnly && (undoState.past.length > 0 || undoState.future.length > 0) ? <>
           {undoState.past.length > 0 && <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.undo")}
-              disabled={!!editing} onClick={handleUndo}><Undo2 /></Button></TooltipTrigger>
+            <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground" aria-label={t("calculations.undo")}
+              disabled={!!editing} onClick={handleUndo}><Undo2 className="size-3.5" /></Button></TooltipTrigger>
             <TooltipContent>{t("calculations.undo")}</TooltipContent>
           </Tooltip>}
           {undoState.future.length > 0 && <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.redo")}
-              disabled={!!editing} onClick={handleRedo}><Redo2 /></Button></TooltipTrigger>
+            <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground" aria-label={t("calculations.redo")}
+              disabled={!!editing} onClick={handleRedo}><Redo2 className="size-3.5" /></Button></TooltipTrigger>
             <TooltipContent>{t("calculations.redo")}</TooltipContent>
           </Tooltip>}
         </> : undefined} />

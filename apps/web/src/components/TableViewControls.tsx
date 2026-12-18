@@ -15,7 +15,7 @@ import {
   LayoutGrid,
   List,
   Loader2,
-  MoreHorizontal,
+  MoreVertical,
   Plus,
   Rows2,
   Rows3,
@@ -67,6 +67,8 @@ type Props = {
   clearFilterField: () => void;
   onRowHeight: (height: typeof TABLE_ROW_HEIGHTS[number]) => void;
   onGroupBy?: (groupBy: TableViewGroup | undefined) => void;
+  onAddRecord?: () => void;
+  recordLimitReached?: boolean;
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
   fields: TableViewFieldCandidate[];
@@ -75,7 +77,9 @@ type Props = {
   readOnly: boolean;
   onSelect: (id: string) => void;
   onCommit: (views: NamedTableView[], selected: string) => Promise<boolean>;
-  actions?: ReactNode;
+  columnConfig?: ReactNode;
+  leftActions?: ReactNode;
+  rightActions?: ReactNode;
 };
 
 const selectClass = "h-9 min-w-0 rounded-md border border-border bg-card px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -571,7 +575,7 @@ const heightIcons = { low: Rows4, medium: Rows3, high: Rows2, extraHigh: Square,
 
 export function TableViewControls(props: Props) {
   const { t } = useTranslation();
-  const { views, active, readOnly, onSelect, actions } = props;
+  const { views, active, readOnly, onSelect, columnConfig, leftActions, rightActions } = props;
   const [dialogMode, setMode] = useState<Mode | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTooltipOpen, setMenuTooltipOpen] = useState(false);
@@ -588,136 +592,140 @@ export function TableViewControls(props: Props) {
   };
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/60 px-3 py-1">
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto py-0.5" role="group" aria-label={t("structuredTable.views.label")}>
-            {views.map((view) => {
-              const ViewIcon = viewLayoutIcons[tableViewLayoutKind(view)];
-              return (
+      <div
+        data-table-view-tabs=""
+        className="flex min-w-0 items-center gap-1 border-b border-border/60 bg-muted/25 px-3 py-1"
+      >
+        <div
+          className="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5"
+          role="group"
+          aria-label={t("structuredTable.views.label")}
+        >
+          {views.map((view) => {
+            const isActive = view.id === active.id;
+            const ViewIcon = viewLayoutIcons[tableViewLayoutKind(view)];
+            return (
+              <div
+                key={view.id}
+                className={`flex h-7 shrink-0 items-center rounded-md transition-colors ${
+                  isActive
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/60 dark:bg-muted/90"
+                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                }`}
+              >
                 <Button
                   variant="ghost"
                   size="sm"
                   type="button"
-                  key={view.id}
-                  aria-pressed={view.id === active.id}
+                  aria-pressed={isActive}
                   onClick={() => onSelect(view.id)}
                   onDoubleClick={(event) => {
-                    if (!readOnly && view.id === active.id) open("rename", event.currentTarget);
+                    if (!readOnly && isActive) open("rename", event.currentTarget);
                   }}
-                  className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-normal text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted/90 aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:hover:bg-muted/90"
+                  className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md text-xs outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                    isActive
+                      ? `font-medium text-foreground ${!readOnly ? "pl-2.5 pr-1" : "px-2.5"}`
+                      : "px-2.5 font-normal text-muted-foreground hover:text-foreground"
+                  }`}
                 >
-                  <ViewIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                  <ViewIcon
+                    aria-hidden="true"
+                    className={`size-3.5 shrink-0 ${isActive ? "text-emerald-600 dark:text-emerald-400" : ""}`}
+                  />
                   <span className="max-w-44 truncate">{view.name || t("structuredTable.views.default")}</span>
                 </Button>
-              );
-            })}
-          </div>
-          {!readOnly && (
-            <div className="flex shrink-0 items-center gap-0.5">
-              <AddViewPopover fields={props.fields} views={views} readOnly={readOnly} onCommit={props.onCommit} />
-              <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-                <Tooltip open={!menuOpen && menuTooltipOpen} onOpenChange={setMenuTooltipOpen}>
-                  <TooltipTrigger asChild>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        ref={menuButton}
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("structuredTable.views.actions")}
-                        className="size-7 shrink-0 rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("structuredTable.views.actions")}</TooltipContent>
-                </Tooltip>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem onSelect={() => open("rename", menuButton.current)}>{t("structuredTable.views.rename")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => open("copy", menuButton.current)}>{t("structuredTable.views.copy")}</DropdownMenuItem>
-                  <DropdownMenuItem disabled={views.length <= 1} onSelect={() => open("delete", menuButton.current)}>{t("structuredTable.views.delete")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )}
-        </div>
-        <div className="flex max-w-full flex-wrap items-center gap-0.5 py-0.5">
-          {props.onSearchQueryChange && (
-            searchOpen ? (
-              <div className="relative flex items-center">
-                <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden="true" />
-                <Input
-                  ref={searchInputRef}
-                  value={props.searchQuery ?? ""}
-                  onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
-                  onBlur={() => {
-                    if (!props.searchQuery) setSearchExpanded(false);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                      if (props.searchQuery) props.onSearchQueryChange?.("");
-                      else {
-                        setSearchExpanded(false);
-                        event.currentTarget.blur();
-                      }
-                    }
-                  }}
-                  placeholder={t("structuredTable.searchPlaceholder")}
-                  aria-label={t("structuredTable.searchPlaceholder")}
-                  className="h-7 w-36 rounded-md border-border/80 bg-card pl-7 pr-6 text-xs sm:w-44"
-                />
-                {props.searchQuery ? (
-                  <button
-                    type="button"
-                    aria-label={t("structuredTable.clearSearch")}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => {
-                      props.onSearchQueryChange?.("");
-                      searchInputRef.current?.focus();
-                    }}
-                    className="absolute right-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <X className="size-3" />
-                  </button>
-                ) : null}
+                {isActive && !readOnly && (
+                  <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+                    <Tooltip open={!menuOpen && menuTooltipOpen} onOpenChange={setMenuTooltipOpen}>
+                      <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            ref={menuButton}
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={t("structuredTable.views.actions")}
+                            className="mr-0.5 size-6 shrink-0 rounded-sm text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                          >
+                            <MoreVertical className="size-3.5" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                      </TooltipTrigger>
+                      <TooltipContent>{t("structuredTable.views.actions")}</TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuItem onSelect={() => open("rename", menuButton.current)}>{t("structuredTable.views.rename")}</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => open("copy", menuButton.current)}>{t("structuredTable.views.copy")}</DropdownMenuItem>
+                      <DropdownMenuItem disabled={views.length <= 1} onSelect={() => open("delete", menuButton.current)}>{t("structuredTable.views.delete")}</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
               </div>
-            ) : (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("structuredTable.searchOpen")}
-                    className="size-7 text-muted-foreground hover:text-foreground"
-                    onClick={() => {
-                      setSearchExpanded(true);
-                      window.requestAnimationFrame(() => searchInputRef.current?.focus());
-                    }}
-                  >
-                    <Search className="size-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{t("structuredTable.searchOpen")}</TooltipContent>
-              </Tooltip>
-            )
-          )}
-          {(["filter", "sort"] as const).map((item) => {
-            const count = item === "filter" ? active.filters.length : active.sorts.length;
-            const Icon = item === "filter" ? Filter : ArrowDownUp;
-            return (
-              <Button key={item} type="button" size="sm" variant={count ? "soft" : "ghost"}
-                onClick={(event) => open(item, event.currentTarget)}>
-                <Icon className="size-3.5" /> {t(`structuredTable.${item}`)}
-                {count > 0 && <span className="tabular-nums">{count}</span>}
-              </Button>
             );
           })}
+        </div>
+        {!readOnly && (
+          <div className="flex shrink-0 items-center py-0.5">
+            <AddViewPopover fields={props.fields} views={views} readOnly={readOnly} onCommit={props.onCommit} />
+          </div>
+        )}
+      </div>
+      <div
+        data-table-view-toolbar=""
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border/60 bg-card px-3 py-1"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-0.5 py-0.5">
+          {!readOnly && props.onAddRecord && (
+            <>
+              {props.recordLimitReached ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled
+                        aria-label={t("structuredTable.recordLimit")}
+                        className="h-7 gap-1 px-2 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                      >
+                        <Plus className="size-3.5 shrink-0" />
+                        {t("structuredTable.addRecord")}
+                      </Button>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("structuredTable.recordLimit")}</TooltipContent>
+                </Tooltip>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={props.onAddRecord}
+                  className="h-7 gap-1 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50/90 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300"
+                >
+                  <Plus className="size-3.5 shrink-0" />
+                  {t("structuredTable.addRecord")}
+                </Button>
+              )}
+              <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border/70" />
+            </>
+          )}
+          {columnConfig}
+          <Button
+            type="button"
+            size="sm"
+            variant={active.filters.length ? "soft" : "ghost"}
+            className="h-7 px-2 text-xs"
+            onClick={(event) => open("filter", event.currentTarget)}
+          >
+            <Filter className="size-3.5" /> {t("structuredTable.filter")}
+            {active.filters.length > 0 && <span className="tabular-nums">{active.filters.length}</span>}
+          </Button>
           {!readOnly && !active.layout && props.onGroupBy && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button type="button" size="sm" variant={active.groupBy ? "soft" : "ghost"}>
+                <Button type="button" size="sm" variant={active.groupBy ? "soft" : "ghost"} className="h-7 px-2 text-xs">
                   <Layers className="size-3.5" />
                   {t("structuredTable.group.label")}
                   {active.groupBy && (
@@ -727,7 +735,7 @@ export function TableViewControls(props: Props) {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-60 space-y-2 p-3">
+              <PopoverContent align="start" className="w-60 space-y-2 p-3">
                 <p className="text-xs font-medium text-foreground">{t("structuredTable.group.title")}</p>
                 <div className="grid gap-1.5">
                   <TableSelect
@@ -759,10 +767,20 @@ export function TableViewControls(props: Props) {
               </PopoverContent>
             </Popover>
           )}
+          <Button
+            type="button"
+            size="sm"
+            variant={active.sorts.length ? "soft" : "ghost"}
+            className="h-7 px-2 text-xs"
+            onClick={(event) => open("sort", event.currentTarget)}
+          >
+            <ArrowDownUp className="size-3.5" /> {t("structuredTable.sort")}
+            {active.sorts.length > 0 && <span className="tabular-nums">{active.sorts.length}</span>}
+          </Button>
           {!readOnly && !active.layout && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="sm" variant="ghost">
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs">
                   <ChevronsUpDown className="size-3.5" /> {t("structuredTable.rowHeight.label")}
                 </Button>
               </DropdownMenuTrigger>
@@ -785,8 +803,73 @@ export function TableViewControls(props: Props) {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {actions}
+          {leftActions}
         </div>
+        {(rightActions || props.onSearchQueryChange) && (
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 py-0.5">
+            {rightActions}
+            {props.onSearchQueryChange && (
+              searchOpen ? (
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <Input
+                    ref={searchInputRef}
+                    value={props.searchQuery ?? ""}
+                    onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
+                    onBlur={() => {
+                      if (!props.searchQuery) setSearchExpanded(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        if (props.searchQuery) props.onSearchQueryChange?.("");
+                        else {
+                          setSearchExpanded(false);
+                          event.currentTarget.blur();
+                        }
+                      }
+                    }}
+                    placeholder={t("structuredTable.searchPlaceholder")}
+                    aria-label={t("structuredTable.searchPlaceholder")}
+                    className="h-7 w-36 rounded-md border-border/80 bg-card pl-7 pr-6 text-xs sm:w-44"
+                  />
+                  {props.searchQuery ? (
+                    <button
+                      type="button"
+                      aria-label={t("structuredTable.clearSearch")}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        props.onSearchQueryChange?.("");
+                        searchInputRef.current?.focus();
+                      }}
+                      className="absolute right-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("structuredTable.searchOpen")}
+                      className="size-7 text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        setSearchExpanded(true);
+                        window.requestAnimationFrame(() => searchInputRef.current?.focus());
+                      }}
+                    >
+                      <Search className="size-3.5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("structuredTable.searchOpen")}</TooltipContent>
+                </Tooltip>
+              )
+            )}
+          </div>
+        )}
       </div>
       {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={close} focusOpener={() => opener.current?.focus()} />}
     </Dialog>
