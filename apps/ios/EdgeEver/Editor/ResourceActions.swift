@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import UIKit
 import WebKit
@@ -104,6 +105,8 @@ struct ResourceActionSheet: View {
     @State private var pending = false
     @State private var error: String?
     @State private var showDeleteConfirm = false
+    /// QuickLook fullscreen preview (预览)
+    @State private var previewFile: ExportFile?
     /// Share sheet (系统分享)
     @State private var shareFile: ExportFile?
     /// Files export picker (下载 / 存储到「文件」)
@@ -230,6 +233,12 @@ struct ResourceActionSheet: View {
         } message: {
             Text(deleteConfirm)
         }
+        .fullScreenCover(item: $previewFile) { file in
+            QuickLookPreviewView(fileURL: file.url, title: target.filename) {
+                previewFile = nil
+            }
+            .ignoresSafeArea()
+        }
         .sheet(item: $shareFile) { file in
             ActivityShareView(items: [file.url]) { completed, activityType, activityError in
                 shareFile = nil
@@ -291,6 +300,16 @@ struct ResourceActionSheet: View {
 
     private var actionsBody: some View {
         VStack(spacing: 2) {
+            if target.kind == .attachment {
+                actionRow(
+                    systemImage: "eye",
+                    label: env.preferences.t("预览", en: "Preview", pl: "Podgląd"),
+                    danger: false,
+                    disabled: false
+                ) {
+                    Task { await runPreview() }
+                }
+            }
             actionRow(
                 systemImage: "square.and.arrow.up",
                 label: env.preferences.t("分享", en: "Share", pl: "Udostępnij"),
@@ -429,6 +448,22 @@ struct ResourceActionSheet: View {
 
     // MARK: - Actions
 
+    private func runPreview() async {
+        pending = true
+        error = nil
+        defer { pending = false }
+        do {
+            let fileURL = try await fetchResourceFile()
+            previewFile = ExportFile(url: fileURL)
+        } catch {
+            self.error = error.localizedDescription
+            feedback = ActionFeedback(
+                title: env.preferences.t("无法预览", en: "Unable to preview", pl: "Nie można wyświetlić podglądu"),
+                message: error.localizedDescription
+            )
+        }
+    }
+
     private func runShare() async {
         pending = true
         error = nil
@@ -502,7 +537,7 @@ struct ResourceActionSheet: View {
         let safeName = target.filename
             .replacingOccurrences(of: "/", with: "_")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = safeName.isEmpty ? "\(target.resourceId).bin" : safeName
+        let name = safeName.isEmpty ? target.resourceId : safeName
         return try await client.downloadResourceFile(path: path, suggestedFilename: name)
     }
 }
@@ -754,6 +789,64 @@ private enum ResourceActionError: LocalizedError {
         switch self {
         case .noSession: return "当前无法读取资源，请检查是否已登录实例。"
         case .emptyFile: return "资源内容为空。"
+        }
+    }
+}
+
+/// In-app QuickLook preview for PDFs and other attachments.
+private struct QuickLookPreviewView: UIViewControllerRepresentable {
+    let fileURL: URL
+    let title: String
+    var onDismiss: @MainActor () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(fileURL: fileURL, onDismiss: onDismiss)
+    }
+
+    func makeUIViewController(context: Context) -> UINavigationController {
+        let preview = QLPreviewController()
+        preview.dataSource = context.coordinator
+        preview.navigationItem.title = title
+        preview.navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .done,
+            target: context.coordinator,
+            action: #selector(Coordinator.dismissTapped)
+        )
+        return UINavigationController(rootViewController: preview)
+    }
+
+    func updateUIViewController(_ uiViewController: UINavigationController, context: Context) {
+        let fileChanged = context.coordinator.fileURL != fileURL
+        context.coordinator.fileURL = fileURL
+        if let preview = uiViewController.viewControllers.first as? QLPreviewController {
+            preview.navigationItem.title = title
+            if fileChanged {
+                preview.reloadData()
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var fileURL: URL
+        let onDismiss: @MainActor () -> Void
+
+        init(fileURL: URL, onDismiss: @escaping @MainActor () -> Void) {
+            self.fileURL = fileURL
+            self.onDismiss = onDismiss
+        }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+            1
+        }
+
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+            fileURL as NSURL
+        }
+
+        @objc func dismissTapped() {
+            Task { @MainActor in
+                onDismiss()
+            }
         }
     }
 }

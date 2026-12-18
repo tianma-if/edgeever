@@ -119,7 +119,7 @@ struct MemoDetailView: View {
                 canMutate: memo.map { !$0.isDeleted && !$0.id.hasPrefix("local:") } ?? false,
                 onContentChanged: { load() }
             )
-            .presentationDetents([.height(360), .medium])
+            .presentationDetents([.height(420), .medium])
             .presentationDragIndicator(.hidden)
         }
         .sheet(item: $memoSharePayload) { payload in

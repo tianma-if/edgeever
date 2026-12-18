@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 actor APIClient {
     private(set) var baseURL: URL
@@ -645,10 +646,11 @@ actor APIClient {
             )
         }
 
-        let safeName = suggestedFilename
-            .replacingOccurrences(of: "/", with: "_")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let filename = safeName.isEmpty ? "resource.bin" : safeName
+        let filename = Self.resolvedDownloadFilename(
+            suggestedFilename: suggestedFilename,
+            mimeType: http.mimeType,
+            headerDataPrefix: Self.readHeaderPrefix(from: temporaryURL)
+        )
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("edgeever-share", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -658,6 +660,48 @@ actor APIClient {
         }
         try FileManager.default.moveItem(at: temporaryURL, to: destination)
         return destination
+    }
+
+    nonisolated static func resolvedDownloadFilename(
+        suggestedFilename: String,
+        mimeType: String?,
+        headerDataPrefix: Data? = nil
+    ) -> String {
+        let safeName = suggestedFilename
+            .replacingOccurrences(of: "/", with: "_")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseName = safeName.isEmpty ? "resource" : safeName
+        let currentExtension = (baseName as NSString).pathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !currentExtension.isEmpty {
+            return baseName
+        }
+
+        let normalizedMime = mimeType?
+            .split(separator: ";", maxSplits: 1)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+
+        if let normalizedMime, !normalizedMime.isEmpty, normalizedMime != "application/octet-stream" {
+            if normalizedMime == "application/pdf" {
+                return "\(baseName).pdf"
+            }
+            if let ext = UTType(mimeType: normalizedMime)?.preferredFilenameExtension, !ext.isEmpty {
+                return "\(baseName).\(ext)"
+            }
+        }
+
+        if let headerDataPrefix, headerDataPrefix.starts(with: Data([0x25, 0x50, 0x44, 0x46, 0x2D])) {
+            return "\(baseName).pdf"
+        }
+
+        return safeName.isEmpty ? "resource.bin" : baseName
+    }
+
+    nonisolated private static func readHeaderPrefix(from fileURL: URL, count: Int = 8) -> Data? {
+        guard let handle = try? FileHandle(forReadingFrom: fileURL) else { return nil }
+        defer { try? handle.close() }
+        return try? handle.read(upToCount: count)
     }
 
     /// Fetch an absolute public URL and return bytes + mime (for file:// WebView display).

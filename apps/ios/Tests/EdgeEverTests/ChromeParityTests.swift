@@ -326,6 +326,14 @@ final class ChromeParityTests: XCTestCase {
         XCTAssertTrue(extensionSrc.contains("finishPayloadShare()"))
     }
 
+    func testResourceActionSheetOffersQuickLookPreviewForAttachments() throws {
+        let actions = try readShippedSource("Editor/ResourceActions.swift")
+        XCTAssertTrue(actions.contains("import QuickLook"))
+        XCTAssertTrue(actions.contains("QLPreviewController"))
+        XCTAssertTrue(actions.contains("target.kind == .attachment"))
+        XCTAssertTrue(actions.contains("runPreview()"))
+    }
+
     // MARK: - Helpers
 
     private func readShippedSource(_ relativeUnderEdgeEver: String) throws -> String {

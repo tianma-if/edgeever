@@ -553,6 +553,33 @@ final class MobileUIParityTests: XCTestCase {
         XCTAssertEqual(tagged.memos.map(\.id), ["p2"])
     }
 
+    func testResolvedDownloadFilenamePreservesOrAppendsPdfExtension() {
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "report.pdf", mimeType: "application/pdf"),
+            "report.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "report", mimeType: "application/pdf; charset=utf-8"),
+            "report.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "   ", mimeType: "application/pdf"),
+            "resource.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(
+                suggestedFilename: "a/b",
+                mimeType: "application/octet-stream",
+                headerDataPrefix: Data("%PDF-1.7".utf8)
+            ),
+            "a_b.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "", mimeType: "application/octet-stream"),
+            "resource.bin"
+        )
+    }
+
     private func makeNotebook(id: String, parent: String?, name: String, order: Int, memoCount: Int = 0) -> Notebook {
         Notebook(
             id: id,

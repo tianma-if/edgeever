@@ -277,7 +277,7 @@ struct MemoEditView: View {
                     Task { await reloadAfterResourceChange() }
                 }
             )
-            .presentationDetents([.height(360), .medium])
+            .presentationDetents([.height(420), .medium])
             .presentationDragIndicator(.hidden)
         }
         .confirmationDialog(
