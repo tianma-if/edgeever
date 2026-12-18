@@ -1,6 +1,5 @@
-import { TableSelect, TableOption } from "./TableSelect";
+import { TableSingleSelect } from "./TableOptionPicker";
 import { TableMultiSelect } from "./TableMultiSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
 import { Checkbox } from "./ui/checkbox";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -187,22 +186,21 @@ export const PublicTableFormPage = () => {
                     />
                   </div>
                 ) : field.type === "select" ? (
-                  <TableSelect
-                    className="h-10 w-full rounded-md border border-slate-200 bg-card px-3 text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                  <TableSingleSelect
+                    field={field}
                     value={typeof value === "string" ? value : ""}
-                    required={field.required} placeholder={t("structuredTable.views.chooseOption")}
-                    aria-label={field.name}
-                    onValueChange={next => setValues((current) => ({ ...current, [field.id]: next }))}
-                  >
-                    {!field.required && <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>}
-                    {(field.options ?? []).map((option) => (
-                      <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
-                    ))}
-                  </TableSelect>
+                    required={field.required}
+                    clearable={!field.required}
+                    chevron="always"
+                    placeholder={t("structuredTable.views.chooseOption")}
+                    className="min-h-10 rounded-md border border-slate-200 bg-card px-3 py-1.5 text-sm text-slate-900"
+                    onChange={(next) => setValues((current) => ({ ...current, [field.id]: next }))}
+                  />
                 ) : field.type === "multiSelect" ? (
                   <TableMultiSelect
                     field={field}
                     values={Array.isArray(value) ? (value as string[]) : []}
+                    chevron="always"
                     placeholder={t("structuredTable.views.chooseOption")}
                     className="min-h-10 rounded-md border border-slate-200 bg-card px-3 py-1.5 text-slate-900"
                     onChange={(next) => setValues((current) => ({ ...current, [field.id]: next }))}

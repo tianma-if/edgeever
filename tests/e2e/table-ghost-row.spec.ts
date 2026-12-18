@@ -7,6 +7,7 @@ import {
   serializeTableDocument,
   tableFallbackMarkdown,
   type LegacyTableDocument,
+  type TableDocument,
 } from "@edgeever/shared";
 
 test("trailing ghost row stays virtual until filled, promotes on first edit, and spawns a fresh empty row", async ({ page }) => {
@@ -309,6 +310,113 @@ test("places view tabs and Feishu-style toolbar on separate rows and supports to
     await expect(editor.locator("article")).toHaveCount(4);
     await expect(editor.locator("article").filter({ hasText: "列表新建行" })).toHaveCount(1);
     expect((await finalSave).status()).toBe(200);
+  } finally {
+    await page.request.delete(path);
+    await page.request.delete(`${path}?permanent=1`);
+  }
+});
+
+test("Feishu-style single-select picker supports inline option creation, search, and tag clearing", async ({ page }) => {
+  const { notebooks } = await (await page.request.get("/api/v1/notebooks")).json();
+  const title = `单选新建验证 ${Date.now()}`;
+  const table: TableDocument = {
+    schemaVersion: 2,
+    fields: [
+      { id: "title", name: "名称", type: "text" },
+      { id: "status", name: "状态", type: "select", options: ["未开始", "进行中", "完成"] },
+    ],
+    views: [
+      { id: "view_default", name: "默认视图", match: "all", filters: [], sorts: [] },
+    ],
+    records: [
+      { id: "rec_1", cells: { title: "梳理本周重点目标", status: "完成" } },
+      { id: "rec_2", cells: { title: "收集灵感与参考封面", status: "未开始" } },
+    ],
+  };
+
+  const created = await page.request.post("/api/v1/memos", {
+    data: {
+      notebookId: notebooks[0].id,
+      title,
+      contentMarkdown: serializeTableDocument(table),
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { memo } = await created.json();
+  const path = `/api/v1/memos/${memo.id}`;
+
+  try {
+    await page.goto(`/notes/${memo.id}`);
+    const editor = page.locator(".edgeever-workspace-editor");
+    const realRows = editor.locator("tbody tr[data-record-id]");
+    const ghostRow = editor.locator("tbody tr[data-ghost-row]");
+    const firstStatus = realRows.nth(0).locator('td[data-field-id="status"] button.grid-hit');
+    const secondStatus = realRows.nth(1).locator('td[data-field-id="status"] button.grid-hit');
+    const fetchDoc = async () => {
+      const response = await page.request.get(path);
+      return parseTableDocument((await response.json()).memo.contentMarkdown);
+    };
+
+    await expect(firstStatus).toHaveText("完成");
+    await firstStatus.click();
+
+    // 1. No awkward empty "—" option in listbox; search/create input is focused automatically.
+    await expect(page.getByRole("option", { name: "—", exact: true })).toHaveCount(0);
+    const pickerInput = page.getByPlaceholder("搜索或输入新建选项…");
+    await expect(pickerInput).toBeFocused();
+
+    // 2. Typing a brand-new option shows the create preview button; pressing Enter creates & selects it.
+    await pickerInput.fill("待评审");
+    const createButton = page.locator("button[data-create-option]");
+    await expect(createButton).toBeVisible();
+    await expect(createButton).toContainText("待评审");
+    await pickerInput.press("Enter");
+
+    await expect(firstStatus).toHaveText("待评审");
+
+    // 3. Newly created option is immediately available in another row.
+    await secondStatus.click();
+    await expect(page.getByRole("option", { name: "待评审", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // 4. Clicking the inline clear button on the selected pill clears the single-select value.
+    await firstStatus.click();
+    await page.getByRole("button", { name: "清空当前选项", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(firstStatus).toHaveText("—");
+
+    // 5. Ghost row single-select can also create a brand-new option inline and promote a new row.
+    await ghostRow.locator('td[data-field-id="status"] button.grid-hit').click();
+    const ghostInput = page.getByPlaceholder("搜索或输入新建选项…");
+    await expect(ghostInput).toBeFocused();
+    await ghostInput.fill("已阻塞");
+    await ghostInput.press("Enter");
+
+    await expect(realRows).toHaveCount(3);
+    await expect(realRows.nth(2).locator('td[data-field-id="status"] button.grid-hit')).toHaveText("已阻塞");
+
+    // 6. Wait for local autosave, flush deferred sync, and confirm server + reload persistence.
+    await expect(editor.getByText("已保存", { exact: true })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed")));
+    await expect.poll(async () => {
+      const doc = await fetchDoc();
+      return {
+        options: doc?.fields.find((field) => field.id === "status")?.options,
+        firstStatus: doc?.records.find((row) => row.id === "rec_1")?.cells.status,
+        count: doc?.records.length,
+        lastStatus: doc?.records.at(-1)?.cells.status,
+      };
+    }).toEqual({
+      options: ["未开始", "进行中", "完成", "待评审", "已阻塞"],
+      firstStatus: "",
+      count: 3,
+      lastStatus: "已阻塞",
+    });
+
+    await page.reload();
+    await expect(editor.locator("tbody tr[data-record-id]")).toHaveCount(3);
+    await expect(editor.locator('tbody tr[data-record-id]').nth(0).locator('td[data-field-id="status"] button.grid-hit')).toHaveText("—");
+    await expect(editor.locator('tbody tr[data-record-id]').nth(2).locator('td[data-field-id="status"] button.grid-hit')).toHaveText("已阻塞");
   } finally {
     await page.request.delete(path);
     await page.request.delete(`${path}?permanent=1`);

@@ -21,10 +21,9 @@ import {
   type TableRecord,
 } from "@edgeever/shared";
 import { AttachmentCell, type AttachmentUploadState } from "@/components/TableAttachmentCell";
-import { SelectOptionBadge } from "@/components/SelectOptionBadge";
 import { TableCellPopover } from "@/components/TableCellPopover";
 import { TableMultiSelect } from "@/components/TableMultiSelect";
-import { TableOption, TableSelect } from "@/components/TableSelect";
+import { TableSingleSelect } from "@/components/TableOptionPicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -179,10 +178,11 @@ function GhostMultiSelectCell({
   }, [generation]);
 
   return (
-    <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+    <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100 has-[[data-state=open]]:opacity-100">
       <TableMultiSelect
         field={field}
         values={draft}
+        chevron="hover"
         className="grid-hit"
         onChange={(next) => {
           draftRef.current = next;
@@ -326,25 +326,21 @@ export function TableGhostRow({
                 />
               </div>
             ) : field.type === "select" ? (
-              <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
-                <TableSelect
+              <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100 has-[[data-state=open]]:opacity-100">
+                <TableSingleSelect
                   key={`${field.id}:${generation}`}
-                  className="grid-hit h-8 w-full border-transparent bg-transparent px-2 text-[13px] shadow-none hover:bg-transparent focus:ring-0 [&>svg]:opacity-0 group-hover/cell:[&>svg]:opacity-50"
-                  aria-label={field.name}
+                  field={field}
                   value=""
-                  onValueChange={(value) => {
+                  clearable={false}
+                  chevron="hover"
+                  className="grid-hit h-8 w-full border-transparent bg-transparent px-2 text-[13px] shadow-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-slate-900/15"
+                  onChange={(value) => {
                     if (value) onPromote(field, value);
                   }}
-                >
-                  <TableOption value="">
-                    <span className="text-slate-300 dark:text-slate-400/40">—</span>
-                  </TableOption>
-                  {(field.options ?? []).map((option) => (
-                    <TableOption key={option} value={option}>
-                      <SelectOptionBadge value={option} field={field} />
-                    </TableOption>
-                  ))}
-                </TableSelect>
+                  onCreateOption={(option) => {
+                    if (isSelectLikeFieldType(field.type)) onCreateOption(field.id, option);
+                  }}
+                />
               </div>
             ) : field.type === "multiSelect" ? (
               <GhostMultiSelectCell

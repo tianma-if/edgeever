@@ -2,8 +2,8 @@ import "../styles/table-row-height.css";
 import { type ColumnAction } from "./TableColumnMenu";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { TableSelect, TableOption } from "./TableSelect";
+import { TableSingleSelect } from "./TableOptionPicker";
 import { TableMultiSelect } from "./TableMultiSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
 import { SelectOptionsEditor, appendSelectOptionsFromText } from "./SelectOptionsEditor";
 import { DatePicker } from "./ui/date-picker";
 import { tableSyncBase } from "@/lib/table-sync";
@@ -427,17 +427,17 @@ const RecordCell = ({
       value={text} withTime={field.type === "datetime"} disabled={readOnly} onChange={onChange} />;
   }
   if (field.type === "select") {
-    const options = field.options ?? [];
-    return <TableSelect className="grid-hit h-8 w-full border-transparent bg-transparent px-2 text-[13px] text-slate-800 shadow-none hover:bg-transparent focus:ring-0 focus-visible:ring-2 focus-visible:ring-slate-900/15 [&>svg]:opacity-0 group-hover/cell:[&>svg]:opacity-50 group-focus-within/cell:[&>svg]:opacity-50 data-[state=open]:[&>svg]:opacity-60" aria-label={field.name}
-      disabled={readOnly} value={text} onValueChange={onChange}>
-      <TableOption value=""><span className="text-slate-300 dark:text-slate-400/40">—</span></TableOption>
-      {text && !options.includes(text) && (
-        <TableOption value={text}><SelectOptionBadge value={text} field={field} /></TableOption>
-      )}
-      {options.map(option => (
-        <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
-      ))}
-    </TableSelect>;
+    return (
+      <TableSingleSelect
+        field={field}
+        value={text}
+        disabled={readOnly}
+        chevron="hover"
+        className="grid-hit h-8 w-full border-transparent bg-transparent px-2 text-[13px] text-slate-800 shadow-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-slate-900/15"
+        onChange={onChange}
+        onCreateOption={!readOnly ? onCreateOption : undefined}
+      />
+    );
   }
   if (field.type === "multiSelect") {
     return (
@@ -445,6 +445,7 @@ const RecordCell = ({
         field={field}
         values={multiSelectItems(value)}
         disabled={readOnly}
+        chevron="hover"
         className="grid-hit"
         onChange={onChange}
         onCreateOption={!readOnly ? onCreateOption : undefined}
@@ -1710,6 +1711,7 @@ export const TableEditorPane = ({
           writableFields={document.fields.filter((field) => !Object.hasOwn(document.computed ?? {}, field.id))}
           canDuplicate={document.records.length + selection.activeSelectedIds.size <= TABLE_RECORD_LIMIT}
           onBatchEdit={selection.batchEditSelected}
+          onCreateOption={addOptionToField}
           onBatchDuplicate={selection.batchDuplicateSelected}
           onBatchDelete={selection.batchDeleteSelected}
           onClearSelection={selection.clearSelection}
@@ -1822,6 +1824,7 @@ export const TableEditorPane = ({
               (activeView.layout as Extract<TableViewLayout, { type: "board" | "calendar" }>).fieldId,
               value,
             ))}
+            onCreateOption={addOptionToField}
             onAddRecordInLane={!recordLimitReached ? (value) => {
               const newId = createTableId("rec");
               const fieldId = (activeView.layout as Extract<TableViewLayout, { type: "board" | "calendar" }>).fieldId;

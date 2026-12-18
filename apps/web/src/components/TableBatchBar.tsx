@@ -8,8 +8,8 @@ import { DatePicker } from "./ui/date-picker";
 import { Input } from "./ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { TableSelect, TableOption } from "./TableSelect";
+import { TableSingleSelect } from "./TableOptionPicker";
 import { TableMultiSelect } from "./TableMultiSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
 
 const emptyBatchValue = (field: TableField): TableCellValue => {
   if (field.type === "checkbox") return false;
@@ -23,6 +23,7 @@ export function TableBatchBar({
   writableFields,
   canDuplicate,
   onBatchEdit,
+  onCreateOption,
   onBatchDuplicate,
   onBatchDelete,
   onClearSelection,
@@ -31,6 +32,7 @@ export function TableBatchBar({
   writableFields: readonly TableField[];
   canDuplicate: boolean;
   onBatchEdit: (fieldId: string, value: TableCellValue) => void;
+  onCreateOption?: (fieldId: string, option: string) => void;
   onBatchDuplicate: () => void;
   onBatchDelete: () => void;
   onClearSelection: () => void;
@@ -113,23 +115,22 @@ export function TableBatchBar({
                     <span>{value === true ? t("structuredTable.views.checked") : t("structuredTable.views.unchecked")}</span>
                   </label>
                 ) : activeField.type === "select" ? (
-                  <TableSelect
-                    aria-label={activeField.name}
-                    className="h-8 w-full rounded-md border border-border bg-card px-2 text-xs"
+                  <TableSingleSelect
+                    field={activeField}
                     value={typeof value === "string" ? value : ""}
-                    onValueChange={(next) => setValue(next)}
-                  >
-                    <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>
-                    {(activeField.options ?? []).map((option) => (
-                      <TableOption key={option} value={option}><SelectOptionBadge value={option} field={activeField} /></TableOption>
-                    ))}
-                  </TableSelect>
+                    chevron="always"
+                    className="min-h-8 border-border bg-card px-2 py-1 text-xs"
+                    onChange={(next) => setValue(next)}
+                    onCreateOption={onCreateOption ? (option) => onCreateOption(activeField.id, option) : undefined}
+                  />
                 ) : activeField.type === "multiSelect" ? (
                   <TableMultiSelect
                     field={activeField}
                     values={Array.isArray(value) ? (value as string[]) : []}
+                    chevron="always"
                     className="border-border bg-card"
                     onChange={(next) => setValue(next)}
+                    onCreateOption={onCreateOption ? (option) => onCreateOption(activeField.id, option) : undefined}
                   />
                 ) : activeField.type === "date" || activeField.type === "datetime" ? (
                   <DatePicker

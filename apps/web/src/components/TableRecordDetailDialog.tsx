@@ -44,9 +44,8 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { DatePicker } from "./ui/date-picker";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { TableSelect, TableOption } from "./TableSelect";
+import { TableSingleSelect } from "./TableOptionPicker";
 import { TableMultiSelect } from "./TableMultiSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
 import { resolveSafeTableUrl } from "@/lib/table-url";
 import { toDesktopResourceDownloadUrl, toDesktopResourceUrl } from "@/lib/desktop-resources";
 import type { EdgeEverRepository } from "@/lib/repository";
@@ -567,26 +566,21 @@ export function TableRecordDetailDialog({
                       onChange={(next) => onChangeCell(recordId, field.id, next)}
                     />
                   ) : field.type === "select" ? (
-                    <TableSelect
-                      aria-label={field.name}
-                      className="h-8 w-full rounded-md border border-slate-200 bg-card px-2.5 text-[13px] shadow-none"
+                    <TableSingleSelect
+                      field={field}
                       value={textValue}
                       disabled={fieldReadOnly}
-                      onValueChange={(next) => onChangeCell(recordId, field.id, next)}
-                    >
-                      <TableOption value=""><span className="text-slate-400">—</span></TableOption>
-                      {textValue && !(field.options ?? []).includes(textValue) && (
-                        <TableOption value={textValue}><SelectOptionBadge value={textValue} field={field} /></TableOption>
-                      )}
-                      {(field.options ?? []).map((option) => (
-                        <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
-                      ))}
-                    </TableSelect>
+                      chevron="always"
+                      className="min-h-8 border-slate-200 bg-card px-2.5 py-1 text-[13px]"
+                      onChange={(next) => onChangeCell(recordId, field.id, next)}
+                      onCreateOption={!fieldReadOnly ? (option) => onCreateOption(field.id, option) : undefined}
+                    />
                   ) : field.type === "multiSelect" ? (
                     <TableMultiSelect
                       field={field}
                       values={multiSelectList(rawValue)}
                       disabled={fieldReadOnly}
+                      chevron="always"
                       className="min-h-8 border-slate-200 bg-card px-2.5 py-1"
                       onChange={(next) => onChangeCell(recordId, field.id, next)}
                       onCreateOption={!fieldReadOnly ? (option) => onCreateOption(field.id, option) : undefined}

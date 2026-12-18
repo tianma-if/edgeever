@@ -1,4 +1,4 @@
-import { TableSelect, TableOption } from "./TableSelect";
+import { TableSingleSelect } from "./TableOptionPicker";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { RowNoteOpenButton, TableRecordCardFields } from "./TableRecordCardFields";
 import { DatePicker } from "./ui/date-picker";
@@ -29,6 +29,7 @@ export function TableLayout({
   records,
   readOnly,
   onMove,
+  onCreateOption,
   onAddRecordInLane,
   onOpenRecord,
   onOpenPage,
@@ -41,6 +42,7 @@ export function TableLayout({
   readOnly: boolean;
   onActivity: (id: string) => void;
   onMove: (id: string, value: string) => void;
+  onCreateOption?: (fieldId: string, option: string) => void;
   onAddRecordInLane?: (value: string) => void;
   onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
@@ -148,14 +150,19 @@ export function TableLayout({
             <TableRecordCardFields variant="card" fields={summaryFields} record={record} />
           )}
           {!readOnly && <div onClick={(event) => event.stopPropagation()}>
-            {board ? <TableSelect aria-label={`${name} · ${field.name}`} className="w-full min-w-0 bg-transparent text-xs text-muted-foreground"
-              value={value} onValueChange={next => onMove(record.id, next)}>
-              {options.map(option => (
-                <TableOption key={option} value={option}>
-                  {option ? <SelectOptionBadge value={option} field={field} /> : <span className="text-muted-foreground">{empty}</span>}
-                </TableOption>
-              ))}
-            </TableSelect> : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
+            {board ? (
+              <TableSingleSelect
+                field={field}
+                value={value}
+                ariaLabel={`${name} · ${field.name}`}
+                placeholder={empty}
+                chevron="always"
+                extraOptions={options.filter(Boolean)}
+                className="min-h-7 w-full min-w-0 border-border/70 bg-transparent px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted/40"
+                onChange={(next) => onMove(record.id, next)}
+                onCreateOption={onCreateOption ? (option) => onCreateOption(field.id, option) : undefined}
+              />
+            ) : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
               onChange={next => onMove(record.id, next)} />}
           </div>}
         </article>;
