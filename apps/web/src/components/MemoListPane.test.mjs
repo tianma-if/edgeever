@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
 import { MemoCard } from "./MemoCard.tsx";
 
-const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
+const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT", "matchMedia"];
 const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 let mountedRoot;
 
@@ -127,7 +127,7 @@ describe("desktop list options menu", () => {
 describe("desktop memo selection mode and modifier guard", () => {
   test("does not enter selection mode on a plain click or double click even if multiSelectKeyDown is stale", async () => {
     const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
-    window.matchMedia = () => ({ matches: true, media: "", onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
+    window.matchMedia = (query) => ({ matches: query === "(min-width: 1024px)", media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
     globalThis.window = window;
     globalThis.document = window.document;
     globalThis.navigator = window.navigator;
