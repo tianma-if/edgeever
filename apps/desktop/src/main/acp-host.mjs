@@ -14,6 +14,16 @@ import { startAcpMcpBridge } from "./acp-mcp-bridge.mjs";
 import { withAntigravityProxy } from "./antigravity-proxy.mjs";
 import { authenticateWorkBuddy, prepareWorkBuddyAuth } from "./workbuddy-auth.mjs";
 import { codeBuddyLoginUrl, resolveCodeBuddyCli } from "./codebuddy-cli.mjs";
+import {
+  buildWarmSessionKey,
+  createAcpConfigService,
+  createSessionConfigController,
+  matchingAdapterStatus,
+  publicAcpConfigOptions,
+  sanitizeAcpConfigValues,
+} from "./acp-config-options.mjs";
+
+export { publicAcpConfigOptions, sanitizeAcpConfigValues };
 
 const ADAPTERS = {
   codex: { id: "codex", label: "Codex" },
@@ -906,7 +916,7 @@ export function automaticAcpPermissionResponse(params) {
   return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };
 }
 
-const createEdgeEverAcpClient = (requestId, emit, allowPermissions, onAuthStatus, onAuthUrl) => ({
+const createEdgeEverAcpClient = (requestId, emit, allowPermissions, onAuthStatus, onAuthUrl, onConfigOptions) => ({
   extNotification(method, params) {
     if (method === "_auth/status_update") onAuthStatus?.(params?.authStatus);
     // Only an active CodeBuddy sign-in passes a handler; other sessions ignore it.
@@ -917,6 +927,10 @@ const createEdgeEverAcpClient = (requestId, emit, allowPermissions, onAuthStatus
     return allowPermissions ? automaticAcpPermissionResponse(params) : { outcome: { outcome: "cancelled" } };
   },
   sessionUpdate(params) {
+    if (params?.update?.sessionUpdate === "config_option_update" && Array.isArray(params.update.configOptions)) {
+      const { configOptions } = publicAcpConfigOptions(params.update.configOptions);
+      if (configOptions.length) onConfigOptions?.(configOptions);
+    }
     const id = typeof requestId === "function" ? requestId() : requestId;
     for (const event of eventsFromSessionUpdate(id, params)) emit(event);
   },
@@ -1045,7 +1059,7 @@ export function createAcpHostRuntime(options = {}) {
 
   // accountCheck: true verifies WorkBuddy's stored token; "codebuddy" treats a
   // missing account or token as signed out. onAuthUrl receives CodeBuddy login links.
-  const connect = async (command, requestId, emit, signal, authMethodId, mcpServers = [], allowPermissions = false, workBuddyAuth = null, accountCheck = false, onAuthUrl = null) => {
+  const connect = async (command, requestId, emit, signal, authMethodId, mcpServers = [], allowPermissions = false, workBuddyAuth = null, accountCheck = false, onAuthUrl = null, desiredConfig = null, onConfigUpdate = null) => {
     const sink = emit && typeof emit === "object" && typeof emit.emit === "function"
       ? emit
       : { emit: typeof emit === "function" ? emit : () => {} };
@@ -1107,7 +1121,8 @@ export function createAcpHostRuntime(options = {}) {
       });
       child.stderr?.on("end", () => { recordStderr(stderrBuffer); stderrBuffer = ""; });
       const stream = acpNdJsonStream(child);
-      const connection = new ClientSideConnection(() => createEdgeEverAcpClient(liveRequestId, notifyConnection, allowPermissions, onAuthStatus, authMethodId ? onAuthUrl : null), stream);
+      const configController = createSessionConfigController({ onConfigUpdate });
+      const connection = new ClientSideConnection(() => createEdgeEverAcpClient(liveRequestId, notifyConnection, allowPermissions, onAuthStatus, authMethodId ? onAuthUrl : null, configController.handleConfigOptionsUpdate), stream);
       void connection.closed?.catch(() => {});
       const initialized = await connection.initialize(acpInitializeParams(version));
       authMethods = publicAuthMethods(initialized);
@@ -1154,6 +1169,13 @@ export function createAcpHostRuntime(options = {}) {
         } finally { clearTimeout(timer); }
       }
       if (authStatusKind === "none") throw RequestError.authRequired();
+      configController.attachSession({
+        connection,
+        sessionId: session.sessionId,
+        initialConfigOptions: session?.configOptions,
+        initialModels: session?.models,
+      });
+      if (desiredConfig) await configController.applyConfigValues(desiredConfig);
       connected = true;
       if (signal?.aborted) throw Object.assign(new Error("connection_timeout"), { code: "TIMEOUT" });
       return {
@@ -1163,6 +1185,10 @@ export function createAcpHostRuntime(options = {}) {
         sessionId: session.sessionId,
         authMethods,
         promptCapabilities: normalizePromptCapabilities(initialized),
+        get configOptions() { return configController.getConfigOptions(); },
+        getConfigOptions: configController.getConfigOptions,
+        setConfigOption: configController.setConfigOption,
+        applyConfigValues: configController.applyConfigValues,
         stop: abort,
         authenticationRequired: () => authStatusKind === "none",
       };
@@ -1211,7 +1237,7 @@ export function createAcpHostRuntime(options = {}) {
         resolved.command, `auth-check-${id}`, () => {}, AbortSignal.any([signal, attempt.cancel.signal]),
         undefined, [], false, null, "codebuddy",
       ));
-      const adapter = { ...adapterShell(id), state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods };
+      const adapter = { ...adapterShell(id), state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods, ...(connected.getConfigOptions().length ? { configOptions: connected.getConfigOptions() } : {}) };
       latestStatus.set(id, adapter);
       return adapter;
     } catch (error) {
@@ -1303,17 +1329,25 @@ export function createAcpHostRuntime(options = {}) {
         const connected = await withHandshakeTimeout((signal) => connect(
           spec.command, () => requestRef.id, sink, signal, undefined,
           mcpBridge ? [mcpServerFor(mcpBridge)] : [], spec.allowPermissions !== false, null, spec.accountCheck,
+          null, spec.configValues ?? null,
+          (nextConfig) => spec.rememberPromptStatus({
+            state: "available",
+            ...spec.latestStatus?.(),
+            ...(nextConfig.length ? { configOptions: nextConfig } : {}),
+          }),
         ));
         spec.rememberPromptStatus({
           state: "available",
           authMethods: connected.authMethods,
           promptCapabilities: connected.promptCapabilities,
+          ...(connected.getConfigOptions().length ? { configOptions: connected.getConfigOptions() } : {}),
         });
         const warm = {
           ...connected,
           requestRef,
           mcpBridge,
           busy: false,
+          configTask: null,
           prompted: false,
           retired: false,
           lastUsed: Date.now(),
@@ -1346,7 +1380,7 @@ export function createAcpHostRuntime(options = {}) {
     }
   };
 
-  return {
+  const runtime = {
     async releaseWarmSessions() {
       await Promise.all([...warmSessions.values()].map((warm) => retireWarm(warm)));
     },
@@ -1361,9 +1395,7 @@ export function createAcpHostRuntime(options = {}) {
         const customPath = configuredPaths[id];
         const resolved = resolveCommand({ id, path: customPath, ...(launchMode ? { launchMode } : {}) }, { prepareProxy: false });
         const cached = latestStatus.get(id);
-        const matchingStatus = id === "antigravity"
-          ? (cached && normalizeAntigravityMode(cached.antigravityMode) === launchMode && (cached.customPath ?? "") === (customPath ?? "") ? cached : null)
-          : cached;
+        const matchingStatus = matchingAdapterStatus(cached, id, { launchMode, customPath, normalizeAntigravityMode });
         return resolved.ok
           ? { ...adapterShell(id), ...modeField, ...(matchingStatus ?? { state: "not_probed", detail: "not_probed" }), ...(resolved.version ? { version: resolved.version, managed: true } : {}), ...(customPath ? { customPath, managed: false, version: undefined } : {}), ...(!customPath && resolved.managed && updateFailures.has(id) ? { updateError: updateFailures.get(id) } : {}) }
           : { ...adapterFromResolution(id, resolved), ...modeField };
@@ -1467,6 +1499,7 @@ export function createAcpHostRuntime(options = {}) {
         state: "available",
         promptCapabilities: connected.promptCapabilities,
         authMethods: connected.authMethods,
+        ...(connected.getConfigOptions().length ? { configOptions: connected.getConfigOptions() } : {}),
         ...(resolved.version ? { version: resolved.version, managed: true } : {}),
       };
       latestStatus.set(id, adapter);
@@ -1498,7 +1531,7 @@ export function createAcpHostRuntime(options = {}) {
           // Login is useful only if a fresh chat process can restore credentials.
           connected = await withHandshakeTimeout((signal) => connect(resolved.command, `auth-check-${id}`, () => {}, signal, undefined, [], false, null, true));
         }
-        const adapter = { ...adapterShell(id), ...antigravityMeta, state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods, ...(resolved.version ? { version: resolved.version, managed: true } : {}) };
+        const adapter = { ...adapterShell(id), ...antigravityMeta, state: "available", promptCapabilities: connected.promptCapabilities, authMethods: connected.authMethods, ...(connected.getConfigOptions().length ? { configOptions: connected.getConfigOptions() } : {}), ...(resolved.version ? { version: resolved.version, managed: true } : {}) };
         latestStatus.set(id, adapter);
         return adapter;
       } catch (error) {
@@ -1522,59 +1555,9 @@ export function createAcpHostRuntime(options = {}) {
 
     // Open the selected chat's agent before the user sends. Every desktop
     // client uses this; it is not tied to one machine or one agent.
-    async prepare(input) {
-      if (!input || typeof input !== "object" || !Object.hasOwn(ADAPTERS, input.adapterId)) return { ready: false };
-      let sessionKey;
-      try { sessionKey = sessionKeyOf(input); } catch { return { ready: false }; }
-      if (!sessionKey) return { ready: false };
-      const resolved = resolveCommand({ id: input.adapterId, path: input.path, launchMode: input.launchMode });
-      if (!resolved.ok) return { ready: false };
-      const customPath = input.adapterId === "antigravity" && typeof input.path === "string" ? input.path.trim() : "";
-      const antigravityMode = input.adapterId === "antigravity" ? normalizeAntigravityMode(input.launchMode) : undefined;
-      const rememberPromptStatus = (fields) => latestStatus.set(input.adapterId, {
-        ...adapterShell(input.adapterId),
-        ...(antigravityMode ? { antigravityMode } : {}),
-        ...fields,
-        ...(customPath ? { customPath } : {}),
-      });
-      const wantsNotes = Boolean(options.mcpAccess) && input.noteAccess !== false && input.adapterId !== "openClaw";
-      const allowPermissions = input.allowPermissions !== false;
-      let access = null;
-      if (wantsNotes) {
-        try { access = await options.mcpAccess(); } catch { return { ready: false }; }
-      }
-      const key = [
-        input.adapterId,
-        commandFingerprint(resolved.command),
-        customPath,
-        wantsNotes ? "notes" : "isolated",
-        allowPermissions ? "allow-permissions" : "deny-permissions",
-        wantsNotes ? `${access?.baseUrl ?? ""}\0${access?.accountId ?? ""}` : "",
-        sessionKey,
-      ].join("\0");
-      let warm = warmSessions.get(key) ?? null;
-      if (warm && (warm.retired || warm.child?.exitCode != null || warm.child?.signalCode != null)) {
-        await retireWarm(warm);
-        warm = null;
-      }
-      if (warm?.busy || warm) {
-        if (warm && !warm.busy) armIdle(warm);
-        return { ready: true };
-      }
-      try {
-        await (preparing.get(key) ?? startWarmSession(key, {
-          command: resolved.command,
-          wantsNotes,
-          allowPermissions,
-          access,
-          accountCheck: accountCheckFor(input.adapterId),
-          rememberPromptStatus,
-        }));
-        return { ready: true };
-      } catch {
-        return { ready: false };
-      }
-    },
+    prepare: (input) => configService.prepare(input),
+    getConfigOptions: (input) => configService.getConfigOptions(input),
+    setConfigOption: (input) => configService.setConfigOption(input),
 
     // Sidebar chats reuse one process and ACP session. Follow-up turns skip
     // startup and the replayed transcript. Calls without sessionKey stay one-shot.
@@ -1615,16 +1598,17 @@ export function createAcpHostRuntime(options = {}) {
           return fail(promptFailureMessage(classifyAcpFailure(error)));
         }
       }
-      const accountKey = wantsNotes ? `${access?.baseUrl ?? ""}\0${access?.accountId ?? ""}` : "";
-      const key = sessionKey ? [
-        input.adapterId,
-        commandFingerprint(resolved.command),
+      const key = buildWarmSessionKey({
+        adapterId: input.adapterId,
+        command: resolved.command,
+        commandFingerprint,
         customPath,
-        wantsNotes ? "notes" : "isolated",
-        allowPermissions ? "allow-permissions" : "deny-permissions",
-        accountKey,
+        wantsNotes,
+        allowPermissions,
+        access,
         sessionKey,
-      ].join("\0") : null;
+      });
+      const configValues = sanitizeAcpConfigValues(input.configValues);
       let warm = key ? warmSessions.get(key) ?? null : null;
       if (warm && (warm.retired || warm.child?.exitCode != null || warm.child?.signalCode != null)) {
         await retireWarm(warm);
@@ -1646,6 +1630,8 @@ export function createAcpHostRuntime(options = {}) {
       if (!warm && key) {
         const pending = preparing.get(key) ?? startWarmSession(key, {
           command: resolved.command, wantsNotes, allowPermissions, access, accountCheck, rememberPromptStatus,
+          latestStatus: () => latestStatus.get(input.adapterId),
+          configValues,
         });
         try {
           warm = await pending;
@@ -1665,6 +1651,26 @@ export function createAcpHostRuntime(options = {}) {
       const resumeConversation = warm?.prompted === true;
       if (warm) {
         claim(warm);
+        const waitedForConfigTask = Boolean(warm.configTask);
+        if (warm.configTask) {
+          try { await warm.configTask; } catch { /* ignore */ }
+        }
+        if (warm.retired || warm.child?.exitCode != null || warm.child?.signalCode != null) {
+          warm.busy = false;
+          await retireWarm(warm);
+          return fail("connection_failed");
+        }
+        if (!waitedForConfigTask && configValues) {
+          try {
+            await warm.applyConfigValues(configValues);
+            rememberPromptStatus({
+              state: "available",
+              authMethods: warm.authMethods,
+              promptCapabilities: warm.promptCapabilities,
+              ...(warm.getConfigOptions().length ? { configOptions: warm.getConfigOptions() } : {}),
+            });
+          } catch { /* Proceed with current session config. */ }
+        }
         try { options.onProcessDiagnostic?.({ event: resumeConversation ? "reused" : "ready", requestId, pid: warm.child?.pid }); } catch { /* diagnostics are optional */ }
       } else {
         try {
@@ -1678,11 +1684,13 @@ export function createAcpHostRuntime(options = {}) {
           connected = await withHandshakeTimeout((signal) => connect(
             resolved.command, () => spawnedRequest.id, sink, signal, undefined,
             mcpBridge ? [mcpServerFor(mcpBridge)] : [], allowPermissions, null, accountCheck,
+            null, configValues,
           ));
           rememberPromptStatus({
             state: "available",
             authMethods: connected.authMethods,
             promptCapabilities: connected.promptCapabilities,
+            ...(connected.getConfigOptions().length ? { configOptions: connected.getConfigOptions() } : {}),
           });
         } catch (error) {
           const failure = classifyAcpFailure(error);
@@ -1814,6 +1822,31 @@ export function createAcpHostRuntime(options = {}) {
       return { ok: true };
     },
   };
+
+  const configService = createAcpConfigService({
+    adapterIds: new Set(Object.keys(ADAPTERS)),
+    normalizeAntigravityMode,
+    adapterShell,
+    latestStatus,
+    warmSessions,
+    preparing,
+    mcpAccess: options.mcpAccess,
+    resolveCommand,
+    sessionKeyOf,
+    commandFingerprint,
+    accountCheckFor,
+    retireWarm,
+    armIdle,
+    startWarmSession,
+    withHandshakeTimeout,
+    connect,
+    cleanupWorkspace,
+    classifyAcpFailure,
+    promptFailureMessage,
+    runtime,
+  });
+
+  return runtime;
 }
 
 const failureFields = (failure) => (
@@ -1933,6 +1966,14 @@ export function registerAcpIpc(ipcMain, runtime = createAcpHostRuntime(), {
   ipcMain.handle("desktop:acp-prepare", async (event, input) => {
     if (!allowPrompt(event.sender, event)) throw new Error("acp_prepare_forbidden");
     return runtime.prepare(await withRecordedPath(input));
+  });
+  ipcMain.handle("desktop:acp-get-config", async (event, input) => {
+    if (!allowPrompt(event.sender, event)) throw new Error("acp_config_forbidden");
+    return runtime.getConfigOptions(await withRecordedPath(input));
+  });
+  ipcMain.handle("desktop:acp-set-config", async (event, input) => {
+    if (!allowPrompt(event.sender, event)) throw new Error("acp_config_forbidden");
+    return runtime.setConfigOption(await withRecordedPath(input));
   });
   ipcMain.handle("desktop:acp-prompt", async (event, input) => {
     if (!allowPrompt(event.sender, event)) throw new Error("acp_prompt_forbidden");
