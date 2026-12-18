@@ -29,7 +29,6 @@
     "apps/web/src/components/NotebookPane.tsx": 1167,
     "apps/web/src/components/PosterEditorPane.tsx": 2386,
     "apps/web/src/components/TableChartView.tsx": 1251,
-    "apps/web/src/components/TableEditorPane.tsx": 1964,
     "apps/web/src/components/WhiteboardEditorPane.tsx": 1295,
     "apps/web/src/components/WorkspaceApp.tsx": 4509,
     "apps/web/src/components/ai-elements/prompt-input.tsx": 1414,

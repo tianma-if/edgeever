@@ -333,9 +333,11 @@ describe("table view UI contracts", () => {
 
   test("TableLayout preserves board/calendar drag and accessibility contracts", () => {
     const source = readFileSync(new URL("../components/TableLayout.tsx", import.meta.url), "utf8");
+    const picker = readFileSync(new URL("../components/TableOptionPicker.tsx", import.meta.url), "utf8");
     expect(source).toContain("draggable={!readOnly}");
     expect(source).toContain('<span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>');
-    expect(source).toContain('aria-label={`${name} · ${field.name}`}');
+    expect(source).toContain('ariaLabel={`${name} · ${field.name}`}');
+    expect(picker).toContain("aria-label={ariaLabel ?? field.name}");
     expect(source).toContain('aria-label={t("structuredTable.views.calendar")}');
     expect(source).toContain("resolveCardTitleField(fields, viewColumns)");
     expect(source).toContain("RowNoteOpenButton");
@@ -464,6 +466,8 @@ describe("table view UI contracts", () => {
     const columnOrder = readFileSync(new URL("../components/TableColumnOrder.tsx", import.meta.url), "utf8");
     const automation = readFileSync(new URL("../components/TableAutomationButton.tsx", import.meta.url), "utf8");
     const editor = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+    const recordCell = readFileSync(new URL("../components/TableRecordCell.tsx", import.meta.url), "utf8");
+    const fieldEditor = readFileSync(new URL("../components/TableFieldEditor.tsx", import.meta.url), "utf8");
     const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
     const ghostRow = readFileSync(new URL("../components/TableGhostRow.tsx", import.meta.url), "utf8");
     const summaryRow = readFileSync(new URL("../components/TableSummaryRow.tsx", import.meta.url), "utf8");
@@ -476,8 +480,10 @@ describe("table view UI contracts", () => {
     expect(columnOrder).not.toContain("bg-emerald-");
     expect(automation).not.toContain("text-emerald-");
     expect(editor).not.toContain("text-emerald-");
+    expect(recordCell).not.toContain("text-emerald-");
+    expect(fieldEditor).not.toContain("text-emerald-");
     expect(editor).toContain("overflow-clip bg-transparent");
-    expect(editor).toContain("quietEmpty");
+    expect(recordCell).toContain("quietEmpty");
     expect(grid).toContain("border-b border-r border-[var(--workspace-divider)]");
     expect(ghostRow).toContain("border-b border-r border-[var(--workspace-divider)]");
     expect(summaryRow).toContain("const showFooterFrame = hasSummary;");

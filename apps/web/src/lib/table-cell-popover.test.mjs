@@ -170,14 +170,15 @@ describe("table cell popover keyboard and sizing helpers", () => {
 });
 
 describe("TableEditorPane and TableCellPopover contracts", () => {
-  const tableEditorSource = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+  const tablePersistenceSource = readFileSync(new URL("../components/useTablePersistence.ts", import.meta.url), "utf8");
+  const tableRecordCellSource = readFileSync(new URL("../components/TableRecordCell.tsx", import.meta.url), "utf8");
   const tableGridSource = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
   const popoverSource = readFileSync(new URL("../components/TableCellPopover.tsx", import.meta.url), "utf8");
 
   test("preserves virtualizer mounting for inspected rows and avoids dirty writes on unchanged commits", () => {
     expect(tableGridSource).toContain("if (inspectingIndex !== undefined) indices.add(inspectingIndex);");
-    expect(tableEditorSource).toContain("if (currentText !== null && value === currentText)");
-    expect(tableEditorSource).toContain("disabled={readOnly && !canInspectReadOnly}");
+    expect(tablePersistenceSource).toContain("if (currentText !== null && value === currentText)");
+    expect(tableRecordCellSource).toContain("disabled={readOnly && !canInspectReadOnly}");
   });
 
   test("uses shadcn Tooltip instead of native HTML title attributes", () => {
