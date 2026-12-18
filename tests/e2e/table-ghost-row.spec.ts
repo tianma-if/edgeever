@@ -166,11 +166,14 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     await expect(page.getByRole("button", { name: "查看记录", exact: true })).toBeVisible();
     expect((await hiddenSave).status()).toBe(200);
 
-    // 8. Lead multi-select column stays hidden until toolbar "多选" is toggled; in selection mode the lead "+" button, checkboxes, drag handles, summary count, and batch bar appear and clear on exit.
+    // 8. Lead multi-select column stays hidden until leftmost icon-only toolbar "多选" is toggled; in selection mode the lead "+" button, checkboxes, drag handles, summary count, and batch bar appear and clear on exit.
     await page.getByPlaceholder("搜索记录…").fill("");
     await expect(ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "默认视图", exact: true }).click();
-    const selectModeButton = page.getByRole("button", { name: /^多选(\s+\d+)?$/ });
+    const toolbar = page.locator("[data-table-view-toolbar]");
+    const selectModeButton = toolbar.getByRole("button", { name: "多选", exact: true });
+    await expect(toolbar.locator("button").first()).toHaveAttribute("aria-label", "多选");
+    await expect(selectModeButton).toHaveText("");
     await expect(selectModeButton).toHaveAttribute("aria-pressed", "false");
     await selectModeButton.click();
     await expect(selectModeButton).toHaveAttribute("aria-pressed", "true");

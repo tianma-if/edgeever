@@ -398,6 +398,7 @@ describe("table view UI contracts", () => {
   test("TableGridView hides the lead selection column by default and reveals it only in selectionMode", () => {
     const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
     const editor = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+    const controls = readFileSync(new URL("../components/TableViewControls.tsx", import.meta.url), "utf8");
     const batchBar = readFileSync(new URL("../components/TableBatchBar.tsx", import.meta.url), "utf8");
     const ghostRow = readFileSync(new URL("../components/TableGhostRow.tsx", import.meta.url), "utf8");
 
@@ -405,8 +406,9 @@ describe("table view UI contracts", () => {
     expect(grid).toContain("const showLeadColumn = !readOnly && selectionMode;");
     expect(grid).toContain("const leadWidth = showLeadColumn ? TABLE_LEAD_WIDTH : 0;");
     expect(grid).toContain("hasLeadColumn={showLeadColumn}");
-    expect(editor).toContain("structuredTable.batch.selectMode");
+    expect(editor).toContain('aria-label={t("structuredTable.batch.selectMode")}');
     expect(editor).toContain("selectionMode={selection.selectionMode}");
+    expect(controls.indexOf("{leftActions}")).toBeLessThan(controls.indexOf("props.onAddRecord"));
     expect(batchBar).toContain("structuredTable.batch.exitMode");
     expect(batchBar).toContain("onExitSelectionMode");
     expect(ghostRow).toContain("showLeadColumn");

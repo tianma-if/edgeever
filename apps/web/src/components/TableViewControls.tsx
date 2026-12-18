@@ -675,6 +675,7 @@ export function TableViewControls(props: Props) {
         className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border/60 bg-card px-3 py-1"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-0.5 py-0.5">
+          {leftActions}
           {!readOnly && props.onAddRecord && (
             <>
               {props.recordLimitReached ? (
@@ -803,7 +804,6 @@ export function TableViewControls(props: Props) {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          {leftActions}
         </div>
         {(rightActions || props.onSearchQueryChange) && (
           <div className="ml-auto flex shrink-0 items-center gap-0.5 py-0.5">

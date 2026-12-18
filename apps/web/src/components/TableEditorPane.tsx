@@ -1655,21 +1655,29 @@ export const TableEditorPane = ({
             addFieldDisabled={document.fields.length >= TABLE_FIELD_LIMIT} />
         ) : undefined}
         leftActions={!readOnly && !activeView.layout ? (
-          <Button
-            type="button"
-            size="sm"
-            variant={selection.selectionMode ? "soft" : "ghost"}
-            aria-pressed={selection.selectionMode}
-            disabled={!selection.selectionMode && visibleRecords.length === 0}
-            className="h-7 px-2 text-xs"
-            onClick={selection.toggleSelectionMode}
-          >
-            <CheckSquare className="size-3.5" />
-            {t("structuredTable.batch.selectMode")}
-            {selection.selectionMode && selection.activeSelectedIds.size > 0 && (
-              <span className="tabular-nums">{selection.activeSelectedIds.size}</span>
-            )}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant={selection.selectionMode ? "soft" : "ghost"}
+                aria-label={t("structuredTable.batch.selectMode")}
+                aria-pressed={selection.selectionMode}
+                disabled={!selection.selectionMode && visibleRecords.length === 0}
+                className={`size-7 shrink-0 ${
+                  selection.selectionMode
+                    ? "text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+                onClick={selection.toggleSelectionMode}
+              >
+                <CheckSquare className="size-3.5" aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t(selection.selectionMode ? "structuredTable.batch.exitMode" : "structuredTable.batch.selectMode")}
+            </TooltipContent>
+          </Tooltip>
         ) : undefined}
         rightActions={!readOnly && (undoState.past.length > 0 || undoState.future.length > 0) ? <>
           {undoState.past.length > 0 && <Tooltip>
