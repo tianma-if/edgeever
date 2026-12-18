@@ -319,7 +319,9 @@ Chào mừng đến với cộng đồng EdgeEver, nơi quy tụ các lập trì
 
 ## Tài trợ và Hỗ trợ
 
-EdgeEver là dự án mã nguồn mở miễn phí. Việc duy trì phát triển ứng dụng đa nền tảng, kiểm thử liên tục trên thiết bị thật, ký mã (code signing) và bảo trì hệ sinh thái đa runtime đòi hỏi tâm huyết và nguồn lực lâu dài.
+**Lỡ dự án chỉ làm vì đam mê rồi kiệt sức và bất ngờ ngừng bảo trì thì sao?**
+
+Phần lõi và khả năng tự lưu trữ của EdgeEver sẽ **luôn miễn phí và mã nguồn mở theo giấy phép AGPL-3.0**, không thu hồi hay cắt giảm tính năng hiện có và luôn đảm bảo xuất dữ liệu gốc không mất mát. Đồng thời, để duy trì đầu tư nghiên cứu, phát triển và mở rộng hệ sinh thái trên mọi nền tảng (macOS, Windows, Linux, iOS, Android), chúng tôi dự kiến triển khai **dịch vụ lưu trữ đám mây chính thức tùy chọn** (dành cho người dùng không muốn tự triển khai) và **các gói mở rộng tùy chọn cho nhà sáng tạo** (như phân phối đa nền tảng và bộ mẫu thiết kế/trang web tinh tuyển) nhằm xây dựng nguồn thu bền vững lâu dài.
 
 - [Hỗ trợ EdgeEver](../../docs/sponsor.md) — Ủng hộ tự nguyện qua WeChat Pay hoặc Alipay
 - [Nhà tài trợ & Đối tác](../../docs/partners.md) — Hỗ trợ hạ tầng, công cụ phát triển, dịch vụ hoặc hợp tác cộng đồng

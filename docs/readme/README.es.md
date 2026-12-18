@@ -321,7 +321,9 @@ Te damos la bienvenida a la comunidad de EdgeEver, un punto de encuentro para de
 <a id="patrocinio-y-soporte"></a>
 ## Patrocinio y soporte
 
-EdgeEver es un proyecto gratuito y de código abierto. Mantener el desarrollo de clientes multiplataforma, las pruebas continuas en dispositivos, la firma de código y el soporte para múltiples entornos de ejecución requiere dedicación y recursos constantes.
+**¿Qué pasa si un proyecto mantenido solo por pasión se agota y deja de recibir mantenimiento?**
+
+El núcleo de EdgeEver y sus capacidades de autoalojamiento **seguirán siendo siempre gratuitos y de código abierto bajo AGPL-3.0**, sin retirar funciones existentes y con exportación nativa de datos sin pérdidas garantizada. Al mismo tiempo, para sostener la I+D continua y la evolución del ecosistema en todas las plataformas (macOS, Windows, Linux, iOS, Android), planeamos ofrecer **alojamiento gestionado oficial opcional** (para quienes prefieren no autoalojar) y **complementos opcionales para creadores** (como publicación multiplataforma y plantillas visuales y de sitios curadas) con el fin de generar ingresos sostenibles a largo plazo.
 
 - [Apoyar a EdgeEver](../sponsor.md) — Donación voluntaria mediante WeChat Pay o Alipay
 - [Patrocinadores y colaboradores](../partners.md) — Apoyo en infraestructura, herramientas de desarrollo, servicios o colaboración comunitaria

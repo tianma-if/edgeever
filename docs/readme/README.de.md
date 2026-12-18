@@ -320,7 +320,9 @@ Willkommen in der EdgeEver-Community, die Entwickler und Kreative zusammenbringt
 <a id="sponsoring--unterstutzung"></a>
 ## Sponsoring & Unterstützung
 
-EdgeEver ist ein kostenloses und quelloffenes Projekt. Die kontinuierliche Entwicklung von plattformübergreifenden Clients, ständige Gerätetests, Code-Signierung und die Pflege des Multi-Runtime-Ökosystems erfordern kontinuierlichen Einsatz und Ressourcen.
+**Was, wenn ein reines Herzensprojekt irgendwann ausbrennt und nicht mehr gepflegt wird?**
+
+Die Kernsoftware und Self-Hosting-Funktionen von EdgeEver bleiben **dauerhaft kostenlos und Open Source unter der AGPL-3.0**—ohne bestehende Funktionen zu streichen und mit garantiert verlustfreiem nativen Datenexport. Um die laufende Entwicklung und das Ökosystem-Wachstum über alle Plattformen hinweg (macOS, Windows, Linux, iOS, Android) nachhaltig zu finanzieren, planen wir **optionales offizielles Managed Hosting** (für Nutzer, die nicht selbst hosten möchten) sowie **optionale Creator-Erweiterungen** (wie Multi-Plattform-Veröffentlichung und kuratierte visuelle sowie Website-Vorlagen).
 
 - [EdgeEver unterstützen](../sponsor.md) — Freiwillige Spende über WeChat Pay oder Alipay
 - [Sponsoren & Partner](../partners.md) — Unterstützung von Infrastruktur, Entwicklerwerkzeugen, Diensten oder Community-Kooperationen
