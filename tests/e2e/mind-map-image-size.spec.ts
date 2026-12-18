@@ -64,6 +64,15 @@ test("inserted image fits, corner drag is proportional, and one undo restores it
     await zoom.press("Enter");
     await expect.poll(async () => (await image.boundingBox())!.width).toBeCloseTo(156, 0);
     const handle = page.getByRole("button", { name: "调整图片大小", exact: true });
+    const tooltip = page.getByRole("tooltip");
+    await expect(handle).not.toHaveAttribute("title");
+    await handle.hover();
+    await expect(tooltip).toHaveText("调整图片大小");
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toBeHidden();
+    await handle.focus();
+    await expect(tooltip).toHaveText("调整图片大小");
+
     const dragFrom = async () => {
       const box = await handle.boundingBox();
       const x = box!.x + box!.width / 2;
@@ -73,6 +82,7 @@ test("inserted image fits, corner drag is proportional, and one undo restores it
       return { x, y };
     };
     const canceled = await dragFrom();
+    await expect(tooltip).toBeHidden();
     await page.mouse.move(canceled.x + 45, canceled.y + 30, { steps: 4 });
     await page.keyboard.press("Escape");
     await page.mouse.up();
