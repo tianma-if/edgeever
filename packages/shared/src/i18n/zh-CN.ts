@@ -672,6 +672,8 @@ export const zhCN = {
     editUrl: "编辑 {{name}} 地址",
     enablePages: "设为笔记入口",
     disablePages: "取消笔记入口",
+    pageEntry: "行笔记入口",
+    pageEntrySwitchHint: "当前入口为「{{name}}」，开启后将切换至此列",
     editPageTitle: "编辑行标题",
     pageProperties: "行属性",
     linkedTableTooltip: "关联的多维表格：{{name}}",

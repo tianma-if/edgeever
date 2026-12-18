@@ -811,6 +811,8 @@ export const es = {
     "editUrl": "Editar URL en {{name}}",
     enablePages: "Activar notas de fila",
     disablePages: "Desactivar notas de fila",
+    pageEntry: "Notas de fila",
+    pageEntrySwitchHint: "Actualmente en «{{name}}». Al activarlo se cambiará a esta columna.",
     editPageTitle: "Editar título de fila",
     pageProperties: "Propiedades de fila",
     linkedTableTooltip: "Tabla vinculada: {{name}}",

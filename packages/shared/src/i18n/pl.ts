@@ -661,6 +661,8 @@ export const pl = {
     editUrl: "Edytuj adres URL w {{name}}",
     enablePages: "Włącz notatki wierszy",
     disablePages: "Wyłącz notatki wierszy",
+    pageEntry: "Notatki wierszy",
+    pageEntrySwitchHint: "Obecnie w „{{name}}”. Włączenie przeniesie je do tej kolumny.",
     editPageTitle: "Edytuj tytuł wiersza",
     pageProperties: "Właściwości wiersza",
     linkedTableTooltip: "Powiązana tabela: {{name}}",

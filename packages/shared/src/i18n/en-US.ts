@@ -647,6 +647,8 @@ export const enUS = {
     editUrl: "Edit URL in {{name}}",
     enablePages: "Enable row notes",
     disablePages: "Disable row notes",
+    pageEntry: "Row notes",
+    pageEntrySwitchHint: "Currently on “{{name}}”. Turning this on moves it here.",
     editPageTitle: "Edit row title",
     pageProperties: "Row properties",
     linkedTableTooltip: "Linked table: {{name}}",

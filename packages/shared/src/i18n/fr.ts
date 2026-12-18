@@ -811,6 +811,8 @@ export const fr = {
     editUrl: "Modifier l’URL dans {{name}}",
     enablePages: "Activer les notes de ligne",
     disablePages: "Désactiver les notes de ligne",
+    pageEntry: "Notes de ligne",
+    pageEntrySwitchHint: "Actuellement sur « {{name}} ». L'activer le déplacera ici.",
     editPageTitle: "Modifier le titre de la ligne",
     pageProperties: "Propriétés de la ligne",
     linkedTableTooltip: "Table liée : {{name}}",

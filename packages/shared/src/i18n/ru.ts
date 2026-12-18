@@ -672,6 +672,8 @@ export const ru = {
     editUrl: "Изменить URL в {{name}}",
     enablePages: "Включить заметки строк",
     disablePages: "Отключить заметки строк",
+    pageEntry: "Заметки строк",
+    pageEntrySwitchHint: "Сейчас в «{{name}}». Включение перенесёт их в этот столбец.",
     editPageTitle: "Изменить заголовок строки",
     pageProperties: "Свойства строки",
     linkedTableTooltip: "Связанная таблица: {{name}}",

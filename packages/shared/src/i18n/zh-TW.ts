@@ -672,6 +672,8 @@ export const zhTW = {
     editUrl: "編輯 {{name}} 位址",
     enablePages: "設為筆記入口",
     disablePages: "取消筆記入口",
+    pageEntry: "列筆記入口",
+    pageEntrySwitchHint: "目前入口為「{{name}}」，開啟後將切換至此欄",
     editPageTitle: "編輯列標題",
     pageProperties: "列屬性",
     linkedTableTooltip: "關聯的多維表格：{{name}}",

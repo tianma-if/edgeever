@@ -811,6 +811,8 @@ export const de = {
     "editUrl": "URL in {{name}} bearbeiten",
     enablePages: "Zeilennotizen aktivieren",
     disablePages: "Zeilennotizen deaktivieren",
+    pageEntry: "Zeilennotizen",
+    pageEntrySwitchHint: "Derzeit in „{{name}}“. Beim Aktivieren wird dies hierher verschoben.",
     editPageTitle: "Zeilentitel bearbeiten",
     pageProperties: "Zeileneigenschaften",
     linkedTableTooltip: "Verknüpfte Tabelle: {{name}}",

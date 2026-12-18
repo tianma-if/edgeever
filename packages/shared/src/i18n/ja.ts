@@ -661,6 +661,8 @@ export const ja = {
     editUrl: "{{name}} の URL を編集",
     enablePages: "行ノートを有効にする",
     disablePages: "行ノートを無効にする",
+    pageEntry: "行ノート",
+    pageEntrySwitchHint: "現在は「{{name}}」に設定されています。オンにするとこの列に切り替わります。",
     editPageTitle: "行のタイトルを編集",
     pageProperties: "行のプロパティ",
     linkedTableTooltip: "関連テーブル: {{name}}",

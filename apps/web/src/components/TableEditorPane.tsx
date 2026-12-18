@@ -98,6 +98,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { acknowledgeTableUploads } from "@/lib/table-upload-lifecycle";
@@ -239,10 +240,12 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
   const [busy, setBusy] = useState(false);
   const bound = !!field && (getTableViews(document).some(view => tableViewLayoutRequiredFieldIds(view.layout).includes(field.id))
     || calculationFields(document).has(field.id));
-  const save = async (build: () => TableDocument) => {
+  const currentPageField = getTablePageField(document);
+  const otherPageField = currentPageField && currentPageField.id !== field?.id ? currentPageField : null;
+  const save = async (build: () => TableDocument, keepOpen = false) => {
     setBusy(true);
     setError("");
-    try { if (await commit(build())) close(); }
+    try { if (await commit(build()) && !keepOpen) close(); }
     catch (failure) { setError(String(failure)); }
     finally { setBusy(false); }
   };
@@ -319,13 +322,29 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
       close={close} commit={next => commit(next, true)} /> :
       <div className="flex justify-end"><Button size="sm" disabled={busy} onClick={apply}>{t("structuredTable.views.apply")}</Button></div>}
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+    {field && field.type === "text" && type === "text" && !computed && (
+      <div className="space-y-1 border-t pt-2">
+        <label className={`flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 ${busy ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <FileText className="size-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t("structuredTable.pageEntry")}</span>
+          </span>
+          <Switch
+            size="sm"
+            checked={Boolean(field.page)}
+            disabled={busy}
+            aria-label={t("structuredTable.pageEntry")}
+            onCheckedChange={(checked) => void save(() => setTablePageField(document, checked ? field.id : null), true)}
+          />
+        </label>
+        {otherPageField && (
+          <p className="px-2.5 text-[11px] leading-snug text-muted-foreground">
+            {t("structuredTable.pageEntrySwitchHint", { name: otherPageField.name })}
+          </p>
+        )}
+      </div>
+    )}
     {field && <div className="border-t pt-1">
-      {field.type === "text" && type === "text" && !computed && (
-        <Button variant="ghost" size="sm" className="w-full justify-start" disabled={busy}
-          onClick={() => void save(() => setTablePageField(document, field.page ? null : field.id))}>
-          <FileText className="size-4" />{t(field.page ? "structuredTable.disablePages" : "structuredTable.enablePages")}
-        </Button>
-      )}
       <Button variant="ghost" size="sm" className="w-full justify-start" disabled={busy || bound || document.fields.length <= 1}
         onClick={() => void save(() => removeTableField(document, field.id))}>
         <Trash2 className="size-4" />{t("structuredTable.deleteField")}
