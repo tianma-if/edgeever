@@ -70,22 +70,30 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
       if (request.method() === "PATCH" && new URL(request.url()).pathname === path) writes.push(request.url());
     });
 
-    // 1. Opening ghost cell and committing whitespace / pressing Escape creates no record or save.
-    const ghostTitleTrigger = ghostRow.locator('td[data-field-id="title"] button.grid-hit');
+    // 1. Opening ghost cell renders an in-place editor matching the cell bounds, and committing whitespace / pressing Escape creates no record or save.
+    const ghostTitleCell = ghostRow.locator('td[data-field-id="title"]');
+    const ghostTitleTrigger = ghostTitleCell.locator("button.grid-hit");
+    const ghostCellBox = await ghostTitleCell.boundingBox();
+    expect(ghostCellBox).not.toBeNull();
     await ghostTitleTrigger.click();
-    const titleDialog = page.getByRole("dialog", { name: "名称", exact: true });
-    const titleInput = titleDialog.getByRole("textbox", { name: "名称", exact: true });
+    const titleEditor = page.locator('[data-table-cell-editor][data-field-id="title"]');
+    const titleInput = titleEditor.getByRole("textbox", { name: "名称", exact: true });
     await expect(titleInput).toBeFocused();
+    await expect(page.getByRole("dialog", { name: "名称", exact: true })).toHaveCount(0);
+    const ghostEditorBox = await titleEditor.boundingBox();
+    expect(ghostEditorBox).not.toBeNull();
+    expect(Math.abs(ghostEditorBox!.width - ghostCellBox!.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(ghostEditorBox!.height - ghostCellBox!.height)).toBeLessThanOrEqual(2);
     await titleInput.fill("   ");
     await titleInput.press("Enter");
-    await expect(titleDialog).toHaveCount(0);
+    await expect(titleEditor).toHaveCount(0);
     await expect(realRows).toHaveCount(2);
     await expect(ghostRow).toHaveCount(1);
 
     await ghostTitleTrigger.click();
     await titleInput.fill("放弃输入");
     await titleInput.press("Escape");
-    await expect(titleDialog).toHaveCount(0);
+    await expect(titleEditor).toHaveCount(0);
     await page.waitForTimeout(350);
     await expect(realRows).toHaveCount(2);
     expect(writes).toHaveLength(0);
@@ -143,6 +151,7 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     expect((await filteredSave).status()).toBe(200);
 
     // 7. When search hides a newly promoted row, show the notice with "查看记录".
+    await page.getByRole("button", { name: "搜索记录", exact: true }).click();
     await page.getByPlaceholder("搜索记录…").fill("绝对搜不到的词");
     await expect(realRows).toHaveCount(0);
     await expect(ghostRow).toHaveCount(1);
@@ -160,7 +169,7 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     await ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true }).click();
     await expect(titleInput).toBeFocused();
     await titleInput.press("Escape");
-    await expect(titleDialog).toHaveCount(0);
+    await expect(titleEditor).toHaveCount(0);
 
     // 9. Enabling grouping hides the ghost row; clearing grouping brings it back.
     await page.getByRole("button", { name: "默认视图", exact: true }).click();

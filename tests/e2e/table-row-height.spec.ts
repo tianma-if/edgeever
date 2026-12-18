@@ -30,13 +30,13 @@ test("switch row heights independently and wrap multiline text", async ({ page }
     for (const [name, px] of [["中等", 64], ["高", 88], ["超高", 136], ["低", 40]] as const) {
       await choose(name);
       await expect.poll(height).toBe(px);
-      const owner = row.locator("td").nth(1);
+      const owner = row.locator("td.grid-data-cell").nth(1);
       await owner.click({ position: { x: 5, y: px - 5 } });
-      const dialog = page.getByRole("dialog", { name: "Owner", exact: true });
-      const input = dialog.getByRole("textbox");
+      const editor = page.locator('[data-table-cell-editor][data-field-id="owner"]');
+      const input = editor.getByRole("textbox", { name: "Owner", exact: true });
       await expect(input).toBeFocused();
-      await expect(dialog.getByRole("button", { name: "保存", exact: true })).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "取消", exact: true })).toBeVisible();
+      const editorBox = (await editor.boundingBox())!;
+      expect(Math.abs(editorBox.height - px)).toBeLessThanOrEqual(2);
       await expect.poll(() => input.evaluate(el => {
         const rect = el.getBoundingClientRect();
         return document.elementFromPoint(rect.left + 15, rect.bottom - 15) === el;
@@ -90,7 +90,7 @@ test("the bottom of a tall cell activates its own control and preserves row heig
   try {
     await page.goto("/notes/" + memo.id);
     const row = page.locator('tr[data-record-id="target"]');
-    const cell = (index: number) => row.locator("td").nth(index);
+    const cell = (index: number) => row.locator("td.grid-data-cell").nth(index);
     const clickBottom = async (index: number) => {
       const target = cell(index);
       await target.scrollIntoViewIfNeeded();
@@ -101,16 +101,18 @@ test("the bottom of a tall cell activates its own control and preserves row heig
     const height = (await row.boundingBox())!.height;
     expect(height).toBeGreaterThan(136);
     await clickBottom(1);
-    const note = page.getByRole("dialog", { name: "Note" }).getByRole("textbox");
+    const noteEditor = page.locator('[data-table-cell-editor][data-field-id="note"]');
+    const note = noteEditor.getByRole("textbox", { name: "Note", exact: true });
     await expect(note).toBeFocused();
-    const shortHeight = (await note.boundingBox())!.height;
+    expect(Math.abs((await noteEditor.boundingBox())!.height - height)).toBeLessThanOrEqual(2);
     await note.fill("Canceled");
     await note.press("Escape");
     await expect(cell(1)).toHaveText("Short");
     await clickBottom(0);
-    const title = page.getByRole("dialog", { name: "Title" }).getByRole("textbox");
+    const titleEditor = page.locator('[data-table-cell-editor][data-field-id="title"]');
+    const title = titleEditor.getByRole("textbox", { name: "Title", exact: true });
     await expect(title).toBeFocused();
-    expect((await title.boundingBox())!.height).toBeGreaterThan(shortHeight);
+    expect((await titleEditor.boundingBox())!.height).toBeGreaterThanOrEqual(height - 2);
     expect((await row.boundingBox())!.height).toBeCloseTo(height, 2);
     await page.keyboard.press("Tab");
     await expect(note).toBeFocused();
@@ -130,7 +132,7 @@ test("the bottom of a tall cell activates its own control and preserves row heig
     await page.keyboard.press("Escape");
     await expect(cell(5).getByRole("link")).toHaveAttribute("href", /example.org/);
     await clickBottom(5);
-    await expect(page.getByRole("dialog", { name: "Website" })).toBeVisible();
+    await expect(page.locator('[data-table-cell-editor][data-field-id="url"]')).toBeVisible();
     await page.keyboard.press("Escape");
   } finally {
     await page.request.delete(path);

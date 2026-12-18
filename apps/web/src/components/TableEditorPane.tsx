@@ -316,7 +316,7 @@ const multiSelectItems = (value: TableCellValue): string[] =>
 function handleCellTab(event: React.KeyboardEvent<HTMLTableCellElement>) {
   if (event.key !== "Tab" || event.nativeEvent.isComposing || event.keyCode === 229) return;
   if (!(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) return;
-  if (!event.target.closest(".grid-inline-editor, [role=dialog]")) return;
+  if (!event.target.closest(".grid-inline-editor, [data-table-cell-editor], [role=dialog]")) return;
   const cell = event.currentTarget;
   const cells = cell.closest("table")?.querySelectorAll<HTMLTableCellElement>("td.grid-data-cell");
   if (!cells) return;

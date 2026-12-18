@@ -119,7 +119,7 @@ function GhostTextCell({
           aria-hidden="true"
           className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-muted/40 px-2 text-sm text-foreground ring-1 ring-inset ring-border"
         >
-          <span className="grid-cell-text truncate text-muted-foreground/70">{draft || placeholder || "—"}</span>
+          <span className="grid-cell-text truncate text-muted-foreground/70">{placeholder || "—"}</span>
         </div>
       </TableCellPopover>
     );

@@ -187,7 +187,7 @@ export function useTableGhostRow({
   const handleCellKeyDown = (event: KeyboardEvent<HTMLTableCellElement>, field: TableField) => {
     if (event.key !== "Tab" || event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (!(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) return;
-    if (!event.target.closest(".grid-inline-editor, [role=dialog]")) return;
+    if (!event.target.closest(".grid-inline-editor, [data-table-cell-editor], [role=dialog]")) return;
     const current = documentRef.current;
     if (!current) return;
     const step: 1 | -1 = event.shiftKey ? -1 : 1;
