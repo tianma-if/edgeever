@@ -884,6 +884,7 @@ export const enUS = {
     replaceNodeImage: "Replace image",
     removeNodeImage: "Remove image",
     nodeImageUploadError: "Could not upload image. Try again.",
+    resizeNodeImage: "Resize image",
     nodeImageUnsupported: "Only PNG, JPEG, WebP, GIF, and SVG images are supported.",
     edgeText: "Connection label",
     editNode: "Edit node text",
