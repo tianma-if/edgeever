@@ -49,6 +49,7 @@ struct MemoDetailView: View {
     @State private var showAiAssistant = false
     @State private var showNotebookPicker = false
     @State private var resourceTarget: ResourceTarget?
+    @State private var videoPreviewTarget: ResourceTarget?
     @State private var imagePreview: (source: String, alt: String)?
     /// TipTap EditorBundle is ~4MB; keep native text visible until first setContent finishes.
     @State private var bodyReady = false
@@ -118,6 +119,7 @@ struct MemoDetailView: View {
             ResourceActionSheet(
                 target: target,
                 canMutate: memo.map { !$0.isDeleted && !$0.id.hasPrefix("local:") } ?? false,
+                onPlayVideo: { videoTarget in videoPreviewTarget = videoTarget },
                 onContentChanged: { load() }
             )
             .presentationDetents([.height(420), .medium])
@@ -354,6 +356,16 @@ struct MemoDetailView: View {
                     }
                 )
             }
+        }
+        .fullScreenCover(item: $videoPreviewTarget) { target in
+            ResourceVideoPlayerHost(
+                target: target,
+                baseURL: env.session.session.flatMap { URL(string: $0.baseUrl) },
+                token: env.session.session?.token,
+                onClose: { videoPreviewTarget = nil },
+                canMutate: memo.map { !$0.isDeleted && !$0.id.hasPrefix("local:") } ?? false,
+                onContentChanged: { load(); videoPreviewTarget = nil }
+            )
         }
         .confirmationDialog(
             env.preferences.t("笔记操作", en: "Note actions", pl: "Działania na notatce"),
@@ -917,6 +929,9 @@ struct MemoDetailView: View {
                             onChange: nil,
                             onResourcePress: { target in
                                 resourceTarget = target
+                            },
+                            onVideoPreview: { target in
+                                videoPreviewTarget = target
                             },
                             onImagePreview: { source, alt in
                                 imagePreview = (source, alt)

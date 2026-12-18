@@ -49,6 +49,7 @@ import { hasPersistableMobileNewMemoContent, shouldDiscardBlankMobileNewMemo } f
 import { showEdgeEverKeyboard } from "../../modules/edgeever-keyboard";
 import { MobileResourceActions } from "../components/MobileResourceActions";
 import { MobileTemplatePickerModal } from "../components/MobileTemplatePicker";
+import { MobileVideoPlayerModal } from "../components/MobileVideoPlayerModal";
 import { useMobileTheme } from "../lib/mobile-theme";
 import { createMemoSeedHasContent, type MobileCreateMemoSeed } from "../lib/mobile-templates";
 import { createMobileDraftWriteBarrier } from "../lib/mobile-draft-write-barrier";
@@ -286,6 +287,7 @@ export const CreateMemoModal = ({
   const submitStartedRef = useRef(false);
   const [submitStarted, setSubmitStarted] = useState(false);
   const [resourceTarget, setResourceTarget] = useState<MobileResourceTarget | null>(null);
+  const [videoTarget, setVideoTarget] = useState<MobileResourceTarget | null>(null);
   const editorStartup = useMobileEditorStartupGuard({ active: draftLoaded && Boolean(baseUrl), ready: editorReady });
   const { pickUploadAssets, uploadSourcePicker } = useMobileEditorUploadAsset();
   const targetNotebookId = notebookId || fallbackNotebookId;
@@ -1422,13 +1424,29 @@ export const CreateMemoModal = ({
         selectedTags={parseTags(tagsText)}
         visible={tagPickerOpen}
       />
+      <MobileVideoPlayerModal
+        baseUrl={baseUrl}
+        client={client}
+        onClose={() => setVideoTarget(null)}
+        onOpenActions={(target) => setResourceTarget(target)}
+        paused={Boolean(resourceTarget)}
+        target={videoTarget}
+        token={session?.token}
+      />
       <MobileResourceActions
         canMutate={hasServerMemo}
         onClose={() => setResourceTarget(null)}
-        onDelete={deleteResource}
+        onDelete={async (target) => {
+          await deleteResource(target);
+          setVideoTarget((current) => current?.resourceId === target.resourceId ? null : current);
+        }}
         onDownload={downloadResource}
         onOpenWith={openResourceWithApp}
-        onRename={renameResource}
+        onPlay={(target) => setVideoTarget(target)}
+        onRename={async (target, filename) => {
+          await renameResource(target, filename);
+          setVideoTarget((current) => current?.resourceId === target.resourceId ? { ...current, filename } : current);
+        }}
         onSaveAs={saveResourceAs}
         target={resourceTarget}
       />
@@ -1506,6 +1524,7 @@ export const RichEditorModal = ({
   const [error, setError] = useState<string | null>(null);
   const [startupMs, setStartupMs] = useState<number | null>(null);
   const [resourceTarget, setResourceTarget] = useState<MobileResourceTarget | null>(null);
+  const [videoTarget, setVideoTarget] = useState<MobileResourceTarget | null>(null);
   const editorStartup = useMobileEditorStartupGuard({ active: Boolean(memo && baseUrl), ready });
   const { pickUploadAssets, uploadSourcePicker } = useMobileEditorUploadAsset();
   const notebookLabel = notebooks.find((notebook) => notebook.id === notebookId)?.name ?? localizeMissingNotebookName(resolvedLocale);
@@ -1988,13 +2007,29 @@ export const RichEditorModal = ({
           selectedTags={parseTags(tagsText)}
           visible={tagPickerOpen}
         />
+        <MobileVideoPlayerModal
+          baseUrl={baseUrl}
+          client={client}
+          onClose={() => setVideoTarget(null)}
+          onOpenActions={(target) => setResourceTarget(target)}
+          paused={Boolean(resourceTarget)}
+          target={videoTarget}
+          token={session?.token}
+        />
         <MobileResourceActions
           canMutate={Boolean(memo && !memo.id.startsWith("local:"))}
           onClose={() => setResourceTarget(null)}
-          onDelete={deleteResource}
+          onDelete={async (target) => {
+            await deleteResource(target);
+            setVideoTarget((current) => current?.resourceId === target.resourceId ? null : current);
+          }}
           onDownload={downloadResource}
           onOpenWith={openResourceWithApp}
-          onRename={renameResource}
+          onPlay={(target) => setVideoTarget(target)}
+          onRename={async (target, filename) => {
+            await renameResource(target, filename);
+            setVideoTarget((current) => current?.resourceId === target.resourceId ? { ...current, filename } : current);
+          }}
           onSaveAs={saveResourceAs}
           target={resourceTarget}
         />

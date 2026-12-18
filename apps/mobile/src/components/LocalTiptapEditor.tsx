@@ -35,6 +35,8 @@ import {
   applyImageAlignment,
   DETAILS_EDITOR_CSS,
   wrapDetailsContentHtml,
+  isAttachmentMoreControlTap,
+  isNativeVideoAttachment,
   NativeAttachmentMetadata,
   normalizeAiSelectionReplacement,
   prepareNativeEditorContent,
@@ -190,6 +192,7 @@ type LocalTiptapEditorSharedProps = {
   visualDiagramNote?: boolean;
   previewImageLabel?: string;
   onImagePreview?: (payloadJson: string) => Promise<void>;
+  onVideoPreview?: (targetJson: string) => Promise<void>;
   onDoublePress?: (targetJson?: string) => Promise<void>;
   onTapPress?: (targetJson?: string) => Promise<void>;
 };
@@ -287,6 +290,7 @@ type EditorResourceTarget = {
   filename: string;
   href: string;
   kind: "attachment" | "image";
+  mimeType?: string;
   resourceId: string;
 };
 
@@ -368,22 +372,42 @@ const buildMobileImagePreviewPayload = (figure: HTMLElement): string => {
 const handleMobileResourceEvent = (
   event: Event,
   onResourcePress?: (targetJson: string) => Promise<void>,
-  options?: { allowImagePreview?: boolean; onImagePreview?: (payloadJson: string) => Promise<void> }
+  options?: {
+    allowImagePreview?: boolean;
+    allowVideoPreview?: boolean;
+    onImagePreview?: (payloadJson: string) => Promise<void>;
+    onVideoPreview?: (targetJson: string) => Promise<void>;
+  }
 ) => {
   const element = event.target instanceof Element ? event.target : null;
   const link = element?.closest<HTMLAnchorElement>('a.edgeever-attachment-link, a[href*="/api/v1/resources/"]');
   const href = link?.getAttribute("href") ?? "";
   const resourceId = getResourceIdFromUrl(href) ?? getMobileImageResourceId(href);
-  if (link && resourceId && onResourcePress) {
-    event.preventDefault();
-    event.stopPropagation();
-    void onResourcePress(JSON.stringify({
-      filename: normalizeEditorAttachmentFilename(link.textContent ?? "", resourceId),
+  if (link && resourceId) {
+    const filename = normalizeEditorAttachmentFilename(link.textContent ?? "", resourceId);
+    const mimeType = link.getAttribute("data-attachment-mime-type")?.trim() || undefined;
+    const targetJson = JSON.stringify({
+      filename,
       href: normalizeMobileResourceHref(href, resourceId),
       kind: "attachment",
+      ...(mimeType ? { mimeType } : {}),
       resourceId,
-    } satisfies EditorResourceTarget));
-    return true;
+    } satisfies EditorResourceTarget);
+    const isVideo = isNativeVideoAttachment(filename, mimeType, link.className);
+    const moreControlTap = event instanceof MouseEvent
+      && isAttachmentMoreControlTap(event, link.getBoundingClientRect());
+    if (isVideo && event.type !== "contextmenu" && !moreControlTap && options?.allowVideoPreview && options.onVideoPreview) {
+      event.preventDefault();
+      event.stopPropagation();
+      void options.onVideoPreview(targetJson);
+      return true;
+    }
+    if (onResourcePress) {
+      event.preventDefault();
+      event.stopPropagation();
+      void onResourcePress(targetJson);
+      return true;
+    }
   }
 
   const imageFigure = element?.closest<HTMLElement>("figure.edgeever-image-node");
@@ -708,6 +732,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const onLoadResourceRef = useRef(props.onLoadResource);
   const onResourcePressRef = useRef(props.onResourcePress);
   const onImagePreviewRef = useRef(props.mode === "viewer" ? props.onImagePreview : undefined);
+  const onVideoPreviewRef = useRef(props.mode === "viewer" ? props.onVideoPreview : undefined);
   const onDoublePressRef = useRef(props.mode === "viewer" ? props.onDoublePress : undefined);
   const onTapPressRef = useRef(props.mode === "viewer" ? props.onTapPress : undefined);
   const tapToEditRef = useRef(props.mode === "viewer" && Boolean(props.tapToEdit));
@@ -775,6 +800,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onLoadResourceRef.current = props.onLoadResource;
   onResourcePressRef.current = props.onResourcePress;
   onImagePreviewRef.current = props.mode === "viewer" ? props.onImagePreview : undefined;
+  onVideoPreviewRef.current = props.mode === "viewer" ? props.onVideoPreview : undefined;
   onDoublePressRef.current = props.mode === "viewer" ? props.onDoublePress : undefined;
   onTapPressRef.current = props.mode === "viewer" ? props.onTapPress : undefined;
   tapToEditRef.current = props.mode === "viewer" && Boolean(props.tapToEdit);
@@ -865,10 +891,13 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
         // the embedded file:// WebView never follows relative resource URLs.
         click: (_view, event) => handleMobileResourceEvent(event, onResourcePressRef.current, {
           allowImagePreview: isViewerRef.current,
+          allowVideoPreview: isViewerRef.current,
           onImagePreview: onImagePreviewRef.current,
+          onVideoPreview: onVideoPreviewRef.current,
         }),
         contextmenu: (_view, event) => handleMobileResourceEvent(event, onResourcePressRef.current, {
           allowImagePreview: false,
+          allowVideoPreview: false,
           onImagePreview: onImagePreviewRef.current,
         }),
       },

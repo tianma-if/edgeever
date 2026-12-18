@@ -16,9 +16,29 @@ const getStringAttr = (node: TiptapNode, key: string) => {
 };
 
 const ATTACHMENT_KIND_CLASS_PREFIX = "edgeever-attachment-kind-";
+const ATTACHMENT_MORE_ZONE_PX = 40;
 
 const normalizeAttachmentFilename = (label: string) =>
   label.replace(/^\s*(?:附件[：:]|Attachment:)\s*/i, "").trim();
+
+export const isNativeVideoAttachment = (
+  filename: string,
+  mimeType?: string | null,
+  className?: string | null,
+) => Boolean(
+  className?.split(/\s+/).includes(`${ATTACHMENT_KIND_CLASS_PREFIX}video`)
+  || resolveAttachmentKind(mimeType, normalizeAttachmentFilename(filename)) === "video"
+);
+
+export const isAttachmentMoreControlTap = (
+  event: { clientX?: unknown } | null | undefined,
+  linkRect: { right?: unknown } | null | undefined,
+) => {
+  const clientX = typeof event?.clientX === "number" ? event.clientX : NaN;
+  const right = typeof linkRect?.right === "number" ? linkRect.right : NaN;
+  if (!Number.isFinite(clientX) || !Number.isFinite(right)) return false;
+  return right - clientX <= ATTACHMENT_MORE_ZONE_PX;
+};
 
 export const getNativeAttachmentLinkClass = (
   filename: string,

@@ -23,6 +23,7 @@ struct TipTapWebView: UIViewRepresentable {
     var bodyFocusTarget: TipTapBodyFocusTarget? = nil
     let onChange: ((String, String) -> Void)?
     var onResourcePress: ((ResourceTarget) -> Void)? = nil
+    var onVideoPreview: ((ResourceTarget) -> Void)? = nil
     var onImagePreview: ((_ source: String, _ alt: String) -> Void)? = nil
     var onDoubleTap: ((TipTapBodyFocusTarget?) -> Void)? = nil
     var onTapToEdit: ((TipTapBodyFocusTarget?) -> Void)? = nil
@@ -63,6 +64,7 @@ struct TipTapWebView: UIViewRepresentable {
                 bodyFocusTarget: bodyFocusTarget,
                 onChange: onChange,
                 onResourcePress: onResourcePress,
+                onVideoPreview: onVideoPreview,
                 onImagePreview: onImagePreview,
                 onDoubleTap: onDoubleTap,
                 onTapToEdit: onTapToEdit,

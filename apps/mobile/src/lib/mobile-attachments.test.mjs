@@ -23,6 +23,10 @@ import {
   resolveExportFilename,
   resolveResourceMimeType,
 } from "./mobile-attachments.ts";
+import {
+  isVideoMobileResourceTarget,
+  resolveMobileVideoPlaybackSource,
+} from "./mobile-video.ts";
 
 const href = "/api/v1/resources/res_123/blob";
 const attachmentTarget = { filename: "report.pdf", href, kind: "attachment", resourceId: "res_123" };
@@ -524,5 +528,135 @@ describe("mobile attachments", () => {
         },
       },
     ]);
+  });
+
+  test("identifies video targets and resolves cached vs authenticated streaming playback sources", async () => {
+    expect(isVideoMobileResourceTarget({
+      kind: "attachment",
+      filename: "clip.mp4",
+      href: "/api/v1/resources/res_v1/blob",
+      resourceId: "res_v1",
+    })).toBe(true);
+    expect(isVideoMobileResourceTarget({
+      kind: "attachment",
+      filename: "video-no-ext",
+      mimeType: "video/mp4",
+      href: "/api/v1/resources/res_v2/blob",
+      resourceId: "res_v2",
+    })).toBe(true);
+    expect(isVideoMobileResourceTarget({
+      kind: "image",
+      filename: "poster.mp4",
+      href: "/api/v1/resources/res_img/blob",
+      resourceId: "res_img",
+    })).toBe(false);
+    expect(isVideoMobileResourceTarget({
+      kind: "attachment",
+      filename: "report.pdf",
+      href: "/api/v1/resources/res_pdf/blob",
+      resourceId: "res_pdf",
+    })).toBe(false);
+
+    const parsed = parseMobileResourceTargetJson(JSON.stringify({
+      kind: "attachment",
+      filename: "stream-clip",
+      mimeType: "video/mp4",
+      href: "/api/v1/resources/res_v2/blob",
+      resourceId: "res_v2",
+    }));
+    expect(parsed?.mimeType).toBe("video/mp4");
+
+    const files = new Map();
+    let index = [];
+    const storage = {
+      ensureDirectory: async () => undefined,
+      listFiles: async () => [],
+      fileExists: async (name) => files.has(name),
+      getFileSize: async (name) => files.get(name)?.size ?? null,
+      readIndex: async () => [...index],
+      writeIndex: async (next) => { index = [...next]; },
+      deleteFile: async (name) => { files.delete(name); },
+      renameFile: async (fromName, toName) => {
+        const existing = files.get(fromName);
+        if (!existing) throw new Error("missing");
+        files.set(toName, existing);
+        files.delete(fromName);
+      },
+      getFileUri: (name) => `file:///cache/edgeever-attachments/${name}`,
+      downloadToFile: async () => {
+        throw new Error("video playback must not force full download");
+      },
+    };
+
+    const videoTarget = {
+      kind: "attachment",
+      filename: "clip.mp4",
+      href: "/api/v1/resources/res_vid/blob",
+      resourceId: "res_vid",
+    };
+
+    // Uncached: stream directly from protected blob endpoint with Bearer auth (Range 206 supported).
+    const streamSource = await resolveMobileVideoPlaybackSource(
+      { getResourceBlob: async () => new Blob(), getResourceMetadata: async () => ({ byteSize: 5_300_000, updatedAt: "t1" }) },
+      videoTarget,
+      { baseUrl: "https://notes.example.com/", token: "tok_stream" },
+      { storage },
+    );
+    expect(streamSource).toEqual({
+      uri: "https://notes.example.com/api/v1/resources/res_vid/blob",
+      headers: { Authorization: "Bearer tok_stream" },
+      fromCache: false,
+    });
+
+    // Cached and matching metadata: play directly from local file URI (supports offline).
+    files.set("res_vid-clip.mp4", { size: 5_300_000 });
+    index = [{
+      resourceId: "res_vid",
+      fileName: "res_vid-clip.mp4",
+      byteSize: 5_300_000,
+      updatedAt: "t1",
+      etag: "etag-1",
+      lastAccessedAt: 100,
+    }];
+    const cachedSource = await resolveMobileVideoPlaybackSource(
+      { getResourceBlob: async () => new Blob(), getResourceMetadata: async () => ({ byteSize: 5_300_000, updatedAt: "t1" }) },
+      videoTarget,
+      { baseUrl: "https://notes.example.com", token: "tok_stream" },
+      { storage, now: () => 200 },
+    );
+    expect(cachedSource).toEqual({
+      uri: "file:///cache/edgeever-attachments/res_vid-clip.mp4",
+      fromCache: true,
+    });
+    expect(index[0]?.lastAccessedAt).toBe(200);
+
+    // Offline / metadata failure: valid local cache is still used without blocking.
+    const offlineCachedSource = await resolveMobileVideoPlaybackSource(
+      {
+        getResourceBlob: async () => new Blob(),
+        getResourceMetadata: async () => { throw new Error("offline"); },
+      },
+      videoTarget,
+      { baseUrl: "", token: null },
+      { storage, now: () => 300 },
+    );
+    expect(offlineCachedSource).toEqual({
+      uri: "file:///cache/edgeever-attachments/res_vid-clip.mp4",
+      fromCache: true,
+    });
+
+    // Stale cache (size changed): evicts stale file and falls back to authenticated stream.
+    const invalidatedSource = await resolveMobileVideoPlaybackSource(
+      { getResourceBlob: async () => new Blob(), getResourceMetadata: async () => ({ byteSize: 6_000_000, updatedAt: "t2" }) },
+      videoTarget,
+      { baseUrl: "https://notes.example.com", token: "tok_stream" },
+      { storage },
+    );
+    expect(invalidatedSource).toEqual({
+      uri: "https://notes.example.com/api/v1/resources/res_vid/blob",
+      headers: { Authorization: "Bearer tok_stream" },
+      fromCache: false,
+    });
+    expect(files.has("res_vid-clip.mp4")).toBe(false);
   });
 });
