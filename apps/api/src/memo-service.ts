@@ -1350,6 +1350,30 @@ const getMemoImportSource = async (db: DatabaseAdapter, workspaceId: string, sou
      WHERE workspace_id = ? AND source = ? AND external_id = ?`
   ).bind(workspaceId, source, externalId).first<MemoImportSourceRow>();
 
+/** Tolaria imports are resumable: adopt a note created by an earlier import
+ * attempt when the selected vault is submitted under a new stable source id. */
+const findResumableTolariaMemo = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  input: {
+    source: string;
+    externalId: string;
+    notebookAccess?: NotebookAccess | null;
+  },
+) => db.prepare(
+  `SELECT s.memo_id, s.source_updated_at
+   FROM memo_import_sources s INDEXED BY idx_memo_import_sources_tolaria_resume
+   JOIN memos m ON m.id = s.memo_id
+   WHERE s.workspace_id = ? AND m.workspace_id = ?
+     AND m.is_deleted = 0
+     AND s.external_id = ?
+     AND s.source <> ?
+     AND s.source LIKE 'third-party-tolaria-%'
+     AND ${memoNotebookAccessSql("m.notebook_id", input.notebookAccess ?? null, "read")}
+   ORDER BY s.created_at ASC, s.memo_id ASC
+   LIMIT 1`
+).bind(workspaceId, workspaceId, input.externalId, input.source, ...notebookAccessBinds(input.notebookAccess ?? null, "read")).first<{ memo_id: string; source_updated_at: string | null }>();
+
 const discardUnlinkedImportedMemo = async (db: DatabaseAdapter, workspaceId: string, memoId: string) => {
   await db.batch([
     ...await dropSavedIndexesForMemos(db, "m.id = ? AND m.workspace_id = ?", [memoId, workspaceId]),
@@ -1367,6 +1391,7 @@ export const importMemosRecord = async (
     notebookId: string;
     items: unknown;
     dryRun: boolean;
+    resumeExisting?: boolean;
     actor: { actorType: "user" | "agent"; actorId: string | null };
     actorLabel: string;
     notebookAccess?: NotebookAccess;
@@ -1390,6 +1415,7 @@ export const importMemosRecord = async (
     externalId: string | null,
     memoId: string,
     sourceUpdatedAt: string | null,
+    reason = "already_imported",
   ): Promise<Record<string, unknown>> => {
     const memo = await getMemoDetail(db, workspaceId, memoId, true);
     if (memo && input.notebookAccess?.restricted) {
@@ -1402,7 +1428,7 @@ export const importMemosRecord = async (
       index,
       externalId,
       status: "skipped",
-      reason: "already_imported",
+      reason,
       memo,
       sourceUpdatedAt,
     };
@@ -1421,6 +1447,24 @@ export const importMemosRecord = async (
       if (existing) {
         results.push(await dedupResult(index, externalId, existing.memo_id, existing.source_updated_at));
         continue;
+      }
+
+      if (input.resumeExisting && !input.dryRun && source.startsWith("third-party-tolaria-")) {
+        const adopted = await findResumableTolariaMemo(db, workspaceId, {
+          source,
+          externalId,
+          notebookAccess: input.notebookAccess,
+        });
+        if (adopted) {
+          const now = isoNow();
+          await db.prepare(
+            `INSERT OR IGNORE INTO memo_import_sources (
+               workspace_id, source, external_id, memo_id, source_updated_at, content_hash, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(workspaceId, source, externalId, adopted.memo_id, adopted.source_updated_at, null, now, now).run();
+          results.push(await dedupResult(index, externalId, adopted.memo_id, adopted.source_updated_at, "resumed"));
+          continue;
+        }
       }
 
       if (input.dryRun) {

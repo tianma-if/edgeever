@@ -1,6 +1,6 @@
 import type { MemoDetail } from "../types";
 
-export type ImportFormat = "evernote" | "obsidian" | "joplin" | "flomo" | "notion" | "siyuan" | "markdown" | "spreadsheet" | "docx";
+export type ImportFormat = "evernote" | "obsidian" | "tolaria" | "joplin" | "flomo" | "notion" | "siyuan" | "markdown" | "spreadsheet" | "docx";
 export const importsIntoNotebook = (format: ImportFormat) => format === "markdown" || format === "spreadsheet" || format === "docx";
 export type ImportOptions = { includeUnreferencedAttachments?: boolean; skipInvalidEvernoteAttachments?: boolean; markdownRootName?: string };
 export const MARKDOWN_DESTINATION_REQUIRED = "markdown:destinationRequired";
@@ -12,7 +12,7 @@ export type ImportNotebook = { key: string; name: string; parentKey: string | nu
 export type ImportReference = { start: number; end: number; href: string; label: string; image: boolean; wiki: boolean; resourceKey?: string; noteKey?: string; suffix?: string; targetOnly?: boolean };
 export type ImportResource = { key: string; filename: string; mimeType: string; byteSize: number; entryKey?: string; enex?: boolean; hash?: string; chunks?: number };
 export type ImportNote = {
-  key: string; path: string; notebookKey: string; title: string; tags: string[];
+  key: string; path: string; externalId?: string; notebookKey: string; title: string; tags: string[];
   createdAt?: string; updatedAt?: string; entryKey: string; ordinal?: number;
   resources: ImportResource[]; references?: ImportReference[]; raw?: boolean; attachmentMarkdown?: string;
   originalTitle?: string;
@@ -38,7 +38,7 @@ export interface ImportReader {
   finishReading?(): Promise<void>;
 }
 export type ImportMemosInput = {
-  importId: string; format: ImportFormat; notebookId: string; dryRun?: boolean;
+  importId: string; format: ImportFormat; notebookId: string; dryRun?: boolean; resumeExisting?: boolean;
   items: Array<{ externalId: string; title?: string; contentMarkdown?: string; tags?: string[]; createdAt?: string; updatedAt?: string }>;
 };
 export type ImportMemosResponse = {

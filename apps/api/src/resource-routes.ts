@@ -154,8 +154,9 @@ export const registerResourceRoutes = (
     const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 500), 1, 500);
     const workspaceId = getWorkspaceId(context);
     const notebookAccess = await resolveRequestNotebookAccess(context);
+    const memoId = context.req.query("memoId")?.trim() || undefined;
     return context.json(
-      await listWorkspaceResources(context.env.storage.db, workspaceId, limit, notebookAccess),
+      await listWorkspaceResources(context.env.storage.db, workspaceId, limit, notebookAccess, memoId),
     );
   });
 
