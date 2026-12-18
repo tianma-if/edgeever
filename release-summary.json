@@ -1,5 +1,5 @@
 {
-  "version": "2.66.0",
+  "version": "2.67.0",
   "changes": {
     "en-US": [
       "Overhaul structured tables with a record detail drawer, multi-select fields, grouping, column summaries, in-table search, 20-step undo/redo, CSV/XLSX export, inline trailing ghost row creation, seamless floating cell editing, Feishu-style row selection/batch ops and creatable option picker, redesigned automation and activity history dialogs, plus native mobile structured table views.",
