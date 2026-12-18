@@ -2,7 +2,10 @@ import type { DatabaseAdapter } from "./storage-contract";
 import { AppError } from "./app-error";
 import {
   createTableSortKey,
+  isCalendarDate,
+  isRelativeDateOperator,
   isValidTypedTableFilter,
+  resolveRelativeDateRange,
   TABLE_VIEW_FILTER_LIMIT,
   type TableDocument,
   type TableField,
@@ -109,9 +112,19 @@ export function compileView(
         throw bad();
     } else if (!isValidTypedTableFilter(f, rule)) throw bad();
     const x = cell(f),
-      empty = `(${x} IS NULL OR ${x}=''${f.type === "attachment" ? ` OR json_array_length(${x})=0` : ""})`;
+      empty = `(${x} IS NULL OR ${x}=''${f.type === "attachment" || f.type === "multiSelect" ? ` OR json_array_length(${x})=0` : ""})`;
     const effectiveEmpty =
       rule.legacy && f.type === "checkbox" ? `(${x} IS NOT 1)` : empty;
+    if (f.type === "multiSelect" && !rule.legacy && (rule.operator === "hasAny" || rule.operator === "hasAll" || rule.operator === "hasNone")) {
+      const options = bind(JSON.stringify(rule.values));
+      if (rule.operator === "hasAny") {
+        return `(EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(${x}) AND json_type(${x})='array' THEN ${x} ELSE '[]' END) a WHERE a.value IN (SELECT value FROM json_each(${options}))))`;
+      }
+      if (rule.operator === "hasNone") {
+        return `(NOT EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(${x}) AND json_type(${x})='array' THEN ${x} ELSE '[]' END) a WHERE a.value IN (SELECT value FROM json_each(${options}))))`;
+      }
+      return `(NOT EXISTS(SELECT 1 FROM json_each(${options}) req WHERE req.value NOT IN (SELECT value FROM json_each(CASE WHEN json_valid(${x}) AND json_type(${x})='array' THEN ${x} ELSE '[]' END))))`;
+    }
     if (rule.operator === "in" || rule.operator === "notIn") {
       const options = bind(JSON.stringify(rule.values));
       return `(COALESCE(${x},'') ${rule.operator === "in" ? "IN" : "NOT IN"} (SELECT value FROM json_each(${options})))`;
@@ -119,7 +132,7 @@ export function compileView(
     if (rule.operator === "empty") return effectiveEmpty;
     if (rule.operator === "notEmpty") return `(NOT ${effectiveEmpty})`;
     if (
-      (rule.legacy && f.type === "attachment") ||
+      (rule.legacy && (f.type === "attachment" || f.type === "multiSelect")) ||
       ["contains", "notContains"].includes(rule.operator)
     ) {
       if (!normalizedCell) throw unsupported();
@@ -129,7 +142,7 @@ export function compileView(
         expected = bind(needle),
         normalized = normalizedCell(f);
       const contains =
-        f.type === "attachment"
+        f.type === "attachment" || f.type === "multiSelect"
           ? `EXISTS(SELECT 1 FROM json_each(CASE WHEN ${x} IS NULL THEN '[]' ELSE ${normalized} END) a WHERE ${rule.operator === "eq" ? `a.value=${expected}` : tableContainsSql("a.value", needle, expected, bind)})`
           : tableContainsSql(
               `COALESCE(${normalized},'')`,
@@ -150,26 +163,56 @@ export function compileView(
         return `(${x} IS${rule.value === "true" ? "" : " NOT"} 1)`;
       return `(COALESCE(${x},'')=${bind(rule.value ?? "")})`;
     }
+    if (f.type === "datetime") {
+      const validTs = `(${x} IS NOT NULL AND ${x}<>'' AND julianday(${x}) IS NOT NULL)`;
+      const dayExpr = `substr(${x},1,10)`;
+      if (isRelativeDateOperator(rule.operator)) {
+        const range = rule.operator === "thisWeek" && Array.isArray(week) && week.length === 2 && isCalendarDate(week[0]) && isCalendarDate(week[1]) && week[0] <= week[1]
+          ? week as [string, string]
+          : resolveRelativeDateRange(rule.operator);
+        return `(${validTs} AND ${dayExpr} BETWEEN ${bind(range[0])} AND ${bind(range[1])})`;
+      }
+      if (rule.operator === "between") {
+        const start = String(rule.value ?? ""), end = String(rule.endValue ?? "");
+        if (isCalendarDate(start) && isCalendarDate(end)) {
+          return `(${validTs} AND ${dayExpr} BETWEEN ${bind(start)} AND ${bind(end)})`;
+        }
+        const startIso = isCalendarDate(start) ? `${start}T00:00:00.000Z` : start;
+        const endIso = isCalendarDate(end) ? `${end}T23:59:59.999Z` : end;
+        return `(${validTs} AND julianday(${x}) BETWEEN julianday(${bind(startIso)}) AND julianday(${bind(endIso)}))`;
+      }
+      const target = String(rule.value ?? "");
+      if (isCalendarDate(target)) {
+        const cmp = rule.operator === "eq" ? "=" : rule.operator === "lt" ? "<" : ">";
+        return `(${validTs} AND ${dayExpr} ${cmp} ${bind(target)})`;
+      }
+      const cmp = rule.operator === "eq" ? "=" : rule.operator === "lt" ? "<" : ">";
+      return `(${validTs} AND julianday(${x}) ${cmp} julianday(${bind(target)}))`;
+    }
     const validDate =
       f.type === "date"
         ? `length(${x})=10 AND date(${x},'+0 days')=${x} AND `
         : "";
-    if (rule.operator === "thisWeek") {
-      if (
-        !Array.isArray(week) ||
-        week.length !== 2 ||
-        week.some(
-          (v) =>
-            !isValidTypedTableFilter(f, {
-              fieldId: f.id,
-              operator: "eq",
-              value: v,
-            }),
-        ) ||
-        week[0] > week[1]
-      )
-        throw bad();
-      return `(${validDate}${x} BETWEEN ${bind(week[0])} AND ${bind(week[1])})`;
+    if (isRelativeDateOperator(rule.operator)) {
+      if (rule.operator === "thisWeek") {
+        if (
+          !Array.isArray(week) ||
+          week.length !== 2 ||
+          week.some(
+            (v) =>
+              !isValidTypedTableFilter(f, {
+                fieldId: f.id,
+                operator: "eq",
+                value: v,
+              }),
+          ) ||
+          week[0] > week[1]
+        )
+          throw bad();
+        return `(${validDate}${x} BETWEEN ${bind(week[0])} AND ${bind(week[1])})`;
+      }
+      const [startDay, endDay] = resolveRelativeDateRange(rule.operator);
+      return `(${validDate}${x} BETWEEN ${bind(startDay)} AND ${bind(endDay)})`;
     }
     if (rule.operator === "between")
       return `(${validDate}${x} BETWEEN ${bind(rule.value)} AND ${bind(rule.endValue)})`;
@@ -268,6 +311,8 @@ export function compileView(
       else if (f.type === "attachment") {
         // Legacy display order is attachment count, then filenames in stored order.
         sql = `CASE WHEN json_array_length(${sql})>0 THEN printf('%04d',json_array_length(${sql}))||' '||(SELECT group_concat(json_extract(a.value,'$.filename'),' ') FROM json_each(${sql}) a) ELSE NULL END COLLATE BINARY`;
+      } else if (f.type === "multiSelect") {
+        sql = `CASE WHEN json_array_length(${sql})>0 THEN (SELECT group_concat(a.value,', ') FROM json_each(${sql}) a) ELSE NULL END COLLATE BINARY`;
       } else if (!indexed && !["number", "checkbox"].includes(f.type))
         throw unsupported();
       return {

@@ -31,6 +31,7 @@ struct MemoDetailView: View {
     @State private var error: String?
     @State private var conflictItem: OutboxItem?
     @State private var outboxStatus: OutboxStatus?
+    @State private var isSavingStructuredTable = false
     @State private var lastOutboxError: String?
     @State private var pinPulse = false
     @State private var searchOpen = false
@@ -875,64 +876,90 @@ struct MemoDetailView: View {
             }
             .padding(.horizontal, 16)
 
-            // Always show TipTap at full opacity. A plain contentText overlay looked like a
-            // "broken layout" (one wall of text) when bodyReady failed to flip.
-            ZStack {
-                TipTapWebView(
-                    mode: .viewer,
-                    documentJSON: (try? memo.contentJson.jsonString())
-                        ?? "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}",
-                    markdown: memo.contentMarkdown,
-                    baseURL: env.session.session.flatMap { URL(string: $0.baseUrl) },
-                    token: env.session.session?.token,
-                    locale: env.preferences.apiLocale,
-                    theme: colorScheme == .dark ? "dark" : "light",
-                    placeholder: env.preferences.t("开始输入…", en: "Start writing…", pl: "Zacznij pisać…"),
-                    tapToEdit: env.preferences.tapBodyToEdit && !memo.isDeleted && !blocksRichTextEdit(memo),
-                    onChange: nil,
-                    onResourcePress: { target in
-                        resourceTarget = target
-                    },
-                    onImagePreview: { source, alt in
-                        imagePreview = (source, alt)
-                    },
-                    onDoubleTap: memo.isDeleted || blocksRichTextEdit(memo) ? nil : { target in
-                        onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
-                    },
-                    onTapToEdit: memo.isDeleted || blocksRichTextEdit(memo) || !env.preferences.tapBodyToEdit ? nil : { target in
-                        onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
-                    },
-                    onPickImage: nil,
-                    onSearchResult: { count, index in
-                        searchMatchCount = count
-                        searchMatchIndex = index
-                    },
-                    onOutlineChange: { items, activePos in
-                        outlineItems = items
-                        activeOutlinePos = activePos
-                        let valid = Set(items.map(\.pos))
-                        let filtered = collapsedOutlinePositions.intersection(valid)
-                        if filtered.count != collapsedOutlinePositions.count {
-                            collapsedOutlinePositions = filtered
+            Group {
+                if isStructuredTable(memo), let tableDoc = StructuredTableDocument.parse(memo.contentMarkdown) {
+                    StructuredTableView(
+                        document: tableDoc,
+                        readOnly: memo.isDeleted,
+                        isSaving: isSavingStructuredTable,
+                        onCommitLocal: { nextDoc in
+                            isSavingStructuredTable = true
+                            defer { isSavingStructuredTable = false }
+                            do {
+                                self.memo = try await StructuredTablePersistence.saveLocally(env: env, memo: memo, document: nextDoc)
+                                refreshSyncStatus()
+                            } catch { self.error = error.localizedDescription; load() }
+                        },
+                        onCommitServerOps: { ops in
+                            isSavingStructuredTable = true
+                            defer { isSavingStructuredTable = false }
+                            do {
+                                self.memo = try await StructuredTablePersistence.saveViaServer(env: env, memo: memo, operations: ops)
+                                refreshSyncStatus()
+                            } catch { self.error = error.localizedDescription }
                         }
-                    },
-                    onReaderScroll: { collapsed in
-                        titleCollapsed = collapsed
-                    },
-                    onImageExportEvent: { event in
-                        handleImageExportEvent(event)
-                    },
-                    onBodyReady: {
-                        bodyReady = true
-                    }
-                )
+                    )
+                } else {
+                    // Always show TipTap at full opacity. A plain contentText overlay looked like a
+                    // "broken layout" (one wall of text) when bodyReady failed to flip.
+                    ZStack {
+                        TipTapWebView(
+                            mode: .viewer,
+                            documentJSON: (try? memo.contentJson.jsonString())
+                                ?? "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}",
+                            markdown: memo.contentMarkdown,
+                            baseURL: env.session.session.flatMap { URL(string: $0.baseUrl) },
+                            token: env.session.session?.token,
+                            locale: env.preferences.apiLocale,
+                            theme: colorScheme == .dark ? "dark" : "light",
+                            placeholder: env.preferences.t("开始输入…", en: "Start writing…", pl: "Zacznij pisać…"),
+                            tapToEdit: env.preferences.tapBodyToEdit && !memo.isDeleted && !blocksRichTextEdit(memo),
+                            onChange: nil,
+                            onResourcePress: { target in
+                                resourceTarget = target
+                            },
+                            onImagePreview: { source, alt in
+                                imagePreview = (source, alt)
+                            },
+                            onDoubleTap: memo.isDeleted || blocksRichTextEdit(memo) ? nil : { target in
+                                onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
+                            },
+                            onTapToEdit: memo.isDeleted || blocksRichTextEdit(memo) || !env.preferences.tapBodyToEdit ? nil : { target in
+                                onEdit(memo.id, target.map { .bodyAt($0) } ?? .body)
+                            },
+                            onPickImage: nil,
+                            onSearchResult: { count, index in
+                                searchMatchCount = count
+                                searchMatchIndex = index
+                            },
+                            onOutlineChange: { items, activePos in
+                                outlineItems = items
+                                activeOutlinePos = activePos
+                                let valid = Set(items.map(\.pos))
+                                let filtered = collapsedOutlinePositions.intersection(valid)
+                                if filtered.count != collapsedOutlinePositions.count {
+                                    collapsedOutlinePositions = filtered
+                                }
+                            },
+                            onReaderScroll: { collapsed in
+                                titleCollapsed = collapsed
+                            },
+                            onImageExportEvent: { event in
+                                handleImageExportEvent(event)
+                            },
+                            onBodyReady: {
+                                bodyReady = true
+                            }
+                        )
 
-                if !bodyReady {
-                    ProgressView()
-                        .tint(AppTheme.title)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(AppTheme.card.opacity(0.92))
-                        .allowsHitTesting(false)
+                        if !bodyReady {
+                            ProgressView()
+                                .tint(AppTheme.title)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .background(AppTheme.card.opacity(0.92))
+                                .allowsHitTesting(false)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

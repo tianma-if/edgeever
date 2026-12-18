@@ -30,6 +30,7 @@ export function TableLayout({
   readOnly,
   onMove,
   onAddRecordInLane,
+  onOpenRecord,
   onOpenPage,
   openingRecordId,
 }: {
@@ -41,6 +42,7 @@ export function TableLayout({
   onActivity: (id: string) => void;
   onMove: (id: string, value: string) => void;
   onAddRecordInLane?: (value: string) => void;
+  onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
   openingRecordId?: string | null;
 }) {
@@ -104,9 +106,21 @@ export function TableLayout({
         setTarget(null);
         setDragging(null);
       }}>
-      <h3 className="flex items-center justify-between gap-2 p-2 text-xs font-medium">
+      <h3 className="group/lane flex items-center justify-between gap-2 p-2 text-xs font-medium">
         {board && value ? <SelectOptionBadge value={value} field={field} /> : <span className="break-all text-muted-foreground">{label}</span>}
-        {board && <span className="text-muted-foreground">{items.length}</span>}
+        <div className="flex items-center gap-1">
+          {!board && value && !readOnly && onAddRecordInLane && (
+            <button
+              type="button"
+              aria-label={t("structuredTable.views.boardAddInLane")}
+              onClick={() => onAddRecordInLane(value)}
+              className="inline-flex size-5 items-center justify-center rounded text-muted-foreground opacity-60 transition-opacity hover:bg-muted hover:text-foreground md:opacity-0 md:group-hover/lane:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {board && <span className="text-muted-foreground">{items.length}</span>}
+        </div>
       </h3>
       {items.map(record => {
         const rawName = title ? formatCardFieldValue(title, record.cells[title.id] ?? null, formatLabels) : "";
@@ -114,10 +128,11 @@ export function TableLayout({
         return <article key={record.id} draggable={!readOnly}
           onDragStart={event => { event.dataTransfer.effectAllowed = "move"; setDragging(record); }}
           onDragEnd={() => { setDragging(null); setTarget(null); }}
-          className={`mb-1.5 grid gap-2 rounded-md border bg-card p-2 text-card-foreground ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}>
+          onClick={() => onOpenRecord?.(record.id)}
+          className={`mb-1.5 grid gap-2 rounded-md border bg-card p-2 text-card-foreground transition-colors hover:border-foreground/25 ${onOpenRecord ? "cursor-pointer" : ""} ${readOnly ? "" : "active:cursor-grabbing"}`}>
           <div className="flex items-start justify-between gap-1">
             <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
               {title?.page && onOpenPage && !readOnly && (
                 <RowNoteOpenButton
                   disabled={Boolean(openingRecordId)}
@@ -132,15 +147,17 @@ export function TableLayout({
           {summaryFields.length > 0 && (
             <TableRecordCardFields variant="card" fields={summaryFields} record={record} />
           )}
-          {!readOnly && (board ? <TableSelect aria-label={`${name} · ${field.name}`} className="w-full min-w-0 bg-transparent text-xs text-muted-foreground"
-            value={value} onValueChange={next => onMove(record.id, next)}>
-            {options.map(option => (
-              <TableOption key={option} value={option}>
-                {option ? <SelectOptionBadge value={option} field={field} /> : <span className="text-muted-foreground">{empty}</span>}
-              </TableOption>
-            ))}
-          </TableSelect> : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
-            onChange={next => onMove(record.id, next)} />)}
+          {!readOnly && <div onClick={(event) => event.stopPropagation()}>
+            {board ? <TableSelect aria-label={`${name} · ${field.name}`} className="w-full min-w-0 bg-transparent text-xs text-muted-foreground"
+              value={value} onValueChange={next => onMove(record.id, next)}>
+              {options.map(option => (
+                <TableOption key={option} value={option}>
+                  {option ? <SelectOptionBadge value={option} field={field} /> : <span className="text-muted-foreground">{empty}</span>}
+                </TableOption>
+              ))}
+            </TableSelect> : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
+              onChange={next => onMove(record.id, next)} />}
+          </div>}
         </article>;
       })}
       {board && !readOnly && onAddRecordInLane && (

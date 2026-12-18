@@ -5,7 +5,7 @@ const readSource = (path: string) => readFileSync(new URL(path, import.meta.url)
 
 describe("table image attachment actions", () => {
   test("opens an image from its thumbnail and keeps copy and download on hover", () => {
-    const source = readSource("../apps/web/src/components/TableEditorPane.tsx");
+    const source = readSource("../apps/web/src/components/TableAttachmentCell.tsx");
     expect(source).toContain("const isImageAttachment = (item: TableAttachment) => item.mimeType.toLowerCase().startsWith(\"image/\");");
     expect(source).toContain('target="_blank"');
     expect(source).toContain('t("structuredTable.openAttachment"');

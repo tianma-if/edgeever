@@ -171,7 +171,7 @@ export function checkCalculationTypes(fields: TableField[], computed: Record<str
   let automation = false;
   function fieldKind(id: string): Kind {
     const field = byId.get(id);
-    if (!field || field.type === "attachment") throw new Error(`${location}: ${field?.name ?? id}`);
+    if (!field || field.type === "attachment" || field.type === "multiSelect") throw new Error(`${location}: ${field?.name ?? id}`);
     if (field.type === "checkbox") return "boolean";
     if (field.type === "number" || field.type === "date" || field.type === "datetime") return field.type;
     return "string";
@@ -320,7 +320,9 @@ export function evaluateFormula(expression: Formula, row: TableRecord, computed:
     }
     if ("history" in node) {
       const events = tableFieldHistory(history ?? { events: [], deleted: [] }, row.id, node.fieldId);
-      const render = (value: TableRecord["cells"][string]) => Array.isArray(value) ? value.map(file => file.filename).join(", ") : String(value ?? "");
+      const render = (value: TableRecord["cells"][string]) => Array.isArray(value)
+        ? value.map(item => typeof item === "string" ? item : item.filename).join(", ")
+        : String(value ?? "");
       if (node.history === "CHANGE_COUNT") return events.length;
       if (node.history === "HISTORY_LOG") return events.map(item => item.occurredAt + "  " + render(item.oldValue) + " → " + render(item.newValue)).join("\n");
       if (node.history === "STATUS_PATH") return events.length ? [events[0]!.oldValue, ...events.map(item => item.newValue)].filter(value => value !== null && value !== "").map(render).join(" → ") : "";
@@ -454,7 +456,7 @@ export function applyTableRules(fields: TableField[], rules: TableRule[], comput
         continue;
       }
       const field = fields.find(item => item.id === action.field);
-      if (!field || Object.hasOwn(computed, field.id) || field.type === "attachment") throw new Error(`Invalid target: ${action.field}`);
+      if (!field || Object.hasOwn(computed, field.id) || field.type === "attachment" || field.type === "multiSelect") throw new Error(`Invalid target: ${action.field}`);
       const expected = field.type === "checkbox" ? "boolean" : field.type === "number" ? "number" : "string";
       if (value !== null && value !== "" && ((field.type === "datetime" && !isTableTimestamp(value)) || (field.type === "date" && !isCalendarDate(value)))) {
         throw new Error(`Invalid ${field.type} value for ${field.name}`);

@@ -5,7 +5,7 @@ import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { TableOption, TableSelect } from "./TableSelect";
 
-const display = (value: TableCellValue) => (Array.isArray(value) ? value.map(item => item.filename).join(", ") : String(value ?? "—")) || "—";
+const display = (value: TableCellValue) => (Array.isArray(value) ? value.map(item => typeof item === "string" ? item : item.filename).join(", ") : String(value ?? "—")) || "—";
 
 export function TableHistoryDialog({ document, recordId, close, readOnly, commit }: {
   document: TableDocument; recordId: string; close: () => void; readOnly: boolean; commit: (next: TableDocument) => Promise<boolean>;

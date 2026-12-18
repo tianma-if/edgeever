@@ -13,6 +13,7 @@ import {
   normalizeTags,
   parseTableDocument,
   TABLE_ENGINE_SCHEMA_VERSION,
+  TABLE_SUPPORTED_CAPABILITIES,
   TABLE_VIEW_SUPPORTED_LAYOUTS,
 } from "@edgeever/shared";
 import { POSTER_RENDER_EVENTS_PATH } from "@edgeever/shared/poster-render-events";
@@ -303,6 +304,7 @@ app.get("/api/health", async (c) => {
     name: "edgeever",
     tableSchemaVersion: supportsV4 ? TABLE_ENGINE_SCHEMA_VERSION : 3,
     tableViewLayouts: [...TABLE_VIEW_SUPPORTED_LAYOUTS],
+    tableCapabilities: [...TABLE_SUPPORTED_CAPABILITIES],
     runtime,
     ...(runtime === "self-hosted-bun"
       ? {

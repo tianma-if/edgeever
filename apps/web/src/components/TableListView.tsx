@@ -16,6 +16,7 @@ export function TableListView({
   readOnly,
   onActivity,
   onEnableRowPages,
+  onOpenRecord,
   onOpenPage,
   openingRecordId,
 }: {
@@ -25,6 +26,7 @@ export function TableListView({
   readOnly: boolean;
   onActivity: (id: string) => void;
   onEnableRowPages?: () => void;
+  onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
   openingRecordId?: string | null;
 }) {
@@ -68,14 +70,15 @@ export function TableListView({
             return (
               <article
                 key={record.id}
-                className="group flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md px-2 py-2.5 transition-colors hover:bg-muted/40"
+                onClick={() => onOpenRecord?.(record.id)}
+                className={`group flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-md px-2 py-2.5 transition-colors hover:bg-muted/40 ${onOpenRecord ? "cursor-pointer" : ""}`}
               >
                 <div className="min-w-0 flex-1">
                   {canOpenPage ? (
                     <button
                       type="button"
                       disabled={Boolean(openingRecordId)}
-                      onClick={() => onOpenPage?.(record.id)}
+                      onClick={(event) => { event.stopPropagation(); onOpenPage?.(record.id); }}
                       className="inline-flex max-w-full items-center gap-2 rounded-sm text-left text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                     >
                       {isOpening ? (
@@ -99,7 +102,7 @@ export function TableListView({
                   <button
                     type="button"
                     className="shrink-0 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => onActivity(record.id)}
+                    onClick={(event) => { event.stopPropagation(); onActivity(record.id); }}
                   >
                     {t("calculations.activity")}
                   </button>

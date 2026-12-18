@@ -24,6 +24,7 @@ import { MobileAiAssistantModal } from "../components/MobileAiAssistantModal";
 import MobileNoteImageFontPicker from "../components/MobileNoteImageFontPicker";
 import { getMobileNoteImageFontLabel } from "../lib/note-image-font-options";
 import { MobileResourceActions } from "../components/MobileResourceActions";
+import { MobileStructuredTableView } from "../components/MobileStructuredTableView";
 import { ZoomableImagePreview } from "../components/ZoomableImagePreview";
 import { extractImagesFromTiptapDoc, type ImageSize, type PreviewImageItem } from "../lib/mobile-image-zoom";
 import { encodeMobileNoteImageFileUri } from "../lib/mobile-note-image-export";
@@ -1584,7 +1585,20 @@ export const MemoDetailModal = ({
               <View style={styles.detailDivider} />
             </View>
             )}
-            {baseUrl ? (
+            {isStructuredTable && !isEditing && parseTableDocument(memo.contentMarkdown) ? (
+              <MobileStructuredTableView
+                contentMarkdown={memo.contentMarkdown}
+                readOnly={memo.isDeleted}
+                resolvedTheme={resolvedTheme}
+                resolvedLocale={resolvedLocale}
+                onPersist={async ({ contentMarkdown, contentJson }) => {
+                  await updateMutation.mutateAsync({
+                    memo,
+                    payload: { contentMarkdown, contentJson },
+                  });
+                }}
+              />
+            ) : baseUrl ? (
               <LocalTiptapEditor
                 key={`${memo.id}:${viewerGeneration}`}
                 aiPromptsJson={isEditing ? editor.aiPromptsJson : undefined}
@@ -1635,7 +1649,7 @@ export const MemoDetailModal = ({
                 <Text style={styles.errorText}>{getMobileCatalog(resolvedLocale).mobile.memoDetail.notSignedIn}</Text>
               </View>
             )}
-            {!viewerReady ? (
+            {!viewerReady && !(isStructuredTable && !isEditing && parseTableDocument(memo.contentMarkdown)) ? (
               <View pointerEvents="none" style={detailLayoutStyles.viewerLoading}>
                 <ActivityIndicator color="#0f172a" />
               </View>

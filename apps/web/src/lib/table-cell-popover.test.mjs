@@ -117,10 +117,11 @@ describe("table cell popover keyboard and sizing helpers", () => {
 
 describe("TableEditorPane and TableCellPopover contracts", () => {
   const tableEditorSource = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+  const tableGridSource = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
   const popoverSource = readFileSync(new URL("../components/TableCellPopover.tsx", import.meta.url), "utf8");
 
   test("preserves virtualizer mounting for inspected rows and avoids dirty writes on unchanged commits", () => {
-    expect(tableEditorSource).toContain("if (inspectingIndex !== undefined) indices.add(inspectingIndex);");
+    expect(tableGridSource).toContain("if (inspectingIndex !== undefined) indices.add(inspectingIndex);");
     expect(tableEditorSource).toContain("if (currentText !== null && value === currentText)");
     expect(tableEditorSource).toContain("disabled={readOnly && !canInspectReadOnly}");
   });

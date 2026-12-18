@@ -255,6 +255,23 @@ actor APIClient {
         return response.memo
     }
 
+    func applyTableOperations(
+        memoId: String,
+        expectedRevision: Int,
+        operations: [JSONValue]
+    ) async throws -> MemoDetail {
+        struct Body: Encodable {
+            var expectedRevision: Int
+            var operations: [JSONValue]
+        }
+        let response: MemoResponse = try await request(
+            path: "/api/v1/memos/\(memoId)/table/operations",
+            method: "POST",
+            body: Body(expectedRevision: expectedRevision, operations: operations)
+        )
+        return response.memo
+    }
+
     func getMemo(id: String, includeDeleted: Bool = false) async throws -> MemoDetail {
         var query: [URLQueryItem] = []
         if includeDeleted { query.append(.init(name: "includeDeleted", value: "1")) }

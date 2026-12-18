@@ -120,9 +120,13 @@ export function parseTableHistory(value: unknown): TableHistory {
   const object = (input: unknown): input is Record<string, unknown> => !!input && typeof input === "object" && !Array.isArray(input);
   const id = (input: unknown): input is string => typeof input === "string" && input.length > 0 && input.length <= 80;
   const cell = (input: unknown): input is TableCellValue => input === null || typeof input === "string" || typeof input === "boolean"
-    || typeof input === "number" && Number.isFinite(input) || Array.isArray(input) && input.every(item => object(item)
-      && id(item.resourceId) && typeof item.filename === "string" && typeof item.mimeType === "string"
-      && typeof item.byteSize === "number" && Number.isFinite(item.byteSize) && item.byteSize >= 0);
+    || typeof input === "number" && Number.isFinite(input)
+    || Array.isArray(input) && (
+      input.every(item => typeof item === "string")
+      || input.every(item => object(item)
+        && id(item.resourceId) && typeof item.filename === "string" && typeof item.mimeType === "string"
+        && typeof item.byteSize === "number" && Number.isFinite(item.byteSize) && item.byteSize >= 0)
+    );
   if (!object(value) || !Array.isArray(value.events) || !Array.isArray(value.deleted) || !value.deleted.every(id)) throw new Error("Invalid table history");
   const events = value.events.map(item => {
     if (!object(item) || !id(item.id) || !id(item.recordId) || !id(item.fieldId) || typeof item.fieldName !== "string"

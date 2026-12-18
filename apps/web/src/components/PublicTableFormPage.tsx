@@ -1,4 +1,5 @@
 import { TableSelect, TableOption } from "./TableSelect";
+import { TableMultiSelect } from "./TableMultiSelect";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { DatePicker } from "./ui/date-picker";
 import { Checkbox } from "./ui/checkbox";
@@ -29,6 +30,7 @@ const submissionCells = (form: PublicTableForm, values: Record<string, unknown>)
 const emptyValue = (field: PublicTableFormField) => {
   if (field.type === "checkbox") return false;
   if (field.type === "attachment") return [] as { id: string; filename: string }[];
+  if (field.type === "multiSelect") return [] as string[];
   return "";
 };
 
@@ -197,6 +199,14 @@ export const PublicTableFormPage = () => {
                       <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
                     ))}
                   </TableSelect>
+                ) : field.type === "multiSelect" ? (
+                  <TableMultiSelect
+                    field={field}
+                    values={Array.isArray(value) ? (value as string[]) : []}
+                    placeholder={t("structuredTable.views.chooseOption")}
+                    className="min-h-10 rounded-md border border-slate-200 bg-card px-3 py-1.5 text-slate-900"
+                    onChange={(next) => setValues((current) => ({ ...current, [field.id]: next }))}
+                  />
                 ) : field.type === "date" || field.type === "datetime" ? (
                   <DatePicker label={field.name} className="w-full" required={field.required} withTime={field.type === "datetime"}
                     value={typeof value === "string" ? value : ""} onChange={next => setValues(current => ({ ...current, [field.id]: next }))} />

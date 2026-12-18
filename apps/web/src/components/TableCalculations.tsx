@@ -189,7 +189,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const original = source.fields.find(field => field.id === selectedId);
   const wasFormula = !!original && Object.hasOwn(source.computed ?? {}, selectedId);
   const [resultType, setResultType] = useState<TableField["type"]>(
-    original && original.type !== "attachment" ? original.type : "text",
+    original && original.type !== "attachment" && original.type !== "multiSelect" ? original.type : "text",
   );
   const canRetype = useMemo(() => {
     if (!original) return true;
@@ -213,7 +213,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const validity = useCallback((_id: string, invalid: boolean) => setInvalid(invalid), []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const fields = document.fields.filter(field => field.type !== "attachment");
+  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
   const save = async () => {
     if (!name.trim() || source.fields.some(field => field.id !== selectedId && field.name === name.trim())) {
       setError(t("calculations.uniqueName"));
@@ -284,7 +284,7 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     if (invalid) next.add(id); else next.delete(id);
     return next;
   }), []);
-  const fields = document.fields.filter(field => field.type !== "attachment");
+  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
   const targets = fields.filter(field => !Object.hasOwn(computed, field.id));
   const views = getTableViews(document);
   const update = (index: number, rule: TableRule) => setRules(rules.map((item, i) => i === index ? rule : item));

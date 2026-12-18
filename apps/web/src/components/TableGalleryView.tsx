@@ -42,6 +42,7 @@ export function TableGalleryView({
   onAddCoverField,
   onUploadCover,
   uploadingRecordId,
+  onOpenRecord,
   onOpenPage,
   openingRecordId,
 }: {
@@ -55,6 +56,7 @@ export function TableGalleryView({
   onAddCoverField?: () => void;
   onUploadCover?: (recordId: string, file: File) => Promise<void>;
   uploadingRecordId?: string | null;
+  onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
   openingRecordId?: string | null;
 }) {
@@ -211,7 +213,8 @@ export function TableGalleryView({
             return (
               <article
                 key={record.id}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-xs transition-shadow hover:shadow-sm"
+                onClick={() => onOpenRecord?.(record.id)}
+                className={`group flex flex-col overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-xs transition-shadow hover:shadow-sm ${onOpenRecord ? "cursor-pointer" : ""}`}
               >
                 {showCoverFrame && (
                   <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border/60 bg-muted/35">
@@ -234,7 +237,7 @@ export function TableGalleryView({
                                 type="button"
                                 disabled={Boolean(uploadingRecordId)}
                                 aria-label={t("structuredTable.views.galleryReplaceCover")}
-                                onClick={() => triggerCoverUpload(record.id)}
+                                onClick={(event) => { event.stopPropagation(); triggerCoverUpload(record.id); }}
                                 className="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-md border border-border/70 bg-background/85 text-foreground shadow-xs backdrop-blur-xs transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                               >
                                 {isUploading ? (
@@ -282,7 +285,7 @@ export function TableGalleryView({
                       <button
                         type="button"
                         disabled={Boolean(openingRecordId)}
-                        onClick={() => onOpenPage?.(record.id)}
+                        onClick={(event) => { event.stopPropagation(); onOpenPage?.(record.id); }}
                         className="flex min-w-0 flex-1 items-start gap-1.5 rounded-sm text-left text-sm font-medium leading-snug text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                       >
                         {isOpening ? (
@@ -298,7 +301,7 @@ export function TableGalleryView({
                     <button
                       type="button"
                       className="shrink-0 rounded px-1 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => onActivity(record.id)}
+                      onClick={(event) => { event.stopPropagation(); onActivity(record.id); }}
                     >
                       {t("calculations.activity")}
                     </button>

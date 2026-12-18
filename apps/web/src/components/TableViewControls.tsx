@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronsUpDown,
   Filter,
+  Layers,
   LayoutGrid,
   List,
   Loader2,
@@ -19,6 +20,7 @@ import {
   Rows2,
   Rows3,
   Rows4,
+  Search,
   Square,
   SquareKanban,
   Table2,
@@ -28,6 +30,8 @@ import { useTranslation } from "react-i18next";
 import {
   TABLE_ROW_HEIGHTS,
   createTableId,
+  isGroupableTableFieldType,
+  isOptionListOperator,
   isValidTypedTableFilter,
   tableFilterNeedsValue,
   TABLE_VIEW_FILTER_LIMIT,
@@ -35,6 +39,7 @@ import {
   type NamedTableView,
   type TableField,
   type TableViewFilter,
+  type TableViewGroup,
   type TableViewOperator,
   type TableViewSort,
 } from "@edgeever/shared";
@@ -61,6 +66,9 @@ type Props = {
   filterField?: TableField;
   clearFilterField: () => void;
   onRowHeight: (height: typeof TABLE_ROW_HEIGHTS[number]) => void;
+  onGroupBy?: (groupBy: TableViewGroup | undefined) => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
   fields: TableViewFieldCandidate[];
   views: NamedTableView[];
   active: NamedTableView;
@@ -367,15 +375,20 @@ function FilterValue({ field, rule, onChange }: {
     return <TableConditionOptions field={field} label={label} values={optionValues(rule)}
       change={values => onChange({ fieldId: field.id, operator, values })} />;
   }
+  if (field.type === "multiSelect" && isOptionListOperator(rule.operator)) {
+    return <TableConditionOptions field={field} label={label} values={optionValues(rule)}
+      change={values => onChange({ fieldId: field.id, operator: rule.operator, values })} />;
+  }
   const type = field.type === "number" && (!rule.legacy || (rule.operator === "eq" && Number.isFinite(Number(value)))) ? "number"
-    : field.type === "date" && (!rule.legacy || (rule.operator === "eq" && /^\d{4}-\d{2}-\d{2}$/.test(value))) ? "date" : "text";
+    : (field.type === "date" || field.type === "datetime") && (!rule.legacy || (rule.operator === "eq" && /^\d{4}-\d{2}-\d{2}$/.test(value))) ? "date" : "text";
+  const withTime = field.type === "datetime" && rule.operator !== "eq";
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      {type === "date" ? <DatePicker className="w-full" label={label} value={value} onChange={change} /> :
+      {type === "date" ? <DatePicker className="w-full" label={label} value={value} withTime={withTime} onChange={change} /> :
         <Input className="h-9 min-w-0 flex-1" aria-label={label} type={type} step={type === "number" ? "any" : undefined}
           value={value} onChange={(event) => change(event.target.value)} />}
       {rule.operator === "between" && (
-        <DatePicker className="w-full" label={t("structuredTable.views.endDate")}
+        <DatePicker className="w-full" label={t("structuredTable.views.endDate")} withTime={withTime}
           value={rule.endValue ?? ""} onChange={endValue => onChange({ ...rule, endValue })} />
       )}
     </div>
@@ -489,10 +502,14 @@ function ViewDialog({ filterField, mode, fields, views, active, readOnly, onComm
                       {fields.map((option) => <TableOption key={option.id} value={option.id}>{option.name}</TableOption>)}
                     </TableSelect>
                     <TableSelect className={selectClass} aria-label={t("structuredTable.views.operator")} value={current}
-                      onValueChange={next => changeFilter(id, next === "in" || next === "notIn"
-                        ? { fieldId: field.id, operator: next, values: optionValues(rule) } : newRule(field, next as TableViewOperator))}>
+                      onValueChange={next => changeFilter(id, isOptionListOperator(next as TableViewOperator)
+                        ? { fieldId: field.id, operator: next as TableViewOperator, values: optionValues(rule) } : newRule(field, next as TableViewOperator))}>
                       {operators.map((operator) => {
-                        const label = field.type === "date" && operator === "lt" ? "before" : field.type === "date" && operator === "gt" ? "after" : operator;
+                        const label = (field.type === "date" || field.type === "datetime") && operator === "lt"
+                          ? "before"
+                          : (field.type === "date" || field.type === "datetime") && operator === "gt"
+                            ? "after"
+                            : operator;
                         return <TableOption key={operator} value={operator}>{t(`structuredTable.operators.${label}`)}</TableOption>;
                       })}
                     </TableSelect>
@@ -629,6 +646,28 @@ export function TableViewControls(props: Props) {
           )}
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-1 py-0.5">
+          {props.onSearchQueryChange && (
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden="true" />
+              <Input
+                value={props.searchQuery ?? ""}
+                onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
+                placeholder={t("structuredTable.searchPlaceholder")}
+                aria-label={t("structuredTable.searchPlaceholder")}
+                className="h-8 w-36 rounded-md border-border/80 bg-card pl-7 pr-6 text-xs sm:w-44"
+              />
+              {props.searchQuery ? (
+                <button
+                  type="button"
+                  aria-label={t("structuredTable.clearSearch")}
+                  onClick={() => props.onSearchQueryChange?.("")}
+                  className="absolute right-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="size-3" />
+                </button>
+              ) : null}
+            </div>
+          )}
           {(["filter", "sort"] as const).map((item) => {
             const count = item === "filter" ? active.filters.length : active.sorts.length;
             const Icon = item === "filter" ? Filter : ArrowDownUp;
@@ -640,6 +679,51 @@ export function TableViewControls(props: Props) {
               </Button>
             );
           })}
+          {!readOnly && !active.layout && props.onGroupBy && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" size="sm" variant={active.groupBy ? "soft" : "ghost"}>
+                  <Layers className="size-3.5" />
+                  {t("structuredTable.group.label")}
+                  {active.groupBy && (
+                    <span className="max-w-20 truncate text-xs">
+                      · {props.fields.find((f) => f.id === active.groupBy?.fieldId)?.name ?? ""}
+                    </span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-60 space-y-2 p-3">
+                <p className="text-xs font-medium text-foreground">{t("structuredTable.group.title")}</p>
+                <div className="grid gap-1.5">
+                  <TableSelect
+                    aria-label={t("structuredTable.group.field")}
+                    className={`${selectClass} h-8 w-full text-xs`}
+                    value={active.groupBy?.fieldId ?? ""}
+                    onValueChange={(fieldId) => props.onGroupBy?.(fieldId ? { fieldId, direction: active.groupBy?.direction ?? "asc" } : undefined)}
+                  >
+                    <TableOption value="">{t("structuredTable.group.none")}</TableOption>
+                    {props.fields.filter((f) => isGroupableTableFieldType(f.type)).map((field) => (
+                      <TableOption key={field.id} value={field.id}>{field.name}</TableOption>
+                    ))}
+                  </TableSelect>
+                  {active.groupBy && (
+                    <TableSelect
+                      aria-label={t("structuredTable.views.direction")}
+                      className={`${selectClass} h-8 w-full text-xs`}
+                      value={active.groupBy.direction ?? "asc"}
+                      onValueChange={(direction) => props.onGroupBy?.({
+                        fieldId: active.groupBy!.fieldId,
+                        direction: direction === "desc" ? "desc" : "asc",
+                      })}
+                    >
+                      <TableOption value="asc">{t("structuredTable.ascending")}</TableOption>
+                      <TableOption value="desc">{t("structuredTable.descending")}</TableOption>
+                    </TableSelect>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
           {!readOnly && !active.layout && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
