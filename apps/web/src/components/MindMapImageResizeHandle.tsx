@@ -7,6 +7,7 @@ import {
   type MindMapNodeImage,
 } from "@edgeever/shared";
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type Point = { x: number; y: number };
 type Box = { left: number; top: number; width: number; height: number };
@@ -25,6 +26,7 @@ export function MindMapImageResizeHandle({
 }) {
   const [anchor, setAnchor] = useState<Box | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   const drag = useRef<Drag | null>(null);
   const natural = mindMapImageNaturalSize(image);
   const box = mindMapNodeImageBox(image);
@@ -95,60 +97,67 @@ export function MindMapImageResizeHandle({
         <div aria-hidden="true" className="pointer-events-none absolute z-20 rounded border-2 border-blue-500 bg-blue-400/10"
           style={{ left: anchor.left, top: anchor.top, width, height }} />
       ) : null}
-      <button
-        type="button"
-        aria-label={label}
-        aria-keyshortcuts="ArrowUp ArrowRight ArrowDown ArrowLeft"
-        title={label}
-        data-mind-map-image-resize-handle
-        className="absolute z-20 flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize touch-none select-none items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-blue-500"
-        style={{ left: anchor.left + width, top: anchor.top + height }}
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0 || drag.current) return;
-          event.stopPropagation();
-          event.preventDefault();
-          event.currentTarget.focus({ preventScroll: true });
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = { pointerId: event.pointerId, start: localPoint(event), initial };
-        }}
-        onPointerMove={(event) => {
-          const active = drag.current;
-          if (!active || active.pointerId !== event.pointerId) return;
-          event.stopPropagation();
-          const size = calculate(event, active);
-          setPreview(size === active.initial ? null : size);
-        }}
-        onPointerUp={(event) => {
-          const active = drag.current;
-          if (!active || active.pointerId !== event.pointerId) return;
-          event.stopPropagation();
-          const size = calculate(event, active);
-          cancel();
-          if (size !== active.initial) onCommit(size);
-        }}
-        onPointerCancel={(event) => { if (event.pointerId === drag.current?.pointerId) cancel(); }}
-        onLostPointerCapture={(event) => { if (event.pointerId === drag.current?.pointerId) cancel(); }}
-        onClick={(event) => { event.stopPropagation(); }}
-        onDoubleClick={(event) => { event.stopPropagation(); }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape" && drag.current) {
-            event.preventDefault();
-            event.stopPropagation();
-            cancel();
-            return;
-          }
-          const direction = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1
-            : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1 : 0;
-          if (!direction || drag.current) return;
-          event.preventDefault();
-          event.stopPropagation();
-          const step = sizedMindMapImageBox(natural, direction * (event.shiftKey ? 24 : 8));
-          const size = resizedMindMapImageDisplaySize(natural, initial, step.width, step.height);
-          if (size !== initial) onCommit(size);
-        }}
-      >
-        <span aria-hidden="true" className="size-2.5 rounded-sm border border-white bg-blue-600 shadow-sm" />
-      </button>
+      <Tooltip open={tooltipOpen} onOpenChange={(open) => {
+        if (!open || !drag.current) setTooltipOpen(open);
+      }}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={label}
+            aria-keyshortcuts="ArrowUp ArrowRight ArrowDown ArrowLeft"
+            data-mind-map-image-resize-handle
+            className="absolute z-20 flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize touch-none select-none items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-blue-500"
+            style={{ left: anchor.left + width, top: anchor.top + height }}
+            onPointerDown={(event) => {
+              if (!event.isPrimary || event.button !== 0 || drag.current) return;
+              event.stopPropagation();
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { pointerId: event.pointerId, start: localPoint(event), initial };
+              setTooltipOpen(false);
+              event.currentTarget.focus({ preventScroll: true });
+            }}
+            onPointerMove={(event) => {
+              const active = drag.current;
+              if (!active || active.pointerId !== event.pointerId) return;
+              event.stopPropagation();
+              const size = calculate(event, active);
+              setPreview(size === active.initial ? null : size);
+            }}
+            onPointerUp={(event) => {
+              const active = drag.current;
+              if (!active || active.pointerId !== event.pointerId) return;
+              event.stopPropagation();
+              const size = calculate(event, active);
+              cancel();
+              if (size !== active.initial) onCommit(size);
+            }}
+            onPointerCancel={(event) => { if (event.pointerId === drag.current?.pointerId) cancel(); }}
+            onLostPointerCapture={(event) => { if (event.pointerId === drag.current?.pointerId) cancel(); }}
+            onClick={(event) => { event.stopPropagation(); }}
+            onDoubleClick={(event) => { event.stopPropagation(); }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && drag.current) {
+                event.preventDefault();
+                event.stopPropagation();
+                cancel();
+                return;
+              }
+              const direction = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1
+                : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1 : 0;
+              if (!direction || drag.current) return;
+              event.preventDefault();
+              event.stopPropagation();
+              const step = sizedMindMapImageBox(natural, direction * (event.shiftKey ? 24 : 8));
+              const size = resizedMindMapImageDisplaySize(natural, initial, step.width, step.height);
+              if (size !== initial) onCommit(size);
+            }}
+          >
+            <span aria-hidden="true" className="size-2.5 rounded-sm border border-white bg-blue-600 shadow-sm" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
     </>
   );
 }
