@@ -118,7 +118,6 @@ function IconAction({ label, children, onClick, disabled }: {
 function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fields" | "views" | "readOnly" | "onCommit">) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [tooltipOpen, setTooltipOpen] = useState(false);
   const [pickedLayout, setPickedLayout] = useState<TableViewLayoutKind | null>(null);
   const [pendingTarget, setPendingTarget] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -213,26 +212,21 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
-      <Tooltip open={!open && tooltipOpen} onOpenChange={setTooltipOpen}>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("structuredTable.views.new")}
-              className={`size-7 shrink-0 rounded-full transition-colors ${
-                open
-                  ? "bg-muted text-foreground"
-                  : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-              }`}
-            >
-              <Plus className="size-4" />
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{t("structuredTable.views.new")}</TooltipContent>
-      </Tooltip>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={`h-7 shrink-0 gap-1 rounded-md px-2 text-xs font-normal transition-colors ${
+            open
+              ? "bg-muted text-foreground"
+              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+          }`}
+        >
+          <Plus aria-hidden="true" className="size-3.5 shrink-0" />
+          <span>{t("structuredTable.views.new")}</span>
+        </Button>
+      </PopoverTrigger>
       <PopoverContent
         align="start"
         sideOffset={6}
