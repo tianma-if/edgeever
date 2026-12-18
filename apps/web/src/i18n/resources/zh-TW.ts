@@ -167,6 +167,12 @@ export const zhTW = {
       insertAbove: "在上方插入列",
       insertBelow: "在下方插入列",
     },
+    ghostRow: {
+      placeholder: "輸入以新增記錄…",
+      addTooltip: "點擊儲存格輸入以新增記錄",
+      hiddenByFilter: "已新增記錄，但未符合目前篩選或搜尋條件。",
+      openRecord: "查看記錄",
+    },
     addOption: "添加選項",
     addOptionHint: "輸入選項名稱（支持逗號批次添加）",
     removeOption: "刪除選項",

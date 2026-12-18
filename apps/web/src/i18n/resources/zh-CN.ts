@@ -184,6 +184,12 @@ export const zhCN = {
       insertAbove: "在上方插入行",
       insertBelow: "在下方插入行",
     },
+    ghostRow: {
+      placeholder: "输入以添加记录…",
+      addTooltip: "点击单元格输入以添加记录",
+      hiddenByFilter: "已添加新记录，但未匹配当前筛选或搜索条件。",
+      openRecord: "查看记录",
+    },
     columnProperties: "属性",
     moveColumnUp: "上移「{{name}}」",
     moveColumnDown: "下移「{{name}}」",

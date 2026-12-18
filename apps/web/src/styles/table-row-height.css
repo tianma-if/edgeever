@@ -1,8 +1,10 @@
-table[data-row-height] tr[data-record-id] > td {
+table[data-row-height] tr[data-record-id] > td,
+table[data-row-height] tr[data-ghost-row] > td {
   padding-block: 3px 4px;
 }
 
-table[data-row-height="low"] tr[data-record-id] > td {
+table[data-row-height="low"] tr[data-record-id] > td,
+table[data-row-height] tr[data-ghost-row] > td {
   vertical-align: middle;
 }
 

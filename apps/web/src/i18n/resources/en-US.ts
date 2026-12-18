@@ -184,6 +184,12 @@ export const enUS = {
       insertAbove: "Insert row above",
       insertBelow: "Insert row below",
     },
+    ghostRow: {
+      placeholder: "Add a record…",
+      addTooltip: "Click a cell to add a record",
+      hiddenByFilter: "New record added, but it doesn't match the current filter or search.",
+      openRecord: "View record",
+    },
     columnProperties: "Properties",
     moveColumnUp: "Move {{name}} up",
     moveColumnDown: "Move {{name}} down",

@@ -14,7 +14,7 @@ import { MEMO_SYNC_ACKNOWLEDGED_EVENT, SYNC_QUEUE_CHANGED_EVENT } from "@/lib/sy
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sigma, CalendarClock, CalendarDays, ChevronLeft, ExternalLink, FileText, Form, Hash, Link2, List, ListChecks, Paperclip, Pencil, Plus, Redo2, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, Undo2 } from "lucide-react";
+import { Sigma, CalendarClock, CalendarDays, ChevronLeft, ExternalLink, FileText, Form, Hash, Link2, List, ListChecks, Paperclip, Pencil, Plus, Redo2, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   addTableField,
@@ -82,6 +82,8 @@ import { TableGalleryView } from "@/components/TableGalleryView";
 import { TableListView } from "@/components/TableListView";
 import { TableChartView } from "@/components/TableChartView";
 import { TableGridView } from "@/components/TableGridView";
+import { TableGhostRow } from "@/components/TableGhostRow";
+import { useTableGhostRow } from "@/components/useTableGhostRow";
 import { TableBatchBar } from "@/components/TableBatchBar";
 import { TableExportMenu } from "@/components/TableExportMenu";
 import { TableRecordDetailDialog } from "@/components/TableRecordDetailDialog";
@@ -101,6 +103,7 @@ import { EDITOR_LOCAL_SAVE_DELAY_MS, formatShortcutBinding, getNotebookMoveOptio
 import { createLocalEditSession } from "@/components/editor/editor-pane-helpers";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import { canInspectTableCellReadOnly, isExpandableTableEditField } from "@/lib/table-cell-popover";
+import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
 import { resolveSafeTableUrl } from "@/lib/table-url";
 import type { EdgeEverRepository } from "@/lib/repository";
 
@@ -663,6 +666,7 @@ export const TableEditorPane = ({
   const titleRef = useRef(title);
   const documentRef = useRef(document);
   const editingRef = useRef(editing);
+  const commitGhostTextRef = useRef<(field: TableField, value: string) => void>(() => undefined);
   const pendingUploadIdsRef = useRef(new Set<string>());
   const [attachmentUploads, setAttachmentUploads] = useState<Map<string, AttachmentUploadState>>(() => new Map());
   const savingRef = useRef(false);
@@ -797,6 +801,17 @@ export const TableEditorPane = ({
     const current = documentRef.current;
     const cell = editingRef.current;
     if (!current || !cell) return;
+    if (cell.recordId === GHOST_ROW_RECORD_ID) {
+      const target = current.fields.find((item) => item.id === cell.fieldId);
+      if (target) {
+        commitGhostTextRef.current(target, value);
+      } else {
+        editingRef.current = null;
+        draftRef.current = "";
+        setEditing(null);
+      }
+      return;
+    }
     const pageField = getTablePageField(current);
     if (pageField && pageField.id === cell.fieldId && !MemoCreateSchema.shape.title.safeParse(value).success) {
       setSaveError(t("structuredTable.pageTitleLimit"));
@@ -1014,6 +1029,27 @@ export const TableEditorPane = ({
     const byId = new Map(document?.fields.map(field => [field.id, field]));
     return columns.map(column => byId.get(column.fieldId)!);
   }, [columns, document?.fields]);
+  const ghostRow = useTableGhostRow({
+    memoId: memo.id,
+    readOnly,
+    recordLimitReached: (document?.records.length ?? 0) >= TABLE_RECORD_LIMIT,
+    document,
+    documentRef,
+    activeView,
+    gridFields,
+    visibleRecords,
+    searchQuery,
+    editingRef,
+    draftRef,
+    setEditing,
+    setSaveError,
+    editRecord,
+    attachmentUploads,
+    setAttachmentUploads,
+    attachmentUploadKey,
+    pageTitleLimitMessage: t("structuredTable.pageTitleLimit"),
+  });
+  commitGhostTextRef.current = ghostRow.commitTextValue;
   const assistantMarkdown = aiAssistantOpen && document ? markdownFor(document).markdown : memo.contentMarkdown;
   const assistantLauncher = !readOnly && !aiAssistantOpen ? (
     <IconTooltip
@@ -1682,6 +1718,38 @@ export const TableEditorPane = ({
       </div>}
       {desktopConflict.error && <p role="alert" className="break-words px-3 py-1 text-sm text-destructive">{desktopConflict.error.message}</p>}
       {editError && <p role="alert" className="break-words px-3 py-1 text-sm text-destructive">{editError}</p>}
+      {ghostRow.hiddenCreatedRecordId && document.records.some((row) => row.id === ghostRow.hiddenCreatedRecordId) && (
+        <div role="status" className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+          <span>{t("structuredTable.ghostRow.hiddenByFilter")}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-6 px-2 text-xs"
+            onClick={() => {
+              setDetailRecordId(ghostRow.hiddenCreatedRecordId);
+              ghostRow.dismissHiddenNotice();
+            }}
+          >
+            {t("structuredTable.ghostRow.openRecord")}
+          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="ml-auto size-6"
+                aria-label={t("common.close")}
+                onClick={ghostRow.dismissHiddenNotice}
+              >
+                <X className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("common.close")}</TooltipContent>
+          </Tooltip>
+        </div>
+      )}
       <TableFormDialog
         memoId={memo.id}
         memoTitle={title}
@@ -1810,9 +1878,34 @@ export const TableEditorPane = ({
               field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id)
                 ? renderPageTitle(field, row) : renderRecordCell(field, row)
             }
+            renderGhostRow={ghostRow.showGhostRow ? ({ leadSticky, sticky }) => (
+              <TableGhostRow
+                memoId={memo.id}
+                document={document}
+                gridFields={gridFields}
+                leadSticky={leadSticky}
+                sticky={sticky}
+                repository={repository}
+                editingFieldId={editing?.recordId === GHOST_ROW_RECORD_ID ? editing.fieldId : null}
+                generation={ghostRow.generation}
+                uploadStates={ghostRow.uploadStates}
+                onStartEdit={ghostRow.startEdit}
+                onCancelEdit={ghostRow.cancelEdit}
+                onDraft={(value) => { draftRef.current = value; }}
+                onCommitText={ghostRow.commitTextValue}
+                onPromote={(field, value) => { ghostRow.promote(field, value); }}
+                onCreateOption={addOptionToField}
+                onAddAttachment={ghostRow.addAttachment}
+                onUploadedAttachment={(resourceId) => pendingUploadIdsRef.current.add(resourceId)}
+                onAttachmentUploadState={ghostRow.setAttachmentUploadState}
+                onCellKeyDown={ghostRow.handleCellKeyDown}
+              />
+            ) : undefined}
+            pendingFocusCell={ghostRow.pendingFocusCell}
+            onClearPendingFocus={ghostRow.clearPendingFocus}
           />
         )}
-        {visibleRecords.length === 0 && activeView.layout?.type !== "chart" ? (
+        {visibleRecords.length === 0 && activeView.layout?.type !== "chart" && (filtered || !ghostRow.showGhostRow) ? (
           <p className="px-4 py-8 text-sm text-slate-500">{filtered ? t("structuredTable.noMatches") : t("structuredTable.empty")}</p>
         ) : null}
       </div>

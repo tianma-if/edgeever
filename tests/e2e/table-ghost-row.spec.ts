@@ -1,0 +1,184 @@
+import { expect, test } from "@playwright/test";
+import {
+  getTableViews,
+  markdownToDoc,
+  parseTableDocument,
+  saveTableViews,
+  serializeTableDocument,
+  tableFallbackMarkdown,
+  type LegacyTableDocument,
+} from "@edgeever/shared";
+
+test("trailing ghost row stays virtual until filled, promotes on first edit, and spawns a fresh empty row", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const { notebooks } = await (await page.request.get("/api/v1/notebooks")).json();
+
+  const legacy: LegacyTableDocument = {
+    schemaVersion: 1,
+    fields: [
+      { id: "title", name: "名称", type: "text", page: true },
+      { id: "status", name: "状态", type: "select", options: ["未开始", "进行中", "完成"] },
+      { id: "hours", name: "预计工时", type: "number" },
+      { id: "done", name: "已完成", type: "checkbox" },
+    ],
+    records: [
+      { id: "rec_1", cells: { title: "已有任务 1", status: "完成", hours: 2, done: true } },
+      { id: "rec_2", cells: { title: "已有任务 2", status: "进行中", hours: 4, done: false } },
+    ],
+    view: { filters: [], sort: null },
+  };
+  const table = saveTableViews(legacy, [
+    { ...getTableViews(legacy)[0]!, name: "默认视图" },
+    {
+      id: "view_doing",
+      name: "进行中视图",
+      match: "all",
+      filters: [{ fieldId: "status", operator: "eq", value: "进行中" }],
+      sorts: [],
+    },
+  ]);
+
+  const created = await page.request.post("/api/v1/memos", {
+    data: {
+      notebookId: notebooks[0].id,
+      title: `Ghost row ${Date.now()}`,
+      contentMarkdown: serializeTableDocument(table),
+      contentJson: markdownToDoc(tableFallbackMarkdown(table)),
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { memo } = await created.json();
+  const path = `/api/v1/memos/${memo.id}`;
+
+  try {
+    await page.goto("/");
+    await page.getByRole("button", { name: "全部笔记", exact: true }).click();
+    await page.getByPlaceholder("搜索笔记").fill(memo.title);
+    await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
+
+    const grid = page.locator(".edgeever-workspace-editor table");
+    const realRows = grid.locator("tbody tr[data-record-id]");
+    const ghostRow = grid.locator("tbody tr[data-ghost-row]");
+
+    await expect(realRows).toHaveCount(2);
+    await expect(ghostRow).toHaveCount(1);
+    await expect(grid.locator("tfoot td").first()).toHaveText("2");
+
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PATCH" && new URL(request.url()).pathname === path) writes.push(request.url());
+    });
+
+    // 1. Opening ghost cell and committing whitespace / pressing Escape creates no record or save.
+    const ghostTitleTrigger = ghostRow.locator('td[data-field-id="title"] button.grid-hit');
+    await ghostTitleTrigger.click();
+    const titleDialog = page.getByRole("dialog", { name: "名称", exact: true });
+    const titleInput = titleDialog.getByRole("textbox", { name: "名称", exact: true });
+    await expect(titleInput).toBeFocused();
+    await titleInput.fill("   ");
+    await titleInput.press("Enter");
+    await expect(titleDialog).toHaveCount(0);
+    await expect(realRows).toHaveCount(2);
+    await expect(ghostRow).toHaveCount(1);
+
+    await ghostTitleTrigger.click();
+    await titleInput.fill("放弃输入");
+    await titleInput.press("Escape");
+    await expect(titleDialog).toHaveCount(0);
+    await page.waitForTimeout(350);
+    await expect(realRows).toHaveCount(2);
+    expect(writes).toHaveLength(0);
+
+    // 2. Typing into the page-title cell of the ghost row and pressing Enter promotes it and keeps a fresh ghost row.
+    const firstSave = page.waitForResponse((response) => response.request().method() === "PATCH"
+      && new URL(response.url()).pathname === path);
+    await ghostTitleTrigger.click();
+    await titleInput.fill("幽灵行任务 3");
+    await titleInput.press("Enter");
+
+    await expect(realRows).toHaveCount(3);
+    await expect(ghostRow).toHaveCount(1);
+    await expect(grid.locator("tfoot td").first()).toHaveText("3");
+    await expect(realRows.nth(2)).toContainText("幽灵行任务 3");
+    expect((await firstSave).status()).toBe(200);
+
+    // 3. Typing into the new ghost row and pressing Tab promotes it and moves focus to the next cell of the new real row.
+    await ghostTitleTrigger.click();
+    await titleInput.fill("幽灵行任务 4");
+    await titleInput.press("Tab");
+
+    await expect(realRows).toHaveCount(4);
+    await expect(ghostRow).toHaveCount(1);
+    const fourthRowStatusButton = realRows.nth(3).locator('td[data-field-id="status"] button.grid-hit');
+    await expect(fourthRowStatusButton).toBeFocused();
+
+    // 4. Directly selecting a status on the ghost row promotes a 5th row and spawns another empty ghost row.
+    await ghostRow.locator('td[data-field-id="status"] button.grid-hit').click();
+    await page.getByRole("option", { name: "进行中", exact: true }).click();
+    await expect(realRows).toHaveCount(5);
+    await expect(ghostRow).toHaveCount(1);
+    await expect(realRows.nth(4)).toContainText("进行中");
+
+    // 5. Directly checking the checkbox on the ghost row promotes a 6th row.
+    const sixthSave = page.waitForResponse((response) => response.request().method() === "PATCH"
+      && new URL(response.url()).pathname === path);
+    await ghostRow.locator('td[data-field-id="done"] button.grid-hit').click();
+    await expect(realRows).toHaveCount(6);
+    await expect(ghostRow).toHaveCount(1);
+    expect((await sixthSave).status()).toBe(200);
+
+    // 6. Filtered view seeds exact-match filters so the new row stays visible.
+    await page.getByRole("button", { name: "进行中视图", exact: true }).click();
+    await expect(realRows).toHaveCount(2);
+    await expect(ghostRow).toHaveCount(1);
+    const filteredSave = page.waitForResponse((response) => response.request().method() === "PATCH"
+      && new URL(response.url()).pathname === path);
+    await ghostTitleTrigger.click();
+    await titleInput.fill("筛选视图新建任务");
+    await titleInput.press("Enter");
+    await expect(realRows).toHaveCount(3);
+    await expect(realRows.nth(2)).toContainText("筛选视图新建任务");
+    await expect(realRows.nth(2)).toContainText("进行中");
+    expect((await filteredSave).status()).toBe(200);
+
+    // 7. When search hides a newly promoted row, show the notice with "查看记录".
+    await page.getByPlaceholder("搜索记录…").fill("绝对搜不到的词");
+    await expect(realRows).toHaveCount(0);
+    await expect(ghostRow).toHaveCount(1);
+    const hiddenSave = page.waitForResponse((response) => response.request().method() === "PATCH"
+      && new URL(response.url()).pathname === path);
+    await ghostTitleTrigger.click();
+    await titleInput.fill("被搜索隐藏的任务");
+    await titleInput.press("Enter");
+    await expect(page.locator(".edgeever-workspace-editor").getByRole("status")).toContainText("已添加新记录");
+    await expect(page.getByRole("button", { name: "查看记录", exact: true })).toBeVisible();
+    expect((await hiddenSave).status()).toBe(200);
+
+    // 8. Clicking the lead "+" button opens the primary ghost cell directly.
+    await page.getByPlaceholder("搜索记录…").fill("");
+    await ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true }).click();
+    await expect(titleInput).toBeFocused();
+    await titleInput.press("Escape");
+    await expect(titleDialog).toHaveCount(0);
+
+    // 9. Enabling grouping hides the ghost row; clearing grouping brings it back.
+    await page.getByRole("button", { name: "默认视图", exact: true }).click();
+    await page.getByRole("button", { name: "分组", exact: true }).click();
+    await page.getByRole("combobox", { name: "分组字段", exact: true }).click();
+    await page.getByRole("option", { name: "状态", exact: true }).click();
+    await expect(ghostRow).toHaveCount(0);
+    await page.getByRole("combobox", { name: "分组字段", exact: true }).click();
+    await page.getByRole("option", { name: "不分组", exact: true }).click();
+    await expect(ghostRow).toHaveCount(1);
+
+    // Verify server persisted exactly 8 real records (no phantom ghost rows).
+    const persisted = await (await page.request.get(path)).json();
+    const reopened = parseTableDocument(persisted.memo.contentMarkdown)!;
+    expect(reopened.records).toHaveLength(8);
+    expect(reopened.records.at(-1)?.cells.title).toBe("被搜索隐藏的任务");
+  } finally {
+    await page.request.delete(path);
+    await page.request.delete(`${path}?permanent=1`);
+  }
+});

@@ -15,6 +15,7 @@ export function TableMultiSelect({
   className,
   onChange,
   onCreateOption,
+  onOpenChange,
 }: {
   field: Pick<TableField, "name" | "options" | "optionColors">;
   values: readonly string[];
@@ -23,6 +24,7 @@ export function TableMultiSelect({
   className?: string;
   onChange: (next: string[]) => void;
   onCreateOption?: (option: string) => void;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -69,7 +71,14 @@ export function TableMultiSelect({
   };
 
   return (
-    <Popover open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQuery(""); }}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+        onOpenChange?.(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           type="button"

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,6 +20,7 @@ import { TableGroupHeaderRow } from "./TableGroupHeaderRow";
 import { TableRowActionsCell, TableRowLeadCell } from "./TableRowActionsMenu";
 import { TableSummaryRow } from "./TableSummaryRow";
 import { Checkbox } from "./ui/checkbox";
+import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
 
 const ROW_HEIGHT = { low: 40, medium: 64, high: 88, extraHigh: 136, auto: 40 };
 const GROUP_HEADER_HEIGHT = 38;
@@ -68,6 +69,9 @@ export function TableGridView({
   renderHeader,
   renderResizeHandle,
   renderCell,
+  renderGhostRow,
+  pendingFocusCell,
+  onClearPendingFocus,
 }: {
   memoId: string;
   document: TableDocument;
@@ -100,6 +104,12 @@ export function TableGridView({
   renderHeader: (field: TableField) => ReactNode;
   renderResizeHandle: (field: TableField, width: number, preview: (width: number | null) => void, commit: (width: number) => void) => ReactNode;
   renderCell: (field: TableField, record: TableRecord) => ReactNode;
+  renderGhostRow?: (layout: {
+    leadSticky: CSSProperties;
+    sticky: readonly (CSSProperties | undefined)[];
+  }) => ReactNode;
+  pendingFocusCell?: { recordId: string; fieldId: string } | null;
+  onClearPendingFocus?: () => void;
 }) {
   const { t } = useTranslation();
   const drag = useColumnDrag(false);
@@ -108,6 +118,7 @@ export function TableGridView({
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
   const [draggingRowId, setDraggingRowId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null);
+  const tableRef = useRef<HTMLTableElement | null>(null);
 
   const groupField = useMemo(
     () => (activeView.groupBy ? document.fields.find((f) => f.id === activeView.groupBy!.fieldId) ?? null : null),
@@ -178,6 +189,55 @@ export function TableGridView({
     if (offset && anchor) rowVirtualizer.scrollToIndex(anchor.index, { align: "start" });
   }, [rowHeight, rowVirtualizer, scrollRef]);
 
+  useEffect(() => {
+    if (!pendingFocusCell) return;
+    let cancelled = false;
+    let frameId: number | null = null;
+
+    const focusCell = (remainingAttempts: number) => {
+      if (cancelled) return;
+      const table = tableRef.current;
+      if (!table) {
+        onClearPendingFocus?.();
+        return;
+      }
+      const fieldSelector = `td[data-field-id="${CSS.escape(pendingFocusCell.fieldId)}"]`;
+      const selector = pendingFocusCell.recordId === GHOST_ROW_RECORD_ID
+        ? `tr[data-ghost-row] ${fieldSelector}`
+        : `tr[data-record-id="${CSS.escape(pendingFocusCell.recordId)}"] ${fieldSelector}`;
+      const cell = table.querySelector<HTMLTableCellElement>(selector);
+      const trigger = cell?.querySelector<HTMLButtonElement>("button.grid-hit:enabled");
+      if (trigger) {
+        trigger.focus();
+        if (trigger.hasAttribute("data-edit-cell")) trigger.click();
+        onClearPendingFocus?.();
+        return;
+      }
+      if (pendingFocusCell.recordId !== GHOST_ROW_RECORD_ID) {
+        const index = rowItemIndices.get(pendingFocusCell.recordId);
+        if (index === undefined) {
+          onClearPendingFocus?.();
+          return;
+        }
+        if (remainingAttempts > 0) {
+          rowVirtualizer.scrollToIndex(index, { align: "auto" });
+          frameId = window.requestAnimationFrame(() => focusCell(remainingAttempts - 1));
+          return;
+        }
+      } else if (remainingAttempts > 0) {
+        frameId = window.requestAnimationFrame(() => focusCell(remainingAttempts - 1));
+        return;
+      }
+      onClearPendingFocus?.();
+    };
+
+    frameId = window.requestAnimationFrame(() => focusCell(4));
+    return () => {
+      cancelled = true;
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
+  }, [onClearPendingFocus, pendingFocusCell, rowItemIndices, rowVirtualizer]);
+
   const virtualRows = rowVirtualizer.getVirtualItems();
   const fieldWidths = columns.map((column, index) =>
     previewWidth?.fieldId === column.fieldId
@@ -216,12 +276,15 @@ export function TableGridView({
     });
   };
 
+  const ghostRow = renderGhostRow?.({ leadSticky, sticky });
+
   return (
     <table
+      ref={tableRef}
       className="min-w-full table-fixed border-separate border-spacing-0"
       style={{ width: fieldWidths.reduce((sum, width) => sum + width, TABLE_LEAD_WIDTH + TABLE_ACTION_WIDTH) }}
       data-row-height={rowHeight}
-      aria-rowcount={rows.length + 1}
+      aria-rowcount={rows.length + 1 + (ghostRow ? 1 : 0)}
     >
       <colgroup>
         <col style={{ width: TABLE_LEAD_WIDTH }} />
@@ -368,6 +431,7 @@ export function TableGridView({
                 {gridFields.map((field, fieldIndex) => (
                   <td
                     key={field.id}
+                    data-field-id={field.id}
                     style={sticky[fieldIndex]}
                     onKeyDown={onCellKeyDown}
                     className="grid-data-cell relative overflow-hidden border-b border-border/70 px-2 py-1 align-top"
@@ -396,6 +460,7 @@ export function TableGridView({
           height={rowVirtualizer.getTotalSize() - (virtualRows.at(-1)?.end ?? 0)}
           columns={totalColSpan}
         />
+        {ghostRow}
       </tbody>
       {rows.length > 0 && (
         <TableSummaryRow
