@@ -1,6 +1,6 @@
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE ai_decision_model_configs (
+CREATE TABLE IF NOT EXISTS ai_decision_model_configs (
   workspace_id TEXT PRIMARY KEY,
   provider TEXT NOT NULL CHECK (provider IN ('typesafe', 'alibaba-bailian', 'volcengine-ark', 'ant-dtmaas')),
   base_url TEXT NOT NULL,
