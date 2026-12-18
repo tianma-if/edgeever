@@ -51,7 +51,7 @@ export const zhCN = {
     preview: "预览",
     editSource: "编辑源码",
     sourceLabel: "HTML 源码",
-    height: "预览高度",
+    height: "最小高度",
     back: "返回笔记列表",
     save: "保存",
     saving: "保存中…",

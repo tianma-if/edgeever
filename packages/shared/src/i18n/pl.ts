@@ -51,7 +51,7 @@ export const pl = {
     preview: "Podgląd",
     editSource: "Edytuj kod źródłowy",
     sourceLabel: "Kod źródłowy HTML",
-    height: "Wysokość podglądu",
+    height: "Minimalna wysokość",
     back: "Powrót do notatek",
     save: "Zapisz",
     saving: "Zapisywanie…",

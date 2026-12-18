@@ -1,4 +1,4 @@
-import { ArrowLeft, Code2, Eye, LoaderCircle, Save } from "lucide-react";
+import { ArrowLeft, Code2, Eye, LoaderCircle, Minimize2, Save } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -198,6 +198,10 @@ saveRef.current = () => save();
   }, [dirty, readOnly]);
 
   useEffect(() => {
+    if (desktopFocusMode) setMode("preview");
+  }, [desktopFocusMode]);
+
+  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
@@ -239,8 +243,62 @@ saveRef.current = () => save();
         ? t("html.unsaved")
         : t("html.saved");
 
+  const sourceMode = !desktopFocusMode && mode === "source";
+
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-card" data-html-workbench>
+    <div
+      className={cn("relative flex h-full min-h-0 min-w-0 flex-1 flex-col", desktopFocusMode ? "bg-white" : "bg-card")}
+      data-html-workbench
+      data-html-focus-mode={desktopFocusMode ? "true" : undefined}
+    >
+      {desktopFocusMode ? (
+        <div className="relative h-full min-h-0 w-full flex-1 overflow-hidden" data-html-focus-preview>
+          {rendered.html ? (
+            <HtmlDocumentFrame
+              html={rendered.html}
+              height={height}
+              title={t("html.previewLabel")}
+              fit="fill"
+              className="h-full w-full rounded-none ring-0"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center px-6 text-center text-sm text-slate-500">
+              {t("html.loadError")}
+            </div>
+          )}
+          <div className="pointer-events-none absolute right-5 top-3 z-20 flex items-center gap-2">
+            {error && (
+              <span
+                role="alert"
+                className="max-w-xs truncate rounded-full bg-amber-900/90 px-2.5 py-1 text-xs font-medium text-amber-50 shadow-sm"
+              >
+                {error}
+              </span>
+            )}
+            {(dirty || saving) && (
+              <span
+                role="status"
+                className="rounded-full bg-slate-900/85 px-2.5 py-1 text-xs font-medium text-white shadow-sm"
+              >
+                {status}
+              </span>
+            )}
+            <IconTooltip label={t("editor.exitFocusMode")}>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="pointer-events-auto h-9 w-9 rounded-full bg-slate-900/85 text-white shadow-md ring-1 ring-white/30 backdrop-blur-sm hover:bg-slate-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                aria-label={t("editor.exitFocusMode")}
+                onClick={onToggleDesktopFocusMode}
+              >
+                <Minimize2 className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </IconTooltip>
+          </div>
+        </div>
+      ) : (
+        <>
       <header className="shrink-0 border-b border-slate-200 bg-card">
         <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-4 sm:flex-nowrap">
@@ -376,8 +434,8 @@ saveRef.current = () => save();
           </div>
         )}
       </header>
-      <div className={cn("min-h-0 flex-1", mode === "source" ? "overflow-hidden p-3" : "overflow-auto bg-slate-100/60 p-3 dark:bg-slate-950/40 sm:p-5")}>
-        {mode === "source" ? (
+      <div className={cn("min-h-0 flex-1", sourceMode ? "overflow-hidden p-3" : "overflow-auto bg-slate-100/60 p-3 dark:bg-slate-950/40 sm:p-5")}>
+        {sourceMode ? (
           <div className="mx-auto h-full min-h-[360px] w-full max-w-6xl">
             <HtmlSourceEditor
               value={htmlSource}
@@ -389,7 +447,7 @@ saveRef.current = () => save();
           </div>
         ) : rendered.html ? (
           <div className="mx-auto w-full max-w-6xl rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-            <HtmlDocumentFrame html={rendered.html} height={height} title={t("html.previewLabel")} className="border-0" />
+            <HtmlDocumentFrame html={rendered.html} height={height} title={t("html.previewLabel")} fit="content" className="rounded-md ring-0" />
           </div>
         ) : (
           <div className="mx-auto flex min-h-[240px] max-w-xl items-center justify-center rounded-xl border border-dashed border-slate-300 bg-card px-6 text-center text-sm text-slate-500">
@@ -397,6 +455,8 @@ saveRef.current = () => save();
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

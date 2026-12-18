@@ -51,7 +51,7 @@ export const ja = {
     preview: "プレビュー",
     editSource: "ソースを編集",
     sourceLabel: "HTML ソースコード",
-    height: "プレビューの高さ",
+    height: "最小の高さ",
     back: "ノート一覧に戻る",
     save: "保存",
     saving: "保存中…",

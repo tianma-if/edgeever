@@ -74,7 +74,7 @@ export const de = {
     "preview": "Vorschau",
     "editSource": "Quellcode bearbeiten",
     "sourceLabel": "HTML-Quellcode",
-    "height": "Vorschauhöhe",
+    "height": "Mindesthöhe",
     "back": "Zurück zu den Notizen",
     "save": "Speichern",
     "saving": "Speichern…",

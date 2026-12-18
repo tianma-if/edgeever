@@ -74,7 +74,7 @@ export const fr = {
     preview: "Aperçu",
     editSource: "Modifier le code source",
     sourceLabel: "Code source HTML",
-    height: "Hauteur de l’aperçu",
+    height: "Hauteur minimale",
     back: "Retour aux notes",
     save: "Enregistrer",
     saving: "Enregistrement…",

@@ -74,7 +74,7 @@ export const es = {
     "preview": "Vista previa",
     "editSource": "Editar código fuente",
     "sourceLabel": "Código fuente HTML",
-    "height": "Altura de la vista previa",
+    "height": "Altura mínima",
     "back": "Volver a las notas",
     "save": "Guardar",
     "saving": "Guardando…",

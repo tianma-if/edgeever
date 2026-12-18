@@ -52,7 +52,7 @@ export const enUS = {
     preview: "Preview",
     editSource: "Edit source",
     sourceLabel: "HTML source code",
-    height: "Preview height",
+    height: "Minimum height",
     back: "Back to notes",
     save: "Save",
     saving: "Saving…",

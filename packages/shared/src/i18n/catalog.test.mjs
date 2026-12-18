@@ -46,6 +46,30 @@ describe("shared i18n catalogs", () => {
     expect(fr.login.title).toContain("connecter");
   });
 
+  test("labels the HTML height field as minimum height in all nine catalogs", () => {
+    expect({
+      zhCN: zhCN.html.height,
+      zhTW: zhTW.html.height,
+      enUS: enUS.html.height,
+      ja: ja.html.height,
+      pl: pl.html.height,
+      ru: ru.html.height,
+      es: es.html.height,
+      de: de.html.height,
+      fr: fr.html.height,
+    }).toEqual({
+      zhCN: "最小高度",
+      zhTW: "最小高度",
+      enUS: "Minimum height",
+      ja: "最小の高さ",
+      pl: "Minimalna wysokość",
+      ru: "Минимальная высота",
+      es: "Altura mínima",
+      de: "Mindesthöhe",
+      fr: "Hauteur minimale",
+    });
+  });
+
   test("ships custom request header limit messages in all nine catalogs", () => {
     for (const [locale, catalog] of Object.entries(allCatalogs)) {
       expect(typeof catalog.aiModel.customHeadersTooMany, locale).toBe("string");

@@ -51,7 +51,7 @@ export const zhTW = {
     preview: "預覽",
     editSource: "編輯原始碼",
     sourceLabel: "HTML 原始碼",
-    height: "預覽高度",
+    height: "最小高度",
     back: "返回筆記列表",
     save: "儲存",
     saving: "儲存中…",

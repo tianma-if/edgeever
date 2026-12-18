@@ -51,7 +51,7 @@ export const ru = {
     preview: "Предпросмотр",
     editSource: "Редактировать исходник",
     sourceLabel: "Исходный код HTML",
-    height: "Высота предпросмотра",
+    height: "Минимальная высота",
     back: "Назад к заметкам",
     save: "Сохранить",
     saving: "Сохранение…",
