@@ -76,6 +76,7 @@ import {
 } from "../lib/local-mirror";
 import { beginEditorStartup, markStartup } from "../lib/startup-performance";
 import MobileWebClipCapture from "../components/MobileWebClipCapture";
+import { NotebookDirectoryDrawer } from "../components/NotebookDirectoryDrawer";
 import { MobileCreateChoiceModal, MobileTemplatePickerModal } from "../components/MobileTemplatePicker";
 import { useMobileTheme } from "../lib/mobile-theme";
 import { useMobileUpdateAvailable } from "../lib/mobile-update";
@@ -95,6 +96,7 @@ import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { useMobileAutomaticSync } from "../hooks/useMobileAutomaticSync";
 import { useMobileLocalMirrorSync } from "../hooks/useMobileLocalMirrorSync";
 import { useMobileWorkspaceSelection } from "../hooks/useMobileWorkspaceSelection";
+import { useNotebookDrawerAnimation } from "../hooks/useNotebookDrawerAnimation";
 import {
   flattenNotebooks,
   isEnglishMobileLocale,
@@ -112,7 +114,6 @@ import { SettingsView, type MobileLocaleMode } from "./WorkspaceSettingsView";
 import { MemoDetailModal } from "./WorkspaceMemoDetail";
 import {
   MoveSelectionModal,
-  NotebookPickerModal,
   TagPickerModal,
 } from "./WorkspacePickers";
 import { RevisionHistoryModal } from "./WorkspaceRevisionHistory";
@@ -223,7 +224,7 @@ export const WorkspaceScreen = ({
   const [incomingShareImages, setIncomingShareImages] = useState<MobileSharedImage[]>([]);
   const [shareImportKind, setShareImportKind] = useState<"article" | "wechat" | null>(null);
   const [notesActionsOpen, setNotesActionsOpen] = useState(false);
-  const [notebookPickerOpen, setNotebookPickerOpen] = useState(false);
+  const notebookDrawer = useNotebookDrawerAnimation();
   const [tagFilterPickerOpen, setTagFilterPickerOpen] = useState(false);
   const [richEditingSession, setRichEditingSession] = useState<RichEditingSession | null>(null);
   const [revisionMemo, setRevisionMemo] = useState<MemoDetail | null>(null);
@@ -431,6 +432,9 @@ export const WorkspaceScreen = ({
         setSelectedMemoId(null);
         return true;
       }
+      if (notebookDrawer.handleHardwareBack()) {
+        return true;
+      }
       if (selectionMode) {
         clearSelection();
         return true;
@@ -459,7 +463,7 @@ export const WorkspaceScreen = ({
       return false;
     });
     return () => subscription.remove();
-  }, [activeView, clearSelection, memoView, searchText, selectedMemoId, selectedTag, selectionMode]);
+  }, [activeView, clearSelection, memoView, notebookDrawer.handleHardwareBack, searchText, selectedMemoId, selectedTag, selectionMode]);
 
   useEffect(() => {
     if (notebooksQuery.data && memosQuery.data) {
@@ -1445,6 +1449,7 @@ export const WorkspaceScreen = ({
   }
 
   return (
+    <View style={{ flex: 1 }}>
     <SafeAreaView edges={["top", "left", "right"]} style={styles.safeArea}>
 
       {activeView === "notes" ? (
@@ -1468,7 +1473,11 @@ export const WorkspaceScreen = ({
           onFilterModeChange={handleMemoFilterModeChange}
           onOpenActions={() => setNotesActionsOpen(true)}
           onOpenTagFilter={() => setTagFilterPickerOpen(true)}
-          onOpenNotebookPicker={() => setNotebookPickerOpen(true)}
+          onOpenNotebookPicker={notebookDrawer.openDrawer}
+          canSwipeOpenNotebookDrawer={memoView === "notebook" && !selectedTag && !selectionMode && !notebookDrawer.drawerOpen}
+          onNotebookDrawerDragStart={notebookDrawer.handleOpenDragStart}
+          onNotebookDrawerDragUpdate={notebookDrawer.handleOpenDragUpdate}
+          onNotebookDrawerDragEnd={notebookDrawer.handleOpenDragEnd}
           onMemoPress={handleMemoPress}
           onMemoLongPress={(memo) => {
             Vibration.vibrate(8);
@@ -1558,71 +1567,6 @@ export const WorkspaceScreen = ({
         updateMutation={localUpdateMemoMutation}
         visible={Boolean(selectedMemoId)}
       />
-
-      {notebookPickerOpen ? <NotebookPickerModal
-        activeNotebookId={activeNotebookId}
-        notebooks={notebooks}
-        onClose={() => setNotebookPickerOpen(false)}
-        onCreate={async (name, parentId, appearance) => {
-          if (!client) {
-            throw new Error("连接尚未就绪");
-          }
-          const created = await client.createNotebook({ name, parentId });
-          let notebook = created.notebook;
-          if (appearance && (appearance.icon !== undefined || appearance.color !== undefined)) {
-            const updated = await client.updateNotebook(notebook.id, {
-              icon: appearance.icon ?? null,
-              color: appearance.color ?? null,
-            });
-            notebook = updated.notebook;
-          }
-          queryClient.setQueryData<{ notebooks: Notebook[] }>(["mobile", "notebooks"], (current) => ({
-            notebooks: [...(current?.notebooks ?? []).filter((item) => item.id !== notebook.id), notebook],
-          }));
-          try {
-            await upsertLocalNotebook(dataScope, notebook);
-            void queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] });
-          } catch {
-            Alert.alert("笔记本已创建", "本机缓存更新失败，正在重新同步。", [{ text: "好的" }]);
-            void syncMobileLocalMirror(client, dataScope)
-              .then(() => queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }))
-              .catch(() => undefined);
-          }
-          return notebook.id;
-        }}
-        onUpdateAppearance={async (notebookId, appearance) => {
-          if (!client) {
-            throw new Error("连接尚未就绪");
-          }
-          const { notebook } = await client.updateNotebook(notebookId, {
-            icon: appearance.icon,
-            color: appearance.color,
-          });
-          queryClient.setQueryData<{ notebooks: Notebook[] }>(["mobile", "notebooks"], (current) => ({
-            notebooks: (current?.notebooks ?? []).map((item) => (item.id === notebook.id ? notebook : item)),
-          }));
-          try {
-            await upsertLocalNotebook(dataScope, notebook);
-            void queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] });
-          } catch {
-            Alert.alert("更新外观失败，请重试", "更新笔记本外观失败，本地缓存尚未保存。", [{ text: "好的" }]);
-            void syncMobileLocalMirror(client, dataScope)
-              .then(() => queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }))
-              .catch(() => undefined);
-          }
-        }}
-        onSelect={(notebookId) => {
-          setStartupNotebookPending(false);
-          if (notebookId === ALL_NOTES_ID) {
-            autoSelectedDemoNotebookRef.current = true;
-            if (memoView === "notebook") void rememberMobileNotebook(dataScope, null);
-          }
-          setSelectedTag(null);
-          setActiveNotebookId(notebookId);
-          setNotebookPickerOpen(false);
-        }}
-        visible
-      /> : null}
 
       {tagFilterPickerOpen ? <TagPickerModal
         allowCreate={false}
@@ -1818,6 +1762,77 @@ export const WorkspaceScreen = ({
         </View>
       ) : null}
     </SafeAreaView>
+
+    <NotebookDirectoryDrawer
+      activeNotebookId={activeNotebookId}
+      drawerWidth={notebookDrawer.drawerWidth}
+      isOpen={notebookDrawer.drawerOpen}
+      notebooks={notebooks}
+      onCancelDrag={notebookDrawer.cancelCloseDrag}
+      onClose={notebookDrawer.closeDrawer}
+      onCreate={async (name, parentId, appearance) => {
+        if (!client) {
+          throw new Error("连接尚未就绪");
+        }
+        const created = await client.createNotebook({ name, parentId });
+        let notebook = created.notebook;
+        if (appearance && (appearance.icon !== undefined || appearance.color !== undefined)) {
+          const updated = await client.updateNotebook(notebook.id, {
+            icon: appearance.icon ?? null,
+            color: appearance.color ?? null,
+          });
+          notebook = updated.notebook;
+        }
+        queryClient.setQueryData<{ notebooks: Notebook[] }>(["mobile", "notebooks"], (current) => ({
+          notebooks: [...(current?.notebooks ?? []).filter((item) => item.id !== notebook.id), notebook],
+        }));
+        try {
+          await upsertLocalNotebook(dataScope, notebook);
+          void queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] });
+        } catch {
+          Alert.alert("笔记本已创建", "本机缓存更新失败，正在重新同步。", [{ text: "好的" }]);
+          void syncMobileLocalMirror(client, dataScope)
+            .then(() => queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }))
+            .catch(() => undefined);
+        }
+        return notebook.id;
+      }}
+      onRegisterBackHandler={notebookDrawer.registerBackHandler}
+      onSelect={(notebookId) => {
+        setStartupNotebookPending(false);
+        if (notebookId === ALL_NOTES_ID) {
+          autoSelectedDemoNotebookRef.current = true;
+          if (memoView === "notebook") void rememberMobileNotebook(dataScope, null);
+        }
+        setSelectedTag(null);
+        setActiveNotebookId(notebookId);
+        notebookDrawer.closeDrawer();
+      }}
+      onUpdateAppearance={async (notebookId, appearance) => {
+        if (!client) {
+          throw new Error("连接尚未就绪");
+        }
+        const { notebook } = await client.updateNotebook(notebookId, {
+          icon: appearance.icon,
+          color: appearance.color,
+        });
+        queryClient.setQueryData<{ notebooks: Notebook[] }>(["mobile", "notebooks"], (current) => ({
+          notebooks: (current?.notebooks ?? []).map((item) => (item.id === notebook.id ? notebook : item)),
+        }));
+        try {
+          await upsertLocalNotebook(dataScope, notebook);
+          void queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] });
+        } catch {
+          Alert.alert("更新外观失败，请重试", "更新笔记本外观失败，本地缓存尚未保存。", [{ text: "好的" }]);
+          void syncMobileLocalMirror(client, dataScope)
+            .then(() => queryClient.invalidateQueries({ queryKey: ["mobile", "notebooks"] }))
+            .catch(() => undefined);
+        }
+      }}
+      translateX={notebookDrawer.translateX}
+      visible={notebookDrawer.drawerVisible}
+    />
+    </View>
   );
 };
 

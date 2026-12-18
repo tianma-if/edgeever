@@ -1,4 +1,4 @@
-import { memo, useRef, type ReactNode } from "react";
+import { memo, useMemo, useRef, type ReactNode } from "react";
 import type { MemoFilterMode, MemoSortMode } from "@edgeever/client/mobile";
 import { DEFAULT_MEMO_TITLE, getMemoListTimestamp, getNotebookDescendantMemoCount, type MemoSummary, type Notebook } from "@edgeever/shared/mobile-native";
 import { toggleMobileMemoFilterMode } from "@edgeever/shared/mobile-ui";
@@ -36,6 +36,10 @@ export const NotesView = ({
   onClearTag,
   onClearSelection,
   onFilterModeChange,
+  canSwipeOpenNotebookDrawer = false,
+  onNotebookDrawerDragEnd,
+  onNotebookDrawerDragStart,
+  onNotebookDrawerDragUpdate,
   onOpenActions,
   onOpenTagFilter,
   onOpenNotebookPicker,
@@ -71,6 +75,10 @@ export const NotesView = ({
   onClearTag: () => void;
   onClearSelection: () => void;
   onFilterModeChange: (filterMode: MemoFilterMode) => void;
+  canSwipeOpenNotebookDrawer?: boolean;
+  onNotebookDrawerDragEnd?: (translationX: number, velocityX: number) => void;
+  onNotebookDrawerDragStart?: () => void;
+  onNotebookDrawerDragUpdate?: (translationX: number) => void;
   onOpenActions: () => void;
   onOpenTagFilter: () => void;
   onOpenNotebookPicker: () => void;
@@ -108,8 +116,50 @@ export const NotesView = ({
         : translate("无标签");
   const filterResultLabel = translate(`筛选：${activeFilterLabel} · ${totalMemoCount} 条`);
   const resetFilterLabel = translate("重置");
+  const drawerDragActiveRef = useRef(false);
+  const swipeEnabled = Boolean(
+    canSwipeOpenNotebookDrawer
+    && onNotebookDrawerDragStart
+    && onNotebookDrawerDragUpdate
+    && onNotebookDrawerDragEnd,
+  );
+  const openDrawerSwipeGesture = useMemo(
+    () => Gesture.Pan()
+      .enabled(swipeEnabled)
+      .activeOffsetX(20)
+      .failOffsetX(-10)
+      .failOffsetY([-12, 12])
+      .minPointers(1)
+      .maxPointers(1)
+      .runOnJS(true)
+      .onStart(() => {
+        drawerDragActiveRef.current = true;
+        onNotebookDrawerDragStart?.();
+      })
+      .onUpdate((event) => {
+        if (drawerDragActiveRef.current) {
+          onNotebookDrawerDragUpdate?.(event.translationX);
+        }
+      })
+      .onEnd((event) => {
+        if (!drawerDragActiveRef.current) {
+          return;
+        }
+        drawerDragActiveRef.current = false;
+        onNotebookDrawerDragEnd?.(event.translationX, event.velocityX);
+      })
+      .onFinalize(() => {
+        if (!drawerDragActiveRef.current) {
+          return;
+        }
+        drawerDragActiveRef.current = false;
+        onNotebookDrawerDragEnd?.(0, 0);
+      }),
+    [onNotebookDrawerDragEnd, onNotebookDrawerDragStart, onNotebookDrawerDragUpdate, swipeEnabled],
+  );
 
   return (
+    <GestureDetector gesture={openDrawerSwipeGesture}>
     <View style={styles.viewBody}>
       <View style={styles.mobileListHeader}>
         {selectionMode ? (
@@ -246,6 +296,7 @@ export const NotesView = ({
       selectedMemoIds={selectedMemoIds}
     />
     </View>
+    </GestureDetector>
   );
 };
 
