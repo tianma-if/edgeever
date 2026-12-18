@@ -126,6 +126,27 @@
   }
 }
 
+@media (pointer: coarse) {
+  .edgeever-coarse-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Compact triggers keep their visual size and only grow the invisible hit area.
+   Use on `position: relative` buttons that must not inflate the layout. */
+@media (pointer: coarse) {
+  .edgeever-touch-hit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
+}
+
 .edgeever-infographic-selected-text {
   outline: 2px solid #3384f5;
   outline-offset: 2px;
@@ -451,8 +472,8 @@
   --search-match: rgb(22 160 110 / 0.32);
   --search-match-active: rgb(36 185 134 / 0.48);
   --switch-thumb: #f0f0f0;
-  --switch-track-on: #e8e8e8;
-  --switch-thumb-on: #121315;
+  --switch-track-on: #525252;
+  --switch-thumb-on: #f0f0f0;
   --checkbox-on: #e8e8e8;
   --checkbox-mark: #121315;
   --slate-50-rgb: 17 17 17;

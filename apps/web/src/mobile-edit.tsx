@@ -3,12 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { MobileStandaloneTiptapEditor } from "@/components/MobileStandaloneTiptapEditor";
 import { initializeTheme } from "@/components/ThemeProvider";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { applyEditorBodyFontPreference } from "@/lib/editor-body-font";
 import { installEditorBodyFontFaces } from "@/lib/editor-body-font-faces";
 import { applyUiFontPreference } from "@/lib/ui-font";
 import { installPhoneImageFillStyle } from "@edgeever/shared/image-display";
 import { bootstrapI18n } from "@/i18n";
 import { errorScreenText as t } from "@/lib/error-screen-copy";
+import "./styles/globals.css";
 import "./styles/mobile-markdown-editor.css";
 import "./styles/editor-body-fonts.css";
 
@@ -94,7 +96,9 @@ const MobileEditorApp = () => {
   return (
     <MobileEditorErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <MobileStandaloneTiptapEditor />
+        <TooltipProvider delayDuration={0} skipDelayDuration={0}>
+          <MobileStandaloneTiptapEditor />
+        </TooltipProvider>
       </QueryClientProvider>
     </MobileEditorErrorBoundary>
   );

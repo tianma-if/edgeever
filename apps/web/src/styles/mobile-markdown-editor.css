@@ -80,6 +80,34 @@ input {
   color: #fff;
 }
 
+.mobile-editor-share {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+}
+
+.mobile-editor-share:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.mobile-editor-share[aria-pressed="true"] {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.mobile-editor-share:disabled {
+  color: #94a3b8;
+  opacity: 0.55;
+}
+
 .mobile-editor-done:disabled,
 .mobile-editor-tool-button:disabled {
   background: #e2e8f0;
@@ -497,6 +525,7 @@ input {
 }
 
 .edgeever-mobile-tiptap-editor {
+  min-width: 0;
   min-height: calc(100dvh - 14rem);
   margin: 0 -12px;
 }

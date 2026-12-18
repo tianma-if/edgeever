@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ComponentProps, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
@@ -364,6 +364,22 @@ export const EditorPaneHeader = ({
   onRetrySave,
 }: EditorPaneHeaderProps) => {
   const { t } = useTranslation();
+  const editorHeaderRef = useRef<HTMLDivElement>(null);
+  const [editorHeaderWidth, setEditorHeaderWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const node = editorHeaderRef.current;
+    if (!node) return;
+    const update = () => {
+      const width = node.getBoundingClientRect().width;
+      setEditorHeaderWidth((current) => (Math.abs(current - width) < 0.5 ? current : width));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const showDirectShareButton = !readOnly && !mobileEditingActive && editorHeaderWidth >= 760;
 
   return (
     <header className="shrink-0 border-b border-[var(--workspace-divider)] bg-transparent">
@@ -388,7 +404,10 @@ export const EditorPaneHeader = ({
               ...(titleStatusClearancePx > 0 ? { paddingRight: titleStatusClearancePx } : {}),
             }}
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 sm:flex-nowrap">
+            <div
+              ref={editorHeaderRef}
+              className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 sm:flex-nowrap"
+            >
               <MemoEditorTopRowLeading
                 mobileBackButton={(
                   <Button
@@ -634,10 +653,10 @@ export const EditorPaneHeader = ({
                 onChange={onChangeDesktopFocusWidth}
               />
             )}
-            {!readOnly && editorColumnWidth >= 960 && (!mobileEditingActive || isMemoShared) && (
+            {showDirectShareButton && (
               <IconTooltip label={t(isLocalMemoId(memo.id) ? "sharing.afterSync" : isMemoShared ? "sharing.manage" : "sharing.action")}>
                 <Button
-                  className="h-8 w-8 text-slate-500"
+                  className="edgeever-coarse-target h-8 w-8 text-slate-500"
                   size="icon"
                   variant="ghost"
                   type="button"
@@ -771,7 +790,7 @@ export const EditorPaneHeader = ({
               readOnly={readOnly}
               effectiveReadOnly={effectiveReadOnly}
               isTrashReadOnly={isTrashReadOnly}
-              mobileEditingActive={mobileEditingActive}
+              showDirectShareButton={showDirectShareButton}
               isMobileViewport={isMobileViewport}
               useMobilePlainTextEditor={useMobilePlainTextEditor}
               useMarkdownSourceEditor={useMarkdownSourceEditor}

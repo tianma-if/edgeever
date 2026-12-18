@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, FileText, Folder, LoaderCircle, NotebookText, Paperclip, Search, X } from "lucide-react";
+import { Check, ChevronDown, FileText, Folder, FolderPlus, LoaderCircle, NotebookText, Paperclip, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Notebook, ResourceFolderTreeItem, ShareManagementRecord } from "@edgeever/shared";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -172,14 +172,14 @@ const TreeSelect = ({
         align="start"
         sideOffset={4}
         collisionPadding={12}
-        className="flex max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))] w-[var(--radix-dropdown-menu-trigger-width)] flex-col bg-white p-0 text-[11px] text-slate-900"
+        className="flex max-h-[min(18rem,var(--radix-dropdown-menu-content-available-height))] w-[var(--radix-dropdown-menu-trigger-width)] flex-col bg-popover p-0 text-[11px] text-popover-foreground"
       >
-        <div className="flex-none border-b border-slate-200 bg-white p-2">
+        <div className="flex-none border-b border-slate-200 bg-popover p-2">
           <div className="relative flex items-center">
             <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
               type="search"
-              className="h-[30px] w-full rounded-md border border-slate-300 bg-white pl-7 pr-2 text-[11px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-400/20"
+              className="h-[30px] w-full rounded-md border border-slate-300 bg-transparent pl-7 pr-2 text-[11px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-400/20"
               value={query}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
@@ -224,6 +224,10 @@ export const ShareManagementTransferDialog = ({
   const [targetNotebookId, setTargetNotebookId] = useState("");
   const [targetFolderId, setTargetFolderId] = useState("");
   const [working, setWorking] = useState(false);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [createFolderBusy, setCreateFolderBusy] = useState(false);
+  const [createFolderError, setCreateFolderError] = useState<string | null>(null);
   const needsNotebook = records.some((record) => record.kind === "note" || record.kind === "notebook");
   const needsFolder = records.some((record) => record.kind === "asset");
 
@@ -241,6 +245,11 @@ export const ShareManagementTransferDialog = ({
   });
   const notebookOptions = useMemo(() => flattenNotebooks(notebooksQuery.data?.notebooks ?? []), [notebooksQuery.data?.notebooks]);
   const folderOptions = useMemo(() => flattenFolders(foldersQuery.data?.folders ?? []), [foldersQuery.data?.folders]);
+  const rootFolderId = useMemo(
+    () => (foldersQuery.data?.folders ?? []).find((folder) => folder.parentId === null)?.id ?? null,
+    [foldersQuery.data?.folders],
+  );
+  const createFolderParentId = targetFolderId || rootFolderId;
 
   useEffect(() => {
     if (!open) return;
@@ -248,6 +257,31 @@ export const ShareManagementTransferDialog = ({
     setTargetFolderId("");
     setWorking(false);
   }, [notebookOptions, open]);
+
+  useEffect(() => {
+    if (open) return;
+    setCreatingFolder(false);
+    setNewFolderName("");
+    setCreateFolderError(null);
+  }, [open]);
+
+  const submitCreateFolder = async () => {
+    const name = newFolderName.trim();
+    if (!name || !createFolderParentId || createFolderBusy) return;
+    setCreateFolderBusy(true);
+    setCreateFolderError(null);
+    try {
+      const { folder } = await api.createResourceFolder({ name, parentId: createFolderParentId });
+      await foldersQuery.refetch();
+      setTargetFolderId(folder.id);
+      setCreatingFolder(false);
+      setNewFolderName("");
+    } catch (error) {
+      setCreateFolderError(error instanceof Error && error.message.trim() ? error.message : "新建文件夹失败，请重试。");
+    } finally {
+      setCreateFolderBusy(false);
+    }
+  };
 
   const submit = async () => {
     if (needsNotebook && !targetNotebookId) return;
@@ -318,11 +352,58 @@ export const ShareManagementTransferDialog = ({
                   ariaLabel="目标附件文件夹"
                 />
               )}
+              {foldersQuery.isPending || foldersQuery.isError ? null : creatingFolder ? (
+                <div className="esm-transfer-create">
+                  <input
+                    className="esm-dialog-input"
+                    value={newFolderName}
+                    maxLength={160}
+                    disabled={createFolderBusy}
+                    placeholder="文件夹名称"
+                    aria-label="新建子文件夹名称"
+                    autoFocus
+                    onChange={(event) => setNewFolderName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") { event.preventDefault(); void submitCreateFolder(); }
+                      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setCreatingFolder(false); }
+                    }}
+                  />
+                  <div className="esm-transfer-create-actions">
+                    <button
+                      type="button"
+                      className="esm-button primary"
+                      disabled={!newFolderName.trim() || createFolderBusy || !createFolderParentId}
+                      onClick={() => void submitCreateFolder()}
+                    >
+                      {createFolderBusy ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
+                      创建
+                    </button>
+                    <button
+                      type="button"
+                      className="esm-button"
+                      disabled={createFolderBusy}
+                      onClick={() => { setCreatingFolder(false); setCreateFolderError(null); }}
+                    >
+                      取消
+                    </button>
+                  </div>
+                  <p className="esm-dialog-section-copy">在当前所选文件夹下创建，创建后自动选中。</p>
+                  {createFolderError ? <p className="esm-share-dialog-error" role="alert">{createFolderError}</p> : null}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="esm-button subtle esm-transfer-create-trigger"
+                  onClick={() => { setCreateFolderError(null); setCreatingFolder(true); }}
+                >
+                  <FolderPlus className="esm-icon esm-icon-xs" />新建子文件夹
+                </button>
+              )}
               <span className="esm-dialog-section-copy flex items-center gap-1.5"><Paperclip className="esm-icon esm-icon-xs" />共享文件夹会递归复制为一个新的文件夹。</span>
             </div>
           ) : null}
         </div>
-        <footer className="esm-dialog-footer">
+        <footer className="esm-dialog-footer esm-footer-fill">
           <button type="button" className="esm-button" disabled={working} onClick={() => onOpenChange(false)}>取消</button>
           <button
             type="button"

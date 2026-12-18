@@ -32,6 +32,7 @@ import { useAppearanceTheme } from "./ThemeProvider";
 
 const ReadOnlyX6Diagram = lazy(() => import("@/components/ReadOnlyX6Diagram"));
 const ReadOnlyInfographic = lazy(() => import("@/components/ReadOnlyInfographic"));
+const ReadOnlyPoster = lazy(() => import("@/components/ReadOnlyPoster"));
 const ImageViewer = lazy(() => import("@/components/editor/ImageViewer").then((module) => ({ default: module.ImageViewer })));
 
 const SharedImage = Image.extend({
@@ -220,6 +221,7 @@ export const ReadOnlyNoteBody = ({
   allowCopy = true,
   allowImagePreview = true,
   linkPolicy = "share",
+  diagramControls = site,
   noteRichEditor = false,
   ariaLabel,
   className,
@@ -232,14 +234,39 @@ export const ReadOnlyNoteBody = ({
   allowCopy?: boolean;
   allowImagePreview?: boolean;
   linkPolicy?: ReadOnlyNoteLinkPolicy;
+  diagramControls?: boolean;
   noteRichEditor?: boolean;
   ariaLabel?: string;
   className?: string;
 }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { resolvedTheme } = useAppearanceTheme();
   const resolvedLocale = locale ?? resolveSupportedLocale(i18n.resolvedLanguage || i18n.language);
 
+  if (body.type === "poster") {
+    return (
+      <Suspense fallback={<div className="flex min-h-[360px] items-center justify-center text-slate-400"><span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent" /></div>}>
+        <ReadOnlyPoster
+          poster={body.poster}
+          alt={body.poster.copy?.title?.replace(/\s+/g, " ").trim() || t("poster.name")}
+          resourceBasePath={resourceBasePath}
+          fallback={
+            <ReadOnlyRichTextDocument
+              content={body.fallback}
+              site={site}
+              attachmentDownloads={attachmentDownloads}
+              allowCopy={allowCopy}
+              allowImagePreview={allowImagePreview}
+              linkPolicy={linkPolicy}
+              noteRichEditor={noteRichEditor}
+              ariaLabel={ariaLabel}
+              className={className}
+            />
+          }
+        />
+      </Suspense>
+    );
+  }
   if (body.type === "infographic") {
     return (
       <Suspense fallback={<div className="flex min-h-[360px] items-center justify-center text-slate-400"><span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent" /></div>}>
@@ -259,8 +286,8 @@ export const ReadOnlyNoteBody = ({
         <ReadOnlyX6Diagram
           diagram={body.diagram}
           locale={resolvedLocale}
-          theme={site ? resolvedTheme : "light"}
-          controls={site}
+          theme={resolvedTheme}
+          controls={diagramControls}
           resourceBasePath={resourceBasePath}
         />
       </Suspense>

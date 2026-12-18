@@ -13,6 +13,7 @@ const readMemoListPaneSource = () => [
   readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./memo-list/MemoSelectionActionBar.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./memo-list/MemoListHeader.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./memo-list/memo-action-groups.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./memo-list/MemoListContextMenu.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./memo-list/useMemoListEffects.ts", import.meta.url), "utf8"),
 ].join("\n");

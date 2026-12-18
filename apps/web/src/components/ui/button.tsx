@@ -3,6 +3,14 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
+/** Dark mode inverts the slate ramp, so primary actions use the brand accent instead of a
+ * near-white slab. Exported for selected controls that share the same visual language. */
+export const DARK_BRAND_SURFACE_CLASS_NAME =
+  "dark:border-[var(--brand-button)] dark:bg-[var(--brand-button)] dark:text-[var(--brand-button-fg)]";
+
+export const DARK_PRIMARY_BUTTON_CLASS_NAME =
+  `${DARK_BRAND_SURFACE_CLASS_NAME} dark:hover:border-[var(--brand-button-hover)] dark:hover:bg-[var(--brand-button-hover)]`;
+
 const ButtonTooltip = React.lazy(() =>
   import("./button-tooltip").then((module) => ({ default: module.ButtonTooltip }))
 );
@@ -12,7 +20,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        solid: "bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85",
+        solid: `bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85 ${DARK_PRIMARY_BUTTON_CLASS_NAME}`,
         brand: "bg-[var(--brand-button)] text-[var(--brand-button-fg)] hover:bg-[var(--brand-button-hover)] border-transparent",
         soft: "bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200",
         ghost: "bg-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900 border-transparent",

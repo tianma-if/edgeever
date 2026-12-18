@@ -56,6 +56,8 @@ type AssetFolderSelectionPlan = {
   resources: ResourceRow[];
 };
 
+type TransferSourceObject = Pick<ResourceRow, "id" | "object_key" | "storage_config_id">;
+
 type PreparedTransferRecord = {
   record: ShareManagementRecord;
   assetPlan: AssetFolderSelectionPlan | null;
@@ -82,11 +84,30 @@ const recordForTransfer = async (
   return found;
 };
 
-const assertBatchTransferBudget = async (
+const assertSourceObjectsAvailable = async (
+  context: AppContext,
+  resources: TransferSourceObject[],
+) => {
+  const checked = new Set<string>();
+  for (const resource of resources) {
+    const key = JSON.stringify([resource.storage_config_id ?? "", resource.object_key]);
+    if (checked.has(key)) continue;
+    checked.add(key);
+    const source = await resolveObjectStorage(context.env, resource.storage_config_id);
+    const object = await source.store.get(resource.object_key);
+    if (!object) {
+      throw new AppError("shared_resource_missing", "A shared file is missing from storage.", 409);
+    }
+    await object.body.cancel().catch(() => undefined);
+  }
+};
+
+const validateTransferBatch = async (
   context: AppContext,
   records: PreparedTransferRecord[],
 ) => {
   const db = context.env.storage.db;
+  const sourceObjects: TransferSourceObject[] = [];
   let notes = 0;
   let resources = 0;
   let bytes = 0;
@@ -135,8 +156,9 @@ const assertBatchTransferBudget = async (
     } else if (assetPlan) {
       resources += assetPlan.resources.length;
       bytes += assetPlan.resources.reduce((sum, resource) => sum + resource.byte_size, 0);
+      sourceObjects.push(...assetPlan.resources);
     } else if (record.folderId) {
-      const summary = await db.prepare(
+      const folderResources = await db.prepare(
         `WITH RECURSIVE tree(id, workspace_id, depth) AS (
            SELECT id, workspace_id, 0 FROM resource_folders WHERE id = ? AND deleted_at IS NULL
            UNION ALL
@@ -144,20 +166,31 @@ const assertBatchTransferBudget = async (
            FROM resource_folders child
            INNER JOIN tree ON child.parent_id = tree.id AND child.workspace_id = tree.workspace_id
            WHERE child.deleted_at IS NULL AND tree.depth < 64
-         ), resource_set AS (
-           SELECT DISTINCT r.id, r.byte_size
-           FROM tree
-           INNER JOIN resources r ON r.folder_id = tree.id AND r.workspace_id = tree.workspace_id AND r.is_deleted = 0
          )
-         SELECT COUNT(*) AS resource_count,
-                COALESCE(SUM(byte_size), 0) AS total_bytes
-         FROM resource_set`,
-      ).bind(record.folderId).first<{ resource_count: number; total_bytes: number }>();
-      resources += summary?.resource_count ?? 0;
-      bytes += summary?.total_bytes ?? 0;
+         SELECT DISTINCT r.id, r.object_key, r.storage_config_id, r.byte_size
+         FROM tree
+         INNER JOIN resources r ON r.folder_id = tree.id AND r.workspace_id = tree.workspace_id AND r.is_deleted = 0
+         ORDER BY r.id ASC
+         LIMIT 101`,
+      ).bind(record.folderId).all<TransferSourceObject & { byte_size: number }>();
+      resources += folderResources.results.length;
+      bytes += folderResources.results.reduce((sum, resource) => sum + resource.byte_size, 0);
+      sourceObjects.push(...folderResources.results);
     } else {
+      const resource = record.resourceId
+        ? await db.prepare(
+          `SELECT id, object_key, storage_config_id, byte_size
+           FROM resources
+           WHERE id = ? AND is_deleted = 0`,
+        ).bind(record.resourceId).first<TransferSourceObject & { byte_size: number }>()
+        : null;
       resources += 1;
-      bytes += record.byteSize ?? 0;
+      if (resource) {
+        bytes += resource.byte_size;
+        sourceObjects.push(resource);
+      } else {
+        bytes += record.byteSize ?? 0;
+      }
     }
   }
   if (
@@ -171,6 +204,7 @@ const assertBatchTransferBudget = async (
       413,
     );
   }
+  await assertSourceObjectsAvailable(context, sourceObjects);
 };
 
 const requireTargetNotebook = async (
@@ -746,7 +780,7 @@ export const transferShareManagementRecords = async (
     }
     preparedRecords.push({ record, assetPlan });
   }
-  await assertBatchTransferBudget(context, preparedRecords);
+  await validateTransferBatch(context, preparedRecords);
   const result: ShareManagementTransferResponse = { transferred: 0, notes: 0, notebooks: 0, assets: 0 };
   for (const { record, assetPlan } of preparedRecords) {
     if (record.kind === "note") {

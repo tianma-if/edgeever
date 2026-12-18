@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { FileText, Link2, NotebookText, Paperclip, X } from "lucide-react";
+import { FileText, Link2, NotebookText, Paperclip, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import type {
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { ShareManagementDetailDialog } from "./ShareManagementDetailDialog";
 import { ShareManagementFolderSelectionDialog } from "./ShareManagementFolderSelectionDialog";
 import { ShareManagementPreviewDialog } from "./ShareManagementPreviewDialog";
-import { ShareManagementSection } from "./ShareManagementSection";
+import { ShareManagementSection, type ShareManagementFilters } from "./ShareManagementSection";
 import { ShareManagementTransferDialog } from "./ShareManagementTransferDialog";
 import {
   downloadShareManagementRecords,
@@ -26,10 +26,31 @@ import {
   downloadShareManagementAssetSelection,
   transferShareManagementRecords,
 } from "./share-management-actions";
-import { SHARE_KIND_LABEL, shareRecordContentId } from "./share-management-utils";
+import {
+  refreshWorkspaceInBackground,
+  SHARE_KIND_LABEL,
+  shareRecordContentId,
+  shareTransferErrorMessage,
+} from "./share-management-utils";
 import "./share-management.css";
 
 type Direction = "outgoing" | "incoming";
+
+const createEmptyFilters = (): ShareManagementFilters => ({
+  search: "",
+  debouncedSearch: "",
+  kind: "",
+  method: "",
+  permission: "",
+  status: "",
+  sharedFrom: "",
+  sharedTo: "",
+});
+
+const createEmptyFiltersByDirection = (): Record<Direction, ShareManagementFilters> => ({
+  outgoing: createEmptyFilters(),
+  incoming: createEmptyFilters(),
+});
 
 const SECTION_KEYS = {
   note: "notes",
@@ -49,17 +70,57 @@ export const ShareManagementCard = ({
   userId,
   noteProse,
   assetListOnly = false,
+  onWorkspaceChanged,
 }: {
   userId: string | null;
   noteProse: ResolvedNoteProse;
   assetListOnly?: boolean;
+  onWorkspaceChanged?: () => void | Promise<void>;
 }) => {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const [manualDirection, setManualDirection] = useState<Direction | null>(null);
+  const [filtersByDirection, setFiltersByDirection] = useState<Record<Direction, ShareManagementFilters>>(createEmptyFiltersByDirection);
+  const [filterPanelOpen, setFilterPanelOpen] = useState(false);
   const direction: Direction = assetListOnly
     ? "incoming"
     : manualDirection ?? (searchParams.get("view") === "received" ? "incoming" : "outgoing");
+  const activeFilters = filtersByDirection[direction];
+  const activeFilterCount = [
+    activeFilters.method,
+    activeFilters.permission,
+    activeFilters.status,
+    activeFilters.sharedFrom || activeFilters.sharedTo ? "date" : "",
+  ].filter(Boolean).length;
+  const filtersActive = Boolean(activeFilters.search.trim() || activeFilters.kind || activeFilterCount > 0);
+  const patchFilters = (patch: Partial<ShareManagementFilters>) => {
+    setFiltersByDirection((current) => ({
+      ...current,
+      [direction]: { ...current[direction], ...patch },
+    }));
+  };
+  const clearFilters = () => {
+    setFiltersByDirection((current) => ({ ...current, [direction]: createEmptyFilters() }));
+    setFilterPanelOpen(false);
+  };
+  const activeSearch = activeFilters.search;
+  const scopedKindLabel = activeFilters.kind ? SHARE_KIND_LABEL[activeFilters.kind] : "";
+  const searchPlaceholder = direction === "incoming"
+    ? assetListOnly ? "搜索接收的附件" : scopedKindLabel ? `搜索接收的${scopedKindLabel}` : "搜索接收记录"
+    : scopedKindLabel ? `搜索分享的${scopedKindLabel}` : "搜索分享记录";
+  useEffect(() => {
+    const normalized = activeSearch.trim();
+    const timer = window.setTimeout(() => {
+      setFiltersByDirection((current) => {
+        if (current[direction].debouncedSearch === normalized) return current;
+        return {
+          ...current,
+          [direction]: { ...current[direction], debouncedSearch: normalized },
+        };
+      });
+    }, normalized ? 280 : 0);
+    return () => window.clearTimeout(timer);
+  }, [activeSearch, direction]);
   const countsQuery = useQuery({
     queryKey: ["share-management", "counts", userId],
     queryFn: () => api.getShareManagementCounts(),
@@ -151,6 +212,7 @@ export const ShareManagementCard = ({
   }, [assetListOnly, queryClient, userId]);
   const activateDirection = (next: Direction) => {
     setManualDirection(next);
+    setFilterPanelOpen(false);
     const params = new URLSearchParams(searchParams);
     params.set("tab", "sharing");
     params.set("view", next === "incoming" ? "received" : "outgoing");
@@ -300,14 +362,19 @@ export const ShareManagementCard = ({
     try {
       const result = await transferShareManagementRecords(pendingTransfer, target, pendingTransferSelections);
       feedback(`已转存 ${result.transferred} 项内容`);
-      await refresh();
-    } catch {
-      feedback("转存失败，请检查分享权限与有效期", "error");
+      refreshWorkspaceInBackground(onWorkspaceChanged);
+      await refresh().catch(() => undefined);
+    } catch (error) {
+      feedback(shareTransferErrorMessage(error), "error");
       throw new Error("transfer failed");
     }
   };
   const renderDirection = (target: Direction) => {
-    const kinds: ShareManagementKind[] = assetListOnly ? ["asset"] : ["note", "notebook", "asset"];
+    const kinds: ShareManagementKind[] = assetListOnly
+      ? ["asset"]
+      : activeFilters.kind
+        ? [activeFilters.kind]
+        : ["note", "notebook", "asset"];
     return (
       <div className="esm-board">
         {kinds.map((kind) => (
@@ -335,6 +402,8 @@ export const ShareManagementCard = ({
             }}
             onFeedback={feedback}
             onSelectFolder={setFolderSelectionRecord}
+            filters={activeFilters}
+            filtersActive={filtersActive}
           />
         ))}
       </div>
@@ -346,13 +415,6 @@ export const ShareManagementCard = ({
     <div className="esm-page w-full min-w-0">
       {!assetListOnly ? (
         <>
-          <header className="esm-page-heading">
-            <div className="min-w-0">
-              <h1>分享管理</h1>
-              <p>查看公开链接与站内共享记录，统一管理权限、有效期和接收范围。</p>
-            </div>
-          </header>
-
           <div className="esm-sharing-nav">
             <nav className="esm-tabs" role="tablist" aria-label="分享方向">
               <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
@@ -367,6 +429,106 @@ export const ShareManagementCard = ({
       ) : null}
 
       <section className={assetListOnly ? undefined : "esm-tab-panel"} role="tabpanel" aria-label={assetListOnly ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
+        <div className="esm-record-toolbar">
+          <div className="esm-record-search-group">
+            <label className="esm-search-field esm-record-search">
+              <Search className="esm-icon esm-icon-xs" />
+              <input
+                type="search"
+                value={activeFilters.search}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                onChange={(event) => patchFilters({ search: event.target.value })}
+              />
+            </label>
+            {assetListOnly ? null : (
+              <label className="esm-record-scope">
+                <span className="sr-only">搜索类型</span>
+                <select
+                  className="esm-compact-select"
+                  value={activeFilters.kind}
+                  aria-label="搜索类型"
+                  onChange={(event) => patchFilters({ kind: event.target.value as ShareManagementFilters["kind"] })}
+                >
+                  <option value="">全部类型</option>
+                  <option value="note">笔记</option>
+                  <option value="notebook">笔记本</option>
+                  <option value="asset">附件</option>
+                </select>
+              </label>
+            )}
+          </div>
+          <button
+            type="button"
+            className={cn("esm-button", activeFilterCount > 0 && "primary")}
+            aria-expanded={filterPanelOpen}
+            aria-controls="esm-record-filter-panel"
+            onClick={() => setFilterPanelOpen((open) => !open)}
+          >
+            <SlidersHorizontal className="esm-icon esm-icon-xs" />
+            筛选
+            {activeFilterCount > 0 ? <span className="esm-filter-count">{activeFilterCount}</span> : null}
+          </button>
+          {filtersActive ? (
+            <button type="button" className="esm-text-link" onClick={clearFilters}>清除筛选</button>
+          ) : null}
+        </div>
+        {filterPanelOpen ? (
+          <div className="esm-record-filter-panel" id="esm-record-filter-panel">
+            <div className="esm-record-filter-grid">
+              {direction === "incoming" ? (
+                <label className="esm-record-filter-field">
+                  <span>权限</span>
+                  <select
+                    className="esm-compact-select"
+                    value={activeFilters.permission}
+                    onChange={(event) => patchFilters({ permission: event.target.value as ShareManagementFilters["permission"] })}
+                  >
+                    <option value="">全部权限</option>
+                    <option value="read">仅查看</option>
+                    <option value="download">可下载与转存</option>
+                  </select>
+                </label>
+              ) : (
+                <label className="esm-record-filter-field">
+                  <span>分享方式</span>
+                  <select
+                    className="esm-compact-select"
+                    value={activeFilters.method}
+                    onChange={(event) => patchFilters({ method: event.target.value as ShareManagementFilters["method"] })}
+                  >
+                    <option value="">全部方式</option>
+                    <option value="public">公开链接</option>
+                    <option value="internal">站内共享</option>
+                  </select>
+                </label>
+              )}
+              <label className="esm-record-filter-field">
+                <span>状态</span>
+                <select
+                  className="esm-compact-select"
+                  value={activeFilters.status}
+                  onChange={(event) => patchFilters({ status: event.target.value as ShareManagementFilters["status"] })}
+                >
+                  <option value="">全部状态</option>
+                  <option value="valid">有效</option>
+                  <option value="expired">已过期</option>
+                </select>
+              </label>
+              <label className="esm-record-filter-field">
+                <span>开始日期</span>
+                <input type="date" value={activeFilters.sharedFrom} onChange={(event) => patchFilters({ sharedFrom: event.target.value })} />
+              </label>
+              <label className="esm-record-filter-field">
+                <span>结束日期</span>
+                <input type="date" value={activeFilters.sharedTo} onChange={(event) => patchFilters({ sharedTo: event.target.value })} />
+              </label>
+            </div>
+            <div className="esm-record-filter-actions">
+              <button type="button" className="esm-button" onClick={() => setFilterPanelOpen(false)}>完成</button>
+            </div>
+          </div>
+        ) : null}
         {renderDirection(direction)}
       </section>
 

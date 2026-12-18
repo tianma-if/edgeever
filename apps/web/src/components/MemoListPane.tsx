@@ -8,6 +8,7 @@ import {
   useCallback,
   type MouseEvent,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslation } from "react-i18next";
 import { FilePlus2, FileUp, RotateCcw } from "lucide-react";
@@ -19,7 +20,9 @@ import type {
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { api } from "@/lib/api";
 import { isLocalMemoId } from "@/lib/local-mirror";
+import { memoShareQueryKey } from "@/lib/memo-share-query";
 import {
   estimateMemoListItemSize,
   MEMO_LIST_MOBILE_ITEM_GAP_PX,
@@ -46,6 +49,7 @@ import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
 import { MemoCard } from "./MemoCard";
 import { MemoListContextMenu } from "./memo-list/MemoListContextMenu";
 import { MemoListHeader } from "./memo-list/MemoListHeader";
+import { buildMemoActionGroups } from "./memo-list/memo-action-groups";
 import {
   getSelectionCountLabel,
   MemoSelectionActionBar,
@@ -76,6 +80,11 @@ const MobileMoveSheet = lazy(() =>
 const MobileSelectionMoreSheet = lazy(() =>
   import("./MemoListMobileSheets").then((module) => ({
     default: module.MobileSelectionMoreSheet,
+  })),
+);
+const MobileMemoActionsSheet = lazy(() =>
+  import("./MemoListMobileSheets").then((module) => ({
+    default: module.MobileMemoActionsSheet,
   })),
 );
 
@@ -243,6 +252,19 @@ export const MemoListPane = ({
 }) => {
   const { t } = useTranslation();
   const [memoContextMenu, setMemoContextMenu] = useState<MemoContextMenuState | null>(null);
+  const [mobileMemoActionsMemo, setMobileMemoActionsMemo] = useState<MemoSummary | null>(null);
+  const activeMemoActionsTarget = memoContextMenu?.memo ?? mobileMemoActionsMemo;
+  const contextShareMemoId = activeMemoActionsTarget?.id;
+  const contextShareQuery = useQuery({
+    queryKey: memoShareQueryKey(contextShareMemoId ?? ""),
+    queryFn: () => {
+      if (!contextShareMemoId) throw new Error("Memo share query requires a memo id");
+      return api.getMemoShare(contextShareMemoId);
+    },
+    enabled: Boolean(contextShareMemoId && !isLocalMemoId(contextShareMemoId) && view !== "shared"),
+    retry: false,
+    staleTime: 30_000,
+  });
   const [listDensity, setListDensity] = useState<MemoListDensity>(() => readMemoListDensityPreference());
   const [showCompactDescription, setShowCompactDescription] = useState(readCompactMemoDescriptionPreference);
   const [lastSelectedMemoId, setLastSelectedMemoId] = useState<string | null>(null);
@@ -393,31 +415,27 @@ export const MemoListPane = ({
       ? t("memoList.manualSyncing")
       : t("memoList.manualSync");
 
-  const clearContextMenu = useCallback(() => setMemoContextMenu(null), []);
-
-  const requestContextDocumentAction = (action: MemoDocumentAction) => {
-    if (!memoContextMenu) return;
-    const { memo } = memoContextMenu;
-    const printWindow = action === "export-pdf" ? preopenNotePrintWindow() : undefined;
+  const clearContextMenu = useCallback(() => {
     setMemoContextMenu(null);
+    setMobileMemoActionsMemo(null);
+  }, []);
+
+  const requestContextDocumentAction = (memo: MemoSummary, action: MemoDocumentAction) => {
+    const printWindow = action === "export-pdf" ? preopenNotePrintWindow() : undefined;
     onRequestDocumentAction(memo.id, action, printWindow);
   };
 
-  const handleCopyContextMemoId = async () => {
-    const memo = memoContextMenu?.memo;
-    if (!memo || isLocalMemoId(memo.id)) return;
-    setMemoContextMenu(null);
+  const handleCopyContextMemoId = async (memo: MemoSummary) => {
+    if (isLocalMemoId(memo.id)) return;
     const copied = await copyTextToClipboard(memo.id);
     setMemoIdCopyNotice({ status: copied ? "copied" : "error", id: memo.id });
     window.setTimeout(() => setMemoIdCopyNotice(null), copied ? 2200 : 3000);
   };
 
-  const handleCopyContextMemoToWeChat = async () => {
-    const memo = memoContextMenu?.memo;
-    if (!memo || memo.diagramKind || memo.structuredTable || memo.infographic || memo.poster || memo.whiteboard || wechatCopyPendingRef.current) {
+  const handleCopyContextMemoToWeChat = async (memo: MemoSummary) => {
+    if (memo.diagramKind || memo.structuredTable || memo.infographic || memo.poster || memo.whiteboard || wechatCopyPendingRef.current) {
       return;
     }
-    setMemoContextMenu(null);
     wechatCopyPendingRef.current = true;
     if (wechatCopyNoticeTimerRef.current !== null) {
       window.clearTimeout(wechatCopyNoticeTimerRef.current);
@@ -455,6 +473,28 @@ export const MemoListPane = ({
     }
     setLastSelectedMemoId(memoId);
   };
+
+  const activeMemoActionGroups = activeMemoActionsTarget
+    ? buildMemoActionGroups({
+      memo: activeMemoActionsTarget,
+      view,
+      isPinning,
+      canCreateMemo,
+      moveNotebookOptions,
+      isShared: Boolean(contextShareQuery.data?.share),
+      t,
+      onOpenMemo,
+      onToggleMemo: (memoId) => handleToggleMemo(memoId),
+      onTogglePinMemo,
+      onCopyMemoId: (memo) => void handleCopyContextMemoId(memo),
+      onRestoreMemo,
+      onDeleteMemo,
+      onMoveMemo,
+      onDuplicateMemo,
+      onRequestDocumentAction: requestContextDocumentAction,
+      onCopyToWeChat: (memo) => void handleCopyContextMemoToWeChat(memo),
+    })
+    : [];
 
   const handleSelectAllVisibleMemos = () => {
     if (visibleMemoIds.length === 0) return;
@@ -526,6 +566,7 @@ export const MemoListPane = ({
   };
 
   const openMemoContextMenuAt = (memo: MemoSummary, clientX: number, clientY: number) => {
+    setMobileMemoActionsMemo(null);
     setMemoContextMenu({ memo, x: clientX, y: clientY });
   };
 
@@ -547,7 +588,12 @@ export const MemoListPane = ({
   };
 
   const handleOpenMemoKeyboardContextMenu = (memo: MemoSummary, target: HTMLElement) => {
-    if (!isDesktopViewport()) return;
+    if (!isDesktopViewport()) {
+      setMemoContextMenu(null);
+      setMobileListActionsOpen(false);
+      setMobileMemoActionsMemo(memo);
+      return;
+    }
     const rect = target.getBoundingClientRect();
     openMemoContextMenuAt(
       memo,
@@ -785,21 +831,8 @@ export const MemoListPane = ({
           are not offset by the memo pane's backdrop-filter containing block. */}
       <MemoListContextMenu
         memoContextMenu={memoContextMenu}
-        view={view}
-        isPinning={isPinning}
-        canCreateMemo={canCreateMemo}
-        moveNotebookOptions={moveNotebookOptions}
-        onClose={() => setMemoContextMenu(null)}
-        onOpenMemo={onOpenMemo}
-        onToggleMemo={(memoId) => handleToggleMemo(memoId)}
-        onTogglePinMemo={onTogglePinMemo}
-        onCopyMemoId={() => void handleCopyContextMemoId()}
-        onRestoreMemo={onRestoreMemo}
-        onDeleteMemo={onDeleteMemo}
-        onMoveMemo={onMoveMemo}
-        onDuplicateMemo={onDuplicateMemo}
-        onRequestDocumentAction={requestContextDocumentAction}
-        onCopyToWeChat={() => void handleCopyContextMemoToWeChat()}
+        groups={activeMemoActionGroups}
+        onClose={clearContextMenu}
       />
 
       {memoIdCopyNotice && (
@@ -876,6 +909,15 @@ export const MemoListPane = ({
         </Suspense>
       )}
 
+      {mobileMemoActionsMemo && (
+        <Suspense fallback={null}>
+          <MobileMemoActionsSheet
+            title={(mobileMemoActionsMemo.title ?? "").trim() || t("common.untitledMemo")}
+            groups={activeMemoActionGroups}
+            onClose={() => setMobileMemoActionsMemo(null)}
+          />
+        </Suspense>
+      )}
       {mobileMoveOpen && (
         <Suspense fallback={null}>
           <MobileMoveSheet

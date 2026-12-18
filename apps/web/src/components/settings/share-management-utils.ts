@@ -115,4 +115,52 @@ export const shareRecordContentId = (record: ShareManagementRecord) => (
   record.kind === "asset" ? record.folderId ?? record.resourceId ?? record.contentId : record.contentId
 );
 
+const SHARED_RESOURCE_MISSING_MESSAGE = "共享文件已被删除";
+
+const SHARE_TRANSFER_ERROR_MESSAGES: Record<string, string> = {
+  share_expired: "分享已过期，无法转存",
+  forbidden: "当前分享不允许转存",
+  shared_resource_missing: SHARED_RESOURCE_MISSING_MESSAGE,
+  duplicate_resource_missing: "共享内容中有文件已不在存储中，无法转存",
+  transfer_too_large: "转存内容超过数量或大小限制",
+  duplicate_too_large: "转存内容超过数量或大小限制",
+  duplicate_unsupported: "共享内容包含暂不支持转存的文件",
+  resource_folder_not_found: "目标附件文件夹已不存在，请重新选择",
+  notebook_required: "请选择目标笔记本",
+  notebook_not_found: "目标笔记本已不存在，请重新选择",
+  empty_selection: "请至少选择一个文件或文件夹",
+  invalid_selection: "所选内容已不在分享范围内",
+  not_found: "分享内容已不存在或已取消",
+};
+
+const shareErrorCode = (error: unknown) => {
+  if (!error || typeof error !== "object" || !("code" in error)) return null;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : null;
+};
+
+export const shareTransferErrorMessage = (error: unknown) => {
+  const code = shareErrorCode(error);
+  return code
+    ? SHARE_TRANSFER_ERROR_MESSAGES[code] ?? "转存失败，请稍后重试"
+    : "转存失败，请稍后重试";
+};
+
+export const sharePreviewErrorMessage = (error: unknown) => {
+  const code = shareErrorCode(error);
+  if (code === "shared_resource_missing") return SHARED_RESOURCE_MISSING_MESSAGE;
+  if (code === "share_expired") return "该分享已过期，无法预览。";
+  if (code === "not_found") return "分享内容已不存在或已取消";
+  return "无法加载预览，请稍后重试。";
+};
+
 export const isPublicShare = (record: ShareManagementRecord) => record.method === "public";
+
+export const refreshWorkspaceInBackground = (
+  refreshWorkspace: (() => void | Promise<void>) | undefined,
+) => {
+  if (!refreshWorkspace) return;
+  void Promise.resolve().then(refreshWorkspace).catch(() => {
+    // The transfer is already committed; a later refresh can recover the workspace.
+  });
+};

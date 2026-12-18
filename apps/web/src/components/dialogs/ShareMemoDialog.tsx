@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ExternalLink,
   Eye,
   EyeOff,
-  FileCode2,
   Globe,
   LoaderCircle,
   LockKeyhole,
@@ -13,6 +11,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { ShareRevokeConfirmDialog } from "./ConfirmDialogs";
 import {
   memoSharePathSegment,
   PUBLIC_NOTE_SHARE_PREFIX,
@@ -62,6 +61,7 @@ export const ShareMemoDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
+  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [copyTarget, setCopyTarget] = useState<"link" | "markdown">("link");
   const [codeLength, setCodeLength] = useState(SHARE_ADDRESS_DEFAULT_LENGTH);
@@ -140,6 +140,7 @@ export const ShareMemoDialog = ({
     setCodeLength(SHARE_ADDRESS_DEFAULT_LENGTH);
     setTrackViews(false);
     setActiveTab(initialTab);
+    setRevokeConfirmOpen(false);
   }, [memoId, open, initialTab]);
   useEffect(() => () => {
     if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current);
@@ -189,37 +190,18 @@ export const ShareMemoDialog = ({
       ? t("sharing.passwordProtected")
       : t("sharing.active");
   const footer = share && activeTab === "public" ? (
-    <>
-      <Button
-        variant="danger"
-        disabled={isWorking}
-        onClick={() => revokeMutation.mutate(memoId, { onSuccess: () => onOpenChange(false) })}
-      >
-        <Trash2 className="h-4 w-4" />
-        {t("sharing.revoke")}
-      </Button>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        {!share.passwordProtected ? (
-          <Button
-            variant="outline"
-            onClick={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
-          >
-            <FileCode2 className="h-4 w-4" />
-            {t("sharing.openMarkdown")}
-          </Button>
-        ) : null}
-        <Button
-          variant="outline"
-          onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}
-        >
-          <ExternalLink className="h-4 w-4" />
-          {t("sharing.open")}
-        </Button>
-      </div>
-    </>
+    <Button
+      variant="danger"
+      disabled={isWorking}
+      onClick={() => setRevokeConfirmOpen(true)}
+    >
+      <Trash2 className="h-4 w-4" />
+      {t("sharing.revoke")}
+    </Button>
   ) : null;
 
   return (
+    <>
     <ShareDialogFrame
       open={open}
       onOpenChange={onOpenChange}
@@ -270,18 +252,23 @@ export const ShareMemoDialog = ({
                   copiedLabel={t("sharing.copied")}
                   copyFailedLabel={t("sharing.copyFailed")}
                   onCopy={() => void copyLinkValue()}
+                  onOpen={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}
+                  openLabel={t("sharing.open")}
                 />
 
                 {share.passwordProtected ? null : (
                   <ShareDialogCurrentLink
                     url={markdownUrl}
-                    label={t("sharing.rawMarkdownLinkLabel")}
+                    label={t("sharing.rawTextLinkLabel")}
                     help={t("sharing.markdownHint")}
                     copyState={copyTarget === "markdown" ? copyState : "idle"}
                     copyLabel={t("sharing.copyMarkdownLink")}
                     copiedLabel={t("sharing.copied")}
                     copyFailedLabel={t("sharing.copyFailed")}
                     onCopy={() => void copyValue("markdown", markdownUrl)}
+                    onOpen={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
+                    openLabel={t("sharing.openRawText")}
+                    emphasis="secondary"
                   />
                 )}
               </ShareDialogCard>
@@ -405,5 +392,19 @@ export const ShareMemoDialog = ({
         </>
       )}
     </ShareDialogFrame>
+    {revokeConfirmOpen ? (
+      <ShareRevokeConfirmDialog
+        isWorking={revokeMutation.isPending}
+        error={revokeMutation.error?.message}
+        onCancel={() => { if (!revokeMutation.isPending) setRevokeConfirmOpen(false); }}
+        onConfirm={() => revokeMutation.mutate(memoId, {
+          onSuccess: () => {
+            setRevokeConfirmOpen(false);
+            onOpenChange(false);
+          },
+        })}
+      />
+    ) : null}
+    </>
   );
 };

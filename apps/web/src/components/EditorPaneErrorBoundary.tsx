@@ -134,7 +134,7 @@ export class EditorPaneErrorBoundary extends React.Component<Props, State> {
   }
 }
 
-export const EditorRecoveryPane = () => {
+export const EditorRecoveryPane = ({ onOpenList }: { onOpenList?: () => void }) => {
   return (
     <main className="flex h-full min-h-0 items-center justify-center bg-workspace-canvas p-6 text-slate-900">
       <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-card p-6 shadow-sm" role="status">
@@ -143,6 +143,13 @@ export const EditorRecoveryPane = () => {
         <p className="mt-2 text-sm leading-6 text-slate-600">
           {t("safeModeBody")}
         </p>
+        {onOpenList ? (
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button className={PRIMARY_BUTTON_CLASS} type="button" onClick={onOpenList}>
+              {t("backToNoteList")}
+            </button>
+          </div>
+        ) : null}
       </section>
     </main>
   );

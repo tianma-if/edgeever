@@ -54,17 +54,20 @@ describe("share expiry controls", () => {
 });
 
 describe("share dialog expiry and views", () => {
-  const dialog = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8");
-  const notebookDialog = readFileSync(new URL("./ShareNotebookDialog.tsx", import.meta.url), "utf8");
-  const assetDialog = readFileSync(new URL("./AssetShareDialog.tsx", import.meta.url), "utf8");
-  const frame = readFileSync(new URL("./ShareDialogFrame.tsx", import.meta.url), "utf8");
-  const settings = readFileSync(new URL("../settings/AssetShareManagement.tsx", import.meta.url), "utf8");
+  const readSource = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const dialog = readSource("./ShareMemoDialog.tsx");
+  const notebookDialog = readSource("./ShareNotebookDialog.tsx");
+  const assetDialog = readSource("./AssetShareDialog.tsx");
+  const frame = readSource("./ShareDialogFrame.tsx");
+  const settings = readSource("../settings/AssetShareManagement.tsx");
 
   test("all three create dialogs reuse the same frame and public-link controls", () => {
     for (const source of [dialog, notebookDialog, assetDialog]) {
       expect(source).toContain("<ShareDialogFrame");
       expect(source).toContain("<ShareDialogCurrentLink");
       expect(source).toContain("<ShareDialogViewStats");
+      expect(source).toContain("setRevokeConfirmOpen(true)");
+      expect(source).toContain("<ShareRevokeConfirmDialog");
     }
     expect(notebookDialog).not.toContain("allowCustomPassword");
     expect(notebookDialog).toContain("<SharePasswordControls");
@@ -78,18 +81,24 @@ describe("share dialog expiry and views", () => {
   });
 
   test("the asset dialog keeps the raw text link and open action available under password protection", () => {
-    expect(assetDialog).toContain('t("sharing.rawTextLinkLabel")');
-    expect(assetDialog).toContain('t("assets.share.openRaw")');
+    expect(assetDialog).toContain("const rawContentAvailable = Boolean(targetResourceId);");
+    expect(assetDialog).toContain('t(rawContentIsText ? "sharing.rawTextLinkLabel" : "sharing.rawFileLinkLabel")');
+    expect(assetDialog).toContain('t(rawContentIsText ? "sharing.openRawText" : "sharing.openRawFile")');
+    expect(assetDialog).toContain("{rawContentAvailable ? (");
     expect(assetDialog).not.toContain("!effectiveShare?.passwordProtected");
   });
 
-  test("share dialogs expose the compact view-all shortcut and normal clickable links", () => {
+  test("share dialogs expose the compact view-all shortcut and selectable URLs with always-visible actions", () => {
     expect(frame).toContain('to="/settings?tab=sharing"');
     expect(frame).toContain('t("sharing.viewAll")');
-    expect(frame).toContain("<a");
-    expect(frame).toContain('target="_blank"');
-    expect(frame).toContain('rel="noopener noreferrer"');
-    expect(frame).toContain("group-hover:opacity-100");
+    expect(frame).toContain("select-text truncate");
+    expect(frame).toContain("edgeever-coarse-target");
+    expect(frame).toContain("onClick={onCopy}");
+    expect(frame).toContain("onClick={onOpen}");
+    // The share URL itself stays selectable text; only the "view all" shortcut remains a link.
+    expect(frame).not.toContain('target="_blank"');
+    expect(frame).not.toContain("href={url}");
+    expect(frame).not.toContain("group-hover:opacity-100");
     expect(frame).not.toContain("extraActions");
   });
 

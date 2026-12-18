@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
+  createPosterDocument,
   createDefaultDiagramDocument,
   createDefaultTableDocument,
   diagramFallbackMarkdown,
   markdownToDoc,
   serializeDiagramDocument,
   serializeInfographicDocument,
+  serializePosterDocument,
   serializeTableDocument,
   tableFallbackMarkdown,
 } from "@edgeever/shared";
@@ -54,6 +56,27 @@ describe("public share body", () => {
     expect(body.type).toBe("rich-text");
     expect(JSON.stringify(body)).not.toContain("edgeever-infographic-v1");
     expect(JSON.stringify(body)).toContain("invalid syntax");
+  });
+
+  test("renders poster notes as a canvas instead of exposing the marker", () => {
+    const document = { ...createPosterDocument("Poster heading", "Poster subtitle"), previewResourceId: "res_preview" };
+    const markdown = serializePosterDocument(document);
+    const body = resolvePublicShareBody(shareOf(markdown), "share-token");
+    expect(body.type).toBe("poster");
+    expect(JSON.stringify(body)).not.toContain("edgeever-poster-v1");
+    if (body.type === "poster") {
+      expect(body.poster.previewResourceId).toBe("res_preview");
+      expect(JSON.stringify(body.fallback)).toContain("Poster heading");
+      expect(JSON.stringify(body.fallback)).toContain("\"image\"");
+    }
+  });
+
+  test("keeps poster notes readable when the canvas payload is unusable", () => {
+    const markdown = "Poster heading\n\n<!-- edgeever-poster-v1:not-json -->";
+    const body = resolvePublicShareBody(shareOf(markdown), "share-token");
+    expect(body.type).toBe("rich-text");
+    expect(JSON.stringify(body)).not.toContain("edgeever-poster-v1");
+    expect(JSON.stringify(body)).toContain("Poster heading");
   });
 
   test.each(["mind-map", "flowchart", "architecture"])("renders a %s visual diagram note from IR, not the Mermaid envelope", (kind) => {

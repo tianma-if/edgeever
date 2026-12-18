@@ -57,6 +57,15 @@ const AssetMarkdownPreview = lazy(() => import("./AssetMarkdownPreview").then((m
 
 const modeButtonClassName = "flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded px-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2.5 sm:text-xs";
 
+/** Reading-width cap applied to Markdown previews, resolved to pixels. */
+const readContentMaxWidthPx = () => {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue("--editor-content-max-width").trim();
+  const value = Number.parseFloat(raw);
+  if (raw.endsWith("px") && Number.isFinite(value)) return value;
+  if (raw.endsWith("rem") && Number.isFinite(value)) return value * 16;
+  return 72 * 16;
+};
+
 export const AssetTextEditor = ({
   resource,
   repository,
@@ -96,6 +105,20 @@ export const AssetTextEditor = ({
   const [previewMarkdown, setPreviewMarkdown] = useState("");
   const [previewFailed, setPreviewFailed] = useState(false);
   const [wideContent, setWideContent] = useState(false);
+  const [wideContentAvailable, setWideContentAvailable] = useState(false);
+  const previewAreaRef = useRef<HTMLDivElement | null>(null);
+
+  // Widening only lifts the reading-width cap, so it stays a no-op until the preview area is wider
+  // than that cap. Keep the control out of the mode group while it would do nothing.
+  useEffect(() => {
+    const node = previewAreaRef.current;
+    if (!node) return;
+    const measure = () => setWideContentAvailable(node.clientWidth > readContentMaxWidthPx() + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   onCloseRef.current = onClose;
   onSavedRef.current = onSaved;
@@ -352,7 +375,7 @@ export const AssetTextEditor = ({
   const markdownPreviewAvailable = markdownAsset
     && !previewFailed
     && canRenderAssetMarkdown(metadata?.language, byteSize);
-  const showWideContentToggle = mode === "read" && markdownAsset && markdownPreviewAvailable;
+  const showWideContentToggle = mode === "read" && markdownAsset && markdownPreviewAvailable && wideContentAvailable;
   const modeStatus = mode === "read"
     ? t("assets.editor.readStatus")
     : mode === "source"
@@ -509,7 +532,7 @@ export const AssetTextEditor = ({
         </div>
       </header>
 
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-card" aria-busy={loading}>
+      <div ref={previewAreaRef} className="relative min-h-0 flex-1 overflow-hidden bg-card" aria-busy={loading}>
         <div ref={containerRef} className={cn("asset-text-editor h-full w-full", mode === "read" && "hidden")} />
         {mode === "read" && !loading && !loadError ? (
           <Suspense fallback={(

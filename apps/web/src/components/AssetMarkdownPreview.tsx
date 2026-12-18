@@ -3,9 +3,11 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { ChevronsLeftRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   MEMO_CONTENT_STYLE,
@@ -30,6 +32,8 @@ type AssetMarkdownPreviewProps = {
   allowImagePreview?: boolean;
   linkPolicy?: ReadOnlyNoteLinkPolicy;
   wideContent?: boolean;
+  diagramControls?: boolean;
+  tableScrollHint?: boolean;
 };
 
 type PreviewErrorBoundaryProps = {
@@ -64,10 +68,14 @@ export const AssetMarkdownPreview = ({
   allowImagePreview = true,
   linkPolicy = "asset",
   wideContent = false,
+  diagramControls = false,
+  tableScrollHint = false,
 }: AssetMarkdownPreviewProps) => {
   const { t } = useTranslation();
   const noteProseStyle = useNoteProseStylePreference();
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const reportedErrorRef = useRef<unknown>(null);
+  const [hasScrollableTable, setHasScrollableTable] = useState(false);
   const parsed = useMemo(() => {
     try {
       const body: PublicShareBody = resolveReadOnlyNoteBody(contentJson, markdown);
@@ -87,11 +95,66 @@ export const AssetMarkdownPreview = ({
     onRenderError();
   }, [onRenderError, parsed.error]);
 
+  useEffect(() => {
+    if (!tableScrollHint) {
+      setHasScrollableTable(false);
+      return;
+    }
+    const root = scrollContainerRef.current;
+    if (!root) return;
+    let frame = 0;
+    const visibleWrappers = new Set<HTMLElement>();
+    const observedWrappers = new Set<HTMLElement>();
+    const isScrollable = (wrapper: HTMLElement) => wrapper.scrollWidth > wrapper.clientWidth + 1;
+    const measure = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        setHasScrollableTable(Array.from(visibleWrappers).some(isScrollable));
+      });
+    };
+    // The hint only makes sense while a scrollable table is actually on screen. The
+    // viewport root also accounts for clipping by any scrolling ancestor.
+    const intersectionObserver = typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const wrapper = entry.target as HTMLElement;
+          if (entry.isIntersecting) visibleWrappers.add(wrapper);
+          else visibleWrappers.delete(wrapper);
+        }
+        measure();
+      }, { threshold: 0.05 });
+    const syncWrappers = () => {
+      for (const wrapper of root.querySelectorAll<HTMLElement>(".tableWrapper")) {
+        if (observedWrappers.has(wrapper)) continue;
+        observedWrappers.add(wrapper);
+        if (intersectionObserver) intersectionObserver.observe(wrapper);
+        else visibleWrappers.add(wrapper);
+      }
+      measure();
+    };
+    syncWrappers();
+    measure();
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    resizeObserver?.observe(root);
+    const mutationObserver = typeof MutationObserver === "undefined"
+      ? null
+      : new MutationObserver(syncWrappers);
+    mutationObserver?.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      intersectionObserver?.disconnect();
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }, [contentJson, markdown, parsed.body, tableScrollHint, wideContent]);
+
   if (!parsed.body) return null;
 
   return (
     <PreviewErrorBoundary key={markdown} onError={onRenderError}>
       <div
+        ref={scrollContainerRef}
         className="edgeever-editor asset-markdown-preview h-full overflow-y-auto overscroll-y-contain lg:[scrollbar-gutter:stable_both-edges]"
         data-editor-theme="default"
         data-note-palette={noteProse.palette}
@@ -105,6 +168,12 @@ export const AssetMarkdownPreview = ({
           "--memo-content-divider-spacing": `${MEMO_CONTENT_STYLE.divider.marginVertical}px`,
         } as CSSProperties}
       >
+        {tableScrollHint && hasScrollableTable ? (
+          <div className="esm-table-scroll-hint" role="note">
+            <ChevronsLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>{t("sharing.tableScrollHint")}</span>
+          </div>
+        ) : null}
         {noteProse.customCss.trim() ? (
           <style
             data-theme-custom-css
@@ -124,6 +193,7 @@ export const AssetMarkdownPreview = ({
               allowCopy={allowCopy}
               allowImagePreview={allowImagePreview}
               linkPolicy={linkPolicy}
+              diagramControls={diagramControls}
               noteRichEditor
               ariaLabel={t("assets.editor.markdownPreviewLabel")}
             />

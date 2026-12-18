@@ -118,6 +118,7 @@ export const MemoCard = ({
     t("memoCard.yesterday"),
   );
   const showSelectionControl = selectionMode || checked || multiSelectKeyDown || modifierHoverActive;
+  const showRowActions = !selectionMode && !readOnlyShared;
   const selectionControlLabel = checked
     ? t("memoCard.unselect", { title: memoTitle })
     : t("memoCard.select", { title: memoTitle });
@@ -586,30 +587,16 @@ export const MemoCard = ({
           </div>
           </>}
         </button>
-        {!selectionMode && !readOnlyShared && (
+        {showRowActions && (
           <div
             className={cn(
-              "hidden shrink-0 gap-1 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 lg:flex",
-              // Compact rows are too short for stacked buttons; float them over the date instead.
-              compact
-                ? "absolute right-1.5 top-1.5 flex-row rounded-md bg-card p-0.5 shadow-sm ring-1 ring-slate-200/70"
-                : "mr-2 mt-3 flex-col",
-              compact && !showCompactDescription && "top-1/2 -translate-y-1/2 [&_button:focus-visible]:ring-offset-0"
+              // The actions stay in the flex row so narrow panes only pay for the trigger itself
+              // instead of reserving a wide gutter in the text flow.
+              "z-10 flex shrink-0 items-center gap-0.5",
+              compact ? "flex-row pr-1.5" : "flex-col self-start pr-2 pt-3.5",
             )}
           >
-            <Tooltip><TooltipTrigger asChild><button
-              className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
-              type="button"
-              aria-label={t("memoCard.moreActions")}
-              aria-haspopup="menu"
-              data-memo-actions-trigger
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpenKeyboardContextMenu(event.currentTarget);
-              }}
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button></TooltipTrigger><TooltipContent>{t("memoCard.moreActions")}</TooltipContent></Tooltip>
+            <div className="hidden items-center gap-0.5 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100 lg:flex">
             {isTrashView && (
               <Tooltip><TooltipTrigger asChild><button
                 className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 focus-visible:ring-offset-2", compact && "h-7 w-7")}
@@ -634,6 +621,23 @@ export const MemoCard = ({
             >
               <Trash2 className="h-4 w-4" />
             </button></TooltipTrigger><TooltipContent>{isTrashView ? t("memoCard.permanentDelete") : t("memoCard.deleteMemo")}</TooltipContent></Tooltip>
+            </div>
+            <Tooltip><TooltipTrigger asChild><button
+              className={cn(
+                "edgeever-touch-hit relative flex shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-[color,background-color,opacity] duration-200 hover:bg-slate-100 hover:text-slate-700 active:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100",
+                compact ? "h-7 w-7" : "h-8 w-8",
+              )}
+              type="button"
+              aria-label={t("memoCard.moreActions")}
+              aria-haspopup="menu"
+              data-memo-actions-trigger
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenKeyboardContextMenu(event.currentTarget);
+              }}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button></TooltipTrigger><TooltipContent>{t("memoCard.moreActions")}</TooltipContent></Tooltip>
           </div>
         )}
       </div>

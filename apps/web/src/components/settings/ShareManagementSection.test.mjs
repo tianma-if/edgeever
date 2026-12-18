@@ -1,8 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import {
+  refreshWorkspaceInBackground,
+  sharePreviewErrorMessage,
+  shareTransferErrorMessage,
+} from "./share-management-utils";
 
 const sectionSource = readFileSync(new URL("./ShareManagementSection.tsx", import.meta.url), "utf8");
 const cardSource = readFileSync(new URL("./ShareManagementCard.tsx", import.meta.url), "utf8");
+const settingsPaneSource = readFileSync(new URL("../SettingsPane.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const assetsPaneSource = readFileSync(new URL("../AssetsPane.tsx", import.meta.url), "utf8");
+const workspaceAppSource = readFileSync(new URL("../WorkspaceApp.tsx", import.meta.url), "utf8");
+const workspaceRightPaneSource = readFileSync(new URL("../workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8");
 const previewSource = readFileSync(new URL("./ShareManagementPreviewDialog.tsx", import.meta.url), "utf8");
 const detailDialogSource = readFileSync(new URL("./ShareManagementDetailDialog.tsx", import.meta.url), "utf8");
 const internalShareSettingsSource = readFileSync(new URL("../dialogs/InternalShareSettings.tsx", import.meta.url), "utf8");
@@ -30,12 +39,27 @@ describe("share management pagination and view reporting", () => {
     expect(sectionSource).toContain("useInfiniteQuery");
     expect(sectionSource).toContain("api.getShareManagementSection(direction, kind");
     expect(sectionSource).toContain("getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined");
-    expect(sectionSource).toContain("setDebouncedSearch");
+    expect(cardSource).toContain("setFiltersByDirection");
+    expect(cardSource).toContain("debouncedSearch: normalized");
+    expect(sectionSource).toContain("filters.debouncedSearch");
     expect(sectionSource).not.toContain("const filtered = useMemo");
     expect(sectionSource).toContain("sortBy,");
     expect(sectionSource).toContain("sortDir,");
-    expect(sectionSource).toContain("sharedFrom: sharedFrom || undefined");
-    expect(sectionSource).toContain("sharedTo: sharedTo || undefined");
+    expect(sectionSource).toContain("filters.sharedFrom || undefined");
+    expect(sectionSource).toContain("filters.sharedTo || undefined");
+  });
+
+  test("scopes the merged record search by kind and keeps filter actions beside the fields", () => {
+    expect(cardSource).toContain('<option value="">全部类型</option>');
+    expect(cardSource).toContain('aria-label="搜索类型"');
+    expect(cardSource).toContain('patchFilters({ kind: event.target.value as ShareManagementFilters["kind"] })');
+    expect(cardSource).toContain("? [activeFilters.kind]");
+    expect(cardSource).toContain("activeFilters.search.trim() || activeFilters.kind || activeFilterCount > 0");
+    expect(cardSource).toContain('className="esm-record-search-group"');
+    expect(shareManagementCss).toContain(".esm-record-search-group { display: flex;");
+    expect(shareManagementCss).toContain(".esm-record-filter-panel { display: flex; flex-wrap: wrap; align-items: flex-end;");
+    expect(shareManagementCss).toContain(".esm-record-filter-grid { display: grid; flex: 1 1 420px;");
+    expect(shareManagementCss).toContain(".esm-record-filter-actions { display: flex; flex: none; justify-content: flex-end; margin-left: auto; }");
   });
 
   test("keeps tab counts synchronized from refreshed section totals", () => {
@@ -69,21 +93,82 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain(".esm-content-meta-action-row { display: flex; max-width: 100%; align-items: center; margin-top: 3px; }");
   });
 
-  test("keeps public link rows full-width with unified hover actions", () => {
+  test("keeps public link rows compact with always-visible copy and open actions", () => {
     expect(detailDialogSource).toContain("const LinkRow = (");
     expect(detailDialogSource).toContain('label="当前链接"');
-    expect(detailDialogSource).toContain('label="原始文本链接"');
+    expect(detailDialogSource).toContain('const rawLabel = record.kind === "note" ? "原始文本链接" : "原始文件链接";');
+    expect(detailDialogSource).toContain('const rawOpenLabel = record.kind === "note" ? "查看原始文本" : "查看原始文件";');
+    expect(detailDialogSource).toContain("{rawUrl ? (");
     expect(detailDialogSource).toContain("esm-manage-link-field");
+    expect(detailDialogSource).toContain("esm-manage-link-actions");
     expect(detailDialogSource).toContain("esm-manage-link-action");
-    expect(detailDialogSource).toContain("复制链接");
-    expect(detailDialogSource).toContain("打开链接");
-    expect(shareManagementCss).toContain("text-overflow: ellipsis; white-space: nowrap;");
-    expect(shareManagementCss).toContain("grid-template-columns: auto minmax(0, 1fr)");
-    expect(shareManagementCss).toContain(".esm-manage-link-field:focus-within");
-    expect(shareManagementCss).toContain("@media (hover: hover) and (pointer: fine) and (min-width: 721px)");
-    expect(shareManagementCss).toContain(".esm-manage-link-field:hover .esm-manage-link-actions");
-    expect(shareManagementCss).toContain(".esm-manage-link-field:focus-within .esm-manage-link-actions");
-    expect(shareManagementCss).toContain(".esm-manage-link-action-label { display: none; }");
+    expect(shareManagementCss).toContain("text-overflow: ellipsis; white-space: nowrap; user-select: text;");
+    expect(shareManagementCss).toContain(".esm-manage-link-actions { display: flex;");
+    expect(shareManagementCss).toContain(".esm-manage-link-action { display: inline-flex;");
+    expect(shareManagementCss).not.toContain("@media (hover: hover) and (pointer: fine) and (min-width: 721px)");
+    expect(shareManagementCss).toContain(".esm-manage-link-action { width: 44px; height: 44px; }");
+  });
+
+  test("confirms revoke actions in share creation and management surfaces", () => {
+    expect(sectionSource).toContain("<ShareRevokeConfirmDialog");
+    expect(sectionSource).toContain("setCancelConfirmRecords([record])");
+    expect(sectionSource).toContain("setCancelConfirmRecords(selectedRecords)");
+    expect(detailDialogSource).toContain("<ShareRevokeConfirmDialog");
+    expect(detailDialogSource).toContain("setCancelShareOpen(true)");
+  });
+
+  test("shows record actions only for selected cards and keeps permission explanations out of the action panel", () => {
+    expect(sectionSource).toContain("CardActions actions={actions}");
+    expect(sectionSource).not.toContain("getCardActionNote");
+    expect(sectionSource).not.toContain("esm-card-action-note");
+    expect(shareManagementCss).not.toContain(".esm-card-action-note");
+    expect(sectionSource).toContain("aria-expanded={cardSelected}");
+    expect(shareManagementCss).toContain(".esm-share-table tbody tr.is-card-selected .esm-card-action-panel { display: block; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-card-action-panel { display: none; }");
+  });
+
+  test("keeps a disabled copy slot for internal shares so outgoing rows stay aligned", () => {
+    expect(sectionSource).toContain('id: "copy"');
+    expect(sectionSource).toContain('label: record.method === "public" ? "复制链接" : "站内共享没有公开链接"');
+    expect(sectionSource).toContain('disabled: record.method !== "public"');
+    expect(sectionSource).toContain("actions.push({");
+  });
+
+  test("keeps one share management tree mounted across desktop and mobile layouts", () => {
+    expect(settingsPaneSource).toContain('{activeTab === "sharing" ? (');
+    expect(settingsPaneSource).toContain(
+      "<ShareManagementCard userId={user?.id ?? null} noteProse={noteProse} onWorkspaceChanged={refreshWorkspaceAfterChange} />",
+    );
+    expect(settingsPaneSource).not.toContain('case "sharing":\n        return <ShareManagementCard');
+  });
+
+  test("refreshes the workspace asynchronously after a successful transfer", async () => {
+    const calls = [];
+    refreshWorkspaceInBackground(async () => {
+      calls.push("workspace");
+      throw new Error("sync unavailable");
+    });
+
+    expect(calls).toEqual([]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toEqual(["workspace"]);
+
+    expect(cardSource).toContain("onWorkspaceChanged?: () => void | Promise<void>;");
+    expect(cardSource).toContain("refreshWorkspaceInBackground(onWorkspaceChanged);");
+    expect(cardSource).toContain("await refresh().catch(() => undefined);");
+    expect(settingsPaneSource).toContain("onWorkspaceChanged={refreshWorkspaceAfterChange}");
+    expect(assetsPaneSource).toContain(
+      "<ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly onWorkspaceChanged={refreshWorkspaceAfterChange} />",
+    );
+    expect(workspaceAppSource).toContain("const refreshWorkspaceAfterChange = useCallback(async () => {");
+    expect(workspaceRightPaneSource.match(/refreshWorkspaceAfterChange={refreshWorkspaceAfterChange}/g)).toHaveLength(2);
+  });
+
+  test("uses record deletion permission independently from download and transfer permission", () => {
+    expect(sectionSource).toContain("incoming && record.canDeleteRecord");
+    expect(sectionSource).toContain("if (record.canDeleteRecord)");
+    expect(sectionSource).toContain('label: "删除记录"');
   });
 
   test("keeps management dialog controls readable and unclipped across themes and narrow screens", () => {
@@ -219,14 +304,31 @@ describe("share management pagination and view reporting", () => {
     expect(publicNoteSource).not.toContain('title={t("sharing.wideContent")}');
     expect(previewSource).toContain("const [wideContent, setWideContent] = useState(false)");
     expect(previewSource).toContain("isMarkdownAssetLanguage(activeTextLanguage)");
-    expect(previewSource).toContain("Boolean(note || selectedNote || activeMarkdownPreview)");
-    expect(previewSource).toContain("<WideContentToggle");
+    expect(previewSource).toContain("const noteSupportsWideContent =");
+    expect(previewSource).toContain("parseDiagramDocument(markdown)");
+    expect(previewSource).toContain("parseInfographicDocument(markdown)");
+    expect(previewSource).toContain("const wideContentAvailable =");
+    expect(previewSource).not.toContain("<WideContentToggle");
+    expect(previewSource).toContain("加宽正文");
+    expect(previewSource).toContain("DropdownMenuCheckboxItem");
     expect(previewSource).toContain("wideContent={applyWideContent}");
     expect(previewSource).toContain('className={cn("esm-preview-document", applyWideContent && "is-wide")}');
     expect(previewSource).toContain('className={cn("esm-preview-text", applyWideContent && "is-wide")}');
     expect(assetTextPreviewSource).toContain("wideContent={wideContent}");
     expect(shareManagementCss).toContain(".esm-preview-document.is-wide, .esm-preview-text.is-wide { width: 100%; max-width: none; }");
     expect(shareManagementCss).toContain(".esm-preview-document.is-wide .edgeever-editor > div, .esm-preview-text.is-wide .asset-markdown-preview > div { max-width: none; }");
-    expect(shareManagementCss).toContain(".esm-preview-header-actions .esm-wide-toggle");
+    expect(shareManagementCss).not.toContain(".esm-preview-header-actions .esm-wide-toggle");
+  });
+
+  test("reports storage and expiry transfer failures accurately", () => {
+    expect(shareTransferErrorMessage({ code: "shared_resource_missing" })).toBe("共享文件已被删除");
+    expect(shareTransferErrorMessage({ code: "share_expired" })).toBe("分享已过期，无法转存");
+    expect(shareTransferErrorMessage(new Error("network"))).toBe("转存失败，请稍后重试");
+    expect(sharePreviewErrorMessage({ code: "shared_resource_missing" })).toBe("共享文件已被删除");
+    expect(sharePreviewErrorMessage({ code: "share_expired" })).toBe("该分享已过期，无法预览。");
+    expect(previewSource).toContain("assetBlobQuery.isError");
+    expect(previewSource).toContain("sharePreviewErrorMessage(assetBlobQuery.error)");
+    expect(cardSource).toContain('feedback(shareTransferErrorMessage(error), "error")');
+    expect(cardSource).not.toContain("转存失败，请检查分享权限与有效期");
   });
 });

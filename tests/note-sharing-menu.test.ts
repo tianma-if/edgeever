@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { enUS } from "../packages/shared/src/i18n/en-US";
 import { zhCN } from "../packages/shared/src/i18n/zh-CN";
 
-const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 const editorSource = [
   readSource("../apps/web/src/components/EditorPane.tsx"),
@@ -14,9 +14,11 @@ const editorSource = [
 const editorActionsSource = readSource("../apps/web/src/components/editor/useEditorDocumentActions.ts");
 const memoListSource = [
   readSource("../apps/web/src/components/MemoListPane.tsx"),
+  readSource("../apps/web/src/components/memo-list/memo-action-groups.tsx"),
   readSource("../apps/web/src/components/memo-list/MemoListContextMenu.tsx"),
 ].join("\n");
 const shareDialogSource = readSource("../apps/web/src/components/dialogs/ShareMemoDialog.tsx");
+const sharePasswordControlsSource = readSource("../apps/web/src/components/dialogs/SharePasswordControls.tsx");
 const publicShareSource = readSource("../apps/web/src/components/PublicSharePage.tsx");
 
 describe("note sharing menu", () => {
@@ -24,8 +26,9 @@ describe("note sharing menu", () => {
     expect(editorActionsSource).toContain("if (canShareMemo) setShareOpen(true)");
     expect(editorActionsSource).not.toContain("if (!effectiveReadOnly) setShareOpen(true)");
     expect(editorSource).toContain("canShareMemo: Boolean(memo && !prefs.readOnly)");
-    expect(editorSource).toMatch(/\{!readOnly && \(\s*<DropdownMenuItem/);
-    expect(editorSource).toContain('{!readOnly && editorColumnWidth >= 960 && (!mobileEditingActive || isMemoShared) && (');
+    // The header keeps exactly one share entry: the direct button when it fits, the menu item otherwise.
+    expect(editorSource).toMatch(/\{!readOnly && !showDirectShareButton && \(\s*<DropdownMenuItem/);
+    expect(editorSource).toContain("const showDirectShareButton = !readOnly && !mobileEditingActive && editorHeaderWidth >= 760;");
     expect(editorSource).toContain("isMemoShared ? <Globe");
     expect(editorSource).toContain("aria-pressed={isMemoShared}");
     expect(editorSource).toContain('aria-label={t(isLocalMemoId(memo.id) ? "sharing.afterSync" : isMemoShared ? "sharing.manage" : "sharing.action")}');
@@ -45,13 +48,16 @@ describe("note sharing menu", () => {
     expect(zhCN.sharing.afterSync).toBe("同步后可分享笔记");
     expect(enUS.sharing.afterSync).toBe("Share note after sync");
     expect(editorSource).toContain('isLocalMemoId(memo.id) ? "sharing.afterSync"');
-    expect(memoListSource).toContain('isLocalMemoId(memoContextMenu.memo.id) ? "sharing.afterSync"');
+    expect(memoListSource).toContain(
+      'label: t(localMemo ? "sharing.afterSync" : shared ? "sharing.manage" : "sharing.action")',
+    );
   });
 
   test("share dialog can enable an auto-generated access password", () => {
     expect(zhCN.sharing.passwordToggle).toBe("访问密码");
     expect(enUS.sharing.passwordToggle).toBe("Access password");
-    expect(shareDialogSource).toContain('t("sharing.passwordToggle")');
+    expect(shareDialogSource).toContain("<SharePasswordControls");
+    expect(sharePasswordControlsSource).toContain('t("sharing.passwordToggle")');
     expect(shareDialogSource).toContain("api.updateMemoShare(memoId, { passwordProtected, ...(password ? { password } : {}) })");
     expect(publicShareSource).toContain("api.unlockPublicMemoShare");
     expect(publicShareSource).toContain("parsePublishedNoteBodyFont(share.bodyFont)");

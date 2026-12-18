@@ -49,7 +49,7 @@ export const AppConfirmDialog = ({
 
   return (
     <Dialog open={true} onOpenChange={(open) => { if (!open && !isWorking) onCancel(); }}>
-      <DialogContent className="max-w-md p-0 overflow-hidden border border-slate-200 bg-card shadow-lg rounded-lg">
+      <DialogContent showCloseButton={false} className="max-w-md p-0 overflow-hidden border border-slate-200 bg-card shadow-lg rounded-lg">
         <DialogHeader className="flex flex-row items-start gap-4 border-b border-slate-200 px-5 py-5 text-left">
           <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", toneClassName)}>
             <Icon className="h-5 w-5" />
@@ -64,18 +64,46 @@ export const AppConfirmDialog = ({
             {error ? <p className="mt-2 text-xs leading-5 text-rose-600" role="alert">{error}</p> : null}
           </div>
         </DialogHeader>
-        <DialogFooter className="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:justify-end border-t border-slate-50 bg-slate-50/50">
+        <DialogFooter className="flex flex-row items-center gap-2 px-5 py-4 sm:justify-end sm:space-x-0 border-t border-slate-50 bg-slate-50/50">
           {!hideCancel && (
-            <Button className="justify-center" variant="outline" onClick={onCancel} disabled={isWorking}>
+            <Button className="min-w-0 flex-1 justify-center sm:flex-none" variant="outline" onClick={onCancel} disabled={isWorking}>
               {cancelLabel ?? t("common.cancel")}
             </Button>
           )}
-          <Button className="justify-center" variant={confirmVariant} onClick={onConfirm} disabled={isWorking}>
+          <Button className="min-w-0 flex-1 justify-center sm:flex-none" variant={confirmVariant} onClick={onConfirm} disabled={isWorking}>
             {isWorking ? t("common.processing") : confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+};
+
+export const ShareRevokeConfirmDialog = ({
+  count = 1,
+  error,
+  isWorking = false,
+  onCancel,
+  onConfirm,
+}: {
+  count?: number;
+  error?: string | null;
+  isWorking?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) => {
+  const { t } = useTranslation();
+  const batch = count > 1;
+  return (
+    <AppConfirmDialog
+      title={t(batch ? "sharing.revokeBatchConfirmTitle" : "sharing.revokeConfirmTitle", { count })}
+      description={t(batch ? "sharing.revokeBatchConfirmDescription" : "sharing.revokeConfirmDescription", { count })}
+      confirmLabel={t("sharing.revokeConfirmAction")}
+      error={error}
+      isWorking={isWorking}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
   );
 };
 

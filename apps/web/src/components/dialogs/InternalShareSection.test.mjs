@@ -125,7 +125,7 @@ describe("Internal share UI integration", () => {
     expect(assetsPaneSource).toContain('t("nav.sharedWithMe")');
     expect(assetsPaneSource).toContain('import("./settings/ShareManagementCard")');
     expect(assetsPaneSource).toContain("const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false)");
-    expect(assetsPaneSource).toContain("<ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly />");
+    expect(assetsPaneSource).toContain("<ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly onWorkspaceChanged={refreshWorkspaceAfterChange} />");
     expect(assetsPaneSource).toContain("const goBack = () =>");
     expect(assetsPaneSource).toContain("breadcrumb[breadcrumb.length - 2]");
     expect(assetsPaneSource).toContain("aria-label={t(\"assets.breadcrumb\")}");

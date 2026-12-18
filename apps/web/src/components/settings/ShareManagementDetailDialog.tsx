@@ -18,10 +18,10 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { generateSharePassword, isValidShareAddress, isValidSharePassword, SHARE_ADDRESS_MAX_LENGTH, SHARE_PASSWORD_MAX_LENGTH, type ShareManagementRecord } from "@edgeever/shared";
-import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { AppConfirmDialog, ShareRevokeConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
@@ -60,46 +60,67 @@ const LinkRow = ({
   url,
   onCopy,
   onOpen,
+  openLabel = "打开分享页",
+  emphasis = "primary",
 }: {
   label: string;
   help?: string;
   url: string;
-  onCopy: () => void;
+  onCopy: () => Promise<boolean>;
   onOpen: () => void;
-}) => (
-  <div className="esm-manage-field esm-manage-link-row">
-    <span className="esm-manage-label-line">
-      <span>{label}</span>
-      {help ? <FieldHelp content={help} /> : null}
-    </span>
-    <div className="esm-manage-link-field">
-      <Link2 className="esm-icon esm-icon-xs esm-manage-link-icon" aria-hidden="true" />
-      <button type="button" className="esm-text-link esm-manage-link-value" aria-label={`打开${label}：${url}`} onClick={onOpen}>
-        {url}
-      </button>
-      <div className="esm-manage-link-actions">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button type="button" className="esm-manage-link-action" aria-label={`复制${label}`} onClick={onCopy}>
-              <Copy className="esm-icon esm-icon-xs" />
-              <span className="esm-manage-link-action-label">复制链接</span>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="whitespace-nowrap">复制链接</TooltipContent>
-        </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button type="button" className="esm-manage-link-action" aria-label={`打开${label}`} onClick={onOpen}>
-              <ExternalLink className="esm-icon esm-icon-xs" />
-              <span className="esm-manage-link-action-label">打开链接</span>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="whitespace-nowrap">打开链接</TooltipContent>
-        </Tooltip>
+  openLabel?: string;
+  emphasis?: "primary" | "secondary";
+}) => {
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+  }, []);
+
+  const copy = async () => {
+    const ok = await onCopy();
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2200);
+  };
+
+  return (
+    <div className={cn("esm-manage-field esm-manage-link-row", emphasis === "secondary" && "is-secondary")}>
+      <span className="esm-manage-label-line">
+        <span>{label}</span>
+        {help ? <FieldHelp content={help} /> : null}
+      </span>
+      <div className="esm-manage-link-field">
+        <Link2 className="esm-icon esm-icon-xs esm-manage-link-icon" aria-hidden="true" />
+        <span className="esm-manage-link-value" aria-label={`${label}：${url}`}>{url}</span>
+        <div className="esm-manage-link-actions">
+          {copied ? <span className="esm-manage-link-copied" aria-live="polite">已复制</span> : null}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className="esm-manage-link-action" aria-label={`复制${label}`} onClick={() => void copy()}>
+                {copied ? <Check className="esm-icon esm-icon-xs" /> : <Copy className="esm-icon esm-icon-xs" />}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="whitespace-nowrap">复制链接</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className="esm-manage-link-action" aria-label={openLabel} onClick={onOpen}>
+                <ExternalLink className="esm-icon esm-icon-xs" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="whitespace-nowrap">{openLabel}</TooltipContent>
+          </Tooltip>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 const Section = ({ title, children, aside }: {
   title: string;
@@ -205,6 +226,7 @@ export const ShareManagementDetailDialog = ({
     "cancel" | "download" | "transfer" | "save-address" | "reset-address" | "update-password" | "remove-password" | null
   >(null);
   const [resetAddressOpen, setResetAddressOpen] = useState(false);
+  const [cancelShareOpen, setCancelShareOpen] = useState(false);
 
   useEffect(() => {
     if (!record) return;
@@ -217,6 +239,7 @@ export const ShareManagementDetailDialog = ({
     setRecipientSearch("");
     setTrackViews(record.trackViews);
     setShowLocation(record.showLocation);
+    setCancelShareOpen(false);
   }, [record]);
 
   const recipientsQuery = useQuery({
@@ -245,6 +268,8 @@ export const ShareManagementDetailDialog = ({
   });
   const shareUrl = absoluteShareUrl(record.link);
   const rawUrl = absoluteShareUrl(record.rawLink);
+  const rawLabel = record.kind === "note" ? "原始文本链接" : "原始文件链接";
+  const rawOpenLabel = record.kind === "note" ? "查看原始文本" : "查看原始文件";
   const incoming = direction === "incoming";
   const normalizedSlug = slug.trim().toLowerCase();
   const currentSlug = (record.customCode ?? "").trim().toLowerCase();
@@ -453,26 +478,25 @@ export const ShareManagementDetailDialog = ({
                   label="当前链接"
                   url={shareUrl}
                   onOpen={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}
-                  onCopy={() => void copyTextToClipboard(copyValueForRecord(record)).then((copied) =>
-                    onFeedback(
-                      copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问",
-                      copied ? "success" : "error",
-                    )
-                  )}
+                  openLabel="打开分享页"
+                  onCopy={() => copyTextToClipboard(copyValueForRecord(record)).then((copied) => {
+                    if (!copied) onFeedback("浏览器未允许剪贴板访问", "error");
+                    return copied;
+                  })}
                 />
 
                 {rawUrl ? (
                   <LinkRow
-                    label="原始文本链接"
+                    label={rawLabel}
                     help="可在浏览器中直接打开，适合复制或导出原始内容。"
                     url={rawUrl}
                     onOpen={() => window.open(rawUrl, "_blank", "noopener,noreferrer")}
-                    onCopy={() => void copyTextToClipboard(rawUrl).then((ok) =>
-                      onFeedback(
-                        ok ? "原始文本链接已复制" : "浏览器未允许剪贴板访问",
-                        ok ? "success" : "error",
-                      )
-                    )}
+                    openLabel={rawOpenLabel}
+                    emphasis="secondary"
+                    onCopy={() => copyTextToClipboard(rawUrl).then((ok) => {
+                      if (!ok) onFeedback("浏览器未允许剪贴板访问", "error");
+                      return ok;
+                    })}
                   />
                 ) : null}
 
@@ -654,12 +678,11 @@ export const ShareManagementDetailDialog = ({
           )}
         </div>
 
-        <footer className="esm-dialog-footer">
+        <footer className={cn("esm-dialog-footer esm-footer-fill", incoming && "is-incoming")}>
           {incoming ? (
             <>
               <button type="button" className="esm-button danger" onClick={() => onDelete(record)}><Trash2 className="esm-icon esm-icon-xs" />删除记录</button>
-              <div className="ml-auto flex flex-wrap gap-2">
-                <button type="button" className="esm-button" onClick={() => onOpenChange(false)}>关闭</button>
+              <div className="esm-footer-fill-group flex flex-wrap gap-2">
                 <button type="button" className="esm-button" disabled={!canExport || busyAction !== null} onClick={() => void (async () => { setBusyAction("download"); try { await onDownload(record); } finally { setBusyAction(null); } })()}>
                   {busyAction === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}{downloadLabel}
                 </button>
@@ -670,7 +693,7 @@ export const ShareManagementDetailDialog = ({
             </>
           ) : (
             <>
-              <button type="button" className="esm-button danger" disabled={saving || busyAction !== null} onClick={() => void (async () => { setBusyAction("cancel"); try { await onCancel(record); onOpenChange(false); } finally { setBusyAction(null); } })()}>
+              <button type="button" className="esm-button danger" disabled={saving || busyAction !== null} onClick={() => setCancelShareOpen(true)}>
                 {busyAction === "cancel" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Ban className="esm-icon esm-icon-xs" />}取消分享
               </button>
               <button type="button" className="esm-button primary" disabled={saving || !canSaveSettings} onClick={() => void (record.method === "public" ? savePublic() : saveInternal())}>
@@ -687,6 +710,26 @@ export const ShareManagementDetailDialog = ({
             isWorking={busyAction === "save-address"}
             onCancel={() => { if (busyAction !== "save-address") setResetAddressOpen(false); }}
             onConfirm={() => void saveAddress("")}
+          />
+        ) : null}
+        {cancelShareOpen ? (
+          <ShareRevokeConfirmDialog
+            isWorking={busyAction === "cancel"}
+            onCancel={() => { if (busyAction !== "cancel") setCancelShareOpen(false); }}
+            onConfirm={() => {
+              void (async () => {
+                setBusyAction("cancel");
+                try {
+                  await onCancel(record);
+                  setCancelShareOpen(false);
+                  onOpenChange(false);
+                } catch {
+                  // The owning management card reports cancellation failures.
+                } finally {
+                  setBusyAction(null);
+                }
+              })();
+            }}
           />
         ) : null}
       </DialogContent>

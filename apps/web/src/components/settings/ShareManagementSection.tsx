@@ -44,6 +44,7 @@ import type {
   ShareManagementSortDirection,
 } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ShareRevokeConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
@@ -60,9 +61,16 @@ import {
   type ShareManagementDirection,
 } from "./share-management-utils";
 
-type StatusFilter = "" | "valid" | "expired";
-type MethodFilter = "" | "public" | "internal";
-type PermissionFilter = "" | "read" | "download";
+export type ShareManagementFilters = {
+  search: string;
+  debouncedSearch: string;
+  kind: "" | ShareManagementKind;
+  method: "" | "public" | "internal";
+  permission: "" | "read" | "download";
+  status: "" | "valid" | "expired";
+  sharedFrom: string;
+  sharedTo: string;
+};
 
 type Props = {
   direction: ShareManagementDirection;
@@ -79,6 +87,8 @@ type Props = {
   onTransferSearchHit?: (record: ShareManagementRecord, hit: ShareManagementSearchHit) => void;
   onFeedback: (message: string, tone?: "success" | "error") => void;
   onSelectFolder?: (record: ShareManagementRecord) => void;
+  filters: ShareManagementFilters;
+  filtersActive: boolean;
 };
 
 const DEFAULT_SORT_BY: ShareManagementSortBy = "createdAt";
@@ -451,6 +461,9 @@ const ContentCell = ({
   onToggleHits,
   onPreview,
   onSelectFolder,
+  cardSelected,
+  cardActionsId,
+  onToggleCard,
 }: {
   record: ShareManagementRecord;
   direction: ShareManagementDirection;
@@ -459,6 +472,9 @@ const ContentCell = ({
   onToggleHits?: () => void;
   onPreview: (hit?: ShareManagementSearchHit | null) => void;
   onSelectFolder?: () => void;
+  cardSelected: boolean;
+  cardActionsId: string;
+  onToggleCard: () => void;
 }) => {
   const metadata = recordMetadata(record, direction);
   const metadataText = metadata.join(" · ");
@@ -522,6 +538,16 @@ const ContentCell = ({
           </span>
         ) : null}
       </span>
+      <button
+        type="button"
+        className={cn("esm-card-toggle", cardSelected && "is-open")}
+        aria-label={cardSelected ? `收起${record.title}的操作` : `展开${record.title}的操作`}
+        aria-expanded={cardSelected}
+        aria-controls={cardActionsId}
+        onClick={onToggleCard}
+      >
+        <ChevronDown className="esm-icon esm-icon-xs" />
+      </button>
     </div>
   );
 };
@@ -588,6 +614,7 @@ const OwnerCell = ({ record }: { record: ShareManagementRecord }) => {
     <Tip content={`分享人：${name}`}>
       <span className="esm-owner-cell" tabIndex={0}>
         <span className="esm-avatar owner-avatar one">{name.slice(0, 1)}</span>
+        <span className="esm-owner-name">{name}</span>
       </span>
     </Tip>
   );
@@ -641,7 +668,17 @@ const StatusBadge = ({ record }: { record: ShareManagementRecord }) => (
   </Tip>
 );
 
-const RowActions = ({
+type RecordAction = {
+  id: string;
+  label: string;
+  shortLabel: string;
+  icon: ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+const buildRecordActions = ({
   record,
   direction,
   onPreview,
@@ -656,61 +693,122 @@ const RowActions = ({
   direction: ShareManagementDirection;
   onPreview: () => void;
   onManage: () => void;
-  onCancel: () => Promise<void>;
+  onCancel: () => void;
   onDelete: () => void;
   onDownload: () => Promise<void>;
   onTransfer: () => Promise<void>;
   onFeedback: Props["onFeedback"];
-}) => {
-  const copyLink = async () => {
-    const copied = await copyTextToClipboard(copyValueForRecord(record));
-    onFeedback(copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问", copied ? "success" : "error");
-  };
+}): RecordAction[] => {
   if (direction === "incoming") {
     const canExport = record.status === "valid" && record.canDownload;
-    return (
-      <div className="esm-row-actions">
-        <ActionButton label="预览" onClick={onPreview}><Eye className="esm-icon esm-icon-xs" /></ActionButton>
-        <ActionButton
-          label={record.status === "expired" ? "分享已过期" : record.canDownload ? "下载" : "仅查看分享不可下载"}
-          disabled={!canExport}
-          onClick={() => void onDownload().catch(() => undefined)}
-        >
-          <Download className="esm-icon esm-icon-xs" />
-        </ActionButton>
-        <ActionButton
-          label={record.status === "expired" ? "分享已过期" : record.canDownload ? "转存" : "仅查看分享不可转存"}
-          disabled={!canExport}
-          onClick={() => void onTransfer().catch(() => undefined)}
-        >
-          <Paperclip className="esm-icon esm-icon-xs" />
-        </ActionButton>
-        <ActionButton label="分享详情" onClick={onManage}><Info className="esm-icon esm-icon-xs" /></ActionButton>
-        {record.canDeleteRecord ? (
-          <ActionButton label="删除记录" danger onClick={onDelete}><Trash2 className="esm-icon esm-icon-xs" /></ActionButton>
-        ) : null}
-      </div>
-    );
+    const actions: RecordAction[] = [
+      { id: "preview", label: "预览", shortLabel: "预览", icon: <Eye className="esm-icon esm-icon-xs" />, onClick: onPreview },
+      {
+        id: "download",
+        label: record.status === "expired" ? "分享已过期" : record.canDownload ? "下载" : "仅查看分享不可下载",
+        shortLabel: "下载",
+        icon: <Download className="esm-icon esm-icon-xs" />,
+        disabled: !canExport,
+        onClick: () => void onDownload().catch(() => undefined),
+      },
+      {
+        id: "transfer",
+        label: record.status === "expired" ? "分享已过期" : record.canDownload ? "转存" : "仅查看分享不可转存",
+        shortLabel: "转存",
+        icon: <Paperclip className="esm-icon esm-icon-xs" />,
+        disabled: !canExport,
+        onClick: () => void onTransfer().catch(() => undefined),
+      },
+      { id: "manage", label: "分享详情", shortLabel: "详情", icon: <Info className="esm-icon esm-icon-xs" />, onClick: onManage },
+    ];
+    if (record.canDeleteRecord) {
+      actions.push({
+        id: "delete",
+        label: "删除记录",
+        shortLabel: "删除",
+        icon: <Trash2 className="esm-icon esm-icon-xs" />,
+        danger: true,
+        onClick: onDelete,
+      });
+    }
+    return actions;
   }
-  return (
-    <div className="esm-row-actions">
-      <ActionButton label="预览" onClick={onPreview}><Eye className="esm-icon esm-icon-xs" /></ActionButton>
-      <ActionButton
-        label={record.method === "public" ? "复制链接" : "站内共享没有公开链接"}
-        disabled={record.method !== "public"}
-        onClick={() => void copyLink().catch(() => undefined)}
-      >
-        <Copy className="esm-icon esm-icon-xs" />
-      </ActionButton>
-      <ActionButton label={record.method === "public" ? "管理分享" : "管理站内共享"} onClick={onManage}>
-        <Settings2 className="esm-icon esm-icon-xs" />
-      </ActionButton>
-      <ActionButton label="取消分享" danger onClick={() => void onCancel().catch(() => undefined)}>
-        <Ban className="esm-icon esm-icon-xs" />
-      </ActionButton>
-    </div>
+
+  const actions: RecordAction[] = [
+    { id: "preview", label: "预览", shortLabel: "预览", icon: <Eye className="esm-icon esm-icon-xs" />, onClick: onPreview },
+  ];
+  // Internal shares keep the copy slot so every row stays aligned; it stays greyed out
+  // because there is no public link to copy.
+  actions.push({
+    id: "copy",
+    label: record.method === "public" ? "复制链接" : "站内共享没有公开链接",
+    shortLabel: "复制",
+    icon: <Copy className="esm-icon esm-icon-xs" />,
+    disabled: record.method !== "public",
+    onClick: () => {
+      void copyTextToClipboard(copyValueForRecord(record)).then((copied) => {
+        onFeedback(
+          copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问",
+          copied ? "success" : "error",
+        );
+      });
+    },
+  });
+  actions.push(
+    {
+      id: "manage",
+      label: record.method === "public" ? "管理分享" : "管理站内共享",
+      shortLabel: "管理",
+      icon: <Settings2 className="esm-icon esm-icon-xs" />,
+      onClick: onManage,
+    },
+    {
+      id: "cancel",
+      label: "取消分享",
+      shortLabel: "取消",
+      icon: <Ban className="esm-icon esm-icon-xs" />,
+      danger: true,
+      onClick: onCancel,
+    },
   );
+  return actions;
 };
+
+const RowActions = ({ actions }: { actions: RecordAction[] }) => (
+  <div className="esm-row-actions">
+    {actions.map((action) => (
+      <ActionButton
+        key={action.id}
+        label={action.label}
+        danger={action.danger}
+        disabled={action.disabled}
+        onClick={action.onClick}
+      >
+        {action.icon}
+      </ActionButton>
+    ))}
+  </div>
+);
+
+const CardActions = ({ actions }: { actions: RecordAction[] }) => (
+  <div className="esm-card-action-panel-inner">
+    <div className="esm-card-actions">
+      {actions.map((action) => (
+        <button
+          key={action.id}
+          type="button"
+          className={cn("esm-card-action", action.danger && "danger")}
+          disabled={action.disabled}
+          aria-label={action.label}
+          onClick={action.onClick}
+        >
+          {action.icon}
+          <span>{action.shortLabel}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 export const ShareManagementSection = ({
   direction,
@@ -727,27 +825,18 @@ export const ShareManagementSection = ({
   onTransferSearchHit,
   onFeedback,
   onSelectFolder,
+  filters,
+  filtersActive,
 }: Props) => {
   const incoming = direction === "incoming";
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [method, setMethod] = useState<MethodFilter>("");
-  const [permission, setPermission] = useState<PermissionFilter>("");
-  const [status, setStatus] = useState<StatusFilter>("");
-  const [sharedFrom, setSharedFrom] = useState("");
-  const [sharedTo, setSharedTo] = useState("");
   const [sortBy, setSortBy] = useState<ShareManagementSortBy>(DEFAULT_SORT_BY);
   const [sortDir, setSortDir] = useState<ShareManagementSortDirection>(DEFAULT_SORT_DIR);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [collapsedSearchIds, setCollapsedSearchIds] = useState<Set<string>>(() => new Set());
+  const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"cancel" | "download" | "transfer" | "delete" | null>(null);
-
-  useEffect(() => {
-    const normalized = search.trim();
-    const timer = window.setTimeout(() => setDebouncedSearch(normalized), normalized ? 280 : 0);
-    return () => window.clearTimeout(timer);
-  }, [search]);
+  const [cancelConfirmRecords, setCancelConfirmRecords] = useState<ShareManagementRecord[] | null>(null);
 
   const query = useInfiniteQuery({
     queryKey: [
@@ -755,23 +844,23 @@ export const ShareManagementSection = ({
       direction,
       kind,
       userId,
-      debouncedSearch,
-      method,
-      permission,
-      status,
-      sharedFrom,
-      sharedTo,
+      filters.debouncedSearch,
+      filters.method,
+      filters.permission,
+      filters.status,
+      filters.sharedFrom,
+      filters.sharedTo,
       sortBy,
       sortDir,
     ],
     queryFn: ({ pageParam, signal }) => api.getShareManagementSection(direction, kind, {
       cursor: pageParam,
-      q: debouncedSearch || undefined,
-      method: !incoming && method ? method : undefined,
-      permission: incoming && permission ? permission : undefined,
-      status: status || undefined,
-      sharedFrom: sharedFrom || undefined,
-      sharedTo: sharedTo || undefined,
+      q: filters.debouncedSearch || undefined,
+      method: !incoming && filters.method ? filters.method : undefined,
+      permission: incoming && filters.permission ? filters.permission : undefined,
+      status: filters.status || undefined,
+      sharedFrom: filters.sharedFrom || undefined,
+      sharedTo: filters.sharedTo || undefined,
       sortBy,
       sortDir,
       signal,
@@ -807,7 +896,6 @@ export const ShareManagementSection = ({
     () => selectedRecords.filter((record) => incoming && record.canDeleteRecord),
     [incoming, selectedRecords],
   );
-  const filtersActive = Boolean(search || method || permission || status || sharedFrom || sharedTo);
   const allEligibleSelected = eligible.length > 0 && eligible.every((record) => selectedIds.has(record.id));
 
   useEffect(() => {
@@ -822,7 +910,32 @@ export const ShareManagementSection = ({
   useEffect(() => {
     setSelectedIds(new Set());
     setCollapsedSearchIds(new Set());
-  }, [debouncedSearch, method, permission, sharedFrom, sharedTo, sortBy, sortDir, status]);
+    setExpandedRecordId(null);
+  }, [
+    filters.debouncedSearch,
+    filters.method,
+    filters.permission,
+    filters.sharedFrom,
+    filters.sharedTo,
+    filters.status,
+    sortBy,
+    sortDir,
+  ]);
+
+  useEffect(() => {
+    if (!expandedRecordId) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const rows = Array.from(document.querySelectorAll("[data-record-card-id]"));
+      const withinExpanded = rows.some((row) => (
+        row.getAttribute("data-record-card-id") === expandedRecordId && row.contains(target)
+      ));
+      if (!withinExpanded) setExpandedRecordId(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [expandedRecordId]);
 
   const handleSort = (column: ShareManagementSortBy) => {
     if (sortBy === column) {
@@ -836,8 +949,13 @@ export const ShareManagementSection = ({
   const toggleSelecting = () => {
     setSelecting((current) => {
       if (current) setSelectedIds(new Set());
+      setExpandedRecordId(null);
       return !current;
     });
+  };
+  const toggleCardSelection = (recordId: string) => {
+    if (selecting) return;
+    setExpandedRecordId((current) => current === recordId ? null : recordId);
   };
   const toggleAll = () => {
     setSelectedIds((current) => {
@@ -867,21 +985,31 @@ export const ShareManagementSection = ({
       if (action === "transfer") await onTransfer(targets);
       if (action === "delete") await onDeleteMany(targets);
       setSelectedIds(new Set());
+    } catch {
+      // The owning share-management card reports the concrete failure as feedback.
     } finally {
       setBusyAction(null);
     }
   };
-  const clearFilters = () => {
-    setSearch("");
-    setMethod("");
-    setPermission("");
-    setStatus("");
-    setSharedFrom("");
-    setSharedTo("");
+  const sortValue = `${sortBy}:${sortDir}`;
+  const presetSortValues = new Set([
+    "createdAt:desc",
+    "createdAt:asc",
+    "expiresAt:asc",
+    "expiresAt:desc",
+    "title:asc",
+    "viewCount:desc",
+    "status:asc",
+  ]);
+  const handleCardSort = (value: string) => {
+    const [nextSortBy, nextSortDir] = value.split(":") as [ShareManagementSortBy, ShareManagementSortDirection];
+    setSortBy(nextSortBy);
+    setSortDir(nextSortDir);
   };
+  const emptyUnfiltered = !initialLoading && !query.isError && records.length === 0 && !filtersActive;
 
   return (
-    <article className={cn("esm-share-block", selecting && "is-selecting")} data-kind={kind}>
+    <article className={cn("esm-share-block", incoming && "is-incoming", selecting && "is-selecting")} data-kind={kind}>
       <header className="esm-block-header">
         <div className="esm-block-title-group">
           <span className="esm-block-title-icon">
@@ -893,57 +1021,23 @@ export const ShareManagementSection = ({
           </span>
         </div>
         <div className="esm-block-tools">
-          <label className="esm-search-field">
-            <Search className="esm-icon esm-icon-xs" />
-            <input
-              type="search"
-              value={search}
-              placeholder={kind === "asset" ? "搜索附件及文件夹内文件" : `搜索${SHARE_KIND_LABEL[kind]}`}
-              aria-label={kind === "asset" ? "搜索附件及文件夹内文件" : `搜索${SHARE_KIND_LABEL[kind]}`}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+          <label className="esm-card-sort">
+            <span className="sr-only">排序</span>
+            <select
+              className="esm-compact-select"
+              value={sortValue}
+              aria-label={`排序${SHARE_KIND_LABEL[kind]}`}
+              onChange={(event) => handleCardSort(event.target.value)}
+            >
+              {!presetSortValues.has(sortValue) ? <option value={sortValue} disabled>当前排序</option> : null}
+              <option value="createdAt:desc">最新分享</option>
+              <option value="createdAt:asc">最早分享</option>
+              <option value="expiresAt:asc">即将过期</option>
+              <option value="title:asc">按标题</option>
+              <option value="viewCount:desc">按访问次数</option>
+              <option value="status:asc">按状态</option>
+            </select>
           </label>
-          {incoming ? (
-            <select
-              className="esm-compact-select"
-              value={permission}
-              aria-label="筛选权限"
-              onChange={(event) => setPermission(event.target.value as PermissionFilter)}
-            >
-              <option value="">全部权限</option>
-              <option value="read">仅查看</option>
-              <option value="download">可下载与转存</option>
-            </select>
-          ) : (
-            <select
-              className="esm-compact-select"
-              value={method}
-              aria-label="筛选分享方式"
-              onChange={(event) => setMethod(event.target.value as MethodFilter)}
-            >
-              <option value="">全部方式</option>
-              <option value="public">公开链接</option>
-              <option value="internal">站内共享</option>
-            </select>
-          )}
-          <select
-            className="esm-compact-select"
-            value={status}
-            aria-label="筛选状态"
-            onChange={(event) => setStatus(event.target.value as StatusFilter)}
-          >
-            <option value="">全部状态</option>
-            <option value="valid">有效</option>
-            <option value="expired">已过期</option>
-          </select>
-          <DateFilter
-            from={sharedFrom}
-            to={sharedTo}
-            onChange={(from, to) => {
-              setSharedFrom(from);
-              setSharedTo(to);
-            }}
-          />
           <button
             type="button"
             className="esm-button esm-selection-toggle"
@@ -1002,7 +1096,7 @@ export const ShareManagementSection = ({
                 type="button"
                 className="esm-button danger"
                 disabled={selectedRecords.length === 0 || busyAction !== null}
-                onClick={() => void runBatch("cancel")}
+                onClick={() => setCancelConfirmRecords(selectedRecords)}
               >
                 {busyAction === "cancel" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Ban className="esm-icon esm-icon-xs" />}
                 取消分享
@@ -1012,6 +1106,8 @@ export const ShareManagementSection = ({
         </div>
       ) : null}
 
+      {!emptyUnfiltered ? (
+        <>
       <div className="esm-table-wrap">
         <table className="esm-share-table">
           <thead>
@@ -1056,11 +1152,48 @@ export const ShareManagementSection = ({
           <tbody>
             {records.map((record) => {
               const canBatch = shareRecordCanBatch(direction, record) || (incoming && record.canDeleteRecord);
-              const searchHits = kind === "asset" ? matchingSearchHits(record, debouncedSearch) : [];
+              const searchHits = kind === "asset" ? matchingSearchHits(record, filters.debouncedSearch) : [];
               const hitsExpanded = searchHits.length > 1 && !collapsedSearchIds.has(record.id);
+              const cardSelected = expandedRecordId === record.id;
+              const actions = buildRecordActions({
+                record,
+                direction,
+                onPreview: () => onPreview(record),
+                onManage: () => onManage(record),
+                onCancel: () => setCancelConfirmRecords([record]),
+                onDelete: () => onDelete(record),
+                onDownload: () => onDownload([record]),
+                onTransfer: () => onTransfer([record]),
+                onFeedback,
+              });
               return (
                 <Fragment key={record.id}>
-                  <tr className={cn(record.status === "expired" && "is-expired", hitsExpanded && "has-expanded-search-hits")}>
+                  <tr
+                    data-record-card-id={record.id}
+                    tabIndex={selecting ? -1 : 0}
+                    aria-expanded={cardSelected}
+                    aria-controls={`record-card-actions-${record.id}`}
+                    className={cn(
+                      record.status === "expired" && "is-expired",
+                      hitsExpanded && "has-expanded-search-hits",
+                      cardSelected && "is-card-selected",
+                    )}
+                    onClick={(event) => {
+                      if (selecting) return;
+                      const target = event.target instanceof Element ? event.target : null;
+                      if (target?.closest("button,input,a,select,textarea,label")) return;
+                      toggleCardSelection(record.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget || selecting) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        toggleCardSelection(record.id);
+                      } else if (event.key === "Escape" && cardSelected) {
+                        setExpandedRecordId(null);
+                      }
+                    }}
+                  >
                     <td className="esm-select-column">
                       <input
                         className="esm-checkbox"
@@ -1090,6 +1223,9 @@ export const ShareManagementSection = ({
                           && record.status === "valid" && record.canDownload && onSelectFolder
                           ? () => onSelectFolder(record)
                           : undefined}
+                        cardSelected={cardSelected}
+                        cardActionsId={`record-card-actions-${record.id}`}
+                        onToggleCard={() => toggleCardSelection(record.id)}
                       />
                     </td>
                     {incoming ? (
@@ -1117,23 +1253,21 @@ export const ShareManagementSection = ({
                     )}
                     <td className="esm-cell-date" data-label="分享时间">
                       <Tip content={"分享时间：" + formatShareDate(record.createdAt)}>
-                        <span className="esm-date-value" tabIndex={0}>{formatShareDate(record.createdAt)}</span>
+                        <span className="esm-date-value esm-info-line" tabIndex={0}>
+                          <CalendarDays className="esm-icon esm-icon-xs" />
+                          {formatShareDate(record.createdAt)}
+                        </span>
                       </Tip>
                     </td>
                     <td className="esm-cell-expiry" data-label="有效期"><ExpiryCell record={record} /></td>
                     <td className="esm-cell-status" data-label="状态"><StatusBadge record={record} /></td>
                     <td className="esm-cell-actions">
-                      <RowActions
-                        record={record}
-                        direction={direction}
-                        onPreview={() => onPreview(record)}
-                        onManage={() => onManage(record)}
-                        onCancel={() => onCancel([record])}
-                        onDelete={() => onDelete(record)}
-                        onDownload={() => onDownload([record])}
-                        onTransfer={() => onTransfer([record])}
-                        onFeedback={onFeedback}
-                      />
+                      <div className="esm-desktop-actions">
+                        <RowActions actions={actions} />
+                      </div>
+                      <div className="esm-card-action-panel" id={`record-card-actions-${record.id}`}>
+                        <CardActions actions={actions} />
+                      </div>
                     </td>
                   </tr>
                   {hitsExpanded ? (
@@ -1168,18 +1302,14 @@ export const ShareManagementSection = ({
               重试
             </button>
           </div>
-        ) : records.length === 0 ? (
-          <div className="esm-empty-state">
-            <Search className="esm-icon" />
-            <strong>
-              {!filtersActive
-                ? direction === "incoming" ? "暂无接收记录" : "暂无分享记录"
-                : "没有匹配的记录"}
-            </strong>
+        ) : records.length === 0 && filtersActive ? (
+          <div className="esm-empty-inline">
+            <Search className="esm-icon esm-icon-xs" />
+            <span>没有匹配的记录</span>
           </div>
         ) : null}
       </div>
-      {records.length > 0 || filtersActive ? (
+      {records.length > 0 || query.hasNextPage || query.isFetchNextPageError ? (
         <footer className="esm-block-footer">
           <span>
             {records.length > 0
@@ -1188,9 +1318,6 @@ export const ShareManagementSection = ({
           </span>
           <div className="esm-block-footer-actions">
             {query.isFetchNextPageError ? <span className="esm-footer-error">加载更多失败</span> : null}
-            {filtersActive ? (
-              <button type="button" className="esm-text-link" onClick={clearFilters}>清除筛选</button>
-            ) : null}
             {query.hasNextPage ? (
               <button
                 type="button"
@@ -1204,6 +1331,20 @@ export const ShareManagementSection = ({
             ) : null}
           </div>
         </footer>
+      ) : null}
+        </>
+      ) : null}
+      {cancelConfirmRecords ? (
+        <ShareRevokeConfirmDialog
+          count={cancelConfirmRecords.length}
+          isWorking={busyAction === "cancel"}
+          onCancel={() => { if (busyAction !== "cancel") setCancelConfirmRecords(null); }}
+          onConfirm={() => {
+            const targets = cancelConfirmRecords;
+            if (!targets) return;
+            void runBatch("cancel", targets).then(() => setCancelConfirmRecords(null));
+          }}
+        />
       ) : null}
     </article>
   );

@@ -35,6 +35,7 @@ type UseWorkspaceRouteSyncParams = {
   activePane: Pane;
   rightView: WorkspaceRightView;
   rendererRecoveryMode: boolean;
+  recoveryNoticeDismissed: boolean;
   startupNotebookTarget: unknown;
   memoView: MemoView;
   selectedMemoId: string | null;
@@ -68,6 +69,7 @@ export function useWorkspaceRouteSync({
   activePane,
   rightView,
   rendererRecoveryMode,
+  recoveryNoticeDismissed,
   startupNotebookTarget,
   memoView,
   selectedMemoId,
@@ -208,7 +210,7 @@ export function useWorkspaceRouteSync({
       tracker.applyingRouteUrl = null;
       return;
     }
-    if (route.mobileEditorReturnMemoId || rendererRecoveryMode) return;
+    if (route.mobileEditorReturnMemoId || (rendererRecoveryMode && !recoveryNoticeDismissed)) return;
     if (rightView !== "editor") return;
 
     if (startupNotebookTarget) {
@@ -250,6 +252,7 @@ export function useWorkspaceRouteSync({
     memoView,
     navigateWorkspaceTo,
     rendererRecoveryMode,
+    recoveryNoticeDismissed,
     rightView,
     route.isToolRoute,
     route.mobileEditorReturnMemoId,

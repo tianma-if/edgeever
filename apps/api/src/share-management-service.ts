@@ -413,7 +413,7 @@ const publicNoteRecord = async (
   canDeleteRecord: false,
   inherited: false,
   link: publicNoteSharePath(row.slug ?? row.token),
-  rawLink: publicNoteSharePath(row.slug ?? row.token, { markdown: true }),
+  rawLink: row.password_hash ? null : publicNoteSharePath(row.slug ?? row.token, { markdown: true }),
   customCode: row.slug,
   passwordProtected: Boolean(row.password_hash),
   password: row.password_hash
@@ -1126,9 +1126,10 @@ const findManagedRecord = async (
   contentId: string,
   userId: string,
   workspaceId: string,
-  options: { method?: ShareManagementMethod; shareId?: string } = {},
+  options: { method?: ShareManagementMethod; shareId?: string; shareIds?: string[] } = {},
 ): Promise<ShareManagementRecord | null> => {
   const now = isoNow();
+  const shareIds = options.shareIds ?? (options.shareId ? [options.shareId] : undefined);
   const candidates = await queryShareManagementSectionCandidates(context.env.storage.db, {
     direction,
     kind,
@@ -1142,7 +1143,7 @@ const findManagedRecord = async (
     limit: 1,
     includeTotal: false,
     contentId,
-    shareIds: options.shareId ? [options.shareId] : undefined,
+    shareIds,
     now,
   });
   const records = await hydrateSectionRecords(
@@ -1318,6 +1319,8 @@ export const getShareManagementPreview = async (
     contentId: string;
     userId: string;
     workspaceId: string;
+    method?: ShareManagementMethod;
+    shareId?: string;
   },
 ): Promise<SharedContentPreview> => {
   const db = context.env.storage.db;
@@ -1328,9 +1331,13 @@ export const getShareManagementPreview = async (
     input.contentId,
     input.userId,
     input.workspaceId,
+    { method: input.method, shareId: input.shareId },
   );
   if (!record) throw new AppError("not_found", "Shared content not found", 404);
-  if (record.status === "expired") throw new AppError("share_expired", "This share has expired", 410);
+  // Only recipients are bound by expiry; sharers keep previewing their own content.
+  if (input.direction === "incoming" && record.status === "expired") {
+    throw new AppError("share_expired", "This share has expired", 410);
+  }
 
   if (input.kind === "note") {
     if (input.direction === "incoming") {
@@ -1544,6 +1551,8 @@ export const resolveShareManagementResource = async (
     resourceId: string;
     userId: string;
     workspaceId: string;
+    method?: ShareManagementMethod;
+    shareId?: string;
   },
 ): Promise<ResourceRow> => {
   const record = await findManagedRecord(
@@ -1553,9 +1562,13 @@ export const resolveShareManagementResource = async (
     input.contentId,
     input.userId,
     input.workspaceId,
+    { method: input.method, shareId: input.shareId },
   );
   if (!record) throw new AppError("not_found", "Shared content not found", 404);
-  if (record.status === "expired") throw new AppError("share_expired", "This share has expired", 410);
+  // Only recipients are bound by expiry; sharers keep reading their own attachments.
+  if (input.direction === "incoming" && record.status === "expired") {
+    throw new AppError("share_expired", "This share has expired", 410);
+  }
 
   const db = context.env.storage.db;
   const resource = input.direction === "incoming"
@@ -1581,6 +1594,8 @@ export const assertShareManagementDownload = async (
     contentId: string;
     userId: string;
     workspaceId: string;
+    method?: ShareManagementMethod;
+    shareId?: string;
   },
 ) => {
   if (input.direction !== "incoming") return;
@@ -1591,6 +1606,7 @@ export const assertShareManagementDownload = async (
     input.contentId,
     input.userId,
     input.workspaceId,
+    { method: input.method, shareId: input.shareId },
   );
   if (!record) throw new AppError("not_found", "Shared content not found", 404);
   if (record.status === "expired") throw new AppError("share_expired", "This share has expired", 410);

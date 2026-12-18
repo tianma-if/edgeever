@@ -42,6 +42,17 @@ const parseMethod = (value: string | undefined): ShareManagementMethod | null | 
   return value === "public" || value === "internal" ? value : null;
 };
 
+/**
+ * Preview and attachment reads must resolve the exact record the client opened, because the same
+ * content can be shared publicly and internally at once. Missing values keep the legacy lookup.
+ */
+const parseRecordScope = (c: AppContext) => {
+  const method = parseMethod(c.req.query("method"));
+  const shareId = c.req.query("shareId")?.trim() || undefined;
+  if (method === null) return null;
+  return { method, shareId };
+};
+
 const parsePermission = (value: string | undefined): InternalSharePermission | null | undefined => {
   if (value === undefined || value === "") return undefined;
   return value === "read" || value === "download" ? value : null;
@@ -159,6 +170,8 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
     if ((direction !== "outgoing" && direction !== "incoming") || !kind) {
       return badRequest(c, "Invalid share direction or content kind.");
     }
+    const scope = parseRecordScope(c);
+    if (scope === null) return badRequest(c, "Invalid share method.");
     try {
       const preview = await getShareManagementPreview(c, {
         direction,
@@ -166,6 +179,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
         contentId: c.req.param("contentId"),
         userId: user.userId,
         workspaceId: getWorkspaceId(c),
+        ...scope,
       });
       c.header("Cache-Control", "private, no-store");
       return c.json({ preview });
@@ -184,6 +198,8 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
       if ((direction !== "outgoing" && direction !== "incoming") || !kind) {
         return badRequest(c, "Invalid share direction or content kind.");
       }
+      const scope = parseRecordScope(c);
+      if (scope === null) return badRequest(c, "Invalid share method.");
       try {
         const resource = await resolveShareManagementResource(c, {
           direction,
@@ -192,6 +208,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
           resourceId: c.req.param("resourceId"),
           userId: user.userId,
           workspaceId: getWorkspaceId(c),
+          ...scope,
         });
         c.header("Cache-Control", "private, no-store");
         return c.json({
@@ -219,6 +236,8 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
       if ((direction !== "outgoing" && direction !== "incoming") || !kind) {
         return badRequest(c, "Invalid share direction or content kind.");
       }
+      const scope = parseRecordScope(c);
+      if (scope === null) return badRequest(c, "Invalid share method.");
       try {
         const resource = await resolveShareManagementResource(c, {
           direction,
@@ -227,6 +246,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
           resourceId: c.req.param("resourceId"),
           userId: user.userId,
           workspaceId: getWorkspaceId(c),
+          ...scope,
         });
         if (c.req.query("download") === "1") {
           await assertShareManagementDownload(c, {
@@ -235,6 +255,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
             contentId: c.req.param("contentId"),
             userId: user.userId,
             workspaceId: getWorkspaceId(c),
+            ...scope,
           });
         }
         const byteRange = parseByteRange(c.req.header("Range"), resource.byte_size);
@@ -244,7 +265,9 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
           resource.object_key,
           byteRange.kind === "range" ? { range: byteRange.range } : undefined,
         );
-        if (!object) return notFound(c, "Resource object not found");
+        if (!object) {
+          return apiError(c, "shared_resource_missing", "A shared file is missing from storage.", 409);
+        }
         return createResourceBlobResponse(resource, object, byteRange, {
           extraHeaders: c.req.query("download") === "1"
             ? { "Content-Disposition": contentDispositionAttachment(resource.filename || resource.id) }

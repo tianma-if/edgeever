@@ -1,0 +1,180 @@
+.assets-toolbar {
+  container-type: inline-size;
+}
+
+.assets-toolbar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.assets-toolbar-location {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+}
+
+/* Category tabs keep their natural width: a long breadcrumb must never squeeze them. */
+.assets-toolbar-categories {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.assets-category-tabs {
+  max-width: 100%;
+  /* Unlayered on purpose: the global `* { scrollbar-width: thin }` rule outranks utilities. */
+  scrollbar-width: none;
+}
+
+.assets-category-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* The breadcrumb stays on one line and scrolls sideways. It drops to its own full-width row when
+   the tab line cannot give it a usable width, so it never collapses to a sliver. */
+.assets-toolbar-path {
+  flex: 1 1 12rem;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.assets-toolbar-path::-webkit-scrollbar {
+  display: none;
+}
+
+.assets-toolbar-tools {
+  min-width: 0;
+}
+
+.assets-toolbar-search-row {
+  flex: 1 1 16rem;
+}
+
+.assets-toolbar-actions {
+  display: flex;
+}
+
+.assets-toolbar-tools-toggle {
+  display: none;
+}
+
+.assets-content {
+  container-type: inline-size;
+}
+
+.assets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@container (min-width: 40rem) {
+  .assets-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 52rem) {
+  .assets-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 68rem) {
+  .assets-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .assets-toolbar-layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .assets-toolbar-tools {
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+  }
+
+  .assets-toolbar-search-row {
+    flex: 0 0 16rem;
+  }
+}
+
+@container (max-width: 35.999rem) {
+  .assets-toolbar-location {
+    display: contents;
+  }
+
+  .assets-toolbar-categories {
+    order: 1;
+    width: 100%;
+  }
+
+  .assets-category-tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .assets-toolbar-path {
+    order: 2;
+  }
+
+  /* The root folder name repeats the pane title, so narrow screens drop the row. */
+  .assets-toolbar-path[data-root='true'] {
+    display: none;
+  }
+
+  .assets-toolbar-tools {
+    order: 3;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .assets-toolbar-search-row {
+    flex: none;
+    width: 100%;
+  }
+
+  .assets-toolbar-search {
+    padding-right: 3rem;
+  }
+
+  .assets-toolbar-search-clear {
+    right: 2.75rem;
+  }
+
+  .assets-toolbar-tools-toggle {
+    display: block;
+  }
+
+  .assets-toolbar-actions {
+    display: none;
+    width: 100%;
+  }
+
+  /* The open tools row becomes one full-width bar. The groups keep their own borders and
+     split the row 2:1, which matches their button counts so every button grows equally. */
+  .assets-toolbar-actions[data-open='true'] {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .assets-toolbar-actions[data-open='true'] > .assets-toolbar-group > button {
+    flex: 1 1 0;
+    width: auto;
+  }
+}
+
+/* The search field grows for touch; toolbar buttons keep their compact size and rely on
+   the invisible `edgeever-touch-hit` area, so the rows stay the same height. */
+@media (pointer: coarse) {
+  .assets-toolbar-search {
+    min-height: 2.75rem;
+  }
+}

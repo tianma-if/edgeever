@@ -13,7 +13,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ResourceListItem } from "@edgeever/shared";
 import { AttachmentFileIcon } from "@/components/attachments/AttachmentFileIcon";
-import { Button } from "@/components/ui/button";
+import { Button, DARK_BRAND_SURFACE_CLASS_NAME } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -272,6 +272,7 @@ export const AssetPickerDialog = ({
                         <span className={cn(
                           "flex h-5 w-5 shrink-0 items-center justify-center rounded border",
                           checked ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent",
+                          checked && DARK_BRAND_SURFACE_CLASS_NAME,
                         )}>
                           <Check className="h-3.5 w-3.5" />
                         </span>

@@ -37,7 +37,7 @@ export type EditorPaneMoreMenuProps = {
   readOnly: boolean;
   effectiveReadOnly: boolean;
   isTrashReadOnly: boolean;
-  mobileEditingActive: boolean;
+  showDirectShareButton: boolean;
   isMobileViewport: boolean;
   useMobilePlainTextEditor: boolean;
   useMarkdownSourceEditor: boolean;
@@ -75,7 +75,7 @@ export const EditorPaneMoreMenu = ({
   readOnly,
   effectiveReadOnly,
   isTrashReadOnly,
-  mobileEditingActive,
+  showDirectShareButton,
   isMobileViewport,
   useMobilePlainTextEditor,
   useMarkdownSourceEditor,
@@ -110,7 +110,7 @@ export const EditorPaneMoreMenu = ({
 
   return (
     <MemoEditorHeaderActions
-      moreButtonClassName={cn(!mobileEditingActive && !readOnly && "hidden sm:inline-flex")}
+      moreButtonClassName="inline-flex"
       moreMenuClassName="w-56 rounded-md"
       onOpenExecutionCenter={onOpenExecutionCenter}
       onSearch={onOpenNoteSearch}
@@ -193,7 +193,7 @@ export const EditorPaneMoreMenu = ({
               {t("connectors.pushMenuAction")}
             </DropdownMenuItem>
           )}
-          {!readOnly && (
+          {!readOnly && !showDirectShareButton && (
             <DropdownMenuItem
               className={cn(
                 "flex h-9 w-full items-center gap-2 px-3 text-left text-xs hover:bg-slate-50 cursor-pointer outline-none",

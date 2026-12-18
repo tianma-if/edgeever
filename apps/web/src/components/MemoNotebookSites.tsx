@@ -13,7 +13,7 @@ export const memoNotebookSitesQueryKey = (memoId: string) => ["memo-notebook-sit
 
 export const MemoNotebookSites = ({ memoId, presentation = "dialog" }: {
   memoId: string;
-  presentation?: "dialog" | "menu";
+  presentation?: "dialog" | "menu" | "sheet";
 }) => {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -56,6 +56,21 @@ export const MemoNotebookSites = ({ memoId, presentation = "dialog" }: {
       {change.isError && <DropdownMenuLabel role="alert" className="break-words font-normal text-destructive">{change.error.message}</DropdownMenuLabel>}
     </DropdownMenuSubContent>
   </DropdownMenuSub>;
+  if (presentation === "sheet") return <section className="border-t border-slate-100 px-3 pb-1 pt-2" aria-label={t("notebookSite.noteSites")}>
+    <h3 className="flex items-center gap-1.5 pb-1 text-xs font-medium leading-4 text-slate-500">
+      <Globe className="h-3.5 w-3.5 shrink-0" />{t("notebookSite.noteSites")}
+    </h3>
+    {query.isPending ? <p className="py-2 text-xs text-slate-500">{t("sharing.publicLoading")}</p>
+      : query.isError ? <div className="flex items-center justify-between gap-3 py-2">
+        <p role="alert" className="text-xs text-destructive">{t("sharing.error")}</p>
+        <Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()}>{t("sharing.retry")}</Button>
+      </div>
+      : sites.map((site) => <label key={site.notebookId} className="flex min-h-11 items-center justify-between gap-3 text-sm text-slate-800">
+        <span className="min-w-0 break-words">{t("notebookSite.showInSite", { name: site.notebookName })}</span>
+        <Switch aria-label={t("notebookSite.showInSite", { name: site.notebookName })} checked={!site.excluded} disabled={busy} onCheckedChange={(checked) => change.mutate({ notebookId: site.notebookId, excluded: !checked })} />
+      </label>)}
+    {change.isError && <p role="alert" className="break-words py-1 text-xs text-destructive">{change.error.message}</p>}
+  </section>;
   return <section className="space-y-3 rounded-lg border p-3" aria-label={t("notebookSite.noteSites")}>
     <h2 className="text-sm font-semibold">{t("notebookSite.noteSites")}</h2>
     <p className="text-xs text-muted-foreground">{t("notebookSite.noteSitesHint")}</p>

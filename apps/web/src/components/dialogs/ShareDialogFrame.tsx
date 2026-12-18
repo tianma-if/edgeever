@@ -1,7 +1,7 @@
-import { Check, Clock3, Copy, Eye, EyeOff, Globe, Info, Link2, List, Users, X } from "lucide-react";
+import { Check, Clock3, Copy, ExternalLink, Eye, EyeOff, Globe, Info, Link2, List, Users, X } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { Link, useInRouterContext, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,6 +23,46 @@ import {
 
 export type ShareDialogTab = "public" | "internal";
 export type ShareCopyState = "idle" | "copied" | "error";
+
+const ShareManagementLink = ({
+  routerLink,
+  onOpenChange,
+}: {
+  routerLink: boolean;
+  onOpenChange: (open: boolean) => void;
+}) => {
+  const { t } = useTranslation();
+  const className = "inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600 transition-colors hover:border-[var(--brand-green-border)] hover:bg-[var(--brand-green-soft)] hover:text-[var(--brand-green-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20";
+  const content = (
+    <>
+      <List className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="hidden sm:inline">{t("sharing.viewAll")}</span>
+    </>
+  );
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {routerLink ? (
+          <Link to="/settings?tab=sharing" onClick={() => onOpenChange(false)} aria-label={t("sharing.viewAll")} className={className}>
+            {content}
+          </Link>
+        ) : (
+          <a href="/settings?tab=sharing" onClick={() => onOpenChange(false)} aria-label={t("sharing.viewAll")} className={className}>
+            {content}
+          </a>
+        )}
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{t("sharing.viewAll")}</TooltipContent>
+    </Tooltip>
+  );
+};
+
+const RouterShareManagementLink = ({ onOpenChange }: { onOpenChange: (open: boolean) => void }) => {
+  const location = useLocation();
+  if (location.pathname === "/settings") return null;
+  return <ShareManagementLink routerLink onOpenChange={onOpenChange} />;
+};
 
 export const ShareDialogFrame = ({
   open,
@@ -48,7 +88,7 @@ export const ShareDialogFrame = ({
   footer?: ReactNode;
 }) => {
   const { t } = useTranslation();
-  const location = useLocation();
+  const inRouter = useInRouterContext();
   const dialogContentRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -71,22 +111,9 @@ export const ShareDialogFrame = ({
               <span className="truncate">{title}</span>
             </DialogTitle>
             <div className="flex shrink-0 items-center gap-1.5">
-              {location.pathname !== "/settings" ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Link
-                      to="/settings?tab=sharing"
-                      onClick={() => onOpenChange(false)}
-                      aria-label={t("sharing.viewAll")}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs text-slate-600 transition-colors hover:border-[var(--brand-green-border)] hover:bg-[var(--brand-green-soft)] hover:text-[var(--brand-green-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
-                    >
-                      <List className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span className="hidden sm:inline">{t("sharing.viewAll")}</span>
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">{t("sharing.viewAll")}</TooltipContent>
-                </Tooltip>
-              ) : null}
+              {inRouter
+                ? <RouterShareManagementLink onOpenChange={onOpenChange} />
+                : <ShareManagementLink routerLink={false} onOpenChange={onOpenChange} />}
               <DialogClose asChild>
                 <Button
                   type="button"
@@ -146,7 +173,7 @@ export const ShareDialogFrame = ({
           <div className="min-w-0 space-y-3">{children}</div>
         </div>
         {footer ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-4 pt-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-4 pb-4 pt-3 [&>button]:w-full sm:[&>button]:w-auto">
             {footer}
           </div>
         ) : null}
@@ -192,6 +219,9 @@ export const ShareDialogCurrentLink = ({
   copyLabel,
   copyFailedLabel,
   copiedLabel,
+  onOpen,
+  openLabel,
+  emphasis = "primary",
   onCopy,
 }: {
   url: string;
@@ -201,6 +231,9 @@ export const ShareDialogCurrentLink = ({
   copyLabel: string;
   copyFailedLabel: string;
   copiedLabel: string;
+  onOpen?: () => void;
+  openLabel?: string;
+  emphasis?: "primary" | "secondary";
   onCopy: () => void;
 }) => {
   const { t } = useTranslation();
@@ -209,6 +242,7 @@ export const ShareDialogCurrentLink = ({
     : copyState === "error"
       ? copyFailedLabel
       : copyLabel;
+  const resolvedOpenLabel = openLabel ?? t("sharing.open");
 
   return (
     <div className="space-y-1.5">
@@ -233,34 +267,76 @@ export const ShareDialogCurrentLink = ({
           </Tooltip>
         ) : null}
       </div>
-      <div className="group flex h-10 items-center gap-2.5 rounded-md border border-slate-200 bg-card px-3 transition-[border-color,box-shadow] focus-within:border-[var(--brand-green-border)] focus-within:ring-[3px] focus-within:ring-[var(--brand-green-soft)] hover:border-[var(--brand-green-border)]">
-        <Link2 className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-w-0 flex-1 truncate font-mono text-xs text-slate-800 hover:text-[var(--brand-green-text)] hover:underline focus-visible:outline-none"
+      <div
+        className={cn(
+          "flex min-h-11 items-center gap-2 rounded-md border px-2.5 transition-[border-color,box-shadow,background-color] focus-within:border-[var(--brand-green-border)] focus-within:ring-[3px] focus-within:ring-[var(--brand-green-soft)]",
+          emphasis === "primary"
+            ? "border-slate-200 bg-card hover:border-[var(--brand-green-border)]"
+            : "border-slate-200/80 bg-slate-50/70 hover:border-slate-300 hover:bg-card",
+        )}
+      >
+        <Link2
+          className={cn("h-4 w-4 shrink-0", emphasis === "primary" ? "text-slate-500" : "text-slate-400")}
+          aria-hidden="true"
+        />
+        <span
+          className={cn(
+            "min-w-0 flex-1 select-text truncate font-mono text-xs",
+            emphasis === "primary" ? "text-slate-700" : "text-slate-500",
+          )}
+          aria-label={`${label ?? t("sharing.currentLinkLabel")}: ${url}`}
         >
           {url}
-        </a>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="edgeever-reveal-on-touch h-8 w-8 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-              aria-label={tooltipLabel}
-              aria-live="polite"
-              onClick={onCopy}
-            >
-              {copyState === "copied"
-                ? <Check className="h-4 w-4 text-[var(--brand-green-text)]" />
-                : <Copy className="h-4 w-4" />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="whitespace-nowrap">{tooltipLabel}</TooltipContent>
-        </Tooltip>
+        </span>
+        {copyState === "copied" ? (
+          <span className="hidden shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--brand-green-text)] sm:inline-flex" aria-live="polite">
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {copiedLabel}
+          </span>
+        ) : copyState === "error" ? (
+          <span className="hidden shrink-0 text-[11px] font-medium text-rose-600 sm:inline" aria-live="polite">
+            {copyFailedLabel}
+          </span>
+        ) : null}
+        <div className="flex shrink-0 items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="edgeever-coarse-target h-8 w-8 text-slate-500 hover:text-slate-900"
+                aria-label={tooltipLabel}
+                onClick={onCopy}
+              >
+                {copyState === "copied"
+                  ? <Check className="h-4 w-4 text-[var(--brand-green-text)]" />
+                  : <Copy className="h-4 w-4" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="whitespace-nowrap">{tooltipLabel}</TooltipContent>
+          </Tooltip>
+          {onOpen ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    "edgeever-coarse-target h-8 w-8",
+                    emphasis === "primary" ? "text-slate-500 hover:text-slate-900" : "text-slate-400 hover:text-slate-700",
+                  )}
+                  aria-label={resolvedOpenLabel}
+                  onClick={onOpen}
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="whitespace-nowrap">{resolvedOpenLabel}</TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
       </div>
     </div>
   );

@@ -560,13 +560,15 @@ export function useWorkspaceNavigation({
     markUserUrlNavigation();
     setRightView("editor");
     setMobileBottomNavActive("home");
-  }, [markUserUrlNavigation, setMobileBottomNavActive, setRightView, setTemplatesOpen]);
+    if (!isDesktopViewport()) setActivePane("memos");
+  }, [markUserUrlNavigation, setActivePane, setMobileBottomNavActive, setRightView, setTemplatesOpen]);
 
   const handleCloseAiPrompts = useCallback(() => {
     markUserUrlNavigation();
     setRightView("editor");
     setMobileBottomNavActive("home");
-  }, [markUserUrlNavigation, setMobileBottomNavActive, setRightView]);
+    if (!isDesktopViewport()) setActivePane("memos");
+  }, [markUserUrlNavigation, setActivePane, setMobileBottomNavActive, setRightView]);
 
   const handleCloseSettings = useCallback(() => {
     markUserUrlNavigation();

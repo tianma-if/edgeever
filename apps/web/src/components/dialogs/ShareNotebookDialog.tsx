@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
-  ExternalLink,
   Eye,
   EyeOff,
   Globe,
@@ -15,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
+import { ShareRevokeConfirmDialog } from "./ConfirmDialogs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { InternalShareSection } from "./InternalShareSection";
 import {
@@ -58,6 +58,7 @@ export const ShareNotebookDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
+  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [codeLength, setCodeLength] = useState(SHARE_ADDRESS_DEFAULT_LENGTH);
   const [trackViews, setTrackViews] = useState(false);
@@ -144,6 +145,7 @@ export const ShareNotebookDialog = ({
     setTrackViews(false);
     setActiveTab(initialTab);
     setAdvancedOpen(false);
+    setRevokeConfirmOpen(false);
   }, [notebookId, open, initialTab]);
 
   useEffect(() => () => {
@@ -188,21 +190,14 @@ export const ShareNotebookDialog = ({
       ? t("sharing.passwordProtected")
       : t("sharing.active");
   const footer = share && activeTab === "public" ? (
-    <>
-      <Button variant="danger" disabled={busy} onClick={() => revoke.mutate()}>
-        <Trash2 className="h-4 w-4" />
-        {t("sharing.revoke")}
-      </Button>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>
-          <ExternalLink className="h-4 w-4" />
-          {t("sharing.open")}
-        </Button>
-      </div>
-    </>
+    <Button variant="danger" disabled={busy} onClick={() => setRevokeConfirmOpen(true)}>
+      <Trash2 className="h-4 w-4" />
+      {t("sharing.revoke")}
+    </Button>
   ) : null;
 
   return (
+    <>
     <ShareDialogFrame
       open={open}
       onOpenChange={onOpenChange}
@@ -256,6 +251,8 @@ export const ShareNotebookDialog = ({
               copiedLabel={t("sharing.copied")}
               copyFailedLabel={t("sharing.copyFailed")}
               onCopy={() => void copyValue()}
+              onOpen={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}
+              openLabel={t("sharing.open")}
             />
           </ShareDialogCard>
 
@@ -395,5 +392,16 @@ export const ShareNotebookDialog = ({
         </div>
       ) : null}
     </ShareDialogFrame>
+    {revokeConfirmOpen ? (
+      <ShareRevokeConfirmDialog
+        isWorking={revoke.isPending}
+        error={revoke.error?.message}
+        onCancel={() => { if (!revoke.isPending) setRevokeConfirmOpen(false); }}
+        onConfirm={() => revoke.mutate(undefined, {
+          onSuccess: () => setRevokeConfirmOpen(false),
+        })}
+      />
+    ) : null}
+    </>
   );
 };

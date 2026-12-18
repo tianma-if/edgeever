@@ -3,10 +3,8 @@ import {
   ArrowLeft,
   Check,
   Copy,
-  ExternalLink,
   Eye,
   EyeOff,
-  FileCode2,
   FileText,
   Folder,
   Globe,
@@ -23,6 +21,7 @@ import {
   type AuthSession,
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
+import { ShareRevokeConfirmDialog } from "./ConfirmDialogs";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -88,6 +87,7 @@ export const AssetShareDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
+  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [batchView, setBatchView] = useState<"overview" | "manage">("overview");
   const [activeTargetKey, setActiveTargetKey] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
@@ -199,6 +199,7 @@ export const AssetShareDialog = ({
     setBatchShares({});
     setCodeLength(ASSET_SHARE_CODE_DEFAULT_LENGTH);
     setTrackViews(false);
+    setRevokeConfirmOpen(false);
     createAllMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
@@ -206,9 +207,8 @@ export const AssetShareDialog = ({
 
   const shareUrl = share ? getPublicAssetShareUrl(share) : "";
   const rawContentUrl = share && targetResourceId ? getPublicAssetResourceContentUrl(share) : "";
-  const rawContentAvailable = Boolean(
-    targetResourceId && activeTarget?.textResource,
-  );
+  const rawContentAvailable = Boolean(targetResourceId);
+  const rawContentIsText = Boolean(activeTarget?.textResource);
   const hasCopyablePassword = Boolean(effectiveShare?.passwordProtected && effectiveShare.password);
   const busy = sharesQuery.isFetching || shareDetailQuery.isFetching || createAllMutation.isPending
     || updateMutation.isPending || revokeMutation.isPending;
@@ -280,27 +280,14 @@ export const AssetShareDialog = ({
     ? t("sharing.internalTitle")
     : isBatch ? t("assets.share.batchTitle") : activeTarget?.name || t("assets.share.title");
   const footer = share && activeTab === "public" ? (
-    <>
-      <Button variant="danger" disabled={busy} onClick={() => revokeMutation.mutate()}>
-        <Trash2 className="h-4 w-4" />
-        {t("sharing.revoke")}
-      </Button>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
-        {rawContentAvailable ? (
-          <Button variant="outline" onClick={() => window.open(rawContentUrl, "_blank", "noopener,noreferrer")}>
-            <FileCode2 className="h-4 w-4" />
-            {t("assets.share.openRaw")}
-          </Button>
-        ) : null}
-        <Button variant="outline" onClick={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}>
-          <ExternalLink className="h-4 w-4" />
-          {t("sharing.open")}
-        </Button>
-      </div>
-    </>
+    <Button variant="danger" disabled={busy} onClick={() => setRevokeConfirmOpen(true)}>
+      <Trash2 className="h-4 w-4" />
+      {t("sharing.revoke")}
+    </Button>
   ) : null;
 
   return (
+    <>
     <ShareDialogFrame
       open={open}
       onOpenChange={onOpenChange}
@@ -457,16 +444,21 @@ export const AssetShareDialog = ({
                 copiedLabel={t("sharing.copied")}
                 copyFailedLabel={t("sharing.copyFailed")}
                 onCopy={() => void copyLink()}
+                onOpen={() => window.open(shareUrl, "_blank", "noopener,noreferrer")}
+                openLabel={t("sharing.open")}
               />
               {rawContentAvailable ? (
                 <ShareDialogCurrentLink
                   url={rawContentUrl}
-                  label={t("sharing.rawTextLinkLabel")}
+                  label={t(rawContentIsText ? "sharing.rawTextLinkLabel" : "sharing.rawFileLinkLabel")}
                   copyState={rawCopyState}
                   copyLabel={t("assets.share.copyRaw")}
                   copiedLabel={t("sharing.copied")}
                   copyFailedLabel={t("sharing.copyFailed")}
                   onCopy={() => void copyRawContent()}
+                  onOpen={() => window.open(rawContentUrl, "_blank", "noopener,noreferrer")}
+                  openLabel={t(rawContentIsText ? "sharing.openRawText" : "sharing.openRawFile")}
+                  emphasis="secondary"
                 />
               ) : null}
             </ShareDialogCard>
@@ -527,5 +519,16 @@ export const AssetShareDialog = ({
         ) : null}
         {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{error instanceof Error ? error.message : t("sharing.error")}</p> : null}
     </ShareDialogFrame>
+    {revokeConfirmOpen ? (
+      <ShareRevokeConfirmDialog
+        isWorking={revokeMutation.isPending}
+        error={revokeMutation.error?.message}
+        onCancel={() => { if (!revokeMutation.isPending) setRevokeConfirmOpen(false); }}
+        onConfirm={() => revokeMutation.mutate(undefined, {
+          onSuccess: () => setRevokeConfirmOpen(false),
+        })}
+      />
+    ) : null}
+    </>
   );
 };

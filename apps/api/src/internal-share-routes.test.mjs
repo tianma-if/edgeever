@@ -372,6 +372,28 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(agentRes.status).toBe(403);
   });
 
+  test("share management only exposes raw links for public notes that do not require a password", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by, password_hash)
+       VALUES
+         ('ms_raw_plain', 'memo_alice_root', 'ws_alice', 'raw_plain_token', 'usr_alice', NULL),
+         ('ms_raw_locked', 'memo_alice_child', 'ws_alice', 'raw_locked_token', 'usr_alice', 'locked-hash')`,
+    );
+
+    const response = await requestAs("alice", "/api/v1/share-management/outgoing/note");
+    expect(response.status).toBe(200);
+    const records = (await response.json()).records;
+    expect(records.find((record) => record.contentId === "memo_alice_root")).toMatchObject({
+      passwordProtected: false,
+      rawLink: "/share/note/raw_plain_token.md",
+    });
+    expect(records.find((record) => record.contentId === "memo_alice_child")).toMatchObject({
+      passwordProtected: true,
+      rawLink: null,
+    });
+  });
+
   test("memo share grants read-only access and attachments to recipient while blocking mutations and third parties", async () => {
     const { requestAs } = createFixture();
 
@@ -1068,6 +1090,75 @@ describe("internal read-only sharing (Phase 1)", () => {
     })).status).toBe(410);
   });
 
+  test("sharers keep previewing their own expired shares and attachments", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by, expires_at)
+       VALUES ('ms_expired_public', 'memo_alice_child', 'ws_alice', 'expired_public_token', 'usr_alice', '2020-01-01T00:00:00.000Z')`,
+    );
+
+    const scope = "?method=public&shareId=ms_expired_public";
+    const preview = await requestAs("alice", `/api/v1/share-management/preview/outgoing/note/memo_alice_child${scope}`);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({
+      preview: { kind: "note", id: "memo_alice_child", status: "expired" },
+    });
+    expect((await requestAs(
+      "alice",
+      `/api/v1/share-management/resource-bytes/outgoing/note/memo_alice_child/res_shared${scope}`,
+    )).status).toBe(200);
+  });
+
+  test("preview resolves the opened share record instead of any share of the same content", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by, created_at, updated_at)
+       VALUES (
+         'ms_valid_public', 'memo_alice_child', 'ws_alice', 'valid_public_token', 'usr_alice',
+         '2026-12-04T12:00:00.000Z', '2026-12-04T12:00:00.000Z'
+       )`,
+    );
+    const grant = await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob" }),
+    });
+    expect(grant.status).toBe(201);
+    const internalShareId = (await grant.json()).share.id;
+    db.run(
+      "UPDATE internal_memo_shares SET expires_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
+      [internalShareId],
+    );
+
+    const publicPreview = await requestAs(
+      "alice",
+      `/api/v1/share-management/preview/outgoing/note/memo_alice_child?method=public&shareId=ms_valid_public`,
+    );
+    expect(publicPreview.status).toBe(200);
+    expect(await publicPreview.json()).toMatchObject({ preview: { status: "valid" } });
+
+    const internalPreview = await requestAs(
+      "alice",
+      `/api/v1/share-management/preview/outgoing/note/memo_alice_child?method=internal&shareId=${internalShareId}`,
+    );
+    expect(internalPreview.status).toBe(200);
+    expect(await internalPreview.json()).toMatchObject({ preview: { status: "expired" } });
+
+    // A scope that names another record must not silently fall back to the content id.
+    expect((await requestAs(
+      "alice",
+      "/api/v1/share-management/preview/outgoing/note/memo_alice_child?method=public&shareId=ms_missing",
+    )).status).toBe(404);
+    expect((await requestAs(
+      "alice",
+      "/api/v1/share-management/preview/outgoing/note/memo_alice_child?method=team",
+    )).status).toBe(400);
+    // Recipients stay bound by expiry even when they name the share.
+    expect((await requestAs(
+      "bob",
+      `/api/v1/share-management/preview/incoming/note/memo_alice_child?method=internal&shareId=${internalShareId}`,
+    )).status).toBe(410);
+  });
+
   test("partial folder transfers honor include and exclude overrides inside the shared folder", async () => {
     const { db, requestAs } = createFixture();
     db.run(
@@ -1109,6 +1200,72 @@ describe("internal read-only sharing (Phase 1)", () => {
     ).all();
     expect(copied).toMatchObject([{ filename: "diagram.png" }]);
     expect(copied[0].folder_id).not.toBe("rf_alice_shared_child");
+  });
+
+  test("folder transfers leave no destination data when a shared file is missing from storage", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      `INSERT INTO resources (
+        id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id,
+        kind, asset_category, mime_type, filename, name_key, byte_size, sha256
+      ) VALUES (
+        'res_missing', 'ws_alice', 'rf_alice_shared_child', NULL, 'builtin', 'obj_missing', 'builtin',
+        'attachment', 'other', 'text/plain', 'missing.txt', 'missing.txt', 11, 'sha_missing'
+      )`,
+    );
+    const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+    const share = (await grant.json()).share;
+    const countDestination = () => ({
+      folders: db.query("SELECT COUNT(*) AS count FROM resource_folders WHERE workspace_id = 'ws_bob'").get().count,
+      resources: db.query("SELECT COUNT(*) AS count FROM resources WHERE workspace_id = 'ws_bob'").get().count,
+    });
+    const before = countDestination();
+
+    const transfer = await requestAs("bob", "/api/v1/share-management/transfers", {
+      method: "POST",
+      body: JSON.stringify({
+        records: [{
+          kind: "asset",
+          contentId: "rf_alice_shared",
+          shareId: share.id,
+        }],
+        targetFolderId: null,
+      }),
+    });
+
+    expect(transfer.status).toBe(409);
+    expect(await transfer.json()).toMatchObject({
+      error: { code: "shared_resource_missing" },
+    });
+    expect(countDestination()).toEqual(before);
+  });
+
+  test("share-management attachment reads report missing storage objects distinctly", async () => {
+    const { db, requestAs } = createFixture();
+    db.run(
+      "INSERT INTO resources (id, workspace_id, folder_id, memo_id, bucket_name, object_key, storage_config_id, kind, asset_category, mime_type, filename, name_key, byte_size, sha256) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      ["res_missing", "ws_alice", "rf_alice_shared_child", "builtin", "obj_missing", "builtin", "attachment", "other", "text/plain", "missing.txt", "missing.txt", 11, "sha_missing"],
+    );
+    const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+    const share = (await grant.json()).share;
+
+    const response = await requestAs(
+      "bob",
+      "/api/v1/share-management/resource-bytes/incoming/asset/rf_alice_shared/res_missing?method=internal&shareId=" + share.id,
+    );
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "shared_resource_missing" },
+    });
   });
 
   test("received record deletion only removes the current recipient's direct grant", async () => {

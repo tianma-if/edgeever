@@ -74,6 +74,37 @@ const touchCenter = (left: Touch, right: Touch, bounds: DOMRect) => ({
   y: (left.clientY + right.clientY) / 2 - bounds.top,
 });
 
+export type DiagramReaderMode = "fit" | "read" | "manual";
+export type DiagramReaderState = { mode: DiagramReaderMode; scale: number; clipped: boolean };
+export const DIAGRAM_READER_SIGNIFICANT_RESIZE_MIN_PX = 72;
+
+/** Union of every node box, used to tell whether the current view hides part of the diagram. */
+export const diagramReaderContentBox = (diagram: DiagramDocument): ReaderBox | undefined => {
+  if (!diagram.nodes.length) return undefined;
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const node of diagram.nodes) {
+    left = Math.min(left, node.x);
+    top = Math.min(top, node.y);
+    right = Math.max(right, node.x + node.width);
+    bottom = Math.max(bottom, node.y + node.height);
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+};
+
+export const isSignificantDiagramResize = (
+  previousWidth: number,
+  previousHeight: number,
+  nextWidth: number,
+  nextHeight: number,
+) => {
+  if (previousWidth <= 0 || previousHeight <= 0) return true;
+  return Math.abs(nextWidth - previousWidth) >= Math.max(DIAGRAM_READER_SIGNIFICANT_RESIZE_MIN_PX, previousWidth * 0.12)
+    || Math.abs(nextHeight - previousHeight) >= Math.max(DIAGRAM_READER_SIGNIFICANT_RESIZE_MIN_PX, previousHeight * 0.12);
+};
+
 /** Touch pan / pinch / tap-to-focus for Android and iOS WebViews. No document writes. */
 export const attachDiagramReader = (
   graph: ReaderGraph, container: HTMLElement, diagram: DiagramDocument,
@@ -83,21 +114,76 @@ export const attachDiagramReader = (
   const detachScroll = attachDiagramScroll(container, graph);
   const host = container.parentElement;
   host?.classList.add("edgeever-diagram-reader-host");
-  const fit = () => {
-    graph.zoomToFit({ maxScale: 1, padding: DIAGRAM_READER_FIT_PADDING });
-    graph.centerContent();
+  const listeners = new Set<(state: DiagramReaderState) => void>();
+  const initialFocus = diagramReaderFocusNode(diagram);
+  let focusBox: ReaderBox | undefined = initialFocus
+    ? { x: initialFocus.x, y: initialFocus.y, width: initialFocus.width, height: initialFocus.height }
+    : undefined;
+  let mode: DiagramReaderMode = "fit";
+  let modeScale = 1;
+  let applyingView = false;
+  let width = 0;
+  let height = 0;
+  let lastNotified = "";
+  const contentBox = diagramReaderContentBox(diagram);
+  const isClipped = () => {
+    if (!contentBox || width <= 0 || height <= 0) return false;
+    const scale = graph.scale().sx;
+    const offset = graph.translate();
+    const tolerance = 1;
+    return contentBox.x * scale + offset.tx < -tolerance
+      || contentBox.y * scale + offset.ty < -tolerance
+      || (contentBox.x + contentBox.width) * scale + offset.tx > width + tolerance
+      || (contentBox.y + contentBox.height) * scale + offset.ty > height + tolerance;
   };
-  const applyFocus = (node: ReaderBox, scale = 1) => {
+  const state = (): DiagramReaderState => ({ mode, scale: graph.scale().sx, clipped: isClipped() });
+  const notify = () => {
+    const next = state();
+    const key = `${next.mode}:${next.scale.toFixed(4)}:${next.clipped}`;
+    container.dataset.scale = `${Math.round(next.scale * 100)}`;
+    if (key === lastNotified) return;
+    lastNotified = key;
+    listeners.forEach((listener) => listener(next));
+  };
+  const applyView = (action: () => void) => {
+    applyingView = true;
+    try {
+      action();
+    } finally {
+      applyingView = false;
+    }
+  };
+  const fit = () => {
+    applyView(() => {
+      graph.zoomToFit({ maxScale: 1, padding: DIAGRAM_READER_FIT_PADDING });
+      graph.centerContent();
+      modeScale = graph.scale().sx;
+    });
+    mode = "fit";
+    notify();
+  };
+  const focusOn = (node: ReaderBox, scale = 1) => {
     graph.zoomTo(scale);
     const next = diagramReaderFocusTranslate(node, { width, height }, diagram.kind, scale);
     graph.translate(next.tx, next.ty);
   };
-  const read = () => {
-    const start = diagramReaderFocusNode(diagram);
-    if (!start) return;
-    applyFocus(start, 1);
+  const read = (node = focusBox) => {
+    if (!node) {
+      fit();
+      return;
+    }
+    focusBox = node;
+    applyView(() => focusOn(node, 1));
+    mode = "read";
+    modeScale = 1;
+    notify();
   };
-  const update = () => { container.dataset.scale = `${Math.round(graph.scale().sx * 100)}`; };
+  const update = () => {
+    if (!applyingView && mode !== "manual" && Math.abs(graph.scale().sx - modeScale) > 0.01) {
+      mode = "manual";
+    }
+    notify();
+  };
   graph.on("scale", update);
   const previewImage = (target: EventTarget | null | undefined) => {
     if (!onImagePreview || diagram.kind !== "mind-map" || !(target instanceof Element)
@@ -131,7 +217,12 @@ export const attachDiagramReader = (
     }
     const box = args?.node?.getBBox?.();
     if (!box) return;
-    applyFocus(box, Math.max(1, graph.scale().sx));
+    const scale = Math.max(1, graph.scale().sx);
+    focusBox = box;
+    applyView(() => focusOn(box, scale));
+    mode = "read";
+    modeScale = scale;
+    notify();
   };
   graph.on("node:click", onNodeFocus);
   let pinch: { distance: number; scale: number } | null = null;
@@ -147,6 +238,7 @@ export const attachDiagramReader = (
     event.preventDefault();
     event.stopPropagation();
     const scale = diagramReaderPinchScale(pinch.scale, pinch.distance, touchDistance(event.touches[0], event.touches[1]));
+    mode = "manual";
     graph.zoomTo(scale, { center: touchCenter(event.touches[0], event.touches[1], container.getBoundingClientRect()) });
   };
   const onTouchEnd = (event: TouchEvent) => {
@@ -164,23 +256,85 @@ export const attachDiagramReader = (
   container.addEventListener("touchmove", onTouchMove, { capture: true, passive: false });
   container.addEventListener("touchend", onTouchEnd);
   container.addEventListener("touchcancel", onTouchEnd);
-  let width = 0;
-  let height = 0;
   return {
     resize(nextWidth: number, nextHeight: number) {
       if (nextWidth === width && nextHeight === height) return;
-      const first = width === 0;
+      const first = width === 0 || height === 0;
+      const previousWidth = width;
+      const previousHeight = height;
       const previous = graph.translate();
-      const dx = (nextWidth - width) / 2;
-      const dy = (nextHeight - height) / 2;
-      const relayout = first || (height < 80 && nextHeight >= 160);
+      const previousScale = graph.scale().sx;
+      const center = first
+        ? null
+        : {
+            x: (previousWidth / 2 - previous.tx) / previousScale,
+            y: (previousHeight / 2 - previous.ty) / previousScale,
+          };
       width = nextWidth; height = nextHeight;
       graph.resize(width, height);
-      if (relayout) {
+      if (first) {
         fit();
         if (diagramReaderOpeningMode(graph.scale().sx) === "read") read();
-      } else graph.translate(previous.tx + dx, previous.ty + dy);
-      update();
+      } else if (isSignificantDiagramResize(previousWidth, previousHeight, width, height)) {
+        if (mode === "fit") {
+          fit();
+        } else if (mode === "read") {
+          read();
+        } else if (center) {
+          applyView(() => {
+            graph.zoomTo(previousScale);
+            graph.translate(
+              width / 2 - center.x * previousScale,
+              height / 2 - center.y * previousScale,
+            );
+          });
+          notify();
+        } else {
+          fit();
+        }
+      } else {
+        graph.translate(
+          previous.tx + (nextWidth - previousWidth) / 2,
+          previous.ty + (nextHeight - previousHeight) / 2,
+        );
+        notify();
+      }
+    },
+    subscribe(listener: (next: DiagramReaderState) => void) {
+      listeners.add(listener);
+      listener(state());
+      return () => { listeners.delete(listener); };
+    },
+    getState: state,
+    fit,
+    read: () => read(),
+    setMode(nextMode: DiagramReaderMode) {
+      if (nextMode === "fit") fit();
+      else if (nextMode === "read") read();
+      else {
+        mode = "manual";
+        notify();
+      }
+    },
+    zoomBy(factor: number) {
+      if (width <= 0 || height <= 0) return;
+      const currentScale = graph.scale().sx;
+      const nextScale = Math.min(DIAGRAM_READER_MAX_SCALE, Math.max(0.1, currentScale * factor));
+      if (Math.abs(nextScale - currentScale) < 1e-6) return;
+      const offset = graph.translate();
+      const center = {
+        x: (width / 2 - offset.tx) / currentScale,
+        y: (height / 2 - offset.ty) / currentScale,
+      };
+      applyView(() => {
+        graph.zoomTo(nextScale);
+        graph.translate(
+          width / 2 - center.x * nextScale,
+          height / 2 - center.y * nextScale,
+        );
+      });
+      mode = "manual";
+      notify();
     },
     dispose() {
       detachScroll();
@@ -195,6 +349,7 @@ export const attachDiagramReader = (
       container.removeEventListener("touchcancel", onTouchEnd);
       graph.enablePanning?.();
       host?.classList.remove("edgeever-diagram-reader-host");
+      listeners.clear();
       delete container.dataset.scale;
     },
   };

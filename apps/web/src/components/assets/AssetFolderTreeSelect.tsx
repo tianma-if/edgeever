@@ -1,6 +1,7 @@
 import { Folder, FolderOpen } from "lucide-react";
 import { useMemo } from "react";
 import type { ResourceFolderTreeItem } from "@edgeever/shared";
+import { DARK_BRAND_SURFACE_CLASS_NAME } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type AssetFolderTreeRow = {
@@ -68,6 +69,7 @@ export const AssetFolderTreeSelect = ({
               selected
                 ? "bg-slate-900 font-medium text-white"
                 : "text-slate-700 hover:bg-slate-100",
+              selected && DARK_BRAND_SURFACE_CLASS_NAME,
               disabled && "cursor-not-allowed opacity-40",
             )}
             style={{ paddingLeft: `${8 + depth * 18}px` }}

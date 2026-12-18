@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { getPublicShareUrl } from "./ShareMemoDialog.tsx";
 
-const source = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8");
+const source = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("ShareMemoDialog raw markdown link support", () => {
   test("uses the shared share-dialog frame and one-line link/password copy format", () => {
@@ -26,24 +26,26 @@ describe("ShareMemoDialog raw markdown link support", () => {
     }
   });
 
-  test("renders the raw markdown link row with a copy control and i18n labels", () => {
-    expect(source).toContain('t("sharing.rawMarkdownLinkLabel")');
+  test("renders the raw text link row with copy and open controls in the link row", () => {
+    expect(source).toContain('t("sharing.rawTextLinkLabel")');
     expect(source).toContain('help={t("sharing.markdownHint")}');
     expect(source).toContain('copyLabel={t("sharing.copyMarkdownLink")}');
+    expect(source).toContain('openLabel={t("sharing.openRawText")}');
     expect(source).toContain('onCopy={() => void copyValue("markdown", markdownUrl)}');
+    expect(source).toContain('onOpen={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}');
+    expect(source).toContain('emphasis="secondary"');
     expect(source).toContain("{share.passwordProtected ? null : (");
-    expect(source).not.toContain("disabled={Boolean(share.passwordProtected)}");
   });
 
-  test("renders open markdown button in actions footer when not password protected", () => {
-    expect(source).toContain('t("sharing.openMarkdown")');
-    expect(source).toContain('window.open(markdownUrl, "_blank", "noopener,noreferrer")');
-    expect(source).toContain('!share.passwordProtected');
+  test("keeps the footer for dialog-level revoke with confirmation", () => {
+    expect(source).not.toContain('t("sharing.openMarkdown")');
+    expect(source).toContain("setRevokeConfirmOpen(true)");
+    expect(source).toContain("<ShareRevokeConfirmDialog");
   });
 
-  test("hides the raw markdown row and markdown action when password protection is active", () => {
+  test("hides the raw text row when password protection is active", () => {
     expect(source).not.toContain("markdownPasswordProtectedHint");
     expect(source).toContain("{share.passwordProtected ? null : (");
-    expect(source).toContain("{!share.passwordProtected ? (");
+    expect(source).not.toContain("{!share.passwordProtected ? (");
   });
 });

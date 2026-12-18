@@ -69,10 +69,17 @@ const ensureDownloadable = (record: ShareManagementRecord) => {
 const readAssetBlob = (
   record: ShareManagementRecord,
   resourceId: string,
-) => api.readShareManagementAsset("incoming", record.kind, record.contentId, resourceId, { download: true });
+) => api.readShareManagementAsset("incoming", record.kind, record.contentId, resourceId, {
+  download: true,
+  method: record.method,
+  shareId: record.shareId,
+});
 
 const noteMarkdown = async (record: ShareManagementRecord) => {
-  const { preview } = await api.getShareManagementPreview("incoming", "note", record.contentId);
+  const { preview } = await api.getShareManagementPreview("incoming", "note", record.contentId, {
+    method: record.method,
+    shareId: record.shareId,
+  });
   return preview.kind === "note" ? preview.contentMarkdown : "";
 };
 
@@ -116,6 +123,7 @@ const writeMarkdownWithAssets = async (
         input.record.kind,
         input.record.contentId,
         resourceId,
+        { method: input.record.method, shareId: input.record.shareId },
       );
       const filename = uniqueExportName(
         safeFilename(resource.filename, `attachment-${resource.id}`),
@@ -299,7 +307,10 @@ const writeAsset = async (
 
 const recordFileCount = async (record: ShareManagementRecord) => {
   if (record.kind === "note") {
-    const { preview } = await api.getShareManagementPreview("incoming", "note", record.contentId);
+    const { preview } = await api.getShareManagementPreview("incoming", "note", record.contentId, {
+      method: record.method,
+      shareId: record.shareId,
+    });
     return 1 + (preview.kind === "note" ? resourceIdsFromMarkdown(preview.contentMarkdown).length : 0);
   }
   if (record.kind === "notebook") {

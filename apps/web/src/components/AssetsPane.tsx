@@ -2,9 +2,9 @@ import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
-  AlertCircle, AlertTriangle, Check, CheckSquare, ChevronLeft, ChevronRight, Download, ExternalLink, FilePlus2,
+  AlertCircle, AlertTriangle, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, FilePlus2,
   Folder, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
-  RotateCcw, Search, Share2, TextCursorInput, Trash2, Upload, Users, X,
+  RotateCcw, Search, Share2, SlidersHorizontal, TextCursorInput, Trash2, Upload, Users, X,
 } from "lucide-react";
 import {
   MAX_EDITABLE_TEXT_BYTES, isPdfAttachment, type AssetCategory, type Resource,
@@ -16,7 +16,7 @@ import { DeferredToolLoading } from "@/components/DeferredToolLoading";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
 import { ExecutionCenterButton } from "@/components/execution/ExecutionCenterButton";
 import { PdfThumbnail } from "@/components/pdf/PdfThumbnail";
-import { Button } from "@/components/ui/button";
+import { Button, DARK_BRAND_SURFACE_CLASS_NAME } from "@/components/ui/button";
 import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,7 @@ import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resour
 import { cn, formatDateTime } from "@/lib/utils";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
 import { AssetFolderTreeSelect, collectAssetFolderDescendantIds, flattenAssetFolderTree } from "./assets/AssetFolderTreeSelect";
+import "./assets/assets-pane.css";
 import { AssetShareDialog, type AssetShareTarget } from "./dialogs/AssetShareDialog";
 import { BulkAssetShareDialog } from "./dialogs/BulkAssetShareDialog";
 
@@ -45,6 +46,30 @@ const ShareManagementCard = lazy(() => import("./settings/ShareManagementCard").
 
 type AssetTab = "all" | AssetCategory;
 type LayoutMode = "grid" | "list";
+
+const ASSETS_LAYOUT_STORAGE_KEY = "assets_layout_mode";
+const ASSETS_NARROW_VIEWPORT_QUERY = "(max-width: 1023px)";
+
+const readStoredLayoutMode = (): LayoutMode | null => {
+  try {
+    const stored = localStorage.getItem(ASSETS_LAYOUT_STORAGE_KEY);
+    return stored === "grid" || stored === "list" ? stored : null;
+  } catch {
+    return null;
+  }
+};
+
+// Without an explicit choice, narrow screens read better as a list and wide screens as a grid.
+const resolveLayoutMode = (): LayoutMode => {
+  const stored = readStoredLayoutMode();
+  if (stored) return stored;
+  try {
+    return window.matchMedia(ASSETS_NARROW_VIEWPORT_QUERY).matches ? "list" : "grid";
+  } catch {
+    return "grid";
+  }
+};
+
 type AssetEntry =
   | { type: "folder"; folder: ResourceFolder }
   | { type: "resource"; resource: ResourceListItem };
@@ -121,46 +146,352 @@ const AssetNameDialog = ({ title, description, initialName, submitLabel, busy, e
   );
 };
 
-const AssetListItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSelect, onDownload, onEdit, onRename, onShare, onDelete, downloadDisabled }: {
+type AssetEntryAction = {
+  id: string;
+  label: string;
+  ariaLabel: string;
+  icon: ReactNode;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+const buildAssetEntryActions = ({
+  entry,
+  name,
+  t,
+  onSelect,
+  onDownload,
+  downloadDisabled,
+  onEdit,
+  onShare,
+  onRename,
+  onMove,
+  onDelete,
+}: {
+  entry: AssetEntry;
+  name: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+  onSelect: () => void;
+  onDownload: () => void;
+  downloadDisabled: boolean;
+  onEdit?: () => void;
+  onShare: () => void;
+  onRename: () => void;
+  onMove: () => void;
+  onDelete: () => void;
+}): AssetEntryAction[] => [
+  {
+    id: "select",
+    label: t("assets.select"),
+    ariaLabel: t("assets.selectAria", { filename: name }),
+    icon: <CheckSquare className="h-3.5 w-3.5" />,
+    onClick: onSelect,
+  },
+  {
+    id: "download",
+    label: t("assets.download"),
+    ariaLabel: entry.type === "folder"
+      ? t("assets.downloadFolder", { name })
+      : t("assets.downloadFile", { filename: name }),
+    icon: <Download className="h-3.5 w-3.5" />,
+    disabled: downloadDisabled,
+    onClick: onDownload,
+  },
+  ...(onEdit ? [{
+    id: "edit",
+    label: t("common.edit"),
+    ariaLabel: t("assets.editFile", { filename: name }),
+    icon: <PencilLine className="h-3.5 w-3.5" />,
+    onClick: onEdit,
+  }] : []),
+  {
+    id: "share",
+    label: t("assets.share.action"),
+    ariaLabel: t("assets.share.action"),
+    icon: <Share2 className="h-3.5 w-3.5" />,
+    onClick: onShare,
+  },
+  {
+    id: "rename",
+    label: t("common.rename"),
+    ariaLabel: t("assets.rename", { filename: name }),
+    icon: <TextCursorInput className="h-3.5 w-3.5" />,
+    onClick: onRename,
+  },
+  {
+    id: "move",
+    label: t("assets.move.action"),
+    ariaLabel: t("assets.move.action"),
+    icon: <MoveRight className="h-3.5 w-3.5" />,
+    onClick: onMove,
+  },
+  {
+    id: "delete",
+    label: t("common.delete"),
+    ariaLabel: t("assets.deleteAria", { filename: name }),
+    icon: <Trash2 className="h-3.5 w-3.5" />,
+    danger: true,
+    onClick: onDelete,
+  },
+];
+
+const EntryActionPanel = ({
+  actions,
+  onClose,
+  compact = false,
+}: {
+  actions: AssetEntryAction[];
+  onClose: () => void;
+  compact?: boolean;
+}) => (
+  <div
+    className={cn(
+      "flex min-w-0 items-stretch border-t border-slate-100 px-1.5 pb-1.5 pt-1 lg:hidden",
+      compact ? "flex-wrap gap-y-0.5" : "justify-between gap-1",
+    )}
+  >
+    {actions.map((action) => (
+      <button
+        key={action.id}
+        type="button"
+        className={cn(
+          "flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-0 bg-transparent px-0.5 text-[11px] font-medium leading-tight text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100 disabled:pointer-events-none disabled:bg-transparent disabled:text-slate-300",
+          /* Grid cards are narrow, so a seventh action needs a fourth column to avoid a lone orphan row. */
+          compact ? (actions.length > 6 ? "basis-1/4 grow-0 shrink-0" : "basis-1/3 grow-0 shrink-0") : "flex-1 basis-0",
+          action.danger && "text-rose-700 hover:bg-rose-50 hover:text-rose-700",
+        )}
+        disabled={action.disabled}
+        aria-label={action.ariaLabel}
+        onClick={() => {
+          action.onClick();
+          onClose();
+        }}
+      >
+        <span className={cn("shrink-0 text-slate-500", action.danger && "text-rose-600")}>{action.icon}</span>
+        <span className="min-w-0 truncate">{action.label}</span>
+      </button>
+    ))}
+  </div>
+);
+
+const EntryActionToggle = ({
+  name,
+  open,
+  onToggle,
+  placement = "inline",
+}: {
+  name: string;
+  open: boolean;
+  onToggle: () => void;
+  placement?: "inline" | "overlay";
+}) => {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      className={cn(
+        "edgeever-touch-hit flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 lg:hidden",
+        placement === "overlay"
+          ? "absolute right-1.5 top-1.5 z-10 text-slate-600 drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)] hover:text-slate-900 dark:drop-shadow-[0_1px_2px_rgba(15,23,42,0.9)]"
+          : "relative text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:bg-slate-100",
+      )}
+      aria-label={`${name} ${t("mobileSheets.more")}`}
+      aria-expanded={open}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle();
+      }}
+    >
+      <ChevronDown className={cn("h-4 w-4 transition-transform duration-150", open && "rotate-180")} aria-hidden="true" />
+    </button>
+  );
+};
+
+const SelectionActionButton = ({ label, title, disabled = false, danger = false, hideLabelOnNarrow = true, onClick, children }: {
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  danger?: boolean;
+  hideLabelOnNarrow?: boolean;
+  onClick: () => void;
+  children?: ReactNode;
+}) => (
+  <ButtonTooltip title={title ?? label}>
+    <button
+      type="button"
+      aria-label={title ?? label}
+      disabled={disabled}
+      className={cn(
+        "edgeever-touch-hit relative flex h-8 items-center justify-center gap-1.5 rounded px-2 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40",
+        hideLabelOnNarrow ? "min-w-8 flex-1" : "w-[4.5rem] shrink-0 sm:w-auto sm:min-w-[4.5rem] sm:px-3",
+        danger
+          ? "text-rose-600 hover:bg-rose-50"
+          : "text-slate-500 hover:bg-slate-100 hover:text-slate-900",
+      )}
+      onClick={onClick}
+    >
+      {children}
+      <span className={cn("whitespace-nowrap", hideLabelOnNarrow && "hidden sm:inline")}>{label}</span>
+    </button>
+  </ButtonTooltip>
+);
+
+const EntryDesktopActions = ({
+  actions,
+  overlay = false,
+  onOpen,
+  openLabel,
+  openAriaLabel,
+}: {
+  actions: AssetEntryAction[];
+  overlay?: boolean;
+  onOpen?: () => void;
+  openLabel?: string;
+  openAriaLabel?: string;
+}) => (
+  <div
+    className={cn(
+      "hidden items-center lg:flex",
+      overlay
+        ? "pointer-events-none absolute right-1.5 top-1.5 z-10 rounded-md bg-card/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
+        : "shrink-0 gap-1",
+    )}
+  >
+    <div className={cn(
+      "flex items-center gap-0.5",
+      !overlay && "opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100",
+    )}>
+      {actions.map((action) => (
+        <ButtonTooltip key={action.id} title={action.label}>
+          <Button
+            /* Grid overlays sit on cards as narrow as ~13rem, so they use the smaller icon step. */
+            size={overlay ? "icon-xs" : "icon-sm"}
+            variant="ghost"
+            disabled={action.disabled}
+            aria-label={action.ariaLabel}
+            className={cn(action.danger && "hover:bg-rose-50 hover:text-rose-600")}
+            onClick={(event) => {
+              event.stopPropagation();
+              action.onClick();
+            }}
+          >
+            {action.icon}
+          </Button>
+        </ButtonTooltip>
+      ))}
+    </div>
+    {onOpen && openLabel && openAriaLabel ? (
+      <ButtonTooltip title={openLabel}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label={openAriaLabel}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+        </Button>
+      </ButtonTooltip>
+    ) : null}
+  </div>
+);
+
+function useEntryActionsPanel<T extends HTMLElement>(selectionMode: boolean) {
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const rootRef = useRef<T | null>(null);
+  useEffect(() => {
+    if (selectionMode) setActionsOpen(false);
+  }, [selectionMode]);
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
+        setActionsOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [actionsOpen]);
+  return { actionsOpen, setActionsOpen, rootRef };
+}
+
+const AssetListItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSelect, onDownload, onEdit, onRename, onShare, onMove, onDelete, downloadDisabled }: {
   entry: AssetEntry; selected: boolean; selectionMode: boolean; onToggle: () => void; onOpen: () => void;
   onSelect: () => void; onDownload: () => void; onEdit?: () => void; onRename: () => void; onShare: () => void;
-  onDelete: () => void; downloadDisabled: boolean;
+  onMove: () => void; onDelete: () => void; downloadDisabled: boolean;
 }) => {
   const { t } = useTranslation();
   const isFolder = entry.type === "folder";
   const resource = entry.type === "resource" ? entry.resource : null;
   const name = isFolder ? entry.folder.name : resource?.filename || resource?.id || "";
+  const metaText = isFolder ? t("assets.folder") : [formatBytes(resource?.byteSize ?? 0), resource?.mimeType || resource?.assetCategory,
+    resource?.createdAt ? formatDateTime(resource.createdAt) : null,
+    resource?.folderPath?.map((item) => item.name).join(" / "),
+    resource?.memoTitle ? t("assets.fromMemo", { source: resource.memoTitle }) : null,
+  ].filter(Boolean).join(" · ");
+  const thumbnail = isFolder ? <Folder className="h-5 w-5 fill-amber-50 text-amber-700" /> : resource?.kind === "image" ? (
+    <img src={resource.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+  ) : resource ? <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-5 w-5 text-slate-600" /> : null;
+  const actions = buildAssetEntryActions({
+    entry, name, t, onSelect, onDownload, downloadDisabled, onEdit, onShare, onRename, onMove, onDelete,
+  });
+  const { actionsOpen, setActionsOpen, rootRef } = useEntryActionsPanel<HTMLDivElement>(selectionMode);
+
+  if (selectionMode) {
+    return (
+      <div ref={rootRef} className={cn("border-b border-slate-100 last:border-b-0", selected && "bg-slate-50")}>
+        <button
+          type="button"
+          role="checkbox"
+          aria-label={t("assets.selectAria", { filename: name })}
+          aria-checked={selected}
+          className="flex min-h-16 w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+          onClick={onToggle}
+        >
+          <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded border", selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent", selected && DARK_BRAND_SURFACE_CLASS_NAME)}>
+            <Check className="h-3.5 w-3.5" />
+          </span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+            {thumbnail}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-medium text-slate-900">{name}</span>
+            <span className="mt-1 block truncate text-[11px] text-slate-500">{metaText}</span>
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className={cn("group flex min-h-16 items-center gap-3 border-b border-slate-100 px-3 py-2.5 last:border-b-0", selected && "bg-slate-50")}>
-      {selectionMode ? (
-        <button type="button" role="checkbox" aria-label={t("assets.selectAria", { filename: name })} aria-checked={selected}
-          className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded border", selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent")}
-          onClick={onToggle}><Check className="h-3.5 w-3.5" /></button>
-      ) : null}
-      <button type="button" className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-        aria-label={isFolder ? t("assets.openFolder", { name }) : t("assets.downloadOpen")} onClick={selectionMode ? onToggle : onOpen}>
-        {isFolder ? <Folder className="h-5 w-5 fill-amber-50 text-amber-700" /> : resource?.kind === "image" ? (
-          <img src={resource.url} alt="" className="h-full w-full object-cover" loading="lazy" />
-        ) : resource ? <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-5 w-5 text-slate-600" /> : null}
-      </button>
-      <button type="button" className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400" onClick={selectionMode ? onToggle : onOpen}>
-        <span className="block truncate text-xs font-medium text-slate-900">{name}</span>
-        <span className="mt-1 block truncate text-[11px] text-slate-500">
-          {isFolder ? t("assets.folder") : [formatBytes(resource?.byteSize ?? 0), resource?.mimeType || resource?.assetCategory,
-            resource?.createdAt ? formatDateTime(resource.createdAt) : null,
-            resource?.folderPath?.map((item) => item.name).join(" / "),
-            resource?.memoTitle ? t("assets.fromMemo", { source: resource.memoTitle }) : null,
-          ].filter(Boolean).join(" · ")}
-        </span>
-      </button>
-      {!selectionMode ? (
-        <div className="flex shrink-0 items-center gap-1">
-          <EntryActions entry={entry} selectionMode={selectionMode} onSelect={onSelect} onDownload={onDownload} downloadDisabled={downloadDisabled} onEdit={onEdit} onRename={onRename} onShare={onShare} onDelete={onDelete} />
-          <ButtonTooltip title={isFolder ? t("assets.openFolderAction") : t("assets.openInNewWindow")}>
-            <Button size="icon-sm" variant="ghost" aria-label={isFolder ? t("assets.openFolder", { name }) : t("assets.openInNewWindow")} onClick={onOpen}><ExternalLink className="h-3.5 w-3.5" /></Button>
-          </ButtonTooltip>
-        </div>
-      ) : null}
+    <div ref={rootRef} className={cn("group border-b border-slate-100 last:border-b-0", selected && "bg-slate-50")}>
+      <div className="flex min-h-16 items-center gap-3 px-3 py-2.5">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          aria-label={isFolder ? t("assets.openFolder", { name }) : t("assets.downloadOpen")}
+          onClick={onOpen}
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-100 bg-slate-50">
+            {thumbnail}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-medium text-slate-900">{name}</span>
+            <span className="mt-1 block truncate text-[11px] text-slate-500">{metaText}</span>
+          </span>
+        </button>
+        <EntryDesktopActions
+          actions={actions}
+          onOpen={onOpen}
+          openLabel={isFolder ? t("assets.openFolderAction") : t("assets.openInNewWindow")}
+          openAriaLabel={isFolder ? t("assets.openFolder", { name }) : t("assets.openInNewWindow")}
+        />
+        <EntryActionToggle name={name} open={actionsOpen} onToggle={() => setActionsOpen((open) => !open)} />
+      </div>
+      {actionsOpen ? <EntryActionPanel actions={actions} onClose={() => setActionsOpen(false)} /> : null}
     </div>
   );
 };
@@ -182,87 +513,121 @@ const ToolbarIconButton = ({ title, active = false, disabled = false, onClick, c
 }) => (
   <ButtonTooltip title={title}>
     <button type="button" disabled={disabled} aria-label={title} aria-pressed={active}
-      className={cn("flex h-8 w-8 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-35", active && "bg-card text-slate-950 shadow-sm")}
+      className={cn("assets-toolbar-icon edgeever-touch-hit relative flex h-8 w-8 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-35", active && "bg-card text-slate-950 shadow-sm")}
       onClick={onClick}>{children}</button>
   </ButtonTooltip>
 );
 
-const EntryActions = ({ entry, selectionMode, onSelect, onDownload, downloadDisabled, onEdit, onRename, onShare, onDelete, compact = false }: {
-  entry: AssetEntry; selectionMode: boolean; onSelect: () => void; onDownload: () => void; downloadDisabled: boolean;
-  onEdit?: () => void; onRename: () => void; onShare: () => void; onDelete: () => void; compact?: boolean;
-}) => {
-  const { t } = useTranslation();
-  if (selectionMode) return null;
-  const name = entry.type === "folder" ? entry.folder.name : entry.resource.filename || entry.resource.id;
-  return (
-    <div className={cn("flex items-center gap-0.5", compact ? "opacity-100" : "opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100")}>
-      <ButtonTooltip title={t("assets.select")}>
-        <Button size="icon-sm" variant="ghost" aria-label={t("assets.selectAria", { filename: name })} onClick={(event) => { event.stopPropagation(); onSelect(); }}><CheckSquare className="h-3.5 w-3.5" /></Button>
-      </ButtonTooltip>
-      <ButtonTooltip title={entry.type === "folder" ? t("assets.downloadFolder", { name }) : t("assets.downloadFile", { filename: name })}>
-        <Button size="icon-sm" variant="ghost" disabled={downloadDisabled} aria-label={entry.type === "folder" ? t("assets.downloadFolder", { name }) : t("assets.downloadFile", { filename: name })} onClick={(event) => { event.stopPropagation(); onDownload(); }}>
-          <Download className="h-3.5 w-3.5" />
-        </Button>
-      </ButtonTooltip>
-      {onEdit ? (
-        <ButtonTooltip title={t("common.edit")}>
-          <Button size="icon-sm" variant="ghost" aria-label={t("assets.editFile", { filename: name })} onClick={(event) => { event.stopPropagation(); onEdit(); }}><PencilLine className="h-3.5 w-3.5" /></Button>
-        </ButtonTooltip>
-      ) : null}
-      <ButtonTooltip title={t("assets.share.action")}>
-        <Button size="icon-sm" variant="ghost" aria-label={t("assets.share.action")} onClick={(event) => { event.stopPropagation(); onShare(); }}><Share2 className="h-3.5 w-3.5" /></Button>
-      </ButtonTooltip>
-      <ButtonTooltip title={t("common.rename")}>
-        <Button size="icon-sm" variant="ghost" aria-label={t("assets.rename", { filename: name })} onClick={(event) => { event.stopPropagation(); onRename(); }}><TextCursorInput className="h-3.5 w-3.5" /></Button>
-      </ButtonTooltip>
-      <ButtonTooltip title={t("common.delete")}>
-        <Button size="icon-sm" variant="ghost" className="hover:bg-rose-50 hover:text-rose-600" aria-label={t("assets.deleteAria", { filename: name })} onClick={(event) => { event.stopPropagation(); onDelete(); }}><Trash2 className="h-3.5 w-3.5" /></Button>
-      </ButtonTooltip>
-    </div>
-  );
-};
-
-const AssetGridItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSelect, onDownload, onEdit, onRename, onShare, onDelete, downloadDisabled }: {
+const AssetGridItem = ({ entry, selected, selectionMode, onToggle, onOpen, onSelect, onDownload, onEdit, onRename, onShare, onMove, onDelete, downloadDisabled }: {
   entry: AssetEntry; selected: boolean; selectionMode: boolean; onToggle: () => void; onOpen: () => void;
   onSelect: () => void; onDownload: () => void; onEdit?: () => void; onRename: () => void; onShare: () => void;
-  onDelete: () => void; downloadDisabled: boolean;
+  onMove: () => void; onDelete: () => void; downloadDisabled: boolean;
 }) => {
   const { t } = useTranslation();
   const isFolder = entry.type === "folder";
   const resource = entry.type === "resource" ? entry.resource : null;
   const name = isFolder ? entry.folder.name : resource?.filename || resource?.id || "";
+  const metaText = isFolder
+    ? t("assets.folder")
+    : [formatBytes(resource?.byteSize ?? 0), resource?.folderPath?.at(-1)?.name].filter(Boolean).join(" · ");
+  const thumbnail = isFolder ? (
+    <span className="flex flex-col items-center gap-2 text-amber-700">
+      <Folder className="h-12 w-12 fill-amber-50" strokeWidth={1.4} />
+      <span className="text-xs font-medium text-slate-600">{t("assets.folder")}</span>
+    </span>
+  ) : resource?.kind === "image" ? (
+    <img src={resource.url} alt={resource.filename || ""} className="h-full w-full object-cover" loading="lazy" />
+  ) : resource && isPdfAttachment(resource.mimeType, resource.filename) ? (
+    <PdfThumbnail url={resource.url} label={resource.filename || resource.id} byteSize={resource.byteSize} className="p-2" />
+  ) : resource ? (
+    <span className="flex flex-col items-center gap-2 p-3 text-center">
+      <AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-11 w-11 text-slate-700" />
+      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">
+        {(resource.filename || "").split(".").pop() || t("assets.file")}
+      </span>
+    </span>
+  ) : null;
+  const actions = buildAssetEntryActions({
+    entry, name, t, onSelect, onDownload, downloadDisabled, onEdit, onShare, onRename, onMove, onDelete,
+  });
+  const { actionsOpen, setActionsOpen, rootRef } = useEntryActionsPanel<HTMLElement>(selectionMode);
+
+  if (selectionMode) {
+    return (
+      <article
+        ref={rootRef}
+        className={cn(
+          "flex min-w-0 flex-col rounded-lg border transition-colors",
+          selected ? "border-slate-900 bg-card ring-2 ring-slate-900/10" : "border-transparent bg-transparent hover:border-slate-200 hover:bg-card",
+        )}
+      >
+        <button
+          type="button"
+          role="checkbox"
+          aria-label={t("assets.selectAria", { filename: name })}
+          aria-checked={selected}
+          className="flex h-full w-full min-w-0 flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+          onClick={onToggle}
+        >
+          <span className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-slate-100 bg-slate-50">
+            {thumbnail}
+          </span>
+          <span className="flex min-w-0 items-start gap-2 px-3 py-2.5">
+            <span className={cn(
+              "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border",
+              selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent",
+              selected && DARK_BRAND_SURFACE_CLASS_NAME,
+            )}>
+              <Check className="h-3.5 w-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-medium text-slate-900">{name}</span>
+              <span className="mt-1 block truncate text-[11px] text-slate-500">{metaText}</span>
+            </span>
+          </span>
+        </button>
+      </article>
+    );
+  }
+
   return (
-    <article className={cn("group relative flex min-w-0 flex-col overflow-hidden rounded-lg border transition-colors", selected ? "border-slate-900 bg-card ring-2 ring-slate-900/10" : "border-transparent bg-transparent hover:border-slate-200 hover:bg-card")}>
-      {selectionMode ? (
-        <button type="button" role="checkbox" aria-label={t("assets.selectAria", { filename: name })} aria-checked={selected}
-          className={cn("absolute left-2 top-2 z-10 flex h-5 w-5 items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400", selected ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-card text-transparent")}
-          onClick={(event) => { event.stopPropagation(); onToggle(); }}><Check className="h-3.5 w-3.5" /></button>
-      ) : null}
-      {!selectionMode ? (
-        <div className="pointer-events-none absolute right-1.5 top-1.5 z-10 rounded-md bg-card/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-          <EntryActions entry={entry} selectionMode={selectionMode} onSelect={onSelect} onDownload={onDownload} downloadDisabled={downloadDisabled} onEdit={onEdit} onRename={onRename} onShare={onShare} onDelete={onDelete} compact />
+    <article
+      ref={rootRef}
+      className={cn(
+        "group relative flex min-w-0 flex-col rounded-lg border transition-colors",
+        selected
+          ? "border-slate-900 bg-card ring-2 ring-slate-900/10"
+          : actionsOpen
+            ? "border-slate-200 bg-card"
+            : "border-transparent bg-transparent hover:border-slate-200 hover:bg-card",
+      )}
+    >
+      <EntryDesktopActions actions={actions} overlay />
+      <EntryActionToggle name={name} open={actionsOpen} onToggle={() => setActionsOpen((open) => !open)} placement="overlay" />
+      <button
+        type="button"
+        className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-lg border-b border-slate-100 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
+        aria-label={isFolder ? t("assets.openFolder", { name }) : t("assets.downloadOpen")}
+        onClick={onOpen}
+      >
+        {thumbnail}
+      </button>
+      <div className="flex min-w-0 items-center gap-2 px-3 py-2.5">
+        <button
+          type="button"
+          className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          aria-label={isFolder ? t("assets.openFolder", { name }) : t("assets.downloadOpen")}
+          onClick={onOpen}
+        >
+          <ButtonTooltip title={name}><span className="block truncate text-xs font-medium text-slate-900">{name}</span></ButtonTooltip>
+          <span className="mt-1 block truncate text-[11px] text-slate-500">{metaText}</span>
+        </button>
+      </div>
+      {actionsOpen ? (
+        <div className="overflow-hidden rounded-b-lg">
+          <EntryActionPanel actions={actions} onClose={() => setActionsOpen(false)} compact />
         </div>
       ) : null}
-      <button type="button" className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-slate-100 bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-400"
-        aria-label={selectionMode ? t("assets.selectAria", { filename: name }) : isFolder ? t("assets.openFolder", { name }) : t("assets.downloadOpen")}
-        onClick={selectionMode ? onToggle : onOpen}>
-        {isFolder ? (
-          <span className="flex flex-col items-center gap-2 text-amber-700"><Folder className="h-12 w-12 fill-amber-50" strokeWidth={1.4} /><span className="text-xs font-medium text-slate-600">{t("assets.folder")}</span></span>
-        ) : resource?.kind === "image" ? (
-          <img src={resource.url} alt={resource.filename || ""} className="h-full w-full object-cover" loading="lazy" />
-        ) : resource && isPdfAttachment(resource.mimeType, resource.filename) ? (
-          <PdfThumbnail url={resource.url} label={resource.filename || resource.id} byteSize={resource.byteSize} className="p-2" />
-        ) : resource ? (
-          <span className="flex flex-col items-center gap-2 p-3 text-center"><AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} className="h-11 w-11 text-slate-700" /><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">{(resource.filename || "").split(".").pop() || t("assets.file")}</span></span>
-        ) : null}
-      </button>
-      <div className="min-w-0 px-3 py-2.5">
-        <ButtonTooltip title={name}><p className="truncate text-xs font-medium text-slate-900">{name}</p></ButtonTooltip>
-        <p className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-          {isFolder ? <span>{t("assets.folder")}</span> : <span>{formatBytes(resource?.byteSize ?? 0)}</span>}
-          {!isFolder && resource?.folderPath?.length ? <span className="truncate">{resource.folderPath.at(-1)?.name}</span> : null}
-        </p>
-      </div>
     </article>
   );
 };
@@ -410,12 +775,22 @@ const NewTextDialog = ({ busy, error, onCancel, onSubmit }: {
   );
 };
 
-const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, onMove }: {
+const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, onMove, onCreateFolder }: {
   folders: ResourceFolderTreeItem[]; selectedEntries: AssetEntry[]; busy: boolean; error: string | null;
   onCancel: () => void; onMove: (targetFolderId: string) => void;
+  onCreateFolder: (input: { parentId: string; name: string }) => Promise<string>;
 }) => {
   const { t } = useTranslation();
   const [targetFolderId, setTargetFolderId] = useState<string | null>(null);
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const rootFolderId = useMemo(
+    () => flattenAssetFolderTree(folders).find(({ folder }) => folder.parentId === null)?.folder.id ?? null,
+    [folders],
+  );
+  const createParentId = targetFolderId ?? rootFolderId;
   const disabledIds = useMemo(() => {
     const ids = new Set<string>();
     const rowsById = new Map(flattenAssetFolderTree(folders).map(({ folder }) => [folder.id, folder]));
@@ -426,6 +801,28 @@ const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, on
     });
     return ids;
   }, [folders, selectedEntries]);
+
+  const openCreateFolder = () => {
+    if (!targetFolderId && rootFolderId) setTargetFolderId(rootFolderId);
+    setNewFolderName("");
+    setCreateError(null);
+    setCreatingFolder(true);
+  };
+  const submitCreateFolder = async () => {
+    const name = newFolderName.trim();
+    if (!name || !createParentId || createBusy) return;
+    setCreateBusy(true);
+    setCreateError(null);
+    try {
+      setTargetFolderId(await onCreateFolder({ parentId: createParentId, name }));
+      setCreatingFolder(false);
+      setNewFolderName("");
+    } catch (createFailure) {
+      setCreateError(createFailure instanceof Error ? createFailure.message : null);
+    } finally {
+      setCreateBusy(false);
+    }
+  };
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
       <DialogContent className="max-w-lg gap-0 overflow-hidden p-0" aria-describedby={undefined}>
@@ -435,6 +832,37 @@ const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, on
         </DialogHeader>
         <div className="px-5 py-4">
           <AssetFolderTreeSelect folders={folders} value={targetFolderId} disabledIds={disabledIds} ariaLabel={t("assets.move.target")} onChange={setTargetFolderId} />
+          {creatingFolder ? (
+            <div className="mt-3 grid gap-1.5">
+              <div className="flex items-center gap-2">
+                <Input
+                  autoFocus
+                  value={newFolderName}
+                  maxLength={160}
+                  disabled={createBusy}
+                  placeholder={t("assets.newFolder")}
+                  aria-label={t("assets.nameLabel")}
+                  className="h-9 text-xs"
+                  onChange={(event) => setNewFolderName(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") { event.preventDefault(); void submitCreateFolder(); }
+                    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setCreatingFolder(false); }
+                  }}
+                />
+                <Button variant="solid" size="sm" disabled={!newFolderName.trim() || createBusy || !createParentId} onClick={() => void submitCreateFolder()}>
+                  {createBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  {t("common.save")}
+                </Button>
+                <Button variant="outline" size="sm" disabled={createBusy} onClick={() => setCreatingFolder(false)}>{t("common.cancel")}</Button>
+              </div>
+              <p className="text-[11px] leading-4 text-slate-500">{t("assets.newFolderDescription")}</p>
+              {createError ? <p className="text-xs leading-5 text-rose-600" role="alert">{createError}</p> : null}
+            </div>
+          ) : (
+            <Button variant="ghost" size="sm" className="mt-2 h-8 gap-1.5 px-2 text-xs" disabled={busy || !rootFolderId} onClick={openCreateFolder}>
+              <FolderPlus className="h-4 w-4" />{t("assets.newFolder")}
+            </Button>
+          )}
           {error ? <p className="mt-2 text-xs leading-5 text-rose-600" role="alert">{error}</p> : null}
         </div>
         <DialogFooter className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">
@@ -456,16 +884,15 @@ interface AssetsPaneProps {
   noteProse: ResolvedNoteProse;
   onOpenMemo: (memoId: string, notebookId: string) => void;
   userId: string | null;
+  refreshWorkspaceAfterChange: () => Promise<void>;
 }
 
-export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse, onOpenMemo, userId }: AssetsPaneProps) => {
+export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, noteProse, onOpenMemo, userId, refreshWorkspaceAfterChange }: AssetsPaneProps) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [tab, setTab] = useState<AssetTab>("all");
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => (
-    localStorage.getItem("assets_layout_mode") === "list" ? "list" : "grid"
-  ));
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>(resolveLayoutMode);
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -473,13 +900,14 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [selectedEntries, setSelectedEntries] = useState<Map<string, AssetEntry>>(() => new Map());
   const [nameDialog, setNameDialog] = useState<NameDialogState | null>(null);
   const [newTextOpen, setNewTextOpen] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveEntries, setMoveEntries] = useState<AssetEntry[] | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AssetEntry | null>(null);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [blockedDelete, setBlockedDelete] = useState<BlockedResourceDeleteState | null>(null);
   const [bulkShareOpen, setBulkShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<AssetShareTarget | null>(null);
   const [sharedAssetsOpen, setSharedAssetsOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [textDocument, setTextDocument] = useState<TextDocumentState | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
@@ -489,6 +917,25 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [uploadBatchRunning, setUploadBatchRunning] = useState(false);
   const uploadBatchRunningRef = useRef(false);
   const [downloadPending, setDownloadPending] = useState(false);
+
+  const applyLayoutMode = (mode: LayoutMode) => {
+    setLayoutMode(mode);
+    try {
+      localStorage.setItem(ASSETS_LAYOUT_STORAGE_KEY, mode);
+    } catch {
+      // Keep the choice for this session when storage is unavailable.
+    }
+  };
+
+  useEffect(() => {
+    const media = window.matchMedia(ASSETS_NARROW_VIEWPORT_QUERY);
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (readStoredLayoutMode()) return;
+      setLayoutMode(event.matches ? "list" : "grid");
+    };
+    media.addEventListener("change", handleChange);
+    return () => media.removeEventListener("change", handleChange);
+  }, []);
 
   const treeQuery = useQuery({
     queryKey: ["asset-folder-tree"],
@@ -550,8 +997,6 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const hasNextPage = tab === "all" ? folderQuery.hasNextPage : libraryQuery.hasNextPage;
   const fetchingNextPage = tab === "all" ? folderQuery.isFetchingNextPage : libraryQuery.isFetchingNextPage;
   const selected = [...selectedEntries.values()];
-  const selectedResources = selected.filter((entry): entry is Extract<AssetEntry, { type: "resource" }> => entry.type === "resource");
-  const selectedFolders = selected.filter((entry): entry is Extract<AssetEntry, { type: "folder" }> => entry.type === "folder");
   const uploadBatchCounts = useMemo(() => countAssetUploadItems(uploadItems), [uploadItems]);
   const uploadBatchFinished = uploadBatchCounts.succeeded + uploadBatchCounts.failed + uploadBatchCounts.skipped;
 
@@ -595,6 +1040,9 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       setFeedback({ tone: "info", message: t("assets.renameSucceeded") });
       await refresh();
     },
+  });
+  const createFolderMutation = useMutation({
+    mutationFn: ({ parentId, name }: { parentId: string; name: string }) => repository.createResourceFolder({ name, parentId }),
   });
   const createTextMutation = useMutation({
     mutationFn: (input: { filename: string; content: string }) => repository.createTextResource({
@@ -663,13 +1111,16 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     },
   });
   const moveMutation = useMutation({
-    mutationFn: (targetFolderId: string) => repository.moveAssetEntries({
-      resourceIds: selectedResources.map((entry) => entry.resource.id),
-      folderIds: selectedFolders.map((entry) => entry.folder.id),
-      targetFolderId,
-    }),
+    mutationFn: (targetFolderId: string) => {
+      const targets = moveEntries ?? [];
+      return repository.moveAssetEntries({
+        resourceIds: targets.filter((entry): entry is Extract<AssetEntry, { type: "resource" }> => entry.type === "resource").map((entry) => entry.resource.id),
+        folderIds: targets.filter((entry): entry is Extract<AssetEntry, { type: "folder" }> => entry.type === "folder").map((entry) => entry.folder.id),
+        targetFolderId,
+      });
+    },
     onSuccess: async () => {
-      setMoveOpen(false);
+      setMoveEntries(null);
       setSelectionMode(false);
       setSelectedEntries(new Map());
       setFeedback({ tone: "info", message: t("assets.move.succeeded") });
@@ -857,18 +1308,34 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
         </div>
       </header>
 
-      <div data-testid="assets-toolbar" data-layout="upstream" className="shrink-0 border-b border-slate-100 bg-card p-4">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex shrink-0 items-center gap-1.5" role="tablist" aria-label={t("assets.categories")}>
-              {(["all", "image", "document", "other"] as const).map((item) => (
-                <button key={item} type="button" role="tab" aria-selected={tab === item}
-                  className={cn("shrink-0 rounded-lg border border-transparent px-3 py-1.5 text-xs transition-colors", tab === item ? "bg-workspace-selection font-semibold text-slate-950" : "font-medium text-slate-600 hover:bg-slate-100")}
-                  onClick={() => setTab(item)}>{t(`assets.filters.${item}`)}</button>
-              ))}
+      {/* The slate ramp inverts in dark mode (globals/theme-tokens.css), so these rows must not
+          add `dark:` slate or rose overrides: that flips them back to light surfaces. */}
+      <div data-testid="assets-toolbar" data-layout="upstream" className="assets-toolbar shrink-0 border-b border-slate-100 bg-card p-4">
+        <div className="assets-toolbar-layout mx-auto w-full max-w-6xl">
+          <div className="assets-toolbar-location">
+            <div className="assets-toolbar-categories flex min-w-0 items-center">
+              <div className="assets-category-tabs flex min-w-0 items-center gap-1 overflow-x-auto" role="tablist" aria-label={t("assets.categories")}>
+                {(["all", "image", "document", "other"] as const).map((item) => (
+                  <button key={item} type="button" role="tab" aria-selected={!sharedAssetsOpen && tab === item}
+                    className={cn("edgeever-coarse-target shrink-0 rounded-lg border border-transparent px-3 py-1.5 text-xs transition-colors", !sharedAssetsOpen && tab === item ? "bg-workspace-selection font-semibold text-slate-950" : "font-medium text-slate-600 hover:bg-slate-100")}
+                    onClick={() => setTab(item)}>{t(`assets.filters.${item}`)}</button>
+                ))}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sharedAssetsOpen}
+                  aria-haspopup="dialog"
+                  className={cn(
+                    "edgeever-coarse-target shrink-0 rounded-lg border border-transparent px-3 py-1.5 text-xs transition-colors",
+                    sharedAssetsOpen ? "bg-workspace-selection font-semibold text-slate-950" : "font-medium text-slate-600 hover:bg-slate-100",
+                  )}
+                  onClick={() => setSharedAssetsOpen(true)}
+                >
+                  {t("nav.sharedWithMe")}
+                </button>
+              </div>
             </div>
-            <ToolbarIconButton title={t("nav.sharedWithMe")} active={sharedAssetsOpen} onClick={() => setSharedAssetsOpen(true)}><Users className="h-4 w-4" /></ToolbarIconButton>
-            <nav className="flex min-w-0 shrink items-center gap-1 border-l border-slate-200 pl-2 text-xs text-slate-500" aria-label={t("assets.breadcrumb")}>
+            <nav data-root={tab === "all" && breadcrumb.length <= 1 ? "true" : "false"} className="assets-toolbar-path flex min-w-0 items-center gap-1 text-xs text-slate-500" aria-label={t("assets.breadcrumb")}>
               {tab === "all" ? breadcrumb.map((item, index) => (
                 <span key={item.id} className="flex shrink-0 items-center gap-1">
                   {index > 0 ? <ChevronRight className="h-3 w-3 text-slate-300" /> : null}
@@ -882,58 +1349,86 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
             </nav>
           </div>
 
-          <div className="flex min-w-0 flex-wrap items-center gap-2 xl:flex-nowrap">
-            <div className="relative min-w-0 flex-1 basis-full sm:w-64 sm:flex-none sm:basis-auto">
+          <div className="assets-toolbar-tools flex min-w-0 items-center gap-2">
+            <div className="assets-toolbar-search-row relative min-w-0">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input type="text" placeholder={t("assets.searchPlaceholder")} aria-label={t("assets.searchPlaceholder")}
                 value={search} onChange={(event) => setSearch(event.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-8 text-xs text-slate-800 placeholder:text-slate-400 transition-colors focus:border-slate-400 focus:bg-slate-50 focus:outline-none focus:ring-1 focus:ring-slate-400/30" />
+                className="assets-toolbar-search min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-8 text-xs text-slate-800 placeholder:text-slate-400 transition-colors focus:border-slate-400 focus:bg-slate-50 focus:outline-none focus:ring-1 focus:ring-slate-400/30" />
               {search ? (
-                <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={t("common.clear")} onClick={() => setSearch("")}><X className="h-3 w-3" /></button>
+                <button type="button" className="assets-toolbar-search-clear absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={t("common.clear")} onClick={() => setSearch("")}><X className="h-3 w-3" /></button>
               ) : null}
+              <span className="assets-toolbar-tools-toggle absolute right-1 top-1/2 -translate-y-1/2">
+                <ButtonTooltip title={t("mobileSheets.more")}>
+                  <button
+                    type="button"
+                    className={cn(
+                      "edgeever-touch-hit relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
+                      mobileToolsOpen && "bg-slate-100 text-slate-700",
+                    )}
+                    aria-label={t("mobileSheets.more")}
+                    aria-expanded={mobileToolsOpen}
+                    onClick={() => setMobileToolsOpen((open) => !open)}
+                  >
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </ButtonTooltip>
+              </span>
             </div>
             <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(event) => {
               const files = Array.from(event.target.files ?? []);
               event.target.value = "";
               void uploadFiles(files);
             }} />
-            <div className="flex h-9 shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
-              <ToolbarIconButton title={t("assets.newFolder")} disabled={!currentFolderId} onClick={() => setNameDialog({ mode: "create-folder", parentId: currentFolderId! })}><FolderPlus className="h-4 w-4" /></ToolbarIconButton>
-              <ToolbarIconButton title={t("assets.newText.action")} disabled={!currentFolderId} onClick={() => setNewTextOpen(true)}><FilePlus2 className="h-4 w-4" /></ToolbarIconButton>
-              <ToolbarIconButton title={t("assets.upload")} disabled={!currentFolderId || uploadBatchRunning} onClick={() => fileInputRef.current?.click()}>
-                {uploadBatchRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              </ToolbarIconButton>
-            </div>
-            <ButtonTooltip title={selectionMode ? t("assets.exitSelection") : t("assets.select")}>
-              <button type="button" disabled={!selectionMode && entries.length === 0} aria-label={selectionMode ? t("assets.exitSelection") : t("assets.select")} aria-pressed={selectionMode}
-                className={cn("flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40", selectionMode ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 hover:text-slate-900")}
-                onClick={() => setSelectionMode((current) => !current)}>
-                <CheckSquare className="h-3.5 w-3.5" /><span className="hidden md:inline">{selectionMode ? t("assets.exitSelection") : t("assets.select")}</span>
-              </button>
-            </ButtonTooltip>
-            <div className="flex h-9 shrink-0 items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
-              <ToolbarIconButton title={t("assets.gridView")} active={layoutMode === "grid"} onClick={() => { setLayoutMode("grid"); localStorage.setItem("assets_layout_mode", "grid"); }}><Grid className="h-4 w-4" /></ToolbarIconButton>
-              <ToolbarIconButton title={t("assets.listView")} active={layoutMode === "list"} onClick={() => { setLayoutMode("list"); localStorage.setItem("assets_layout_mode", "list"); }}><List className="h-4 w-4" /></ToolbarIconButton>
+            <div className="assets-toolbar-actions min-w-0 shrink-0 items-center gap-2" data-open={mobileToolsOpen ? "true" : "false"}>
+              <div className="assets-toolbar-group flex min-h-9 shrink-0 items-center divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
+                <ToolbarIconButton title={t("assets.newFolder")} disabled={!currentFolderId} onClick={() => { setMobileToolsOpen(false); setNameDialog({ mode: "create-folder", parentId: currentFolderId! }); }}><FolderPlus className="h-4 w-4" /></ToolbarIconButton>
+                <ToolbarIconButton title={t("assets.newText.action")} disabled={!currentFolderId} onClick={() => { setMobileToolsOpen(false); setNewTextOpen(true); }}><FilePlus2 className="h-4 w-4" /></ToolbarIconButton>
+                <ToolbarIconButton title={t("assets.upload")} disabled={!currentFolderId || uploadBatchRunning} onClick={() => { setMobileToolsOpen(false); fileInputRef.current?.click(); }}>
+                  {uploadBatchRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                </ToolbarIconButton>
+                {selectionMode ? null : (
+                  <ButtonTooltip title={t("assets.select")}>
+                    <button
+                      type="button"
+                      disabled={entries.length === 0}
+                      aria-label={t("assets.select")}
+                      className="assets-toolbar-select edgeever-touch-hit relative flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40"
+                      onClick={() => {
+                        setSelectionMode(true);
+                        setMobileToolsOpen(false);
+                      }}
+                    >
+                      <CheckSquare className="h-4 w-4" />
+                    </button>
+                  </ButtonTooltip>
+                )}
+              </div>
+              <div className="assets-toolbar-group flex min-h-9 shrink-0 items-center divide-x divide-slate-200 rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
+                <ToolbarIconButton title={t("assets.gridView")} active={layoutMode === "grid"} onClick={() => applyLayoutMode("grid")}><Grid className="h-4 w-4" /></ToolbarIconButton>
+                <ToolbarIconButton title={t("assets.listView")} active={layoutMode === "list"} onClick={() => applyLayoutMode("list")}><List className="h-4 w-4" /></ToolbarIconButton>
+              </div>
             </div>
           </div>
         </div>
           {selectionMode ? (
-            <div className="mx-auto mt-3 flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2">
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" disabled={entries.length === 0} onClick={() => setSelectedEntries(allVisibleSelected ? new Map() : new Map(entries.map((entry) => [entryKey(entry), entry])))}>
-                  {allVisibleSelected ? t("assets.deselectAll") : t("assets.selectAll")}
-                </Button>
-                <span className="text-xs font-medium text-slate-600">{t("assets.selectedCount", { count: selected.length })}</span>
-              </div>
-              <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:flex-none sm:gap-2">
-                <ButtonTooltip title={t("assets.move.action")}><Button size="sm" variant="outline" className="px-2 sm:px-2.5" aria-label={t("assets.move.action")} disabled={selected.length === 0} onClick={() => setMoveOpen(true)}><MoveRight className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.move.action")}</span></Button></ButtonTooltip>
-                <ButtonTooltip title={t("assets.share.action")}><Button size="sm" variant="outline" className="px-2 sm:px-2.5" aria-label={t("assets.share.action")} disabled={selected.length === 0} onClick={() => setBulkShareOpen(true)}><Share2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.share.action")}</span></Button></ButtonTooltip>
-                <ButtonTooltip title={t("assets.downloadSelected", { count: selected.length })}><Button size="sm" variant="outline" className="px-2 sm:px-2.5" aria-label={t("assets.downloadSelected", { count: selected.length })} disabled={selected.length === 0 || downloadPending} onClick={() => void downloadSelected()}>
-                  {downloadPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                  <span className="hidden sm:inline">{t("assets.downloadSelected", { count: selected.length })}</span>
-                </Button></ButtonTooltip>
-                <ButtonTooltip title={t("assets.deleteSelected", { count: selected.length })}><Button size="sm" variant="danger" className="px-2 sm:px-2.5" aria-label={t("assets.deleteSelected", { count: selected.length })} disabled={selected.length === 0} onClick={() => setBulkDeleteOpen(true)}><Trash2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("assets.deleteSelected", { count: selected.length })}</span></Button></ButtonTooltip>
-                <ButtonTooltip title={t("common.cancel")}><Button size="sm" variant="ghost" className="px-2 sm:px-2.5" aria-label={t("common.cancel")} onClick={() => setSelectionMode(false)}><X className="h-3.5 w-3.5" /><span className="hidden sm:inline">{t("common.cancel")}</span></Button></ButtonTooltip>
+            /* The bar lives inside the padded toolbar, so it inherits the same inset as the search field. */
+            <div className="mx-auto mt-3 w-full max-w-6xl">
+              <div className="flex w-full items-center divide-x divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/50 p-0.5">
+                <SelectionActionButton
+                  label={allVisibleSelected ? t("assets.deselectAll") : t("assets.selectAll")}
+                  hideLabelOnNarrow={false}
+                  disabled={entries.length === 0}
+                  onClick={() => setSelectedEntries(allVisibleSelected ? new Map() : new Map(entries.map((entry) => [entryKey(entry), entry])))}
+                />
+                <SelectionActionButton label={t("assets.move.action")} disabled={selected.length === 0} onClick={() => setMoveEntries(selected)}><MoveRight className="h-4 w-4" /></SelectionActionButton>
+                <SelectionActionButton label={t("assets.share.action")} disabled={selected.length === 0} onClick={() => setBulkShareOpen(true)}><Share2 className="h-4 w-4" /></SelectionActionButton>
+                <SelectionActionButton label={t("assets.download")} title={t("assets.downloadSelected", { count: selected.length })} disabled={selected.length === 0 || downloadPending} onClick={() => void downloadSelected()}>
+                  {downloadPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                </SelectionActionButton>
+                <SelectionActionButton label={t("common.delete")} title={t("assets.deleteSelected", { count: selected.length })} danger disabled={selected.length === 0} onClick={() => setBulkDeleteOpen(true)}><Trash2 className="h-4 w-4" /></SelectionActionButton>
+                <SelectionActionButton label={t("common.cancel")} onClick={() => setSelectionMode(false)}><X className="h-4 w-4" /></SelectionActionButton>
+                <span className="flex h-8 shrink-0 items-center whitespace-nowrap px-2 text-xs font-medium text-slate-500">{t("assets.selectedCount", { count: selected.length })}</span>
               </div>
             </div>
           ) : null}
@@ -1030,7 +1525,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       </div>
 
       <main className="flex-1 overflow-y-auto bg-workspace-canvas px-4 py-5 sm:px-6">
-        <div className="mx-auto w-full max-w-6xl">
+        <div className="assets-content mx-auto w-full max-w-6xl">
           {treeQuery.isLoading || activeLoading ? (
             <div className="flex min-h-80 flex-col items-center justify-center text-slate-400" role="status">
               <Loader2 className="h-7 w-7 animate-spin" /><span className="mt-2 text-xs">{t("assets.loading")}</span>
@@ -1049,7 +1544,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
               {!search ? <Button className="mt-4" size="sm" variant="solid" disabled={!currentFolderId || uploadBatchRunning} onClick={() => fileInputRef.current?.click()}>{uploadBatchRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}{t("assets.upload")}</Button> : null}
             </div>
           ) : layoutMode === "grid" ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+            <div className="assets-grid">
               {entries.map((entry) => (
                 <AssetGridItem key={entryKey(entry)} entry={entry} selected={selectedEntries.has(entryKey(entry))} selectionMode={selectionMode}
                   onToggle={() => toggleEntry(entry)} onOpen={() => entry.type === "folder" ? openFolder(entry.folder.id) : openResource(entry.resource)}
@@ -1058,6 +1553,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
                   onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setTextDocument({ resource: entry.resource, mode: "edit" }) : undefined}
                   onRename={() => setNameDialog(entry.type === "folder" ? { mode: "rename-folder", folder: entry.folder } : { mode: "rename-resource", resource: entry.resource })}
                   onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id, textResource: entry.resource.editable })}
+                  onMove={() => setMoveEntries([entry])}
                   onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }}
                 />
               ))}
@@ -1072,6 +1568,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
                   onEdit={entry.type === "resource" && canEditResource(entry.resource) ? () => setTextDocument({ resource: entry.resource, mode: "edit" }) : undefined}
                   onRename={() => setNameDialog(entry.type === "folder" ? { mode: "rename-folder", folder: entry.folder } : { mode: "rename-resource", resource: entry.resource })}
                   onShare={() => setShareTarget(entry.type === "folder" ? { folderId: entry.folder.id, name: entry.folder.name } : { resourceId: entry.resource.id, name: entry.resource.filename || entry.resource.id, textResource: entry.resource.editable })}
+                  onMove={() => setMoveEntries([entry])}
                   onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }}
                 />
               ))}
@@ -1096,9 +1593,14 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       ) : null}
       {newTextOpen ? <NewTextDialog busy={createTextMutation.isPending} error={createTextMutation.error instanceof Error ? createTextMutation.error.message : null}
         onCancel={() => { createTextMutation.reset(); setNewTextOpen(false); }} onSubmit={(input) => createTextMutation.mutate(input)} /> : null}
-      {moveOpen ? <MoveEntriesDialog folders={folderTree} selectedEntries={selected} busy={moveMutation.isPending}
+      {moveEntries ? <MoveEntriesDialog folders={folderTree} selectedEntries={moveEntries} busy={moveMutation.isPending}
         error={moveMutation.error instanceof Error ? moveMutation.error.message : null}
-        onCancel={() => { moveMutation.reset(); setMoveOpen(false); }} onMove={(targetFolderId) => moveMutation.mutate(targetFolderId)} /> : null}
+        onCancel={() => { moveMutation.reset(); setMoveEntries(null); }} onMove={(targetFolderId) => moveMutation.mutate(targetFolderId)}
+        onCreateFolder={async ({ parentId, name }) => {
+          const { folder } = await createFolderMutation.mutateAsync({ parentId, name });
+          await refresh();
+          return folder.id;
+        }} /> : null}
       {deleteTarget?.type === "resource" && singleDeleteDetails ? (
         <ResourceDeleteBlockedDialog
           blocks={[{ entry: deleteTarget, details: singleDeleteDetails }]}
@@ -1155,7 +1657,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
             </DialogHeader>
             <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4">
               <Suspense fallback={<DeferredToolLoading />}>
-                <ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly />
+                <ShareManagementCard userId={userId} noteProse={noteProse} assetListOnly onWorkspaceChanged={refreshWorkspaceAfterChange} />
               </Suspense>
             </div>
           </DialogContent>

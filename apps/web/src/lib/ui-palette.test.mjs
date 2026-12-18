@@ -16,7 +16,7 @@ describe("application color system", () => {
     expect(contrastRatio("#11694a", "#f0f8f4")).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("reserves the brand button for in-card save actions with readable contrast", () => {
+  test("keeps the brand button readable in both themes", () => {
     const button = readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8");
     expect(globals).toContain("--brand-button: #12845b;");
     expect(globals).toContain("--brand-button-hover: #11694a;");
@@ -31,13 +31,14 @@ describe("application color system", () => {
     expect(contrastRatio("#071a14", "#3ecf9b")).toBeGreaterThanOrEqual(4.5);
   });
 
-  test("keeps menus, switches, solid buttons, and secondary icons in ink", () => {
+  test("keeps menus, switches, and secondary icons in ink while dark primary actions use the brand accent", () => {
     const button = readFileSync(new URL("../components/ui/button.tsx", import.meta.url), "utf8");
     const switchSource = readFileSync(new URL("../components/ui/switch.tsx", import.meta.url), "utf8");
     const checkbox = readFileSync(new URL("../components/ui/checkbox.tsx", import.meta.url), "utf8");
     const settings = readFileSync(new URL("../components/SettingsPane.tsx", import.meta.url), "utf8");
 
-    expect(button).toContain('solid: "bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85"');
+    expect(button).toContain("export const DARK_PRIMARY_BUTTON_CLASS_NAME");
+    expect(button).toContain("solid: `bg-primary/85 text-primary-foreground hover:bg-primary/95 border-primary/85 ${DARK_PRIMARY_BUTTON_CLASS_NAME}`");
     expect(button).not.toContain("bg-emerald-500");
 
     expect(globals).toContain("--primary: 213 13% 16%;");
@@ -48,7 +49,8 @@ describe("application color system", () => {
     expect(globals).not.toContain("--accent-foreground: 158 70% 25%;");
     expect(globals).toContain("--switch-track-on: #525252;");
     expect(globals).toContain("--checkbox-on: #525252;");
-    expect(globals).toContain("--switch-track-on: #e8e8e8;");
+    expect(globals).not.toContain("--switch-track-on: #e8e8e8;");
+    expect(globals).toContain("--switch-thumb-on: #f0f0f0;");
     expect(switchSource).toContain("data-[state=checked]:bg-[var(--switch-track-on)]");
     expect(switchSource).not.toContain("bg-emerald-500");
     expect(checkbox).toContain("data-[state=checked]:bg-[var(--checkbox-on)]");
@@ -56,7 +58,7 @@ describe("application color system", () => {
     expect(settings).not.toContain("text-emerald-");
     expect(contrastRatio("#ffffff", "#525252")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#ffffff", "#24292f")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#121315", "#e8e8e8")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#f0f0f0", "#525252")).toBeGreaterThanOrEqual(4.5);
   });
 
   test("keeps structured table chrome and controls free of brand green", () => {

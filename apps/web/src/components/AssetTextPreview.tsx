@@ -44,6 +44,8 @@ type AssetTextPreviewProps = {
   allowImagePreview?: boolean;
   className?: string;
   wideContent?: boolean;
+  diagramControls?: boolean;
+  tableScrollHint?: boolean;
 };
 
 const blockCopy = (event: ClipboardEvent | MouseEvent) => {
@@ -68,6 +70,8 @@ export const AssetTextPreview = ({
   allowImagePreview = true,
   className,
   wideContent = false,
+  diagramControls = false,
+  tableScrollHint = false,
 }: AssetTextPreviewProps) => {
   const { t } = useTranslation();
   const { markdownTheme } = useMarkdownTheme();
@@ -143,6 +147,8 @@ export const AssetTextPreview = ({
             allowCopy={allowCopy}
             allowImagePreview={allowImagePreview}
             wideContent={wideContent}
+            diagramControls={diagramControls}
+            tableScrollHint={tableScrollHint}
             onRenderError={() => setPreviewFailed(true)}
           />
         </Suspense>

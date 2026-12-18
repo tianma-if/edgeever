@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   ChevronsDownUp,
+  Globe,
   Heading1,
   Heading2,
   Heading3,
@@ -16,6 +17,7 @@ import {
   Minus,
   Quote,
   Redo2,
+  Share2,
   Table,
   Undo2,
 } from "lucide-react";
@@ -29,19 +31,37 @@ import {
 import type { ReactNode } from "react";
 import type { NotebookMoveOption } from "@/lib/app-helpers";
 import type { MobileEditorSaveState } from "@/lib/mobile-editor-standalone";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export const MobileEditorHeader = ({
   saveLabel,
   statusClassName,
   saveState,
   onLeave,
+  shareLabel,
+  shareActive = false,
+  shareDisabled = false,
+  onShare,
 }: {
   saveLabel: string;
   statusClassName: string;
   saveState: MobileEditorSaveState;
   onLeave: () => void;
+  shareLabel?: string;
+  shareActive?: boolean;
+  shareDisabled?: boolean;
+  onShare?: () => void;
 }) => (
-  <MobileEditorHeaderInner saveLabel={saveLabel} statusClassName={statusClassName} saveState={saveState} onLeave={onLeave} />
+  <MobileEditorHeaderInner
+    saveLabel={saveLabel}
+    statusClassName={statusClassName}
+    saveState={saveState}
+    onLeave={onLeave}
+    shareLabel={shareLabel}
+    shareActive={shareActive}
+    shareDisabled={shareDisabled}
+    onShare={onShare}
+  />
 );
 
 const MobileEditorHeaderInner = ({
@@ -49,11 +69,19 @@ const MobileEditorHeaderInner = ({
   statusClassName,
   saveState,
   onLeave,
+  shareLabel,
+  shareActive = false,
+  shareDisabled = false,
+  onShare,
 }: {
   saveLabel: string;
   statusClassName: string;
   saveState: MobileEditorSaveState;
   onLeave: () => void;
+  shareLabel?: string;
+  shareActive?: boolean;
+  shareDisabled?: boolean;
+  onShare?: () => void;
 }) => {
   const { t } = useTranslation();
 
@@ -64,6 +92,23 @@ const MobileEditorHeaderInner = ({
       </button>
       <div className="mobile-editor-actions">
         <span className={`mobile-editor-status ${statusClassName}`}>{saveLabel}</span>
+        {onShare && shareLabel ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                className="mobile-editor-share"
+                type="button"
+                aria-label={shareLabel}
+                aria-pressed={shareActive}
+                disabled={shareDisabled}
+                onClick={onShare}
+              >
+                {shareActive ? <Globe aria-hidden="true" size={17} /> : <Share2 aria-hidden="true" size={17} />}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{shareLabel}</TooltipContent>
+          </Tooltip>
+        ) : null}
         <button className="mobile-editor-done" type="button" disabled={saveState === "loading"} onClick={onLeave}>
           {t("editor.done")}
         </button>
