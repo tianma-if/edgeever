@@ -26,7 +26,6 @@ export function TableBatchBar({
   onBatchDuplicate,
   onBatchDelete,
   onClearSelection,
-  onExitSelectionMode,
 }: {
   selectedCount: number;
   writableFields: readonly TableField[];
@@ -35,7 +34,6 @@ export function TableBatchBar({
   onBatchDuplicate: () => void;
   onBatchDelete: () => void;
   onClearSelection: () => void;
-  onExitSelectionMode: () => void;
 }) {
   const { t } = useTranslation();
   const [editOpen, setEditOpen] = useState(false);
@@ -69,9 +67,9 @@ export function TableBatchBar({
     <div
       role="region"
       aria-label={t("structuredTable.batch.selectedCount", { count: selectedCount })}
-      className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/45 px-3 py-1.5 text-xs"
+      className="flex flex-wrap items-center gap-2 border-b border-[var(--workspace-divider)] bg-workspace-selection/55 px-3 py-1.5 text-xs sm:px-4"
     >
-      <span className="font-medium tabular-nums text-foreground">
+      <span className="font-medium tabular-nums text-slate-900">
         {t("structuredTable.batch.selectedCount", { count: selectedCount })}
       </span>
       {editable.length > 0 && (
@@ -186,26 +184,15 @@ export function TableBatchBar({
         {t("structuredTable.batch.delete")}
       </Button>
       <div className="ml-auto flex items-center gap-1">
-        {hasSelection && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs text-muted-foreground"
-            onClick={onClearSelection}
-          >
-            {t("structuredTable.batch.clear")}
-          </Button>
-        )}
         <Button
           type="button"
           variant="ghost"
           size="sm"
           className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-          onClick={onExitSelectionMode}
+          onClick={onClearSelection}
         >
           <X className="size-3.5" />
-          {t("structuredTable.batch.exitMode")}
+          {t("structuredTable.batch.clear")}
         </Button>
       </div>
     </div>

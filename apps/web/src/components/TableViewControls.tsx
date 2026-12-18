@@ -78,11 +78,11 @@ type Props = {
   onSelect: (id: string) => void;
   onCommit: (views: NamedTableView[], selected: string) => Promise<boolean>;
   columnConfig?: ReactNode;
-  leftActions?: ReactNode;
+  toolbarActions?: ReactNode;
   rightActions?: ReactNode;
 };
 
-const selectClass = "h-9 min-w-0 rounded-md border border-border bg-card px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const selectClass = "h-8 min-w-0 rounded-md border border-slate-200 bg-card px-2 text-xs text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15";
 const newRule = (field: TableField, operator: TableViewOperator = TABLE_VIEW_OPERATORS[field.type][0]): TableViewFilter =>
   field.type === "checkbox" ? { fieldId: field.id, operator, value: false } : { fieldId: field.id, operator };
 
@@ -223,8 +223,8 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
           size="sm"
           className={`h-7 shrink-0 gap-1 rounded-md px-2 text-xs font-normal transition-colors ${
             open
-              ? "bg-muted text-foreground"
-              : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+              ? "bg-workspace-selection text-slate-950"
+              : "text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
           }`}
         >
           <Plus aria-hidden="true" className="size-3.5 shrink-0" />
@@ -238,15 +238,15 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
         onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
         onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
         onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
-        className="w-[26rem] max-w-[calc(100vw-1rem)] rounded-xl border border-border/80 bg-popover p-3 text-popover-foreground shadow-[var(--shadow-panel)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1"
+        className="w-[25rem] max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-card p-3 text-slate-900 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1"
       >
         {pickedLayout === null ? (
           <div>
-            <div className="px-1.5 pb-2.5">
-              <p className="text-xs font-medium text-foreground">
+            <div className="px-1 pb-2.5">
+              <p className="text-xs font-semibold text-slate-900">
                 {t("structuredTable.views.addTitle")}
               </p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                 {t("structuredTable.views.addSubtitle")}
               </p>
             </div>
@@ -262,18 +262,18 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
                     type="button"
                     disabled={busy}
                     onClick={() => handleSelectPreset(kind)}
-                    className={`group flex items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2.5 text-left transition-colors duration-150 hover:border-border/70 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${
-                      unavailable ? "text-muted-foreground" : "text-foreground"
+                    className={`group flex items-start gap-2.5 rounded-md border border-transparent px-2.5 py-2 text-left transition-colors duration-150 hover:border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-slate-200/35 ${
+                      unavailable ? "text-slate-400" : "text-slate-800"
                     }`}
                   >
-                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/80 text-foreground/85 transition-colors group-hover:bg-background">
+                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100/85 text-slate-600 transition-colors group-hover:bg-card group-hover:text-slate-900 dark:bg-slate-200/45">
                       {isPending
-                        ? <Loader2 aria-hidden="true" className="size-4 animate-spin text-muted-foreground" />
-                        : <Icon aria-hidden="true" className="size-[18px] stroke-[1.7] transition-transform duration-150 group-hover:scale-[1.04]" />}
+                        ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin text-slate-400" />
+                        : <Icon aria-hidden="true" className="size-4 stroke-[1.7]" />}
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-[13px] font-medium leading-tight">{t(`structuredTable.views.${kind}`)}</span>
-                      <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                      <span className="truncate text-xs font-medium leading-tight">{t(`structuredTable.views.${kind}`)}</span>
+                      <span className="line-clamp-2 text-[11px] leading-snug text-slate-500">
                         {t(viewLayoutDescriptions[kind])}
                       </span>
                     </span>
@@ -291,13 +291,13 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
                 size="icon-xs"
                 disabled={busy}
                 aria-label={t("structuredTable.views.back")}
-                className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-200/40"
                 onClick={() => { setPickedLayout(null); setError(""); }}
               >
                 <ChevronLeft className="size-4" />
               </Button>
-              {PickedIcon && <PickedIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
-              <span className="truncate text-xs font-medium text-foreground">
+              {PickedIcon && <PickedIcon aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />}
+              <span className="truncate text-xs font-medium text-slate-900">
                 {candidates.length > 0
                   ? t(pickedLayout === "board" ? "structuredTable.views.chooseGroupField" : "structuredTable.views.chooseDateField")
                   : t(`structuredTable.views.${pickedLayout}`)}
@@ -318,16 +318,16 @@ function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fiel
                       type="button"
                       disabled={busy}
                       onClick={() => { void createView({ kind: pickedLayout, fieldId: field.id }, targetKey); }}
-                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs text-slate-800 transition-colors hover:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-slate-200/45"
                     >
                       <span className="truncate">{field.name}</span>
-                      {isPending && <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+                      {isPending && <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-slate-400" />}
                     </button>
                   );
                 })}
               </div>
             ) : (
-              <p className="rounded-lg bg-muted/60 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="rounded-md bg-slate-50 px-2.5 py-2 text-xs leading-relaxed text-slate-500 dark:bg-slate-200/35">
                 {t(pickedLayout === "board"
                   ? "structuredTable.views.boardNeedsField"
                   : pickedLayout === "calendar"
@@ -382,11 +382,11 @@ function FilterValue({ field, rule, onChange }: {
   const withTime = field.type === "datetime" && rule.operator !== "eq";
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      {type === "date" ? <DatePicker className="w-full" label={label} value={value} withTime={withTime} onChange={change} /> :
-        <Input className="h-9 min-w-0 flex-1" aria-label={label} type={type} step={type === "number" ? "any" : undefined}
+      {type === "date" ? <DatePicker className="h-8 w-full text-xs" label={label} value={value} withTime={withTime} onChange={change} /> :
+        <Input className="h-8 min-w-0 flex-1 text-xs" aria-label={label} type={type} step={type === "number" ? "any" : undefined}
           value={value} onChange={(event) => change(event.target.value)} />}
       {rule.operator === "between" && (
-        <DatePicker className="w-full" label={t("structuredTable.views.endDate")} withTime={withTime}
+        <DatePicker className="h-8 w-full text-xs" label={t("structuredTable.views.endDate")} withTime={withTime}
           value={rule.endValue ?? ""} onChange={endValue => onChange({ ...rule, endValue })} />
       )}
     </div>
@@ -575,7 +575,7 @@ const heightIcons = { low: Rows4, medium: Rows3, high: Rows2, extraHigh: Square,
 
 export function TableViewControls(props: Props) {
   const { t } = useTranslation();
-  const { views, active, readOnly, onSelect, columnConfig, leftActions, rightActions } = props;
+  const { views, active, readOnly, onSelect, columnConfig, toolbarActions, rightActions } = props;
   const [dialogMode, setMode] = useState<Mode | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTooltipOpen, setMenuTooltipOpen] = useState(false);
@@ -594,7 +594,7 @@ export function TableViewControls(props: Props) {
     <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
       <div
         data-table-view-tabs=""
-        className="flex min-w-0 items-center gap-1 border-b border-border/60 bg-muted/25 px-3 py-1"
+        className="flex min-w-0 items-center gap-1 border-b border-[var(--workspace-memo-divider)] bg-transparent px-3 py-1 sm:px-4"
       >
         <div
           className="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5"
@@ -609,8 +609,8 @@ export function TableViewControls(props: Props) {
                 key={view.id}
                 className={`flex h-7 shrink-0 items-center rounded-md transition-colors ${
                   isActive
-                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/60 dark:bg-muted/90"
-                    : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                    ? "bg-workspace-selection text-slate-950"
+                    : "text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
                 }`}
               >
                 <Button
@@ -622,15 +622,15 @@ export function TableViewControls(props: Props) {
                   onDoubleClick={(event) => {
                     if (!readOnly && isActive) open("rename", event.currentTarget);
                   }}
-                  className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md text-xs outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
+                  className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md text-xs outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-900/20 ${
                     isActive
-                      ? `font-medium text-foreground ${!readOnly ? "pl-2.5 pr-1" : "px-2.5"}`
-                      : "px-2.5 font-normal text-muted-foreground hover:text-foreground"
+                      ? `font-medium text-slate-950 ${!readOnly ? "pl-2.5 pr-1" : "px-2.5"}`
+                      : "px-2.5 font-normal text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   <ViewIcon
                     aria-hidden="true"
-                    className={`size-3.5 shrink-0 ${isActive ? "text-emerald-600 dark:text-emerald-400" : ""}`}
+                    className={`size-3.5 shrink-0 ${isActive ? "text-slate-700" : "text-slate-400"}`}
                   />
                   <span className="max-w-44 truncate">{view.name || t("structuredTable.views.default")}</span>
                 </Button>
@@ -645,7 +645,7 @@ export function TableViewControls(props: Props) {
                             variant="ghost"
                             size="icon-xs"
                             aria-label={t("structuredTable.views.actions")}
-                            className="mr-0.5 size-6 shrink-0 rounded-sm text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                            className="mr-0.5 size-6 shrink-0 rounded-sm text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:hover:bg-slate-300/20"
                           >
                             <MoreVertical className="size-3.5" />
                           </Button>
@@ -672,10 +672,9 @@ export function TableViewControls(props: Props) {
       </div>
       <div
         data-table-view-toolbar=""
-        className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border/60 bg-card px-3 py-1"
+        className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[var(--workspace-divider)] bg-transparent px-3 py-1 sm:px-4"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-0.5 py-0.5">
-          {leftActions}
           {!readOnly && props.onAddRecord && (
             <>
               {props.recordLimitReached ? (
@@ -685,10 +684,10 @@ export function TableViewControls(props: Props) {
                       <Button
                         type="button"
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         disabled
                         aria-label={t("structuredTable.recordLimit")}
-                        className="h-7 gap-1 px-2 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+                        className="h-7 gap-1 border-[var(--workspace-divider)] bg-card px-2.5 text-xs font-medium text-slate-400"
                       >
                         <Plus className="size-3.5 shrink-0" />
                         {t("structuredTable.addRecord")}
@@ -701,43 +700,57 @@ export function TableViewControls(props: Props) {
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onClick={props.onAddRecord}
-                  className="h-7 gap-1 px-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50/90 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300"
+                  className="h-7 gap-1 border-[var(--workspace-divider)] bg-card px-2.5 text-xs font-medium text-slate-800 hover:bg-workspace-hover hover:text-slate-950"
                 >
-                  <Plus className="size-3.5 shrink-0" />
+                  <Plus className="size-3.5 shrink-0 text-slate-600" />
                   {t("structuredTable.addRecord")}
                 </Button>
               )}
-              <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border/70" />
+              <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[var(--workspace-divider)]" />
             </>
           )}
           {columnConfig}
           <Button
             type="button"
             size="sm"
-            variant={active.filters.length ? "soft" : "ghost"}
-            className="h-7 px-2 text-xs"
+            variant="ghost"
+            className={`h-7 gap-1.5 px-2 text-xs ${
+              active.filters.length
+                ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
+                : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
+            }`}
             onClick={(event) => open("filter", event.currentTarget)}
           >
-            <Filter className="size-3.5" /> {t("structuredTable.filter")}
-            {active.filters.length > 0 && <span className="tabular-nums">{active.filters.length}</span>}
+            <Filter className={`size-3.5 ${active.filters.length ? "text-slate-700" : "text-slate-400"}`} />
+            {t("structuredTable.filter")}
+            {active.filters.length > 0 && <span className="tabular-nums text-[11px] text-slate-500">{active.filters.length}</span>}
           </Button>
           {!readOnly && !active.layout && props.onGroupBy && (
             <Popover>
               <PopoverTrigger asChild>
-                <Button type="button" size="sm" variant={active.groupBy ? "soft" : "ghost"} className="h-7 px-2 text-xs">
-                  <Layers className="size-3.5" />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className={`h-7 gap-1.5 px-2 text-xs ${
+                    active.groupBy
+                      ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
+                      : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
+                  }`}
+                >
+                  <Layers className={`size-3.5 ${active.groupBy ? "text-slate-700" : "text-slate-400"}`} />
                   {t("structuredTable.group.label")}
                   {active.groupBy && (
-                    <span className="max-w-20 truncate text-xs">
+                    <span className="max-w-20 truncate text-[11px] text-slate-500">
                       · {props.fields.find((f) => f.id === active.groupBy?.fieldId)?.name ?? ""}
                     </span>
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-60 space-y-2 p-3">
-                <p className="text-xs font-medium text-foreground">{t("structuredTable.group.title")}</p>
+              <PopoverContent align="start" className="w-60 space-y-2 rounded-lg border-slate-200 bg-card p-3 shadow-md">
+                <p className="text-xs font-medium text-slate-800">{t("structuredTable.group.title")}</p>
                 <div className="grid gap-1.5">
                   <TableSelect
                     aria-label={t("structuredTable.group.field")}
@@ -771,38 +784,55 @@ export function TableViewControls(props: Props) {
           <Button
             type="button"
             size="sm"
-            variant={active.sorts.length ? "soft" : "ghost"}
-            className="h-7 px-2 text-xs"
+            variant="ghost"
+            className={`h-7 gap-1.5 px-2 text-xs ${
+              active.sorts.length
+                ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
+                : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
+            }`}
             onClick={(event) => open("sort", event.currentTarget)}
           >
-            <ArrowDownUp className="size-3.5" /> {t("structuredTable.sort")}
-            {active.sorts.length > 0 && <span className="tabular-nums">{active.sorts.length}</span>}
+            <ArrowDownUp className={`size-3.5 ${active.sorts.length ? "text-slate-700" : "text-slate-400"}`} />
+            {t("structuredTable.sort")}
+            {active.sorts.length > 0 && <span className="tabular-nums text-[11px] text-slate-500">{active.sorts.length}</span>}
           </Button>
           {!readOnly && !active.layout && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs">
-                  <ChevronsUpDown className="size-3.5" /> {t("structuredTable.rowHeight.label")}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 gap-1.5 px-2 text-xs font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
+                >
+                  <ChevronsUpDown className="size-3.5 text-slate-400" />
+                  {t("structuredTable.rowHeight.label")}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                <DropdownMenuLabel>{t("structuredTable.rowHeight.title")}</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-slate-500">{t("structuredTable.rowHeight.title")}</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={active.rowHeight ?? "low"}>
                   {TABLE_ROW_HEIGHTS.map(height => {
                     const Icon = heightIcons[height];
                     return (
                       <DropdownMenuRadioItem key={height} value={height}
-                        className="gap-2 data-[state=checked]:font-medium data-[state=checked]:text-foreground"
+                        className="gap-2 data-[state=checked]:font-medium data-[state=checked]:text-slate-950"
                         onSelect={() => {
                           if (height !== (active.rowHeight ?? "low")) props.onRowHeight(height);
                         }}>
-                        <Icon className="size-4" />{t(`structuredTable.rowHeight.${height}`)}
+                        <Icon className="size-3.5 text-slate-400" />{t(`structuredTable.rowHeight.${height}`)}
                       </DropdownMenuRadioItem>
                     );
                   })}
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+          )}
+          {toolbarActions && (
+            <>
+              <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-[var(--workspace-divider)]" />
+              {toolbarActions}
+            </>
           )}
         </div>
         {(rightActions || props.onSearchQueryChange) && (
@@ -811,7 +841,7 @@ export function TableViewControls(props: Props) {
             {props.onSearchQueryChange && (
               searchOpen ? (
                 <div className="relative flex items-center">
-                  <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <Search className="pointer-events-none absolute left-2 size-3.5 text-slate-400" aria-hidden="true" />
                   <Input
                     ref={searchInputRef}
                     value={props.searchQuery ?? ""}
@@ -830,7 +860,7 @@ export function TableViewControls(props: Props) {
                     }}
                     placeholder={t("structuredTable.searchPlaceholder")}
                     aria-label={t("structuredTable.searchPlaceholder")}
-                    className="h-7 w-36 rounded-md border-border/80 bg-card pl-7 pr-6 text-xs sm:w-44"
+                    className="h-7 w-36 rounded-md border-[var(--workspace-divider)] bg-card pl-7 pr-6 text-xs text-slate-800 placeholder:text-slate-400 focus-visible:border-slate-400 focus-visible:ring-slate-900/10 sm:w-44"
                   />
                   {props.searchQuery ? (
                     <button
@@ -841,7 +871,7 @@ export function TableViewControls(props: Props) {
                         props.onSearchQueryChange?.("");
                         searchInputRef.current?.focus();
                       }}
-                      className="absolute right-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="absolute right-1.5 rounded p-0.5 text-slate-400 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                     >
                       <X className="size-3" />
                     </button>
@@ -855,7 +885,7 @@ export function TableViewControls(props: Props) {
                       variant="ghost"
                       size="icon-sm"
                       aria-label={t("structuredTable.searchOpen")}
-                      className="size-7 text-muted-foreground hover:text-foreground"
+                      className="size-7 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
                       onClick={() => {
                         setSearchExpanded(true);
                         window.requestAnimationFrame(() => searchInputRef.current?.focus());

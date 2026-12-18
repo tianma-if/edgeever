@@ -14,7 +14,7 @@ import { MEMO_SYNC_ACKNOWLEDGED_EVENT, SYNC_QUEUE_CHANGED_EVENT } from "@/lib/sy
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckSquare, Sigma, CalendarClock, CalendarDays, ChevronLeft, ExternalLink, FileText, Hash, Link2, List, ListChecks, Paperclip, Pencil, Plus, Redo2, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, Undo2, X } from "lucide-react";
+import { Sigma, CalendarClock, CalendarDays, ChevronLeft, ExternalLink, FileText, Hash, Link2, List, ListChecks, Paperclip, Pencil, Plus, Redo2, RefreshCw, Sparkles, SquareCheck, Trash2, Type, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   addTableField,
@@ -70,6 +70,8 @@ import {
 import { AiSidebar, readAiSidebarOpen, writeAiSidebarOpen } from "@/components/ai-sidebar/AiSidebar";
 import { AiSidebarErrorBoundary } from "@/components/ai-sidebar/AiSidebarErrorBoundary";
 import { IconTooltip } from "@/components/editor/EditorPaneChrome";
+import { MEMO_EDITOR_TOP_ROW_CLASS_NAME } from "@/components/MemoEditorChromeDensity";
+import { MemoEditorTopRowLeading } from "@/components/MemoEditorTopRowLeading";
 import { MemoTitleInput } from "@/components/MemoTitleInput";
 import { TableCellPopover } from "@/components/TableCellPopover";
 import { TableFormDialog } from "@/components/dialogs/TableFormDialog";
@@ -84,6 +86,7 @@ import { TableGhostRow } from "@/components/TableGhostRow";
 import { useTableGhostRow } from "@/components/useTableGhostRow";
 import { useTableSelectionMode } from "@/components/useTableSelectionMode";
 import { TableBatchBar } from "@/components/TableBatchBar";
+import { TableAutomationButton } from "@/components/TableAutomationButton";
 import { TableHeaderMoreMenu } from "@/components/TableHeaderMoreMenu";
 import { TableRecordDetailDialog } from "@/components/TableRecordDetailDialog";
 import { AttachmentCell, attachmentItems, clampColumnWidth, ColumnResizeHandle, type AttachmentUploadState } from "@/components/TableAttachmentCell";
@@ -127,7 +130,7 @@ type TableEditorPaneProps = {
 type EditingCell = { recordId: string; fieldId: string };
 const attachmentUploadKey = (recordId: string, fieldId: string) => JSON.stringify([recordId, fieldId]);
 
-const controlClassName = "h-8 rounded-md border border-slate-200 bg-card px-2 text-xs text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50";
+const controlClassName = "h-8 rounded-md border border-slate-200 bg-card px-2 text-xs text-slate-800 outline-none focus-visible:border-slate-400 focus-visible:ring-2 focus-visible:ring-slate-900/15 disabled:cursor-not-allowed disabled:opacity-50";
 
 type TableDraft = { title: string; document: TableDocument };
 
@@ -199,7 +202,7 @@ function FieldHeader({ document, field, readOnly, commit, iconOnly }: FieldEdito
             type="button"
             aria-label={title}
             disabled={readOnly || full}
-            className="text-muted-foreground hover:text-foreground"
+            className="text-slate-400 hover:bg-workspace-selection/55 hover:text-slate-800"
           >
             <Icon className="size-3.5 shrink-0" aria-hidden="true" />
           </Button>
@@ -210,15 +213,15 @@ function FieldHeader({ document, field, readOnly, commit, iconOnly }: FieldEdito
   ) : (
     <PopoverTrigger asChild>
       <Button variant={field ? "ghost" : "outline"} size="sm" type="button" aria-label={title} disabled={readOnly || full}
-        className={field ? "flex w-full min-w-0 justify-start gap-1.5 px-2 text-xs font-medium" : undefined}>
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        className={field ? "flex h-7 w-full min-w-0 justify-start gap-1.5 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900" : undefined}>
+        <Icon className="size-3.5 shrink-0 text-slate-400/75" aria-hidden="true" />
         <span className="truncate">{field?.name ?? title}</span>
       </Button>
     </PopoverTrigger>
   );
   return <Popover open={open} onOpenChange={setOpen}>
     {trigger}
-    <PopoverContent align={field ? "start" : "end"} aria-label={title} className="w-72 max-w-[calc(100vw-1rem)] space-y-2 p-3">
+    <PopoverContent align={field ? "start" : "end"} aria-label={title} className="w-72 max-w-[calc(100vw-1rem)] space-y-2 rounded-lg border-slate-200 bg-card p-3 shadow-md">
       {open && <FieldEditor document={document} field={field} commit={commit} close={() => setOpen(false)} />}
     </PopoverContent>
   </Popover>;
@@ -358,6 +361,7 @@ const RecordCell = ({
   active,
   inspecting,
   readOnly,
+  reserveTrailingDetailSlot,
   onEdit,
   onInspect,
   memoId,
@@ -377,6 +381,7 @@ const RecordCell = ({
   active: boolean;
   inspecting: boolean;
   readOnly: boolean;
+  reserveTrailingDetailSlot?: boolean;
   onEdit: (cell: EditingCell | null) => void;
   onInspect: (cell: EditingCell | null) => void;
   memoId: string;
@@ -399,14 +404,14 @@ const RecordCell = ({
   const FieldIcon = FIELD_ICONS[field.type];
   const canInspectReadOnly = readOnly && canInspectTableCellReadOnly(field, text);
   if (field.type === "datetime" || field.type === "date") {
-    return <DatePicker className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none" label={field.name}
+    return <DatePicker quietEmpty className="grid-hit h-8 w-full border-transparent bg-transparent text-[13px] text-slate-700 shadow-none hover:bg-transparent" label={field.name}
       value={text} withTime={field.type === "datetime"} disabled={readOnly} onChange={onChange} />;
   }
   if (field.type === "select") {
     const options = field.options ?? [];
-    return <TableSelect className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none" aria-label={field.name}
+    return <TableSelect className="grid-hit h-8 w-full border-transparent bg-transparent px-2 text-[13px] text-slate-800 shadow-none hover:bg-transparent focus:ring-0 focus-visible:ring-2 focus-visible:ring-slate-900/15 [&>svg]:opacity-0 group-hover/cell:[&>svg]:opacity-50 group-focus-within/cell:[&>svg]:opacity-50 data-[state=open]:[&>svg]:opacity-60" aria-label={field.name}
       disabled={readOnly} value={text} onValueChange={onChange}>
-      <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>
+      <TableOption value=""><span className="text-slate-300 dark:text-slate-400/40">—</span></TableOption>
       {text && !options.includes(text) && (
         <TableOption value={text}><SelectOptionBadge value={text} field={field} /></TableOption>
       )}
@@ -434,6 +439,7 @@ const RecordCell = ({
         record={record}
         memoId={memoId}
         readOnly={readOnly}
+        quietEmpty
         repository={repository}
         onAdd={onAdd}
         onRemove={onRemove}
@@ -465,7 +471,7 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md ring-1 ring-inset ring-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-slate-50/80 px-2 text-[13px] text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-200/35"
         >
           <span className="grid-cell-text truncate">{text}</span>
         </div>
@@ -476,18 +482,18 @@ const RecordCell = ({
     const safeUrl = field.type === "url" ? resolveSafeTableUrl(text) : null;
     if (safeUrl) {
       return (
-        <div className="grid-text-button group/url-cell flex h-8 w-full min-w-0 items-center gap-1 px-2">
+        <div className={`grid-text-button group/url-cell flex h-8 w-full min-w-0 items-center gap-1 px-2 ${reserveTrailingDetailSlot ? "group-hover/row:pr-8 group-focus-within/row:pr-8" : ""}`}>
           <Tooltip>
             <TooltipTrigger asChild>
               <a
                 href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative z-[1] inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                className="relative z-[1] inline-flex min-w-0 items-center gap-1 rounded-sm text-[13px] text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                 aria-label={t("structuredTable.openUrl", { url: safeUrl })}
               >
                 <span className="grid-cell-text truncate">{text}</span>
-                <ExternalLink className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
+                <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
               </a>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs break-all">{t("structuredTable.openUrl", { url: safeUrl })}</TooltipContent>
@@ -499,7 +505,7 @@ const RecordCell = ({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="grid-hit ml-auto h-7 w-7 shrink-0 opacity-70 transition-opacity md:opacity-0 md:group-hover/url-cell:opacity-100 md:group-focus-within/url-cell:opacity-100 focus-visible:opacity-100"
+                  className="grid-hit ml-auto h-7 w-7 shrink-0 text-slate-400 opacity-70 transition-opacity hover:text-slate-800 md:opacity-0 md:group-hover/url-cell:opacity-100 md:group-focus-within/url-cell:opacity-100 focus-visible:opacity-100"
                   aria-label={t("structuredTable.editUrl", { name: field.name })}
                   onClick={() => onEdit({ recordId: record.id, fieldId: field.id })}
                 >
@@ -516,7 +522,7 @@ const RecordCell = ({
       <Button variant="ghost" size="sm"
         type="button"
         data-edit-cell={readOnly ? undefined : ""}
-        className="grid-hit grid-text-button block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
+        className="grid-hit grid-text-button block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-[13px] font-normal text-slate-800 hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 disabled:hover:bg-transparent"
         disabled={readOnly && !canInspectReadOnly}
         onClick={() => {
           if (readOnly) {
@@ -526,7 +532,7 @@ const RecordCell = ({
           onEdit({ recordId: record.id, fieldId: field.id });
         }}
       >
-        <span className="grid-cell-text">{text || <span className="text-slate-300">—</span>}</span>
+        <span className="grid-cell-text">{text || <span className="text-slate-300 dark:text-slate-400/40">—</span>}</span>
       </Button>
     );
   }
@@ -546,7 +552,7 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md ring-1 ring-inset ring-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-slate-50/80 px-2 text-[13px] text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-200/35"
         >
           <span className="grid-cell-text truncate">{text || "—"}</span>
         </div>
@@ -556,7 +562,7 @@ const RecordCell = ({
   return (
     <Input
       autoFocus
-      className={`${controlClassName} grid-inline-editor w-full min-w-0`}
+      className={`${controlClassName} grid-inline-editor w-full min-w-0 text-[13px]`}
       type={field.type === "number" ? "number" : field.type === "url" ? "url" : "text"}
       value={draft}
       aria-label={field.name}
@@ -1129,9 +1135,9 @@ export const TableEditorPane = ({
 
   if (!document || !activeView) {
     return (
-      <div className="relative flex h-full min-h-0 min-w-0 bg-card">
+      <div className="relative flex h-full min-h-0 min-w-0 bg-transparent">
         <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
+          <div className="flex items-center gap-2 border-b border-[var(--workspace-divider)] px-3 py-2">
             <Button type="button" variant="ghost" size="sm" onClick={onBackToList}>
               <ChevronLeft className="h-4 w-4" />
               {t("structuredTable.back")}
@@ -1355,7 +1361,7 @@ export const TableEditorPane = ({
       titleRef.current = nextTitle;
       setDocument(next);
       setUndoState(EMPTY_TABLE_UNDO_STATE);
-      selection.exitSelectionMode();
+      selection.clearSelection();
       setEditError(null);
       documentRef.current = next;
       savedDraftRef.current = { title: nextTitle, document: next };
@@ -1391,6 +1397,7 @@ export const TableEditorPane = ({
       active={editing?.recordId === record.id && editing.fieldId === field.id}
       inspecting={inspecting?.recordId === record.id && inspecting.fieldId === field.id}
       readOnly={readOnly || Object.hasOwn(document.computed ?? {}, field.id)}
+      reserveTrailingDetailSlot={gridFields[0]?.id === field.id}
       memoId={memo.id}
       repository={repository}
       onCreateOption={isSelectLikeFieldType(field.type) ? (option) => addOptionToField(field.id, option) : undefined}
@@ -1454,16 +1461,17 @@ export const TableEditorPane = ({
 
   const renderPageTitle = (field: TableField, record: TableRecord) => {
     const label = displayCell(field, record.cells[field.id] ?? null);
+    const isFirstColumn = gridFields[0]?.id === field.id;
     return (
-      <div className="group/page flex items-center gap-1">
+      <div className={`group/page flex items-center gap-1 ${isFirstColumn ? "group-hover/row:pr-7 group-focus-within/row:pr-7" : ""}`}>
         <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
           data-row-page-link=""
-          className="grid-hit grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm text-foreground hover:bg-muted/60 focus-visible:ring-2">
-          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/page:text-emerald-600 dark:group-hover/page:text-emerald-400" />
-          <span className="grid-cell-text truncate font-medium decoration-foreground/35 underline-offset-4 group-hover/page:underline">{opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}</span>
+          className="grid-hit grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 text-left text-[13px] text-slate-800 focus-visible:ring-2 focus-visible:ring-slate-900/15">
+          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-slate-300 transition-colors group-hover/page:text-slate-600 dark:text-slate-400/45 dark:group-hover/page:text-slate-700" />
+          <span className="grid-cell-text truncate font-medium decoration-slate-300 underline-offset-4 group-hover/page:underline">{opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}</span>
         </button>
         <IconTooltip label={t("structuredTable.editPageTitle")}>
-          <Button type="button" size="icon" variant="ghost" className="relative z-[1] size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
+          <Button type="button" size="icon" variant="ghost" className="relative z-[1] size-7 shrink-0 text-slate-400 hover:text-slate-800 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
             aria-label={t("structuredTable.editPageTitle")}
             onClick={() => {
               const nextCell = { recordId: record.id, fieldId: field.id };
@@ -1523,82 +1531,86 @@ export const TableEditorPane = ({
     || (!readOnly && !recordLimitReached && (activeView.layout?.type === "gallery" || activeView.layout?.type === "list"));
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 overflow-clip bg-card">
+    <div className="relative flex h-full min-h-0 min-w-0 overflow-clip bg-transparent">
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex min-h-11 flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-1.5 sm:min-h-10">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="lg:hidden" aria-label={t("structuredTable.back")} onClick={onBackToList}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t("structuredTable.back")}</TooltipContent>
-        </Tooltip>
-        <Table2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <MemoTitleInput
-            ariaLabel={t("structuredTable.title")}
-            placeholder={t("structuredTable.title")}
-            readOnly={readOnly}
-            value={title}
-            onValueChange={(value) => {
-              setTitle(value);
-              titleRef.current = value;
-              if (documentRef.current) setDirty(value !== savedDraftRef.current?.title || documentRef.current !== savedDraftRef.current?.document);
-            }}
-          />
+      <header className="shrink-0 bg-transparent">
+        <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 px-4 sm:flex-nowrap">
+            <MemoEditorTopRowLeading
+              mobileBackButton={(
+                <IconTooltip label={t("structuredTable.back")}>
+                  <Button type="button" variant="ghost" size="icon" className="lg:hidden" aria-label={t("structuredTable.back")} onClick={onBackToList}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                </IconTooltip>
+              )}
+              titleInput={(
+                <MemoTitleInput
+                  className="w-full min-w-0 px-2"
+                  ariaLabel={t("structuredTable.title")}
+                  placeholder={t("structuredTable.title")}
+                  readOnly={readOnly}
+                  value={title}
+                  onValueChange={(value) => {
+                    setTitle(value);
+                    titleRef.current = value;
+                    if (documentRef.current) setDirty(value !== savedDraftRef.current?.title || documentRef.current !== savedDraftRef.current?.document);
+                  }}
+                />
+              )}
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-1 pr-1 sm:gap-1.5 sm:pr-2">
+            <span className="hidden whitespace-nowrap text-xs text-slate-400 sm:inline">{countLabel}</span>
+            {saveLabel ? <span className={saveError ? "whitespace-nowrap text-xs text-rose-600" : "whitespace-nowrap text-xs text-slate-400"}>{saveLabel}</span> : null}
+            {formAccepting && !readOnly && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1.5 rounded-full border-[var(--workspace-divider)] bg-card px-2.5 text-xs font-medium text-slate-700 hover:bg-workspace-hover hover:text-slate-900"
+                    onClick={() => setFormOpen(true)}
+                  >
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-700" />
+                    {t("structuredTable.formLive")}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("structuredTable.formLiveTooltip")}</TooltipContent>
+              </Tooltip>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
+                    disabled={refreshBlocked}
+                    aria-label={t("structuredTable.refresh")}
+                    onClick={() => { void refreshTable(); }}
+                  >
+                    <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t(dirty || editing ? "structuredTable.unsaved" : "structuredTable.refreshTooltip")}</TooltipContent>
+            </Tooltip>
+            <TableHeaderMoreMenu
+              document={document}
+              records={visibleRecords}
+              view={activeView}
+              title={title}
+              readOnly={readOnly}
+              formAccepting={formAccepting}
+              onOpenForm={() => setFormOpen(true)}
+              onError={setEditError}
+            />
+          </div>
         </div>
-        <span className="text-xs text-muted-foreground">{countLabel}</span>
-        {saveLabel ? <span className={saveError ? "text-xs text-rose-600" : "text-xs text-muted-foreground/75"}>{saveLabel}</span> : null}
-        {formAccepting && !readOnly && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="soft"
-                size="sm"
-                className="h-7 gap-1.5 rounded-full border-emerald-200/80 bg-emerald-50/70 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100/70 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
-                onClick={() => setFormOpen(true)}
-              >
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
-                {t("structuredTable.formLive")}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t("structuredTable.formLiveTooltip")}</TooltipContent>
-          </Tooltip>
-        )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                disabled={refreshBlocked}
-                aria-label={t("structuredTable.refresh")}
-                onClick={() => { void refreshTable(); }}
-              >
-                <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{t(dirty || editing ? "structuredTable.unsaved" : "structuredTable.refreshTooltip")}</TooltipContent>
-        </Tooltip>
-        <TableHeaderMoreMenu
-          document={document}
-          records={visibleRecords}
-          view={activeView}
-          title={title}
-          readOnly={readOnly}
-          formAccepting={formAccepting}
-          canOpenAutomation={document.fields.some((field) => field.type !== "attachment" && field.type !== "multiSelect")}
-          automationCount={document.rules?.length ?? 0}
-          onOpenForm={() => setFormOpen(true)}
-          onOpenAutomation={() => setAutomationOpen(true)}
-          onError={setEditError}
-        />
-      </div>
+      </header>
       {addFieldOpen && (
         <Dialog open onOpenChange={(open) => { if (!open) setAddFieldOpen(false); }}>
           <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
@@ -1654,44 +1666,26 @@ export const TableEditorPane = ({
             onAddField={() => setAddFieldOpen(true)}
             addFieldDisabled={document.fields.length >= TABLE_FIELD_LIMIT} />
         ) : undefined}
-        leftActions={!readOnly && !activeView.layout ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={selection.selectionMode ? "soft" : "ghost"}
-                aria-label={t("structuredTable.batch.selectMode")}
-                aria-pressed={selection.selectionMode}
-                disabled={!selection.selectionMode && visibleRecords.length === 0}
-                className={`size-7 shrink-0 ${
-                  selection.selectionMode
-                    ? "text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-                onClick={selection.toggleSelectionMode}
-              >
-                <CheckSquare className="size-3.5" aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t(selection.selectionMode ? "structuredTable.batch.exitMode" : "structuredTable.batch.selectMode")}
-            </TooltipContent>
-          </Tooltip>
+        toolbarActions={!readOnly ? (
+          <TableAutomationButton
+            count={document.rules?.length ?? 0}
+            disabled={!document.fields.some((field) => field.type !== "attachment" && field.type !== "multiSelect")}
+            onClick={() => setAutomationOpen(true)}
+          />
         ) : undefined}
         rightActions={!readOnly && (undoState.past.length > 0 || undoState.future.length > 0) ? <>
           {undoState.past.length > 0 && <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground" aria-label={t("calculations.undo")}
+            <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="size-7 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900" aria-label={t("calculations.undo")}
               disabled={!!editing} onClick={handleUndo}><Undo2 className="size-3.5" /></Button></TooltipTrigger>
             <TooltipContent>{t("calculations.undo")}</TooltipContent>
           </Tooltip>}
           {undoState.future.length > 0 && <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="size-7 text-muted-foreground hover:text-foreground" aria-label={t("calculations.redo")}
+            <TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className="size-7 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900" aria-label={t("calculations.redo")}
               disabled={!!editing} onClick={handleRedo}><Redo2 className="size-3.5" /></Button></TooltipTrigger>
             <TooltipContent>{t("calculations.redo")}</TooltipContent>
           </Tooltip>}
         </> : undefined} />
-      {!readOnly && !activeView.layout && selection.selectionMode && (
+      {!readOnly && !activeView.layout && selection.hasSelection && (
         <TableBatchBar
           selectedCount={selection.activeSelectedIds.size}
           writableFields={document.fields.filter((field) => !Object.hasOwn(document.computed ?? {}, field.id))}
@@ -1700,7 +1694,6 @@ export const TableEditorPane = ({
           onBatchDuplicate={selection.batchDuplicateSelected}
           onBatchDelete={selection.batchDeleteSelected}
           onClearSelection={selection.clearSelection}
-          onExitSelectionMode={selection.exitSelectionMode}
         />
       )}
       {detailRecordId && (
@@ -1746,7 +1739,7 @@ export const TableEditorPane = ({
       {desktopConflict.error && <p role="alert" className="break-words px-3 py-1 text-sm text-destructive">{desktopConflict.error.message}</p>}
       {editError && <p role="alert" className="break-words px-3 py-1 text-sm text-destructive">{editError}</p>}
       {ghostRow.hiddenCreatedRecordId && document.records.some((row) => row.id === ghostRow.hiddenCreatedRecordId) && (
-        <div role="status" className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+        <div role="status" className="flex flex-wrap items-center gap-2 border-b border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/70 px-4 py-1.5 text-xs text-slate-600">
           <span>{t("structuredTable.ghostRow.hiddenByFilter")}</span>
           <Button
             type="button"
@@ -1882,8 +1875,8 @@ export const TableEditorPane = ({
             recordLimitReached={recordLimitReached}
             scrollRef={scrollRef}
             editingRecordId={editing?.recordId}
+            editingFieldId={editing?.fieldId}
             inspectingRecordId={inspecting?.recordId}
-            selectionMode={selection.selectionMode}
             selectedIds={selection.activeSelectedIds}
             onToggleSelect={selection.toggleSelectRecord}
             onToggleSelectAll={selection.toggleSelectAllVisible}

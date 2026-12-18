@@ -421,7 +421,7 @@ export const TableFormDialog = ({
             </div>
             {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{error}</p> : null}
             {!error && saving && link ? <p className="text-xs leading-5 text-slate-500" role="status">{t("structuredTable.form.saving")}</p> : null}
-            {!error && !saving && confirmed ? <p className="text-xs leading-5 text-emerald-700" role="status">{t("structuredTable.form.saved")}</p> : null}
+            {!error && !saving && confirmed ? <p className="text-xs leading-5 text-slate-600" role="status">{t("structuredTable.form.saved")}</p> : null}
           </>
         )}
       </DialogContent>

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { FileSpreadsheet, FileText, Form, Loader2, MoreHorizontal, Zap } from "lucide-react";
+import { FileSpreadsheet, FileText, Form, Loader2, MoreHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { NamedTableView, TableDocument, TableRecord } from "@edgeever/shared";
 import { Button } from "./ui/button";
@@ -20,10 +20,7 @@ export function TableHeaderMoreMenu({
   title,
   readOnly,
   formAccepting,
-  canOpenAutomation,
-  automationCount,
   onOpenForm,
-  onOpenAutomation,
   onError,
 }: {
   document: TableDocument;
@@ -32,10 +29,7 @@ export function TableHeaderMoreMenu({
   title: string;
   readOnly: boolean;
   formAccepting: boolean;
-  canOpenAutomation: boolean;
-  automationCount: number;
   onOpenForm: () => void;
-  onOpenAutomation: () => void;
   onError?: (message: string) => void;
 }) {
   const { t } = useTranslation();
@@ -70,7 +64,7 @@ export function TableHeaderMoreMenu({
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              className="h-8 w-8 text-slate-500 hover:bg-workspace-selection/55 hover:text-slate-900"
               aria-label={t("structuredTable.moreActions")}
             >
               {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
@@ -98,18 +92,7 @@ export function TableHeaderMoreMenu({
             {t(formAccepting ? "structuredTable.formLive" : "structuredTable.openForm")}
           </span>
           {formAccepting && (
-            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-          )}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className="gap-2"
-          disabled={readOnly || !canOpenAutomation}
-          onSelect={() => runDialogAction(onOpenAutomation)}
-        >
-          <Zap className="size-4 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{t("calculations.automation")}</span>
-          {automationCount > 0 && (
-            <span className="text-xs tabular-nums text-muted-foreground">{automationCount}</span>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-slate-700" />
           )}
         </DropdownMenuItem>
         <DropdownMenuSeparator />

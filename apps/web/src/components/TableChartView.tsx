@@ -112,7 +112,7 @@ const GRANULARITY_LABEL_KEYS: Record<TableChartDateGranularity, string> = {
 };
 
 const selectTriggerClass =
-  "h-8 w-auto min-w-[7rem] max-w-[12.5rem] rounded-md border border-border/80 bg-card px-2.5 text-xs text-foreground shadow-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-7 w-auto min-w-[7rem] max-w-[12.5rem] rounded-md border border-slate-200 bg-card px-2.5 text-xs text-slate-800 shadow-none focus-visible:ring-2 focus-visible:ring-slate-900/15";
 
 const isDateGroupType = (type: TableFieldType | undefined): boolean =>
   type === "date" || type === "datetime";
@@ -982,7 +982,7 @@ export function TableChartView({
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-muted/20 px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--workspace-memo-divider)] bg-transparent px-4 py-2">
         {readOnly ? (
           <>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-foreground">
@@ -1004,7 +1004,7 @@ export function TableChartView({
             <div
               role="group"
               aria-label={t("structuredTable.views.chartType")}
-              className="inline-flex items-center rounded-lg border border-border/75 bg-background/70 p-0.5"
+              className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 bg-card p-0.5"
             >
               {TABLE_CHART_TYPES.map((type) => {
                 const { icon: Icon, labelKey } = CHART_TYPE_META[type];
@@ -1015,10 +1015,10 @@ export function TableChartView({
                     type="button"
                     aria-pressed={pressed}
                     onClick={() => emitLayout({ chartType: type })}
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    className={`inline-flex h-6 items-center gap-1.5 rounded px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 ${
                       pressed
-                        ? "bg-card font-medium text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "bg-workspace-selection font-medium text-slate-950"
+                        : "text-slate-500 hover:bg-slate-100/80 hover:text-slate-900 dark:hover:bg-slate-200/40"
                     }`}
                   >
                     <Icon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -1046,7 +1046,7 @@ export function TableChartView({
             {groupIsDate && (
               <TableSelect
                 aria-label={t("structuredTable.views.chartGranularity")}
-                className="h-8 w-auto min-w-[5.75rem] rounded-md border border-border/80 bg-card px-2.5 text-xs text-foreground shadow-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-7 w-auto min-w-[5.75rem] rounded-md border border-slate-200 bg-card px-2.5 text-xs text-slate-800 shadow-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
                 value={activeGranularity}
                 onValueChange={(nextUnit) =>
                   emitLayout({ dateGranularity: nextUnit as TableChartDateGranularity })
@@ -1063,7 +1063,7 @@ export function TableChartView({
             <div className="inline-flex items-center gap-1.5">
               <TableSelect
                 aria-label={t("structuredTable.views.chartAggregation")}
-                className="h-8 w-auto min-w-[6.5rem] rounded-md border border-border/80 bg-card px-2.5 text-xs text-foreground shadow-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-7 w-auto min-w-[6.5rem] rounded-md border border-slate-200 bg-card px-2.5 text-xs text-slate-800 shadow-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
                 value={layout.aggregation}
                 onValueChange={(nextAgg) => {
                   const aggregation = nextAgg as TableChartAggregation;
@@ -1132,16 +1132,16 @@ export function TableChartView({
 
       <div className="p-4 sm:p-6">
         {displayedBuckets.length === 0 ? (
-          <div className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-border/80 bg-card/60 px-6 py-12 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <div className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-slate-200 bg-card px-6 py-12 text-center">
+            <span className="flex size-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-200/40">
               <ActiveTypeIcon aria-hidden="true" className="size-5" />
             </span>
-            <p className="max-w-sm text-sm text-muted-foreground">
+            <p className="max-w-sm text-xs text-slate-500">
               {t("structuredTable.views.chartNoData")}
             </p>
           </div>
         ) : (
-          <div className="rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+          <div className="rounded-xl border border-slate-200 bg-card p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                 <h3 className="truncate text-sm font-medium text-foreground">{metricSummary}</h3>

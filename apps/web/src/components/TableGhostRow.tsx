@@ -48,7 +48,7 @@ const FIELD_ICONS = {
   attachment: Paperclip,
 };
 const INLINE_INPUT_CLASS =
-  "h-8 rounded-md border border-slate-200 bg-card px-2 text-xs text-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-8 rounded-md border border-slate-200 bg-card px-2 text-[13px] text-slate-800 outline-none focus-visible:border-slate-400 focus-visible:ring-2 focus-visible:ring-slate-900/15 disabled:cursor-not-allowed disabled:opacity-50";
 
 type GhostTextCellProps = {
   field: TableField;
@@ -87,17 +87,17 @@ function GhostTextCell({
         size="sm"
         type="button"
         data-edit-cell=""
-        className="grid-hit grid-text-button flex h-8 w-full min-w-0 items-center justify-start gap-1.5 rounded-md px-2 text-left text-sm text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid-hit grid-text-button flex h-8 w-full min-w-0 items-center justify-start gap-1.5 rounded-md px-2 text-left text-[13px] font-normal text-slate-800 hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
         onClick={onStartEdit}
       >
         {showInlineAddIcon && (
-          <Plus className="size-3.5 shrink-0 text-muted-foreground/65" aria-hidden="true" />
+          <Plus className="size-3.5 shrink-0 text-slate-400 transition-colors group-hover/ghost:text-slate-600" aria-hidden="true" />
         )}
         <span className="grid-cell-text min-w-0 truncate">
           {placeholder ? (
-            <span className="text-muted-foreground/65">{placeholder}</span>
+            <span className="text-slate-400 transition-colors group-hover/ghost:text-slate-600">{placeholder}</span>
           ) : (
-            <span className="text-muted-foreground/35 opacity-60 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+            <span className="text-slate-300 opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100 dark:text-slate-400/40">
               —
             </span>
           )}
@@ -122,9 +122,9 @@ function GhostTextCell({
       >
         <div
           aria-hidden="true"
-          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-muted/40 px-2 text-sm text-foreground ring-1 ring-inset ring-border"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md bg-slate-50/80 px-2 text-[13px] text-slate-800 ring-1 ring-inset ring-slate-300 dark:bg-slate-200/35"
         >
-          <span className="grid-cell-text truncate text-muted-foreground/70">{placeholder || "—"}</span>
+          <span className="grid-cell-text truncate text-slate-400">{placeholder || "—"}</span>
         </div>
       </TableCellPopover>
     );
@@ -179,7 +179,7 @@ function GhostMultiSelectCell({
   }, [generation]);
 
   return (
-    <div className="opacity-65 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+    <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
       <TableMultiSelect
         field={field}
         values={draft}
@@ -273,10 +273,10 @@ export function TableGhostRow({
       ref={rowRef}
       data-ghost-row=""
       style={{ height: GHOST_ROW_HEIGHT }}
-      className="group/ghost bg-muted/[0.12] transition-colors hover:bg-muted/25"
+      className="group/ghost bg-transparent transition-colors hover:bg-workspace-selection/35"
     >
       {showLeadColumn && (
-        <td style={leadSticky} className="border-b border-border/50 px-1 py-1 align-middle">
+        <td style={leadSticky} className="border-b border-r border-[var(--workspace-divider)] px-1 py-1 align-middle">
           <div className="flex h-8 items-center justify-center">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -286,7 +286,7 @@ export function TableGhostRow({
                   size="icon"
                   disabled={!quickFocusFieldId}
                   aria-label={t("structuredTable.ghostRow.addTooltip")}
-                  className="size-7 text-muted-foreground/65 hover:text-foreground"
+                  className="size-7 text-slate-400 hover:text-slate-800"
                   onClick={focusPrimaryGhostCell}
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
@@ -305,17 +305,18 @@ export function TableGhostRow({
             data-field-id={field.id}
             style={sticky[fieldIndex]}
             onKeyDown={(event) => onCellKeyDown(event, field)}
-            className="grid-data-cell relative overflow-hidden border-b border-border/50 px-2 py-1 align-middle"
+            className="grid-data-cell group/cell relative overflow-hidden border-b border-r border-[var(--workspace-divider)] px-2 py-1 align-middle"
           >
             {isComputed ? (
-              <span className="block px-2 text-xs text-muted-foreground/35" aria-hidden="true">
+              <span className="block px-2 text-xs text-slate-300 opacity-0 transition-opacity group-hover/ghost:opacity-100 dark:text-slate-400/40" aria-hidden="true">
                 —
               </span>
             ) : field.type === "date" || field.type === "datetime" ? (
-              <div className="opacity-65 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+              <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
                 <DatePicker
                   key={`${field.id}:${generation}`}
-                  className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none"
+                  quietEmpty
+                  className="grid-hit h-8 w-full border-transparent bg-transparent text-[13px] shadow-none hover:bg-transparent"
                   label={field.name}
                   value=""
                   withTime={field.type === "datetime"}
@@ -325,10 +326,10 @@ export function TableGhostRow({
                 />
               </div>
             ) : field.type === "select" ? (
-              <div className="opacity-65 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+              <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
                 <TableSelect
                   key={`${field.id}:${generation}`}
-                  className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none"
+                  className="grid-hit h-8 w-full border-transparent bg-transparent px-2 text-[13px] shadow-none hover:bg-transparent focus:ring-0 [&>svg]:opacity-0 group-hover/cell:[&>svg]:opacity-50"
                   aria-label={field.name}
                   value=""
                   onValueChange={(value) => {
@@ -336,7 +337,7 @@ export function TableGhostRow({
                   }}
                 >
                   <TableOption value="">
-                    <span className="text-muted-foreground">—</span>
+                    <span className="text-slate-300 dark:text-slate-400/40">—</span>
                   </TableOption>
                   {(field.options ?? []).map((option) => (
                     <TableOption key={option} value={option}>
@@ -355,12 +356,13 @@ export function TableGhostRow({
                 }}
               />
             ) : field.type === "attachment" ? (
-              <div className="opacity-65 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+              <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
                 <AttachmentCell
                   field={field}
                   record={GHOST_SYNTHETIC_RECORD}
                   memoId={memoId}
                   readOnly={false}
+                  quietEmpty
                   repository={repository}
                   onAdd={(attachment) => onAddAttachment(field, attachment)}
                   onRemove={() => undefined}
@@ -370,7 +372,7 @@ export function TableGhostRow({
                 />
               </div>
             ) : field.type === "checkbox" ? (
-              <div className="opacity-65 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
+              <div className="opacity-0 transition-opacity group-hover/ghost:opacity-100 group-focus-within/ghost:opacity-100">
                 <Checkbox
                   key={`${field.id}:${generation}`}
                   className="grid-hit"
@@ -397,7 +399,7 @@ export function TableGhostRow({
           </td>
         );
       })}
-      <td className="border-b border-border/50 px-1 py-1 align-middle" />
+      <td className="border-b border-[var(--workspace-divider)] px-1 py-1 align-middle" />
     </tr>
   );
 }

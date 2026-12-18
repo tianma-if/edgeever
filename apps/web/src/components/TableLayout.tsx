@@ -92,7 +92,7 @@ export function TableLayout({
   const empty = t(board ? "structuredTable.views.unassigned" : "structuredTable.views.unscheduled");
   const lane = (value: string, label: string, style: string) => {
     const items = groups.get(value) ?? [];
-    return <section key={value} aria-label={board ? label : value || empty} className={`${style} ${target === value ? "bg-accent ring-2 ring-inset ring-ring" : ""}`}
+    return <section key={value} aria-label={board ? label : value || empty} className={`${style} ${target === value ? "bg-workspace-selection/70 ring-1 ring-inset ring-slate-400" : ""}`}
       onDragOver={event => {
         if (!dragging || readOnly) return;
         event.preventDefault();
@@ -129,7 +129,7 @@ export function TableLayout({
           onDragStart={event => { event.dataTransfer.effectAllowed = "move"; setDragging(record); }}
           onDragEnd={() => { setDragging(null); setTarget(null); }}
           onClick={() => onOpenRecord?.(record.id)}
-          className={`mb-1.5 grid gap-2 rounded-md border bg-card p-2 text-card-foreground transition-colors hover:border-foreground/25 ${onOpenRecord ? "cursor-pointer" : ""} ${readOnly ? "" : "active:cursor-grabbing"}`}>
+          className={`mb-1.5 grid gap-2 rounded-md border border-slate-200 bg-card p-2.5 text-card-foreground transition-colors hover:border-slate-300 ${onOpenRecord ? "cursor-pointer" : ""} ${readOnly ? "" : "active:cursor-grabbing"}`}>
           <div className="flex items-start justify-between gap-1">
             <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
             <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
@@ -164,7 +164,7 @@ export function TableLayout({
         <button
           type="button"
           onClick={() => onAddRecordInLane(value)}
-          className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 dark:hover:bg-slate-200/40"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           <span>{t("structuredTable.views.boardAddInLane")}</span>
@@ -174,12 +174,12 @@ export function TableLayout({
   };
   if (board) return <div className="flex min-h-full flex-col">
     {!readOnly && (
-      <div className="border-b border-border/60 bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+      <div className="border-b border-[var(--workspace-memo-divider)] bg-transparent px-4 py-1.5 text-xs text-slate-500">
         {t("structuredTable.views.boardHint", { field: field.name })}
       </div>
     )}
-    <div className="flex min-h-full flex-1 gap-3 p-3">
-      {options.map(value => lane(value, value || empty, "w-64 shrink-0 rounded-lg bg-muted/50 px-2 pb-3"))}
+    <div className="flex min-h-full flex-1 gap-3 p-3 sm:px-4">
+      {options.map(value => lane(value, value || empty, "w-64 shrink-0 rounded-lg border border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/85 px-2 pb-2.5"))}
     </div>
   </div>;
 
@@ -188,31 +188,36 @@ export function TableLayout({
   const offset = (new Date(year, index, 1).getDay() + 6) % 7;
   const weeks = Math.ceil((offset + new Date(year, index + 1, 0).getDate()) / 7);
   const today = dayKey(new Date());
-  return <div className="p-3">
+  return <div className="p-3 sm:px-4">
     <div className="mb-2 flex flex-wrap items-center gap-2">
-      <strong className="text-sm">{month.toLocaleDateString(i18n.language, { year: "numeric", month: "long" })}</strong>
+      <strong className="text-sm font-semibold text-slate-900">{month.toLocaleDateString(i18n.language, { year: "numeric", month: "long" })}</strong>
       {!readOnly && (
-        <span className="mr-auto text-xs text-muted-foreground">
+        <span className="mr-auto text-xs text-slate-500">
           {t("structuredTable.views.calendarHint", { field: field.name })}
         </span>
       )}
       {readOnly && <span className="mr-auto" />}
-      <Button size="icon" variant="ghost" aria-label={t("structuredTable.views.previousMonth")} onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeft /></Button>
-      <Button size="sm" variant="outline" onClick={() => setMonth(new Date())}>{t("structuredTable.views.today")}</Button>
-      <Button size="icon" variant="ghost" aria-label={t("structuredTable.views.nextMonth")} onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRight /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label={t("structuredTable.views.previousMonth")} onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeft className="size-4" /></Button>
+      <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => setMonth(new Date())}>{t("structuredTable.views.today")}</Button>
+      <Button size="icon-sm" variant="ghost" aria-label={t("structuredTable.views.nextMonth")} onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRight className="size-4" /></Button>
     </div>
-    <div className="overflow-x-auto" role="region" aria-label={t("structuredTable.views.calendar")}>
-    <div className="grid min-w-[980px] grid-cols-7 border-l border-t">
-      {Array.from({ length: 7 }, (_, i) => <div key={i} className="border-b border-r py-2 text-center text-xs text-muted-foreground">
+    <div className="overflow-x-auto rounded-lg border border-[var(--workspace-divider)]" role="region" aria-label={t("structuredTable.views.calendar")}>
+    <div className="grid min-w-[980px] grid-cols-7">
+      {Array.from({ length: 7 }, (_, i) => <div key={i} className="border-b border-r border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/85 py-1.5 text-center text-xs font-medium text-slate-500 last:border-r-0">
         {new Date(year, index, 1 - offset + i).toLocaleDateString(i18n.language, { weekday: "short" })}
       </div>)}
       {Array.from({ length: weeks * 7 }, (_, i) => {
         const date = new Date(year, index, 1 - offset + i);
         const key = dayKey(date);
-        return lane(key, String(date.getDate()), `min-h-28 border-b border-r px-1 ${key === today ? "bg-primary/10" : date.getMonth() !== index ? "bg-muted/50 text-muted-foreground" : ""}`);
+        const isLastCol = i % 7 === 6;
+        return lane(
+          key,
+          String(date.getDate()),
+          `min-h-28 border-b border-[var(--workspace-memo-divider)] px-1 ${isLastCol ? "" : "border-r border-r-[var(--workspace-memo-divider)]"} ${key === today ? "bg-workspace-selection/55" : date.getMonth() !== index ? "bg-[var(--workspace-memo-list)]/55 text-slate-400" : ""}`,
+        );
       })}
     </div>
     </div>
-    {lane("", empty, "mt-3 min-h-16 rounded-md border border-dashed px-2")}
+    {lane("", empty, "mt-3 min-h-16 rounded-lg border border-dashed border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/50 px-2")}
   </div>;
 }

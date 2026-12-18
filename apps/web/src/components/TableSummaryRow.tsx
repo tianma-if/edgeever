@@ -17,6 +17,9 @@ import {
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 
+const SUMMARY_SURFACE_BG = "color-mix(in srgb, var(--workspace-memo-list) 72%, var(--workspace-editor))";
+const TOP_SEAM_SHADOW = "0 -1px 0 0 var(--workspace-divider)";
+
 export function TableSummaryRow({
   fields,
   columns,
@@ -35,14 +38,38 @@ export function TableSummaryRow({
   onChangeSummary: (fieldId: string, summary: TableSummaryType) => void;
 }) {
   const { t } = useTranslation();
+  const hasSummary = fields.some((_, index) => (columns[index]?.summary ?? "none") !== "none");
+  const showFooterFrame = hasLeadColumn || hasSummary;
+
+  if (readOnly && !showFooterFrame) return null;
+
+  const cellStyle = (base?: CSSProperties): CSSProperties | undefined => {
+    if (!showFooterFrame) {
+      if (!base) return undefined;
+      return {
+        ...base,
+        backgroundColor: "var(--workspace-editor)",
+        boxShadow: undefined,
+      };
+    }
+    return {
+      ...base,
+      backgroundColor: SUMMARY_SURFACE_BG,
+      boxShadow: base?.boxShadow ? `${TOP_SEAM_SHADOW}, ${base.boxShadow}` : TOP_SEAM_SHADOW,
+    };
+  };
+
+  const fieldCellClass = showFooterFrame
+    ? "border-b border-r border-[var(--workspace-divider)] px-1.5 py-1 text-xs"
+    : "px-1.5 py-1 text-xs";
 
   return (
-    <tfoot className="sticky bottom-0 z-10 bg-card/95 backdrop-blur-xs">
+    <tfoot className={showFooterFrame ? "sticky bottom-0 z-10" : "z-10"}>
       <tr>
         {hasLeadColumn && (
           <td
-            style={{ position: "sticky", left: 0, zIndex: 3, backgroundColor: "hsl(var(--card))" }}
-            className="border-t border-border bg-muted/30 px-2 py-1.5 text-center text-[11px] tabular-nums text-muted-foreground"
+            style={cellStyle({ position: "sticky", left: 0, zIndex: 3 })}
+            className="border-b border-r border-[var(--workspace-divider)] px-2 py-1.5 text-center text-[11px] font-medium tabular-nums text-slate-500"
           >
             {records.length}
           </td>
@@ -54,16 +81,16 @@ export function TableSummaryRow({
           return (
             <td
               key={field.id}
-              style={sticky[index]}
-              className="border-t border-border bg-muted/30 px-1.5 py-1 text-xs"
+              style={cellStyle(sticky[index])}
+              className={fieldCellClass}
             >
               {readOnly ? (
                 computed ? (
                   <div className="flex items-center justify-between gap-1 px-1.5 py-0.5 text-xs">
-                    <span className="truncate text-[11px] text-muted-foreground">
+                    <span className="truncate text-[11px] text-slate-400">
                       {t(`structuredTable.summary.${computed.type}`)}
                     </span>
-                    <span className="shrink-0 font-medium tabular-nums text-foreground">{computed.formatted}</span>
+                    <span className="shrink-0 font-medium tabular-nums text-slate-800">{computed.formatted}</span>
                   </div>
                 ) : null
               ) : (
@@ -72,13 +99,13 @@ export function TableSummaryRow({
                     <button
                       type="button"
                       aria-label={t("structuredTable.summary.selectForField", { name: field.name })}
-                      className={`group/sum flex h-7 w-full min-w-0 items-center justify-between gap-1 rounded px-1.5 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        computed ? "text-foreground" : "text-muted-foreground/70"
+                      className={`group/sum flex h-7 w-full min-w-0 items-center justify-between gap-1 rounded-md px-1.5 text-xs transition-colors hover:bg-workspace-selection/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 ${
+                        computed ? "text-slate-800" : "text-slate-400"
                       }`}
                     >
                       {computed ? (
                         <>
-                          <span className="truncate text-[11px] text-muted-foreground">
+                          <span className="truncate text-[11px] text-slate-400">
                             {t(`structuredTable.summary.${computed.type}`)}
                           </span>
                           <span className="shrink-0 font-medium tabular-nums">{computed.formatted}</span>
@@ -110,7 +137,10 @@ export function TableSummaryRow({
             </td>
           );
         })}
-        <td className="border-t border-border bg-muted/30" />
+        <td
+          style={cellStyle()}
+          className={showFooterFrame ? "border-b border-[var(--workspace-divider)]" : undefined}
+        />
       </tr>
     </tfoot>
   );

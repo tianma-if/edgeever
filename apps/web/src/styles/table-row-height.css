@@ -1,102 +1,3 @@
-.edgeever-data-table {
-  --table-surface: hsl(var(--card));
-  --table-header-bg: color-mix(in srgb, var(--workspace-memo-list) 74%, hsl(var(--card)));
-  --table-row-hover-bg: color-mix(in srgb, var(--workspace-memo-list) 58%, hsl(var(--card)));
-  --table-row-selected-bg: color-mix(in srgb, rgb(var(--brand-green-50-rgb)) 84%, hsl(var(--card)));
-  --table-ghost-bg: color-mix(in srgb, var(--workspace-editor) 55%, hsl(var(--card)));
-  --table-ghost-hover-bg: color-mix(in srgb, var(--workspace-memo-list) 68%, hsl(var(--card)));
-  --table-footer-bg: color-mix(in srgb, var(--workspace-memo-list) 68%, hsl(var(--card)));
-  --table-grid-line: color-mix(in srgb, hsl(var(--border)) 62%, transparent);
-  --table-row-line: color-mix(in srgb, hsl(var(--border)) 76%, transparent);
-  --table-header-line: hsl(var(--border));
-  --table-focus-border: rgb(var(--brand-green-600-rgb) / 0.85);
-  --table-focus-inset: rgb(var(--brand-green-600-rgb) / 0.18);
-  --table-focus-ring: rgb(var(--brand-green-500-rgb) / 0.14);
-}
-
-:root.dark .edgeever-data-table {
-  --table-surface: hsl(var(--card));
-  --table-header-bg: color-mix(in srgb, hsl(var(--muted)) 58%, hsl(var(--card)));
-  --table-row-hover-bg: color-mix(in srgb, hsl(var(--muted)) 42%, hsl(var(--card)));
-  --table-row-selected-bg: color-mix(in srgb, rgb(var(--brand-green-50-rgb)) 72%, hsl(var(--card)));
-  --table-ghost-bg: color-mix(in srgb, hsl(var(--muted)) 22%, hsl(var(--card)));
-  --table-ghost-hover-bg: color-mix(in srgb, hsl(var(--muted)) 46%, hsl(var(--card)));
-  --table-footer-bg: color-mix(in srgb, hsl(var(--muted)) 52%, hsl(var(--card)));
-  --table-grid-line: color-mix(in srgb, hsl(var(--border)) 58%, transparent);
-  --table-row-line: color-mix(in srgb, hsl(var(--border)) 74%, transparent);
-  --table-header-line: hsl(var(--border));
-  --table-focus-border: rgb(var(--brand-green-400-rgb) / 0.85);
-  --table-focus-inset: rgb(var(--brand-green-400-rgb) / 0.22);
-  --table-focus-ring: rgb(var(--brand-green-500-rgb) / 0.22);
-}
-
-.edgeever-data-table > thead th {
-  background-color: var(--table-header-bg);
-  border-bottom: 1px solid var(--table-header-line);
-  border-right: 1px solid var(--table-grid-line);
-}
-
-.edgeever-data-table > thead th:last-child {
-  border-right: 0;
-}
-
-.edgeever-data-table > tbody > tr[data-record-id] {
-  --table-cell-bg: var(--table-surface);
-}
-
-.edgeever-data-table > tbody > tr[data-record-id]:hover {
-  --table-cell-bg: var(--table-row-hover-bg);
-}
-
-.edgeever-data-table > tbody > tr[data-record-id][aria-selected="true"] {
-  --table-cell-bg: var(--table-row-selected-bg);
-}
-
-.edgeever-data-table > tbody > tr[data-ghost-row] {
-  --table-cell-bg: var(--table-ghost-bg);
-}
-
-.edgeever-data-table > tbody > tr[data-ghost-row]:hover,
-.edgeever-data-table > tbody > tr[data-ghost-row]:focus-within {
-  --table-cell-bg: var(--table-ghost-hover-bg);
-}
-
-.edgeever-data-table > tbody > tr[data-record-id] > td,
-.edgeever-data-table > tbody > tr[data-ghost-row] > td {
-  background-color: var(--table-cell-bg);
-  border-bottom: 1px solid var(--table-row-line);
-  border-right: 1px solid var(--table-grid-line);
-  transition: background-color 120ms ease;
-}
-
-.edgeever-data-table > tbody > tr[data-record-id] > td:last-child,
-.edgeever-data-table > tbody > tr[data-ghost-row] > td:last-child {
-  border-right: 0;
-}
-
-.edgeever-data-table > tbody > tr:last-child > td {
-  border-bottom-color: transparent;
-}
-
-.edgeever-data-table > tfoot td {
-  background-color: var(--table-footer-bg);
-  border-top: 1px solid var(--table-header-line);
-  border-right: 1px solid var(--table-grid-line);
-}
-
-.edgeever-data-table > tfoot td:last-child {
-  border-right: 0;
-}
-
-.edgeever-data-table [data-frozen-end] {
-  border-right-color: var(--table-header-line);
-  box-shadow: 4px 0 10px -4px rgb(var(--slate-900-rgb) / 0.1);
-}
-
-:root.dark .edgeever-data-table [data-frozen-end] {
-  box-shadow: 4px 0 12px -4px rgb(0 0 0 / 0.45);
-}
-
 table[data-row-height] tr[data-record-id] > td,
 table[data-row-height] tr[data-ghost-row] > td {
   padding-block: 3px 4px;
@@ -156,10 +57,7 @@ table[data-row-height]:not([data-row-height="low"]) .grid-cell-text {
 }
 
 .grid-data-cell:has(.grid-hit:enabled):hover {
-  background-image: linear-gradient(
-    rgb(var(--brand-green-500-rgb) / 0.04),
-    rgb(var(--brand-green-500-rgb) / 0.04)
-  );
+  background-image: linear-gradient(rgb(var(--slate-900-rgb) / 0.025), rgb(var(--slate-900-rgb) / 0.025));
 }
 
 .grid-data-cell .grid-inline-editor {
@@ -168,11 +66,10 @@ table[data-row-height]:not([data-row-height="low"]) .grid-cell-text {
   width: 100%;
   height: 100%;
   padding: 8px 15px;
+  font-size: 13px;
   line-height: 20px;
-  background-color: var(--table-surface, hsl(var(--card)));
-  border: 1px solid var(--table-focus-border, rgb(var(--brand-green-600-rgb) / 0.85));
+  border: 1px solid rgb(var(--slate-400-rgb));
   border-radius: 6px;
-  box-shadow: inset 0 0 0 1px var(--table-focus-inset, rgb(var(--brand-green-600-rgb) / 0.18)),
-    0 0 0 2px var(--table-focus-ring, rgb(var(--brand-green-500-rgb) / 0.14));
+  box-shadow: 0 0 0 2px rgb(var(--slate-900-rgb) / 0.08);
   outline: none;
 }

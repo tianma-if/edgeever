@@ -84,22 +84,28 @@ export function TableColumnOrder({
         <Button
           type="button"
           size="sm"
-          variant={hidden.length > 0 ? "soft" : "ghost"}
-          className="h-7 gap-1.5 px-2 text-xs"
+          variant="ghost"
+          className={`h-7 gap-1.5 px-2 text-xs ${
+            hidden.length > 0
+              ? "bg-workspace-selection font-medium text-slate-950 hover:bg-workspace-selection/90 hover:text-slate-950"
+              : "font-normal text-slate-600 hover:bg-workspace-selection/55 hover:text-slate-900"
+          }`}
         >
-          <Columns3 className="size-3.5" />
+          <Columns3 className={`size-3.5 ${hidden.length > 0 ? "text-slate-700" : "text-slate-400"}`} />
           {t("structuredTable.columnProperties")}
           {hidden.length > 0 && (
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+            <span className="tabular-nums text-[11px] text-slate-500">
+              {fields.length}/{fields.length + hidden.length}
+            </span>
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="max-h-[70vh] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto p-2"
+        className="max-h-[70vh] w-64 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border-slate-200 bg-card p-1.5 shadow-md"
         aria-label={t("structuredTable.columnProperties")}
       >
-        <div className="flex items-center justify-between px-2 pb-1 pt-0.5 text-[11px] font-medium text-muted-foreground">
+        <div className="flex items-center justify-between px-2 pb-1 pt-0.5 text-[11px] font-medium text-slate-400">
           <span>{t("structuredTable.visibleFields")}</span>
           <span className="tabular-nums">{fields.length}</span>
         </div>
@@ -108,42 +114,43 @@ export function TableColumnOrder({
             <div
               key={field.id}
               {...drag.targetProps(field.id, move)}
-              className="group/col relative flex items-center gap-1 rounded px-1 hover:bg-muted/50"
+              className="group/col relative flex h-8 items-center gap-0.5 rounded-md px-1.5 transition-colors hover:bg-slate-100/75 dark:hover:bg-slate-200/45"
             >
               <div
                 {...drag.sourceProps(field.id)}
-                className="flex min-w-0 flex-1 cursor-grab items-center gap-2 py-1.5 text-sm"
+                className="flex min-w-0 flex-1 cursor-grab items-center gap-1.5 text-xs text-slate-700 active:cursor-grabbing"
               >
-                <GripVertical className="size-3.5 shrink-0 text-muted-foreground/70" />
+                <GripVertical className="size-3 shrink-0 text-slate-300 transition-colors group-hover/col:text-slate-500" />
                 <span className="truncate">{field.name}</span>
               </div>
               <Button
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                className="text-muted-foreground opacity-55 transition-opacity hover:text-foreground group-hover/col:opacity-100 focus-visible:opacity-100 disabled:opacity-20"
+                className="size-5 text-slate-400 opacity-35 transition-opacity hover:bg-slate-200/70 hover:text-slate-800 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus-visible:opacity-100 disabled:opacity-15 dark:hover:bg-slate-300/20"
                 disabled={!i}
                 aria-label={t("structuredTable.moveColumnUp", { name: field.name })}
                 onClick={() => move(field.id, fields[i - 1]!.id, false)}
               >
-                <ArrowUp className="size-3.5" />
+                <ArrowUp className="size-3" />
               </Button>
               <Button
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                className="text-muted-foreground opacity-55 transition-opacity hover:text-foreground group-hover/col:opacity-100 focus-visible:opacity-100 disabled:opacity-20"
+                className="size-5 text-slate-400 opacity-35 transition-opacity hover:bg-slate-200/70 hover:text-slate-800 group-hover/col:opacity-100 group-focus-within/col:opacity-100 focus-visible:opacity-100 disabled:opacity-15 dark:hover:bg-slate-300/20"
                 disabled={i === fields.length - 1}
                 aria-label={t("structuredTable.moveColumnDown", { name: field.name })}
                 onClick={() => move(field.id, fields[i + 1]!.id, true)}
               >
-                <ArrowDown className="size-3.5" />
+                <ArrowDown className="size-3" />
               </Button>
               {hide && (
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span className="inline-flex shrink-0 pl-1">
                       <Switch
+                        size="sm"
                         checked
                         disabled={fields.length <= 1}
                         aria-label={t("structuredTable.columnMenu.hideField", { name: field.name })}
@@ -160,7 +167,7 @@ export function TableColumnOrder({
               )}
               {drag.marker?.id === field.id && (
                 <span
-                  className={`pointer-events-none absolute inset-x-0 h-0.5 bg-emerald-500 ${
+                  className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-full bg-slate-600 ${
                     drag.marker.after ? "bottom-0" : "top-0"
                   }`}
                 />
@@ -169,8 +176,8 @@ export function TableColumnOrder({
           ))}
         </div>
         {hidden.length > 0 && (
-          <div className="mt-2 border-t border-border/70 pt-2">
-            <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-medium text-muted-foreground">
+          <div className="mt-1.5 border-t border-slate-100 pt-1.5 dark:border-slate-200/70">
+            <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-medium text-slate-400">
               <span>{t("structuredTable.hiddenFields")}</span>
               <span className="tabular-nums">{hidden.length}</span>
             </div>
@@ -178,13 +185,14 @@ export function TableColumnOrder({
               {hidden.map((field) => (
                 <div
                   key={field.id}
-                  className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted/50"
+                  className="flex h-8 items-center justify-between gap-2 rounded-md px-2 text-xs text-slate-500 transition-colors hover:bg-slate-100/75 dark:hover:bg-slate-200/45"
                 >
                   <span className="min-w-0 flex-1 truncate">{field.name}</span>
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="inline-flex shrink-0">
                         <Switch
+                          size="sm"
                           checked={false}
                           aria-label={t("structuredTable.columnMenu.show", { name: field.name })}
                           onCheckedChange={(checked) => {
@@ -203,13 +211,13 @@ export function TableColumnOrder({
           </div>
         )}
         {onAddField && (
-          <div className="mt-2 border-t border-border/70 pt-1.5">
+          <div className="mt-1.5 border-t border-slate-100 pt-1.5 dark:border-slate-200/70">
             <Button
               type="button"
               size="sm"
               variant="ghost"
               disabled={addFieldDisabled}
-              className="w-full justify-start gap-2 text-xs text-muted-foreground hover:text-foreground"
+              className="h-7 w-full justify-start gap-1.5 px-2 text-xs font-normal text-slate-500 hover:bg-slate-100/75 hover:text-slate-900 dark:hover:bg-slate-200/45"
               onClick={() => {
                 setOpen(false);
                 onAddField();

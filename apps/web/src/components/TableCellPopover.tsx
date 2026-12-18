@@ -252,7 +252,7 @@ export const TableCellPopover = ({
             style={floatingStyles}
             onBlur={handleContainerBlur}
             onKeyDown={handleContainerKeyDown}
-            className={`z-30 flex flex-col overflow-hidden rounded-[4px] border border-primary bg-card text-foreground outline-none ${
+            className={`z-30 flex flex-col overflow-hidden rounded-md border border-slate-400 bg-card text-slate-900 ring-2 ring-slate-900/10 outline-none dark:border-slate-500 ${
               expanded ? "shadow-md" : "shadow-sm"
             } ${isPositioned ? "opacity-100" : "opacity-0"}`}
           >
@@ -263,7 +263,7 @@ export const TableCellPopover = ({
               aria-label={field.name}
               aria-description={t(singleLine ? "structuredTable.cellEditorSingleLineHint" : "structuredTable.cellEditorHint")}
               maxLength={CELL_TEXT_LIMIT}
-              className={`block min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-[15px] py-2 text-sm leading-5 text-foreground shadow-none whitespace-pre-wrap break-words [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-0 md:text-sm ${
+              className={`block min-h-0 w-full resize-none rounded-none border-0 bg-transparent px-[15px] py-2 text-[13px] leading-5 text-slate-800 shadow-none whitespace-pre-wrap break-words [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-0 md:text-[13px] ${
                 showCharCount ? "pb-6" : ""
               }`}
               onChange={(event) => {
@@ -276,7 +276,7 @@ export const TableCellPopover = ({
             {showCharCount ? (
               <span
                 aria-live="polite"
-                className="pointer-events-none absolute right-2 bottom-1 select-none rounded bg-card/90 px-1 text-[10px] tabular-nums text-muted-foreground"
+                className="pointer-events-none absolute right-2 bottom-1 select-none rounded bg-card/90 px-1 text-[10px] tabular-nums text-slate-400"
               >
                 {value.length}/{CELL_TEXT_LIMIT}
               </span>
@@ -291,11 +291,11 @@ export const TableCellPopover = ({
             style={floatingStyles}
             onBlur={handleContainerBlur}
             onKeyDown={handleContainerKeyDown}
-            className={`z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-border bg-card text-foreground shadow-lg outline-none ${isPositioned ? "opacity-100" : "opacity-0"}`}
+            className={`z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-slate-200 bg-card text-slate-900 shadow-lg outline-none ${isPositioned ? "opacity-100" : "opacity-0"}`}
           >
-            <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-3 py-1.5">
-              <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Icon className="size-3.5 shrink-0" aria-hidden={true} />
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 dark:border-slate-200/70 dark:bg-slate-200/30">
+              <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500">
+                <Icon className="size-3.5 shrink-0 text-slate-400" aria-hidden={true} />
                 <span className="truncate">{field.name}</span>
               </div>
               <div className="flex shrink-0 items-center gap-0.5">

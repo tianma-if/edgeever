@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -102,27 +102,39 @@ function TableRowMenuItems({
 export function TableRowLeadCell({
   rowIndex,
   selected,
+  hasSelection = false,
   readOnly,
   draggable,
   onToggleSelect,
-  onOpenDetail,
   onDragStart,
   onDragEnd,
 }: {
   rowIndex: number;
   selected: boolean;
+  hasSelection?: boolean;
   readOnly: boolean;
   draggable: boolean;
-  onToggleSelect: (checked: boolean) => void;
-  onOpenDetail: () => void;
+  onToggleSelect: (checked: boolean, options?: { shiftKey?: boolean }) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
 }) {
   const { t } = useTranslation();
+  const shiftKeyRef = useRef(false);
+  const showCheckboxAlways = selected || hasSelection;
+
+  if (readOnly) {
+    return (
+      <div className="flex h-8 w-full select-none items-center justify-center">
+        <span data-row-index="" className="text-[11px] tabular-nums text-slate-400">
+          {rowIndex + 1}
+        </span>
+      </div>
+    );
+  }
 
   return (
-    <div className="grid h-8 grid-cols-[24px_24px_24px] items-center justify-center justify-items-center">
-      {!readOnly && draggable ? (
+    <div className="relative flex h-8 w-full select-none items-center justify-center">
+      {draggable && (
         <span
           draggable
           onDragStart={(event) => {
@@ -131,43 +143,66 @@ export function TableRowLeadCell({
           }}
           onDragEnd={onDragEnd}
           aria-label={t("structuredTable.rowMenu.dragReorder")}
-          className="inline-flex size-6 cursor-grab items-center justify-center rounded text-muted-foreground/60 opacity-45 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 active:cursor-grabbing"
+          className="absolute left-1 z-[1] inline-flex h-6 w-4 cursor-grab items-center justify-center rounded text-slate-400 opacity-0 transition-opacity hover:text-slate-800 group-hover/row:opacity-100 group-focus-within/row:opacity-100 active:cursor-grabbing"
         >
           <GripVertical className="size-3.5" aria-hidden="true" />
         </span>
-      ) : (
-        <span aria-hidden="true" />
       )}
-      {!readOnly ? (
-        <Checkbox
-          checked={selected}
-          aria-label={t("structuredTable.batch.selectRow", { index: rowIndex + 1 })}
-          onCheckedChange={(checked) => onToggleSelect(checked === true)}
-          className={
-            selected
-              ? "opacity-100"
-              : "opacity-85 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
-          }
-        />
-      ) : (
-        <span className="text-[11px] tabular-nums text-muted-foreground">{rowIndex + 1}</span>
-      )}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={`size-6 text-muted-foreground hover:text-foreground ${ROW_REVEAL_CLASS}`}
-            aria-label={t("structuredTable.detail.open")}
-            onClick={onOpenDetail}
-          >
-            <PanelRightOpen className="size-3.5" aria-hidden="true" />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{t("structuredTable.detail.open")}</TooltipContent>
-      </Tooltip>
+      <span
+        data-row-index=""
+        aria-hidden="true"
+        className={`pointer-events-none text-[11px] tabular-nums text-slate-400 transition-opacity ${
+          showCheckboxAlways
+            ? "opacity-0"
+            : "opacity-100 group-hover/row:opacity-0 group-focus-within/row:opacity-0"
+        }`}
+      >
+        {rowIndex + 1}
+      </span>
+      <Checkbox
+        checked={selected}
+        aria-label={t("structuredTable.batch.selectRow", { index: rowIndex + 1 })}
+        onClick={(event) => {
+          shiftKeyRef.current = event.shiftKey;
+        }}
+        onCheckedChange={(checked) => {
+          const shiftKey = shiftKeyRef.current;
+          shiftKeyRef.current = false;
+          onToggleSelect(checked === true, { shiftKey });
+        }}
+        className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 before:absolute before:-inset-1.5 before:content-[''] ${
+          showCheckboxAlways
+            ? "opacity-100"
+            : "opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
+        }`}
+      />
     </div>
+  );
+}
+
+export function TableRowDetailTrigger({ onOpenDetail }: { onOpenDetail: () => void }) {
+  const { t } = useTranslation();
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          data-row-detail-trigger=""
+          aria-label={t("structuredTable.detail.open")}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenDetail();
+          }}
+          className="pointer-events-none absolute right-1.5 top-[7px] z-[2] size-6 rounded border border-[var(--workspace-divider)] bg-card/95 text-slate-500 opacity-0 shadow-xs transition-opacity hover:bg-workspace-selection hover:text-slate-900 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+        >
+          <PanelRightOpen className="size-3.5" aria-hidden="true" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{t("structuredTable.detail.open")}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -206,7 +241,7 @@ export function TableRowActionsCell(actions: TableRowActionHandlers) {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className={`size-7 text-muted-foreground hover:text-foreground ${open ? "opacity-100" : ROW_REVEAL_CLASS}`}
+                className={`size-7 text-slate-400 hover:text-slate-900 ${open ? "opacity-100" : ROW_REVEAL_CLASS}`}
                 aria-label={t("structuredTable.rowMenu.more")}
               >
                 <MoreHorizontal className="size-4" aria-hidden="true" />

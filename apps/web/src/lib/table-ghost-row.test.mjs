@@ -194,6 +194,7 @@ describe("writable grid field helpers", () => {
 describe("ghost row UI contracts", () => {
   const ghostRowSource = readFileSync(new URL("../components/TableGhostRow.tsx", import.meta.url), "utf8");
   const headerMoreMenuSource = readFileSync(new URL("../components/TableHeaderMoreMenu.tsx", import.meta.url), "utf8");
+  const viewControlsSource = readFileSync(new URL("../components/TableViewControls.tsx", import.meta.url), "utf8");
   const gallerySource = readFileSync(new URL("../components/TableGalleryView.tsx", import.meta.url), "utf8");
   const listSource = readFileSync(new URL("../components/TableListView.tsx", import.meta.url), "utf8");
   const tableEditorSource = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
@@ -207,9 +208,10 @@ describe("ghost row UI contracts", () => {
     expect(ghostRowSource).not.toMatch(/\stitle=/);
   });
 
-  test("moves standalone add-record button out of the top header into gallery, list, and more menu", () => {
+  test("moves standalone add-record button out of the top header into gallery, list, and view toolbar", () => {
     expect(tableEditorSource).not.toContain("structuredTable.addRecord");
-    expect(headerMoreMenuSource).toContain("structuredTable.addRecord");
+    expect(headerMoreMenuSource).not.toContain("structuredTable.addRecord");
+    expect(viewControlsSource).toContain("structuredTable.addRecord");
     expect(gallerySource).toContain("structuredTable.addRecord");
     expect(listSource).toContain("structuredTable.addRecord");
   });

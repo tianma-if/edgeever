@@ -63,8 +63,10 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
 
     await expect(realRows).toHaveCount(2);
     await expect(ghostRow).toHaveCount(1);
-    await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(0);
-    await expect(grid.getByRole("checkbox", { name: /^选择第 / })).toHaveCount(0);
+    await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(1);
+    await expect(realRows.nth(0).locator("[data-row-index]")).toHaveText("1");
+    await expect(realRows.nth(1).locator("[data-row-index]")).toHaveText("2");
+    await expect(page.getByRole("region", { name: /^已选 \d+ 条记录$/ })).toHaveCount(0);
     await expect(page.locator(".edgeever-workspace-editor")).toContainText("2 条记录");
 
     const writes: string[] = [];
@@ -166,31 +168,29 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     await expect(page.getByRole("button", { name: "查看记录", exact: true })).toBeVisible();
     expect((await hiddenSave).status()).toBe(200);
 
-    // 8. Lead multi-select column stays hidden until leftmost icon-only toolbar "多选" is toggled; in selection mode the lead "+" button, checkboxes, drag handles, summary count, and batch bar appear and clear on exit.
+    // 8. Feishu-style always-present lead column shows row indices by default, supports direct hover/click & Shift range selection, auto-shows batch bar, and places detail trigger on column 1 hover.
     await page.getByPlaceholder("搜索记录…").fill("");
-    await expect(ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "默认视图", exact: true }).click();
     const toolbar = page.locator("[data-table-view-toolbar]");
-    const selectModeButton = toolbar.getByRole("button", { name: "多选", exact: true });
-    await expect(toolbar.locator("button").first()).toHaveAttribute("aria-label", "多选");
-    await expect(selectModeButton).toHaveText("");
-    await expect(selectModeButton).toHaveAttribute("aria-pressed", "false");
-    await selectModeButton.click();
-    await expect(selectModeButton).toHaveAttribute("aria-pressed", "true");
+    await expect(toolbar.getByRole("button", { name: "多选", exact: true })).toHaveCount(0);
     await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(1);
     await expect(grid.locator("tfoot td").first()).toHaveText("8");
-    await expect(page.getByRole("region", { name: "已选 0 条记录" })).toBeVisible();
     await ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true }).click();
     await expect(titleInput).toBeFocused();
     await titleInput.press("Escape");
     await expect(titleEditor).toHaveCount(0);
-    await expect(selectModeButton).toHaveAttribute("aria-pressed", "true");
+    await realRows.nth(0).hover();
     await grid.getByRole("checkbox", { name: "选择第 1 行", exact: true }).click();
     await expect(page.getByRole("region", { name: "已选 1 条记录" })).toBeVisible();
-    await page.getByRole("button", { name: "退出多选", exact: true }).click();
-    await expect(selectModeButton).toHaveAttribute("aria-pressed", "false");
-    await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(0);
-    await expect(grid.getByRole("checkbox", { name: /^选择第 / })).toHaveCount(0);
+    await grid.getByRole("checkbox", { name: "选择第 3 行", exact: true }).click({ modifiers: ["Shift"] });
+    await expect(page.getByRole("region", { name: "已选 3 条记录" })).toBeVisible();
+    await page.getByRole("button", { name: "取消选择", exact: true }).click();
+    await expect(page.getByRole("region", { name: /^已选 \d+ 条记录$/ })).toHaveCount(0);
+    await realRows.nth(0).hover();
+    await realRows.nth(0).locator("[data-row-detail-trigger]").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
     // 9. Enabling grouping hides the ghost row; clearing grouping brings it back.
     await page.getByRole("button", { name: "分组", exact: true }).click();
@@ -260,7 +260,7 @@ test("places view tabs and Feishu-style toolbar on separate rows and supports to
     expect(tabsBox && toolbarBox && toolbarBox.y >= tabsBox.y + tabsBox.height - 1).toBe(true);
     await expect(viewTabs.getByRole("button", { name: "视图操作", exact: true })).toBeVisible();
 
-    const orderedLeftButtons = ["添加记录", "字段配置", "筛选", "分组", "排序", "行高", "多选"];
+    const orderedLeftButtons = ["添加记录", "字段配置", "筛选", "分组", "排序", "行高"];
     const boxes = await Promise.all(
       orderedLeftButtons.map((name) => viewToolbar.getByRole("button", { name, exact: true }).boundingBox()),
     );

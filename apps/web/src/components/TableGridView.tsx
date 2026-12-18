@@ -17,15 +17,16 @@ import {
 import { TableColumnMenu, type ColumnAction } from "./TableColumnMenu";
 import { useColumnDrag, type MoveColumn } from "./TableColumnOrder";
 import { TableGroupHeaderRow } from "./TableGroupHeaderRow";
-import { TableRowActionsCell, TableRowContextMenu, TableRowLeadCell } from "./TableRowActionsMenu";
+import { TableRowActionsCell, TableRowContextMenu, TableRowDetailTrigger, TableRowLeadCell } from "./TableRowActionsMenu";
 import { TableSummaryRow } from "./TableSummaryRow";
 import { Checkbox } from "./ui/checkbox";
 import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
+import type { ToggleSelectRecordOptions } from "./useTableSelectionMode";
 
 const ROW_HEIGHT = { low: 40, medium: 64, high: 88, extraHigh: 136, auto: 40 };
 const GROUP_HEADER_HEIGHT = 38;
 const TABLE_ROW_OVERSCAN = 6;
-const TABLE_LEAD_WIDTH = 80;
+const TABLE_LEAD_WIDTH = 60;
 const TABLE_FIELD_WIDTH = 160;
 const TABLE_ATTACHMENT_WIDTH = 240;
 const TABLE_ACTION_WIDTH = 40;
@@ -49,8 +50,8 @@ export function TableGridView({
   recordLimitReached,
   scrollRef,
   editingRecordId,
+  editingFieldId,
   inspectingRecordId,
-  selectionMode = false,
   selectedIds,
   onToggleSelect,
   onToggleSelectAll,
@@ -86,10 +87,10 @@ export function TableGridView({
   recordLimitReached: boolean;
   scrollRef: React.RefObject<HTMLDivElement | null>;
   editingRecordId?: string;
+  editingFieldId?: string;
   inspectingRecordId?: string;
-  selectionMode?: boolean;
   selectedIds: ReadonlySet<string>;
-  onToggleSelect: (recordId: string, checked: boolean) => void;
+  onToggleSelect: (recordId: string, checked: boolean, options?: ToggleSelectRecordOptions) => void;
   onToggleSelectAll: (checked: boolean) => void;
   onMoveColumn: MoveColumn;
   onResizeColumn: (fieldId: string, width: number) => void;
@@ -129,8 +130,8 @@ export function TableGridView({
     () => (activeView.groupBy ? document.fields.find((f) => f.id === activeView.groupBy!.fieldId) ?? null : null),
     [activeView.groupBy, document.fields],
   );
-  const showLeadColumn = !readOnly && selectionMode;
-  const canDragRows = showLeadColumn && !groupField && activeView.sorts.length === 0;
+  const showLeadColumn = true;
+  const canDragRows = !readOnly && !groupField && activeView.sorts.length === 0;
   const canInsertAdjacent = !groupField && activeView.sorts.length === 0;
 
   useEffect(() => {
@@ -168,6 +169,10 @@ export function TableGridView({
     });
     return map;
   }, [flatItems]);
+  const orderedRowIds = useMemo(
+    () => flatItems.filter((item): item is Extract<FlatGridItem, { kind: "row" }> => item.kind === "row").map((item) => item.row.id),
+    [flatItems],
+  );
 
   const editingIndex = editingRecordId ? rowItemIndices.get(editingRecordId) : undefined;
   const inspectingIndex = inspectingRecordId ? rowItemIndices.get(inspectingRecordId) : undefined;
@@ -258,7 +263,9 @@ export function TableGridView({
       : column.width ?? (gridFields[index]!.type === "attachment" ? TABLE_ATTACHMENT_WIDTH : TABLE_FIELD_WIDTH),
   );
   const frozenEnd = columns.findIndex((column) => column.freezeEnd);
-  const leadWidth = showLeadColumn ? TABLE_LEAD_WIDTH : 0;
+  const leadWidth = TABLE_LEAD_WIDTH;
+  const headerSurfaceBg = "color-mix(in srgb, var(--workspace-memo-list) 72%, var(--workspace-editor))";
+  const selectedStickyBg = "color-mix(in srgb, var(--workspace-selection) 65%, var(--workspace-editor))";
   let left = leadWidth;
   const sticky = fieldWidths.map((width, index) => {
     const offset = left;
@@ -267,17 +274,30 @@ export function TableGridView({
       position: "sticky" as const,
       left: offset,
       zIndex: 2,
-      backgroundColor: "hsl(var(--card))",
-      boxShadow: index === frozenEnd ? "inset -1px 0 hsl(var(--border))" : undefined,
+      backgroundColor: "var(--workspace-editor)",
+      boxShadow: index === frozenEnd
+        ? "inset -1px 0 rgb(var(--slate-400-rgb) / 0.35), 2px 0 6px -2px rgb(var(--slate-900-rgb) / 0.1)"
+        : undefined,
     };
   });
+  const selectedSticky = sticky.map((style) => (style ? { ...style, backgroundColor: selectedStickyBg } : undefined));
+  const headerSticky = sticky.map((style) => (style ? { ...style, backgroundColor: headerSurfaceBg } : undefined));
   const leadSticky = {
     position: "sticky" as const,
     left: 0,
     zIndex: 3,
-    backgroundColor: "hsl(var(--card))",
+    backgroundColor: "var(--workspace-editor)",
   };
-  const totalColSpan = fieldWidths.length + 1 + (showLeadColumn ? 1 : 0);
+  const selectedLeadSticky = {
+    ...leadSticky,
+    backgroundColor: selectedStickyBg,
+  };
+  const headerLeadSticky = {
+    ...leadSticky,
+    backgroundColor: headerSurfaceBg,
+  };
+  const totalColSpan = fieldWidths.length + 2;
+  const hasSelection = selectedIds.size > 0;
   const allVisibleSelected = rows.length > 0 && rows.every((row) => selectedIds.has(row.id));
   const someVisibleSelected = rows.some((row) => selectedIds.has(row.id));
 
@@ -301,25 +321,27 @@ export function TableGridView({
       aria-rowcount={rows.length + 1 + (ghostRow ? 1 : 0)}
     >
       <colgroup>
-        {showLeadColumn && <col style={{ width: TABLE_LEAD_WIDTH }} />}
+        <col style={{ width: TABLE_LEAD_WIDTH }} />
         {gridFields.map((field, index) => <col key={field.id} style={{ width: fieldWidths[index] }} />)}
         <col style={{ width: TABLE_ACTION_WIDTH }} />
       </colgroup>
-      <thead data-reordering={drag.marker ? "" : undefined} className="group/headers sticky top-0 z-10 bg-card">
+      <thead
+        data-reordering={drag.marker ? "" : undefined}
+        style={{ backgroundColor: headerSurfaceBg }}
+        className="group/headers sticky top-0 z-10"
+      >
         <tr>
-          {showLeadColumn && (
-            <th scope="col" style={leadSticky} className="border-b border-border/70 bg-muted/20 px-1 py-1 text-center">
-              {rows.length > 0 && (
-                <div className="flex items-center justify-center">
-                  <Checkbox
-                    checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
-                    aria-label={t("structuredTable.batch.selectAll")}
-                    onCheckedChange={(checked) => onToggleSelectAll(checked === true)}
-                  />
-                </div>
-              )}
-            </th>
-          )}
+          <th scope="col" data-lead-col="" style={headerLeadSticky} className="border-b border-r border-[var(--workspace-divider)] px-0 py-1 text-center">
+            {!readOnly && rows.length > 0 && (
+              <div className="flex items-center justify-center">
+                <Checkbox
+                  checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
+                  aria-label={t("structuredTable.batch.selectAll")}
+                  onCheckedChange={(checked) => onToggleSelectAll(checked === true)}
+                />
+              </div>
+            )}
+          </th>
           {gridFields.map((field, index) => (
             <TableColumnMenu
               key={field.id}
@@ -342,16 +364,17 @@ export function TableGridView({
               run={(action) => onColumnAction(action, field, index)}
             >
               <th
-                style={sticky[index]}
+                data-field-id={field.id}
+                style={headerSticky[index]}
                 {...(readOnly ? {} : drag.targetProps(field.id, onMoveColumn))}
                 scope="col"
-                className="relative border-b border-border/70 bg-muted/20 px-2 py-1 text-left font-medium"
+                className="relative border-b border-r border-[var(--workspace-divider)] px-2 py-1 text-left font-medium"
               >
                 <div {...(readOnly ? {} : drag.sourceProps(field.id))}>
                   {renderHeader(field)}
                 </div>
                 {drag.marker?.id === field.id && (
-                  <span className={`pointer-events-none absolute inset-y-0 z-20 w-[3px] bg-emerald-500 ${drag.marker.after ? "right-0" : "left-0"}`} />
+                  <span className={`pointer-events-none absolute inset-y-0 z-20 w-[2px] bg-slate-500 ${drag.marker.after ? "right-0" : "left-0"}`} />
                 )}
                 {!readOnly && renderResizeHandle(
                   field,
@@ -362,7 +385,7 @@ export function TableGridView({
               </th>
             </TableColumnMenu>
           ))}
-          <th scope="col" className="border-b border-border/70 bg-muted/20 px-1 py-1 text-center">
+          <th scope="col" className="border-b border-[var(--workspace-divider)] px-1 py-1 text-center">
             {renderAddFieldHeader?.()}
           </th>
         </tr>
@@ -443,36 +466,37 @@ export function TableGridView({
                     setDraggingRowId(null);
                     setDropTarget(null);
                   }}
-                  className={`group/row hover:bg-muted/25 ${isSelected ? "bg-muted/35" : ""} ${
-                    isDropAbove ? "shadow-[inset_0_2px_0_0_rgb(var(--brand-green-500-rgb))]" : isDropBelow ? "shadow-[inset_0_-2px_0_0_rgb(var(--brand-green-500-rgb))]" : ""
+                  className={`group/row transition-colors hover:bg-workspace-selection/35 ${isSelected ? "bg-workspace-selection/65" : ""} ${
+                    isDropAbove ? "shadow-[inset_0_2px_0_0_rgb(var(--slate-600-rgb))]" : isDropBelow ? "shadow-[inset_0_-2px_0_0_rgb(var(--slate-600-rgb))]" : ""
                   }`}
                 >
-                  {showLeadColumn && (
-                    <td style={leadSticky} className="border-b border-border/70 px-1 py-1 align-top">
-                      <TableRowLeadCell
-                        rowIndex={entry.rowIndex}
-                        selected={isSelected}
-                        readOnly={readOnly}
-                        draggable={canDragRows}
-                        onToggleSelect={(checked) => onToggleSelect(row.id, checked)}
-                        onOpenDetail={rowActions.onOpenDetail}
-                        onDragStart={() => setDraggingRowId(row.id)}
-                        onDragEnd={() => { setDraggingRowId(null); setDropTarget(null); }}
-                      />
-                    </td>
-                  )}
+                  <td data-lead-col="" style={isSelected ? selectedLeadSticky : leadSticky} className="border-b border-r border-[var(--workspace-divider)] px-0 py-1 align-top">
+                    <TableRowLeadCell
+                      rowIndex={entry.rowIndex}
+                      selected={isSelected}
+                      hasSelection={hasSelection}
+                      readOnly={readOnly}
+                      draggable={canDragRows}
+                      onToggleSelect={(checked, options) => onToggleSelect(row.id, checked, { ...options, orderedIds: orderedRowIds })}
+                      onDragStart={() => setDraggingRowId(row.id)}
+                      onDragEnd={() => { setDraggingRowId(null); setDropTarget(null); }}
+                    />
+                  </td>
                   {gridFields.map((field, fieldIndex) => (
                     <td
                       key={field.id}
                       data-field-id={field.id}
-                      style={sticky[fieldIndex]}
+                      style={isSelected ? selectedSticky[fieldIndex] : sticky[fieldIndex]}
                       onKeyDown={onCellKeyDown}
-                      className="grid-data-cell relative overflow-hidden border-b border-border/70 px-2 py-1 align-top"
+                      className="grid-data-cell group/cell relative overflow-hidden border-b border-r border-[var(--workspace-divider)] px-2 py-1 align-top"
                     >
                       {renderCell(field, row)}
+                      {fieldIndex === 0 && !(editingRecordId === row.id && editingFieldId === field.id) && (
+                        <TableRowDetailTrigger onOpenDetail={rowActions.onOpenDetail} />
+                      )}
                     </td>
                   ))}
-                  <td className="border-b border-border/70 px-1 py-1 align-top">
+                  <td className="border-b border-[var(--workspace-divider)] px-1 py-1 align-top">
                     <TableRowActionsCell {...rowActions} />
                   </td>
                 </tr>

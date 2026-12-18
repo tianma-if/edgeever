@@ -202,8 +202,7 @@ for (const { version, offlineUpgrade, name } of [
       await page.getByRole("button", { name: "撤销上次记录修改" }).click();
       await expect(stamp).toHaveAttribute("data-value", "");
     }
-    await page.getByRole("button", { name: "更多表操作", exact: true }).click();
-    await page.getByRole("menuitem", { name: /^自动化/ }).click();
+    await page.getByRole("button", { name: /^自动化/ }).click();
     await dialog.getByRole("button", { name: "应用" }).click();
     await expect(dialog).toBeHidden();
     const unchanged = await (await page.request.get(`/api/v1/memos/${memo.id}`)).json();
@@ -246,8 +245,7 @@ for (const { version, offlineUpgrade, name } of [
     }
     await dialog.getByRole("button", { name: "应用" }).click();
     await expect(dialog).toBeHidden();
-    await page.getByRole("button", { name: "更多表操作", exact: true }).click();
-    await page.getByRole("menuitem", { name: /^自动化/ }).click();
+    await page.getByRole("button", { name: /^自动化/ }).click();
     await dialog.getByRole("button", { name: "新增规则" }).click();
     await expect(dialog.getByLabel("触发条件")).toContainText("状态");
     await expect(dialog.getByLabel("变为")).toContainText("已完成");

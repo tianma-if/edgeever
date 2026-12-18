@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import CodeMirror from "@uiw/react-codemirror";
 import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { useAppearanceTheme } from "./ThemeProvider";
-import { Zap, Plus, Trash2 } from "lucide-react";
+import { Workflow, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, tableViewLayoutRequiredFieldIds, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
@@ -370,7 +370,7 @@ export function TableCalculations({
     finally { setBusy(false); }
   };
   return <Functions.Provider value={functions}><ExpressionValidity.Provider value={setValidity}><Dialog open={open} onOpenChange={setOpen}>
-    {!hideTrigger && <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Zap className="size-[13px]" />{t("calculations.automation")}</Button></DialogTrigger>}
+    {!hideTrigger && <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Workflow className="size-[13px]" />{t("calculations.automation")}</Button></DialogTrigger>}
     <DialogContent className="max-h-[90vh] min-w-0 gap-3 overflow-auto sm:max-w-[740px] [&>*]:min-w-0">
       <DialogTitle>{t("calculations.automation")}</DialogTitle>
       {!rules.length && <p className="text-sm text-muted-foreground">{t("calculations.intro")}</p>}

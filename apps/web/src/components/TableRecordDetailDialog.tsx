@@ -121,7 +121,7 @@ function DetailTextField({
           disabled={readOnly}
           placeholder="https://"
           aria-label={field.name}
-          className="h-9 flex-1 text-sm"
+          className="h-8 flex-1 text-[13px]"
           onChange={(event) => setDraft(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
@@ -139,9 +139,9 @@ function DetailTextField({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t("structuredTable.openUrl", { url: safeUrl })}
-                className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-card text-slate-500 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
               >
-                <ExternalLink className="size-4" />
+                <ExternalLink className="size-3.5" />
               </a>
             </TooltipTrigger>
             <TooltipContent className="max-w-xs break-all">{safeUrl}</TooltipContent>
@@ -159,7 +159,7 @@ function DetailTextField({
         value={draft}
         disabled={readOnly}
         aria-label={field.name}
-        className="h-9 text-sm tabular-nums"
+        className="h-8 text-[13px] tabular-nums"
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
         onKeyDown={(event) => {
@@ -180,7 +180,7 @@ function DetailTextField({
         maxLength={CELL_TEXT_LIMIT}
         rows={draft.includes("\n") || draft.length > 60 ? 3 : 1}
         aria-label={field.name}
-        className="min-h-9 resize-y text-sm leading-relaxed"
+        className="min-h-8 resize-y border-slate-200 text-[13px] leading-relaxed"
         onChange={(event) => { setDraft(event.target.value); setLimitError(false); }}
         onBlur={commit}
       />
@@ -249,15 +249,15 @@ function DetailAttachmentField({
             const href = toDesktopResourceUrl(tableAttachmentUrl(item.resourceId));
             const image = isImageAttachment(item);
             return (
-              <div key={item.resourceId} className="flex items-center gap-2 rounded-md border border-border/70 bg-muted/20 px-2 py-1.5">
+              <div key={item.resourceId} className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50/60 px-2 py-1.5 dark:bg-slate-200/30">
                 {image ? (
                   <a href={href} target="_blank" rel="noreferrer" className="size-10 shrink-0 overflow-hidden rounded">
                     <img src={href} alt={item.filename} className="size-full object-cover" />
                   </a>
                 ) : (
-                  <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <Paperclip className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
                 )}
-                <a href={href} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-sm text-foreground hover:underline">
+                <a href={href} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-[13px] text-slate-800 hover:underline">
                   {item.filename}
                 </a>
                 <Tooltip>
@@ -397,9 +397,9 @@ export function TableRecordDetailDialog({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        className="fixed inset-y-0 right-0 left-auto top-0 flex h-[100dvh] w-full max-w-lg translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-l border-border bg-card p-0 shadow-xl sm:rounded-l-xl"
+        className="fixed inset-y-0 right-0 left-auto top-0 flex h-[100dvh] w-full max-w-lg translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-l border-slate-200 bg-card p-0 shadow-lg sm:rounded-l-lg"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-slate-200/70">
           <div className="flex min-w-0 items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
@@ -407,6 +407,7 @@ export function TableRecordDetailDialog({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  className="text-slate-500 hover:text-slate-900"
                   disabled={!prevId}
                   aria-label={t("structuredTable.detail.previousRecord")}
                   onClick={() => prevId && onNavigate(prevId)}
@@ -422,6 +423,7 @@ export function TableRecordDetailDialog({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  className="text-slate-500 hover:text-slate-900"
                   disabled={!nextId}
                   aria-label={t("structuredTable.detail.nextRecord")}
                   onClick={() => nextId && onNavigate(nextId)}
@@ -432,7 +434,7 @@ export function TableRecordDetailDialog({
               <TooltipContent>{t("structuredTable.detail.nextRecord")}</TooltipContent>
             </Tooltip>
             {currentIdx >= 0 && (
-              <span className="ml-1 text-xs tabular-nums text-muted-foreground">
+              <span className="ml-1 text-xs tabular-nums text-slate-400">
                 {currentIdx + 1} / {visibleRecordIds.length}
               </span>
             )}
@@ -447,7 +449,7 @@ export function TableRecordDetailDialog({
                 disabled={Boolean(openingRecordId)}
                 onClick={() => onOpenPage(recordId)}
               >
-                {openingRecordId === recordId ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}
+                {openingRecordId === recordId ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5 text-slate-500" />}
                 {t("structuredTable.views.openRowNote")}
               </Button>
             )}
@@ -457,6 +459,7 @@ export function TableRecordDetailDialog({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
+                  className="text-slate-500 hover:text-slate-900"
                   aria-label={t("calculations.activity")}
                   onClick={() => onActivity(recordId)}
                 >
@@ -473,6 +476,7 @@ export function TableRecordDetailDialog({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
+                      className="text-slate-500 hover:text-slate-900"
                       disabled={recordLimitReached}
                       aria-label={t("structuredTable.detail.duplicateRecord")}
                       onClick={() => onDuplicate(recordId)}
@@ -488,7 +492,7 @@ export function TableRecordDetailDialog({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      className="text-muted-foreground hover:text-destructive"
+                      className="text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                       aria-label={t("structuredTable.deleteRecord")}
                       onClick={() => { onDelete(recordId); onClose(); }}
                     >
@@ -501,7 +505,7 @@ export function TableRecordDetailDialog({
             )}
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button type="button" variant="ghost" size="icon-xs" aria-label={t("common.close")} onClick={onClose}>
+                <Button type="button" variant="ghost" size="icon-xs" className="text-slate-500 hover:text-slate-900" aria-label={t("common.close")} onClick={onClose}>
                   <X className="size-4" />
                 </Button>
               </TooltipTrigger>
@@ -511,10 +515,10 @@ export function TableRecordDetailDialog({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          <DialogTitle className="mb-4 break-words text-lg font-semibold text-foreground">
+          <DialogTitle className="mb-4 break-words text-base font-semibold text-slate-900">
             {headerTitle}
           </DialogTitle>
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {orderedFields.map(({ field, hidden }) => {
               const isFormula = Object.hasOwn(document.computed ?? {}, field.id);
               const Icon = FIELD_ICONS[isFormula ? "formula" : field.type];
@@ -525,26 +529,26 @@ export function TableRecordDetailDialog({
 
               return (
                 <div key={field.id} className="grid gap-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                    <Icon className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                     <span className="truncate">{field.name}</span>
                     {isFormula && (
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-normal text-slate-500 dark:bg-slate-200/45">
                         {t("calculations.textMode")}
                       </span>
                     )}
                     {hidden && (
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal">
+                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-normal text-slate-500 dark:bg-slate-200/45">
                         {t("structuredTable.detail.hiddenInView")}
                       </span>
                     )}
                   </div>
                   {isFormula ? (
-                    <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2 text-sm text-foreground">
-                      {textValue || <span className="text-muted-foreground">—</span>}
+                    <div className="rounded-md border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-[13px] text-slate-800 dark:bg-slate-200/30">
+                      {textValue || <span className="text-slate-400">—</span>}
                     </div>
                   ) : field.type === "checkbox" ? (
-                    <label className="flex items-center gap-2 py-1 text-sm text-foreground">
+                    <label className="flex items-center gap-2 py-1 text-[13px] text-slate-800">
                       <Checkbox
                         checked={rawValue === true}
                         disabled={fieldReadOnly}
@@ -556,7 +560,7 @@ export function TableRecordDetailDialog({
                   ) : field.type === "date" || field.type === "datetime" ? (
                     <DatePicker
                       label={field.name}
-                      className="h-9 w-full text-sm"
+                      className="h-8 w-full text-[13px]"
                       value={textValue}
                       withTime={field.type === "datetime"}
                       disabled={fieldReadOnly}
@@ -565,12 +569,12 @@ export function TableRecordDetailDialog({
                   ) : field.type === "select" ? (
                     <TableSelect
                       aria-label={field.name}
-                      className="h-9 w-full rounded-md border border-border bg-card px-2.5 text-sm shadow-none"
+                      className="h-8 w-full rounded-md border border-slate-200 bg-card px-2.5 text-[13px] shadow-none"
                       value={textValue}
                       disabled={fieldReadOnly}
                       onValueChange={(next) => onChangeCell(recordId, field.id, next)}
                     >
-                      <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>
+                      <TableOption value=""><span className="text-slate-400">—</span></TableOption>
                       {textValue && !(field.options ?? []).includes(textValue) && (
                         <TableOption value={textValue}><SelectOptionBadge value={textValue} field={field} /></TableOption>
                       )}
@@ -583,7 +587,7 @@ export function TableRecordDetailDialog({
                       field={field}
                       values={multiSelectList(rawValue)}
                       disabled={fieldReadOnly}
-                      className="min-h-9 border-border bg-card px-2.5 py-1.5"
+                      className="min-h-8 border-slate-200 bg-card px-2.5 py-1"
                       onChange={(next) => onChangeCell(recordId, field.id, next)}
                       onCreateOption={!fieldReadOnly ? (option) => onCreateOption(field.id, option) : undefined}
                     />

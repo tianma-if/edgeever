@@ -8,6 +8,7 @@ import {
   resolveCardSummaryFields,
   resolveCardTitleField,
 } from "./table-card-fields.ts";
+import { applyTableRowSelection } from "../components/useTableSelectionMode.ts";
 
 const labels = {
   checked: "Checked",
@@ -309,6 +310,7 @@ describe("table view UI contracts", () => {
     "../components/TableListView.tsx",
     "../components/TableLayout.tsx",
     "../components/TableColumnOrder.tsx",
+    "../components/TableAutomationButton.tsx",
     "../components/TableHeaderMoreMenu.tsx",
   ];
 
@@ -350,29 +352,59 @@ describe("table view UI contracts", () => {
     expect(source).not.toContain("EyeOff");
   });
 
-  test("TableHeaderMoreMenu consolidates form, automation, and export actions without hardcoded blue accents", () => {
+  test("TableHeaderMoreMenu consolidates form and export actions while TableAutomationButton renders icon + label in the toolbar with Workflow icon", () => {
     const moreMenu = readFileSync(new URL("../components/TableHeaderMoreMenu.tsx", import.meta.url), "utf8");
+    const automationButton = readFileSync(new URL("../components/TableAutomationButton.tsx", import.meta.url), "utf8");
+    const calculations = readFileSync(new URL("../components/TableCalculations.tsx", import.meta.url), "utf8");
+    const editor = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
     const controls = readFileSync(new URL("../components/TableViewControls.tsx", import.meta.url), "utf8");
     const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
     const attachment = readFileSync(new URL("../components/TableAttachmentCell.tsx", import.meta.url), "utf8");
 
     expect(moreMenu).toContain("structuredTable.moreActions");
-    expect(moreMenu).toContain("calculations.automation");
+    expect(moreMenu).not.toContain("calculations.automation");
+    expect(moreMenu).not.toContain("Zap");
     expect(moreMenu).toContain("structuredTable.exportCsv");
     expect(moreMenu).toContain("structuredTable.exportXlsx");
+    expect(automationButton).toContain("Workflow");
+    expect(automationButton).toContain('{t("calculations.automation")}');
+    expect(automationButton).toContain('size="sm"');
+    expect(automationButton).not.toContain('size="icon"');
+    expect(automationButton).not.toContain("Zap");
+    expect(calculations).toContain("Workflow");
+    expect(calculations).not.toContain("Zap");
+    expect(editor).toContain("toolbarActions={!readOnly ? (");
+    expect(editor).toContain("<TableAutomationButton");
+    expect(controls.indexOf("{toolbarActions && (")).toBeGreaterThan(controls.indexOf('structuredTable.rowHeight.label'));
     expect(controls).not.toContain("text-blue-600");
     expect(grid).not.toContain("bg-blue-500");
     expect(grid).not.toContain("#3b82f6");
     expect(attachment).not.toContain("after:bg-blue-500");
   });
 
-  test("TableRowActionsMenu moves record detail to sticky lead cell, collapses right column to hover menu, and wires row ContextMenu", () => {
+  test("applyTableRowSelection supports single toggles and Shift range selection in visual order", () => {
+    const ordered = ["r1", "r2", "r3", "r4", "r5"];
+    const first = applyTableRowSelection(new Set(), "r2", true, ordered, null, false);
+    expect([...first]).toEqual(["r2"]);
+
+    const forwardRange = applyTableRowSelection(first, "r4", true, ordered, "r2", true);
+    expect([...forwardRange]).toEqual(["r2", "r3", "r4"]);
+
+    const backwardDeselect = applyTableRowSelection(forwardRange, "r3", false, ordered, "r4", true);
+    expect([...backwardDeselect]).toEqual(["r2"]);
+
+    const fallbackSingle = applyTableRowSelection(backwardDeselect, "r5", true, ordered, "missing", true);
+    expect([...fallbackSingle]).toEqual(["r2", "r5"]);
+  });
+
+  test("TableRowActionsMenu provides Feishu-style lead cell, column-1 hover detail trigger, right hover menu, and row ContextMenu", () => {
     const actions = readFileSync(new URL("../components/TableRowActionsMenu.tsx", import.meta.url), "utf8");
     const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
 
     expect(actions).not.toContain("Expand");
     expect(actions).toContain("PanelRightOpen");
     expect(actions).toContain("TableRowContextMenu");
+    expect(actions).toContain("TableRowDetailTrigger");
     expect(actions).toContain("ContextMenuTrigger");
     expect(actions).toContain("md:opacity-0 md:group-hover/row:opacity-100");
     expect(actions).toContain("<Tooltip");
@@ -385,33 +417,71 @@ describe("table view UI contracts", () => {
     expect(actionsCellBody).not.toContain("structuredTable.detail.open");
 
     const leadCellStart = actions.indexOf("export function TableRowLeadCell");
-    const leadCellBody = actions.slice(leadCellStart, actions.indexOf("export function TableRowContextMenu"));
-    expect(leadCellBody).toContain("PanelRightOpen");
-    expect(leadCellBody).toContain("structuredTable.detail.open");
+    const detailTriggerStart = actions.indexOf("export function TableRowDetailTrigger");
+    const leadCellBody = actions.slice(leadCellStart, detailTriggerStart);
+    expect(leadCellBody).toContain("data-row-index");
+    expect(leadCellBody).toContain("GripVertical");
+    expect(leadCellBody).toContain("shiftKey");
+    expect(leadCellBody).not.toContain("PanelRightOpen");
 
-    expect(grid).toContain("const TABLE_LEAD_WIDTH = 80;");
+    const detailTriggerBody = actions.slice(detailTriggerStart, actions.indexOf("export function TableRowContextMenu"));
+    expect(detailTriggerBody).toContain("PanelRightOpen");
+    expect(detailTriggerBody).toContain("structuredTable.detail.open");
+    expect(detailTriggerBody).toContain("data-row-detail-trigger");
+
+    expect(grid).toContain("const TABLE_LEAD_WIDTH = 60;");
     expect(grid).toContain("const TABLE_ACTION_WIDTH = 40;");
     expect(grid).toContain("<TableRowContextMenu");
-    expect(grid).toContain("onOpenDetail={rowActions.onOpenDetail}");
+    expect(grid).toContain("<TableRowDetailTrigger onOpenDetail={rowActions.onOpenDetail} />");
   });
 
-  test("TableGridView hides the lead selection column by default and reveals it only in selectionMode", () => {
+  test("TableGridView keeps a Feishu-style lead column always visible and shows TableBatchBar automatically on selection", () => {
     const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
     const editor = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
-    const controls = readFileSync(new URL("../components/TableViewControls.tsx", import.meta.url), "utf8");
     const batchBar = readFileSync(new URL("../components/TableBatchBar.tsx", import.meta.url), "utf8");
     const ghostRow = readFileSync(new URL("../components/TableGhostRow.tsx", import.meta.url), "utf8");
+    const checkbox = readFileSync(new URL("../components/ui/checkbox.tsx", import.meta.url), "utf8");
 
-    expect(grid).toContain("selectionMode = false");
-    expect(grid).toContain("const showLeadColumn = !readOnly && selectionMode;");
-    expect(grid).toContain("const leadWidth = showLeadColumn ? TABLE_LEAD_WIDTH : 0;");
+    expect(grid).toContain("const showLeadColumn = true;");
+    expect(grid).toContain("const leadWidth = TABLE_LEAD_WIDTH;");
+    expect(grid).toContain("const canDragRows = !readOnly && !groupField && activeView.sorts.length === 0;");
     expect(grid).toContain("hasLeadColumn={showLeadColumn}");
-    expect(editor).toContain('aria-label={t("structuredTable.batch.selectMode")}');
-    expect(editor).toContain("selectionMode={selection.selectionMode}");
-    expect(controls.indexOf("{leftActions}")).toBeLessThan(controls.indexOf("props.onAddRecord"));
-    expect(batchBar).toContain("structuredTable.batch.exitMode");
-    expect(batchBar).toContain("onExitSelectionMode");
+    expect(grid).not.toContain("selectionMode");
+    expect(editor).not.toContain("structuredTable.batch.selectMode");
+    expect(editor).toContain("selection.hasSelection");
+    expect(editor).toContain("editingFieldId={editing?.fieldId}");
+    expect(batchBar).not.toContain("structuredTable.batch.exitMode");
+    expect(batchBar).toContain("structuredTable.batch.clear");
     expect(ghostRow).toContain("showLeadColumn");
-    expect(ghostRow).toContain("showInlineAddIcon");
+    expect(checkbox).toContain("data-[state=indeterminate]:bg-[var(--checkbox-on)]");
+  });
+
+  test("aligns table chrome, column config, and quiet empty cells with EdgeEver ink palette", () => {
+    const controls = readFileSync(new URL("../components/TableViewControls.tsx", import.meta.url), "utf8");
+    const columnOrder = readFileSync(new URL("../components/TableColumnOrder.tsx", import.meta.url), "utf8");
+    const automation = readFileSync(new URL("../components/TableAutomationButton.tsx", import.meta.url), "utf8");
+    const editor = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+    const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
+    const ghostRow = readFileSync(new URL("../components/TableGhostRow.tsx", import.meta.url), "utf8");
+    const summaryRow = readFileSync(new URL("../components/TableSummaryRow.tsx", import.meta.url), "utf8");
+    const attachment = readFileSync(new URL("../components/TableAttachmentCell.tsx", import.meta.url), "utf8");
+    const datePicker = readFileSync(new URL("../components/ui/date-picker.tsx", import.meta.url), "utf8");
+
+    expect(controls).toContain("bg-workspace-selection");
+    expect(controls).not.toContain("text-emerald-");
+    expect(columnOrder).toContain('size="sm"');
+    expect(columnOrder).not.toContain("bg-emerald-");
+    expect(automation).not.toContain("text-emerald-");
+    expect(editor).not.toContain("text-emerald-");
+    expect(editor).toContain("overflow-clip bg-transparent");
+    expect(editor).toContain("quietEmpty");
+    expect(grid).toContain("border-b border-r border-[var(--workspace-divider)]");
+    expect(ghostRow).toContain("border-b border-r border-[var(--workspace-divider)]");
+    expect(summaryRow).toContain("const showFooterFrame = hasLeadColumn || hasSummary;");
+    expect(summaryRow).toContain("border-b border-r border-[var(--workspace-divider)]");
+    expect(summaryRow).not.toContain("border-t border-r");
+    expect(ghostRow).toContain("quietEmpty");
+    expect(attachment).toContain("quietEmpty");
+    expect(datePicker).toContain("quietEmpty");
   });
 });

@@ -72,26 +72,26 @@ export function TableGroupHeaderRow({
   };
 
   return (
-    <tr className="bg-muted/35">
-      <td colSpan={colSpan} className="border-b border-border/80 px-2 py-1.5">
+    <tr className="bg-[color-mix(in_srgb,var(--workspace-memo-list)_72%,var(--workspace-editor))]">
+      <td colSpan={colSpan} className="border-b border-[var(--workspace-divider)] px-2 py-1.5">
         <div className="sticky left-2 flex w-fit max-w-[calc(100vw-4rem)] flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={!collapsed}
-            className="inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors hover:bg-workspace-selection/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
           >
             {collapsed
-              ? <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              : <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              ? <ChevronRight className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+              : <ChevronDown className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />}
             {renderLabel()}
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-workspace-selection px-1.5 py-0.5 text-[11px] tabular-nums text-slate-600">
               {group.records.length}
             </span>
           </button>
           {summaries.map((item) => (
-            <span key={`${item.fieldName}:${item.label}`} className="text-[11px] tabular-nums text-muted-foreground">
-              {item.fieldName} · {item.label}: <strong className="font-medium text-foreground">{item.formatted}</strong>
+            <span key={`${item.fieldName}:${item.label}`} className="text-[11px] tabular-nums text-slate-500">
+              {item.fieldName} · {item.label}: <strong className="font-medium text-slate-800">{item.formatted}</strong>
             </span>
           ))}
           {!readOnly && !recordLimitReached && onAddInGroup && (
@@ -99,7 +99,7 @@ export function TableGroupHeaderRow({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+              className="h-6 gap-1 px-1.5 text-[11px] font-normal text-slate-500 hover:bg-workspace-selection/65 hover:text-slate-900"
               onClick={onAddInGroup}
             >
               <Plus className="size-3" aria-hidden="true" />

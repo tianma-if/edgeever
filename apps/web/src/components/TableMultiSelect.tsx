@@ -85,7 +85,7 @@ export function TableMultiSelect({
           disabled={disabled}
           aria-label={field.name}
           className={cn(
-            "flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-left text-xs transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+            "flex min-h-8 w-full min-w-0 flex-wrap items-center gap-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-left text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 disabled:cursor-not-allowed disabled:opacity-60",
             className,
           )}
         >
@@ -94,11 +94,11 @@ export function TableMultiSelect({
               <SelectOptionBadge key={option} value={option} field={field} />
             ))
           ) : (
-            <span className="text-muted-foreground">{placeholder ?? "—"}</span>
+            <span className="text-slate-300 dark:text-slate-400/40">{placeholder ?? "—"}</span>
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 space-y-2 p-2">
+      <PopoverContent align="start" className="w-64 space-y-2 rounded-lg border-slate-200 bg-card p-2 shadow-md">
         {values.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 border-b border-border/60 pb-2">
             {values.map((option) => (

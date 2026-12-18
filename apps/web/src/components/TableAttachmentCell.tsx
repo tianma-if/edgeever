@@ -40,7 +40,7 @@ export function ColumnResizeHandle({ name, width, preview, commit }: {
   return <span role="separator" tabIndex={0} aria-orientation="vertical"
     aria-label={t("structuredTable.resizeColumn", { name })}
     aria-valuemin={TABLE_MIN_FIELD_WIDTH} aria-valuemax={TABLE_MAX_FIELD_WIDTH} aria-valuenow={width}
-    className="absolute inset-y-0 -right-2 z-10 w-4 cursor-col-resize touch-none select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:w-[3px] after:-translate-x-1/2 after:bg-emerald-500 after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100 group-data-[reordering]/headers:invisible"
+    className="absolute inset-y-0 -right-2 z-10 w-4 cursor-col-resize touch-none select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] after:-translate-x-1/2 after:bg-slate-400 after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100 group-data-[reordering]/headers:invisible dark:after:bg-slate-500"
     onPointerDown={event => {
       if (event.button !== 0 || !event.isPrimary) return;
       drag.current = { pointerId: event.pointerId, x: event.clientX, width };
@@ -84,6 +84,7 @@ export const AttachmentCell = ({
   record,
   memoId,
   readOnly,
+  quietEmpty = false,
   repository,
   onAdd,
   onRemove,
@@ -95,6 +96,7 @@ export const AttachmentCell = ({
   record: TableRecord;
   memoId: string;
   readOnly: boolean;
+  quietEmpty?: boolean;
   repository: EdgeEverRepository;
   onAdd: (attachment: TableAttachment) => boolean;
   onRemove: (resourceId: string) => void;
@@ -184,7 +186,7 @@ export const AttachmentCell = ({
             ) : (
               <>
                 <Paperclip className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                <a href={href} className="min-w-0 flex-1 truncate text-sm text-slate-800 underline-offset-2 hover:underline" target="_blank" rel="noreferrer">{item.filename}</a>
+                <a href={href} className="min-w-0 flex-1 truncate text-[13px] text-slate-800 underline-offset-2 hover:underline" target="_blank" rel="noreferrer">{item.filename}</a>
               </>
             )}
             <div className="hidden items-center gap-1 group-hover/attachment:flex group-focus-within/attachment:flex">
@@ -248,13 +250,34 @@ export const AttachmentCell = ({
         type="button"
         variant="ghost"
         size="sm"
-        className="h-8 justify-start px-0 text-xs"
+        className={`h-8 justify-start px-0 text-xs font-normal text-slate-400 hover:bg-transparent hover:text-slate-700 ${
+          quietEmpty && items.length > 0 && !uploading
+            ? "transition-opacity md:opacity-0 md:group-hover/cell:opacity-100 md:group-focus-within/cell:opacity-100 focus-visible:opacity-100"
+            : ""
+        }`}
         disabled={readOnly || uploading || limitReached}
         aria-label={limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}
         onClick={() => inputRef.current?.click()}
       >
-        <Plus className="h-3.5 w-3.5" />
-        {uploading ? t("structuredTable.uploading") : limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}
+        {quietEmpty && items.length === 0 && !uploading && !limitReached ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="text-[13px] text-slate-300 dark:text-slate-400/40 md:group-hover/cell:hidden md:group-focus-within/cell:hidden"
+            >
+              —
+            </span>
+            <span className="inline-flex items-center gap-1 md:hidden md:group-hover/cell:inline-flex md:group-focus-within/cell:inline-flex">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              {t("structuredTable.addAttachment")}
+            </span>
+          </>
+        ) : (
+          <>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            {uploading ? t("structuredTable.uploading") : limitReached ? t("structuredTable.attachmentLimit") : t("structuredTable.addAttachment")}
+          </>
+        )}
       </Button>
       {uploadError ? <p className="text-xs text-rose-600">{uploadError}</p> : null}
       {copyError ? <p className="text-xs text-rose-600" role="alert">{copyError}</p> : null}

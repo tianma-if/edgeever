@@ -228,7 +228,7 @@ test("blank row titles open the same note after per-view column and height chang
       contentJson: markdownToDoc(tableFallbackMarkdown(table)),
     } })).json();
     await page.goto("/notes/" + memo.id);
-    const headers = page.locator(".edgeever-workspace-editor thead th");
+    const headers = page.locator(".edgeever-workspace-editor thead th[data-field-id]");
     const row = page.locator('tr[data-record-id="blank"]');
     const link = row.locator("button[data-row-page-link] .grid-cell-text");
     const source = page.getByTestId("row-table-link");

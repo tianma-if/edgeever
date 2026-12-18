@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { readGlobalsCss } from "../styles/read-globals-css.mjs";
 import { contrastRatio } from "./color-contrast";
 
@@ -42,6 +42,27 @@ describe("application color system", () => {
     expect(contrastRatio("#ffffff", "#525252")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#ffffff", "#24292f")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#121315", "#e8e8e8")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("keeps structured table chrome and controls free of brand green", () => {
+    const componentsDir = new URL("../components/", import.meta.url);
+    const forbiddenGreenPattern = /(?:emerald|green)-\d|--brand-green|#16a06e|#12c578|#36d98e/i;
+    const tableChromeFiles = [
+      ...readdirSync(componentsDir)
+        .filter((name) => /^Table.*\.tsx$/.test(name) && name !== "TableChartView.tsx")
+        .sort(),
+      "PublicTableFormPage.tsx",
+      "dialogs/TableFormDialog.tsx",
+    ];
+
+    const violations = tableChromeFiles.flatMap((relativePath) => {
+      const source = readFileSync(new URL(relativePath, componentsDir), "utf8");
+      const match = source.match(forbiddenGreenPattern);
+      return match ? [`${relativePath}: ${match[0]}`] : [];
+    });
+
+    expect(tableChromeFiles.length).toBeGreaterThan(10);
+    expect(violations).toEqual([]);
   });
 
   test("keeps the light workspace on a cool gray palette while preserving text hierarchy", () => {
