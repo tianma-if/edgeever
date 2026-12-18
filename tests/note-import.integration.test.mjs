@@ -590,7 +590,6 @@ Alpha,=SUM(1,2)`],
   test("Tolaria resume and duplicate cleanup use stable paths, not title alone", async () => {
     const { client, db } = await target();
     const { notebook } = await client.createNotebook({ name: "Tolaria path identity" });
-    const workspaceId = db.query("SELECT workspace_id FROM notebooks WHERE id=?").get(notebook.id).workspace_id;
     const imported = await client.importMemos({
       importId: crypto.randomUUID(), format: "tolaria", notebookId: notebook.id,
       items: [{ externalId: "path-a", title: "Same title", contentMarkdown: "Path A" }],
