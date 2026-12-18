@@ -3,7 +3,7 @@ import { applyPosterEdits, compilePosterMemo, posterCapabilities } from "./mcp-p
 import { CONNECTOR_MCP_TOOL_NAMES, callConnectorMcpTool } from "./mcp-connector-tools";
 import { scheduleSearchBackfillFromContext } from "./memo-search-index";
 import { resolveObjectStorage } from "./object-storage";
-import { hasPosterDocumentMarker, hasWhiteboardDocumentMarker, parsePosterDocument, renderTemplateTitle, serializePosterDocument } from "@edgeever/shared";
+import { createHtmlDocument, hasHtmlDocumentMarker, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, htmlFallbackMarkdown, parseHtmlDocument, parsePosterDocument, renderTemplateTitle, serializeHtmlDocument, serializePosterDocument, HTML_DOCUMENT_MAX_HEIGHT, HTML_DOCUMENT_MAX_SOURCE_LENGTH, HTML_DOCUMENT_MIN_HEIGHT } from "@edgeever/shared";
 import {
   applyTableView,
   formatTableRuleSummary,
@@ -227,11 +227,12 @@ const includeAllMemoFormats = (format: unknown) => {
 };
 
 const projectMcpMemo = (memo: MemoSummary | MemoDetail) => {
-  if (!("contentMarkdown" in memo) || memo.poster || memo.whiteboard
+  if (!("contentMarkdown" in memo) || memo.poster || memo.whiteboard || memo.html
     || hasDiagramDocumentMarker(memo.contentMarkdown)
     || hasTableDocumentMarker(memo.contentMarkdown)
     || hasInfographicDocumentMarker(memo.contentMarkdown)
-    || hasWhiteboardDocumentMarker(memo.contentMarkdown)) {
+    || hasWhiteboardDocumentMarker(memo.contentMarkdown)
+    || hasHtmlDocumentMarker(memo.contentMarkdown)) {
     return memo;
   }
   const { contentJson, contentText, ...markdownMemo } = memo;
@@ -242,6 +243,32 @@ const memoWithoutInfographicPayload = (memo: MemoDetail) => {
   const contentMarkdown = stripInfographicDocumentMarker(memo.contentMarkdown);
   const contentJson = markdownToDoc(contentMarkdown);
   return { ...memo, contentMarkdown, contentJson, contentText: docToText(contentJson) };
+};
+
+const htmlNoteMeta = (memo: Pick<MemoDetail, "id" | "title" | "notebookId" | "revision" | "updatedAt">) => ({
+  id: memo.id,
+  title: memo.title,
+  notebookId: memo.notebookId,
+  revision: memo.revision,
+  updatedAt: memo.updatedAt,
+});
+
+const requiredHtmlSource = (value: unknown) => {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new AppError("invalid_params", "html is required", 400);
+  }
+  if (value.length > HTML_DOCUMENT_MAX_SOURCE_LENGTH) {
+    throw new AppError("invalid_params", `html must have at most ${HTML_DOCUMENT_MAX_SOURCE_LENGTH} characters`, 400);
+  }
+  return value;
+};
+
+const optionalHtmlHeight = (value: unknown) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < HTML_DOCUMENT_MIN_HEIGHT || value > HTML_DOCUMENT_MAX_HEIGHT) {
+    throw new AppError("invalid_params", `height must be an integer from ${HTML_DOCUMENT_MIN_HEIGHT} to ${HTML_DOCUMENT_MAX_HEIGHT}`, 400);
+  }
+  return value;
 };
 
 /**
@@ -388,6 +415,15 @@ export const callMcpTool = async (
         };
       }
       return { memo: includeAllFormats ? memo : projectMcpMemo(memo) };
+    }
+    case "get_html_note": {
+      assertScope(auth, "read:memos");
+      const memo = await getMemoDetail(c.env.storage.db, auth.workspaceId, getRequiredString(args.memoId, "memoId"));
+      if (!memo) throw new AppError("not_found", "Memo not found", 404);
+      assertMemoAccess(memo, "read", "read this HTML note");
+      const document = parseHtmlDocument(memo.contentMarkdown);
+      if (!document) throw new AppError("not_html", "Memo is not an HTML note", 400);
+      return { memo: htmlNoteMeta(memo), html: document.html, height: document.height };
     }
     case "get_table_records": {
       assertScope(auth, "read:memos");
@@ -629,6 +665,17 @@ export const callMcpTool = async (
       const includeAllFormats = includeAllMemoFormats(args.format);
       const notebookId = getRequiredString(args.notebookId, "notebookId");
       assertNotebookAccess(notebookAccess, "write", notebookId, "create a memo");
+      const contentMarkdown = getOptionalString(args.contentMarkdown) ?? "";
+      if (hasHtmlDocumentMarker(contentMarkdown)) {
+        if (!parseHtmlDocument(contentMarkdown)) {
+          throw new AppError("invalid_html", "Invalid HTML source.", 400);
+        }
+        throw new AppError(
+          "html_update_required",
+          "HTML notes cannot be created through create_memo. Use create_html_note.",
+          400,
+        );
+      }
       const actor = getAuditActor(c);
       const actorLabel = getActorLabel(c);
       const resourceIds = parseResourceIds(args.resourceIds) ?? [];
@@ -636,7 +683,7 @@ export const callMcpTool = async (
       const memo = await withBindingConflict(Boolean(bind), () => createMemoRecord(c.env.storage.db, auth.workspaceId, {
         notebookId,
         title: getOptionalString(args.title) ?? undefined,
-        contentMarkdown: getOptionalString(args.contentMarkdown) ?? "",
+        contentMarkdown,
         tags: getOptionalStringArray(args.tags),
         createdAt: getOptionalString(args.createdAt) ?? undefined,
         updatedAt: getOptionalString(args.updatedAt) ?? undefined,
@@ -720,6 +767,69 @@ export const callMcpTool = async (
         contentMarkdown: serializePosterDocument(document), tags: input.tags,
       }, getAuditActor(c), getActorLabel(c));
       return { memo: { id: memo.id, title: memo.title, notebookId: memo.notebookId, revision: memo.revision }, poster: true, template: input.template, format: input.format };
+    }
+    case "create_html_note": {
+      assertScope(auth, "write:memos");
+      const notebookId = getRequiredString(args.notebookId, "notebookId");
+      assertNotebookAccess(notebookAccess, "write", notebookId, "create an HTML note");
+      const title = getRequiredString(args.title, "title");
+      if (title.length > 160) throw new AppError("invalid_params", "title must have at most 160 characters", 400);
+      const html = requiredHtmlSource(args.html);
+      const height = optionalHtmlHeight(args.height);
+      let document;
+      try {
+        document = createHtmlDocument(html, height);
+      } catch {
+        throw new AppError("invalid_params", "HTML source or height is invalid", 400);
+      }
+      const contentMarkdown = serializeHtmlDocument(document);
+      const memo = await createMemoRecord(c.env.storage.db, auth.workspaceId, {
+        notebookId,
+        title,
+        contentMarkdown,
+        contentJson: markdownToDoc(htmlFallbackMarkdown(document)),
+        tags: getOptionalStringArray(args.tags),
+      }, getAuditActor(c), getActorLabel(c));
+      return { memo: htmlNoteMeta(memo), html: document.html, height: document.height };
+    }
+    case "update_html_note": {
+      assertScope(auth, "write:memos");
+      const memoId = getRequiredString(args.memoId, "memoId");
+      const memo = await getMemoDetail(c.env.storage.db, auth.workspaceId, memoId);
+      if (!memo) throw new AppError("not_found", "Memo not found", 404);
+      assertMemoAccess(memo, "write", "edit this HTML note");
+      const current = parseHtmlDocument(memo.contentMarkdown);
+      if (!current) throw new AppError("not_html", "Memo is not an HTML note", 400);
+      const expectedRevision = args.expectedRevision === undefined ? undefined : args.expectedRevision;
+      if (expectedRevision !== undefined && (typeof expectedRevision !== "number" || !Number.isInteger(expectedRevision) || expectedRevision < 0)) {
+        throw new AppError("invalid_params", "expectedRevision must be a non-negative integer", 400);
+      }
+      if (expectedRevision !== undefined && expectedRevision !== memo.revision) {
+        throw new AppError("revision_conflict", "HTML note changed. Read it again before editing.", 409);
+      }
+      if (args.html === undefined && args.title === undefined && args.height === undefined) {
+        throw new AppError("invalid_params", "Provide html, title, or height to update", 400);
+      }
+      const html = args.html === undefined ? current.html : requiredHtmlSource(args.html);
+      const height = optionalHtmlHeight(args.height) ?? current.height;
+      const title = args.title === undefined ? memo.title ?? "" : getRequiredString(args.title, "title");
+      if (title.length > 160) throw new AppError("invalid_params", "title must have at most 160 characters", 400);
+      let document;
+      try {
+        document = createHtmlDocument(html, height);
+      } catch {
+        throw new AppError("invalid_params", "HTML source or height is invalid", 400);
+      }
+      const contentMarkdown = serializeHtmlDocument(document);
+      const result = await updateMemoRecord(c.env.storage.db, auth.workspaceId, memoId, {
+        expectedRevision,
+        title,
+        contentMarkdown,
+        contentJson: markdownToDoc(htmlFallbackMarkdown(document)),
+        allowDestructiveOverwrite: true,
+      }, getAuditActor(c), getActorLabel(c));
+      if (!("memo" in result)) throw new AppError(result.error, result.message, result.status ?? 409);
+      return { memo: htmlNoteMeta(result.memo), html: document.html, height: document.height };
     }
     case "request_poster_render": {
       assertScope(auth, "write:memos");
@@ -923,6 +1033,24 @@ export const callMcpTool = async (
           throw new AppError(
             "whiteboard_update_required",
             "Whiteboard content cannot be replaced through update_memo.",
+            400,
+          );
+        }
+        if (existing && hasHtmlDocumentMarker(existing.contentMarkdown)) {
+          throw new AppError(
+            "html_update_required",
+            "HTML source cannot be replaced through update_memo. Use get_html_note then update_html_note.",
+            400,
+          );
+        }
+        const nextMarkdown = getOptionalString(args.contentMarkdown);
+        if (nextMarkdown && hasHtmlDocumentMarker(nextMarkdown)) {
+          if (!parseHtmlDocument(nextMarkdown)) {
+            throw new AppError("invalid_html", "Invalid HTML source.", 400);
+          }
+          throw new AppError(
+            "html_update_required",
+            "HTML source cannot be set through update_memo. Use create_html_note or update_html_note.",
             400,
           );
         }

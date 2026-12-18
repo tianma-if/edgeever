@@ -42,6 +42,7 @@ import { DetailsRailTooltip } from "@/components/editor/DetailsRailTooltip";
 import { NotebookSiteCodeBlock } from "./NotebookSiteCodeBlock";
 import { NotebookSiteArticleTools } from "./NotebookSiteArticleTools";
 import { PublicArticleOutline } from "./PublicArticleOutline";
+import { HtmlDocumentFrame } from "./HtmlDocumentFrame";
 import { NotebookSiteSearchContext } from "./NotebookSiteSearch";
 import { useAppearanceTheme } from "./ThemeProvider";
 
@@ -190,6 +191,14 @@ const SharedDocument = ({
   resourceBasePath?: string;
 }) => {
   const { resolvedTheme } = useAppearanceTheme();
+  const { t } = useTranslation();
+  if (body.type === "html") {
+    return (
+      <div className="px-4 pb-2 sm:px-6">
+        <HtmlDocumentFrame html={body.html} height={body.height} title={t("html.previewLabel")} />
+      </div>
+    );
+  }
   if (body.type === "infographic") {
     return (
       <Suspense fallback={<div className="flex min-h-[360px] items-center justify-center text-slate-400"><LoaderCircle className="h-6 w-6 animate-spin" /></div>}>

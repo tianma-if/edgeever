@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { createMobileDiagramImageBridge } from "./mobile-diagram-images";
-import { diagramDocumentToX6Cells, createPosterDocument, serializePosterDocument, createDefaultDiagramDocument, createDefaultTableDocument, diagramFallbackMarkdown, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown } from "@edgeever/shared";
-import { hasMobilePoster, getMobileVisualDiagramKind, hasMobileInfographic, hasMobileStructuredTable, hasMobileVisualDiagram, resolveMobileMemoViewerContent } from "./mobile-diagram";
+import { diagramDocumentToX6Cells, createHtmlDocument, createPosterDocument, serializeHtmlDocument, serializePosterDocument, createDefaultDiagramDocument, createDefaultTableDocument, diagramFallbackMarkdown, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, unsupportedHtmlNoteMessage } from "@edgeever/shared";
+import { hasMobileHtmlNote, hasMobilePoster, getMobileVisualDiagramKind, hasMobileInfographic, hasMobileStructuredTable, hasMobileVisualDiagram, resolveMobileMemoViewerContent } from "./mobile-diagram";
 
 const hasMermaidCodeBlock = (doc: { content?: Array<{ type?: string; attrs?: { language?: string } }> }) =>
   Boolean(doc.content?.some((node) => node.type === "codeBlock" && node.attrs?.language === "mermaid"));
@@ -88,6 +88,23 @@ describe("mobile visual diagram viewer", () => {
     expect(JSON.stringify(viewerContent)).not.toContain("edgeever-infographic-v1");
   });
 
+  test("shows only an explicit unsupported placeholder for HTML notes and locks native editing", () => {
+    const markdown = serializeHtmlDocument(createHtmlDocument("<!doctype html><h1>Secret markup</h1><script>alert(1)</script>"));
+    expect(hasMobileHtmlNote(markdown)).toBe(true);
+    const viewerContent = resolveMobileMemoViewerContent(
+      { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Secret markup" }] }] },
+      markdown,
+      "zh-CN",
+    );
+    const serialized = JSON.stringify(viewerContent);
+    expect(serialized).toContain("HTML");
+    expect(serialized).toContain("Web");
+    expect(serialized).not.toContain("Secret markup");
+    expect(serialized).not.toContain("edgeever-html-v1");
+    expect(serialized).not.toContain("<h1>");
+    expect(hasMobileHtmlNote("ordinary\n<!-- edgeever-html-v1:broken -->")).toBe(true);
+  });
+
   test("fills the remaining phone viewport instead of shrinking the canvas to a postage stamp", () => {
     const source = readFileSync(new URL("../components/LocalTiptapEditor.tsx", import.meta.url), "utf8");
     expect(source).toContain(".edgeever-editor-scroll:has(.edgeever-x6-document) { display: flex; flex-direction: column; overflow: hidden; }");
@@ -116,6 +133,50 @@ describe("mobile visual diagram viewer", () => {
       globalThis.TextDecoder = originalTextDecoder;
       globalThis.TextEncoder = originalTextEncoder;
     }
+  });
+  test("shows only the unsupported placeholder for damaged, nested, mixed-case, mid-body, and multiple HTML markers", () => {
+    const source = "<!DOCTYPE HTML><HTML><BODY><H1>Case-sensitive Secret</H1><SCRIPT>alert('x')</SCRIPT></BODY></HTML>";
+    const envelope = serializeHtmlDocument(createHtmlDocument(source, 860));
+    const marker = envelope.slice(envelope.indexOf("<!-- edgeever-html-v1:"));
+    const variants = [
+      "Leaky fallback\n\n<!-- edgeever-html-v1:broken -->",
+      "Leaky fallback\n\n<!-- edgeever-html-v1:<!-- nested comment -->",
+      "Leaky fallback\n\n" + marker,
+      "前文\n\n" + marker + "\n\n后文",
+      "甲\n\n" + marker + "\n\n乙\n\n<!-- edgeever-html-v1:broken -->",
+    ];
+    for (const markdown of variants) {
+      expect(hasMobileHtmlNote(markdown)).toBe(true);
+      const viewerContent = resolveMobileMemoViewerContent(
+        { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Leaky fallback" }] }] },
+        markdown,
+        "zh-CN",
+      );
+      const serialized = JSON.stringify(viewerContent);
+      expect(serialized).toContain(unsupportedHtmlNoteMessage("zh-CN"));
+      expect(serialized).not.toContain("Case-sensitive Secret");
+      expect(serialized).not.toContain("Leaky fallback");
+      expect(serialized).not.toContain("前文");
+      expect(serialized).not.toContain("后文");
+      expect(serialized).not.toContain("edgeever-html-v1");
+      expect(serialized).not.toContain("<H1>");
+      expect(serialized).not.toContain("<h1>");
+      expect(viewerContent.content).toHaveLength(1);
+      expect(viewerContent.content?.[0]?.type).toBe("paragraph");
+    }
+  });
+
+  test("does not treat lookalike marker text as an HTML note or expose raw source as Markdown", () => {
+    expect(hasMobileHtmlNote("普通正文提到 edgeever-html-v1:abc 但没有注释")).toBe(false);
+    expect(hasMobileHtmlNote("<!-- edgeever-html-v2:abc -->")).toBe(false);
+    expect(hasMobileHtmlNote("<!-- edgeever-html-v1 没有冒号 -->")).toBe(false);
+    const envelope = serializeHtmlDocument(createHtmlDocument("<h1>Readable title</h1><script>leakedScript()</script>", 720));
+    const uppercaseMarker = envelope.replace("<!-- edgeever-html-v1:", "<!-- EDGEEVER-HTML-V1:");
+    expect(hasMobileHtmlNote(uppercaseMarker)).toBe(false);
+    const viewerContent = resolveMobileMemoViewerContent(null, uppercaseMarker, "en-US");
+    const serialized = JSON.stringify(viewerContent);
+    expect(serialized).not.toContain("<h1>");
+    expect(serialized).not.toContain("leakedScript");
   });
 });
 

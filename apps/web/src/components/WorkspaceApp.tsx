@@ -52,7 +52,7 @@ import {
 } from "@/lib/mobile-editor";
 import { cn } from "@/lib/utils";
 import { isBrowserOffline, isBrowserOnline } from "@/lib/network-status";
-import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createStarterTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
+import { createDefaultDiagramDocument, createDefaultInfographicDocument, createWhiteboardDocument, createHtmlDocument, createHtmlStarter, getBrowserTimeZone, hasPosterDocumentMarker, hasWhiteboardDocumentMarker, hasHtmlDocumentMarker, htmlFallbackMarkdown, serializeHtmlDocument, stripHtmlDocumentMarker, posterFallbackMarkdown, serializePosterDocument, serializeWhiteboardDocument, whiteboardFallbackMarkdown, createStarterTableDocument, diagramFallbackMarkdown, getNotebookDescendantIds, getNotebookScopeIds, getTablePageField, hasTableDocumentMarker, infographicFallbackMarkdown, markdownToDoc, parseDiagramDocument, parseInfographicDocument, parseTableDocument, serializeDiagramDocument, serializeInfographicDocument, serializeTableDocument, tableFallbackMarkdown, type NoteCreateKind, type Notebook, type AuthUser, type MemoSummary, type MemoDetail, type MemoTemplate as SavedMemoTemplate, getMemoDisplayTitle } from "@edgeever/shared";
 import { toggleMobileMemoSelection } from "@edgeever/shared/mobile-ui";
 import type {
   Pane,
@@ -173,6 +173,7 @@ const DiagramEditorPane = lazyWithRetry(() => import("./DiagramEditorPane"));
 const TableEditorPane = lazyWithRetry(() => import("./TableEditorPane"));
 const PosterEditorPane = lazyWithRetry(() => import("./PosterEditorPane"));
 const WhiteboardEditorPane = lazyWithRetry(() => import("./WhiteboardEditorPane"));
+const HtmlEditorPane = lazyWithRetry(() => import("./HtmlEditorPane"));
 const InfographicEditorPane = lazyWithRetry(() => import("./InfographicEditorPane"));
 const AssetsPane = lazyWithRetry(() => import("./AssetsPane").then((module) => ({ default: module.AssetsPane })));
 const SettingsPane = lazyWithRetry(() => import("./SettingsPane").then((module) => ({ default: module.SettingsPane })));
@@ -1722,7 +1723,7 @@ export const WorkspaceApp = ({
 
   const revealCreatedMemo = (memo: MemoDetail) => {
     const targetNotebookId = memo.notebookId;
-    const isStructuredNote = Boolean(parseDiagramDocument(memo.contentMarkdown) || parseTableDocument(memo.contentMarkdown) || parseInfographicDocument(memo.contentMarkdown) || hasPosterDocumentMarker(memo.contentMarkdown));
+    const isStructuredNote = Boolean(parseDiagramDocument(memo.contentMarkdown) || parseTableDocument(memo.contentMarkdown) || parseInfographicDocument(memo.contentMarkdown) || hasPosterDocumentMarker(memo.contentMarkdown) || hasHtmlDocumentMarker(memo.contentMarkdown));
 
     setMemoView("notebook");
     setSearch("");
@@ -1820,6 +1821,7 @@ export const WorkspaceApp = ({
     },
     onSuccess: (data) => {
       const targetNotebookId = data.memo.notebookId;
+      const isStructuredNote = Boolean(parseDiagramDocument(data.memo.contentMarkdown) || parseTableDocument(data.memo.contentMarkdown) || parseInfographicDocument(data.memo.contentMarkdown) || hasPosterDocumentMarker(data.memo.contentMarkdown) || hasWhiteboardDocumentMarker(data.memo.contentMarkdown) || hasHtmlDocumentMarker(data.memo.contentMarkdown));
       setTemplatesOpen(false);
       setMemoView("notebook");
       setSearch("");
@@ -1833,10 +1835,10 @@ export const WorkspaceApp = ({
       ]);
       markUserUrlNavigation();
       setRightView("editor");
-      setCreatedMemoEditId(data.memo.id);
+      setCreatedMemoEditId(isStructuredNote ? null : data.memo.id);
       setSelectedMemoId(data.memo.id);
       setActivePane("editor");
-      if (!isDesktopViewport()) openStandaloneMobileEditor(data.memo.id);
+      if (!isDesktopViewport() && !isStructuredNote) openStandaloneMobileEditor(data.memo.id);
     },
   });
 
@@ -2049,6 +2051,7 @@ export const WorkspaceApp = ({
   };
   const selectedDiagram = parseDiagramDocument(selectedMemo?.contentMarkdown);
   const selectedTableNote = hasTableDocumentMarker(selectedMemo?.contentMarkdown);
+  const selectedHtmlNote = hasHtmlDocumentMarker(selectedMemo?.contentMarkdown);
   const {
     selectedMemoDetached,
     noteWindowsAvailable,
@@ -2059,7 +2062,7 @@ export const WorkspaceApp = ({
   } = useWorkspaceNoteWindows({
     selectedMemo,
     selectedMemoId,
-    canOpenSelectedMemo: !selectedDiagram && !selectedTableNote,
+    canOpenSelectedMemo: !selectedDiagram && !selectedTableNote && !selectedHtmlNote,
     pendingEditorSaveRef,
     queryClient,
     runQueuedSync,
@@ -2281,6 +2284,17 @@ export const WorkspaceApp = ({
         title: t("whiteboard.name"),
         contentJson: markdownToDoc(whiteboardFallbackMarkdown(whiteboard)),
         contentMarkdown: serializeWhiteboardDocument(whiteboard),
+        tags: [],
+      });
+      return;
+    }
+    if (kind === "html") {
+      const document = createHtmlDocument(createHtmlStarter(t("html.starterHeading"), t("html.starterBody")));
+      createMemoMutation.mutate({
+        notebookId: targetNotebookId,
+        title: t("html.name"),
+        contentJson: markdownToDoc(htmlFallbackMarkdown(document)),
+        contentMarkdown: serializeHtmlDocument(document),
         tags: [],
       });
       return;
@@ -3960,7 +3974,7 @@ export const WorkspaceApp = ({
                 const openTextNote = selectedMemo?.id === memoId
                   && !selectedDiagram
                   && !selectedTableNote
-                  && !selectedInfographicNote && !selectedPosterNote && !selectedWhiteboardNote;
+                  && !selectedInfographicNote && !selectedPosterNote && !selectedWhiteboardNote && !selectedHtmlNote;
                 if (openTextNote) {
                   memoDocumentActionIdRef.current += 1;
                   setMemoDocumentActionRequest({
@@ -3973,7 +3987,7 @@ export const WorkspaceApp = ({
 
                 const { memo } = await repository.getMemo(memoId, memoView === "trash");
                 const { copyMarkdownToWeChat } = await import("@/lib/wechat-copy");
-                await copyMarkdownToWeChat(memo.contentMarkdown);
+                await copyMarkdownToWeChat(hasHtmlDocumentMarker(memo.contentMarkdown) ? stripHtmlDocumentMarker(memo.contentMarkdown) : memo.contentMarkdown);
                 return "copied";
               }}
               onTogglePinMemo={handleToggleMemoPinned}
@@ -4193,6 +4207,32 @@ export const WorkspaceApp = ({
                           onRegisterPendingSave={registerPendingEditorSave}
                           onBackToList={() => {
                             markUserUrlNavigation();
+                            clearPendingCreatedMemo();
+                            setSelectedMemoId(null);
+                            setActivePane("memos");
+                          }}
+                          onOpenExecutionCenter={handleOpenExecutionCenter}
+                          onToggleDesktopFocusMode={toggleDesktopFocusMode}
+                          onSaved={async (memo) => {
+                            await putLocalMemo(localDataScope, memo);
+                            cacheMemoDetail(queryClient, memo, memoView);
+                            updateMemoSummaryInLists(queryClient, memoToSummary(memo));
+                            await Promise.all([
+                              queryClient.invalidateQueries({ queryKey: ["memos"], refetchType: "inactive" }),
+                              queryClient.invalidateQueries({ queryKey: ["notebooks"], refetchType: "inactive" }),
+                            ]);
+                          }}
+                        />
+                      ) : selectedMemo && selectedHtmlNote ? (
+                        <HtmlEditorPane
+                          key={selectedMemo.id}
+                          memo={selectedMemo}
+                          notebooks={notebooks}
+                          repository={repository}
+                          readOnly={memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted}
+                          desktopFocusMode={desktopFocusModeActive}
+                          onRegisterPendingSave={registerPendingEditorSave}
+                          onBackToList={() => {
                             clearPendingCreatedMemo();
                             setSelectedMemoId(null);
                             setActivePane("memos");

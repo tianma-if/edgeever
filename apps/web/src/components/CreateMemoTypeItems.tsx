@@ -1,5 +1,6 @@
 import {
   Component,
+  FileCode2,
   FileText,
   GitFork,
   Image as ImageIcon,
@@ -44,6 +45,10 @@ export const CreateMemoTypeItems = ({
         <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={() => onCreateMemo("table")}>
           <Table2 className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{t("structuredTable.name")}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem className={MENU_ITEM_CLASS} onSelect={() => onCreateMemo("html")}>
+          <FileCode2 className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{t("html.name")}</span>
         </DropdownMenuItem>
       </DropdownMenuGroup>
 

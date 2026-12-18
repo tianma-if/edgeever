@@ -45,6 +45,23 @@ final class TipTapContentSourceTests: XCTestCase {
         XCTAssertFalse(decision.payload.contains("edgeever-poster-v1"))
     }
 
+    func testHtmlNotesUseExplicitPlaceholderWithoutRenderingTheStoredDocument() {
+        let marker = "<!-- edgeever-html-v1:eyJodG1sIjoiPGgxPkhlbGxvPC9oMT4ifQ -->"
+        let markdown = "Hello\n\n\(marker)"
+        for mode in [TipTapMode.viewer, .editor] {
+            let decision = TipTapContentSource.resolve(
+                mode: mode,
+                documentJSON: #"{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello"}]}]}"#,
+                markdown: markdown
+            )
+            XCTAssertFalse(decision.useJSON)
+            XCTAssertEqual(decision.fingerprint, "html-unsupported")
+            XCTAssertFalse(decision.payload.contains("edgeever-html-v1"))
+            XCTAssertFalse(decision.payload.contains("<h1>"))
+            XCTAssertTrue(decision.payload.contains("HTML"))
+        }
+    }
+
     func testEditorMarkdownRemainsAuthoritativeForRichStructures() {
         let markdown = """
         1. first

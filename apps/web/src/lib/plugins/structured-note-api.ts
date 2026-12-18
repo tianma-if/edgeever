@@ -1,14 +1,14 @@
 import { sha256Hex } from "./github-plugin-distribution";
 import {
   applyDiagramOperations, applyTableOperations, diagramSemanticGraph,
-  hasDiagramDocumentMarker, hasTableDocumentMarker, hasPosterDocumentMarker, hasInfographicDocumentMarker, hasWhiteboardDocumentMarker,
+  hasDiagramDocumentMarker, hasTableDocumentMarker, hasPosterDocumentMarker, hasInfographicDocumentMarker, hasWhiteboardDocumentMarker, hasHtmlDocumentMarker,
   posterCapabilities, parsePosterDocument, parseInfographicDocument, applyPosterEdits, applyInfographicOperations, serializePosterDocument, serializeInfographicDocument,
   parseDiagramDocument, parseTableDocument, serializeTableDocument, tableFallbackMarkdown, markdownToDoc,
   StructuredNoteError, type MemoDetail,
 } from "@edgeever/shared";
 import type { PluginApiErrorCode, PluginNoteKind, PluginStructuredEditInput } from "@edgeever/plugin-api";
 
-export const pluginNoteKind = (note: { diagramKind?: string | null; structuredTable?: boolean; poster?: boolean; infographic?: boolean; whiteboard?: boolean; videoNote?: boolean; contentMarkdown?: string }): PluginNoteKind => {
+export const pluginNoteKind = (note: { diagramKind?: string | null; structuredTable?: boolean; poster?: boolean; infographic?: boolean; whiteboard?: boolean; html?: boolean; videoNote?: boolean; contentMarkdown?: string }): PluginNoteKind => {
   const markdown = note.contentMarkdown;
   const marker = markdown?.match(/<!--\s*edgeever-(diagram|table|poster|infographic|whiteboard)-v1\s*:/)?.[1];
   if (note.diagramKind || marker === "diagram" || hasDiagramDocumentMarker(markdown)) return parseDiagramDocument(markdown)?.kind ?? (note.diagramKind as PluginNoteKind | undefined) ?? "mind-map";
@@ -16,6 +16,7 @@ export const pluginNoteKind = (note: { diagramKind?: string | null; structuredTa
   if (note.poster || marker === "poster" || hasPosterDocumentMarker(markdown)) return "poster";
   if (note.infographic || marker === "infographic" || hasInfographicDocumentMarker(markdown)) return "infographic";
   if (note.whiteboard || marker === "whiteboard" || hasWhiteboardDocumentMarker(markdown)) return "whiteboard";
+  if (note.html || hasHtmlDocumentMarker(markdown)) return "html";
   if (note.videoNote) return "video";
   return "text";
 };

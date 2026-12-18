@@ -7,6 +7,12 @@ import {
   hasWhiteboardDocumentMarker,
   listWhiteboardResourceIds,
   parseWhiteboardDocument,
+  HTML_DOCUMENT_MARKER_PREFIX,
+  HTML_DOCUMENT_MAX_ROW_BYTES,
+  hasHtmlDocumentMarker,
+  parseHtmlDocument,
+  htmlFallbackMarkdown,
+  serializeHtmlDocument,
   WHITEBOARD_PREVIEW_FILENAME,
   WHITEBOARD_SCENE_FILENAME,
   type WhiteboardDocument,
@@ -358,7 +364,7 @@ export const searchMemoSummaries = async (
              )
              SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                     m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
-                    c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard,
+                    c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard, (instr(c.content_markdown, '<!-- edgeever-html-v1:') > 0) AS is_html,
                     ${coverageSql} AS coverage
              FROM search_matches s
              CROSS JOIN memos m ON m.id = s.memo_id
@@ -389,7 +395,7 @@ export const searchMemoSummaries = async (
       .prepare(
         `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
                 m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
-                c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard
+                c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard, (instr(c.content_markdown, '<!-- edgeever-html-v1:') > 0) AS is_html
          FROM memos m
          INNER JOIN memo_contents c ON c.memo_id = m.id
          WHERE ${filters.join(" AND ")}
@@ -410,7 +416,7 @@ export const searchMemoSummaries = async (
     .prepare(
       `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
               m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
-              c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard
+              c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard, (instr(c.content_markdown, '<!-- edgeever-html-v1:') > 0) AS is_html
        FROM memos m
        INNER JOIN memo_contents c ON c.memo_id = m.id
        WHERE ${filters.join(" AND ")}
@@ -473,7 +479,7 @@ export const listMemosForMcp = async (
     .prepare(
       `SELECT m.id, m.notebook_id, m.title, m.excerpt, m.tags_json, m.is_pinned,
               m.is_archived, m.is_deleted, m.created_at, m.updated_at, m.deleted_at, c.revision,
-              c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard
+              c.content_text, (instr(c.content_markdown, '<!-- edgeever-poster-v1:') > 0) AS is_poster, (instr(c.content_markdown, '<!-- edgeever-whiteboard-v1:') > 0) AS is_whiteboard, (instr(c.content_markdown, '<!-- edgeever-html-v1:') > 0) AS is_html
        FROM memos m
        INNER JOIN memo_contents c ON c.memo_id = m.id
        WHERE m.workspace_id = ? AND ${deletedFilter} AND ${posterFilter} ${accessFilter}
@@ -1104,6 +1110,14 @@ export const mergeMemosRecord = async (
     throw new AppError("missing_memos", "One or more memos cannot be merged.", 400);
   }
 
+  if (activeRows.some((row) => hasHtmlDocumentMarker(row.content_markdown))) {
+    throw new AppError(
+      "html_merge_unsupported",
+      "HTML notes cannot be merged into another note. Keep the original HTML source and duplicate the note instead.",
+      409,
+    );
+  }
+
   if (input.notebookId && !(await notebookExists(db, workspaceId, input.notebookId))) {
     throw new AppError("not_found", "Target notebook not found", 404);
   }
@@ -1204,6 +1218,67 @@ const retryAtTableCutover = <Args extends unknown[], T>(write: (...args: Args) =
     }
   };
 
+const OTHER_SPECIAL_NOTE_MARKER = /<!--\s*edgeever-(diagram|infographic|poster|whiteboard|table)-v1:/;
+const utf8Encoder = new TextEncoder();
+
+type HtmlWriteResolution =
+  | { isHtml: false }
+  | { isHtml: true; contentMarkdown: string; contentJson: TiptapDoc; contentText: string }
+  | { error: string; message: string; status: number };
+
+const resolveHtmlWrite = (
+  markdown: string,
+  options: { allowNewHtml: boolean },
+): HtmlWriteResolution => {
+  if (!hasHtmlDocumentMarker(markdown)) return { isHtml: false };
+  if (OTHER_SPECIAL_NOTE_MARKER.test(markdown)) {
+    return {
+      error: "conflicting_note_markers",
+      message: "A note cannot combine HTML with other special note formats.",
+      status: 400,
+    };
+  }
+  if (markdown.split(HTML_DOCUMENT_MARKER_PREFIX).length - 1 > 1) {
+    return { error: "invalid_html", message: "Invalid HTML source.", status: 400 };
+  }
+  const document = parseHtmlDocument(markdown);
+  if (!document) {
+    return { error: "invalid_html", message: "Invalid HTML source.", status: 400 };
+  }
+  if (!options.allowNewHtml) {
+    return {
+      error: "html_update_required",
+      message: "Ordinary notes cannot be converted to HTML notes.",
+      status: 409,
+    };
+  }
+  let contentMarkdown: string;
+  try {
+    contentMarkdown = serializeHtmlDocument(document);
+  } catch {
+    return {
+      error: "payload_too_large",
+      message: "HTML note exceeds the maximum storage row size.",
+      status: 413,
+    };
+  }
+  const contentJson = markdownToDoc(htmlFallbackMarkdown(document));
+  const contentJsonText = JSON.stringify(contentJson);
+  const contentText = docToText(contentJson);
+  const rowBytes =
+    utf8Encoder.encode(contentMarkdown).byteLength
+    + utf8Encoder.encode(contentJsonText).byteLength
+    + utf8Encoder.encode(contentText).byteLength;
+  if (rowBytes > HTML_DOCUMENT_MAX_ROW_BYTES) {
+    return {
+      error: "payload_too_large",
+      message: "HTML note exceeds the maximum storage row size.",
+      status: 413,
+    };
+  }
+  return { isHtml: true, contentMarkdown, contentJson, contentText };
+};
+
 export const createMemoRecord = retryAtTableCutover(async (
   db: DatabaseAdapter,
   workspaceId: string,
@@ -1220,11 +1295,18 @@ export const createMemoRecord = retryAtTableCutover(async (
     throw new AppError("not_found", "Notebook not found", 404);
   }
   const tags = normalizeTags(input.tags);
-  const contentMarkdown = input.contentMarkdown ?? "";
-  const contentJson = input.contentJson && typeof input.contentJson === "object"
-    ? input.contentJson as TiptapDoc
-    : markdownToDoc(contentMarkdown);
-  const contentText = docToText(contentJson);
+  const rawContentMarkdown = input.contentMarkdown ?? "";
+  const htmlWrite = resolveHtmlWrite(rawContentMarkdown, { allowNewHtml: true });
+  if ("error" in htmlWrite) {
+    throw new AppError(htmlWrite.error, htmlWrite.message, htmlWrite.status);
+  }
+  const contentMarkdown = htmlWrite.isHtml ? htmlWrite.contentMarkdown : rawContentMarkdown;
+  const contentJson = htmlWrite.isHtml
+    ? htmlWrite.contentJson
+    : input.contentJson && typeof input.contentJson === "object"
+      ? input.contentJson as TiptapDoc
+      : markdownToDoc(contentMarkdown);
+  const contentText = htmlWrite.isHtml ? htmlWrite.contentText : docToText(contentJson);
   const title = normalizeMemoTitle(input.title);
   const excerpt = createExcerpt(contentText);
   const contentHash = await sha256(contentMarkdown + JSON.stringify(contentJson));
@@ -1622,34 +1704,23 @@ export const updateMemoRecord = retryAtTableCutover(async (
   }
 
   const currentContentJson = parseDoc(current.content_json);
-  const contentJson =
-    input.contentJson !== undefined
-      ? input.contentJson
-      : input.contentMarkdown !== undefined
-        ? markdownToDoc(input.contentMarkdown)
-        : currentContentJson;
   let contentMarkdown =
     input.contentMarkdown !== undefined
       ? input.contentMarkdown
       : input.contentJson !== undefined
-        ? docToMarkdown(contentJson)
+        ? docToMarkdown(input.contentJson)
         : current.content_markdown;
-  const contentText = hasDocumentUpdate ? docToText(contentJson) : current.content_text;
+  const currentIsHtml = hasHtmlDocumentMarker(current.content_markdown);
+  let contentJson =
+    input.contentJson !== undefined
+      ? input.contentJson
+      : input.contentMarkdown !== undefined
+        ? markdownToDoc(contentMarkdown)
+        : currentContentJson;
+  let contentText = hasDocumentUpdate ? docToText(contentJson) : current.content_text;
   const currentTitle = normalizeMemoTitle(current.title);
   let title = input.title === undefined ? currentTitle : normalizeMemoTitle(input.title);
   const titleChanged = input.title !== undefined && title !== currentTitle;
-  if (
-    !input.allowDestructiveOverwrite &&
-    isSuspiciousMemoOverwrite(current.title, current.content_text, title, contentText)
-  ) {
-    return {
-      error: SUSPICIOUS_MEMO_OVERWRITE_ERROR,
-      message: SUSPICIOUS_MEMO_OVERWRITE_MESSAGE,
-    };
-  }
-  const tags = input.tags === undefined ? parseJsonArray(current.tags_json) : normalizeTags(input.tags);
-  const excerpt = createExcerpt(contentText);
-  const notebookId = input.notebookId ?? current.notebook_id;
   if (hasPosterDocumentMarker(current.content_markdown) && !parsePosterDocument(contentMarkdown)) {
     return { error: "poster_update_required", message: "Poster source must be edited on a supported client.", status: 409 };
   }
@@ -1662,6 +1733,39 @@ export const updateMemoRecord = retryAtTableCutover(async (
   if (hasWhiteboardDocumentMarker(contentMarkdown) && !parseWhiteboardDocument(contentMarkdown)) {
     return { error: "invalid_whiteboard", message: "Invalid whiteboard source.", status: 400 };
   }
+  if (hasDocumentUpdate) {
+    if (currentIsHtml && !hasHtmlDocumentMarker(contentMarkdown)) {
+      return { error: "html_update_required", message: "HTML source must be edited on a supported client or with update_html_note.", status: 409 };
+    }
+    const htmlWrite = resolveHtmlWrite(contentMarkdown, {
+      allowNewHtml: currentIsHtml || Boolean(commit?.restoreRevision),
+    });
+    if ("error" in htmlWrite) {
+      if (currentIsHtml && htmlWrite.error === "invalid_html") {
+        return { error: "html_update_required", message: "HTML source must be edited on a supported client or with update_html_note.", status: 409 };
+      }
+      return htmlWrite;
+    }
+    if (htmlWrite.isHtml) {
+      contentMarkdown = htmlWrite.contentMarkdown;
+      contentJson = htmlWrite.contentJson;
+      contentText = htmlWrite.contentText;
+    }
+  } else if (currentIsHtml && !parseHtmlDocument(contentMarkdown)) {
+    return { error: "html_update_required", message: "HTML source must be edited on a supported client or with update_html_note.", status: 409 };
+  }
+  if (
+    !input.allowDestructiveOverwrite &&
+    isSuspiciousMemoOverwrite(current.title, current.content_text, title, contentText)
+  ) {
+    return {
+      error: SUSPICIOUS_MEMO_OVERWRITE_ERROR,
+      message: SUSPICIOUS_MEMO_OVERWRITE_MESSAGE,
+    };
+  }
+  const tags = input.tags === undefined ? parseJsonArray(current.tags_json) : normalizeTags(input.tags);
+  const excerpt = createExcerpt(contentText);
+  const notebookId = input.notebookId ?? current.notebook_id;
   const currentTable = parseTableDocument(current.content_markdown);
   const nextTable = parseTableDocument(contentMarkdown);
   if (hasDocumentUpdate && nextTable && !commit?.restoreRevision) {

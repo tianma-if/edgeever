@@ -1,6 +1,6 @@
 import { posterPatchInputSchema, posterOperationsInputSchema } from "./mcp-poster-schema";
 import { CONNECTOR_MCP_TOOL_DEFINITIONS } from "./mcp-connector-tools";
-import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS, TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES } from "@edgeever/shared";
+import { ARCHITECTURE_RESOURCE_ICONS, HTML_DOCUMENT_DEFAULT_HEIGHT, HTML_DOCUMENT_MAX_HEIGHT, HTML_DOCUMENT_MAX_SOURCE_LENGTH, HTML_DOCUMENT_MIN_HEIGHT, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS, TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES } from "@edgeever/shared";
 
 const DIAGRAM_IR_NODE_TYPES = [
   "topic",
@@ -331,7 +331,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "create_memo",
-    description: 'Create a prose Markdown memo in a notebook. Prose bodies are returned as Markdown only by default; use format="all" for legacy body fields. To include local files, upload them first with create_resource_upload_url, put the returned Markdown in contentMarkdown and pass their resourceIds. For an editable poster/海报笔记, use create_poster_memo instead; never substitute poster-style prose.',
+    description: 'Create a prose Markdown memo in a notebook. Prose bodies are returned as Markdown only by default; use format="all" for legacy body fields. To include local files, upload them first with create_resource_upload_url, put the returned Markdown in contentMarkdown and pass their resourceIds. For an editable poster/海报笔记, use create_poster_memo instead; never substitute poster-style prose. For a complete HTML document (inline CSS/JS), use create_html_note instead of encoding its source as prose.',
     inputSchema: {
       type: "object",
       required: ["notebookId"],
@@ -351,6 +351,18 @@ const MCP_TOOL_DEFINITIONS = [
           items: { type: "string" },
           description: "Pending uploads from create_resource_upload_url to bind to this memo, in the same operation. Requires write:resources.",
         },
+      },
+    },
+  },
+  {
+    name: "get_html_note",
+    description: "Read an HTML note's complete HTML source, configured preview height, and current revision. Use the returned revision with update_html_note. The source is stored in the note itself and is only rendered inside a restricted sandbox on the Web.",
+    inputSchema: {
+      type: "object",
+      required: ["memoId"],
+      additionalProperties: false,
+      properties: {
+        memoId: { type: "string", minLength: 1 },
       },
     },
   },
@@ -593,6 +605,38 @@ const MCP_TOOL_DEFINITIONS = [
     },
   },
   {
+    name: "create_html_note",
+    description: "Create an HTML note from a complete HTML document, including inline CSS and scripts. Use this for interactive pages, visual demos, or self-contained HTML apps rather than create_memo with Markdown prose. The Web opens it as a sandboxed iframe without same-origin access; its embedded CSP blocks script network requests and external resources while inline scripts and styles still run and can still navigate their own iframe (for example via location or meta refresh), so do not treat it as HTML sanitization. The HTML source is stored directly in the note, with no attachment resources. To edit later, call get_html_note and update_html_note.",
+    inputSchema: {
+      type: "object",
+      required: ["notebookId", "title", "html"],
+      additionalProperties: false,
+      properties: {
+        notebookId: { type: "string", minLength: 1 },
+        title: { type: "string", minLength: 1, maxLength: 160 },
+        html: { type: "string", minLength: 1, maxLength: HTML_DOCUMENT_MAX_SOURCE_LENGTH, description: "Complete HTML document source, including CSS and scripts." },
+        height: { type: "integer", minimum: HTML_DOCUMENT_MIN_HEIGHT, maximum: HTML_DOCUMENT_MAX_HEIGHT, default: HTML_DOCUMENT_DEFAULT_HEIGHT, description: "Preview iframe height in CSS pixels. Defaults to 720." },
+        tags: { type: "array", maxItems: 100, items: { type: "string" } },
+      },
+    },
+  },
+  {
+    name: "update_html_note",
+    description: "Replace the complete HTML source of an existing HTML note and/or update its title or preview height. Read get_html_note first and pass its revision as expectedRevision when possible. To update tags, pin state, notebook, or metadata only, use update_memo without contentMarkdown. Ordinary update_memo cannot replace HTML source.",
+    inputSchema: {
+      type: "object",
+      required: ["memoId"],
+      additionalProperties: false,
+      properties: {
+        memoId: { type: "string", minLength: 1 },
+        html: { type: "string", minLength: 1, maxLength: HTML_DOCUMENT_MAX_SOURCE_LENGTH, description: "Replacement complete HTML document source." },
+        title: { type: "string", minLength: 1, maxLength: 160 },
+        height: { type: "integer", minimum: HTML_DOCUMENT_MIN_HEIGHT, maximum: HTML_DOCUMENT_MAX_HEIGHT, description: "Preview iframe height in CSS pixels." },
+        expectedRevision: { type: "integer", minimum: 0, description: "Revision returned by get_html_note or a previous update_html_note." },
+      },
+    },
+  },
+  {
     name: "request_poster_render",
     description: "Queue a fresh PNG preview on an online desktop/Web client. Read get_poster and pass expectedRevision. Optional templateId applies a full browser design template, preserving additional decorations; use for the initial design of a new poster, or an explicitly requested template change to an existing poster. Requires write:memos and write:resources. Returns a job, not an image. No online client means pending; query get_poster_render_job and only claim rendered after completed, then get_poster_preview. Pending expires after 10 minutes; rendering after 2 minutes. Do not busy-poll.",
     inputSchema: { type: "object", required: ["memoId", "expectedRevision"], additionalProperties: false, properties: { memoId: { type: "string", minLength: 1 }, expectedRevision: { type: "integer", minimum: 0 }, templateId: { type: "string", description: "ID from browserDesignTemplates in get_poster_capabilities" } } },
@@ -756,7 +800,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "update_memo",
-    description: 'Update memo title, Markdown, tags, notebook, or pinned state, and bind pending uploads with resourceIds. Prose bodies are returned as Markdown only by default; use format="all" for legacy body fields. To generate an editable poster/海报笔记, call create_poster_memo; to edit one, use get_poster then update_poster. Never manually encode poster source or replace a poster request with ordinary prose.',
+    description: 'Update memo title, Markdown, tags, notebook, or pinned state, and bind pending uploads with resourceIds. Prose bodies are returned as Markdown only by default; use format="all" for legacy body fields. To generate an editable poster/海报笔记, call create_poster_memo; to edit one, use get_poster then update_poster. Never manually encode poster source or replace a poster request with ordinary prose. update_memo may change metadata of an HTML note but cannot replace its source; use get_html_note then update_html_note for HTML source edits.',
     inputSchema: {
       type: "object",
       required: ["memoId"],
@@ -1331,6 +1375,7 @@ const READ_ONLY_MCP_TOOLS = new Set([
   "search_memos",
   "list_memos",
   "get_memo",
+  "get_html_note",
   "get_table_records",
   "get_diagram",
   "get_poster",
@@ -1364,6 +1409,8 @@ const NON_DESTRUCTIVE_MCP_TOOLS = new Set([
   "create_diagram_memo",
   "create_infographic_memo",
   "create_poster_memo",
+  "create_html_note",
+  "update_html_note",
   "import_memos",
   "restore_memos",
   "move_memos",

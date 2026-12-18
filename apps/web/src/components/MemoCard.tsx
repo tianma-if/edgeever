@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, type DragEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Component, GitFork, Image as ImageIcon, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import { FileCode2, Component, GitFork, Image as ImageIcon, PenTool, PieChart, Table2, Workflow, Star, Check, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { getMemoDisplayTitle, getMemoDisplayTitleWithCreatedAt, getMemoListTimestamp, type MemoSummary } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConnectorProviderIcon, formatConnectorProviderShortName } from "@/components/settings/ConnectorProviderIcon";
@@ -363,6 +363,8 @@ export const MemoCard = ({
     ? DiagramIcon
     : tableLabel
       ? Table2
+      : memo.html
+        ? FileCode2
       : memo.poster
         ? ImageIcon
         : memo.whiteboard
@@ -382,6 +384,8 @@ export const MemoCard = ({
         ? t("poster.name")
         : memo.whiteboard
           ? t("whiteboard.name")
+          : memo.html
+            ? `${t("html.name")} · ${memoExcerpt}`
           : memo.infographic
             ? t("infographic.name")
             : memoExcerpt;
@@ -531,6 +535,14 @@ export const MemoCard = ({
               {memo.diagramPreview?.labels.length ? (
                 <div className="line-clamp-2 text-xs leading-relaxed text-slate-600">{memo.diagramPreview.labels.join(" · ")}</div>
               ) : null}
+            </div>
+          ) : memo.html ? (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t("html.name")}</span>
+              </div>
+              <div className="line-clamp-2 min-h-10 text-xs leading-relaxed text-slate-500">{memoExcerpt}</div>
             </div>
           ) : memo.poster ? (
             <div className="flex items-center gap-1.5 text-xs text-slate-500"><ImageIcon className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("poster.name")}</span></div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createWhiteboardDocument, serializeWhiteboardDocument } from "@edgeever/shared";
+import { createHtmlDocument, createWhiteboardDocument, serializeHtmlDocument, serializeWhiteboardDocument } from "@edgeever/shared";
 import { NotebookNotEmptyError } from "./notebook-delete.ts";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 
@@ -499,6 +499,18 @@ describe("local mirror", () => {
     const merged = await mergeLocalMemos(scope, { memoIds: [untitled.id, titled.id] });
 
     expect(merged?.title).toBe("手动设置的标题");
+  });
+
+  test("refuses to flatten an HTML note during offline merge and keeps its source intact", async () => {
+    const scope = createLocalDataScope("https://demo.edgeever.org", "user-1");
+    const htmlMarkdown = serializeHtmlDocument(createHtmlDocument("<!doctype html><h1>Interactive source</h1><script>run()</script>", 800));
+    const htmlMemo = await createLocalMemo(scope, { notebookId: "inbox", title: "HTML", contentMarkdown: htmlMarkdown });
+    const prose = await createLocalMemo(scope, { notebookId: "inbox", title: "Prose", contentMarkdown: "plain body" });
+    await expect(mergeLocalMemos(scope, { memoIds: [htmlMemo.id, prose.id] }))
+      .rejects.toThrow("HTML notes cannot be merged");
+    expect((await getLocalMemo(scope, htmlMemo.id))?.contentMarkdown).toBe(htmlMarkdown);
+    expect((await getLocalMemo(scope, htmlMemo.id))?.isDeleted).toBe(false);
+    expect((await getLocalMemo(scope, prose.id))?.isDeleted).toBe(false);
   });
 
   test("recovers rich content when source Markdown copies are empty", async () => {

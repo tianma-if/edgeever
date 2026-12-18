@@ -34,6 +34,7 @@ const isSameResolution = (a: NoteLinkResolution | undefined, b: NoteLinkResoluti
       && a.memo.infographic === b.memo.infographic
       && a.memo.poster === b.memo.poster
       && a.memo.whiteboard === b.memo.whiteboard
+      && a.memo.html === b.memo.html
       && a.memo.videoNote === b.memo.videoNote;
   }
   return false;

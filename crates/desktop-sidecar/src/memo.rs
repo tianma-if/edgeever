@@ -1204,13 +1204,20 @@ pub(crate) fn update_memo(database: &Connection, params: &Value) -> Result<Value
     // look newer than the cloud and produces a false revision conflict once
     // the coalesced outbox item is synced.
     tx.execute("UPDATE memo_contents SET content_json = ?2, content_markdown = ?3, content_text = ?4, content_hash = ?5, shared_table_revision = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE memo_id = ?1", rusqlite::params![memo_id, content_json_text, markdown, text, hash]).map_err(|e| e.to_string())?;
-    let payload = json!({
+    let mut payload = json!({
         "memoId": memo_id, "expectedRevision": expected_revision,
         "expectedContentHash": expected_content_hash,
         "title": params.get("title").and_then(Value::as_str).unwrap_or(""),
         "contentJson": content_json, "contentMarkdown": markdown, "tags": tags,
         "tableBase": params.get("tableBase")
     });
+    if params
+        .get("allowDestructiveOverwrite")
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        payload["allowDestructiveOverwrite"] = json!(true);
+    }
     // Plugin edits commit the memo, history and outbox together. Ordinary editor
     // writes retain their established behavior.
     if guarded.is_some() {

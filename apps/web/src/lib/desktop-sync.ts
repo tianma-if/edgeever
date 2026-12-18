@@ -594,6 +594,7 @@ const syncOutboxItem = async (item: DesktopOutboxItem, stagedRewrites: StagedRes
       contentJson: payload.contentJson as TiptapDoc,
       contentMarkdown: typeof payload.contentMarkdown === "string" ? payload.contentMarkdown : undefined,
       tags: Array.isArray(payload.tags) ? payload.tags.filter((tag): tag is string => typeof tag === "string") : [],
+      ...(payload.allowDestructiveOverwrite === true ? { allowDestructiveOverwrite: true } : {}),
     });
     const result = await acknowledge(item, data.memo);
     return result.memo ?? data.memo;

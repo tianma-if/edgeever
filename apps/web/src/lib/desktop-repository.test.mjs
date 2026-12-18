@@ -126,6 +126,23 @@ describe("desktop repository memo saves", () => {
 
     expect(lastRequest.method).toBe("memo.update");
     expect(lastRequest.params.contentMarkdown).toContain("富文本正文");
+    expect(lastRequest.params.allowDestructiveOverwrite).toBeUndefined();
+  });
+
+  test("forwards allowDestructiveOverwrite only when explicitly enabled", async () => {
+    await createDesktopRepository().updateMemo(
+      { id: "memo-html", revision: 1, contentHash: "base-hash" },
+      {
+        title: "HTML",
+        contentJson: { type: "doc", content: [] },
+        contentMarkdown: "<!-- edgeever-html-v1:abc -->",
+        tags: [],
+        allowDestructiveOverwrite: true,
+      },
+    );
+
+    expect(lastRequest.method).toBe("memo.update");
+    expect(lastRequest.params.allowDestructiveOverwrite).toBe(true);
   });
 
   test("rewrites a dead staged screenshot URL before saving the memo", async () => {
@@ -758,6 +775,27 @@ describe("desktop repository notes", () => {
       }
       expect(events).toEqual(["edgeever:sync-queue-changed"]);
     }, { online: false });
+  });
+
+  test("refuses to prepare an HTML note for desktop merge and never calls memo.merge", async () => {
+    const { createHtmlDocument, serializeHtmlDocument } = await import("@edgeever/shared");
+    const htmlMarkdown = serializeHtmlDocument(createHtmlDocument("<!doctype html><h1>Interactive source</h1><script>run()</script>", 800));
+    const sources = [
+      { id: "html", revision: 2, contentHash: "hash-html", contentMarkdown: htmlMarkdown, contentJson: { type: "doc", content: [] } },
+      { id: "prose", revision: 1, contentHash: "hash-prose", contentMarkdown: "plain body", contentJson: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "plain body" }] }] } },
+    ];
+    let mergeCalls = 0;
+    await withSidecar({
+      "memo.get": ({ memoId }) => ({ memo: sources.find((memo) => memo.id === memoId) }),
+      "memo.merge": () => {
+        mergeCalls += 1;
+        return { memo: { id: "memo-merged" } };
+      },
+    }, async () => {
+      await expect(createDesktopRepository().mergeMemos({ memoIds: ["html", "prose"] }))
+        .rejects.toThrow("HTML notes cannot be merged");
+    });
+    expect(mergeCalls).toBe(0);
   });
 
   test("reopens an older pending merge with both images and its divider", async () => {

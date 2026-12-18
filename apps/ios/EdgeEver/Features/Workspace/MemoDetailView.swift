@@ -1039,7 +1039,9 @@ struct MemoDetailView: View {
                 : isVisualDiagram(memo)
                 ? env.preferences.t("图表标题", en: "Diagram title", pl: "Tytuł diagramu")
                 : env.preferences.t("编辑笔记标题", en: "Edit note title", pl: "Edytuj tytuł notatki"))
-            .accessibilityHint(memo.contentMarkdown.contains("<!-- edgeever-poster-v1:")
+            .accessibilityHint(isHtmlNote(memo)
+                ? env.preferences.t("HTML 笔记请在 Web 端查看", en: "View HTML notes on Web", pl: "Wyświetl notatki HTML w wersji webowej")
+                : memo.contentMarkdown.contains("<!-- edgeever-poster-v1:")
                 ? env.preferences.t("海报请在 Web 或桌面端编辑", en: "Edit posters on Web or desktop", pl: "Plakaty edytuj w wersji webowej lub desktopowej")
                 : isInfographic(memo)
                 ? env.preferences.t("信息图请在 Web 或桌面端编辑", en: "Edit infographics on Web or desktop", pl: "Infografiki edytuj w wersji webowej lub desktopowej")
@@ -1076,8 +1078,12 @@ struct MemoDetailView: View {
         memo.contentMarkdown.contains("<!-- edgeever-infographic-v1:")
     }
 
+    private func isHtmlNote(_ memo: MemoDetail) -> Bool {
+        memo.contentMarkdown.contains("<!-- edgeever-html-v1:")
+    }
+
     private func blocksRichTextEdit(_ memo: MemoDetail) -> Bool {
-        isVisualDiagram(memo) || isStructuredTable(memo) || isInfographic(memo) || memo.contentMarkdown.contains("<!-- edgeever-poster-v1:")
+        isVisualDiagram(memo) || isStructuredTable(memo) || isInfographic(memo) || isHtmlNote(memo) || memo.contentMarkdown.contains("<!-- edgeever-poster-v1:")
     }
 
     private func refreshSyncStatus() {

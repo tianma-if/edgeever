@@ -37,7 +37,7 @@ import {
   stripMobileOutlineLeadingEmoji,
   type MobileOutlineItem,
 } from "../lib/mobile-outline";
-import { hasMobilePoster, hasMobileInfographic, hasMobileStructuredTable, hasMobileVisualDiagram, resolveMobileMemoViewerContent } from "../lib/mobile-diagram";
+import { hasMobileHtmlNote, hasMobilePoster, hasMobileInfographic, hasMobileStructuredTable, hasMobileVisualDiagram, resolveMobileMemoViewerContent } from "../lib/mobile-diagram";
 import { safeDomCall } from "../lib/safe-dom-call";
 import {
   getMobileImageTarget,
@@ -619,8 +619,8 @@ export const MemoDetailModal = ({
 
   const baseUrl = session?.baseUrl.replace(/\/+$/, "") ?? "";
   const viewerContent = useMemo<TiptapDoc>(
-    () => (memo ? resolveMobileMemoViewerContent(memo.contentJson, memo.contentMarkdown) : { type: "doc", content: [{ type: "paragraph" }] }),
-    [memo]
+    () => (memo ? resolveMobileMemoViewerContent(memo.contentJson, memo.contentMarkdown, resolvedLocale) : { type: "doc", content: [{ type: "paragraph" }] }),
+    [memo, resolvedLocale]
   );
   const isVisualDiagram = useMemo(
     () => (memo ? hasMobileVisualDiagram(memo.contentMarkdown) : false),
@@ -635,7 +635,7 @@ export const MemoDetailModal = ({
     const table = parseTableDocument(memo.contentMarkdown);
     return table ? getTableViews(table)[0]?.rowHeight ?? "low" : undefined;
   }, [isStructuredTable, memo?.contentMarkdown]);
-  const locksRichTextEdit = isVisualDiagram || isStructuredTable || Boolean(memo && (hasMobileInfographic(memo.contentMarkdown) || hasMobilePoster(memo.contentMarkdown)));
+  const locksRichTextEdit = isVisualDiagram || isStructuredTable || Boolean(memo && (hasMobileInfographic(memo.contentMarkdown) || hasMobilePoster(memo.contentMarkdown) || hasMobileHtmlNote(memo.contentMarkdown)));
   const visualDiagramJson = useMemo(() => {
     const diagram = memo ? parseDiagramDocument(memo.contentMarkdown) : null;
     return diagram ? JSON.stringify(diagram) : undefined;

@@ -16,6 +16,8 @@ import {
   getInfographicSummary,
   getPosterSummary,
   getWhiteboardSummary,
+  getHtmlSummary,
+  hasHtmlDocumentMarker,
   hasWhiteboardDocumentMarker,
   isEmbeddedCanvasInternalResourceFilename,
   isWhiteboardInternalResourceFilename,
@@ -110,6 +112,7 @@ const toSummary = (memo: MemoDetail): MemoSummary => ({
   ...getInfographicSummary(memo.contentMarkdown),
   ...getPosterSummary(memo.contentMarkdown),
   ...getWhiteboardSummary(memo.contentMarkdown),
+  ...getHtmlSummary(memo.contentMarkdown),
   ...getTableSummary(memo.contentMarkdown),
   tags: memo.tags,
   isPinned: memo.isPinned,
@@ -928,6 +931,9 @@ export const applyLocalEmptyTrash = async (scope: string) => {
 export const mergeLocalMemos = async (scope: string, input: { memoIds: string[]; notebookId?: string; title?: string }) => {
   const sources = (await Promise.all(input.memoIds.map((memoId) => getLocalMemo(scope, memoId)))).filter((memo): memo is MemoDetail => Boolean(memo));
   if (sources.length < 2) return null;
+  if (sources.some((memo) => hasHtmlDocumentMarker(memo.contentMarkdown))) {
+    throw new Error("HTML notes cannot be merged into another note. Keep the original source and duplicate the note instead.");
+  }
   const sourceDocs = sources.map((memo) => {
     const doc = resolveMemoContentDoc(memo.contentJson, memo.contentMarkdown);
     if (!docToText(doc).trim() && memo.contentText.trim() && !getImageOnlyDocumentImages(doc)) {

@@ -1546,6 +1546,7 @@ const RichEditorPane = ({
         || detail.infographic
         || detail.poster
         || detail.whiteboard
+        || detail.html
         || detail.videoNote
       ) {
         return { ok: true, headings: [] };

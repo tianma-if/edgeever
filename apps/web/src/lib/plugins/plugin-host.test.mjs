@@ -858,6 +858,20 @@ describe("structured plugin note APIs", () => {
     expect(f.saves).toHaveLength(1);
   });
 
+  test("exposes html notes as their own kind and rejects generic Markdown replacement", async () => {
+    const htmlMarkdown = structured.serializeHtmlDocument(structured.createHtmlDocument("<!doctype html><h1>Plugin page</h1><script>1 + 1</script>", 800));
+    const f = setup(htmlMarkdown);
+    expect((await f.context.notes.get("note-1")).kind).toBe("html");
+    await expect(f.context.notes.update("note-1", { contentMarkdown: "oops" })).rejects.toMatchObject({ code: "STRUCTURED_NOTE_REQUIRED" });
+    await expect(f.context.notes.editMarkdown("note-1", {
+      expectedRevision: 4, expectedContentHash: "cloud-hash", edits: [{ from: 0, to: 0, insert: "oops" }],
+    })).rejects.toMatchObject({ code: "STRUCTURED_NOTE_REQUIRED" });
+    expect(f.saves).toHaveLength(0);
+    await f.context.notes.update("note-1", { title: "Renamed" });
+    expect(f.saves[0].contentMarkdown).toBe(htmlMarkdown);
+    expect(f.saves[0].title).toBe("Renamed");
+  });
+
   test("previews and edits diagrams while preserving styles and rejecting stale unsynced snapshots", async () => {
     const f = setup(diagramMarkdown());
     const snapshot = await f.context.diagrams.get("note-1", { includeLayout: true });

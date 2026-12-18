@@ -2,7 +2,7 @@ import { DesktopAttachmentWritebacks } from "./attachments/DesktopAttachmentWrit
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { getMemoDisplayTitle, hasTableDocumentMarker, parseDiagramDocument, type MemoDetail } from "@edgeever/shared";
+import { getMemoDisplayTitle, hasHtmlDocumentMarker, hasTableDocumentMarker, parseDiagramDocument, type MemoDetail } from "@edgeever/shared";
 import { EditorPane } from "@/components/EditorPane";
 import { EditorPaneErrorBoundary } from "@/components/EditorPaneErrorBoundary";
 import { Button } from "@/components/ui/button";
@@ -110,7 +110,7 @@ export const NoteWindowApp = ({ memoId }: { memoId: string }) => {
   const closeFailedRef = useRef(false);
   const deletedRef = useRef(false);
   const memo = memoQuery.data?.memo ?? null;
-  const unsupported = Boolean(memo && (memo.isDeleted || parseDiagramDocument(memo.contentMarkdown) || hasTableDocumentMarker(memo.contentMarkdown)));
+  const unsupported = Boolean(memo && (memo.isDeleted || parseDiagramDocument(memo.contentMarkdown) || hasTableDocumentMarker(memo.contentMarkdown) || hasHtmlDocumentMarker(memo.contentMarkdown)));
   // A failed reload after a sync keeps the note it already shows; only a
   // note that never loaded, or is gone or unsupported, leaves the editor.
   const unavailable = (sessionQuery.isError && !sessionQuery.data) || (memoQuery.isError && !memo) || unsupported;

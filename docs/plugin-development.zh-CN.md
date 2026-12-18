@@ -100,13 +100,14 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 ### 4. 特殊笔记的读取与细项编辑
 
-`notes.query()` / `queryContent()` / `get()` 返回 `kind`（`text`、`mind-map`、`flowchart`、`architecture`、`table`、`poster`、`infographic`、`video`）；完整笔记附带只读副本 `contentJson`，持久化载荷保留在 `contentMarkdown`。
+`notes.query()` / `queryContent()` / `get()` 返回 `kind`（`text`、`mind-map`、`flowchart`、`architecture`、`table`、`poster`、`infographic`、`whiteboard`、`html`、`video`）；完整笔记附带只读副本 `contentJson`，持久化载荷保留在 `contentMarkdown`。
 
 - **读取-编辑基线**：图表、表格、海报和信息图须先调用专用 `get()`，再用返回的 `note.revision`、`note.contentHash` 和 `editToken`（可检测未同步的本地变化）调用 `edit()`。每批操作全量校验后原子写入一次；`dryRun: true` 仅返回预览，不保存也不触发事件。
 - **图表（`diagrams`）**：支持 `add/update/remove_node` 与 `add/update/remove_edge`（每批 1–100 项）；删含子节点需 `cascade: true`；默认保留布局，`reflow: "all"` 重新布局且保持主题结构不变。
 - **表格（`tables`）**：支持 `add/update/remove_field` 与 `add/update/remove_record`（每批 1–100 项）；单元格按字段 ID 索引，附件传当前笔记的资源 ID 数组。涉及已有非空数据的结构变更须先 `dryRun` 检查 `changedCellCount` / `removedAttachmentCount`，再显式传 `allowDataChanges: true`。
 - **海报（`posters`）**：支持 `edits: [{ id, patch }]` 与 `operations`（`add`/`remove`/`duplicate`/`reorder`/`group`/`ungroup`/`align`/`lock`/`apply_template`），执行顺序为属性 patch → operations → 画布/平台尺寸。锁定元素须先解锁；`apply_template` 会替换全部元素；图片须属于当前笔记；修改会清除旧预览引用但不重渲染预览图。可用字段与限制见 `posters.capabilities()`。
 - **信息图（`infographics`）**：支持 `set_data` / `remove_data` / `insert_data`（每批 1–100 项，路径为字段名与下标数组）及 `set_template` / `set_theme`（可用值见 `infographics.capabilities()`）。普通数据编辑保留模板、主题覆盖、画布和会话历史；经 AntV 解析器校验，不能无损回读的值直接抛 `INVALID_STRUCTURED_EDIT`。
+- **HTML 笔记（`html`）**：按独立类型识别，并拒绝普通 Markdown 更新（`STRUCTURED_NOTE_REQUIRED`）。本版本不提供插件专用 HTML 编辑命名空间；元数据通过 `notes.update()` 修改，源码使用 MCP `get_html_note` / `update_html_note` 编辑。Web 只在受限沙箱中渲染，原生端显示占位提示且不能当作富文本编辑。
 - **事务与跨端保护**：插件写入在本地仓库事务内二次校验快照；未解决同步冲突会阻塞写入。桌面端须使用原生事务保存桥，旧宿主抛 `HOST_UPGRADE_REQUIRED` 不回退。云端历史沿用 5 分钟快照策略。维护者可用 `bun run test:plugin-sync`（含于 `test:desktop:sidecar`，支持 `EDGE_EVER_LEGACY_SIDECAR_PATH` / `EDGE_EVER_LEGACY_MIGRATIONS_PATH` 验证旧数据升级）验证隔离端到端同步。
 
 ### 5. 事件清单（`PluginEventMap`）

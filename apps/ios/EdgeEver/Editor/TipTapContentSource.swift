@@ -10,11 +10,19 @@ enum TipTapContentSource: Sendable {
     }
 
     private static let emptyStub = "{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}"
+    private static let htmlPlaceholder = "HTML 笔记请在 EdgeEver Web 端打开。\n\nOpen this note in EdgeEver for Web."
 
     static func resolve(mode: TipTapMode, documentJSON: String, markdown: String) -> Decision {
         let json = documentJSON.trimmingCharacters(in: .whitespacesAndNewlines)
         let mdTrim = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
         let jsonUsable = !json.isEmpty && json != emptyStub
+
+        // Native clients cannot run an active HTML document. Never project its
+        // source through Markdown or JSON; keep the stored source untouched and
+        // show an explicit unsupported placeholder in both viewer and editor.
+        if markdown.contains("<!-- edgeever-html-v1:") {
+            return Decision(useJSON: false, payload: htmlPlaceholder, fingerprint: "html-unsupported")
+        }
 
         // Detail/viewer: prefer JSON when it carries image width attrs (markdown drops them).
         // Fall back to markdown for empty/stub JSON or when markdown encodes richer structure

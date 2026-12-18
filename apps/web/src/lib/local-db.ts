@@ -37,6 +37,7 @@ export type MemoUpdateSyncPayload = {
   contentMarkdown?: string;
   tags: string[];
   tableBase?: TableSyncBase;
+  allowDestructiveOverwrite?: boolean;
 };
 
 export type MemoCreateSyncPayload = {

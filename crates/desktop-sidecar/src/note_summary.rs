@@ -57,6 +57,10 @@ pub(crate) fn note_list_metadata(markdown: &str) -> Value {
         "whiteboard".to_owned(),
         json!(markdown.contains("<!-- edgeever-whiteboard-v1:")),
     );
+    metadata.insert(
+        "html".to_owned(),
+        json!(markdown.contains("<!-- edgeever-html-v1:")),
+    );
     match table_preview(markdown) {
         Some(preview) => {
             metadata.insert("structuredTable".to_owned(), json!(true));
@@ -593,6 +597,7 @@ mod tests {
             "<!-- edgeever-infographic-v1:broken -->",
             "<!-- edgeever-diagram-v1:broken -->",
             "<!-- edgeever-table-v1:not-json -->",
+            "<!--edgeever-html-v1:eyJodG1sIjoiPHA+eDwvcD4ifQ-->",
         ] {
             let metadata = note_list_metadata(markdown);
             assert_eq!(
@@ -602,6 +607,7 @@ mod tests {
             );
             assert!(metadata.get("diagramPreview").is_none(), "{markdown}");
             assert_eq!(metadata["infographic"], false, "{markdown}");
+            assert_eq!(metadata["html"], false, "{markdown}");
             assert_eq!(metadata["structuredTable"], false, "{markdown}");
             assert!(metadata.get("tablePreview").is_none(), "{markdown}");
         }
@@ -686,6 +692,23 @@ mod tests {
                 version <= 4
             );
         }
+    }
+
+    #[test]
+    fn html_marker_requires_exact_prefix() {
+        let payload = encode_json(r#"{"schemaVersion":1,"html":"<p>hi</p>","height":720}"#);
+        assert_eq!(
+            note_list_metadata(&wrap("edgeever-html-v1", &payload))["html"],
+            true
+        );
+        assert_eq!(
+            note_list_metadata(&format!("<!--edgeever-html-v1:{payload}-->"))["html"],
+            false
+        );
+        assert_eq!(
+            note_list_metadata(&format!("<!--  edgeever-html-v1:{payload} -->"))["html"],
+            false
+        );
     }
 
     fn encode_json(json: &str) -> String {

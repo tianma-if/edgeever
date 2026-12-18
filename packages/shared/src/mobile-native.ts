@@ -22,6 +22,8 @@ export * from "./notebook-appearance";
 export * from "./startup-notebook";
 export * from "./pdf-attachment";
 export * from "./poster";
+export * from "./html";
+export { unsupportedHtmlNoteMessage } from "./mobile-content-compatibility";
 export * from "./public-demo";
 export * from "./resource-links";
 export * from "./schemas";

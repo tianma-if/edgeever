@@ -14,6 +14,7 @@ export type NoteLinkTargetSummary = {
   infographic?: boolean;
   poster?: boolean;
   whiteboard?: boolean;
+  html?: boolean;
   videoNote?: boolean;
   updatedAt: string;
 };
@@ -51,6 +52,7 @@ export const toNoteLinkTargetSummary = (memo: Pick<
   | "infographic"
   | "poster"
   | "whiteboard"
+  | "html"
   | "videoNote"
   | "updatedAt"
 >): NoteLinkTargetSummary => ({
@@ -63,6 +65,7 @@ export const toNoteLinkTargetSummary = (memo: Pick<
   ...(memo.infographic !== undefined ? { infographic: memo.infographic } : {}),
   ...(memo.poster !== undefined ? { poster: memo.poster } : {}),
   ...(memo.whiteboard !== undefined ? { whiteboard: memo.whiteboard } : {}),
+  ...(memo.html !== undefined ? { html: memo.html } : {}),
   ...(memo.videoNote !== undefined ? { videoNote: memo.videoNote } : {}),
   updatedAt: memo.updatedAt,
 });

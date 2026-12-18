@@ -1,15 +1,18 @@
 import {
   FRONT_MATTER_LANGUAGE,
   hasDiagramDocumentMarker,
+  hasHtmlDocumentMarker,
   hasInfographicDocumentMarker,
   hasTableDocumentMarker,
   markdownToDoc,
   parseDiagramDocument,
+  parseHtmlDocument,
   parseInfographicDocument,
   parseTableDocument,
   resolveMemoContentDoc,
   rewriteMemoResourcesForShare,
   stripDiagramDocumentMarker,
+  stripHtmlDocumentMarker,
   stripInfographicDocumentMarker,
   stripTableDocumentMarker,
   tableFallbackMarkdown,
@@ -26,10 +29,13 @@ import { CODE_BLOCK_LANGUAGE_ALIASES } from "./code-block-highlighting";
 export type PublicShareBody =
   | { type: "diagram"; diagram: DiagramDocument }
   | { type: "infographic"; infographic: InfographicDocument }
+  | { type: "html"; html: string; height: number }
   | { type: "rich-text"; content: TiptapDoc };
 
 /** Visual diagram notes share through IR → X6. Ordinary notes, including embedded Mermaid fences, stay on TipTap. */
 export const resolvePublicShareBody = (share: PublicMemoShare, token: string, access?: ShareBodyAccess): PublicShareBody => {
+  const htmlDocument = parseHtmlDocument(share.contentMarkdown);
+  if (htmlDocument) return { type: "html", html: htmlDocument.html, height: htmlDocument.height };
   const diagram = parseDiagramDocument(share.contentMarkdown);
   if (diagram) return { type: "diagram", diagram };
   const infographic = parseInfographicDocument(share.contentMarkdown);
@@ -40,6 +46,8 @@ export const resolvePublicShareBody = (share: PublicMemoShare, token: string, ac
   }
   const richText = hasInfographicDocumentMarker(share.contentMarkdown)
     ? markdownToDoc(stripInfographicDocumentMarker(share.contentMarkdown))
+    : hasHtmlDocumentMarker(share.contentMarkdown)
+    ? markdownToDoc(stripHtmlDocumentMarker(share.contentMarkdown))
     : hasDiagramDocumentMarker(share.contentMarkdown) || hasTableDocumentMarker(share.contentMarkdown)
     ? markdownToDoc(hasTableDocumentMarker(share.contentMarkdown) ? stripTableDocumentMarker(share.contentMarkdown) : stripDiagramDocumentMarker(share.contentMarkdown))
     : resolveMemoContentDoc(share.contentJson, share.contentMarkdown);

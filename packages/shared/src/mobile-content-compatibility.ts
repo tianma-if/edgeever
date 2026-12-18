@@ -13,6 +13,22 @@ export const UNSUPPORTED_BLOCK_NODE_TYPE = "edgeeverUnsupportedBlock" as const;
 export const UNSUPPORTED_INLINE_NODE_TYPE = "edgeeverUnsupportedInline" as const;
 export const UNSUPPORTED_MARK_TYPE = "edgeeverUnsupportedMark" as const;
 
+const UNSUPPORTED_HTML_NOTE_MESSAGE: Record<SupportedLocale, string> = {
+  "zh-CN": "此 HTML 笔记请在 EdgeEver Web 端打开。",
+  "zh-TW": "此 HTML 筆記請在 EdgeEver Web 端開啟。",
+  "en-US": "Open this HTML note in EdgeEver for Web.",
+  ja: "この HTML ノートは EdgeEver の Web 版で開いてください。",
+  pl: "Otwórz tę notatkę HTML w EdgeEver dla Web.",
+  ru: "Откройте эту HTML-заметку в веб-версии EdgeEver.",
+  es: "Abre esta nota HTML en EdgeEver para Web.",
+  de: "Öffne diese HTML-Notiz in EdgeEver für Web.",
+  fr: "Ouvrez cette note HTML dans EdgeEver pour le Web.",
+};
+
+/** Native editors cannot run an active HTML document. Keep the source intact and show this placeholder. */
+export const unsupportedHtmlNoteMessage = (locale?: SupportedLocale) =>
+  UNSUPPORTED_HTML_NOTE_MESSAGE[locale ?? "en-US"];
+
 const FALLBACK_NODE_TYPES = new Set<string>([
   UNSUPPORTED_BLOCK_NODE_TYPE,
   UNSUPPORTED_INLINE_NODE_TYPE,

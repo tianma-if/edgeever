@@ -85,6 +85,8 @@ bun /path/to/edgeever/scripts/edgeever-mcp-stdio.mjs --profile personal
 
 使用 `get_memo`、`create_memo`、`update_memo` 读写普通笔记，或在 `list_memos` 中设置 `includeContent: true` 获取全文时，响应会提供笔记元数据和一份 `contentMarkdown` 正文。已有集成如果读取 `contentJson` 或 `contentText`，请传入 `format: "all"` 以保留原有响应。
 
+自包含 HTML 页面请调用 `create_html_note` 传入完整 HTML 源码，再用 `get_html_note` 读取，并把返回的版本号传给 `update_html_note` 修改。源码保存在笔记内，不创建附件资源，且只在 Web 沙箱中渲染（不允许同源访问或网络）。通用 `update_memo` 可更新元数据与标签，但不能替换 HTML 源码。`get_memo` 保留保存的信封并报告 `html: true`；详见 [HTML 笔记](html-notes.zh-CN.md)。
+
 使用 `search_memos` 进行关键词搜索时，如果能在正文中定位查询词或其中的词项，结果还会包含最多 200 个字符的 `snippet` 命中片段，并保留原有 `excerpt` 摘要。无法定位正文命中的结果（包括仅标题或标签命中）沿用现有摘要。如果答案涉及片段外的上下文，请继续读取笔记全文。
 
 ## 3. 上传本地文件

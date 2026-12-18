@@ -7,6 +7,7 @@ import {
   getInfographicSummary,
   getPosterSummary,
   getWhiteboardSummary,
+  getHtmlSummary,
   getTableSummary,
   getTablePageField,
   parseTableDocumentMetadata,
@@ -33,6 +34,7 @@ export type MemoSummaryRow = {
   content_text?: string | null;
   is_poster?: number;
   is_whiteboard?: number;
+  is_html?: number;
   shared_table_count?: number | null;
   content_markdown?: string | null;
   tags_json: string;
@@ -120,6 +122,8 @@ export const mapMemoSummary = (row: MemoSummaryRow): MemoSummary => {
     ...(row.is_poster !== undefined ? { poster: Boolean(row.is_poster) } : {}),
     ...getWhiteboardSummary(row.content_markdown),
     ...(row.is_whiteboard !== undefined ? { whiteboard: Boolean(row.is_whiteboard) } : {}),
+    ...getHtmlSummary(row.content_markdown),
+    ...(row.is_html !== undefined ? { html: Boolean(row.is_html) } : {}),
     ...memoTableSummary(row),
     tags: parseJsonArray(row.tags_json),
     ...(connectorProviders.length > 0 ? { connectorProviders } : {}),

@@ -103,6 +103,7 @@ export type DesktopMemoUpdateParams = {
   contentMarkdown?: string;
   tags: string[];
   tableBase?: TableSyncBase;
+  allowDestructiveOverwrite?: boolean;
 };
 
 export type DesktopRpcResponses = {

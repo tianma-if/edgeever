@@ -1,0 +1,402 @@
+import { ArrowLeft, Code2, Eye, LoaderCircle, Save } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  HTML_DOCUMENT_DEFAULT_HEIGHT,
+  HTML_DOCUMENT_MAX_HEIGHT,
+  HTML_DOCUMENT_MIN_HEIGHT,
+  createHtmlDocument,
+  htmlFallbackMarkdown,
+  markdownToDoc,
+  parseHtmlDocument,
+  serializeHtmlDocument,
+  type HtmlDocument,
+  type MemoDetail,
+  type MemoEditSession,
+  type Notebook,
+} from "@edgeever/shared";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useAppearanceTheme } from "@/components/ThemeProvider";
+import { api } from "@/lib/api";
+import { getNotebookMoveOptions } from "@/lib/app-helpers";
+import type { EdgeEverRepository } from "@/lib/repository";
+import { cn, parseTagsText } from "@/lib/utils";
+import { createLocalEditSession, requiresLocalEditSession } from "./editor/editor-pane-helpers";
+import { IconTooltip } from "./editor/EditorPaneChrome";
+import { HtmlDocumentFrame } from "./HtmlDocumentFrame";
+import { HtmlSourceEditor } from "./HtmlSourceEditor";
+import { MEMO_EDITOR_METADATA_ROW_CLASS_NAME, MEMO_EDITOR_TOP_ROW_CLASS_NAME } from "./MemoEditorChromeDensity";
+import { MemoEditorHeaderActions } from "./MemoEditorHeaderActions";
+import { MemoEditorMetadataRow } from "./MemoEditorMetadataRow";
+import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "./MemoEditorTopRowLeading";
+import { MemoTitleInput } from "./MemoTitleInput";
+
+type Props = {
+  memo: MemoDetail;
+  notebooks: Notebook[];
+  repository: EdgeEverRepository;
+  readOnly: boolean;
+  desktopFocusMode: boolean;
+  onBackToList: () => void;
+  onOpenExecutionCenter?: () => void;
+  onToggleDesktopFocusMode?: () => void;
+  onRegisterPendingSave?: (save: (() => Promise<boolean>) | null) => void;
+  onSaved: (memo: MemoDetail) => Promise<void>;
+};
+
+export default function HtmlEditorPane({
+  memo,
+  notebooks,
+  repository,
+  readOnly,
+  desktopFocusMode,
+  onBackToList,
+  onOpenExecutionCenter,
+  onToggleDesktopFocusMode,
+  onRegisterPendingSave,
+  onSaved,
+}: Props) {
+  const { t } = useTranslation();
+  const { resolvedTheme } = useAppearanceTheme();
+  const initialDocument = useMemo(() => parseHtmlDocument(memo.contentMarkdown), [memo.contentMarkdown]);
+  const editable = !readOnly && Boolean(initialDocument);
+  const notebookOptions = useMemo(() => getNotebookMoveOptions(notebooks), [notebooks]);
+  const [htmlSource, setHtmlSource] = useState(initialDocument?.html ?? "");
+  const [height, setHeight] = useState(initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT);
+  const [heightInput, setHeightInput] = useState(String(initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT));
+  const [rendered, setRendered] = useState(() => ({
+    html: initialDocument?.html ?? "",
+    height: initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT,
+  }));
+  const [title, setTitle] = useState(memo.title ?? "");
+  const [tagsText, setTagsText] = useState(memo.tags.join(", "));
+  const [mode, setMode] = useState<"preview" | "source">("preview");
+  const [saving, setSaving] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
+  const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
+  const memoRef = useRef(memo);
+  const sessionRef = useRef<MemoEditSession | null>(null);
+  const savingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const mountedRef = useRef(true);
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
+dirtyRef.current = dirty;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const markDirty = () => {
+    dirtyRef.current = true;
+    setDirty(true);
+    setError(null);
+  };
+
+  // Keep the pane in sync with external saves only while there are no local edits.
+  useEffect(() => {
+    if (savingRef.current || dirtyRef.current) return;
+    const next = parseHtmlDocument(memo.contentMarkdown);
+    if (!next) return;
+    memoRef.current = memo;
+    setTitle(memo.title ?? "");
+    setTagsText(memo.tags.join(", "));
+    setHtmlSource(next.html);
+    setHeight(next.height);
+    setHeightInput(String(next.height));
+    setRendered({ html: next.html, height: next.height });
+  }, [memo.id, memo.revision, memo.contentMarkdown, memo.title, memo.tags]);
+
+  useEffect(() => {
+    if (readOnly) {
+      sessionRef.current = null;
+      setReady(false);
+      return;
+    }
+    let cancelled = false;
+    const currentMemo = memoRef.current;
+    if (requiresLocalEditSession(currentMemo)) {
+      sessionRef.current = createLocalEditSession(currentMemo);
+      setReady(true);
+      return () => { cancelled = true; sessionRef.current = null; };
+    }
+    setReady(false);
+    void api.createMemoEditSession(currentMemo.id).then(({ editSession }) => {
+      if (!cancelled) { sessionRef.current = editSession; setReady(true); }
+    }).catch(() => {
+      if (!cancelled) { sessionRef.current = null; setError(t("html.sessionError")); }
+    });
+    return () => { cancelled = true; sessionRef.current = null; };
+  }, [memo.id, memo.revision, memo.contentHash, readOnly, t]);
+
+  const save = async (options?: { switchToPreview?: boolean }): Promise<boolean> => {
+    if (readOnly || savingRef.current || !ready || !sessionRef.current) return false;
+    if (!dirtyRef.current) {
+      if (options?.switchToPreview !== false) setMode("preview");
+      return true;
+    }
+    let document: HtmlDocument;
+    try {
+      document = createHtmlDocument(htmlSource, height);
+    } catch {
+      setError(t("html.invalidHtml"));
+      return false;
+    }
+    const currentMemo = memoRef.current;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await repository.updateMemo(currentMemo, {
+        expectedRevision: currentMemo.revision,
+        expectedContentHash: currentMemo.contentHash,
+        editSessionId: sessionRef.current.id,
+        title,
+        contentJson: markdownToDoc(htmlFallbackMarkdown(document)),
+        contentMarkdown: serializeHtmlDocument(document),
+        tags: parseTagsText(tagsText),
+        allowDestructiveOverwrite: true,
+      });
+      const savedMemo = { ...result.memo, id: currentMemo.id };
+      memoRef.current = savedMemo;
+      dirtyRef.current = false;
+      if (mountedRef.current) {
+        setDirty(false);
+        setRendered({ html: document.html, height: document.height });
+        setHeightInput(String(document.height));
+        setTitle(savedMemo.title ?? "");
+        setTagsText(savedMemo.tags.join(", "));
+        if (options?.switchToPreview !== false) setMode("preview");
+      }
+      await onSaved(savedMemo);
+      return true;
+    } catch (caught) {
+      if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("html.saveError"));
+      return false;
+    } finally {
+      savingRef.current = false;
+      if (mountedRef.current) setSaving(false);
+    }
+  };
+saveRef.current = () => save();
+
+  useEffect(() => {
+    if (!onRegisterPendingSave) return;
+    onRegisterPendingSave(() => saveRef.current());
+    return () => onRegisterPendingSave(null);
+  }, [onRegisterPendingSave]);
+
+  useEffect(() => {
+    if (!dirty || readOnly) return undefined;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, readOnly]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const handleNotebookChange = (notebookId: string) => {
+    if (!editable || notebookUpdatePending || notebookId === memoRef.current.notebookId) {
+      setMobileNotebookPickerOpen(false);
+      return;
+    }
+    setNotebookUpdatePending(true);
+    setError(null);
+    void (async () => {
+      if (dirtyRef.current && !(await save({ switchToPreview: false }))) return;
+      const currentMemo = memoRef.current;
+      await repository.moveMemos({ memoIds: [currentMemo.id], notebookId });
+      const { memo: movedMemo } = await repository.getMemo(currentMemo.id);
+      memoRef.current = movedMemo;
+      await onSaved(movedMemo);
+    })().catch((caught) => {
+      if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("html.saveError"));
+    }).finally(() => {
+      if (!mountedRef.current) return;
+      setNotebookUpdatePending(false);
+      setMobileNotebookPickerOpen(false);
+    });
+  };
+
+  const status = readOnly
+    ? t("html.readOnly")
+    : saving
+      ? t("html.saving")
+      : dirty
+        ? t("html.unsaved")
+        : t("html.saved");
+
+  return (
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-card" data-html-workbench>
+      <header className="shrink-0 border-b border-slate-200 bg-card">
+        <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-4 sm:flex-nowrap">
+            <MemoEditorTopRowLeading
+              mobileBackButton={
+                <IconTooltip label={t("html.back")}>
+                  <Button
+                    className="lg:hidden"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("html.back")}
+                    onClick={() => {
+                      void (async () => {
+                        if ((!dirtyRef.current || (await saveRef.current())) && mountedRef.current) onBackToList();
+                      })();
+                    }}
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                </IconTooltip>
+              }
+              titleInput={
+                <MemoTitleInput
+                  value={title}
+                  onValueChange={(value) => { setTitle(value); markDirty(); }}
+                  readOnly={!editable}
+                  placeholder={t("html.name")}
+                  ariaLabel={t("html.title")}
+                />
+              }
+            />
+            <MemoEditorMetadataRow
+              rowClassName={MEMO_EDITOR_METADATA_ROW_CLASS_NAME}
+              contentMarkdown={memo.contentMarkdown}
+              disabled={!editable}
+              mobileNotebookPickerOpen={mobileNotebookPickerOpen}
+              notebookOptions={notebookOptions}
+              notebookUpdatePending={notebookUpdatePending || saving}
+              repository={repository}
+              selectedNotebookId={memoRef.current.notebookId}
+              tagsText={tagsText}
+              title={title}
+              onMobileNotebookPickerOpenChange={setMobileNotebookPickerOpen}
+              onTagsChange={(value) => { setTagsText(value); markDirty(); }}
+              onNotebookChange={handleNotebookChange}
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-1 pr-2">
+            <span role="status" className="hidden text-xs text-slate-500 sm:inline-flex">{status}</span>
+            <IconTooltip label={t("html.save")}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label={t("html.save")}
+                disabled={!editable || saving || !ready || !dirty}
+                onClick={() => { void saveRef.current(); }}
+              >
+                {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              </Button>
+            </IconTooltip>
+            {onToggleDesktopFocusMode && (
+              <MemoEditorFocusModeButton
+                desktopFocusMode={desktopFocusMode}
+                onToggleDesktopFocusMode={onToggleDesktopFocusMode}
+              />
+            )}
+            {onOpenExecutionCenter && (
+              <MemoEditorHeaderActions onOpenExecutionCenter={onOpenExecutionCenter} moreMenuItems={null} />
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-2">
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={mode === "preview" ? "solid" : "outline"}
+              className="h-8 gap-1.5 text-xs"
+              aria-pressed={mode === "preview"}
+              onClick={() => setMode("preview")}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              {t("html.preview")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={mode === "source" ? "solid" : "outline"}
+              className="h-8 gap-1.5 text-xs"
+              aria-pressed={mode === "source"}
+              onClick={() => setMode("source")}
+            >
+              <Code2 className="h-3.5 w-3.5" />
+              {t("html.editSource")}
+            </Button>
+          </div>
+          <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-500">
+            <span>{t("html.height")}</span>
+            <Input
+              type="number"
+              min={HTML_DOCUMENT_MIN_HEIGHT}
+              max={HTML_DOCUMENT_MAX_HEIGHT}
+              step={40}
+              value={heightInput}
+              disabled={!editable || saving}
+              aria-label={t("html.height")}
+              className="h-8 w-24 text-xs"
+              onChange={(event) => {
+                const raw = event.target.value;
+                setHeightInput(raw);
+                const next = Number(raw);
+                if (raw.trim() === "" || !Number.isInteger(next) || next < HTML_DOCUMENT_MIN_HEIGHT || next > HTML_DOCUMENT_MAX_HEIGHT) return;
+                if (next !== height) { setHeight(next); markDirty(); }
+              }}
+              onBlur={() => {
+                const next = Number(heightInput);
+                if (heightInput.trim() === "" || !Number.isInteger(next) || next < HTML_DOCUMENT_MIN_HEIGHT || next > HTML_DOCUMENT_MAX_HEIGHT) {
+                  setHeightInput(String(height));
+                  return;
+                }
+                setHeight(next);
+                setHeightInput(String(next));
+                if (next !== height) markDirty();
+              }}
+            />
+            <span aria-hidden="true">px</span>
+          </label>
+        </div>
+        {(error || !initialDocument) && (
+          <div role="alert" className="border-t border-slate-200 bg-amber-50/70 px-4 py-1.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+            {error ?? t("html.loadError")}
+          </div>
+        )}
+      </header>
+      <div className={cn("min-h-0 flex-1", mode === "source" ? "overflow-hidden p-3" : "overflow-auto bg-slate-100/60 p-3 dark:bg-slate-950/40 sm:p-5")}>
+        {mode === "source" ? (
+          <div className="mx-auto h-full min-h-[360px] w-full max-w-6xl">
+            <HtmlSourceEditor
+              value={htmlSource}
+              onChange={(value) => { setHtmlSource(value); markDirty(); }}
+              readOnly={!editable}
+              dark={resolvedTheme === "dark"}
+              ariaLabel={t("html.sourceLabel")}
+            />
+          </div>
+        ) : rendered.html ? (
+          <div className="mx-auto w-full max-w-6xl rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+            <HtmlDocumentFrame html={rendered.html} height={height} title={t("html.previewLabel")} className="border-0" />
+          </div>
+        ) : (
+          <div className="mx-auto flex min-h-[240px] max-w-xl items-center justify-center rounded-xl border border-dashed border-slate-300 bg-card px-6 text-center text-sm text-slate-500">
+            {t("html.loadError")}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

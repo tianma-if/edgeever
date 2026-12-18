@@ -5,8 +5,10 @@ import {
   UNSUPPORTED_MARK_TYPE,
   prepareNativeEditorContent,
   restoreNativeEditorContent,
+  unsupportedHtmlNoteMessage,
 } from "./mobile-content-compatibility.ts";
 import { docToMarkdown } from "./content.ts";
+import { supportedLocales } from "./i18n/locales.ts";
 
 const futureDocument = {
   type: "doc",
@@ -112,5 +114,14 @@ describe("native editor unknown-content compatibility", () => {
     expect(markdown).toContain("保留主题块正文");
     expect(markdown).toContain("带格式文本");
     expect(markdown).toContain("Unsupported content: futureMention");
+  });
+
+  test("gives native editors a localized explicit placeholder for HTML notes", () => {
+    for (const locale of supportedLocales) {
+      expect(unsupportedHtmlNoteMessage(locale)).toMatch(/HTML/);
+    }
+    expect(unsupportedHtmlNoteMessage("zh-CN")).toContain("Web");
+    expect(unsupportedHtmlNoteMessage("en-US")).toContain("EdgeEver for Web");
+    expect(unsupportedHtmlNoteMessage(undefined)).toBe(unsupportedHtmlNoteMessage("en-US"));
   });
 });

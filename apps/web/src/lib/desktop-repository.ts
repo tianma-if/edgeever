@@ -12,6 +12,7 @@ import {
   docToText,
   getBrowserTimeZone,
   getImageOnlyDocumentImages,
+  hasHtmlDocumentMarker,
   markdownToDoc,
   MERGE_DIVIDER_MARKDOWN_MARKER,
   MERGE_DIVIDER_NODE_TYPE,
@@ -182,6 +183,9 @@ const request = async <M extends DesktopRpcMethod>(method: M, params: DesktopRpc
 const prepareDesktopMergeContent = async (memoIds: string[]): Promise<NonNullable<DesktopRpcParams["memo.merge"]["preparedContent"]>> => {
   if (memoIds.length < 2) throw new Error("At least two memos are required to merge.");
   const sources = await Promise.all(memoIds.map(async (memoId) => (await request("memo.get", { memoId })).memo));
+  if (sources.some(({ contentMarkdown }) => hasHtmlDocumentMarker(contentMarkdown))) {
+    throw new Error("HTML notes cannot be merged into another note. Keep the original source and duplicate the note instead.");
+  }
   const docs = sources.map((storedMemo) => {
     const memo = recoverDesktopMerge(storedMemo);
     const doc = resolveMemoContentDoc(memo.contentJson, memo.contentMarkdown);
@@ -562,6 +566,7 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
       contentText: docToText(portableContentJson),
       tableBase: input.tableBase,
       tags: input.tags,
+      ...(input.allowDestructiveOverwrite ? { allowDestructiveOverwrite: true } : {}),
     };
     let result;
     if (options?.guardLocalSnapshot) {

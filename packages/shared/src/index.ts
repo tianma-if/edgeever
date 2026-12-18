@@ -82,6 +82,7 @@ export * from "./front-matter";
 export * from "./poster";
 export * from "./whiteboard";
 export * from "./embedded-canvas";
+export * from "./html";
 
 export * from "./poster-fonts";
 export * from "./poster-platforms";
