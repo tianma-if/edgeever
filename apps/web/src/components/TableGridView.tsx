@@ -39,7 +39,7 @@ const VirtualRowGap = ({ height, columns }: { height: number; columns: number })
   height > 0 ? <tr aria-hidden="true"><td colSpan={columns} style={{ height }} /></tr> : null;
 
 export function TableGridView({
-  memoId,
+  memoId: _memoId,
   document,
   activeView,
   rows,

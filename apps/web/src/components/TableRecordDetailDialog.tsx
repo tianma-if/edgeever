@@ -189,7 +189,7 @@ function DetailTextField({
 }
 
 function DetailAttachmentField({
-  field,
+  field: _field,
   items,
   memoId,
   readOnly,

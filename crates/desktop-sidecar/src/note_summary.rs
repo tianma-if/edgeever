@@ -687,7 +687,10 @@ mod tests {
         let metadata = note_list_metadata(&wrap("edgeever-table-v1", &payload));
         assert_eq!(metadata["tablePreview"]["fieldCount"], 1);
         assert_eq!(metadata["tablePreview"]["recordCount"], 1);
-        assert_eq!(metadata["tablePreview"]["fieldNames"], serde_json::json!(["标签"]));
+        assert_eq!(
+            metadata["tablePreview"]["fieldNames"],
+            serde_json::json!(["标签"])
+        );
     }
 
     #[test]
