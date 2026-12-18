@@ -43,6 +43,7 @@
 - **巡检标签约定**：Issue 的 `awaiting-implementation` 表示维护者已批准自动实现，`awaiting-plan-confirmation` 表示因高风险改动或方案阻塞等待维护者确认（见 [Issue 巡检细则](docs/agent-issue-patrol.zh-CN.md)）；PR 的 `awaiting-merge-confirmation` 表示评审通过、等待维护者合并确认（见 [PR 巡检细则](docs/agent-pr-review.zh-CN.md)）。
 - 状态默认存于 `git rev-parse --git-common-dir` 下的 `agent-patrol/<仓库目录>/`，可由调用方指定。状态不提交，交接沿用同一目录。
 - 扫描成功才推进时间，失败项保留待重试。写入超时先查结果，状态丢失从 GitHub 历史恢复。无实质变化时只简报当前状态。
+- **GitHub 写入校验**：发评论、评审或创建 Issue 优先使用 GitHub MCP 工具或 `gh issue/pr ... --body-file -`（若用 `gh api` 从 stdin 读正文必须用 `-F body=@-`，禁止 `-f body=@-`）；写入后须核对远端返回的实际 `body`（非空且非 `@-` 等字面占位符）再记入状态。
 - 各任务加独占锁，原子写入状态。巡检按用途隔离独立 `git worktree`（禁止建在主工作区或 `.git/` 内，可由调用方指定）：
   - **写入专用 worktree**（仅 Issue 巡检与每日重构巡检用于改代码与推送）：默认 `${XDG_CACHE_HOME:-~/.cache}/agent-patrol/<仓库目录>/worktree`（不可写时回退 `${TMPDIR:-/tmp}/agent-patrol/<仓库目录>/worktree`），共用状态目录中的 `workspace-write.lock`。严禁 PR 巡检等只读验证任务使用该 worktree 或锁；仅写入 worktree 遇归属不明改动、持锁失败或无法无冲突解决的推送冲突时转为只读。
   - **PR 本地验证 worktree**（仅 PR 巡检检出待审代码跑测试/构建）：默认 `${XDG_CACHE_HOME:-~/.cache}/agent-patrol/<仓库目录>/pr-verify-worktree`（不可写时回退 `${TMPDIR:-/tmp}/agent-patrol/<仓库目录>/pr-verify-worktree`），由 PR 巡检独占（随 `prs.lock`），验证前后（含失败或上次中断残留）须 `git reset --hard` 与 `git clean -fd` 清理构建/测试副产物并切回分离头指针，禁止留脏或写入作者代码。
