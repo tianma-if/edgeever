@@ -1,5 +1,26 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { parseHTML } from "linkedom";
+import { createInstance } from "i18next";
+import { I18nextProvider } from "react-i18next";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
+import { MemoCard } from "./MemoCard.tsx";
+
+const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT"];
+const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+let mountedRoot;
+
+afterEach(async () => {
+  if (mountedRoot) await act(async () => mountedRoot.unmount());
+  mountedRoot = undefined;
+  for (const [key, descriptor] of originalGlobals) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else delete globalThis[key];
+  }
+});
 
 describe("memo context menu", () => {
   test("opens link sharing at workspace level without requiring a text editor", () => {
@@ -100,5 +121,105 @@ describe("desktop list options menu", () => {
     expect(mobileSheetsSource).toContain('t("mobileSheets.tags")');
     expect(mobileSheetsSource).toContain('t("mobileSheets.assets")');
     expect(mobileSheetsSource).toContain('t("mobileSheets.emptyTrash")');
+  });
+});
+
+describe("desktop memo selection mode and modifier guard", () => {
+  test("does not enter selection mode on a plain click or double click even if multiSelectKeyDown is stale", async () => {
+    const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
+    window.matchMedia = () => ({ matches: true, media: "", onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
+    globalThis.window = window;
+    globalThis.document = window.document;
+    globalThis.navigator = window.navigator;
+    globalThis.HTMLElement = window.HTMLElement;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const i18n = createInstance();
+    await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zhCN } } });
+
+    let openCount = 0;
+    let toggleCount = 0;
+    mountedRoot = createRoot(window.document.getElementById("root"));
+    await act(async () => {
+      mountedRoot.render(
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(
+            TooltipProvider,
+            null,
+            createElement(MemoCard, {
+              memo: {
+                id: "memo-1",
+                notebookId: "nb-1",
+                title: "测试笔记",
+                excerpt: "正文",
+                createdAt: "2026-12-18T00:00:00.000Z",
+                updatedAt: "2026-12-18T00:00:00.000Z",
+                isPinned: false,
+                isDeleted: false,
+                tags: [],
+              },
+              selected: false,
+              checked: false,
+              dragMemoIds: ["memo-1"],
+              isTrashView: false,
+              selectionMode: false,
+              listDensity: "preview",
+              showCompactDescription: true,
+              sortMode: "updated-desc",
+              multiSelectKeyDown: true,
+              onOpen: () => { openCount += 1; },
+              onRestore: () => {},
+              onDelete: () => {},
+              onOpenContextMenu: () => {},
+              onOpenSelectionContextMenu: () => {},
+              onOpenSelectionKeyboardContextMenu: () => {},
+              onOpenKeyboardContextMenu: () => {},
+              onToggle: () => { toggleCount += 1; },
+            }),
+          ),
+        ),
+      );
+    });
+
+    const cardButton = window.document.querySelector('[data-memo-id="memo-1"] button:last-of-type');
+    expect(cardButton).not.toBeNull();
+
+    const createPointerClick = (type, modifiers = {}) =>
+      Object.assign(new window.Event(type, { bubbles: true, cancelable: true }), {
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        ...modifiers,
+      });
+
+    await act(async () => {
+      cardButton.dispatchEvent(createPointerClick("mousedown"));
+      cardButton.dispatchEvent(createPointerClick("click"));
+      cardButton.dispatchEvent(createPointerClick("mousedown"));
+      cardButton.dispatchEvent(createPointerClick("click"));
+    });
+    expect(openCount).toBe(2);
+    expect(toggleCount).toBe(0);
+
+    await act(async () => {
+      cardButton.dispatchEvent(createPointerClick("mousedown", { metaKey: true }));
+      cardButton.dispatchEvent(createPointerClick("click", { metaKey: true }));
+    });
+    expect(openCount).toBe(2);
+    expect(toggleCount).toBe(1);
+  });
+
+  test("exposes a desktop clear-selection banner and toggles the list menu item when in selection mode", () => {
+    const memoListSource = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+
+    expect(memoListSource).toContain("data-memo-selection-banner");
+    expect(memoListSource).toContain("onClick={onClearSelection}");
+    expect(memoListSource).toContain("onClick={selectionMode ? onClearSelection : onEnterSelectionMode}");
+    expect(memoListSource).toContain('selectionMode ? t("memoList.clearSelection") : t("memoList.selectMemo")');
+    expect(workspaceSource).toContain('window.addEventListener("pointerdown", syncModifierFromPointer, true)');
+    expect(workspaceSource).toContain('document.addEventListener("visibilitychange", handleVisibilityChange)');
   });
 });

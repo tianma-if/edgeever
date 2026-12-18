@@ -322,7 +322,9 @@ Bienvenue dans la communauté EdgeEver, réunissant développeurs et créateurs 
 <a id="parrainage-et-soutien"></a>
 ## Parrainage et soutien
 
-EdgeEver est un projet gratuit et open source. Poursuivre le développement des clients multiplateformes, les tests réguliers sur différents appareils, la signature de code et la maintenance de l'écosystème sur plusieurs environnements d'exécution requiert un investissement continu et des ressources.
+**Que se passe-t-il si un projet uniquement porté par la passion s'essouffle et n'est plus maintenu ?**
+
+Le cœur logiciel d'EdgeEver et ses capacités d'auto-hébergement **resteront toujours gratuits et open source sous licence AGPL-3.0**, sans retrait de fonctionnalités existantes et avec un export natif des données sans perte garanti. En parallèle, afin de soutenir la R&D continue et l'évolution de l'écosystème sur toutes les plateformes (macOS, Windows, Linux, iOS, Android), nous prévoyons de proposer un **hébergement managé officiel optionnel** (pour les utilisateurs ne souhaitant pas auto-héberger) ainsi que des **modules créateurs optionnels** (tels que la publication multiplateforme et des modèles visuels et de sites soignés) pour assurer des revenus durables sur le long terme.
 
 - [Soutenir EdgeEver](../sponsor.md) — Don volontaire via WeChat Pay ou Alipay
 - [Parrains et partenaires](../partners.md) — Soutien en infrastructure, outils de développement, services ou partenariats communautaires

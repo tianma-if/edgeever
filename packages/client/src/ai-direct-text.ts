@@ -2,10 +2,10 @@ import type { AiPreparedTagSuggestions, AiPreparedTextGeneration } from "@edgeev
 import { describeAiProviderHttpFailure, mergeAiRequestHeaders, parseAiRequestHeaders } from "@edgeever/shared/ai-generation";
 import { finalizeAiTagSuggestions, parseAiTagSuggestionNames } from "@edgeever/shared/ai-tag-suggestions";
 
-const asRecord = (value: unknown): Record<string, unknown> | null =>
+export const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" ? value as Record<string, unknown> : null;
 
-const isProvider = (value: unknown): value is AiPreparedTextGeneration["provider"] =>
+export const isProvider = (value: unknown): value is AiPreparedTextGeneration["provider"] =>
   value === "openai-compatible" || value === "anthropic" || value === "google";
 
 export const parsePreparedAiText = (value: unknown): AiPreparedTextGeneration | null => {
