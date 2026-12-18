@@ -20,6 +20,7 @@ describe("HtmlDocumentFrame", () => {
     expect(markup.toLowerCase()).toContain("srcdoc=");
     expect(markup).toContain("data-html-preview-iframe=\"true\"");
     expect(markup).toContain("data-html-preview-fit=\"content\"");
+    expect(markup).toContain('scrolling="no"');
     expect(markup).toContain("height:900px");
     expect(markup).toContain("HTML note preview");
     expect(markup).toContain("Content-Security-Policy");
@@ -85,6 +86,7 @@ describe("HtmlDocumentFrame", () => {
     }));
     const tag = frameTagOf(markup);
     expect(tag).toContain('data-html-preview-fit="fill"');
+    expect(tag).not.toContain('scrolling="no"');
     expect(tag).toContain('style="height:100%"');
     expect(tag).toContain("h-full");
     expect(tag).toContain("w-full");
@@ -134,11 +136,13 @@ describe("HtmlDocumentFrame", () => {
     expect(source).toContain("if (nextHeight === null) return;");
     expect(source).toContain("if (fit !== \"content\") return;");
     expect(source).toContain("iframeRef.current?.contentWindow?.postMessage({ type: HTML_PREVIEW_HEIGHT_REQUEST_TYPE }, \"*\")");
+    expect(source).toContain("scrolling={fit === \"content\" ? \"no\" : undefined}");
     expect(source).toContain("onLoad={requestMeasuredHeight}");
     expect(source).toContain("setMeasurement({ html, height: 0 });");
     expect(source).toContain("}, [html]);");
     expect(source).toContain("new ResizeObserver(");
-    expect(source).toContain("if (prevWidth !== null && nextWidth > prevWidth + 1)");
+    expect(source).toContain("const WIDTH_SHRINK_RESET_THRESHOLD_PX = 18;");
+    expect(source).toContain("const shrunkSignificantly = nextWidth < prevWidth - WIDTH_SHRINK_RESET_THRESHOLD_PX;");
     expect(source).toContain("observer.disconnect();");
     expect(source).toContain("const reportedHeight = measurement.html === html ? measurement.height : 0;");
     expect(source).toContain("resolveHtmlPreviewFrameHeight(height, reportedHeight)");

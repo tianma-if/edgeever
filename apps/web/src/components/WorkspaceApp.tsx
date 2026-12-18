@@ -4230,6 +4230,7 @@ export const WorkspaceApp = ({
                           notebooks={notebooks}
                           repository={repository}
                           readOnly={memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted}
+                          isTrashView={memoView === "trash"}
                           desktopFocusMode={desktopFocusModeActive}
                           onRegisterPendingSave={registerPendingEditorSave}
                           onBackToList={() => {
@@ -4239,6 +4240,17 @@ export const WorkspaceApp = ({
                           }}
                           onOpenExecutionCenter={handleOpenExecutionCenter}
                           onToggleDesktopFocusMode={toggleDesktopFocusMode}
+                          onDeleted={async (memoId) => {
+                            deleteMemoMutation.mutate({ memoId, permanent: false });
+                          }}
+                          onPermanentDeleted={async (memoId) => {
+                            setMemoDeleteConfirmation({ kind: "single", memoIds: [memoId], permanent: true });
+                          }}
+                          onRestored={async (memoId) => {
+                            await restoreMemoMutation.mutateAsync(memoId);
+                          }}
+                          onSaveAsTemplate={handleSaveAsTemplate}
+                          onDuplicateMemo={handleDuplicateMemo}
                           onSaved={async (memo) => {
                             await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);

@@ -9,6 +9,8 @@ import {
 import { cn } from "@/lib/utils";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+/** Width drop larger than a classic outer scrollbar so scrollbar appearance cannot ping-pong resets. */
+const WIDTH_SHRINK_RESET_THRESHOLD_PX = 18;
 
 export type HtmlDocumentFit = "content" | "fill";
 
@@ -77,12 +79,21 @@ export const HtmlDocumentFrame = ({
       const entry = entries[entries.length - 1];
       if (!entry) return;
       const nextWidth = entry.contentRect.width;
+      if (nextWidth <= 0) return;
       const prevWidth = lastWidthRef.current;
-      if (nextWidth > 0) lastWidthRef.current = nextWidth;
-      if (prevWidth !== null && nextWidth > prevWidth + 1) {
-        // Reset height before re-measuring when the frame widens so pages using
-        // min-height: 100vh can settle to their shorter reflowed height instead of
-        // staying pinned to a taller height measured at a narrower width.
+      if (prevWidth === null) {
+        lastWidthRef.current = nextWidth;
+        return;
+      }
+      const widened = nextWidth > prevWidth + 1;
+      const shrunkSignificantly = nextWidth < prevWidth - WIDTH_SHRINK_RESET_THRESHOLD_PX;
+      const stillShrinking = widthResetPendingRef.current && nextWidth < prevWidth - 1;
+      if (widened || shrunkSignificantly || stillShrinking) {
+        lastWidthRef.current = nextWidth;
+        // Reset height before re-measuring when the frame width changes so pages using
+        // min-height: 100vh can settle to their shorter reflowed height (whether widened
+        // or narrowed past a taller intermediate responsive width), while ignoring small
+        // shrinks caused by an outer scrollbar appearing after auto-growth.
         widthResetPendingRef.current = true;
         setMeasurement((previous) =>
           previous.height === 0 ? previous : { html: htmlRef.current, height: 0 },
@@ -116,6 +127,7 @@ export const HtmlDocumentFrame = ({
       sandbox={HTML_PREVIEW_IFRAME_SANDBOX}
       srcDoc={srcDoc}
       referrerPolicy="no-referrer"
+      scrolling={fit === "content" ? "no" : undefined}
       onLoad={requestMeasuredHeight}
       className={cn(
         "block w-full bg-white",

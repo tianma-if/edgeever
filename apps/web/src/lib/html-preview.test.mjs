@@ -116,6 +116,7 @@ describe("HTML preview sandbox policy", () => {
     expect(HEIGHT_SCRIPT).toContain("document.fonts");
     expect(HEIGHT_SCRIPT).toContain("addEventListener(\"resize\"");
     expect(HEIGHT_SCRIPT).toContain("if ((window.innerWidth || 0) <= 0) return 0;");
+    expect(HEIGHT_SCRIPT).toContain("if (scrollHeight > viewport + 1) return clampHeight(Math.max(scrollHeight, bottom));");
     expect(HEIGHT_SCRIPT).not.toContain("allow-same-origin");
     expect(HEIGHT_SCRIPT).not.toContain("allow-scripts");
     expect(HEIGHT_SCRIPT).not.toMatch(/<script\b[^>]*\bsrc\s*=/i);

@@ -51,7 +51,6 @@ const HEIGHT_SCRIPT = `<script>(function(){
     if ((window.innerWidth || 0) <= 0) return 0;
     var viewport = window.innerHeight || 0;
     var scrollHeight = Math.max(root.scrollHeight || 0, body.scrollHeight || 0);
-    if (scrollHeight > viewport + 1) return clampHeight(scrollHeight);
     var view = (root.ownerDocument && root.ownerDocument.defaultView) || window;
     var bodyStyle = view.getComputedStyle(body);
     var rootStyle = view.getComputedStyle(root);
@@ -60,6 +59,7 @@ const HEIGHT_SCRIPT = `<script>(function(){
     var marginBottom = parseFloat(bodyStyle.marginBottom) || 0;
     var rootPaddingBottom = parseFloat(rootStyle.paddingBottom) || 0;
     var bottom = bodyRect.bottom + scrollY + marginBottom + rootPaddingBottom;
+    if (scrollHeight > viewport + 1) return clampHeight(Math.max(scrollHeight, bottom));
     return clampHeight(bottom);
   }
 

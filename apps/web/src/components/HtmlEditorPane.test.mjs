@@ -42,7 +42,7 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     expect(focusBranch).toContain("{(dirty || saving) && (");
     expect(focusBranch).toContain('role="status"');
     expect(focusBranch).toContain("{status}");
-    expect(source).toContain('import { ArrowLeft, Code2, Eye, LoaderCircle, Minimize2, Save } from "lucide-react";');
+    expect(source).toMatch(/import \{[^}]*\bMinimize2\b[^}]*\} from "lucide-react";/);
   });
 
   test("switches to preview on entering focus without discarding the source draft", () => {
@@ -82,5 +82,38 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     expect(source).toContain("if (readOnly) {");
     expect(source).toContain("readOnly={!editable}");
     expect(source).toContain("if (options?.switchToPreview !== false) setMode(\"preview\");");
+  });
+
+  test("wires a populated header more menu with shared dialogs and read-only/trash guards", () => {
+    const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const htmlPaneInWorkspace = workspaceSource.slice(
+      workspaceSource.indexOf("<HtmlEditorPane"),
+      workspaceSource.indexOf("<InfographicEditorPane"),
+    );
+    expect(normalBranch).toContain("<MemoEditorHeaderActions");
+    expect(normalBranch).toContain("moreMenuItems={moreMenuItems}");
+    expect(source).not.toContain("moreMenuItems={null}");
+    expect(source).toContain('t(isLocalMemo ? "editor.copyNoteIdAfterSync" : "editor.copyNoteId")');
+    expect(source).toContain('t("editor.versionHistory")');
+    expect(source).toContain('t(isLocalMemo ? "sharing.afterSync" : "sharing.action")');
+    expect(source).toContain('t("editor.duplicate")');
+    expect(source).toContain('t("templates.saveAsTemplate")');
+    expect(source).toContain('t("editor.restoreMemo")');
+    expect(source).toContain('t("editor.deleteForever")');
+    expect(source).toContain('t("editor.deleteMemo")');
+    expect(source).toContain("const isTrash = Boolean(isTrashView || memo.isDeleted);");
+    expect(source).toContain("const hasLifecycleMenuItems = isTrash ? Boolean(onRestored || onPermanentDeleted) : Boolean(!readOnly && onDeleted);");
+    expect(source).toContain("{hasLifecycleMenuItems && <DropdownMenuSeparator />}");
+    expect(source).toContain("disabled={isLocalMemo || dirty || saving}");
+    expect(source).toContain("if (dirtyRef.current && !(await save({ switchToPreview: false }))) return;");
+    expect(source).toContain("<RevisionHistoryDialog");
+    expect(source).toContain("<ShareMemoDialog");
+    expect(source).toContain("<ClipboardCopyNotice");
+    expect(htmlPaneInWorkspace).toContain('isTrashView={memoView === "trash"}');
+    expect(htmlPaneInWorkspace).toContain("onDeleted=");
+    expect(htmlPaneInWorkspace).toContain("onPermanentDeleted=");
+    expect(htmlPaneInWorkspace).toContain("onRestored=");
+    expect(htmlPaneInWorkspace).toContain("onSaveAsTemplate={handleSaveAsTemplate}");
+    expect(htmlPaneInWorkspace).toContain("onDuplicateMemo={handleDuplicateMemo}");
   });
 });

@@ -1,4 +1,4 @@
-import { ArrowLeft, Code2, Eye, LoaderCircle, Minimize2, Save } from "lucide-react";
+import { ArrowLeft, Code2, Copy, CopyPlus, Eye, History, LoaderCircle, Minimize2, Pencil, RotateCcw, Save, Share2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,10 +16,16 @@ import {
   type Notebook,
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { ClipboardCopyNotice } from "@/components/ClipboardCopyNotice";
+import { RevisionHistoryDialog } from "@/components/dialogs/RevisionHistoryDialog";
+import { ShareMemoDialog } from "@/components/dialogs/ShareMemoDialog";
 import { useAppearanceTheme } from "@/components/ThemeProvider";
 import { api } from "@/lib/api";
 import { getNotebookMoveOptions } from "@/lib/app-helpers";
+import { copyTextToClipboard } from "@/lib/clipboard";
+import { isLocalMemoId } from "@/lib/local-mirror";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn, parseTagsText } from "@/lib/utils";
 import { createLocalEditSession, requiresLocalEditSession } from "./editor/editor-pane-helpers";
@@ -37,12 +43,18 @@ type Props = {
   notebooks: Notebook[];
   repository: EdgeEverRepository;
   readOnly: boolean;
+  isTrashView?: boolean;
   desktopFocusMode: boolean;
   onBackToList: () => void;
   onOpenExecutionCenter?: () => void;
   onToggleDesktopFocusMode?: () => void;
   onRegisterPendingSave?: (save: (() => Promise<boolean>) | null) => void;
   onSaved: (memo: MemoDetail) => Promise<void>;
+  onDeleted?: (memoId: string) => Promise<void>;
+  onRestored?: (memoId: string) => Promise<void>;
+  onPermanentDeleted?: (memoId: string) => Promise<void>;
+  onSaveAsTemplate?: (memo: MemoDetail, name: string) => Promise<void>;
+  onDuplicateMemo?: (memo: { id: string; title: string | null }) => void;
 };
 
 export default function HtmlEditorPane({
@@ -50,12 +62,18 @@ export default function HtmlEditorPane({
   notebooks,
   repository,
   readOnly,
+  isTrashView = false,
   desktopFocusMode,
   onBackToList,
   onOpenExecutionCenter,
   onToggleDesktopFocusMode,
   onRegisterPendingSave,
   onSaved,
+  onDeleted,
+  onRestored,
+  onPermanentDeleted,
+  onSaveAsTemplate,
+  onDuplicateMemo,
 }: Props) {
   const { t } = useTranslation();
   const { resolvedTheme } = useAppearanceTheme();
@@ -78,6 +96,10 @@ export default function HtmlEditorPane({
   const [error, setError] = useState<string | null>(null);
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
   const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [memoIdCopyNotice, setMemoIdCopyNotice] = useState<"copied" | "error" | null>(null);
+  const memoIdCopyTimerRef = useRef<number | null>(null);
   const memoRef = useRef(memo);
   const sessionRef = useRef<MemoEditSession | null>(null);
   const savingRef = useRef(false);
@@ -88,7 +110,13 @@ dirtyRef.current = dirty;
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      if (memoIdCopyTimerRef.current !== null) {
+        window.clearTimeout(memoIdCopyTimerRef.current);
+        memoIdCopyTimerRef.current = null;
+      }
+    };
   }, []);
 
   const markDirty = () => {
@@ -235,6 +263,87 @@ saveRef.current = () => save();
     });
   };
 
+  const handleCopyMemoId = async () => {
+    if (isLocalMemoId(memo.id)) return;
+    const copied = await copyTextToClipboard(memo.id);
+    if (!mountedRef.current) return;
+    setMemoIdCopyNotice(copied ? "copied" : "error");
+    if (memoIdCopyTimerRef.current !== null) window.clearTimeout(memoIdCopyTimerRef.current);
+    memoIdCopyTimerRef.current = window.setTimeout(() => {
+      setMemoIdCopyNotice(null);
+      memoIdCopyTimerRef.current = null;
+    }, copied ? 2200 : 3000);
+  };
+
+  const handleSaveAsTemplate = () => {
+    if (!editable || !onSaveAsTemplate) return;
+    const name = window.prompt(t("templates.templateNamePrompt"), title);
+    const trimmed = name?.trim();
+    if (!trimmed) return;
+    void (async () => {
+      if (dirtyRef.current && !(await save({ switchToPreview: false }))) return;
+      await onSaveAsTemplate(memoRef.current, trimmed);
+    })();
+  };
+
+  const isTrash = Boolean(isTrashView || memo.isDeleted);
+  const isLocalMemo = isLocalMemoId(memo.id);
+  const hasLifecycleMenuItems = isTrash ? Boolean(onRestored || onPermanentDeleted) : Boolean(!readOnly && onDeleted);
+  const moreMenuItems = (
+    <>
+      <DropdownMenuItem disabled={isLocalMemo} onClick={() => void handleCopyMemoId()}>
+        <Copy className="h-4 w-4 text-slate-500" />
+        {t(isLocalMemo ? "editor.copyNoteIdAfterSync" : "editor.copyNoteId")}
+      </DropdownMenuItem>
+      {!readOnly && (
+        <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+          <History className="h-4 w-4 text-slate-500" />
+          {t("editor.versionHistory")}
+        </DropdownMenuItem>
+      )}
+      {!readOnly && (
+        <DropdownMenuItem disabled={isLocalMemo} onClick={() => setShareOpen(true)}>
+          <Share2 className="h-4 w-4 text-slate-500" />
+          {t(isLocalMemo ? "sharing.afterSync" : "sharing.action")}
+        </DropdownMenuItem>
+      )}
+      {!readOnly && onDuplicateMemo && (
+        <DropdownMenuItem disabled={isLocalMemo || dirty || saving} onClick={() => onDuplicateMemo(memo)}>
+          <CopyPlus className="h-4 w-4 text-slate-500" />
+          {t("editor.duplicate")}
+        </DropdownMenuItem>
+      )}
+      {!readOnly && editable && onSaveAsTemplate && (
+        <DropdownMenuItem disabled={saving} onClick={handleSaveAsTemplate}>
+          <Pencil className="h-4 w-4 text-slate-500" />
+          {t("templates.saveAsTemplate")}
+        </DropdownMenuItem>
+      )}
+      {hasLifecycleMenuItems && <DropdownMenuSeparator />}
+      {isTrash ? (
+        <>
+          {onRestored && (
+            <DropdownMenuItem onClick={() => void onRestored(memo.id)}>
+              <RotateCcw className="h-4 w-4 text-slate-500" />
+              {t("editor.restoreMemo")}
+            </DropdownMenuItem>
+          )}
+          {onPermanentDeleted && (
+            <DropdownMenuItem className="text-rose-700 focus:text-rose-700" onClick={() => void onPermanentDeleted(memo.id)}>
+              <Trash2 className="h-4 w-4" />
+              {t("editor.deleteForever")}
+            </DropdownMenuItem>
+          )}
+        </>
+      ) : !readOnly && onDeleted ? (
+        <DropdownMenuItem className="text-rose-700 focus:text-rose-700" onClick={() => void onDeleted(memo.id)}>
+          <Trash2 className="h-4 w-4" />
+          {t("editor.deleteMemo")}
+        </DropdownMenuItem>
+      ) : null}
+    </>
+  );
+
   const status = readOnly
     ? t("html.readOnly")
     : saving
@@ -367,7 +476,11 @@ saveRef.current = () => save();
               />
             )}
             {onOpenExecutionCenter && (
-              <MemoEditorHeaderActions onOpenExecutionCenter={onOpenExecutionCenter} moreMenuItems={null} />
+              <MemoEditorHeaderActions
+                moreMenuClassName="w-48"
+                onOpenExecutionCenter={onOpenExecutionCenter}
+                moreMenuItems={moreMenuItems}
+              />
             )}
           </div>
         </div>
@@ -457,6 +570,39 @@ saveRef.current = () => save();
       </div>
         </>
       )}
+      {historyOpen ? (
+        <RevisionHistoryDialog
+          memo={memo}
+          repository={repository}
+          currentMarkdown={memoRef.current.contentMarkdown}
+          onClose={() => setHistoryOpen(false)}
+          onRestored={async (restoredMemo) => {
+            setHistoryOpen(false);
+            const next = parseHtmlDocument(restoredMemo.contentMarkdown);
+            memoRef.current = restoredMemo;
+            dirtyRef.current = false;
+            if (mountedRef.current) {
+              setDirty(false);
+              setError(null);
+              setTitle(restoredMemo.title ?? "");
+              setTagsText(restoredMemo.tags.join(", "));
+              if (next) {
+                setHtmlSource(next.html);
+                setHeight(next.height);
+                setHeightInput(String(next.height));
+                setRendered({ html: next.html, height: next.height });
+              }
+            }
+            await onSaved(restoredMemo);
+          }}
+        />
+      ) : null}
+      <ShareMemoDialog memoId={memo.id} open={shareOpen} onOpenChange={setShareOpen} />
+      {memoIdCopyNotice ? (
+        <ClipboardCopyNotice status={memoIdCopyNotice}>
+          {t(memoIdCopyNotice === "copied" ? "editor.noteIdCopied" : "editor.noteIdCopyFailed", { id: memo.id })}
+        </ClipboardCopyNotice>
+      ) : null}
     </div>
   );
 }
