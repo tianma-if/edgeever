@@ -131,7 +131,7 @@ struct WorkspaceView: View {
             .fullScreenCover(isPresented: $showNewNote, onDismiss: {
                 showNewNote = createPresentation.didDismiss()
                 store.reload(env: env)
-                consumeWeChatArchive()
+                consumeIncomingContent()
             }) {
                 MemoEditView(
                     mode: .create(
@@ -159,7 +159,7 @@ struct WorkspaceView: View {
                 }
             }
             // Edit cover on workspace root; underlay is list (detail popped once cover is presented).
-            .fullScreenCover(item: $editingMemo, onDismiss: consumeWeChatArchive) { route in
+            .fullScreenCover(item: $editingMemo, onDismiss: consumeIncomingContent) { route in
                 MemoEditView(
                     mode: .edit(memoId: route.id),
                     initialFocus: route.initialFocus,
@@ -243,19 +243,17 @@ struct WorkspaceView: View {
             }
             .onAppear {
                 store.reload(env: env)
-                consumeShare()
-                consumeWeChatArchive()
+                consumeIncomingContent()
                 detectConflicts()
             }
             .onReceive(NotificationCenter.default.publisher(for: .edgeEverShareReceived)) { _ in
-                consumeShare()
-                consumeWeChatArchive()
+                consumeIncomingContent()
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { consumeWeChatArchive() }
+                if phase == .active { consumeIncomingContent() }
             }
             .onChange(of: showSettings) { _, open in
-                if !open { consumeWeChatArchive() }
+                if !open { consumeIncomingContent() }
             }
             .onChange(of: env.session.session?.token) { _, _ in
                 store.reload(env: env)
@@ -264,7 +262,7 @@ struct WorkspaceView: View {
                 // Refresh list when a background/bootstrap sync finishes.
                 if wasSyncing && !isSyncing {
                     store.reload(env: env)
-                    consumeWeChatArchive()
+                    consumeIncomingContent()
                 }
             }
             // Android invalidates the memo list on each bootstrap batch so the UI
@@ -319,8 +317,7 @@ struct WorkspaceView: View {
             }
             .onChange(of: shareImportAlert?.id) { _, id in
                 if id == nil {
-                    consumeShare()
-                    consumeWeChatArchive()
+                    consumeIncomingContent()
                 }
             }
             .alert(item: $shareImportAlert) { alert in
@@ -848,8 +845,7 @@ struct WorkspaceView: View {
                 try? FileManager.default.removeItem(at: item.directory)
                 isImportingWeChat = false
                 if succeeded {
-                    consumeShare()
-                    consumeWeChatArchive()
+                    consumeIncomingContent()
                 }
             }
             do {
@@ -897,8 +893,23 @@ struct WorkspaceView: View {
         }
     }
 
+    private func consumeIncomingContent() {
+        consumeShare()
+        consumeWeChatArchive()
+    }
+
     private func consumeShare() {
-        guard !isImportingWeChat else { return }
+        guard ShareHandoffStore.canConsumeIncomingShare(
+            isActive: scenePhase == .active,
+            isImportingWeChat: isImportingWeChat,
+            isImportingShare: isImportingShare,
+            hasAlert: shareImportAlert != nil,
+            showSettings: showSettings,
+            showNewNote: showNewNote,
+            isEditingMemo: editingMemo != nil,
+            isSyncing: env.isSyncing,
+            hasNotebooks: !store.notebooks.isEmpty
+        ) else { return }
         let payloads = env.shareHandoff.consumePending()
         guard !payloads.isEmpty else { return }
         let sharedImages = env.shareHandoff.sharedImages(from: payloads)

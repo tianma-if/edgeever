@@ -317,6 +317,15 @@ final class ChromeParityTests: XCTestCase {
         XCTAssertTrue(source.contains("拍照"))
     }
 
+    func testWorkspaceConsumesPendingShareOnForegroundAndDismissals() throws {
+        let workspace = try readShippedSource("Features/Workspace/WorkspaceView.swift")
+        XCTAssertTrue(workspace.contains("if phase == .active { consumeIncomingContent() }"))
+        XCTAssertTrue(workspace.contains("consumeIncomingContent()"))
+        XCTAssertTrue(workspace.contains("ShareHandoffStore.canConsumeIncomingShare("))
+        let extensionSrc = try readIOSFile("ShareExtension/ShareViewController.swift")
+        XCTAssertTrue(extensionSrc.contains("finishPayloadShare()"))
+    }
+
     // MARK: - Helpers
 
     private func readShippedSource(_ relativeUnderEdgeEver: String) throws -> String {

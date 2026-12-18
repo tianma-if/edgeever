@@ -25,7 +25,11 @@ final class ShareHandoffStore {
     }
 
     func consumePending() -> [SharePayload] {
-        guard let defaults = UserDefaults(suiteName: Self.appGroupId) else { return [] }
+        Self.consumePending(from: UserDefaults(suiteName: Self.appGroupId))
+    }
+
+    static func consumePending(from defaults: UserDefaults?) -> [SharePayload] {
+        guard let defaults else { return [] }
         guard let data = defaults.data(forKey: Self.payloadKey) else { return [] }
         defaults.removeObject(forKey: Self.payloadKey)
         if let typed = try? EdgeEverJSON.decoder.decode([SharePayload].self, from: data) {
@@ -45,6 +49,36 @@ final class ShareHandoffStore {
                 imageOriginalName: dict["imageOriginalName"] as? String
             )
         }
+    }
+
+    static func write(_ payloads: [SharePayload], to defaults: UserDefaults?) {
+        guard let defaults,
+              let data = try? EdgeEverJSON.encoder.encode(payloads)
+        else { return }
+        defaults.set(data, forKey: payloadKey)
+    }
+
+    /// Keep pending share payloads in App Group storage until the workspace is active,
+    /// unobstructed, and has loaded notebooks (or finished syncing).
+    static func canConsumeIncomingShare(
+        isActive: Bool,
+        isImportingWeChat: Bool,
+        isImportingShare: Bool,
+        hasAlert: Bool,
+        showSettings: Bool,
+        showNewNote: Bool,
+        isEditingMemo: Bool,
+        isSyncing: Bool,
+        hasNotebooks: Bool
+    ) -> Bool {
+        isActive
+            && !isImportingWeChat
+            && !isImportingShare
+            && !hasAlert
+            && !showSettings
+            && !showNewNote
+            && !isEditingMemo
+            && !(isSyncing && !hasNotebooks)
     }
 
     func sharedImages(from payloads: [SharePayload]) -> [SharedImage] {
