@@ -58,7 +58,7 @@ test("drag, resize and reorder properties independently in two table views", asy
     await page.getByRole("button", { name: "Delivery", exact: true }).click();
     await expect(headers.first()).toHaveText("Task");
     await expect(edge).toHaveAttribute("aria-valuenow", "160");
-    await page.getByRole("button", { name: "属性", exact: true }).click();
+    await page.getByRole("button", { name: "字段配置", exact: true }).click();
     await page.getByRole("button", { name: "上移「Owner」" }).click();
     await page.keyboard.press("Escape");
     await expect(headers.first()).toHaveText("Owner");

@@ -230,7 +230,7 @@ test("blank row titles open the same note after per-view column and height chang
     await page.goto("/notes/" + memo.id);
     const headers = page.locator(".edgeever-workspace-editor thead th");
     const row = page.locator('tr[data-record-id="blank"]');
-    const link = row.locator("button .grid-cell-text.underline");
+    const link = row.locator("button[data-row-page-link] .grid-cell-text");
     const source = page.getByTestId("row-table-link");
     let noteId: string | undefined;
     for (const [view, height, px] of [["Planning", "高", 88], ["Delivery", "中等", 64]] as const) {

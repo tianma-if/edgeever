@@ -64,8 +64,8 @@ test("column menu preserves header interactions and view settings", async ({ pag
     await page.keyboard.press("Escape");
     await run("Task", "隐藏此列");
     await expect(header("Task")).toHaveCount(0);
-    await page.getByRole("button", { name: "属性", exact: true }).click();
-    await page.getByRole("button", { name: "显示「Task」" }).click();
+    await page.getByRole("button", { name: "字段配置", exact: true }).click();
+    await page.getByRole("switch", { name: "显示「Task」" }).click();
     await page.keyboard.press("Escape");
     for (const side of ["左", "右"]) {
       await run("Task", "向" + side + "插入列");

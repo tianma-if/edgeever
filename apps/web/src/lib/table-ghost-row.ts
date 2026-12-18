@@ -100,15 +100,12 @@ const extractSeedValueFromFilter = (
 };
 
 /**
- * Build initial cells when promoting the ghost row into a real record.
- * Unambiguous exact-match filters on other writable fields are seeded when `view.match === "all"`,
- * while the user's directly entered field value always takes precedence.
+ * Extract unambiguous exact-match filter seed values when `view.match === "all"`.
  */
-export const buildGhostRowInitialCells = (
+export const buildViewFilterSeedCells = (
   document: TableDocument,
   view: NamedTableView,
-  fieldId: string,
-  value: TableCellValue,
+  excludeFieldId?: string,
 ): Record<string, TableCellValue> => {
   const initial: Record<string, TableCellValue> = {};
 
@@ -121,7 +118,7 @@ export const buildGhostRowInitialCells = (
     }
 
     for (const filter of view.filters) {
-      if (filter.fieldId === fieldId) continue;
+      if (excludeFieldId && filter.fieldId === excludeFieldId) continue;
       if ((countsByField.get(filter.fieldId) ?? 0) !== 1) continue;
       if (Object.hasOwn(computed, filter.fieldId)) continue;
       const targetField = fieldsById.get(filter.fieldId);
@@ -133,9 +130,23 @@ export const buildGhostRowInitialCells = (
     }
   }
 
-  initial[fieldId] = value;
   return initial;
 };
+
+/**
+ * Build initial cells when promoting the ghost row into a real record.
+ * Unambiguous exact-match filters on other writable fields are seeded when `view.match === "all"`,
+ * while the user's directly entered field value always takes precedence.
+ */
+export const buildGhostRowInitialCells = (
+  document: TableDocument,
+  view: NamedTableView,
+  fieldId: string,
+  value: TableCellValue,
+): Record<string, TableCellValue> => ({
+  ...buildViewFilterSeedCells(document, view, fieldId),
+  [fieldId]: value,
+});
 
 export const isRecordVisibleInTableView = (
   document: TableDocument,

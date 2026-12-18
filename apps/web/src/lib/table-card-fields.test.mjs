@@ -309,6 +309,7 @@ describe("table view UI contracts", () => {
     "../components/TableListView.tsx",
     "../components/TableLayout.tsx",
     "../components/TableColumnOrder.tsx",
+    "../components/TableHeaderMoreMenu.tsx",
   ];
 
   test("none of the card/view components use native HTML title attributes", () => {
@@ -335,15 +336,34 @@ describe("table view UI contracts", () => {
     expect(source).toContain("RowNoteOpenButton");
   });
 
-  test("TableColumnOrder keeps existing labels and supports optional field hiding with Tooltip", () => {
+  test("TableColumnOrder uses Switch toggles, section headers, and Tooltip without native title", () => {
     const source = readFileSync(new URL("../components/TableColumnOrder.tsx", import.meta.url), "utf8");
     expect(source).toContain("structuredTable.columnProperties");
+    expect(source).toContain("structuredTable.visibleFields");
+    expect(source).toContain("structuredTable.hiddenFields");
     expect(source).toContain("structuredTable.moveColumnUp");
     expect(source).toContain("structuredTable.moveColumnDown");
     expect(source).toContain("structuredTable.columnMenu.show");
     expect(source).toContain("structuredTable.columnMenu.hideField");
-    expect(source).toContain("EyeOff");
+    expect(source).toContain("<Switch");
     expect(source).toContain("<Tooltip>");
+    expect(source).not.toContain("EyeOff");
+  });
+
+  test("TableHeaderMoreMenu consolidates form, automation, and export actions without hardcoded blue accents", () => {
+    const moreMenu = readFileSync(new URL("../components/TableHeaderMoreMenu.tsx", import.meta.url), "utf8");
+    const controls = readFileSync(new URL("../components/TableViewControls.tsx", import.meta.url), "utf8");
+    const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
+    const attachment = readFileSync(new URL("../components/TableAttachmentCell.tsx", import.meta.url), "utf8");
+
+    expect(moreMenu).toContain("structuredTable.moreActions");
+    expect(moreMenu).toContain("calculations.automation");
+    expect(moreMenu).toContain("structuredTable.exportCsv");
+    expect(moreMenu).toContain("structuredTable.exportXlsx");
+    expect(controls).not.toContain("text-blue-600");
+    expect(grid).not.toContain("bg-blue-500");
+    expect(grid).not.toContain("#3b82f6");
+    expect(attachment).not.toContain("after:bg-blue-500");
   });
 
   test("TableRowActionsMenu moves record detail to sticky lead cell, collapses right column to hover menu, and wires row ContextMenu", () => {
@@ -373,5 +393,23 @@ describe("table view UI contracts", () => {
     expect(grid).toContain("const TABLE_ACTION_WIDTH = 40;");
     expect(grid).toContain("<TableRowContextMenu");
     expect(grid).toContain("onOpenDetail={rowActions.onOpenDetail}");
+  });
+
+  test("TableGridView hides the lead selection column by default and reveals it only in selectionMode", () => {
+    const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
+    const editor = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+    const batchBar = readFileSync(new URL("../components/TableBatchBar.tsx", import.meta.url), "utf8");
+    const ghostRow = readFileSync(new URL("../components/TableGhostRow.tsx", import.meta.url), "utf8");
+
+    expect(grid).toContain("selectionMode = false");
+    expect(grid).toContain("const showLeadColumn = !readOnly && selectionMode;");
+    expect(grid).toContain("const leadWidth = showLeadColumn ? TABLE_LEAD_WIDTH : 0;");
+    expect(grid).toContain("hasLeadColumn={showLeadColumn}");
+    expect(editor).toContain("structuredTable.batch.selectMode");
+    expect(editor).toContain("selectionMode={selection.selectionMode}");
+    expect(batchBar).toContain("structuredTable.batch.exitMode");
+    expect(batchBar).toContain("onExitSelectionMode");
+    expect(ghostRow).toContain("showLeadColumn");
+    expect(ghostRow).toContain("showInlineAddIcon");
   });
 });

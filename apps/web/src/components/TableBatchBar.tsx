@@ -26,6 +26,7 @@ export function TableBatchBar({
   onBatchDuplicate,
   onBatchDelete,
   onClearSelection,
+  onExitSelectionMode,
 }: {
   selectedCount: number;
   writableFields: readonly TableField[];
@@ -34,6 +35,7 @@ export function TableBatchBar({
   onBatchDuplicate: () => void;
   onBatchDelete: () => void;
   onClearSelection: () => void;
+  onExitSelectionMode: () => void;
 }) {
   const { t } = useTranslation();
   const [editOpen, setEditOpen] = useState(false);
@@ -41,8 +43,7 @@ export function TableBatchBar({
   const [fieldId, setFieldId] = useState<string>(() => editable[0]?.id ?? "");
   const activeField = editable.find((field) => field.id === fieldId) ?? editable[0];
   const [value, setValue] = useState<TableCellValue>(() => (activeField ? emptyBatchValue(activeField) : ""));
-
-  if (selectedCount <= 0) return null;
+  const hasSelection = selectedCount > 0;
 
   const handleFieldChange = (nextId: string) => {
     setFieldId(nextId);
@@ -51,7 +52,7 @@ export function TableBatchBar({
   };
 
   const applyBatchEdit = () => {
-    if (!activeField) return;
+    if (!activeField || !hasSelection) return;
     let payload: TableCellValue = value;
     if (activeField.type === "number") {
       if (value === "" || value === null) payload = null;
@@ -75,14 +76,15 @@ export function TableBatchBar({
       </span>
       {editable.length > 0 && (
         <Popover
-          open={editOpen}
+          open={editOpen && hasSelection}
           onOpenChange={(open) => {
+            if (open && !hasSelection) return;
             setEditOpen(open);
             if (open && activeField) setValue(emptyBatchValue(activeField));
           }}
         >
           <PopoverTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs">
+            <Button type="button" variant="outline" size="sm" disabled={!hasSelection} className="h-7 gap-1 px-2 text-xs">
               <Pencil className="size-3.5" />
               {t("structuredTable.batch.editField")}
             </Button>
@@ -166,7 +168,7 @@ export function TableBatchBar({
         variant="outline"
         size="sm"
         className="h-7 gap-1 px-2 text-xs"
-        disabled={!canDuplicate}
+        disabled={!hasSelection || !canDuplicate}
         onClick={onBatchDuplicate}
       >
         <Copy className="size-3.5" />
@@ -177,21 +179,35 @@ export function TableBatchBar({
         variant="outline"
         size="sm"
         className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
+        disabled={!hasSelection}
         onClick={onBatchDelete}
       >
         <Trash2 className="size-3.5" />
         {t("structuredTable.batch.delete")}
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="ml-auto h-7 gap-1 px-2 text-xs text-muted-foreground"
-        onClick={onClearSelection}
-      >
-        <X className="size-3.5" />
-        {t("structuredTable.batch.clear")}
-      </Button>
+      <div className="ml-auto flex items-center gap-1">
+        {hasSelection && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs text-muted-foreground"
+            onClick={onClearSelection}
+          >
+            {t("structuredTable.batch.clear")}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+          onClick={onExitSelectionMode}
+        >
+          <X className="size-3.5" />
+          {t("structuredTable.batch.exitMode")}
+        </Button>
+      </div>
     </div>
   );
 }

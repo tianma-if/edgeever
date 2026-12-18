@@ -55,6 +55,7 @@ type GhostTextCellProps = {
   active: boolean;
   generation: number;
   placeholder?: string;
+  showInlineAddIcon?: boolean;
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onDraft: (value: string) => void;
@@ -66,6 +67,7 @@ function GhostTextCell({
   active,
   generation,
   placeholder,
+  showInlineAddIcon,
   onStartEdit,
   onCancelEdit,
   onDraft,
@@ -85,10 +87,13 @@ function GhostTextCell({
         size="sm"
         type="button"
         data-edit-cell=""
-        className="grid-hit grid-text-button block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-sm text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid-hit grid-text-button flex h-8 w-full min-w-0 items-center justify-start gap-1.5 rounded-md px-2 text-left text-sm text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onStartEdit}
       >
-        <span className="grid-cell-text">
+        {showInlineAddIcon && (
+          <Plus className="size-3.5 shrink-0 text-muted-foreground/65" aria-hidden="true" />
+        )}
+        <span className="grid-cell-text min-w-0 truncate">
           {placeholder ? (
             <span className="text-muted-foreground/65">{placeholder}</span>
           ) : (
@@ -201,6 +206,7 @@ export type TableGhostRowProps = {
   memoId: string;
   document: TableDocument;
   gridFields: readonly TableField[];
+  showLeadColumn: boolean;
   leadSticky: CSSProperties;
   sticky: readonly (CSSProperties | undefined)[];
   repository: EdgeEverRepository;
@@ -223,6 +229,7 @@ export function TableGhostRow({
   memoId,
   document,
   gridFields,
+  showLeadColumn,
   leadSticky,
   sticky,
   repository,
@@ -268,26 +275,28 @@ export function TableGhostRow({
       style={{ height: GHOST_ROW_HEIGHT }}
       className="group/ghost bg-muted/[0.12] transition-colors hover:bg-muted/25"
     >
-      <td style={leadSticky} className="border-b border-border/50 px-1 py-1 align-middle">
-        <div className="flex h-8 items-center justify-center">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                disabled={!quickFocusFieldId}
-                aria-label={t("structuredTable.ghostRow.addTooltip")}
-                className="size-7 text-muted-foreground/65 hover:text-foreground"
-                onClick={focusPrimaryGhostCell}
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{t("structuredTable.ghostRow.addTooltip")}</TooltipContent>
-          </Tooltip>
-        </div>
-      </td>
+      {showLeadColumn && (
+        <td style={leadSticky} className="border-b border-border/50 px-1 py-1 align-middle">
+          <div className="flex h-8 items-center justify-center">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  disabled={!quickFocusFieldId}
+                  aria-label={t("structuredTable.ghostRow.addTooltip")}
+                  className="size-7 text-muted-foreground/65 hover:text-foreground"
+                  onClick={focusPrimaryGhostCell}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("structuredTable.ghostRow.addTooltip")}</TooltipContent>
+            </Tooltip>
+          </div>
+        </td>
+      )}
       {gridFields.map((field, fieldIndex) => {
         const isComputed = Object.hasOwn(computed, field.id);
         return (
@@ -378,6 +387,7 @@ export function TableGhostRow({
                 active={editingFieldId === field.id}
                 generation={generation}
                 placeholder={field.id === placeholderFieldId ? t("structuredTable.ghostRow.placeholder") : undefined}
+                showInlineAddIcon={!showLeadColumn && field.id === placeholderFieldId}
                 onStartEdit={() => onStartEdit(field.id)}
                 onCancelEdit={onCancelEdit}
                 onDraft={onDraft}

@@ -40,7 +40,7 @@ export function ColumnResizeHandle({ name, width, preview, commit }: {
   return <span role="separator" tabIndex={0} aria-orientation="vertical"
     aria-label={t("structuredTable.resizeColumn", { name })}
     aria-valuemin={TABLE_MIN_FIELD_WIDTH} aria-valuemax={TABLE_MAX_FIELD_WIDTH} aria-valuenow={width}
-    className="absolute inset-y-0 -right-2 z-10 w-4 cursor-col-resize touch-none select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:w-[3px] after:-translate-x-1/2 after:bg-blue-500 after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100 group-data-[reordering]/headers:invisible"
+    className="absolute inset-y-0 -right-2 z-10 w-4 cursor-col-resize touch-none select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:w-[3px] after:-translate-x-1/2 after:bg-emerald-500 after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100 group-data-[reordering]/headers:invisible"
     onPointerDown={event => {
       if (event.button !== 0 || !event.isPrimary) return;
       drag.current = { pointerId: event.pointerId, x: event.clientX, width };

@@ -266,9 +266,24 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   </ExpressionValidity.Provider></Functions.Provider>;
 }
 
-export function TableCalculations({ document: source, commit }: CalculationProps) {
+export function TableCalculations({
+  document: source,
+  commit,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
+}: CalculationProps & {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = useCallback((next: boolean) => {
+    if (controlledOnOpenChange) controlledOnOpenChange(next);
+    else setUncontrolledOpen(next);
+  }, [controlledOnOpenChange]);
   const [extra, setExtra] = useState<TableField | null>(null);
   const [advanced, setAdvanced] = useState<number[]>([]);
   const document = extra ? addTableField(source, extra) : source;
@@ -277,6 +292,16 @@ export function TableCalculations({ document: source, commit }: CalculationProps
   const [rules, setRules] = useState(source.rules ?? []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const prevOpen = useRef(false);
+  useEffect(() => {
+    if (open && !prevOpen.current) {
+      setExtra(null);
+      setAdvanced([]);
+      setRules(source.rules ?? []);
+      setError("");
+    }
+    prevOpen.current = open;
+  }, [open, source.rules]);
   const [invalidExpressions, setInvalidExpressions] = useState<Set<string>>(() => new Set());
   const setValidity = useCallback((id: string, invalid: boolean) => setInvalidExpressions(current => {
     if (current.has(id) === invalid) return current;
@@ -344,11 +369,8 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     } catch (failure) { setError(String(failure)); }
     finally { setBusy(false); }
   };
-  return <Functions.Provider value={functions}><ExpressionValidity.Provider value={setValidity}><Dialog open={open} onOpenChange={next => {
-    if (next) { setExtra(null); setAdvanced([]); setRules(source.rules ?? []); setError(""); }
-    setOpen(next);
-  }}>
-    <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Zap className="size-[13px]" />{t("calculations.automation")}</Button></DialogTrigger>
+  return <Functions.Provider value={functions}><ExpressionValidity.Provider value={setValidity}><Dialog open={open} onOpenChange={setOpen}>
+    {!hideTrigger && <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Zap className="size-[13px]" />{t("calculations.automation")}</Button></DialogTrigger>}
     <DialogContent className="max-h-[90vh] min-w-0 gap-3 overflow-auto sm:max-w-[740px] [&>*]:min-w-0">
       <DialogTitle>{t("calculations.automation")}</DialogTitle>
       {!rules.length && <p className="text-sm text-muted-foreground">{t("calculations.intro")}</p>}

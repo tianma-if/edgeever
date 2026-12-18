@@ -121,7 +121,7 @@ export function TableRowLeadCell({
   const { t } = useTranslation();
 
   return (
-    <div className="grid h-8 grid-cols-[24px_24px_24px] items-center justify-items-center">
+    <div className="grid h-8 grid-cols-[24px_24px_24px] items-center justify-center justify-items-center">
       {!readOnly && draggable ? (
         <span
           draggable
@@ -131,7 +131,7 @@ export function TableRowLeadCell({
           }}
           onDragEnd={onDragEnd}
           aria-label={t("structuredTable.rowMenu.dragReorder")}
-          className="inline-flex size-6 cursor-grab items-center justify-center rounded text-muted-foreground/60 opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 active:cursor-grabbing"
+          className="inline-flex size-6 cursor-grab items-center justify-center rounded text-muted-foreground/60 opacity-45 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 active:cursor-grabbing"
         >
           <GripVertical className="size-3.5" aria-hidden="true" />
         </span>
@@ -146,7 +146,7 @@ export function TableRowLeadCell({
           className={
             selected
               ? "opacity-100"
-              : "opacity-60 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
+              : "opacity-85 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
           }
         />
       ) : (

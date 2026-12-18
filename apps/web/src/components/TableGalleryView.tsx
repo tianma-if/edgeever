@@ -44,6 +44,7 @@ export function TableGalleryView({
   uploadingRecordId,
   onOpenRecord,
   onOpenPage,
+  onAddRecord,
   openingRecordId,
 }: {
   layout: Extract<TableViewLayout, { type: "gallery" }>;
@@ -58,6 +59,7 @@ export function TableGalleryView({
   uploadingRecordId?: string | null;
   onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
+  onAddRecord?: () => void;
   openingRecordId?: string | null;
 }) {
   const { t } = useTranslation();
@@ -196,7 +198,7 @@ export function TableGalleryView({
           )}
         </div>
       )}
-      {records.length > 0 && (
+      {(records.length > 0 || (!readOnly && Boolean(onAddRecord))) && (
         <div className={`grid gap-3 p-4 ${GALLERY_GRID_CLASSES[cardSize]}`}>
           {records.map((record) => {
             const rawTitle = titleField
@@ -313,6 +315,16 @@ export function TableGalleryView({
               </article>
             );
           })}
+          {!readOnly && onAddRecord && (
+            <button
+              type="button"
+              onClick={onAddRecord}
+              className="flex min-h-[140px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/90 bg-muted/[0.12] p-4 text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:bg-muted/35 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-5 stroke-[1.6]" aria-hidden="true" />
+              <span>{t("structuredTable.addRecord")}</span>
+            </button>
+          )}
         </div>
       )}
     </div>

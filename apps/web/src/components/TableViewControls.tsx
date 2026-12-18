@@ -575,6 +575,9 @@ export function TableViewControls(props: Props) {
   const [dialogMode, setMode] = useState<Mode | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuTooltipOpen, setMenuTooltipOpen] = useState(false);
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchOpen = searchExpanded || Boolean(props.searchQuery);
   const mode = props.filterField ? "filter" : dialogMode;
   const close = () => { setMode(null); props.clearFilterField(); };
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -585,9 +588,9 @@ export function TableViewControls(props: Props) {
   };
   return (
     <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5" role="group" aria-label={t("structuredTable.views.label")}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/60 px-3 py-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto py-0.5" role="group" aria-label={t("structuredTable.views.label")}>
             {views.map((view) => {
               const ViewIcon = viewLayoutIcons[tableViewLayoutKind(view)];
               return (
@@ -601,7 +604,7 @@ export function TableViewControls(props: Props) {
                   onDoubleClick={(event) => {
                     if (!readOnly && view.id === active.id) open("rename", event.currentTarget);
                   }}
-                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-normal text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:hover:bg-muted"
+                  className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-normal text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted/90 aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:hover:bg-muted/90"
                 >
                   <ViewIcon aria-hidden="true" className="size-3.5 shrink-0" />
                   <span className="max-w-44 truncate">{view.name || t("structuredTable.views.default")}</span>
@@ -610,7 +613,7 @@ export function TableViewControls(props: Props) {
             })}
           </div>
           {!readOnly && (
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5">
               <AddViewPopover fields={props.fields} views={views} readOnly={readOnly} onCommit={props.onCommit} />
               <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
                 <Tooltip open={!menuOpen && menuTooltipOpen} onOpenChange={setMenuTooltipOpen}>
@@ -622,7 +625,7 @@ export function TableViewControls(props: Props) {
                         variant="ghost"
                         size="icon-sm"
                         aria-label={t("structuredTable.views.actions")}
-                        className="size-7 shrink-0 rounded-full text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                        className="size-7 shrink-0 rounded-md text-muted-foreground hover:bg-muted/70 hover:text-foreground"
                       >
                         <MoreHorizontal className="size-4" />
                       </Button>
@@ -639,28 +642,66 @@ export function TableViewControls(props: Props) {
             </div>
           )}
         </div>
-        <div className="flex max-w-full flex-wrap items-center gap-1 py-0.5">
+        <div className="flex max-w-full flex-wrap items-center gap-0.5 py-0.5">
           {props.onSearchQueryChange && (
-            <div className="relative flex items-center">
-              <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden="true" />
-              <Input
-                value={props.searchQuery ?? ""}
-                onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
-                placeholder={t("structuredTable.searchPlaceholder")}
-                aria-label={t("structuredTable.searchPlaceholder")}
-                className="h-8 w-36 rounded-md border-border/80 bg-card pl-7 pr-6 text-xs sm:w-44"
-              />
-              {props.searchQuery ? (
-                <button
-                  type="button"
-                  aria-label={t("structuredTable.clearSearch")}
-                  onClick={() => props.onSearchQueryChange?.("")}
-                  className="absolute right-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <X className="size-3" />
-                </button>
-              ) : null}
-            </div>
+            searchOpen ? (
+              <div className="relative flex items-center">
+                <Search className="pointer-events-none absolute left-2 size-3.5 text-muted-foreground" aria-hidden="true" />
+                <Input
+                  ref={searchInputRef}
+                  value={props.searchQuery ?? ""}
+                  onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
+                  onBlur={() => {
+                    if (!props.searchQuery) setSearchExpanded(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      if (props.searchQuery) props.onSearchQueryChange?.("");
+                      else {
+                        setSearchExpanded(false);
+                        event.currentTarget.blur();
+                      }
+                    }
+                  }}
+                  placeholder={t("structuredTable.searchPlaceholder")}
+                  aria-label={t("structuredTable.searchPlaceholder")}
+                  className="h-7 w-36 rounded-md border-border/80 bg-card pl-7 pr-6 text-xs sm:w-44"
+                />
+                {props.searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label={t("structuredTable.clearSearch")}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => {
+                      props.onSearchQueryChange?.("");
+                      searchInputRef.current?.focus();
+                    }}
+                    className="absolute right-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3" />
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("structuredTable.searchOpen")}
+                    className="size-7 text-muted-foreground hover:text-foreground"
+                    onClick={() => {
+                      setSearchExpanded(true);
+                      window.requestAnimationFrame(() => searchInputRef.current?.focus());
+                    }}
+                  >
+                    <Search className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("structuredTable.searchOpen")}</TooltipContent>
+              </Tooltip>
+            )
           )}
           {(["filter", "sort"] as const).map((item) => {
             const count = item === "filter" ? active.filters.length : active.sorts.length;
@@ -732,7 +773,7 @@ export function TableViewControls(props: Props) {
                     const Icon = heightIcons[height];
                     return (
                       <DropdownMenuRadioItem key={height} value={height}
-                        className="gap-2 data-[state=checked]:text-blue-600 dark:data-[state=checked]:text-blue-400"
+                        className="gap-2 data-[state=checked]:font-medium data-[state=checked]:text-foreground"
                         onSelect={() => {
                           if (height !== (active.rowHeight ?? "low")) props.onRowHeight(height);
                         }}>

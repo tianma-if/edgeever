@@ -14,12 +14,11 @@ import { MEMO_SYNC_ACKNOWLEDGED_EVENT, SYNC_QUEUE_CHANGED_EVENT } from "@/lib/sy
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Sigma, CalendarClock, CalendarDays, ChevronLeft, ExternalLink, FileText, Form, Hash, Link2, List, ListChecks, Paperclip, Pencil, Plus, Redo2, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, Undo2, X } from "lucide-react";
+import { CheckSquare, Sigma, CalendarClock, CalendarDays, ChevronLeft, ExternalLink, FileText, Hash, Link2, List, ListChecks, Paperclip, Pencil, Plus, Redo2, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   addTableField,
   addTableRecord,
-  batchUpdateTableRecords,
   tableFormFields,
   applyTableView,
   buildTableDocumentMarkdown,
@@ -35,7 +34,6 @@ import {
   parseTableDocument,
   removeTableField,
   removeTableRecord,
-  removeTableRecords,
   reorderTableRecord,
   formulaUsesToday,
   getTablePageField,
@@ -84,8 +82,9 @@ import { TableChartView } from "@/components/TableChartView";
 import { TableGridView } from "@/components/TableGridView";
 import { TableGhostRow } from "@/components/TableGhostRow";
 import { useTableGhostRow } from "@/components/useTableGhostRow";
+import { useTableSelectionMode } from "@/components/useTableSelectionMode";
 import { TableBatchBar } from "@/components/TableBatchBar";
-import { TableExportMenu } from "@/components/TableExportMenu";
+import { TableHeaderMoreMenu } from "@/components/TableHeaderMoreMenu";
 import { TableRecordDetailDialog } from "@/components/TableRecordDetailDialog";
 import { AttachmentCell, attachmentItems, clampColumnWidth, ColumnResizeHandle, type AttachmentUploadState } from "@/components/TableAttachmentCell";
 import { TableHistoryDialog } from "./TableHistoryDialog";
@@ -103,7 +102,7 @@ import { EDITOR_LOCAL_SAVE_DELAY_MS, formatShortcutBinding, getNotebookMoveOptio
 import { createLocalEditSession } from "@/components/editor/editor-pane-helpers";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import { canInspectTableCellReadOnly, isExpandableTableEditField } from "@/lib/table-cell-popover";
-import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
+import { buildViewFilterSeedCells, GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
 import { resolveSafeTableUrl } from "@/lib/table-url";
 import type { EdgeEverRepository } from "@/lib/repository";
 
@@ -181,15 +180,34 @@ type FieldEditorProps = {
   commit: (next: TableDocument, formula?: boolean) => Promise<boolean>;
 };
 
-function FieldHeader({ document, field, readOnly, commit }: FieldEditorProps) {
+function FieldHeader({ document, field, readOnly, commit, iconOnly }: FieldEditorProps & { iconOnly?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   const computed = !!field && Object.hasOwn(document.computed ?? {}, field.id);
   const Icon = !field ? Plus : FIELD_ICONS[computed ? "formula" : field.type];
   const full = !field && document.fields.length >= TABLE_FIELD_LIMIT;
   const title = field ? t("structuredTable.editField", { name: field.name }) :
     t(full ? "structuredTable.fieldLimit" : "structuredTable.addField");
-  return <Popover open={open} onOpenChange={setOpen}>
+  const trigger = iconOnly ? (
+    <Tooltip open={!open && tooltipOpen} onOpenChange={setTooltipOpen}>
+      <TooltipTrigger asChild>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            type="button"
+            aria-label={title}
+            disabled={readOnly || full}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+      </TooltipTrigger>
+      <TooltipContent>{title}</TooltipContent>
+    </Tooltip>
+  ) : (
     <PopoverTrigger asChild>
       <Button variant={field ? "ghost" : "outline"} size="sm" type="button" aria-label={title} disabled={readOnly || full}
         className={field ? "flex w-full min-w-0 justify-start gap-1.5 px-2 text-xs font-medium" : undefined}>
@@ -197,6 +215,9 @@ function FieldHeader({ document, field, readOnly, commit }: FieldEditorProps) {
         <span className="truncate">{field?.name ?? title}</span>
       </Button>
     </PopoverTrigger>
+  );
+  return <Popover open={open} onOpenChange={setOpen}>
+    {trigger}
     <PopoverContent align={field ? "start" : "end"} aria-label={title} className="w-72 max-w-[calc(100vw-1rem)] space-y-2 p-3">
       {open && <FieldEditor document={document} field={field} commit={commit} close={() => setOpen(false)} />}
     </PopoverContent>
@@ -625,7 +646,6 @@ export const TableEditorPane = ({
   const [activityRow, setActivityRow] = useState<string | null>(null);
   const [detailRecordId, setDetailRecordId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedRecordIds, setSelectedRecordIds] = useState<Set<string>>(() => new Set());
   const [uploadingCoverRecordId, setUploadingCoverRecordId] = useState<string | null>(null);
   const desktopRemote = desktop && Boolean(getConfiguredDesktopApiBaseUrl());
   const capability = useQuery({
@@ -643,6 +663,8 @@ export const TableEditorPane = ({
   const [undoState, setUndoState] = useState<TableUndoState>(EMPTY_TABLE_UNDO_STATE);
   const [saveFailed, setSaveFailed] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [automationOpen, setAutomationOpen] = useState(false);
+  const [addFieldOpen, setAddFieldOpen] = useState(false);
   const [aiAssistantOpen, setAiAssistantOpenState] = useState(readAiSidebarOpen);
   const setAiSidebarOpen = useCallback((open: boolean) => {
     setAiAssistantOpenState(open);
@@ -720,16 +742,17 @@ export const TableEditorPane = ({
   useEffect(() => {
     if (handledAiAssistantOpenTokenRef.current === aiAssistantOpenToken) return;
     handledAiAssistantOpenTokenRef.current = aiAssistantOpenToken;
-    if (readOnly || formOpen) return;
+    if (readOnly || formOpen || automationOpen || addFieldOpen) return;
     setAiSidebarOpen(true);
     if (dirty) saveRef.current();
-  }, [aiAssistantOpenToken, dirty, formOpen, readOnly, setAiSidebarOpen]);
+  }, [addFieldOpen, aiAssistantOpenToken, automationOpen, dirty, formOpen, readOnly, setAiSidebarOpen]);
 
   useEffect(() => {
     setInspecting(null);
     setDetailRecordId(null);
+    setAutomationOpen(false);
+    setAddFieldOpen(false);
     setSearchQuery("");
-    setSelectedRecordIds(new Set());
   }, [memo.id, readOnly]);
 
   const changeDocument = (next: TableDocument, preserveUndo = false) => {
@@ -1023,6 +1046,17 @@ export const TableEditorPane = ({
   const [filterField, setFilterField] = useState<TableField>();
   const [inserting, setInserting] = useState(false);
   const [insert, setInsert] = useState<{ id: string; after: boolean }>();
+  const selection = useTableSelectionMode({
+    memoId: memo.id,
+    readOnly,
+    document,
+    activeView,
+    visibleRecords,
+    editingRef,
+    escapeBlocked: Boolean(inspecting || detailRecordId || activityRow || formOpen || automationOpen || addFieldOpen || insert),
+    editRecord,
+    confirmDelete: (count) => window.confirm(t("structuredTable.batch.confirmDelete", { count })),
+  });
   const allColumns = useMemo(() => getTableViewColumns(document?.fields ?? [], activeView), [document?.fields, activeView]);
   const columns = useMemo(() => allColumns.filter(column => !column.hidden), [allColumns]);
   const gridFields = useMemo(() => {
@@ -1321,7 +1355,7 @@ export const TableEditorPane = ({
       titleRef.current = nextTitle;
       setDocument(next);
       setUndoState(EMPTY_TABLE_UNDO_STATE);
-      setSelectedRecordIds(new Set());
+      selection.exitSelectionMode();
       setEditError(null);
       documentRef.current = next;
       savedDraftRef.current = { title: nextTitle, document: next };
@@ -1423,9 +1457,10 @@ export const TableEditorPane = ({
     return (
       <div className="group/page flex items-center gap-1">
         <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
-          className="grid-hit grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
-          <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}</span>
+          data-row-page-link=""
+          className="grid-hit grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm text-foreground hover:bg-muted/60 focus-visible:ring-2">
+          <FileText aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover/page:text-emerald-600 dark:group-hover/page:text-emerald-400" />
+          <span className="grid-cell-text truncate font-medium decoration-foreground/35 underline-offset-4 group-hover/page:underline">{opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}</span>
         </button>
         <IconTooltip label={t("structuredTable.editPageTitle")}>
           <Button type="button" size="icon" variant="ghost" className="relative z-[1] size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
@@ -1443,27 +1478,6 @@ export const TableEditorPane = ({
     );
   };
 
-  const activeSelectedIds = new Set(
-    [...selectedRecordIds].filter((id) => document.records.some((row) => row.id === id)),
-  );
-  const toggleSelectRecord = (recordId: string, checked: boolean) => {
-    setSelectedRecordIds((current) => {
-      const next = new Set(current);
-      if (checked) next.add(recordId);
-      else next.delete(recordId);
-      return next;
-    });
-  };
-  const toggleSelectAllVisible = (checked: boolean) => {
-    setSelectedRecordIds((current) => {
-      const next = new Set(current);
-      for (const row of visibleRecords) {
-        if (checked) next.add(row.id);
-        else next.delete(row.id);
-      }
-      return next;
-    });
-  };
   const updateColumnSummary = (fieldId: string, summary: TableSummaryType) => {
     void editColumns((items) => {
       const idx = items.findIndex((item) => item.fieldId === fieldId);
@@ -1494,42 +1508,24 @@ export const TableEditorPane = ({
   };
   const deleteOneRecord = (recordId: string) => {
     editRecord((table) => removeTableRecord(table, recordId));
-    setSelectedRecordIds((current) => {
-      if (!current.has(recordId)) return current;
-      const next = new Set(current);
-      next.delete(recordId);
-      return next;
-    });
+    selection.removeSelectedRecord(recordId);
   };
-  const batchDuplicateSelected = () => {
-    const ids = document.records.filter((row) => activeSelectedIds.has(row.id)).map((row) => row.id);
-    if (!ids.length) return;
-    editRecord((table) => {
-      let next = table;
-      for (const id of ids) {
-        if (next.records.length >= TABLE_RECORD_LIMIT) break;
-        next = duplicateTableRecord(next, id);
-      }
-      return next;
-    });
-    setSelectedRecordIds(new Set());
+  const addRecordAndOpenDetail = () => {
+    if (readOnly || recordLimitReached) return;
+    const newId = createTableId("rec");
+    const seedCells = buildViewFilterSeedCells(document, activeView);
+    if (editRecord((table) => addTableRecord(table, newId, seedCells))) {
+      setDetailRecordId(newId);
+    }
   };
-  const batchDeleteSelected = () => {
-    const ids = [...activeSelectedIds];
-    if (!ids.length || !window.confirm(t("structuredTable.batch.confirmDelete", { count: ids.length }))) return;
-    editRecord((table) => removeTableRecords(table, ids));
-    setSelectedRecordIds(new Set());
-  };
-  const batchEditSelected = (fieldId: string, value: TableCellValue) => {
-    const ids = [...activeSelectedIds];
-    if (!ids.length) return;
-    editRecord((table) => batchUpdateTableRecords(table, ids, { [fieldId]: value }));
-  };
+  const hasInlineCreateSurface =
+    ghostRow.showGhostRow
+    || (!readOnly && !recordLimitReached && (activeView.layout?.type === "gallery" || activeView.layout?.type === "list"));
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 overflow-clip bg-card">
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2">
+      <div className="flex min-h-11 flex-wrap items-center gap-1.5 border-b border-border/60 px-3 py-1.5 sm:min-h-10">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button type="button" variant="ghost" size="icon" className="lg:hidden" aria-label={t("structuredTable.back")} onClick={onBackToList}>
@@ -1538,7 +1534,7 @@ export const TableEditorPane = ({
           </TooltipTrigger>
           <TooltipContent>{t("structuredTable.back")}</TooltipContent>
         </Tooltip>
-        <Table2 className="h-4 w-4 text-slate-900" aria-hidden="true" />
+        <Table2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <MemoTitleInput
             ariaLabel={t("structuredTable.title")}
@@ -1552,67 +1548,70 @@ export const TableEditorPane = ({
             }}
           />
         </div>
-        <span className="text-xs text-slate-500">{countLabel}</span>
-        {saveLabel ? <span className={saveError ? "text-xs text-rose-600" : "text-xs text-slate-400"}>{saveLabel}</span> : null}
+        <span className="text-xs text-muted-foreground">{countLabel}</span>
+        {saveLabel ? <span className={saveError ? "text-xs text-rose-600" : "text-xs text-muted-foreground/75"}>{saveLabel}</span> : null}
+        {formAccepting && !readOnly && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="soft"
+                size="sm"
+                className="h-7 gap-1.5 rounded-full border-emerald-200/80 bg-emerald-50/70 px-2.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100/70 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-emerald-300"
+                onClick={() => setFormOpen(true)}
+              >
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-emerald-500" />
+                {t("structuredTable.formLive")}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("structuredTable.formLiveTooltip")}</TooltipContent>
+          </Tooltip>
+        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <span className="inline-flex">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
                 disabled={refreshBlocked}
                 aria-label={t("structuredTable.refresh")}
                 onClick={() => { void refreshTable(); }}
               >
                 <RefreshCw className={refreshing ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-                {t("structuredTable.refresh")}
               </Button>
             </span>
           </TooltipTrigger>
           <TooltipContent>{t(dirty || editing ? "structuredTable.unsaved" : "structuredTable.refreshTooltip")}</TooltipContent>
         </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={readOnly}
-              className={formAccepting ? "border-slate-900 bg-slate-100 text-slate-950 hover:bg-slate-200" : undefined}
-              onClick={() => setFormOpen(true)}
-            >
-              <Form className="h-4 w-4" />
-              {t(formAccepting ? "structuredTable.formLive" : "structuredTable.openForm")}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t(formAccepting ? "structuredTable.formLiveTooltip" : "structuredTable.openFormTooltip")}</TooltipContent>
-        </Tooltip>
-        <TableExportMenu
+        <TableHeaderMoreMenu
           document={document}
           records={visibleRecords}
           view={activeView}
           title={title}
+          readOnly={readOnly}
+          recordLimitReached={recordLimitReached}
+          formAccepting={formAccepting}
+          canOpenAutomation={document.fields.some((field) => field.type !== "attachment" && field.type !== "multiSelect")}
+          automationCount={document.rules?.length ?? 0}
+          onAddRecord={addRecordAndOpenDetail}
+          onOpenForm={() => setFormOpen(true)}
+          onOpenAutomation={() => setAutomationOpen(true)}
           onError={setEditError}
         />
-        <FieldHeader document={document} readOnly={readOnly} commit={commitField} />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="solid"
-              size="sm"
-              disabled={readOnly || recordLimitReached}
-              aria-label={recordLimitReached ? t("structuredTable.recordLimit") : t("structuredTable.addRecord")}
-              onClick={() => editRecord(table => addTableRecord(table))}
-            >
-              <Plus className="h-4 w-4" />
-              {t("structuredTable.addRecord")}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{recordLimitReached ? t("structuredTable.recordLimit") : t("structuredTable.addRecord")}</TooltipContent>
-        </Tooltip>
       </div>
+      {addFieldOpen && (
+        <Dialog open onOpenChange={(open) => { if (!open) setAddFieldOpen(false); }}>
+          <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
+            <DialogTitle>{t("structuredTable.addField")}</DialogTitle>
+            <FieldEditor document={document} close={() => setAddFieldOpen(false)} commit={commitField} />
+            <Button type="button" variant="ghost" onClick={() => setAddFieldOpen(false)}>
+              {t("structuredTable.views.cancel")}
+            </Button>
+          </DialogContent>
+        </Dialog>
+      )}
       {insert && <Dialog open onOpenChange={open => { if (!open && !inserting) setInsert(undefined); }}>
         <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
           <DialogTitle>{t(insert.after ? "structuredTable.columnMenu.insertRight" : "structuredTable.columnMenu.insertLeft")}</DialogTitle>
@@ -1651,7 +1650,25 @@ export const TableEditorPane = ({
               if (items.filter(item => !item.hidden).length <= 1) return;
               const index = items.findIndex(item => item.fieldId === id);
               if (index >= 0) items[index] = { ...items[index]!, hidden: true, freezeEnd: false };
-            })} />}
+            })}
+            onAddField={() => setAddFieldOpen(true)}
+            addFieldDisabled={document.fields.length >= TABLE_FIELD_LIMIT} />}
+          {!activeView.layout && (
+            <Button
+              type="button"
+              size="sm"
+              variant={selection.selectionMode ? "soft" : "ghost"}
+              aria-pressed={selection.selectionMode}
+              disabled={!selection.selectionMode && visibleRecords.length === 0}
+              onClick={selection.toggleSelectionMode}
+            >
+              <CheckSquare className="size-3.5" />
+              {t("structuredTable.batch.selectMode")}
+              {selection.selectionMode && selection.activeSelectedIds.size > 0 && (
+                <span className="tabular-nums">{selection.activeSelectedIds.size}</span>
+              )}
+            </Button>
+          )}
           {undoState.past.length > 0 && <Tooltip>
             <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.undo")}
               disabled={!!editing} onClick={handleUndo}><Undo2 /></Button></TooltipTrigger>
@@ -1662,18 +1679,17 @@ export const TableEditorPane = ({
               disabled={!!editing} onClick={handleRedo}><Redo2 /></Button></TooltipTrigger>
             <TooltipContent>{t("calculations.redo")}</TooltipContent>
           </Tooltip>}
-          <TableCalculations key={memo.id} document={document}
-            commit={next => commitDefinition(withActivity(next, true), activeView.id)} />
         </> : undefined} />
-      {!readOnly && !activeView.layout && activeSelectedIds.size > 0 && (
+      {!readOnly && !activeView.layout && selection.selectionMode && (
         <TableBatchBar
-          selectedCount={activeSelectedIds.size}
+          selectedCount={selection.activeSelectedIds.size}
           writableFields={document.fields.filter((field) => !Object.hasOwn(document.computed ?? {}, field.id))}
-          canDuplicate={document.records.length + activeSelectedIds.size <= TABLE_RECORD_LIMIT}
-          onBatchEdit={batchEditSelected}
-          onBatchDuplicate={batchDuplicateSelected}
-          onBatchDelete={batchDeleteSelected}
-          onClearSelection={() => setSelectedRecordIds(new Set())}
+          canDuplicate={document.records.length + selection.activeSelectedIds.size <= TABLE_RECORD_LIMIT}
+          onBatchEdit={selection.batchEditSelected}
+          onBatchDuplicate={selection.batchDuplicateSelected}
+          onBatchDelete={selection.batchDeleteSelected}
+          onClearSelection={selection.clearSelection}
+          onExitSelectionMode={selection.exitSelectionMode}
         />
       )}
       {detailRecordId && (
@@ -1757,6 +1773,16 @@ export const TableEditorPane = ({
         open={formOpen}
         onOpenChange={setFormOpen}
       />
+      {!readOnly && (
+        <TableCalculations
+          key={memo.id}
+          document={document}
+          open={automationOpen}
+          onOpenChange={setAutomationOpen}
+          hideTrigger
+          commit={next => commitDefinition(withActivity(next, true), activeView.id)}
+        />
+      )}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
         {activeView.layout?.type === "board" || activeView.layout?.type === "calendar" ? (
           <TableLayout
@@ -1802,6 +1828,7 @@ export const TableEditorPane = ({
             uploadingRecordId={uploadingCoverRecordId}
             onOpenRecord={setDetailRecordId}
             onOpenPage={onOpenPage ? (recordId) => { void openPage(recordId); } : undefined}
+            onAddRecord={!readOnly && !recordLimitReached ? addRecordAndOpenDetail : undefined}
             openingRecordId={opening}
           />
         ) : activeView.layout?.type === "list" ? (
@@ -1815,6 +1842,7 @@ export const TableEditorPane = ({
             onEnableRowPages={enableRowPagesFromList}
             onOpenRecord={setDetailRecordId}
             onOpenPage={onOpenPage ? (recordId) => { void openPage(recordId); } : undefined}
+            onAddRecord={!readOnly && !recordLimitReached ? addRecordAndOpenDetail : undefined}
             openingRecordId={opening}
           />
         ) : activeView.layout?.type === "chart" ? (
@@ -1844,9 +1872,10 @@ export const TableEditorPane = ({
             scrollRef={scrollRef}
             editingRecordId={editing?.recordId}
             inspectingRecordId={inspecting?.recordId}
-            selectedIds={activeSelectedIds}
-            onToggleSelect={toggleSelectRecord}
-            onToggleSelectAll={toggleSelectAllVisible}
+            selectionMode={selection.selectionMode}
+            selectedIds={selection.activeSelectedIds}
+            onToggleSelect={selection.toggleSelectRecord}
+            onToggleSelectAll={selection.toggleSelectAllVisible}
             onMoveColumn={moveColumn}
             onResizeColumn={(fieldId, width) => {
               void editColumns((items) => {
@@ -1871,6 +1900,7 @@ export const TableEditorPane = ({
             onDelete={deleteOneRecord}
             onCellKeyDown={handleCellTab}
             renderHeader={(field) => <FieldHeader document={document} field={field} readOnly={readOnly} commit={commitField} />}
+            renderAddFieldHeader={!readOnly ? () => <FieldHeader document={document} readOnly={readOnly} commit={commitField} iconOnly /> : undefined}
             renderResizeHandle={(field, width, preview, commit) => (
               <ColumnResizeHandle key={memo.id} name={field.name} width={width} preview={preview} commit={commit} />
             )}
@@ -1878,11 +1908,12 @@ export const TableEditorPane = ({
               field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id)
                 ? renderPageTitle(field, row) : renderRecordCell(field, row)
             }
-            renderGhostRow={ghostRow.showGhostRow ? ({ leadSticky, sticky }) => (
+            renderGhostRow={ghostRow.showGhostRow ? ({ showLeadColumn, leadSticky, sticky }) => (
               <TableGhostRow
                 memoId={memo.id}
                 document={document}
                 gridFields={gridFields}
+                showLeadColumn={showLeadColumn}
                 leadSticky={leadSticky}
                 sticky={sticky}
                 repository={repository}
@@ -1905,7 +1936,7 @@ export const TableEditorPane = ({
             onClearPendingFocus={ghostRow.clearPendingFocus}
           />
         )}
-        {visibleRecords.length === 0 && activeView.layout?.type !== "chart" && (filtered || !ghostRow.showGhostRow) ? (
+        {visibleRecords.length === 0 && activeView.layout?.type !== "chart" && (filtered || !hasInlineCreateSurface) ? (
           <p className="px-4 py-8 text-sm text-slate-500">{filtered ? t("structuredTable.noMatches") : t("structuredTable.empty")}</p>
         ) : null}
       </div>

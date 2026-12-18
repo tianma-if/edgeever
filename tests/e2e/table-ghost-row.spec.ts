@@ -63,7 +63,9 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
 
     await expect(realRows).toHaveCount(2);
     await expect(ghostRow).toHaveCount(1);
-    await expect(grid.locator("tfoot td").first()).toHaveText("2");
+    await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(0);
+    await expect(grid.getByRole("checkbox", { name: /^选择第 / })).toHaveCount(0);
+    await expect(page.locator(".edgeever-workspace-editor")).toContainText("2 条记录");
 
     const writes: string[] = [];
     page.on("request", (request) => {
@@ -107,7 +109,7 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
 
     await expect(realRows).toHaveCount(3);
     await expect(ghostRow).toHaveCount(1);
-    await expect(grid.locator("tfoot td").first()).toHaveText("3");
+    await expect(page.locator(".edgeever-workspace-editor")).toContainText("3 条记录");
     await expect(realRows.nth(2)).toContainText("幽灵行任务 3");
     expect((await firstSave).status()).toBe(200);
 
@@ -164,15 +166,30 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     await expect(page.getByRole("button", { name: "查看记录", exact: true })).toBeVisible();
     expect((await hiddenSave).status()).toBe(200);
 
-    // 8. Clicking the lead "+" button opens the primary ghost cell directly.
+    // 8. Lead multi-select column stays hidden until toolbar "多选" is toggled; in selection mode the lead "+" button, checkboxes, drag handles, summary count, and batch bar appear and clear on exit.
     await page.getByPlaceholder("搜索记录…").fill("");
+    await expect(ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "默认视图", exact: true }).click();
+    const selectModeButton = page.getByRole("button", { name: /^多选(\s+\d+)?$/ });
+    await expect(selectModeButton).toHaveAttribute("aria-pressed", "false");
+    await selectModeButton.click();
+    await expect(selectModeButton).toHaveAttribute("aria-pressed", "true");
+    await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(1);
+    await expect(grid.locator("tfoot td").first()).toHaveText("8");
+    await expect(page.getByRole("region", { name: "已选 0 条记录" })).toBeVisible();
     await ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true }).click();
     await expect(titleInput).toBeFocused();
     await titleInput.press("Escape");
     await expect(titleEditor).toHaveCount(0);
+    await expect(selectModeButton).toHaveAttribute("aria-pressed", "true");
+    await grid.getByRole("checkbox", { name: "选择第 1 行", exact: true }).click();
+    await expect(page.getByRole("region", { name: "已选 1 条记录" })).toBeVisible();
+    await page.getByRole("button", { name: "退出多选", exact: true }).click();
+    await expect(selectModeButton).toHaveAttribute("aria-pressed", "false");
+    await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(0);
+    await expect(grid.getByRole("checkbox", { name: /^选择第 / })).toHaveCount(0);
 
     // 9. Enabling grouping hides the ghost row; clearing grouping brings it back.
-    await page.getByRole("button", { name: "默认视图", exact: true }).click();
     await page.getByRole("button", { name: "分组", exact: true }).click();
     await page.getByRole("combobox", { name: "分组字段", exact: true }).click();
     await page.getByRole("option", { name: "状态", exact: true }).click();
@@ -186,6 +203,85 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     const reopened = parseTableDocument(persisted.memo.contentMarkdown)!;
     expect(reopened.records).toHaveLength(8);
     expect(reopened.records.at(-1)?.cells.title).toBe("被搜索隐藏的任务");
+  } finally {
+    await page.request.delete(path);
+    await page.request.delete(`${path}?permanent=1`);
+  }
+});
+
+test("removes the top-bar add-record button and supports inline add in gallery, list, and header more menu", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const { notebooks } = await (await page.request.get("/api/v1/notebooks")).json();
+
+  const legacy: LegacyTableDocument = {
+    schemaVersion: 1,
+    fields: [
+      { id: "title", name: "名称", type: "text" },
+      { id: "status", name: "状态", type: "select", options: ["待处理", "进行中", "已完成"] },
+    ],
+    records: [
+      { id: "rec_1", cells: { title: "初始条目", status: "待处理" } },
+    ],
+    view: { filters: [], sort: null },
+  };
+  const table = saveTableViews(legacy, [
+    { ...getTableViews(legacy)[0]!, name: "默认视图" },
+    { id: "view_gallery", name: "画廊视图", match: "all", filters: [], sorts: [], layout: { type: "gallery", cardSize: "medium", coverFit: "cover" } },
+    { id: "view_list", name: "列表视图", match: "all", filters: [], sorts: [], layout: { type: "list" } },
+  ]);
+
+  const created = await page.request.post("/api/v1/memos", {
+    data: {
+      notebookId: notebooks[0].id,
+      title: `Inline add entries ${Date.now()}`,
+      contentMarkdown: serializeTableDocument(table),
+      contentJson: markdownToDoc(tableFallbackMarkdown(table)),
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { memo } = await created.json();
+  const path = `/api/v1/memos/${memo.id}`;
+
+  try {
+    await page.goto(`/notes/${memo.id}`);
+    const editor = page.locator(".edgeever-workspace-editor");
+
+    // 1. Default grid view has no standalone top-right "添加记录" button; more menu provides fallback.
+    await expect(editor.getByRole("button", { name: "添加记录", exact: true })).toHaveCount(0);
+    await editor.getByRole("button", { name: "更多表操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "添加记录", exact: true }).click();
+    const detailDialog = page.getByRole("dialog");
+    await expect(detailDialog).toBeVisible();
+    await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("菜单新建条目");
+    await detailDialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(detailDialog).toHaveCount(0);
+    await expect(editor.locator("tbody tr[data-record-id]")).toHaveCount(2);
+
+    // 2. Gallery view renders a dashed "+ 添加记录" card that creates a record and opens the detail dialog.
+    await editor.getByRole("button", { name: "画廊视图", exact: true }).click();
+    await expect(editor.locator("article")).toHaveCount(2);
+    await editor.getByRole("button", { name: "添加记录", exact: true }).click();
+    await expect(detailDialog).toBeVisible();
+    await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("画廊新建卡片");
+    await detailDialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(detailDialog).toHaveCount(0);
+    await expect(editor.locator("article")).toHaveCount(3);
+    await expect(editor.locator("article").filter({ hasText: "画廊新建卡片" })).toHaveCount(1);
+
+    // 3. List view renders a trailing "+ 添加记录" row that creates a record and opens the detail dialog.
+    const finalSave = page.waitForResponse((response) => response.request().method() === "PATCH"
+      && new URL(response.url()).pathname === path);
+    await editor.getByRole("button", { name: "列表视图", exact: true }).click();
+    await expect(editor.locator("article")).toHaveCount(3);
+    await editor.getByRole("button", { name: "添加记录", exact: true }).click();
+    await expect(detailDialog).toBeVisible();
+    await detailDialog.getByRole("textbox", { name: "名称", exact: true }).fill("列表新建行");
+    await detailDialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(detailDialog).toHaveCount(0);
+    await expect(editor.locator("article")).toHaveCount(4);
+    await expect(editor.locator("article").filter({ hasText: "列表新建行" })).toHaveCount(1);
+    expect((await finalSave).status()).toBe(200);
   } finally {
     await page.request.delete(path);
     await page.request.delete(`${path}?permanent=1`);

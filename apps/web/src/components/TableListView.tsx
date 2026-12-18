@@ -1,4 +1,4 @@
-import { FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TableField, TableRecord, TableViewColumn } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ export function TableListView({
   onEnableRowPages,
   onOpenRecord,
   onOpenPage,
+  onAddRecord,
   openingRecordId,
 }: {
   fields: TableField[];
@@ -28,6 +29,7 @@ export function TableListView({
   onEnableRowPages?: () => void;
   onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
+  onAddRecord?: () => void;
   openingRecordId?: string | null;
 }) {
   const { t } = useTranslation();
@@ -57,7 +59,7 @@ export function TableListView({
           </Button>
         )}
       </div>
-      {records.length > 0 && (
+      {(records.length > 0 || (!readOnly && Boolean(onAddRecord))) && (
         <div className="mx-auto w-full max-w-5xl divide-y divide-border/70 px-4 py-2">
           {records.map((record) => {
             const rawTitle = titleField
@@ -110,6 +112,18 @@ export function TableListView({
               </article>
             );
           })}
+          {!readOnly && onAddRecord && (
+            <div className={records.length > 0 ? "pt-1" : undefined}>
+              <button
+                type="button"
+                onClick={onAddRecord}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Plus className="size-4 shrink-0" aria-hidden="true" />
+                <span>{t("structuredTable.addRecord")}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
