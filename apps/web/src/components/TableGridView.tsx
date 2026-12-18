@@ -17,7 +17,7 @@ import {
 import { TableColumnMenu, type ColumnAction } from "./TableColumnMenu";
 import { useColumnDrag, type MoveColumn } from "./TableColumnOrder";
 import { TableGroupHeaderRow } from "./TableGroupHeaderRow";
-import { TableRowActionsCell, TableRowLeadCell } from "./TableRowActionsMenu";
+import { TableRowActionsCell, TableRowContextMenu, TableRowLeadCell } from "./TableRowActionsMenu";
 import { TableSummaryRow } from "./TableSummaryRow";
 import { Checkbox } from "./ui/checkbox";
 import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
@@ -25,10 +25,10 @@ import { GHOST_ROW_RECORD_ID } from "@/lib/table-ghost-row";
 const ROW_HEIGHT = { low: 40, medium: 64, high: 88, extraHigh: 136, auto: 40 };
 const GROUP_HEADER_HEIGHT = 38;
 const TABLE_ROW_OVERSCAN = 6;
-const TABLE_LEAD_WIDTH = 62;
+const TABLE_LEAD_WIDTH = 80;
 const TABLE_FIELD_WIDTH = 160;
 const TABLE_ATTACHMENT_WIDTH = 240;
-const TABLE_ACTION_WIDTH = 72;
+const TABLE_ACTION_WIDTH = 40;
 
 type FlatGridItem =
   | { kind: "group"; key: string; group: TableRecordGroup }
@@ -388,71 +388,75 @@ export function TableGridView({
           const isSelected = selectedIds.has(row.id);
           const isDropAbove = dropTarget !== null && dropTarget.id === row.id && !dropTarget.after;
           const isDropBelow = dropTarget !== null && dropTarget.id === row.id && dropTarget.after;
+          const rowActions = {
+            readOnly,
+            recordLimitReached,
+            canInsertAdjacent,
+            onOpenDetail: () => onOpenDetail(row.id),
+            onInsertAbove: () => onInsertAbove(row.id),
+            onInsertBelow: () => onInsertBelow(row.id),
+            onDuplicate: () => onDuplicate(row.id),
+            onActivity: () => onActivity(row.id),
+            onDelete: () => onDelete(row.id),
+          };
           return (
             <Fragment key={item.key}>
               <VirtualRowGap height={gapHeight} columns={totalColSpan} />
-              <tr
-                ref={rowVirtualizer.measureElement}
-                data-index={item.index}
-                style={{ height: ROW_HEIGHT[rowHeight] }}
-                data-record-id={row.id}
-                aria-rowindex={entry.rowIndex + 2}
-                aria-selected={isSelected || undefined}
-                onDragOver={(event) => {
-                  if (!canDragRows || !draggingRowId || draggingRowId === row.id) return;
-                  event.preventDefault();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const after = event.clientY > rect.top + rect.height / 2;
-                  setDropTarget((current) => (current?.id === row.id && current.after === after ? current : { id: row.id, after }));
-                }}
-                onDrop={(event) => {
-                  if (!canDragRows || !draggingRowId || draggingRowId === row.id) return;
-                  event.preventDefault();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  onReorderRow(draggingRowId, row.id, event.clientY > rect.top + rect.height / 2);
-                  setDraggingRowId(null);
-                  setDropTarget(null);
-                }}
-                className={`group/row hover:bg-muted/25 ${isSelected ? "bg-muted/35" : ""} ${
-                  isDropAbove ? "shadow-[inset_0_2px_0_0_#3b82f6]" : isDropBelow ? "shadow-[inset_0_-2px_0_0_#3b82f6]" : ""
-                }`}
-              >
-                <td style={leadSticky} className="border-b border-border/70 px-1 py-1 align-top">
-                  <TableRowLeadCell
-                    rowIndex={entry.rowIndex}
-                    selected={isSelected}
-                    readOnly={readOnly}
-                    draggable={canDragRows}
-                    onToggleSelect={(checked) => onToggleSelect(row.id, checked)}
-                    onDragStart={() => setDraggingRowId(row.id)}
-                    onDragEnd={() => { setDraggingRowId(null); setDropTarget(null); }}
-                  />
-                </td>
-                {gridFields.map((field, fieldIndex) => (
-                  <td
-                    key={field.id}
-                    data-field-id={field.id}
-                    style={sticky[fieldIndex]}
-                    onKeyDown={onCellKeyDown}
-                    className="grid-data-cell relative overflow-hidden border-b border-border/70 px-2 py-1 align-top"
-                  >
-                    {renderCell(field, row)}
+              <TableRowContextMenu disabled={editingRecordId === row.id} {...rowActions}>
+                <tr
+                  ref={rowVirtualizer.measureElement}
+                  data-index={item.index}
+                  style={{ height: ROW_HEIGHT[rowHeight] }}
+                  data-record-id={row.id}
+                  aria-rowindex={entry.rowIndex + 2}
+                  aria-selected={isSelected || undefined}
+                  onDragOver={(event) => {
+                    if (!canDragRows || !draggingRowId || draggingRowId === row.id) return;
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    const after = event.clientY > rect.top + rect.height / 2;
+                    setDropTarget((current) => (current?.id === row.id && current.after === after ? current : { id: row.id, after }));
+                  }}
+                  onDrop={(event) => {
+                    if (!canDragRows || !draggingRowId || draggingRowId === row.id) return;
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    onReorderRow(draggingRowId, row.id, event.clientY > rect.top + rect.height / 2);
+                    setDraggingRowId(null);
+                    setDropTarget(null);
+                  }}
+                  className={`group/row hover:bg-muted/25 ${isSelected ? "bg-muted/35" : ""} ${
+                    isDropAbove ? "shadow-[inset_0_2px_0_0_#3b82f6]" : isDropBelow ? "shadow-[inset_0_-2px_0_0_#3b82f6]" : ""
+                  }`}
+                >
+                  <td style={leadSticky} className="border-b border-border/70 px-1 py-1 align-top">
+                    <TableRowLeadCell
+                      rowIndex={entry.rowIndex}
+                      selected={isSelected}
+                      readOnly={readOnly}
+                      draggable={canDragRows}
+                      onToggleSelect={(checked) => onToggleSelect(row.id, checked)}
+                      onOpenDetail={rowActions.onOpenDetail}
+                      onDragStart={() => setDraggingRowId(row.id)}
+                      onDragEnd={() => { setDraggingRowId(null); setDropTarget(null); }}
+                    />
                   </td>
-                ))}
-                <td className="border-b border-border/70 px-1 py-1 align-top">
-                  <TableRowActionsCell
-                    readOnly={readOnly}
-                    recordLimitReached={recordLimitReached}
-                    canInsertAdjacent={canInsertAdjacent}
-                    onOpenDetail={() => onOpenDetail(row.id)}
-                    onInsertAbove={() => onInsertAbove(row.id)}
-                    onInsertBelow={() => onInsertBelow(row.id)}
-                    onDuplicate={() => onDuplicate(row.id)}
-                    onActivity={() => onActivity(row.id)}
-                    onDelete={() => onDelete(row.id)}
-                  />
-                </td>
-              </tr>
+                  {gridFields.map((field, fieldIndex) => (
+                    <td
+                      key={field.id}
+                      data-field-id={field.id}
+                      style={sticky[fieldIndex]}
+                      onKeyDown={onCellKeyDown}
+                      className="grid-data-cell relative overflow-hidden border-b border-border/70 px-2 py-1 align-top"
+                    >
+                      {renderCell(field, row)}
+                    </td>
+                  ))}
+                  <td className="border-b border-border/70 px-1 py-1 align-top">
+                    <TableRowActionsCell {...rowActions} />
+                  </td>
+                </tr>
+              </TableRowContextMenu>
             </Fragment>
           );
         })}

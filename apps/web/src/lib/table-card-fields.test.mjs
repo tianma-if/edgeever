@@ -345,4 +345,33 @@ describe("table view UI contracts", () => {
     expect(source).toContain("EyeOff");
     expect(source).toContain("<Tooltip>");
   });
+
+  test("TableRowActionsMenu moves record detail to sticky lead cell, collapses right column to hover menu, and wires row ContextMenu", () => {
+    const actions = readFileSync(new URL("../components/TableRowActionsMenu.tsx", import.meta.url), "utf8");
+    const grid = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
+
+    expect(actions).not.toContain("Expand");
+    expect(actions).toContain("PanelRightOpen");
+    expect(actions).toContain("TableRowContextMenu");
+    expect(actions).toContain("ContextMenuTrigger");
+    expect(actions).toContain("md:opacity-0 md:group-hover/row:opacity-100");
+    expect(actions).toContain("<Tooltip");
+    expect(actions).not.toMatch(/\btitle=/);
+
+    const actionsCellStart = actions.indexOf("export function TableRowActionsCell");
+    const actionsCellBody = actions.slice(actionsCellStart);
+    expect(actionsCellBody).toContain("MoreHorizontal");
+    expect(actionsCellBody).not.toContain("PanelRightOpen");
+    expect(actionsCellBody).not.toContain("structuredTable.detail.open");
+
+    const leadCellStart = actions.indexOf("export function TableRowLeadCell");
+    const leadCellBody = actions.slice(leadCellStart, actions.indexOf("export function TableRowContextMenu"));
+    expect(leadCellBody).toContain("PanelRightOpen");
+    expect(leadCellBody).toContain("structuredTable.detail.open");
+
+    expect(grid).toContain("const TABLE_LEAD_WIDTH = 80;");
+    expect(grid).toContain("const TABLE_ACTION_WIDTH = 40;");
+    expect(grid).toContain("<TableRowContextMenu");
+    expect(grid).toContain("onOpenDetail={rowActions.onOpenDetail}");
+  });
 });
