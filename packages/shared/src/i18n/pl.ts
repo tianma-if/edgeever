@@ -898,6 +898,7 @@ export const pl = {
     replaceNodeImage: "Zamień obraz",
     removeNodeImage: "Usuń obraz",
     nodeImageUploadError: "Nie udało się przesłać obrazu. Spróbuj ponownie.",
+    resizeNodeImage: "Zmień rozmiar obrazu",
     nodeImageUnsupported: "Obsługiwane są tylko obrazy PNG, JPEG, WebP, GIF i SVG.",
     edgeText: "Etykieta połączenia",
     editNode: "Edytuj tekst węzła",

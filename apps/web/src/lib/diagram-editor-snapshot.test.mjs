@@ -47,3 +47,21 @@ test("authored geometry, text, connections and theme remain editable", () => {
     expect(snapshot(edited)).not.toBe(snapshot(document));
   }
 });
+
+test("authored mind-map image size persists even when the rest of the diagram is unchanged", () => {
+  const original = {
+    schemaVersion: 1,
+    kind: "mind-map",
+    nodes: [{
+      id: "root", label: "Root", shape: "topic", x: 0, y: 0, width: 300, height: 220,
+      imageResourceId: "example", imageWidth: 480, imageHeight: 320,
+    }],
+    edges: [],
+  };
+  const rendered = structuredClone(original);
+  rendered.nodes[0].width = 280;
+  rendered.nodes[0].height = 200;
+  expect(snapshot(rendered)).toBe(snapshot(original));
+  rendered.nodes[0].imageDisplaySize = 250;
+  expect(snapshot(rendered)).not.toBe(snapshot(original));
+});

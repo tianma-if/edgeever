@@ -898,6 +898,7 @@ export const ja = {
     replaceNodeImage: "画像を差し替え",
     removeNodeImage: "画像を削除",
     nodeImageUploadError: "画像をアップロードできませんでした。再試行してください。",
+    resizeNodeImage: "画像のサイズを変更",
     nodeImageUnsupported: "PNG・JPEG・WebP・GIF・SVG 形式の画像のみ対応しています。",
     edgeText: "接続ラベル",
     editNode: "ノードの文字を編集",

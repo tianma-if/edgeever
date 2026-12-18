@@ -1048,6 +1048,7 @@ export const es = {
     "replaceNodeImage": "Cambiar imagen",
     "removeNodeImage": "Quitar imagen",
     "nodeImageUploadError": "No se pudo subir la imagen. Inténtalo de nuevo.",
+    "resizeNodeImage": "Cambiar tamaño de imagen",
     "nodeImageUnsupported": "Solo se admiten imágenes PNG, JPEG, WebP, GIF y SVG.",
     "edgeText": "Etiqueta de conexión",
     "editNode": "Editar texto del nodo",
