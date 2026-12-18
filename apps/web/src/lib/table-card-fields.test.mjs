@@ -311,6 +311,9 @@ describe("table view UI contracts", () => {
     "../components/TableLayout.tsx",
     "../components/TableColumnOrder.tsx",
     "../components/TableAutomationButton.tsx",
+    "../components/TableCalculations.tsx",
+    "../components/TableExpressionEditor.tsx",
+    "../components/TableHistoryDialog.tsx",
     "../components/TableHeaderMoreMenu.tsx",
   ];
 
@@ -486,5 +489,32 @@ describe("table view UI contracts", () => {
     expect(ghostRow).toContain("quietEmpty");
     expect(attachment).toContain("quietEmpty");
     expect(datePicker).toContain("quietEmpty");
+  });
+
+  test("TableCalculations, TableExpressionEditor, and TableHistoryDialog follow structured flow chrome and ink palette", () => {
+    const calculations = readFileSync(new URL("../components/TableCalculations.tsx", import.meta.url), "utf8");
+    const expression = readFileSync(new URL("../components/TableExpressionEditor.tsx", import.meta.url), "utf8");
+    const history = readFileSync(new URL("../components/TableHistoryDialog.tsx", import.meta.url), "utf8");
+
+    expect(calculations).toContain('variant="solid"');
+    expect(calculations).toContain("calculations.stepWhen");
+    expect(calculations).toContain("calculations.stepIf");
+    expect(calculations).toContain("calculations.stepThen");
+    expect(calculations).toContain("calculations.setVariable");
+    expect(calculations).toContain("calculations.simpleMode");
+    expect(calculations).toContain("calculations.incompleteRulesHint");
+    expect(calculations).toContain("<Tooltip>");
+    expect(calculations).not.toContain("<Trash2 />");
+    expect(calculations).not.toContain("<Plus />");
+
+    expect(expression).toContain("<TableOptionGroup");
+    expect(expression).toContain("calculations.exprGroups.");
+    expect(expression).toContain("calculations.booleanTrue");
+    expect(expression).toContain("calculations.booleanFalse");
+
+    expect(history).toContain("SelectOptionBadge");
+    expect(history).toContain("<DropdownMenu>");
+    expect(history).toContain("<Tooltip>");
+    expect(history).not.toContain("<details>");
   });
 });

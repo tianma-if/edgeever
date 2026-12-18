@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "./ui/select";
 
 export function TableSelect({ value, onValueChange, children, placeholder, required, ...trigger }: {
   value: string; onValueChange: (value: string) => void; children: ReactNode;
@@ -17,4 +17,17 @@ export function TableSelect({ value, onValueChange, children, placeholder, requi
 
 export function TableOption({ value, children, disabled }: { value: string; children: ReactNode; disabled?: boolean }) {
   return <SelectItem value={`:${value}`} disabled={disabled} className="break-words">{children}</SelectItem>;
+}
+
+export function TableOptionGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <SelectGroup>
+      <SelectLabel className="px-2 py-1 text-[11px] font-medium text-slate-400">{label}</SelectLabel>
+      {children}
+    </SelectGroup>
+  );
+}
+
+export function TableOptionSeparator() {
+  return <SelectSeparator className="my-1 bg-slate-200/70" />;
 }

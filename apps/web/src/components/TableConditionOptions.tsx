@@ -5,11 +5,12 @@ import type { TableField } from "@edgeever/shared";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
+import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
-export function TableConditionOptions({ field, values, change, label }: {
-  field: TableField; values: string[]; change: (values: string[]) => void; label: string;
+export function TableConditionOptions({ field, values, change, label, className }: {
+  field: TableField; values: string[]; change: (values: string[]) => void; label: string; className?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -33,7 +34,10 @@ export function TableConditionOptions({ field, values, change, label }: {
     <Tooltip>
       <TooltipTrigger asChild>
         <PopoverTrigger aria-label={label}
-          className="flex h-8 min-w-0 max-w-full flex-1 items-center gap-1 rounded-md border border-slate-200 bg-card px-2 text-xs text-slate-800">
+          className={cn(
+            "flex h-8 min-w-0 max-w-full flex-1 items-center gap-1 rounded-md border border-slate-200 bg-card px-2.5 text-xs text-slate-800 transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15",
+            className,
+          )}>
           {!values.length && <span className="truncate text-slate-400">{t("structuredTable.chooseOptions")}</span>}
           {values.slice(0, 2).map(value => <SelectOptionBadge className="min-w-0" key={value} field={field} value={value} />)}
           {values.length > 2 && <span>+{values.length - 2}</span>}
