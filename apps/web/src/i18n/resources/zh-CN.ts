@@ -149,6 +149,8 @@ export const zhCN = {
       empty: "未分组",
     },
     summary: {
+      rowLabel: "统计",
+      rowTooltip: "列统计：点击右侧各列底部设置统计方式",
       calculate: "统计",
       selectForField: "设置「{{name}}」列统计方式",
       none: "不统计",

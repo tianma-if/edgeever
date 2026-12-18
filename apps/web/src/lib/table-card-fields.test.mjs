@@ -477,7 +477,10 @@ describe("table view UI contracts", () => {
     expect(editor).toContain("quietEmpty");
     expect(grid).toContain("border-b border-r border-[var(--workspace-divider)]");
     expect(ghostRow).toContain("border-b border-r border-[var(--workspace-divider)]");
-    expect(summaryRow).toContain("const showFooterFrame = hasLeadColumn || hasSummary;");
+    expect(summaryRow).toContain("const showFooterFrame = hasSummary;");
+    expect(summaryRow).not.toContain("{records.length}");
+    expect(summaryRow).toContain("structuredTable.summary.rowLabel");
+    expect(summaryRow).toContain("structuredTable.summary.rowTooltip");
     expect(summaryRow).toContain("border-b border-r border-[var(--workspace-divider)]");
     expect(summaryRow).not.toContain("border-t border-r");
     expect(ghostRow).toContain("quietEmpty");

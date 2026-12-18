@@ -174,7 +174,8 @@ test("trailing ghost row stays virtual until filled, promotes on first edit, and
     const toolbar = page.locator("[data-table-view-toolbar]");
     await expect(toolbar.getByRole("button", { name: "多选", exact: true })).toHaveCount(0);
     await expect(grid.getByRole("checkbox", { name: "全选当前记录", exact: true })).toHaveCount(1);
-    await expect(grid.locator("tfoot td").first()).toHaveText("8");
+    await expect(grid.locator("tfoot td").first()).toHaveText("统计");
+    await expect(realRows).toHaveCount(8);
     await ghostRow.getByRole("button", { name: "点击单元格输入以添加记录", exact: true }).click();
     await expect(titleInput).toBeFocused();
     await titleInput.press("Escape");

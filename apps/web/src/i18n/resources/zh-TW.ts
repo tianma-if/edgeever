@@ -132,6 +132,8 @@ export const zhTW = {
       empty: "未分組",
     },
     summary: {
+      rowLabel: "統計",
+      rowTooltip: "欄統計：點擊右側各欄底部設定統計方式",
       calculate: "統計",
       selectForField: "設定「{{name}}」欄統計方式",
       none: "不統計",

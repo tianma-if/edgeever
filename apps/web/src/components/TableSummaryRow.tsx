@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Sigma } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   computeTableColumnSummary,
@@ -16,6 +16,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 const SUMMARY_SURFACE_BG = "color-mix(in srgb, var(--workspace-memo-list) 72%, var(--workspace-editor))";
 const TOP_SEAM_SHADOW = "0 -1px 0 0 var(--workspace-divider)";
@@ -39,7 +40,7 @@ export function TableSummaryRow({
 }) {
   const { t } = useTranslation();
   const hasSummary = fields.some((_, index) => (columns[index]?.summary ?? "none") !== "none");
-  const showFooterFrame = hasLeadColumn || hasSummary;
+  const showFooterFrame = hasSummary;
 
   if (readOnly && !showFooterFrame) return null;
 
@@ -60,18 +61,46 @@ export function TableSummaryRow({
   };
 
   const fieldCellClass = showFooterFrame
-    ? "border-b border-r border-[var(--workspace-divider)] px-1.5 py-1 text-xs"
-    : "px-1.5 py-1 text-xs";
+    ? "border-b border-r border-[var(--workspace-divider)] px-1.5 py-1 align-middle text-xs"
+    : "px-1.5 py-1 align-middle text-xs";
 
   return (
     <tfoot className={showFooterFrame ? "sticky bottom-0 z-10" : "z-10"}>
-      <tr>
+      <tr className="group/summary">
         {hasLeadColumn && (
           <td
             style={cellStyle({ position: "sticky", left: 0, zIndex: 3 })}
-            className="border-b border-r border-[var(--workspace-divider)] px-2 py-1.5 text-center text-[11px] font-medium tabular-nums text-slate-500"
+            className={
+              showFooterFrame
+                ? "border-b border-r border-[var(--workspace-divider)] px-0.5 py-1 align-middle"
+                : "px-0.5 py-1 align-middle"
+            }
           >
-            {records.length}
+            <div className="flex h-7 items-center justify-center">
+              {readOnly ? (
+                <span className="inline-flex max-w-full select-none items-center justify-center gap-0.5 px-1 text-[11px] font-medium text-slate-400">
+                  <Sigma className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t("structuredTable.summary.rowLabel")}</span>
+                </span>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      tabIndex={0}
+                      className={`inline-flex max-w-full cursor-default select-none items-center justify-center gap-0.5 rounded px-1 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 ${
+                        showFooterFrame
+                          ? "text-slate-500"
+                          : "text-slate-400/75 group-hover/summary:text-slate-500"
+                      }`}
+                    >
+                      <Sigma className="size-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{t("structuredTable.summary.rowLabel")}</span>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("structuredTable.summary.rowTooltip")}</TooltipContent>
+                </Tooltip>
+              )}
+            </div>
           </td>
         )}
         {fields.map((field, index) => {

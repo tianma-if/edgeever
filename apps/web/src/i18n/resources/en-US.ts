@@ -149,6 +149,8 @@ export const enUS = {
       empty: "Ungrouped",
     },
     summary: {
+      rowLabel: "Stats",
+      rowTooltip: "Column stats: click any column footer cell to set a calculation",
       calculate: "Calculate",
       selectForField: "Set summary for {{name}}",
       none: "None",
