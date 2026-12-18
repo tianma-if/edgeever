@@ -427,7 +427,11 @@ test("starter table document ships ready for table, board, calendar, gallery, li
   ]);
   expect(getTablePageField(starter)?.id).toBe("fld_name");
   expect(starter.fields[1].options).toEqual(["未开始", "进行中", "已完成"]);
-  expect(Object.keys(starter.fields[1].optionColors ?? {})).toEqual(["未开始", "进行中", "已完成"]);
+  expect(starter.fields[1].optionColors).toEqual({
+    未开始: "gray",
+    进行中: "blue",
+    已完成: "green",
+  });
   expect(starter.records).toHaveLength(3);
   expect(starter.records.map((r) => r.cells.fld_status)).toEqual(["已完成", "进行中", "未开始"]);
   expect(starter.records.every((r) => isCalendarDate(r.cells.fld_date))).toBe(true);

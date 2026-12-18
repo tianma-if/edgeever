@@ -744,7 +744,7 @@ export const createStarterTableDocument = (labels: TableSeedLabels = {}, now = n
         name: labels.status ?? "状态",
         type: "select",
         options: [notStarted, inProgress, done],
-        optionColors: { [notStarted]: "amber", [inProgress]: "blue", [done]: "green" },
+        optionColors: { [notStarted]: "gray", [inProgress]: "blue", [done]: "green" },
       },
       { id: dateId, name: labels.date ?? "日期", type: "date" },
       { id: effortId, name: labels.effort ?? "预计工时", type: "number" },
