@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld("edgeeverDesktop", Object.freeze({
   publicNetworkFetch: (requestId, input) => ipcRenderer.invoke("desktop:public-network-fetch", requestId, input),
   cancelPublicNetworkFetch: async (requestId) => { ipcRenderer.send("desktop:cancel-public-network-fetch", requestId); },
   resolveVideoShortUrl: (url) => ipcRenderer.invoke("desktop:resolve-video-short-url", url),
+  fetchLinkPreview: (url) => ipcRenderer.invoke("desktop:fetch-link-preview", url),
   openAiProviderStream: (requestId, input) => ipcRenderer.invoke("desktop:ai-direct-open", requestId, input),
   cancelAiProviderStream: (requestId) => { ipcRenderer.send("desktop:ai-direct-cancel", requestId); },
   onAiProviderStreamChunk: (callback) => {

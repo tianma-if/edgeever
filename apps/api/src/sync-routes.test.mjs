@@ -449,6 +449,178 @@ describe("sync route contracts", () => {
     expect(body.changes.at(-1)).toMatchObject({ entityId: "memo_200", operation: "upsert" });
     expect(detailQueryBindingCounts).toEqual([91, 91, 21]);
   });
+
+  test("truncates a change page by content budget so clients advance instead of retrying", async () => {
+    const MEGABYTE = 1024 * 1024;
+    // 40 memos of 1 MB each: 200-per-page would serialize 40 MB and the Worker
+    // would return 503 before the client could store anything.
+    const changes = Array.from({ length: 40 }, (_, index) => ({
+      id: index + 1,
+      entity_type: "memo",
+      entity_id: `memo_${String(index + 1).padStart(3, "0")}`,
+      operation: "upsert",
+      server_cursor: 400,
+      sync_identity: "workspace-created-at",
+    }));
+    const database = {
+      prepare: (sql) => ({
+        bind: () => ({
+          all: async () => {
+            if (sql.includes("WITH workspace_state")) return { results: changes };
+            if (sql.includes("content_bytes")) {
+              return { results: changes.map((change) => ({ memo_id: change.entity_id, content_bytes: MEGABYTE })) };
+            }
+            if (sql.includes("FROM memos m")) {
+              return { results: [{ id: "unused", title: "unused" }] };
+            }
+            return { results: [] };
+          },
+          first: async () => null,
+        }),
+      }),
+    };
+    const response = await createApp().request(
+      "/api/v1/sync/changes?cursor=0&limit=200",
+      {},
+      { storage: { db: database, resources: {} } },
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    // A 2 MB budget holds two 1 MB bodies, and hasMore tells the client to ask
+    // for the next cursor rather than closing the loop early.
+    expect(body.changes).toHaveLength(2);
+    expect(body.cursor).toBe(2);
+    expect(body.hasMore).toBe(true);
+    expect(body.serverCursor).toBe(400);
+  });
+
+  test("keeps a single oversized memo so the cursor still advances", async () => {
+    const changes = [{
+      id: 7,
+      entity_type: "memo",
+      entity_id: "memo_huge",
+      operation: "upsert",
+      server_cursor: 9,
+      sync_identity: "workspace-created-at",
+    }, {
+      id: 8,
+      entity_type: "memo",
+      entity_id: "memo_next",
+      operation: "upsert",
+      server_cursor: 9,
+      sync_identity: "workspace-created-at",
+    }];
+    const database = {
+      prepare: (sql) => ({
+        bind: () => ({
+          all: async () => {
+            if (sql.includes("WITH workspace_state")) return { results: changes };
+            if (sql.includes("content_bytes")) {
+              return {
+                results: [
+                  { memo_id: "memo_huge", content_bytes: 12 * 1024 * 1024 },
+                  { memo_id: "memo_next", content_bytes: 1024 },
+                ],
+              };
+            }
+            return { results: [{ id: "memo_huge", title: "Huge" }] };
+          },
+          first: async () => null,
+        }),
+      }),
+    };
+    const response = await createApp().request(
+      "/api/v1/sync/changes?cursor=0&limit=200",
+      {},
+      { storage: { db: database, resources: {} } },
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.changes).toHaveLength(1);
+    expect(body.cursor).toBe(7);
+    expect(body.hasMore).toBe(true);
+  });
+
+  test("bootstrap trims by content budget before loading bodies and continues from nextAfterId", async () => {
+    const MEGABYTE = 1024 * 1024;
+    const pageRefs = Array.from({ length: 6 }, (_, index) => ({
+      id: `memo_${index + 1}`,
+      content_bytes: MEGABYTE,
+    }));
+    const prepared = [];
+    const database = {
+      prepare: (sql) => {
+        prepared.push(sql);
+        return {
+          bind: () => ({
+            all: async () => {
+              if (/AS content_bytes/.test(sql)) return { results: pageRefs };
+              if (sql.includes("mc.content_json,")) {
+                // Only the kept ids may be hydrated.
+                return { results: [{ id: "memo_1", title: "Kept" }, { id: "memo_2", title: "Kept too" }] };
+              }
+              return { results: [] };
+            },
+            first: async () => null,
+          }),
+        };
+      },
+    };
+    const response = await createApp().request(
+      "/api/v1/sync/bootstrap?limit=200",
+      {},
+      { storage: { db: database, resources: {} } },
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    // A 2 MB budget holds two 1 MB bodies, and nextAfterId points at the last
+    // kept memo so the client resumes instead of restarting the snapshot.
+    expect(body.memos).toHaveLength(2);
+    expect(body.nextAfterId).toBe("memo_2");
+    // The body query must be the second step, never the page scan.
+    const sizeQueryIndex = prepared.findIndex((sql) => /AS content_bytes/.test(sql));
+    const detailQueryIndex = prepared.findIndex((sql) => sql.includes("mc.content_json,"));
+    expect(sizeQueryIndex).toBeGreaterThanOrEqual(0);
+    expect(detailQueryIndex).toBeGreaterThan(sizeQueryIndex);
+    expect(prepared.find((sql) => /AS content_bytes/.test(sql))).not.toContain("mc.content_json,");
+  });
+
+  test("bootstrap keeps one oversized memo so nextAfterId still advances", async () => {
+    const database = {
+      prepare: (sql) => ({
+        bind: () => ({
+          all: async () => {
+            if (/AS content_bytes/.test(sql)) {
+              return {
+                results: [
+                  { id: "memo_huge", content_bytes: 12 * 1024 * 1024 },
+                  { id: "memo_next", content_bytes: 1024 },
+                ],
+              };
+            }
+            if (sql.includes("mc.content_json,")) {
+              return { results: [{ id: "memo_huge", title: "Huge" }] };
+            }
+            return { results: [] };
+          },
+          first: async () => null,
+        }),
+      }),
+    };
+    const response = await createApp().request(
+      "/api/v1/sync/bootstrap?limit=200",
+      {},
+      { storage: { db: database, resources: {} } },
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.memos).toHaveLength(1);
+    expect(body.nextAfterId).toBe("memo_huge");
+  });
 });
 
 test("bootstrap request/read budget aggregates the notebook catalog and total only once across large snapshots", async () => {
@@ -475,7 +647,20 @@ test("bootstrap request/read budget aggregates the notebook catalog and total on
       expect(pages).toBe(Math.ceil((count + 1) / 200));
       expect(queries.filter(sql => /COUNT\(\*\)/.test(sql)).length).toBe(1);
       expect(queries.filter(sql => /GROUP BY/.test(sql)).length).toBe(1);
-      expect(queries.length).toBe(pages * 2 + 2);
+      // Bootstrap reads ids and sizes first and only then hydrates the kept
+      // ids, so a discarded body never reaches Worker memory. One size query
+      // per page, then one detail query per 90 kept ids.
+      expect(queries.filter(sql => /AS content_bytes/.test(sql)).length).toBe(pages);
+      const detailQueries = queries.filter(sql => sql.includes("mc.content_json,"));
+      let expectedDetailQueries = 0;
+      for (let page = 0; page < pages; page++) {
+        const kept = Math.min(200, count + 1 - page * 200);
+        expectedDetailQueries += Math.ceil(kept / 90);
+      }
+      expect(detailQueries).toHaveLength(expectedDetailQueries);
+      for (const sql of detailQueries) {
+        expect(sql.match(/\?/g)?.length ?? 0).toBeLessThanOrEqual(91);
+      }
     } finally { fixture.sqlite.close(); }
   }
 });

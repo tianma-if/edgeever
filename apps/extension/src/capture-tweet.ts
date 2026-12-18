@@ -70,7 +70,7 @@
 
   const mainTextNode = (article: Element) => {
     const texts = [...article.querySelectorAll('[data-testid="tweetText"]')];
-    return texts.find((node) => !node.closest('[role="link"]')) ?? texts[0] ?? null;
+    return texts.find((node) => !node.closest('[role="link"]')) ?? null;
   };
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -164,14 +164,14 @@
 
   const readArticle = (article: Element) => {
     const names = [...article.querySelectorAll('[data-testid="User-Name"]')];
-    const mainName = names.find((node) => !node.closest('[role="link"]')) ?? names[0] ?? null;
-    const quoteName = names.find((node) => node !== mainName && Boolean(node.closest('[role="link"]'))) ?? null;
+    const mainName = names.find((node) => !node.closest('[role="link"]')) ?? null;
+    const quoteName = names.find((node) => Boolean(node.closest('[role="link"]'))) ?? null;
     const texts = [...article.querySelectorAll('[data-testid="tweetText"]')];
-    const mainText = texts.find((node) => !node.closest('[role="link"]')) ?? texts[0] ?? null;
-    const quoteText = texts.find((node) => node !== mainText && Boolean(node.closest('[role="link"]'))) ?? null;
+    const mainText = texts.find((node) => !node.closest('[role="link"]')) ?? null;
+    const quoteText = texts.find((node) => Boolean(node.closest('[role="link"]'))) ?? null;
     const author = parseName(mainName);
     const quoted = parseName(quoteName);
-    const images: Array<{ url: string; alt: string }> = [];
+    const images: Array<{ url: string; alt: string; quoted?: boolean }> = [];
     for (const img of article.querySelectorAll("img")) {
       if (img.closest('[data-testid="tweetText"]')) continue;
       if (img.closest('[data-testid="Tweet-User-Avatar"]')) continue;
@@ -179,7 +179,9 @@
       if (img.naturalWidth > 0 && img.naturalHeight > 0 && img.naturalWidth < 48 && img.naturalHeight < 48) continue;
       const src = img.currentSrc || img.src;
       if (!isPhoto(src) || images.some((image) => image.url === src)) continue;
-      images.push({ url: src, alt: clean(img.alt) });
+      const card = img.closest('[role="link"]');
+      const quotedImage = card && (card.contains(quoteText) || card.contains(quoteName));
+      images.push({ url: src, alt: clean(img.alt), ...(quotedImage ? { quoted: true } : {}) });
       if (images.length >= MAX_TWEET_IMAGES) break;
     }
     return {
@@ -193,15 +195,100 @@
     };
   };
 
+  const bodySelector = 'div.whitespace-pre-wrap[dir="auto"][lang]';
+  const postSelector = '[class~="@container/post"]';
+  const excluded = 'form, [data-composer], [data-post-avatar], .x-avatar';
+  const statusPath = /^\/([A-Za-z0-9_]{1,15})\/status\/(\d+)$/;
+
+  const postFields = (root: Element, id: string) => {
+    const article = root.closest("article");
+    const card = root.closest('[role="link"]');
+    const quotedArticle = card && Array.from(card.children).find((child) => child.matches("article"));
+    const owns = (node: Element) => {
+      const owner = node.closest("article");
+      return (owner === article || owner === quotedArticle) &&
+        node.closest('[role="link"]') === card && !node.closest(excluded);
+    };
+    const links = [...root.querySelectorAll("a[href]")].filter((link) => owns(link) && !link.closest(bodySelector));
+    const paths = links.map((link) => link.getAttribute("href") || "");
+    const path = paths.find((href) => {
+      const match = statusPath.exec(href);
+      return match && (!id || match[2] === id);
+    });
+    if (!path) return null;
+    const profile = path.slice(0, path.indexOf("/status/"));
+    const handle = profile.slice(1);
+    const displayName = card
+      ? visibleTweetAuthor((card as HTMLElement).innerText || "").displayName
+      : links.filter((link) => link.getAttribute("href") === profile)
+        .map((link) => clean(link.textContent || "")).find((text) => text && text !== `@${handle}`) ?? "";
+    const body = [...root.querySelectorAll(bodySelector)].find(owns) ?? null;
+    return { path, author: { displayName, handle }, body, links, owns };
+  };
+
+  const postImages = (main: NonNullable<ReturnType<typeof postFields>>, quote: ReturnType<typeof postFields>) => {
+    const images: Array<{ url: string; alt: string; quoted: boolean }> = [];
+    const seen = new Set<string>();
+    for (const post of [main, quote]) {
+      if (!post) continue;
+      for (const link of post.links) {
+        const href = link.getAttribute("href") || "";
+        if (!href.startsWith(post.path) || !/^\/photo\/\d+$/.test(href.slice(post.path.length))) continue;
+        const img = link.getAttribute("data-engagement-action") === "media"
+          ? link.querySelector("img")
+          : link.matches("a.absolute.inset-0") ? link.previousElementSibling?.querySelector("img") : null;
+        if (!img || !post.owns(img)) continue;
+        const url = img.currentSrc || img.src;
+        if (!isPhoto(url) || seen.has(href) || seen.has(url)) continue;
+        seen.add(href);
+        seen.add(url);
+        images.push({ url, alt: clean(img.alt), quoted: post === quote });
+        if (images.length >= MAX_TWEET_IMAGES) return images;
+      }
+    }
+    return images;
+  };
+
+  const readPost = async (marked: Element | null) => {
+    if (!marked && !statusId) return null;
+    const articles = marked ? [marked] : document.querySelectorAll("article");
+    for (const article of articles) {
+      if (article.parentElement?.closest('article, form, [data-composer], [role="link"]')) continue;
+      let main = postFields(article, marked ? "" : statusId);
+      if (!main) continue;
+      if (!marked && ![...article.querySelectorAll(postSelector)].some(main.owns)) continue;
+      const more = main.body?.querySelector<HTMLButtonElement>("button[lang].text-brand");
+      if (more && more.parentElement === main.body) {
+        more.click();
+        const deadline = Date.now() + 4000;
+        while (more.isConnected && Date.now() < deadline) await sleep(80);
+        if (more.isConnected || !article.isConnected) return null;
+        main = postFields(article, main.path.slice(main.path.lastIndexOf("/") + 1));
+        if (!main?.body || main.body.querySelector("button[lang].text-brand")) return null;
+      }
+      const card = [...article.querySelectorAll('[role="link"]')].find((node) =>
+        node.closest("article") === article && !node.closest(excluded) &&
+        node.querySelector('a[href*="/status/"]'));
+      const quote = card ? postFields(card, "") : null;
+      return {
+        author: main.author, text: visibleText(main.body),
+        quoted: quote?.author ?? { displayName: "", handle: "" },
+        quotedText: visibleText(quote?.body ?? null), datetime: "",
+        statusUrl: absoluteStatus(main.path), images: postImages(main, quote),
+      };
+    }
+    return null;
+  };
+
   void (async () => {
     try {
-      const initial = findArticle(statusId);
-      if (!initial) {
+      const marked = document.querySelector('article[data-edgeever-tweet-target="1"]:not([data-testid="tweet"])');
+      const initial = marked ? null : findArticle(statusId);
+      const read = initial ? readArticle(await expandTruncatedText(initial)) : await readPost(marked);
+      if (!read) {
         finish({ ok: false, reason: root.__edgeeverTweetTarget ? "not-found" : "needs-listener" });
         return;
       }
-      const article = await expandTruncatedText(initial);
-      const read = readArticle(article);
       if (!read.author.displayName && !read.author.handle && !read.text && !read.quotedText && read.images.length === 0) {
         finish({ ok: false, reason: "not-found" });
         return;

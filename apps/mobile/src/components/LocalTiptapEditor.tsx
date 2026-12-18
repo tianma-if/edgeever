@@ -12,6 +12,7 @@ import { EditorContent, Extension, useEditor, useEditorState, type Editor } from
 import { EdgeEverLink } from "@edgeever/shared/editor-link";
 import * as Clipboard from "expo-clipboard";
 import {
+  TABLE_ROW_HEIGHTS, type TableRowHeight,
   AI_SELECTED_TEXT_ACTIONS,
   AI_TARGET_LANGUAGES,
   AI_TONES,
@@ -66,8 +67,13 @@ import {
   parseImageWidth,
 } from "@edgeever/shared/image-display";
 import {
-  MOBILE_EDITOR_ACTIVE_FLAGS,
   MOBILE_EDITOR_TOOLBAR_ACTIONS,
+  executeMobileBlockAction,
+  filterMobileSlashCommands,
+  getMobileEditorToolbarActiveState,
+  getMobileSlashTrigger,
+  type MobileSlashCommandId,
+  type MobileSlashTrigger,
   VIEWER_TAP_MAX_MOVE_PX,
   clearMobileEditorUndoHistory,
   getMobileEditorInputAttributes,
@@ -129,6 +135,7 @@ import {
   type MobileOutlineItem,
 } from "../lib/mobile-outline";
 import { planMobileNoteImageRender } from "../lib/mobile-note-image-export";
+import { createMobileDiagramImageBridge } from "../lib/mobile-diagram-images";
 import { toProtectedResourceLoadPath } from "../lib/mobile-protected-resources";
 
 type EditorDoc = TiptapDoc;
@@ -155,6 +162,7 @@ export interface LocalTiptapEditorRef extends DOMImperativeFactory {
 }
 
 type LocalTiptapEditorSharedProps = {
+  tableRowHeight?: TableRowHeight;
   baseUrl: string;
   content: EditorDoc;
   dom?: DOMProps;
@@ -180,6 +188,7 @@ type LocalTiptapEditorSharedProps = {
   onAiCancel?: (requestId: string) => Promise<void>;
   visualDiagramJson?: string;
   visualDiagramNote?: boolean;
+  previewImageLabel?: string;
   onImagePreview?: (payloadJson: string) => Promise<void>;
   onDoublePress?: (targetJson?: string) => Promise<void>;
   onTapPress?: (targetJson?: string) => Promise<void>;
@@ -456,14 +465,19 @@ Graph.registerConnector(MIND_MAP_CONNECTOR_NAME, mindMapConnector, true);
 
 const ReadOnlyX6Diagram = ({
   diagram,
+  images,
   locale,
+  previewImageLabel,
   theme,
 }: {
   diagram: DiagramDocument;
+  images: ReturnType<typeof createMobileDiagramImageBridge>;
   locale: MobileEditorLocale;
+  previewImageLabel?: string;
   theme: "light" | "dark";
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const interactiveImages = Boolean(images.preview && diagram.kind === "mind-map" && diagram.nodes.some((node) => node.imageResourceId));
 
   useEffect(() => {
     const container = containerRef.current;
@@ -479,7 +493,10 @@ const ReadOnlyX6Diagram = ({
         + Number.parseFloat(containerStyle.marginRight || "0");
       return Math.max(1, parent.clientWidth - horizontalPadding - horizontalMargin);
     };
-    const cells = diagramDocumentToX6Cells(diagram, theme);
+    const cells = diagramDocumentToX6Cells(diagram, theme, {
+      resolveResourceUrl: images.resolveResourceUrl,
+      previewImageLabel: images.preview ? previewImageLabel : undefined,
+    });
     const graph = new Graph({
       container,
       // The empty mount node can report 0 before X6 assigns its own inline size.
@@ -495,18 +512,26 @@ const ReadOnlyX6Diagram = ({
     graph.addNodes(cells.nodes);
     graph.addEdges(cells.edges);
 
-    const reader = attachDiagramReader(graph, container, { ...diagram, nodes: diagram.nodes.map((node, index) => ({ ...node, width: cells.nodes[index].width, height: cells.nodes[index].height })) }, locale, theme === "dark");
+    const loading = new AbortController();
+    void images.hydrate(diagram, (id, href) => {
+      graph.getCellById(id)?.attr({ nodeImage: { href, xlinkHref: href } });
+    }, loading.signal);
+    const reader = attachDiagramReader(graph, container, {
+      ...diagram,
+      nodes: diagram.nodes.map((node, index) => ({ ...node, width: cells.nodes[index].width, height: cells.nodes[index].height })),
+    }, locale, theme === "dark", images.preview);
     const fit = () => reader.resize(measureWidth(), Math.max(1, container.clientHeight));
     const frame = window.requestAnimationFrame(fit);
     const observer = new ResizeObserver(fit);
     observer.observe(parent ?? container);
     return () => {
+      loading.abort();
       window.cancelAnimationFrame(frame);
       observer.disconnect();
       reader.dispose();
       graph.dispose();
     };
-  }, [diagram, theme, locale]);
+  }, [diagram, images, theme, locale, previewImageLabel]);
 
   const title = diagram.kind === "mind-map"
     ? getMobileEditorCopy(locale).diagram.mindMap
@@ -515,7 +540,7 @@ const ReadOnlyX6Diagram = ({
       : getMobileEditorCopy(locale).diagram.flowchart;
   return (
     <section className="edgeever-x6-document">
-      <div aria-label={title} className="edgeever-x6-diagram" key={diagram.kind} ref={containerRef} role="img" />
+      <div aria-label={title} className="edgeever-x6-diagram" key={diagram.kind} ref={containerRef} role={interactiveImages ? "group" : "img"} />
     </section>
   );
 };
@@ -644,6 +669,11 @@ const scrollEditorPositionIntoView = (
 
 function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const isViewer = props.mode === "viewer";
+  const [previewHeight, setPreviewHeight] = useState<TableRowHeight>();
+  const height = isViewer && props.tableRowHeight ? previewHeight ?? props.tableRowHeight : undefined;
+  const heights = props.locale === "zh-CN" ? ["行高", "低", "中等", "高", "超高", "自适应"]
+    : props.locale === "zh-TW" ? ["列高", "低", "中等", "高", "超高", "自適應"]
+    : ["Row height", "Low", "Medium", "High", "Extra high", "Auto"];
   const isViewerRef = useRef(isViewer);
   isViewerRef.current = isViewer;
   const visualDiagram = useMemo(() => {
@@ -699,6 +729,10 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   const aiSelectionHintTimerRef = useRef<number | null>(null);
   const [aiUndoFingerprint, setAiUndoFingerprint] = useState<string | null>(null);
   const aiUndoTimerRef = useRef<number | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [slashMenu, setSlashMenu] = useState<{ trigger: MobileSlashTrigger; top: number; placeAbove: boolean } | null>(null);
+  const [slashSelectedIndex, setSlashSelectedIndex] = useState(0);
+  const dismissedSlashFromRef = useRef<number | null>(null);
 
   useEffect(() => {
     setAiPanel((current) => {
@@ -752,6 +786,11 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
   onOutlineChangeRef.current = props.onOutlineChange;
   onReaderScrollRef.current = props.onReaderScroll;
   onImageExportEventRef.current = props.onImageExportEvent;
+  const canPreviewImages = Boolean(isViewer && props.onImagePreview);
+  const diagramImages = useMemo(() => createMobileDiagramImageBridge(
+    (source) => onLoadResourceRef.current(source),
+    canPreviewImages ? (payload) => void onImagePreviewRef.current?.(payload) : undefined,
+  ), [canPreviewImages]);
   const protectedImageExtension = useMemo(
     () => createProtectedImageExtension(
       props.baseUrl,
@@ -1976,11 +2015,7 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
 
   const toolbarState = useEditorState({
     editor,
-    selector: ({ editor: activeEditor }) =>
-      (activeEditor?.isActive("bold") ? MOBILE_EDITOR_ACTIVE_FLAGS.bold : 0) |
-      (activeEditor?.isActive("bulletList") ? MOBILE_EDITOR_ACTIVE_FLAGS.bulletList : 0) |
-      (activeEditor?.isActive("taskList") ? MOBILE_EDITOR_ACTIVE_FLAGS.taskList : 0) |
-      (activeEditor?.isActive("blockquote") ? MOBILE_EDITOR_ACTIVE_FLAGS.blockquote : 0),
+    selector: ({ editor: activeEditor }) => getMobileEditorToolbarActiveState(activeEditor),
   });
   const historyState = useEditorState({
     editor,
@@ -2032,16 +2067,125 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     }
   };
 
+  const slashItems = useMemo(
+    () => (slashMenu ? filterMobileSlashCommands(slashMenu.trigger.query, props.locale) : []),
+    [props.locale, slashMenu],
+  );
+  const slashMenuRef = useRef(slashMenu);
+  slashMenuRef.current = slashMenu;
+  const slashItemsRef = useRef(slashItems);
+  slashItemsRef.current = slashItems;
+  const slashSelectedIndexRef = useRef(slashSelectedIndex);
+  slashSelectedIndexRef.current = slashSelectedIndex;
+
+  const runSlashCommand = useCallback((commandId: MobileSlashCommandId, overrideTrigger?: MobileSlashTrigger) => {
+    const activeTrigger = overrideTrigger ?? slashMenuRef.current?.trigger;
+    if (!editor || editor.isDestroyed || !activeTrigger) return;
+    dismissedSlashFromRef.current = null;
+    setSlashMenu(null);
+    editor.chain().focus().deleteRange({ from: activeTrigger.from, to: activeTrigger.to }).run();
+    if (commandId === "image") {
+      void insertImage();
+      return;
+    }
+    executeMobileBlockAction(editor, commandId);
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || isViewer) {
+      setSlashMenu(null);
+      return;
+    }
+
+    const syncSlashMenu = () => {
+      const trigger = getMobileSlashTrigger(editor.state);
+      if (!trigger) {
+        dismissedSlashFromRef.current = null;
+        setSlashMenu(null);
+        return;
+      }
+      if (dismissedSlashFromRef.current === trigger.from) {
+        setSlashMenu(null);
+        return;
+      }
+      const shellEl = shellRef.current;
+      let top = 56;
+      let placeAbove = false;
+      if (shellEl) {
+        try {
+          const shellRect = shellEl.getBoundingClientRect();
+          const coords = editor.view.coordsAtPos(trigger.to);
+          const spaceBelow = shellRect.bottom - coords.bottom;
+          const spaceAbove = coords.top - shellRect.top;
+          if (spaceBelow < 210 && spaceAbove > spaceBelow) {
+            placeAbove = true;
+            top = Math.max(48, coords.top - shellRect.top - 8);
+          } else {
+            top = Math.min(Math.max(48, coords.bottom - shellRect.top + 6), Math.max(48, shellRect.height - 64));
+          }
+        } catch {
+          top = 56;
+        }
+      }
+      setSlashSelectedIndex(0);
+      setSlashMenu({ trigger, top, placeAbove });
+    };
+
+    const handleDomKeyDown = (event: KeyboardEvent) => {
+      const activeMenu = slashMenuRef.current;
+      if (!activeMenu) return;
+      const items = slashItemsRef.current;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismissedSlashFromRef.current = activeMenu.trigger.from;
+        setSlashMenu(null);
+        return;
+      }
+      if (items.length === 0) return;
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setSlashSelectedIndex((index) => (index + 1) % items.length);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setSlashSelectedIndex((index) => (index - 1 + items.length) % items.length);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const chosen = items[Math.min(slashSelectedIndexRef.current, items.length - 1)];
+        if (chosen) {
+          runSlashCommand(chosen.id, activeMenu.trigger);
+        }
+      }
+    };
+
+    const dom = editor.view.dom;
+    syncSlashMenu();
+    editor.on("selectionUpdate", syncSlashMenu);
+    editor.on("transaction", syncSlashMenu);
+    dom.addEventListener("keydown", handleDomKeyDown, true);
+    return () => {
+      editor.off("selectionUpdate", syncSlashMenu);
+      editor.off("transaction", syncSlashMenu);
+      dom.removeEventListener("keydown", handleDomKeyDown, true);
+    };
+  }, [editor, isViewer, runSlashCommand]);
+
   const toolbarIcons: Record<MobileEditorToolbarActionId, ReactNode> = {
     undo: <UndoIcon />,
     redo: <RedoIcon />,
     image: <ImagePlusIcon />,
     bold: <BoldIcon />,
+    heading1: <HeadingLabelIcon label="H1" />,
+    heading2: <HeadingLabelIcon label="H2" />,
+    heading3: <HeadingLabelIcon label="H3" />,
     bulletList: <ListIcon />,
+    orderedList: <OrderedListIcon />,
     taskList: <ListTodoIcon />,
     increaseListIndent: <ListIndentIncreaseIcon />,
     decreaseListIndent: <ListIndentDecreaseIcon />,
     blockquote: <QuoteIcon />,
+    codeBlock: <CodeBlockIcon />,
+    table: <TableIcon />,
+    details: <DetailsIcon />,
     horizontalRule: <MinusIcon />,
   };
   const activeListItemType = editor?.isActive("taskItem") ? "taskItem" : "listItem";
@@ -2049,18 +2193,31 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
     undo: () => editor?.chain().focus().undo().run(),
     redo: () => editor?.chain().focus().redo().run(),
     image: () => void insertImage(),
-    bold: () => editor?.chain().focus().toggleBold().run(),
-    bulletList: () => editor?.chain().focus().toggleBulletList().run(),
-    taskList: () => editor?.chain().focus().toggleTaskList().run(),
-    increaseListIndent: () => editor?.chain().focus().sinkListItem(activeListItemType).run(),
-    decreaseListIndent: () => editor?.chain().focus().liftListItem(activeListItemType).run(),
-    blockquote: () => editor?.chain().focus().toggleBlockquote().run(),
-    horizontalRule: () => editor?.chain().focus().setHorizontalRule().run(),
+    bold: () => executeMobileBlockAction(editor, "bold"),
+    heading1: () => executeMobileBlockAction(editor, "heading1"),
+    heading2: () => executeMobileBlockAction(editor, "heading2"),
+    heading3: () => executeMobileBlockAction(editor, "heading3"),
+    bulletList: () => executeMobileBlockAction(editor, "bulletList"),
+    orderedList: () => executeMobileBlockAction(editor, "orderedList"),
+    taskList: () => executeMobileBlockAction(editor, "taskList"),
+    increaseListIndent: () => executeMobileBlockAction(editor, "increaseListIndent"),
+    decreaseListIndent: () => executeMobileBlockAction(editor, "decreaseListIndent"),
+    blockquote: () => executeMobileBlockAction(editor, "blockquote"),
+    codeBlock: () => executeMobileBlockAction(editor, "codeBlock"),
+    table: () => executeMobileBlockAction(editor, "table"),
+    details: () => executeMobileBlockAction(editor, "details"),
+    horizontalRule: () => executeMobileBlockAction(editor, "horizontalRule"),
   };
 
   return (
-    <div className={isViewer ? "edgeever-editor-shell edgeever-viewer-shell" : "edgeever-editor-shell"}>
+    <div ref={shellRef} data-grid-height={height} className={isViewer ? "edgeever-editor-shell edgeever-viewer-shell" : "edgeever-editor-shell"}>
       <style>{getEditorStyles(props.theme, { viewer: isViewer })}</style>
+      {height && <label className="grid-height-picker">
+        {heights[0]}
+        <select value={height} onChange={event => setPreviewHeight(event.target.value as TableRowHeight)}>
+          {TABLE_ROW_HEIGHTS.map((key, index) => <option key={key} value={key}>{heights[index + 1]}</option>)}
+        </select>
+      </label>}
       {!isViewer ? (
         <div aria-label={getMobileEditorToolbarLabel(props.locale)} className="edgeever-editor-toolbar" role="toolbar">
           {MOBILE_EDITOR_TOOLBAR_ACTIONS.map((action) => (
@@ -2094,7 +2251,13 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       ) : null}
       {isViewer && visualDiagram ? (
         <div className="edgeever-editor-scroll">
-          <ReadOnlyX6Diagram diagram={visualDiagram} locale={props.locale} theme={props.theme} />
+          <ReadOnlyX6Diagram
+            diagram={visualDiagram}
+            images={diagramImages}
+            locale={props.locale}
+            previewImageLabel={props.previewImageLabel}
+            theme={props.theme}
+          />
         </div>
       ) : (
         <EditorContent className="edgeever-editor-scroll" editor={editor} />
@@ -2124,6 +2287,31 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
           <button onClick={undoAiSelectionDraft} onMouseDown={(event) => event.preventDefault()} type="button">
             {getMobileEditorCopy(props.locale).actions.undo}
           </button>
+        </div>
+      ) : null}
+      {!isViewer && slashMenu ? (
+        <div
+          aria-label={getMobileEditorCopy(props.locale).slash.title}
+          className={slashMenu.placeAbove ? "edgeever-slash-menu is-above" : "edgeever-slash-menu"}
+          role="listbox"
+          style={{ top: slashMenu.top }}
+        >
+          {slashItems.length > 0 ? slashItems.map((item, index) => (
+            <button
+              key={item.id}
+              aria-selected={index === slashSelectedIndex}
+              className={index === slashSelectedIndex ? "edgeever-slash-item is-selected" : "edgeever-slash-item"}
+              onClick={() => runSlashCommand(item.id)}
+              onMouseDown={(event) => event.preventDefault()}
+              role="option"
+              type="button"
+            >
+              <span className="edgeever-slash-badge">{item.badge}</span>
+              <span className="edgeever-slash-label">{item.label}</span>
+            </button>
+          )) : (
+            <div className="edgeever-slash-empty">{getMobileEditorCopy(props.locale).slash.empty}</div>
+          )}
         </div>
       ) : null}
       {aiPanel ? (
@@ -2564,6 +2752,35 @@ const QuoteIcon = () => (
 const MinusIcon = () => (
   <EditorIcon size={18} strokeWidth={2.4}>
     <path d="M5 12h14" />
+  </EditorIcon>
+);
+
+const HeadingLabelIcon = ({ label }: { label: string }) => (
+  <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1 }}>{label}</span>
+);
+
+const OrderedListIcon = () => (
+  <EditorIcon size={18} strokeWidth={2.1}>
+    <path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />
+  </EditorIcon>
+);
+
+const CodeBlockIcon = () => (
+  <EditorIcon size={17} strokeWidth={2.1}>
+    <path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 6l-2 12" />
+  </EditorIcon>
+);
+
+const TableIcon = () => (
+  <EditorIcon size={17} strokeWidth={2.1}>
+    <rect height="16" rx="2" width="18" x="3" y="4" />
+    <path d="M3 10h18M9 4v16M15 4v16" />
+  </EditorIcon>
+);
+
+const DetailsIcon = () => (
+  <EditorIcon size={17} strokeWidth={2.1}>
+    <path d="m6 9 6 6 6-6" />
   </EditorIcon>
 );
 
@@ -3488,6 +3705,12 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
     -webkit-overflow-scrolling: touch;
   }
   .edgeever-ai-selection-hint { position: absolute; z-index: 15; top: 64px; left: 50%; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 9px 13px; border-radius: 999px; background: ${theme === "dark" ? "#1e293b" : "#0f172a"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(15 23 42 / 24%); }
+  .edgeever-slash-menu { position: absolute; z-index: 19; right: 12px; left: 12px; display: grid; max-height: 224px; gap: 2px; overflow-y: auto; padding: 6px; border: 1px solid ${theme === "dark" ? "#334155" : "#dbe4df"}; border-radius: 14px; background: ${theme === "dark" ? "#111c18" : "#fff"}; box-shadow: 0 12px 32px rgb(2 6 23 / 20%); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .edgeever-slash-menu.is-above { transform: translateY(-100%); }
+  .edgeever-slash-item { display: flex; min-height: 42px; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; text-align: left; font: inherit; font-size: 14px; font-weight: 600; }
+  .edgeever-slash-item.is-selected, .edgeever-slash-item:active { background: ${theme === "dark" ? "#0b3328" : "#ecfdf5"}; color: ${theme === "dark" ? "#6ee7b7" : "#047857"}; }
+  .edgeever-slash-badge { display: inline-flex; min-width: 34px; height: 24px; align-items: center; justify-content: center; border-radius: 7px; background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; color: ${theme === "dark" ? "#94a3b8" : "#475569"}; font-size: 12px; font-weight: 800; }
+  .edgeever-slash-empty { padding: 12px 10px; color: ${theme === "dark" ? "#94a3b8" : "#64748b"}; font-size: 13px; text-align: center; }
   .edgeever-ai-undo { position: absolute; z-index: 15; top: 64px; right: 14px; left: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 13px; border-radius: 10px; background: ${theme === "dark" ? "#1e293b" : "#0f172a"}; color: #fff; font-size: 13px; font-weight: 650; box-shadow: 0 8px 24px rgb(15 23 42 / 24%); }
   .edgeever-ai-undo button { min-height: 32px; padding: 0 11px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 8px; background: transparent; color: #6ee7b7; font: inherit; font-weight: 750; }
   .edgeever-ai-panel { position: absolute; z-index: 20; inset: 0; display: flex; min-width: 0; flex-direction: column; background: ${theme === "dark" ? "#0f172a" : "#f8fafc"}; color: ${theme === "dark" ? "#f8fafc" : "#0f172a"}; }
@@ -3688,6 +3911,56 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-editor-content .edgeever-unsupported-content--block { display: block; margin: 8px 0; padding: 12px; }
   .edgeever-editor-content .edgeever-unsupported-content--inline { display: inline-block; margin: 0 2px; padding: 2px 6px; }
   .edgeever-editor-content .edgeever-unsupported-mark { border-bottom: 1px dashed ${theme === "dark" ? "#94a3b8" : "#64748b"}; }
+  .edgeever-editor-content .edgeever-bookmark-card {
+    margin: 12px 0;
+    border: 1px solid ${theme === "dark" ? "#334155" : "#e2e8f0"};
+    border-radius: 12px;
+    overflow: hidden;
+    background: ${theme === "dark" ? "#0f172a" : "#ffffff"};
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-link {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 12px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+    padding: 12px 14px;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: ${theme === "dark" ? "#f1f5f9" : "#1e293b"};
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-description {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: ${theme === "dark" ? "#94a3b8" : "#64748b"};
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-domain {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: ${theme === "dark" ? "#94a3b8" : "#64748b"};
+  }
+  .edgeever-editor-content .edgeever-bookmark-card-favicon { width: 14px; height: 14px; border-radius: 2px; object-fit: contain; }
+  .edgeever-editor-content .edgeever-bookmark-card-cover { width: 104px; max-height: 96px; object-fit: cover; flex-shrink: 0; }
   .edgeever-editor-content a.edgeever-attachment-link::after, .edgeever-editor-content a[href*="/api/v1/resources/"]::after {
     margin-left: auto;
     flex: 0 0 auto;
@@ -3815,6 +4088,22 @@ const getEditorStyles = (theme: "light" | "dark", options?: { viewer?: boolean }
   .edgeever-editor-content tbody tr:nth-child(even) td { background: ${theme === "dark" ? "rgba(15, 23, 42, 0.6)" : "#fafafa"}; }
   .edgeever-editor-content tbody tr:hover td { background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
   .edgeever-editor-content th p, .edgeever-editor-content td p { margin: 0; }
+  .grid-height-picker { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+  .grid-height-picker select { padding: 6px; font: inherit; background: transparent; color: inherit; border: 1px solid #94a3b8; border-radius: 6px; }
+  [data-grid-height="low"] { --grid-height: 40px; --grid-lines: 1; }
+  [data-grid-height="medium"] { --grid-height: 64px; --grid-lines: 2; }
+  [data-grid-height="high"] { --grid-height: 88px; --grid-lines: 3; }
+  [data-grid-height="extraHigh"] { --grid-height: 136px; --grid-lines: 5; }
+  [data-grid-height] .edgeever-viewer-content td { box-sizing: border-box; height: var(--grid-height, 40px); }
+  [data-grid-height="low"] .edgeever-viewer-content td { vertical-align: middle; }
+  [data-grid-height] .edgeever-viewer-content td p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--grid-lines, none);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    line-height: 22px;
+  }
   .edgeever-editor-content .selectedCell::after { position: absolute; inset: 0; content: ""; pointer-events: none; background: rgba(16, 185, 129, 0.14); }
   .edgeever-image-upload-placeholder { position: relative; max-width: 100%; min-height: 112px; margin: 14px auto; overflow: hidden; border-radius: 10px; background: ${theme === "dark" ? "#1e293b" : "#f1f5f9"}; }
   .edgeever-image-upload-preview { display: block; width: 100%; max-height: 360px; margin: 0 !important; object-fit: contain; border-radius: 10px; }

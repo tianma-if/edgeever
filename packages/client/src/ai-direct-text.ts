@@ -1,5 +1,5 @@
 import type { AiPreparedTagSuggestions, AiPreparedTextGeneration } from "@edgeever/shared";
-import { describeAiProviderHttpFailure } from "@edgeever/shared/ai-generation";
+import { describeAiProviderHttpFailure, mergeAiRequestHeaders, parseAiRequestHeaders } from "@edgeever/shared/ai-generation";
 import { finalizeAiTagSuggestions, parseAiTagSuggestionNames } from "@edgeever/shared/ai-tag-suggestions";
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -22,6 +22,7 @@ export const parsePreparedAiText = (value: unknown): AiPreparedTextGeneration | 
   ) {
     return null;
   }
+  const requestHeaders = parseAiRequestHeaders(record.requestHeaders);
   return {
     provider: record.provider,
     baseUrl: record.baseUrl,
@@ -31,6 +32,7 @@ export const parsePreparedAiText = (value: unknown): AiPreparedTextGeneration | 
     prompt: record.prompt,
     maxOutputTokens: record.maxOutputTokens,
     ...(typeof record.temperature === "number" ? { temperature: record.temperature } : {}),
+    ...(requestHeaders ? { requestHeaders } : {}),
   };
 };
 
@@ -108,11 +110,11 @@ export const generateDirectAiTextFetch = async (
 
   if (prepared.provider === "anthropic") {
     url = `${baseUrl}/messages`;
-    headers = {
+    headers = mergeAiRequestHeaders({
       "content-type": "application/json",
       "x-api-key": prepared.apiKey,
       "anthropic-version": "2023-06-01",
-    };
+    }, prepared.requestHeaders);
     body = {
       model: prepared.modelId,
       max_tokens: prepared.maxOutputTokens,
@@ -123,10 +125,10 @@ export const generateDirectAiTextFetch = async (
   } else if (prepared.provider === "google") {
     const modelId = prepared.modelId.replace(/^models\//, "");
     url = `${baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`;
-    headers = {
+    headers = mergeAiRequestHeaders({
       "content-type": "application/json",
       "x-goog-api-key": prepared.apiKey,
-    };
+    }, prepared.requestHeaders);
     body = {
       system_instruction: { parts: [{ text: prepared.system }] },
       contents: [{ role: "user", parts: [{ text: prepared.prompt }] }],
@@ -137,10 +139,10 @@ export const generateDirectAiTextFetch = async (
     };
   } else {
     url = `${baseUrl}/chat/completions`;
-    headers = {
+    headers = mergeAiRequestHeaders({
       "content-type": "application/json",
       authorization: `Bearer ${prepared.apiKey}`,
-    };
+    }, prepared.requestHeaders);
     body = {
       model: prepared.modelId,
       max_tokens: prepared.maxOutputTokens,

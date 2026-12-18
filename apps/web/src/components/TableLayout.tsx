@@ -1,28 +1,81 @@
 import { TableSelect, TableOption } from "./TableSelect";
 import { SelectOptionBadge } from "./SelectOptionBadge";
+import { RowNoteOpenButton, TableRecordCardFields } from "./TableRecordCardFields";
 import { DatePicker } from "./ui/date-picker";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { isCalendarDate, type NamedTableView, type TableField, type TableRecord } from "@edgeever/shared";
+import {
+  isCalendarDate,
+  type TableField,
+  type TableRecord,
+  type TableViewColumn,
+  type TableViewLayout,
+} from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
+import {
+  formatCardFieldValue,
+  resolveCardSummaryFields,
+  resolveCardTitleField,
+} from "@/lib/table-card-fields";
 
 const dayKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 
-export function TableLayout({ onActivity, layout, fields, records, readOnly, onMove }: {
-  layout: NonNullable<NamedTableView["layout"]>;
+export function TableLayout({
+  onActivity,
+  layout,
+  fields,
+  viewColumns,
+  records,
+  readOnly,
+  onMove,
+  onAddRecordInLane,
+  onOpenPage,
+  openingRecordId,
+}: {
+  layout: Extract<TableViewLayout, { type: "board" | "calendar" }>;
   fields: TableField[];
+  viewColumns?: TableViewColumn[];
   records: TableRecord[];
   readOnly: boolean;
   onActivity: (id: string) => void;
   onMove: (id: string, value: string) => void;
+  onAddRecordInLane?: (value: string) => void;
+  onOpenPage?: (recordId: string) => void;
+  openingRecordId?: string | null;
 }) {
   const { t, i18n } = useTranslation();
-  const [month, setMonth] = useState(() => new Date());
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    if (layout.type !== "calendar") return now;
+    const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const validDates = records
+      .map((record) => String(record.cells[layout.fieldId] ?? ""))
+      .filter((value) => isCalendarDate(value))
+      .sort();
+    if (validDates.some((value) => value.startsWith(currentYm))) return now;
+    const latest = validDates.at(-1);
+    if (latest) {
+      const [y, m] = latest.split("-").map(Number);
+      return new Date(y!, m! - 1, 1);
+    }
+    return now;
+  });
   const [dragging, setDragging] = useState<TableRecord | null>(null);
   const [target, setTarget] = useState<string | null>(null);
-  const field = fields.find(item => item.id === layout.fieldId)!;
-  const title = fields.find(item => item.type === "text") ?? fields[0]!;
+  const field = fields.find(item => item.id === layout.fieldId);
+  if (!field) return null;
+  const title = resolveCardTitleField(fields, viewColumns);
+  const summaryFields = resolveCardSummaryFields(
+    fields,
+    viewColumns,
+    [title?.id, field.id].filter((id): id is string => Boolean(id)),
+  );
+  const formatLabels = {
+    checked: t("structuredTable.views.checked"),
+    unchecked: t("structuredTable.views.unchecked"),
+    attachmentCount: (count: number) => t("structuredTable.views.attachmentCount", { count }),
+  };
   const board = layout.type === "board";
   const groups = new Map<string, TableRecord[]>();
   for (const record of records) {
@@ -56,16 +109,29 @@ export function TableLayout({ onActivity, layout, fields, records, readOnly, onM
         {board && <span className="text-muted-foreground">{items.length}</span>}
       </h3>
       {items.map(record => {
-        const name = String(record.cells[title.id] || record.id);
+        const rawName = title ? formatCardFieldValue(title, record.cells[title.id] ?? null, formatLabels) : "";
+        const name = rawName || t("common.untitledMemo");
         return <article key={record.id} draggable={!readOnly}
           onDragStart={event => { event.dataTransfer.effectAllowed = "move"; setDragging(record); }}
           onDragEnd={() => { setDragging(null); setTarget(null); }}
           className={`mb-1.5 grid gap-2 rounded-md border bg-card p-2 text-card-foreground ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}>
           <div className="flex items-start justify-between gap-1">
-            <span className="min-w-0 break-words text-sm font-medium">{name}</span>
-            <button type="button" className="shrink-0 text-xs text-muted-foreground hover:text-foreground" onClick={() => onActivity(record.id)}>{t("calculations.activity")}</button>
+            <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
+            <div className="flex shrink-0 items-center gap-0.5">
+              {title?.page && onOpenPage && !readOnly && (
+                <RowNoteOpenButton
+                  disabled={Boolean(openingRecordId)}
+                  loading={openingRecordId === record.id}
+                  onClick={() => onOpenPage(record.id)}
+                />
+              )}
+              <button type="button" className="shrink-0 rounded px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => onActivity(record.id)}>{t("calculations.activity")}</button>
+            </div>
           </div>
           {!board && !value && record.cells[field.id] && <span className="break-all text-xs text-muted-foreground">{String(record.cells[field.id])}</span>}
+          {summaryFields.length > 0 && (
+            <TableRecordCardFields variant="card" fields={summaryFields} record={record} />
+          )}
           {!readOnly && (board ? <TableSelect aria-label={`${name} · ${field.name}`} className="w-full min-w-0 bg-transparent text-xs text-muted-foreground"
             value={value} onValueChange={next => onMove(record.id, next)}>
             {options.map(option => (
@@ -77,10 +143,27 @@ export function TableLayout({ onActivity, layout, fields, records, readOnly, onM
             onChange={next => onMove(record.id, next)} />)}
         </article>;
       })}
+      {board && !readOnly && onAddRecordInLane && (
+        <button
+          type="button"
+          onClick={() => onAddRecordInLane(value)}
+          className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          <span>{t("structuredTable.views.boardAddInLane")}</span>
+        </button>
+      )}
     </section>;
   };
-  if (board) return <div className="flex min-h-full gap-3 p-3">
-    {options.map(value => lane(value, value || empty, "w-64 shrink-0 rounded-lg bg-muted/50 px-2 pb-3"))}
+  if (board) return <div className="flex min-h-full flex-col">
+    {!readOnly && (
+      <div className="border-b border-border/60 bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+        {t("structuredTable.views.boardHint", { field: field.name })}
+      </div>
+    )}
+    <div className="flex min-h-full flex-1 gap-3 p-3">
+      {options.map(value => lane(value, value || empty, "w-64 shrink-0 rounded-lg bg-muted/50 px-2 pb-3"))}
+    </div>
   </div>;
 
   const year = month.getFullYear();
@@ -89,8 +172,14 @@ export function TableLayout({ onActivity, layout, fields, records, readOnly, onM
   const weeks = Math.ceil((offset + new Date(year, index + 1, 0).getDate()) / 7);
   const today = dayKey(new Date());
   return <div className="p-3">
-    <div className="mb-2 flex items-center gap-2">
-      <strong className="mr-auto text-sm">{month.toLocaleDateString(i18n.language, { year: "numeric", month: "long" })}</strong>
+    <div className="mb-2 flex flex-wrap items-center gap-2">
+      <strong className="text-sm">{month.toLocaleDateString(i18n.language, { year: "numeric", month: "long" })}</strong>
+      {!readOnly && (
+        <span className="mr-auto text-xs text-muted-foreground">
+          {t("structuredTable.views.calendarHint", { field: field.name })}
+        </span>
+      )}
+      {readOnly && <span className="mr-auto" />}
       <Button size="icon" variant="ghost" aria-label={t("structuredTable.views.previousMonth")} onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeft /></Button>
       <Button size="sm" variant="outline" onClick={() => setMonth(new Date())}>{t("structuredTable.views.today")}</Button>
       <Button size="icon" variant="ghost" aria-label={t("structuredTable.views.nextMonth")} onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRight /></Button>

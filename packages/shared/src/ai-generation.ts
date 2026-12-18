@@ -1,7 +1,20 @@
+import { mergeAiRequestHeaders } from "./ai-request-headers";
 import type { AiOutputBudgetMode } from "./ai-model-capabilities";
 import { createClientUuid } from "./client-id";
 import type { AiAttachmentInput } from "./schemas";
 import type { AiProvider } from "./types";
+
+export {
+  AI_REQUEST_HEADER_LIMITS,
+  mergeAiRequestHeaders,
+  normalizeAiRequestHeaders,
+  parseAiRequestHeaders,
+  validateAiRequestHeaders,
+} from "./ai-request-headers";
+export type {
+  AiRequestHeaderValidationIssue,
+  AiRequestHeaderValidationResult,
+} from "./ai-request-headers";
 
 export type AiGenerationResultBoundary = Readonly<{
   start: string;
@@ -12,6 +25,7 @@ export type AiDirectTarget = {
   provider: AiProvider;
   baseUrl: string;
   modelId: string;
+  requestHeaders?: Record<string, string>;
 };
 
 export type AiPreparedGeneration = AiDirectTarget & {
@@ -294,13 +308,13 @@ export const buildAiDirectProviderRequest = (
     }
     return {
       url: `${baseUrl}/messages`,
-      headers: {
+      headers: mergeAiRequestHeaders({
         "content-type": "application/json",
         accept: "text/event-stream",
         "x-api-key": prepared.apiKey,
         "anthropic-version": "2023-06-01",
         "anthropic-dangerous-direct-browser-access": "true",
-      },
+      }, prepared.requestHeaders),
       body: JSON.stringify({
         model: prepared.modelId,
         // Anthropic requires max_tokens; instances never send null for it, keep a safe default.
@@ -320,11 +334,11 @@ export const buildAiDirectProviderRequest = (
     }
     return {
       url: `${baseUrl}/models/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`,
-      headers: {
+      headers: mergeAiRequestHeaders({
         "content-type": "application/json",
         accept: "text/event-stream",
         "x-goog-api-key": prepared.apiKey,
-      },
+      }, prepared.requestHeaders),
       body: JSON.stringify({
         system_instruction: { parts: [{ text: prepared.system }] },
         contents: [{ role: "user", parts }],
@@ -353,11 +367,11 @@ export const buildAiDirectProviderRequest = (
   }
   return {
     url: `${baseUrl}/chat/completions`,
-    headers: {
+    headers: mergeAiRequestHeaders({
       "content-type": "application/json",
       accept: "text/event-stream",
       authorization: `Bearer ${prepared.apiKey}`,
-    },
+    }, prepared.requestHeaders),
     body: JSON.stringify({
       model: prepared.modelId,
       ...(prepared.maxOutputTokens === null ? {} : { max_tokens: prepared.maxOutputTokens }),

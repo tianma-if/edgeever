@@ -24,13 +24,15 @@
 
 ## 评审边界
 
-执行待审代码须在当前工作区之外。修改作者代码须另行授权。
+- 执行待审代码（lint、测试、构建等）须使用 PR 巡检独占的本地验证 worktree（默认 `${XDG_CACHE_HOME:-~/.cache}/agent-patrol/<仓库目录>/pr-verify-worktree`，不可写时回退 `${TMPDIR:-/tmp}/agent-patrol/<仓库目录>/pr-verify-worktree`），禁止修改主工作区，也禁止复用或检出 Issue/重构巡检共用的写入 `worktree` 与 `workspace-write.lock`。
+- 每次检出待审提交前与本地验证结束后（含命令失败或上次中断遗留），须执行 `git reset --hard` 与 `git clean -fd` 清理构建/测试副产物（如自动刷新的预览图）并停留在分离头指针。修改作者代码须另行授权。
 
 ## 合并确认
 
 - 当前 head 达到可合并标准时，先在 PR 留言说明评审通过、等待确认，添加 `awaiting-merge-confirmation` 标签并核对已生效，再请维护者确认。留言和确认请求均附 head SHA、验证结果和已知基线失败。同一 head SHA 和结论各发一次。标签仅表示等待确认。
-- 每轮复核已贴标签的 PR。head 更新、base 变动使原结论需重验、出现合并阻塞项、转为 Draft 或关闭时，移除该标签并核对。复审通过后可重新添加。
+- 若代码评审、必需本地验证与核心 `Test` CI 均已通过且无合并冲突，仅剩专项 CI（如 `Browser tests`、`Test desktop backup network`）因 0 步未分配 Runner 取消已达跨轮 3 次自动重跑上限，不得无标签滞留在 `pending_ci`：直接按上条进入合并确认，在留言与确认请求中显式标注该项 CI 连续未获分配 Runner 的缺口、run 链接与重跑记录，贴 `awaiting-merge-confirmation` 并核对，交由维护者决定手动重跑或直接合并。
+- 每轮复核已贴标签的 PR。head 更新、base 变动使原结论需重验、出现新的合并阻塞项（已按上条显式披露的 0 步未分配 Runner 缺口不重复触发去标签）、转为 Draft 或关闭时，移除该标签并核对。复审通过后可重新添加。
 
 ## 状态记录
 
-`prs.json` 分别记录扫描、评审和回复进度，保存 head/base SHA、已读和已发的评论及评审 ID、中文简要说明评论 ID、问题状态、待办、验证结果，以及可合并评论 ID、已核实的标签状态和确认请求对应的 SHA。
+`prs.json` 分别记录扫描、评审和回复进度，保存 head/base SHA、已读和已发的评论及评审 ID、中文简要说明评论 ID、问题状态、待办、验证结果、各 CI job 已用自动重跑次数，以及可合并评论 ID、已核实的标签状态和确认请求对应的 SHA。

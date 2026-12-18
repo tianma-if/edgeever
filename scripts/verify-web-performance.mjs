@@ -9,24 +9,18 @@ const serviceWorker = readFileSync(join(distDirectory, "sw.js"), "utf8");
 const staticHeaders = readFileSync(join(distDirectory, "_headers"), "utf8");
 assert.match(serviceWorker, /edgeever-resource-blobs/, "PWA must provide a runtime cache for resource bytes");
 assert.match(serviceWorker, /CacheFirst/, "PWA resource bytes must use a cache-first runtime strategy");
-assert.match(serviceWorker, /edgeever-app-shell/, "PWA navigation must use a dedicated app-shell runtime cache");
 assert.match(serviceWorker, /edgeever-optional-pdf/, "PWA must cache the optional PDF runtime after first use");
 assert.match(serviceWorker, /edgeever-optional-locales/, "PWA must cache the Japanese catalog after first use");
-assert.match(serviceWorker, /NetworkFirst/, "PWA navigation must prefer the current deployment over cached HTML");
-assert.doesNotMatch(serviceWorker, /PrecacheFallbackPlugin/, "PWA navigation must not fall back to an install-time HTML shell");
-assert.doesNotMatch(serviceWorker, /NavigationRoute/, "PWA navigation must not always serve a cached HTML shell");
 assert.match(staticHeaders, /\/sw\.js\s+Cache-Control: no-cache, no-store, must-revalidate/, "Service worker updates must not use stale browser cache");
 assert.match(staticHeaders, /\/assets\/\*\s+Cache-Control: public, max-age=31536000, immutable/, "Fingerprinted assets must use immutable browser caching");
 const precacheStart = serviceWorker.indexOf("precacheAndRoute(");
 assert.ok(precacheStart >= 0, "Web service worker must still register a precache route so outdated caches can be cleaned up");
 const precacheCall = serviceWorker.slice(precacheStart, serviceWorker.indexOf(");", precacheStart) + 2);
 const precacheURLs = [...precacheCall.matchAll(/\{url:"([^"]+)"/g)].map((match) => match[1]);
-assert.deepEqual(
-  precacheURLs,
-  ["manifest.webmanifest"],
-  `Install-time PWA precache may only keep the web manifest, found: ${precacheURLs.join(", ")}`,
-);
-assert.doesNotMatch(serviceWorker, /edgeever-offline-shell/, "PWA must not retain a versioned offline HTML shell");
+assert.match(serviceWorker, /NetworkFirst/, "Navigation must prefer the current deployment");
+assert.match(serviceWorker, /edgeever-app-shell/, "Keep the navigation cache separate");
+assert.doesNotMatch(serviceWorker, /NavigationRoute|PrecacheFallbackPlugin/, "Never force a cached HTML shell");
+assert.ok(!precacheURLs.some(url => url.endsWith(".html")), "HTML entrypoints must not be precached");
 const modulePreloads = indexHtml.match(/<link rel="modulepreload"[^>]+>/g)?.join("\n") ?? "";
 const initialOptionalPattern = /vendor-code-highlight|vendor-D3|beautiful-mermaid|vendor-(?:mermaid|tiptap|prosemirror|floating|codemirror|x6|infographic|excalidraw|streamdown)|vendor~(?:wasm|emacs-lisp)-|ui-primitives|mermaid\.core|[^"']*Diagram(?:EditorPane)?-/;
 assert.doesNotMatch(modulePreloads, initialOptionalPattern, "Optional editor and diagram chunks must remain out of the initial HTML modulepreload list");
@@ -53,6 +47,13 @@ const assets = readdirSync(join(distDirectory, "assets"));
 const settingsEntry = assets.find(name => /^SettingsPane-.*\.js$/.test(name));
 const workspaceEntry = assets.find(name => /^WorkspaceApp-.*\.js$/.test(name));
 assert.ok(settingsEntry && workspaceEntry, "Settings and workspace entries must exist");
+const shellFiles = [
+  "manifest.webmanifest", 'assets/' + workspaceEntry,
+  ...startupGraph.initialJavaScriptFiles,
+  ...Array.from(indexHtml.matchAll(/href="(?:\.\/|\/)(assets\/[^"]+\.css)"/g), match => match[1]),
+];
+assert.deepEqual(new Set(precacheURLs), new Set(shellFiles),
+  "Precache the static app graph and workspace entry only, excluding optional tools and locales");
 const settingsGraph = readWebStartupGraph(distDirectory, [`assets/${settingsEntry}`]);
 const workspaceGraph = readWebStartupGraph(distDirectory, [`assets/${workspaceEntry}`]);
 const workspaceFiles = new Set(workspaceGraph.initialJavaScriptFiles);

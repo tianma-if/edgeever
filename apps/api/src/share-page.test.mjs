@@ -261,7 +261,7 @@ describe("public memo share pages", () => {
     expect(await response.text()).toBe("");
   });
 
-  test("production entrypoints serve the share page from the worker", () => {
+  test("production entrypoints serve the share page from the worker", async () => {
     const worker = readFileSync("apps/api/src/index.ts", "utf8");
     const selfHosted = readFileSync("scripts/self-hosted-server.mjs", "utf8");
     const wrangler = readFileSync("wrangler.toml", "utf8");
@@ -270,7 +270,11 @@ describe("public memo share pages", () => {
     expect(worker).toContain('pathname.startsWith("/share/")');
     expect(selfHosted).toContain("renderPublicMemoSharePage");
     expect(wrangler).toContain('"/share/*"');
-    expect(webConfig).toContain("!/^\\/(?:share|s)\\//.test(url.pathname)");
+    expect(webConfig).toContain("urlPattern: isWorkspaceNavigation");
+    const { isWorkspaceNavigation } = await import("../../web/src/lib/workspace-route.ts");
+    for (const path of ["/share/token", "/s/slug", "/form/token", "/mobile-edit.html", "/note-print.html", "/tiptap-ime-test.html"]) {
+      expect(isWorkspaceNavigation({ request: { mode: "navigate" }, url: new URL(path, "https://example.org"), sameOrigin: true })).toBe(false);
+    }
   });
 });
 

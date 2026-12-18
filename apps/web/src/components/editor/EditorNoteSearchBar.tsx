@@ -1,4 +1,4 @@
-import type { KeyboardEvent, RefObject } from "react";
+import { useEffect, type KeyboardEvent, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, Regex, ReplaceAll, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconTooltip } from "@/components/editor/EditorPaneChrome";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 export const EditorNoteSearchBar = ({
   inputRef,
+  focusRequestToken = 0,
   query,
   replacement,
   replaceOpen,
@@ -24,6 +25,7 @@ export const EditorNoteSearchBar = ({
   onClose,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
+  focusRequestToken?: number;
   query: string;
   replacement: string;
   replaceOpen: boolean;
@@ -40,6 +42,19 @@ export const EditorNoteSearchBar = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!focusRequestToken) return;
+    const focusInput = () => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      input.select();
+    };
+    focusInput();
+    const frame = window.requestAnimationFrame(focusInput);
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequestToken, inputRef]);
   const handleEscape = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Escape") return false;
     event.preventDefault();

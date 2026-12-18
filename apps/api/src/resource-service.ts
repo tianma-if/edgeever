@@ -1,4 +1,7 @@
 import {
+  EMBEDDED_CANVAS_NODE_TYPE,
+  EMBEDDED_CANVAS_PREVIEW_FILENAME,
+  EMBEDDED_CANVAS_SCENE_FILENAME,
   SUPPORTED_IMAGE_MIME_TYPES,
   WHITEBOARD_PREVIEW_FILENAME,
   WHITEBOARD_SCENE_FILENAME,
@@ -240,6 +243,9 @@ export const listResourcesForMemo = async (
 const INTERNAL_WHITEBOARD_RESOURCE_FILTER = `AND NOT (
   instr(COALESCE(mc.content_markdown, ''), '<!-- edgeever-whiteboard-v1:') > 0
   AND COALESCE(r.filename, '') IN (?, ?)
+) AND NOT (
+  instr(COALESCE(mc.content_json, ''), '"${EMBEDDED_CANVAS_NODE_TYPE}"') > 0
+  AND COALESCE(r.filename, '') IN (?, ?)
 )`;
 
 export const listWorkspaceResources = async (
@@ -254,7 +260,12 @@ export const listWorkspaceResources = async (
   const accessBinds = notebookAccess?.restricted
     ? notebookAccessBinds(notebookAccess, "read")
     : [];
-  const internalResourceBinds = [WHITEBOARD_SCENE_FILENAME, WHITEBOARD_PREVIEW_FILENAME];
+  const internalResourceBinds = [
+    WHITEBOARD_SCENE_FILENAME,
+    WHITEBOARD_PREVIEW_FILENAME,
+    EMBEDDED_CANVAS_SCENE_FILENAME,
+    EMBEDDED_CANVAS_PREVIEW_FILENAME,
+  ];
   const [rows, stats] = await Promise.all([
     database.prepare(
       `SELECT r.id, r.memo_id, r.original_memo_id, r.bucket_name, r.object_key, r.storage_config_id, r.kind,

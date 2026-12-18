@@ -10,6 +10,8 @@ import { zhCN } from "./zh-CN.ts";
 import { zhTW } from "./zh-TW.ts";
 import { supportedLocales } from "./locales.ts";
 
+const allCatalogs = { zhCN, zhTW, enUS, ja, pl, ru, es, de, fr };
+
 const collectKeys = (value, prefix = "") => {
   if (Array.isArray(value)) {
     if (value.some((item) => item && typeof item === "object")) {
@@ -42,5 +44,14 @@ describe("shared i18n catalogs", () => {
     expect(de.login.title).toContain("anmelden");
     expect(collectKeys(fr)).toEqual(collectKeys(enUS));
     expect(fr.login.title).toContain("connecter");
+  });
+
+  test("ships custom request header limit messages in all nine catalogs", () => {
+    for (const [locale, catalog] of Object.entries(allCatalogs)) {
+      expect(typeof catalog.aiModel.customHeadersTooMany, locale).toBe("string");
+      expect(catalog.aiModel.customHeadersTooMany, locale).toContain("{{count}}");
+      expect(typeof catalog.aiModel.customHeadersTooLarge, locale).toBe("string");
+      expect(catalog.aiModel.customHeadersTooLarge.length, locale).toBeGreaterThan(0);
+    }
   });
 });

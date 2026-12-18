@@ -1,23 +1,67 @@
 import { TableSelect, TableOption } from "./TableSelect";
-import { SelectOptionBadge } from "./SelectOptionBadge";
+import { TableConditionOptions } from "./TableConditionOptions";
 import { DatePicker } from "./ui/date-picker";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowDownUp, ArrowUp, Filter, MoreHorizontal, Plus, Table2, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowDownUp,
+  ArrowUp,
+  BarChart3,
+  CalendarDays,
+  ChevronLeft,
+  ChevronsUpDown,
+  Filter,
+  LayoutGrid,
+  List,
+  Loader2,
+  MoreHorizontal,
+  Plus,
+  Rows2,
+  Rows3,
+  Rows4,
+  Square,
+  SquareKanban,
+  Table2,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
-  createTableId, isValidTypedTableFilter, tableFilterNeedsValue, TABLE_VIEW_FILTER_LIMIT, TABLE_VIEW_OPERATORS,
-  type NamedTableView, type TableField, type TableViewFilter, type TableViewOperator, type TableViewSort,
+  TABLE_ROW_HEIGHTS,
+  createTableId,
+  isValidTypedTableFilter,
+  tableFilterNeedsValue,
+  TABLE_VIEW_FILTER_LIMIT,
+  TABLE_VIEW_OPERATORS,
+  type NamedTableView,
+  type TableField,
+  type TableViewFilter,
+  type TableViewOperator,
+  type TableViewSort,
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  TABLE_VIEW_PRESET_KINDS,
+  buildNewTableView,
+  eligibleTableViewFields,
+  pickDefaultChartGroupField,
+  tableViewLayoutKind,
+  type TableViewFieldCandidate,
+  type TableViewLayoutKind,
+  type TableViewPresetKind,
+} from "@/lib/table-view-presets";
 
-type Mode = "filter" | "sort" | "new" | "copy" | "rename" | "delete";
+type Mode = "filter" | "sort" | "copy" | "rename" | "delete";
 type FilterDraft = { id: number; rule: TableViewFilter };
 type Props = {
-  fields: (TableField & { computed?: boolean })[];
+  filterField?: TableField;
+  clearFilterField: () => void;
+  onRowHeight: (height: typeof TABLE_ROW_HEIGHTS[number]) => void;
+  fields: TableViewFieldCandidate[];
   views: NamedTableView[];
   active: NamedTableView;
   readOnly: boolean;
@@ -29,6 +73,24 @@ type Props = {
 const selectClass = "h-9 min-w-0 rounded-md border border-border bg-card px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const newRule = (field: TableField, operator: TableViewOperator = TABLE_VIEW_OPERATORS[field.type][0]): TableViewFilter =>
   field.type === "checkbox" ? { fieldId: field.id, operator, value: false } : { fieldId: field.id, operator };
+
+const viewLayoutIcons = {
+  grid: Table2,
+  board: SquareKanban,
+  calendar: CalendarDays,
+  gallery: LayoutGrid,
+  list: List,
+  chart: BarChart3,
+} as const;
+
+const viewLayoutDescriptions: Record<TableViewPresetKind, string> = {
+  grid: "structuredTable.views.descGrid",
+  board: "structuredTable.views.descBoard",
+  calendar: "structuredTable.views.descCalendar",
+  gallery: "structuredTable.views.descGallery",
+  list: "structuredTable.views.descList",
+  chart: "structuredTable.views.descChart",
+};
 
 function IconAction({ label, children, onClick, disabled }: {
   label: string; children: ReactNode; onClick: () => void; disabled?: boolean;
@@ -44,6 +106,242 @@ function IconAction({ label, children, onClick, disabled }: {
     </Tooltip>
   );
 }
+
+function AddViewPopover({ fields, views, readOnly, onCommit }: Pick<Props, "fields" | "views" | "readOnly" | "onCommit">) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [tooltipOpen, setTooltipOpen] = useState(false);
+  const [pickedLayout, setPickedLayout] = useState<TableViewLayoutKind | null>(null);
+  const [pendingTarget, setPendingTarget] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const busy = pendingTarget !== null;
+
+  const reset = () => {
+    setPickedLayout(null);
+    setPendingTarget(null);
+    setError("");
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && busy) return;
+    setOpen(next);
+    if (!next) reset();
+  };
+
+  const createView = async (
+    input:
+      | { kind: "grid" }
+      | { kind: "list" }
+      | { kind: "gallery"; coverFieldId?: string }
+      | { kind: "board" | "calendar"; fieldId: string }
+      | { kind: "chart"; groupFieldId: string; dateGranularity?: "month" },
+    targetKey: string,
+  ) => {
+    if (busy || readOnly) return;
+    const defaultViewLabel = t("structuredTable.views.default");
+    const baseName = t(`structuredTable.views.${input.kind}`);
+    const created = input.kind === "grid"
+      ? buildNewTableView({ kind: "grid", baseName, views, defaultViewLabel })
+      : input.kind === "list"
+        ? buildNewTableView({ kind: "list", baseName, views, defaultViewLabel })
+        : input.kind === "gallery"
+          ? buildNewTableView({ kind: "gallery", coverFieldId: input.coverFieldId, baseName, views, defaultViewLabel })
+          : input.kind === "chart"
+            ? buildNewTableView({
+              kind: "chart",
+              groupFieldId: input.groupFieldId,
+              dateGranularity: input.dateGranularity,
+              baseName,
+              views,
+              defaultViewLabel,
+            })
+            : buildNewTableView({ kind: input.kind, fieldId: input.fieldId, baseName, views, defaultViewLabel });
+    setPendingTarget(targetKey);
+    setError("");
+    try {
+      if (await onCommit([...views, created], created.id)) {
+        setOpen(false);
+        reset();
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : t("structuredTable.saveError"));
+    } finally {
+      setPendingTarget(null);
+    }
+  };
+
+  const handleSelectPreset = (kind: TableViewPresetKind) => {
+    if (busy || readOnly) return;
+    setError("");
+    if (kind === "grid" || kind === "list") {
+      void createView({ kind }, kind);
+      return;
+    }
+    if (kind === "gallery") {
+      const coverFieldId = eligibleTableViewFields(fields, "gallery")[0]?.id;
+      void createView({ kind: "gallery", coverFieldId }, "gallery");
+      return;
+    }
+    if (kind === "chart") {
+      const defaultField = pickDefaultChartGroupField(fields);
+      if (!defaultField) {
+        setPickedLayout("chart");
+        return;
+      }
+      const dateGranularity = defaultField.type === "date" || defaultField.type === "datetime" ? "month" : undefined;
+      void createView({ kind: "chart", groupFieldId: defaultField.id, dateGranularity }, "chart");
+      return;
+    }
+    const candidates = eligibleTableViewFields(fields, kind);
+    if (candidates.length === 1) {
+      void createView({ kind, fieldId: candidates[0]!.id }, kind);
+      return;
+    }
+    setPickedLayout(kind);
+  };
+
+  const candidates = pickedLayout ? eligibleTableViewFields(fields, pickedLayout) : [];
+  const PickedIcon = pickedLayout ? viewLayoutIcons[pickedLayout] : null;
+
+  return (
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <Tooltip open={!open && tooltipOpen} onOpenChange={setTooltipOpen}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("structuredTable.views.new")}
+              className={`size-7 shrink-0 rounded-full transition-colors ${
+                open
+                  ? "bg-muted text-foreground"
+                  : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
+            >
+              <Plus className="size-4" />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{t("structuredTable.views.new")}</TooltipContent>
+      </Tooltip>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        aria-label={t("structuredTable.views.addTitle")}
+        onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+        onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
+        onInteractOutside={(event) => { if (busy) event.preventDefault(); }}
+        className="w-[26rem] max-w-[calc(100vw-1rem)] rounded-xl border border-border/80 bg-popover p-3 text-popover-foreground shadow-[var(--shadow-panel)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1"
+      >
+        {pickedLayout === null ? (
+          <div>
+            <div className="px-1.5 pb-2.5">
+              <p className="text-xs font-medium text-foreground">
+                {t("structuredTable.views.addTitle")}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                {t("structuredTable.views.addSubtitle")}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {TABLE_VIEW_PRESET_KINDS.map((kind) => {
+                const Icon = viewLayoutIcons[kind];
+                const unavailable = (kind === "board" || kind === "calendar" || kind === "chart")
+                  && eligibleTableViewFields(fields, kind).length === 0;
+                const isPending = pendingTarget === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSelectPreset(kind)}
+                    className={`group flex items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2.5 text-left transition-colors duration-150 hover:border-border/70 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${
+                      unavailable ? "text-muted-foreground" : "text-foreground"
+                    }`}
+                  >
+                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted/80 text-foreground/85 transition-colors group-hover:bg-background">
+                      {isPending
+                        ? <Loader2 aria-hidden="true" className="size-4 animate-spin text-muted-foreground" />
+                        : <Icon aria-hidden="true" className="size-[18px] stroke-[1.7] transition-transform duration-150 group-hover:scale-[1.04]" />}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-[13px] font-medium leading-tight">{t(`structuredTable.views.${kind}`)}</span>
+                      <span className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
+                        {t(viewLayoutDescriptions[kind])}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                disabled={busy}
+                aria-label={t("structuredTable.views.back")}
+                className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                onClick={() => { setPickedLayout(null); setError(""); }}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              {PickedIcon && <PickedIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+              <span className="truncate text-xs font-medium text-foreground">
+                {candidates.length > 0
+                  ? t(pickedLayout === "board" ? "structuredTable.views.chooseGroupField" : "structuredTable.views.chooseDateField")
+                  : t(`structuredTable.views.${pickedLayout}`)}
+              </span>
+            </div>
+            {candidates.length > 0 && (pickedLayout === "board" || pickedLayout === "calendar") ? (
+              <div
+                className="grid max-h-56 gap-0.5 overflow-y-auto"
+                role="group"
+                aria-label={t(pickedLayout === "board" ? "structuredTable.views.chooseGroupField" : "structuredTable.views.chooseDateField")}
+              >
+                {candidates.map((field) => {
+                  const targetKey = `${pickedLayout}:${field.id}`;
+                  const isPending = pendingTarget === targetKey;
+                  return (
+                    <button
+                      key={field.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => { void createView({ kind: pickedLayout, fieldId: field.id }, targetKey); }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                    >
+                      <span className="truncate">{field.name}</span>
+                      {isPending && <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="rounded-lg bg-muted/60 px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
+                {t(pickedLayout === "board"
+                  ? "structuredTable.views.boardNeedsField"
+                  : pickedLayout === "calendar"
+                    ? "structuredTable.views.calendarNeedsField"
+                    : "structuredTable.views.chartNeedsField")}
+              </p>
+            )}
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="mt-2 rounded-lg bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const optionValues = (rule: TableViewFilter) => (!rule.legacy && rule.values) || (rule.value ? [String(rule.value)] : []);
 
 function FilterValue({ field, rule, onChange }: {
   field: TableField; rule: TableViewFilter; onChange: (rule: TableViewFilter) => void;
@@ -64,19 +362,10 @@ function FilterValue({ field, rule, onChange }: {
       </TableSelect>
     );
   }
-  if (field.type === "select" && (rule.operator === "eq" || rule.operator === "neq")) {
-    const options = field.options ?? [];
-    return (
-      <TableSelect className={selectClass} value={value} onValueChange={next => change(next)} aria-label={label}>
-        <TableOption value="">{t("structuredTable.views.chooseOption")}</TableOption>
-        {value && !options.includes(value) && (
-          <TableOption value={value}><SelectOptionBadge value={value} field={field} /></TableOption>
-        )}
-        {options.map((option) => (
-          <TableOption key={option} value={option}><SelectOptionBadge value={option} field={field} /></TableOption>
-        ))}
-      </TableSelect>
-    );
+  if (field.type === "select" && (rule.operator === "eq" || rule.operator === "neq" || rule.operator === "in" || rule.operator === "notIn")) {
+    const operator = rule.operator === "neq" || rule.operator === "notIn" ? "notIn" : "in";
+    return <TableConditionOptions field={field} label={label} values={optionValues(rule)}
+      change={values => onChange({ fieldId: field.id, operator, values })} />;
   }
   const type = field.type === "number" && (!rule.legacy || (rule.operator === "eq" && Number.isFinite(Number(value)))) ? "number"
     : field.type === "date" && (!rule.legacy || (rule.operator === "eq" && /^\d{4}-\d{2}-\d{2}$/.test(value))) ? "date" : "text";
@@ -93,22 +382,26 @@ function FilterValue({ field, rule, onChange }: {
   );
 }
 
-function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, focusOpener }: Props & {
+function ViewDialog({ filterField, mode, fields, views, active, readOnly, onCommit, close, focusOpener }: Props & {
   mode: Mode; close: () => void; focusOpener: () => void;
 }) {
   const { t } = useTranslation();
   const label = (view: NamedTableView) => view.name || t("structuredTable.views.default");
   const [name, setName] = useState(() => mode === "copy" ? t("structuredTable.views.copyName", { name: label(active) }) : mode === "rename" ? label(active) : "");
   const [match, setMatch] = useState(active.match);
-  const [layoutField, setLayoutField] = useState("");
-  const nextId = useRef(active.filters.length);
-  const [filters, setFilters] = useState<FilterDraft[]>(() => active.filters.map((rule, id) => ({ id, rule })));
+  const [filters, setFilters] = useState<FilterDraft[]>(() => {
+    const rules = active.filters.map((rule, id) => ({ id, rule }));
+    if (filterField) rules.unshift({ id: rules.length, rule: newRule(filterField) });
+    return rules;
+  });
+  const nextId = useRef(filters.length);
   const [sorts, setSorts] = useState(active.sorts);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const descriptionId = useId();
   const byId = new Map(fields.map((field) => [field.id, field]));
-  const named = mode === "new" || mode === "copy" || mode === "rename";
+  const named = mode === "copy" || mode === "rename";
+  const compact = named || mode === "delete";
   const valid = named ? Boolean(name.trim()) : mode === "filter"
     ? filters.every(({ rule }) => {
       const field = byId.get(rule.fieldId);
@@ -121,11 +414,9 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
     if (!valid || busy || readOnly) return;
     let selected = active.id;
     let next: NamedTableView[];
-    if (mode === "new" || mode === "copy") {
+    if (mode === "copy") {
       selected = createTableId("view");
-      next = [...views, mode === "copy" ? { ...active, id: selected, name }
-        : { id: selected, name, match: "all", filters: [], sorts: [],
-          ...(layoutField ? { layout: { fieldId: layoutField, type: byId.get(layoutField)?.type === "select" ? "board" : "calendar" } } : {}) }];
+      next = [...views, { ...active, id: selected, name }];
     } else if (mode === "delete") {
       next = views.filter((view) => view.id !== active.id);
       selected = next[Math.max(0, views.findIndex((view) => view.id === active.id) - 1)]!.id;
@@ -157,11 +448,14 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
   const unusedSortField = fields.find((field) => !sorts.some((sort) => sort.fieldId === field.id));
   const title = mode === "filter" || mode === "sort" ? t(`structuredTable.${mode}`) : t(`structuredTable.views.${mode}`);
   return (
-    <DialogContent className="w-[calc(100%-1.5rem)] max-w-2xl p-4 sm:p-6" showCloseButton={false}
+    <DialogContent
+      className={compact ? "w-[calc(100%-1.5rem)] max-w-sm p-4 sm:p-5" : "w-[calc(100%-1.5rem)] max-w-2xl p-4 sm:p-6"}
+      showCloseButton={false}
       aria-describedby={mode === "delete" ? descriptionId : undefined}
       onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
       onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
-      onCloseAutoFocus={(event) => { event.preventDefault(); focusOpener(); }}>
+      onCloseAutoFocus={(event) => { event.preventDefault(); focusOpener(); }}
+    >
       <form className="grid gap-4" onSubmit={(event) => { void submit(event); }}>
         <DialogTitle>{title}</DialogTitle>
         {named && (
@@ -170,15 +464,6 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
             <Input autoFocus value={name} onChange={(event) => setName(event.target.value)} />
           </label>
         )}
-        {mode === "new" && <label className="grid gap-2 text-sm">
-          {t("structuredTable.views.label")}
-          <TableSelect className={selectClass} value={layoutField} onValueChange={next => setLayoutField(next)}>
-            <TableOption value="">{t("structuredTable.views.grid")}</TableOption>
-            {fields.filter(field => !field.computed && (field.type === "select" || field.type === "date")).map(field => (
-              <TableOption key={field.id} value={field.id}>{t(field.type === "select" ? "structuredTable.views.board" : "structuredTable.views.calendar")} · {field.name}</TableOption>
-            ))}
-          </TableSelect>
-        </label>}
         {mode === "delete" && <DialogDescription id={descriptionId}>{t("structuredTable.views.deleteConfirm", { name: label(active) })}</DialogDescription>}
         {mode === "filter" && (
           <fieldset className="grid min-w-0 gap-2" disabled={readOnly}>
@@ -194,15 +479,18 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
                 const field = byId.get(rule.fieldId);
                 if (!field) return null;
                 const available: readonly TableViewOperator[] = TABLE_VIEW_OPERATORS[field.type];
-                const operators = available.includes(rule.operator) ? available : [...available, rule.operator];
+                const current = field.type !== "select" ? rule.operator : rule.operator === "eq" ? "in" : rule.operator === "neq" ? "notIn" : rule.operator;
+                const operators = available.filter(op => field.type !== "select" || (op !== "eq" && op !== "neq"));
+                if (!operators.includes(current)) operators.push(current);
                 return (
                   <div key={id} className="grid min-w-0 grid-cols-[1fr_1fr_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.7fr)_auto]">
                     <TableSelect className={selectClass} aria-label={t("structuredTable.fieldName")} value={field.id}
                       onValueChange={next => changeFilter(id, newRule(byId.get(next)!))}>
                       {fields.map((option) => <TableOption key={option.id} value={option.id}>{option.name}</TableOption>)}
                     </TableSelect>
-                    <TableSelect className={selectClass} aria-label={t("structuredTable.views.operator")} value={rule.operator}
-                      onValueChange={next => changeFilter(id, newRule(field, next as TableViewOperator))}>
+                    <TableSelect className={selectClass} aria-label={t("structuredTable.views.operator")} value={current}
+                      onValueChange={next => changeFilter(id, next === "in" || next === "notIn"
+                        ? { fieldId: field.id, operator: next, values: optionValues(rule) } : newRule(field, next as TableViewOperator))}>
                       {operators.map((operator) => {
                         const label = field.type === "date" && operator === "lt" ? "before" : field.type === "date" && operator === "gt" ? "after" : operator;
                         return <TableOption key={operator} value={operator}>{t(`structuredTable.operators.${label}`)}</TableOption>;
@@ -268,10 +556,16 @@ function ViewDialog({ mode, fields, views, active, readOnly, onCommit, close, fo
   );
 }
 
+const heightIcons = { low: Rows4, medium: Rows3, high: Rows2, extraHigh: Square, auto: ChevronsUpDown };
+
 export function TableViewControls(props: Props) {
   const { t } = useTranslation();
   const { views, active, readOnly, onSelect, actions } = props;
-  const [mode, setMode] = useState<Mode | null>(null);
+  const [dialogMode, setMode] = useState<Mode | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuTooltipOpen, setMenuTooltipOpen] = useState(false);
+  const mode = props.filterField ? "filter" : dialogMode;
+  const close = () => { setMode(null); props.clearFilterField(); };
   const opener = useRef<HTMLButtonElement | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const open = (next: Mode, button: HTMLButtonElement | null) => {
@@ -279,40 +573,62 @@ export function TableViewControls(props: Props) {
     setMode(next);
   };
   return (
-    <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) setMode(null); }}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1">
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto" role="group" aria-label={t("structuredTable.views.label")}>
-            {views.map((view) => (
-              <Button variant="ghost" size="sm" type="button" key={view.id} aria-pressed={view.id === active.id} onClick={() => onSelect(view.id)}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-b-none border-b-2 border-transparent px-2.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-foreground aria-pressed:font-medium aria-pressed:text-foreground">
-                <Table2 aria-hidden="true" className="size-3.5" />
-                <span className="max-w-44 truncate">{view.name || t("structuredTable.views.default")}</span>
-              </Button>
-            ))}
+    <Dialog open={mode !== null} onOpenChange={(open) => { if (!open) close(); }}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto py-0.5" role="group" aria-label={t("structuredTable.views.label")}>
+            {views.map((view) => {
+              const ViewIcon = viewLayoutIcons[tableViewLayoutKind(view)];
+              return (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  key={view.id}
+                  aria-pressed={view.id === active.id}
+                  onClick={() => onSelect(view.id)}
+                  onDoubleClick={(event) => {
+                    if (!readOnly && view.id === active.id) open("rename", event.currentTarget);
+                  }}
+                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-normal text-muted-foreground outline-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:hover:bg-muted"
+                >
+                  <ViewIcon aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="max-w-44 truncate">{view.name || t("structuredTable.views.default")}</span>
+                </Button>
+              );
+            })}
           </div>
           {!readOnly && (
-            <>
-              <Button type="button" variant="ghost" size="icon" aria-label={t("structuredTable.views.new")}
-                onClick={(event) => open("new", event.currentTarget)}>
-                <Plus className="size-4" />
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button ref={menuButton} type="button" variant="ghost" size="icon" aria-label={t("structuredTable.views.actions")}>
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
+            <div className="flex shrink-0 items-center gap-1">
+              <AddViewPopover fields={props.fields} views={views} readOnly={readOnly} onCommit={props.onCommit} />
+              <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+                <Tooltip open={!menuOpen && menuTooltipOpen} onOpenChange={setMenuTooltipOpen}>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        ref={menuButton}
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("structuredTable.views.actions")}
+                        className="size-7 shrink-0 rounded-full text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("structuredTable.views.actions")}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent align="start">
                   <DropdownMenuItem onSelect={() => open("rename", menuButton.current)}>{t("structuredTable.views.rename")}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => open("copy", menuButton.current)}>{t("structuredTable.views.copy")}</DropdownMenuItem>
                   <DropdownMenuItem disabled={views.length <= 1} onSelect={() => open("delete", menuButton.current)}>{t("structuredTable.views.delete")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </>
+            </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1 py-1">
+        <div className="flex max-w-full flex-wrap items-center gap-1 py-0.5">
           {(["filter", "sort"] as const).map((item) => {
             const count = item === "filter" ? active.filters.length : active.sorts.length;
             const Icon = item === "filter" ? Filter : ArrowDownUp;
@@ -324,10 +640,36 @@ export function TableViewControls(props: Props) {
               </Button>
             );
           })}
+          {!readOnly && !active.layout && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="ghost">
+                  <ChevronsUpDown className="size-3.5" /> {t("structuredTable.rowHeight.label")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuLabel>{t("structuredTable.rowHeight.title")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={active.rowHeight ?? "low"}>
+                  {TABLE_ROW_HEIGHTS.map(height => {
+                    const Icon = heightIcons[height];
+                    return (
+                      <DropdownMenuRadioItem key={height} value={height}
+                        className="gap-2 data-[state=checked]:text-blue-600 dark:data-[state=checked]:text-blue-400"
+                        onSelect={() => {
+                          if (height !== (active.rowHeight ?? "low")) props.onRowHeight(height);
+                        }}>
+                        <Icon className="size-4" />{t(`structuredTable.rowHeight.${height}`)}
+                      </DropdownMenuRadioItem>
+                    );
+                  })}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {actions}
         </div>
       </div>
-      {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={() => setMode(null)} focusOpener={() => opener.current?.focus()} />}
+      {mode && <ViewDialog key={`${active.id}:${mode}`} {...props} mode={mode} close={close} focusOpener={() => opener.current?.focus()} />}
     </Dialog>
   );
 }

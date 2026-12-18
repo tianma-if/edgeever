@@ -5,6 +5,7 @@ import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
 import {
   BetweenHorizontalStart,
+  Bookmark,
   Bot,
   Braces,
   CalendarClock,
@@ -22,6 +23,8 @@ import {
   List,
   ListOrdered,
   ListTodo,
+  Mic,
+  PenTool,
   Pilcrow,
   Quote,
   Sigma,
@@ -61,8 +64,11 @@ export type SlashCommandId =
   | "current-time"
   | "current-date-time"
   | "attachment"
+  | "voice-recording"
   | "note-link"
-  | "external-link";
+  | "external-link"
+  | "bookmark-card"
+  | "embedded-whiteboard";
 
 type SlashCommandGroup = "suggested" | "basic" | "insert";
 type SlashCommandIcon = ComponentType<{ className?: string }>;
@@ -78,9 +84,11 @@ export type SlashCommandLabels = {
 export type SlashCommandActions = {
   openAi: () => void;
   openAttachmentPicker: () => void;
+  startVoiceRecording: () => void;
   openExternalLinkPicker: () => void;
   openNoteLinkPicker: () => void;
   openMathFormula: (kind: "inline" | "block", range?: { from: number; to: number }) => void;
+  insertEmbeddedWhiteboard: () => void;
 };
 
 export type SlashCommandItem = {
@@ -128,8 +136,11 @@ export const createSlashCommandItems = (labels: SlashCommandLabels): SlashComman
   { id: "inline-math", command: "math", group: "insert", icon: Sigma, label: labels.items["inline-math"], keywords: ["latex", "formula", "katex", "公式", "数学", "数式"] },
   { id: "block-math", command: "equation", group: "insert", icon: Sigma, label: labels.items["block-math"], keywords: ["latex", "formula", "display", "katex", "块级公式", "独立公式", "数式"] },
   { id: "attachment", command: "upload", group: "insert", icon: FileUp, label: labels.items.attachment, keywords: ["file", "attachment", "文件", "上传", "附件"] },
+  { id: "voice-recording", command: "record", group: "insert", icon: Mic, label: labels.items["voice-recording"], keywords: ["audio", "voice", "mic", "microphone", "record", "语音", "录音", "麦克风"] },
   { id: "note-link", command: "note", group: "insert", icon: Link, label: labels.items["note-link"], keywords: ["link", "memo", "card", "reference", "笔记", "引用", "卡片"] },
   { id: "external-link", command: "link", group: "insert", icon: Link, label: labels.items["external-link"], keywords: ["url", "web", "链接", "网址"] },
+  { id: "bookmark-card", command: "bookmark", group: "insert", icon: Bookmark, label: labels.items["bookmark-card"], keywords: ["url", "web", "card", "bookmark", "书签", "卡片", "链接卡片"] },
+  { id: "embedded-whiteboard", command: "draw", group: "insert", icon: PenTool, label: labels.items["embedded-whiteboard"], keywords: ["whiteboard", "draw", "sketch", "canvas", "excalidraw", "手写", "绘图", "画板", "涂鸦", "草图"] },
 ];
 
 export const filterSlashCommandItems = (items: SlashCommandItem[], query: string) => {
@@ -255,13 +266,22 @@ const runSlashCommand = ({
       chain.run();
       window.requestAnimationFrame(actions.openAttachmentPicker);
       break;
+    case "voice-recording":
+      chain.run();
+      window.requestAnimationFrame(actions.startVoiceRecording);
+      break;
     case "note-link":
       chain.run();
       window.requestAnimationFrame(actions.openNoteLinkPicker);
       break;
     case "external-link":
+    case "bookmark-card":
       chain.run();
       window.requestAnimationFrame(actions.openExternalLinkPicker);
+      break;
+    case "embedded-whiteboard":
+      chain.run();
+      window.requestAnimationFrame(actions.insertEmbeddedWhiteboard);
       break;
   }
 };

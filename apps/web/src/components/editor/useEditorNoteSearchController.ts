@@ -75,7 +75,10 @@ export const useEditorNoteSearchController = ({
   const [noteSearchReplacement, setNoteSearchReplacement] = useState("");
   const [noteSearchRegex, setNoteSearchRegex] = useState(false);
   const [noteSearchIndex, setNoteSearchIndex] = useState(0);
+  const [focusRequestToken, setFocusRequestToken] = useState(0);
   const noteSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const handledSearchFocusTokenRef = useRef(searchFocusToken);
+  const handledReplaceFocusTokenRef = useRef(replaceFocusToken);
   const automaticSelectionRef = useRef<{ editor: Editor; identity: string } | null>(null);
   const previousEditorInstanceKeyRef = useRef(editorInstanceKey);
   // Reset on a real note switch, not when desktop sync remaps a local id.
@@ -88,6 +91,7 @@ export const useEditorNoteSearchController = ({
     setNoteSearchReplacement(CLOSED_NOTE_SEARCH_STATE.replacement);
     setNoteSearchRegex(false);
     setNoteSearchIndex(CLOSED_NOTE_SEARCH_STATE.index);
+    setFocusRequestToken(0);
   }
 
   const regexValidation = useMemo(
@@ -171,11 +175,12 @@ export const useEditorNoteSearchController = ({
   }, [contentSearchQuery, editor, markdownMode, noteSearchIndex, noteSearchOpen, noteSearchQuery, noteSearchRegex]);
 
   const focusSearchInput = useCallback(() => {
+    setFocusRequestToken((current) => current + 1);
     window.requestAnimationFrame(() => {
       noteSearchInputRef.current?.focus();
       noteSearchInputRef.current?.select();
     });
-  }, [noteSearchInputRef]);
+  }, []);
 
   const openSearch = useCallback((showReplace = false) => {
     setNoteSearchOpen(true);
@@ -195,8 +200,8 @@ export const useEditorNoteSearchController = ({
     setNoteSearchIndex(0);
     setNoteSearchReplaceOpen(false);
     setNoteSearchOpen(true);
-    window.requestAnimationFrame(() => noteSearchInputRef.current?.focus());
-  }, []);
+    focusSearchInput();
+  }, [focusSearchInput]);
 
   const closeReplace = useCallback(() => {
     setNoteSearchReplaceOpen(false);
@@ -248,15 +253,19 @@ export const useEditorNoteSearchController = ({
   }, [noteSearchMatches, selectMatch, setNoteSearchIndex]);
 
   useEffect(() => {
-    if (searchFocusToken !== 0) {
-      openSearch();
+    if (handledSearchFocusTokenRef.current === searchFocusToken) {
+      return;
     }
+    handledSearchFocusTokenRef.current = searchFocusToken;
+    openSearch();
   }, [openSearch, searchFocusToken]);
 
   useEffect(() => {
-    if (replaceFocusToken !== 0) {
-      openReplace();
+    if (handledReplaceFocusTokenRef.current === replaceFocusToken) {
+      return;
     }
+    handledReplaceFocusTokenRef.current = replaceFocusToken;
+    openReplace();
   }, [openReplace, replaceFocusToken]);
 
   useEffect(() => {
@@ -353,6 +362,7 @@ export const useEditorNoteSearchController = ({
     toggleRegex,
     closeReplace,
     closeSearch,
+    focusRequestToken,
     inputRef: noteSearchInputRef,
     matchLabel: formatNoteSearchMatchLabel(
       noteSearchQuery,

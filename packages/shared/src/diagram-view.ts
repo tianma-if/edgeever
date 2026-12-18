@@ -59,9 +59,10 @@ export const resolvePortableDiagramPalette = (
 
 export type DiagramToX6Options = {
   resolveResourceUrl?: (resourceId: string) => string;
+  previewImageLabel?: string;
 };
 
-const defaultDiagramResourceUrl = (resourceId: string) =>
+export const defaultDiagramResourceUrl = (resourceId: string) =>
   `/api/v1/resources/${encodeURIComponent(resourceId)}/blob`;
 
 /** Plain X6 metadata shared by native WebView viewers. */
@@ -154,7 +155,17 @@ export const diagramDocumentToX6Cells = (
             textVerticalAnchor: architectureVisual.label.textVerticalAnchor,
           } : {}),
         },
-        ...(mindVisual ? { underline: mindVisual.underline, ...(mindVisual.nodeImage ? { nodeImage: mindVisual.nodeImage } : {}) } : {}),
+        ...(mindVisual ? { underline: mindVisual.underline } : {}),
+        ...(mindVisual?.nodeImage ? {
+          nodeImage: {
+            ...mindVisual.nodeImage,
+            ...(options.previewImageLabel ? {
+              role: "button",
+              tabindex: 0,
+              "aria-label": [options.previewImageLabel, node.label].filter(Boolean).join(": "),
+            } : {}),
+          },
+        } : {}),
         ...architectureVisual?.attrs,
       },
     };

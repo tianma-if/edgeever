@@ -6,7 +6,8 @@
   "files": ["src/"],
   "exports": {
     "./policy": { "types": "./src/policy.d.ts", "default": "./src/policy.mjs" },
-    "./node": { "types": "./src/node.d.ts", "default": "./src/node.mjs" }
+    "./node": { "types": "./src/node.d.ts", "default": "./src/node.mjs" },
+    "./link-preview": { "types": "./src/link-preview.d.ts", "default": "./src/link-preview.mjs" }
   },
   "dependencies": { "ipaddr.js": "^2.2.0" }
 }

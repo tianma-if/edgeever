@@ -5,6 +5,7 @@ import { createEdgeEverDocumentExtensions } from "@edgeever/shared";
 import { createEdgeEverMathematics } from "@edgeever/shared/mathematics";
 import { ensureTestWindowDom } from "./restore-test-global.mjs";
 import {
+  extractStandaloneBookmarkPasteUrl,
   isBlockMarkdownText,
   pasteBlockMarkdown,
   pasteExternalVideoEmbed,
@@ -305,5 +306,23 @@ describe("external video URL paste embedding", () => {
     const shiftEditor = createEditor();
     expect(pasteVideo(shiftEditor, { "text/plain": "https://youtu.be/dQw4w9WgXcQ" }, true)).toBe(false);
     shiftEditor.destroy();
+  });
+});
+
+describe("external bookmark URL paste detection", () => {
+  test("detects standalone HTTP(S) URLs while skipping video URLs and inline prose", () => {
+    const emptyEditor = createEditor();
+    expect(extractStandaloneBookmarkPasteUrl(viewOf(emptyEditor), clipboard({ "text/plain": "https://example.com/post" })))
+      .toBe("https://example.com/post");
+    expect(extractStandaloneBookmarkPasteUrl(viewOf(emptyEditor), clipboard({ "text/plain": "https://youtu.be/dQw4w9WgXcQ" })))
+      .toBeNull();
+    expect(extractStandaloneBookmarkPasteUrl(viewOf(emptyEditor, true), clipboard({ "text/plain": "https://example.com/post" })))
+      .toBeNull();
+    emptyEditor.destroy();
+
+    const sentenceEditor = createEditor({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Read " }] }] });
+    expect(extractStandaloneBookmarkPasteUrl(viewOf(sentenceEditor), clipboard({ "text/plain": "https://example.com/post" })))
+      .toBeNull();
+    sentenceEditor.destroy();
   });
 });

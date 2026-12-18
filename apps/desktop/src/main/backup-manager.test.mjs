@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, readdir, rm, writeFile, symlink, chmod, mkdir, rename } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile, symlink, chmod, mkdir, rename, link, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { BackupManager } from "./backup-manager.mjs";
+import { BackupManager, isSameRegularFile } from "./backup-manager.mjs";
 
 const fixture = async () => {
   const root = await mkdtemp(join(tmpdir(), "edgeever-backup-manager-"));
@@ -654,6 +654,42 @@ for (const reusedName of ['A', 'a']) test(`retention preserves a newly published
     expect(await readFile(join(status.actualDirectory, `${reusedName}.zip`), 'utf8')).toBe('complete archive');
     expect(status.lastCheck.result).toBe('success'); expect(status.warning).toBeNull();
   } finally { await f.cleanup(); }
+});
+
+test('isSameRegularFile matches hardlinked/case-aliased files via (dev, ino) even when realpath disagrees and rejects symlinks', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'edgeever-same-file-'));
+  try {
+    const partPath = join(dir, 'a.zip.staging.part');
+    const publishedPath = join(dir, 'a.zip');
+    const otherPath = join(dir, 'other.zip');
+    const linkPath = join(dir, 'alias.zip');
+    await writeFile(partPath, 'complete archive');
+    await link(partPath, publishedPath);
+    await writeFile(otherPath, 'other archive');
+    await symlink(publishedPath, linkPath);
+
+    const publishedStat = await lstat(publishedPath, { bigint: true });
+    // Simulate macOS APFS F_GETPATH returning different hardlink paths for the same inode.
+    const target = { info: publishedStat, realpath: partPath };
+    expect(await isSameRegularFile(publishedPath, target, { resolvePath: async () => publishedPath })).toBe(true);
+    expect(await isSameRegularFile(partPath, target, { resolvePath: async () => publishedPath })).toBe(true);
+    expect(await isSameRegularFile(linkPath, target, { resolvePath: async () => partPath })).toBe(false);
+    expect(await isSameRegularFile(otherPath, target, { resolvePath: async () => otherPath })).toBe(false);
+    expect(await isSameRegularFile(join(dir, 'missing.zip'), target)).toBe(false);
+
+    // When inode is unavailable (0n), fall back to realpath equality.
+    const noInodeTarget = { info: { dev: 0n, ino: 0n }, realpath: publishedPath };
+    expect(await isSameRegularFile(publishedPath, noInodeTarget, {
+      stat: async () => ({ isFile: () => true, isSymbolicLink: () => false, dev: 0n, ino: 0n }),
+      resolvePath: async () => publishedPath,
+    })).toBe(true);
+    expect(await isSameRegularFile(otherPath, noInodeTarget, {
+      stat: async () => ({ isFile: () => true, isSymbolicLink: () => false, dev: 0n, ino: 0n }),
+      resolvePath: async () => otherPath,
+    })).toBe(false);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a failed password/configuration commit preserves legacy credentials across restart and a later change invalidates the baseline', async () => {

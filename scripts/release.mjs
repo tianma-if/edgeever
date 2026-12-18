@@ -31,6 +31,9 @@ const DEFAULT_REPOSITORY = "tianma-if/edgeever";
 const VERSION_BUMPS = new Set(["patch", "minor", "major"]);
 const POLL_INTERVAL_MS = 10_000;
 const RUN_DISCOVERY_TIMEOUT_MS = 60_000;
+const DEFAULT_CAPTURE_MAX_BUFFER = 64 * 1024 * 1024;
+const MAX_ERROR_DETAIL_CHARS = 4_000;
+const DRAFT_RELEASES_JQ = ".[] | select(.draft == true and .prerelease == false) | {id, draft, prerelease, tag_name, target_commitish, body} | tojson";
 export const RELEASE_WORKFLOWS = {
   desktop: "desktop-build.yml",
   mobile: "mobile-build.yml",
@@ -669,21 +672,63 @@ export const selectPublishedDmg = (assets, arch = process.arch) => {
   return { asset: matches[0], version };
 };
 
-const run = (executable, args, { capture = false, allowFailure = false } = {}) => {
+const truncateErrorOutput = (value) => {
+  const text = String(value ?? "").trim();
+  if (text.length <= MAX_ERROR_DETAIL_CHARS) return text;
+  return `${text.slice(0, MAX_ERROR_DETAIL_CHARS)}\n... [truncated ${text.length - MAX_ERROR_DETAIL_CHARS} chars]`;
+};
+
+export const runCommand = (
+  executable,
+  args,
+  { capture = false, allowFailure = false, maxBuffer = DEFAULT_CAPTURE_MAX_BUFFER } = {},
+) => {
   const result = spawnSync(executable, args, {
     cwd: resolve("."),
     encoding: "utf8",
     env: process.env,
     stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
+    ...(capture ? { maxBuffer } : {}),
   });
-  if (result.status !== 0 && !allowFailure) {
-    const detail = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
+  if ((result.error || result.status !== 0) && !allowFailure) {
+    const detail = [
+      result.error ? result.error.message : "",
+      truncateErrorOutput(result.stderr),
+      truncateErrorOutput(result.stdout),
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
     throw new Error(
       `${executable} ${args.join(" ")} exited with status ${result.status ?? 1}${detail ? `:\n${detail}` : ""}`,
     );
   }
   return capture ? String(result.stdout ?? "").trim() : result;
 };
+
+const run = runCommand;
+
+export const parseJsonLines = (output) =>
+  String(output ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+
+export const listDraftReleases = ({ repository, runCommand: exec = run }) =>
+  parseJsonLines(
+    exec(
+      "gh",
+      [
+        "api",
+        "--paginate",
+        `repos/${repository}/releases?per_page=100`,
+        "--jq",
+        DRAFT_RELEASES_JQ,
+      ],
+      { capture: true },
+    ),
+  );
 
 const ghJson = (args) => JSON.parse(run("gh", args, { capture: true }));
 const wait = (milliseconds) => new Promise((resolveWait) => setTimeout(resolveWait, milliseconds));
@@ -2295,7 +2340,7 @@ const releaseMain = async (options) => {
     publishedUrl: publishedRelease.url || releaseUrl,
     publishedSha: releaseSha,
     trackingIssueNumber: issueNumber,
-    listReleases: () => ghJson(["api", "--paginate", "--slurp", `repos/${options.repository}/releases?per_page=100`]).flat(),
+    listReleases: () => listDraftReleases({ repository: options.repository }),
     deleteRelease: (releaseId) => run("gh", ["api", "--method", "DELETE", `repos/${options.repository}/releases/${releaseId}`], { capture: true }),
     isAncestor: (ancestor, descendant) => run("git", ["merge-base", "--is-ancestor", ancestor, descendant], { allowFailure: true }).status === 0,
     issueClient: issueClient(options.repository),

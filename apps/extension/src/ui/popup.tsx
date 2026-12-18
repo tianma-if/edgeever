@@ -13,6 +13,18 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
   const [mode, setMode] = useState<CaptureMode | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>({ message: "" });
+  const [imageUpdate, setImageUpdate] = useState<{ memoId: string; message: string } | null>(null);
+  useEffect(() => {
+    const listener = (message: unknown) => {
+      if (!message || typeof message !== "object") return;
+      const update = message as { type?: unknown; memoId?: unknown; message?: unknown };
+      if (update.type === "clipImagesUpdated" && typeof update.memoId === "string" && typeof update.message === "string") {
+        setImageUpdate({ memoId: update.memoId, message: update.message });
+      }
+    };
+    chrome?.runtime?.onMessage?.addListener?.(listener);
+    return () => chrome?.runtime?.onMessage?.removeListener?.(listener);
+  }, []);
   useEffect(() => {
     let active = true;
     void getSettings().then(value => { if (active) setSettings(value); }).catch(error => { if (active) setFeedback({ message: error instanceof Error ? error.message : t("saveFailed"), kind: "error" }); });
@@ -31,6 +43,7 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
     if (!settings || busy || mode?.kind === "unavailable") return;
     setBusy(true);
     setFeedback({ message: t("readingAndSaving") });
+    setImageUpdate(null);
     setClip(undefined);
     try {
       const result = await captureCurrentPage(settings);
@@ -74,7 +87,7 @@ export function Popup({ initialClip }: { initialClip?: SavedClip }) {
         onClick={() => void chrome.runtime.openOptionsPage()}><Settings aria-hidden="true" className="size-4" /></Button>
     </header>
     {!clip && captureActions}
-    <div className="[&_[data-kind=success]>svg]:text-emerald-700"><Status {...feedback} message={feedback.message || hint} busy={busy} /></div>
+    <div className="[&_[data-kind=success]>svg]:text-emerald-700"><Status {...feedback} message={clip && imageUpdate?.memoId === clip.memoId ? imageUpdate.message : feedback.message || hint} busy={busy} /></div>
     {settings && clip && (clip.instanceUrl === settings.instanceUrl
       ? <ClipEditor key={clip.memoId} clip={clip} settings={settings} />
       : <Status message={t("clipInstanceChanged")} kind="error" />)}

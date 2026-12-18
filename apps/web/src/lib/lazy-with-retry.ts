@@ -101,7 +101,7 @@ export const createRetryableLazyLoader = <T extends ComponentType<any>>(
  */
 export const lazyWithRetry = <T extends ComponentType<any>>(
   loader: () => Promise<LazyModule<T>>,
-): ComponentType<React.ComponentProps<T>> => {
+): ComponentType<React.ComponentProps<T>> & { preload: () => Promise<LazyModule<T>> } => {
   let currentLazy: LazyExoticComponent<T> | null = null;
   const controller = createRetryableLazyLoader(loader, () => {
     currentLazy = null;
@@ -119,5 +119,5 @@ export const lazyWithRetry = <T extends ComponentType<any>>(
     return React.createElement(currentLazy, props);
   };
 
-  return LazyRetryWrapper;
+  return Object.assign(LazyRetryWrapper, { preload: controller.load });
 };

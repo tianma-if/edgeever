@@ -1,6 +1,6 @@
 import { posterPatchInputSchema, posterOperationsInputSchema } from "./mcp-poster-schema";
 import { CONNECTOR_MCP_TOOL_DEFINITIONS } from "./mcp-connector-tools";
-import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_SELECT_COLORS } from "@edgeever/shared";
+import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS, TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES } from "@edgeever/shared";
 
 const DIAGRAM_IR_NODE_TYPES = [
   "topic",
@@ -102,7 +102,7 @@ const tableRuleSchema = {
         { type: "boolean" },
         { type: "string", minLength: 1 },
       ],
-      description: 'Boolean or formula text condition, e.g. FIELD("fld_status") === "Done". Defaults to true.',
+      description: 'Boolean or formula text condition, e.g. IN(FIELD("fld_status"), "Done", "Closed"). Defaults to true.',
     },
     cascade: { type: "boolean", description: "Allow rule writes to trigger downstream rules (upgrades table to v4)." },
     actions: { type: "array", minItems: 1, maxItems: 40, items: tableRuleActionSchema },
@@ -117,6 +117,17 @@ const tableViewSchema = {
     name: { type: "string", maxLength: 80 },
     match: { type: "string", enum: ["all", "any"] },
     filters: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: true } },
+    rowHeight: { type: "string", enum: TABLE_ROW_HEIGHTS },
+    columns: {
+      type: "array", maxItems: TABLE_FIELD_LIMIT,
+      description: "Ordered grid columns for this view. Replaces its column layout; preserve existing widths when moving columns. Unlisted fields follow in schema order. An empty list restores defaults.",
+      items: { type: "object", required: ["fieldId"], additionalProperties: false, properties: {
+        fieldId: { type: "string", minLength: 1 },
+        hidden: { type: "boolean" },
+        freezeEnd: { type: "boolean", description: "Freeze visible columns through this column. Set on at most one visible column." },
+        width: { type: "integer", minimum: TABLE_MIN_FIELD_WIDTH, maximum: TABLE_MAX_FIELD_WIDTH, description: "Column width in pixels." },
+      } },
+    },
     sorts: {
       type: "array",
       maxItems: 20,
@@ -140,6 +151,38 @@ const tableViewSchema = {
           properties: {
             type: { type: "string", enum: ["board", "calendar"] },
             fieldId: { type: "string", minLength: 1 },
+          },
+        },
+        {
+          type: "object",
+          required: ["type"],
+          additionalProperties: false,
+          properties: {
+            type: { type: "string", enum: ["list"] },
+          },
+        },
+        {
+          type: "object",
+          required: ["type"],
+          additionalProperties: false,
+          properties: {
+            type: { type: "string", enum: ["gallery"] },
+            coverFieldId: { type: "string", minLength: 1 },
+            cardSize: { type: "string", enum: [...TABLE_GALLERY_CARD_SIZES] },
+            coverFit: { type: "string", enum: [...TABLE_GALLERY_COVER_FITS] },
+          },
+        },
+        {
+          type: "object",
+          required: ["type", "chartType", "groupFieldId", "aggregation"],
+          additionalProperties: false,
+          properties: {
+            type: { type: "string", enum: ["chart"] },
+            chartType: { type: "string", enum: [...TABLE_CHART_TYPES] },
+            groupFieldId: { type: "string", minLength: 1 },
+            aggregation: { type: "string", enum: [...TABLE_CHART_AGGREGATIONS] },
+            valueFieldId: { type: "string", minLength: 1 },
+            dateGranularity: { type: "string", enum: [...TABLE_CHART_DATE_GRANULARITIES] },
           },
         },
       ],
@@ -343,7 +386,7 @@ const MCP_TOOL_DEFINITIONS = [
   },
   {
     name: "update_table_schema",
-    description: 'Apply schema, formula, automation rule, property history, row-note page, and view changes to one structured table memo. Operations: add_field, update_field, remove_field, set_formula (create a new formula column with name+formula or convert/edit an existing non-page column with fieldId+formula using stable field IDs like FIELD("fld_x"), TODAY(), IF, ===, !==, <, <=, >, >=, &&, ||, !, +, -, *, /, ABS, CONCAT, MINUTES_BETWEEN, DAYS_BETWEEN, HISTORY_LOG, STATUS_PATH, CHANGE_COUNT, ENTER_COUNT, LAST_ENTERED, MINUTES_IN), remove_formula (convert formula column back to a regular type, resetting cells to empty), add_timestamp_rule, add_rule, update_rule, remove_rule, set_track_history, clear_history, set_page_field, upsert_view, remove_view. First use dryRun to preview changedCellCount, removedAttachmentCount, and clearedHistoryCount. If existing values or history would be cleared, pass allowDataChanges=true to execute.',
+    description: 'Apply schema, formula, automation rule, property history, row-note page, and view changes to one structured table memo. Operations: add_field, update_field, remove_field, set_formula (create a new formula column with name+formula or convert/edit an existing non-page column with fieldId+formula using stable field IDs like FIELD("fld_x"), TODAY(), IF, IN, NOT_IN, ===, !==, <, <=, >, >=, &&, ||, !, +, -, *, /, ABS, CONCAT, MINUTES_BETWEEN, DAYS_BETWEEN, HISTORY_LOG, STATUS_PATH, CHANGE_COUNT, ENTER_COUNT, LAST_ENTERED, MINUTES_IN), remove_formula (convert formula column back to a regular type, resetting cells to empty), add_timestamp_rule, add_rule, update_rule, remove_rule, set_track_history, clear_history, set_page_field, upsert_view, remove_view. duplicate_field copies fieldId and all values beside it. insert_field places field beside targetFieldId. move_field moves fieldId beside targetFieldId. auto_fit_column estimates fieldId width from filtered rows. update_view_layout patches width/hidden for fieldId, freezeThrough, rowHeight, match, filters or sorts. Arrays replace existing rules, [] clears them. First use dryRun to preview changedCellCount, removedAttachmentCount, and clearedHistoryCount. If existing values or history would be cleared, pass allowDataChanges=true to execute.',
     inputSchema: {
       type: "object", required: ["memoId", "expectedRevision", "operations"], additionalProperties: false,
       properties: {
@@ -363,11 +406,12 @@ const MCP_TOOL_DEFINITIONS = [
                   "set_formula", "remove_formula",
                   "add_timestamp_rule", "add_rule", "update_rule", "remove_rule",
                   "set_track_history", "clear_history", "set_page_field",
-                  "upsert_view", "remove_view",
+                  "upsert_view", "remove_view", "duplicate_field", "insert_field", "move_field", "auto_fit_column", "update_view_layout",
                 ],
               },
               targetFieldId: { type: "string", minLength: 1 },
               value: { type: "string", minLength: 1 },
+              values: { type: "array", minItems: 1, maxItems: 40, uniqueItems: true, items: { type: "string" }, description: "For add_timestamp_rule, match any of these select options instead of value." },
               fieldId: { oneOf: [{ type: "string", minLength: 1 }, { type: "null" }] },
               name: { type: "string", minLength: 1, maxLength: 80 },
               formula: { type: "string", minLength: 1 },
@@ -379,6 +423,22 @@ const MCP_TOOL_DEFINITIONS = [
               recordId: { type: "string", minLength: 1 },
               eventIds: { type: "array", minItems: 1, maxItems: 500, items: { type: "string", minLength: 1 } },
               viewId: { type: "string", minLength: 1 },
+              position: { type: "string", enum: ["left", "right"], description: "Defaults to right." },
+              rowHeight: { type: "string", enum: TABLE_ROW_HEIGHTS },
+              width: { type: ["integer", "null"], minimum: TABLE_MIN_FIELD_WIDTH, maximum: TABLE_MAX_FIELD_WIDTH, description: "Pixels, or null to reset." },
+              hidden: { type: "boolean" },
+              freezeThrough: { type: ["string", "null"], description: "Last frozen field ID, or null to unfreeze." },
+              match: { type: "string", enum: ["all", "any"] },
+              filters: { type: "array", maxItems: TABLE_VIEW_FILTER_LIMIT, items: {
+                type: "object", required: ["fieldId", "operator"], properties: {
+                  fieldId: { type: "string" }, operator: { type: "string", enum: [...new Set(Object.values(TABLE_VIEW_OPERATORS).flat())] },
+                  value: { type: ["string", "number", "boolean"] }, endValue: { type: "string" },
+                  values: { type: "array", minItems: 1, maxItems: 40, uniqueItems: true, items: { type: "string" }, description: "Select options for in or notIn." },
+                },
+              } },
+              sorts: { type: "array", items: { type: "object", required: ["fieldId", "direction"], properties: {
+                fieldId: { type: "string" }, direction: { type: "string", enum: ["asc", "desc"] },
+              } } },
               view: tableViewSchema,
               field: tableFieldSchema,
               changes: {

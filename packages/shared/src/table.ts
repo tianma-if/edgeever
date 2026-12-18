@@ -14,8 +14,11 @@ import {
 export * from "./table-select-color";
 import {
   DEFAULT_TABLE_VIEW_ID, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, TABLE_VIEW_FILTER_LIMIT,
-  isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
-  type NamedTableView, type TableViewFilter, type TableViewOperator, type TableViewSort, type TypedTableFilter,
+  TABLE_OPTION_LIMIT, isOptionList, isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
+  TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_ROW_HEIGHTS,
+  TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES,
+  isChartGroupFieldType, tableViewLayoutRequiredFieldIds,
+  type TableViewColumn, type TableViewLayout, type NamedTableView, type TableViewFilter, type TableViewOperator, type TableViewSort, type TypedTableFilter,
 } from "./table-view";
 
 export * from "./table-view";
@@ -83,7 +86,10 @@ export type TableSeedLabels = {
   name?: string;
   status?: string;
   date?: string;
+  effort?: string;
+  cover?: string;
   sample?: string;
+  sampleRows?: readonly [string, string, string];
   notStarted?: string;
   inProgress?: string;
   done?: string;
@@ -98,7 +104,6 @@ export type TableSummaryPreview = {
 const TABLE_MARKER = "edgeever-table-v1";
 const TABLE_COMMENT = new RegExp(`<!--\\s*${TABLE_MARKER}:([\\s\\S]*?)\\s*-->`);
 export const FIELD_NAME_LIMIT = 80;
-const OPTION_LIMIT = 40;
 export const CELL_TEXT_LIMIT = 2000;
 const ATTACHMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 const ATTACHMENT_BYTE_LIMIT = 1024 * 1024 * 1024;
@@ -147,7 +152,7 @@ const cleanOptions = (value: unknown) => {
     const option = item.replace(/\s+/g, " ").trim().slice(0, FIELD_NAME_LIMIT);
     if (!option || options.includes(option)) continue;
     options.push(option);
-    if (options.length >= OPTION_LIMIT) break;
+    if (options.length >= TABLE_OPTION_LIMIT) break;
   }
   return options;
 };
@@ -253,6 +258,11 @@ function parseTableCalculations(value: Record<string, unknown>, fields: TableFie
     if ("today" in node) return value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION && node.today === true;
     if ("variable" in node) return typeof node.variable === "string" && !!variables?.has(node.variable);
     if ("field" in node) return known(node.field) && (node.previous === undefined || (!!variables && typeof node.previous === "boolean"));
+    if (node.op === "in" || node.op === "notIn") {
+      const ref = node.value;
+      return value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION && isOptionList(node.values)
+        && isRecord(ref) && fields.some(field => field.id === ref.field && field.type === "select") && valid(ref, variables);
+    }
     if (typeof node.op === "string" && (formulaUnaryOps as readonly string[]).includes(node.op)) {
       return (!engineOnlyFormulaOps.has(node.op) || value.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) && valid(node.value, variables);
     }
@@ -349,7 +359,8 @@ const parseNamedTableViews = (value: unknown, fields: TableField[]): NamedTableV
         const value = typeof rule.value === "string" ? rule.value.slice(0, CELL_TEXT_LIMIT)
           : typeof rule.value === "number" || typeof rule.value === "boolean" ? rule.value : undefined;
         const filter: TypedTableFilter = { fieldId: field.id, operator,
-          ...(tableFilterNeedsValue(operator) && value !== undefined ? { value } : {}),
+          ...(operator === "in" || operator === "notIn" ? { values: rule.values as string[] } :
+            tableFilterNeedsValue(operator) && value !== undefined ? { value } : {}),
           ...(operator === "between" && typeof rule.endValue === "string" ? { endValue: rule.endValue } : {}),
         };
         if (!isValidTypedTableFilter(field, filter)) return null;
@@ -365,11 +376,83 @@ const parseNamedTableViews = (value: unknown, fields: TableField[]): NamedTableV
       sorts.push({ fieldId: rule.fieldId, direction: rule.direction, ...(rule.legacy === true ? { legacy: true } : {}) });
     }
     const parsed: NamedTableView = { id: view.id, name: view.name.trim(), match: view.match, filters, sorts };
+    if (view.rowHeight !== undefined) {
+      const height = TABLE_ROW_HEIGHTS.find(value => value === view.rowHeight);
+      if (!height) return null;
+      parsed.rowHeight = height;
+    }
+    if (view.columns !== undefined) {
+      if (!Array.isArray(view.columns) || view.columns.length > fields.length) return null;
+      const columns: TableViewColumn[] = [];
+      const seen = new Set<string>();
+      for (const column of view.columns) {
+        if (!isRecord(column) || typeof column.fieldId !== "string" || !fieldIds.has(column.fieldId) || seen.has(column.fieldId)) return null;
+        const width = column.width;
+        if (width !== undefined && (typeof width !== "number" || !Number.isInteger(width)
+          || width < TABLE_MIN_FIELD_WIDTH || width > TABLE_MAX_FIELD_WIDTH)) return null;
+        if ((column.hidden !== undefined && typeof column.hidden !== "boolean")
+          || (column.freezeEnd !== undefined && typeof column.freezeEnd !== "boolean")
+          || (column.freezeEnd && (column.hidden || columns.some(item => item.freezeEnd)))) return null;
+        seen.add(column.fieldId);
+        columns.push({ fieldId: column.fieldId, ...(column.hidden && { hidden: true }),
+          ...(column.freezeEnd && { freezeEnd: true }), ...(width !== undefined ? { width } : {}) });
+      }
+      if (columns.length === fields.length && columns.every(column => column.hidden)) return null;
+      if (columns.length) parsed.columns = columns;
+    }
     const layout = view.layout;
     if (layout !== undefined) {
-      if (!isRecord(layout) || (layout.type !== "board" && layout.type !== "calendar") || typeof layout.fieldId !== "string") return null;
-      if (byId.get(layout.fieldId)?.type !== (layout.type === "board" ? "select" : "date")) return null;
-      parsed.layout = { type: layout.type, fieldId: layout.fieldId };
+      if (!isRecord(layout) || typeof layout.type !== "string") return null;
+      if (layout.type === "board" || layout.type === "calendar") {
+        if (typeof layout.fieldId !== "string") return null;
+        if (byId.get(layout.fieldId)?.type !== (layout.type === "board" ? "select" : "date")) return null;
+        parsed.layout = { type: layout.type, fieldId: layout.fieldId };
+      } else if (layout.type === "list") {
+        parsed.layout = { type: "list" };
+      } else if (layout.type === "gallery") {
+        const nextLayout: Extract<TableViewLayout, { type: "gallery" }> = { type: "gallery" };
+        if (layout.coverFieldId !== undefined) {
+          if (typeof layout.coverFieldId !== "string" || byId.get(layout.coverFieldId)?.type !== "attachment") return null;
+          nextLayout.coverFieldId = layout.coverFieldId;
+        }
+        if (layout.cardSize !== undefined) {
+          const cardSize = TABLE_GALLERY_CARD_SIZES.find((size) => size === layout.cardSize);
+          if (!cardSize) return null;
+          nextLayout.cardSize = cardSize;
+        }
+        if (layout.coverFit !== undefined) {
+          const coverFit = TABLE_GALLERY_COVER_FITS.find((fit) => fit === layout.coverFit);
+          if (!coverFit) return null;
+          nextLayout.coverFit = coverFit;
+        }
+        parsed.layout = nextLayout;
+      } else if (layout.type === "chart") {
+        const chartType = TABLE_CHART_TYPES.find((kind) => kind === layout.chartType);
+        const aggregation = TABLE_CHART_AGGREGATIONS.find((agg) => agg === layout.aggregation);
+        if (!chartType || !aggregation || typeof layout.groupFieldId !== "string") return null;
+        const groupField = byId.get(layout.groupFieldId);
+        if (!groupField || !isChartGroupFieldType(groupField.type)) return null;
+        const nextLayout: Extract<TableViewLayout, { type: "chart" }> = {
+          type: "chart",
+          chartType,
+          groupFieldId: layout.groupFieldId,
+          aggregation,
+        };
+        if (aggregation === "count") {
+          if (layout.valueFieldId !== undefined) return null;
+        } else {
+          if (typeof layout.valueFieldId !== "string" || byId.get(layout.valueFieldId)?.type !== "number") return null;
+          nextLayout.valueFieldId = layout.valueFieldId;
+        }
+        if (layout.dateGranularity !== undefined) {
+          const dateGranularity = TABLE_CHART_DATE_GRANULARITIES.find((unit) => unit === layout.dateGranularity);
+          if (!dateGranularity || (groupField.type !== "date" && groupField.type !== "datetime")) return null;
+          nextLayout.dateGranularity = dateGranularity;
+        }
+        parsed.layout = nextLayout;
+      } else {
+        return null;
+      }
     }
     views.push(parsed);
   }
@@ -385,6 +468,13 @@ export const getTableViews = (document: TableDocument): NamedTableView[] => docu
     filters: document.view.filters.map((filter) => ({ ...filter, legacy: true })),
     sorts: document.view.sort ? [{ ...document.view.sort, legacy: true }] : [],
   }];
+
+/** Append fields created since this view was last arranged in schema order. */
+export function getTableViewColumns(fields: TableField[], view?: NamedTableView): TableViewColumn[] {
+  const columns = view?.columns ?? [];
+  const configured = new Set(columns.map(column => column.fieldId));
+  return [...columns, ...fields.filter(field => !configured.has(field.id)).map(field => ({ fieldId: field.id }))];
+}
 
 const legacyViewProjection = (view: NamedTableView, fields: TableField[]): TableView | null => {
   if (view.match !== "all" || view.sorts.length > 1) return null;
@@ -412,7 +502,7 @@ export const saveTableViews = (document: TableDocument, views: NamedTableView[])
   const validated = parseNamedTableViews(views, document.fields);
   if (!validated) throw new Error("Invalid table views");
   const first = validated[0]!;
-  if (document.schemaVersion === TABLE_SCHEMA_VERSION && !first.layout && validated.length === 1 && first.id === DEFAULT_TABLE_VIEW_ID && !first.name) {
+  if (document.schemaVersion === TABLE_SCHEMA_VERSION && !first.layout && !first.columns && !first.rowHeight && validated.length === 1 && first.id === DEFAULT_TABLE_VIEW_ID && !first.name) {
     const view = legacyViewProjection(first, document.fields);
     if (view) return { ...document, view };
   }
@@ -518,6 +608,28 @@ export { readTableDocumentJson as parseTableDocumentJson };
 export const parseTableDocument = (markdown: string | null | undefined) => readTableDocumentJson(decodeTableDocumentMarker(markdown), true);
 export const parseTableDocumentMetadata = (markdown: string | null | undefined) => readTableDocumentJson(decodeTableDocumentMarker(markdown), false);
 
+// Canonical markers put fields before records. A wide or differently ordered
+// header needs the full legacy parser instead of a guess from a truncated field.
+export const tablePageEntryFromPrefix = (prefix: string): boolean | null => {
+  if (prefix.includes("-->")) return Boolean(getTablePageField(parseTableDocumentMetadata(prefix)));
+  const start = `<!-- ${TABLE_MARKER}:`;
+  if (!prefix.startsWith(start)) return null;
+  try {
+    const raw = prefix.slice(start.length);
+    const json = decodeBase64Url(raw.slice(0, raw.length - raw.length % 4));
+    const end = json.indexOf(',"records":[');
+    if (end < 0) return null;
+    const header = JSON.parse(json.slice(0, end) + "}");
+    if (![TABLE_SCHEMA_VERSION, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION].includes(header.schemaVersion)
+      || !Array.isArray(header.fields)) return null;
+    const fields = header.fields.map(parseField);
+    if (fields.includes(null)) return null;
+    return Boolean(getTablePageField({ fields }));
+  } catch {
+    return null;
+  }
+};
+
 export const hasTableDocumentMarker = (markdown: string | null | undefined) =>
   Boolean(markdown?.match(TABLE_COMMENT));
 
@@ -596,6 +708,80 @@ export const createDefaultTableDocument = (labels: TableSeedLabels = {}): Legacy
         [dateId]: "",
       },
     }],
+    view: { filters: [], sort: null },
+  };
+};
+
+const formatSeedDay = (base: Date, offsetDays: number) => {
+  const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
+  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}-${String(target.getDate()).padStart(2, "0")}`;
+};
+
+/**
+ * Richer starter table for interactive UI creation so every view (table, board,
+ * calendar, gallery, list, chart) immediately demonstrates its purpose out of the box.
+ */
+export const createStarterTableDocument = (labels: TableSeedLabels = {}, now = new Date()): LegacyTableDocument => {
+  const nameId = "fld_name";
+  const statusId = "fld_status";
+  const dateId = "fld_date";
+  const effortId = "fld_effort";
+  const coverId = "fld_cover";
+  const notStarted = labels.notStarted ?? "未开始";
+  const inProgress = labels.inProgress ?? "进行中";
+  const done = labels.done ?? "完成";
+  const [row1, row2, row3] = labels.sampleRows ?? [
+    "梳理本周重点目标",
+    "收集灵感与参考封面",
+    "复盘进度与下阶段排期",
+  ];
+  return {
+    schemaVersion: TABLE_SCHEMA_VERSION,
+    fields: [
+      { id: nameId, name: labels.name ?? "名称", type: "text", page: true },
+      {
+        id: statusId,
+        name: labels.status ?? "状态",
+        type: "select",
+        options: [notStarted, inProgress, done],
+        optionColors: { [notStarted]: "amber", [inProgress]: "blue", [done]: "green" },
+      },
+      { id: dateId, name: labels.date ?? "日期", type: "date" },
+      { id: effortId, name: labels.effort ?? "预计工时", type: "number" },
+      { id: coverId, name: labels.cover ?? "封面", type: "attachment" },
+    ],
+    records: [
+      {
+        id: "rec_sample_1",
+        cells: {
+          [nameId]: row1,
+          [statusId]: done,
+          [dateId]: formatSeedDay(now, 0),
+          [effortId]: 2,
+          [coverId]: [],
+        },
+      },
+      {
+        id: "rec_sample_2",
+        cells: {
+          [nameId]: row2,
+          [statusId]: inProgress,
+          [dateId]: formatSeedDay(now, 2),
+          [effortId]: 5,
+          [coverId]: [],
+        },
+      },
+      {
+        id: "rec_sample_3",
+        cells: {
+          [nameId]: row3,
+          [statusId]: notStarted,
+          [dateId]: formatSeedDay(now, 5),
+          [effortId]: 3,
+          [coverId]: [],
+        },
+      },
+    ],
     view: { filters: [], sort: null },
   };
 };
@@ -763,8 +949,18 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
   if (patch.type && patch.type !== current.type && calculationFields(document).has(fieldId)) {
     throw new Error(`Field used by a formula or automation: ${current.name}`);
   }
-  if (patch.type && patch.type !== current.type && getTableViews(document).some(view => view.layout?.fieldId === fieldId)) {
-    throw new Error("Change the view layout before changing this field type");
+  if (patch.type && patch.type !== current.type) {
+    const blocked = getTableViews(document).some((view) => {
+      const layout = view.layout;
+      if (!layout) return false;
+      if ((layout.type === "board" || layout.type === "calendar") && layout.fieldId === fieldId) return true;
+      if (layout.type === "chart") {
+        if (layout.groupFieldId === fieldId && !isChartGroupFieldType(patch.type!)) return true;
+        if (layout.valueFieldId === fieldId && patch.type !== "number") return true;
+      }
+      return false;
+    });
+    if (blocked) throw new Error("Change the view layout before changing this field type");
   }
   const next: TableField = {
     ...current,
@@ -783,10 +979,21 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
   }
   if (next.type !== "text") delete next.page;
   const updated = document.schemaVersion !== TABLE_SCHEMA_VERSION && next.type !== current.type
-    ? { ...document, views: document.views.map((view) => ({
-      ...view,
-      filters: view.filters.filter((rule) => rule.fieldId !== fieldId || rule.legacy || isValidTypedTableFilter(next, rule)),
-    })) }
+    ? { ...document, views: document.views.map((view) => {
+      let layout = view.layout;
+      if (layout?.type === "gallery" && layout.coverFieldId === fieldId && next.type !== "attachment") {
+        const { coverFieldId: _coverFieldId, ...rest } = layout;
+        layout = rest;
+      } else if (layout?.type === "chart" && layout.groupFieldId === fieldId && next.type !== "date" && next.type !== "datetime" && layout.dateGranularity !== undefined) {
+        const { dateGranularity: _dateGranularity, ...rest } = layout;
+        layout = rest;
+      }
+      return {
+        ...view,
+        ...(layout ? { layout } : {}),
+        filters: view.filters.filter((rule) => rule.fieldId !== fieldId || rule.legacy || isValidTypedTableFilter(next, rule)),
+      };
+    }) }
     : document;
   return {
     ...(next.type === "datetime" ? { ...updated, schemaVersion: document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, views: getTableViews(updated) } : updated),
@@ -798,9 +1005,17 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
   };
 };
 
+function remainingColumns(columns: TableViewColumn[], fieldId: string, count: number) {
+  const remaining = columns.filter(column => column.fieldId !== fieldId);
+  if (remaining.length === count && remaining.every(column => column.hidden)) {
+    remaining[0] = { ...remaining[0]!, hidden: false };
+  }
+  return remaining;
+}
+
 export const removeTableField = (document: TableDocument, fieldId: string): TableDocument => {
   if (calculationFields(document).has(fieldId)) throw new Error(`Field used by a formula or automation: ${fieldId}`);
-  if (getTableViews(document).some(view => view.layout?.fieldId === fieldId)) {
+  if (getTableViews(document).some((view) => tableViewLayoutRequiredFieldIds(view.layout).includes(fieldId))) {
     throw new Error("Change the view layout before deleting this field");
   }
   if (document.fields.length <= 1 || !document.fields.some((field) => field.id === fieldId)) return document;
@@ -812,11 +1027,20 @@ export const removeTableField = (document: TableDocument, fieldId: string): Tabl
   }));
   if (document.schemaVersion !== TABLE_SCHEMA_VERSION) return {
     ...document, fields, records,
-    views: document.views.map((view) => ({
-      ...view,
-      filters: view.filters.filter((filter) => filter.fieldId !== fieldId),
-      sorts: view.sorts.filter((sort) => sort.fieldId !== fieldId),
-    })),
+    views: document.views.map((view) => {
+      let layout = view.layout;
+      if (layout?.type === "gallery" && layout.coverFieldId === fieldId) {
+        const { coverFieldId: _coverFieldId, ...rest } = layout;
+        layout = rest;
+      }
+      return {
+        ...view,
+        ...(layout ? { layout } : {}),
+        ...(view.columns && { columns: remainingColumns(view.columns, fieldId, fields.length) }),
+        filters: view.filters.filter((filter) => filter.fieldId !== fieldId),
+        sorts: view.sorts.filter((sort) => sort.fieldId !== fieldId),
+      };
+    }),
   };
   return {
     ...document, fields, records,

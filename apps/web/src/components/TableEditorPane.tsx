@@ -1,3 +1,6 @@
+import "../styles/table-row-height.css";
+import { TableColumnMenu, type ColumnAction } from "./TableColumnMenu";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { TableSelect, TableOption } from "./TableSelect";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { SelectOptionsEditor, appendSelectOptionsFromText } from "./SelectOptionsEditor";
@@ -8,7 +11,7 @@ import { localDb } from "@/lib/local-db";
 import { advanceStructuredMemoSyncBase, retainNewerStructuredMemoSyncBase } from "@/lib/structured-memo-sync";
 import { MEMO_SYNC_ACKNOWLEDGED_EVENT, SYNC_QUEUE_CHANGED_EVENT } from "@/lib/sync-events";
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { Sigma, CalendarClock, CalendarDays, Check, ChevronLeft, Copy, Download, ExternalLink, FileText, Form, Hash, Link2, List, Paperclip, Pencil, Plus, RefreshCw, Sparkles, SquareCheck, Table2, Trash2, Type, Undo2, X } from "lucide-react";
@@ -29,16 +32,22 @@ import {
   formulaUsesToday,
   getTablePageField,
   getTableViews,
+  getTableViewColumns,
+  type TableViewColumn,
   saveTableViews,
   setTablePageField,
   listTableAttachmentResourceIds,
   TABLE_ATTACHMENT_LIMIT,
-  TABLE_FIELD_LIMIT,
+  TABLE_FIELD_LIMIT, FIELD_NAME_LIMIT, TABLE_VIEW_FILTER_LIMIT,
   TABLE_ENGINE_SCHEMA_VERSION,
   TABLE_FIELD_TYPES,
+  TABLE_MIN_FIELD_WIDTH,
+  TABLE_MAX_FIELD_WIDTH,
   TABLE_RECORD_LIMIT,
+  isTableViewExtendedLayoutType,
   tableAttachmentUrl,
   tableDocumentToCsv,
+  tableViewLayoutRequiredFieldIds,
   updateTableCell,
   updateTableField,
   type MemoDetail,
@@ -50,6 +59,8 @@ import {
   type TableFieldType,
   type TableRecord,
   type TableSelectColor,
+  type TableViewExtendedLayoutType,
+  type TableViewLayout,
 } from "@edgeever/shared";
 import { AiSidebar, readAiSidebarOpen, writeAiSidebarOpen } from "@/components/ai-sidebar/AiSidebar";
 import { AiSidebarErrorBoundary } from "@/components/ai-sidebar/AiSidebarErrorBoundary";
@@ -57,8 +68,12 @@ import { IconTooltip } from "@/components/editor/EditorPaneChrome";
 import { MemoTitleInput } from "@/components/MemoTitleInput";
 import { TableCellPopover } from "@/components/TableCellPopover";
 import { TableFormDialog } from "@/components/dialogs/TableFormDialog";
+import { TableColumnOrder, useColumnDrag, type MoveColumn } from "./TableColumnOrder";
 import { TableViewControls } from "@/components/TableViewControls";
 import { TableLayout } from "@/components/TableLayout";
+import { TableGalleryView } from "@/components/TableGalleryView";
+import { TableListView } from "@/components/TableListView";
+import { TableChartView } from "@/components/TableChartView";
 import { TableHistoryDialog } from "./TableHistoryDialog";
 import { InlineFormula, TableCalculations } from "@/components/TableCalculations";
 import { checkCalculationTypes, clearTableFieldCells, clearTableHistory, calculationFields, tableDisplayRecord, parseTableDocumentJson } from "@edgeever/shared";
@@ -116,11 +131,58 @@ const isSameDraft = (left: TableDraft | null, right: TableDraft) =>
   left?.title === right.title && (left.document === right.document
     || markdownFor(left.document).markdown === markdownFor(right.document).markdown);
 
-const TABLE_ROW_ESTIMATE = 41;
+const ROW_HEIGHT = { low: 40, medium: 64, high: 88, extraHigh: 136, auto: 40 };
 const TABLE_ROW_OVERSCAN = 6;
 const TABLE_FIELD_WIDTH = 160;
 const TABLE_ATTACHMENT_WIDTH = 240;
 const TABLE_ACTION_WIDTH = 118;
+
+const clampColumnWidth = (width: number) =>
+  Math.max(TABLE_MIN_FIELD_WIDTH, Math.min(TABLE_MAX_FIELD_WIDTH, Math.round(width)));
+
+function ColumnResizeHandle({ name, width, preview, commit }: {
+  name: string;
+  width: number;
+  preview: (width: number | null) => void;
+  commit: (width: number) => void;
+}) {
+  const { t } = useTranslation();
+  const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null);
+  const draggedWidth = (clientX: number) => {
+    const start = drag.current!;
+    return clampColumnWidth(start.width + clientX - start.x);
+  };
+  return <span role="separator" tabIndex={0} aria-orientation="vertical"
+    aria-label={t("structuredTable.resizeColumn", { name })}
+    aria-valuemin={TABLE_MIN_FIELD_WIDTH} aria-valuemax={TABLE_MAX_FIELD_WIDTH} aria-valuenow={width}
+    className="absolute inset-y-0 -right-2 z-10 w-4 cursor-col-resize touch-none select-none focus-visible:outline-none after:pointer-events-none after:absolute after:inset-y-0 after:left-1/2 after:w-[3px] after:-translate-x-1/2 after:bg-blue-500 after:opacity-0 hover:after:opacity-100 active:after:opacity-100 focus-visible:after:opacity-100 group-data-[reordering]/headers:invisible"
+    onPointerDown={event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      drag.current = { pointerId: event.pointerId, x: event.clientX, width };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={event => {
+      if (drag.current?.pointerId === event.pointerId) preview(draggedWidth(event.clientX));
+    }}
+    onPointerUp={event => {
+      if (drag.current?.pointerId !== event.pointerId) return;
+      const next = draggedWidth(event.clientX);
+      if (next !== drag.current.width) commit(next);
+      drag.current = null;
+      preview(null);
+    }}
+    onLostPointerCapture={() => {
+      if (drag.current) {
+        drag.current = null;
+        preview(null);
+      }
+    }}
+    onKeyDown={event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      commit(clampColumnWidth(width + (event.key === "ArrowRight" ? 8 : -8)));
+    }} />;
+}
 
 const VirtualRowGap = ({ height, columns }: { height: number; columns: number }) =>
   height > 0 ? <tr aria-hidden="true"><td colSpan={columns} style={{ height }} /></tr> : null;
@@ -138,6 +200,20 @@ const displayCell = (field: TableField, value: TableCellValue) => {
   if (value === null || value === undefined || value === "") return "";
   return String(value);
 };
+
+function fitColumn(field: TableField, rows: TableRecord[]) {
+  const ctx = window.document.createElement("canvas").getContext("2d");
+  if (!ctx) return TABLE_FIELD_WIDTH;
+  ctx.font = "14px " + getComputedStyle(window.document.body).fontFamily;
+  let width = ctx.measureText(field.name).width + 64;
+  for (const row of rows) {
+    for (const line of displayCell(field, row.cells[field.id] ?? null).split("\n")) {
+      width = Math.max(width, ctx.measureText(line).width + (field.type === "text" ? 44 : 80));
+      if (width >= 600) return 600;
+    }
+  }
+  return clampColumnWidth(Math.ceil(Math.min(width, 600)));
+}
 
 type FieldEditorProps = {
   document: TableDocument;
@@ -157,7 +233,7 @@ function FieldHeader({ document, field, readOnly, commit }: FieldEditorProps) {
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>
       <Button variant={field ? "ghost" : "outline"} size="sm" type="button" aria-label={title} disabled={readOnly || full}
-        className={field ? "flex w-full min-w-36 justify-start gap-1.5 px-2 text-xs font-medium" : undefined}>
+        className={field ? "flex w-full min-w-0 justify-start gap-1.5 px-2 text-xs font-medium" : undefined}>
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="truncate">{field?.name ?? title}</span>
       </Button>
@@ -178,10 +254,11 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
   const [type, setType] = useState<TableFieldType | "formula">(computed ? "formula" : field?.type ?? "text");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const bound = !!field && (getTableViews(document).some(view => view.layout?.fieldId === field.id)
+  const bound = !!field && (getTableViews(document).some(view => tableViewLayoutRequiredFieldIds(view.layout).includes(field.id))
     || calculationFields(document).has(field.id));
   const save = async (build: () => TableDocument) => {
     setBusy(true);
+    setError("");
     try { if (await commit(build())) close(); }
     catch (failure) { setError(String(failure)); }
     finally { setBusy(false); }
@@ -189,7 +266,7 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
   const apply = () => {
     if (type === "formula") return;
     const nextName = name.trim() || (field ? "" : t("structuredTable.newField", { index: document.fields.length + 1 }));
-    if (!nextName || document.fields.some(f => f.id !== field?.id && f.name === nextName)) {
+    if (!nextName || document.fields.some(f => f.id !== field?.id && f.name.toLocaleLowerCase() === nextName.toLocaleLowerCase())) {
       setError(t("calculations.uniqueName"));
       return;
     }
@@ -259,7 +336,7 @@ function FieldEditor({ document, field, commit, close }: Omit<FieldEditorProps, 
       <div className="flex justify-end"><Button size="sm" disabled={busy} onClick={apply}>{t("structuredTable.views.apply")}</Button></div>}
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     {field && <div className="border-t pt-1">
-      {field.type === "text" && type === "text" && !computed && !window.edgeeverDesktop?.isAvailable && (
+      {field.type === "text" && type === "text" && !computed && (
         <Button variant="ghost" size="sm" className="w-full justify-start" disabled={busy}
           onClick={() => void save(() => setTablePageField(document, field.page ? null : field.id))}>
           <FileText className="size-4" />{t(field.page ? "structuredTable.disablePages" : "structuredTable.enablePages")}
@@ -364,7 +441,7 @@ const AttachmentCell = ({
   };
 
   return (
-    <div className="flex min-w-36 flex-col gap-1 px-2">
+    <div className="grid-attachments flex min-w-0 flex-col gap-1 px-2">
       {items.map((item) => {
         const href = toDesktopResourceUrl(tableAttachmentUrl(item.resourceId));
         const image = isImageAttachment(item);
@@ -468,6 +545,24 @@ const AttachmentCell = ({
   );
 };
 
+function handleCellTab(event: React.KeyboardEvent<HTMLTableCellElement>) {
+  if (event.key !== "Tab" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (!(event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement)) return;
+  if (!event.target.closest(".grid-inline-editor, [role=dialog]")) return;
+  const cell = event.currentTarget;
+  const cells = cell.closest("table")?.querySelectorAll<HTMLTableCellElement>("td.grid-data-cell");
+  if (!cells) return;
+  const step = event.shiftKey ? -1 : 1;
+  for (let i = Array.prototype.indexOf.call(cells, cell) + step; cells[i]; i += step) {
+    const trigger = cells[i].querySelector<HTMLButtonElement>("button.grid-hit:enabled");
+    if (!trigger) continue;
+    event.preventDefault();
+    trigger.focus();
+    if (trigger.hasAttribute("data-edit-cell")) trigger.click();
+    return;
+  }
+}
+
 const RecordCell = ({
   field,
   record,
@@ -513,12 +608,12 @@ const RecordCell = ({
   const FieldIcon = FIELD_ICONS[field.type];
   const canInspectReadOnly = readOnly && canInspectTableCellReadOnly(field, text);
   if (field.type === "datetime" || field.type === "date") {
-    return <DatePicker className="h-8 w-full border-transparent bg-transparent text-xs shadow-none" label={field.name}
+    return <DatePicker className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none" label={field.name}
       value={text} withTime={field.type === "datetime"} disabled={readOnly} onChange={onChange} />;
   }
   if (field.type === "select") {
     const options = field.options ?? [];
-    return <TableSelect className="h-8 w-full border-transparent bg-transparent text-xs shadow-none" aria-label={field.name}
+    return <TableSelect className="grid-hit h-8 w-full border-transparent bg-transparent text-xs shadow-none" aria-label={field.name}
       disabled={readOnly} value={text} onValueChange={onChange}>
       <TableOption value=""><span className="text-muted-foreground">—</span></TableOption>
       {text && !options.includes(text) && (
@@ -548,6 +643,7 @@ const RecordCell = ({
   if (field.type === "checkbox") {
     return (
       <Checkbox
+        className="grid-hit"
         checked={value === true}
         disabled={readOnly}
         aria-label={field.name}
@@ -566,9 +662,9 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="flex h-8 w-full min-w-36 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md ring-1 ring-inset ring-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
-          <span className="truncate">{text}</span>
+          <span className="grid-cell-text truncate">{text}</span>
         </div>
       </TableCellPopover>
     );
@@ -577,17 +673,17 @@ const RecordCell = ({
     const safeUrl = field.type === "url" ? resolveSafeTableUrl(text) : null;
     if (safeUrl) {
       return (
-        <div className="group/url-cell flex h-8 w-full min-w-36 items-center gap-1 px-2">
+        <div className="grid-text-button group/url-cell flex h-8 w-full min-w-0 items-center gap-1 px-2">
           <Tooltip>
             <TooltipTrigger asChild>
               <a
                 href={safeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-sm text-sm text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+                className="relative z-[1] inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline decoration-foreground/40 underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
                 aria-label={t("structuredTable.openUrl", { url: safeUrl })}
               >
-                <span className="truncate">{text}</span>
+                <span className="grid-cell-text truncate">{text}</span>
                 <ExternalLink className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
               </a>
             </TooltipTrigger>
@@ -600,7 +696,7 @@ const RecordCell = ({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0 opacity-70 transition-opacity md:opacity-0 md:group-hover/url-cell:opacity-100 md:group-focus-within/url-cell:opacity-100 focus-visible:opacity-100"
+                  className="grid-hit ml-auto h-7 w-7 shrink-0 opacity-70 transition-opacity md:opacity-0 md:group-hover/url-cell:opacity-100 md:group-focus-within/url-cell:opacity-100 focus-visible:opacity-100"
                   aria-label={t("structuredTable.editUrl", { name: field.name })}
                   onClick={() => onEdit({ recordId: record.id, fieldId: field.id })}
                 >
@@ -616,7 +712,8 @@ const RecordCell = ({
     return (
       <Button variant="ghost" size="sm"
         type="button"
-        className="block h-8 w-full min-w-36 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
+        data-edit-cell={readOnly ? undefined : ""}
+        className="grid-hit grid-text-button block h-8 w-full min-w-0 truncate rounded-md px-2 text-left text-sm text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:hover:bg-transparent"
         disabled={readOnly && !canInspectReadOnly}
         onClick={() => {
           if (readOnly) {
@@ -626,7 +723,7 @@ const RecordCell = ({
           onEdit({ recordId: record.id, fieldId: field.id });
         }}
       >
-        {text || <span className="text-slate-300">—</span>}
+        <span className="grid-cell-text">{text || <span className="text-slate-300">—</span>}</span>
       </Button>
     );
   }
@@ -646,9 +743,9 @@ const RecordCell = ({
       >
         <div
           aria-hidden="true"
-          className="flex h-8 w-full min-w-36 items-center rounded-md border border-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
+          className="grid-text-button flex h-8 w-full min-w-0 items-center rounded-md ring-1 ring-inset ring-slate-300 bg-slate-50/70 px-2 text-sm text-slate-800"
         >
-          <span className="truncate">{draft || "—"}</span>
+          <span className="grid-cell-text truncate">{text || "—"}</span>
         </div>
       </TableCellPopover>
     );
@@ -656,7 +753,7 @@ const RecordCell = ({
   return (
     <Input
       autoFocus
-      className={`${controlClassName} w-full min-w-36`}
+      className={`${controlClassName} grid-inline-editor w-full min-w-0`}
       type={field.type === "number" ? "number" : field.type === "url" ? "url" : "text"}
       value={draft}
       aria-label={field.name}
@@ -744,6 +841,7 @@ export const TableEditorPane = ({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [activityRow, setActivityRow] = useState<string | null>(null);
+  const [uploadingCoverRecordId, setUploadingCoverRecordId] = useState<string | null>(null);
   const desktopRemote = desktop && Boolean(getConfiguredDesktopApiBaseUrl());
   const capability = useQuery({
     queryKey: ["table-activity-version", memo.id, desktopRemote ? "remote" : "web"],
@@ -778,6 +876,7 @@ export const TableEditorPane = ({
   });
   const formAccepting = formQuery.data?.form?.enabled === true;
   const memoRef = useRef(memo);
+  const supersededMemoRef = useRef<MemoDetail | null>(null);
   const acknowledgedMemoRef = useRef<MemoDetail | null>(null);
   const titleRef = useRef(title);
   const documentRef = useRef(document);
@@ -809,7 +908,15 @@ export const TableEditorPane = ({
   useEffect(() => {
     // Keep the displayed table and its save base in sync after AI/server edits.
     // An active local edit must retain its original revision for conflict checks.
-    if (!parsed || dirty || saving || editing || memo.revision < memoRef.current.revision) return;
+    if (
+      !parsed
+      || dirty
+      || saving
+      || editing
+      || memo.revision < memoRef.current.revision
+      || (!conflict && memo.revision === memoRef.current.revision
+        && (memo === supersededMemoRef.current || memo.updatedAt < memoRef.current.updatedAt))
+    ) return;
     const next = { title: memo.title ?? "", document: parsed };
     memoRef.current = memo;
     if (isSameDraft(savedDraftRef.current, next)) return;
@@ -822,7 +929,7 @@ export const TableEditorPane = ({
     savedDraftRef.current = next;
     setSaveError(null);
     setSaveFailed(false);
-  }, [dirty, editing, memo, parsed, saving]);
+  }, [conflict, dirty, editing, memo, parsed, saving]);
 
   useEffect(() => {
     if (handledAiAssistantOpenTokenRef.current === aiAssistantOpenToken) return;
@@ -925,12 +1032,13 @@ export const TableEditorPane = ({
         tags: currentMemo.tags,
         tableBase: tableSyncBase(base),
       });
+      if (result.memo !== currentMemo) supersededMemoRef.current = currentMemo;
       memoRef.current = retainNewerStructuredMemoSyncBase(result.memo, memoRef.current);
       savedDraftRef.current = next;
       acknowledgeUploads(nextDocument);
       const hasNewChanges = titleRef.current !== next.title || documentRef.current !== next.document;
       setDirty(hasNewChanges);
-      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument)));
+      if (!hasNewChanges) await onSaved(result.memo, Boolean(getTablePageField(nextDocument) || getTablePageField(parsed)));
       return true;
     } catch (error) {
       setSaveFailed(true);
@@ -960,6 +1068,10 @@ export const TableEditorPane = ({
     } catch (error) {
       const code = error instanceof ApiRequestError ? error.code : null;
       setSaveError(code === "row_page_trashed" ? t("structuredTable.pageTrashed")
+        : code === "row_page_offline" ? t("structuredTable.pageOffline")
+        : code === "row_page_pending" ? t("structuredTable.unsaved")
+        : error instanceof ApiRequestError && (error.status === 401 || error.status === 403) ? t("noteLinkPicker.cardForbidden")
+        : error instanceof ApiRequestError && error.status >= 500 ? t("login.instanceServerError")
         : code === "row_page_title_invalid" ? t("structuredTable.pageTitleLimit") : t("workspaceDialogs.openMemoFailed"));
     } finally {
       setOpening(null);
@@ -1037,11 +1149,20 @@ export const TableEditorPane = ({
     const current = documentRef.current;
     if (!current || readOnly) return false;
     if (!parseTableDocumentJson(JSON.stringify({ ...next, records: [] }), true)) throw new Error(t("calculations.invalid"));
-    if (current.schemaVersion !== next.schemaVersion
+    const currentLayouts = new Set(getTableViews(current).map(view => view.layout?.type).filter(Boolean));
+    const introducedExtendedLayouts = [...new Set(
+      getTableViews(next)
+        .map(view => view.layout?.type)
+        .filter((type): type is TableViewExtendedLayoutType => isTableViewExtendedLayoutType(type) && !currentLayouts.has(type)),
+    )];
+    if ((current.schemaVersion !== next.schemaVersion || introducedExtendedLayouts.length > 0)
       && (!window.edgeeverDesktop?.isAvailable || getConfiguredDesktopApiBaseUrl())) {
       const health = await api.getInstanceHealth().catch(() => null);
       if (!health) throw new Error(t("structuredTable.views.connectToUpgrade"));
       if ((health.tableSchemaVersion ?? 0) < next.schemaVersion) {
+        throw new Error(t("structuredTable.views.upgradeServer"));
+      }
+      if (introducedExtendedLayouts.some(type => !(health.tableViewLayouts ?? []).includes(type))) {
         throw new Error(t("structuredTable.views.upgradeServer"));
       }
       if (documentRef.current !== current) throw new Error(t("structuredTable.views.changed"));
@@ -1066,19 +1187,49 @@ export const TableEditorPane = ({
     return [...indices].sort((left, right) => left - right);
   }, [editingIndex, focusedIndex, inspectingIndex]);
   const rowKey = useCallback((index: number) => rows[index]!.id, [rows]);
+  const rowHeight = activeView?.rowHeight ?? "low";
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => TABLE_ROW_ESTIMATE,
+    estimateSize: () => ROW_HEIGHT[rowHeight],
     overscan: TABLE_ROW_OVERSCAN,
     getItemKey: rowKey,
     rangeExtractor,
     useAnimationFrameWithResizeObserver: true,
   });
+  const previousHeight = useRef(rowHeight);
+  useLayoutEffect(() => {
+    if (previousHeight.current === rowHeight) return;
+    previousHeight.current = rowHeight;
+    const offset = scrollRef.current?.scrollTop ?? 0;
+    const anchor = rowVirtualizer.getVirtualItemForOffset(offset);
+    rowVirtualizer.measure();
+    if (offset && anchor) rowVirtualizer.scrollToIndex(anchor.index, { align: "start" });
+  }, [rowHeight, rowVirtualizer]);
   const virtualRows = rowVirtualizer.getVirtualItems();
-  const fieldWidths = useMemo(() => (document?.fields ?? []).map(
-    (field) => field.type === "attachment" ? TABLE_ATTACHMENT_WIDTH : TABLE_FIELD_WIDTH,
-  ), [document?.fields]);
+  const [previewWidth, setPreviewWidth] = useState<{ fieldId: string; width: number } | null>(null);
+  const drag = useColumnDrag(false);
+  const [filterField, setFilterField] = useState<TableField>();
+  const [inserting, setInserting] = useState(false);
+  const [insert, setInsert] = useState<{ id: string; after: boolean }>();
+  const allColumns = useMemo(() => getTableViewColumns(document?.fields ?? [], activeView), [document?.fields, activeView]);
+  const columns = useMemo(() => allColumns.filter(column => !column.hidden), [allColumns]);
+  const gridFields = useMemo(() => {
+    const byId = new Map(document?.fields.map(field => [field.id, field]));
+    return columns.map(column => byId.get(column.fieldId)!);
+  }, [columns, document?.fields]);
+  const fieldWidths = columns.map((column, index) => previewWidth?.fieldId === column.fieldId ? previewWidth.width
+    : column.width ?? (gridFields[index]!.type === "attachment" ? TABLE_ATTACHMENT_WIDTH : TABLE_FIELD_WIDTH));
+  const frozenEnd = columns.findIndex(column => column.freezeEnd);
+  let left = 0;
+  const sticky = fieldWidths.map((width, index) => {
+    const offset = left;
+    left += width;
+    return index > frozenEnd ? undefined : {
+      position: "sticky" as const, left: offset, zIndex: 2, backgroundColor: "hsl(var(--card))",
+      boxShadow: index === frozenEnd ? "inset -1px 0 hsl(var(--border))" : undefined,
+    };
+  });
   const assistantMarkdown = aiAssistantOpen && document ? markdownFor(document).markdown : memo.contentMarkdown;
   const assistantLauncher = !readOnly && !aiAssistantOpen ? (
     <IconTooltip
@@ -1149,7 +1300,187 @@ export const TableEditorPane = ({
     formula || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? withActivity(next, true) : next,
     activeView.id,
   );
+  const editColumns = async (edit: (columns: TableViewColumn[]) => void) => {
+    const current = documentRef.current;
+    if (!current || readOnly) return;
+    const views = getTableViews(current);
+    const view = views.find(candidate => candidate.id === activeView.id);
+    if (!view) return;
+    const columns = getTableViewColumns(current.fields, view);
+    edit(columns);
+    try {
+      await commitDefinition(saveTableViews(current, views.map(item => item.id === view.id ? { ...view, columns } : item)), view.id);
+    } catch (error) {
+      setEditError(String(error));
+    }
+  };
+  const moveColumn: MoveColumn = (source, target, after) => {
+    if (source === target) return;
+    void editColumns(columns => {
+      const from = columns.findIndex(column => column.fieldId === source);
+      if (from < 0 || !columns.some(column => column.fieldId === target)) return;
+      const [moved] = columns.splice(from, 1);
+      columns.splice(columns.findIndex(column => column.fieldId === target) + Number(after), 0, moved!);
+    });
+  };
+  const placeField = (next: TableDocument, id: string, after: boolean, formula = false) => {
+    const added = next.fields.find(field => !document.fields.some(old => old.id === field.id));
+    if (!added) throw new Error(t("structuredTable.fieldLimit"));
+    const views = getTableViews(next).map(view => {
+      if (view.id !== activeView.id) return view;
+      const columns = getTableViewColumns(next.fields, view).filter(item => item.fieldId !== added.id);
+      columns.splice(columns.findIndex(item => item.fieldId === id) + Number(after), 0, { fieldId: added.id });
+      return { ...view, columns };
+    });
+    return commitField(saveTableViews(next, views), formula);
+  };
+  const boundFields = calculationFields(document);
+  for (const view of views) for (const id of tableViewLayoutRequiredFieldIds(view.layout)) boundFields.add(id);
+  const runColumnAction = async (action: ColumnAction, field: TableField, index: number) => {
+    const id = field.id;
+    if (action === "insertLeft" || action === "insertRight") return setInsert({ id, after: action === "insertRight" });
+    if (action === "filter") return setFilterField(field);
+    if (action === "left" || action === "right") {
+      const after = action === "right";
+      return moveColumn(id, columns[index + (after ? 1 : -1)]!.fieldId, after);
+    }
+    if (action === "remove") {
+      if (window.confirm(t("structuredTable.columnMenu.confirm", { name: field.name }))) await commitField(removeTableField(document, id));
+      return;
+    }
+    if (action === "copy") {
+      const copyId = createTableId("fld");
+      let name = "";
+      for (let i = 1; ; i++) {
+        const suffix = " " + t("structuredTable.columnMenu.suffix") + (i === 1 ? "" : " " + i);
+        name = field.name.slice(0, FIELD_NAME_LIMIT - suffix.length) + suffix;
+        if (!document.fields.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) break;
+      }
+      const next = addTableField(document, { ...field, id: copyId, name, page: undefined });
+      const formula = document.computed?.[id];
+      if (Object.hasOwn(document.computed ?? {}, id)) next.computed = { ...document.computed, [copyId]: formula! };
+      else next.records = next.records.map(row => ({ ...row, cells: { ...row.cells, [copyId]: row.cells[id] ?? null } }));
+      await placeField(next, id, true);
+      return;
+    }
+    if (action === "asc" || action === "desc" || action === "unsort") {
+      const sorts = activeView.sorts.filter(sort => sort.fieldId !== id);
+      if (action !== "unsort") sorts.unshift({ fieldId: id, direction: action });
+      const next = views.map(view => view.id === activeView.id ? { ...view, sorts } : view);
+      await commitDefinition(saveTableViews(document, next), activeView.id);
+      return;
+    }
+    await editColumns(items => {
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i]!;
+        if (action === "freeze" || action === "unfreeze") {
+          items[i] = { ...item, freezeEnd: action === "freeze" && item.fieldId === id };
+        } else if (item.fieldId === id) {
+          if (action === "hide") items[i] = { ...item, hidden: true, freezeEnd: false };
+          if (action === "reset") items[i] = { ...item, width: undefined };
+          if (action === "fit") items[i] = { ...item, width: fitColumn(field, visibleRecords) };
+        }
+      }
+    });
+  };
   const recordLimitReached = document.records.length >= TABLE_RECORD_LIMIT;
+  const uniqueFieldName = (fields: readonly TableField[], baseName: string) => {
+    const taken = new Set(fields.map((field) => field.name.toLocaleLowerCase()));
+    if (!taken.has(baseName.toLocaleLowerCase())) return baseName;
+    for (let suffix = 2; ; suffix += 1) {
+      const candidate = `${baseName} ${suffix}`.slice(0, FIELD_NAME_LIMIT);
+      if (!taken.has(candidate.toLocaleLowerCase())) return candidate;
+    }
+  };
+  const addCoverFieldForGallery = () => {
+    if (readOnly || document.fields.length >= TABLE_FIELD_LIMIT) return;
+    const coverId = createTableId("fld");
+    const coverName = uniqueFieldName(document.fields, t("structuredTable.starterFields.cover"));
+    const withField = addTableField(document, { id: coverId, name: coverName, type: "attachment" });
+    const nextViews = getTableViews(withField).map((view) =>
+      view.id === activeView.id && view.layout?.type === "gallery"
+        ? { ...view, layout: { ...view.layout, coverFieldId: coverId } }
+        : view,
+    );
+    void commitField(saveTableViews(withField, nextViews)).catch((error) => setEditError(String(error)));
+  };
+  const uploadGalleryCover = async (recordId: string, file: File) => {
+    if (readOnly || uploadingCoverRecordId) return;
+    setUploadingCoverRecordId(recordId);
+    setEditError(null);
+    try {
+      const { resource } = await repository.uploadMemoResource(memo.id, file);
+      const attachment: TableAttachment = {
+        resourceId: resource.id,
+        filename: resource.filename || file.name,
+        mimeType: resource.mimeType || file.type || "image/png",
+        byteSize: resource.byteSize ?? file.size,
+      };
+      const current = documentRef.current;
+      if (!current || !current.records.some((row) => row.id === recordId)) {
+        void repository.deleteResource(resource.id).catch(() => undefined);
+        return;
+      }
+      let working = current;
+      const currentViews = getTableViews(working);
+      const currentView = currentViews.find((view) => view.id === activeView.id) ?? currentViews[0];
+      let coverFieldId: string;
+      const boundCover = currentView?.layout?.type === "gallery" ? currentView.layout.coverFieldId : undefined;
+      const existingAttachmentField = (boundCover && working.fields.find((field) => field.id === boundCover && field.type === "attachment"))
+        ?? working.fields.find((field) => field.type === "attachment");
+      if (existingAttachmentField) {
+        coverFieldId = existingAttachmentField.id;
+        if (currentView?.layout?.type === "gallery" && currentView.layout.coverFieldId !== coverFieldId) {
+          working = saveTableViews(
+            working,
+            currentViews.map((view) => view.id === currentView.id && view.layout?.type === "gallery"
+              ? { ...view, layout: { ...view.layout, coverFieldId } }
+              : view),
+          );
+        }
+      } else {
+        if (working.fields.length >= TABLE_FIELD_LIMIT) {
+          void repository.deleteResource(resource.id).catch(() => undefined);
+          setEditError(t("structuredTable.fieldLimit"));
+          return;
+        }
+        coverFieldId = createTableId("fld");
+        const coverName = uniqueFieldName(working.fields, t("structuredTable.starterFields.cover"));
+        working = addTableField(working, { id: coverFieldId, name: coverName, type: "attachment" });
+        if (currentView?.layout?.type === "gallery") {
+          working = saveTableViews(
+            working,
+            getTableViews(working).map((view) => view.id === currentView.id && view.layout?.type === "gallery"
+              ? { ...view, layout: { ...view.layout, coverFieldId } }
+              : view),
+          );
+        }
+      }
+      const targetRow = working.records.find((row) => row.id === recordId);
+      const existing = attachmentItems(targetRow?.cells[coverFieldId] ?? null)
+        .filter((item) => item.resourceId !== attachment.resourceId)
+        .slice(0, TABLE_ATTACHMENT_LIMIT - 1);
+      const next = updateTableCell(withActivity(working), recordId, coverFieldId, [attachment, ...existing]);
+      pendingUploadIdsRef.current.add(resource.id);
+      changeDocument(next);
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : t("structuredTable.saveError"));
+    } finally {
+      setUploadingCoverRecordId(null);
+    }
+  };
+  const enableRowPagesFromList = () => {
+    if (readOnly) return;
+    const candidate = document.fields.find((field) => field.type === "text" && !Object.hasOwn(document.computed ?? {}, field.id));
+    if (!candidate) return;
+    void commitField(setTablePageField(document, candidate.id)).catch((error) => setEditError(String(error)));
+  };
+  const addNumberFieldForChart = () => {
+    if (readOnly || document.fields.length >= TABLE_FIELD_LIMIT) return;
+    const numberId = createTableId("fld");
+    const numberName = uniqueFieldName(document.fields, t("structuredTable.starterFields.numberDefault"));
+    void commitField(addTableField(document, { id: numberId, name: numberName, type: "number" })).catch((error) => setEditError(String(error)));
+  };
 
   const refreshBlocked = refreshing || saving || dirty || Boolean(editing) || isLocalMemoId(memo.id);
   const refreshTable = async () => {
@@ -1259,12 +1590,12 @@ export const TableEditorPane = ({
     return (
       <div className="group/page flex items-center gap-1">
         <button type="button" disabled={!!opening} onClick={() => void openPage(record.id)}
-          className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
+          className="grid-hit grid-text-button flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded px-2 text-left text-sm hover:bg-muted focus-visible:ring-2">
           <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <span className="truncate underline underline-offset-2">{opening === record.id ? "…" : label || t("common.untitledMemo")}</span>
+          <span className="grid-cell-text truncate underline underline-offset-2">{opening === record.id ? "…" : label.trim() || t("common.untitledMemo")}</span>
         </button>
         <IconTooltip label={t("structuredTable.editPageTitle")}>
-          <Button type="button" size="icon" variant="ghost" className="size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
+          <Button type="button" size="icon" variant="ghost" className="relative z-[1] size-7 shrink-0 md:opacity-0 md:group-hover/page:opacity-100 md:focus-visible:opacity-100"
             aria-label={t("structuredTable.editPageTitle")}
             onClick={() => {
               const nextCell = { recordId: record.id, fieldId: field.id };
@@ -1395,10 +1726,43 @@ export const TableEditorPane = ({
           <TooltipContent>{recordLimitReached ? t("structuredTable.recordLimit") : t("structuredTable.addRecord")}</TooltipContent>
         </Tooltip>
       </div>
-      <TableViewControls fields={document.fields.map(field => ({ ...field, computed: Object.hasOwn(document.computed ?? {}, field.id) }))}
+      {insert && <Dialog open onOpenChange={open => { if (!open && !inserting) setInsert(undefined); }}>
+        <DialogContent className="max-w-sm" showCloseButton={false} aria-describedby={undefined}>
+          <DialogTitle>{t(insert.after ? "structuredTable.columnMenu.insertRight" : "structuredTable.columnMenu.insertLeft")}</DialogTitle>
+          <fieldset className="min-w-0 space-y-2" disabled={inserting} aria-busy={inserting}>
+            <FieldEditor document={document} close={() => setInsert(undefined)}
+              commit={async (next, formula) => {
+                setInserting(true);
+                try {
+                  if (!await placeField(next, insert.id, insert.after, formula)) throw new Error(t("structuredTable.views.changed"));
+                  return true;
+                } finally { setInserting(false); }
+              }} />
+          </fieldset>
+          <Button variant="ghost" disabled={inserting} onClick={() => setInsert(undefined)}>
+            {t("structuredTable.views.cancel")}
+          </Button>
+        </DialogContent>
+      </Dialog>}
+      <TableViewControls filterField={filterField} clearFilterField={() => setFilterField(undefined)} fields={document.fields.map(field => ({ ...field, computed: Object.hasOwn(document.computed ?? {}, field.id) }))}
         views={views} active={activeView} readOnly={readOnly}
         onSelect={selectView} onCommit={(next, selected) => commitDefinition(saveTableViews(document, next), selected)}
+        onRowHeight={height => {
+          const next = views.map(view => view.id === activeView.id ? { ...view, rowHeight: height } : view);
+          void commitDefinition(saveTableViews(document, next), activeView.id).catch(error => setEditError(String(error)));
+        }}
         actions={!readOnly ? <>
+          {activeView.layout?.type !== "chart" && <TableColumnOrder fields={gridFields} move={moveColumn}
+            hidden={document.fields.filter(field => allColumns.some(column => column.fieldId === field.id && column.hidden))}
+            show={id => void editColumns(items => {
+              const index = items.findIndex(item => item.fieldId === id);
+              if (index >= 0) items[index] = { ...items[index]!, hidden: false };
+            })}
+            hide={id => void editColumns(items => {
+              if (items.filter(item => !item.hidden).length <= 1) return;
+              const index = items.findIndex(item => item.fieldId === id);
+              if (index >= 0) items[index] = { ...items[index]!, hidden: true, freezeEnd: false };
+            })} />}
           {undoDocument && <Tooltip>
             <TooltipTrigger asChild><Button variant="ghost" size="icon" aria-label={t("calculations.undo")}
               disabled={!!editing} onClick={() => {
@@ -1440,24 +1804,109 @@ export const TableEditorPane = ({
         onOpenChange={setFormOpen}
       />
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto">
-        {activeView.layout ? <TableLayout onActivity={setActivityRow} key={activeView.id} layout={activeView.layout} fields={document.fields}
-          records={visibleRecords} readOnly={readOnly || Object.hasOwn(document.computed ?? {}, activeView.layout.fieldId)}
-          onMove={(id, value) => editRecord(table => updateTableCell(table, id, activeView.layout!.fieldId, value))} /> : <>
+        {activeView.layout?.type === "board" || activeView.layout?.type === "calendar" ? (
+          <TableLayout
+            onActivity={setActivityRow}
+            key={activeView.id}
+            layout={activeView.layout}
+            fields={document.fields}
+            viewColumns={activeView.columns}
+            records={visibleRecords}
+            readOnly={readOnly || Object.hasOwn(document.computed ?? {}, activeView.layout.fieldId)}
+            onMove={(id, value) => editRecord(table => updateTableCell(
+              table,
+              id,
+              (activeView.layout as Extract<TableViewLayout, { type: "board" | "calendar" }>).fieldId,
+              value,
+            ))}
+            onAddRecordInLane={!recordLimitReached ? (value) => editRecord((table) => {
+              const fieldId = (activeView.layout as Extract<TableViewLayout, { type: "board" | "calendar" }>).fieldId;
+              return addTableRecord(table, undefined, value ? { [fieldId]: value } : {});
+            }) : undefined}
+            onOpenPage={onOpenPage ? (recordId) => { void openPage(recordId); } : undefined}
+            openingRecordId={opening}
+          />
+        ) : activeView.layout?.type === "gallery" ? (
+          <TableGalleryView
+            key={activeView.id}
+            layout={activeView.layout}
+            fields={document.fields}
+            viewColumns={activeView.columns}
+            records={visibleRecords}
+            readOnly={readOnly}
+            onActivity={setActivityRow}
+            onUpdateLayout={(nextLayout) => {
+              const next = views.map(view => view.id === activeView.id ? { ...view, layout: nextLayout } : view);
+              void commitDefinition(saveTableViews(document, next), activeView.id).catch(error => setEditError(String(error)));
+            }}
+            onAddCoverField={document.fields.length < TABLE_FIELD_LIMIT ? addCoverFieldForGallery : undefined}
+            onUploadCover={uploadGalleryCover}
+            uploadingRecordId={uploadingCoverRecordId}
+            onOpenPage={onOpenPage ? (recordId) => { void openPage(recordId); } : undefined}
+            openingRecordId={opening}
+          />
+        ) : activeView.layout?.type === "list" ? (
+          <TableListView
+            key={activeView.id}
+            fields={document.fields}
+            viewColumns={activeView.columns}
+            records={visibleRecords}
+            readOnly={readOnly}
+            onActivity={setActivityRow}
+            onEnableRowPages={enableRowPagesFromList}
+            onOpenPage={onOpenPage ? (recordId) => { void openPage(recordId); } : undefined}
+            openingRecordId={opening}
+          />
+        ) : activeView.layout?.type === "chart" ? (
+          <TableChartView
+            key={activeView.id}
+            layout={activeView.layout}
+            fields={document.fields}
+            records={visibleRecords}
+            readOnly={readOnly}
+            onUpdateLayout={(nextLayout) => {
+              const next = views.map(view => view.id === activeView.id ? { ...view, layout: nextLayout } : view);
+              void commitDefinition(saveTableViews(document, next), activeView.id).catch(error => setEditError(String(error)));
+            }}
+            onAddNumberField={document.fields.length < TABLE_FIELD_LIMIT ? addNumberFieldForChart : undefined}
+          />
+        ) : <>
         <table
           className="min-w-full table-fixed border-separate border-spacing-0"
           style={{ width: fieldWidths.reduce((sum, width) => sum + width, TABLE_ACTION_WIDTH) }}
+          data-row-height={rowHeight}
           aria-rowcount={rows.length + 1}
         >
           <colgroup>
-            {document.fields.map((field, index) => <col key={field.id} style={{ width: fieldWidths[index] }} />)}
-            <col style={{ width: TABLE_ACTION_WIDTH }} />
+            {gridFields.map((field, index) => <col key={field.id} style={{ width: fieldWidths[index] }} />)}
+            <col />
           </colgroup>
-          <thead className="sticky top-0 z-10 bg-card">
+          <thead data-reordering={drag.marker ? "" : undefined} className="group/headers sticky top-0 z-10 bg-card">
             <tr>
-              {document.fields.map((field) => (
-                <th key={field.id} scope="col" className="border-b border-slate-200 bg-muted/40 px-2 py-1 text-left font-medium">
-                  <FieldHeader document={document} field={field} readOnly={readOnly} commit={commitField} />
+              {gridFields.map((field, index) => (
+                <TableColumnMenu key={field.id} name={field.name} readOnly={readOnly}
+                  disabled={{
+                    copy: document.fields.length >= TABLE_FIELD_LIMIT, insertLeft: document.fields.length >= TABLE_FIELD_LIMIT,
+                    insertRight: document.fields.length >= TABLE_FIELD_LIMIT, left: !index, right: index === columns.length - 1,
+                    reset: !columns[index]?.width, hide: columns.length === 1, freeze: index === frozenEnd, unfreeze: frozenEnd < 0,
+                    unsort: !activeView.sorts.some(rule => rule.fieldId === field.id),
+                    filter: activeView.filters.length >= TABLE_VIEW_FILTER_LIMIT,
+                    remove: document.fields.length <= 1 || boundFields.has(field.id),
+                  }}
+                  run={action => void runColumnAction(action, field, index).catch(error => setEditError(String(error)))}>
+                <th style={sticky[index]} {...(readOnly ? {} : drag.targetProps(field.id, moveColumn))} scope="col" className="relative border-b border-slate-200 bg-muted/40 px-2 py-1 text-left font-medium">
+                  <div {...(readOnly ? {} : drag.sourceProps(field.id))}>
+                    <FieldHeader document={document} field={field} readOnly={readOnly} commit={commitField} />
+                  </div>
+                  {drag.marker?.id === field.id && <span className={`pointer-events-none absolute inset-y-0 z-20 w-[3px] bg-blue-500 ${drag.marker.after ? "right-0" : "left-0"}`} />}
+                  {!readOnly && <ColumnResizeHandle key={memo.id} name={field.name} width={fieldWidths[index]!}
+                    preview={width => setPreviewWidth(width === null ? null : { fieldId: field.id, width })}
+                    commit={width => void editColumns(columns => {
+                      const index = columns.findIndex(column => column.fieldId === field.id);
+                      if (index >= 0) columns[index] = { ...columns[index]!, width };
+                    })} />}
                 </th>
+                </TableColumnMenu>
               ))}
               <th scope="col" className="border-b border-slate-200 bg-muted/40" />
             </tr>
@@ -1478,12 +1927,13 @@ export const TableEditorPane = ({
                   <tr
                     ref={rowVirtualizer.measureElement}
                     data-index={item.index}
+                    style={{ height: ROW_HEIGHT[rowHeight] }}
                     data-record-id={row.id}
                     aria-rowindex={item.index + 2}
                     className="hover:bg-muted/25"
                   >
-                    {document.fields.map((field) => (
-                      <td key={field.id} className="border-b border-border/70 px-2 py-1 align-top">
+                    {gridFields.map((field, index) => (
+                      <td key={field.id} style={sticky[index]} onKeyDown={handleCellTab} className="grid-data-cell relative overflow-hidden border-b border-border/70 px-2 py-1 align-top">
                         {field.page && onOpenPage && !readOnly && !(editing?.fieldId === field.id && editing.recordId === row.id)
                           ? renderPageTitle(field, row) : renderRecordCell(field, row)}
                       </td>
@@ -1500,7 +1950,7 @@ export const TableEditorPane = ({
           </tbody>
         </table>
         </>}
-        {visibleRecords.length === 0 ? (
+        {visibleRecords.length === 0 && activeView.layout?.type !== "chart" ? (
           <p className="px-4 py-8 text-sm text-slate-500">{filtered ? t("structuredTable.noMatches") : t("structuredTable.empty")}</p>
         ) : null}
       </div>

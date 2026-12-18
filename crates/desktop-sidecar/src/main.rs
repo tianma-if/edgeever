@@ -423,6 +423,7 @@ mod tests {
             .execute_batch(
                 "PRAGMA foreign_keys = ON;
                  CREATE TABLE _edgeever_sidecar_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
+                 CREATE TABLE _edgeever_sidecar_outbox (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT NOT NULL);
                  CREATE TABLE notebooks (
                    id TEXT PRIMARY KEY,
                    slug TEXT,
@@ -440,6 +441,7 @@ mod tests {
                    source_memo_ids TEXT NOT NULL,
                    merge_source_count INTEGER NOT NULL,
                    merged_into_memo_id TEXT REFERENCES memos(id),
+                   row_table_id TEXT, row_record_id TEXT,
                    created_at TEXT NOT NULL,
                    updated_at TEXT NOT NULL,
                    deleted_at TEXT
@@ -549,6 +551,7 @@ mod tests {
         database
             .execute_batch(
                 "PRAGMA foreign_keys = ON;
+                 CREATE TABLE _edgeever_sidecar_outbox (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT NOT NULL);
                  CREATE TABLE notebooks (
                    id TEXT PRIMARY KEY,
                    parent_id TEXT REFERENCES notebooks(id),
@@ -575,6 +578,7 @@ mod tests {
                    source_memo_ids TEXT NOT NULL,
                    merge_source_count INTEGER NOT NULL,
                    merged_into_memo_id TEXT REFERENCES memos(id),
+                   row_table_id TEXT, row_record_id TEXT,
                    created_at TEXT NOT NULL,
                    updated_at TEXT NOT NULL,
                    deleted_at TEXT
@@ -725,6 +729,7 @@ mod tests {
         database
             .execute_batch(
                 "PRAGMA foreign_keys = ON;
+                 CREATE TABLE _edgeever_sidecar_outbox (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id TEXT NOT NULL);
                  CREATE TABLE notebooks (
                    id TEXT PRIMARY KEY,
                    parent_id TEXT REFERENCES notebooks(id),
@@ -751,6 +756,7 @@ mod tests {
                    source_memo_ids TEXT NOT NULL,
                    merge_source_count INTEGER NOT NULL,
                    merged_into_memo_id TEXT REFERENCES memos(id),
+                   row_table_id TEXT, row_record_id TEXT,
                    created_at TEXT NOT NULL,
                    updated_at TEXT NOT NULL,
                    deleted_at TEXT
@@ -877,6 +883,7 @@ mod tests {
                    source_memo_ids TEXT NOT NULL,
                    merge_source_count INTEGER NOT NULL,
                    merged_into_memo_id TEXT REFERENCES memos(id),
+                   row_table_id TEXT, row_record_id TEXT,
                    created_at TEXT NOT NULL,
                    updated_at TEXT NOT NULL,
                    deleted_at TEXT

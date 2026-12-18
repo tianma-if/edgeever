@@ -30,6 +30,15 @@ const ownedDirectoriesExist = async (paths) => {
   return true;
 };
 
+export const isSameRegularFile = async (candidatePath, target, { stat = lstat, resolvePath = realpath } = {}) => {
+  const info = await stat(candidatePath, { bigint: true }).catch(() => null);
+  if (!info || !info.isFile() || info.isSymbolicLink()) return false;
+  if (target?.info?.ino && info.ino === target.info.ino && info.dev === target.info.dev) return true;
+  if (!target?.realpath) return false;
+  const resolved = await resolvePath(candidatePath).catch(() => null);
+  return resolved === target.realpath;
+};
+
 export class BackupManager {
   constructor({ userData, defaultDirectory, secureStorage, platform = process.platform, workerFactory, offsite = null, onChange = () => {}, onSuccess = () => {}, onDiagnostic = () => {}, version = { edgeeverVersion: "unknown", buildId: "unknown" } }) {
     Object.assign(this, { userData, defaultDirectory, secureStorage, platform, offsite, onChange, onSuccess, onDiagnostic, version });
@@ -346,14 +355,21 @@ export class BackupManager {
   }
   async completePublication(entry, isCurrent = () => true) {
     if (!isCurrent()) return false;
-    const publishedPath = await realpath(join(entry.directory, this.record.backupSetId, entry.name));
+    const publishedFile = join(entry.directory, this.record.backupSetId, entry.name);
+    const [publishedStat, publishedPath] = await Promise.all([
+      lstat(publishedFile, { bigint: true }),
+      realpath(publishedFile),
+    ]);
+    const publishedTarget = {
+      info: publishedStat.isFile() && !publishedStat.isSymbolicLink() ? publishedStat : null,
+      realpath: publishedPath,
+    };
     const history = [];
     for (const old of this.record.history) {
       if (old.directory === entry.directory) {
         if (old.name === entry.name) continue;
         const path = join(old.directory, this.record.backupSetId, old.name);
-        const resolved = await lstat(path).then((info) => info.isFile() && !info.isSymbolicLink() ? realpath(path) : null).catch(() => null);
-        if (resolved === publishedPath) continue;
+        if (await isSameRegularFile(path, publishedTarget)) continue;
       }
       history.push(old);
     }

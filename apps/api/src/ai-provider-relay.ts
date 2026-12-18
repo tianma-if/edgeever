@@ -3,8 +3,15 @@ import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "./api-context";
 import { apiError } from "./http-errors";
 import { getWorkspaceId, requireScopes } from "./request-auth";
+import { decryptAiRequestHeaders } from "./ai-service";
 
-type Provider = { provider: string; base_url: string };
+type Provider = {
+  provider: string;
+  base_url: string;
+  custom_headers_encrypted?: string | null;
+  created_at?: string;
+  id?: string;
+};
 const relayHeaders = new Set([
   "authorization", "x-api-key", "x-goog-api-key", "content-type", "accept",
   "anthropic-version", "anthropic-beta", "anthropic-dangerous-direct-browser-access",
@@ -58,12 +65,28 @@ export const registerAiProviderRelay = (app: Hono<AppEnv>, fetchProvider: typeof
       }
     } catch { return apiError(c, "ai_relay_invalid", "Invalid model request.", 400); }
     const workspaceId = getWorkspaceId(c);
+    // Deterministic first-match order: oldest provider first, then id as tie-breaker.
+    // Known limitation: if multiple enabled providers in one workspace share the same base URL,
+    // custom headers come only from the first matching config; the relay protocol is unchanged.
     const rows = await c.env.storage.db.prepare(
-      `SELECT provider, base_url FROM ai_provider_configs WHERE workspace_id = ? AND is_enabled = 1
-       UNION ALL SELECT 'openai-compatible' AS provider, base_url FROM ai_transcription_providers WHERE workspace_id = ? AND is_enabled = 1`,
+      `SELECT provider, base_url, custom_headers_encrypted, created_at, id FROM ai_provider_configs WHERE workspace_id = ? AND is_enabled = 1
+       UNION ALL SELECT 'openai-compatible' AS provider, base_url, NULL AS custom_headers_encrypted, created_at, id FROM ai_transcription_providers WHERE workspace_id = ? AND is_enabled = 1
+       ORDER BY created_at ASC, id ASC`,
     ).bind(workspaceId, workspaceId).all<Provider>();
-    if (!rows.results.some(config => isConfiguredAiEndpoint(target, method, config))) {
+    const matched = rows.results.find(config => isConfiguredAiEndpoint(target, method, config));
+    if (!matched) {
       return apiError(c, "ai_relay_target_denied", "Save and enable this model service before using the browser fallback.", 403);
+    }
+    try {
+      const savedHeaders = await decryptAiRequestHeaders(matched.custom_headers_encrypted, c.env);
+      for (const [name, value] of Object.entries(savedHeaders ?? {})) headers.set(name, value);
+    } catch {
+      return apiError(
+        c,
+        "ai_credentials_unavailable",
+        "The saved AI request headers cannot be decrypted. Restore the deployment authentication secret or credential encryption key.",
+        503,
+      );
     }
     try {
       const requestInit: RequestInit & { duplex?: "half" } = {

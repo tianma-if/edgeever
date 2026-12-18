@@ -1,0 +1,71 @@
+table[data-row-height] tr[data-record-id] > td {
+  padding-block: 3px 4px;
+}
+
+table[data-row-height="low"] tr[data-record-id] > td {
+  vertical-align: middle;
+}
+
+table[data-row-height="low"] { --attachment-height: 32px; }
+table[data-row-height="medium"] { --cell-lines: 2; --attachment-height: 56px; }
+table[data-row-height="high"] { --cell-lines: 3; --attachment-height: 80px; }
+table[data-row-height="extraHigh"] { --cell-lines: 5; --attachment-height: 128px; }
+
+table[data-row-height] .grid-attachments {
+  max-height: var(--attachment-height, none);
+  overflow-y: auto;
+}
+
+table[data-row-height] .grid-attachments > * {
+  flex-shrink: 0;
+}
+
+table[data-row-height]:not([data-row-height="low"]) .grid-text-button {
+  height: auto;
+  min-height: 32px;
+  padding-block: 6px;
+}
+
+table[data-row-height]:not([data-row-height="low"]) .grid-cell-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--cell-lines, none);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  line-height: 20px;
+}
+
+/* The table cell (including a frozen one) is the containing block. Extend
+   native controls without changing their layout or synthesizing clicks. */
+.grid-data-cell {
+  isolation: isolate;
+}
+
+.grid-data-cell .grid-hit:enabled {
+  position: static;
+  scale: none;
+}
+
+.grid-data-cell .grid-hit:enabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.grid-data-cell:has(.grid-hit:enabled):hover {
+  background-image: linear-gradient(hsl(var(--muted) / 0.4), hsl(var(--muted) / 0.4));
+}
+
+.grid-data-cell .grid-inline-editor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 8px 15px;
+  line-height: 20px;
+  border: 1px solid hsl(var(--primary));
+  border-radius: 4px;
+  outline: none;
+}

@@ -1,17 +1,32 @@
 import { strict as assert } from "node:assert";
 import { mock } from "bun:test";
 import { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { enUS } from "@edgeever/shared/i18n/en-US";
 
+// React DOM probes input-event support at module load; expose a DOM with `oninput`
+// before loading it so controlled textarea changes behave like a browser.
+const bootstrapWindow = parseHTML("<!DOCTYPE html><html><body></body></html>").window;
+bootstrapWindow.document.oninput = null;
+globalThis.window = bootstrapWindow;
+globalThis.document = bootstrapWindow.document;
+const { createRoot } = await import("react-dom/client");
+
+class ApiRequestError extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 const apiHandlers = {};
-const realApiModule = await import("@/lib/api");
 mock.module("@/lib/api", () => ({
-  ...realApiModule,
+  ApiRequestError,
   api: new Proxy(
     {},
     {
@@ -45,7 +60,11 @@ const cleanup = async () => {
   for (const key of Object.keys(apiHandlers)) delete apiHandlers[key];
 };
 
-const mountDialog = async ({ existingProviderIds = ["prov-1"], suggestedDisplayName = "Gateway 1" } = {}) => {
+const mountDialog = async ({
+  existingProviderIds = ["prov-1"],
+  suggestedDisplayName = "Gateway 1",
+  customHeadersSupported = false,
+} = {}) => {
   const { window } = parseHTML("<!DOCTYPE html><html><body><div id='root'></div></body></html>");
   globalThis.window = window;
   globalThis.document = window.document;
@@ -53,6 +72,8 @@ const mountDialog = async ({ existingProviderIds = ["prov-1"], suggestedDisplayN
   globalThis.Node = window.Node;
   globalThis.HTMLElement = window.HTMLElement;
   globalThis.HTMLFormElement = window.HTMLFormElement;
+  globalThis.HTMLTextAreaElement = window.HTMLTextAreaElement;
+  globalThis.HTMLInputElement = window.HTMLInputElement;
   globalThis.DocumentFragment = function DocumentFragment() {
     return window.document.createDocumentFragment();
   };
@@ -72,6 +93,7 @@ const mountDialog = async ({ existingProviderIds = ["prov-1"], suggestedDisplayN
     encryptionConfigured: true,
     existingProviderIds,
     suggestedDisplayName,
+    customHeadersSupported,
     onSettingsChanged: async () => { settingsChangedCalls.push(true); },
   };
   root = createRoot(window.document.getElementById("root"));
@@ -108,8 +130,18 @@ const mountDialog = async ({ existingProviderIds = ["prov-1"], suggestedDisplayN
   };
   const findButton = (label) =>
     [...window.document.querySelectorAll("button")].find((button) => button.textContent.includes(label));
+  const setValue = async (element, value) => {
+    const prototype = element instanceof window.HTMLTextAreaElement
+      ? window.HTMLTextAreaElement.prototype
+      : window.HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
+    await act(async () => {
+      setter?.call(element, value);
+      element.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  };
   await render();
-  return { window, document: window.document, text, render, flushUntil, click, submit, findButton, openChanges, settingsChangedCalls };
+  return { window, document: window.document, text, render, flushUntil, click, submit, findButton, setValue, openChanges, settingsChangedCalls };
 };
 
 const discoveredModelsPayload = {
@@ -258,6 +290,63 @@ try {
   assert.deepEqual(updatedDefaults, ["aim-1", "aim-1"]);
   assert.equal(h.settingsChangedCalls.length, 2);
   assert.ok(!h.text().includes("HTTP 500: default failed"));
+} finally {
+  await cleanup();
+}
+
+// Case 4: custom headers are hidden unless supported, validated, sent on create, and reset on reopen
+try {
+  const settingsAfterCreate = {
+    providers: [
+      { id: "prov-1", name: "Gateway 1", models: [] },
+      { id: "prov-2", name: "Gateway 1", models: [] },
+    ],
+  };
+  const createdPayloads = [];
+  const installHandlers = () => {
+    apiHandlers.createAiProvider = async (payload) => {
+      createdPayloads.push(payload);
+      return settingsAfterCreate;
+    };
+    apiHandlers.discoverAiProviderModels = async () => discoveredModelsPayload;
+  };
+  installHandlers();
+
+  const hidden = await mountDialog({ suggestedDisplayName: "Gateway 1" });
+  assert.equal(hidden.document.querySelector("textarea"), null);
+  assert.ok(!hidden.text().includes(enUS.aiModel.customHeaders));
+  await cleanup();
+
+  installHandlers();
+  const h = await mountDialog({ suggestedDisplayName: "Gateway 1", customHeadersSupported: true });
+  const textarea = h.document.querySelector("textarea");
+  assert.ok(textarea);
+  assert.ok(h.text().includes(enUS.aiModel.customHeaders));
+  assert.ok(h.text().includes(enUS.aiModel.customHeadersCreateHint));
+
+  await h.setValue(textarea, "missing-colon");
+  assert.ok(h.text().includes(enUS.aiModel.customHeadersInvalidFormat));
+  assert.equal(h.findButton(enUS.aiModel.createProvider).hasAttribute("disabled"), true);
+  await h.submit();
+  assert.equal(createdPayloads.length, 0);
+
+  const validText = "X-OpenCode-Session: ses_test\nX-Extra: value:with:colons";
+  await h.setValue(h.document.querySelector("textarea"), validText);
+  assert.ok(!h.text().includes(enUS.aiModel.customHeadersInvalidFormat));
+  assert.equal(h.findButton(enUS.aiModel.createProvider).hasAttribute("disabled"), false);
+  await h.submit();
+  assert.equal(await h.flushUntil(() => h.text().includes(enUS.aiModel.wizardTestSelected)), true);
+  assert.deepEqual(createdPayloads[0].customHeaders, {
+    "x-opencode-session": "ses_test",
+    "x-extra": "value:with:colons",
+  });
+
+  await h.render({ open: false });
+  await h.render({ open: true });
+  assert.equal(h.document.querySelector("textarea").value, "");
+  await h.submit();
+  assert.equal(await h.flushUntil(() => h.text().includes(enUS.aiModel.wizardTestSelected)), true);
+  assert.equal("customHeaders" in createdPayloads[1], false);
 } finally {
   await cleanup();
 }

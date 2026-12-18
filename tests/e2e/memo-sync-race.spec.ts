@@ -324,7 +324,7 @@ test("preserves a mind-map draft when an earlier autosave is acknowledged", asyn
     await nodeInput.press("Escape");
     await expect(canvas).toContainText("remote-after-cancel");
 
-    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 50));
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1_000));
     // Returning tags to their saved values leaves the existing tagsDirty flag
     // set. It must not mask an outline confirmation being canceled.
     await page.getByRole("button", { name: "选择笔记标签", exact: true }).click();

@@ -20,7 +20,7 @@ export type CapturedTweet = {
   quotedText: string;
   datetime: string;
   statusUrl: string;
-  images: Array<{ url: string; alt: string }>;
+  images: Array<{ url: string; alt: string; quoted?: boolean }>;
 };
 
 export type CapturedTweetFailure = {
@@ -30,6 +30,7 @@ export type CapturedTweetFailure = {
 
 export type TweetNoteImage = {
   resourceId: string;
+  quoted?: boolean;
   alt: string;
 };
 
@@ -139,8 +140,9 @@ export const isCapturedTweet = (value: unknown): value is CapturedTweet | Captur
     && typeof record.datetime === "string"
     && typeof record.statusUrl === "string"
     && record.images.every((image) => {
-      const item = image as { url?: unknown; alt?: unknown };
-      return typeof item?.url === "string" && typeof item?.alt === "string";
+      const item = image as { url?: unknown; alt?: unknown; quoted?: unknown };
+      return typeof item?.url === "string" && typeof item?.alt === "string"
+        && (item.quoted === undefined || typeof item.quoted === "boolean");
     });
 };
 
@@ -165,16 +167,16 @@ export const tweetNoteMarkdown = (input: {
   if (author) blocks.push(author);
   const text = cleanTweetText(input.text);
   if (text) blocks.push(text);
+  const photo = (image: TweetNoteImage) =>
+    `![${imageAltText(image.alt, input.altFallback)}](/api/v1/resources/${encodeURIComponent(image.resourceId)}/blob)`;
+  blocks.push(...input.images.filter((image) => !image.quoted).map(photo));
   const quoted = cleanTweetText(input.quotedText);
-  if (quoted) {
+  const quotedImages = input.images.filter((image) => image.quoted).map(photo);
+  if (quoted || quotedImages.length) {
     const quoteAuthor = tweetAuthorLine(input.quotedDisplayName, input.quotedHandle);
-    const lines = quoteAuthor ? [quoteAuthor, ...quoted.split("\n")] : quoted.split("\n");
-    blocks.push(lines.map((line) => `> ${line}`).join("\n"));
-  }
-  if (input.images.length > 0) {
-    blocks.push(input.images.map((image) => (
-      `![${imageAltText(image.alt, input.altFallback)}](/api/v1/resources/${encodeURIComponent(image.resourceId)}/blob)`
-    )).join("\n\n"));
+    const lines = [quoteAuthor, quoted].filter(Boolean).join("\n");
+    const content = [lines, ...quotedImages].filter(Boolean).join("\n\n");
+    blocks.push(content.split("\n").map((line) => `> ${line}`).join("\n"));
   }
   const footer = [
     `${input.sourceLabel}: [${escapeMarkdownLabel(input.statusUrl)}](${markdownDestination(input.statusUrl)})`,
@@ -198,7 +200,7 @@ export const saveCapturedTweetNote = async (
     quotedText: string;
     datetime: string;
     statusUrl: string;
-    images: Array<{ bytes: Uint8Array; mimeType: string; filename: string; alt: string }>;
+    images: Array<{ bytes: Uint8Array; mimeType: string; filename: string; alt: string; quoted?: boolean }>;
     capturedAt: string;
     sourceLabel: string;
     capturedAtLabel: string;
@@ -228,7 +230,7 @@ export const saveCapturedTweetNote = async (
   for (const image of input.images) {
     try {
       const resource = await client.uploadImage(memoId, image);
-      if (resource.id) uploaded.push({ resourceId: resource.id, alt: image.alt });
+      if (resource.id) uploaded.push({ resourceId: resource.id, alt: image.alt, quoted: image.quoted });
     } catch {
       // The text note is still useful when one attachment cannot be stored.
     }

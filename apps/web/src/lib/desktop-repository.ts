@@ -23,7 +23,7 @@ import {
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
 import { buildClientSearchPlan } from "@edgeever/shared/search-segmentation";
 import type { EdgeEverRepository } from "@/lib/repository";
-import { api, getCachedDesktopSession, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
+import { api, ApiRequestError, getCachedDesktopSession, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import {
   combineResourceSummaries,
   EMPTY_RESOURCE_SUMMARY,
@@ -203,6 +203,34 @@ export const cancelPendingDesktopImportMemo = async (memoId: string) => {
   const result = await request("memo.delete", { memoId, permanent: true, cancelPendingCreate: true });
   window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
   return result;
+};
+
+export const openDesktopRowPage = async (tableId: string, recordId: string) => {
+  const cached = await request("memo.rowPage", { tableId, recordId });
+  if (cached.id) {
+    const { memo } = await request("memo.get", { memoId: cached.id, includeDeleted: true });
+    if (memo.isDeleted) throw new ApiRequestError("Row note in trash", 409, "row_page_trashed");
+    return { memo, cached: true };
+  }
+  if (!navigator.onLine || !getConfiguredDesktopApiBaseUrl()) {
+    throw new ApiRequestError("Connection required", 0, "row_page_offline");
+  }
+  if (cached.pending) throw new ApiRequestError("Pending table changes", 409, "row_page_pending");
+  const { memo } = await api.openTablePage(tableId, recordId).catch((error: unknown) => {
+    if (error instanceof TypeError && /failed to fetch|networkerror|fetch failed|load failed/i.test(error.message)) {
+      throw new ApiRequestError("Connection required", 0, "row_page_offline");
+    }
+    throw error;
+  });
+  await request("sync.apply", {
+    changes: [{ entityType: "memo", operation: "upsert", entityId: memo.id, memo, notebook: null }],
+    cacheRowPageSince: cached.observedChange,
+  });
+  const stored = (await request("memo.get", { memoId: memo.id })).memo;
+  if (stored.rowPage?.tableId !== tableId || stored.rowPage.recordId !== recordId) {
+    throw new Error("row_page_changed");
+  }
+  return { memo: stored, cached: false };
 };
 
 export const createDesktopRepository = (): EdgeEverRepository => ({

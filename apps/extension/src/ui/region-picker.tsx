@@ -5,7 +5,7 @@ import { Button, Status } from "./primitives";
 import { t } from "../i18n";
 import { isFeishuDocument } from "../feishu-document-url";
 import { readFeishuDocument } from "../feishu-clip";
-import { regionMarkdown, regionWrapper, RegionSelection, selectableRegion } from "../region-selection";
+import { regionMarkdown, regionWrapper, RegionSelection, selectableRegion, smallestSelectableRegion } from "../region-selection";
 
 declare const __CLIP_REGION_CSS__: string;
 type PickerService = { dispose: () => void; busy: () => boolean };
@@ -115,8 +115,18 @@ export function startRegionPicker() {
   }
   const ours = (event: Event) => event.composedPath().includes(host);
   const regionAt = (event: Event) => {
-    const element = event.composedPath().find(node => node instanceof HTMLElement);
-    return element instanceof HTMLElement && selectableRegion(element) ? regionWrapper(element) : null;
+    const matched = event.composedPath().find((node): node is HTMLElement => node instanceof HTMLElement);
+    const element: HTMLElement | undefined = matched;
+    const selectable = element ? selectableRegion(element) : false;
+    if (selectable) return regionWrapper(element!);
+    // Control-only overlays (for example another extension's toolbar above an
+    // article) are not readable content. Fall back to the page content stacked
+    // at the same point so the user can still select the article underneath.
+    if (!("clientX" in event) || !("clientY" in event)) return null;
+    const x = event.clientX, y = event.clientY;
+    if (typeof x !== "number" || typeof y !== "number") return null;
+    const fallback = smallestSelectableRegion(element?.ownerDocument ?? document, x, y);
+    return fallback ? regionWrapper(fallback) : null;
   };
   window.addEventListener("pointermove", event => {
     if (ours(event) || selection || busy) return;

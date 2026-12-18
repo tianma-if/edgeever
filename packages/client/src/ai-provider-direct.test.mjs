@@ -44,6 +44,37 @@ describe("discoverAiModels", () => {
       .rejects.toThrow("HTTP 401: invalid key Bearer [redacted]");
   });
 
+  test("merges validated requestHeaders without overriding built-in auth headers", async () => {
+    const seen = {};
+    const models = await discoverAiModels({
+      ...config,
+      requestHeaders: {
+        "X-OpenCode-Session": " ses_models ",
+        "cf-aig-authorization": "Bearer cf-gateway",
+        authorization: "Bearer replaced",
+        "x-api-key": "replaced",
+        cookie: "session=secret",
+        "x-forwarded-for": "203.0.113.5",
+        "sec-fetch-site": "cross-site",
+        "cf-connecting-ip": "203.0.113.5",
+      },
+    }, async (_url, init) => {
+      const headers = new Headers(init?.headers);
+      for (const [name, value] of headers.entries()) seen[name] = value;
+      return Response.json({ data: [{ id: "deepseek-v4.1-flash" }] });
+    });
+    expect(models).toEqual([{ modelId: "deepseek-v4.1-flash", displayName: "deepseek-v4.1-flash" }]);
+    expect(seen["x-opencode-session"]).toBe("ses_models");
+    expect(seen["cf-aig-authorization"]).toBe("Bearer cf-gateway");
+    expect(seen.authorization).toBe("Bearer gw-key");
+    expect(seen.accept).toBe("application/json");
+    expect(seen.cookie).toBeUndefined();
+    expect(seen["x-forwarded-for"]).toBeUndefined();
+    expect(seen["sec-fetch-site"]).toBeUndefined();
+    expect(seen["cf-connecting-ip"]).toBeUndefined();
+    expect(seen["x-api-key"]).toBeUndefined();
+  });
+
   test("keeps provider-specific headers and strips Google's models/ prefix", async () => {
     await expect(discoverAiModels({ ...config, provider: "anthropic" }, async (_url, init) => {
       const headers = new Headers(init?.headers);

@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  BOOKMARK_CARD_NODE_TYPE,
   createEdgeEverDocumentExtensions,
   docToMarkdown,
+  EMBEDDED_CANVAS_NODE_TYPE,
   IMAGE_GALLERY_NODE_TYPE,
   markdownToDoc,
   MERGE_DIVIDER_MARKDOWN_MARKER,
@@ -39,6 +41,8 @@ describe("shared document extensions", () => {
     expect(names).toContain("detailsContent");
     expect(names).toContain("edgeeverPluginEmbed");
     expect(names).toContain("edgeeverVideoEmbed");
+    expect(names).toContain(BOOKMARK_CARD_NODE_TYPE);
+    expect(names).toContain(EMBEDDED_CANVAS_NODE_TYPE);
     expect(names).toContain("markdown");
   });
 

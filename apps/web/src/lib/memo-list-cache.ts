@@ -236,6 +236,7 @@ const mergeMemoSummaryInLists = (
 
     const flatMemos = current.pages.flatMap((page) => page.memos);
     const existingMemo = flatMemos.find((item) => item.id === summary.id);
+    if (!existingMemo && summary.rowPage && queryKey[10] === true) continue;
     const matchesStaticConstraints = memoMatchesStaticListConstraints(summary, queryKey);
     const currentTotalCount = current.pages[0]?.totalCount ?? flatMemos.length;
 

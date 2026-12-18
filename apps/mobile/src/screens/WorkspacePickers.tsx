@@ -1,3 +1,4 @@
+import Feather from "@expo/vector-icons/Feather";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@edgeever/client/mobile";
 import { useQuery } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import {
   Folder,
   Plus,
   Search,
+  Sliders,
   Tag,
   TagPlus,
   X,
@@ -26,7 +28,15 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Alert, Pressable, Text, TextInput } from "../components/LocalizedText";
+import { NotebookAppearanceBadge } from "../components/NotebookAppearanceBadge";
 import { useMobileLocale } from "../lib/mobile-locale";
+import {
+  MOBILE_QUICK_NOTEBOOK_COLORS,
+  MOBILE_QUICK_NOTEBOOK_ICONS,
+  resolveMobileNotebookFeatherIcon,
+  resolveMobileNotebookPresentation,
+} from "../lib/mobile-notebook-appearance";
+import { useMobileTheme } from "../lib/mobile-theme";
 import { listLocalTags } from "../lib/local-mirror";
 import { useSession } from "../lib/session";
 import {
@@ -85,6 +95,92 @@ const useAutoCenterSelectedScrollRow = (visible: boolean, selectedKey: string) =
   return { onRowLayout, onViewportLayout, scrollRef };
 };
 
+export type NotebookAppearanceDraft = {
+  icon?: string | null;
+  color?: string | null;
+};
+
+const NotebookAppearanceSelector = ({
+  color,
+  icon,
+  onChangeColor,
+  onChangeIcon,
+}: {
+  color: string | null;
+  icon: string | null;
+  onChangeColor: (color: string | null) => void;
+  onChangeIcon: (icon: string | null) => void;
+}) => (
+  <>
+    <View style={styles.notebookAppearanceSection}>
+      <Text style={styles.notebookAppearanceLabel}>颜色</Text>
+      <View style={styles.notebookAppearanceRow}>
+        <Pressable
+          accessibilityLabel="默认颜色"
+          accessibilityRole="button"
+          accessibilityState={{ selected: color === null }}
+          onPress={() => onChangeColor(null)}
+          style={[styles.notebookColorChip, color === null && styles.notebookColorChipActive]}
+        >
+          <View style={styles.notebookColorDefaultDot} />
+        </Pressable>
+        {MOBILE_QUICK_NOTEBOOK_COLORS.map((colorHex) => {
+          const selected = color === colorHex;
+          return (
+            <Pressable
+              key={colorHex}
+              accessibilityLabel={`颜色 ${colorHex}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onChangeColor(selected ? null : colorHex)}
+              style={[
+                styles.notebookColorChip,
+                { backgroundColor: colorHex, borderColor: colorHex },
+                selected && styles.notebookColorChipActive,
+              ]}
+            >
+              {selected ? <Check color="#ffffff" size={14} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+    <View style={styles.notebookAppearanceSection}>
+      <Text style={styles.notebookAppearanceLabel}>图标</Text>
+      <View style={styles.notebookAppearanceRow}>
+        <Pressable
+          accessibilityLabel="默认图标"
+          accessibilityRole="button"
+          accessibilityState={{ selected: icon === null }}
+          onPress={() => onChangeIcon(null)}
+          style={[styles.notebookIconChip, icon === null && styles.notebookIconChipActive]}
+        >
+          <Text style={styles.notebookAppearanceLabel}>默认</Text>
+        </Pressable>
+        {MOBILE_QUICK_NOTEBOOK_ICONS.map((iconId) => {
+          const selected = icon === iconId;
+          return (
+            <Pressable
+              key={iconId}
+              accessibilityLabel={`图标 ${iconId}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onChangeIcon(selected ? null : iconId)}
+              style={[styles.notebookIconChip, selected && styles.notebookIconChipActive]}
+            >
+              <Feather
+                color={selected ? "#059669" : "#64748b"}
+                name={resolveMobileNotebookFeatherIcon(iconId)}
+                size={15}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  </>
+);
+
 export const NotebookPickerModal = ({
   activeNotebookId,
   includeAllNotes = true,
@@ -92,6 +188,7 @@ export const NotebookPickerModal = ({
   onClose,
   onCreate,
   onSelect,
+  onUpdateAppearance,
   title,
   visible,
 }: {
@@ -100,19 +197,35 @@ export const NotebookPickerModal = ({
   title?: string;
   notebooks: Notebook[];
   onClose: () => void;
-  onCreate?: (name: string, parentId: string | null) => Promise<string>;
+  onCreate?: (
+    name: string,
+    parentId: string | null,
+    appearance?: NotebookAppearanceDraft,
+  ) => Promise<string>;
   onSelect: (notebookId: string) => void;
+  onUpdateAppearance?: (
+    notebookId: string,
+    appearance: { icon: string | null; color: string | null },
+  ) => Promise<void>;
   visible: boolean;
 }) => {
   const { translate } = useMobileLocale();
+  const { resolvedTheme } = useMobileTheme();
   const safeAreaInsets = useSafeAreaInsets();
   const [searchText, setSearchText] = useState("");
   const [creating, setCreating] = useState(false);
   const [newNotebookName, setNewNotebookName] = useState("");
   const [newNotebookParentId, setNewNotebookParentId] = useState<string | null>(null);
+  const [newNotebookIcon, setNewNotebookIcon] = useState<string | null>(null);
+  const [newNotebookColor, setNewNotebookColor] = useState<string | null>(null);
   const [createError, setCreateError] = useState("");
   const [isSavingNotebook, setIsSavingNotebook] = useState(false);
   const createInFlight = useRef(false);
+  const [editingNotebookId, setEditingNotebookId] = useState<string | null>(null);
+  const [editingIcon, setEditingIcon] = useState<string | null>(null);
+  const [editingColor, setEditingColor] = useState<string | null>(null);
+  const [editingError, setEditingError] = useState("");
+  const [isUpdatingAppearance, setIsUpdatingAppearance] = useState(false);
   const [collapsedNotebookIds, setCollapsedNotebookIds] = useState<Set<string>>(() => new Set());
   const selectedScroll = useAutoCenterSelectedScrollRow(visible, activeNotebookId);
   const notebookOptions = flattenNotebooks(notebooks);
@@ -133,7 +246,13 @@ export const NotebookPickerModal = ({
       setCreating(false);
       setNewNotebookName("");
       setNewNotebookParentId(null);
+      setNewNotebookIcon(null);
+      setNewNotebookColor(null);
       setCreateError("");
+      setEditingNotebookId(null);
+      setEditingIcon(null);
+      setEditingColor(null);
+      setEditingError("");
       setCollapsedNotebookIds(new Set(Array.from(childNotebookIds).filter((notebookId) => !activeNotebookAncestorIds.has(notebookId))));
     }
   }, [visible, activeNotebookId, notebooks]);
@@ -147,13 +266,47 @@ export const NotebookPickerModal = ({
     setIsSavingNotebook(true);
     setCreateError("");
     try {
-      const notebookId = await onCreate(name, newNotebookParentId);
+      const appearance = newNotebookIcon || newNotebookColor
+        ? { icon: newNotebookIcon, color: newNotebookColor }
+        : undefined;
+      const notebookId = await onCreate(name, newNotebookParentId, appearance);
       onSelect(notebookId);
     } catch (error) {
       setCreateError(error instanceof Error ? error.message : "创建笔记本失败，请重试");
     } finally {
       createInFlight.current = false;
       setIsSavingNotebook(false);
+    }
+  };
+
+  const openAppearanceEditor = (notebook: Notebook) => {
+    if (editingNotebookId === notebook.id) {
+      setEditingNotebookId(null);
+      setEditingError("");
+      return;
+    }
+    setEditingNotebookId(notebook.id);
+    setEditingIcon(notebook.icon ?? null);
+    setEditingColor(notebook.color ?? null);
+    setEditingError("");
+  };
+
+  const submitAppearanceEdit = async () => {
+    if (!onUpdateAppearance || !editingNotebookId || isUpdatingAppearance) {
+      return;
+    }
+    setIsUpdatingAppearance(true);
+    setEditingError("");
+    try {
+      await onUpdateAppearance(editingNotebookId, {
+        icon: editingIcon,
+        color: editingColor,
+      });
+      setEditingNotebookId(null);
+    } catch (error) {
+      setEditingError(error instanceof Error ? error.message : "更新外观失败，请重试");
+    } finally {
+      setIsUpdatingAppearance(false);
     }
   };
 
@@ -209,6 +362,12 @@ export const NotebookPickerModal = ({
                       </Pressable>
                     ) : null}
                   </View>
+                  <NotebookAppearanceSelector
+                    color={newNotebookColor}
+                    icon={newNotebookIcon}
+                    onChangeColor={setNewNotebookColor}
+                    onChangeIcon={setNewNotebookIcon}
+                  />
                   {createError ? <Text accessibilityRole="alert" style={styles.notebookCreateError}>{createError}</Text> : null}
                   <Pressable accessibilityLabel="创建笔记本" accessibilityRole="button" accessibilityState={{ disabled: !newNotebookName.trim() || isSavingNotebook }} disabled={!newNotebookName.trim() || isSavingNotebook} onPress={() => void submitNewNotebook()} style={styles.notebookCreateSubmit}>
                     {isSavingNotebook ? <ActivityIndicator color="#ffffff" size="small" /> : <Text style={styles.notebookCreateSubmitText}>创建笔记本</Text>}
@@ -274,39 +433,107 @@ export const NotebookPickerModal = ({
               </Pressable>
             ) : null}
           </View>
-          {visibleNotebookOptions.map(({ depth, notebook }) => (
-            <View
-              key={notebook.id}
-              onLayout={(event) => selectedScroll.onRowLayout(notebook.id, event)}
-              style={[styles.notebookPickerRow, activeNotebookId === notebook.id && styles.notebookPickerRowActive, depth > 0 && { marginLeft: Math.min(depth * 18, 54) }]}
-            >
-              {childNotebookIds.has(notebook.id) && !searchQuery ? (
-                <Pressable
-                  accessibilityLabel={`${collapsedNotebookIds.has(notebook.id) ? "展开" : "收起"} ${notebook.name}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: !collapsedNotebookIds.has(notebook.id) }}
-                  onPress={() => toggleNotebookCollapsed(notebook.id)}
-                  style={styles.notebookTreeToggle}
+          {visibleNotebookOptions.map(({ depth, notebook }) => {
+            const presentation = resolveMobileNotebookPresentation(notebook, {
+              dark: resolvedTheme === "dark",
+            });
+            const isEditingAppearance = editingNotebookId === notebook.id;
+            return (
+              <View key={notebook.id}>
+                <View
+                  onLayout={(event) => selectedScroll.onRowLayout(notebook.id, event)}
+                  style={[
+                    styles.notebookPickerRow,
+                    activeNotebookId === notebook.id && styles.notebookPickerRowActive,
+                    presentation.rowBackgroundColor ? { backgroundColor: presentation.rowBackgroundColor } : null,
+                    depth > 0 && { marginLeft: Math.min(depth * 18, 54) },
+                  ]}
                 >
-                  {collapsedNotebookIds.has(notebook.id) ? <ChevronRight color="#64748b" size={17} /> : <ChevronDown color="#64748b" size={17} />}
-                </Pressable>
-              ) : (
-                <View style={styles.notebookTreeTogglePlaceholder} />
-              )}
-              <Pressable
-                accessibilityLabel={`${activeNotebookId === notebook.id ? "当前" : "切换到"} ${notebook.name}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: activeNotebookId === notebook.id }}
-                onPress={() => onSelect(notebook.id)}
-                style={styles.moveNotebookSelectArea}
-              >
-                <Text numberOfLines={1} style={styles.panelValue}>
-                  {notebook.name}
-                </Text>
-              </Pressable>
-              {activeNotebookId === notebook.id ? <Check color="#0f172a" size={18} /> : null}
-            </View>
-          ))}
+                  {childNotebookIds.has(notebook.id) && !searchQuery ? (
+                    <Pressable
+                      accessibilityLabel={`${collapsedNotebookIds.has(notebook.id) ? "展开" : "收起"} ${notebook.name}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: !collapsedNotebookIds.has(notebook.id) }}
+                      onPress={() => toggleNotebookCollapsed(notebook.id)}
+                      style={styles.notebookTreeToggle}
+                    >
+                      {collapsedNotebookIds.has(notebook.id)
+                        ? <ChevronRight color={presentation.rowBackgroundColor ? "#ffffff" : "#64748b"} size={17} />
+                        : <ChevronDown color={presentation.rowBackgroundColor ? "#ffffff" : "#64748b"} size={17} />}
+                    </Pressable>
+                  ) : (
+                    <View style={styles.notebookTreeTogglePlaceholder} />
+                  )}
+                  <Pressable
+                    accessibilityLabel={`${activeNotebookId === notebook.id ? "当前" : "切换到"} ${notebook.name}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: activeNotebookId === notebook.id }}
+                    onPress={() => onSelect(notebook.id)}
+                    style={styles.moveNotebookSelectArea}
+                  >
+                    <View style={{ alignItems: "center", flexDirection: "row", gap: 8 }}>
+                      <NotebookAppearanceBadge notebook={notebook} size={16} />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.panelValue,
+                          { flexShrink: 1 },
+                          presentation.titleColor ? { color: presentation.titleColor } : null,
+                          presentation.isBold ? { fontWeight: "700" } : null,
+                        ]}
+                      >
+                        {notebook.name}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  {onUpdateAppearance ? (
+                    <Pressable
+                      accessibilityLabel={`编辑外观 ${notebook.name}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isEditingAppearance }}
+                      onPress={() => openAppearanceEditor(notebook)}
+                      style={styles.notebookAppearanceButton}
+                    >
+                      <Sliders color={presentation.rowBackgroundColor ? "#ffffff" : "#64748b"} size={15} />
+                    </Pressable>
+                  ) : null}
+                  {activeNotebookId === notebook.id ? <Check color={presentation.rowBackgroundColor ? "#ffffff" : "#0f172a"} size={18} /> : null}
+                </View>
+                {isEditingAppearance && onUpdateAppearance ? (
+                  <View style={[styles.notebookAppearanceEditorCard, depth > 0 && { marginLeft: Math.min(depth * 18, 54) }]}>
+                    <NotebookAppearanceSelector
+                      color={editingColor}
+                      icon={editingIcon}
+                      onChangeColor={setEditingColor}
+                      onChangeIcon={setEditingIcon}
+                    />
+                    {editingError ? <Text accessibilityRole="alert" style={styles.notebookCreateError}>{editingError}</Text> : null}
+                    <View style={styles.notebookAppearanceEditorActions}>
+                      <Pressable
+                        accessibilityLabel="取消"
+                        accessibilityRole="button"
+                        onPress={() => { setEditingNotebookId(null); setEditingError(""); }}
+                        style={styles.notebookAppearanceCancelButton}
+                      >
+                        <Text style={styles.notebookAppearanceCancelText}>取消</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel="保存"
+                        accessibilityRole="button"
+                        disabled={isUpdatingAppearance}
+                        onPress={() => void submitAppearanceEdit()}
+                        style={styles.notebookAppearanceSaveButton}
+                      >
+                        {isUpdatingAppearance
+                          ? <ActivityIndicator color="#ffffff" size="small" />
+                          : <Text style={styles.notebookAppearanceSaveText}>保存</Text>}
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
           {visibleNotebookOptions.length === 0 ? (
             <View style={styles.emptyInlinePanel}>
               <Folder color="#94a3b8" size={28} />

@@ -1365,6 +1365,304 @@ describe("AI settings storage failures", () => {
   });
 });
 
+describe("AI provider custom request headers", () => {
+  const customHeaders = {
+    "X-OpenCode-Session": " ses_secret_value ",
+    "CF-AIG-Authorization": "Bearer gateway-secret",
+  };
+
+  test("stores custom headers encrypted and exposes only their names in settings", async () => {
+    const app = createApp();
+    const { sqlite, environment: databaseEnvironment } = createDatabaseEnvironment();
+    const created = await createProvider(app, databaseEnvironment, { customHeaders });
+    const provider = created.providers[0];
+    expect(created.customRequestHeadersSupported).toBe(true);
+    expect(provider.customHeaderNames).toEqual(["x-opencode-session", "cf-aig-authorization"]);
+    expect(provider.customHeaders).toBeUndefined();
+    expect(JSON.stringify(created)).not.toContain("ses_secret_value");
+    expect(JSON.stringify(created)).not.toContain("gateway-secret");
+
+    const settings = await (await app.request("/api/v1/ai/settings", {}, databaseEnvironment)).json();
+    expect(settings.customRequestHeadersSupported).toBe(true);
+    expect(settings.providers[0].customHeaderNames).toEqual(["x-opencode-session", "cf-aig-authorization"]);
+    expect(JSON.stringify(settings)).not.toContain("ses_secret_value");
+
+    const stored = sqlite.query(
+      "SELECT custom_headers_encrypted FROM ai_provider_configs WHERE id = ?",
+    ).get(provider.id);
+    expect(stored.custom_headers_encrypted).toStartWith("v1.");
+    expect(stored.custom_headers_encrypted).not.toContain("ses_secret_value");
+    expect(stored.custom_headers_encrypted).not.toContain("x-opencode-session");
+
+    const audit = sqlite.query(
+      "SELECT metadata_json FROM audit_events WHERE action = 'workspace.ai_provider.create'",
+    ).get();
+    expect(JSON.parse(audit.metadata_json)).toEqual({
+      provider: "openai-compatible",
+      initialModelId: "model-a",
+      customHeaderCount: 2,
+    });
+    expect(audit.metadata_json).not.toContain("x-opencode-session");
+    expect(audit.metadata_json).not.toContain("ses_secret_value");
+    sqlite.close();
+  });
+
+  test("update preserves omitted headers, clears null or empty, and replaces objects without resetting capabilities", async () => {
+    const app = createApp();
+    const { sqlite, environment: databaseEnvironment } = createDatabaseEnvironment();
+    const created = await createProvider(app, databaseEnvironment, { customHeaders });
+    const providerId = created.providers[0].id;
+    const { apiKey: _apiKey, initialModelId: _model, ...fields } = validSettings;
+    const storedHeaders = () => sqlite.query(
+      "SELECT custom_headers_encrypted FROM ai_provider_configs WHERE id = ?",
+    ).get(providerId).custom_headers_encrypted;
+    const savedCiphertext = storedHeaders();
+
+    sqlite.query(
+      `UPDATE ai_models SET detected_max_output_tokens = 8192,
+         detected_capability_source = 'models-dev', detected_at = '2026-12-15T00:00:00.000Z'
+       WHERE provider_config_id = ?`,
+    ).run(providerId);
+
+    const preserved = await app.request(
+      `/api/v1/ai/providers/${providerId}`,
+      jsonRequest("PUT", { ...fields, displayName: "Renamed" }),
+      databaseEnvironment,
+    );
+    expect(preserved.status).toBe(200);
+    expect((await preserved.json()).providers[0].customHeaderNames)
+      .toEqual(["x-opencode-session", "cf-aig-authorization"]);
+    expect(storedHeaders()).toBe(savedCiphertext);
+
+    const credential = await (await app.request(
+      `/api/v1/ai/providers/${providerId}/direct-credential`,
+      jsonRequest("POST", {}),
+      databaseEnvironment,
+    )).json();
+    expect(credential.requestHeaders).toEqual({
+      "x-opencode-session": "ses_secret_value",
+      "cf-aig-authorization": "Bearer gateway-secret",
+    });
+
+    const replaced = await app.request(
+      `/api/v1/ai/providers/${providerId}`,
+      jsonRequest("PUT", { ...fields, customHeaders: { "X-Replacement": " new-value " } }),
+      databaseEnvironment,
+    );
+    expect(replaced.status).toBe(200);
+    expect((await replaced.json()).providers[0].customHeaderNames).toEqual(["x-replacement"]);
+    expect(storedHeaders()).not.toBe(savedCiphertext);
+    expect(storedHeaders()).not.toContain("new-value");
+    expect(sqlite.query(
+      "SELECT detected_max_output_tokens AS value FROM ai_models WHERE provider_config_id = ?",
+    ).get(providerId)).toEqual({ value: 8192 });
+
+    const clearedByNull = await app.request(
+      `/api/v1/ai/providers/${providerId}`,
+      jsonRequest("PUT", { ...fields, customHeaders: null }),
+      databaseEnvironment,
+    );
+    expect(clearedByNull.status).toBe(200);
+    expect("customHeaderNames" in (await clearedByNull.json()).providers[0]).toBe(false);
+    expect(storedHeaders()).toBeNull();
+
+    await app.request(
+      `/api/v1/ai/providers/${providerId}`,
+      jsonRequest("PUT", { ...fields, customHeaders: { "X-Second": "second-value" } }),
+      databaseEnvironment,
+    );
+    expect(storedHeaders()).not.toBeNull();
+    const clearedByEmpty = await app.request(
+      `/api/v1/ai/providers/${providerId}`,
+      jsonRequest("PUT", { ...fields, customHeaders: {} }),
+      databaseEnvironment,
+    );
+    expect(clearedByEmpty.status).toBe(200);
+    expect("customHeaderNames" in (await clearedByEmpty.json()).providers[0]).toBe(false);
+    expect(storedHeaders()).toBeNull();
+
+    const audits = sqlite.query(
+      "SELECT metadata_json FROM audit_events WHERE action = 'workspace.ai_provider.update' ORDER BY rowid",
+    ).all();
+    expect(JSON.parse(audits[0].metadata_json)).toEqual({ provider: "openai-compatible", isEnabled: true });
+    expect(JSON.parse(audits[1].metadata_json)).toEqual({
+      provider: "openai-compatible", isEnabled: true, customHeaderCount: 1,
+    });
+    expect(JSON.parse(audits[2].metadata_json)).toEqual({
+      provider: "openai-compatible", isEnabled: true, customHeaderCount: 0,
+    });
+    expect(JSON.parse(audits[3].metadata_json)).toEqual({
+      provider: "openai-compatible", isEnabled: true, customHeaderCount: 1,
+    });
+    expect(JSON.parse(audits[4].metadata_json)).toEqual({
+      provider: "openai-compatible", isEnabled: true, customHeaderCount: 0,
+    });
+    for (const row of audits) {
+      expect(row.metadata_json).not.toContain("x-opencode-session");
+      expect(row.metadata_json).not.toContain("ses_secret_value");
+      expect(row.metadata_json).not.toContain("new-value");
+      expect(row.metadata_json).not.toContain("second-value");
+    }
+    sqlite.close();
+  });
+
+  test("direct-credential returns saved headers and lets draft headers replace or clear them", async () => {
+    const app = createApp();
+    const { sqlite, environment: databaseEnvironment } = createDatabaseEnvironment();
+    const created = await createProvider(app, databaseEnvironment, { customHeaders });
+    const providerId = created.providers[0].id;
+    const request = (body) => app.request(
+      `/api/v1/ai/providers/${providerId}/direct-credential`,
+      jsonRequest("POST", body),
+      databaseEnvironment,
+    );
+
+    const saved = await request({});
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({
+      provider: "openai-compatible",
+      baseUrl: "https://models.example.com/v1",
+      apiKey: "secret",
+      modelId: "",
+      configVersion: expect.any(String),
+      requestHeaders: {
+        "x-opencode-session": "ses_secret_value",
+        "cf-aig-authorization": "Bearer gateway-secret",
+      },
+    });
+
+    const draft = await request({ customHeaders: { "X-Draft-Header": " draft-value " } });
+    expect(draft.status).toBe(200);
+    const draftBody = await draft.json();
+    expect(draftBody.requestHeaders).toEqual({ "x-draft-header": "draft-value" });
+    expect(draftBody.provider).toBe("openai-compatible");
+
+    const cleared = await request({ customHeaders: {} });
+    expect(cleared.status).toBe(200);
+    const clearedBody = await cleared.json();
+    expect("requestHeaders" in clearedBody).toBe(false);
+    expect(clearedBody.apiKey).toBe("secret");
+    sqlite.close();
+  });
+
+  test("rejects forbidden, malformed, and oversized custom headers on create, update and draft tests", async () => {
+    const app = createApp();
+    const { sqlite, environment: databaseEnvironment } = createDatabaseEnvironment();
+    const tooMany = Object.fromEntries(
+      Array.from({ length: 21 }, (_, index) => [`x-header-${index}`, "value"]),
+    );
+    for (const headers of [
+      { authorization: "Bearer nope" },
+      { cookie: "session=1" },
+      { "bad header": "value" },
+      { "x-value": "v".repeat(4097) },
+      { "x-value": "bad\r\nvalue" },
+      tooMany,
+    ]) {
+      const createResponse = await app.request(
+        "/api/v1/ai/providers",
+        jsonRequest("POST", { ...validSettings, customHeaders: headers }),
+        databaseEnvironment,
+      );
+      expect(createResponse.status).toBe(400);
+    }
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_provider_configs").get().count).toBe(0);
+
+    const created = await createProvider(app, databaseEnvironment, { customHeaders: { "x-saved": "saved" } });
+    const providerId = created.providers[0].id;
+    const { apiKey: _apiKey, initialModelId: _model, ...fields } = validSettings;
+    const update = await app.request(
+      `/api/v1/ai/providers/${providerId}`,
+      jsonRequest("PUT", { ...fields, customHeaders: { "x-forwarded-for": "1.2.3.4" } }),
+      databaseEnvironment,
+    );
+    expect(update.status).toBe(400);
+    const draft = await app.request(
+      `/api/v1/ai/providers/${providerId}/direct-credential`,
+      jsonRequest("POST", { customHeaders: { authorization: "Bearer nope" } }),
+      databaseEnvironment,
+    );
+    expect(draft.status).toBe(400);
+    const unchanged = await (await app.request(
+      `/api/v1/ai/providers/${providerId}/direct-credential`,
+      jsonRequest("POST", {}),
+      databaseEnvironment,
+    )).json();
+    expect(unchanged.requestHeaders).toEqual({ "x-saved": "saved" });
+    sqlite.close();
+  });
+
+  test("prepare responses carry saved request headers through model credentials", async () => {
+    const app = createApp();
+    const { sqlite, environment: databaseEnvironment } = createDatabaseEnvironment();
+    await createProvider(app, databaseEnvironment, { customHeaders });
+
+    const generate = await app.request(
+      "/api/v1/ai/generate/prepare",
+      jsonRequest("POST", { action: "summarize", title: "Note", contentMarkdown: "Body" }),
+      databaseEnvironment,
+    );
+    expect(generate.status).toBe(200);
+    expect((await generate.json()).requestHeaders).toEqual({
+      "x-opencode-session": "ses_secret_value",
+      "cf-aig-authorization": "Bearer gateway-secret",
+    });
+
+    const tags = await app.request(
+      "/api/v1/ai/tag-suggestions/prepare",
+      jsonRequest("POST", { title: "Note", contentMarkdown: "Body", currentTags: [] }),
+      databaseEnvironment,
+    );
+    expect(tags.status).toBe(200);
+    expect((await tags.json()).requestHeaders).toEqual({
+      "x-opencode-session": "ses_secret_value",
+      "cf-aig-authorization": "Bearer gateway-secret",
+    });
+
+    const infographic = await app.request(
+      "/api/v1/ai/infographic-agent/prepare",
+      jsonRequest("POST", { prompt: "List", currentContent: "", candidates: ["list-grid-simple"], history: [] }),
+      databaseEnvironment,
+    );
+    expect(infographic.status).toBe(200);
+    expect((await infographic.json()).requestHeaders).toEqual({
+      "x-opencode-session": "ses_secret_value",
+      "cf-aig-authorization": "Bearer gateway-secret",
+    });
+    sqlite.close();
+  });
+
+  test("reports damaged saved request headers without exposing them", async () => {
+    const app = createApp();
+    const { sqlite, environment: databaseEnvironment } = createDatabaseEnvironment();
+    const created = await createProvider(app, databaseEnvironment, { customHeaders });
+    const providerId = created.providers[0].id;
+    sqlite.query("UPDATE ai_provider_configs SET custom_headers_encrypted = ? WHERE id = ?")
+      .run("corrupted", providerId);
+
+    const settings = await (await app.request("/api/v1/ai/settings", {}, databaseEnvironment)).json();
+    expect(settings.providers[0].credentialsUnavailable).toBe(true);
+    expect("customHeaderNames" in settings.providers[0]).toBe(false);
+
+    const credential = await app.request(
+      `/api/v1/ai/providers/${providerId}/direct-credential`,
+      jsonRequest("POST", {}),
+      databaseEnvironment,
+    );
+    expect(credential.status).toBe(503);
+    expect(await credential.json()).toMatchObject({ error: { code: "ai_credentials_unavailable" } });
+
+    const prepare = await app.request(
+      "/api/v1/ai/generate/prepare",
+      jsonRequest("POST", { action: "summarize", title: "Note", contentMarkdown: "Body" }),
+      databaseEnvironment,
+    );
+    expect(prepare.status).toBe(503);
+    expect(await prepare.json()).toMatchObject({ error: { code: "ai_credentials_unavailable" } });
+    sqlite.close();
+  });
+});
+
 describe("model output budgets (#652)", () => {
   const json = (body, method = "POST") => ({
     method,

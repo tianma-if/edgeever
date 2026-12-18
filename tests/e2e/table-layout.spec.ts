@@ -255,12 +255,16 @@ for (const { version, offlineUpgrade, name } of [
     await dialog.getByRole("button", { name: "应用" }).click();
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "新建视图" }).click();
+    await expect(dialog.getByRole("button", { name: "表格" })).toBeVisible();
+    await dialog.getByRole("button", { name: "看板" }).click();
+    // 进度摘要 is computed, so 状态 is the only eligible select field and one-click creates the board view directly.
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "看板", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "视图操作" }).click();
+    await page.getByRole("menuitem", { name: "重命名视图" }).click();
     await dialog.getByRole("textbox").fill("交付看板");
-    await dialog.getByRole("combobox").click();
-    await expect(page.getByRole("option", { name: /进度摘要/ })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await choose(dialog.getByRole("combobox"), "看板 · 状态");
     await dialog.getByRole("button", { name: "应用" }).click();
+    await expect(dialog).toBeHidden();
     const card = page.locator("article[draggable=true]").filter({ hasText: "确认交付" });
     const done = page.locator("section").filter({ has: page.getByRole("heading", { name: /^已完成/ }) }).last();
     await page.context().setOffline(true);
@@ -273,9 +277,9 @@ for (const { version, offlineUpgrade, name } of [
     await card.getByText("确认交付", { exact: true }).dragTo(done);
     await expect(done.getByText("确认交付")).toBeVisible();
     await page.getByRole("button", { name: "新建视图" }).click();
-    await dialog.getByRole("textbox").fill("交付日历");
-    await choose(dialog.getByRole("combobox"), "日历 · 截止日期");
-    await dialog.getByRole("button", { name: "应用" }).click();
+    await dialog.getByRole("button", { name: "日历" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "日历", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("region", { name: "未排期" }).getByText("确认交付")).toBeVisible();
     const calendar = page.getByRole("region", { name: "日历", exact: true });
     const nextMonth = page.getByRole("button", { name: "下个月" });

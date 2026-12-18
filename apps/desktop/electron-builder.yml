@@ -100,10 +100,13 @@ mac:
   minimumSystemVersion: "13.0"
   # PlugIns are skipped by the default signer, and afterSign runs too late to notarize.
   sign: ./scripts/sign-share-extension.cjs
+  entitlements: entitlements.mac.plist
+  entitlementsInherit: entitlements.mac.plist
   extraFiles:
     - from: share-extension/dist/EdgeEverShare.appex
       to: PlugIns/EdgeEverShare.appex
   extendInfo:
+    NSMicrophoneUsageDescription: "EdgeEver records audio with your microphone to insert voice notes and transcribe speech."
     NSScreenCaptureUsageDescription: "EdgeEver captures a screenshot and saves it as a note."
   target:
     - target: dmg

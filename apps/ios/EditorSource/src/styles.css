@@ -69,6 +69,7 @@ html[data-theme="dark"] body {
 
 /* Full-height column; never let sticky/fixed fight the keyboard visual viewport. */
 #shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -78,6 +79,75 @@ html[data-theme="dark"] body {
   min-height: 100%;
   overflow: hidden;
   background: inherit;
+}
+
+#slash-menu {
+  position: absolute;
+  z-index: 25;
+  left: 12px;
+  right: 12px;
+  display: grid;
+  gap: 2px;
+  max-height: 224px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--toolbar-bg);
+  box-shadow: 0 12px 32px rgb(2 6 23 / 20%);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+#slash-menu[hidden] {
+  display: none;
+}
+
+#slash-menu.is-above {
+  transform: translateY(-100%);
+}
+
+#slash-menu .slash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+#slash-menu .slash-item.is-selected,
+#slash-menu .slash-item:active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+#slash-menu .slash-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+#slash-menu .slash-empty {
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
 }
 
 /*
@@ -743,6 +813,86 @@ html[data-theme="dark"] .ProseMirror .edgeever-unsupported-content {
 
 html[data-theme="dark"] .edgeever-prose .edgeever-unsupported-mark,
 html[data-theme="dark"] .ProseMirror .edgeever-unsupported-mark { border-bottom-color: #94a3b8; }
+
+.edgeever-prose .edgeever-bookmark-card,
+.ProseMirror .edgeever-bookmark-card {
+  margin: 12px 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.edgeever-prose .edgeever-bookmark-card-link,
+.ProseMirror .edgeever-bookmark-card-link {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.edgeever-prose .edgeever-bookmark-card-body,
+.ProseMirror .edgeever-bookmark-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  padding: 12px 14px;
+}
+.edgeever-prose .edgeever-bookmark-card-title,
+.ProseMirror .edgeever-bookmark-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edgeever-prose .edgeever-bookmark-card-description,
+.ProseMirror .edgeever-bookmark-card-description {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #64748b;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.edgeever-prose .edgeever-bookmark-card-domain,
+.ProseMirror .edgeever-bookmark-card-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+.edgeever-prose .edgeever-bookmark-card-favicon,
+.ProseMirror .edgeever-bookmark-card-favicon {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  object-fit: contain;
+}
+.edgeever-prose .edgeever-bookmark-card-cover,
+.ProseMirror .edgeever-bookmark-card-cover {
+  width: 112px;
+  max-height: 100px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+html[data-theme="dark"] .edgeever-prose .edgeever-bookmark-card,
+html[data-theme="dark"] .ProseMirror .edgeever-bookmark-card {
+  border-color: #334155;
+  background: #0f172a;
+}
+html[data-theme="dark"] .edgeever-prose .edgeever-bookmark-card-title,
+html[data-theme="dark"] .ProseMirror .edgeever-bookmark-card-title { color: #f1f5f9; }
+html[data-theme="dark"] .edgeever-prose .edgeever-bookmark-card-description,
+html[data-theme="dark"] .ProseMirror .edgeever-bookmark-card-description,
+html[data-theme="dark"] .edgeever-prose .edgeever-bookmark-card-domain,
+html[data-theme="dark"] .ProseMirror .edgeever-bookmark-card-domain { color: #94a3b8; }
 
 .ProseMirror hr {
   margin: 1.5rem 0;

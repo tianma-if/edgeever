@@ -176,6 +176,7 @@ export const registerMemoRoutes = (
     return context.json(await dependencies.listMemos(context.env.storage.db, {
       workspaceId: getWorkspaceId(context),
       scope: context.req.query("scope"),
+      hideRowPages: context.req.query("hideRowPages") === undefined ? undefined : context.req.query("hideRowPages") === "1",
       userId: notebookPreferenceUser(context.get("auth")),
       includeTotal: context.req.query("includeTotal") !== "0",
       notebookId: context.req.query("notebookId"),

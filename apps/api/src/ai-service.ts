@@ -25,12 +25,13 @@ import {
   getDefaultAiPromptSeed,
   isAiTextAttachment,
   normalizeAiGenerationText,
+  normalizeAiRequestHeaders,
 } from "@edgeever/shared";
 
 import type { AiGenerationSegmentContext } from "@edgeever/shared/ai-generation-segments";
 import type { ModelMessage, UserContent } from "ai";
 import { AppError } from "./app-error";
-import { decryptSecret } from "./secret-encryption";
+import { decryptSecret, encryptSecret } from "./secret-encryption";
 import type { DatabaseAdapter } from "./storage-contract";
 
 export {
@@ -47,6 +48,7 @@ export type AiProviderConfigRow = {
   display_name: string;
   base_url: string;
   api_key_encrypted: string;
+  custom_headers_encrypted: string | null;
   is_enabled: number;
   created_at: string;
   updated_at: string;
@@ -79,6 +81,7 @@ export type ResolvedAiModelRow = AiModelOutputBudgetColumns & {
   provider: AiProvider;
   base_url: string;
   api_key_encrypted: string;
+  custom_headers_encrypted: string | null;
   is_enabled: number;
   provider_updated_at: string;
 };
@@ -105,7 +108,7 @@ const mapAiModelCapabilities = (row: Partial<AiModelOutputBudgetColumns>): AiMod
 };
 
 const selectProviderSql = `SELECT id, workspace_id, provider, display_name, base_url,
-  api_key_encrypted, is_enabled, created_at, updated_at FROM ai_provider_configs`;
+  api_key_encrypted, custom_headers_encrypted, is_enabled, created_at, updated_at FROM ai_provider_configs`;
 
 const selectModelSql = `SELECT id, provider_config_id, model_id, display_name,
   generation_max_output_tokens, tag_suggestion_max_output_tokens, companion_max_output_tokens,
@@ -171,6 +174,34 @@ export const decryptAiCredential = async (
   );
 };
 
+export const encryptAiRequestHeaders = async (
+  headers: Record<string, string> | null | undefined,
+  key: string,
+) => {
+  if (!headers || Object.keys(headers).length === 0) return null;
+  return encryptSecret(JSON.stringify(headers), key);
+};
+
+export const decryptAiRequestHeaders = async (
+  encryptedValue: string | null | undefined,
+  environment: AiCredentialEnvironment,
+): Promise<Record<string, string> | undefined> => {
+  if (!encryptedValue) return undefined;
+  try {
+    const decrypted = await decryptAiCredential(encryptedValue, environment);
+    const headers = normalizeAiRequestHeaders(JSON.parse(decrypted));
+    if (!headers) throw new Error("Invalid AI request headers");
+    return Object.keys(headers).length ? headers : undefined;
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError(
+      "ai_credentials_unavailable",
+      "The saved AI request headers cannot be decrypted. Restore the deployment authentication secret or credential encryption key.",
+      503,
+    );
+  }
+};
+
 export const getAiProviderConfig = (
   db: DatabaseAdapter,
   workspaceId: string,
@@ -211,6 +242,7 @@ export const mapAiProviderConfig = (
   row: AiProviderConfigRow,
   models: AiModelConfigRow[],
   credentialsUnavailable = false,
+  customHeaderNames?: string[],
 ): AiProviderConfig => ({
   id: row.id,
   provider: row.provider,
@@ -220,6 +252,7 @@ export const mapAiProviderConfig = (
   hasApiKey: Boolean(row.api_key_encrypted),
   models: models.filter((model) => model.provider_config_id === row.id).map(mapAiModelConfig),
   ...(credentialsUnavailable ? { credentialsUnavailable: true } : {}),
+  ...(customHeaderNames?.length ? { customHeaderNames } : {}),
 });
 
 const withAiCredentialAvailability = async (
@@ -232,7 +265,13 @@ const withAiCredentialAvailability = async (
   if (!encryptionConfigured || !environment || !row.api_key_encrypted) return mapped;
   try {
     await decryptAiCredential(row.api_key_encrypted, environment);
-    return mapped;
+    const requestHeaders = await decryptAiRequestHeaders(row.custom_headers_encrypted, environment);
+    return mapAiProviderConfig(
+      row,
+      models,
+      false,
+      requestHeaders ? Object.keys(requestHeaders) : undefined,
+    );
   } catch {
     return mapAiProviderConfig(row, models, true);
   }
@@ -265,6 +304,7 @@ export const getAiSettings = async (
     defaultModelId,
     encryptionConfigured,
     readOnly,
+    customRequestHeadersSupported: true,
   };
 };
 
@@ -486,6 +526,7 @@ export const resolveDefaultAiModel = async (
        providers.provider,
        providers.base_url,
        providers.api_key_encrypted,
+       providers.custom_headers_encrypted,
        providers.is_enabled,
        providers.updated_at AS provider_updated_at
      FROM ai_workspace_settings AS settings
@@ -507,12 +548,15 @@ export const resolveDefaultAiModel = async (
       503,
     );
   }
+  const apiKey = await decryptAiCredential(row.api_key_encrypted, environment);
+  const requestHeaders = await decryptAiRequestHeaders(row.custom_headers_encrypted, environment);
   return {
     credentials: {
       provider: row.provider,
       baseUrl: normalizeAiBaseUrl(row.base_url),
-      apiKey: await decryptAiCredential(row.api_key_encrypted, environment),
+      apiKey,
       modelId: row.model_id,
+      ...(requestHeaders ? { requestHeaders } : {}),
     },
     outputBudgets: mapAiModelOutputBudgets(row),
     capabilities: mapAiModelCapabilities(row),
@@ -526,7 +570,7 @@ export const resolveDefaultAiModel = async (
 export type ResolvedDefaultAiModel = Awaited<ReturnType<typeof resolveDefaultAiModel>>;
 export type AiModelCredentials = ResolvedDefaultAiModel["credentials"];
 
-/** Credentials only: callers spread this into prepare responses, so its shape must stay unchanged. */
+/** Credentials only: callers spread this into prepare responses; requestHeaders is present only when saved headers exist. */
 export const loadDefaultAiModelCredentials = async (
   db: DatabaseAdapter,
   workspaceId: string,

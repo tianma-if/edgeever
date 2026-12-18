@@ -19,6 +19,7 @@ import {
   SquareCode,
   ChartNoAxesCombined,
   Minus,
+  Mic,
   Paperclip,
   Link,
   Link2,
@@ -29,6 +30,7 @@ import {
   FileText,
   Heading,
   Palette,
+  PenTool,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MEMO_EDITOR_TOOLBAR_COLLAPSED_CLASS_NAME } from "@/components/MemoEditorChromeDensity";
@@ -188,9 +190,12 @@ export const EditorToolbar = ({
   onMarkdownModeChange,
   markdownModeShortcut,
   onPickAttachment,
+  onRecordAudio,
+  recordingAudio = false,
   onPickExternalLink,
   onPickNoteLink,
   onPickMathFormula,
+  onInsertEmbeddedWhiteboard,
   pluginTaskActions = [],
   externalLinkActive = false,
 }: {
@@ -204,10 +209,13 @@ export const EditorToolbar = ({
   onMarkdownModeChange?: () => void;
   markdownModeShortcut?: ShortcutBinding;
   onPickAttachment?: () => void;
+  onRecordAudio?: () => void;
+  recordingAudio?: boolean;
   /** Insert or edit an external hyperlink (not a note reference). */
   onPickExternalLink?: () => void;
   onPickNoteLink?: () => void;
   onPickMathFormula?: () => void;
+  onInsertEmbeddedWhiteboard?: () => void;
   pluginTaskActions?: Array<{
     key: string;
     title: string;
@@ -380,6 +388,16 @@ export const EditorToolbar = ({
               >
                 <Paperclip className="h-4 w-4" />
               </EditorToolbarButton>
+              {showFormattingTools && onRecordAudio && (
+                <EditorToolbarButton
+                  title={recordingAudio ? t("voiceRecorder.stopAndInsert") : t("editorToolbar.voiceRecording")}
+                  active={recordingAudio}
+                  disabled={readOnly}
+                  onClick={onRecordAudio}
+                >
+                  <Mic className={cn("h-4 w-4", recordingAudio && "text-rose-600")} />
+                </EditorToolbarButton>
+              )}
               <MemoEditorToolbarDivider className="hidden sm:block" />
             </>
           )}
@@ -617,6 +635,16 @@ export const EditorToolbar = ({
           >
             <ChartNoAxesCombined className="h-4 w-4" />
           </EditorToolbarButton>
+          {onInsertEmbeddedWhiteboard && (
+            <EditorToolbarButton
+              title={t("editorToolbar.embeddedWhiteboard")}
+              active={isActive("edgeeverEmbeddedCanvas")}
+              disabled={disabled}
+              onClick={onInsertEmbeddedWhiteboard}
+            >
+              <PenTool className="h-4 w-4" />
+            </EditorToolbarButton>
+          )}
           <EditorToolbarButton
             title={t("editorToolbar.horizontalRule")}
             disabled={disabled}

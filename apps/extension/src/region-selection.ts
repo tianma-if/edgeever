@@ -5,11 +5,19 @@ import { platformElementHidden, platformHtmlMarkdown, platformReadableCopy } fro
 // Clipper, src/js/content/ui.js (e69fbf9c), Copyright (c) 2018 Mika, MIT.
 // See ../THIRD_PARTY_NOTICES.md. No source-page elements are modified.
 const excluded = "html,head,script,style,template,iframe,object,embed,canvas,svg,video,audio,form,input,textarea,select,button,#edgeever-region-picker,#edgeever-clipper-toast";
+const controlOnly = "script,style,noscript,template,iframe,object,embed,canvas,svg,video,audio,source,link,meta,form,input,button,textarea,select";
+const readableRegionContent = (node: Node, ignoreAriaHidden: boolean): boolean => {
+  if (node.nodeType !== 1) return !!(node.textContent?.trim());
+  const element = node as Element;
+  if (element.matches(controlOnly) || platformElementHidden(element, ignoreAriaHidden)) return false;
+  if (element.matches("img")) return ["data-original", "data-src", "src"].some((name) => !!element.getAttribute(name));
+  return Array.from(element.childNodes).some((child) => readableRegionContent(child, ignoreAriaHidden));
+};
 
 export const selectableRegion = (element: Element | null): element is HTMLElement => {
   if (!element || element.matches(excluded) || element.closest("#edgeever-region-picker,#edgeever-clipper-toast") || platformElementHidden(element, true)) return false;
   const box = element.getBoundingClientRect();
-  return box.width > 0 && box.height > 0 && !!(element.textContent?.trim() || element.matches("img") || element.querySelector("img"));
+  return box.width > 0 && box.height > 0 && readableRegionContent(element, true);
 };
 
 const sameBox = (a: Element, b: Element) => {
@@ -57,6 +65,19 @@ export class RegionSelection {
   get canExpand() { return selectableRegion(this.element.parentElement); }
   get canShrink() { return this.history.some(element => element.isConnected && this.element.contains(element)) || !!selectableDirectChild(this.element); }
 }
+
+export const smallestSelectableRegion = (document: Document, x: number, y: number): HTMLElement | null => {
+  if (typeof document.elementsFromPoint !== "function") return null;
+  const candidates = document.elementsFromPoint(x, y).flatMap((element) =>
+    element.nodeType === 1 && selectableRegion(element as Element) ? [element as HTMLElement] : [],
+  );
+  if (candidates.length === 0) return null;
+  return candidates.reduce((chosen, candidate) => {
+    const chosenBox = chosen.getBoundingClientRect();
+    const candidateBox = candidate.getBoundingClientRect();
+    return candidateBox.width * candidateBox.height < chosenBox.width * chosenBox.height ? candidate : chosen;
+  });
+};
 
 export const regionMarkdown = (element: Element, pageUrl: string): string => {
   if (!element.isConnected || platformElementHidden(element, true)) return "";

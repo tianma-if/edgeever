@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Trash2,
   ReplaceAll,
+  Mic,
   Paperclip,
   Pencil,
   Sparkles,
@@ -246,7 +247,7 @@ import {
   parseHeadingAnchorHref,
   scrollEditorToHeadingAnchor,
 } from "@/lib/editor-heading-anchor";
-import { pasteBlockMarkdown, pasteExternalVideoEmbed, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
+import { pasteBlockMarkdown, pasteExternalVideoEmbed, extractStandaloneBookmarkPasteUrl, shouldPreferClipboardTableOverFiles } from "@/lib/markdown-text-paste";
 import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import { useStandaloneMobileEditor } from "@/hooks/useStandaloneMobileEditor";
 import { statusSettleMotion } from "@/lib/motion";
@@ -287,6 +288,9 @@ import { PdfAttachment } from "./editor/PdfAttachment";
 import { FileAttachment } from "./editor/FileAttachment";
 import { createPluginEmbedExtension } from "./editor/PluginEmbed";
 import { createVideoEmbedExtension } from "./editor/VideoEmbedNode";
+import { createBookmarkCardExtension } from "./editor/BookmarkCardNode";
+import { createEmbeddedCanvasExtension, requestAutoEditNextEmbeddedCanvas } from "./editor/EmbeddedCanvasNode";
+import { BOOKMARK_CARD_NODE_TYPE, EMBEDDED_CANVAS_NODE_TYPE } from "@edgeever/shared";
 import { useEditorDocumentActions } from "./editor/useEditorDocumentActions";
 import { useEditorSaveStatus } from "./editor/useEditorSaveStatus";
 import { getEditorSaveChrome } from "./editor/editor-save-chrome";
@@ -336,7 +340,13 @@ import {
   type ResourceDialogState,
   type ResourceMenuTarget,
 } from "./editor/useEditorResourceActions";
-import { useEditorResourceUpload } from "./editor/useEditorResourceUpload";
+import {
+  useEditorResourceUpload,
+  type InsertedEditorResource,
+} from "./editor/useEditorResourceUpload";
+import { EditorVoiceRecorderBar } from "./editor/EditorVoiceRecorderBar";
+import { useEditorVoiceRecorder, type VoiceRecordingNoticeCode } from "./editor/useEditorVoiceRecorder";
+import { downloadVoiceRecordingFallback } from "./editor/voice-recorder";
 import { useEditorLinkAndMathDialogs } from "./editor/useEditorLinkAndMathDialogs";
 import { useEditorAttachmentTranscript } from "./editor/useEditorAttachmentTranscript";
 import { removeAttachmentAt, renameAttachmentAt } from "./editor/attachment-editor-range";
@@ -891,8 +901,11 @@ const RichEditorPane = ({
       "current-time": "",
       "current-date-time": "",
       attachment: "",
+      "voice-recording": "",
       "note-link": "",
       "external-link": "",
+      "bookmark-card": "",
+      "embedded-whiteboard": "",
     },
   });
   slashCommandLabelsRef.current = {
@@ -927,15 +940,21 @@ const RichEditorPane = ({
       "current-time": t("slashMenu.items.currentTime"),
       "current-date-time": t("slashMenu.items.currentDateTime"),
       attachment: t("editorToolbar.attachment"),
+      "voice-recording": t("editorToolbar.voiceRecording"),
       "note-link": t("editorToolbar.noteLink"),
       "external-link": t("editorToolbar.externalLink"),
+      "bookmark-card": t("slashMenu.items.bookmarkCard"),
+      "embedded-whiteboard": t("editorToolbar.embeddedWhiteboard"),
     },
   };
+  const insertEmbeddedWhiteboardRef = useRef<() => void>(() => undefined);
+  const startVoiceRecordingRef = useRef<() => void>(() => undefined);
   const slashCommandActionsRef = useRef<SlashCommandActions | null>(null);
   if (!slashCommandActionsRef.current) {
     slashCommandActionsRef.current = {
       openAi: () => openAiAssistantRef.current(),
       openAttachmentPicker: () => fileInputRef.current?.click(),
+      startVoiceRecording: () => startVoiceRecordingRef.current(),
       openExternalLinkPicker: () => openExternalLinkDialogRef.current(),
       openNoteLinkPicker: () => {
         setNoteLinkPickerError(null);
@@ -943,6 +962,7 @@ const RichEditorPane = ({
         setNoteLinkPickerOpen(true);
       },
       openMathFormula: (kind, range) => openMathFormulaRef.current(kind, range),
+      insertEmbeddedWhiteboard: () => insertEmbeddedWhiteboardRef.current(),
     };
   }
   const slashCommandExtensionRef = useRef<ReturnType<typeof createSlashCommandExtension> | null>(null);
@@ -1236,6 +1256,17 @@ const RichEditorPane = ({
     () => createVideoEmbedExtension({ resolveShortUrl: (url) => api.resolveVideoShortUrl(url) }),
     [],
   );
+  const bookmarkCardExtension = useMemo(
+    () => createBookmarkCardExtension({ fetchLinkPreview: (url) => api.fetchLinkPreview(url) }),
+    [],
+  );
+  const embeddedCanvasExtension = useMemo(
+    () => createEmbeddedCanvasExtension({
+      getMemoId: () => currentNoteIdRef.current,
+      repository,
+    }),
+    [repository],
+  );
   const inlineFieldExtension = useMemo(
     () => createInlineFieldExtension(i18n.getFixedT(i18n.language), {
       pluginHost,
@@ -1258,6 +1289,8 @@ const RichEditorPane = ({
         file: FileAttachment,
         pluginEmbed: pluginEmbedExtension,
         videoEmbed: videoEmbedExtension,
+        bookmarkCard: bookmarkCardExtension,
+        embeddedCanvas: embeddedCanvasExtension,
         table: { table: { renderWrapper: true } },
       }),
       EdgeEverLink.configure({ openOnClick: false }),
@@ -1423,8 +1456,22 @@ const RichEditorPane = ({
         const files = getResourceFilesFromDataTransfer(event.clipboardData);
 
         if (files.length === 0 || shouldPreferClipboardTableOverFiles(event.clipboardData, files)) {
-          return pasteExternalVideoEmbed(view, event.clipboardData)
-            || pasteBlockMarkdown(view, event.clipboardData);
+          if (pasteExternalVideoEmbed(view, event.clipboardData)) return true;
+          const bookmarkPasteUrl = extractStandaloneBookmarkPasteUrl(view, event.clipboardData);
+          const handledBlock = pasteBlockMarkdown(view, event.clipboardData);
+          if (bookmarkPasteUrl && !handledBlock && memoRef.current?.id) {
+            const targetMemoId = memoRef.current.id;
+            setPastedBookmarkPrompt({ memoId: targetMemoId, url: bookmarkPasteUrl });
+            if (pastedBookmarkDismissTimerRef.current !== null) {
+              window.clearTimeout(pastedBookmarkDismissTimerRef.current);
+            }
+            pastedBookmarkDismissTimerRef.current = window.setTimeout(() => {
+              setPastedBookmarkPrompt((current) => (current?.url === bookmarkPasteUrl ? null : current));
+            }, 8000);
+          } else {
+            setPastedBookmarkPrompt(null);
+          }
+          return handledBlock;
         }
 
         event.preventDefault();
@@ -1606,12 +1653,77 @@ const RichEditorPane = ({
     setNoteLinkQuery("");
   }, [editor, effectiveReadOnly, getNoteLinkInsertBlockedMessage, memo?.id, t, validateTargetForInsert]);
 
+  insertEmbeddedWhiteboardRef.current = () => {
+    if (!isEditorReady(editor) || effectiveReadOnly || useMarkdownSourceEditor || useMobilePlainTextEditor) {
+      return;
+    }
+    requestAutoEditNextEmbeddedCanvas();
+    editor
+      .chain()
+      .focus()
+      .insertContent([
+        { type: EMBEDDED_CANVAS_NODE_TYPE, attrs: { kind: "whiteboard" } },
+        { type: "paragraph" },
+      ])
+      .run();
+  };
+
+  const [pastedBookmarkPrompt, setPastedBookmarkPrompt] = useState<{ memoId: string; url: string } | null>(null);
+  const pastedBookmarkDismissTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setPastedBookmarkPrompt(null);
+  }, [memo?.id]);
+
+  useEffect(() => () => {
+    if (pastedBookmarkDismissTimerRef.current !== null) {
+      window.clearTimeout(pastedBookmarkDismissTimerRef.current);
+    }
+  }, []);
+
+  const convertPastedUrlToBookmarkCard = useCallback(() => {
+    const prompt = pastedBookmarkPrompt;
+    setPastedBookmarkPrompt(null);
+    if (!prompt || !isEditorReady(editor) || effectiveReadOnly || memoRef.current?.id !== prompt.memoId) {
+      return;
+    }
+    let replaced = false;
+    editor.state.doc.descendants((node, pos) => {
+      if (replaced || node.type.name !== "paragraph") return true;
+      const text = node.textContent.trim();
+      const hasMatchingLink = text === prompt.url || (() => {
+        let matched = false;
+        node.forEach((child) => {
+          if (child.isText && child.marks.some((mark) => mark.type.name === "link" && mark.attrs?.href === prompt.url)) {
+            matched = true;
+          }
+        });
+        return matched && text.length > 0 && text.length <= 2000 && !/\s/.test(text);
+      })();
+      if (!hasMatchingLink) return false;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(
+          { from: pos, to: pos + node.nodeSize },
+          [
+            { type: BOOKMARK_CARD_NODE_TYPE, attrs: { url: prompt.url } },
+            { type: "paragraph" },
+          ],
+        )
+        .run();
+      replaced = true;
+      return false;
+    });
+  }, [editor, effectiveReadOnly, pastedBookmarkPrompt]);
+
   const {
     externalLinkDialogOpen,
     setExternalLinkDialogOpen,
     externalLinkDraft,
     openExternalLinkDialog,
     applyExternalLink,
+    applyBookmarkCard,
     removeExternalLink,
     externalLinkActive,
     mathFormulaOpen,
@@ -1979,6 +2091,7 @@ const RichEditorPane = ({
     regexInvalid: noteSearchRegexInvalid,
     toggleRegex: toggleNoteSearchRegex,
     closeSearch: closeNoteSearch,
+    focusRequestToken: noteSearchFocusRequestToken,
     inputRef: noteSearchInputRef,
     matchLabel: noteSearchMatchLabel,
     matches: noteSearchMatches,
@@ -3552,6 +3665,89 @@ const RichEditorPane = ({
     t,
   });
 
+  const canRecordVoice = Boolean(memo?.id && !effectiveReadOnly && !useMarkdownSourceEditor && !useMobilePlainTextEditor);
+
+  const handleSaveVoiceRecording = useCallback(async (
+    file: File,
+    { autoTranscribe, originMemoId }: { autoTranscribe: boolean; originMemoId: string },
+  ): Promise<{ notice?: VoiceRecordingNoticeCode | null }> => {
+    const activeEditor = editorRef.current;
+    if (
+      memoRef.current?.id !== originMemoId
+      || !isEditorReady(activeEditor)
+      || !activeEditor.isEditable
+    ) {
+      downloadVoiceRecordingFallback(file);
+      return { notice: "noteChangedDownloaded" };
+    }
+
+    const insertedItems = await new Promise<InsertedEditorResource[]>((resolve) => {
+      let captured: InsertedEditorResource[] = [];
+      const queued = insertResourceFiles([file], undefined, {
+        onInserted: (items) => {
+          captured = items;
+        },
+        onSettled: () => resolve(captured),
+      });
+      if (!queued) resolve([]);
+    });
+
+    const inserted = insertedItems[0];
+    if (!inserted) {
+      downloadVoiceRecordingFallback(file);
+      throw new Error("Voice recording upload failed");
+    }
+
+    if (!autoTranscribe) return {};
+
+    try {
+      const settings = await queryClient.fetchQuery({
+        queryKey: ["ai-transcription-settings"],
+        queryFn: api.getAiTranscriptionSettings,
+        staleTime: 30_000,
+      });
+      const hasConfiguredSpeechModel = Boolean(
+        settings.enabled
+        && settings.defaultModelId
+        && settings.providers.some((provider) => (
+          provider.isEnabled
+          && provider.hasApiKey
+          && provider.models.some((model) => model.id === settings.defaultModelId)
+        )),
+      );
+      if (!hasConfiguredSpeechModel) {
+        return { notice: "savedWithoutSpeechService" };
+      }
+      void handleResourceTranscribe({
+        kind: "attachment",
+        url: inserted.url,
+        filename: inserted.filename,
+        resourceId: inserted.resourceId,
+        position: { left: 0, top: 0, placement: "below" },
+      }, inserted.file);
+      return {};
+    } catch {
+      return { notice: "savedWithoutSpeechService" };
+    }
+  }, [editorRef, handleResourceTranscribe, insertResourceFiles, memoRef, queryClient]);
+
+  const voiceRecorder = useEditorVoiceRecorder({
+    memoId: memo?.id,
+    canRecord: canRecordVoice,
+    onSaveRecording: handleSaveVoiceRecording,
+  });
+  startVoiceRecordingRef.current = () => {
+    void voiceRecorder.startRecording();
+  };
+  const isVoiceRecordingActive = voiceRecorder.status === "recording" || voiceRecorder.status === "paused";
+  const handleToggleVoiceRecording = useCallback(() => {
+    if (isVoiceRecordingActive) {
+      voiceRecorder.stopAndSaveRecording();
+      return;
+    }
+    void voiceRecorder.startRecording();
+  }, [isVoiceRecordingActive, voiceRecorder]);
+
   const showResourceCopyNotice = useCallback((status: "copied" | "error") => {
     if (resourceCopyNoticeTimerRef.current !== null) window.clearTimeout(resourceCopyNoticeTimerRef.current);
     setResourceCopyNotice(status);
@@ -4111,6 +4307,11 @@ const RichEditorPane = ({
             showTextField={externalLinkDraft.showTextField}
             canRemove={externalLinkDraft.canRemove}
             onApply={applyExternalLink}
+            onApplyBookmark={
+              !useMarkdownSourceEditor && !useMobilePlainTextEditor
+                ? applyBookmarkCard
+                : undefined
+            }
             onRemove={removeExternalLink}
           />
         </Suspense>
@@ -4533,6 +4734,20 @@ const RichEditorPane = ({
                 <Paperclip className="h-4 w-4" />
               </Button>
             )}
+            {mobileEditingActive && canRecordVoice && (
+              <Button
+                className="sm:hidden"
+                size="icon"
+                variant={isVoiceRecordingActive ? "soft" : "ghost"}
+                title={isVoiceRecordingActive ? t("voiceRecorder.stopAndInsert") : t("editorToolbar.voiceRecording")}
+                aria-label={isVoiceRecordingActive ? t("voiceRecorder.stopAndInsert") : t("editorToolbar.voiceRecording")}
+                aria-pressed={isVoiceRecordingActive}
+                disabled={mobileDoneDisabled || effectiveReadOnly || voiceRecorder.status === "saving"}
+                onClick={handleToggleVoiceRecording}
+              >
+                <Mic className={cn("h-4 w-4", isVoiceRecordingActive && "text-rose-600")} />
+              </Button>
+            )}
             {mobileEditingActive && !readOnly && (
               <Button
                 className="sm:hidden"
@@ -4805,6 +5020,7 @@ const RichEditorPane = ({
           <Suspense fallback={null}>
             <EditorNoteSearchBar
               inputRef={noteSearchInputRef}
+              focusRequestToken={noteSearchFocusRequestToken}
               query={noteSearchQuery}
               replacement={noteSearchReplacement}
               replaceOpen={noteSearchReplaceOpen}
@@ -4833,6 +5049,8 @@ const RichEditorPane = ({
             onMarkdownModeChange={handleMarkdownModeChange}
             markdownModeShortcut={shortcutSettings.toggleEditorMode}
             onPickAttachment={() => fileInputRef.current?.click()}
+            onRecordAudio={canRecordVoice ? handleToggleVoiceRecording : undefined}
+            recordingAudio={isVoiceRecordingActive}
             onPickExternalLink={openExternalLinkDialog}
             externalLinkActive={externalLinkActive}
             onPickNoteLink={() => {
@@ -4841,6 +5059,7 @@ const RichEditorPane = ({
               setNoteLinkPickerOpen(true);
             }}
             onPickMathFormula={() => openMathFormula()}
+            onInsertEmbeddedWhiteboard={() => insertEmbeddedWhiteboardRef.current()}
             pluginTaskActions={pluginTaskActions}
           />
         )}
@@ -4849,6 +5068,48 @@ const RichEditorPane = ({
             {t("editor.readingStyleSaveFailed")}
           </p>
         )}
+        {pastedBookmarkPrompt && pastedBookmarkPrompt.memoId === memo.id && !effectiveReadOnly && !useMarkdownSourceEditor && !useMobilePlainTextEditor ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/90 px-4 py-1.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          >
+            <span className="truncate">{t("bookmarkCard.pastePrompt")}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                onClick={convertPastedUrlToBookmarkCard}
+              >
+                {t("bookmarkCard.convertAction")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs text-slate-500"
+                onClick={() => setPastedBookmarkPrompt(null)}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        <EditorVoiceRecorderBar
+          status={voiceRecorder.status}
+          elapsedSeconds={voiceRecorder.elapsedSeconds}
+          canPause={voiceRecorder.canPause}
+          autoTranscribe={voiceRecorder.autoTranscribe}
+          errorCode={voiceRecorder.errorCode}
+          noticeCode={voiceRecorder.noticeCode}
+          onAutoTranscribeChange={voiceRecorder.setAutoTranscribe}
+          onPause={voiceRecorder.pauseRecording}
+          onResume={voiceRecorder.resumeRecording}
+          onStopAndSave={voiceRecorder.stopAndSaveRecording}
+          onCancel={voiceRecorder.cancelRecording}
+          onDismissFeedback={voiceRecorder.clearFeedback}
+        />
         <EditorSaveRecoveryBanner
           saveState={saveState}
           conflictReason={saveConflictReason}

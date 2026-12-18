@@ -5,6 +5,7 @@ import {
   embedPageImages,
   MAX_PAGE_IMAGE_TOTAL_BYTES,
   MAX_PAGE_IMAGES,
+  PAGE_IMAGE_CONCURRENCY,
   pageImageRefs,
   readBodyWithLimit,
   replacePageImageUrls,
@@ -196,21 +197,34 @@ describe("page clip images", () => {
     }]);
   });
 
-  test("does not overwrite a note edited while its images were copied", async () => {
+  test("does not overwrite note content edited while its images were copied", async () => {
     const markdown = "![A](https://cdn.example.com/a.png)";
-    for (const session of [{ revision: 2, contentHash: "hash" }, { revision: 1, contentHash: "edited" }]) {
-      const { client, calls } = createClient({ session });
-      const result = await embedPageImages(client, {
-        memoId: "memo_1",
-        markdown,
-        created,
-        images: pageImageRefs(markdown, "https://example.com"),
-        download: onlyFrom(["https://cdn.example.com/a.png"]),
-      });
-      expect(result).toEqual({ embedded: 0, total: 1 });
-      expect(calls.sessions).toBe(1);
-      expect(calls.saves).toHaveLength(0);
-    }
+    const { client, calls } = createClient({ session: { revision: 1, contentHash: "edited" } });
+    const result = await embedPageImages(client, {
+      memoId: "memo_1",
+      markdown,
+      created,
+      images: pageImageRefs(markdown, "https://example.com"),
+      download: onlyFrom(["https://cdn.example.com/a.png"]),
+    });
+    expect(result).toEqual({ embedded: 0, total: 1 });
+    expect(calls.sessions).toBe(1);
+    expect(calls.saves).toHaveLength(0);
+  });
+
+  test("still archives images after a metadata-only edit preserves the content hash", async () => {
+    const markdown = "![A](https://cdn.example.com/a.png)";
+    const { client, calls } = createClient({ session: { revision: 2, contentHash: "hash" } });
+    const result = await embedPageImages(client, {
+      memoId: "memo_1",
+      markdown,
+      created,
+      images: pageImageRefs(markdown, "https://example.com"),
+      download: onlyFrom(["https://cdn.example.com/a.png"]),
+    });
+    expect(result).toEqual({ embedded: 1, total: 1 });
+    expect(calls.saves[0].body.expectedRevision).toBe(2);
+    expect(calls.saves[0].body.contentMarkdown).toContain("/api/v1/resources/res_1/blob");
   });
 
   test("leaves the saved note untouched when nothing could be copied", async () => {
@@ -243,25 +257,64 @@ describe("page clip images", () => {
     expect(result).toEqual({ embedded: 0, total: 1 });
   });
 
-  test("holds one image at a time and shrinks the byte limit as images upload", async () => {
-    const markdown = Array.from({ length: 5 }, (_, index) => `![](https://cdn.example.com/${index}.png)`).join("\n\n");
+  test("transfers images in parallel with bounded concurrency and the total byte budget", async () => {
+    const markdown = Array.from({ length: 8 }, (_, index) => `![](https://cdn.example.com/${index}.png)`).join("\n\n");
     const { client } = createClient();
-    const events = [];
-    const limits = [];
-    const size = 15 * 1024 * 1024;
+    let active = 0;
+    let peak = 0;
+    let uploadedBytes = 0;
+    const pause = () => new Promise(resolve => setTimeout(resolve, 5));
     const result = await embedPageImages({
       ...client,
       uploadImage: async (memoId, file, signal) => {
-        events.push(`upload ${file.filename}`);
-        return client.uploadImage(memoId, file, signal);
+        active += 1;
+        peak = Math.max(peak, active);
+        await pause();
+        const resource = await client.uploadImage(memoId, file, signal);
+        uploadedBytes += file.bytes.byteLength;
+        active -= 1;
+        return resource;
       },
     }, {
       memoId: "memo_1",
       markdown,
       created,
       images: pageImageRefs(markdown, "https://example.com"),
-      download: async (image, { maxBytes }) => {
-        events.push(`download ${image.url.split("/").at(-1)}`);
+      download: async (_image, { maxBytes, signal }) => {
+        active += 1;
+        peak = Math.max(peak, active);
+        await pause();
+        active -= 1;
+        if (signal.aborted) throw new Error("aborted");
+        return { bytes: new Uint8Array(Math.min(1024, maxBytes)).fill(1), mimeType: "image/png" };
+      },
+    });
+
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(PAGE_IMAGE_CONCURRENCY);
+    expect(result).toEqual({ embedded: 8, total: 8 });
+    expect(uploadedBytes).toBe(8 * 1024);
+  });
+
+  test("stops starting work once the total byte budget is reserved", async () => {
+    const markdown = Array.from({ length: 5 }, (_, index) => `![](https://cdn.example.com/${index}.png)`).join("\n\n");
+    const { client } = createClient();
+    const limits = [];
+    const size = 15 * 1024 * 1024;
+    let uploadedBytes = 0;
+    const result = await embedPageImages({
+      ...client,
+      uploadImage: async (memoId, file, signal) => {
+        const resource = await client.uploadImage(memoId, file, signal);
+        uploadedBytes += file.bytes.byteLength;
+        return resource;
+      },
+    }, {
+      memoId: "memo_1",
+      markdown,
+      created,
+      images: pageImageRefs(markdown, "https://example.com"),
+      download: async (_image, { maxBytes }) => {
         limits.push(maxBytes);
         const bytes = new Uint8Array(Math.min(size, maxBytes));
         bytes.set(png);
@@ -269,11 +322,10 @@ describe("page clip images", () => {
       },
     });
 
-    expect(events.slice(0, 4)).toEqual(["download 0.png", "upload 0.png", "download 1.png", "upload 1.png"]);
-    expect(limits[0]).toBe(20 * 1024 * 1024);
-    expect(limits.at(-1)).toBe(MAX_PAGE_IMAGE_TOTAL_BYTES - 3 * size);
-    expect(limits).toHaveLength(4);
+    expect(Math.max(...limits)).toBeLessThanOrEqual(20 * 1024 * 1024);
     expect(result.embedded).toBe(4);
+    expect(uploadedBytes).toBe(4 * size);
+    expect(uploadedBytes).toBeLessThanOrEqual(MAX_PAGE_IMAGE_TOTAL_BYTES);
   });
 
   test("stops waiting on stalled downloads and uploads once the budget is spent", async () => {
@@ -344,10 +396,11 @@ describe("page clip images", () => {
     )).toBeNull();
   });
 
-  test("page and selection clips copy their images after the note is created", () => {
+  test("page and selection clips archive their images asynchronously after the note is created", () => {
     const background = readFileSync(new URL("./src/background.ts", import.meta.url), "utf8");
-    expect(background).toContain("await embedClipImages(settings, created.memo, contentMarkdown, page.url, tabId, null);");
-    expect(background).toContain("await embedClipImages(settings, created.memo, contentMarkdown, sourceUrl, tabId, frameId);");
+    expect(background).toContain("archiveClipImages(settings, created.memo, contentMarkdown, page.url, tabId, null");
+    expect(background).toContain("archiveClipImages(settings, created.memo, contentMarkdown, sourceUrl, tabId, frameId");
+    expect(background).toContain("archiveClipImages(settings, created.memo, contentMarkdown, target.url, tabId, 0");
     expect(background).toContain("func: readPageImageInPage");
   });
 });

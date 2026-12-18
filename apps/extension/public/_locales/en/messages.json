@@ -29,6 +29,9 @@
   "savedToEdgeEver": {
     "message": "Saved to EdgeEver."
   },
+  "savedImagesInBackground": {
+    "message": "Saved to EdgeEver. Images are being archived in the background…"
+  },
   "saveFailed": {
     "message": "Failed to save."
   },

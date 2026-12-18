@@ -208,6 +208,7 @@ export type CompanionPreparedTurn = {
   tools: CompanionToolDefinition[];
   maxSteps: number;
   maxOutputTokens: number;
+  requestHeaders?: Record<string, string>;
 };
 export type CompanionToolExecuteResult = {
   result: unknown;
@@ -303,6 +304,7 @@ export type CompanionPreparedDiscovery = {
   instructions: string;
   prompt: string;
   maxOutputTokens: number;
+  requestHeaders?: Record<string, string>;
 };
 export type CompanionDiscoveryItem = {
   id: string; kind: "insight" | "merge" | "append" | "move" | "tag"; title: string; body: string;

@@ -709,6 +709,79 @@ describe("local mirror", () => {
     expect((await getLocalResource(scope, "res-wb-scene"))?.id).toBe("res-wb-scene");
   });
 
+  test("excludes internal embedded canvas snapshots from listLocalResources while keeping getLocalResource", async () => {
+    const scope = createLocalDataScope("https://demo.edgeever.org", "user-2");
+    await putLocalMemo(scope, {
+      id: "memo-ec",
+      notebookId: "nb-1",
+      title: "Rich with canvas",
+      excerpt: "",
+      tags: [],
+      isPinned: false,
+      isArchived: false,
+      isDeleted: false,
+      revision: 1,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      deletedAt: null,
+      contentJson: {
+        type: "doc",
+        content: [
+          {
+            type: "edgeeverEmbeddedCanvas",
+            attrs: { kind: "whiteboard", resourceId: "res-ec-scene", previewResourceId: "res-ec-preview" },
+          },
+        ],
+      },
+      contentMarkdown: "![Whiteboard](/api/v1/resources/res-ec-preview/blob)",
+      contentText: "",
+      contentHash: "hash-ec",
+      sourceMemoIds: [],
+      mergeSourceCount: 0,
+      mergedIntoMemoId: null,
+    });
+    await putLocalResource(scope, {
+      id: "res-ec-scene",
+      memoId: "memo-ec",
+      originalMemoId: null,
+      kind: "attachment",
+      mimeType: "application/vnd.excalidraw+json",
+      filename: "embedded-canvas.excalidraw",
+      byteSize: 128,
+      sha256: "ec1",
+      width: null,
+      height: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      url: "/api/v1/resources/res-ec-scene/blob",
+      memoTitle: "Rich with canvas",
+      memoExcerpt: "",
+      memoDeleted: false,
+    });
+    await putLocalResource(scope, {
+      id: "res-ec-preview",
+      memoId: "memo-ec",
+      originalMemoId: null,
+      kind: "image",
+      mimeType: "image/png",
+      filename: "embedded-canvas-preview.png",
+      byteSize: 256,
+      sha256: "ec2",
+      width: 200,
+      height: 150,
+      createdAt: "2026-01-01T00:00:01.000Z",
+      updatedAt: "2026-01-01T00:00:01.000Z",
+      url: "/api/v1/resources/res-ec-preview/blob",
+      memoTitle: "Rich with canvas",
+      memoExcerpt: "",
+      memoDeleted: false,
+    });
+
+    const listed = await listLocalResources(scope);
+    expect(listed.resources).toEqual([]);
+    expect((await getLocalResource(scope, "res-ec-scene"))?.id).toBe("res-ec-scene");
+  });
+
   test("identifies both Web local_ and Desktop memo_local_ temporary IDs", () => {
     expect(isLocalMemoId("local_123")).toBe(true);
     expect(isLocalMemoId("memo_local_456")).toBe(true);

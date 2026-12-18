@@ -860,6 +860,50 @@ describe("MCP template and AI instruction management", () => {
     expect(sqlite.query("SELECT is_deleted FROM resources WHERE id = 'res_owned'").get().is_deleted).toBe(1);
   });
 
+  test("MCP previews, persists and resets grid operations without rewriting source values", async () => {
+    const { sqlite, auth, context } = createFixture();
+    sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)").run("nb_grid", "ws_mcp", "Grid");
+    const created = await callMcpTool(context, auth, "create_table_memo", {
+      notebookId: "nb_grid", title: "Grid", fields: [{ name: "Task", type: "text" }, { name: "Owner", type: "text" }],
+    });
+    const memoId = created.memo.id;
+    const [task, owner] = created.fields.map(field => field.id);
+    const read = () => callMcpTool(context, auth, "get_table_records", { memoId });
+    const added = await callMcpTool(context, auth, "add_table_record", {
+      memoId, expectedRevision: created.revision, cells: { [task]: "Long enough to measure" },
+    });
+    const viewId = (await read()).views[0].id;
+    const operations = [
+      { op: "duplicate_field", fieldId: task, name: "Copy" },
+      { op: "insert_field", field: { name: "Notes", type: "text" }, targetFieldId: task, position: "left" },
+      { op: "move_field", fieldId: owner, targetFieldId: task, position: "left" },
+      { op: "update_view_layout", viewId, fieldId: owner, width: 300, hidden: true, freezeThrough: task,
+        rowHeight: "auto", sorts: [{ fieldId: task, direction: "desc" }], filters: [{ fieldId: task, operator: "notEmpty" }] },
+      { op: "auto_fit_column", fieldId: task },
+    ];
+    const request = { memoId, expectedRevision: added.revision, operations };
+    const preview = await callMcpTool(context, auth, "update_table_schema", { ...request, dryRun: true });
+    expect(preview.views[0].rowHeight).toBe("auto");
+    expect((await read()).fields).toHaveLength(2);
+    const saved = await callMcpTool(context, auth, "update_table_schema", request);
+    const result = await read();
+    expect(result.views).toEqual(saved.views);
+    const [, , copy, notes] = result.fields;
+    expect(result.records[0].cells[copy.id]).toBe("Long enough to measure");
+    expect(result.views[0].columns).toEqual([{ fieldId: notes.id }, { fieldId: owner, hidden: true, width: 300 },
+      { fieldId: task, width: expect.any(Number), freezeEnd: true }, { fieldId: copy.id }]);
+    expect(result.views[0].filters).toEqual(operations[3].filters);
+    expect(result.views[0].sorts).toEqual(operations[3].sorts);
+    await expect(callMcpTool(context, auth, "update_table_schema", request)).rejects.toMatchObject({ code: "revision_conflict" });
+    const reset = { op: "update_view_layout", fieldId: owner, width: null, hidden: false, freezeThrough: null, sorts: [], filters: [] };
+    await callMcpTool(context, auth, "update_table_schema", { memoId, expectedRevision: saved.revision, operations: [reset] });
+    const after = await read();
+    expect(after.views[0].columns[1]).toEqual({ fieldId: owner });
+    expect(after.views[0].columns[2].freezeEnd).toBeUndefined();
+    expect(after.views[0]).toMatchObject({ rowHeight: "auto", filters: [], sorts: [] });
+    sqlite.close();
+  });
+
   test("creates a table from a field plan and edits its schema while preserving records", async () => {
     const { sqlite, auth, context } = createFixture();
     sqlite.query("INSERT INTO notebooks (id, workspace_id, name) VALUES (?, ?, ?)")

@@ -87,6 +87,67 @@ test("connection step keeps the five fields and drops the inline initial model i
   expect(parseHTML(failed).document.querySelector('[role="alert"]')).toBeTruthy();
 });
 
+test("connection step hides custom headers by default and validates them when supported", async () => {
+  await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+  const hidden = renderStep(createElement(AiProviderAddConnectionStep, connectionProps()));
+  expect(hidden).not.toContain(enUS.aiModel.customHeaders);
+  expect(parseHTML(hidden).document.querySelector("textarea")).toBeNull();
+
+  const supported = renderStep(createElement(AiProviderAddConnectionStep, connectionProps({
+    customHeadersSupported: true,
+    customHeadersText: "x-opencode-session: ses_example",
+  })));
+  const supportedDocument = parseHTML(supported).document;
+  const textarea = supportedDocument.querySelector("textarea");
+  expect(textarea).toBeTruthy();
+  expect(textarea.getAttribute("placeholder")).toBe(enUS.aiModel.customHeadersPlaceholder);
+  expect(stepText(supported)).toContain(enUS.aiModel.customHeaders);
+  expect(stepText(supported)).toContain(enUS.aiModel.customHeadersCreateHint);
+  expect(buttonByText(supportedDocument, enUS.aiModel.createProvider).hasAttribute("disabled")).toBe(false);
+  expect(supportedDocument.querySelector('[role="alert"]')).toBeNull();
+
+  const formatInvalid = renderStep(createElement(AiProviderAddConnectionStep, connectionProps({
+    customHeadersSupported: true,
+    customHeadersText: "missing-colon",
+  })));
+  expect(stepText(formatInvalid)).toContain(enUS.aiModel.customHeadersInvalidFormat);
+  expect(parseHTML(formatInvalid).document.querySelector('[role="alert"]')).toBeTruthy();
+  expect(buttonByText(parseHTML(formatInvalid).document, enUS.aiModel.createProvider).hasAttribute("disabled")).toBe(true);
+
+  const forbidden = renderStep(createElement(AiProviderAddConnectionStep, connectionProps({
+    customHeadersSupported: true,
+    customHeadersText: "authorization: Bearer secret",
+  })));
+  const forbiddenDocument = parseHTML(forbidden).document;
+  expect(stepText(forbidden)).toContain(enUS.aiModel.customHeadersForbidden.replace("{{name}}", "authorization"));
+  expect(forbiddenDocument.querySelector('[role="alert"]').textContent).not.toContain("Bearer secret");
+  expect(buttonByText(forbiddenDocument, enUS.aiModel.createProvider).hasAttribute("disabled")).toBe(true);
+
+  const duplicate = renderStep(createElement(AiProviderAddConnectionStep, connectionProps({
+    customHeadersSupported: true,
+    customHeadersText: "X-Test: one\nx-test: two",
+  })));
+  expect(stepText(duplicate)).toContain(enUS.aiModel.customHeadersDuplicate.replace("{{name}}", "x-test"));
+  expect(buttonByText(parseHTML(duplicate).document, enUS.aiModel.createProvider).hasAttribute("disabled")).toBe(true);
+
+  const tooMany = renderStep(createElement(AiProviderAddConnectionStep, connectionProps({
+    customHeadersSupported: true,
+    customHeadersText: Array.from({ length: 21 }, (_, index) => `x-header-${index}: value`).join("\n"),
+  })));
+  expect(stepText(tooMany)).toContain(enUS.aiModel.customHeadersTooMany.replace("{{count}}", "20"));
+  expect(buttonByText(parseHTML(tooMany).document, enUS.aiModel.createProvider).hasAttribute("disabled")).toBe(true);
+
+  const tooLarge = renderStep(createElement(AiProviderAddConnectionStep, connectionProps({
+    customHeadersSupported: true,
+    customHeadersText: Array.from({ length: 5 }, (_, index) => `x-header-${index}: ${"v".repeat(4000)}`).join("\n"),
+  })));
+  const tooLargeDocument = parseHTML(tooLarge).document;
+  const tooLargeAlert = tooLargeDocument.querySelector('[role="alert"]');
+  expect(tooLargeAlert.textContent).toContain(enUS.aiModel.customHeadersTooLarge);
+  expect(tooLargeAlert.textContent).not.toContain("vvvv");
+  expect(buttonByText(tooLargeDocument, enUS.aiModel.createProvider).hasAttribute("disabled")).toBe(true);
+});
+
 test("models step shows discovery state, selection, main-model radios, and per-model test states", async () => {
   await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
   const html = renderStep(createElement(AiProviderAddModelsStep, modelsProps()));

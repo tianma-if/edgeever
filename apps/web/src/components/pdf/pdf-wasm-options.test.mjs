@@ -18,7 +18,19 @@ describe("pdfjs wasm options and image decode helpers", () => {
     expect(resolvePdfWasmUrl("./", "file:///Applications/EdgeEver.app/Contents/Resources/web/index.html")).toBe(
       "file:///Applications/EdgeEver.app/Contents/Resources/web/pdfjs-wasm/",
     );
-    expect(resolvePdfWasmUrl("/", undefined)).toBeUndefined();
+  });
+
+  test("omits wasm options outside the browser even when another suite installed a window", () => {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+    try {
+      Object.defineProperty(globalThis, "window", { value: undefined, configurable: true });
+      expect(resolvePdfWasmUrl("/")).toBeUndefined();
+      const plain = createPdfDocumentOptions({ data: new Uint8Array([1, 2]) });
+      expect(plain).toEqual({ data: new Uint8Array([1, 2]) });
+    } finally {
+      if (previous) Object.defineProperty(globalThis, "window", previous);
+      else delete globalThis.window;
+    }
   });
 
   test("adds wasmUrl, useWorkerFetch: false, and BinaryDataFactory when wasmUrl is available", () => {
@@ -26,9 +38,6 @@ describe("pdfjs wasm options and image decode helpers", () => {
     expect(options.wasmUrl).toBe("https://notes.example.com/pdfjs-wasm/");
     expect(options.useWorkerFetch).toBe(false);
     expect(typeof options.BinaryDataFactory).toBe("function");
-
-    const plain = createPdfDocumentOptions({ data: new Uint8Array([1, 2]) }, undefined);
-    expect(plain).toEqual({ data: new Uint8Array([1, 2]) });
   });
 
   test("BinaryDataFactory fetches jbig2.wasm through fetchImpl on custom desktop schemes", async () => {

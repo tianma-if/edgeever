@@ -13,7 +13,7 @@ import { createNativeImageGalleryView, NATIVE_IMAGE_GALLERY_CSS } from "@edgeeve
 import { NEW_IMAGE_WIDTH_PERCENT } from "@edgeever/shared/image-display";
 import { insertUploadedResources } from "@/lib/resource-insertion";
 import { getResourceInsertionTarget } from "@/lib/resource-insertion-target";
-import { clearMobileEditorUndoHistory, getMobileEditorInputAttributes, getMobileEditorPlaceholder } from "@edgeever/shared/mobile-editor";
+import { clearMobileEditorUndoHistory, executeMobileBlockAction, getMobileEditorInputAttributes, getMobileEditorPlaceholder } from "@edgeever/shared/mobile-editor";
 import { EdgeEverLink } from "@edgeever/shared/editor-link";
 import { activateHeadingAnchorClick } from "@/lib/editor-heading-anchor";
 import { createInlineFieldExtension } from "@/components/editor/InlineField";
@@ -1001,28 +1001,42 @@ export const MobileStandaloneTiptapEditor = ({
           undoAvailable={historyAvailable("undo")}
           redoAvailable={historyAvailable("redo")}
           boldActive={Boolean(editor?.isActive("bold"))}
+          heading1Active={Boolean(editor?.isActive("heading", { level: 1 }))}
+          heading2Active={Boolean(editor?.isActive("heading", { level: 2 }))}
+          heading3Active={Boolean(editor?.isActive("heading", { level: 3 }))}
           bulletListActive={Boolean(editor?.isActive("bulletList"))}
+          orderedListActive={Boolean(editor?.isActive("orderedList"))}
           taskListActive={Boolean(editor?.isActive("taskList"))}
           increaseListIndentAvailable={canWrapIndentedParagraph || Boolean(editor?.can().chain().focus().sinkListItem(activeListItemType).run())}
           decreaseListIndentAvailable={Boolean(editor?.can().chain().focus().liftListItem(activeListItemType).run())}
           blockquoteActive={Boolean(editor?.isActive("blockquote"))}
+          codeBlockActive={Boolean(editor?.isActive("codeBlock"))}
+          tableActive={Boolean(editor?.isActive("table"))}
+          detailsActive={Boolean(editor?.isActive("details"))}
           locale={locale}
           onUndo={() => runEditorCommand(() => editor?.chain().focus().undo().run() ?? false)}
           onRedo={() => runEditorCommand(() => editor?.chain().focus().redo().run() ?? false)}
           onPickImage={() => imageInputRef.current?.click()}
-          onToggleBold={() => runEditorCommand(() => editor?.chain().focus().toggleBold().run() ?? false)}
+          onToggleBold={() => runEditorCommand(() => executeMobileBlockAction(editor, "bold"))}
+          onToggleHeading1={() => runEditorCommand(() => executeMobileBlockAction(editor, "heading1"))}
+          onToggleHeading2={() => runEditorCommand(() => executeMobileBlockAction(editor, "heading2"))}
+          onToggleHeading3={() => runEditorCommand(() => executeMobileBlockAction(editor, "heading3"))}
           onToggleBulletList={() => runEditorCommand(() => (
             editor ? wrapIndentedParagraphInList(editor.state, editor.view.dispatch, "bulletList") || editor.commands.toggleBulletList() : false
           ))}
+          onToggleOrderedList={() => runEditorCommand(() => executeMobileBlockAction(editor, "orderedList"))}
           onToggleTaskList={() => runEditorCommand(() => (
             editor ? wrapIndentedParagraphInList(editor.state, editor.view.dispatch, "taskList") || editor.commands.toggleTaskList() : false
           ))}
           onIncreaseListIndent={() => runEditorCommand(() => (
             editor ? wrapIndentedParagraphInList(editor.state, editor.view.dispatch) || editor.commands.sinkListItem(activeListItemType) : false
           ))}
-          onDecreaseListIndent={() => runEditorCommand(() => editor?.chain().focus().liftListItem(activeListItemType).run() ?? false)}
-          onToggleBlockquote={() => runEditorCommand(() => editor?.chain().focus().toggleBlockquote().run() ?? false)}
-          onSetHorizontalRule={() => runEditorCommand(() => editor?.chain().focus().setHorizontalRule().run() ?? false)}
+          onDecreaseListIndent={() => runEditorCommand(() => executeMobileBlockAction(editor, "decreaseListIndent"))}
+          onToggleBlockquote={() => runEditorCommand(() => executeMobileBlockAction(editor, "blockquote"))}
+          onToggleCodeBlock={() => runEditorCommand(() => executeMobileBlockAction(editor, "codeBlock"))}
+          onInsertTable={() => runEditorCommand(() => executeMobileBlockAction(editor, "table"))}
+          onToggleDetails={() => runEditorCommand(() => executeMobileBlockAction(editor, "details"))}
+          onSetHorizontalRule={() => runEditorCommand(() => executeMobileBlockAction(editor, "horizontalRule"))}
         />
         <input
           ref={imageInputRef}

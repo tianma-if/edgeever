@@ -29,6 +29,45 @@ describe("model limit detection (#652)", () => {
     ]);
   });
 
+  test("sends validated requestHeaders on metadata reads without overriding built-in auth", async () => {
+    const seen = [];
+    const limits = await detectAiModelCapabilities({
+      provider: "openai-compatible",
+      baseUrl: "https://gw.example/v1",
+      apiKey: "k",
+      modelId: "m",
+      requestHeaders: {
+        "X-OpenCode-Session": " ses_cap ",
+        authorization: "Bearer replaced",
+        cookie: "a=b",
+        "x-forwarded-for": "203.0.113.5",
+      },
+    }, async (url, init) => {
+      const headers = new Headers(init.headers);
+      seen.push({
+        path: new URL(String(url)).pathname,
+        session: headers.get("x-opencode-session"),
+        authorization: headers.get("authorization"),
+        accept: headers.get("accept"),
+        cookie: headers.get("cookie"),
+        forwarded: headers.get("x-forwarded-for"),
+      });
+      if (new URL(String(url)).pathname === "/v1/models") {
+        return json({ data: [{ id: "m", context_length: 200000, top_provider: { max_completion_tokens: 32000 } }] });
+      }
+      return json({}, 404);
+    });
+    expect(limits).toMatchObject({ maxOutputTokens: 32000, contextWindowTokens: 200000, source: "openrouter-models" });
+    expect(seen).toEqual([{
+      path: "/v1/models",
+      session: "ses_cap",
+      authorization: "Bearer k",
+      accept: "application/json",
+      cookie: null,
+      forwarded: null,
+    }]);
+  });
+
   test("OpenAI-compatible: model list first, then LiteLLM /model/info, else nothing to report", async () => {
     const paths = [];
     const gateway = (handlers) => async (url) => { const path = new URL(String(url)).pathname; paths.push(path); return handlers[path]?.() ?? json({}, 404); };
@@ -134,6 +173,35 @@ describe("generation with automatic budgets (#652)", () => {
     expect(provider.map((call) => `${call.method} ${call.path}`)).toEqual(["GET /v1/models", "POST /v1/chat/completions"]);
     expect(provider[1].body.max_tokens).toBe(32000);
     expect(events.at(-1)).toMatchObject({ type: "finish", finishReason: "stop", truncated: false });
+  });
+
+  test("manual capability detection forwards requestHeaders from direct-credential", async () => {
+    let providerHeaders;
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      fetch: async (url) => {
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("/direct-credential")) {
+          return json({
+            provider: "openai-compatible",
+            baseUrl: "https://gateway.example/v1",
+            apiKey: "k",
+            configVersion: "v1",
+            requestHeaders: { "x-opencode-session": "ses_manual" },
+          });
+        }
+        return json({ detectedCapabilities: null });
+      },
+      modelCatalogFetch: null,
+      providerFetch: async (_url, init) => {
+        providerHeaders = new Headers(init.headers);
+        return json({ data: [{ id: "model-x" }] });
+      },
+    });
+    const limits = await client.detectAiModelCapabilities("aip_1", "aim_1", "model-x");
+    expect(limits).toEqual({ detectedCapabilities: null });
+    expect(providerHeaders.get("x-opencode-session")).toBe("ses_manual");
+    expect(providerHeaders.get("authorization")).toBe("Bearer k");
   });
 
   test("no limit known: the request omits max_tokens; a truncated finish is flagged", async () => {

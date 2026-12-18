@@ -40,8 +40,11 @@ const labels = {
     "current-time": "当前时间",
     "current-date-time": "当前日期和时间",
     attachment: "上传附件",
+    "voice-recording": "录音",
     "note-link": "引用笔记",
     "external-link": "插入超链接",
+    "bookmark-card": "外部链接卡片",
+    "embedded-whiteboard": "内嵌手写白板",
   },
 };
 
@@ -52,7 +55,7 @@ describe("slash command menu", () => {
     const unfilteredItems = filterSlashCommandItems(items, "");
     const heading6Index = unfilteredItems.findIndex((item) => item.id === "heading-6");
 
-    expect(unfilteredItems).toHaveLength(24);
+    expect(unfilteredItems).toHaveLength(27);
     expect(unfilteredItems.slice(heading6Index + 1, heading6Index + 4).map((item) => item.id)).toEqual([
       "current-date",
       "current-time",
@@ -93,8 +96,11 @@ describe("slash command menu", () => {
       "math",
       "equation",
       "upload",
+      "record",
       "note",
       "link",
+      "bookmark",
+      "draw",
     ]);
     expect(items.every((item) => /^[a-z][a-z0-9]*$/.test(item.command))).toBe(true);
     expect(new Set(items.map((item) => item.command)).size).toBe(items.length);
@@ -104,8 +110,14 @@ describe("slash command menu", () => {
     expect(filterSlashCommandItems(items, "task").map((item) => item.id)).toEqual(["task-list"]);
     expect(filterSlashCommandItems(items, "公式").map((item) => item.id)).toEqual(["inline-math", "block-math"]);
     expect(filterSlashCommandItems(items, "equation").map((item) => item.id)).toEqual(["block-math"]);
-    expect(filterSlashCommandItems(items, "卡片").map((item) => item.id)).toEqual(["note-link"]);
-    expect(filterSlashCommandItems(items, "card").map((item) => item.id)).toEqual(["note-link"]);
+    expect(filterSlashCommandItems(items, "卡片").map((item) => item.id)).toEqual(["note-link", "bookmark-card"]);
+    expect(filterSlashCommandItems(items, "card").map((item) => item.id)).toEqual(["note-link", "bookmark-card"]);
+    expect(filterSlashCommandItems(items, "手写").map((item) => item.id)).toEqual(["embedded-whiteboard"]);
+    expect(filterSlashCommandItems(items, "draw").map((item) => item.id)).toEqual(["embedded-whiteboard"]);
+    expect(filterSlashCommandItems(items, "书签").map((item) => item.id)).toEqual(["bookmark-card"]);
+    expect(filterSlashCommandItems(items, "bookmark").map((item) => item.id)).toEqual(["bookmark-card"]);
+    expect(filterSlashCommandItems(items, "录音").map((item) => item.id)).toEqual(["voice-recording"]);
+    expect(filterSlashCommandItems(items, "record").map((item) => item.id)).toEqual(["voice-recording"]);
   });
 
   test("formats local date and time as stable static text", () => {
@@ -184,7 +196,7 @@ describe("slash command menu", () => {
         { value: "paragraph", heading: null, options: { block: "nearest" } },
       ]);
 
-      // ArrowUp wraps to the last item ("external-link")
+      // ArrowUp wraps to the last item ("embedded-whiteboard")
       scrolled.length = 0;
       await act(async () => {
         expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
@@ -193,7 +205,7 @@ describe("slash command menu", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
       });
       await flushFrame();
-      expect(scrolled.at(-1)).toEqual({ value: "external-link", heading: null, options: { block: "nearest" } });
+      expect(scrolled.at(-1)).toEqual({ value: "embedded-whiteboard", heading: null, options: { block: "nearest" } });
 
       // Pointer hover (pointermove) selects an item without triggering scrollIntoView
       scrolled.length = 0;
@@ -242,41 +254,41 @@ describe("slash command menu", () => {
         }));
       });
 
-      // Hover the bottom item ("external-link") at (120, 320), then navigate up.
+      // Hover the bottom item ("embedded-whiteboard") at (120, 320), then navigate up.
+      const bottomItem = container.querySelector('[cmdk-item][data-value="embedded-whiteboard"]');
+      const bookmarkCard = container.querySelector('[cmdk-item][data-value="bookmark-card"]');
       const externalLink = container.querySelector('[cmdk-item][data-value="external-link"]');
-      const noteLink = container.querySelector('[cmdk-item][data-value="note-link"]');
-      const attachment = container.querySelector('[cmdk-item][data-value="attachment"]');
       await act(async () => {
-        dispatchPointerMove(externalLink, 120, 320);
+        dispatchPointerMove(bottomItem, 120, 320);
+      });
+      expect(bottomItem.getAttribute("aria-selected")).toBe("true");
+
+      // ArrowUp moves to "bookmark-card", then to "external-link".
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
+      });
+      await act(async () => {
+        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
       });
       expect(externalLink.getAttribute("aria-selected")).toBe("true");
 
-      // ArrowUp moves to "note-link", then to "attachment".
-      await act(async () => {
-        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
-      });
-      await act(async () => {
-        expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
-      });
-      expect(attachment.getAttribute("aria-selected")).toBe("true");
-
       // Simulate Chromium dispatching a synthetic pointermove at the stationary cursor (120, 320)
-      // when scrolling shifts the formerly second-to-last visible item ("note-link") under it.
+      // when scrolling shifts the formerly second-to-last visible item ("bookmark-card") under it.
       await act(async () => {
-        dispatchPointerMove(noteLink, 120, 320);
+        dispatchPointerMove(bookmarkCard, 120, 320);
       });
-      expect(attachment.getAttribute("aria-selected")).toBe("true");
+      expect(externalLink.getAttribute("aria-selected")).toBe("true");
 
       // Genuine pointer motion to (124, 290) unlocks pointer selection and selects the hovered item.
       await act(async () => {
-        dispatchPointerMove(noteLink, 124, 290);
+        dispatchPointerMove(bookmarkCard, 124, 290);
       });
-      expect(noteLink.getAttribute("aria-selected")).toBe("true");
+      expect(bookmarkCard.getAttribute("aria-selected")).toBe("true");
 
       await act(async () => {
         expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
       });
-      expect(executed).toEqual(["note-link"]);
+      expect(executed).toEqual(["bookmark-card"]);
     });
 
     test("ignores initial synthetic pointermove right after keyboard navigation when no prior pointer position existed", async () => {
@@ -319,9 +331,9 @@ describe("slash command menu", () => {
         expect(menuRef.current.onKeyDown({ event: { key: "ArrowUp" } })).toBe(true);
       });
 
-      const noteLink = container.querySelector('[cmdk-item][data-value="note-link"]');
+      const bookmarkCard = container.querySelector('[cmdk-item][data-value="bookmark-card"]');
       const heading2 = container.querySelector('[cmdk-item][data-value="heading-2"]');
-      expect(noteLink.getAttribute("aria-selected")).toBe("true");
+      expect(bookmarkCard.getAttribute("aria-selected")).toBe("true");
 
       // First stationary synthetic pointermove after scroll must not hijack selection.
       await act(async () => {
@@ -330,12 +342,12 @@ describe("slash command menu", () => {
       await act(async () => {
         dispatchPointerMove(heading2, 80, 180);
       });
-      expect(noteLink.getAttribute("aria-selected")).toBe("true");
+      expect(bookmarkCard.getAttribute("aria-selected")).toBe("true");
 
       await act(async () => {
         expect(menuRef.current.onKeyDown({ event: { key: "Enter" } })).toBe(true);
       });
-      expect(executed).toEqual(["note-link"]);
+      expect(executed).toEqual(["bookmark-card"]);
     });
   });
 });

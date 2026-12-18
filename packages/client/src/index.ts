@@ -1,9 +1,5 @@
 import type { ImportMemosInput, ImportMemosResponse } from "@edgeever/shared/note-import/types";
 import type { MemoListScope, NotebookUpdateInput } from "@edgeever/shared";
-import {
-  parsePreparedAiGeneration,
-  streamDirectAiGeneration,
-} from "./ai-direct-stream";
 import type { AiRunRequest } from "./ai-long-generation";
 import { throwIfAborted } from "./abort-signal";
 import { createBackupRestoreEndpoints } from "./backup-restore-client";
@@ -153,6 +149,7 @@ export type EdgeEverClientOptions = {
 export type InstanceHealth = {
   ok: true;
   tableSchemaVersion?: number;
+  tableViewLayouts?: string[];
   name: string;
   runtime?: string | null;
   containerImageSource?: "official-ghcr" | "custom" | "unknown" | string | null;
@@ -321,6 +318,7 @@ export type AiProviderCreatePayload = {
   apiKey: string;
   isEnabled: boolean;
   initialModelId?: string;
+  customHeaders?: Record<string, string> | null;
 };
 
 export type AiProviderUpdatePayload = {
@@ -329,6 +327,7 @@ export type AiProviderUpdatePayload = {
   baseUrl: string;
   apiKey?: string;
   isEnabled: boolean;
+  customHeaders?: Record<string, string> | null;
 };
 
 export type AiTranscriptionProviderCreatePayload = {
@@ -806,14 +805,14 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         method: "DELETE",
       }),
 
-    testAiProvider: async (providerConfigId: string, payload: { modelId: string; provider?: AiProvider; baseUrl?: string; apiKey?: string }) => {
+    testAiProvider: async (providerConfigId: string, payload: { modelId: string; provider?: AiProvider; baseUrl?: string; apiKey?: string; customHeaders?: Record<string, string> }) => {
       const prepared = await request<import("@edgeever/shared").AiPreparedTextGeneration>(`/api/v1/ai/providers/${encodeURIComponent(providerConfigId)}/direct-credential`, { method: "POST", body: JSON.stringify(payload) });
       const { generateDirectAiText } = await import("./ai-direct-generate");
       const text = await generateDirectAiText({ ...prepared, system: "Follow the user instruction exactly.", prompt: "Reply with only: OK", maxOutputTokens: 16 }, { fetch: providerFetch(), signal: AbortSignal.timeout(20_000) });
       return { ok: true, response: text.trim() };
     },
     discoverAiProviderModels: async (providerConfigId: string) => {
-      const prepared = await request<{ provider: AiProvider; baseUrl: string; apiKey: string }>(`/api/v1/ai/providers/${encodeURIComponent(providerConfigId)}/direct-credential`, { method: "POST", body: "{}" });
+      const prepared = await request<{ provider: AiProvider; baseUrl: string; apiKey: string; requestHeaders?: Record<string, string> }>(`/api/v1/ai/providers/${encodeURIComponent(providerConfigId)}/direct-credential`, { method: "POST", body: "{}" });
       const { discoverAiModels } = await import("./ai-provider-direct");
       return { models: await discoverAiModels(prepared, providerFetch()) };
     },
@@ -972,6 +971,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
 
     streamAiGeneration: async (payload: AiGenerateInput, streamOptions: { signal?: AbortSignal; onEvent: (event: AiStreamEvent) => void }) => {
       throwIfAborted(streamOptions.signal);
+      const { parsePreparedAiGeneration, streamDirectAiGeneration } = await import("./ai-direct-stream");
       const prepare = async (run: AiRunRequest = { segmentation: {} }) => {
         const { context, response } = await send("/api/v1/ai/generate/prepare", {
           // This client can send a request without an output limit when none is known, and can run
@@ -1168,6 +1168,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     listMemos: (params: {
       scope?: MemoListScope;
       notebookId?: string | null;
+      hideRowPages?: boolean;
       includeTotal?: boolean;
       includeDescendants?: boolean;
       q?: string;
@@ -1218,6 +1219,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
         search.set("limit", String(params.limit));
       }
 
+      if (params.hideRowPages !== undefined) search.set("hideRowPages", params.hideRowPages ? "1" : "0");
       if (params.includeTotal === false) search.set("includeTotal", "0");
       return request<ListMemosResponse>(`/api/v1/memos?${search.toString()}`);
     },

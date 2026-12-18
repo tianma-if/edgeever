@@ -486,6 +486,54 @@ export const api = {
       return null;
     }
   },
+
+  fetchLinkPreview: async (rawUrl: string): Promise<{
+    url: string;
+    title: string;
+    description: string;
+    faviconUrl: string;
+    imageUrl: string;
+    fallback?: boolean;
+  } | null> => {
+    const bridge = typeof window !== "undefined" ? window.edgeeverDesktop : undefined;
+    if (bridge?.fetchLinkPreview) {
+      try {
+        const result = await bridge.fetchLinkPreview(rawUrl);
+        if (result?.url) return result;
+      } catch {
+        // Fall through to server preview endpoint when Desktop IPC cannot reach it.
+      }
+    }
+    try {
+      const token = getDesktopSessionToken();
+      const baseUrl = getConfiguredDesktopApiBaseUrl();
+      const response = await fetch(`${baseUrl}/api/v1/links/preview?url=${encodeURIComponent(rawUrl)}`, {
+        credentials: "include",
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        signal: AbortSignal.timeout(6_000),
+      });
+      if (!response.ok) return null;
+      const data = await response.json() as {
+        url?: unknown;
+        title?: unknown;
+        description?: unknown;
+        faviconUrl?: unknown;
+        imageUrl?: unknown;
+        fallback?: unknown;
+      };
+      if (typeof data.url !== "string" || !data.url) return null;
+      return {
+        url: data.url,
+        title: typeof data.title === "string" ? data.title : "",
+        description: typeof data.description === "string" ? data.description : "",
+        faviconUrl: typeof data.faviconUrl === "string" ? data.faviconUrl : "",
+        imageUrl: typeof data.imageUrl === "string" ? data.imageUrl : "",
+        ...(typeof data.fallback === "boolean" ? { fallback: data.fallback } : {}),
+      };
+    } catch {
+      return null;
+    }
+  },
 };
 
 let mfaLoginDeviceId: string | null = null;

@@ -1,4 +1,6 @@
 import type { Editor } from "@tiptap/core";
+import type {} from "@tiptap/extension-details";
+import type {} from "@tiptap/extension-table";
 import { EditorState, Selection, TextSelection } from "@tiptap/pm/state";
 import type { ImageWidthPresetId } from "./image-display";
 
@@ -9,18 +11,46 @@ export type MobileEditorToolbarActionId =
   | "redo"
   | "image"
   | "bold"
+  | "heading1"
+  | "heading2"
+  | "heading3"
   | "bulletList"
+  | "orderedList"
   | "taskList"
   | "increaseListIndent"
   | "decreaseListIndent"
   | "blockquote"
+  | "codeBlock"
+  | "table"
+  | "details"
   | "horizontalRule";
+
+export type MobileSlashCommandId =
+  | "heading1"
+  | "heading2"
+  | "heading3"
+  | "bulletList"
+  | "orderedList"
+  | "taskList"
+  | "table"
+  | "codeBlock"
+  | "blockquote"
+  | "details"
+  | "horizontalRule"
+  | "image";
 
 export const MOBILE_EDITOR_ACTIVE_FLAGS = {
   bold: 1,
   taskList: 2,
   bulletList: 8,
   blockquote: 16,
+  heading1: 32,
+  heading2: 64,
+  heading3: 128,
+  orderedList: 256,
+  codeBlock: 512,
+  table: 1024,
+  details: 2048,
 } as const;
 
 export const MOBILE_EDITOR_TOOLBAR_ACTIONS = [
@@ -28,16 +58,42 @@ export const MOBILE_EDITOR_TOOLBAR_ACTIONS = [
   { id: "redo", activeFlag: 0 },
   { id: "image", activeFlag: 0 },
   { id: "bold", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.bold },
+  { id: "heading1", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.heading1 },
+  { id: "heading2", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.heading2 },
+  { id: "heading3", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.heading3 },
   { id: "bulletList", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.bulletList },
+  { id: "orderedList", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.orderedList },
   { id: "taskList", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.taskList },
   { id: "increaseListIndent", activeFlag: 0 },
   { id: "decreaseListIndent", activeFlag: 0 },
   { id: "blockquote", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.blockquote },
+  { id: "codeBlock", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.codeBlock },
+  { id: "table", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.table },
+  { id: "details", activeFlag: MOBILE_EDITOR_ACTIVE_FLAGS.details },
   { id: "horizontalRule", activeFlag: 0 },
 ] as const satisfies ReadonlyArray<{
   id: MobileEditorToolbarActionId;
   activeFlag: number;
 }>;
+
+export const MOBILE_SLASH_COMMANDS: ReadonlyArray<{
+  id: MobileSlashCommandId;
+  badge: string;
+  aliases: readonly string[];
+}> = [
+  { id: "heading1", badge: "H1", aliases: ["h1", "heading1", "title", "bt1"] },
+  { id: "heading2", badge: "H2", aliases: ["h2", "heading2", "bt2"] },
+  { id: "heading3", badge: "H3", aliases: ["h3", "heading3", "bt3"] },
+  { id: "bulletList", badge: "•", aliases: ["ul", "bullet", "list", "wxlb"] },
+  { id: "orderedList", badge: "1.", aliases: ["ol", "ordered", "number", "yxlb"] },
+  { id: "taskList", badge: "☑", aliases: ["todo", "task", "check", "rw", "db"] },
+  { id: "table", badge: "⊞", aliases: ["table", "grid", "bg"] },
+  { id: "codeBlock", badge: "</>", aliases: ["code", "codeblock", "pre", "dm"] },
+  { id: "blockquote", badge: "❝", aliases: ["quote", "blockquote", "yy"] },
+  { id: "details", badge: "▸", aliases: ["details", "toggle", "collapse", "zd"] },
+  { id: "horizontalRule", badge: "—", aliases: ["hr", "divider", "line", "fgx"] },
+  { id: "image", badge: "IMG", aliases: ["image", "img", "photo", "tp"] },
+];
 
 const MOBILE_EDITOR_COPY = {
   "zh-CN": {
@@ -54,6 +110,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "减少列表层级（Shift + Tab）",
       blockquote: "引用",
       horizontalRule: "分割线",
+      heading1: "一级标题",
+      heading2: "二级标题",
+      heading3: "三级标题",
+      orderedList: "有序列表",
+      codeBlock: "代码块",
+      table: "表格",
+      details: "折叠块",
+    },
+    slash: {
+      title: "插入块",
+      empty: "没有匹配的命令",
     },
     imageScale: "图片显示尺寸",
     imageSizes: {
@@ -170,6 +237,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "減少列表層級（Shift + Tab）",
       blockquote: "引用",
       horizontalRule: "分割線",
+      heading1: "一級標題",
+      heading2: "二級標題",
+      heading3: "三級標題",
+      orderedList: "有序清單",
+      codeBlock: "程式碼區塊",
+      table: "表格",
+      details: "折疊區塊",
+    },
+    slash: {
+      title: "插入區塊",
+      empty: "沒有相符的指令",
     },
     imageScale: "圖片顯示尺寸",
     imageSizes: {
@@ -286,6 +364,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "Decrease list level (Shift + Tab)",
       blockquote: "Quote",
       horizontalRule: "Horizontal rule",
+      heading1: "Heading 1",
+      heading2: "Heading 2",
+      heading3: "Heading 3",
+      orderedList: "Ordered list",
+      codeBlock: "Code block",
+      table: "Table",
+      details: "Toggle section",
+    },
+    slash: {
+      title: "Insert block",
+      empty: "No matching commands",
     },
     imageScale: "Image display size",
     imageSizes: {
@@ -402,6 +491,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "リストの階層を下げる（Shift + Tab）",
       blockquote: "引用",
       horizontalRule: "区切り線",
+      heading1: "見出し 1",
+      heading2: "見出し 2",
+      heading3: "見出し 3",
+      orderedList: "番号付きリスト",
+      codeBlock: "コードブロック",
+      table: "表",
+      details: "折りたたみ",
+    },
+    slash: {
+      title: "ブロックを挿入",
+      empty: "一致するコマンドがありません",
     },
     imageScale: "画像の表示サイズ",
     imageSizes: {
@@ -518,6 +618,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "Zmniejsz poziom listy (Shift + Tab)",
       blockquote: "Cytat",
       horizontalRule: "Linia pozioma",
+      heading1: "Nagłówek 1",
+      heading2: "Nagłówek 2",
+      heading3: "Nagłówek 3",
+      orderedList: "Lista numerowana",
+      codeBlock: "Blok kodu",
+      table: "Tabela",
+      details: "Sekcja rozwijana",
+    },
+    slash: {
+      title: "Wstaw blok",
+      empty: "Brak pasujących poleceń",
     },
     imageScale: "Rozmiar wyświetlania obrazu",
     imageSizes: {
@@ -634,6 +745,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "Уменьшить уровень списка (Shift + Tab)",
       blockquote: "Цитата",
       horizontalRule: "Горизонтальная линия",
+      heading1: "Заголовок 1",
+      heading2: "Заголовок 2",
+      heading3: "Заголовок 3",
+      orderedList: "Нумерованный список",
+      codeBlock: "Блок кода",
+      table: "Таблица",
+      details: "Сворачиваемый блок",
+    },
+    slash: {
+      title: "Вставить блок",
+      empty: "Нет подходящих команд",
     },
     imageScale: "Размер изображения",
     imageSizes: {
@@ -750,6 +872,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "Disminuir sangría (Mayús + Tab)",
       blockquote: "Cita",
       horizontalRule: "Línea horizontal",
+      heading1: "Título 1",
+      heading2: "Título 2",
+      heading3: "Título 3",
+      orderedList: "Lista numerada",
+      codeBlock: "Bloque de código",
+      table: "Tabla",
+      details: "Bloque desplegable",
+    },
+    slash: {
+      title: "Insertar bloque",
+      empty: "Sin comandos coincidentes",
     },
     imageScale: "Tamaño de la imagen",
     imageSizes: {
@@ -866,6 +999,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "Einzug verkleinern (Umschalt + Tab)",
       blockquote: "Zitat",
       horizontalRule: "Trennlinie",
+      heading1: "Überschrift 1",
+      heading2: "Überschrift 2",
+      heading3: "Überschrift 3",
+      orderedList: "Nummerierte Liste",
+      codeBlock: "Codeblock",
+      table: "Tabelle",
+      details: "Aufklappbarer Block",
+    },
+    slash: {
+      title: "Block einfügen",
+      empty: "Keine passenden Befehle",
     },
     imageScale: "Bildgröße",
     imageSizes: {
@@ -982,6 +1126,17 @@ const MOBILE_EDITOR_COPY = {
       decreaseListIndent: "Diminuer le retrait (Maj + Tab)",
       blockquote: "Citation",
       horizontalRule: "Ligne horizontale",
+      heading1: "Titre 1",
+      heading2: "Titre 2",
+      heading3: "Titre 3",
+      orderedList: "Liste numérotée",
+      codeBlock: "Bloc de code",
+      table: "Tableau",
+      details: "Bloc repliable",
+    },
+    slash: {
+      title: "Insérer un bloc",
+      empty: "Aucune commande correspondante",
     },
     imageScale: "Taille de l'image",
     imageSizes: {
@@ -1106,6 +1261,109 @@ export const getMobileEditorImageWidthPresetLabel = (
   preset: ImageWidthPresetId,
   locale: MobileEditorLocale
 ): string => MOBILE_EDITOR_COPY[locale].imageSizes[preset];
+
+export type MobileSlashTrigger = {
+  from: number;
+  to: number;
+  query: string;
+};
+
+export const getMobileSlashTrigger = (state: EditorState): MobileSlashTrigger | null => {
+  const selection = state.selection;
+  if (!(selection instanceof TextSelection) || !selection.empty) {
+    return null;
+  }
+  const { $from } = selection;
+  if (!$from.parent.isTextblock || $from.parent.type.name === "codeBlock") {
+    return null;
+  }
+  const textBefore = $from.parent.textBetween(0, $from.parentOffset, "\n", "\ufffc");
+  const match = /(?:^|[\s\u00a0])\/([^\s/]*)$/.exec(textBefore);
+  if (!match) {
+    return null;
+  }
+  const query = match[1] ?? "";
+  return {
+    from: $from.pos - (query.length + 1),
+    to: $from.pos,
+    query,
+  };
+};
+
+export const getMobileSlashCommandItems = (locale: MobileEditorLocale) =>
+  MOBILE_SLASH_COMMANDS.map((item) => ({
+    ...item,
+    label: getMobileEditorToolbarActionLabel(item.id, locale),
+  }));
+
+export const filterMobileSlashCommands = (query: string, locale: MobileEditorLocale) => {
+  const normalized = query.trim().toLowerCase();
+  const items = getMobileSlashCommandItems(locale);
+  if (!normalized) {
+    return items;
+  }
+  return items.filter(
+    (item) =>
+      item.label.toLowerCase().includes(normalized) ||
+      item.id.toLowerCase().includes(normalized) ||
+      item.aliases.some((alias) => alias.includes(normalized)),
+  );
+};
+
+export const getMobileEditorToolbarActiveState = (editor: Editor | null | undefined): number => {
+  if (!editor) return 0;
+  return (
+    (editor.isActive("bold") ? MOBILE_EDITOR_ACTIVE_FLAGS.bold : 0) |
+    (editor.isActive("bulletList") ? MOBILE_EDITOR_ACTIVE_FLAGS.bulletList : 0) |
+    (editor.isActive("taskList") ? MOBILE_EDITOR_ACTIVE_FLAGS.taskList : 0) |
+    (editor.isActive("blockquote") ? MOBILE_EDITOR_ACTIVE_FLAGS.blockquote : 0) |
+    (editor.isActive("heading", { level: 1 }) ? MOBILE_EDITOR_ACTIVE_FLAGS.heading1 : 0) |
+    (editor.isActive("heading", { level: 2 }) ? MOBILE_EDITOR_ACTIVE_FLAGS.heading2 : 0) |
+    (editor.isActive("heading", { level: 3 }) ? MOBILE_EDITOR_ACTIVE_FLAGS.heading3 : 0) |
+    (editor.isActive("orderedList") ? MOBILE_EDITOR_ACTIVE_FLAGS.orderedList : 0) |
+    (editor.isActive("codeBlock") ? MOBILE_EDITOR_ACTIVE_FLAGS.codeBlock : 0) |
+    (editor.isActive("table") ? MOBILE_EDITOR_ACTIVE_FLAGS.table : 0) |
+    (editor.isActive("details") ? MOBILE_EDITOR_ACTIVE_FLAGS.details : 0)
+  );
+};
+
+export const executeMobileBlockAction = (
+  editor: Editor | null | undefined,
+  actionId: Exclude<MobileEditorToolbarActionId, "undo" | "redo" | "image">,
+): boolean => {
+  if (!editor) return false;
+  const activeListItemType = editor.isActive("taskItem") ? "taskItem" : "listItem";
+  switch (actionId) {
+    case "bold":
+      return editor.chain().focus().toggleBold().run();
+    case "heading1":
+      return editor.chain().focus().toggleHeading({ level: 1 }).run();
+    case "heading2":
+      return editor.chain().focus().toggleHeading({ level: 2 }).run();
+    case "heading3":
+      return editor.chain().focus().toggleHeading({ level: 3 }).run();
+    case "bulletList":
+      return editor.chain().focus().toggleBulletList().run();
+    case "orderedList":
+      return editor.chain().focus().toggleOrderedList().run();
+    case "taskList":
+      return editor.chain().focus().toggleTaskList().run();
+    case "increaseListIndent":
+      return editor.chain().focus().sinkListItem(activeListItemType).run();
+    case "decreaseListIndent":
+      return editor.chain().focus().liftListItem(activeListItemType).run();
+    case "blockquote":
+      return editor.chain().focus().toggleBlockquote().run();
+    case "codeBlock":
+      return editor.chain().focus().toggleCodeBlock().run();
+    case "table":
+      return editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    case "details":
+      return editor.chain().focus().setDetails().run();
+    case "horizontalRule":
+      return editor.chain().focus().setHorizontalRule().run();
+  }
+};
 
 /**
  * Opening a note, restoring a draft, or applying a template replaces the

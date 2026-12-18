@@ -1,15 +1,21 @@
 import { discoverAiModels } from "../../../packages/client/src/ai-provider-direct.ts";
 import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { globSync, readFileSync } from "node:fs";
 import {
   aiActionInstructions,
   buildAiGenerationPrompt,
   buildAiGenerationMessages,
   createAiGenerationResultBoundary,
   createAiGenerationStreamNormalizer,
+  decryptAiRequestHeaders,
+  encryptAiRequestHeaders,
+  getAiSettings,
   mapAiProviderConfig,
   normalizeAiGenerationText,
   normalizeAiBaseUrl,
   resolveAiGenerationSystemInstruction,
+  resolveDefaultAiModel,
   decryptAiCredential,
   resolveAiCredentialEncryptionKeys,
   resolveCredentialEncryptionKey,
@@ -341,5 +347,189 @@ describe("AI model service", () => {
       return Response.json({ models: [{ name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash" }] });
     });
     expect(models).toEqual([{ modelId: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash" }]);
+  });
+});
+
+const requestHeaderPassword = "r".repeat(32);
+const requestHeaderEnv = { EDGE_EVER_AUTH_PASSWORD: requestHeaderPassword };
+const requestHeaderKey = `edgeever:ai-credentials:v1:${requestHeaderPassword}`;
+
+const createAiServiceDatabase = async ({ customHeaders = null } = {}) => {
+  const sqlite = new Database(":memory:");
+  for (const migration of globSync("migrations/*.sql").sort()) {
+    sqlite.exec(readFileSync(migration, "utf8"));
+  }
+  sqlite.query("INSERT INTO workspaces (id, name, is_personal) VALUES (?, ?, 1)")
+    .run("ws_member", "Member workspace");
+  const now = "2026-12-15T00:00:00.000Z";
+  const apiKey = await encryptSecret("secret", requestHeaderKey);
+  const encryptedHeaders = customHeaders
+    ? await encryptSecret(JSON.stringify(customHeaders), requestHeaderKey)
+    : null;
+  sqlite.query(
+    `INSERT INTO ai_provider_configs (
+       id, workspace_id, provider, display_name, base_url, api_key_encrypted,
+       custom_headers_encrypted, is_enabled, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+  ).run(
+    "aip_a",
+    "ws_member",
+    "openai-compatible",
+    "Cloud model",
+    "https://models.example.com/v1/",
+    apiKey,
+    encryptedHeaders,
+    now,
+    now,
+  );
+  sqlite.query(
+    `INSERT INTO ai_models (
+       id, provider_config_id, model_id, display_name, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run("aim_a", "aip_a", "model-a", "Model A", now, now);
+  sqlite.query(
+    `INSERT INTO ai_workspace_settings (workspace_id, default_model_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?)`,
+  ).run("ws_member", "aim_a", now, now);
+  const db = {
+    prepare(sql) {
+      let bindings = [];
+      return {
+        bind(...values) {
+          bindings = values;
+          return this;
+        },
+        async first() {
+          return sqlite.query(sql).get(...bindings) ?? null;
+        },
+        async all() {
+          return { results: sqlite.query(sql).all(...bindings), success: true, meta: {} };
+        },
+        async run() {
+          const result = sqlite.query(sql).run(...bindings);
+          return { success: true, meta: { changes: result.changes } };
+        },
+      };
+    },
+    batch: async (statements) => statements,
+  };
+  return { sqlite, db };
+};
+
+describe("AI provider request headers", () => {
+  test("encrypts request headers with the AI credential key and normalizes them on decrypt", async () => {
+    expect(resolvePrimaryAiCredentialEncryptionKey(requestHeaderEnv)).toBe(requestHeaderKey);
+    expect(await encryptAiRequestHeaders(undefined, requestHeaderKey)).toBeNull();
+    expect(await encryptAiRequestHeaders(null, requestHeaderKey)).toBeNull();
+    expect(await encryptAiRequestHeaders({}, requestHeaderKey)).toBeNull();
+
+    const encrypted = await encryptAiRequestHeaders({ "x-opencode-session": "ses_value" }, requestHeaderKey);
+    expect(encrypted).toStartWith("v1.");
+    expect(encrypted).not.toContain("ses_value");
+    await expect(decryptAiRequestHeaders(encrypted, requestHeaderEnv))
+      .resolves.toEqual({ "x-opencode-session": "ses_value" });
+    await expect(decryptAiRequestHeaders(null, requestHeaderEnv)).resolves.toBeUndefined();
+
+    const mixedCase = await encryptSecret(
+      JSON.stringify({ "X-OpenCode-Session": "  ses_normalized  ", "CF-AIG-Authorization": "Bearer gateway" }),
+      requestHeaderKey,
+    );
+    await expect(decryptAiRequestHeaders(mixedCase, requestHeaderEnv)).resolves.toEqual({
+      "x-opencode-session": "ses_normalized",
+      "cf-aig-authorization": "Bearer gateway",
+    });
+  });
+
+  test("reports damaged or invalid saved request headers as unavailable", async () => {
+    for (const encrypted of [
+      "corrupted",
+      await encryptSecret("not json", requestHeaderKey),
+      await encryptSecret(JSON.stringify({ authorization: "Bearer injected" }), requestHeaderKey),
+      await encryptSecret(JSON.stringify({ "x-bad": "bad\r\nvalue" }), requestHeaderKey),
+    ]) {
+      await expect(decryptAiRequestHeaders(encrypted, requestHeaderEnv)).rejects.toMatchObject({
+        code: "ai_credentials_unavailable",
+        status: 503,
+      });
+    }
+  });
+
+  test("maps only custom header names and omits the field when empty", () => {
+    const row = {
+      id: "aip_personal",
+      workspace_id: "ws_personal",
+      provider: "openai-compatible",
+      display_name: "My model",
+      base_url: "https://models.example.com/v1",
+      api_key_encrypted: "v1.secret.ciphertext",
+      custom_headers_encrypted: "v1.headers.ciphertext",
+      is_enabled: 1,
+      created_at: "2026-08-10T00:00:00.000Z",
+      updated_at: "2026-08-10T00:00:00.000Z",
+    };
+    const mapped = mapAiProviderConfig(row, [], false, ["x-opencode-session"]);
+    expect(mapped.customHeaderNames).toEqual(["x-opencode-session"]);
+    expect(JSON.stringify(mapped)).not.toContain("ciphertext");
+    expect(JSON.stringify(mapped)).not.toContain("x-opencode-session\":\"");
+    expect("customHeaderNames" in mapAiProviderConfig(row, [], false, [])).toBe(false);
+    expect("customHeaderNames" in mapAiProviderConfig(row, [])).toBe(false);
+  });
+
+  test("resolves saved request headers only when configured", async () => {
+    const { sqlite, db } = await createAiServiceDatabase();
+    const withoutHeaders = await resolveDefaultAiModel(db, "ws_member", requestHeaderEnv);
+    expect(withoutHeaders.credentials).toEqual({
+      provider: "openai-compatible",
+      baseUrl: "https://models.example.com/v1",
+      apiKey: "secret",
+      modelId: "model-a",
+    });
+    expect("requestHeaders" in withoutHeaders.credentials).toBe(false);
+
+    const encryptedHeaders = await encryptSecret(
+      JSON.stringify({ "X-OpenCode-Session": "ses_saved" }),
+      requestHeaderKey,
+    );
+    sqlite.query("UPDATE ai_provider_configs SET custom_headers_encrypted = ? WHERE id = ?")
+      .run(encryptedHeaders, "aip_a");
+    const withHeaders = await resolveDefaultAiModel(db, "ws_member", requestHeaderEnv);
+    expect(withHeaders.credentials).toEqual({
+      provider: "openai-compatible",
+      baseUrl: "https://models.example.com/v1",
+      apiKey: "secret",
+      modelId: "model-a",
+      requestHeaders: { "x-opencode-session": "ses_saved" },
+    });
+    sqlite.close();
+  });
+
+  test("reports damaged saved request headers from resolveDefaultAiModel", async () => {
+    const { sqlite, db } = await createAiServiceDatabase({
+      customHeaders: { "x-opencode-session": "ses_saved" },
+    });
+    sqlite.query("UPDATE ai_provider_configs SET custom_headers_encrypted = ? WHERE id = ?")
+      .run("corrupted", "aip_a");
+    await expect(resolveDefaultAiModel(db, "ws_member", requestHeaderEnv)).rejects.toMatchObject({
+      code: "ai_credentials_unavailable",
+      status: 503,
+    });
+    sqlite.close();
+  });
+
+  test("settings expose header names and mark providers with damaged headers unavailable", async () => {
+    const { sqlite, db } = await createAiServiceDatabase({
+      customHeaders: { "X-OpenCode-Session": "ses_saved" },
+    });
+    const settings = await getAiSettings(db, "ws_member", true, false, requestHeaderEnv);
+    expect(settings.customRequestHeadersSupported).toBe(true);
+    expect(settings.providers[0].customHeaderNames).toEqual(["x-opencode-session"]);
+    expect(JSON.stringify(settings)).not.toContain("ses_saved");
+
+    sqlite.query("UPDATE ai_provider_configs SET custom_headers_encrypted = ? WHERE id = ?")
+      .run("corrupted", "aip_a");
+    const damaged = await getAiSettings(db, "ws_member", true, false, requestHeaderEnv);
+    expect(damaged.providers[0].credentialsUnavailable).toBe(true);
+    expect("customHeaderNames" in damaged.providers[0]).toBe(false);
+    sqlite.close();
   });
 });
