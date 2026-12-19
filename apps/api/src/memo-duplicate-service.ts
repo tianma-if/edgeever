@@ -168,8 +168,10 @@ export const duplicateMemoRecord = async (
       for (const record of table.records) {
         for (const field of table.fields) {
           const cell = record.cells[field.id];
-          if (!Array.isArray(cell)) continue;
-          record.cells[field.id] = cell.map((file) => ({ ...file, resourceId: idReplacements.get(file.resourceId) ?? file.resourceId }));
+          if (field.type !== "attachment" || !Array.isArray(cell)) continue;
+          record.cells[field.id] = cell.map((file) =>
+            typeof file === "string" ? file : { ...file, resourceId: idReplacements.get(file.resourceId) ?? file.resourceId },
+          ) as typeof cell;
         }
       }
     }

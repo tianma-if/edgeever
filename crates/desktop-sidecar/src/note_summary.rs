@@ -405,7 +405,15 @@ fn parse_field(value: &Value) -> Option<(String, String)> {
         || js_len(id) > 80
         || !matches!(
             kind,
-            "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "url" | "attachment"
+            "text"
+                | "number"
+                | "checkbox"
+                | "date"
+                | "datetime"
+                | "select"
+                | "multiSelect"
+                | "url"
+                | "attachment"
         )
     {
         return None;
@@ -673,6 +681,16 @@ mod tests {
                 serde_json::json!(["Time"])
             );
         }
+        let payload = encode_json(
+            r#"{"schemaVersion":2,"fields":[{"id":"tags","name":"标签","type":"multiSelect","options":["前端","后端"]}],"records":[{"id":"row","cells":{"tags":["前端"]}}]}"#,
+        );
+        let metadata = note_list_metadata(&wrap("edgeever-table-v1", &payload));
+        assert_eq!(metadata["tablePreview"]["fieldCount"], 1);
+        assert_eq!(metadata["tablePreview"]["recordCount"], 1);
+        assert_eq!(
+            metadata["tablePreview"]["fieldNames"],
+            serde_json::json!(["标签"])
+        );
     }
 
     #[test]

@@ -119,6 +119,7 @@ export const MoreVertical = createIcon("more-vertical");
 export const Music = createIcon("music");
 export const Pencil = createIcon("edit-2");
 export const Pin = createIcon("bookmark");
+export const PlayCircle = createIcon("play-circle");
 export const Plus = createIcon("plus");
 export const Quote = createIcon("message-square");
 export const RefreshCw = createIcon("refresh-cw");

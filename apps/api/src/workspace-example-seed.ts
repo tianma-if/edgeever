@@ -183,7 +183,9 @@ export const ensureWorkspaceExampleSeed = async (env: Bindings, workspaceId: str
         for (const field of table.fields) {
           const attachments = record.cells[field.id];
           if (field.type === "attachment" && Array.isArray(attachments)) {
-            record.cells[field.id] = attachments.map((attachment) => ({ ...attachment, resourceId: mapId(attachment.resourceId) }));
+            record.cells[field.id] = attachments.map((attachment) =>
+              typeof attachment === "string" ? attachment : { ...attachment, resourceId: mapId(attachment.resourceId) },
+            ) as typeof attachments;
           }
         }
       }

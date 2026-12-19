@@ -20,7 +20,9 @@ import {
   TABLE_ATTACHMENT_LIMIT,
   TABLE_FIELD_LIMIT,
   TABLE_FIELD_TYPES,
+  isSelectLikeFieldType,
   TABLE_SELECT_COLORS,
+  TABLE_OPTION_LIMIT,
   cleanTableSelectOptionColors,
   isTableSelectColor,
   isTableTimestamp,
@@ -80,6 +82,21 @@ export const validateTableCells = async (
         attachments.push(resource);
       }
       normalized[fieldId] = attachments;
+      continue;
+    }
+    if (field.type === "multiSelect") {
+      if (cell === null) {
+        normalized[fieldId] = [];
+        continue;
+      }
+      if (!Array.isArray(cell) || cell.length > TABLE_OPTION_LIMIT || cell.some((item) => typeof item !== "string")) {
+        throw new StructuredNoteError("invalid_params", `${fieldId} requires an array of option strings`, 400);
+      }
+      const unique = [...new Set(cell.map((item) => item.trim()).filter(Boolean))];
+      if (unique.some((item) => !field.options?.includes(item))) {
+        throw new StructuredNoteError("invalid_params", `${fieldId} requires existing options`, 400);
+      }
+      normalized[fieldId] = unique;
       continue;
     }
     if (field.type === "checkbox") {
@@ -161,14 +178,15 @@ export const tableFieldInput = (value: unknown): TableField => {
     throw new StructuredNoteError("invalid_params", "field must include only name, type, options, optionColors, or trackHistory", 400);
   }
   const type = tableFieldType(input.type);
-  if (type !== "select" && (input.options !== undefined || input.optionColors !== undefined)) {
-    throw new StructuredNoteError("invalid_params", "Only select fields can have options or optionColors", 400);
+  const selectLike = isSelectLikeFieldType(type);
+  if (!selectLike && (input.options !== undefined || input.optionColors !== undefined)) {
+    throw new StructuredNoteError("invalid_params", "Only select or multiSelect fields can have options or optionColors", 400);
   }
   if (input.trackHistory !== undefined && typeof input.trackHistory !== "boolean") {
     throw new StructuredNoteError("invalid_params", "trackHistory must be a boolean", 400);
   }
-  const options = type === "select" ? tableFieldOptions(input.options) : undefined;
-  const optionColors = type === "select" && input.optionColors !== undefined ? tableOptionColors(input.optionColors, options ?? []) : undefined;
+  const options = selectLike ? tableFieldOptions(input.options) : undefined;
+  const optionColors = selectLike && input.optionColors !== undefined ? tableOptionColors(input.optionColors, options ?? []) : undefined;
   return {
     id: createTableId("fld"),
     name: tableFieldName(input.name),
@@ -191,20 +209,21 @@ const tableFieldPatch = (current: TableField, value: unknown): Partial<Pick<Tabl
     throw new StructuredNoteError("invalid_params", "changes must include only name, type, options, or optionColors", 400);
   }
   const type = changes.type === undefined ? current.type : tableFieldType(changes.type);
-  if (type !== "select" && (changes.options !== undefined || changes.optionColors !== undefined)) {
-    throw new StructuredNoteError("invalid_params", "Only select fields can have options or optionColors", 400);
+  const selectLike = isSelectLikeFieldType(type);
+  if (!selectLike && (changes.options !== undefined || changes.optionColors !== undefined)) {
+    throw new StructuredNoteError("invalid_params", "Only select or multiSelect fields can have options or optionColors", 400);
   }
-  if (type === "select" && current.type !== "select" && changes.options === undefined) {
-    throw new StructuredNoteError("invalid_params", "Changing to select requires options", 400);
+  if (selectLike && !isSelectLikeFieldType(current.type) && changes.options === undefined) {
+    throw new StructuredNoteError("invalid_params", "Changing to select or multiSelect requires options", 400);
   }
-  const nextOptions = type === "select"
+  const nextOptions = selectLike
     ? (changes.options !== undefined ? tableFieldOptions(changes.options) : current.options ?? [])
     : undefined;
   return {
     ...(changes.name === undefined ? {} : { name: tableFieldName(changes.name) }),
     ...(changes.type === undefined ? {} : { type }),
-    ...(type === "select" && changes.options !== undefined ? { options: nextOptions } : {}),
-    ...(type === "select" && changes.optionColors !== undefined
+    ...(selectLike && changes.options !== undefined ? { options: nextOptions } : {}),
+    ...(selectLike && changes.optionColors !== undefined
       ? { optionColors: tableOptionColors(changes.optionColors, nextOptions ?? []) ?? {} }
       : {}),
   };
@@ -213,6 +232,9 @@ const tableFieldPatch = (current: TableField, value: unknown): Partial<Pick<Tabl
 const validTableValueForField = (field: TableField, value: unknown) => {
   if (value === null || value === "") return true;
   if (field.type === "select") return typeof value === "string" && Boolean(field.options?.includes(value));
+  if (field.type === "multiSelect") {
+    return Array.isArray(value) && value.every((item) => typeof item === "string" && Boolean(field.options?.includes(item)));
+  }
   if (field.type === "date") return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
   if (field.type === "datetime") return isTableTimestamp(value);
   if (field.type === "url") return typeof value === "string" && /^https?:\/\//i.test(value);
@@ -285,7 +307,7 @@ const inferFormulaResultType = (
 ): TableFieldType => {
   const candidates: TableFieldType[] = ["number", "checkbox", "datetime", "date", "text"];
   if (preferredType && (preferredType === "select" || preferredType === "url")) candidates.unshift(preferredType);
-  const scalarFields = fields.filter((field) => field.id === fieldId || field.type !== "attachment");
+  const scalarFields = fields.filter((field) => field.id === fieldId || (field.type !== "attachment" && field.type !== "multiSelect"));
   for (const candidate of candidates) {
     try {
       checkCalculationTypes(
@@ -318,7 +340,7 @@ function estimateColumnWidth(document: TableDocument, view: NamedTableView, fiel
   let width = measure(field.name) + 64;
   for (const row of applyTableView(document, document.computed ? document.records.map(row => tableDisplayRecord(document, row)) : document.records, view)) {
     const value = row.cells[field.id];
-    const text = Array.isArray(value) ? value.map(file => file.filename).join(", ") : String(value ?? "");
+    const text = Array.isArray(value) ? value.map(item => typeof item === "string" ? item : item.filename).join(", ") : String(value ?? "");
     for (const line of text.split("\n")) {
       width = Math.max(width, measure(line) + (field.type === "text" ? 44 : 80));
       if (width >= 600) return 600;
@@ -340,10 +362,10 @@ function applyGridOperation(document: TableDocument, item: Record<string, unknow
   };
   let next = document;
   if (item.op === "update_view_layout") {
-    if (!["width", "hidden", "freezeThrough", "rowHeight", "match", "filters", "sorts"].some(key => item[key] !== undefined)) {
+    if (!["width", "hidden", "summary", "freezeThrough", "rowHeight", "groupBy", "match", "filters", "sorts"].some(key => item[key] !== undefined)) {
       throw new StructuredNoteError("invalid_params", "Specify at least one layout change", 400);
     }
-    if (item.width !== undefined || item.hidden !== undefined) {
+    if (item.width !== undefined || item.hidden !== undefined || item.summary !== undefined) {
       const column = columns[indexOf(item.fieldId)]!;
       if (item.width === null) delete column.width;
       else if (item.width !== undefined) column.width = item.width as number;
@@ -351,8 +373,12 @@ function applyGridOperation(document: TableDocument, item: Record<string, unknow
         column.hidden = item.hidden as boolean;
         if (column.hidden) delete column.freezeEnd;
       }
+      if (item.summary === null || item.summary === "none") delete column.summary;
+      else if (item.summary !== undefined) column.summary = item.summary as NonNullable<NamedTableView["columns"]>[number]["summary"];
       updated.columns = columns;
     }
+    if (item.groupBy === null) delete updated.groupBy;
+    else if (item.groupBy !== undefined) updated.groupBy = item.groupBy as NamedTableView["groupBy"];
     if (item.freezeThrough !== undefined) {
       for (const column of columns) delete column.freezeEnd;
       if (item.freezeThrough !== null) columns[indexOf(item.freezeThrough)]!.freezeEnd = true;
@@ -493,7 +519,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         }
       }
       const nextComputed = { ...working.computed, [targetId]: expression };
-      const scalarFields = working.fields.filter((field) => field.type !== "attachment");
+      const scalarFields = working.fields.filter((field) => field.type !== "attachment" && field.type !== "multiSelect");
       wrapCalculationError(() => {
         checkCalculationTypes(scalarFields, nextComputed, working.rules ?? []);
         for (const row of working.records) evaluateFormula({ field: targetId }, row, nextComputed, undefined, working.history);
@@ -514,24 +540,25 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         throw new StructuredNoteError("invalid_params", `Field is not a formula column: ${fieldId}`, 400);
       }
       const targetType = item.type === undefined ? current.type : tableFieldType(item.type);
-      if (targetType !== "select" && item.options !== undefined) {
-        throw new StructuredNoteError("invalid_params", "Only select fields can have options", 400);
+      const selectLike = isSelectLikeFieldType(targetType);
+      if (!selectLike && item.options !== undefined) {
+        throw new StructuredNoteError("invalid_params", "Only select or multiSelect fields can have options", 400);
       }
-      if (targetType === "select" && current.type !== "select" && item.options === undefined) {
-        throw new StructuredNoteError("invalid_params", "Changing to select requires options", 400);
+      if (selectLike && !isSelectLikeFieldType(current.type) && item.options === undefined) {
+        throw new StructuredNoteError("invalid_params", "Changing to select or multiSelect requires options", 400);
       }
       const nextComputed = { ...next.computed };
       delete nextComputed[fieldId];
       const base: TableDocument = { ...next, computed: nextComputed };
-      if (targetType === "attachment" && calculationFields(base).has(fieldId)) {
-        throw new StructuredNoteError("invalid_params", "Field is referenced by another formula or automation and cannot be changed to attachment", 400);
+      if ((targetType === "attachment" || targetType === "multiSelect") && calculationFields(base).has(fieldId)) {
+        throw new StructuredNoteError("invalid_params", "Field is referenced by another formula or automation and cannot be changed to this type", 400);
       }
       const patch = {
         type: targetType,
-        ...(targetType === "select" && item.options !== undefined ? { options: tableFieldOptions(item.options) } : {}),
+        ...(selectLike && item.options !== undefined ? { options: tableFieldOptions(item.options) } : {}),
       };
       let updated = wrapCalculationError(() => clearTableFieldCells(updateTableField(base, fieldId, patch), fieldId));
-      wrapCalculationError(() => checkCalculationTypes(updated.fields.filter((f) => f.type !== "attachment"), updated.computed ?? {}, updated.rules ?? []));
+      wrapCalculationError(() => checkCalculationTypes(updated.fields.filter((f) => f.type !== "attachment" && f.type !== "multiSelect"), updated.computed ?? {}, updated.rules ?? []));
       if (updated.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION) {
         updated = {
           ...updated,
@@ -542,7 +569,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
     } else if (item.op === "add_rule") {
       const rule = parseRuleInput(item.rule, next);
       const nextRules = [...(next.rules ?? []), rule];
-      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment"), next.computed ?? {}, nextRules));
+      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment" && f.type !== "multiSelect"), next.computed ?? {}, nextRules));
       const needsEngine = next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed: next.computed, rules: nextRules });
       next = {
         ...next,
@@ -559,7 +586,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
       }
       const rule = parseRuleInput(item.rule, next);
       const nextRules = rules.map((existing, i) => i === index ? rule : existing);
-      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment"), next.computed ?? {}, nextRules));
+      wrapCalculationError(() => checkCalculationTypes(next.fields.filter((f) => f.type !== "attachment" && f.type !== "multiSelect"), next.computed ?? {}, nextRules));
       const needsEngine = next.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed: next.computed, rules: nextRules });
       next = {
         ...next,
@@ -684,6 +711,7 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
         match,
         rowHeight: rawView.rowHeight === undefined ? existing?.rowHeight : rawView.rowHeight as NamedTableView["rowHeight"],
         columns: rawView.columns === undefined ? existing?.columns : rawView.columns as NamedTableView["columns"],
+        ...(rawView.groupBy === null ? {} : rawView.groupBy !== undefined ? { groupBy: rawView.groupBy as NamedTableView["groupBy"] } : existing?.groupBy ? { groupBy: existing.groupBy } : {}),
         filters: filters as NamedTableView["filters"],
         sorts: sorts as NamedTableView["sorts"],
         ...(layout ? { layout } : {}),
@@ -724,12 +752,19 @@ export const applyTableSchemaOperations = (document: TableDocument, value: unkno
       if (patch.name !== undefined) ensureUniqueTableFieldName(next, patch.name, fieldId);
       next = wrapCalculationError(() => updateTableField(next, fieldId, patch));
       const finalField = next.fields.find((field) => field.id === fieldId)!;
-      if ((patch.type !== undefined || patch.options !== undefined) && ["select", "date", "datetime", "url"].includes(finalField.type)) {
+      if ((patch.type !== undefined || patch.options !== undefined) && ["select", "multiSelect", "date", "datetime", "url"].includes(finalField.type)) {
         next = {
           ...next,
-          records: next.records.map((record) => validTableValueForField(finalField, record.cells[fieldId])
-            ? record
-            : { ...record, cells: { ...record.cells, [fieldId]: "" } }),
+          records: next.records.map((record) => {
+            if (validTableValueForField(finalField, record.cells[fieldId])) return record;
+            if (finalField.type === "multiSelect") {
+              const retained = Array.isArray(record.cells[fieldId])
+                ? (record.cells[fieldId] as string[]).filter((item) => typeof item === "string" && Boolean(finalField.options?.includes(item)))
+                : [];
+              return { ...record, cells: { ...record.cells, [fieldId]: retained } };
+            }
+            return { ...record, cells: { ...record.cells, [fieldId]: "" } };
+          }),
         };
       }
     } else if (item.op === "remove_field") {

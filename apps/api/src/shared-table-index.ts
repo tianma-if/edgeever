@@ -71,7 +71,7 @@ export function indexStatements(
     const sort = view.sorts[0];
     if (!sort || sort.legacy) continue;
     const field = header.fields.find((f) => f.id === sort.fieldId);
-    if (!field || field.type === "attachment" || Object.hasOwn(header.computed ?? {}, field.id)) continue;
+    if (!field || field.type === "attachment" || field.type === "multiSelect" || Object.hasOwn(header.computed ?? {}, field.id)) continue;
     const expression = sortExpression(field, sort.direction);
     if (
       next.some(

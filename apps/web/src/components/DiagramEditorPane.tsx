@@ -1,3 +1,4 @@
+import { MindMapImageResizeHandle } from "./MindMapImageResizeHandle";
 import { AI_ASSISTANT_LAUNCHER_POSITION } from "@/lib/ai-assistant-launcher";
 import { createClientUuid } from "@/lib/client-id";
 import { diagramEditorSnapshot } from "@/lib/diagram-editor-snapshot";
@@ -103,6 +104,8 @@ import {
   MIND_MAP_EDGE_LABEL_FONT_SIZE,
   MIND_MAP_EDGE_LABEL_LINE_HEIGHT,
   MIND_MAP_HORIZONTAL_GAP,
+  initialMindMapImageDisplaySize,
+  mindMapImageNaturalSize,
   mindMapNodeImageBox,
   mindMapTopicMarkup,
   MIND_MAP_VERTICAL_GAP,
@@ -239,6 +242,7 @@ type NodeData = {
   imageResourceId?: string;
   imageWidth?: number;
   imageHeight?: number;
+  imageDisplaySize?: number;
 };
 type EdgeData = { kind?: DiagramEdgeKind; bidirectional?: boolean };
 type MindMapInsertRelation = "child" | "sibling";
@@ -1208,6 +1212,7 @@ const diagramNodePresentation = (
       imageResourceId: node.imageResourceId,
       imageWidth: node.imageWidth,
       imageHeight: node.imageHeight,
+      imageDisplaySize: node.imageDisplaySize,
     });
   }
   const size = kind === "architecture"
@@ -1347,6 +1352,7 @@ const nodeMetadata = (
         imageResourceId: node.imageResourceId,
         ...(node.imageWidth ? { imageWidth: node.imageWidth } : {}),
         ...(node.imageHeight ? { imageHeight: node.imageHeight } : {}),
+        ...(node.imageDisplaySize ? { imageDisplaySize: node.imageDisplaySize } : {}),
       } : {}),
     } satisfies NodeData,
     ...(architectureStyle ? { markup: architectureStyle.markup } : mindStyle ? { markup: mindMapTopicMarkup(structure, mindStyle.role, Boolean(imageHref)) } : {}),
@@ -1560,6 +1566,7 @@ const graphToDocument = (graph: Graph, kind: DiagramDocument["kind"], theme: Dia
         imageResourceId: data.imageResourceId,
         ...(data.imageWidth ? { imageWidth: data.imageWidth } : {}),
         ...(data.imageHeight ? { imageHeight: data.imageHeight } : {}),
+        ...(data.imageDisplaySize ? { imageDisplaySize: data.imageDisplaySize } : {}),
       } : {}),
     };
   }),
@@ -2009,6 +2016,8 @@ export const DiagramEditorPane = ({
   const [spacePanActive, setSpacePanActive] = useState(false);
   const [shiftSelectActive, setShiftSelectActive] = useState(false);
   const spacePanActiveRef = useRef(false);
+  // The resize gesture remains undoable after the editor's automatic local save.
+  const resizeUndoGraphRef = useRef<Graph | null>(null);
   const [historyState, setHistoryState] = useState({ undo: false, redo: false });
   const [nodeEditor, setNodeEditor] = useState<NodeEditorState | null>(null);
   const [imagePreview, setImagePreview] = useState<DiagramImage | null>(null);
@@ -2388,7 +2397,11 @@ export const DiagramEditorPane = ({
     }));
     bindDiagramScrollerFit(graph);
     graphRef.current = graph;
-    graph.use(new History({ enabled: !readOnly }));
+    graph.use(new History({
+      enabled: !readOnly,
+      // A resized mind map keeps its undo history after autosave until closed.
+      ...(document.kind === "mind-map" ? { stackSize: 64 } : {}),
+    }));
     graph.use(new Export());
     graph.use(new Keyboard({
       enabled: !readOnly,
@@ -2911,6 +2924,7 @@ export const DiagramEditorPane = ({
         scrollerResumeTimerRef.current = null;
       }
       graphRef.current = null;
+      if (resizeUndoGraphRef.current === graph) resizeUndoGraphRef.current = null;
       graph.dispose();
     };
   }, [beginNodeEdit, dismissFlowQuickCreate, graphReloadVersion, editorInstanceMemoKey, readOnly]);
@@ -3400,12 +3414,15 @@ export const DiagramEditorPane = ({
       const data = target.getData<NodeData>() ?? { label: "", shape: "topic" as const };
       const imageWidth = dimensions?.width ?? uploaded.resource.width ?? undefined;
       const imageHeight = dimensions?.height ?? uploaded.resource.height ?? undefined;
+      const naturalSize = { imageWidth, imageHeight };
+      const imageDisplaySize = initialMindMapImageDisplaySize(naturalSize);
+      const { imageWidth: _w, imageHeight: _h, imageDisplaySize: _d, ...restData } = data;
       const settleScroller = suspendScrollerAutoResize(graph, scrollerResumeTimerRef, () => graphRef.current === graph);
       graph.startBatch("node-image");
-      target.setData({
-        ...data,
+      target.replaceData({
+        ...restData,
         imageResourceId: uploaded.resource.id,
-        ...(imageWidth && imageHeight ? { imageWidth, imageHeight } : {}),
+        ...(imageDisplaySize ? { ...naturalSize, imageDisplaySize } : {}),
       } satisfies NodeData);
       refreshNodeLabel(target, data.label, structureRef.current);
       relayoutMindMapNodes(graph, themeRef.current, structureRef.current, true);
@@ -3427,6 +3444,34 @@ export const DiagramEditorPane = ({
     }
   }, [document?.kind, readOnly, repository, t, uploadingNodeImage]);
 
+  const resizeMindMapNodeImage = useCallback((nodeId: string, resourceId: string, size: number) => {
+    const graph = graphRef.current;
+    if (!graph || readOnly || document?.kind !== "mind-map") return;
+    const cell = graph.getCellById(nodeId);
+    if (!cell?.isNode()) return;
+    const data = cell.getData<NodeData>();
+    if (data?.imageResourceId !== resourceId || !mindMapImageNaturalSize(data) || data.imageDisplaySize === size) return;
+    const settleScroller = suspendScrollerAutoResize(graph, scrollerResumeTimerRef, () => graphRef.current === graph);
+    resizeUndoGraphRef.current = graph;
+    graph.startBatch("resize-node-image");
+    try {
+      cell.setData({ ...data, imageDisplaySize: size });
+      refreshNodeLabel(cell, data.label, structureRef.current);
+      relayoutMindMapNodes(graph, themeRef.current, structureRef.current, true);
+      applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
+    } finally {
+      graph.stopBatch("resize-node-image");
+      settleScroller();
+    }
+    setNodeImageRevision((current) => current + 1);
+    setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
+    setDirty(savedSnapshotRef.current !== diagramEditorSnapshot(
+      titleRef.current,
+      graphToDocument(graph, "mind-map", themeRef.current, structureRef.current),
+    ));
+    setDirtyVersion((current) => current + 1);
+  }, [document?.kind, readOnly]);
+
   const removeImageFromSelectedMindMapNode = useCallback(() => {
     const graph = graphRef.current;
     if (!graph || !selectedNodeId || readOnly || document?.kind !== "mind-map") return;
@@ -3435,10 +3480,10 @@ export const DiagramEditorPane = ({
     const data = target.getData<NodeData>();
     if (!data?.imageResourceId) return;
     const nextLabel = data.label.trim() ? data.label : t("diagram.newTopic");
-    const { imageResourceId: _id, imageWidth: _w, imageHeight: _h, ...restData } = data;
+    const { imageResourceId: _id, imageWidth: _w, imageHeight: _h, imageDisplaySize: _d, ...restData } = data;
     const settleScroller = suspendScrollerAutoResize(graph, scrollerResumeTimerRef, () => graphRef.current === graph);
     graph.startBatch("remove-node-image");
-    target.setData({ ...restData, label: nextLabel } satisfies NodeData);
+    target.replaceData({ ...restData, label: nextLabel } satisfies NodeData);
     refreshNodeLabel(target, nextLabel, structureRef.current);
     relayoutMindMapNodes(graph, themeRef.current, structureRef.current, true);
     applyMindMapHierarchy(graph, themeRef.current, appearanceRef.current, structureRef.current);
@@ -3663,8 +3708,8 @@ export const DiagramEditorPane = ({
         setTagsText(savedTagsText);
       }
       if (!hasNewChanges && !hasNewTagChanges && nodeEditorRef.current === null) {
-        graph.cleanHistory();
-        setHistoryState({ undo: false, redo: false });
+        if (resizeUndoGraphRef.current !== graph) graph.cleanHistory();
+        setHistoryState({ undo: graph.canUndo(), redo: graph.canRedo() });
         await onSaved(memoRef.current);
       }
       return true;
@@ -3830,6 +3875,10 @@ export const DiagramEditorPane = ({
       ? "bg-slate-100 text-slate-500"
       : "bg-slate-100 text-slate-700";
   const selectedMindMapNode = selectedNodeId ? graphRef.current?.getCellById(selectedNodeId) : null;
+  const selectedMindMapImage = selectedMindMapNode?.isNode() ? selectedMindMapNode.getData<NodeData>() : null;
+  const selectedImageResourceId = selectedMindMapImage?.imageResourceId;
+  const resizeGraph = graphRef.current;
+  const resizeSurface = canvasSurfaceRef.current;
   const mindMapEnterAddsSibling = selectedMindMapNode?.isNode() && Boolean(selectedMindMapNode.getData<NodeData>()?.parentId);
 
   return (
@@ -4227,6 +4276,20 @@ export const DiagramEditorPane = ({
             tabIndex={0}
             aria-label={t("diagram.canvas", { type: kindLabel })}
           />
+          {!readOnly && document.kind === "mind-map" && !outlineMode && !imagePreview && !nodeEditor
+            && resizeGraph && resizeSurface && selectedNodeId && selectedMindMapImage && selectedImageResourceId
+            && mindMapImageNaturalSize(selectedMindMapImage) ? (
+              <MindMapImageResizeHandle
+                key={`${selectedNodeId}:${selectedImageResourceId}`}
+                graph={resizeGraph}
+                surface={resizeSurface}
+                nodeId={selectedNodeId}
+                image={selectedMindMapImage}
+                label={t("diagram.resizeNodeImage")}
+                clientToLocal={diagramClientToLocalPoint}
+                onCommit={(size) => resizeMindMapNodeImage(selectedNodeId, selectedImageResourceId, size)}
+              />
+            ) : null}
           {!readOnly && (
             <div
               className="pointer-events-none absolute bottom-3 left-3 z-10 flex max-w-[calc(100%-6.5rem)] flex-wrap select-none items-center gap-1 rounded-xl border border-slate-200/80 bg-white/90 px-2 py-0.5 text-[11px] text-slate-500 shadow-xs backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400"

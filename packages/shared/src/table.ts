@@ -14,19 +14,26 @@ import {
 export * from "./table-select-color";
 import {
   DEFAULT_TABLE_VIEW_ID, TABLE_VIEW_SCHEMA_VERSION, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_ENGINE_SCHEMA_VERSION, TABLE_VIEW_FILTER_LIMIT,
-  TABLE_OPTION_LIMIT, isOptionList, isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
+  TABLE_OPTION_LIMIT, isOptionList, isOptionListOperator, isValidTypedTableFilter, matchesTypedTableFilter, tableViewWeek, tableFilterNeedsValue,
   TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_ROW_HEIGHTS,
   TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES,
   isChartGroupFieldType, tableViewLayoutRequiredFieldIds,
   type TableViewColumn, type TableViewLayout, type NamedTableView, type TableViewFilter, type TableViewOperator, type TableViewSort, type TypedTableFilter,
 } from "./table-view";
+import { eligibleSummaryTypesForField, isTableSummaryType } from "./table-summary";
+import { isGroupableTableFieldType } from "./table-group";
 
 export * from "./table-view";
+export * from "./table-capabilities";
+export * from "./table-summary";
+export * from "./table-group";
+export * from "./table-search";
+export * from "./table-row-ops";
 
 export const TABLE_SCHEMA_VERSION = 1 as const;
 export const TABLE_FIELD_LIMIT = 40;
 export const TABLE_RECORD_LIMIT = 2000;
-export const TABLE_FIELD_TYPES = ["text", "number", "checkbox", "date", "datetime", "select", "url", "attachment"] as const;
+export const TABLE_FIELD_TYPES = ["text", "number", "checkbox", "date", "datetime", "select", "multiSelect", "url", "attachment"] as const;
 export const TABLE_FILTER_OPERATORS = ["contains", "eq", "empty", "notEmpty"] as const;
 export const TABLE_ATTACHMENT_LIMIT = 10;
 export const TABLE_ATTACHMENT_FILTER_OPERATORS = ["empty", "notEmpty"] as const;
@@ -39,7 +46,8 @@ export type TableAttachment = {
   mimeType: string;
   byteSize: number;
 };
-export type TableCellValue = string | number | boolean | null | TableAttachment[];
+export type TableCellValue = string | number | boolean | null | string[] | TableAttachment[];
+export const isSelectLikeFieldType = (type: TableFieldType): boolean => type === "select" || type === "multiSelect";
 
 export type TableField = {
   id: string;
@@ -186,6 +194,11 @@ export const coerceTableCell = (field: TableField, value: unknown): TableCellVal
     }
     return attachments;
   }
+  if (field.type === "multiSelect") {
+    if (Array.isArray(value)) return cleanOptions(value);
+    if (typeof value === "string" && value.trim()) return cleanOptions(value.split(/[,，]/));
+    return [];
+  }
   if (field.type === "checkbox") {
     return value === true || value === "true" || value === 1 || value === "1";
   }
@@ -195,7 +208,8 @@ export const coerceTableCell = (field: TableField, value: unknown): TableCellVal
     return Number.isFinite(number) ? number : null;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => cleanAttachment(item)?.filename ?? "").filter(Boolean).join(", ").slice(0, CELL_TEXT_LIMIT);
+    const texts = value.map((item) => typeof item === "string" ? item : (cleanAttachment(item)?.filename ?? "")).filter(Boolean);
+    return (field.type === "select" ? (texts[0] ?? "") : texts.join(", ")).slice(0, CELL_TEXT_LIMIT);
   }
   if (value === null || value === undefined) return "";
   return String(value).slice(0, CELL_TEXT_LIMIT);
@@ -208,7 +222,7 @@ export const hasTableFieldValues = (document: TableDocument, fieldId: string): b
   if (!field) return false;
   return document.records.some((record) => {
     const value = record.cells[fieldId];
-    if (field.type === "attachment") return Array.isArray(value) && value.length > 0;
+    if (field.type === "attachment" || field.type === "multiSelect") return Array.isArray(value) && value.length > 0;
     if (field.type === "checkbox") return value === true;
     return value !== null && value !== undefined && value !== "";
   });
@@ -236,7 +250,7 @@ export const listTableAttachmentResourceIds = (document: TableDocument | null | 
     for (const field of fields) {
       const value = record.cells[field.id];
       if (!Array.isArray(value)) continue;
-      for (const attachment of value) ids.add(attachment.resourceId);
+      for (const attachment of value) if (typeof attachment !== "string") ids.add(attachment.resourceId);
     }
   }
   return ids;
@@ -303,7 +317,7 @@ const parseField = (value: unknown): TableField | null => {
   const field: TableField = { id: value.id, name: cleanName(value.name, "字段"), type };
   if (typeof value.trackHistory === "boolean") field.trackHistory = value.trackHistory;
   if (type === "text" && typeof value.page === "boolean") field.page = value.page;
-  if (type === "select") {
+  if (isSelectLikeFieldType(type)) {
     field.options = cleanOptions(value.options);
     const optionColors = cleanTableSelectOptionColors(value.optionColors, field.options);
     if (optionColors) field.optionColors = optionColors;
@@ -359,7 +373,7 @@ const parseNamedTableViews = (value: unknown, fields: TableField[]): NamedTableV
         const value = typeof rule.value === "string" ? rule.value.slice(0, CELL_TEXT_LIMIT)
           : typeof rule.value === "number" || typeof rule.value === "boolean" ? rule.value : undefined;
         const filter: TypedTableFilter = { fieldId: field.id, operator,
-          ...(operator === "in" || operator === "notIn" ? { values: rule.values as string[] } :
+          ...(isOptionListOperator(operator) ? { values: rule.values as string[] } :
             tableFilterNeedsValue(operator) && value !== undefined ? { value } : {}),
           ...(operator === "between" && typeof rule.endValue === "string" ? { endValue: rule.endValue } : {}),
         };
@@ -392,13 +406,22 @@ const parseNamedTableViews = (value: unknown, fields: TableField[]): NamedTableV
           || width < TABLE_MIN_FIELD_WIDTH || width > TABLE_MAX_FIELD_WIDTH)) return null;
         if ((column.hidden !== undefined && typeof column.hidden !== "boolean")
           || (column.freezeEnd !== undefined && typeof column.freezeEnd !== "boolean")
+          || (column.summary !== undefined && !isTableSummaryType(column.summary))
           || (column.freezeEnd && (column.hidden || columns.some(item => item.freezeEnd)))) return null;
         seen.add(column.fieldId);
         columns.push({ fieldId: column.fieldId, ...(column.hidden && { hidden: true }),
-          ...(column.freezeEnd && { freezeEnd: true }), ...(width !== undefined ? { width } : {}) });
+          ...(column.freezeEnd && { freezeEnd: true }), ...(width !== undefined ? { width } : {}),
+          ...(column.summary && column.summary !== "none" ? { summary: column.summary } : {}) });
       }
       if (columns.length === fields.length && columns.every(column => column.hidden)) return null;
       if (columns.length) parsed.columns = columns;
+    }
+    if (view.groupBy !== undefined) {
+      if (!isRecord(view.groupBy) || typeof view.groupBy.fieldId !== "string") return null;
+      const groupField = byId.get(view.groupBy.fieldId);
+      if (!groupField || !isGroupableTableFieldType(groupField.type)) return null;
+      if (view.groupBy.direction !== undefined && view.groupBy.direction !== "asc" && view.groupBy.direction !== "desc") return null;
+      parsed.groupBy = { fieldId: view.groupBy.fieldId, ...(view.groupBy.direction ? { direction: view.groupBy.direction } : {}) };
     }
     const layout = view.layout;
     if (layout !== undefined) {
@@ -502,7 +525,7 @@ export const saveTableViews = (document: TableDocument, views: NamedTableView[])
   const validated = parseNamedTableViews(views, document.fields);
   if (!validated) throw new Error("Invalid table views");
   const first = validated[0]!;
-  if (document.schemaVersion === TABLE_SCHEMA_VERSION && !first.layout && !first.columns && !first.rowHeight && validated.length === 1 && first.id === DEFAULT_TABLE_VIEW_ID && !first.name) {
+  if (document.schemaVersion === TABLE_SCHEMA_VERSION && !first.layout && !first.columns && !first.rowHeight && !first.groupBy && validated.length === 1 && first.id === DEFAULT_TABLE_VIEW_ID && !first.name) {
     const view = legacyViewProjection(first, document.fields);
     if (view) return { ...document, view };
   }
@@ -639,11 +662,14 @@ export const stripTableDocumentMarker = (markdown: string | null | undefined) =>
 const markdownLabel = (value: string) => value.replace(/\\/g, "\\\\").replace(/\[/g, "\\[").replace(/\]/g, "\\]");
 
 const attachmentNames = (value: TableCellValue) =>
-  Array.isArray(value) ? value.map((item) => item.filename).filter(Boolean) : [];
+  Array.isArray(value) ? value.map((item) => typeof item === "string" ? item : item.filename).filter(Boolean) : [];
 
 const markdownCell = (field: TableField, value: TableCellValue, attachmentUrl = tableAttachmentUrl) => {
   if (field.type === "attachment" && Array.isArray(value)) {
-    return value.map((item) => `[${markdownLabel(item.filename)}](${attachmentUrl(item.resourceId)})`).join(" ");
+    return value.filter((item): item is TableAttachment => typeof item !== "string").map((item) => `[${markdownLabel(item.filename)}](${attachmentUrl(item.resourceId)})`).join(" ");
+  }
+  if (field.type === "multiSelect" && Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string").join(", ").replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
   }
   if (value === null || value === undefined || value === "") return "";
   const text = field.type === "checkbox" ? (value === true ? "true" : "false") : String(value);
@@ -744,7 +770,7 @@ export const createStarterTableDocument = (labels: TableSeedLabels = {}, now = n
         name: labels.status ?? "状态",
         type: "select",
         options: [notStarted, inProgress, done],
-        optionColors: { [notStarted]: "amber", [inProgress]: "blue", [done]: "green" },
+        optionColors: { [notStarted]: "gray", [inProgress]: "blue", [done]: "green" },
       },
       { id: dateId, name: labels.date ?? "日期", type: "date" },
       { id: effortId, name: labels.effort ?? "预计工时", type: "number" },
@@ -809,6 +835,10 @@ const cellSortText = (field: TableField, value: TableCellValue) => {
     const names = attachmentNames(value);
     return names.length ? `${String(names.length).padStart(4, "0")} ${names.join(" ")}` : null;
   }
+  if (field.type === "multiSelect") {
+    const items = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+    return items.length ? items.join(", ") : null;
+  }
   if (value === null || value === undefined || value === "") return null;
   if (field.type === "datetime") return isTableTimestamp(value) ? Date.parse(value) : null;
   if (field.type === "number") return typeof value === "number" ? value : null;
@@ -817,7 +847,7 @@ const cellSortText = (field: TableField, value: TableCellValue) => {
 };
 
 const matchesFilter = (field: TableField, value: TableCellValue, filter: TableFilter) => {
-  if (field.type === "attachment") {
+  if (field.type === "attachment" || field.type === "multiSelect") {
     const names = attachmentNames(value);
     const empty = names.length === 0;
     if (filter.operator === "empty") return empty;
@@ -859,7 +889,7 @@ export const applyTableView = (
       const field = fields.get(filter.fieldId);
       if (!field) return filter.legacy === true;
       const value = record.cells[filter.fieldId] ?? null;
-      return filter.legacy ? matchesFilter(field, value, filter) : matchesTypedTableFilter(field, value, filter, week);
+      return filter.legacy ? matchesFilter(field, value, filter) : matchesTypedTableFilter(field, value, filter, week, now);
     };
     return view.filters.length === 0 || (view.match === "all" ? view.filters.every(matches) : view.filters.some(matches));
   });
@@ -922,14 +952,15 @@ export const setTablePageField = (document: TableDocument, fieldId: string | nul
 
 export const addTableField = (document: TableDocument, field: TableField): TableDocument => {
   if (document.fields.length >= TABLE_FIELD_LIMIT || document.fields.some((item) => item.id === field.id)) return document;
-  const options = field.type === "select" ? cleanOptions(field.options ?? []) : undefined;
-  const optionColors = field.type === "select" ? cleanTableSelectOptionColors(field.optionColors, options ?? []) : undefined;
+  const hasOptions = isSelectLikeFieldType(field.type);
+  const options = hasOptions ? cleanOptions(field.options ?? []) : undefined;
+  const optionColors = hasOptions ? cleanTableSelectOptionColors(field.optionColors, options ?? []) : undefined;
   const nextField: TableField = {
     ...field,
-    ...(field.type === "select" ? { options: options ?? [] } : { options: undefined }),
+    ...(hasOptions ? { options: options ?? [] } : { options: undefined }),
     ...(optionColors ? { optionColors } : { optionColors: undefined }),
   };
-  if (nextField.type !== "select") {
+  if (!hasOptions) {
     delete nextField.options;
     delete nextField.optionColors;
   } else if (!optionColors) {
@@ -967,7 +998,7 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     name: patch.name === undefined ? current.name : cleanName(patch.name, current.name),
     type: patch.type ?? current.type,
   };
-  if (next.type === "select") {
+  if (isSelectLikeFieldType(next.type)) {
     next.options = cleanOptions(patch.options ?? current.options ?? []);
     const mergedColors = patch.optionColors !== undefined ? patch.optionColors : current.optionColors;
     const cleanedColors = cleanTableSelectOptionColors(mergedColors, next.options);
@@ -978,6 +1009,7 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     delete next.optionColors;
   }
   if (next.type !== "text") delete next.page;
+  const validSummaries = new Set(eligibleSummaryTypesForField(next));
   const updated = document.schemaVersion !== TABLE_SCHEMA_VERSION && next.type !== current.type
     ? { ...document, views: document.views.map((view) => {
       let layout = view.layout;
@@ -988,9 +1020,15 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
         const { dateGranularity: _dateGranularity, ...rest } = layout;
         layout = rest;
       }
+      const columns = view.columns?.map((column) =>
+        column.fieldId === fieldId && column.summary && !validSummaries.has(column.summary)
+          ? (({ summary: _s, ...rest }) => rest)(column) : column);
+      const keepGroup = !(view.groupBy?.fieldId === fieldId && !isGroupableTableFieldType(next.type));
+      const { groupBy: _droppedGroup, ...viewWithoutGroup } = view;
       return {
-        ...view,
+        ...(keepGroup ? view : viewWithoutGroup),
         ...(layout ? { layout } : {}),
+        ...(columns ? { columns } : {}),
         filters: view.filters.filter((rule) => rule.fieldId !== fieldId || rule.legacy || isValidTypedTableFilter(next, rule)),
       };
     }) }
@@ -1033,8 +1071,9 @@ export const removeTableField = (document: TableDocument, fieldId: string): Tabl
         const { coverFieldId: _coverFieldId, ...rest } = layout;
         layout = rest;
       }
+      const { groupBy: _removedGroup, ...viewWithoutGroup } = view;
       return {
-        ...view,
+        ...(view.groupBy?.fieldId === fieldId ? viewWithoutGroup : view),
         ...(layout ? { layout } : {}),
         ...(view.columns && { columns: remainingColumns(view.columns, fieldId, fields.length) }),
         filters: view.filters.filter((filter) => filter.fieldId !== fieldId),

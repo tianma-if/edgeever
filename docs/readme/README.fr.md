@@ -322,7 +322,9 @@ Bienvenue dans la communauté EdgeEver, réunissant développeurs et créateurs 
 <a id="parrainage-et-soutien"></a>
 ## Parrainage et soutien
 
-EdgeEver est un projet gratuit et open source. Poursuivre le développement des clients multiplateformes, les tests réguliers sur différents appareils, la signature de code et la maintenance de l'écosystème sur plusieurs environnements d'exécution requiert un investissement continu et des ressources.
+**Que se passe-t-il si un projet uniquement porté par la passion s'essouffle et n'est plus maintenu ?**
+
+Le cœur logiciel d'EdgeEver et ses capacités d'auto-hébergement **resteront toujours gratuits et open source sous licence AGPL-3.0**, sans retrait de fonctionnalités existantes et avec un export natif des données sans perte garanti. En parallèle, afin de soutenir la R&D continue et l'évolution de l'écosystème sur toutes les plateformes (macOS, Windows, Linux, iOS, Android), nous prévoyons de proposer un **hébergement managé officiel optionnel** (pour les utilisateurs ne souhaitant pas auto-héberger) ainsi que des **modules créateurs optionnels** (tels que la publication multiplateforme et des modèles visuels et de sites soignés) pour assurer des revenus durables sur le long terme.
 
 - [Soutenir EdgeEver](../sponsor.md) — Don volontaire via WeChat Pay ou Alipay
 - [Parrains et partenaires](../partners.md) — Soutien en infrastructure, outils de développement, services ou partenariats communautaires
@@ -360,6 +362,7 @@ EdgeEver est un logiciel auto-hébergé. À l'exception des instances de démons
   <a href="https://github.com/springeye"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/1314740?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@springeye" /></a>
   <a href="https://github.com/arsaboo"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/18319734?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@arsaboo" /></a>
   <a href="https://github.com/lacioris"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/115477797?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@lacioris" /></a>
+  <a href="https://github.com/yu7777777777"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/191663242?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@yu7777777777" /></a>
   <a href="https://github.com/he-can"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/59432526?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@he-can" /></a>
   <a href="https://github.com/tankle0"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/63094764?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@tankle0" /></a>
   <a href="https://github.com/renduoduo0725"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/154854619?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@renduoduo0725" /></a>
@@ -369,7 +372,6 @@ EdgeEver est un logiciel auto-hébergé. À l'exception des instances de démons
   <a href="https://github.com/claude"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/81847?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@claude" /></a>
   <a href="https://github.com/lovefawn"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/978876?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@lovefawn" /></a>
   <a href="https://github.com/Shunamxiao"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/92215296?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@Shunamxiao" /></a>
-  <a href="https://github.com/yu7777777777"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/191663242?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@yu7777777777" /></a>
   <a href="https://github.com/solider245"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/16922341?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@solider245" /></a>
   <a href="https://github.com/qq2514568380"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/45842347?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@qq2514568380" /></a>
   <a href="https://github.com/nzhdotme"><img src="https://images.weserv.nl/?url=https://avatars.githubusercontent.com/u/9588882?v=4&h=96&w=96&fit=cover&mask=circle&maxage=7d" width="48" height="48" alt="@nzhdotme" /></a>

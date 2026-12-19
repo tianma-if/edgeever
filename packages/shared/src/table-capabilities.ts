@@ -1,0 +1,58 @@
+import type { TableDocument, TableField } from "./table";
+import { getTableViews } from "./table";
+import type { TableViewFilter } from "./table-view";
+
+export const TABLE_SUPPORTED_CAPABILITIES = [
+  "multiSelect",
+  "groupBy",
+  "columnSummary",
+  "extendedDateFilters",
+] as const;
+
+export type TableCapability = (typeof TABLE_SUPPORTED_CAPABILITIES)[number];
+
+const EXTENDED_DATE_OPERATORS = new Set<string>([
+  "today",
+  "yesterday",
+  "tomorrow",
+  "past7Days",
+  "next7Days",
+  "thisMonth",
+]);
+
+const usesExtendedDateFilter = (field: TableField | undefined, filter: TableViewFilter): boolean => {
+  if (!field || filter.legacy) return false;
+  if (EXTENDED_DATE_OPERATORS.has(filter.operator)) return true;
+  if (field.type === "datetime" && filter.operator !== "empty" && filter.operator !== "notEmpty") {
+    return true;
+  }
+  return false;
+};
+
+/** Detect opt-in capabilities required by a table document for server capability gating. */
+export function detectTableCapabilities(document: TableDocument): Set<TableCapability> {
+  const used = new Set<TableCapability>();
+  const fieldsById = new Map(document.fields.map((field) => [field.id, field]));
+  if (document.fields.some((field) => field.type === "multiSelect")) {
+    used.add("multiSelect");
+  }
+  for (const view of getTableViews(document)) {
+    if (view.groupBy) used.add("groupBy");
+    if (view.columns?.some((column) => column.summary && column.summary !== "none")) {
+      used.add("columnSummary");
+    }
+    if (view.filters.some((filter) => usesExtendedDateFilter(fieldsById.get(filter.fieldId), filter))) {
+      used.add("extendedDateFilters");
+    }
+  }
+  return used;
+}
+
+export function introducedTableCapabilities(
+  previous: TableDocument,
+  next: TableDocument,
+): TableCapability[] {
+  const before = detectTableCapabilities(previous);
+  const after = detectTableCapabilities(next);
+  return [...after].filter((capability) => !before.has(capability));
+}

@@ -1309,11 +1309,11 @@ export const MemoListPane = ({
             <DropdownMenuContent align="end" className="w-52 border border-slate-200 bg-card py-1 shadow-md">
               <DropdownMenuItem
                 className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                disabled={!canEnterSelectionMode}
-                onClick={onEnterSelectionMode}
+                disabled={!selectionMode && !canEnterSelectionMode}
+                onClick={selectionMode ? onClearSelection : onEnterSelectionMode}
               >
-                <CheckSquare className="h-4 w-4 text-slate-500" />
-                {t("memoList.selectMemo")}
+                {selectionMode ? <X className="h-4 w-4 text-slate-500" /> : <CheckSquare className="h-4 w-4 text-slate-500" />}
+                {selectionMode ? t("memoList.clearSelection") : t("memoList.selectMemo")}
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="text-xs">{t("memoList.filterTitle", { label: activeFilterLabel })}</DropdownMenuSubTrigger>
@@ -1427,6 +1427,34 @@ export const MemoListPane = ({
             ))}
           </div>
         </div>
+
+        {selectionMode && (
+          <m.div
+            className="mt-3 hidden min-h-8 items-center gap-2 rounded-md bg-slate-100 px-3 py-1.5 text-xs text-slate-600 lg:flex"
+            role="status"
+            data-memo-selection-banner
+            {...contentEnterMotion}
+          >
+            <CheckSquare className="h-3.5 w-3.5 shrink-0 text-slate-700" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{selectionCountLabel}</span>
+            {canToggleVisibleMemoSelection && (
+              <button
+                className="shrink-0 rounded font-semibold text-slate-600 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+                type="button"
+                onClick={allVisibleMemosSelected ? handleClearVisibleMemos : handleSelectAllVisibleMemos}
+              >
+                {visibleSelectionToggleLabel}
+              </button>
+            )}
+            <button
+              className="shrink-0 rounded font-semibold text-slate-600 transition hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+              type="button"
+              onClick={onClearSelection}
+            >
+              {t("memoList.clearSelection")}
+            </button>
+          </m.div>
+        )}
 
         {hasListConstraint && (
           <m.div

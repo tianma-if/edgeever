@@ -45,7 +45,7 @@ test("a long grid keeps the edited record mounted across scrolling and saves onl
     await page.getByPlaceholder("搜索笔记").fill(memo.title);
     await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
     const grid = page.locator(".edgeever-workspace-editor table");
-    const rows = grid.locator("tbody tr:not([aria-hidden])");
+    const rows = grid.locator("tbody tr[data-record-id]");
     const scroll = grid.locator("..");
     await expect(grid.getByRole("button", { name: "Task 0", exact: true })).toBeVisible();
     expect(await rows.count()).toBeLessThan(80);

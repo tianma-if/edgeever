@@ -18,12 +18,12 @@ test("drag, resize and reorder properties independently in two table views", asy
   const path = '/api/v1/memos/' + memo.id;
   try {
     await page.goto('/notes/' + memo.id);
-    const headers = page.locator(".edgeever-workspace-editor thead th");
+    const headers = page.locator(".edgeever-workspace-editor thead th[data-field-id]");
     const task = headers.filter({ hasText: "Task" });
     const owner = headers.filter({ hasText: "Owner" });
     await owner.getByRole("button").dragTo(task, { targetPosition: { x: 12, y: 12 } });
     await expect(headers.first()).toHaveText("Owner");
-    await expect(page.locator('tr[data-record-id="row"] td').first()).toHaveText("Alex");
+    await expect(page.locator('tr[data-record-id="row"] td.grid-data-cell').first()).toHaveText("Alex");
     const edge = owner.getByRole("separator");
     const box = (await edge.boundingBox())!;
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -58,7 +58,7 @@ test("drag, resize and reorder properties independently in two table views", asy
     await page.getByRole("button", { name: "Delivery", exact: true }).click();
     await expect(headers.first()).toHaveText("Task");
     await expect(edge).toHaveAttribute("aria-valuenow", "160");
-    await page.getByRole("button", { name: "属性", exact: true }).click();
+    await page.getByRole("button", { name: "字段配置", exact: true }).click();
     await page.getByRole("button", { name: "上移「Owner」" }).click();
     await page.keyboard.press("Escape");
     await expect(headers.first()).toHaveText("Owner");

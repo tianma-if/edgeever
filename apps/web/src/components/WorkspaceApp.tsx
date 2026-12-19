@@ -974,6 +974,12 @@ export const WorkspaceApp = ({
   }, [beginMemoSelection]);
 
   useEffect(() => {
+    const syncModifierFromPointer = (event: MouseEvent | PointerEvent) => {
+      if (!event.ctrlKey && !event.metaKey) {
+        setMultiSelectKeyDown((current) => (current ? false : current));
+      }
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMultiSelectKeyDown(false);
@@ -998,16 +1004,37 @@ export const WorkspaceApp = ({
       setMultiSelectKeyDown(event.ctrlKey || event.metaKey);
     };
 
+    const handleFocusIn = (event: FocusEvent) => {
+      if (isTextEntryTarget(event.target)) {
+        setMultiSelectKeyDown(false);
+      }
+    };
+
     const handleBlur = () => setMultiSelectKeyDown(false);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible") {
+        setMultiSelectKeyDown(false);
+      }
+    };
 
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("keyup", handleKeyUp);
+    window.addEventListener("mousedown", syncModifierFromPointer, true);
+    window.addEventListener("pointerdown", syncModifierFromPointer, true);
+    window.addEventListener("focusin", handleFocusIn, true);
+    window.addEventListener("focus", handleBlur);
     window.addEventListener("blur", handleBlur);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
+      window.removeEventListener("mousedown", syncModifierFromPointer, true);
+      window.removeEventListener("pointerdown", syncModifierFromPointer, true);
+      window.removeEventListener("focusin", handleFocusIn, true);
+      window.removeEventListener("focus", handleBlur);
       window.removeEventListener("blur", handleBlur);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
 

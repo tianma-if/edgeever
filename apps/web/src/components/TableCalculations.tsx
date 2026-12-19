@@ -1,184 +1,75 @@
-import { TableSelect, TableOption } from "./TableSelect";
-import { TableConditionOptions } from "./TableConditionOptions";
-import { Checkbox } from "./ui/checkbox";
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import CodeMirror from "@uiw/react-codemirror";
-import { autocompletion, type CompletionContext } from "@codemirror/autocomplete";
-import { useAppearanceTheme } from "./ThemeProvider";
-import { Zap, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle,
+  ArrowDown,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  CornerDownRight,
+  GitBranch,
+  Loader2,
+  Play,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  Workflow,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { calculationFields, calculationsRequireEngine, clearTableFieldCells, formulaRequiresEngine, hasTableFieldValues, updateTableField, addTableField, createTableId, TABLE_FIELD_LIMIT, type TableFunction, TABLE_ENGINE_SCHEMA_VERSION, historyFunctions, TABLE_FORMULA_FUNCTIONS, formatTableFormula, parseTableFormula, checkCalculationTypes, evaluateFormula, getTableViews, tableViewLayoutRequiredFieldIds, TABLE_LAYOUT_SCHEMA_VERSION, type Formula, type TableDocument, type TableField, type TableRule } from "@edgeever/shared";
+import {
+  addTableField,
+  calculationFields,
+  calculationsRequireEngine,
+  checkCalculationTypes,
+  clearTableFieldCells,
+  createTableId,
+  evaluateFormula,
+  formulaRequiresEngine,
+  getTableViews,
+  hasTableFieldValues,
+  TABLE_ENGINE_SCHEMA_VERSION,
+  TABLE_FIELD_LIMIT,
+  TABLE_LAYOUT_SCHEMA_VERSION,
+  tableViewLayoutRequiredFieldIds,
+  updateTableField,
+  type Formula,
+  type TableDocument,
+  type TableField,
+  type TableRule,
+} from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-
-const Functions = createContext<TableFunction[]>([]);
-const functionName = (fn: TableFunction) => "FN_" + fn.name + "_V" + fn.version;
-const control = "min-w-0 w-auto max-w-full text-sm";
-const binary = ["eq", "neq", "lt", "lte", "gt", "gte", "and", "or", "add", "subtract", "multiply", "divide", "minutesBetween", "daysBetween", "concat"] as const;
-
-function VisualExpression({ value, change, fields, variables }: {
-  value: Formula; change: (value: Formula) => void; fields: TableField[]; variables?: string[];
-}) {
-  const { t } = useTranslation();
-  const functions = useContext(Functions);
-  const node = value !== null && typeof value === "object" ? value : null;
-  const kind = !node ? value === null ? "null" : typeof value : "call" in node ? functionName(node.call) : "history" in node ? node.history : "op" in node ? node.op : "field" in node ? node.previous ? "previous" : "field" : "variable" in node ? "variable" : "today" in node ? "today" : "triggerTime";
-  const choices: Record<string, Formula> = { field: { field: fields[0]!.id }, today: { today: true }, string: "", number: 0, boolean: true, null: null,
-    empty: { op: "empty", value: "" }, not: { op: "not", value: true }, abs: { op: "abs", value: 0 }, if: { op: "if", condition: true, yes: "", no: "" } };
-  const selects = fields.filter(field => field.type === "select");
-  const membership = node && "values" in node ? node : null;
-  const ref = membership?.value;
-  const selected = ref && typeof ref === "object" && "field" in ref ? ref : null;
-  const source = selects.find(field => field.id === selected?.field);
-  if (selects.length) for (const op of ["in", "notIn"] as const) {
-    choices[op] = { op, value: selected ?? { field: selects[0]!.id }, values: membership?.values ?? [] };
-  }
-  for (const fn of functions) choices[functionName(fn)] = { call: fn, args: fn.parameters.map(() => 0) };
-  for (const name of historyFunctions) choices[name] = { history: name, fieldId: fields.find(field => field.trackHistory)?.id ?? fields[0]!.id,
-    ...(["ENTER_COUNT", "LAST_ENTERED", "MINUTES_IN"].includes(name) ? { match: "" } : {}) };
-  for (const op of binary) {
-    const def = op === "and" || op === "or" ? true : op === "concat" || op === "minutesBetween" || op === "daysBetween" ? "" : 0;
-    choices[op] = { op, left: def, right: def };
-  }
-  if (variables) {
-    choices.previous = { field: fields[0]!.id, previous: true };
-    choices.triggerTime = { triggerTime: true };
-    if (variables.length) choices.variable = { variable: variables[0]! };
-  }
-  const child = (label: string, input: Formula, update: (next: Formula) => void) => <div className="grid gap-1 border-l pl-3">
-    <span className="text-xs text-muted-foreground">{t(`calculations.${label}`)}</span>
-    <VisualExpression fields={fields} variables={variables} value={input} change={update} />
-  </div>;
-  return <div className="grid min-w-0 gap-2">
-    <div className="flex flex-wrap items-center gap-2">
-      <TableSelect aria-label={t("calculations.expression")} className={control} value={kind} onValueChange={next => change(choices[next]!)}>
-        {Object.keys(choices).map(key => <TableOption key={key} value={key}>{key.startsWith("FN_") ? key : key === "in" || key === "notIn" ? t(`structuredTable.operators.${key}`) : t(`calculations.${key}`)}</TableOption>)}
-      </TableSelect>
-      {node && "field" in node && <TableSelect aria-label={t("calculations.field")} className={control} value={node.field} onValueChange={next => change({ ...node, field: next })}>
-        {fields.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
-      </TableSelect>}
-      {node && "history" in node && <>
-        <TableSelect aria-label={t("calculations.field")} value={node.fieldId} onValueChange={fieldId => change({ ...node, fieldId })}>
-          {fields.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
-        </TableSelect>
-        {node.match !== undefined && <Input aria-label={t("calculations.value")} value={node.match} onChange={event => change({ ...node, match: event.target.value })} />}
-      </>}
-      {node && "variable" in node && <TableSelect className={control} value={node.variable} onValueChange={next => change({ variable: next })}>
-        {variables?.map(name => <TableOption key={name} value={name}>{name}</TableOption>)}
-      </TableSelect>}
-      {(typeof value === "string" || typeof value === "number") && <Input className="w-40 flex-1" type={typeof value === "number" ? "number" : "text"} value={value}
-        onChange={event => change(typeof value === "number" ? Number(event.target.value) : event.target.value)} />}
-      {typeof value === "boolean" && <label className="flex items-center gap-2 text-sm"><Checkbox checked={value} onCheckedChange={checked => change(checked === true)} />{String(value)}</label>}
-    </div>
-    {node && "call" in node && node.args.map((arg, index) => <div key={index} className="grid gap-1 border-l pl-3">
-      <span className="text-xs text-muted-foreground">{node.call.parameters[index]}</span>
-      <VisualExpression value={arg} fields={fields} variables={variables} change={value => change({ ...node, args: node.args.map((item, i) => i === index ? value : item) })} />
-    </div>)}
-    {node && "op" in node && ("values" in node ? <div className="flex flex-wrap items-center gap-2">
-      <TableSelect aria-label={t("calculations.field")} value={selected?.field ?? ""} onValueChange={field => change({ ...node, value: { ...selected, field }, values: [] })}>
-        {selects.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
-      </TableSelect>
-      {variables && selected && <label className="flex items-center gap-1 text-sm">
-        <Checkbox checked={!!selected.previous} onCheckedChange={previous => change({ ...node, value: { field: selected.field, ...(previous ? { previous: true } : {}) } })} />
-        {t("calculations.previous")}
-      </label>}
-      {source && <TableConditionOptions field={source} label={t("calculations.value")} values={node.values} change={values => change({ ...node, values })} />}
-    </div> : "value" in node ? child("value", node.value, value => change({ ...node, value })) : node.op === "if" ? <>
-      {child("condition", node.condition, condition => change({ ...node, condition }))}
-      {child("yes", node.yes, yes => change({ ...node, yes }))}
-      {child("no", node.no, no => change({ ...node, no }))}
-    </> : <>{child("left", node.left, left => change({ ...node, left }))}{child("right", node.right, right => change({ ...node, right }))}</>)}
-  </div>;
-}
-
-const ExpressionValidity = createContext<(id: string, invalid: boolean) => void>(() => {});
-
-// Keep references stable even when two properties have the same display name.
-function mapReferences(formula: Formula, resolve: (key: string) => string): Formula {
-  if (!formula || typeof formula !== "object") return formula;
-  const map = (value: Formula) => mapReferences(value, resolve);
-  if ("field" in formula) return { ...formula, field: resolve(formula.field) };
-  if ("history" in formula) return { ...formula, fieldId: resolve(formula.fieldId) };
-  if ("call" in formula) return { ...formula, args: formula.args.map(map) };
-  if (!("op" in formula)) return formula;
-  if ("value" in formula) return { ...formula, value: map(formula.value) };
-  if (formula.op === "if") return { ...formula, condition: map(formula.condition), yes: map(formula.yes), no: map(formula.no) };
-  return { ...formula, left: map(formula.left), right: map(formula.right) };
-}
-
-function Expression(props: Parameters<typeof VisualExpression>[0] & { column?: boolean; fresh?: boolean }) {
-  const { t } = useTranslation();
-  const { resolvedTheme } = useAppearanceTheme();
-  const [textMode, setTextMode] = useState(!!props.column);
-  const label = (id: string) => {
-    const field = props.fields.find(item => item.id === id);
-    return field && !props.fields.some(other => other.id !== id && (other.name === field.name || other.id === field.name)) ? field.name : id;
-  };
-  const resolve = (name: string) => {
-    const field = props.fields.find(item => item.id === name) ?? props.fields.find(item => label(item.id) === name);
-    if (!field) throw new Error(t("calculations.unknownProperty") + " · " + name);
-    return field.id;
-  };
-  const format = () => formatTableFormula(mapReferences(props.value, label));
-  const [draft, setDraft] = useState(() => props.fresh ? "" : format());
-  const [error, setError] = useState("");
-  const id = useId();
-  const custom = useContext(Functions);
-  const validity = useContext(ExpressionValidity);
-  const last = useRef(JSON.stringify(props.value));
-  const signature = JSON.stringify(props.value);
-  useEffect(() => {
-    if (signature !== last.current) {
-      last.current = signature;
-      setDraft(format());
-      setError("");
-      validity(id, false);
-    }
-  }, [signature, props.value, validity, id]);
-  useEffect(() => () => validity(id, false), [validity, id]);
-  const completion = useMemo(() => autocompletion({ override: [(context: CompletionContext) => {
-    const word = context.matchBefore(/[A-Za-z_][A-Za-z_0-9]*/);
-    if (!word && !context.explicit) return null;
-    const select = props.fields.find(field => field.type === "select" && field.options?.length);
-    const functions = TABLE_FORMULA_FUNCTIONS.filter(item => props.variables !== undefined || !["PREVIOUS", "VARIABLE", "TRIGGER_TIME"].includes(item.name));
-    return { from: word?.from ?? context.pos, options: [
-      ...custom.map(fn => ({ label: functionName(fn), type: "function", detail: "(" + fn.parameters.join(", ") + ")", apply: functionName(fn) + "(" + fn.parameters.map(() => "0").join(", ") + ")" })),
-      ...functions.map(item => ({ label: item.name, type: "function", detail: `(${item.arguments.map((arg, index) => arg + ": " + item.argumentTypes[index]).join(", ")}) → ${item.returns}`,
-        info: t("calculations.functionHelp." + item.name), apply: select && (item.name === "IN" || item.name === "NOT_IN")
-          ? formatTableFormula({ op: item.name === "IN" ? "in" : "notIn", value: { field: label(select.id) }, values: select.options!.slice(0, 2) })
-          : `${item.name}(${item.arguments.map(() => '""').join(", ")})` })),
-      ...props.fields.map(field => ({ label: field.name, type: "variable", detail: field.type, apply: `FIELD(${JSON.stringify(label(field.id))})` })),
-      ...(props.variables ?? []).map(name => ({ label: name, type: "variable", apply: `VARIABLE(${JSON.stringify(name)})` })),
-    ] };
-  }] }), [custom, props.fields, props.variables, t]);
-  return <div className="grid min-w-0 gap-2">
-    <div className="flex gap-2">
-      <Button size="sm" variant={textMode ? "ghost" : "soft"} disabled={!!error || !props.fields.length} onClick={() => setTextMode(false)}>{t("calculations.visual")}</Button>
-      <Button size="sm" variant={textMode ? "soft" : "ghost"} onClick={() => { if (!textMode) setDraft(format()); setTextMode(true); }}>{t("calculations.textMode")}</Button>
-    </div>
-    {textMode ? <>
-      <CodeMirror className="min-w-0 overflow-hidden rounded-lg border bg-muted/25 text-sm focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
-        placeholder={t("calculations.placeholder")} value={draft} theme={resolvedTheme} aria-label={t("calculations.expression")} minHeight={props.column ? "100px" : "72px"} maxHeight="200px"
-        extensions={[completion]} basicSetup={{ lineNumbers: false, foldGutter: false }}
-        onChange={source => {
-          setDraft(source);
-          try {
-            const next = mapReferences(parseTableFormula(source, custom), resolve);
-            last.current = JSON.stringify(next);
-            props.change(next);
-            setError("");
-            validity(id, false);
-          } catch (failure) { setError(String(failure)); validity(id, true); }
-        }} />
-      {!props.column && <p className="text-xs text-muted-foreground">{t("calculations.textHelp")}</p>}
-      {error && <p role="alert" className="break-words text-xs text-destructive">{error}</p>}
-    </> : <VisualExpression {...props} />}
-
-  </div>;
-}
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TableConditionOptions } from "./TableConditionOptions";
+import {
+  ExpressionValidityContext,
+  TableExpressionEditor,
+  TableFunctionsContext,
+} from "./TableExpressionEditor";
+import { TableOption, TableSelect } from "./TableSelect";
 
 type CalculationProps = { document: TableDocument; commit: (next: TableDocument) => Promise<boolean> };
+
+const inlineSelectClass = "h-8 min-w-0 w-auto max-w-full rounded-md border-slate-200 bg-card px-2.5 text-xs text-slate-800 shadow-none";
+
+function StepBadge({ label, icon: Icon }: { label: string; icon: typeof Play }) {
+  return (
+    <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-slate-200/80 bg-slate-100/85 px-2 text-[11px] font-medium text-slate-600 dark:bg-slate-200/35">
+      <Icon className="size-3 shrink-0 text-slate-500" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+function StageConnector() {
+  return (
+    <div className="flex items-center pl-4" aria-hidden="true">
+      <div className="h-3 w-px bg-slate-200" />
+    </div>
+  );
+}
 
 export function InlineFormula({ document: source, formulaId, name, commit, close }: CalculationProps & {
   formulaId: string; name: string; close: () => void;
@@ -189,7 +80,7 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   const original = source.fields.find(field => field.id === selectedId);
   const wasFormula = !!original && Object.hasOwn(source.computed ?? {}, selectedId);
   const [resultType, setResultType] = useState<TableField["type"]>(
-    original && original.type !== "attachment" ? original.type : "text",
+    original && original.type !== "attachment" && original.type !== "multiSelect" ? original.type : "text",
   );
   const canRetype = useMemo(() => {
     if (!original) return true;
@@ -210,10 +101,11 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
   }, [source, formulaId, newId, name, t, resultType, original, canRetype, selectedId]);
   const [value, setValue] = useState<Formula>(() => written ? source.computed![selectedId]! : "");
   const [invalid, setInvalid] = useState(false);
-  const validity = useCallback((_id: string, invalid: boolean) => setInvalid(invalid), []);
+  const validity = useCallback((_id: string, nextInvalid: boolean) => setInvalid(nextInvalid), []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const fields = document.fields.filter(field => field.type !== "attachment");
+  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
+
   const save = async () => {
     if (!name.trim() || source.fields.some(field => field.id !== selectedId && field.name === name.trim())) {
       setError(t("calculations.uniqueName"));
@@ -231,52 +123,123 @@ export function InlineFormula({ document: source, formulaId, name, commit, close
           : "calculations.confirmConvertToFormula";
         if (!window.confirm(t(confirmKey))) return;
       }
-      const next: TableDocument = { ...prepared, computed, views: getTableViews(prepared),
+      const next: TableDocument = {
+        ...prepared,
+        computed,
+        views: getTableViews(prepared),
         schemaVersion: source.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || formulaRequiresEngine(value)
-          ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION };
+          ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION,
+      };
       const result = original && original.name !== name.trim() ? updateTableField(next, selectedId, { name: name.trim() }) : next;
       if (await commit(result)) close();
-    } catch (failure) { setError(String(failure)); }
-    finally { setBusy(false); }
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      setBusy(false);
+    }
   };
-  return <Functions.Provider value={source.functions ?? []}><ExpressionValidity.Provider value={validity}>
-    <div className="grid min-w-0 gap-2">
 
-        <Expression column fresh={!written} value={value} fields={fields.filter(f => f.id !== selectedId)}
-          change={value => {
-            setWritten(true);
-            setError("");
-            setValue(value);
-            if (canRetype) {
-              const candidates: TableField["type"][] = ["number", "checkbox", "datetime", "date", "text"];
-              if (original && ["url", "select"].includes(original.type)) candidates.unshift(original.type);
-              for (const type of candidates) {
-                try {
-                  checkCalculationTypes(fields.map(f => f.id === selectedId ? { ...f, type } : f), { [selectedId]: value }, []);
-                  setResultType(type);
-                  break;
-                } catch { /* Try the next compatible result type. */ }
+  return (
+    <TableFunctionsContext.Provider value={source.functions ?? []}>
+      <ExpressionValidityContext.Provider value={validity}>
+        <div className="grid min-w-0 gap-2.5 pt-0.5">
+          <TableExpressionEditor
+            column
+            fresh={!written}
+            value={value}
+            fields={fields.filter(f => f.id !== selectedId)}
+            change={nextValue => {
+              setWritten(true);
+              setError("");
+              setValue(nextValue);
+              if (canRetype) {
+                const candidates: TableField["type"][] = ["number", "checkbox", "datetime", "date", "text"];
+                if (original && ["url", "select"].includes(original.type)) candidates.unshift(original.type);
+                for (const type of candidates) {
+                  try {
+                    checkCalculationTypes(fields.map(f => f.id === selectedId ? { ...f, type } : f), { [selectedId]: nextValue }, []);
+                    setResultType(type);
+                    break;
+                  } catch { /* Try the next compatible result type. */ }
+                }
               }
-            }
-          }}
-        />
-      {error && <p role="alert" className="break-words text-xs text-destructive">{error}</p>}
-      <Button size="sm" className="justify-self-end" disabled={busy || invalid || !written} onClick={save}>{t("structuredTable.views.apply")}</Button>
-    </div>
-  </ExpressionValidity.Provider></Functions.Provider>;
+            }}
+          />
+          {error && (
+            <p role="alert" className="break-words rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+              {error}
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="solid"
+            size="sm"
+            className="h-8 justify-self-end px-3 text-xs"
+            disabled={busy || invalid || !written}
+            onClick={save}
+          >
+            {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+            {t("structuredTable.views.apply")}
+          </Button>
+        </div>
+      </ExpressionValidityContext.Provider>
+    </TableFunctionsContext.Provider>
+  );
 }
 
-export function TableCalculations({ document: source, commit }: CalculationProps) {
+export function TableCalculations({
+  document: source,
+  commit,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
+}: CalculationProps & {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = useCallback((next: boolean) => {
+    if (controlledOnOpenChange) controlledOnOpenChange(next);
+    else setUncontrolledOpen(next);
+  }, [controlledOnOpenChange]);
+
   const [extra, setExtra] = useState<TableField | null>(null);
   const [advanced, setAdvanced] = useState<number[]>([]);
+  const [collapsed, setCollapsed] = useState<number[]>([]);
   const document = extra ? addTableField(source, extra) : source;
   const functions = source.functions ?? [];
   const computed = source.computed ?? {};
   const [rules, setRules] = useState(source.rules ?? []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const prevOpen = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const prevRuleCount = useRef(0);
+
+  useEffect(() => {
+    if (open && !prevOpen.current) {
+      setExtra(null);
+      setAdvanced([]);
+      setCollapsed([]);
+      setRules(source.rules ?? []);
+      setError("");
+      prevRuleCount.current = source.rules?.length ?? 0;
+    }
+    prevOpen.current = open;
+  }, [open, source.rules]);
+
+  useEffect(() => {
+    if (open && rules.length > prevRuleCount.current) {
+      window.requestAnimationFrame(() => {
+        bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
+      });
+    }
+    prevRuleCount.current = rules.length;
+  }, [open, rules.length]);
+
   const [invalidExpressions, setInvalidExpressions] = useState<Set<string>>(() => new Set());
   const setValidity = useCallback((id: string, invalid: boolean) => setInvalidExpressions(current => {
     if (current.has(id) === invalid) return current;
@@ -284,28 +247,45 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     if (invalid) next.add(id); else next.delete(id);
     return next;
   }), []);
-  const fields = document.fields.filter(field => field.type !== "attachment");
+
+  const fields = document.fields.filter(field => field.type !== "attachment" && field.type !== "multiSelect");
   const targets = fields.filter(field => !Object.hasOwn(computed, field.id));
+  const fieldById = useMemo(() => new Map(fields.map(field => [field.id, field])), [fields]);
   const views = getTableViews(document);
-  const update = (index: number, rule: TableRule) => setRules(rules.map((item, i) => i === index ? rule : item));
+  const update = (index: number, rule: TableRule) => {
+    setError("");
+    setRules(current => current.map((item, i) => i === index ? rule : item));
+  };
+
   const selects = targets.filter(field => field.type === "select" && field.options?.length);
   const timestamps = targets.filter(field => field.type === "datetime");
+  const canCreateTimestampTemplate = selects.length > 0 && (timestamps.length > 0 || document.fields.length < TABLE_FIELD_LIMIT);
+
   const timestampRule = (field: string, values: string[], target: string): TableRule => ({
-    trigger: { field }, condition: values.length === 1 ? { op: "eq", left: { field }, right: values[0]! } : { op: "in", value: { field }, values },
+    trigger: { field },
+    condition: values.length === 1 ? { op: "eq", left: { field }, right: values[0]! } : { op: "in", value: { field }, values },
     actions: [{ field: target, value: { triggerTime: true } }],
   });
+
   const simpleRule = (rule: TableRule) => {
     const field = rule.trigger === "create" ? null : rule.trigger.field;
-    const source = selects.find(item => item.id === field);
+    const sourceField = selects.find(item => item.id === field);
     const condition = rule.condition;
     const action = rule.actions[0];
-    if (!source || rule.cascade || !condition || typeof condition !== "object" || !("op" in condition)) return null;
-    const values = condition.op === "in" ? condition.values : condition.op === "eq" && typeof condition.right === "string" ? [condition.right] : null;
+    if (!sourceField || rule.cascade || !condition || typeof condition !== "object" || !("op" in condition)) return null;
+    const values = condition.op === "in"
+      ? condition.values
+      : condition.op === "eq" && typeof condition.right === "string" ? [condition.right] : null;
     const ref = condition.op === "in" ? condition.value : condition.op === "eq" ? condition.left : null;
-    if (!values || !ref || typeof ref !== "object" || !("field" in ref) || ref.previous || ref.field !== field || rule.actions.length !== 1 || !action || !("field" in action)
-      || !timestamps.some(item => item.id === action.field) || !action.value || typeof action.value !== "object" || !("triggerTime" in action.value)) return null;
-    return { source, values, target: action.field };
+    if (
+      !values || !ref || typeof ref !== "object" || !("field" in ref) || ref.previous || ref.field !== field
+      || rule.actions.length !== 1 || !action || !("field" in action)
+      || !timestamps.some(item => item.id === action.field)
+      || !action.value || typeof action.value !== "object" || !("triggerTime" in action.value)
+    ) return null;
+    return { source: sourceField, values, target: action.field };
   };
+
   const newTimestamp = () => {
     if (document.fields.length >= TABLE_FIELD_LIMIT) return;
     const base = t("calculations.completedAt");
@@ -315,19 +295,69 @@ export function TableCalculations({ document: source, commit }: CalculationProps
     setExtra({ id, name, type: "datetime" });
     return id;
   };
+
   const removeRule = (index: number) => {
-    setRules(rules.filter((_, i) => i !== index));
-    setAdvanced(advanced.filter(i => i !== index).map(i => i > index ? i - 1 : i));
+    setError("");
+    setRules(current => current.filter((_, i) => i !== index));
+    setAdvanced(current => current.filter(i => i !== index).map(i => i > index ? i - 1 : i));
+    setCollapsed(current => current.filter(i => i !== index).map(i => i > index ? i - 1 : i));
   };
-  const addAdvanced = () => setRules([...rules, { trigger: "create", condition: true, actions: [] }]);
+
+  const toggleCollapse = (index: number) => {
+    setCollapsed(current => current.includes(index) ? current.filter(i => i !== index) : [...current, index]);
+  };
+
+  const addAdvanced = () => {
+    setError("");
+    setRules(current => [...current, { trigger: "create", condition: true, actions: [] }]);
+  };
+
   const addRule = () => {
+    setError("");
     const field = selects.find(item => /^(状态|status)$/i.test(item.name)) ?? selects[0];
     if (!field) return addAdvanced();
     const target = timestamps.find(item => item.name === t("calculations.completedAt"))?.id ?? extra?.id ?? newTimestamp() ?? timestamps[0]?.id;
     if (!target) return addAdvanced();
     const value = field.options!.find(option => /^(完成|已完成|done|completed)$/i.test(option)) ?? field.options![0]!;
-    setRules([...rules, timestampRule(field.id, [value], target)]);
+    setRules(current => [...current, timestampRule(field.id, [value], target)]);
   };
+
+  const createDefaultCondition = (rule: TableRule): Formula => {
+    if (rule.trigger !== "create") {
+      const triggerField = fieldById.get(rule.trigger.field);
+      if (triggerField?.type === "select" && triggerField.options?.length) {
+        return { op: "in", value: { field: triggerField.id }, values: [triggerField.options[0]!] };
+      }
+      if (triggerField) return { op: "eq", left: { field: triggerField.id }, right: "" };
+    }
+    return fields[0] ? { op: "eq", left: { field: fields[0].id }, right: "" } : true;
+  };
+
+  const describeRule = (rule: TableRule, simple: ReturnType<typeof simpleRule>) => {
+    if (simple) {
+      const targetName = fieldById.get(simple.target)?.name ?? simple.target;
+      const valuesText = simple.values.length > 0 ? simple.values.join(", ") : "…";
+      return `${simple.source.name} = ${valuesText} → ${targetName}`;
+    }
+    const triggerLabel = rule.trigger === "create"
+      ? t("calculations.create")
+      : `${fieldById.get(rule.trigger.field)?.name ?? rule.trigger.field} · ${t("calculations.changed")}`;
+    const actionLabel = rule.actions.length === 0
+      ? t("calculations.summaryNoActions")
+      : rule.actions.length === 1
+        ? (() => {
+            const first = rule.actions[0]!;
+            return "field" in first
+              ? (fieldById.get(first.field)?.name ?? first.field)
+              : (first.variable.trim() || t("calculations.variable"));
+          })()
+        : t("calculations.summaryActionsCount", { count: rule.actions.length });
+    return `${triggerLabel} → ${actionLabel}`;
+  };
+
+  const hasIncompleteRule = rules.some(rule => !rule.actions.length || simpleRule(rule)?.values.length === 0);
+  const applyDisabled = busy || invalidExpressions.size > 0 || hasIncompleteRule;
+
   const save = async () => {
     if (invalidExpressions.size) return;
     if (!functions.length && !Object.keys(computed).length && !rules.length && !Object.keys(document.computed ?? {}).length && !document.rules?.length) {
@@ -335,97 +365,534 @@ export function TableCalculations({ document: source, commit }: CalculationProps
       return;
     }
     setBusy(true);
+    setError("");
     try {
       checkCalculationTypes(fields, computed, rules);
       for (const row of document.records) for (const field of Object.keys(computed)) evaluateFormula({ field }, row, computed, undefined, document.history);
-      const next: TableDocument = { ...document, ...(functions.length ? { functions } : {}), schemaVersion: functions.length || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed, rules }) ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, fields: document.fields, records: document.records,
-        views, cellEncoding: document.cellEncoding, computed, rules };
+      const next: TableDocument = {
+        ...document,
+        ...(functions.length ? { functions } : {}),
+        schemaVersion: functions.length || document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION || calculationsRequireEngine({ computed, rules })
+          ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION,
+        fields: document.fields,
+        records: document.records,
+        views,
+        cellEncoding: document.cellEncoding,
+        computed,
+        rules,
+      };
       if (await commit(next)) setOpen(false);
-    } catch (failure) { setError(String(failure)); }
-    finally { setBusy(false); }
+    } catch (failure) {
+      setError(String(failure));
+    } finally {
+      setBusy(false);
+    }
   };
-  return <Functions.Provider value={functions}><ExpressionValidity.Provider value={setValidity}><Dialog open={open} onOpenChange={next => {
-    if (next) { setExtra(null); setAdvanced([]); setRules(source.rules ?? []); setError(""); }
-    setOpen(next);
-  }}>
-    <DialogTrigger asChild><Button variant="ghost" size="sm" disabled={!fields.length}><Zap className="size-[13px]" />{t("calculations.automation")}</Button></DialogTrigger>
-    <DialogContent className="max-h-[90vh] min-w-0 gap-3 overflow-auto sm:max-w-[740px] [&>*]:min-w-0">
-      <DialogTitle>{t("calculations.automation")}</DialogTitle>
-      {!rules.length && <p className="text-sm text-muted-foreground">{t("calculations.intro")}</p>}
-      {rules.map((rule, index) => {
-        const simple = simpleRule(rule);
-        return <section key={index} className="grid gap-3 rounded-lg border p-3">
-        {simple && !advanced.includes(index) ? <>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {t("calculations.on")}
-            <TableSelect aria-label={t("calculations.when")} value={simple.source.id} onValueChange={id => {
-              const field = selects.find(item => item.id === id)!;
-              update(index, timestampRule(id, [field.options![0]!], simple.target));
-            }}>
-              {selects.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
-            </TableSelect>
-            {t("calculations.becomes")}
-            <TableConditionOptions label={t("calculations.becomes")} field={simple.source} values={simple.values}
-              change={values => update(index, timestampRule(simple.source.id, values, simple.target))} />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {t("calculations.set")}
-            <TableSelect aria-label={t("calculations.set")} value={simple.target} onValueChange={id => {
-              const target = id || newTimestamp();
-              if (target) update(index, timestampRule(simple.source.id, simple.values, target));
-            }}>
-              {timestamps.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
-              {!extra && document.fields.length < TABLE_FIELD_LIMIT && <TableOption value="">{t("calculations.newTimestamp")}</TableOption>}
-            </TableSelect>
-            {t("calculations.toTime")}
-          </div>
-          <div className="flex justify-between">
-            <Button variant="ghost" size="sm" onClick={() => setAdvanced([...advanced, index])}>{t("calculations.advanced")}</Button>
-            <Button variant="ghost" size="sm" onClick={() => removeRule(index)}>{t("calculations.remove")}</Button>
-          </div>
-        </> : <>
-        <div className="flex items-center gap-2"><strong>{t("calculations.when")}</strong>
-          <TableSelect aria-label={t("calculations.when")} className={`${control} flex-1`} value={rule.trigger === "create" ? "" : rule.trigger.field}
-            onValueChange={next => update(index, { ...rule, trigger: next ? { field: next } : "create" })}>
-            <TableOption value="">{t("calculations.create")}</TableOption>
-            {targets.map(field => <TableOption key={field.id} value={field.id}>{field.name} · {t("calculations.changed")}</TableOption>)}
-          </TableSelect>
-          <Button size="icon" variant="ghost" aria-label={t("calculations.remove")} onClick={() => removeRule(index)}><Trash2 /></Button>
-        </div>
-        <label className="flex items-center gap-2 text-sm"><Checkbox checked={!!rule.cascade} onCheckedChange={enabled => {
-          const next = { ...rule };
-          if (enabled) next.cascade = true; else delete next.cascade;
-          update(index, next);
-        }} />{t("calculations.cascade")}</label>
-        <span className="text-xs">{t("calculations.condition")}</span>
-        <Expression value={rule.condition} variables={[]} fields={fields} change={condition => update(index, { ...rule, condition })} />
-        {rule.actions.map((action, i) => {
-          const replace = (item: typeof action) => update(index, { ...rule, actions: rule.actions.map((old, pos) => pos === i ? item : old) });
-          return <div className="grid gap-2 border-l-2 pl-3" key={i}>
-            <div className="flex items-center gap-2">{t("calculations.set")}
-              {"field" in action ? <TableSelect aria-label={t("calculations.set")} className={control} value={action.field} onValueChange={next => replace({ ...action, field: next })}>
-                {targets.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
-              </TableSelect> : <Input value={action.variable} onChange={event => replace({ ...action, variable: event.target.value })} />}
-              <Button size="icon" variant="ghost" aria-label={t("calculations.remove")} onClick={() => update(index, { ...rule, actions: rule.actions.filter((_, pos) => pos !== i) })}><Trash2 /></Button>
+
+  return (
+    <TableFunctionsContext.Provider value={functions}>
+      <ExpressionValidityContext.Provider value={setValidity}>
+        <Dialog open={open} onOpenChange={(next) => { if (!busy) setOpen(next); }}>
+          {!hideTrigger && (
+            <DialogTrigger asChild>
+              <Button type="button" variant="ghost" size="sm" disabled={!fields.length}>
+                <Workflow className="size-3.5" aria-hidden="true" />
+                {t("calculations.automation")}
+              </Button>
+            </DialogTrigger>
+          )}
+          <DialogContent
+            showCloseButton={false}
+            tabIndex={-1}
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement).focus();
+            }}
+            onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
+            onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}
+            className="flex max-h-[86vh] w-[calc(100vw-2rem)] max-w-[760px] flex-col gap-0 overflow-hidden p-0 focus:outline-none"
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--workspace-divider)] bg-card px-5 py-3.5">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-slate-700 dark:bg-slate-200/30">
+                  <Workflow className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <DialogTitle className="flex items-center gap-2 text-sm font-semibold leading-snug text-slate-950">
+                    <span>{t("calculations.automation")}</span>
+                    {rules.length > 0 && (
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-medium tabular-nums text-slate-600 dark:bg-slate-200/40">
+                        {rules.length}
+                      </span>
+                    )}
+                  </DialogTitle>
+                  <DialogDescription className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                    {t("calculations.intro")}
+                  </DialogDescription>
+                </div>
+              </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={busy}
+                    aria-label={t("common.close")}
+                    className="shrink-0 text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+                    onClick={() => setOpen(false)}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("common.close")}</TooltipContent>
+              </Tooltip>
             </div>
-            <Expression value={action.value} fields={fields} variables={rule.actions.slice(0, i).flatMap(item => "variable" in item ? [item.variable] : [])}
-              change={value => replace({ ...action, value })} />
-          </div>;
-        })}
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={!targets.length} onClick={() => update(index, { ...rule, actions: [...rule.actions, { field: targets[0]!.id, value: { triggerTime: true } }] })}><Plus />{t("calculations.set")}</Button>
-          <Button variant="outline" size="sm" onClick={() => update(index, { ...rule, actions: [...rule.actions, { variable: "", value: 0 }] })}><Plus />{t("calculations.variable")}</Button>
-        </div>
-        </>}
-      </section>})}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div className="flex justify-between gap-2">
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={addRule}><Plus />{t("calculations.rule")}</Button>
-          <Button variant="ghost" onClick={addAdvanced}>{t("calculations.advancedRule")}</Button>
-        </div>
-        <Button disabled={busy || invalidExpressions.size > 0 || rules.some(rule => !rule.actions.length || simpleRule(rule)?.values.length === 0)} onClick={save}>{t("structuredTable.views.apply")}</Button>
-      </div>
-    </DialogContent>
-  </Dialog></ExpressionValidity.Provider></Functions.Provider>;
+
+            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/55 px-5 py-4 dark:bg-slate-50/35">
+              {!rules.length ? (
+                <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-card/85 px-6 py-8 text-center">
+                  <span className="flex size-10 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 dark:bg-slate-200/30">
+                    <Workflow className="size-5 stroke-[1.6]" aria-hidden="true" />
+                  </span>
+                  <p className="mt-3 text-sm font-medium text-slate-900">{t("calculations.emptyTitle")}</p>
+                  <div className="mt-5 grid w-full max-w-xl gap-2.5 sm:grid-cols-2">
+                    {canCreateTimestampTemplate && (
+                      <button
+                        type="button"
+                        onClick={addRule}
+                        className="group flex items-start gap-3 rounded-lg border border-slate-200/90 bg-card p-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
+                      >
+                        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600 transition-colors group-hover:bg-workspace-selection group-hover:text-slate-900 dark:bg-slate-200/40">
+                          <Clock className="size-3.5" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-medium text-slate-900">{t("calculations.templateTimestampTitle")}</span>
+                          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{t("calculations.templateTimestampDesc")}</span>
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={addAdvanced}
+                      className={`group flex items-start gap-3 rounded-lg border border-slate-200/90 bg-card p-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 ${!canCreateTimestampTemplate ? "sm:col-span-2" : ""}`}
+                    >
+                      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600 transition-colors group-hover:bg-workspace-selection group-hover:text-slate-900 dark:bg-slate-200/40">
+                        <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-medium text-slate-900">{t("calculations.templateCustomTitle")}</span>
+                        <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-500">{t("calculations.templateCustomDesc")}</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3.5">
+                  {rules.map((rule, index) => {
+                    const simple = simpleRule(rule);
+                    const isAdvanced = !simple || advanced.includes(index);
+                    const isCollapsed = collapsed.includes(index);
+                    const summary = describeRule(rule, simple);
+                    const missingSimpleValues = Boolean(simple && !isAdvanced && simple.values.length === 0);
+                    const missingActions = rule.actions.length === 0;
+
+                    return (
+                      <section
+                        key={index}
+                        className="min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-card shadow-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-card px-3.5 py-2.5 dark:border-slate-200/40">
+                          <button
+                            type="button"
+                            aria-expanded={!isCollapsed}
+                            aria-label={isCollapsed ? t("calculations.expandRule") : t("calculations.collapseRule")}
+                            onClick={() => toggleCollapse(index)}
+                            className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15"
+                          >
+                            {isCollapsed
+                              ? <ChevronRight className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                              : <ChevronDown className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />}
+                            <span className="inline-flex h-5 shrink-0 items-center rounded bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-slate-200/40">
+                              {t("calculations.ruleIndex", { index: index + 1 })}
+                            </span>
+                            <span className="min-w-0 truncate text-xs font-medium text-slate-800">{summary}</span>
+                            <span className="hidden shrink-0 rounded-full border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-500 sm:inline-flex">
+                              {isAdvanced ? t("calculations.advancedMode") : t("calculations.quickMode")}
+                            </span>
+                            {rule.cascade && (
+                              <span className="hidden shrink-0 rounded-full border border-slate-200/80 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-500 sm:inline-flex">
+                                {t("calculations.cascadeBadge")}
+                              </span>
+                            )}
+                          </button>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {simple && !isAdvanced && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 text-xs font-normal text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                onClick={() => setAdvanced(current => current.includes(index) ? current : [...current, index])}
+                              >
+                                {t("calculations.advanced")}
+                              </Button>
+                            )}
+                            {simple && isAdvanced && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 text-xs font-normal text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                onClick={() => setAdvanced(current => current.filter(i => i !== index))}
+                              >
+                                {t("calculations.simpleMode")}
+                              </Button>
+                            )}
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="icon-xs"
+                                  variant="ghost"
+                                  aria-label={t("calculations.remove")}
+                                  className="text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                                  onClick={() => removeRule(index)}
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>{t("calculations.remove")}</TooltipContent>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        {!isCollapsed && (
+                          <div className="p-3.5">
+                            {simple && !isAdvanced ? (
+                              <div className="grid gap-1.5">
+                                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200/75 bg-slate-50/55 px-3 py-2.5 text-xs text-slate-600 dark:bg-slate-100/30">
+                                  <StepBadge label={t("calculations.stepWhen")} icon={Play} />
+                                  <TableSelect
+                                    aria-label={t("calculations.when")}
+                                    className={`${inlineSelectClass} min-w-[7.5rem]`}
+                                    value={simple.source.id}
+                                    onValueChange={id => {
+                                      const field = selects.find(item => item.id === id)!;
+                                      update(index, timestampRule(id, [field.options![0]!], simple.target));
+                                    }}
+                                  >
+                                    {selects.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
+                                  </TableSelect>
+                                  <span className="text-slate-500">{t("calculations.becomes")}</span>
+                                  <TableConditionOptions
+                                    className="min-w-[8.5rem] flex-1 sm:flex-none"
+                                    label={t("calculations.becomes")}
+                                    field={simple.source}
+                                    values={simple.values}
+                                    change={values => update(index, timestampRule(simple.source.id, values, simple.target))}
+                                  />
+                                </div>
+                                {missingSimpleValues && (
+                                  <p className="flex items-center gap-1.5 px-1 text-[11px] text-amber-700">
+                                    <AlertCircle className="size-3 shrink-0" aria-hidden="true" />
+                                    <span>{t("calculations.chooseOptionHint")}</span>
+                                  </p>
+                                )}
+                                <div className="flex items-center pl-4 text-slate-300" aria-hidden="true">
+                                  <ArrowDown className="size-3.5" />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200/75 bg-slate-50/55 px-3 py-2.5 text-xs text-slate-600 dark:bg-slate-100/30">
+                                  <StepBadge label={t("calculations.stepThen")} icon={CornerDownRight} />
+                                  <span className="text-slate-500">{t("calculations.setFieldPrefix")}</span>
+                                  <TableSelect
+                                    aria-label={t("calculations.set")}
+                                    className={`${inlineSelectClass} min-w-[8rem]`}
+                                    value={simple.target}
+                                    onValueChange={id => {
+                                      const target = id || newTimestamp();
+                                      if (target) update(index, timestampRule(simple.source.id, simple.values, target));
+                                    }}
+                                  >
+                                    {timestamps.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
+                                    {!extra && document.fields.length < TABLE_FIELD_LIMIT && (
+                                      <TableOption value="">{t("calculations.newTimestamp")}</TableOption>
+                                    )}
+                                  </TableSelect>
+                                  <span className="text-slate-500">{t("calculations.toTime")}</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="grid min-w-0">
+                                <div className="grid min-w-0 gap-2.5 rounded-lg border border-slate-200/75 bg-slate-50/55 p-3 dark:bg-slate-100/30">
+                                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <StepBadge label={t("calculations.stepWhen")} icon={Play} />
+                                    <span className="text-xs font-medium text-slate-700">{t("calculations.when")}</span>
+                                    <TableSelect
+                                      aria-label={t("calculations.when")}
+                                      className={`${inlineSelectClass} min-w-[10rem] flex-1`}
+                                      value={rule.trigger === "create" ? "" : rule.trigger.field}
+                                      onValueChange={next => update(index, { ...rule, trigger: next ? { field: next } : "create" })}
+                                    >
+                                      <TableOption value="">{t("calculations.create")}</TableOption>
+                                      {targets.map(field => (
+                                        <TableOption key={field.id} value={field.id}>
+                                          {field.name} · {t("calculations.changed")}
+                                        </TableOption>
+                                      ))}
+                                    </TableSelect>
+                                  </div>
+                                  <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-slate-600">
+                                    <Checkbox
+                                      checked={!!rule.cascade}
+                                      onCheckedChange={enabled => {
+                                        const next = { ...rule };
+                                        if (enabled) next.cascade = true; else delete next.cascade;
+                                        update(index, next);
+                                      }}
+                                    />
+                                    <span>{t("calculations.cascade")}</span>
+                                  </label>
+                                </div>
+
+                                <StageConnector />
+
+                                <div className="grid min-w-0 gap-2 rounded-lg border border-slate-200/75 bg-slate-50/55 p-3 dark:bg-slate-100/30">
+                                  {rule.condition === true ? (
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex min-w-0 items-center gap-2">
+                                        <StepBadge label={t("calculations.stepIf")} icon={GitBranch} />
+                                        <span className="text-xs text-slate-500">{t("calculations.alwaysRun")}</span>
+                                      </div>
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 gap-1 px-2 text-xs"
+                                        disabled={!fields.length}
+                                        onClick={() => update(index, { ...rule, condition: createDefaultCondition(rule) })}
+                                      >
+                                        <Plus className="size-3.5" aria-hidden="true" />
+                                        {t("calculations.addCondition")}
+                                      </Button>
+                                    </div>
+                                  ) : (
+                                    <TableExpressionEditor
+                                      header={
+                                        <div className="flex items-center gap-2">
+                                          <StepBadge label={t("calculations.stepIf")} icon={GitBranch} />
+                                          <span className="text-xs font-medium text-slate-700">{t("calculations.condition")}</span>
+                                        </div>
+                                      }
+                                      headerActions={
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-6 px-2 text-[11px] font-normal text-slate-500 hover:bg-slate-200/60 hover:text-slate-900"
+                                          onClick={() => update(index, { ...rule, condition: true })}
+                                        >
+                                          {t("calculations.clearCondition")}
+                                        </Button>
+                                      }
+                                      value={rule.condition}
+                                      variables={[]}
+                                      fields={fields}
+                                      change={condition => update(index, { ...rule, condition })}
+                                    />
+                                  )}
+                                </div>
+
+                                <StageConnector />
+
+                                <div className="grid min-w-0 gap-2.5 rounded-lg border border-slate-200/75 bg-slate-50/55 p-3 dark:bg-slate-100/30">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <StepBadge label={t("calculations.stepThen")} icon={CornerDownRight} />
+                                      <span className="text-xs font-medium text-slate-700">{t("calculations.actions")}</span>
+                                      {rule.actions.length > 0 && (
+                                        <span className="text-[11px] tabular-nums text-slate-400">{rule.actions.length}</span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {missingActions ? (
+                                    <div className="flex items-center justify-center gap-1.5 rounded-md border border-dashed border-slate-200 bg-card/70 px-3 py-3 text-xs text-slate-500">
+                                      <AlertCircle className="size-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                                      <span>{t("calculations.noActionsHint")}</span>
+                                    </div>
+                                  ) : (
+                                    <div className="grid min-w-0 gap-2">
+                                      {rule.actions.map((action, i) => {
+                                        const replace = (item: typeof action) => update(index, {
+                                          ...rule,
+                                          actions: rule.actions.map((old, pos) => pos === i ? item : old),
+                                        });
+                                        return (
+                                          <div
+                                            key={i}
+                                            className="grid min-w-0 gap-2.5 rounded-lg border border-slate-200/90 bg-card p-3"
+                                          >
+                                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                              <span className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-slate-100 text-[11px] font-medium tabular-nums text-slate-500 dark:bg-slate-200/40">
+                                                {i + 1}
+                                              </span>
+                                              {"field" in action ? (
+                                                <>
+                                                  <span className="text-xs font-medium text-slate-600">{t("calculations.set")}</span>
+                                                  <TableSelect
+                                                    aria-label={t("calculations.set")}
+                                                    className={`${inlineSelectClass} min-w-[8rem]`}
+                                                    value={action.field}
+                                                    onValueChange={next => replace({ ...action, field: next })}
+                                                  >
+                                                    {targets.map(field => <TableOption key={field.id} value={field.id}>{field.name}</TableOption>)}
+                                                  </TableSelect>
+                                                </>
+                                              ) : (
+                                                <>
+                                                  <span className="text-xs font-medium text-slate-600">{t("calculations.setVariable")}</span>
+                                                  <Input
+                                                    aria-label={t("calculations.variable")}
+                                                    placeholder={t("calculations.variableNamePlaceholder")}
+                                                    className="h-8 w-40 max-w-full rounded-md border-slate-200 bg-card px-2.5 font-mono text-xs text-slate-900"
+                                                    value={action.variable}
+                                                    onChange={event => replace({ ...action, variable: event.target.value })}
+                                                  />
+                                                </>
+                                              )}
+                                              <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                  <Button
+                                                    type="button"
+                                                    size="icon-xs"
+                                                    variant="ghost"
+                                                    aria-label={t("calculations.remove")}
+                                                    className="ml-auto text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                                                    onClick={() => update(index, { ...rule, actions: rule.actions.filter((_, pos) => pos !== i) })}
+                                                  >
+                                                    <Trash2 className="size-3.5" />
+                                                  </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>{t("calculations.remove")}</TooltipContent>
+                                              </Tooltip>
+                                            </div>
+                                            <TableExpressionEditor
+                                              header={<span className="text-[11px] font-medium text-slate-500">{t("calculations.value")}</span>}
+                                              value={action.value}
+                                              fields={fields}
+                                              variables={rule.actions.slice(0, i).flatMap(item => "variable" in item ? [item.variable] : [])}
+                                              change={value => replace({ ...action, value })}
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 gap-1.5 px-2.5 text-xs"
+                                      disabled={!targets.length}
+                                      onClick={() => update(index, {
+                                        ...rule,
+                                        actions: [...rule.actions, { field: targets[0]!.id, value: { triggerTime: true } }],
+                                      })}
+                                    >
+                                      <Plus className="size-3.5" aria-hidden="true" />
+                                      {t("calculations.set")}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-7 gap-1.5 px-2.5 text-xs text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
+                                      onClick={() => update(index, {
+                                        ...rule,
+                                        actions: [...rule.actions, { variable: "", value: 0 }],
+                                      })}
+                                    >
+                                      <Plus className="size-3.5" aria-hidden="true" />
+                                      {t("calculations.setVariable")}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {error && (
+              <div role="alert" className="flex shrink-0 items-start gap-2 border-t border-rose-200 bg-rose-50 px-5 py-2.5 text-xs text-rose-700">
+                <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                <span className="break-words">{error}</span>
+              </div>
+            )}
+
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--workspace-divider)] bg-card px-5 py-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 px-2.5 text-xs"
+                  disabled={busy}
+                  onClick={addRule}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  {t("calculations.rule")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-1.5 px-2.5 text-xs text-slate-600 hover:text-slate-900"
+                  disabled={busy}
+                  onClick={addAdvanced}
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  {t("calculations.advancedRule")}
+                </Button>
+              </div>
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {!busy && (hasIncompleteRule || invalidExpressions.size > 0) && (
+                  <span className="text-[11px] text-amber-700">{t("calculations.incompleteRulesHint")}</span>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-3 text-xs"
+                  disabled={busy}
+                  onClick={() => setOpen(false)}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="solid"
+                  size="sm"
+                  className="h-8 px-3.5 text-xs"
+                  disabled={applyDisabled}
+                  onClick={save}
+                >
+                  {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+                  {t("structuredTable.views.apply")}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </ExpressionValidityContext.Provider>
+    </TableFunctionsContext.Provider>
+  );
 }

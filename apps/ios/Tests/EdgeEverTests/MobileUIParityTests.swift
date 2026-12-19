@@ -411,6 +411,52 @@ final class MobileUIParityTests: XCTestCase {
         XCTAssertEqual(target?.resourceId, "res_file_1")
         XCTAssertEqual(target?.filename, "brief.pdf")
         XCTAssertEqual(target?.kind, .attachment)
+        XCTAssertFalse(target?.isVideo ?? true)
+    }
+
+    func testResourceTargetAndVideoPlaybackSourceResolve() async throws {
+        let mp4Target = ResourceTarget.parse("""
+        {"kind":"attachment","href":"/api/v1/resources/res_vid_1/blob","filename":"附件：clip.mp4","resourceId":"res_vid_1"}
+        """)
+        XCTAssertEqual(mp4Target?.isVideo, true)
+
+        let mimeTarget = ResourceTarget.parse("""
+        {"kind":"attachment","href":"/api/v1/resources/res_vid_2/blob","filename":"stream","mimeType":"video/mp4","resourceId":"res_vid_2"}
+        """)
+        XCTAssertEqual(mimeTarget?.mimeType, "video/mp4")
+        XCTAssertEqual(mimeTarget?.isVideo, true)
+
+        let stream = VideoPlaybackSource.resolve(
+            target: try XCTUnwrap(mp4Target),
+            baseURL: URL(string: "https://notes.example.com"),
+            token: "tok_ios",
+            cachedFileURL: nil
+        )
+        XCTAssertEqual(
+            stream,
+            .remoteStream(
+                URL(string: "https://notes.example.com/api/v1/resources/res_vid_1/blob")!,
+                headers: ["Authorization": "Bearer tok_ios"]
+            )
+        )
+
+        let cache = ResourceCache()
+        let testId = "res_vid_cache_\(UUID().uuidString.prefix(8))"
+        let rawURL = await cache.fileURL(for: testId)
+        try Data("ftypmp42".utf8).write(to: rawURL, options: .atomic)
+        let cachedURL = await cache.cachedVideoFileURL(for: testId, filename: "demo.mp4", mimeType: "video/mp4")
+        XCTAssertEqual(cachedURL?.pathExtension, "mp4")
+        XCTAssertEqual(
+            VideoPlaybackSource.resolve(
+                target: ResourceTarget(kind: .attachment, href: "/api/v1/resources/\(testId)/blob", filename: "demo.mp4", resourceId: testId),
+                baseURL: URL(string: "https://notes.example.com"),
+                token: "tok_ios",
+                cachedFileURL: cachedURL
+            ),
+            cachedURL.map { .localFile($0) }
+        )
+        try? FileManager.default.removeItem(at: rawURL)
+        if let cachedURL { try? FileManager.default.removeItem(at: cachedURL) }
     }
 
     func testHydrateImageSourcesInJSONRewritesProtectedSrc() async throws {
@@ -551,6 +597,33 @@ final class MobileUIParityTests: XCTestCase {
             params: LocalMemoListParams(filter: .tagged)
         )
         XCTAssertEqual(tagged.memos.map(\.id), ["p2"])
+    }
+
+    func testResolvedDownloadFilenamePreservesOrAppendsPdfExtension() {
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "report.pdf", mimeType: "application/pdf"),
+            "report.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "report", mimeType: "application/pdf; charset=utf-8"),
+            "report.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "   ", mimeType: "application/pdf"),
+            "resource.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(
+                suggestedFilename: "a/b",
+                mimeType: "application/octet-stream",
+                headerDataPrefix: Data("%PDF-1.7".utf8)
+            ),
+            "a_b.pdf"
+        )
+        XCTAssertEqual(
+            APIClient.resolvedDownloadFilename(suggestedFilename: "", mimeType: "application/octet-stream"),
+            "resource.bin"
+        )
     }
 
     private func makeNotebook(id: String, parent: String?, name: String, order: Int, memoCount: Int = 0) -> Notebook {

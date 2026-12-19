@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import UIKit
 import WebKit
@@ -9,12 +10,33 @@ struct ResourceTarget: Equatable, Hashable, Identifiable {
     var href: String
     var filename: String
     var resourceId: String
+    var mimeType: String? = nil
 
     var id: String { "\(kind.rawValue):\(resourceId)" }
 
     enum Kind: String, Equatable {
         case image
         case attachment
+    }
+
+    private static let videoExtensions: Set<String> = [
+        "mp4", "mov", "m4v", "webm", "ogv", "3gp", "mkv", "avi"
+    ]
+
+    var isVideo: Bool {
+        guard kind == .attachment else { return false }
+        let normalizedMime = (mimeType ?? "")
+            .split(separator: ";", maxSplits: 1)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        if normalizedMime.hasPrefix("video/") {
+            return true
+        }
+        let ext = (filename as NSString).pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return Self.videoExtensions.contains(ext)
     }
 
     /// Extract resource id from `/api/v1/resources/:id/blob` — matches shared `getResourceIdFromUrl`.
@@ -47,11 +69,15 @@ struct ResourceTarget: Equatable, Hashable, Identifiable {
             }
             return "/api/v1/resources/\(id)/blob"
         }()
+        let rawMime = (obj["mimeType"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let mimeType = rawMime?.isEmpty == false ? rawMime : nil
         return ResourceTarget(
             kind: kind,
             href: blobHref,
             filename: cleanName.isEmpty ? (kind == .image ? "image-\(id)" : id) : cleanName,
-            resourceId: id
+            resourceId: id,
+            mimeType: mimeType
         )
     }
 
@@ -97,6 +123,7 @@ struct ResourceActionSheet: View {
     let target: ResourceTarget
     /// When false, rename/delete are disabled (local-only / deleted memo).
     var canMutate: Bool = true
+    var onPlayVideo: ((ResourceTarget) -> Void)? = nil
     var onContentChanged: (() -> Void)?
 
     @State private var mode: Mode = .actions
@@ -104,6 +131,8 @@ struct ResourceActionSheet: View {
     @State private var pending = false
     @State private var error: String?
     @State private var showDeleteConfirm = false
+    /// QuickLook fullscreen preview (预览)
+    @State private var previewFile: ExportFile?
     /// Share sheet (系统分享)
     @State private var shareFile: ExportFile?
     /// Files export picker (下载 / 存储到「文件」)
@@ -230,6 +259,12 @@ struct ResourceActionSheet: View {
         } message: {
             Text(deleteConfirm)
         }
+        .fullScreenCover(item: $previewFile) { file in
+            QuickLookPreviewView(fileURL: file.url, title: target.filename) {
+                previewFile = nil
+            }
+            .ignoresSafeArea()
+        }
         .sheet(item: $shareFile) { file in
             ActivityShareView(items: [file.url]) { completed, activityType, activityError in
                 shareFile = nil
@@ -291,6 +326,27 @@ struct ResourceActionSheet: View {
 
     private var actionsBody: some View {
         VStack(spacing: 2) {
+            if target.kind == .attachment {
+                if target.isVideo, let onPlayVideo {
+                    actionRow(
+                        systemImage: "play.circle",
+                        label: env.preferences.t("播放视频", en: "Play video", pl: "Odtwórz wideo"),
+                        danger: false,
+                        disabled: false
+                    ) {
+                        dismiss()
+                        onPlayVideo(target)
+                    }
+                }
+                actionRow(
+                    systemImage: "eye",
+                    label: env.preferences.t("预览", en: "Preview", pl: "Podgląd"),
+                    danger: false,
+                    disabled: false
+                ) {
+                    Task { await runPreview() }
+                }
+            }
             actionRow(
                 systemImage: "square.and.arrow.up",
                 label: env.preferences.t("分享", en: "Share", pl: "Udostępnij"),
@@ -429,6 +485,22 @@ struct ResourceActionSheet: View {
 
     // MARK: - Actions
 
+    private func runPreview() async {
+        pending = true
+        error = nil
+        defer { pending = false }
+        do {
+            let fileURL = try await fetchResourceFile()
+            previewFile = ExportFile(url: fileURL)
+        } catch {
+            self.error = error.localizedDescription
+            feedback = ActionFeedback(
+                title: env.preferences.t("无法预览", en: "Unable to preview", pl: "Nie można wyświetlić podglądu"),
+                message: error.localizedDescription
+            )
+        }
+    }
+
     private func runShare() async {
         pending = true
         error = nil
@@ -502,7 +574,7 @@ struct ResourceActionSheet: View {
         let safeName = target.filename
             .replacingOccurrences(of: "/", with: "_")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = safeName.isEmpty ? "\(target.resourceId).bin" : safeName
+        let name = safeName.isEmpty ? target.resourceId : safeName
         return try await client.downloadResourceFile(path: path, suggestedFilename: name)
     }
 }
@@ -754,6 +826,64 @@ private enum ResourceActionError: LocalizedError {
         switch self {
         case .noSession: return "当前无法读取资源，请检查是否已登录实例。"
         case .emptyFile: return "资源内容为空。"
+        }
+    }
+}
+
+/// In-app QuickLook preview for PDFs and other attachments.
+private struct QuickLookPreviewView: UIViewControllerRepresentable {
+    let fileURL: URL
+    let title: String
+    var onDismiss: @MainActor () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(fileURL: fileURL, onDismiss: onDismiss)
+    }
+
+    func makeUIViewController(context: Context) -> UINavigationController {
+        let preview = QLPreviewController()
+        preview.dataSource = context.coordinator
+        preview.navigationItem.title = title
+        preview.navigationItem.leftBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .done,
+            target: context.coordinator,
+            action: #selector(Coordinator.dismissTapped)
+        )
+        return UINavigationController(rootViewController: preview)
+    }
+
+    func updateUIViewController(_ uiViewController: UINavigationController, context: Context) {
+        let fileChanged = context.coordinator.fileURL != fileURL
+        context.coordinator.fileURL = fileURL
+        if let preview = uiViewController.viewControllers.first as? QLPreviewController {
+            preview.navigationItem.title = title
+            if fileChanged {
+                preview.reloadData()
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var fileURL: URL
+        let onDismiss: @MainActor () -> Void
+
+        init(fileURL: URL, onDismiss: @escaping @MainActor () -> Void) {
+            self.fileURL = fileURL
+            self.onDismiss = onDismiss
+        }
+
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+            1
+        }
+
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+            fileURL as NSURL
+        }
+
+        @objc func dismissTapped() {
+            Task { @MainActor in
+                onDismiss()
+            }
         }
     }
 }

@@ -1,4 +1,6 @@
 import type { TableCellValue, TableField, TableFieldType, TableFilter, TableSort } from "./table";
+import type { TableViewGroup } from "./table-group";
+import type { TableSummaryType } from "./table-summary";
 
 export const DEFAULT_TABLE_VIEW_ID = "default";
 export const TABLE_VIEW_SCHEMA_VERSION = 2 as const;
@@ -62,14 +64,34 @@ export const tableViewLayoutRequiredFieldIds = (layout: TableViewLayout | undefi
 const TEXT_OPERATORS = ["contains", "notContains", "eq", "neq", "empty", "notEmpty"] as const;
 const COMPARISON_OPERATORS = ["eq", "neq", "lt", "lte", "gt", "gte"] as const;
 const EMPTY_OPERATORS = ["empty", "notEmpty"] as const;
+export const TABLE_RELATIVE_DATE_OPERATORS = [
+  "today",
+  "yesterday",
+  "tomorrow",
+  "thisWeek",
+  "past7Days",
+  "next7Days",
+  "thisMonth",
+] as const;
+export type TableRelativeDateOperator = (typeof TABLE_RELATIVE_DATE_OPERATORS)[number];
+const DATE_OPERATORS = [
+  "eq",
+  "lt",
+  "gt",
+  "between",
+  ...TABLE_RELATIVE_DATE_OPERATORS,
+  ...EMPTY_OPERATORS,
+] as const;
+const MULTI_SELECT_OPERATORS = ["hasAny", "hasAll", "hasNone", ...EMPTY_OPERATORS] as const;
 
 export const TABLE_VIEW_OPERATORS = {
   text: TEXT_OPERATORS,
   url: TEXT_OPERATORS,
   number: [...COMPARISON_OPERATORS, ...EMPTY_OPERATORS],
-  date: ["eq", "lt", "gt", "between", "thisWeek", ...EMPTY_OPERATORS],
-  datetime: EMPTY_OPERATORS,
+  date: DATE_OPERATORS,
+  datetime: DATE_OPERATORS,
   select: ["in", "notIn", "eq", "neq", ...EMPTY_OPERATORS],
+  multiSelect: MULTI_SELECT_OPERATORS,
   checkbox: ["eq"],
   attachment: EMPTY_OPERATORS,
 } as const;
@@ -87,13 +109,20 @@ export type TableViewFilter = TypedTableFilter | (TableFilter & { legacy: true }
 export type TableViewSort = TableSort & { legacy?: true };
 export const TABLE_MIN_FIELD_WIDTH = 80;
 export const TABLE_MAX_FIELD_WIDTH = 1200;
-export type TableViewColumn = { fieldId: string; width?: number; hidden?: boolean; freezeEnd?: boolean };
+export type TableViewColumn = {
+  fieldId: string;
+  width?: number;
+  hidden?: boolean;
+  freezeEnd?: boolean;
+  summary?: TableSummaryType;
+};
 export const TABLE_ROW_HEIGHTS = ["low", "medium", "high", "extraHigh", "auto"] as const;
 export type TableRowHeight = typeof TABLE_ROW_HEIGHTS[number];
 export type NamedTableView = {
   rowHeight?: TableRowHeight;
   columns?: TableViewColumn[];
   layout?: TableViewLayout;
+  groupBy?: TableViewGroup;
   id: string;
   /** Empty only for the inherited, localized default view. */
   name: string;
@@ -102,12 +131,33 @@ export type NamedTableView = {
   sorts: TableViewSort[];
 };
 
+export const isRelativeDateOperator = (operator: string): operator is TableRelativeDateOperator =>
+  (TABLE_RELATIVE_DATE_OPERATORS as readonly string[]).includes(operator);
+
 export const tableFilterNeedsValue = (operator: TableViewOperator) =>
-  operator !== "empty" && operator !== "notEmpty" && operator !== "thisWeek";
+  operator !== "empty" && operator !== "notEmpty" && !isRelativeDateOperator(operator);
+
+export const isOptionListOperator = (operator: TableViewOperator) =>
+  operator === "in" || operator === "notIn" || operator === "hasAny" || operator === "hasAll" || operator === "hasNone";
 
 export const isCalendarDate = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+
+const isIsoDateTimeValue = (value: unknown): value is string =>
+  typeof value === "string" && isCalendarDate(value.slice(0, 10))
+  && /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.test(value)
+  && Number.isFinite(Date.parse(value));
+
+const isDateOrTimestamp = (value: unknown): value is string =>
+  isCalendarDate(value) || isIsoDateTimeValue(value);
+
+const comparableDateTimeOrder = (start: string, end: string): boolean => {
+  if (isCalendarDate(start) && isCalendarDate(end)) return end >= start;
+  const startMs = isCalendarDate(start) ? Date.parse(`${start}T00:00:00.000Z`) : Date.parse(start);
+  const endMs = isCalendarDate(end) ? Date.parse(`${end}T23:59:59.999Z`) : Date.parse(end);
+  return Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs;
+};
 
 export const TABLE_OPTION_LIMIT = 40;
 export const isOptionList = (values: unknown): values is string[] =>
@@ -117,7 +167,7 @@ export const isOptionList = (values: unknown): values is string[] =>
 
 export const isValidTypedTableFilter = (field: TableField, filter: TypedTableFilter) => {
   if (!(TABLE_VIEW_OPERATORS[field.type] as readonly string[]).includes(filter.operator)) return false;
-  if (filter.operator === "in" || filter.operator === "notIn") return isOptionList(filter.values);
+  if (isOptionListOperator(filter.operator)) return isOptionList(filter.values);
   if (!tableFilterNeedsValue(filter.operator)) return true;
   if (field.type === "checkbox") return typeof filter.value === "boolean";
   if (field.type === "number") return typeof filter.value === "number" && Number.isFinite(filter.value);
@@ -125,11 +175,18 @@ export const isValidTypedTableFilter = (field: TableField, filter: TypedTableFil
     if (!isCalendarDate(filter.value)) return false;
     return filter.operator !== "between" || (isCalendarDate(filter.endValue) && filter.endValue >= filter.value);
   }
+  if (field.type === "datetime") {
+    if (!isDateOrTimestamp(filter.value)) return false;
+    return filter.operator !== "between" || (isDateOrTimestamp(filter.endValue) && comparableDateTimeOrder(filter.value, filter.endValue));
+  }
   return typeof filter.value === "string" && filter.value.trim().length > 0;
 };
 
 const localDayKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const offsetLocalDay = (now: Date, deltaDays: number) =>
+  localDayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + deltaDays));
 
 export const tableViewWeek = (now: Date) => {
   const start = new Date(now);
@@ -139,15 +196,103 @@ export const tableViewWeek = (now: Date) => {
   return [localDayKey(start), localDayKey(end)] as const;
 };
 
+export const resolveRelativeDateRange = (
+  operator: TableRelativeDateOperator,
+  now: Date = new Date(),
+): readonly [string, string] => {
+  if (operator === "today") {
+    const day = localDayKey(now);
+    return [day, day];
+  }
+  if (operator === "yesterday") {
+    const day = offsetLocalDay(now, -1);
+    return [day, day];
+  }
+  if (operator === "tomorrow") {
+    const day = offsetLocalDay(now, 1);
+    return [day, day];
+  }
+  if (operator === "thisWeek") return tableViewWeek(now);
+  if (operator === "past7Days") return [offsetLocalDay(now, -6), localDayKey(now)];
+  if (operator === "next7Days") return [localDayKey(now), offsetLocalDay(now, 6)];
+  const first = new Date(now.getFullYear(), now.getMonth(), 1);
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return [localDayKey(first), localDayKey(last)];
+};
+
+const localDayBoundsMs = (ymd: string): readonly [number, number] => {
+  const [year, month, day] = ymd.split("-").map(Number);
+  return [
+    new Date(year!, month! - 1, day!, 0, 0, 0, 0).getTime(),
+    new Date(year!, month! - 1, day!, 23, 59, 59, 999).getTime(),
+  ];
+};
+
+const matchesDateTimeFilter = (
+  value: TableCellValue,
+  filter: TypedTableFilter,
+  range: readonly [string, string] | undefined,
+): boolean => {
+  if (!isIsoDateTimeValue(value)) return false;
+  const cellMs = Date.parse(value);
+  const cellDay = localDayKey(new Date(cellMs));
+  if (isRelativeDateOperator(filter.operator)) {
+    return Boolean(range && cellDay >= range[0] && cellDay <= range[1]);
+  }
+  const expected = typeof filter.value === "string" ? filter.value : "";
+  if (filter.operator === "eq") {
+    return isCalendarDate(expected) ? cellDay === expected : isIsoDateTimeValue(expected) && cellMs === Date.parse(expected);
+  }
+  if (filter.operator === "lt") {
+    return isCalendarDate(expected) ? cellDay < expected : isIsoDateTimeValue(expected) && cellMs < Date.parse(expected);
+  }
+  if (filter.operator === "gt") {
+    return isCalendarDate(expected) ? cellDay > expected : isIsoDateTimeValue(expected) && cellMs > Date.parse(expected);
+  }
+  if (filter.operator === "between") {
+    const end = filter.endValue ?? "";
+    if (isCalendarDate(expected) && isCalendarDate(end)) {
+      return cellDay >= expected && cellDay <= end;
+    }
+    const startMs = isCalendarDate(expected) ? localDayBoundsMs(expected)[0] : Date.parse(expected);
+    const endMs = isCalendarDate(end) ? localDayBoundsMs(end)[1] : Date.parse(end);
+    return Number.isFinite(startMs) && Number.isFinite(endMs) && cellMs >= startMs && cellMs <= endMs;
+  }
+  return false;
+};
+
 export const matchesTypedTableFilter = (
-  field: TableField, value: TableCellValue, filter: TypedTableFilter, week: readonly [string, string] | undefined,
+  field: TableField,
+  value: TableCellValue,
+  filter: TypedTableFilter,
+  week: readonly [string, string] | undefined,
+  now?: Date,
 ) => {
   const empty = value === null || value === "" || (Array.isArray(value) && value.length === 0);
   const expected = filter.value;
-  if (field.type === "date" && !isCalendarDate(value) && filter.operator !== "empty" && filter.operator !== "notEmpty") return false;
+  if (filter.operator === "empty") return empty;
+  if (filter.operator === "notEmpty") return !empty;
+  if (field.type === "multiSelect") {
+    const selected = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+    const target = filter.values ?? [];
+    if (target.length === 0) return false;
+    if (filter.operator === "hasAny") return target.some((option) => selected.includes(option));
+    if (filter.operator === "hasAll") return target.every((option) => selected.includes(option));
+    if (filter.operator === "hasNone") return !target.some((option) => selected.includes(option));
+    return false;
+  }
+  if (field.type === "datetime") {
+    const range = isRelativeDateOperator(filter.operator)
+      ? (filter.operator === "thisWeek" && week ? week : resolveRelativeDateRange(filter.operator, now))
+      : undefined;
+    return matchesDateTimeFilter(value, filter, range);
+  }
+  if (field.type === "date" && !isCalendarDate(value)) return false;
+  if (isRelativeDateOperator(filter.operator)) {
+    const range = filter.operator === "thisWeek" && week ? week : resolveRelativeDateRange(filter.operator, now);
+    return typeof value === "string" && value >= range[0] && value <= range[1];
+  }
   switch (filter.operator) {
-    case "empty": return empty;
-    case "notEmpty": return !empty;
     case "in":
     case "notIn": return !!filter.values?.length && filter.values.includes(String(value ?? "")) === (filter.operator === "in");
     case "eq": return value === expected;
@@ -157,7 +302,6 @@ export const matchesTypedTableFilter = (
       const contains = String(value ?? "").toLocaleLowerCase().includes(String(expected).trim().toLocaleLowerCase());
       return filter.operator === "contains" ? contains : !contains;
     }
-    case "thisWeek": return Boolean(week && typeof value === "string" && value >= week[0] && value <= week[1]);
     case "between": return typeof value === "string" && typeof expected === "string"
       && value >= expected && value <= (filter.endValue ?? "");
     default: {

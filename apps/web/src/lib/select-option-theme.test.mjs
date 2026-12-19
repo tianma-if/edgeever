@@ -12,8 +12,12 @@ describe("select option badge color palette", () => {
       expect(contrastRatio(tokens.darkText, tokens.darkBg)).toBeGreaterThanOrEqual(4.5);
       expect(tokens.badgeClassName).toContain(tokens.lightBg);
       expect(tokens.badgeClassName).toContain(tokens.lightText);
+      expect(tokens.badgeClassName).toContain(tokens.lightBorder);
       expect(tokens.badgeClassName).toContain(tokens.darkBg);
       expect(tokens.badgeClassName).toContain(tokens.darkText);
+      expect(tokens.badgeClassName).toContain(tokens.darkBorder);
+      expect(tokens.dotClassName).toContain(tokens.lightDot);
+      expect(tokens.dotClassName).toContain(tokens.darkDot);
     }
   });
 });

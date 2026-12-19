@@ -703,7 +703,7 @@ export type TableFormSettings = {
 export type PublicTableFormField = {
   id: string;
   name: string;
-  type: "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "url" | "attachment";
+  type: "text" | "number" | "checkbox" | "date" | "datetime" | "select" | "multiSelect" | "url" | "attachment";
   required: boolean;
   options?: string[];
   optionColors?: Record<string, TableSelectColor>;

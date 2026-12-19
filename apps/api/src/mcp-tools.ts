@@ -1,6 +1,6 @@
 import { posterPatchInputSchema, posterOperationsInputSchema } from "./mcp-poster-schema";
 import { CONNECTOR_MCP_TOOL_DEFINITIONS } from "./mcp-connector-tools";
-import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS, TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES } from "@edgeever/shared";
+import { ARCHITECTURE_RESOURCE_ICONS, INFOGRAPHIC_NOTE_TEMPLATES, POSTER_FORMATS, POSTER_TEMPLATES, POSTER_TEMPLATE_SELECTION_INSTRUCTION, TABLE_FIELD_TYPES, TABLE_ROW_HEIGHTS, TABLE_SUMMARY_TYPES, TABLE_VIEW_OPERATORS, TABLE_VIEW_FILTER_LIMIT, TABLE_MIN_FIELD_WIDTH, TABLE_MAX_FIELD_WIDTH, TABLE_FIELD_LIMIT, TABLE_SELECT_COLORS, TABLE_GALLERY_CARD_SIZES, TABLE_GALLERY_COVER_FITS, TABLE_CHART_TYPES, TABLE_CHART_AGGREGATIONS, TABLE_CHART_DATE_GRANULARITIES } from "@edgeever/shared";
 
 const DIAGRAM_IR_NODE_TYPES = [
   "topic",
@@ -126,7 +126,22 @@ const tableViewSchema = {
         hidden: { type: "boolean" },
         freezeEnd: { type: "boolean", description: "Freeze visible columns through this column. Set on at most one visible column." },
         width: { type: "integer", minimum: TABLE_MIN_FIELD_WIDTH, maximum: TABLE_MAX_FIELD_WIDTH, description: "Column width in pixels." },
+        summary: { type: "string", enum: [...TABLE_SUMMARY_TYPES], description: "Optional column footer summary aggregation." },
       } },
+    },
+    groupBy: {
+      oneOf: [
+        { type: "null" },
+        {
+          type: "object",
+          required: ["fieldId"],
+          additionalProperties: false,
+          properties: {
+            fieldId: { type: "string", minLength: 1 },
+            direction: { type: "string", enum: ["asc", "desc"] },
+          },
+        },
+      ],
     },
     sorts: {
       type: "array",
@@ -427,6 +442,8 @@ const MCP_TOOL_DEFINITIONS = [
               rowHeight: { type: "string", enum: TABLE_ROW_HEIGHTS },
               width: { type: ["integer", "null"], minimum: TABLE_MIN_FIELD_WIDTH, maximum: TABLE_MAX_FIELD_WIDTH, description: "Pixels, or null to reset." },
               hidden: { type: "boolean" },
+              summary: { oneOf: [{ type: "string", enum: [...TABLE_SUMMARY_TYPES] }, { type: "null" }] },
+              groupBy: tableViewSchema.properties.groupBy,
               freezeThrough: { type: ["string", "null"], description: "Last frozen field ID, or null to unfreeze." },
               match: { type: "string", enum: ["all", "any"] },
               filters: { type: "array", maxItems: TABLE_VIEW_FILTER_LIMIT, items: {

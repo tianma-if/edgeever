@@ -1,4 +1,4 @@
-import type { DiagramStructure, DiagramTheme } from "./diagram";
+import { isValidMindMapImageDisplaySize, MIND_MAP_IMAGE_DISPLAY_MAX, type DiagramStructure, type DiagramTheme } from "./diagram";
 import { buildDiagramBranchTints, diagramThemeUsesBranchColors } from "./diagram-palette";
 import { visualTextUnits } from "./diagram-node-presentation";
 
@@ -44,6 +44,7 @@ export type MindMapNodeImage = {
   imageResourceId?: string;
   imageWidth?: number;
   imageHeight?: number;
+  imageDisplaySize?: number;
 };
 
 export type MindMapImageRect = {
@@ -218,8 +219,45 @@ export const mindMapBranchTint = (
   return tints[index % tints.length];
 };
 
+const validNaturalEdge = (edge: unknown): edge is number =>
+  typeof edge === "number" && Number.isFinite(edge) && edge >= 1 && edge <= 16384;
+
+export const mindMapImageNaturalSize = (image?: MindMapNodeImage) =>
+  validNaturalEdge(image?.imageWidth) && validNaturalEdge(image?.imageHeight)
+    ? { width: image.imageWidth, height: image.imageHeight }
+    : null;
+
+export const initialMindMapImageDisplaySize = (image: MindMapNodeImage): number | undefined => {
+  const natural = mindMapImageNaturalSize(image);
+  if (!natural) return undefined;
+  const scale = Math.min(1, 208 / natural.width, 144 / natural.height);
+  return Math.max(1, Math.floor(Math.max(natural.width, natural.height) * scale));
+};
+
+export const sizedMindMapImageBox = (natural: { width: number; height: number }, longestEdge: number) => {
+  const scale = longestEdge / Math.max(natural.width, natural.height);
+  return { width: natural.width * scale, height: natural.height * scale };
+};
+
+// Project pointer motion onto the original image diagonal, in graph units.
+export const resizedMindMapImageDisplaySize = (
+  natural: { width: number; height: number },
+  initial: number,
+  dx: number,
+  dy: number,
+): number => {
+  const aspect = sizedMindMapImageBox(natural, 1);
+  const delta = (dx * aspect.width + dy * aspect.height)
+    / (aspect.width ** 2 + aspect.height ** 2);
+  return Math.min(MIND_MAP_IMAGE_DISPLAY_MAX, Math.max(Math.min(initial, 32), Math.round(initial + delta)));
+};
+
 export const mindMapNodeImageBox = (image?: MindMapNodeImage): { width: number; height: number } | null => {
   if (!image?.imageResourceId) return null;
+  const natural = mindMapImageNaturalSize(image);
+  if (natural && isValidMindMapImageDisplaySize(image.imageDisplaySize)) {
+    return sizedMindMapImageBox(natural, image.imageDisplaySize);
+  }
   const rawW = image.imageWidth;
   const rawH = image.imageHeight;
   if (

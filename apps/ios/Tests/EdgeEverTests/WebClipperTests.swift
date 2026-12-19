@@ -162,6 +162,82 @@ final class WebClipperTests: XCTestCase {
         XCTAssertTrue(draft.contentMarkdown.contains("出典: [https://example.com/missing](https://example.com/missing)"))
         XCTAssertTrue(draft.contentMarkdown.contains("本文を取り込めませんでした"))
     }
+
+    @MainActor
+    func testShareHandoffStoreConsumePendingClearsPayloadOnlyOnceRead() {
+        let suite = "edgeever.tests.share.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)
+        defer { defaults?.removePersistentDomain(forName: suite) }
+
+        let payload = ShareHandoffStore.SharePayload(
+            text: nil,
+            url: "https://mp.weixin.qq.com/s/test-article",
+            title: "WeChat Article"
+        )
+        ShareHandoffStore.write([payload], to: defaults)
+
+        XCTAssertEqual(ShareHandoffStore.consumePending(from: defaults), [payload])
+        XCTAssertEqual(ShareHandoffStore.consumePending(from: defaults), [])
+    }
+
+    @MainActor
+    func testIncomingShareGateDefersWhenInactiveBusyOrSyncingEmptyNotebooks() {
+        XCTAssertTrue(ShareHandoffStore.canConsumeIncomingShare(
+            isActive: true,
+            isImportingWeChat: false,
+            isImportingShare: false,
+            hasAlert: false,
+            showSettings: false,
+            showNewNote: false,
+            isEditingMemo: false,
+            isSyncing: false,
+            hasNotebooks: true
+        ))
+        XCTAssertFalse(ShareHandoffStore.canConsumeIncomingShare(
+            isActive: false,
+            isImportingWeChat: false,
+            isImportingShare: false,
+            hasAlert: false,
+            showSettings: false,
+            showNewNote: false,
+            isEditingMemo: false,
+            isSyncing: false,
+            hasNotebooks: true
+        ))
+        XCTAssertFalse(ShareHandoffStore.canConsumeIncomingShare(
+            isActive: true,
+            isImportingWeChat: false,
+            isImportingShare: false,
+            hasAlert: false,
+            showSettings: false,
+            showNewNote: true,
+            isEditingMemo: false,
+            isSyncing: false,
+            hasNotebooks: true
+        ))
+        XCTAssertFalse(ShareHandoffStore.canConsumeIncomingShare(
+            isActive: true,
+            isImportingWeChat: false,
+            isImportingShare: false,
+            hasAlert: false,
+            showSettings: false,
+            showNewNote: false,
+            isEditingMemo: false,
+            isSyncing: true,
+            hasNotebooks: false
+        ))
+        XCTAssertTrue(ShareHandoffStore.canConsumeIncomingShare(
+            isActive: true,
+            isImportingWeChat: false,
+            isImportingShare: false,
+            hasAlert: false,
+            showSettings: false,
+            showNewNote: false,
+            isEditingMemo: false,
+            isSyncing: false,
+            hasNotebooks: false
+        ))
+    }
 }
 
 private final class ClipFailureProtocol: URLProtocol {

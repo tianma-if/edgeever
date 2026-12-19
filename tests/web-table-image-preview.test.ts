@@ -5,7 +5,7 @@ const readSource = (path: string) => readFileSync(new URL(path, import.meta.url)
 
 describe("table image attachment actions", () => {
   test("opens an image from its thumbnail and keeps copy and download on hover", () => {
-    const source = readSource("../apps/web/src/components/TableEditorPane.tsx");
+    const source = readSource("../apps/web/src/components/TableAttachmentCell.tsx");
     expect(source).toContain("const isImageAttachment = (item: TableAttachment) => item.mimeType.toLowerCase().startsWith(\"image/\");");
     expect(source).toContain('target="_blank"');
     expect(source).toContain('t("structuredTable.openAttachment"');
@@ -19,7 +19,7 @@ describe("table image attachment actions", () => {
 
   test("names the image actions in every locale", () => {
     for (const locale of ["zh-CN", "en-US", "ja"]) {
-      const source = readSource(`../packages/shared/src/i18n/${locale}.ts`);
+      const source = readSource(`../packages/shared/src/i18n/structured-table/${locale}.ts`);
       expect(source).toContain("openAttachment:");
       expect(source).toContain("copyImage:");
       expect(source).toContain("imageCopied:");

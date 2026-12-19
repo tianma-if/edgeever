@@ -144,4 +144,13 @@ describe("mobile locale translation", () => {
     expect(toMobileSyncErrorSourceText("Network request failed")).toBe("Network request failed");
     expect(toMobileSyncErrorSourceText(null)).toBeNull();
   });
+
+  test("translates notebook directory drawer copy across locales", () => {
+    expect(translateMobileText("笔记本目录", "en-US")).toBe("Notebooks");
+    expect(translateMobileText("返回上一级", "en-US")).toBe("Back");
+    expect(translateMobileText("查看「Work」笔记", "en-US")).toBe("View notes in Work");
+    expect(translateMobileText("查看「Work」笔记", "ja")).toBe("「Work」のノートを表示");
+    expect(translateMobileText("查看「Work」笔记", "zh-TW")).toBe("檢視「Work」筆記");
+    expect(translateMobileText("查看「Work」笔记", "pl")).toBe("Zobacz notatki w „Work”");
+  });
 });

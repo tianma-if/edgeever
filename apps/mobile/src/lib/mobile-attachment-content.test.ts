@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  isAttachmentMoreControlTap,
+  isNativeVideoAttachment,
+} from "@edgeever/shared";
+import {
   getMobileAttachmentLinkClass,
   resolveMobileAttachmentContent,
 } from "./mobile-attachment-content";
@@ -133,5 +137,16 @@ describe("resolveMobileAttachmentContent", () => {
       type: "paragraph",
       content: [{ type: "text", text: "fallback.zip" }],
     });
+  });
+
+  test("identifies video attachment links and trailing more-actions tap zone", () => {
+    expect(isNativeVideoAttachment("附件：clip.mp4")).toBe(true);
+    expect(isNativeVideoAttachment("stream", "video/mp4")).toBe(true);
+    expect(isNativeVideoAttachment("video", null, "edgeever-attachment-link edgeever-attachment-kind-video")).toBe(true);
+    expect(isNativeVideoAttachment("附件：report.pdf", "application/pdf")).toBe(false);
+
+    expect(isAttachmentMoreControlTap({ clientX: 332 }, { right: 360 })).toBe(true);
+    expect(isAttachmentMoreControlTap({ clientX: 180 }, { right: 360 })).toBe(false);
+    expect(isAttachmentMoreControlTap(null, { right: 360 })).toBe(false);
   });
 });

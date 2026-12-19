@@ -60,19 +60,29 @@ class ShareViewController: UIViewController {
             }
         }
 
-        if let data = try? JSONSerialization.data(withJSONObject: payload),
-           let defaults = UserDefaults(suiteName: appGroupId)
-        {
-            defaults.set(data, forKey: payloadKey)
+        guard !payload.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let defaults = UserDefaults(suiteName: appGroupId)
+        else {
+            extensionContext?.completeRequest(returningItems: nil)
+            return
         }
+        defaults.set(data, forKey: payloadKey)
 
-        if let url = URL(string: "\(hostScheme)://share") {
-            extensionContext?.open(url) { [weak self] _ in
-                self?.extensionContext?.completeRequest(returningItems: nil)
+        if let url = URL(string: "\(hostScheme)://share"), let extensionContext {
+            extensionContext.open(url) { [weak self] opened in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    if opened {
+                        self.extensionContext?.completeRequest(returningItems: nil)
+                    } else {
+                        self.finishPayloadShare()
+                    }
+                }
             }
             return
         }
-        extensionContext?.completeRequest(returningItems: nil)
+        finishPayloadShare()
     }
 
     private func stageArchive(from provider: NSItemProvider) async throws -> Bool {
@@ -147,6 +157,19 @@ class ShareViewController: UIViewController {
             message = chinese ? "打开 EdgeEver 后会自动导入为笔记。" :
                 "Open EdgeEver to import the chat as a note."
         }
+        presentCompletionAlert(title: title, message: message, chinese: chinese)
+    }
+
+    private func finishPayloadShare() {
+        let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
+        let title = chinese ? "分享内容已接收" : "Share received"
+        let message = chinese
+            ? "打开或切回 EdgeEver 后会自动剪藏或创建笔记。"
+            : "Open or switch back to EdgeEver to finish clipping or creating your note."
+        presentCompletionAlert(title: title, message: message, chinese: chinese)
+    }
+
+    private func presentCompletionAlert(title: String, message: String, chinese: Bool) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: chinese ? "完成" : "Done", style: .default) { [weak self] _ in
             self?.extensionContext?.completeRequest(returningItems: nil)
