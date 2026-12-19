@@ -25,7 +25,7 @@ Consult this index before modifying structured table features to jump directly t
   - `TableGridView.tsx` + `TableGhostRow.tsx` + `TableGroupHeaderRow.tsx` + `TableSummaryRow.tsx` + `TableRowActionsMenu.tsx` + `TableBatchBar.tsx`: grid view body
   - `TableLayout.tsx`: board & calendar views
   - `TableGalleryView.tsx` / `TableListView.tsx` / `TableRecordCardFields.tsx`: gallery & list views
-  - `TableChartView.tsx` (helpers in `apps/web/src/lib/table-chart.ts`): chart view
+  - `TableChartView.tsx` + `table-chart/{chart-helpers.ts,TableChartCanvases.tsx}` (aggregation helpers in `apps/web/src/lib/table-chart.ts`): chart view
   - `TableColumnOrder.tsx` / `TableColumnMenu.tsx` / `TableHeaderMoreMenu.tsx` / `TableAutomationButton.tsx`: column visibility/order, column menu, top overflow menu, automation trigger
 - **Dialogs & public pages**:
   - `TableRecordDetailDialog.tsx`: record detail modal/drawer
@@ -35,8 +35,8 @@ Consult this index before modifying structured table features to jump directly t
 
 ## 2. Shared Domain Logic & Other Platforms
 
-- **Shared (`packages/shared/src/`)**: `table.ts` (schema/fields/records/parse/serialize), `table-view.ts` (views/filters/sorts), `table-operations.ts`, `table-formula.ts` + `table-formula-text.ts`, `table-group.ts`, `table-summary.ts`, `table-history.ts`, `table-row-ops.ts`, `table-search.ts`, `table-capabilities.ts`, `table-sync.ts`
-- **API (`apps/api/src/`)**: `table-memo-storage.ts`, `table-record-query.ts`, `table-storage-migration.ts`, `table-property-history.ts`, `table-row-pages.ts`, `table-form-routes.ts`, `table-form-service.ts`, `shared-table-store.ts`, `shared-table-routes.ts`, `mcp-table-tools.ts`
+- **Shared (`packages/shared/src/`)**: `table.ts` (public barrel & field/record builders) + `table-model.ts` (constants/types/cell coercion) + `table-codec.ts` (parse/view projection/Markdown & CSV serialization/seeds), `table-view.ts` (views/filters/sorts), `table-operations.ts`, `table-formula.ts` + `table-formula-text.ts`, `table-group.ts`, `table-summary.ts`, `table-history.ts`, `table-row-ops.ts`, `table-search.ts`, `table-capabilities.ts`, `table-sync.ts`
+- **API (`apps/api/src/`)**: `table-memo-storage.ts`, `table-record-query.ts`, `table-storage-migration.ts`, `table-property-history.ts`, `table-row-pages.ts`, `table-form-routes.ts`, `table-form-service.ts`, `shared-table-store.ts`, `shared-table-routes.ts`, `mcp-table-tools.ts` + `mcp-table-tool-definitions.ts` + `mcp-table-tool-handlers.ts`
 - **Mobile**: Android in `apps/mobile/src/components/MobileStructuredTableView.tsx` & `MobileTableRecordModal.tsx`; iOS in `apps/ios/EdgeEver/Features/Workspace/StructuredTableView.swift` & `StructuredTableDocument.swift`
 
 ## 3. Single Source of Truth for Table i18n
