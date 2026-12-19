@@ -2,14 +2,25 @@
 import { homeEditorialCopy } from "@/data/home-editorial";
 import { getSiteLocale } from "@/i18n";
 
-import threePaneImg from "../../../../docs/assets/best-practices/original-image/class-three-pane/image.png";
-import acpListImg from "../../../../docs/assets/best-practices/original-image/acp/acp-support-list.png";
-import aiMindmapImg from "../../../../docs/assets/best-practices/original-image/ai-diagram/ai-mindmap.png";
-import posterImg from "../../../../docs/assets/best-practices/original-image/poster/ai-generate-poster.png";
-import importDialogImg from "../../../../docs/assets/best-practices/original-image/import-from-other-note/import-dialog-v3.png";
+import threePaneImgZh from "../../../../assets/readme/hero-v8/desktop-source.png";
+import threePaneImgEn from "../../../../assets/readme/hero-v8/desktop-source-en.png";
+import acpListImgZh from "@/assets/showcase/acp-zh.png";
+import acpListImgEn from "@/assets/showcase/acp-en.png";
+import aiMindmapImgZh from "@/assets/showcase/mindmap-zh.png";
+import aiMindmapImgEn from "@/assets/showcase/mindmap-en.png";
+import posterImgZh from "@/assets/showcase/poster-zh.png";
+import posterImgEn from "@/assets/showcase/poster-en.png";
+import importDialogImgZh from "@/assets/showcase/import-zh.png";
+import importDialogImgEn from "@/assets/showcase/import-en.png";
 
 const locale = getSiteLocale(Astro.url.pathname);
 const copy = homeEditorialCopy[locale];
+const isChinese = locale === "zh-CN" || locale === "zh-TW";
+const threePaneImg = isChinese ? threePaneImgZh : threePaneImgEn;
+const acpListImg = isChinese ? acpListImgZh : acpListImgEn;
+const aiMindmapImg = isChinese ? aiMindmapImgZh : aiMindmapImgEn;
+const posterImg = isChinese ? posterImgZh : posterImgEn;
+const importDialogImg = isChinese ? importDialogImgZh : importDialogImgEn;
 
 const toneStyles = {
   blue: {
