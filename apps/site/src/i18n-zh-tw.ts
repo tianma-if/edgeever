@@ -24,6 +24,7 @@ export const zhTwSiteCopy = {
     notionMigration: "從 Notion 遷移",
     flomoMigration: "從 Flomo 遷移",
     bestPractices: "真機展示",
+    pluginDocs: "外掛開發文件",
     advancedPlay: "搭配 AI Agent 的玩法",
     blog: "部落格",
     backToBlog: "返回部落格",

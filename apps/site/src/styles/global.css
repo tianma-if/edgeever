@@ -222,6 +222,91 @@
   .prose :not(pre) > code::after {
     content: none;
   }
+
+  /* Developer documentation harmonization */
+  .doc-prose h2,
+  .doc-prose h3,
+  .doc-prose h4 {
+    scroll-margin-top: 5.5rem;
+  }
+
+  .doc-prose h2 {
+    margin-top: 2.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  .doc-prose .doc-table-wrap {
+    margin-top: 1.5rem;
+    margin-bottom: 1.75rem;
+    overflow-x: auto;
+    border-radius: 1rem;
+    background-color: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+
+  .doc-prose .doc-table-wrap table {
+    margin: 0;
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.65;
+  }
+
+  .doc-prose .doc-table-wrap thead th {
+    background-color: #f3f5f7;
+    color: #24292f;
+    font-weight: 600;
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    white-space: nowrap;
+  }
+
+  .doc-prose .doc-table-wrap tbody td {
+    padding: 0.75rem 1rem;
+    vertical-align: top;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  .doc-prose .doc-table-wrap tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .doc-prose .doc-callout {
+    margin: 1.5rem 0;
+    border-radius: 1rem;
+    background-color: #f3f5f7;
+    border-left: 3px solid var(--edgeever-brand);
+    padding: 1rem 1.25rem;
+  }
+
+  .doc-prose .doc-callout-warning,
+  .doc-prose .doc-callout-caution {
+    border-left-color: #d97706;
+  }
+
+  .doc-prose .doc-callout-title {
+    margin: 0 0 0.35rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--edgeever-brand-text);
+  }
+
+  .doc-prose .doc-callout-warning .doc-callout-title,
+  .doc-prose .doc-callout-caution .doc-callout-title {
+    color: #b45309;
+  }
+
+  .doc-prose .doc-callout-body > p:first-child {
+    margin-top: 0;
+  }
+
+  .doc-prose .doc-callout-body > p:last-child {
+    margin-bottom: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

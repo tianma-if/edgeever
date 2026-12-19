@@ -24,6 +24,7 @@ export const jaSiteCopy = {
     notionMigration: "Notion から移行",
     flomoMigration: "Flomo から移行",
     bestPractices: "実機デモ",
+    pluginDocs: "プラグイン API ドキュメント",
     advancedPlay: "AI Agent の使い方",
     blog: "ブログ",
     backToBlog: "ブログ一覧へ",

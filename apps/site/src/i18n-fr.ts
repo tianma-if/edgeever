@@ -24,6 +24,7 @@ export const frSiteCopy = {
     notionMigration: "Migrer depuis Notion",
     flomoMigration: "Migrer depuis Flomo",
     bestPractices: "Démonstrations",
+    pluginDocs: "Docs API des plugins",
     advancedPlay: "Workflows avec agents IA",
     blog: "Blog",
     backToBlog: "Retour au blog",

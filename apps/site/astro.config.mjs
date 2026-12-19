@@ -23,6 +23,7 @@ export default defineConfig({
       filter: (page) =>
         !page.endsWith("/404/") &&
         !page.endsWith("/404") &&
+        !page.endsWith(".md") &&
         !nonCanonicalFallbackPattern.test(page),
       lastmod: new Date(),
       i18n: {
