@@ -40,6 +40,8 @@ await context.notes.editMarkdown(noteId, {
   edits: [{ from: 0, to: 0, insert: "- [ ] New task\n" }],
 });
 await context.ui.openNote(noteId, { search: "New task" }); // requires ui:navigation
+await context.ui.openNotebook(notebookId); // requires ui:navigation
+await context.ui.openTag("inbox"); // requires ui:navigation
 ```
 
 Bulk-indexing plugins can page through `context.notes.queryContent()`. The API also exposes workspace templates, full live-editor reads and range edits, template mutation events, and programmatic opening of a plugin's own registered panels.
@@ -49,6 +51,26 @@ AI plugins can call `context.ai.status()` and `context.ai.generate({ system, pro
 Speech plugins can transcribe a note attachment with `context.ai.transcribeResource(noteId, resourceId)`, or pass an audio/video `Blob` or `File` to `context.ai.transcribeMedia(media)`. EdgeEver extracts audio on the client and calls the user's configured speech provider directly. Neither method accepts a media URL or returns the provider credential.
 
 Dashboard and workflow panels can ask EdgeEver to render system chrome (header actions, search, tabs, selects, empty states) through `mount` context `shell.set()`, while the plugin keeps owning the body DOM.
+
+Plugins declaring `ui:workbench` can register Home Workbench widgets via `context.ui.workbench.registerWidget()` and navigate to the workbench with `context.ui.workbench.open()`. Prefer declarative `render()` views so EdgeEver renders consistent host-styled cards (`summary`, `stats`, `progress`, `items`, `actions`, `empty`); use `mount(container, ctx)` (optionally with `defaultSize: "full"` and `chrome: "frameless"`) for custom interactive visualizations or portal canvases:
+
+```ts
+context.ui.workbench.registerWidget({
+  id: "today-focus",
+  title: "Today Focus",
+  icon: "list-todo",
+  defaultSize: "compact", // "compact" | "wide" | "full"
+  chrome: "card", // "card" | "frameless"
+  refreshEvents: ["note.created", "note.updated"],
+  async render() {
+    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
+    return {
+      stats: [{ label: "Recent", value: String(notes.length) }],
+      items: notes.map((note) => ({ id: note.id, title: note.title || "Untitled", noteId: note.id })),
+    };
+  },
+});
+```
 
 Canvas-style plugins can read and conflict-safely replace resource bytes, open full-screen guarded panels with JSON state, and register constrained block embed renderers:
 
