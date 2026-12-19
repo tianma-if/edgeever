@@ -38,7 +38,8 @@ export type ShareManagementRecipient = ShareManagementOwner & {
 
 export type ShareManagementSearchHit = {
   id: string;
-  resourceId: string;
+  targetType: "resource" | "folder";
+  resourceId: string | null;
   title: string;
   folderId: string | null;
   relativePath: string;

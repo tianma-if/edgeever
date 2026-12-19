@@ -66,6 +66,43 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain(".esm-record-filter-actions { display: flex; flex: none; justify-content: flex-end; margin-left: auto; }");
   });
 
+  test("keeps the clear filters control compact beside the toolbar on narrow screens", () => {
+    expect(cardSource).toContain('className="esm-text-link esm-clear-filters"');
+    expect(cardSource).toContain('aria-label={t("shareManagement.card.clearFilters")}');
+    expect(cardSource).toContain("<TooltipContent>{t(\"shareManagement.card.clearFilters\")}</TooltipContent>");
+    expect(shareManagementCss).toContain(".esm-record-toolbar .esm-clear-filters { width: 30px; min-width: 30px; height: 30px;");
+    expect(shareManagementCss).toContain(".esm-record-toolbar .esm-clear-filters .esm-clear-filters-label { display: none; }");
+    expect(shareManagementCss).not.toContain(".esm-record-toolbar .esm-text-link { margin-left: auto; }");
+    expect(shareManagementCss).toContain(".esm-record-search-group { width: auto; min-width: 0; flex: 1 1 0; }");
+    expect(shareManagementCss).toContain(".esm-record-search-group .esm-record-search { min-width: 0; }");
+  });
+
+  test("shows the clear filters control only for filters added in the panel", () => {
+    expect(cardSource).toContain("const panelFiltersActive = activeFilterCount > 0;");
+    expect(cardSource).toContain("{panelFiltersActive ? (");
+    expect(cardSource).not.toContain("{filtersActive ? (");
+  });
+
+  test("keeps the folder hit chevron beside its label instead of under the card toggle", () => {
+    expect(sectionSource).toContain('className="esm-content-search-hit esm-content-search-summary"');
+    expect(shareManagementCss).toContain(".esm-content-search-hit > .esm-content-search-chevron { color: rgb(var(--slate-400-rgb)); }");
+    expect(shareManagementCss).not.toContain(".esm-content-search-hit > .esm-content-search-chevron { margin-left: auto;");
+  });
+
+  test("keeps folder previews inside the shared folder and lists matched folders", () => {
+    expect(previewSource).toContain("const shareRootIndex = breadcrumb.findIndex((item) => item.id === record.folderId);");
+    expect(previewSource).toContain("const navigableBreadcrumb = shareRootIndex >= 0 ? breadcrumb.slice(shareRootIndex) : [];");
+    expect(previewSource).toContain("const canGoUp = currentFolderIndex > 0;");
+    expect(previewSource).toContain("disabled={!canGoUp}");
+    expect(previewSource).not.toContain("disabled={!breadcrumb.length}");
+    expect(previewSource).toContain('className="esm-preview-breadcrumb-ancestor"');
+    expect(previewSource).toContain('hit?.targetType === "folder" ? hit.id : hit?.folderId ?? null');
+    expect(sectionSource).toContain('shareManagement.section.openFolderHitAria');
+    expect(sectionSource).toContain('const isFolder = hit.targetType === "folder";');
+    expect(sectionSource).toContain('key={record.id + ":" + hit.id}');
+    expect(sectionSource).toContain("const key = `${hit.targetType}:${hit.id}`;");
+  });
+
   test("keeps tab counts synchronized from refreshed section totals", () => {
     expect(cardSource).toContain("queryClient.getQueryCache().subscribe");
     expect(cardSource).toContain("const filtersActive = queryKey.slice(4, 10).some(Boolean);");

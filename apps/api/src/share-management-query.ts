@@ -591,12 +591,12 @@ const buildFilterSql = (
       OR (
         folder_id IS NOT NULL
         AND EXISTS (
-          WITH RECURSIVE descendants(id, parent_id, workspace_id, depth) AS (
-            SELECT f.id, f.parent_id, f.workspace_id, 0
+          WITH RECURSIVE descendants(id, parent_id, workspace_id, name, depth) AS (
+            SELECT f.id, f.parent_id, f.workspace_id, f.name, 0
             FROM resource_folders f
             WHERE f.id = folder_id AND f.workspace_id = folder_workspace_id AND f.deleted_at IS NULL
             UNION ALL
-            SELECT child.id, child.parent_id, child.workspace_id, descendants.depth + 1
+            SELECT child.id, child.parent_id, child.workspace_id, child.name, descendants.depth + 1
             FROM resource_folders child
             INNER JOIN descendants
               ON child.parent_id = descendants.id AND child.workspace_id = descendants.workspace_id
@@ -604,15 +604,19 @@ const buildFilterSql = (
           )
           SELECT 1
           FROM descendants
-          INNER JOIN resources r
+          LEFT JOIN resources r
             ON r.folder_id = descendants.id
            AND r.workspace_id = descendants.workspace_id
            AND r.is_deleted = 0
           WHERE instr(lower(COALESCE(r.filename, '')), ?) > 0
+             OR (
+               descendants.depth > 0
+               AND instr(lower(COALESCE(descendants.name, '')), ?) > 0
+             )
         )
       )
     )`);
-    binds.push(search, search);
+    binds.push(search, search, search);
   }
   const cursorClause = cursor
     ? `(${cursor.sortDir === "asc" ? "sort_value > ?" : "sort_value < ?"}

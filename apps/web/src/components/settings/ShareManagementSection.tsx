@@ -462,9 +462,10 @@ const matchingSearchHits = (record: ShareManagementRecord, search: string) => {
   if (!query) return [];
   const seen = new Set<string>();
   return (record.searchHits ?? []).filter((hit) => {
-    if (seen.has(hit.resourceId)) return false;
+    const key = `${hit.targetType}:${hit.id}`;
+    if (seen.has(key)) return false;
     if (!(hit.title + " " + hit.relativePath).toLocaleLowerCase().includes(query)) return false;
-    seen.add(hit.resourceId);
+    seen.add(key);
     return true;
   });
 };
@@ -535,7 +536,9 @@ const ContentCell = ({
               <button
                 type="button"
                 className="esm-content-search-hit"
-                aria-label={t("shareManagement.section.previewFolderHitAria", { path: firstHit.relativePath })}
+                aria-label={t(firstHit.targetType === "folder"
+                  ? "shareManagement.section.openFolderHitAria"
+                  : "shareManagement.section.previewFolderHitAria", { path: firstHit.relativePath })}
                 onClick={() => onPreview(firstHit)}
               >
                 <Search className="esm-icon esm-icon-xs" />
@@ -596,40 +599,49 @@ const SearchHitList = ({
   const canExport = direction === "incoming" && record.status === "valid" && record.canDownload;
   return (
     <div className="esm-search-hit-list">
-      {hits.map((hit) => (
-        <div key={record.id + ":" + hit.resourceId} className="esm-search-hit-item">
-          <Tip content={t("shareManagement.section.previewTip", { path: hit.relativePath })}>
-            <button
-              type="button"
-              className="esm-search-hit-main"
-              aria-label={t("shareManagement.section.previewFolderHitAria", { path: hit.relativePath })}
-              onClick={() => onPreview(hit)}
-            >
-              <span className="esm-search-hit-icon">
-                <KindIcon kind="asset" assetType={hit.assetType} />
-              </span>
-              <span className="esm-search-hit-name">{hit.title}</span>
-              <span className="dot" aria-hidden="true">·</span>
-              <span className="esm-search-hit-path">{hit.folderPath || t("shareManagement.section.sharedRoot")}</span>
-              <Eye className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />
-            </button>
-          </Tip>
-          {canExport && (onDownload || onTransfer) ? (
-            <div className="esm-search-hit-actions">
-              {onDownload ? (
-                <ActionButton label={t("shareManagement.actions.download")} onClick={() => void onDownload(hit).catch(() => undefined)}>
-                  <Download className="esm-icon esm-icon-xs" />
-                </ActionButton>
-              ) : null}
-              {onTransfer ? (
-                <ActionButton label={t("shareManagement.actions.transfer")} onClick={() => onTransfer(hit)}>
-                  <Paperclip className="esm-icon esm-icon-xs" />
-                </ActionButton>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ))}
+      {hits.map((hit) => {
+        const isFolder = hit.targetType === "folder";
+        return (
+          <div key={record.id + ":" + hit.id} className="esm-search-hit-item">
+            <Tip content={isFolder
+              ? t("shareManagement.section.folderHitTip", { path: hit.relativePath })
+              : t("shareManagement.section.previewTip", { path: hit.relativePath })}>
+              <button
+                type="button"
+                className="esm-search-hit-main"
+                aria-label={t(isFolder
+                  ? "shareManagement.section.openFolderHitAria"
+                  : "shareManagement.section.previewFolderHitAria", { path: hit.relativePath })}
+                onClick={() => onPreview(hit)}
+              >
+                <span className="esm-search-hit-icon">
+                  <KindIcon kind="asset" assetType={hit.assetType} />
+                </span>
+                <span className="esm-search-hit-name">{hit.title}</span>
+                <span className="dot" aria-hidden="true">·</span>
+                <span className="esm-search-hit-path">{hit.folderPath || t("shareManagement.section.sharedRoot")}</span>
+                {isFolder
+                  ? <ChevronRight className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />
+                  : <Eye className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />}
+              </button>
+            </Tip>
+            {!isFolder && canExport && (onDownload || onTransfer) ? (
+              <div className="esm-search-hit-actions">
+                {onDownload ? (
+                  <ActionButton label={t("shareManagement.actions.download")} onClick={() => void onDownload(hit).catch(() => undefined)}>
+                    <Download className="esm-icon esm-icon-xs" />
+                  </ActionButton>
+                ) : null}
+                {onTransfer ? (
+                  <ActionButton label={t("shareManagement.actions.transfer")} onClick={() => onTransfer(hit)}>
+                    <Paperclip className="esm-icon esm-icon-xs" />
+                  </ActionButton>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 };

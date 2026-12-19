@@ -138,15 +138,18 @@ export const ShareManagementPreviewDialog = ({
     setImagePreviewOpen(false);
     setPreviewExpanded(false);
     setWideContent(false);
-    setFolderId(initialSearchHit?.folderId ?? record?.folderId ?? null);
+    const hit = initialSearchHit ?? null;
+    // Folder hits open the matched folder itself; file hits open their containing folder.
+    const hitFolderId = hit?.targetType === "folder" ? hit.id : hit?.folderId ?? null;
+    setFolderId(hitFolderId ?? record?.folderId ?? null);
     setFolderSearch("");
-    setPreviewResource(initialSearchHit ? {
-      id: initialSearchHit.resourceId,
-      filename: initialSearchHit.title,
-      mimeType: initialSearchHit.mimeType,
-      byteSize: initialSearchHit.byteSize,
+    setPreviewResource(hit?.targetType === "resource" && hit.resourceId ? {
+      id: hit.resourceId,
+      filename: hit.title,
+      mimeType: hit.mimeType,
+      byteSize: hit.byteSize,
     } : null);
-  }, [record?.id, record?.folderId, initialSearchHit?.id, initialSearchHit?.folderId]);
+  }, [record?.id, record?.folderId, initialSearchHit?.id, initialSearchHit?.folderId, initialSearchHit?.targetType]);
 
   // The same content can be shared publicly and internally at once, so every read must name the
   // exact record instead of letting the server pick the newest share for the content id.
@@ -280,6 +283,11 @@ export const ShareManagementPreviewDialog = ({
   const visibleFolders = (folderItems?.folders ?? []).filter((folder) => folder.name.toLocaleLowerCase().includes(folderSearch.trim().toLocaleLowerCase()));
   const visibleResources = folderPages.flatMap((page) => page.resources);
   const breadcrumb = folderItems?.breadcrumb ?? [];
+  // Previews stay inside the shared folder: ancestors above the share root are display-only.
+  const shareRootIndex = breadcrumb.findIndex((item) => item.id === record.folderId);
+  const navigableBreadcrumb = shareRootIndex >= 0 ? breadcrumb.slice(shareRootIndex) : [];
+  const currentFolderIndex = navigableBreadcrumb.findIndex((item) => item.id === folderId);
+  const canGoUp = currentFolderIndex > 0;
   // Expiry only binds recipients; sharers always preview their own content in full.
   const previewLocked = readOnly;
   const isFolderBrowser = !previewResource && activeAssetType === "folder";
@@ -490,22 +498,24 @@ export const ShareManagementPreviewDialog = ({
               <div className="esm-preview-folder">
                 <div className="esm-preview-folder-toolbar">
                   <div className="esm-preview-folder-nav">
-                    <button type="button" className="esm-preview-folder-back" disabled={!breadcrumb.length} onClick={() => {
-                      const index = breadcrumb.findIndex((item) => item.id === folderId);
-                      if (index > 0) {
-                        setFolderSearch("");
-                        setFolderId(breadcrumb[index - 1]?.id ?? record.folderId);
-                      }
+                    <button type="button" className="esm-preview-folder-back" disabled={!canGoUp} onClick={() => {
+                      if (!canGoUp) return;
+                      setFolderSearch("");
+                      setFolderId(navigableBreadcrumb[currentFolderIndex - 1].id);
                     }}><ArrowLeft className="esm-icon esm-icon-xs" />{t("shareManagement.preview.back")}</button>
                     <div className="esm-preview-breadcrumb">
                       <Folder className="esm-icon esm-icon-xs esm-preview-folder-icon" />
                       {breadcrumb.map((item, index) => (
                         <span key={item.id} className="inline-flex min-w-0 items-center gap-1">
                           {index > 0 ? <span className="text-slate-300">/</span> : null}
-                          <button type="button" aria-current={item.id === folderId ? "page" : undefined} onClick={() => {
-                            setFolderSearch("");
-                            setFolderId(item.id);
-                          }}>{item.name}</button>
+                          {index >= shareRootIndex && shareRootIndex >= 0 ? (
+                            <button type="button" aria-current={item.id === folderId ? "page" : undefined} onClick={() => {
+                              setFolderSearch("");
+                              setFolderId(item.id);
+                            }}>{item.name}</button>
+                          ) : (
+                            <span className="esm-preview-breadcrumb-ancestor">{item.name}</span>
+                          )}
                         </span>
                       ))}
                     </div>

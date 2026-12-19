@@ -14,6 +14,7 @@ import type {
   ShareManagementSection as ShareManagementSectionData,
 } from "@edgeever/shared";
 import { AppConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { ShareManagementDetailDialog } from "./ShareManagementDetailDialog";
@@ -97,6 +98,8 @@ export const ShareManagementCard = ({
     activeFilters.sharedFrom || activeFilters.sharedTo ? "date" : "",
   ].filter(Boolean).length;
   const filtersActive = Boolean(activeFilters.search.trim() || activeFilters.kind || activeFilterCount > 0);
+  // 类型下拉自带“全部类型”、搜索框自带清空，只有筛选面板里加的条件才需要额外的清除入口。
+  const panelFiltersActive = activeFilterCount > 0;
   const patchFilters = (patch: Partial<ShareManagementFilters>) => {
     setFiltersByDirection((current) => ({
       ...current,
@@ -398,11 +401,15 @@ export const ShareManagementCard = ({
             onDeleteMany={(records) => setPendingDeleteRecords(records)}
             onDownload={downloadRecords}
             onTransfer={transferRecords}
-            onDownloadSearchHit={(record, hit) => downloadResource(record, {
-              resourceId: hit.resourceId,
-              filename: hit.title,
-            })}
+            onDownloadSearchHit={(record, hit) => {
+              if (!hit.resourceId) return Promise.resolve();
+              return downloadResource(record, {
+                resourceId: hit.resourceId,
+                filename: hit.title,
+              });
+            }}
             onTransferSearchHit={(record, hit) => {
+              if (!hit.resourceId) return;
               void transferRecords([record], {
                 includeNodeIds: [hit.resourceId],
                 excludeNodeIds: [],
@@ -483,8 +490,21 @@ export const ShareManagementCard = ({
             {t("shareManagement.card.filter")}
             {activeFilterCount > 0 ? <span className="esm-filter-count">{activeFilterCount}</span> : null}
           </button>
-          {filtersActive ? (
-            <button type="button" className="esm-text-link" onClick={clearFilters}>{t("shareManagement.card.clearFilters")}</button>
+          {panelFiltersActive ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className="esm-text-link esm-clear-filters"
+                  aria-label={t("shareManagement.card.clearFilters")}
+                  onClick={clearFilters}
+                >
+                  <X className="esm-icon esm-icon-xs esm-clear-filters-icon" />
+                  <span className="esm-clear-filters-label">{t("shareManagement.card.clearFilters")}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{t("shareManagement.card.clearFilters")}</TooltipContent>
+            </Tooltip>
           ) : null}
         </div>
         {filterPanelOpen ? (

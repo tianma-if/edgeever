@@ -152,9 +152,10 @@ type InternalShareGroup = {
 type AssetSearchHitRow = {
   root_key: string;
   root_folder_id: string;
-  resource_id: string;
-  folder_id: string | null;
-  filename: string | null;
+  target_type: "resource" | "folder";
+  target_id: string;
+  parent_folder_id: string | null;
+  name: string | null;
   mime_type: string | null;
   byte_size: number | null;
 };
@@ -238,44 +239,62 @@ const listAssetFolderSearchHits = async (
          WHERE child.deleted_at IS NULL AND tree.depth < ${MAX_ASSET_FOLDER_DEPTH}
        ),
        matches AS (
-         SELECT tree.root_key, tree.root_folder_id, r.id AS resource_id,
-                r.folder_id, r.filename, r.mime_type, r.byte_size,
-                ROW_NUMBER() OVER (
-                  PARTITION BY tree.root_key
-                  ORDER BY r.name_key ASC, r.id ASC
-                ) AS hit_rank
+         SELECT tree.root_key, tree.root_folder_id, 'resource' AS target_type,
+                r.id AS target_id, r.folder_id AS parent_folder_id,
+                r.filename AS name, r.mime_type, r.byte_size, r.name_key
          FROM folder_tree tree
          INNER JOIN resources r
            ON r.workspace_id = tree.workspace_id
           AND r.folder_id = tree.folder_id
           AND r.is_deleted = 0
          WHERE instr(lower(COALESCE(r.filename, '')), ?) > 0
+         UNION ALL
+         SELECT tree.root_key, tree.root_folder_id, 'folder' AS target_type,
+                f.id AS target_id, f.parent_id AS parent_folder_id,
+                f.name AS name, NULL AS mime_type, NULL AS byte_size, f.name_key
+         FROM folder_tree tree
+         INNER JOIN resource_folders f
+           ON f.id = tree.folder_id
+          AND f.workspace_id = tree.workspace_id
+         WHERE tree.depth > 0
+           AND f.deleted_at IS NULL
+           AND instr(lower(COALESCE(f.name, '')), ?) > 0
+       ),
+       ranked AS (
+         SELECT matches.*,
+                ROW_NUMBER() OVER (
+                  PARTITION BY matches.root_key
+                  ORDER BY matches.name_key ASC, matches.target_id ASC
+                ) AS hit_rank
+         FROM matches
        )
-     SELECT root_key, root_folder_id, resource_id, folder_id, filename, mime_type, byte_size
-     FROM matches
+     SELECT root_key, root_folder_id, target_type, target_id, parent_folder_id, name, mime_type, byte_size
+     FROM ranked
      WHERE hit_rank <= ${MAX_ASSET_SEARCH_HITS}
      ORDER BY root_key ASC, hit_rank ASC
      LIMIT ${MAX_ASSET_SEARCH_HITS_TOTAL}`,
-  ).bind(JSON.stringify(roots), query).all<AssetSearchHitRow>();
-  const paths = await loadFolderBreadcrumbs(db, result.results.map((row) => row.folder_id));
+  ).bind(JSON.stringify(roots), query, query).all<AssetSearchHitRow>();
+  const paths = await loadFolderBreadcrumbs(db, result.results.map((row) => row.parent_folder_id));
   const grouped = new Map<string, ShareManagementSearchHit[]>();
   for (const row of result.results) {
-    const path = row.folder_id ? paths.get(row.folder_id) ?? [] : [];
+    const path = row.parent_folder_id ? paths.get(row.parent_folder_id) ?? [] : [];
     const rootIndex = path.findIndex((item) => item.id === row.root_folder_id);
     const relativeFolders = (rootIndex >= 0 ? path.slice(rootIndex + 1) : path).map((item) => item.name);
-    const title = row.filename || row.resource_id;
+    const isFolder = row.target_type === "folder";
+    const title = row.name || row.target_id;
     const hits = grouped.get(row.root_key) ?? [];
     if (hits.length >= MAX_ASSET_SEARCH_HITS) continue;
     hits.push({
-      id: row.resource_id,
-      resourceId: row.resource_id,
+      id: row.target_id,
+      targetType: row.target_type,
+      resourceId: isFolder ? null : row.target_id,
       title,
-      folderId: row.folder_id,
+      folderId: row.parent_folder_id,
       relativePath: [...relativeFolders, title].join(" / "),
       folderPath: relativeFolders.join(" / "),
-      mimeType: row.mime_type,
-      byteSize: row.byte_size,
-      assetType: assetType({ mimeType: row.mime_type, filename: row.filename }),
+      mimeType: isFolder ? null : row.mime_type,
+      byteSize: isFolder ? null : row.byte_size,
+      assetType: isFolder ? "folder" : assetType({ mimeType: row.mime_type, filename: row.name }),
     });
     grouped.set(row.root_key, hits);
   }
@@ -285,8 +304,9 @@ const listAssetFolderSearchHits = async (
 const dedupeAssetSearchHits = (hits: ShareManagementSearchHit[]): ShareManagementSearchHit[] => {
   const seen = new Set<string>();
   return hits.filter((hit) => {
-    if (seen.has(hit.resourceId)) return false;
-    seen.add(hit.resourceId);
+    const key = `${hit.targetType}:${hit.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
 };

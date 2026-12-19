@@ -734,6 +734,63 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(outgoing.outgoing.assets.records[0]?.searchHits).toHaveLength(1);
   });
 
+  test("lists matched folders alongside files and keeps hits inside the shared folder", async () => {
+    const { requestAs } = createFixture();
+    const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+
+    const folderOnly = await requestAs("bob", "/api/v1/share-management/incoming/asset?q=Child");
+    expect(folderOnly.status).toBe(200);
+    const folderRecords = (await folderOnly.json()).records;
+    expect(folderRecords).toHaveLength(1);
+    expect(folderRecords[0].searchHits).toMatchObject([
+      {
+        targetType: "folder",
+        id: "rf_alice_shared_child",
+        resourceId: null,
+        title: "Child assets",
+        relativePath: "Child assets",
+        folderPath: "",
+        assetType: "folder",
+      },
+    ]);
+
+    const mixed = await requestAs("bob", "/api/v1/share-management/incoming/asset?q=a");
+    expect(mixed.status).toBe(200);
+    const mixedHits = (await mixed.json()).records[0]?.searchHits ?? [];
+    expect(mixedHits.some((hit) => hit.targetType === "folder" && hit.id === "rf_alice_shared_child")).toBe(true);
+    expect(mixedHits.some((hit) => hit.targetType === "resource" && hit.id === "res_shared")).toBe(true);
+
+    const outgoing = await requestAs("alice", "/api/v1/share-management/outgoing/asset?q=Child");
+    expect(outgoing.status).toBe(200);
+    const outgoingHits = (await outgoing.json()).records[0]?.searchHits ?? [];
+    expect(outgoingHits).toMatchObject([
+      { targetType: "folder", id: "rf_alice_shared_child", resourceId: null },
+    ]);
+
+    const outside = await requestAs("bob", "/api/v1/share-management/incoming/asset?q=Private");
+    expect(outside.status).toBe(200);
+    expect((await outside.json()).records).toHaveLength(0);
+  });
+
+  test("keeps received folder browsing inside the shared folder", async () => {
+    const { requestAs } = createFixture();
+    const grant = await requestAs("alice", "/api/v1/assets/folders/rf_alice_shared/grants", {
+      method: "POST",
+      body: JSON.stringify({ userId: "usr_bob", permission: "download" }),
+    });
+    expect(grant.status).toBe(201);
+
+    expect((await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared/items")).status).toBe(200);
+    expect((await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_shared_child/items")).status).toBe(200);
+    expect((await requestAs("bob", "/api/v1/assets/received/folders/rf_root_ws_alice/items")).status).toBe(404);
+    expect((await requestAs("bob", "/api/v1/assets/received/folders/rf_alice_sibling/items")).status).toBe(404);
+    expect((await requestAs("carol", "/api/v1/assets/received/folders/rf_alice_shared/items")).status).toBe(404);
+  });
+
   test("hides shared paths and search metadata while keeping content searchable", async () => {
     const { requestAs } = createFixture();
     expect((await requestAs("alice", "/api/v1/memos/memo_alice_child/internal-shares", {
