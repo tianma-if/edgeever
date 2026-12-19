@@ -633,7 +633,7 @@ export const ShareManagementDetailDialog = ({
                   <input
                     type="search"
                     value={recipientSearch}
-                    placeholder={t("shareManagement.detail.recipientSearchPlaceholder")}
+                    placeholder={t("sharing.internalSearchPlaceholder")}
                     className="esm-manage-input"
                     onChange={(event) => setRecipientSearch(event.target.value)}
                   />

@@ -260,7 +260,6 @@ export const shareManagementRu = {
     removeRecipientAria: "Удалить: {{name}}",
     keepOneRecipient: "Оставьте хотя бы одного получателя",
     addRecipient: "Добавить получателя",
-    recipientSearchPlaceholder: "Поиск по имени или имени пользователя",
     loadingRecipients: "Загрузка получателей",
     noRecipientsToAdd: "Нет получателей для добавления",
     add: "Добавить",

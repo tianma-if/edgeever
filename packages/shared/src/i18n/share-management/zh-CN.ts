@@ -260,7 +260,6 @@ export const shareManagementZhCN = {
     removeRecipientAria: "移除 {{name}}",
     keepOneRecipient: "至少保留一位接收人",
     addRecipient: "添加接收人",
-    recipientSearchPlaceholder: "搜索姓名或用户名",
     loadingRecipients: "正在加载接收人",
     noRecipientsToAdd: "没有可添加的接收人",
     add: "添加",

@@ -3496,7 +3496,7 @@ export const zhCN = {
     internalPermissionDownload: "可下载与转存",
     internalPermissionReadHint: "仅可预览，禁止复制、下载和转存。",
     internalPermissionDownloadHint: "可预览、复制、下载和转存，不可编辑。",
-    internalSearchPlaceholder: "搜索用户名或显示名称",
+    internalSearchPlaceholder: "搜索用户或显示名称",
     internalAddAction: "共享",
     internalNoRecipients: "暂无可共享的其他活跃用户。",
     internalNoMatches: "没有匹配的用户。",

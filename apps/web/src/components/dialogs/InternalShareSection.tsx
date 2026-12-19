@@ -12,7 +12,6 @@ import {
   MapPin,
   MapPinOff,
   Pencil,
-  Search,
   Settings2,
   ShieldCheck,
   UserMinus,
@@ -21,7 +20,6 @@ import {
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api, ApiRequestError } from "@/lib/api";
 import { ShareDialogViewStats } from "./ShareDialogFrame";
@@ -463,18 +461,14 @@ export const InternalShareTargetsPanel = ({
               <UserPlus className="h-3.5 w-3.5 text-slate-500" />
               <span>{t("sharing.internalAddRecipientsTitle")}</span>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t("sharing.internalSearchPlaceholder")}
-                  aria-label={t("sharing.internalSearchPlaceholder")}
-                  className="h-9 rounded-full border-slate-200 bg-card pl-8 text-xs shadow-none"
-                />
-              </div>
-            </div>
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t("sharing.internalSearchPlaceholder")}
+              aria-label={t("sharing.internalSearchPlaceholder")}
+              className="esm-dialog-input"
+            />
 
             {recipientsQuery.isPending || sharesLoading ? (
               <div className="flex items-center justify-center py-4 text-slate-500" role="status">

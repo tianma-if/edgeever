@@ -260,7 +260,6 @@ export const shareManagementFr = {
     removeRecipientAria: "Retirer {{name}}",
     keepOneRecipient: "Conservez au moins un destinataire",
     addRecipient: "Ajouter un destinataire",
-    recipientSearchPlaceholder: "Rechercher par nom ou identifiant",
     loadingRecipients: "Chargement des destinataires",
     noRecipientsToAdd: "Aucun destinataire à ajouter",
     add: "Ajouter",

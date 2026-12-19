@@ -260,7 +260,6 @@ export const shareManagementZhTW = {
     removeRecipientAria: "移除 {{name}}",
     keepOneRecipient: "至少保留一位接收人",
     addRecipient: "新增接收人",
-    recipientSearchPlaceholder: "搜尋姓名或使用者名稱",
     loadingRecipients: "正在載入接收人",
     noRecipientsToAdd: "沒有可新增的接收人",
     add: "新增",

@@ -260,7 +260,6 @@ export const shareManagementJa = {
     removeRecipientAria: "{{name}} を削除",
     keepOneRecipient: "受信者を 1 人以上残してください",
     addRecipient: "受信者を追加",
-    recipientSearchPlaceholder: "名前またはユーザー名で検索",
     loadingRecipients: "受信者を読み込み中",
     noRecipientsToAdd: "追加できる受信者はいません",
     add: "追加",

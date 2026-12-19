@@ -260,7 +260,6 @@ export const shareManagementEs = {
     removeRecipientAria: "Quitar a {{name}}",
     keepOneRecipient: "Conserva al menos un destinatario",
     addRecipient: "Añadir destinatario",
-    recipientSearchPlaceholder: "Buscar por nombre o usuario",
     loadingRecipients: "Cargando destinatarios",
     noRecipientsToAdd: "No hay destinatarios para añadir",
     add: "Añadir",
