@@ -35,7 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type {
   ShareManagementKind,
   ShareManagementRecord,
@@ -44,12 +44,13 @@ import type {
   ShareManagementSortDirection,
 } from "@edgeever/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { ShareRevokeConfirmDialog } from "@/components/dialogs/ConfirmDialogs";
+import { ShareRevokeConfirmDialog, useRevokeConfirm } from "@/components/dialogs/ConfirmDialogs";
 import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import {
   SHARE_KIND_LABEL,
+  SHARE_METHOD_LABEL,
   SHARE_PERMISSION_LABEL,
   SHARE_STATUS_LABEL,
   absoluteShareUrl,
@@ -59,7 +60,9 @@ import {
   recordMetadata,
   shareRecordCanBatch,
   type ShareManagementDirection,
+  type ShareManagementTranslate,
 } from "./share-management-utils";
+import { useShareBlockCardMode } from "./use-share-block-card-mode";
 
 export type ShareManagementFilters = {
   search: string;
@@ -121,12 +124,15 @@ const SortableHeader = ({
   className?: string;
   description?: string;
 }) => {
+  const { t } = useTranslation();
   const active = sortBy === column;
   const button = (
     <button
       type="button"
       className={cn("esm-sort-button", active && "is-active")}
-      aria-label={description ? `${label}，${description}` : `按${label}排序`}
+      aria-label={description
+        ? t("shareManagement.section.sortWithDescription", { label, description })
+        : t("shareManagement.section.sortByAria", { label })}
       onClick={() => onSort(column)}
     >
       <span>{label}</span>
@@ -190,20 +196,21 @@ const PasswordValue = ({
   record: ShareManagementRecord;
   onFeedback: Props["onFeedback"];
 }) => {
+  const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
   useEffect(() => setRevealed(false), [record.id]);
   if (!record.passwordProtected || !record.password) {
     return (
       <>
-        <Tip content="密码：未设置">
+        <Tip content={t("shareManagement.section.passwordUnsetTip")}>
           <span className="esm-share-info-main" tabIndex={0}>
             <LockKeyhole className="esm-icon esm-icon-xs" />
-            <span className="esm-truncate">未设置密码</span>
+            <span className="esm-truncate">{t("shareManagement.section.passwordUnset")}</span>
           </span>
         </Tip>
-        <Tip content="密码状态：未启用">
+        <Tip content={t("shareManagement.section.passwordDisabledTip")}>
           <span className="esm-share-info-end" tabIndex={0}>
-            <X className="esm-icon esm-icon-xs" />未启用
+            <X className="esm-icon esm-icon-xs" />{t("shareManagement.state.disabled")}
           </span>
         </Tip>
       </>
@@ -213,23 +220,26 @@ const PasswordValue = ({
     <>
       <span className="esm-share-info-main">
         <LockKeyhole className="esm-icon esm-icon-xs" />
-        <Tip content="点击复制密码">
+        <Tip content={t("shareManagement.section.copyPasswordTip")}>
           <button
             type="button"
             className="esm-password-display"
             onClick={async () => {
               const copied = await copyTextToClipboard(record.password ?? "");
-              onFeedback(copied ? "密码已复制" : "浏览器未允许剪贴板访问", copied ? "success" : "error");
+              onFeedback(
+                copied ? t("shareManagement.section.passwordCopied") : t("shareManagement.clipboardBlocked"),
+                copied ? "success" : "error"
+              );
             }}
           >
             {revealed ? record.password : "••••••"}
           </button>
         </Tip>
-        <Tip content={revealed ? "隐藏密码" : "显示密码"}>
+        <Tip content={revealed ? t("sharing.passwordHide") : t("sharing.passwordReveal")}>
           <button
             type="button"
             className="esm-inline-icon-button"
-            aria-label={revealed ? "隐藏密码" : "显示密码"}
+            aria-label={revealed ? t("sharing.passwordHide") : t("sharing.passwordReveal")}
             aria-pressed={revealed}
             onClick={() => setRevealed((current) => !current)}
           >
@@ -237,9 +247,9 @@ const PasswordValue = ({
           </button>
         </Tip>
       </span>
-      <Tip content="密码状态：已启用">
+      <Tip content={t("shareManagement.section.passwordEnabledTip")}>
         <span className="esm-share-info-end" tabIndex={0}>
-          <Check className="esm-icon esm-icon-xs" />已启用
+          <Check className="esm-icon esm-icon-xs" />{t("shareManagement.state.enabled")}
         </span>
       </Tip>
     </>
@@ -247,11 +257,13 @@ const PasswordValue = ({
 };
 
 const RecipientStack = ({ record }: { record: ShareManagementRecord }) => {
+  const { t, i18n } = useTranslation();
   const names = record.recipients.map((recipient) => displayPersonName(recipient)).filter(Boolean);
+  const separator = /^(zh|ja)/i.test(i18n.language ?? "") ? "、" : ", ";
   const visible = record.recipients.slice(0, 4);
   const overflow = Math.max(0, record.recipients.length - visible.length);
   return (
-    <Tip content={`接收人：${names.join("、") || "-"}`}>
+    <Tip content={t("shareManagement.section.recipientsTip", { names: names.join(separator) || "-" })}>
       <span className="esm-share-info-main esm-avatar-stack" tabIndex={0}>
         <UserRound className="esm-icon esm-icon-xs" />
         <span className="esm-avatars">
@@ -282,7 +294,7 @@ const ShareInfoCell = ({
     ? t("sharing.viewsCount", { count: record.viewCount })
     : t("sharing.viewsCountUntracked");
   const recent = record.trackViews
-    ? t("sharing.viewsLast", { date: record.lastViewedAt ? formatShareDate(record.lastViewedAt) : "-" })
+    ? t("sharing.viewsLast", { date: record.lastViewedAt ? formatShareDate(record.lastViewedAt, t) : "-" })
     : t("sharing.viewsTimeUntracked");
   if (record.method === "public") {
     return (
@@ -308,10 +320,10 @@ const ShareInfoCell = ({
   return (
     <div className="esm-share-info">
       <RecipientStack record={record} />
-      <Tip content={`权限：${SHARE_PERMISSION_LABEL[record.permission]}`}>
+      <Tip content={t("shareManagement.section.permissionTip", { permission: t(SHARE_PERMISSION_LABEL[record.permission]) })}>
         <span className="esm-share-info-end" tabIndex={0}>
           <ShieldCheck className="esm-icon esm-icon-xs" />
-          {SHARE_PERMISSION_LABEL[record.permission]}
+          {t(SHARE_PERMISSION_LABEL[record.permission])}
         </span>
       </Tip>
       <Tip content={viewText}>
@@ -341,6 +353,7 @@ const DateFilter = ({
   to: string;
   onChange: (from: string, to: string) => void;
 }) => {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [draftFrom, setDraftFrom] = useState(from);
   const [draftTo, setDraftTo] = useState(to);
@@ -357,7 +370,7 @@ const DateFilter = ({
   };
   return (
     <div className="esm-date-filter">
-      <Tip content="按分享时间段筛选">
+      <Tip content={t("shareManagement.section.filterByDateTip")}>
         <button
           type="button"
           className={cn("esm-button", active && "primary")}
@@ -365,25 +378,27 @@ const DateFilter = ({
           onClick={() => setOpen((value) => !value)}
         >
           <CalendarDays className="esm-icon esm-icon-xs" />
-          {active ? `${from || "不限"} - ${to || "不限"}` : "分享时间"}
+          {active
+            ? `${from || t("shareManagement.section.unlimited")} - ${to || t("shareManagement.section.unlimited")}`
+            : t("shareManagement.columns.sharedAt")}
         </button>
       </Tip>
       {open ? (
         <div className="esm-date-filter-panel">
           <div className="esm-date-filter-grid">
             <label className="esm-date-filter-field">
-              <span>开始日期</span>
+              <span>{t("shareManagement.section.startDate")}</span>
               <input type="date" value={draftFrom} onChange={(event) => setDraftFrom(event.target.value)} />
             </label>
             <label className="esm-date-filter-field">
-              <span>结束日期</span>
+              <span>{t("shareManagement.section.endDate")}</span>
               <input type="date" value={draftTo} onChange={(event) => setDraftTo(event.target.value)} />
             </label>
           </div>
           <div className="esm-date-filter-quick">
             {[7, 30, 90, 365].map((days) => (
               <button key={days} type="button" className="esm-button" onClick={() => setRecentDays(days)}>
-                最近 {days} 天
+                {t("shareManagement.section.recentDays", { days })}
               </button>
             ))}
           </div>
@@ -398,7 +413,7 @@ const DateFilter = ({
                 setOpen(false);
               }}
             >
-              清除
+              {t("shareManagement.section.clear")}
             </button>
             <button
               type="button"
@@ -408,7 +423,7 @@ const DateFilter = ({
                 setOpen(false);
               }}
             >
-              应用
+              {t("shareManagement.section.apply")}
             </button>
           </div>
         </div>
@@ -418,24 +433,25 @@ const DateFilter = ({
 };
 
 const MethodBadge = ({ record }: { record: ShareManagementRecord }) => {
+  const { t } = useTranslation();
   if (record.method === "internal") {
     return (
-      <Tip content="分享方式：站内共享">
+      <Tip content={t("shareManagement.section.internalMethodTip")}>
         <span className="esm-method-badge internal" tabIndex={0}>
-          <Users className="esm-icon esm-icon-xs" />站内共享
+          <Users className="esm-icon esm-icon-xs" />{t(SHARE_METHOD_LABEL.internal)}
         </span>
       </Tip>
     );
   }
   const url = absoluteShareUrl(record.link);
   return (
-    <Tip content={`链接：${url}`}>
+    <Tip content={t("shareManagement.section.linkTip", { url })}>
       <button
         type="button"
         className="esm-method-badge public"
         onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
       >
-        <Link2 className="esm-icon esm-icon-xs" />公开链接
+        <Link2 className="esm-icon esm-icon-xs" />{t(SHARE_METHOD_LABEL.public)}
       </button>
     </Tip>
   );
@@ -476,7 +492,8 @@ const ContentCell = ({
   cardActionsId: string;
   onToggleCard: () => void;
 }) => {
-  const metadata = recordMetadata(record, direction);
+  const { t } = useTranslation();
+  const metadata = recordMetadata(record, direction, t);
   const metadataText = metadata.join(" · ");
   const firstHit = searchHits[0];
   const multipleHits = searchHits.length > 1;
@@ -491,7 +508,9 @@ const ContentCell = ({
         </Tip>
         <span className="esm-content-meta">
           {multipleHits ? (
-            <Tip content={hitsExpanded ? "折叠命中文件" : "展开命中文件"}>
+            <Tip content={hitsExpanded
+              ? t("shareManagement.section.collapseHits")
+              : t("shareManagement.section.expandHits")}>
               <button
                 type="button"
                 className="esm-content-search-hit esm-content-search-summary"
@@ -500,7 +519,11 @@ const ContentCell = ({
               >
                 <Search className="esm-icon esm-icon-xs" />
                 <span className="esm-content-search-hit-name">
-                  文件夹内命中 <strong>{searchHits.length}</strong> 个文件
+                  <Trans
+                    i18nKey="shareManagement.section.folderHits"
+                    values={{ count: searchHits.length }}
+                    components={{ strong: <strong /> }}
+                  />
                 </span>
                 {hitsExpanded
                   ? <ChevronDown className="esm-content-search-chevron esm-icon esm-icon-xs" />
@@ -508,11 +531,11 @@ const ContentCell = ({
               </button>
             </Tip>
           ) : firstHit ? (
-            <Tip content={"文件夹内命中：" + firstHit.relativePath}>
+            <Tip content={t("shareManagement.section.folderHitTip", { path: firstHit.relativePath })}>
               <button
                 type="button"
                 className="esm-content-search-hit"
-                aria-label={"预览文件夹内命中文件：" + firstHit.relativePath}
+                aria-label={t("shareManagement.section.previewFolderHitAria", { path: firstHit.relativePath })}
                 onClick={() => onPreview(firstHit)}
               >
                 <Search className="esm-icon esm-icon-xs" />
@@ -533,7 +556,7 @@ const ContentCell = ({
           <span className="esm-content-meta-action-row">
             <button type="button" className="esm-folder-picker-button" onClick={onSelectFolder}>
               <ListChecks className="esm-icon esm-icon-xs" />
-              选择部分内容
+              {t("shareManagement.section.selectPartial")}
             </button>
           </span>
         ) : null}
@@ -541,7 +564,9 @@ const ContentCell = ({
       <button
         type="button"
         className={cn("esm-card-toggle", cardSelected && "is-open")}
-        aria-label={cardSelected ? `收起${record.title}的操作` : `展开${record.title}的操作`}
+        aria-label={cardSelected
+          ? t("shareManagement.section.collapseActionsAria", { title: record.title })
+          : t("shareManagement.section.expandActionsAria", { title: record.title })}
         aria-expanded={cardSelected}
         aria-controls={cardActionsId}
         onClick={onToggleCard}
@@ -567,16 +592,17 @@ const SearchHitList = ({
   onDownload?: (hit: ShareManagementSearchHit) => Promise<void>;
   onTransfer?: (hit: ShareManagementSearchHit) => void;
 }) => {
+  const { t } = useTranslation();
   const canExport = direction === "incoming" && record.status === "valid" && record.canDownload;
   return (
     <div className="esm-search-hit-list">
       {hits.map((hit) => (
         <div key={record.id + ":" + hit.resourceId} className="esm-search-hit-item">
-          <Tip content={"预览：" + hit.relativePath}>
+          <Tip content={t("shareManagement.section.previewTip", { path: hit.relativePath })}>
             <button
               type="button"
               className="esm-search-hit-main"
-              aria-label={"预览文件夹内命中文件：" + hit.relativePath}
+              aria-label={t("shareManagement.section.previewFolderHitAria", { path: hit.relativePath })}
               onClick={() => onPreview(hit)}
             >
               <span className="esm-search-hit-icon">
@@ -584,19 +610,19 @@ const SearchHitList = ({
               </span>
               <span className="esm-search-hit-name">{hit.title}</span>
               <span className="dot" aria-hidden="true">·</span>
-              <span className="esm-search-hit-path">{hit.folderPath || "共享根目录"}</span>
+              <span className="esm-search-hit-path">{hit.folderPath || t("shareManagement.section.sharedRoot")}</span>
               <Eye className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />
             </button>
           </Tip>
           {canExport && (onDownload || onTransfer) ? (
             <div className="esm-search-hit-actions">
               {onDownload ? (
-                <ActionButton label="下载" onClick={() => void onDownload(hit).catch(() => undefined)}>
+                <ActionButton label={t("shareManagement.actions.download")} onClick={() => void onDownload(hit).catch(() => undefined)}>
                   <Download className="esm-icon esm-icon-xs" />
                 </ActionButton>
               ) : null}
               {onTransfer ? (
-                <ActionButton label="转存" onClick={() => onTransfer(hit)}>
+                <ActionButton label={t("shareManagement.actions.transfer")} onClick={() => onTransfer(hit)}>
                   <Paperclip className="esm-icon esm-icon-xs" />
                 </ActionButton>
               ) : null}
@@ -609,9 +635,10 @@ const SearchHitList = ({
 };
 
 const OwnerCell = ({ record }: { record: ShareManagementRecord }) => {
+  const { t } = useTranslation();
   const name = displayPersonName(record.owner) || "-";
   return (
-    <Tip content={`分享人：${name}`}>
+    <Tip content={t("shareManagement.section.ownerTip", { name })}>
       <span className="esm-owner-cell" tabIndex={0}>
         <span className="esm-avatar owner-avatar one">{name.slice(0, 1)}</span>
         <span className="esm-owner-name">{name}</span>
@@ -625,7 +652,7 @@ const SourceCell = ({ record }: { record: ShareManagementRecord }) => {
   const hidden = !record.showLocation;
   const label = hidden ? t("sharing.locationHidden") : (record.path || record.title);
   return (
-    <Tip content={hidden ? label : `来源 / 路径：${label}`}>
+    <Tip content={hidden ? label : t("shareManagement.section.sourceTip", { path: label })}>
       <span className="esm-info-line" tabIndex={0}>
         {hidden
           ? <EyeOff className="esm-icon esm-icon-xs" />
@@ -637,9 +664,10 @@ const SourceCell = ({ record }: { record: ShareManagementRecord }) => {
 };
 
 const ExpiryCell = ({ record }: { record: ShareManagementRecord }) => {
-  const value = formatShareDate(record.expiresAt);
+  const { t } = useTranslation();
+  const value = formatShareDate(record.expiresAt, t);
   return (
-    <Tip content={`有效期：${value}`}>
+    <Tip content={t("shareManagement.section.expiryTip", { date: value })}>
       <span
         className={cn(
           "esm-expiry-value esm-info-line",
@@ -657,16 +685,19 @@ const ExpiryCell = ({ record }: { record: ShareManagementRecord }) => {
   );
 };
 
-const StatusBadge = ({ record }: { record: ShareManagementRecord }) => (
-  <Tip content={`状态：${SHARE_STATUS_LABEL[record.status]}`}>
-    <span className={cn("esm-status-badge", record.status)} tabIndex={0}>
-      {record.status === "valid"
-        ? <Check className="esm-icon esm-icon-xs" />
-        : <Clock3 className="esm-icon esm-icon-xs" />}
-      {SHARE_STATUS_LABEL[record.status]}
-    </span>
-  </Tip>
-);
+const StatusBadge = ({ record }: { record: ShareManagementRecord }) => {
+  const { t } = useTranslation();
+  return (
+    <Tip content={t("shareManagement.section.statusTip", { status: t(SHARE_STATUS_LABEL[record.status]) })}>
+      <span className={cn("esm-status-badge", record.status)} tabIndex={0}>
+        {record.status === "valid"
+          ? <Check className="esm-icon esm-icon-xs" />
+          : <Clock3 className="esm-icon esm-icon-xs" />}
+        {t(SHARE_STATUS_LABEL[record.status])}
+      </span>
+    </Tip>
+  );
+};
 
 type RecordAction = {
   id: string;
@@ -688,6 +719,7 @@ const buildRecordActions = ({
   onDownload,
   onTransfer,
   onFeedback,
+  t,
 }: {
   record: ShareManagementRecord;
   direction: ShareManagementDirection;
@@ -698,34 +730,55 @@ const buildRecordActions = ({
   onDownload: () => Promise<void>;
   onTransfer: () => Promise<void>;
   onFeedback: Props["onFeedback"];
+  t: ShareManagementTranslate;
 }): RecordAction[] => {
   if (direction === "incoming") {
     const canExport = record.status === "valid" && record.canDownload;
     const actions: RecordAction[] = [
-      { id: "preview", label: "预览", shortLabel: "预览", icon: <Eye className="esm-icon esm-icon-xs" />, onClick: onPreview },
+      {
+        id: "preview",
+        label: t("shareManagement.actions.preview"),
+        shortLabel: t("shareManagement.actions.preview"),
+        icon: <Eye className="esm-icon esm-icon-xs" />,
+        onClick: onPreview,
+      },
       {
         id: "download",
-        label: record.status === "expired" ? "分享已过期" : record.canDownload ? "下载" : "仅查看分享不可下载",
-        shortLabel: "下载",
+        label: record.status === "expired"
+          ? t("shareManagement.section.shareExpired")
+          : record.canDownload
+            ? t("shareManagement.actions.download")
+            : t("shareManagement.section.readOnlyNoDownload"),
+        shortLabel: t("shareManagement.actions.download"),
         icon: <Download className="esm-icon esm-icon-xs" />,
         disabled: !canExport,
         onClick: () => void onDownload().catch(() => undefined),
       },
       {
         id: "transfer",
-        label: record.status === "expired" ? "分享已过期" : record.canDownload ? "转存" : "仅查看分享不可转存",
-        shortLabel: "转存",
+        label: record.status === "expired"
+          ? t("shareManagement.section.shareExpired")
+          : record.canDownload
+            ? t("shareManagement.actions.transfer")
+            : t("shareManagement.section.readOnlyNoTransfer"),
+        shortLabel: t("shareManagement.actions.transfer"),
         icon: <Paperclip className="esm-icon esm-icon-xs" />,
         disabled: !canExport,
         onClick: () => void onTransfer().catch(() => undefined),
       },
-      { id: "manage", label: "分享详情", shortLabel: "详情", icon: <Info className="esm-icon esm-icon-xs" />, onClick: onManage },
+      {
+        id: "manage",
+        label: t("shareManagement.actions.shareDetails"),
+        shortLabel: t("shareManagement.actions.details"),
+        icon: <Info className="esm-icon esm-icon-xs" />,
+        onClick: onManage,
+      },
     ];
     if (record.canDeleteRecord) {
       actions.push({
         id: "delete",
-        label: "删除记录",
-        shortLabel: "删除",
+        label: t("shareManagement.actions.deleteRecord"),
+        shortLabel: t("shareManagement.actions.delete"),
         icon: <Trash2 className="esm-icon esm-icon-xs" />,
         danger: true,
         onClick: onDelete,
@@ -735,20 +788,32 @@ const buildRecordActions = ({
   }
 
   const actions: RecordAction[] = [
-    { id: "preview", label: "预览", shortLabel: "预览", icon: <Eye className="esm-icon esm-icon-xs" />, onClick: onPreview },
+    {
+      id: "preview",
+      label: t("shareManagement.actions.preview"),
+      shortLabel: t("shareManagement.actions.preview"),
+      icon: <Eye className="esm-icon esm-icon-xs" />,
+      onClick: onPreview,
+    },
   ];
   // Internal shares keep the copy slot so every row stays aligned; it stays greyed out
   // because there is no public link to copy.
   actions.push({
     id: "copy",
-    label: record.method === "public" ? "复制链接" : "站内共享没有公开链接",
-    shortLabel: "复制",
+    label: record.method === "public"
+      ? t("shareManagement.actions.copyLink")
+      : t("shareManagement.section.noPublicLink"),
+    shortLabel: t("shareManagement.actions.copy"),
     icon: <Copy className="esm-icon esm-icon-xs" />,
     disabled: record.method !== "public",
     onClick: () => {
-      void copyTextToClipboard(copyValueForRecord(record)).then((copied) => {
+      void copyTextToClipboard(copyValueForRecord(record, t)).then((copied) => {
         onFeedback(
-          copied ? (record.password ? "链接与密码已复制" : "链接已复制") : "浏览器未允许剪贴板访问",
+          copied
+            ? (record.password
+              ? t("shareManagement.section.linkAndPasswordCopied")
+              : t("shareManagement.section.linkCopied"))
+            : t("shareManagement.clipboardBlocked"),
           copied ? "success" : "error",
         );
       });
@@ -757,15 +822,17 @@ const buildRecordActions = ({
   actions.push(
     {
       id: "manage",
-      label: record.method === "public" ? "管理分享" : "管理站内共享",
-      shortLabel: "管理",
+      label: record.method === "public"
+        ? t("shareManagement.actions.manageShare")
+        : t("shareManagement.section.manageInternal"),
+      shortLabel: t("shareManagement.actions.manage"),
       icon: <Settings2 className="esm-icon esm-icon-xs" />,
       onClick: onManage,
     },
     {
       id: "cancel",
-      label: "取消分享",
-      shortLabel: "取消",
+      label: t("sharing.revoke"),
+      shortLabel: t("shareManagement.actions.revokeShort"),
       icon: <Ban className="esm-icon esm-icon-xs" />,
       danger: true,
       onClick: onCancel,
@@ -828,6 +895,7 @@ export const ShareManagementSection = ({
   filters,
   filtersActive,
 }: Props) => {
+  const { t } = useTranslation();
   const incoming = direction === "incoming";
   const [sortBy, setSortBy] = useState<ShareManagementSortBy>(DEFAULT_SORT_BY);
   const [sortDir, setSortDir] = useState<ShareManagementSortDirection>(DEFAULT_SORT_DIR);
@@ -836,7 +904,7 @@ export const ShareManagementSection = ({
   const [collapsedSearchIds, setCollapsedSearchIds] = useState<Set<string>>(() => new Set());
   const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"cancel" | "download" | "transfer" | "delete" | null>(null);
-  const [cancelConfirmRecords, setCancelConfirmRecords] = useState<ShareManagementRecord[] | null>(null);
+  const { blockRef, cardMode } = useShareBlockCardMode();
 
   const query = useInfiniteQuery({
     queryKey: [
@@ -923,11 +991,11 @@ export const ShareManagementSection = ({
   ]);
 
   useEffect(() => {
-    if (!expandedRecordId) return;
+    if (!cardMode || !expandedRecordId) return;
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
-      const rows = Array.from(document.querySelectorAll("[data-record-card-id]"));
+      const rows = Array.from(blockRef.current?.querySelectorAll("[data-record-card-id]") ?? []);
       const withinExpanded = rows.some((row) => (
         row.getAttribute("data-record-card-id") === expandedRecordId && row.contains(target)
       ));
@@ -935,7 +1003,11 @@ export const ShareManagementSection = ({
     };
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [expandedRecordId]);
+  }, [blockRef, cardMode, expandedRecordId]);
+
+  useEffect(() => {
+    if (!cardMode) setExpandedRecordId(null);
+  }, [cardMode]);
 
   const handleSort = (column: ShareManagementSortBy) => {
     if (sortBy === column) {
@@ -945,6 +1017,13 @@ export const ShareManagementSection = ({
     setSortBy(column);
     setSortDir(defaultSortDirection(column));
   };
+  const revokeConfirm = useRevokeConfirm<ShareManagementRecord[]>({
+    isWorking: busyAction === "cancel",
+    onConfirm: (close, targets) => {
+      if (!targets || targets.length === 0) return;
+      void runBatch("cancel", targets).then(close);
+    },
+  });
 
   const toggleSelecting = () => {
     setSelecting((current) => {
@@ -954,7 +1033,7 @@ export const ShareManagementSection = ({
     });
   };
   const toggleCardSelection = (recordId: string) => {
-    if (selecting) return;
+    if (selecting || !cardMode) return;
     setExpandedRecordId((current) => current === recordId ? null : recordId);
   };
   const toggleAll = () => {
@@ -996,7 +1075,6 @@ export const ShareManagementSection = ({
     "createdAt:desc",
     "createdAt:asc",
     "expiresAt:asc",
-    "expiresAt:desc",
     "title:asc",
     "viewCount:desc",
     "status:asc",
@@ -1009,33 +1087,37 @@ export const ShareManagementSection = ({
   const emptyUnfiltered = !initialLoading && !query.isError && records.length === 0 && !filtersActive;
 
   return (
-    <article className={cn("esm-share-block", incoming && "is-incoming", selecting && "is-selecting")} data-kind={kind}>
+    <article ref={blockRef} className={cn("esm-share-block", incoming && "is-incoming", selecting && "is-selecting")} data-kind={kind}>
       <header className="esm-block-header">
         <div className="esm-block-title-group">
           <span className="esm-block-title-icon">
             <KindIcon kind={kind} assetType={kind === "asset" ? "file" : null} />
           </span>
-          <h2 className="esm-block-title">{SHARE_KIND_LABEL[kind]}</h2>
+          <h2 className="esm-block-title">{t(SHARE_KIND_LABEL[kind])}</h2>
           <span className="esm-block-count">
-            {initialLoading || query.isError ? "—" : totalCount ?? records.length} 条
+            {initialLoading || query.isError
+              ? "—"
+              : t("shareManagement.section.recordCount", { count: totalCount ?? records.length })}
           </span>
         </div>
         <div className="esm-block-tools">
           <label className="esm-card-sort">
-            <span className="sr-only">排序</span>
+            <span className="sr-only">{t("shareManagement.section.sort")}</span>
             <select
               className="esm-compact-select"
               value={sortValue}
-              aria-label={`排序${SHARE_KIND_LABEL[kind]}`}
+              aria-label={t("shareManagement.section.sortKindAria", { kind: t(SHARE_KIND_LABEL[kind]) })}
               onChange={(event) => handleCardSort(event.target.value)}
             >
-              {!presetSortValues.has(sortValue) ? <option value={sortValue} disabled>当前排序</option> : null}
-              <option value="createdAt:desc">最新分享</option>
-              <option value="createdAt:asc">最早分享</option>
-              <option value="expiresAt:asc">即将过期</option>
-              <option value="title:asc">按标题</option>
-              <option value="viewCount:desc">按访问次数</option>
-              <option value="status:asc">按状态</option>
+              {!presetSortValues.has(sortValue)
+                ? <option value={sortValue} disabled>{t("shareManagement.section.currentSort")}</option>
+                : null}
+              <option value="createdAt:desc">{t("shareManagement.section.sortNewest")}</option>
+              <option value="createdAt:asc">{t("shareManagement.section.sortOldest")}</option>
+              <option value="expiresAt:asc">{t("shareManagement.section.sortExpiring")}</option>
+              <option value="title:asc">{t("shareManagement.section.sortTitle")}</option>
+              <option value="viewCount:desc">{t("shareManagement.section.sortViews")}</option>
+              <option value="status:asc">{t("shareManagement.section.sortStatus")}</option>
             </select>
           </label>
           <button
@@ -1045,7 +1127,7 @@ export const ShareManagementSection = ({
             onClick={toggleSelecting}
           >
             <ListChecks className="esm-icon esm-icon-xs" />
-            {selecting ? "完成" : "多选"}
+            {selecting ? t("shareManagement.actions.done") : t("shareManagement.actions.multiSelect")}
           </button>
         </div>
       </header>
@@ -1053,10 +1135,16 @@ export const ShareManagementSection = ({
       {selecting ? (
         <div className="esm-bulk-bar">
           <div className="esm-bulk-summary">
-            <span>已选择 <span className="esm-bulk-count">{selectedRecords.length}</span> 项</span>
+            <span>
+              <Trans
+                i18nKey="shareManagement.section.selectedCount"
+                values={{ count: selectedRecords.length }}
+                components={{ count: <span className="esm-bulk-count" /> }}
+              />
+            </span>
             <span className="esm-bulk-warning">
               {incoming && selectedRecords.length > 0
-                ? "下载与转存仅限可用记录；删除仅限直接接收记录"
+                ? t("shareManagement.section.bulkHint")
                 : ""}
             </span>
           </div>
@@ -1070,7 +1158,7 @@ export const ShareManagementSection = ({
                   onClick={() => void runBatch("download", exportableSelectedRecords)}
                 >
                   {busyAction === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}
-                  下载
+                  {t("shareManagement.actions.download")}
                 </button>
                 <button
                   type="button"
@@ -1079,7 +1167,7 @@ export const ShareManagementSection = ({
                   onClick={() => void runBatch("transfer", exportableSelectedRecords)}
                 >
                   {busyAction === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}
-                  转存
+                  {t("shareManagement.actions.transfer")}
                 </button>
                 <button
                   type="button"
@@ -1088,7 +1176,7 @@ export const ShareManagementSection = ({
                   onClick={() => void runBatch("delete", deletableSelectedRecords)}
                 >
                   {busyAction === "delete" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Trash2 className="esm-icon esm-icon-xs" />}
-                  删除
+                  {t("shareManagement.actions.delete")}
                 </button>
               </>
             ) : (
@@ -1096,10 +1184,10 @@ export const ShareManagementSection = ({
                 type="button"
                 className="esm-button danger"
                 disabled={selectedRecords.length === 0 || busyAction !== null}
-                onClick={() => setCancelConfirmRecords(selectedRecords)}
+                onClick={() => revokeConfirm.request(selectedRecords)}
               >
                 {busyAction === "cancel" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Ban className="esm-icon esm-icon-xs" />}
-                取消分享
+                {t("sharing.revoke")}
               </button>
             )}
           </div>
@@ -1118,35 +1206,35 @@ export const ShareManagementSection = ({
                   type="checkbox"
                   checked={allEligibleSelected}
                   disabled={eligible.length === 0}
-                  aria-label="选择当前已加载的全部记录"
+                  aria-label={t("shareManagement.section.selectAllLoadedAria")}
                   onChange={toggleAll}
                 />
               </th>
-              <SortableHeader label="内容" column="title" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-content" />
+              <SortableHeader label={t("shareManagement.columns.content")} column="title" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-content" />
               {incoming ? (
                 <>
-                  <SortableHeader label="分享人" column="owner" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-owner" />
-                  <SortableHeader label="来源 / 路径" column="path" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-source" />
-                  <SortableHeader label="权限" column="permission" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-permission" />
+                  <SortableHeader label={t("shareManagement.columns.owner")} column="owner" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-owner" />
+                  <SortableHeader label={t("shareManagement.columns.sourcePath")} column="path" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-source" />
+                  <SortableHeader label={t("shareManagement.columns.permission")} column="permission" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-permission" />
                 </>
               ) : (
                 <>
-                  <SortableHeader label="分享方式" column="method" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-method" />
+                  <SortableHeader label={t("shareManagement.columns.method")} column="method" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-method" />
                   <SortableHeader
-                    label="分享信息"
+                    label={t("shareManagement.columns.shareInfo")}
                     column="viewCount"
                     sortBy={sortBy}
                     sortDir={sortDir}
                     onSort={handleSort}
                     className="esm-col-share-info"
-                    description="按访问次数排序"
+                    description={t("shareManagement.section.sortViews")}
                   />
                 </>
               )}
-              <SortableHeader label="分享时间" column="createdAt" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-date" />
-              <SortableHeader label="有效期" column="expiresAt" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-expiry" />
-              <SortableHeader label="状态" column="status" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-status" />
-              <th className="esm-col-actions">操作</th>
+              <SortableHeader label={t("shareManagement.columns.sharedAt")} column="createdAt" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-date" />
+              <SortableHeader label={t("shareManagement.columns.expiry")} column="expiresAt" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-expiry" />
+              <SortableHeader label={t("shareManagement.columns.status")} column="status" sortBy={sortBy} sortDir={sortDir} onSort={handleSort} className="esm-col-status" />
+              <th className="esm-col-actions">{t("shareManagement.columns.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1160,31 +1248,32 @@ export const ShareManagementSection = ({
                 direction,
                 onPreview: () => onPreview(record),
                 onManage: () => onManage(record),
-                onCancel: () => setCancelConfirmRecords([record]),
+                onCancel: () => revokeConfirm.request([record]),
                 onDelete: () => onDelete(record),
                 onDownload: () => onDownload([record]),
                 onTransfer: () => onTransfer([record]),
                 onFeedback,
+                t,
               });
               return (
                 <Fragment key={record.id}>
                   <tr
                     data-record-card-id={record.id}
-                    tabIndex={selecting ? -1 : 0}
-                    aria-expanded={cardSelected}
-                    aria-controls={`record-card-actions-${record.id}`}
+                    tabIndex={selecting || !cardMode ? -1 : 0}
+                    aria-expanded={cardMode ? cardSelected : undefined}
+                    aria-controls={cardMode ? `record-card-actions-${record.id}` : undefined}
                     className={cn(
                       record.status === "expired" && "is-expired",
                       hitsExpanded && "has-expanded-search-hits",
                       cardSelected && "is-card-selected",
                     )}
-                    onClick={(event) => {
+                    onClick={cardMode ? (event) => {
                       if (selecting) return;
                       const target = event.target instanceof Element ? event.target : null;
                       if (target?.closest("button,input,a,select,textarea,label")) return;
                       toggleCardSelection(record.id);
-                    }}
-                    onKeyDown={(event) => {
+                    } : undefined}
+                    onKeyDown={cardMode ? (event) => {
                       if (event.target !== event.currentTarget || selecting) return;
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault();
@@ -1192,7 +1281,7 @@ export const ShareManagementSection = ({
                       } else if (event.key === "Escape" && cardSelected) {
                         setExpandedRecordId(null);
                       }
-                    }}
+                    } : undefined}
                   >
                     <td className="esm-select-column">
                       <input
@@ -1200,7 +1289,7 @@ export const ShareManagementSection = ({
                         type="checkbox"
                         checked={selectedIds.has(record.id)}
                         disabled={!canBatch}
-                        aria-label={"选择 " + record.title}
+                        aria-label={t("shareManagement.section.selectRecordAria", { title: record.title })}
                         onChange={(event) => {
                           setSelectedIds((current) => {
                             const next = new Set(current);
@@ -1230,37 +1319,37 @@ export const ShareManagementSection = ({
                     </td>
                     {incoming ? (
                       <>
-                        <td className="esm-cell-owner" data-label="分享人"><OwnerCell record={record} /></td>
-                        <td className="esm-cell-source" data-label="来源 / 路径"><SourceCell record={record} /></td>
-                        <td className="esm-cell-permission" data-label="权限">
-                          <Tip content={"权限：" + SHARE_PERMISSION_LABEL[record.permission]}>
+                        <td className="esm-cell-owner" data-label={t("shareManagement.columns.owner")}><OwnerCell record={record} /></td>
+                        <td className="esm-cell-source" data-label={t("shareManagement.columns.sourcePath")}><SourceCell record={record} /></td>
+                        <td className="esm-cell-permission" data-label={t("shareManagement.columns.permission")}>
+                          <Tip content={t("shareManagement.section.permissionTip", { permission: t(SHARE_PERMISSION_LABEL[record.permission]) })}>
                             <span className={cn("esm-permission-badge", record.permission === "download" && "edit")} tabIndex={0}>
                               {record.permission === "download"
                                 ? <Download className="esm-icon esm-icon-xs" />
                                 : <Eye className="esm-icon esm-icon-xs" />}
-                              {SHARE_PERMISSION_LABEL[record.permission]}
+                              {t(SHARE_PERMISSION_LABEL[record.permission])}
                             </span>
                           </Tip>
                         </td>
                       </>
                     ) : (
                       <>
-                        <td className="esm-cell-method" data-label="分享方式"><MethodBadge record={record} /></td>
-                        <td className="esm-cell-share-info" data-label="分享信息">
+                        <td className="esm-cell-method" data-label={t("shareManagement.columns.method")}><MethodBadge record={record} /></td>
+                        <td className="esm-cell-share-info" data-label={t("shareManagement.columns.shareInfo")}>
                           <ShareInfoCell record={record} onFeedback={onFeedback} />
                         </td>
                       </>
                     )}
-                    <td className="esm-cell-date" data-label="分享时间">
-                      <Tip content={"分享时间：" + formatShareDate(record.createdAt)}>
+                    <td className="esm-cell-date" data-label={t("shareManagement.columns.sharedAt")}>
+                      <Tip content={t("shareManagement.section.sharedAtTip", { date: formatShareDate(record.createdAt, t) })}>
                         <span className="esm-date-value esm-info-line" tabIndex={0}>
                           <CalendarDays className="esm-icon esm-icon-xs" />
-                          {formatShareDate(record.createdAt)}
+                          {formatShareDate(record.createdAt, t)}
                         </span>
                       </Tip>
                     </td>
-                    <td className="esm-cell-expiry" data-label="有效期"><ExpiryCell record={record} /></td>
-                    <td className="esm-cell-status" data-label="状态"><StatusBadge record={record} /></td>
+                    <td className="esm-cell-expiry" data-label={t("shareManagement.columns.expiry")}><ExpiryCell record={record} /></td>
+                    <td className="esm-cell-status" data-label={t("shareManagement.columns.status")}><StatusBadge record={record} /></td>
                     <td className="esm-cell-actions">
                       <div className="esm-desktop-actions">
                         <RowActions actions={actions} />
@@ -1292,20 +1381,20 @@ export const ShareManagementSection = ({
         {initialLoading ? (
           <div className="esm-empty-state" role="status">
             <LoaderCircle className="esm-icon esm-spin" />
-            <strong>正在加载{SHARE_KIND_LABEL[kind]}</strong>
+            <strong>{t("shareManagement.section.loadingKind", { kind: t(SHARE_KIND_LABEL[kind]) })}</strong>
           </div>
         ) : query.isError ? (
           <div className="esm-empty-state" role="alert">
-            <strong>加载失败</strong>
+            <strong>{t("shareManagement.section.loadFailed")}</strong>
             <button type="button" className="esm-button" onClick={() => void query.refetch()}>
               <RotateCw className="esm-icon esm-icon-xs" />
-              重试
+              {t("common.retry")}
             </button>
           </div>
         ) : records.length === 0 && filtersActive ? (
           <div className="esm-empty-inline">
             <Search className="esm-icon esm-icon-xs" />
-            <span>没有匹配的记录</span>
+            <span>{t("shareManagement.section.noMatchingRecords")}</span>
           </div>
         ) : null}
       </div>
@@ -1313,11 +1402,15 @@ export const ShareManagementSection = ({
         <footer className="esm-block-footer">
           <span>
             {records.length > 0
-              ? `已加载 ${records.length} 条${totalCount !== null ? ` / 共 ${totalCount} 条` : ""}`
-              : "当前筛选结果"}
+              ? (totalCount !== null
+                ? t("shareManagement.section.loadedOfTotal", { count: records.length, total: totalCount })
+                : t("shareManagement.section.loadedCount", { count: records.length }))
+              : t("shareManagement.section.currentFilterResult")}
           </span>
           <div className="esm-block-footer-actions">
-            {query.isFetchNextPageError ? <span className="esm-footer-error">加载更多失败</span> : null}
+            {query.isFetchNextPageError
+              ? <span className="esm-footer-error">{t("shareManagement.section.loadMoreFailed")}</span>
+              : null}
             {query.hasNextPage ? (
               <button
                 type="button"
@@ -1326,7 +1419,7 @@ export const ShareManagementSection = ({
                 onClick={() => void query.fetchNextPage()}
               >
                 {query.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
-                {query.isFetchingNextPage ? "正在加载" : "加载更多"}
+                {query.isFetchingNextPage ? t("common.loading") : t("sharing.loadMore")}
               </button>
             ) : null}
           </div>
@@ -1334,16 +1427,24 @@ export const ShareManagementSection = ({
       ) : null}
         </>
       ) : null}
-      {cancelConfirmRecords ? (
+      {emptyUnfiltered ? (
+        <div className="esm-table-wrap">
+          <div className="esm-empty-state">
+            <Search className="esm-icon" />
+            <strong>
+              {incoming
+                ? t("shareManagement.section.noReceivedRecords")
+                : t("shareManagement.section.noSharedRecords")}
+            </strong>
+          </div>
+        </div>
+      ) : null}
+      {revokeConfirm.open && revokeConfirm.payload ? (
         <ShareRevokeConfirmDialog
-          count={cancelConfirmRecords.length}
-          isWorking={busyAction === "cancel"}
-          onCancel={() => { if (busyAction !== "cancel") setCancelConfirmRecords(null); }}
-          onConfirm={() => {
-            const targets = cancelConfirmRecords;
-            if (!targets) return;
-            void runBatch("cancel", targets).then(() => setCancelConfirmRecords(null));
-          }}
+          count={revokeConfirm.payload.length}
+          isWorking={revokeConfirm.isWorking}
+          onCancel={revokeConfirm.cancel}
+          onConfirm={revokeConfirm.confirm}
         />
       ) : null}
     </article>

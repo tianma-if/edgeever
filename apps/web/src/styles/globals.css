@@ -12,6 +12,7 @@
 @import "./globals/editor-code-mermaid.css";
 @import "./globals/editor-media.css";
 @import "./globals/markdown-tables-dark.css";
+@import "./globals/diagram-reader.css";
 
 @source "../../node_modules/streamdown/dist";
 @custom-variant dark (&:where(.dark, .dark *));

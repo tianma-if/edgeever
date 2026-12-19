@@ -1,10 +1,12 @@
 import { noteImportZhTW } from "./note-import/zh-TW";
 import { structuredTableZhTW } from "./structured-table/zh-TW";
+import { shareManagementZhTW } from "./share-management/zh-TW";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
 export const zhTW = {
   noteImport: noteImportZhTW,
+  shareManagement: shareManagementZhTW,
   notebookAppearance: {
     inversion: "反轉",
     invertOff: "關閉",

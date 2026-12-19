@@ -1,17 +1,16 @@
 # 移动端与桌面窄窗口分享体验：问题与最终实现
 
-- 更新日期：2026-12-18
+- 更新日期：2026-12-19
 - 范围：Web 端（`apps/web`、`apps/api`、`packages/client`、`packages/shared`）；不含 Android Expo 客户端与 iOS SwiftUI 客户端
-- 验证：`bun run typecheck` 通过
+- 验证：`bun run typecheck`、`bun run build:web` 通过；分享管理与分享路由相关测试通过
 
 ## 结论摘要
 
 初版审计的核心判断成立：问题不是单纯的窄屏样式偏移，而是桌面信息架构直接压缩到移动端后，触屏入口、操作层级和内容容器同时失效；同时 `1024/768` 下存在容器断点与视口断点错配，跨 `1024px` 还会卸载分享管理组件并丢失弹窗状态。
 
-最终实现覆盖了 11 个问题域，并额外落地了初版审计范围之外的若干改动（海报只读渲染、暗色主题、撤销二次确认、预览与附件读取的记录 scope、转存前置校验、新建子文件夹）。与初版方案的主要差异有两处：
+最终实现覆盖了 11 个问题域，并额外落地了初版审计范围之外的若干改动（海报只读渲染、暗色主题、撤销二次确认、预览与附件读取的记录 scope、转存前置校验、新建子文件夹）。与初版方案的主要差异有一处：
 
 1. 笔记本抽屉最终采用行内 `…` 菜单承载完整管理动作，初版审计只要求行尾 `Share2`（第 3 节）。
-2. 附件条目动作与桌面 hover 动作按 `lg` 视口门禁切换，工具栏与网格使用容器查询（第 4 节）。
 
 ## 逐项问题与最终实现
 
@@ -57,6 +56,7 @@
 
 - `WorkspaceMobileChrome.tsx`：打开抽屉时改为在列表容器内计算 `scrollTop`，不再调用会滚动祖先的 `scrollIntoView`。
 - 每行新增 `…` 菜单：新建子笔记本、导入 Markdown、重命名、复制 ID、外观、全部笔记显隐、分享、删除（收件箱禁用并给出说明）；分享项复用 `ShareNotebookDialog`，并按祖先共享状态计算 `inherited`。
+- 桌面右键菜单、桌面行内 `…` 菜单与移动抽屉共用 `apps/web/src/lib/notebook-actions.ts` 的 `buildNotebookActions`，动作项、禁用条件与危险标记只维护一份，三个 surface 只负责渲染。
 - 已公开的笔记本行显示 Globe 标识；复制 ID 复用 `ClipboardCopyNotice`。
 
 与初版方案的差异：初版审计只要求行尾 `Share2` 按钮，最终实现改为行内 `…` 菜单承载完整管理动作。
@@ -76,9 +76,9 @@
 - 布局默认值按视口（`<1024` 列表、`≥1024` 网格），用户显式选择后写入 localStorage 并锁定，跨断点不再覆盖。
 - `AssetsPane.tsx` 抽出 `buildAssetEntryActions`，配合 `EntryActionPanel`（移动/触屏底部面板）、`EntryDesktopActions`（桌面 hover）与 `useEntryActionsPanel`（外部点击收起）；列表与网格共用同一动作数据。
 - 多选模式改为单一选择热区（列表与网格各一个 `role="checkbox"` 按钮），不再嵌套。
-- 新增单条移动入口，移动对话框内支持新建子文件夹。
+- 新增单条移动入口；移动对话框与转存对话框的内联新建子文件夹共用 `apps/web/src/lib/use-create-subfolder.ts`。
 
-与初版方案的差异：条目动作面板与桌面 hover 动作使用 `lg:` 视口门禁，工具栏与 `assets-grid` 使用容器查询。
+与初版方案的差异：条目动作面板与桌面 hover 动作改为按「精细指针 + 容器宽度 ≥40rem」门禁切换，不再使用 `lg` 视口门禁；工具栏与 `assets-grid` 同样使用容器查询。
 
 ### 5. 创建分享弹窗：链接级操作与取消分享混在 footer
 
@@ -93,7 +93,7 @@
 
 - `ShareDialogFrame.tsx` 的 `ShareDialogCurrentLink` 扩展 `onOpen` / `openLabel` / `emphasis`：URL 改为可选择文本，行尾常显低强调的复制与打开图标，复制成功在行内提示。
 - 三个创建弹窗（笔记、笔记本、附件）的 footer 只保留"取消分享"，并接入 `ShareRevokeConfirmDialog` 二次确认。
-- 笔记原始 Markdown 链接在密码保护时不显示；API 对密码保护笔记返回 `rawLink: null`。
+- 原始链接入口保留在分享者视角：附件创建弹窗对单文件资源始终显示原始内容入口，笔记创建弹窗的原始 Markdown 链接在设置密码后不显示；密码保护与过期由原始链接路由自行校验（403 / 410）。
 - 附件原始链接覆盖任意单文件资源，按类型显示"查看原始文本 / 查看原始文件"。
 - `ShareDialogFrame` 改用 `useInRouterContext`，在无路由上下文时"查看全部"退化为普通锚点。
 
@@ -110,6 +110,8 @@
 - 筛选状态提升到 `ShareManagementCard.tsx`：搜索（280ms 防抖）+ 类型范围 + 筛选面板（分享方式或权限、状态、起止日期），按方向分别保存，显示已选数量与"清除筛选"；分组内只保留排序与多选。
 - `ShareManagementSection.tsx` 抽出 `buildRecordActions`，桌面行操作与卡片操作栏共用同一数组；卡片模式由 `@container esm-share-block` 驱动，按钮尺寸与布局同源。
 - 卡片支持点击与键盘展开等宽操作栏，外部点击收起；多选模式隐藏单卡操作栏。
+- 行级展开交互只在卡片模式生效：卡片模式由 `use-share-block-card-mode.ts` 统一判定，非卡片模式不参与点击展开，也不进入键盘焦点序列。
+- 未筛选且无记录时渲染空态说明（`emptyUnfiltered`），筛选态与错误态各自渲染对应提示，不再混用同一块空态。
 - 单条与批量取消分享都走 `ShareRevokeConfirmDialog`。
 - 移除页面级标题区。
 
@@ -167,12 +169,11 @@
 
 - 桌面端在 fine pointer + `min-width: 721px` 下把复制/打开设为 hover/focus-only；URL 文本本身又是打开按钮。
 - 移动端两个大按钮比 URL 更突出；原始链接重复同一套按钮行。
-- 管理服务对密码保护笔记仍返回 `rawLink`，而该链接固定返回 403。
 
 最终实现：
 
 - `ShareManagementDetailDialog.tsx` 的 `LinkRow`：常显复制与打开、复制成功态、`secondary` 强调；URL 文本可选择且不再跳转；原始链接按类型显示"查看原始文本 / 原始文件"。
-- API：密码保护笔记 `rawLink` 返回 `null`；预览与附件读取支持 `method` + `shareId` scope，同一内容存在多条分享时不再取错记录；过期只约束接收方；存储对象缺失返回 409 `shared_resource_missing`。
+- API：公开分享的 `rawLink` 始终返回，密码保护与过期由原始链接路由校验；预览与附件读取支持 `method` + `shareId` scope，同一内容存在多条分享时不再取错记录；过期只约束接收方；存储对象缺失返回 409 `shared_resource_missing`。
 - `packages/client`：新增 `ShareManagementRecordScope` 与统一的 scope query 构造。
 
 ### 11. 跨 1024px：分享管理组件被卸载，弹窗和表单状态丢失
@@ -190,11 +191,14 @@
 
 ## 超出初版审计范围的改动
 
-- 海报只读渲染：`public-share-body.ts` 识别 poster marker 并剥离标记文本，新增 `ReadOnlyPoster` 优先显示已保存预览图，缺失时在浏览器端渲染，失败回退 Markdown。
+- 海报只读渲染：`public-share-body.ts` 识别 poster marker 并剥离标记文本，新增 `ReadOnlyPoster` 优先显示已保存预览图（复用 `api.getResourceBlob` 与 `toDesktopResourceUrl`），缺失时在浏览器端渲染，失败回退 Markdown。
 - 暗色主题：`theme-tokens.css` 调整开关 token；`button.tsx` 导出暗色品牌类名供多处复用；`share-management.css` 增加 `.dark` 变量、控件尺寸与对话框动画修正；`ui-palette.test.mjs` 同步。
-- 撤销二次确认：新增 `ShareRevokeConfirmDialog`，在 5 个入口接入。
-- 转存前置校验：`share-management-transfer-service.ts` 校验源对象是否存在，文件夹查询改为取前 101 行以判定超限。
-- 新建子文件夹：附件移动对话框与转存对话框均支持内联创建。
+- 撤销二次确认：新增 `ShareRevokeConfirmDialog`，5 个入口共用 `useRevokeConfirm`，确认弹窗与请求状态只维护一份。
+- 转存前置校验：`share-management-transfer-service.ts` 在转存前校验源对象是否存在，覆盖笔记、笔记本、附件、文件夹与单资源；文件夹按 `MAX_SHARE_TRANSFER_RESOURCES + 1` 取行以判定超限，源对象存在性按固定并发分批检查，缺失时返回 409 `shared_resource_missing`。
+- 新建子文件夹：附件移动对话框与转存对话框均支持内联创建，并共用 `useCreateSubfolder`。
+- 共享交互 hook：复制反馈统一为 `useCopyFeedback`，撤销确认统一为 `useRevokeConfirm`，新建子文件夹统一为 `useCreateSubfolder`，各自只有一份实现。
+- 文案国际化：分享管理相关文案全部迁移到 `packages/shared/src/i18n/share-management/*`（9 种语言），组件内不再硬编码中文。
+- 样式归位：表格横向滚动提示样式独立为 `asset-markdown-preview.css`，导图控件样式独立为 `styles/globals/diagram-reader.css`。
 
 ## 最终落地的交互规则
 
@@ -203,11 +207,11 @@
 - coarse pointer：关键控件命中区不小于 44×44px（`edgeever-coarse-target` / `edgeever-touch-hit`），操作常显。
 - fine pointer：保持紧凑视觉尺寸，但 hover 不再是唯一入口。
 - 容器宽度决定形态：附件工具栏与网格、分享记录表格/卡片、导图控件均由容器查询驱动。
-- 视口仍决定页面级导航，以及附件条目动作、笔记卡片行级动作的桌面/移动切换。
+- 视口仍决定页面级导航与笔记卡片行级动作的桌面/移动切换；附件条目动作改由精细指针能力与容器宽度共同决定。
 
 ### 动作模型
 
-- 笔记、附件、分享记录各有一份动作定义，桌面菜单、移动面板、卡片操作栏与表格行操作只是 surface adapter。
+- 笔记、笔记本、附件、分享记录各有一份动作定义（`buildMemoActionGroups` / `buildNotebookActions` / `buildAssetEntryActions` / `buildRecordActions`），桌面菜单、移动面板、卡片操作栏与表格行操作只是 surface adapter。
 - 动作模型包含 handler、禁用条件、危险标记与子菜单，不复制文案与权限判断。
 - 以打开/导航为主的列表使用"主热区 + `…` + 底部面板"；记录列表使用"选中卡片 + 底部等宽操作栏"；批量选择使用独立复选框模式。
 
@@ -215,7 +219,7 @@
 
 - URL 文本可选择，不默认打开。
 - 复制/打开图标在桌面和移动端都常显，hover 只做视觉增强。
-- 当前链接为主；原始链接同构但低一级，只在 `rawLink` 实际可用时显示。
+- 当前链接为主；原始链接同构但低一级；分享详情弹窗与附件创建弹窗对分享者始终显示，访问是否成功由服务端校验。
 - footer 只承载对话框级动作，不承载链接级打开动作。
 
 ### 预览
@@ -228,10 +232,10 @@
 
 - 笔记列表：`apps/web/src/components/MemoCard.tsx`、`MemoListPane.tsx`、`MemoListMobileSheets.tsx`、`MemoNotebookSites.tsx`
 - 笔记详情与移动编辑：`apps/web/src/components/EditorPane.tsx`、`MobileStandaloneTiptapEditor.tsx`、`MobileStandaloneEditorParts.tsx`、`apps/web/src/mobile-edit.tsx`
-- 笔记本抽屉与工作区外壳：`apps/web/src/components/WorkspaceMobileChrome.tsx`、`WorkspaceApp.tsx`、`SettingsPane.tsx`、`EditorPaneErrorBoundary.tsx`
-- 附件：`apps/web/src/components/AssetsPane.tsx`、`assets/assets-pane.css`、`assets/AssetFolderTreeSelect.tsx`、`assets/AssetPickerDialog.tsx`
+- 笔记本抽屉与工作区外壳：`apps/web/src/components/WorkspaceMobileChrome.tsx`、`NotebookTreeItem.tsx`、`WorkspaceApp.tsx`、`SettingsPane.tsx`、`EditorPaneErrorBoundary.tsx`、`apps/web/src/lib/notebook-actions.ts`
+- 附件：`apps/web/src/components/AssetsPane.tsx`、`assets/assets-pane.css`、`assets/AssetFolderTreeSelect.tsx`、`assets/AssetPickerDialog.tsx`、`apps/web/src/lib/use-create-subfolder.ts`
 - 分享弹窗：`apps/web/src/components/dialogs/ShareDialogFrame.tsx`、`ShareMemoDialog.tsx`、`ShareNotebookDialog.tsx`、`AssetShareDialog.tsx`、`ConfirmDialogs.tsx`、`share-dialog-layout.ts`
-- 分享管理与预览：`apps/web/src/components/settings/ShareManagementCard.tsx`、`ShareManagementSection.tsx`、`ShareManagementDetailDialog.tsx`、`ShareManagementPreviewDialog.tsx`、`ShareManagementTransferDialog.tsx`、`share-management-actions.ts`、`share-management-utils.ts`、`share-management.css`
-- 只读渲染：`apps/web/src/components/ReadOnlyNoteBody.tsx`、`ReadOnlyX6Diagram.tsx`、`ReadOnlyPoster.tsx`、`AssetMarkdownPreview.tsx`、`AssetTextPreview.tsx`、`AssetTextEditor.tsx`、`apps/web/src/lib/public-share-body.ts`
+- 分享管理与预览：`apps/web/src/components/settings/ShareManagementCard.tsx`、`ShareManagementSection.tsx`、`ShareManagementDetailDialog.tsx`、`ShareManagementPreviewDialog.tsx`、`ShareManagementTransferDialog.tsx`、`use-share-block-card-mode.ts`、`share-management-actions.ts`、`share-management-utils.ts`、`share-management.css`
+- 只读渲染：`apps/web/src/components/ReadOnlyNoteBody.tsx`、`ReadOnlyX6Diagram.tsx`、`ReadOnlyPoster.tsx`、`AssetMarkdownPreview.tsx`、`AssetTextPreview.tsx`、`AssetTextEditor.tsx`、`asset-markdown-preview.css`、`apps/web/src/lib/public-share-body.ts`
 - 服务端与契约：`apps/api/src/share-management-routes.ts`、`share-management-service.ts`、`share-management-transfer-service.ts`、`packages/client/src/index.ts`、`packages/shared/src/diagram-reader.ts`
-- 主题与 i18n：`apps/web/src/styles/globals/theme-tokens.css`、`apps/web/src/components/ui/button.tsx`、`apps/web/src/lib/ui-palette.test.mjs`、`packages/shared/src/i18n/*`
+- 主题与 i18n：`apps/web/src/styles/globals/theme-tokens.css`、`apps/web/src/styles/globals/diagram-reader.css`、`apps/web/src/components/ui/button.tsx`、`apps/web/src/lib/ui-palette.test.mjs`、`packages/shared/src/i18n/*`、`packages/shared/src/i18n/share-management/*`

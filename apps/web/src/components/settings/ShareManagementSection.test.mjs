@@ -33,6 +33,10 @@ const mermaidViewerSource = readFileSync(new URL("../MermaidViewer.tsx", import.
 const docxAttachmentSource = readFileSync(new URL("../attachments/DocxAttachmentPreview.tsx", import.meta.url), "utf8");
 const docxPreviewHtmlSource = readFileSync(new URL("../attachments/docx-preview-html.ts", import.meta.url), "utf8");
 const previewActionGuardSource = readFileSync(new URL("../../lib/preview-action-guard.ts", import.meta.url), "utf8");
+const zhShareManagementSource = readFileSync(
+  new URL("../../../../../packages/shared/src/i18n/share-management/zh-CN.ts", import.meta.url),
+  "utf8",
+);
 
 describe("share management pagination and view reporting", () => {
   test("loads each section page from the server with filters and sorting", () => {
@@ -50,8 +54,8 @@ describe("share management pagination and view reporting", () => {
   });
 
   test("scopes the merged record search by kind and keeps filter actions beside the fields", () => {
-    expect(cardSource).toContain('<option value="">全部类型</option>');
-    expect(cardSource).toContain('aria-label="搜索类型"');
+    expect(cardSource).toContain('<option value="">{t("shareManagement.card.allTypes")}</option>');
+    expect(cardSource).toContain('aria-label={t("shareManagement.card.searchType")}');
     expect(cardSource).toContain('patchFilters({ kind: event.target.value as ShareManagementFilters["kind"] })');
     expect(cardSource).toContain("? [activeFilters.kind]");
     expect(cardSource).toContain("activeFilters.search.trim() || activeFilters.kind || activeFilterCount > 0");
@@ -74,15 +78,15 @@ describe("share management pagination and view reporting", () => {
     expect(sectionSource).toContain('column="viewCount"');
     expect(sectionSource).toContain('column="createdAt"');
     expect(sectionSource).toContain("query.fetchNextPage()");
-    expect(sectionSource).toContain('query.isFetchNextPageError ? <span className="esm-footer-error">加载更多失败</span>');
+    expect(sectionSource).toContain('<span className="esm-footer-error">{t("shareManagement.section.loadMoreFailed")}</span>');
     expect(sectionSource).toContain("query.refetch()");
     expect(cardSource).toContain("api.getShareManagementCounts()");
     expect(cardSource).not.toContain("api.getShareManagement()");
   });
 
   test("shows public-link password states and keeps metadata and folder action on separate lines", () => {
-    expect(sectionSource).toContain("密码状态：未启用");
-    expect(sectionSource).toContain("密码状态：已启用");
+    expect(sectionSource).toContain('t("shareManagement.section.passwordDisabledTip")');
+    expect(sectionSource).toContain('t("shareManagement.section.passwordEnabledTip")');
     expect(sectionSource).toContain('const metadataText = metadata.join(" · ")');
     expect(sectionSource).toContain('<Tip content={metadataText}>');
     expect(sectionSource).toContain('className="esm-content-meta-item esm-content-meta-summary"');
@@ -95,9 +99,9 @@ describe("share management pagination and view reporting", () => {
 
   test("keeps public link rows compact with always-visible copy and open actions", () => {
     expect(detailDialogSource).toContain("const LinkRow = (");
-    expect(detailDialogSource).toContain('label="当前链接"');
-    expect(detailDialogSource).toContain('const rawLabel = record.kind === "note" ? "原始文本链接" : "原始文件链接";');
-    expect(detailDialogSource).toContain('const rawOpenLabel = record.kind === "note" ? "查看原始文本" : "查看原始文件";');
+    expect(detailDialogSource).toContain('label={t("sharing.currentLinkLabel")}');
+    expect(detailDialogSource).toContain('const rawLabel = record.kind === "note" ? t("sharing.rawTextLinkLabel") : t("sharing.rawFileLinkLabel");');
+    expect(detailDialogSource).toContain('const rawOpenLabel = record.kind === "note" ? t("sharing.openRawText") : t("sharing.openRawFile");');
     expect(detailDialogSource).toContain("{rawUrl ? (");
     expect(detailDialogSource).toContain("esm-manage-link-field");
     expect(detailDialogSource).toContain("esm-manage-link-actions");
@@ -111,10 +115,10 @@ describe("share management pagination and view reporting", () => {
 
   test("confirms revoke actions in share creation and management surfaces", () => {
     expect(sectionSource).toContain("<ShareRevokeConfirmDialog");
-    expect(sectionSource).toContain("setCancelConfirmRecords([record])");
-    expect(sectionSource).toContain("setCancelConfirmRecords(selectedRecords)");
+    expect(sectionSource).toContain("revokeConfirm.request([record])");
+    expect(sectionSource).toContain("revokeConfirm.request(selectedRecords)");
     expect(detailDialogSource).toContain("<ShareRevokeConfirmDialog");
-    expect(detailDialogSource).toContain("setCancelShareOpen(true)");
+    expect(detailDialogSource).toContain("revokeConfirm.request");
   });
 
   test("shows record actions only for selected cards and keeps permission explanations out of the action panel", () => {
@@ -129,7 +133,8 @@ describe("share management pagination and view reporting", () => {
 
   test("keeps a disabled copy slot for internal shares so outgoing rows stay aligned", () => {
     expect(sectionSource).toContain('id: "copy"');
-    expect(sectionSource).toContain('label: record.method === "public" ? "复制链接" : "站内共享没有公开链接"');
+    expect(sectionSource).toContain('t("shareManagement.actions.copyLink")');
+    expect(sectionSource).toContain('t("shareManagement.section.noPublicLink")');
     expect(sectionSource).toContain('disabled: record.method !== "public"');
     expect(sectionSource).toContain("actions.push({");
   });
@@ -168,7 +173,7 @@ describe("share management pagination and view reporting", () => {
   test("uses record deletion permission independently from download and transfer permission", () => {
     expect(sectionSource).toContain("incoming && record.canDeleteRecord");
     expect(sectionSource).toContain("if (record.canDeleteRecord)");
-    expect(sectionSource).toContain('label: "删除记录"');
+    expect(sectionSource).toContain('label: t("shareManagement.actions.deleteRecord")');
   });
 
   test("keeps management dialog controls readable and unclipped across themes and narrow screens", () => {
@@ -189,7 +194,7 @@ describe("share management pagination and view reporting", () => {
     expect(previewSource).toContain("const [previewExpanded, setPreviewExpanded] = useState(false)");
     expect(previewSource).toContain("setPreviewExpanded(false)");
     expect(previewSource).toContain('previewExpanded && "is-expanded"');
-    expect(previewSource).toContain('aria-label={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}');
+    expect(previewSource).toContain('aria-label={previewExpanded ? t("shareManagement.preview.restoreWindow") : t("shareManagement.preview.expandWindow")}');
     expect(previewSource).toContain("aria-pressed={previewExpanded}");
     expect(previewSource).toContain("<Maximize2");
     expect(previewSource).toContain("<Minimize2");
@@ -214,9 +219,9 @@ describe("share management pagination and view reporting", () => {
     expect(previewSource).toContain("const dialogContentRef = useRef<HTMLDivElement | null>(null)");
     expect(previewSource).toContain("onOpenAutoFocus={(event) => {");
     expect(previewSource).toContain("dialogContentRef.current?.focus({ preventScroll: true })");
-    expect(previewSource).toContain('<ButtonTooltip title={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}>');
-    expect(previewSource).toContain('<ButtonTooltip title="关闭预览">');
-    expect(previewSource).toContain('aria-label="关闭预览"');
+    expect(previewSource).toContain('<ButtonTooltip title={previewExpanded ? t("shareManagement.preview.restoreWindow") : t("shareManagement.preview.expandWindow")}>');
+    expect(previewSource).toContain('<ButtonTooltip title={t("shareManagement.preview.close")}>');
+    expect(previewSource).toContain('aria-label={t("shareManagement.preview.close")}');
   });
   test("reports public note, notebook, and attachment views only when tracking is enabled", () => {
     expect(hookSource).toContain("api.recordPublicShareView");
@@ -234,7 +239,7 @@ describe("share management pagination and view reporting", () => {
     expect(detailDialogSource).toContain('t("sharing.locationHidden")');
     expect(detailDialogSource).not.toContain('label="访问统计"');
     expect(detailDialogSource).not.toContain("访问范围");
-    expect(detailDialogSource).toContain("接收人数：{recipientIds.length} 位");
+    expect(detailDialogSource).toContain('t("shareManagement.detail.recipientCount", { count: recipientIds.length })');
     expect(detailDialogSource).toContain("<InternalShareSettingsFields");
     expect(internalShareSettingsSource).toContain("<MapPinOff");
   });
@@ -308,27 +313,32 @@ describe("share management pagination and view reporting", () => {
     expect(previewSource).toContain("parseDiagramDocument(markdown)");
     expect(previewSource).toContain("parseInfographicDocument(markdown)");
     expect(previewSource).toContain("const wideContentAvailable =");
-    expect(previewSource).not.toContain("<WideContentToggle");
-    expect(previewSource).toContain("加宽正文");
-    expect(previewSource).toContain("DropdownMenuCheckboxItem");
+    expect(previewSource).toContain("<WideContentToggle");
+    expect(previewSource).toContain("onToggle={() => setWideContent((current) => !current)}");
+    expect(previewSource).toContain('className="esm-wide-toggle"');
     expect(previewSource).toContain("wideContent={applyWideContent}");
     expect(previewSource).toContain('className={cn("esm-preview-document", applyWideContent && "is-wide")}');
     expect(previewSource).toContain('className={cn("esm-preview-text", applyWideContent && "is-wide")}');
     expect(assetTextPreviewSource).toContain("wideContent={wideContent}");
     expect(shareManagementCss).toContain(".esm-preview-document.is-wide, .esm-preview-text.is-wide { width: 100%; max-width: none; }");
     expect(shareManagementCss).toContain(".esm-preview-document.is-wide .edgeever-editor > div, .esm-preview-text.is-wide .asset-markdown-preview > div { max-width: none; }");
-    expect(shareManagementCss).not.toContain(".esm-preview-header-actions .esm-wide-toggle");
+    expect(shareManagementCss).toContain(".esm-preview-dialog.is-expanded .esm-wide-toggle { display: none; }");
   });
 
   test("reports storage and expiry transfer failures accurately", () => {
-    expect(shareTransferErrorMessage({ code: "shared_resource_missing" })).toBe("共享文件已被删除");
-    expect(shareTransferErrorMessage({ code: "share_expired" })).toBe("分享已过期，无法转存");
-    expect(shareTransferErrorMessage(new Error("network"))).toBe("转存失败，请稍后重试");
-    expect(sharePreviewErrorMessage({ code: "shared_resource_missing" })).toBe("共享文件已被删除");
-    expect(sharePreviewErrorMessage({ code: "share_expired" })).toBe("该分享已过期，无法预览。");
+    const translateKey = (key) => key;
+    expect(shareTransferErrorMessage({ code: "shared_resource_missing" }, translateKey)).toBe("shareManagement.errors.sharedResourceMissing");
+    expect(shareTransferErrorMessage({ code: "share_expired" }, translateKey)).toBe("shareManagement.errors.transferShareExpired");
+    expect(shareTransferErrorMessage(new Error("network"), translateKey)).toBe("shareManagement.errors.transferFailed");
+    expect(sharePreviewErrorMessage({ code: "shared_resource_missing" }, translateKey)).toBe("shareManagement.errors.sharedResourceMissing");
+    expect(sharePreviewErrorMessage({ code: "share_expired" }, translateKey)).toBe("shareManagement.errors.previewExpired");
+    expect(zhShareManagementSource).toContain('sharedResourceMissing: "共享文件已被删除"');
+    expect(zhShareManagementSource).toContain('transferShareExpired: "分享已过期，无法转存"');
+    expect(zhShareManagementSource).toContain('transferFailed: "转存失败，请稍后重试"');
+    expect(zhShareManagementSource).toContain('previewExpired: "该分享已过期，无法预览。"');
     expect(previewSource).toContain("assetBlobQuery.isError");
-    expect(previewSource).toContain("sharePreviewErrorMessage(assetBlobQuery.error)");
-    expect(cardSource).toContain('feedback(shareTransferErrorMessage(error), "error")');
+    expect(previewSource).toContain("sharePreviewErrorMessage(assetBlobQuery.error, t)");
+    expect(cardSource).toContain('feedback(shareTransferErrorMessage(error, t), "error")');
     expect(cardSource).not.toContain("转存失败，请检查分享权限与有效期");
   });
 });

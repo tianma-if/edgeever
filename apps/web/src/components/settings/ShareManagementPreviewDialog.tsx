@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type ClipboardEvent, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import {
   isEditableTextResource,
   parseDiagramDocument,
@@ -39,7 +40,7 @@ import { WideContentToggle } from "@/components/WideContentToggle";
 import { AudioAttachmentPlayer } from "@/components/attachments/AudioAttachmentPlayer";
 import { VideoAttachmentPlayer } from "@/components/attachments/VideoAttachmentPlayer";
 import { PdfViewer } from "@/components/pdf/PdfViewer";
-import { api, ApiRequestError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import {
   blockRestrictedPreviewAction,
@@ -48,7 +49,9 @@ import {
 } from "@/lib/preview-action-guard";
 import { cn } from "@/lib/utils";
 import {
+  ASSET_TYPE_LABEL,
   SHARE_KIND_LABEL,
+  SHARE_METHOD_LABEL,
   displayPersonName,
   formatBytes,
   formatShareDate,
@@ -114,6 +117,7 @@ export const ShareManagementPreviewDialog = ({
   onTransfer: (record: ShareManagementRecord, resource?: { id: string; filename: string } | null) => Promise<void>;
   onFeedback: (message: string, tone?: "success" | "error") => void;
 }) => {
+  const { t } = useTranslation();
   const dialogContentRef = useRef<HTMLDivElement | null>(null);
   const [notebookNoteId, setNotebookNoteId] = useState<string | null>(null);
   const [folderId, setFolderId] = useState<string | null>(null);
@@ -185,7 +189,7 @@ export const ShareManagementPreviewDialog = ({
         : record?.assetType ?? null;
   const assetUrl = useObjectUrl(assetBlobQuery.data);
   const assetPreviewError = assetBlobQuery.isError
-    ? sharePreviewErrorMessage(assetBlobQuery.error)
+    ? sharePreviewErrorMessage(assetBlobQuery.error, t)
     : null;
   const [resolvedText, setResolvedText] = useState<string | null>(null);
   useEffect(() => {
@@ -280,17 +284,23 @@ export const ShareManagementPreviewDialog = ({
   const previewLocked = readOnly;
   const isFolderBrowser = !previewResource && activeAssetType === "folder";
   const previewSubtitle = previewResource
-    ? `来自：${record.title}`
+    ? t("shareManagement.preview.from", { title: record.title })
     : selectedNote
-      ? `来自：${notebook?.title || record.title}`
+      ? t("shareManagement.preview.from", { title: notebook?.title || record.title })
       : direction === "incoming"
-        ? `分享人：${displayPersonName(record.owner) || "-"} · ${record.method === "public" ? "公开链接" : "站内共享"}`
-        : `${record.method === "public" ? "公开链接" : "站内共享"} · ${SHARE_KIND_LABEL[record.kind]}`;
+        ? t("shareManagement.preview.ownerLine", {
+            name: displayPersonName(record.owner) || "-",
+            method: t(record.method === "public" ? SHARE_METHOD_LABEL.public : SHARE_METHOD_LABEL.internal),
+          })
+        : t("shareManagement.preview.methodKindLine", {
+            method: t(record.method === "public" ? SHARE_METHOD_LABEL.public : SHARE_METHOD_LABEL.internal),
+            kind: t(SHARE_KIND_LABEL[record.kind]),
+          });
   const downloadLabel = isFolderBrowser || record.kind === "notebook"
-    ? "下载 ZIP"
+    ? t("shareManagement.actions.downloadZip")
     : record.kind === "note"
-      ? "下载 Markdown"
-      : "下载";
+      ? t("shareManagement.actions.downloadMarkdown")
+      : t("shareManagement.actions.download");
   const copyMarkdown = !previewResource
     ? selectedNote?.contentMarkdown ?? (record.kind === "note" ? note?.contentMarkdown : null)
     : null;
@@ -300,19 +310,19 @@ export const ShareManagementPreviewDialog = ({
     && record.canCopy
     && !previewLocked;
   const previewStatusText = record.status === "expired"
-    ? "分享已过期"
+    ? t("shareManagement.preview.expired")
     : readOnly
-      ? "仅查看"
-      : "预览模式";
+      ? t("shareManagement.preview.readOnly")
+      : t("shareManagement.preview.previewMode");
   const previewRestriction = readOnly
-    ? "复制、下载与转存不可用"
+    ? t("shareManagement.preview.actionsUnavailable")
     : direction === "incoming" && !record.canCopy
-      ? "已禁用复制"
+      ? t("shareManagement.preview.copyDisabled")
       : null;
   const copyContent = () => {
     if (!canCopy) return;
     void copyTextToClipboard(copyMarkdown ?? "").then((ok) => {
-      onFeedback(ok ? "笔记内容已复制" : "浏览器未允许剪贴板访问", ok ? "success" : "error");
+      onFeedback(ok ? t("shareManagement.preview.noteCopied") : t("shareManagement.clipboardBlocked"), ok ? "success" : "error");
     });
   };
 
@@ -367,11 +377,11 @@ export const ShareManagementPreviewDialog = ({
           </div>
           <div className="esm-preview-header-actions">
             {showCopy ? (
-              <ButtonTooltip title="复制内容">
+              <ButtonTooltip title={t("shareManagement.preview.copyContent")}>
                 <button
                   type="button"
                   className="esm-button icon-only subtle"
-                  aria-label="复制内容"
+                  aria-label={t("shareManagement.preview.copyContent")}
                   disabled={!canCopy}
                   onClick={() => copyContent()}
                 >
@@ -386,19 +396,19 @@ export const ShareManagementPreviewDialog = ({
                 className="esm-wide-toggle"
               />
             ) : null}
-            <ButtonTooltip title={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}>
+            <ButtonTooltip title={previewExpanded ? t("shareManagement.preview.restoreWindow") : t("shareManagement.preview.expandWindow")}>
               <button
                 type="button"
                 className="esm-button icon-only subtle"
-                aria-label={previewExpanded ? "恢复预览窗口" : "放大预览窗口"}
+                aria-label={previewExpanded ? t("shareManagement.preview.restoreWindow") : t("shareManagement.preview.expandWindow")}
                 aria-pressed={previewExpanded}
                 onClick={() => setPreviewExpanded((expanded) => !expanded)}
               >
                 {previewExpanded ? <Minimize2 className="esm-icon" /> : <Maximize2 className="esm-icon" />}
               </button>
             </ButtonTooltip>
-            <ButtonTooltip title="关闭预览">
-              <DialogClose className="esm-button icon-only subtle" aria-label="关闭预览">
+            <ButtonTooltip title={t("shareManagement.preview.close")}>
+              <DialogClose className="esm-button icon-only subtle" aria-label={t("shareManagement.preview.close")}>
                 <X className="esm-icon" />
               </DialogClose>
             </ButtonTooltip>
@@ -416,12 +426,10 @@ export const ShareManagementPreviewDialog = ({
           }}
         >
             {previewQuery.isPending ? (
-              <div className="esm-preview-state"><LoaderCircle className="esm-icon esm-spin" />正在加载预览</div>
+              <div className="esm-preview-state"><LoaderCircle className="esm-icon esm-spin" />{t("shareManagement.preview.loading")}</div>
             ) : previewQuery.isError ? (
               <div className="esm-preview-state error">
-                {previewQuery.error instanceof ApiRequestError && previewQuery.error.status === 410
-                  ? "该分享已过期，无法预览。"
-                  : "无法加载预览，请检查分享状态后重试。"}
+                {sharePreviewErrorMessage(previewQuery.error, t)}
               </div>
             ) : assetPreviewError ? (
               <div className="esm-preview-state error">{assetPreviewError}</div>
@@ -439,7 +447,7 @@ export const ShareManagementPreviewDialog = ({
                   wideContent={applyWideContent}
                   diagramControls
                   tableScrollHint
-                  onRenderError={() => onFeedback("预览渲染失败", "error")}
+                  onRenderError={() => onFeedback(t("shareManagement.preview.renderFailed"), "error")}
                 />
               </div>
             ) : notebook ? (
@@ -457,20 +465,20 @@ export const ShareManagementPreviewDialog = ({
                     wideContent={applyWideContent}
                     diagramControls
                     tableScrollHint
-                    onRenderError={() => onFeedback("预览渲染失败", "error")}
+                    onRenderError={() => onFeedback(t("shareManagement.preview.renderFailed"), "error")}
                   />
                 </div>
               ) : (
                 <div className="esm-preview-notebook">
-                  <div className="esm-preview-notebook-header"><NotebookText className="esm-icon esm-icon-xs" />{notebook.notes.length} 篇笔记 · {notebook.title}</div>
+                  <div className="esm-preview-notebook-header"><NotebookText className="esm-icon esm-icon-xs" />{t("shareManagement.preview.noteCountLine", { count: notebook.notes.length, title: notebook.title })}</div>
                   <div>
                     {notebook.notes.map((item) => (
                       <button key={item.id} type="button" className="esm-preview-notebook-row" onClick={() => setNotebookNoteId(item.id)}>
                         <FileText className="esm-icon esm-icon-xs" />
                         <span>
-                          {item.title || "无标题笔记"}
+                          {item.title || t("shareManagement.preview.untitledNote")}
                           {item.notebookName ? ` · ${item.notebookName}` : ""}
-                          {" "}· 最近更新：{formatShareDate(item.updatedAt)}
+                          {" "}· {t("shareManagement.preview.lastUpdated", { date: formatShareDate(item.updatedAt, t) })}
                         </span>
                         <ChevronRight className="esm-icon esm-icon-xs" />
                       </button>
@@ -488,7 +496,7 @@ export const ShareManagementPreviewDialog = ({
                         setFolderSearch("");
                         setFolderId(breadcrumb[index - 1]?.id ?? record.folderId);
                       }
-                    }}><ArrowLeft className="esm-icon esm-icon-xs" />返回</button>
+                    }}><ArrowLeft className="esm-icon esm-icon-xs" />{t("shareManagement.preview.back")}</button>
                     <div className="esm-preview-breadcrumb">
                       <Folder className="esm-icon esm-icon-xs esm-preview-folder-icon" />
                       {breadcrumb.map((item, index) => (
@@ -504,7 +512,7 @@ export const ShareManagementPreviewDialog = ({
                   </div>
                   <label className="esm-preview-folder-search">
                     <Search className="esm-icon esm-icon-xs" />
-                    <input value={folderSearch} placeholder="在当前文件夹内搜索" onChange={(event) => setFolderSearch(event.target.value)} />
+                    <input value={folderSearch} placeholder={t("shareManagement.preview.searchInFolder")} onChange={(event) => setFolderSearch(event.target.value)} />
                   </label>
                 </div>
                 <div className="esm-preview-folder-list">
@@ -538,13 +546,13 @@ export const ShareManagementPreviewDialog = ({
                           <Eye className="esm-icon esm-icon-xs" />
                         </button>
                       ))}
-                      {visibleFolders.length === 0 && visibleResources.length === 0 ? <div className="esm-preview-folder-empty">当前文件夹为空</div> : null}
+                      {visibleFolders.length === 0 && visibleResources.length === 0 ? <div className="esm-preview-folder-empty">{t("shareManagement.preview.folderEmpty")}</div> : null}
                     </>
                   )}
                 </div>
                 {visibleFolders.length > 0 || visibleResources.length > 0 ? (
                   <div className="esm-preview-folder-pagination">
-                    <span>已显示 {visibleResources.length} 个文件</span>
+                    <span>{t("shareManagement.preview.showingFiles", { count: visibleResources.length })}</span>
                     {folderQuery.hasNextPage ? (
                       <button
                         type="button"
@@ -553,9 +561,9 @@ export const ShareManagementPreviewDialog = ({
                         onClick={() => void folderQuery.fetchNextPage()}
                       >
                         {folderQuery.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
-                        加载更多
+                        {t("sharing.loadMore")}
                       </button>
-                    ) : <span>已全部加载</span>}
+                    ) : <span>{t("shareManagement.preview.allLoaded")}</span>}
                   </div>
                 ) : null}
               </div>
@@ -565,7 +573,7 @@ export const ShareManagementPreviewDialog = ({
                   <button
                     type="button"
                     className="esm-preview-image-trigger"
-                    aria-label={`放大预览 ${activeAssetTitle}`}
+                    aria-label={t("shareManagement.preview.zoomInAria", { title: activeAssetTitle })}
                     onClick={() => setImagePreviewOpen(true)}
                   >
                     <img src={assetUrl} alt={activeAssetTitle} draggable={false} />
@@ -603,8 +611,8 @@ export const ShareManagementPreviewDialog = ({
                 {assetUrl ? (
                   <AudioAttachmentPlayer
                     src={assetUrl}
-                    label={`${activeAssetTitle} 音频播放器`}
-                    unavailableMessage="音频无法播放"
+                    label={t("shareManagement.preview.audioPlayerLabel", { title: activeAssetTitle })}
+                    unavailableMessage={t("shareManagement.preview.audioUnavailable")}
                   />
                 ) : <LoaderCircle className="h-6 w-6 animate-spin text-slate-400" />}
               </div>
@@ -613,8 +621,8 @@ export const ShareManagementPreviewDialog = ({
                 {assetUrl ? (
                   <VideoAttachmentPlayer
                     src={assetUrl}
-                    label={`${activeAssetTitle} 视频播放器`}
-                    unavailableMessage="视频无法播放"
+                    label={t("shareManagement.preview.videoPlayerLabel", { title: activeAssetTitle })}
+                    unavailableMessage={t("shareManagement.preview.videoUnavailable")}
                   />
                 ) : <LoaderCircle className="h-6 w-6 animate-spin text-slate-300" />}
               </div>
@@ -622,8 +630,8 @@ export const ShareManagementPreviewDialog = ({
               <div className="esm-preview-file">
                 <span className="esm-preview-file-icon"><Paperclip className="esm-icon" /></span>
                 <strong>{activeAssetTitle}</strong>
-                <span>{activeAssetMimeType || "文件"} · {formatBytes(activeAssetByteSize)}</span>
-                <span>{previewLocked ? "此文件暂不支持在线预览。" : "此文件暂不支持在线预览，可下载后查看。"}</span>
+                <span>{activeAssetMimeType || t(ASSET_TYPE_LABEL.file)} · {formatBytes(activeAssetByteSize)}</span>
+                <span>{previewLocked ? t("shareManagement.preview.unsupportedPreview") : t("shareManagement.preview.unsupportedPreviewDownload")}</span>
               </div>
             )}
           </div>
@@ -635,9 +643,9 @@ export const ShareManagementPreviewDialog = ({
                   <button type="button" className="esm-button" onClick={() => {
                     setPreviewResource(null);
                     setFolderSearch("");
-                  }}><ArrowLeft className="esm-icon esm-icon-xs" />返回目录</button>
+                  }}><ArrowLeft className="esm-icon esm-icon-xs" />{t("shareManagement.preview.backToFolder")}</button>
                 ) : (
-                  <button type="button" className="esm-button" onClick={() => setNotebookNoteId(null)}><ArrowLeft className="esm-icon esm-icon-xs" />返回目录</button>
+                  <button type="button" className="esm-button" onClick={() => setNotebookNoteId(null)}><ArrowLeft className="esm-icon esm-icon-xs" />{t("shareManagement.preview.backToFolder")}</button>
                 )}
               </div>
             ) : null}
@@ -647,7 +655,7 @@ export const ShareManagementPreviewDialog = ({
                   {exporting === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}{downloadLabel}
                 </button>
                 <button type="button" className="esm-button primary" disabled={!canExport || exporting !== null} onClick={() => void transfer()}>
-                  {exporting === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}转存
+                  {exporting === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}{t("shareManagement.actions.transfer")}
                 </button>
               </div>
             ) : null}
@@ -657,13 +665,13 @@ export const ShareManagementPreviewDialog = ({
           <Suspense fallback={null}>
             <ImageViewer
               alt={activeAssetTitle}
-              closeLabel="关闭图片预览"
+              closeLabel={t("shareManagement.preview.closeImage")}
               locked={previewLocked}
               open
               src={assetUrl}
-              viewerLabel="图片预览"
-              zoomInLabel="放大图片"
-              zoomOutLabel="缩小图片"
+              viewerLabel={t("shareManagement.preview.imageViewer")}
+              zoomInLabel={t("shareManagement.preview.zoomIn")}
+              zoomOutLabel={t("shareManagement.preview.zoomOut")}
               onClose={() => setImagePreviewOpen(false)}
             />
           </Suspense>

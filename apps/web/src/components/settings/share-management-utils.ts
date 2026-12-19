@@ -8,53 +8,55 @@ import { getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 
 export type ShareManagementDirection = "outgoing" | "incoming";
 
+export type ShareManagementTranslate = (key: string, options?: Record<string, unknown>) => string;
+
 export const SHARE_KIND_LABEL: Record<ShareManagementKind, string> = {
-  note: "笔记",
-  notebook: "笔记本",
-  asset: "附件",
+  note: "shareManagement.kind.note",
+  notebook: "shareManagement.kind.notebook",
+  asset: "shareManagement.kind.asset",
 };
 
 export const SHARE_METHOD_LABEL = {
-  public: "公开链接",
-  internal: "站内共享",
+  public: "shareManagement.method.public",
+  internal: "shareManagement.method.internal",
 } as const;
 
 export const SHARE_PERMISSION_LABEL = {
-  read: "仅查看",
-  download: "可下载与转存",
+  read: "shareManagement.permission.read",
+  download: "shareManagement.permission.download",
 } as const;
 
 export const SHARE_STATUS_LABEL = {
-  valid: "有效",
-  expired: "已过期",
+  valid: "shareManagement.status.valid",
+  expired: "shareManagement.status.expired",
 } as const;
 
 export const ASSET_TYPE_LABEL: Record<ShareManagementAssetType, string> = {
-  folder: "文件夹",
-  image: "图片",
-  pdf: "PDF",
-  text: "文本",
-  audio: "音频",
-  video: "视频",
-  file: "文件",
+  folder: "shareManagement.assetType.folder",
+  image: "shareManagement.assetType.image",
+  pdf: "shareManagement.assetType.pdf",
+  text: "shareManagement.assetType.text",
+  audio: "shareManagement.assetType.audio",
+  video: "shareManagement.assetType.video",
+  file: "shareManagement.assetType.file",
 };
 
 export const displayPersonName = (person: ShareManagementOwner | null | undefined) => (
   person?.displayName?.trim() || person?.username || ""
 );
 
-export const formatShareDate = (value: string | null | undefined) => {
-  if (!value) return "永久有效";
+export const formatShareDate = (value: string | null | undefined, t: ShareManagementTranslate) => {
+  if (!value) return t("shareManagement.neverExpires");
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
   return `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
 };
 
-export const formatShareDateTime = (value: string | null | undefined) => {
-  if (!value) return "暂无访问记录";
+export const formatShareDateTime = (value: string | null | undefined, t: ShareManagementTranslate) => {
+  if (!value) return t("shareManagement.noViewRecords");
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
-  return `${formatShareDate(value)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return `${formatShareDate(value, t)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 };
 
 export const formatBytes = (bytes: number | null | undefined) => {
@@ -72,37 +74,40 @@ export const absoluteShareUrl = (value: string | null | undefined) => {
   return `${origin.replace(/\/$/, "")}${value.startsWith("/") ? value : `/${value}`}`;
 };
 
-export const copyValueForRecord = (record: ShareManagementRecord) => {
+export const copyValueForRecord = (record: ShareManagementRecord, t: ShareManagementTranslate) => {
   const link = absoluteShareUrl(record.link);
   if (!link) return "";
   return record.password
-    ? `链接：${link} 密码：${record.password}`
-    : `链接：${link}`;
+    ? t("shareManagement.copyValue.linkWithPassword", { link, password: record.password })
+    : t("shareManagement.copyValue.link", { link });
 };
 
 export const recordMetadata = (
   record: ShareManagementRecord,
   direction: ShareManagementDirection,
+  t: ShareManagementTranslate,
 ) => {
   if (record.kind === "notebook") {
     return [
-      `${record.noteCount ?? 0} 篇笔记`,
-      `${record.childNotebookCount ?? 0} 个子笔记本`,
-      `最近更新：${formatShareDate(record.updatedAt)}`,
+      t("shareManagement.metadata.noteCount", { count: record.noteCount ?? 0 }),
+      t("shareManagement.metadata.childNotebookCount", { count: record.childNotebookCount ?? 0 }),
+      t("shareManagement.metadata.lastUpdated", { date: formatShareDate(record.updatedAt, t) }),
     ];
   }
   if (record.kind === "asset") {
     return [
-      `类型：${record.assetType ? ASSET_TYPE_LABEL[record.assetType] : "文件"}`,
-      record.byteSize ? `大小：${formatBytes(record.byteSize)}` : null,
-      `最近更新：${formatShareDate(record.updatedAt)}`,
+      t("shareManagement.metadata.type", {
+        type: record.assetType ? t(ASSET_TYPE_LABEL[record.assetType]) : t(ASSET_TYPE_LABEL.file),
+      }),
+      record.byteSize ? t("shareManagement.metadata.size", { size: formatBytes(record.byteSize) }) : null,
+      t("shareManagement.metadata.lastUpdated", { date: formatShareDate(record.updatedAt, t) }),
     ].filter((item): item is string => Boolean(item));
   }
   return [
     direction === "outgoing" || record.showLocation
-      ? (record.notebookName || "未分类")
-      : "未公开",
-    `最近更新：${formatShareDate(record.updatedAt)}`,
+      ? (record.notebookName || t("shareManagement.metadata.uncategorized"))
+      : t("shareManagement.metadata.hidden"),
+    t("shareManagement.metadata.lastUpdated", { date: formatShareDate(record.updatedAt, t) }),
   ];
 };
 
@@ -115,22 +120,20 @@ export const shareRecordContentId = (record: ShareManagementRecord) => (
   record.kind === "asset" ? record.folderId ?? record.resourceId ?? record.contentId : record.contentId
 );
 
-const SHARED_RESOURCE_MISSING_MESSAGE = "共享文件已被删除";
-
-const SHARE_TRANSFER_ERROR_MESSAGES: Record<string, string> = {
-  share_expired: "分享已过期，无法转存",
-  forbidden: "当前分享不允许转存",
-  shared_resource_missing: SHARED_RESOURCE_MISSING_MESSAGE,
-  duplicate_resource_missing: "共享内容中有文件已不在存储中，无法转存",
-  transfer_too_large: "转存内容超过数量或大小限制",
-  duplicate_too_large: "转存内容超过数量或大小限制",
-  duplicate_unsupported: "共享内容包含暂不支持转存的文件",
-  resource_folder_not_found: "目标附件文件夹已不存在，请重新选择",
-  notebook_required: "请选择目标笔记本",
-  notebook_not_found: "目标笔记本已不存在，请重新选择",
-  empty_selection: "请至少选择一个文件或文件夹",
-  invalid_selection: "所选内容已不在分享范围内",
-  not_found: "分享内容已不存在或已取消",
+const SHARE_TRANSFER_ERROR_KEYS: Record<string, string> = {
+  share_expired: "shareManagement.errors.transferShareExpired",
+  forbidden: "shareManagement.errors.transferForbidden",
+  shared_resource_missing: "shareManagement.errors.sharedResourceMissing",
+  duplicate_resource_missing: "shareManagement.errors.transferDuplicateResourceMissing",
+  transfer_too_large: "shareManagement.errors.transferTooLarge",
+  duplicate_too_large: "shareManagement.errors.transferTooLarge",
+  duplicate_unsupported: "shareManagement.errors.transferUnsupported",
+  resource_folder_not_found: "shareManagement.errors.transferFolderNotFound",
+  notebook_required: "shareManagement.errors.transferNotebookRequired",
+  notebook_not_found: "shareManagement.errors.transferNotebookNotFound",
+  empty_selection: "shareManagement.errors.transferEmptySelection",
+  invalid_selection: "shareManagement.errors.transferInvalidSelection",
+  not_found: "shareManagement.errors.contentGone",
 };
 
 const shareErrorCode = (error: unknown) => {
@@ -139,19 +142,19 @@ const shareErrorCode = (error: unknown) => {
   return typeof code === "string" ? code : null;
 };
 
-export const shareTransferErrorMessage = (error: unknown) => {
+export const shareTransferErrorMessage = (error: unknown, t: ShareManagementTranslate) => {
   const code = shareErrorCode(error);
   return code
-    ? SHARE_TRANSFER_ERROR_MESSAGES[code] ?? "转存失败，请稍后重试"
-    : "转存失败，请稍后重试";
+    ? t(SHARE_TRANSFER_ERROR_KEYS[code] ?? "shareManagement.errors.transferFailed")
+    : t("shareManagement.errors.transferFailed");
 };
 
-export const sharePreviewErrorMessage = (error: unknown) => {
+export const sharePreviewErrorMessage = (error: unknown, t: ShareManagementTranslate) => {
   const code = shareErrorCode(error);
-  if (code === "shared_resource_missing") return SHARED_RESOURCE_MISSING_MESSAGE;
-  if (code === "share_expired") return "该分享已过期，无法预览。";
-  if (code === "not_found") return "分享内容已不存在或已取消";
-  return "无法加载预览，请稍后重试。";
+  if (code === "shared_resource_missing") return t("shareManagement.errors.sharedResourceMissing");
+  if (code === "share_expired") return t("shareManagement.errors.previewExpired");
+  if (code === "not_found") return t("shareManagement.errors.contentGone");
+  return t("shareManagement.errors.previewLoadFailed");
 };
 
 export const isPublicShare = (record: ShareManagementRecord) => record.method === "public";

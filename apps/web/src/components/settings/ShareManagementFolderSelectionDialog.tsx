@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import type {
   ResourceFolder,
   ResourceFolderItemsResponse,
@@ -119,6 +120,7 @@ const FolderNode = ({
   toggleNode: (node: NodeMeta) => void;
   registerNodes: (nodes: NodeMeta[]) => void;
 }) => {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const query = useFolderItems(folder.id, expanded);
   const children = useMemo(() => flattenPages(query.data?.pages), [query.data?.pages]);
@@ -153,7 +155,9 @@ const FolderNode = ({
         <button
           type="button"
           className="esm-folder-picker-chevron"
-          aria-label={expanded ? `收起${folder.name}` : `展开${folder.name}`}
+          aria-label={expanded
+            ? t("shareManagement.folderSelection.collapseAria", { name: folder.name })
+            : t("shareManagement.folderSelection.expandAria", { name: folder.name })}
           aria-expanded={expanded}
           onClick={() => setExpanded((current) => !current)}
         >
@@ -162,24 +166,27 @@ const FolderNode = ({
         <SelectionCheckbox
           checked={state.checked}
           indeterminate={state.indeterminate}
-          label={`选择文件夹 ${folder.name}`}
+          label={t("shareManagement.folderSelection.selectFolderAria", { name: folder.name })}
           onChange={() => toggleNode(node)}
         />
         <Folder className="esm-icon esm-icon-xs esm-folder-icon" />
         <span className="esm-folder-picker-name">{folder.name}</span>
         <span className="esm-folder-picker-summary">
-          {folder.recursiveFolderCount ?? 0} 个文件夹 · {folder.recursiveFileCount ?? 0} 个文件
+          {t("shareManagement.folderSelection.summary", {
+            folders: folder.recursiveFolderCount ?? 0,
+            files: folder.recursiveFileCount ?? 0,
+          })}
         </span>
       </div>
       {expanded ? (
         <div role="group">
           {query.isPending ? (
             <div className="esm-folder-picker-loading" style={{ paddingLeft: `${48 + depth * 18}px` }}>
-              <LoaderCircle className="esm-icon esm-icon-xs esm-spin" />正在加载
+              <LoaderCircle className="esm-icon esm-icon-xs esm-spin" />{t("common.loading")}
             </div>
           ) : query.isError ? (
             <div className="esm-folder-picker-loading error" style={{ paddingLeft: `${48 + depth * 18}px` }}>
-              加载失败
+              {t("shareManagement.folderSelection.loadFailed")}
             </div>
           ) : (
             <>
@@ -205,7 +212,7 @@ const FolderNode = ({
                     <SelectionCheckbox
                       checked={resourceState.checked}
                       indeterminate={resourceState.indeterminate}
-                      label={`选择文件 ${resource.filename || resource.id}`}
+                      label={t("shareManagement.folderSelection.selectFileAria", { name: resource.filename || resource.id })}
                       onChange={() => toggleNode({
                         id: resource.id,
                         parentId: resource.folderId,
@@ -229,11 +236,11 @@ const FolderNode = ({
                   onClick={() => void query.fetchNextPage()}
                 >
                   {query.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
-                  加载更多
+                  {t("sharing.loadMore")}
                 </button>
               ) : null}
               {!query.hasNextPage && children.folders.length === 0 && children.resources.length === 0 ? (
-                <div className="esm-folder-picker-loading" style={{ paddingLeft: `${48 + depth * 18}px` }}>当前文件夹为空</div>
+                <div className="esm-folder-picker-loading" style={{ paddingLeft: `${48 + depth * 18}px` }}>{t("shareManagement.folderSelection.folderEmpty")}</div>
               ) : null}
             </>
           )}
@@ -256,6 +263,7 @@ export const ShareManagementFolderSelectionDialog = ({
   onDownload: (selection: ShareManagementAssetSelection) => Promise<void>;
   onTransfer: (selection: ShareManagementAssetSelection) => void;
 }) => {
+  const { t } = useTranslation();
   const [nodes, setNodes] = useState<Map<string, NodeMeta>>(() => new Map());
   const [overrides, setOverrides] = useState<Map<string, SelectionState>>(() => new Map());
   const [working, setWorking] = useState<"download" | null>(null);
@@ -428,22 +436,22 @@ export const ShareManagementFolderSelectionDialog = ({
       <DialogContent className="esm-dialog esm-folder-picker-dialog" showCloseButton={false} aria-describedby={undefined}>
         <DialogHeader className="esm-dialog-header">
           <div className="esm-dialog-heading">
-            <DialogTitle className="esm-dialog-title">选择文件夹内容</DialogTitle>
+            <DialogTitle className="esm-dialog-title">{t("shareManagement.folderSelection.title")}</DialogTitle>
             <DialogDescription className="esm-dialog-subtitle">
-              默认包含全部内容；取消部分项目后，将按当前选择批量操作。
+              {t("shareManagement.folderSelection.description")}
             </DialogDescription>
           </div>
           <DialogClose asChild>
-            <button type="button" className="esm-button icon-only subtle" aria-label="关闭文件夹选择">
+            <button type="button" className="esm-button icon-only subtle" aria-label={t("shareManagement.folderSelection.close")}>
               <X className="esm-icon" />
             </button>
           </DialogClose>
         </DialogHeader>
-        <div className="esm-folder-picker-tree" role="tree" aria-label="选择文件夹内容">
+        <div className="esm-folder-picker-tree" role="tree" aria-label={t("shareManagement.folderSelection.title")}>
           {rootQuery.isPending ? (
-            <div className="esm-folder-picker-loading"><LoaderCircle className="esm-icon esm-spin" />正在加载文件夹</div>
+            <div className="esm-folder-picker-loading"><LoaderCircle className="esm-icon esm-spin" />{t("shareManagement.folderSelection.loadingFolders")}</div>
           ) : rootQuery.isError || !rootFolder ? (
-            <div className="esm-folder-picker-loading error">无法加载文件夹内容，请稍后重试</div>
+            <div className="esm-folder-picker-loading error">{t("shareManagement.folderSelection.loadFolderFailed")}</div>
           ) : (
             <>
               <div className="esm-folder-picker-row root">
@@ -451,7 +459,7 @@ export const ShareManagementFolderSelectionDialog = ({
                 <SelectionCheckbox
                   checked={stateFor(rootFolder.id).checked}
                   indeterminate={stateFor(rootFolder.id).indeterminate}
-                  label={`选择文件夹 ${rootFolder.name}`}
+                  label={t("shareManagement.folderSelection.selectFolderAria", { name: rootFolder.name })}
                   onChange={() => toggleNode(nodes.get(rootFolder.id) ?? {
                     id: rootFolder.id,
                     parentId: null,
@@ -462,7 +470,10 @@ export const ShareManagementFolderSelectionDialog = ({
                 />
                 <span className="esm-folder-picker-name">{record.title}</span>
                 <span className="esm-folder-picker-summary">
-                  {rootFolder.recursiveFolderCount ?? 0} 个文件夹 · {rootFolder.recursiveFileCount ?? 0} 个文件
+                  {t("shareManagement.folderSelection.summary", {
+                    folders: rootFolder.recursiveFolderCount ?? 0,
+                    files: rootFolder.recursiveFileCount ?? 0,
+                  })}
                 </span>
               </div>
               <div role="group">
@@ -488,7 +499,7 @@ export const ShareManagementFolderSelectionDialog = ({
                       <SelectionCheckbox
                         checked={state.checked}
                         indeterminate={state.indeterminate}
-                        label={`选择文件 ${resource.filename || resource.id}`}
+                        label={t("shareManagement.folderSelection.selectFileAria", { name: resource.filename || resource.id })}
                         onChange={() => toggleNode({
                           id: resource.id,
                           parentId: resource.folderId,
@@ -512,7 +523,7 @@ export const ShareManagementFolderSelectionDialog = ({
                     onClick={() => void rootQuery.fetchNextPage()}
                   >
                     {rootQuery.isFetchingNextPage ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : null}
-                    加载更多
+                    {t("sharing.loadMore")}
                   </button>
                 ) : null}
               </div>
@@ -520,18 +531,24 @@ export const ShareManagementFolderSelectionDialog = ({
           )}
         </div>
         <footer className="esm-dialog-footer esm-folder-picker-footer">
-          <span className="esm-folder-selection-summary">已选择 <strong>{selectedFileCount}</strong> 个文件</span>
+          <span className="esm-folder-selection-summary">
+            <Trans
+              i18nKey="shareManagement.folderSelection.selectedFiles"
+              values={{ count: selectedFileCount }}
+              components={{ strong: <strong /> }}
+            />
+          </span>
           <div className="esm-folder-picker-actions">
             <button type="button" className="esm-button" disabled={working !== null || selectedFileCount === 0} onClick={() => void download()}>
               {working === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}
-              下载所选
+              {t("shareManagement.folderSelection.downloadSelected")}
             </button>
             <button type="button" className="esm-button primary" disabled={working !== null || selectedFileCount === 0} onClick={() => {
               onTransfer(selection);
               onOpenChange(false);
             }}>
               <Paperclip className="esm-icon esm-icon-xs" />
-              转存所选
+              {t("shareManagement.folderSelection.transferSelected")}
             </button>
           </div>
         </footer>

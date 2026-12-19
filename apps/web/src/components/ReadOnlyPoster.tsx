@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { PosterDocument } from "@edgeever/shared";
+import { api } from "@/lib/api";
+import { toDesktopResourceUrl } from "@/lib/desktop-resources";
 
-const posterResourceUrl = (resourceBasePath: string | undefined, id: string) =>
+const posterResourcePath = (resourceBasePath: string | undefined, id: string) =>
   `${resourceBasePath?.replace(/\/+$/, "") || "/api/v1/resources"}/${encodeURIComponent(id)}/blob`;
 
 /**
@@ -31,7 +33,7 @@ export const ReadOnlyPoster = ({
 
   useEffect(() => {
     if (!needsRender && previewResourceId) {
-      setSrc(posterResourceUrl(resourceBasePath, previewResourceId));
+      setSrc(toDesktopResourceUrl(posterResourcePath(resourceBasePath, previewResourceId)));
       setFailed(false);
       return;
     }
@@ -44,11 +46,7 @@ export const ReadOnlyPoster = ({
         const { renderPosterBlob } = await import("@/lib/poster-canvas");
         const blob = await renderPosterBlob(
           poster,
-          async (id) => {
-            const response = await fetch(posterResourceUrl(resourceBasePath, id), { credentials: "include" });
-            if (!response.ok) throw new Error(`Poster resource ${id} is unavailable`);
-            return response.blob();
-          },
+          (id) => api.getResourceBlob(posterResourcePath(resourceBasePath, id)),
           "png",
           false,
           1,

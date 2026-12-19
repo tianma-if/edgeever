@@ -215,29 +215,34 @@ describe("NotebookPane client downloads", () => {
   });
 });
 
-const CLICK_GUARD = `                      aria-disabled="true"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                      }}`;
+const CLICK_GUARD = 'aria-disabled="true" onClick={(event) => { event.stopPropagation(); }}';
 
 
 describe("NotebookTreeItem inbox delete affordance", () => {
   test("explains why the starter Inbox notebook has no working delete action", () => {
     const treeItemSource = readFileSync(new URL("./NotebookTreeItem.tsx", import.meta.url), "utf8");
+    const actionsSource = readFileSync(new URL("../lib/notebook-actions.ts", import.meta.url), "utf8");
+    const mobileChromeSource = readFileSync(new URL("./WorkspaceMobileChrome.tsx", import.meta.url), "utf8");
     const catalogs = ["en-US", "zh-CN", "ja", "pl"].map((locale) =>
       readFileSync(new URL(`../../../../packages/shared/src/i18n/${locale}.ts`, import.meta.url), "utf8"),
     );
 
-    expect(treeItemSource).toContain('const isInbox = node.slug === "inbox"');
+    expect(actionsSource).toContain('const isInbox = node.slug === "inbox"');
+    expect(actionsSource).toContain('hint: isInbox ? t("notebookTree.inboxDeleteHint") : undefined');
+    expect(actionsSource).toContain("separatorBefore: true");
 
     // 说明必须是始终可见的 inline 文本：原生 title 在 disabled 项上不可达（pointer-events-none，
     // 且键盘焦点会跳过 disabled 项）。
     expect(treeItemSource).not.toContain('title={t("notebookTree.inboxDeleteHint")}');
-    expect(treeItemSource.split('t("notebookTree.inboxDeleteHint")').length - 1).toBe(2);
+    expect(actionsSource).not.toContain('title={t("notebookTree.inboxDeleteHint")}');
+    expect(mobileChromeSource).not.toContain('title={t("notebookTree.inboxDeleteHint")}');
 
-    // 两个菜单各一份：行内操作菜单 + 右键菜单
-    expect(treeItemSource).toContain(CLICK_GUARD);
-    expect(treeItemSource).toContain('<ContextMenuSeparator className="my-1 h-px bg-slate-100" />\n              <div');
+    // 行内操作菜单、右键菜单与移动抽屉都渲染同一份动作模型里的说明文本。
+    expect(treeItemSource.split("item.hint").length - 1).toBe(4);
+    expect(mobileChromeSource.split("item.hint").length - 1).toBe(2);
+
+    // 点击禁用说明不会触发所在行的选择或展开。
+    expect(treeItemSource.replace(/\s+/g, " ")).toContain(CLICK_GUARD);
 
     for (const catalog of catalogs) {
       expect(catalog).toContain("inboxDeleteHint:");

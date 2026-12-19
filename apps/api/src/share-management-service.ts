@@ -413,7 +413,7 @@ const publicNoteRecord = async (
   canDeleteRecord: false,
   inherited: false,
   link: publicNoteSharePath(row.slug ?? row.token),
-  rawLink: row.password_hash ? null : publicNoteSharePath(row.slug ?? row.token, { markdown: true }),
+  rawLink: publicNoteSharePath(row.slug ?? row.token, { markdown: true }),
   customCode: row.slug,
   passwordProtected: Boolean(row.password_hash),
   password: row.password_hash
@@ -1126,10 +1126,10 @@ const findManagedRecord = async (
   contentId: string,
   userId: string,
   workspaceId: string,
-  options: { method?: ShareManagementMethod; shareId?: string; shareIds?: string[] } = {},
+  options: { method?: ShareManagementMethod; shareId?: string } = {},
 ): Promise<ShareManagementRecord | null> => {
   const now = isoNow();
-  const shareIds = options.shareIds ?? (options.shareId ? [options.shareId] : undefined);
+  const shareIds = options.shareId ? [options.shareId] : undefined;
   const candidates = await queryShareManagementSectionCandidates(context.env.storage.db, {
     direction,
     kind,

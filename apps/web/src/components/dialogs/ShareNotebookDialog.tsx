@@ -10,11 +10,11 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
-import { ShareRevokeConfirmDialog } from "./ConfirmDialogs";
+import { ShareRevokeConfirmDialog, useRevokeConfirm } from "./ConfirmDialogs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { InternalShareSection } from "./InternalShareSection";
 import {
@@ -34,6 +34,7 @@ import { SHARE_ADDRESS_DEFAULT_LENGTH, type AuthSession } from "@edgeever/shared
 import { api, ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import { useCopyFeedback } from "@/lib/use-copy-feedback";
 
 export const getPublicNotebookShareUrl = (token: string, slug?: string | null) =>
   `${(getConfiguredDesktopApiBaseUrl() || window.location.origin).replace(/\/$/, "")}${slug ? `/s/${encodeURIComponent(slug)}` : `/share/notebook/${encodeURIComponent(token)}`}`;
@@ -58,12 +59,10 @@ export const ShareNotebookDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">(initialTab);
-  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [codeLength, setCodeLength] = useState(SHARE_ADDRESS_DEFAULT_LENGTH);
   const [trackViews, setTrackViews] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const copyResetTimerRef = useRef<number | null>(null);
+  const { state: copyState, copy: markCopied, reset: resetCopyState } = useCopyFeedback(3000, { resetOnError: true });
 
   const queryKey = [
     "notebook-share",
@@ -128,9 +127,14 @@ export const ShareNotebookDialog = ({
     mutationFn: () => api.revokeNotebookShare(notebookId),
     onSuccess: () => {
       queryClient.setQueryData(queryKey, { share: null });
-      setCopyState("idle");
+      resetCopyState();
       void invalidate();
     },
+  });
+  const revokeConfirm = useRevokeConfirm({
+    isWorking: revoke.isPending,
+    error: revoke.error?.message,
+    onConfirm: (close) => revoke.mutate(undefined, { onSuccess: close }),
   });
 
   useEffect(() => {
@@ -140,17 +144,13 @@ export const ShareNotebookDialog = ({
     passwordMutation.reset();
     expiryMutation.reset();
     revoke.reset();
-    setCopyState("idle");
+    resetCopyState();
     setCodeLength(SHARE_ADDRESS_DEFAULT_LENGTH);
     setTrackViews(false);
     setActiveTab(initialTab);
     setAdvancedOpen(false);
-    setRevokeConfirmOpen(false);
+    revokeConfirm.reset();
   }, [notebookId, open, initialTab]);
-
-  useEffect(() => () => {
-    if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current);
-  }, []);
 
   const share = query.data?.share ?? null;
   useEffect(() => {
@@ -172,13 +172,7 @@ export const ShareNotebookDialog = ({
     const value = hasPassword
       ? `${t("sharing.linkPrefix")}${shareUrl} ${t("sharing.passwordPrefix")}${revealedPassword}`
       : shareUrl;
-    const copied = await copyTextToClipboard(value);
-    setCopyState(copied ? "copied" : "error");
-    if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current);
-    copyResetTimerRef.current = window.setTimeout(() => {
-      setCopyState("idle");
-      copyResetTimerRef.current = null;
-    }, 3000);
+    await markCopied(() => copyTextToClipboard(value));
   };
 
   const title = activeTab === "internal"
@@ -190,7 +184,7 @@ export const ShareNotebookDialog = ({
       ? t("sharing.passwordProtected")
       : t("sharing.active");
   const footer = share && activeTab === "public" ? (
-    <Button variant="danger" disabled={busy} onClick={() => setRevokeConfirmOpen(true)}>
+    <Button variant="danger" disabled={busy} onClick={revokeConfirm.request}>
       <Trash2 className="h-4 w-4" />
       {t("sharing.revoke")}
     </Button>
@@ -392,14 +386,12 @@ export const ShareNotebookDialog = ({
         </div>
       ) : null}
     </ShareDialogFrame>
-    {revokeConfirmOpen ? (
+    {revokeConfirm.open ? (
       <ShareRevokeConfirmDialog
-        isWorking={revoke.isPending}
-        error={revoke.error?.message}
-        onCancel={() => { if (!revoke.isPending) setRevokeConfirmOpen(false); }}
-        onConfirm={() => revoke.mutate(undefined, {
-          onSuccess: () => setRevokeConfirmOpen(false),
-        })}
+        isWorking={revokeConfirm.isWorking}
+        error={revokeConfirm.error}
+        onCancel={revokeConfirm.cancel}
+        onConfirm={revokeConfirm.confirm}
       />
     ) : null}
     </>

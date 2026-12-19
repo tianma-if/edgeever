@@ -1,17 +1,16 @@
 # Mobile and Narrow-Desktop Share Experience: Problems and Final Implementation
 
-- Updated: 2026-12-18
+- Updated: 2026-12-19
 - Scope: web (`apps/web`, `apps/api`, `packages/client`, `packages/shared`); the Android Expo client and the iOS SwiftUI client are out of scope
-- Verification: `bun run typecheck` passes
+- Verification: `bun run typecheck` and `bun run build:web` pass; the share management and share route tests pass
 
 ## Summary
 
 The original diagnosis holds: the problem was not a narrow-screen styling offset but a desktop information architecture compressed onto mobile, where touch entry points, action hierarchy and content containers all failed at once. On top of that, `1024/768` mixed a container breakpoint with a viewport breakpoint, and crossing `1024px` unmounted the share management tree and lost dialog state.
 
-The final implementation covers all 11 problem areas and additionally ships work that was outside the original audit (read-only poster rendering, dark theme, revoke confirmation, record scoping for preview and attachment reads, transfer pre-checks, inline subfolder creation). It differs from the original plan in two ways:
+The final implementation covers all 11 problem areas and additionally ships work that was outside the original audit (read-only poster rendering, dark theme, revoke confirmation, record scoping for preview and attachment reads, transfer pre-checks, inline subfolder creation). It differs from the original plan in one way:
 
 1. The notebook drawer ends up with an inline `…` menu that carries the full set of management actions, while the original audit only asked for a trailing `Share2` (section 3).
-2. Asset entry actions and desktop hover actions switch on the `lg` viewport breakpoint, while the toolbar and grid use container queries (section 4).
 
 ## Problems and final implementation
 
@@ -57,6 +56,7 @@ Final implementation:
 
 - `WorkspaceMobileChrome.tsx`: opening the drawer now adjusts `scrollTop` inside the list container instead of calling `scrollIntoView`.
 - Each row gains a `…` menu: new child notebook, Markdown import, rename, copy id, appearance, show/hide from all notes, share, delete (disabled with an explanation for the inbox); the share item reuses `ShareNotebookDialog` and computes `inherited` from ancestor shares.
+- The desktop context menu, the desktop inline `…` menu and the mobile drawer all render from `buildNotebookActions` in `apps/web/src/lib/notebook-actions.ts`, so items, disabled conditions and danger flags are maintained once and the three surfaces only render them.
 - Publicly shared notebooks show a Globe indicator; copy id reuses `ClipboardCopyNotice`.
 
 Difference from the original plan: the audit only asked for a trailing `Share2` button; the implementation uses an inline `…` menu that carries the full set of management actions.
@@ -76,9 +76,9 @@ Final implementation:
 - The default layout follows the viewport (`<1024` list, `≥1024` grid); an explicit user choice is persisted in localStorage and no longer overridden across breakpoints.
 - `AssetsPane.tsx` extracts `buildAssetEntryActions`, paired with `EntryActionPanel` (mobile/touch bottom panel), `EntryDesktopActions` (desktop hover) and `useEntryActionsPanel` (close on outside pointer down); list and grid share the same action data.
 - Selection mode uses a single selection hot zone (one `role="checkbox"` button per row/card), with no nesting.
-- A per-entry move action was added, and the move dialog can create a subfolder inline.
+- A per-entry move action was added; inline subfolder creation in the move dialog and in the transfer dialog shares `apps/web/src/lib/use-create-subfolder.ts`.
 
-Difference from the original plan: entry action panels and desktop hover actions use the `lg:` viewport gate, while the toolbar and `assets-grid` use container queries.
+Difference from the original plan: entry action panels and desktop hover actions now switch on "fine pointer + container width ≥40rem" instead of the `lg:` viewport gate; the toolbar and `assets-grid` use container queries as well.
 
 ### 5. Share creation dialogs: link-level actions mixed into the footer
 
@@ -93,7 +93,7 @@ Final implementation:
 
 - `ShareDialogCurrentLink` in `ShareDialogFrame.tsx` gained `onOpen` / `openLabel` / `emphasis`: the URL is selectable text, low-emphasis copy and open icons are always visible at the row end, and a successful copy is confirmed inline.
 - The footers of all three creation dialogs (memo, notebook, asset) now only keep "revoke sharing", wired to `ShareRevokeConfirmDialog`.
-- The raw Markdown link is hidden for password-protected memos, and the API returns `rawLink: null` for them.
+- Raw link entries stay on the sharer's side: the asset creation dialog always shows the raw content entry for a single-file resource, while the memo creation dialog hides its raw Markdown link once a password is set; the raw route itself enforces password protection and expiry (403 / 410).
 - Asset raw links now cover any single-file resource and are labelled "view raw text / view raw file" by type.
 - `ShareDialogFrame` uses `useInRouterContext`, so "view all" degrades to a plain anchor outside a router context.
 
@@ -110,6 +110,8 @@ Final implementation:
 - Filter state moved up to `ShareManagementCard.tsx`: search (280ms debounce), kind scope and a filter panel (method or permission, status, date range), stored per direction, with an active count and "clear filters"; groups keep only sorting and multi-select.
 - `ShareManagementSection.tsx` extracts `buildRecordActions`; desktop row actions and the card action bar render the same array, and card mode is driven by `@container esm-share-block` so layout and button size share one source.
 - Cards expand an equal-width action bar on click or keyboard and collapse on outside pointer down; multi-select hides the per-card action bar.
+- Row-level expansion only applies in card mode: `use-share-block-card-mode.ts` decides card mode once, and outside card mode rows neither expand on click nor enter the keyboard focus order.
+- An unfiltered empty result renders the empty state (`emptyUnfiltered`), while filtered and error states render their own notices instead of sharing one empty block.
 - Single and batch revoke both go through `ShareRevokeConfirmDialog`.
 - The page-level heading was removed.
 
@@ -167,12 +169,11 @@ Problem:
 
 - On desktop (fine pointer + `min-width: 721px`) copy/open were hover/focus-only, and the URL text itself was the open button.
 - On mobile two large buttons outweighed the URL, and the raw link repeated the same button row.
-- The management service still returned `rawLink` for password-protected memos even though that route always returns 403.
 
 Final implementation:
 
 - `LinkRow` in `ShareManagementDetailDialog.tsx`: always-visible copy and open, copied state, `secondary` emphasis; the URL is selectable text and no longer navigates; raw links are labelled "raw text / raw file" by kind.
-- API: `rawLink` is `null` for password-protected memos; preview and attachment reads accept a `method` + `shareId` scope so the right record is resolved when the same content has several shares; expiry binds recipients only; a missing storage object returns 409 `shared_resource_missing`.
+- API: `rawLink` is always returned for public shares and the raw route enforces password protection and expiry; preview and attachment reads accept a `method` + `shareId` scope so the right record is resolved when the same content has several shares; expiry binds recipients only; a missing storage object returns 409 `shared_resource_missing`.
 - `packages/client`: new `ShareManagementRecordScope` and a single scope-query builder.
 
 ### 11. Crossing 1024px unmounted share management and lost dialog state
@@ -190,11 +191,14 @@ Final implementation:
 
 ## Changes beyond the original audit
 
-- Read-only poster rendering: `public-share-body.ts` detects the poster marker and strips marker text; the new `ReadOnlyPoster` prefers the stored preview image, renders in the browser when it is missing, and falls back to Markdown on failure.
+- Read-only poster rendering: `public-share-body.ts` detects the poster marker and strips marker text; the new `ReadOnlyPoster` prefers the stored preview image (reusing `api.getResourceBlob` and `toDesktopResourceUrl`), renders in the browser when it is missing, and falls back to Markdown on failure.
 - Dark theme: `theme-tokens.css` adjusts switch tokens; `button.tsx` exports dark brand class names for reuse; `share-management.css` adds `.dark` variables, control sizing and dialog animation fixes; `ui-palette.test.mjs` is updated accordingly.
-- Revoke confirmation: new `ShareRevokeConfirmDialog`, wired into five entry points.
-- Transfer pre-checks: `share-management-transfer-service.ts` verifies that source objects exist, and the folder query fetches the first 101 rows to detect over-limit batches.
-- Inline subfolder creation in both the asset move dialog and the transfer dialog.
+- Revoke confirmation: new `ShareRevokeConfirmDialog`, with all five entry points sharing `useRevokeConfirm` so the confirm dialog and request state exist once.
+- Transfer pre-checks: `share-management-transfer-service.ts` verifies that source objects exist before transferring, covering notes, notebooks, assets, folders and single resources; the folder query fetches `MAX_SHARE_TRANSFER_RESOURCES + 1` rows to detect over-limit batches, existence checks run in fixed-concurrency chunks, and a missing object returns 409 `shared_resource_missing`.
+- Inline subfolder creation in both the asset move dialog and the transfer dialog, sharing `useCreateSubfolder`.
+- Shared interaction hooks: copy feedback is unified in `useCopyFeedback`, revoke confirmation in `useRevokeConfirm` and subfolder creation in `useCreateSubfolder`, each with a single implementation.
+- Copy internationalisation: all share management copy moved to `packages/shared/src/i18n/share-management/*` (9 locales), with no Chinese strings left hard-coded in components.
+- Style placement: the table horizontal-scroll hint styles live in `asset-markdown-preview.css` and the diagram control styles in `styles/globals/diagram-reader.css`.
 
 ## Interaction rules as implemented
 
@@ -203,11 +207,11 @@ Final implementation:
 - Coarse pointer: key controls get at least 44×44px hit areas (`edgeever-coarse-target` / `edgeever-touch-hit`) and actions stay visible.
 - Fine pointer: compact visual size is kept, but hover is no longer the only entry point.
 - Container width decides the form: asset toolbar and grid, share-record table/cards and diagram controls are container-query driven.
-- The viewport still decides page-level navigation, plus the desktop/mobile switch for asset entry actions and memo card row actions.
+- The viewport still decides page-level navigation and the desktop/mobile switch for memo card row actions; asset entry actions are now decided by pointer capability together with container width.
 
 ### Action models
 
-- Memos, assets and share records each have one action definition; desktop menus, mobile sheets, card action bars and table row actions are only surface adapters.
+- Memos, notebooks, assets and share records each have one action definition (`buildMemoActionGroups` / `buildNotebookActions` / `buildAssetEntryActions` / `buildRecordActions`); desktop menus, mobile sheets, card action bars and table row actions are only surface adapters.
 - Action models carry handlers, disabled conditions, danger flags and submenus, without duplicating copy or permission logic.
 - Lists centred on open/navigate use "primary hot zone + `…` + bottom panel"; record lists use "select card + equal-width bottom action bar"; batch selection uses a dedicated checkbox mode.
 
@@ -215,7 +219,7 @@ Final implementation:
 
 - URL text is selectable and does not open by default.
 - Copy/open icons are always visible on desktop and mobile; hover only enhances visuals.
-- The current link is primary; the raw link is structurally identical but one level lower and only appears when `rawLink` is actually usable.
+- The current link is primary; the raw link is structurally identical but one level lower. The share detail dialog and the asset creation dialog always show it to the sharer, and the server decides whether the request succeeds.
 - Footers carry dialog-level actions only, never link-level open actions.
 
 ### Previews
@@ -228,10 +232,10 @@ Final implementation:
 
 - Memo list: `apps/web/src/components/MemoCard.tsx`, `MemoListPane.tsx`, `MemoListMobileSheets.tsx`, `MemoNotebookSites.tsx`
 - Memo detail and mobile editor: `apps/web/src/components/EditorPane.tsx`, `MobileStandaloneTiptapEditor.tsx`, `MobileStandaloneEditorParts.tsx`, `apps/web/src/mobile-edit.tsx`
-- Notebook drawer and workspace shell: `apps/web/src/components/WorkspaceMobileChrome.tsx`, `WorkspaceApp.tsx`, `SettingsPane.tsx`, `EditorPaneErrorBoundary.tsx`
-- Assets: `apps/web/src/components/AssetsPane.tsx`, `assets/assets-pane.css`, `assets/AssetFolderTreeSelect.tsx`, `assets/AssetPickerDialog.tsx`
+- Notebook drawer and workspace shell: `apps/web/src/components/WorkspaceMobileChrome.tsx`, `NotebookTreeItem.tsx`, `WorkspaceApp.tsx`, `SettingsPane.tsx`, `EditorPaneErrorBoundary.tsx`, `apps/web/src/lib/notebook-actions.ts`
+- Assets: `apps/web/src/components/AssetsPane.tsx`, `assets/assets-pane.css`, `assets/AssetFolderTreeSelect.tsx`, `assets/AssetPickerDialog.tsx`, `apps/web/src/lib/use-create-subfolder.ts`
 - Share dialogs: `apps/web/src/components/dialogs/ShareDialogFrame.tsx`, `ShareMemoDialog.tsx`, `ShareNotebookDialog.tsx`, `AssetShareDialog.tsx`, `ConfirmDialogs.tsx`, `share-dialog-layout.ts`
-- Share management and preview: `apps/web/src/components/settings/ShareManagementCard.tsx`, `ShareManagementSection.tsx`, `ShareManagementDetailDialog.tsx`, `ShareManagementPreviewDialog.tsx`, `ShareManagementTransferDialog.tsx`, `share-management-actions.ts`, `share-management-utils.ts`, `share-management.css`
-- Read-only rendering: `apps/web/src/components/ReadOnlyNoteBody.tsx`, `ReadOnlyX6Diagram.tsx`, `ReadOnlyPoster.tsx`, `AssetMarkdownPreview.tsx`, `AssetTextPreview.tsx`, `AssetTextEditor.tsx`, `apps/web/src/lib/public-share-body.ts`
+- Share management and preview: `apps/web/src/components/settings/ShareManagementCard.tsx`, `ShareManagementSection.tsx`, `ShareManagementDetailDialog.tsx`, `ShareManagementPreviewDialog.tsx`, `ShareManagementTransferDialog.tsx`, `use-share-block-card-mode.ts`, `share-management-actions.ts`, `share-management-utils.ts`, `share-management.css`
+- Read-only rendering: `apps/web/src/components/ReadOnlyNoteBody.tsx`, `ReadOnlyX6Diagram.tsx`, `ReadOnlyPoster.tsx`, `AssetMarkdownPreview.tsx`, `AssetTextPreview.tsx`, `AssetTextEditor.tsx`, `asset-markdown-preview.css`, `apps/web/src/lib/public-share-body.ts`
 - Server and contracts: `apps/api/src/share-management-routes.ts`, `share-management-service.ts`, `share-management-transfer-service.ts`, `packages/client/src/index.ts`, `packages/shared/src/diagram-reader.ts`
-- Theme and i18n: `apps/web/src/styles/globals/theme-tokens.css`, `apps/web/src/components/ui/button.tsx`, `apps/web/src/lib/ui-palette.test.mjs`, `packages/shared/src/i18n/*`
+- Theme and i18n: `apps/web/src/styles/globals/theme-tokens.css`, `apps/web/src/styles/globals/diagram-reader.css`, `apps/web/src/components/ui/button.tsx`, `apps/web/src/lib/ui-palette.test.mjs`, `packages/shared/src/i18n/*`, `packages/shared/src/i18n/share-management/*`

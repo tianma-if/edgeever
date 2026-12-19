@@ -39,7 +39,8 @@ describe("ShareMemoDialog raw markdown link support", () => {
 
   test("keeps the footer for dialog-level revoke with confirmation", () => {
     expect(source).not.toContain('t("sharing.openMarkdown")');
-    expect(source).toContain("setRevokeConfirmOpen(true)");
+    expect(source).toContain("useRevokeConfirm(");
+    expect(source).toContain("onClick={revokeConfirm.request}");
     expect(source).toContain("<ShareRevokeConfirmDialog");
   });
 

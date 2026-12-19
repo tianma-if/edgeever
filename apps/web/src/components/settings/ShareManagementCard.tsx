@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { FileText, Link2, NotebookText, Paperclip, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import type {
   ResolvedNoteProse,
@@ -29,6 +30,9 @@ import {
 import {
   refreshWorkspaceInBackground,
   SHARE_KIND_LABEL,
+  SHARE_METHOD_LABEL,
+  SHARE_PERMISSION_LABEL,
+  SHARE_STATUS_LABEL,
   shareRecordContentId,
   shareTransferErrorMessage,
 } from "./share-management-utils";
@@ -78,6 +82,7 @@ export const ShareManagementCard = ({
   onWorkspaceChanged?: () => void | Promise<void>;
 }) => {
   const queryClient = useQueryClient();
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [manualDirection, setManualDirection] = useState<Direction | null>(null);
   const [filtersByDirection, setFiltersByDirection] = useState<Record<Direction, ShareManagementFilters>>(createEmptyFiltersByDirection);
@@ -104,10 +109,12 @@ export const ShareManagementCard = ({
     setFilterPanelOpen(false);
   };
   const activeSearch = activeFilters.search;
-  const scopedKindLabel = activeFilters.kind ? SHARE_KIND_LABEL[activeFilters.kind] : "";
+  const scopedKindLabel = activeFilters.kind ? t(SHARE_KIND_LABEL[activeFilters.kind]) : "";
   const searchPlaceholder = direction === "incoming"
-    ? assetListOnly ? "搜索接收的附件" : scopedKindLabel ? `搜索接收的${scopedKindLabel}` : "搜索接收记录"
-    : scopedKindLabel ? `搜索分享的${scopedKindLabel}` : "搜索分享记录";
+    ? assetListOnly
+      ? t("shareManagement.card.searchReceivedAssets")
+      : scopedKindLabel ? t("shareManagement.card.searchReceivedKind", { kind: scopedKindLabel }) : t("shareManagement.card.searchReceived")
+    : scopedKindLabel ? t("shareManagement.card.searchSharedKind", { kind: scopedKindLabel }) : t("shareManagement.card.searchShared");
   useEffect(() => {
     const normalized = activeSearch.trim();
     const timer = window.setTimeout(() => {
@@ -239,9 +246,9 @@ export const ShareManagementCard = ({
     } catch {
       if (processed > 0) {
         void refresh();
-        feedback(`已处理 ${processed} 项，其余取消失败`, "error");
+        feedback(t("shareManagement.card.revokePartialFailed", { count: processed }), "error");
       } else {
-        feedback("取消分享失败", "error");
+        feedback(t("shareManagement.card.revokeFailed"), "error");
       }
       throw new Error("cancel failed");
     }
@@ -288,12 +295,14 @@ export const ShareManagementCard = ({
     );
     void refresh();
     if (records.length === 1) {
-      feedback(cancelled > 0 ? `已取消分享：${records[0]?.title}` : "分享已不存在");
+      feedback(cancelled > 0
+        ? t("shareManagement.card.revokedSingle", { title: records[0]?.title })
+        : t("shareManagement.card.shareGone"));
       return;
     }
-    if (cancelled === 0) feedback(`${missing} 项分享已不存在`);
-    else if (missing > 0) feedback(`已取消 ${cancelled} 项分享，${missing} 项已不存在`);
-    else feedback(`已取消 ${cancelled} 项分享`);
+    if (cancelled === 0) feedback(t("shareManagement.card.missingCount", { count: missing }));
+    else if (missing > 0) feedback(t("shareManagement.card.revokedWithMissing", { count: cancelled, missing }));
+    else feedback(t("shareManagement.card.revokedCount", { count: cancelled }));
   };
   const deleteRecords = async () => {
     const records = pendingDeleteRecords.filter((record) => record.canDeleteRecord);
@@ -311,15 +320,15 @@ export const ShareManagementCard = ({
       await refresh();
       if (deleted === records.length) {
         feedback(records.length === 1
-          ? `已删除接收记录：${records[0]?.title}`
-          : `已删除 ${records.length} 条接收记录`);
+          ? t("shareManagement.card.deletedSingle", { title: records[0]?.title })
+          : t("shareManagement.card.deletedCount", { count: records.length }));
       } else if (deleted > 0) {
-        feedback(`已删除 ${deleted} 条接收记录，${records.length - deleted} 条失败`, "error");
+        feedback(t("shareManagement.card.deletedPartial", { deleted, failed: records.length - deleted }), "error");
       } else {
-        feedback("删除接收记录失败", "error");
+        feedback(t("shareManagement.card.deleteFailed"), "error");
       }
     } catch {
-      feedback("删除接收记录失败", "error");
+      feedback(t("shareManagement.card.deleteFailed"), "error");
     } finally {
       setDeleting(false);
     }
@@ -327,9 +336,9 @@ export const ShareManagementCard = ({
   const downloadRecords = async (records: ShareManagementRecord[]) => {
     try {
       const count = await downloadShareManagementRecords(records);
-      feedback(`已开始下载 ${count} 个文件`);
+      feedback(t("shareManagement.card.downloadStarted", { count }));
     } catch {
-      feedback("下载失败，请检查分享权限与有效期", "error");
+      feedback(t("shareManagement.card.downloadFailed"), "error");
       throw new Error("download failed");
     }
   };
@@ -339,9 +348,9 @@ export const ShareManagementCard = ({
   ) => {
     try {
       const count = await downloadShareManagementAssetResource(record, resource);
-      feedback("已开始下载 " + count + " 个文件");
+      feedback(t("shareManagement.card.downloadStarted", { count }));
     } catch {
-      feedback("下载失败，请检查分享权限与有效期", "error");
+      feedback(t("shareManagement.card.downloadFailed"), "error");
       throw new Error("download failed");
     }
   };
@@ -361,11 +370,11 @@ export const ShareManagementCard = ({
   const confirmTransfer = async (target: { targetNotebookId?: string | null; targetFolderId?: string | null }) => {
     try {
       const result = await transferShareManagementRecords(pendingTransfer, target, pendingTransferSelections);
-      feedback(`已转存 ${result.transferred} 项内容`);
+      feedback(t("shareManagement.card.transferred", { count: result.transferred }));
       refreshWorkspaceInBackground(onWorkspaceChanged);
       await refresh().catch(() => undefined);
     } catch (error) {
-      feedback(shareTransferErrorMessage(error), "error");
+      feedback(shareTransferErrorMessage(error, t), "error");
       throw new Error("transfer failed");
     }
   };
@@ -416,19 +425,25 @@ export const ShareManagementCard = ({
       {!assetListOnly ? (
         <>
           <div className="esm-sharing-nav">
-            <nav className="esm-tabs" role="tablist" aria-label="分享方向">
+            <nav className="esm-tabs" role="tablist" aria-label={t("shareManagement.card.directionAria")}>
               <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "outgoing"} onClick={() => activateDirection("outgoing")}>
-                分享记录<span className="esm-tab-count">{outgoingCount ?? "—"}</span>
+                {t("shareManagement.card.sharedTab")}<span className="esm-tab-count">{outgoingCount ?? "—"}</span>
               </button>
               <button type="button" role="tab" className="esm-tab-button" aria-selected={direction === "incoming"} onClick={() => activateDirection("incoming")}>
-                接收记录<span className="esm-tab-count">{incomingCount ?? "—"}</span>
+                {t("shareManagement.card.receivedTab")}<span className="esm-tab-count">{incomingCount ?? "—"}</span>
               </button>
             </nav>
           </div>
         </>
       ) : null}
 
-      <section className={assetListOnly ? undefined : "esm-tab-panel"} role="tabpanel" aria-label={assetListOnly ? "接收的附件" : direction === "outgoing" ? "分享记录" : "接收记录"}>
+      <section
+        className={assetListOnly ? undefined : "esm-tab-panel"}
+        role="tabpanel"
+        aria-label={assetListOnly
+          ? t("shareManagement.card.receivedAssetsAria")
+          : direction === "outgoing" ? t("shareManagement.card.sharedTab") : t("shareManagement.card.receivedTab")}
+      >
         <div className="esm-record-toolbar">
           <div className="esm-record-search-group">
             <label className="esm-search-field esm-record-search">
@@ -443,17 +458,17 @@ export const ShareManagementCard = ({
             </label>
             {assetListOnly ? null : (
               <label className="esm-record-scope">
-                <span className="sr-only">搜索类型</span>
+                <span className="sr-only">{t("shareManagement.card.searchType")}</span>
                 <select
                   className="esm-compact-select"
                   value={activeFilters.kind}
-                  aria-label="搜索类型"
+                  aria-label={t("shareManagement.card.searchType")}
                   onChange={(event) => patchFilters({ kind: event.target.value as ShareManagementFilters["kind"] })}
                 >
-                  <option value="">全部类型</option>
-                  <option value="note">笔记</option>
-                  <option value="notebook">笔记本</option>
-                  <option value="asset">附件</option>
+                  <option value="">{t("shareManagement.card.allTypes")}</option>
+                  <option value="note">{t(SHARE_KIND_LABEL.note)}</option>
+                  <option value="notebook">{t(SHARE_KIND_LABEL.notebook)}</option>
+                  <option value="asset">{t(SHARE_KIND_LABEL.asset)}</option>
                 </select>
               </label>
             )}
@@ -466,11 +481,11 @@ export const ShareManagementCard = ({
             onClick={() => setFilterPanelOpen((open) => !open)}
           >
             <SlidersHorizontal className="esm-icon esm-icon-xs" />
-            筛选
+            {t("shareManagement.card.filter")}
             {activeFilterCount > 0 ? <span className="esm-filter-count">{activeFilterCount}</span> : null}
           </button>
           {filtersActive ? (
-            <button type="button" className="esm-text-link" onClick={clearFilters}>清除筛选</button>
+            <button type="button" className="esm-text-link" onClick={clearFilters}>{t("shareManagement.card.clearFilters")}</button>
           ) : null}
         </div>
         {filterPanelOpen ? (
@@ -478,54 +493,54 @@ export const ShareManagementCard = ({
             <div className="esm-record-filter-grid">
               {direction === "incoming" ? (
                 <label className="esm-record-filter-field">
-                  <span>权限</span>
+                  <span>{t("shareManagement.card.permission")}</span>
                   <select
                     className="esm-compact-select"
                     value={activeFilters.permission}
                     onChange={(event) => patchFilters({ permission: event.target.value as ShareManagementFilters["permission"] })}
                   >
-                    <option value="">全部权限</option>
-                    <option value="read">仅查看</option>
-                    <option value="download">可下载与转存</option>
+                    <option value="">{t("shareManagement.card.allPermissions")}</option>
+                    <option value="read">{t(SHARE_PERMISSION_LABEL.read)}</option>
+                    <option value="download">{t(SHARE_PERMISSION_LABEL.download)}</option>
                   </select>
                 </label>
               ) : (
                 <label className="esm-record-filter-field">
-                  <span>分享方式</span>
+                  <span>{t("shareManagement.card.method")}</span>
                   <select
                     className="esm-compact-select"
                     value={activeFilters.method}
                     onChange={(event) => patchFilters({ method: event.target.value as ShareManagementFilters["method"] })}
                   >
-                    <option value="">全部方式</option>
-                    <option value="public">公开链接</option>
-                    <option value="internal">站内共享</option>
+                    <option value="">{t("shareManagement.card.allMethods")}</option>
+                    <option value="public">{t(SHARE_METHOD_LABEL.public)}</option>
+                    <option value="internal">{t(SHARE_METHOD_LABEL.internal)}</option>
                   </select>
                 </label>
               )}
               <label className="esm-record-filter-field">
-                <span>状态</span>
+                <span>{t("shareManagement.card.status")}</span>
                 <select
                   className="esm-compact-select"
                   value={activeFilters.status}
                   onChange={(event) => patchFilters({ status: event.target.value as ShareManagementFilters["status"] })}
                 >
-                  <option value="">全部状态</option>
-                  <option value="valid">有效</option>
-                  <option value="expired">已过期</option>
+                  <option value="">{t("shareManagement.card.allStatuses")}</option>
+                  <option value="valid">{t(SHARE_STATUS_LABEL.valid)}</option>
+                  <option value="expired">{t(SHARE_STATUS_LABEL.expired)}</option>
                 </select>
               </label>
               <label className="esm-record-filter-field">
-                <span>开始日期</span>
+                <span>{t("shareManagement.card.startDate")}</span>
                 <input type="date" value={activeFilters.sharedFrom} onChange={(event) => patchFilters({ sharedFrom: event.target.value })} />
               </label>
               <label className="esm-record-filter-field">
-                <span>结束日期</span>
+                <span>{t("shareManagement.card.endDate")}</span>
                 <input type="date" value={activeFilters.sharedTo} onChange={(event) => patchFilters({ sharedTo: event.target.value })} />
               </label>
             </div>
             <div className="esm-record-filter-actions">
-              <button type="button" className="esm-button" onClick={() => setFilterPanelOpen(false)}>完成</button>
+              <button type="button" className="esm-button" onClick={() => setFilterPanelOpen(false)}>{t("shareManagement.actions.done")}</button>
             </div>
           </div>
         ) : null}
@@ -592,9 +607,9 @@ export const ShareManagementCard = ({
           if (!folderSelectionRecord) return;
           try {
             const count = await downloadShareManagementAssetSelection(folderSelectionRecord, selection);
-            feedback(`已开始下载 ${count} 个文件`);
+            feedback(t("shareManagement.card.downloadStarted", { count }));
           } catch {
-            feedback("下载失败，请检查分享权限与有效期", "error");
+            feedback(t("shareManagement.card.downloadFailed"), "error");
             throw new Error("download failed");
           }
         }}
@@ -606,11 +621,15 @@ export const ShareManagementCard = ({
 
       {pendingDeleteRecords.length > 0 ? (
         <AppConfirmDialog
-          title={pendingDeleteRecords.length === 1 ? "删除接收记录" : "批量删除接收记录"}
+          title={pendingDeleteRecords.length === 1
+            ? t("shareManagement.card.deleteReceivedTitle")
+            : t("shareManagement.card.bulkDeleteReceivedTitle")}
           description={pendingDeleteRecords.length === 1
-            ? `删除后，${pendingDeleteSingle?.title ? `“${pendingDeleteSingle.title}” ` : "该记录"}会从当前列表消失，源内容和其他接收者不受影响。`
-            : `删除后，选中的 ${pendingDeleteRecords.length} 条接收记录会从当前列表消失，源内容和其他接收者不受影响。`}
-          confirmLabel="确认删除"
+            ? pendingDeleteSingle?.title
+              ? t("shareManagement.card.deleteSingleDescriptionWithTitle", { title: pendingDeleteSingle.title })
+              : t("shareManagement.card.deleteSingleDescription")
+            : t("shareManagement.card.deleteBulkDescription", { count: pendingDeleteRecords.length })}
+          confirmLabel={t("shareManagement.card.confirmDelete")}
           isWorking={deleting}
           onCancel={() => { if (!deleting) setPendingDeleteRecords([]); }}
           onConfirm={() => void deleteRecords()}

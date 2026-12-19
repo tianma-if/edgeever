@@ -1,10 +1,12 @@
 import { noteImportZhCN } from "./note-import/zh-CN";
 import { structuredTableZhCN } from "./structured-table/zh-CN";
+import { shareManagementZhCN } from "./share-management/zh-CN";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
 export const zhCN = {
   noteImport: noteImportZhCN,
+  shareManagement: shareManagementZhCN,
   notebookAppearance: {
     inversion: "反转",
     invertOff: "关闭",

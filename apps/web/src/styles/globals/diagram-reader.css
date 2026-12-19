@@ -1,0 +1,130 @@
+/* Read-only diagram reader chrome. The theme ramp lives here so the reader no longer repeats it
+   in a per-instance <style> block. `--diagram-canvas` stays inline: it comes from the shared
+   DIAGRAM_CANVAS_* constants. */
+.edgeever-x6-document,
+.edgeever-diagram-reader-host {
+  display: flex;
+  flex-direction: column;
+  min-height: min(78vh, 760px);
+  height: min(78vh, 760px);
+  padding: 8px 12px 16px;
+}
+
+.edgeever-x6-document { container-type: inline-size; }
+
+.edgeever-x6-document[data-diagram-theme="light"] {
+  --diagram-reader-border: #e3ece7;
+  --diagram-reader-frame-border: #e3ece7;
+  --diagram-reader-group-background: #ffffff;
+  --diagram-reader-hint-background: rgba(255, 255, 255, 0.94);
+  --diagram-reader-muted: #64748b;
+}
+
+.edgeever-x6-document[data-diagram-theme="dark"] {
+  --diagram-reader-border: #2b4036;
+  --diagram-reader-frame-border: #26382f;
+  --diagram-reader-group-background: #17231e;
+  --diagram-reader-hint-background: rgba(23, 35, 30, 0.92);
+  --diagram-reader-muted: #a9c1b4;
+}
+
+.edgeever-diagram-reader-controls { flex: 0 0 auto; }
+
+.edgeever-x6-canvas-frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.edgeever-x6-canvas-frame .edgeever-x6-diagram { flex: 1 1 auto; }
+
+.edgeever-diagram-pan-hint {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 4px 10px;
+  overflow: hidden;
+  border: 1px solid var(--diagram-reader-border);
+  border-radius: 999px;
+  background: var(--diagram-reader-hint-background);
+  color: var(--diagram-reader-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.edgeever-x6-document.edgeever-x6-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: 100dvh;
+  min-height: 100dvh;
+  background: var(--diagram-canvas);
+}
+
+.edgeever-x6-diagram {
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 240px;
+  overflow: hidden;
+  border: 1px solid var(--diagram-reader-frame-border);
+  border-radius: 14px;
+  background: var(--diagram-canvas);
+  touch-action: none;
+}
+
+.edgeever-x6-diagram .x6-graph-svg { overflow: hidden; }
+.edgeever-x6-diagram .x6-node { cursor: pointer; }
+
+.edgeever-diagram-reader-controls {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 8px;
+}
+
+.edgeever-diagram-control-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--diagram-reader-border);
+  border-radius: 8px;
+  background: var(--diagram-reader-group-background);
+}
+
+.edgeever-diagram-zoom-label {
+  min-width: 36px;
+  color: var(--diagram-reader-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 32px;
+  text-align: center;
+}
+
+@container (max-width: 325px) {
+  .edgeever-diagram-zoom-label { display: none; }
+}
+
+@media (pointer: coarse) {
+  .edgeever-diagram-reader-controls button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@container (max-width: 250px) {
+  .edgeever-diagram-reader-controls { gap: 4px; }
+  .edgeever-diagram-control-group { gap: 0; padding: 1px; }
+  .edgeever-diagram-reader-controls button { min-width: 40px; }
+}

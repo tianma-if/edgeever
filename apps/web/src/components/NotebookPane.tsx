@@ -499,33 +499,35 @@ export const NotebookPane = ({
         {notebookSectionCollapsed ? null : isLoading ? (
           <div className="mb-4 px-2 py-3 text-sm text-slate-500">{t("notebookPane.loading")}</div>
         ) : (
-          <div className="mb-4 space-y-1" data-notebook-tree>
-            {tree.map((node) => (
-              <NotebookTreeItem
-                key={node.id}
-                node={node}
-                depth={0}
-                selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
-                onSelect={onSelect}
-                onCreateNotebook={onCreateNotebook}
-                onCopyNotebookId={handleCopyNotebookId}
-                onRenameNotebook={onRenameNotebook}
-                onImportMarkdown={onImportMarkdown}
-                onEditNotebookAppearance={onEditNotebookAppearance}
-                onToggleAllNotes={onToggleAllNotes}
-                onDeleteNotebook={onDeleteNotebook}
-                onMoveNotebook={handleMoveNotebook}
-                onMoveMemos={onMoveMemos}
-                onDragScroll={handleNotebookScrollDragOver}
-                collapsedNotebookIds={collapsedNotebookIds}
-                onOpenChange={handleNotebookOpenChange}
-                expandSiblingsRequest={expandSiblingsRequest}
-                onExpandSiblings={handleExpandNotebookSiblings}
-                sharedNotebookIds={sharedNotebookIds}
-                showDescendantNotes={showDescendantNotes}
-              />
-            ))}
-          </div>
+          <TooltipProvider>
+            <div className="mb-4 space-y-1" data-notebook-tree>
+              {tree.map((node) => (
+                <NotebookTreeItem
+                  key={node.id}
+                  node={node}
+                  depth={0}
+                  selectedNotebookId={isPluginPanelActive ? null : selectedNotebookId}
+                  onSelect={onSelect}
+                  onCreateNotebook={onCreateNotebook}
+                  onCopyNotebookId={handleCopyNotebookId}
+                  onRenameNotebook={onRenameNotebook}
+                  onImportMarkdown={onImportMarkdown}
+                  onEditNotebookAppearance={onEditNotebookAppearance}
+                  onToggleAllNotes={onToggleAllNotes}
+                  onDeleteNotebook={onDeleteNotebook}
+                  onMoveNotebook={handleMoveNotebook}
+                  onMoveMemos={onMoveMemos}
+                  onDragScroll={handleNotebookScrollDragOver}
+                  collapsedNotebookIds={collapsedNotebookIds}
+                  onOpenChange={handleNotebookOpenChange}
+                  expandSiblingsRequest={expandSiblingsRequest}
+                  onExpandSiblings={handleExpandNotebookSiblings}
+                  sharedNotebookIds={sharedNotebookIds}
+                  showDescendantNotes={showDescendantNotes}
+                />
+              ))}
+            </div>
+          </TooltipProvider>
         )}
 
       </div>

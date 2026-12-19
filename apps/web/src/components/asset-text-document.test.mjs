@@ -141,7 +141,8 @@ describe("asset text document", () => {
     expect(wideContentToggleSource).toContain("aria-pressed={wideContent}");
     expect(wideContentToggleSource).toContain('variant?: "icon" | "segment"');
     expect(editorSource).toContain("const [wideContent, setWideContent] = useState(false)");
-    expect(editorSource).toContain('const showWideContentToggle = mode === "read" && markdownAsset && markdownPreviewAvailable;');
+    expect(editorSource).toContain('const showWideContentToggle = mode === "read" && markdownAsset && markdownPreviewAvailable && wideContentAvailable;');
+    expect(editorSource).toContain("setWideContentAvailable(node.clientWidth > readContentMaxWidthPx() + 1)");
     expect(editorSource).toContain("<WideContentToggle");
     expect(editorSource).toContain("wideContent={wideContent}");
     expect(editorSource).toContain('variant="segment"');

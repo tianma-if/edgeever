@@ -1,10 +1,12 @@
 import { noteImportFr } from "./note-import/fr";
 import { structuredTableFr } from "./structured-table/fr";
+import { shareManagementFr } from "./share-management/fr";
 import { memoTemplateSeedTranslations } from "../memo-template-seeds";
 
 // Shared by the PWA and native mobile clients.
 export const fr = {
   noteImport: noteImportFr,
+  shareManagement: shareManagementFr,
   notebookAppearance: {
     inversion: "Inverser",
     invertOff: "Désactivé",

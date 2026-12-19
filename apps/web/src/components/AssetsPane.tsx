@@ -33,6 +33,7 @@ import { isResourceInUseError, parseResourceInUseError, type ResourceInUseDetail
 import type { EdgeEverRepository } from "@/lib/repository";
 import { RESOURCES_REFRESHED_EVENT, type ResourceListResult } from "@/lib/resource-summary-cache";
 import { cn, formatDateTime } from "@/lib/utils";
+import { findRootResourceFolderId, useCreateSubfolder } from "@/lib/use-create-subfolder";
 import { WORKSPACE_PAGE_TITLE_CLASSNAME } from "@/lib/workspace-ui";
 import { AssetFolderTreeSelect, collectAssetFolderDescendantIds, flattenAssetFolderTree } from "./assets/AssetFolderTreeSelect";
 import "./assets/assets-pane.css";
@@ -247,7 +248,7 @@ const EntryActionPanel = ({
 }) => (
   <div
     className={cn(
-      "flex min-w-0 items-stretch border-t border-slate-100 px-1.5 pb-1.5 pt-1 lg:hidden",
+      "assets-entry-panel min-w-0 items-stretch border-t border-slate-100 px-1.5 pb-1.5 pt-1",
       compact ? "flex-wrap gap-y-0.5" : "justify-between gap-1",
     )}
   >
@@ -291,7 +292,7 @@ const EntryActionToggle = ({
     <button
       type="button"
       className={cn(
-        "edgeever-touch-hit flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 lg:hidden",
+        "assets-entry-toggle edgeever-touch-hit h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
         placement === "overlay"
           ? "absolute right-1.5 top-1.5 z-10 text-slate-600 drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)] hover:text-slate-900 dark:drop-shadow-[0_1px_2px_rgba(15,23,42,0.9)]"
           : "relative text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:bg-slate-100",
@@ -324,7 +325,7 @@ const SelectionActionButton = ({ label, title, disabled = false, danger = false,
       disabled={disabled}
       className={cn(
         "edgeever-touch-hit relative flex h-8 items-center justify-center gap-1.5 rounded px-2 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-40",
-        hideLabelOnNarrow ? "min-w-8 flex-1" : "w-[4.5rem] shrink-0 sm:w-auto sm:min-w-[4.5rem] sm:px-3",
+        hideLabelOnNarrow ? "min-w-8 flex-1" : "assets-selection-action-fixed",
         danger
           ? "text-rose-600 hover:bg-rose-50"
           : "text-slate-500 hover:bg-slate-100 hover:text-slate-900",
@@ -332,7 +333,7 @@ const SelectionActionButton = ({ label, title, disabled = false, danger = false,
       onClick={onClick}
     >
       {children}
-      <span className={cn("whitespace-nowrap", hideLabelOnNarrow && "hidden sm:inline")}>{label}</span>
+      <span className={cn("whitespace-nowrap", hideLabelOnNarrow && "assets-selection-action-label")}>{label}</span>
     </button>
   </ButtonTooltip>
 );
@@ -352,7 +353,7 @@ const EntryDesktopActions = ({
 }) => (
   <div
     className={cn(
-      "hidden items-center lg:flex",
+      "assets-entry-desktop-actions items-center",
       overlay
         ? "pointer-events-none absolute right-1.5 top-1.5 z-10 rounded-md bg-card/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"
         : "shrink-0 gap-1",
@@ -782,15 +783,16 @@ const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, on
 }) => {
   const { t } = useTranslation();
   const [targetFolderId, setTargetFolderId] = useState<string | null>(null);
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [createBusy, setCreateBusy] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
   const rootFolderId = useMemo(
-    () => flattenAssetFolderTree(folders).find(({ folder }) => folder.parentId === null)?.folder.id ?? null,
+    () => findRootResourceFolderId(folders),
     [folders],
   );
   const createParentId = targetFolderId ?? rootFolderId;
+  const createSubfolder = useCreateSubfolder({
+    parentId: createParentId,
+    onCreate: onCreateFolder,
+    onCreated: setTargetFolderId,
+  });
   const disabledIds = useMemo(() => {
     const ids = new Set<string>();
     const rowsById = new Map(flattenAssetFolderTree(folders).map(({ folder }) => [folder.id, folder]));
@@ -804,24 +806,7 @@ const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, on
 
   const openCreateFolder = () => {
     if (!targetFolderId && rootFolderId) setTargetFolderId(rootFolderId);
-    setNewFolderName("");
-    setCreateError(null);
-    setCreatingFolder(true);
-  };
-  const submitCreateFolder = async () => {
-    const name = newFolderName.trim();
-    if (!name || !createParentId || createBusy) return;
-    setCreateBusy(true);
-    setCreateError(null);
-    try {
-      setTargetFolderId(await onCreateFolder({ parentId: createParentId, name }));
-      setCreatingFolder(false);
-      setNewFolderName("");
-    } catch (createFailure) {
-      setCreateError(createFailure instanceof Error ? createFailure.message : null);
-    } finally {
-      setCreateBusy(false);
-    }
+    createSubfolder.open();
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
@@ -832,31 +817,31 @@ const MoveEntriesDialog = ({ folders, selectedEntries, busy, error, onCancel, on
         </DialogHeader>
         <div className="px-5 py-4">
           <AssetFolderTreeSelect folders={folders} value={targetFolderId} disabledIds={disabledIds} ariaLabel={t("assets.move.target")} onChange={setTargetFolderId} />
-          {creatingFolder ? (
+          {createSubfolder.creating ? (
             <div className="mt-3 grid gap-1.5">
               <div className="flex items-center gap-2">
                 <Input
                   autoFocus
-                  value={newFolderName}
+                  value={createSubfolder.name}
                   maxLength={160}
-                  disabled={createBusy}
+                  disabled={createSubfolder.busy}
                   placeholder={t("assets.newFolder")}
                   aria-label={t("assets.nameLabel")}
                   className="h-9 text-xs"
-                  onChange={(event) => setNewFolderName(event.target.value)}
+                  onChange={(event) => createSubfolder.setName(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") { event.preventDefault(); void submitCreateFolder(); }
-                    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setCreatingFolder(false); }
+                    if (event.key === "Enter") { event.preventDefault(); void createSubfolder.submit(); }
+                    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); createSubfolder.cancel(); }
                   }}
                 />
-                <Button variant="solid" size="sm" disabled={!newFolderName.trim() || createBusy || !createParentId} onClick={() => void submitCreateFolder()}>
-                  {createBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <Button variant="solid" size="sm" disabled={!createSubfolder.name.trim() || createSubfolder.busy || !createParentId} onClick={() => void createSubfolder.submit()}>
+                  {createSubfolder.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {t("common.save")}
                 </Button>
-                <Button variant="outline" size="sm" disabled={createBusy} onClick={() => setCreatingFolder(false)}>{t("common.cancel")}</Button>
+                <Button variant="outline" size="sm" disabled={createSubfolder.busy} onClick={createSubfolder.cancel}>{t("common.cancel")}</Button>
               </div>
               <p className="text-[11px] leading-4 text-slate-500">{t("assets.newFolderDescription")}</p>
-              {createError ? <p className="text-xs leading-5 text-rose-600" role="alert">{createError}</p> : null}
+              {createSubfolder.error ? <p className="text-xs leading-5 text-rose-600" role="alert">{createSubfolder.error}</p> : null}
             </div>
           ) : (
             <Button variant="ghost" size="sm" className="mt-2 h-8 gap-1.5 px-2 text-xs" disabled={busy || !rootFolderId} onClick={openCreateFolder}>

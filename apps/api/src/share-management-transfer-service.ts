@@ -28,6 +28,10 @@ export const MAX_SHARE_TRANSFER_NOTES = 100;
 export const MAX_SHARE_TRANSFER_RESOURCES = 100;
 export const MAX_SHARE_TRANSFER_BYTES = MAX_DUPLICATE_RESOURCE_BYTES;
 
+/** Folder scans fetch one row past the cap so an over-limit batch is detected without a full count. */
+const FOLDER_RESOURCE_SCAN_LIMIT = MAX_SHARE_TRANSFER_RESOURCES + 1;
+const SOURCE_OBJECT_CHECK_CONCURRENCY = 8;
+
 type SourceNotebookRow = {
   id: string;
   parent_id: string | null;
@@ -88,17 +92,26 @@ const assertSourceObjectsAvailable = async (
   context: AppContext,
   resources: TransferSourceObject[],
 ) => {
+  const unique: TransferSourceObject[] = [];
   const checked = new Set<string>();
   for (const resource of resources) {
     const key = JSON.stringify([resource.storage_config_id ?? "", resource.object_key]);
     if (checked.has(key)) continue;
     checked.add(key);
-    const source = await resolveObjectStorage(context.env, resource.storage_config_id);
-    const object = await source.store.get(resource.object_key);
-    if (!object) {
+    unique.push(resource);
+  }
+  for (let index = 0; index < unique.length; index += SOURCE_OBJECT_CHECK_CONCURRENCY) {
+    const chunk = unique.slice(index, index + SOURCE_OBJECT_CHECK_CONCURRENCY);
+    const missing = await Promise.all(chunk.map(async (resource) => {
+      const source = await resolveObjectStorage(context.env, resource.storage_config_id);
+      const object = await source.store.get(resource.object_key);
+      if (!object) return true;
+      await object.body.cancel().catch(() => undefined);
+      return false;
+    }));
+    if (missing.some(Boolean)) {
       throw new AppError("shared_resource_missing", "A shared file is missing from storage.", 409);
     }
-    await object.body.cancel().catch(() => undefined);
   }
 };
 
@@ -108,6 +121,8 @@ const validateTransferBatch = async (
 ) => {
   const db = context.env.storage.db;
   const sourceObjects: TransferSourceObject[] = [];
+  const noteContentIds: string[] = [];
+  const notebookContentIds: string[] = [];
   let notes = 0;
   let resources = 0;
   let bytes = 0;
@@ -127,6 +142,7 @@ const validateTransferBatch = async (
       notes += 1;
       resources += summary?.resource_count ?? 0;
       bytes += summary?.total_bytes ?? 0;
+      noteContentIds.push(record.contentId);
     } else if (record.kind === "notebook") {
       const summary = await db.prepare(
         `WITH RECURSIVE tree(id, workspace_id, depth) AS (
@@ -153,6 +169,7 @@ const validateTransferBatch = async (
       notes += summary?.note_count ?? 0;
       resources += summary?.resource_count ?? 0;
       bytes += summary?.total_bytes ?? 0;
+      notebookContentIds.push(record.contentId);
     } else if (assetPlan) {
       resources += assetPlan.resources.length;
       bytes += assetPlan.resources.reduce((sum, resource) => sum + resource.byte_size, 0);
@@ -171,7 +188,7 @@ const validateTransferBatch = async (
          FROM tree
          INNER JOIN resources r ON r.folder_id = tree.id AND r.workspace_id = tree.workspace_id AND r.is_deleted = 0
          ORDER BY r.id ASC
-         LIMIT 101`,
+         LIMIT ${FOLDER_RESOURCE_SCAN_LIMIT}`,
       ).bind(record.folderId).all<TransferSourceObject & { byte_size: number }>();
       resources += folderResources.results.length;
       bytes += folderResources.results.reduce((sum, resource) => sum + resource.byte_size, 0);
@@ -188,6 +205,8 @@ const validateTransferBatch = async (
       if (resource) {
         bytes += resource.byte_size;
         sourceObjects.push(resource);
+      } else if (record.resourceId) {
+        throw new AppError("shared_resource_missing", "A shared file is missing from storage.", 409);
       } else {
         bytes += record.byteSize ?? 0;
       }
@@ -203,6 +222,33 @@ const validateTransferBatch = async (
       `A transfer can include at most ${MAX_SHARE_TRANSFER_NOTES} notes, ${MAX_SHARE_TRANSFER_RESOURCES} files and ${Math.round(MAX_SHARE_TRANSFER_BYTES / 1024 / 1024)} MiB.`,
       413,
     );
+  }
+  for (const memoId of noteContentIds) {
+    const rows = await db.prepare(
+      `SELECT DISTINCT r.id, r.object_key, r.storage_config_id
+       FROM memo_resource_references ref
+       INNER JOIN resources r ON r.id = ref.resource_id
+       WHERE ref.memo_id = ? AND r.is_deleted = 0`,
+    ).bind(memoId).all<TransferSourceObject>();
+    sourceObjects.push(...rows.results);
+  }
+  for (const notebookId of notebookContentIds) {
+    const rows = await db.prepare(
+      `WITH RECURSIVE tree(id, workspace_id, depth) AS (
+         SELECT id, workspace_id, 0 FROM notebooks WHERE id = ? AND is_deleted = 0
+         UNION ALL
+         SELECT n.id, n.workspace_id, tree.depth + 1
+         FROM notebooks n
+         INNER JOIN tree ON n.parent_id = tree.id AND n.workspace_id = tree.workspace_id
+         WHERE n.is_deleted = 0 AND tree.depth < 64
+       )
+       SELECT DISTINCT r.id, r.object_key, r.storage_config_id
+       FROM tree
+       INNER JOIN memos m ON m.notebook_id = tree.id AND m.workspace_id = tree.workspace_id AND m.is_deleted = 0
+       INNER JOIN memo_resource_references ref ON ref.memo_id = m.id
+       INNER JOIN resources r ON r.id = ref.resource_id AND r.is_deleted = 0`,
+    ).bind(notebookId).all<TransferSourceObject>();
+    sourceObjects.push(...rows.results);
   }
   await assertSourceObjectsAvailable(context, sourceObjects);
 };

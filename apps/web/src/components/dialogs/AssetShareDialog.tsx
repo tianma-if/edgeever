@@ -21,10 +21,11 @@ import {
   type AuthSession,
 } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
-import { ShareRevokeConfirmDialog } from "./ConfirmDialogs";
+import { ShareRevokeConfirmDialog, useRevokeConfirm } from "./ConfirmDialogs";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { ApiRequestError, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { useCopyFeedback } from "@/lib/use-copy-feedback";
 import { BulkAssetSharePreview } from "./BulkAssetSharePreview";
 import { BulkInternalShareSection } from "./BulkInternalShareSection";
 import { SharePasswordControls } from "./SharePasswordControls";
@@ -87,12 +88,16 @@ export const AssetShareDialog = ({
   const queryClient = useQueryClient();
   const demoMode = queryClient.getQueryData<AuthSession>(["auth", "session"])?.demoMode === true;
   const [activeTab, setActiveTab] = useState<"public" | "internal">("public");
-  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [batchView, setBatchView] = useState<"overview" | "manage">("overview");
   const [activeTargetKey, setActiveTargetKey] = useState("");
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
-  const [rawCopyState, setRawCopyState] = useState<"idle" | "copied" | "error">("idle");
-  const [batchCopyState, setBatchCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const { state: copyState, copy: markLinkCopied, reset: resetCopyState } = useCopyFeedback(2500);
+  const { state: rawCopyState, copy: markRawCopied, reset: resetRawCopyState } = useCopyFeedback(2500);
+  const {
+    state: batchCopyState,
+    copy: markBatchCopied,
+    reset: resetBatchCopyState,
+    set: setBatchCopyState,
+  } = useCopyFeedback(2500);
   const [batchShares, setBatchShares] = useState<Record<string, AssetShare>>({});
   const [codeLength, setCodeLength] = useState(ASSET_SHARE_CODE_DEFAULT_LENGTH);
   const [trackViews, setTrackViews] = useState(false);
@@ -189,17 +194,22 @@ export const AssetShareDialog = ({
       if (!isBatch) onOpenChange(false);
     },
   });
+  const revokeConfirm = useRevokeConfirm({
+    isWorking: revokeMutation.isPending,
+    error: revokeMutation.error?.message,
+    onConfirm: (close) => revokeMutation.mutate(undefined, { onSuccess: close }),
+  });
   useEffect(() => {
-    setCopyState("idle");
-    setRawCopyState("idle");
-    setBatchCopyState("idle");
+    resetCopyState();
+    resetRawCopyState();
+    resetBatchCopyState();
     setActiveTab("public");
     setBatchView("overview");
     setActiveTargetKey(resolvedTargets[0] ? getAssetShareTargetKey(resolvedTargets[0]) : "");
     setBatchShares({});
     setCodeLength(ASSET_SHARE_CODE_DEFAULT_LENGTH);
     setTrackViews(false);
-    setRevokeConfirmOpen(false);
+    revokeConfirm.reset();
     createAllMutation.reset();
     updateMutation.reset();
     revokeMutation.reset();
@@ -234,18 +244,14 @@ export const AssetShareDialog = ({
 
   const copyLink = async () => {
     if (!shareUrl) return;
-    const copied = await copyTextToClipboard(hasCopyablePassword
+    await markLinkCopied(() => copyTextToClipboard(hasCopyablePassword
       ? `${t("sharing.linkPrefix")}${shareUrl} ${t("sharing.passwordPrefix")}${effectiveShare?.password}`
-      : shareUrl);
-    setCopyState(copied ? "copied" : "error");
-    if (copied) window.setTimeout(() => setCopyState("idle"), 2500);
+      : shareUrl));
   };
 
   const copyRawContent = async () => {
     if (!rawContentUrl) return;
-    const copied = await copyTextToClipboard(rawContentUrl);
-    setRawCopyState(copied ? "copied" : "error");
-    if (copied) window.setTimeout(() => setRawCopyState("idle"), 2500);
+    await markRawCopied(() => copyTextToClipboard(rawContentUrl));
   };
 
   const copyAll = async () => {
@@ -267,20 +273,18 @@ export const AssetShareDialog = ({
       }
       copyableShares.push(resolvedShare);
     }
-    const copied = await copyTextToClipboard(copyableShares.map((preparedShare) => (
+    await markBatchCopied(() => copyTextToClipboard(copyableShares.map((preparedShare) => (
       preparedShare.passwordProtected && preparedShare.password
         ? `${t("sharing.linkPrefix")}${getPublicAssetShareUrl(preparedShare)} ${t("sharing.passwordPrefix")}${preparedShare.password}`
         : getPublicAssetShareUrl(preparedShare)
-    )).join("\n"));
-    setBatchCopyState(copied ? "copied" : "error");
-    if (copied) window.setTimeout(() => setBatchCopyState("idle"), 2500);
+    )).join("\n")));
   };
 
   const title = activeTab === "internal"
     ? t("sharing.internalTitle")
     : isBatch ? t("assets.share.batchTitle") : activeTarget?.name || t("assets.share.title");
   const footer = share && activeTab === "public" ? (
-    <Button variant="danger" disabled={busy} onClick={() => setRevokeConfirmOpen(true)}>
+    <Button variant="danger" disabled={busy} onClick={revokeConfirm.request}>
       <Trash2 className="h-4 w-4" />
       {t("sharing.revoke")}
     </Button>
@@ -519,14 +523,12 @@ export const AssetShareDialog = ({
         ) : null}
         {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{error instanceof Error ? error.message : t("sharing.error")}</p> : null}
     </ShareDialogFrame>
-    {revokeConfirmOpen ? (
+    {revokeConfirm.open ? (
       <ShareRevokeConfirmDialog
-        isWorking={revokeMutation.isPending}
-        error={revokeMutation.error?.message}
-        onCancel={() => { if (!revokeMutation.isPending) setRevokeConfirmOpen(false); }}
-        onConfirm={() => revokeMutation.mutate(undefined, {
-          onSuccess: () => setRevokeConfirmOpen(false),
-        })}
+        isWorking={revokeConfirm.isWorking}
+        error={revokeConfirm.error}
+        onCancel={revokeConfirm.cancel}
+        onConfirm={revokeConfirm.confirm}
       />
     ) : null}
     </>

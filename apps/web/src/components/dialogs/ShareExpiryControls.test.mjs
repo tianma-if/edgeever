@@ -66,7 +66,8 @@ describe("share dialog expiry and views", () => {
       expect(source).toContain("<ShareDialogFrame");
       expect(source).toContain("<ShareDialogCurrentLink");
       expect(source).toContain("<ShareDialogViewStats");
-      expect(source).toContain("setRevokeConfirmOpen(true)");
+      expect(source).toContain("useRevokeConfirm(");
+      expect(source).toContain("revokeConfirm.request");
       expect(source).toContain("<ShareRevokeConfirmDialog");
     }
     expect(notebookDialog).not.toContain("allowCustomPassword");

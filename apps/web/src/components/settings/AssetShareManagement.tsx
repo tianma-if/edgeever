@@ -85,7 +85,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                     {share.path.length > 0 ? <span className="truncate">{share.path.map((item) => item.name).join(" / ")}</span> : null}
                     {share.path.length > 0 ? <span aria-hidden="true">·</span> : null}
-                    <span>{t("sharing.sharedOn", { date: formatShareDate(share.createdAt) })}</span>
+                    <span>{t("sharing.sharedOn", { date: formatShareDate(share.createdAt, t) })}</span>
                     {share.passwordProtected ? (
                       <span className="inline-flex items-center gap-1 text-slate-600">
                         <LockKeyhole className="h-3 w-3" />{t("sharing.passwordProtected")}
@@ -94,7 +94,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                     {share.expiresAt ? (
                       <span className={`inline-flex items-center gap-1 ${share.expired ? "text-rose-600" : "text-slate-600"}`}>
                         <Clock3 className="h-3 w-3" />
-                        {share.expired ? t("sharing.expiredBadge") : t("sharing.expiresOn", { date: formatShareDate(share.expiresAt) })}
+                        {share.expired ? t("sharing.expiredBadge") : t("sharing.expiresOn", { date: formatShareDate(share.expiresAt, t) })}
                       </span>
                     ) : null}
                     <span className="inline-flex items-center gap-1">
@@ -107,7 +107,7 @@ export const AssetShareManagement = ({ userId }: { userId: string | null }) => {
                       <Clock3 className="h-3 w-3" />
                       {share.trackViews
                         ? t("sharing.viewsLast", {
-                            date: share.lastViewedAt ? formatShareDate(share.lastViewedAt) : "-",
+                            date: share.lastViewedAt ? formatShareDate(share.lastViewedAt, t) : "-",
                           })
                         : t("sharing.viewsTimeUntracked")}
                     </span>

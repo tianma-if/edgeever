@@ -372,13 +372,14 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(agentRes.status).toBe(403);
   });
 
-  test("share management only exposes raw links for public notes that do not require a password", async () => {
+  test("share management keeps raw links on the sharer's own public notes, including locked and expired ones", async () => {
     const { db, requestAs } = createFixture();
     db.run(
-      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by, password_hash)
+      `INSERT INTO memo_shares (id, memo_id, workspace_id, token, created_by, password_hash, expires_at)
        VALUES
-         ('ms_raw_plain', 'memo_alice_root', 'ws_alice', 'raw_plain_token', 'usr_alice', NULL),
-         ('ms_raw_locked', 'memo_alice_child', 'ws_alice', 'raw_locked_token', 'usr_alice', 'locked-hash')`,
+         ('ms_raw_plain', 'memo_alice_root', 'ws_alice', 'raw_plain_token', 'usr_alice', NULL, NULL),
+         ('ms_raw_locked', 'memo_alice_child', 'ws_alice', 'raw_locked_token', 'usr_alice', 'locked-hash', NULL),
+         ('ms_raw_expired', 'memo_alice_private', 'ws_alice', 'raw_expired_token', 'usr_alice', NULL, '2020-01-01T00:00:00.000Z')`,
     );
 
     const response = await requestAs("alice", "/api/v1/share-management/outgoing/note");
@@ -386,11 +387,17 @@ describe("internal read-only sharing (Phase 1)", () => {
     const records = (await response.json()).records;
     expect(records.find((record) => record.contentId === "memo_alice_root")).toMatchObject({
       passwordProtected: false,
+      status: "valid",
       rawLink: "/share/note/raw_plain_token.md",
     });
+    // The sharer keeps the entry on their own shares; the raw endpoint enforces the password itself.
     expect(records.find((record) => record.contentId === "memo_alice_child")).toMatchObject({
       passwordProtected: true,
-      rawLink: null,
+      rawLink: "/share/note/raw_locked_token.md",
+    });
+    expect(records.find((record) => record.contentId === "memo_alice_private")).toMatchObject({
+      status: "expired",
+      rawLink: "/share/note/raw_expired_token.md",
     });
   });
 

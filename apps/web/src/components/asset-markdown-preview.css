@@ -1,0 +1,30 @@
+/* The table scroll hint also renders in generic previews that never load the share-management
+   stylesheet, so it carries its own light/dark values instead of relying on the `--esm-*` ramp. */
+.asset-table-scroll-hint {
+  --table-scroll-hint-border: #e2e8f0;
+  --table-scroll-hint-background: rgb(255 255 255 / .94);
+  --table-scroll-hint-foreground: #64748b;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--table-scroll-hint-border);
+  border-radius: 999px;
+  background: var(--table-scroll-hint-background);
+  color: var(--table-scroll-hint-foreground);
+  font-size: 10px;
+  line-height: 1.4;
+  backdrop-filter: blur(8px);
+}
+
+.dark .asset-table-scroll-hint {
+  --table-scroll-hint-border: #323437;
+  --table-scroll-hint-background: rgb(34 35 37 / .94);
+  --table-scroll-hint-foreground: #a1a1a1;
+}

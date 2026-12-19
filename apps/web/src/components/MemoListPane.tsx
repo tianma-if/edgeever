@@ -420,22 +420,20 @@ export const MemoListPane = ({
     setMobileMemoActionsMemo(null);
   }, []);
 
-  const requestContextDocumentAction = (memo: MemoSummary, action: MemoDocumentAction) => {
+  const requestContextDocumentAction = useCallback((memo: MemoSummary, action: MemoDocumentAction) => {
     const printWindow = action === "export-pdf" ? preopenNotePrintWindow() : undefined;
     onRequestDocumentAction(memo.id, action, printWindow);
-  };
+  }, [onRequestDocumentAction]);
 
-  const handleCopyContextMemoId = async (memo: MemoSummary) => {
+  const handleCopyContextMemoId = useCallback(async (memo: MemoSummary) => {
     if (isLocalMemoId(memo.id)) return;
     const copied = await copyTextToClipboard(memo.id);
     setMemoIdCopyNotice({ status: copied ? "copied" : "error", id: memo.id });
     window.setTimeout(() => setMemoIdCopyNotice(null), copied ? 2200 : 3000);
-  };
+  }, []);
 
-  const handleCopyContextMemoToWeChat = async (memo: MemoSummary) => {
-    if (memo.diagramKind || memo.structuredTable || memo.infographic || memo.poster || memo.whiteboard || wechatCopyPendingRef.current) {
-      return;
-    }
+  const handleCopyContextMemoToWeChat = useCallback(async (memo: MemoSummary) => {
+    if (memo.diagramKind || memo.structuredTable || memo.infographic || memo.poster || memo.whiteboard || wechatCopyPendingRef.current) return;
     wechatCopyPendingRef.current = true;
     if (wechatCopyNoticeTimerRef.current !== null) {
       window.clearTimeout(wechatCopyNoticeTimerRef.current);
@@ -459,11 +457,12 @@ export const MemoListPane = ({
       wechatCopyPendingRef.current = false;
       setWechatCopyPending(false);
     }
-  };
+  }, [onCopyMemoToWeChat]);
 
-  const handleToggleMemo = (memoId: string, event?: MouseEvent<HTMLElement>) => {
+  const handleToggleMemo = useCallback((memoId: string, event?: MouseEvent<HTMLElement>) => {
     const currentIndex = visibleMemoIds.indexOf(memoId);
     const anchorIndex = lastSelectedMemoId ? visibleMemoIds.indexOf(lastSelectedMemoId) : -1;
+
     if (event?.shiftKey && currentIndex >= 0 && anchorIndex >= 0) {
       const start = Math.min(currentIndex, anchorIndex);
       const end = Math.max(currentIndex, anchorIndex);
@@ -471,30 +470,52 @@ export const MemoListPane = ({
     } else {
       onToggleMemo(memoId);
     }
-    setLastSelectedMemoId(memoId);
-  };
 
-  const activeMemoActionGroups = activeMemoActionsTarget
-    ? buildMemoActionGroups({
-      memo: activeMemoActionsTarget,
+    setLastSelectedMemoId(memoId);
+  }, [lastSelectedMemoId, onToggleMemo, visibleMemoIds]);
+
+  const activeMemoActionGroups = useMemo(
+    () => (activeMemoActionsTarget
+      ? buildMemoActionGroups({
+        memo: activeMemoActionsTarget,
+        view,
+        isPinning,
+        canCreateMemo,
+        moveNotebookOptions,
+        isShared: Boolean(contextShareQuery.data?.share),
+        t,
+        onOpenMemo,
+        onToggleMemo: (memoId) => handleToggleMemo(memoId),
+        onTogglePinMemo,
+        onCopyMemoId: (memo) => void handleCopyContextMemoId(memo),
+        onRestoreMemo,
+        onDeleteMemo,
+        onMoveMemo,
+        onDuplicateMemo,
+        onRequestDocumentAction: requestContextDocumentAction,
+        onCopyToWeChat: (memo) => void handleCopyContextMemoToWeChat(memo),
+      })
+      : []),
+    [
+      activeMemoActionsTarget,
       view,
       isPinning,
       canCreateMemo,
       moveNotebookOptions,
-      isShared: Boolean(contextShareQuery.data?.share),
+      contextShareQuery.data?.share,
       t,
       onOpenMemo,
-      onToggleMemo: (memoId) => handleToggleMemo(memoId),
+      handleToggleMemo,
       onTogglePinMemo,
-      onCopyMemoId: (memo) => void handleCopyContextMemoId(memo),
+      handleCopyContextMemoId,
       onRestoreMemo,
       onDeleteMemo,
       onMoveMemo,
       onDuplicateMemo,
-      onRequestDocumentAction: requestContextDocumentAction,
-      onCopyToWeChat: (memo) => void handleCopyContextMemoToWeChat(memo),
-    })
-    : [];
+      requestContextDocumentAction,
+      handleCopyContextMemoToWeChat,
+    ],
+  );
 
   const handleSelectAllVisibleMemos = () => {
     if (visibleMemoIds.length === 0) return;

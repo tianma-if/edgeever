@@ -1,27 +1,19 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronRight,
   Component,
-  Copy,
-  Eye,
-  EyeOff,
   FileText,
-  FileUp,
   GitFork,
   Globe,
   Home,
   MoreHorizontal,
-  Palette,
   PenTool,
-  Pencil,
   PieChart,
   Plus,
   Search,
-  Share2,
   Table2,
-  Trash2,
   UserRound,
   Workflow,
   X,
@@ -47,6 +39,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ClipboardCopyNotice } from "./ClipboardCopyNotice";
 import { cn } from "@/lib/utils";
+import { buildNotebookActions } from "@/lib/notebook-actions";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -311,77 +304,79 @@ export const MobileNotebookPicker = ({
             )}
           </div>
         </div>
-        <div ref={listRef} className="max-h-[calc(82dvh_-_8.25rem_-_env(safe-area-inset-bottom))] overflow-y-auto p-2">
-          <button
-            className={cn(
-              "mb-1 flex h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm transition",
-              allSelected ? "bg-slate-100 font-semibold text-slate-950" : "text-slate-800 hover:bg-slate-50"
-            )}
-            type="button"
-            data-mobile-notebook-id="__all__"
-            aria-label={allSelected ? t("mobileNotebookPicker.currentAll") : t("mobileNotebookPicker.switchAll")}
-            aria-current={allSelected ? "page" : undefined}
-            onClick={onSelectAll}
-          >
-            <span className="min-w-0 flex-1 truncate text-base">{t("mobileNotebookPicker.allMemos")}</span>
-          </button>
-          {filteredTree.length > 0 ? (
-            <>
-              <div className="mb-1 flex h-8 items-center justify-between px-3 text-xs font-semibold text-slate-400">
-                <span>{searchActive ? t("mobileNotebookPicker.matchedNotebooks") : t("mobileNotebookPicker.notebooks")}</span>
-                {!searchActive && expandableNotebookIds.length > 0 && (
+        <TooltipProvider delayDuration={0}>
+          <div ref={listRef} className="max-h-[calc(82dvh_-_8.25rem_-_env(safe-area-inset-bottom))] overflow-y-auto p-2">
+            <button
+              className={cn(
+                "mb-1 flex h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm transition",
+                allSelected ? "bg-slate-100 font-semibold text-slate-950" : "text-slate-800 hover:bg-slate-50"
+              )}
+              type="button"
+              data-mobile-notebook-id="__all__"
+              aria-label={allSelected ? t("mobileNotebookPicker.currentAll") : t("mobileNotebookPicker.switchAll")}
+              aria-current={allSelected ? "page" : undefined}
+              onClick={onSelectAll}
+            >
+              <span className="min-w-0 flex-1 truncate text-base">{t("mobileNotebookPicker.allMemos")}</span>
+            </button>
+            {filteredTree.length > 0 ? (
+              <>
+                <div className="mb-1 flex h-8 items-center justify-between px-3 text-xs font-semibold text-slate-400">
+                  <span>{searchActive ? t("mobileNotebookPicker.matchedNotebooks") : t("mobileNotebookPicker.notebooks")}</span>
+                  {!searchActive && expandableNotebookIds.length > 0 && (
+                    <button
+                      className="rounded-md px-2 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                      type="button"
+                      aria-label={allNotebookBranchesExpanded ? t("mobileNotebookPicker.collapseAllAria") : t("mobileNotebookPicker.expandAllAria")}
+                      aria-pressed={allNotebookBranchesExpanded}
+                      onClick={handleToggleAllNotebookBranches}
+                    >
+                      {allNotebookBranchesExpanded ? t("mobileNotebookPicker.collapseAll") : t("mobileNotebookPicker.expandAll")}
+                    </button>
+                  )}
+                </div>
+                {filteredTree.map((node) => (
+                  <MobileNotebookPickerItem
+                    key={node.id}
+                    node={node}
+                    depth={0}
+                    expandedNotebookIds={expandedNotebookIds}
+                    searchActive={searchActive}
+                    selectedNotebookId={selectedNotebookId}
+                    sharedNotebookIds={sharedNotebookIds}
+                    inheritedPublic={false}
+                    onSelect={onSelect}
+                    onToggleExpanded={handleToggleNotebookExpanded}
+                    onShare={setShareNotebook}
+                    onClose={onClose}
+                    onCreateNotebook={onCreateNotebook}
+                    onRenameNotebook={onRenameNotebook}
+                    onImportMarkdown={onImportMarkdown}
+                    onEditNotebookAppearance={onEditNotebookAppearance}
+                    onToggleAllNotes={onToggleAllNotes}
+                    onDeleteNotebook={onDeleteNotebook}
+                    onCopyNotebookId={handleCopyNotebookId}
+                  />
+                ))}
+              </>
+            ) : (
+              <div className="px-3 py-8 text-center">
+                <div className="text-sm font-medium text-slate-700">
+                  {searchQuery ? t("mobileNotebookPicker.noSearchResult", { query: searchQuery }) : t("mobileNotebookPicker.noNotebook")}
+                </div>
+                {searchQuery && (
                   <button
-                    className="rounded-md px-2 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                    className="mt-3 text-sm font-semibold text-slate-600"
                     type="button"
-                    aria-label={allNotebookBranchesExpanded ? t("mobileNotebookPicker.collapseAllAria") : t("mobileNotebookPicker.expandAllAria")}
-                    aria-pressed={allNotebookBranchesExpanded}
-                    onClick={handleToggleAllNotebookBranches}
+                    onClick={() => setNotebookSearch("")}
                   >
-                    {allNotebookBranchesExpanded ? t("mobileNotebookPicker.collapseAll") : t("mobileNotebookPicker.expandAll")}
+                    {t("mobileNotebookPicker.showAll")}
                   </button>
                 )}
               </div>
-              {filteredTree.map((node) => (
-                <MobileNotebookPickerItem
-                  key={node.id}
-                  node={node}
-                  depth={0}
-                  expandedNotebookIds={expandedNotebookIds}
-                  searchActive={searchActive}
-                  selectedNotebookId={selectedNotebookId}
-                  sharedNotebookIds={sharedNotebookIds}
-                  inheritedPublic={false}
-                  onSelect={onSelect}
-                  onToggleExpanded={handleToggleNotebookExpanded}
-                  onShare={setShareNotebook}
-                  onClose={onClose}
-                  onCreateNotebook={onCreateNotebook}
-                  onRenameNotebook={onRenameNotebook}
-                  onImportMarkdown={onImportMarkdown}
-                  onEditNotebookAppearance={onEditNotebookAppearance}
-                  onToggleAllNotes={onToggleAllNotes}
-                  onDeleteNotebook={onDeleteNotebook}
-                  onCopyNotebookId={handleCopyNotebookId}
-                />
-              ))}
-            </>
-          ) : (
-            <div className="px-3 py-8 text-center">
-              <div className="text-sm font-medium text-slate-700">
-                {searchQuery ? t("mobileNotebookPicker.noSearchResult", { query: searchQuery }) : t("mobileNotebookPicker.noNotebook")}
-              </div>
-              {searchQuery && (
-                <button
-                  className="mt-3 text-sm font-semibold text-slate-600"
-                  type="button"
-                  onClick={() => setNotebookSearch("")}
-                >
-                  {t("mobileNotebookPicker.showAll")}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </TooltipProvider>
       </DrawerContent>
     </Drawer>
     {shareNotebook ? (
@@ -448,9 +443,18 @@ const MobileNotebookPickerItem = ({
   const hasChildren = node.children.length > 0;
   const expanded = searchActive || expandedNotebookIds.has(node.id);
   const publicNotebook = inheritedPublic || sharedNotebookIds.has(node.id);
-  const isInbox = node.slug === "inbox";
-  const VisibilityIcon = node.hiddenFromAllNotes ? Eye : EyeOff;
-  const copyIdLabel = t(node.pendingCreation ? "notebookTree.copyIdAfterSync" : "notebookTree.copyId");
+  const notebookActions = buildNotebookActions({
+    node,
+    t,
+    onCreateNotebook,
+    onImportMarkdown,
+    onRenameNotebook,
+    onCopyNotebookId,
+    onEditNotebookAppearance,
+    onToggleAllNotes,
+    onShare: () => onShare({ id: node.id, name: node.name }),
+    onDeleteNotebook,
+  });
   const runAndClose = (action: () => void) => {
     onClose();
     action();
@@ -506,22 +510,20 @@ const MobileNotebookPickerItem = ({
           ) : null}
         </button>
         <DropdownMenu>
-          <TooltipProvider delayDuration={0}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    className="edgeever-coarse-target flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                    type="button"
-                    aria-label={t("notebookTree.actionsAria", { name: node.name })}
-                  >
-                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>{t("notebookTree.actions")}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="edgeever-coarse-target flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  type="button"
+                  aria-label={t("notebookTree.actionsAria", { name: node.name })}
+                >
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{t("notebookTree.actions")}</TooltipContent>
+          </Tooltip>
           <DropdownMenuContent
             align="end"
             collisionPadding={12}
@@ -531,74 +533,40 @@ const MobileNotebookPickerItem = ({
             <DropdownMenuLabel className="truncate px-3 py-2 text-xs font-semibold text-muted-foreground">
               {t("notebookTree.actions")}
             </DropdownMenuLabel>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              onSelect={() => runAndClose(() => onCreateNotebook(node.id))}
-            >
-              <Plus className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t("notebookTree.newChild")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              onSelect={() => runAndClose(() => onImportMarkdown(node.id))}
-            >
-              <FileUp className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t("noteImport.markdownImport")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              onSelect={() => runAndClose(() => onRenameNotebook(node))}
-            >
-              <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t("notebookTree.rename")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              disabled={node.pendingCreation}
-              onSelect={() => onCopyNotebookId(node.id)}
-            >
-              <Copy className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {copyIdLabel}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              onSelect={() => runAndClose(() => onEditNotebookAppearance(node))}
-            >
-              <Palette className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t("notebookAppearance.title")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              onSelect={() => onToggleAllNotes(node)}
-            >
-              <VisibilityIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t(node.hiddenFromAllNotes ? "notebookTree.showInAllNotes" : "notebookTree.hideFromAllNotes")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="h-11 gap-3 px-3 text-sm"
-              onSelect={() => onShare({ id: node.id, name: node.name })}
-            >
-              <Share2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-              {t("sharing.notebookTitle")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-border" />
-            {isInbox ? (
-              <DropdownMenuItem disabled className="h-auto items-start gap-3 px-3 py-2 text-sm">
-                <Trash2 className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="flex min-w-0 flex-col">
-                  <span>{t("notebookTree.deleteNotebook")}</span>
-                  <span className="text-xs leading-4 text-muted-foreground">{t("notebookTree.inboxDeleteHint")}</span>
-                </span>
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem
-                className="h-11 gap-3 px-3 text-sm text-rose-600 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/40 dark:focus:text-rose-300"
-                onSelect={() => runAndClose(() => onDeleteNotebook(node))}
-              >
-                <Trash2 className="h-4 w-4 shrink-0" />
-                {t("notebookTree.deleteNotebook")}
-              </DropdownMenuItem>
-            )}
+            {notebookActions.map((item) => (
+              <Fragment key={item.id}>
+                {item.separatorBefore ? <DropdownMenuSeparator className="bg-border" /> : null}
+                {item.disabled && item.hint ? (
+                  <DropdownMenuItem disabled className="h-auto items-start gap-3 px-3 py-2 text-sm">
+                    <item.icon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="flex min-w-0 flex-col">
+                      <span>{item.label}</span>
+                      <span className="text-xs leading-4 text-muted-foreground">{item.hint}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    className={cn(
+                      "h-11 gap-3 px-3 text-sm",
+                      item.danger
+                        && "text-rose-600 focus:bg-rose-50 focus:text-rose-700 dark:text-rose-400 dark:focus:bg-rose-950/40 dark:focus:text-rose-300"
+                    )}
+                    disabled={item.disabled}
+                    onSelect={() => {
+                      if (item.id === "copy-id" || item.id === "share") {
+                        item.onSelect();
+                        return;
+                      }
+
+                      runAndClose(item.onSelect);
+                    }}
+                  >
+                    <item.icon className={cn("h-4 w-4 shrink-0", !item.danger && "text-muted-foreground")} />
+                    {item.label}
+                  </DropdownMenuItem>
+                )}
+              </Fragment>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

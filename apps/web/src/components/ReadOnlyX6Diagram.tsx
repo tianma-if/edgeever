@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Minimize2, Scan, ZoomIn, ZoomOut } from "lucide-react";
 import { DiagramImagePreview, type DiagramImage } from "./DiagramImagePreview";
@@ -131,101 +131,11 @@ export const ReadOnlyX6Diagram = ({
   }, [diagram, locale, previewImageLabel, resourceBasePath, theme]);
 
   return (
-    <section className={`edgeever-x6-document${fullscreen ? " edgeever-x6-fullscreen" : ""}`}>
-      <style>{`
-        .edgeever-x6-document, .edgeever-diagram-reader-host {
-          display: flex;
-          flex-direction: column;
-          min-height: min(78vh, 760px);
-          height: min(78vh, 760px);
-          padding: 8px 12px 16px;
-        }
-        .edgeever-x6-document { container-type: inline-size; }
-        .edgeever-diagram-reader-controls { flex: 0 0 auto; }
-        .edgeever-x6-canvas-frame {
-          position: relative;
-          display: flex;
-          flex: 1 1 auto;
-          min-height: 0;
-        }
-        .edgeever-x6-canvas-frame .edgeever-x6-diagram { flex: 1 1 auto; }
-        .edgeever-diagram-pan-hint {
-          position: absolute;
-          left: 50%;
-          top: 10px;
-          transform: translateX(-50%);
-          max-width: calc(100% - 24px);
-          margin: 0;
-          padding: 4px 10px;
-          overflow: hidden;
-          border: 1px solid ${theme === "dark" ? "#2b4036" : "#e3ece7"};
-          border-radius: 999px;
-          background: ${theme === "dark" ? "rgba(23, 35, 30, 0.92)" : "rgba(255, 255, 255, 0.94)"};
-          color: ${theme === "dark" ? "#a9c1b4" : "#64748b"};
-          font-size: 11px;
-          line-height: 16px;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          pointer-events: none;
-        }
-        .edgeever-x6-document.edgeever-x6-fullscreen {
-          position: fixed; inset: 0; z-index: 60; height: 100dvh; min-height: 100dvh;
-          background: ${theme === "dark" ? DIAGRAM_CANVAS_DARK : DIAGRAM_CANVAS_LIGHT};
-        }
-        .edgeever-x6-diagram {
-          flex: 1 1 auto;
-          width: 100%;
-          height: auto;
-          min-height: 240px;
-          overflow: hidden;
-          border: 1px solid ${theme === "dark" ? "#26382f" : "#e3ece7"};
-          border-radius: 14px;
-          background: ${theme === "dark" ? DIAGRAM_CANVAS_DARK : DIAGRAM_CANVAS_LIGHT};
-          touch-action: none;
-        }
-        .edgeever-x6-diagram .x6-graph-svg { overflow: hidden; }
-        .edgeever-x6-diagram .x6-node { cursor: pointer; }
-        .edgeever-diagram-reader-controls {
-          display: flex;
-          flex: 0 0 auto;
-          flex-wrap: wrap;
-          align-items: center;
-          justify-content: space-between;
-          gap: 6px;
-          padding-bottom: 8px;
-        }
-        .edgeever-diagram-control-group {
-          display: inline-flex;
-          align-items: center;
-          gap: 2px;
-          padding: 2px;
-          border: 1px solid ${theme === "dark" ? "#2b4036" : "#e3ece7"};
-          border-radius: 8px;
-          background: ${theme === "dark" ? "#17231e" : "#ffffff"};
-        }
-        .edgeever-diagram-zoom-label {
-          min-width: 36px;
-          color: ${theme === "dark" ? "#a9c1b4" : "#64748b"};
-          font-size: 11px;
-          font-variant-numeric: tabular-nums;
-          line-height: 32px;
-          text-align: center;
-        }
-        @container (max-width: 325px) {
-          .edgeever-diagram-zoom-label { display: none; }
-        }
-        @media (pointer: coarse) {
-          .edgeever-diagram-reader-controls button {
-            min-width: 44px;
-            min-height: 44px;
-          }
-        }
-        @container (max-width: 250px) {
-          .edgeever-diagram-reader-controls { gap: 4px; }
-          .edgeever-diagram-control-group { gap: 0; padding: 1px; }
-          .edgeever-diagram-reader-controls button { min-width: 40px; }
-        }
-      `}</style>
+    <section
+      className={`edgeever-x6-document${fullscreen ? " edgeever-x6-fullscreen" : ""}`}
+      data-diagram-theme={theme}
+      style={{ "--diagram-canvas": theme === "dark" ? DIAGRAM_CANVAS_DARK : DIAGRAM_CANVAS_LIGHT } as CSSProperties}
+    >
       {controls && (
         <div className="edgeever-diagram-reader-controls" role="toolbar" aria-label={t("diagram.toolbar")}>
           <div className="edgeever-diagram-control-group" role="group" aria-label={t("diagram.canvasView")}>

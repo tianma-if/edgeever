@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -105,6 +105,38 @@ export const ShareRevokeConfirmDialog = ({
       onConfirm={onConfirm}
     />
   );
+};
+
+/**
+ * Shared open/working wiring for `ShareRevokeConfirmDialog`. Every call site used to repeat the
+ * same "open flag + guard the cancel while working + close on success" block.
+ */
+export const useRevokeConfirm = <T,>({
+  isWorking,
+  error,
+  onConfirm,
+}: {
+  isWorking: boolean;
+  error?: string | null;
+  onConfirm: (close: () => void, payload: T | null) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const [payload, setPayload] = useState<T | null>(null);
+
+  const reset = useCallback(() => {
+    setOpen(false);
+    setPayload(null);
+  }, []);
+  const request = useCallback((value?: T) => {
+    setPayload(value ?? null);
+    setOpen(true);
+  }, []);
+  const cancel = useCallback(() => {
+    if (!isWorking) reset();
+  }, [isWorking, reset]);
+  const confirm = useCallback(() => onConfirm(reset, payload), [onConfirm, payload, reset]);
+
+  return { open, payload, isWorking, error, request, cancel, confirm, reset };
 };
 
 export const MemoDeleteConfirmDialog = ({

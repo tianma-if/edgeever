@@ -57,12 +57,15 @@ const AssetMarkdownPreview = lazy(() => import("./AssetMarkdownPreview").then((m
 
 const modeButtonClassName = "flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded px-1 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2.5 sm:text-xs";
 
-/** Reading-width cap applied to Markdown previews, resolved to pixels. */
+/** Reading-width cap applied to Markdown previews. The browser resolves it so every CSS length
+ *  (px, rem, ch, clamp(), …) matches what the preview actually renders. */
 const readContentMaxWidthPx = () => {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue("--editor-content-max-width").trim();
-  const value = Number.parseFloat(raw);
-  if (raw.endsWith("px") && Number.isFinite(value)) return value;
-  if (raw.endsWith("rem") && Number.isFinite(value)) return value * 16;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;left:0;top:0;height:0;visibility:hidden;pointer-events:none;width:var(--editor-content-max-width,72rem)";
+  document.body.appendChild(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  if (Number.isFinite(width) && width > 0) return width;
   return 72 * 16;
 };
 

@@ -21,6 +21,7 @@ import { useNoteProseStylePreference } from "@/lib/note-prose-style-preference";
 import { cn } from "@/lib/utils";
 import { resolveReadOnlyNoteBody, type PublicShareBody } from "@/lib/public-share-body";
 import { ReadOnlyNoteBody, type ReadOnlyNoteLinkPolicy } from "./ReadOnlyNoteBody";
+import "./asset-markdown-preview.css";
 
 type AssetMarkdownPreviewProps = {
   markdown: string;
@@ -57,50 +58,22 @@ class PreviewErrorBoundary extends Component<PreviewErrorBoundaryProps, { failed
   }
 }
 
-/** Read-only Markdown/note rendering; CodeMirror remains the fallback for large or invalid Markdown files. */
-export const AssetMarkdownPreview = ({
-  markdown,
-  contentJson,
-  noteProse,
-  onRenderError,
-  attachmentDownloads = true,
-  allowCopy = true,
-  allowImagePreview = true,
-  linkPolicy = "asset",
-  wideContent = false,
-  diagramControls = false,
-  tableScrollHint = false,
-}: AssetMarkdownPreviewProps) => {
-  const { t } = useTranslation();
-  const noteProseStyle = useNoteProseStylePreference();
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const reportedErrorRef = useRef<unknown>(null);
+/**
+ * Tracks whether a horizontally scrollable table is currently on screen inside the preview body.
+ * Mutation keeps the wrapper set in sync with re-rendered content, resize re-measures the body,
+ * and intersection keeps the hint limited to tables that are actually visible.
+ */
+const useScrollableTableHint = (
+  rootRef: { current: HTMLDivElement | null },
+  { enabled, content, wideContent }: { enabled: boolean; content: unknown; wideContent: boolean },
+) => {
   const [hasScrollableTable, setHasScrollableTable] = useState(false);
-  const parsed = useMemo(() => {
-    try {
-      const body: PublicShareBody = resolveReadOnlyNoteBody(contentJson, markdown);
-      return { body, error: null };
-    } catch (error) {
-      return { body: null, error };
-    }
-  }, [contentJson, markdown]);
-
   useEffect(() => {
-    if (!parsed.error) {
-      reportedErrorRef.current = null;
-      return;
-    }
-    if (reportedErrorRef.current === parsed.error) return;
-    reportedErrorRef.current = parsed.error;
-    onRenderError();
-  }, [onRenderError, parsed.error]);
-
-  useEffect(() => {
-    if (!tableScrollHint) {
+    if (!enabled) {
       setHasScrollableTable(false);
       return;
     }
-    const root = scrollContainerRef.current;
+    const root = rootRef.current;
     if (!root) return;
     let frame = 0;
     const visibleWrappers = new Set<HTMLElement>();
@@ -147,7 +120,52 @@ export const AssetMarkdownPreview = ({
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
     };
-  }, [contentJson, markdown, parsed.body, tableScrollHint, wideContent]);
+  }, [content, enabled, rootRef, wideContent]);
+  return hasScrollableTable;
+};
+
+/** Read-only Markdown/note rendering; CodeMirror remains the fallback for large or invalid Markdown files. */
+export const AssetMarkdownPreview = ({
+  markdown,
+  contentJson,
+  noteProse,
+  onRenderError,
+  attachmentDownloads = true,
+  allowCopy = true,
+  allowImagePreview = true,
+  linkPolicy = "asset",
+  wideContent = false,
+  diagramControls = false,
+  tableScrollHint = false,
+}: AssetMarkdownPreviewProps) => {
+  const { t } = useTranslation();
+  const noteProseStyle = useNoteProseStylePreference();
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const reportedErrorRef = useRef<unknown>(null);
+  const parsed = useMemo(() => {
+    try {
+      const body: PublicShareBody = resolveReadOnlyNoteBody(contentJson, markdown);
+      return { body, error: null };
+    } catch (error) {
+      return { body: null, error };
+    }
+  }, [contentJson, markdown]);
+
+  useEffect(() => {
+    if (!parsed.error) {
+      reportedErrorRef.current = null;
+      return;
+    }
+    if (reportedErrorRef.current === parsed.error) return;
+    reportedErrorRef.current = parsed.error;
+    onRenderError();
+  }, [onRenderError, parsed.error]);
+
+  const hasScrollableTable = useScrollableTableHint(scrollContainerRef, {
+    enabled: tableScrollHint,
+    content: parsed.body,
+    wideContent,
+  });
 
   if (!parsed.body) return null;
 
@@ -169,7 +187,7 @@ export const AssetMarkdownPreview = ({
         } as CSSProperties}
       >
         {tableScrollHint && hasScrollableTable ? (
-          <div className="esm-table-scroll-hint" role="note">
+          <div className="asset-table-scroll-hint" role="note">
             <ChevronsLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
             <span>{t("sharing.tableScrollHint")}</span>
           </div>
