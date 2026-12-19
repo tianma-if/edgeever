@@ -121,6 +121,25 @@ describe("HtmlDocumentFrame", () => {
     expect(source).toContain("referrerPolicy=\"no-referrer\"");
   });
 
+  test("accepts a measurement key without leaking it into iframe markup", () => {
+    const markup = renderToStaticMarkup(createElement(HtmlDocumentFrame, {
+      html: "<p>Keyed</p>", height: 720, title: "Keyed", measurementKey: "phone",
+    }));
+    expect(markup).toContain("<iframe");
+    expect(markup).not.toContain("measurementKey");
+  });
+
+  test("resets the measured height and requests a fresh report when the preview layout key changes", () => {
+    const source = readFileSync(new URL("./HtmlDocumentFrame.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(source).toContain("measurementKey?: string | number;");
+    expect(source).toContain("if (fit !== \"content\" || measurementKey === undefined) return undefined;");
+    expect(source).toContain("widthResetPendingRef.current = true;");
+    expect(source).toContain("previous.height === 0 ? previous : { html: htmlRef.current, height: 0 },");
+    expect(source).toContain("widthResetPendingRef.current = false;");
+    expect(source).toContain("requestMeasuredHeight();");
+    expect(source).toContain("}, [fit, measurementKey, requestMeasuredHeight]);");
+  });
+
   test("registers the source-checked message listener in layout, ignores null/zero-width/fill frames, resets on widen, and requests on load", () => {
     const source = readFileSync(new URL("./HtmlDocumentFrame.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     expect(source).toContain("import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from \"react\"");

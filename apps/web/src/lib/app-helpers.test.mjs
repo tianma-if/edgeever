@@ -59,6 +59,7 @@ import {
   EDITOR_TOOLBAR_EXPANDED_STORAGE_KEY,
   EDITOR_PHONE_PREVIEW_STORAGE_KEY,
   EDITOR_PHONE_PREVIEW_FOLLOW_STORAGE_KEY,
+  EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY,
   MEMO_LIST_WIDTH_STORAGE_KEY,
   DEFAULT_MEMO_LIST_WIDTH_PX,
   MIN_MEMO_LIST_WIDTH_PX,
@@ -97,6 +98,7 @@ import {
   readEditorToolbarExpandedPreference,
   readEditorPhonePreviewPreference,
   readEditorPhonePreviewFollowPreference,
+  readEditorHtmlPhonePreviewPreference,
   readShortcutSettingsPreference,
   writeEditorContentAlignmentPreference,
   writeNotebookSortPreference,
@@ -112,6 +114,7 @@ import {
   writeEditorToolbarExpandedPreference,
   writeEditorPhonePreviewPreference,
   writeEditorPhonePreviewFollowPreference,
+  writeEditorHtmlPhonePreviewPreference,
   resolveSelectionMoveTargetNotebookId,
   getMemoIdsNeedingMove,
   getActiveBlockValue,
@@ -423,6 +426,30 @@ describe("editor phone preview preference", () => {
 
     writeEditorPhonePreviewFollowPreference(true);
     expect(values.get(EDITOR_PHONE_PREVIEW_FOLLOW_STORAGE_KEY)).toBe("true");
+  });
+});
+
+describe("HTML editor phone preview preference", () => {
+  test("defaults to the desktop preview and only accepts an explicit true value", () => {
+    const values = installLocalStorage();
+    expect(readEditorHtmlPhonePreviewPreference()).toBe(false);
+
+    values.set(EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY, "false");
+    expect(readEditorHtmlPhonePreviewPreference()).toBe(false);
+
+    values.set(EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY, "true");
+    expect(readEditorHtmlPhonePreviewPreference()).toBe(true);
+  });
+
+  test("persists HTML editor phone preview visibility separately from the Markdown phone preview", () => {
+    const values = installLocalStorage();
+
+    writeEditorHtmlPhonePreviewPreference(true);
+    expect(values.get(EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY)).toBe("true");
+    expect(values.has(EDITOR_PHONE_PREVIEW_STORAGE_KEY)).toBe(false);
+
+    writeEditorHtmlPhonePreviewPreference(false);
+    expect(values.get(EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY)).toBe("false");
   });
 });
 
@@ -1299,6 +1326,7 @@ describe("preferences when local storage is unavailable", () => {
     expect(readEditorToolbarExpandedPreference()).toBe(false);
     expect(readEditorPhonePreviewPreference()).toBe(false);
     expect(readEditorPhonePreviewFollowPreference()).toBe(true);
+    expect(readEditorHtmlPhonePreviewPreference()).toBe(false);
     expect(readMemoListWidthPreference()).toBe(DEFAULT_MEMO_LIST_WIDTH_PX);
     expect(readNotebookSortPreference()).toBe("name-asc");
     expect(readNotebookTreeCollapsedIdsPreference()).toEqual(new Set());
@@ -1313,6 +1341,7 @@ describe("preferences when local storage is unavailable", () => {
       writeEditorToolbarExpandedPreference(true);
       writeEditorPhonePreviewPreference(true);
       writeEditorPhonePreviewFollowPreference(false);
+      writeEditorHtmlPhonePreviewPreference(true);
       writeMemoListWidthPreference(400);
       writeNotebookSortPreference("custom");
       writeNotebookTreeCollapsedIdsPreference(["a"]);

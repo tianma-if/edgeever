@@ -299,6 +299,31 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* HTML note phone preview: a 390px iframe viewport inside a 414px phone shell (12px bezel per side). */
+.edgeever-html-phone-preview {
+  box-sizing: border-box;
+  width: calc(390px + 24px);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 12px;
+  border-radius: 44px;
+  background: #1c1c1e;
+  box-shadow:
+    inset 0 0 0 1px #3a3a3c,
+    0 0 0 1.5px #111,
+    0 18px 40px rgba(15, 23, 42, 0.16);
+}
+
+.edgeever-html-phone-preview::before {
+  content: "";
+  display: block;
+  width: 88px;
+  height: 8px;
+  margin: 0 auto 8px;
+  border-radius: 999px;
+  background: #3a3a3c;
+}
+
 .edgeever-phone-article {
   min-height: 0;
   padding: 0 0 20px;

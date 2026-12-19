@@ -162,6 +162,7 @@ export const EDITOR_CONTENT_ALIGNMENT_STORAGE_KEY = "edgeever.editorContentAlign
 export const EDITOR_TOOLBAR_EXPANDED_STORAGE_KEY = "edgeever.editorToolbarExpanded";
 export const EDITOR_PHONE_PREVIEW_STORAGE_KEY = "edgeever.editor.phonePreviewOpen";
 export const EDITOR_PHONE_PREVIEW_FOLLOW_STORAGE_KEY = "edgeever.editor.phonePreviewFollow";
+export const EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY = "edgeever.editor.htmlPhonePreviewOpen";
 export const MEMO_LIST_DENSITY_STORAGE_KEY = "edgeever.memoListDensity";
 const COMPACT_MEMO_DESCRIPTION_STORAGE_KEY = "edgeever.showCompactMemoDescription";
 export const MEMO_LIST_WIDTH_STORAGE_KEY = "edgeever.memoListWidth";
@@ -518,6 +519,22 @@ export const readEditorPhonePreviewFollowPreference = () => {
 export const writeEditorPhonePreviewFollowPreference = (enabled: boolean) => {
   try {
     window.localStorage.setItem(EDITOR_PHONE_PREVIEW_FOLLOW_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    // Local storage can be unavailable in private or restricted browser contexts.
+  }
+};
+
+export const readEditorHtmlPhonePreviewPreference = () => {
+  try {
+    return window.localStorage.getItem(EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+};
+
+export const writeEditorHtmlPhonePreviewPreference = (enabled: boolean) => {
+  try {
+    window.localStorage.setItem(EDITOR_HTML_PHONE_PREVIEW_STORAGE_KEY, enabled ? "true" : "false");
   } catch {
     // Local storage can be unavailable in private or restricted browser contexts.
   }

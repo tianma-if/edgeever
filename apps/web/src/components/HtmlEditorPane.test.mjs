@@ -15,6 +15,12 @@ test("clears saved drafts after unmount, survives remap and ack races, and retri
   if (result.status !== 0) throw result.error ?? new Error(result.stderr || result.stdout);
 }, 35_000);
 
+test("toggles the HTML phone preview, re-measures the frame, and persists its own preference", () => {
+  const fixture = fileURLToPath(new URL("./HtmlEditorPane.phonePreview.fixture.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [fixture], { encoding: "utf8", timeout: 30_000 });
+  if (result.status !== 0) throw result.error ?? new Error(result.stderr || result.stdout);
+}, 35_000);
+
 const source = readFileSync(new URL("./HtmlEditorPane.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const focusStart = source.indexOf("{desktopFocusMode ? (");
 const focusEnd = source.indexOf("\n      ) : (\n", focusStart);
@@ -131,5 +137,47 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     expect(htmlPaneInWorkspace).toContain("onRestored=");
     expect(htmlPaneInWorkspace).toContain("onSaveAsTemplate={handleSaveAsTemplate}");
     expect(htmlPaneInWorkspace).toContain("onDuplicateMemo={handleDuplicateMemo}");
+  });
+});
+
+describe("HtmlEditorPane phone preview", () => {
+  const proseCss = readFileSync(new URL("../styles/globals/editor-prose.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
+  test("adds an aria-pressed phone preview toggle backed by its own local preference", () => {
+    expect(source).toContain('import { getNotebookMoveOptions, readEditorHtmlPhonePreviewPreference, writeEditorHtmlPhonePreviewPreference, type MemoDocumentActionRequest } from "@/lib/app-helpers";');
+    expect(source).toContain("const [phonePreview, setPhonePreview] = useState(readEditorHtmlPhonePreviewPreference);");
+    expect(source).toContain("const handlePhonePreviewChange = (enabled: boolean) => {");
+    expect(source).toContain("setPhonePreview(enabled);");
+    expect(source).toContain("writeEditorHtmlPhonePreviewPreference(enabled);");
+    expect(source).toContain('aria-label={t("editor.phonePreview")}');
+    expect(source).toContain("aria-pressed={phonePreview}");
+    expect(source).toContain('data-html-phone-preview-toggle="true"');
+    expect(source).toContain("onClick={() => handlePhonePreviewChange(!phonePreview)}");
+    expect(source).toContain("<PhonePreviewGlyph");
+    expect(focusBranch).not.toContain("phonePreview");
+  });
+
+  test("constrains only the content preview to a centered 390px phone viewport and restores the max-w-6xl desktop preview", () => {
+    expect(source).toContain('? "edgeever-html-phone-preview"');
+    expect(source).toContain(': "mx-auto w-full max-w-6xl rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"');
+    expect(source).toContain('data-html-phone-preview={phonePreview ? "true" : undefined}');
+    expect(source).toContain('className={cn(phonePreview ? "rounded-[30px] ring-0" : "rounded-md ring-0")}');
+    expect(proseCss).toContain(".edgeever-html-phone-preview {");
+    expect(proseCss).toContain("width: calc(390px + 24px);");
+    expect(proseCss).toContain("max-width: 100%;");
+    expect(proseCss).toContain("margin: 0 auto;");
+    expect(proseCss).toContain("padding: 12px;");
+  });
+
+  test("re-measures the content height when phone width is toggled", () => {
+    expect(source).toContain('measurementKey={phonePreview ? "phone" : "desktop"}');
+    const frame = readFileSync(new URL("./HtmlDocumentFrame.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    expect(frame).toContain("if (fit !== \"content\" || measurementKey === undefined) return undefined;");
+    expect(frame).toContain("widthResetPendingRef.current = true;");
+    expect(frame).toContain("widthResetPendingRef.current = false;");
+    expect(frame).toContain("requestMeasuredHeight();");
+    expect(frame).toContain("}, [fit, measurementKey, requestMeasuredHeight]);");
+    expect(frame).toContain("const shrunkSignificantly = nextWidth < prevWidth - WIDTH_SHRINK_RESET_THRESHOLD_PX;");
+    expect(frame).toContain("const widened = nextWidth > prevWidth + 1;");
   });
 });

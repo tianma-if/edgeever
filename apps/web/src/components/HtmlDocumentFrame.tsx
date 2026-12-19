@@ -21,6 +21,8 @@ export type HtmlDocumentFrameProps = {
   className?: string;
   /** "content" grows to the full document height; "fill" fills its container for focus-mode preview. */
   fit?: HtmlDocumentFit;
+  /** Changing this value forces a fresh content-height measurement for a new preview viewport layout. */
+  measurementKey?: string | number;
 };
 
 /** Renders untrusted HTML only in an opaque-origin sandboxed iframe with an embedded network-denying CSP. */
@@ -30,6 +32,7 @@ export const HtmlDocumentFrame = ({
   title,
   className,
   fit = "content",
+  measurementKey,
 }: HtmlDocumentFrameProps) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const srcDoc = useMemo(() => buildHtmlPreviewSrcdoc(html), [html]);
@@ -67,6 +70,25 @@ export const HtmlDocumentFrame = ({
   useEffect(() => {
     setMeasurement({ html, height: 0 });
   }, [html]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (fit !== "content" || measurementKey === undefined) return undefined;
+    // A layout switch can change the width by less than the ResizeObserver scrollbar threshold.
+    widthResetPendingRef.current = true;
+    setMeasurement((previous) =>
+      previous.height === 0 ? previous : { html: htmlRef.current, height: 0 },
+    );
+    let rafId: number | null = window.requestAnimationFrame(() => {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        widthResetPendingRef.current = false;
+        requestMeasuredHeight();
+      });
+    });
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [fit, measurementKey, requestMeasuredHeight]);
 
   useEffect(() => {
     if (fit !== "content" || typeof ResizeObserver !== "function") return undefined;

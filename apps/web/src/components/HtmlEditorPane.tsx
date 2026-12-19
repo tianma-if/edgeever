@@ -25,7 +25,7 @@ import { RevisionHistoryDialog } from "@/components/dialogs/RevisionHistoryDialo
 import { ShareMemoDialog } from "@/components/dialogs/ShareMemoDialog";
 import { useAppearanceTheme } from "@/components/ThemeProvider";
 import { api } from "@/lib/api";
-import { getNotebookMoveOptions, type MemoDocumentActionRequest } from "@/lib/app-helpers";
+import { getNotebookMoveOptions, readEditorHtmlPhonePreviewPreference, writeEditorHtmlPhonePreviewPreference, type MemoDocumentActionRequest } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatHtmlRevisionSource } from "@/lib/html-revision-source";
 import { downloadHtmlNoteSource } from "@/lib/html-source-export";
@@ -44,6 +44,7 @@ import { MemoEditorHeaderActions } from "./MemoEditorHeaderActions";
 import { MemoEditorMetadataRow } from "./MemoEditorMetadataRow";
 import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "./MemoEditorTopRowLeading";
 import { MemoTitleInput } from "./MemoTitleInput";
+import { PhonePreviewGlyph } from "./PhonePreviewGlyph";
 
 type Props = {
   drafts: HtmlDrafts;
@@ -118,6 +119,7 @@ export default function HtmlEditorPane({
     height: initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT,
   }));
   const [mode, setMode] = useState<"preview" | "source">(initialDraft ? "source" : "preview");
+  const [phonePreview, setPhonePreview] = useState(readEditorHtmlPhonePreviewPreference);
   const [saving, setSaving] = useState(() => drafts.isSaving(memo.id));
   const [ready, setReady] = useState(false);
   const [sessionFailed, setSessionFailed] = useState(false);
@@ -431,6 +433,11 @@ export default function HtmlEditorPane({
     }
   };
 
+  const handlePhonePreviewChange = (enabled: boolean) => {
+    setPhonePreview(enabled);
+    writeEditorHtmlPhonePreviewPreference(enabled);
+  };
+
   useEffect(() => {
     if (!documentActionRequest || documentActionRequest.memoId !== memo.id) return;
     if (handledDocumentActionRef.current === documentActionRequest.id) return;
@@ -673,6 +680,21 @@ export default function HtmlEditorPane({
               <Code2 className="h-3.5 w-3.5" />
               {t("html.editSource")}
             </Button>
+            {mode === "preview" && (
+              <Button
+                type="button"
+                size="sm"
+                variant={phonePreview ? "solid" : "outline"}
+                className="h-8 gap-1.5 text-xs"
+                aria-label={t("editor.phonePreview")}
+                aria-pressed={phonePreview}
+                data-html-phone-preview-toggle="true"
+                onClick={() => handlePhonePreviewChange(!phonePreview)}
+              >
+                <PhonePreviewGlyph className="h-3.5 w-3.5" />
+                {t("editor.phonePreview")}
+              </Button>
+            )}
           </div>
           <label className="ml-auto flex items-center gap-1.5 text-xs text-slate-500">
             <span>{t("html.height")}</span>
@@ -723,8 +745,22 @@ export default function HtmlEditorPane({
             />
           </div>
         ) : rendered.html ? (
-          <div className="mx-auto w-full max-w-6xl rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
-            <HtmlDocumentFrame html={rendered.html} height={height} title={t("html.previewLabel")} fit="content" className="rounded-md ring-0" />
+          <div
+            className={cn(
+              phonePreview
+                ? "edgeever-html-phone-preview"
+                : "mx-auto w-full max-w-6xl rounded-lg bg-white p-1 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800",
+            )}
+            data-html-phone-preview={phonePreview ? "true" : undefined}
+          >
+            <HtmlDocumentFrame
+              html={rendered.html}
+              height={height}
+              title={t("html.previewLabel")}
+              fit="content"
+              className={cn(phonePreview ? "rounded-[30px] ring-0" : "rounded-md ring-0")}
+              measurementKey={phonePreview ? "phone" : "desktop"}
+            />
           </div>
         ) : (
           <div className="mx-auto flex min-h-[240px] max-w-xl items-center justify-center rounded-xl border border-dashed border-slate-300 bg-card px-6 text-center text-sm text-slate-500">
