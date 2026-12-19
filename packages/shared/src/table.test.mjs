@@ -7,6 +7,8 @@ import {
   applyTableView,
   createDefaultTableDocument,
   createStarterTableDocument,
+  defaultAutoFillDateValue,
+  duplicateTableRecord,
   listTableAttachmentResourceIds,
   tableAttachmentUrl,
   hasTableDocumentMarker,
@@ -438,4 +440,60 @@ test("starter table document ships ready for table, board, calendar, gallery, li
   expect(starter.records.map((r) => r.cells.fld_effort)).toEqual([2, 5, 3]);
   const restored = parseTableDocument(serializeTableDocument(starter));
   expect(restored).toEqual(starter);
+});
+
+test("date and datetime fields support opt-in autoFillNow without touching existing or duplicated rows", () => {
+  let doc = createDefaultTableDocument();
+  doc = addTableField(doc, { id: "fld_due", name: "Due", type: "date" });
+  doc = addTableField(doc, { id: "fld_created_day", name: "Created Day", type: "date", autoFillNow: true });
+  doc = addTableField(doc, { id: "fld_created_at", name: "Created At", type: "datetime", autoFillNow: true });
+  doc = addTableField(doc, { id: "fld_text_ignored", name: "Text", type: "text", autoFillNow: true });
+
+  expect(doc.fields.find((f) => f.id === "fld_due")?.autoFillNow).toBeUndefined();
+  expect(doc.fields.find((f) => f.id === "fld_created_day")?.autoFillNow).toBe(true);
+  expect(doc.fields.find((f) => f.id === "fld_created_at")?.autoFillNow).toBe(true);
+  expect(doc.fields.find((f) => f.id === "fld_text_ignored")?.autoFillNow).toBeUndefined();
+  // Existing row stays empty when autoFillNow fields are added.
+  expect(doc.records[0].cells.fld_created_day).toBe("");
+  expect(doc.records[0].cells.fld_created_at).toBe("");
+
+  const roundTrip = parseTableDocument(serializeTableDocument(doc));
+  expect(roundTrip?.fields.find((f) => f.id === "fld_created_day")?.autoFillNow).toBe(true);
+  expect(roundTrip?.fields.find((f) => f.id === "fld_created_at")?.autoFillNow).toBe(true);
+  expect(roundTrip?.fields.find((f) => f.id === "fld_due")?.autoFillNow).toBeUndefined();
+
+  const moment = new Date(2026, 11, 19, 14, 30, 0, 0);
+  const expectedDate = defaultAutoFillDateValue("date", moment);
+  const expectedDateTime = defaultAutoFillDateValue("datetime", moment);
+
+  doc = addTableRecord(doc, "rec_auto", { fld_name: "Auto row" }, { occurredAt: moment.toISOString() });
+  const autoRow = doc.records.find((r) => r.id === "rec_auto");
+  expect(autoRow?.cells.fld_due).toBe("");
+  expect(autoRow?.cells.fld_created_day).toBe(expectedDate);
+  expect(autoRow?.cells.fld_created_at).toBe(expectedDateTime);
+
+  // Explicit initial values (including empty string) are never overwritten.
+  doc = addTableRecord(
+    doc,
+    "rec_explicit",
+    { fld_name: "Manual row", fld_created_day: "2026-01-01", fld_created_at: "" },
+    { occurredAt: moment.toISOString() },
+  );
+  const explicitRow = doc.records.find((r) => r.id === "rec_explicit");
+  expect(explicitRow?.cells.fld_created_day).toBe("2026-01-01");
+  expect(explicitRow?.cells.fld_created_at).toBe("");
+
+  // Duplicating a row preserves its existing date values (including blanks).
+  doc = duplicateTableRecord(doc, "rec_explicit", "rec_dup", { occurredAt: new Date(2027, 0, 5, 9, 0).toISOString() });
+  const dupRow = doc.records.find((r) => r.id === "rec_dup");
+  expect(dupRow?.cells.fld_created_day).toBe("2026-01-01");
+  expect(dupRow?.cells.fld_created_at).toBe("");
+
+  // Switching date <-> datetime keeps autoFillNow; switching to text strips it; toggling false strips it.
+  const toDateTime = updateTableField(doc, "fld_created_day", { type: "datetime" });
+  expect(toDateTime.fields.find((f) => f.id === "fld_created_day")?.autoFillNow).toBe(true);
+  const turnedOff = updateTableField(toDateTime, "fld_created_day", { autoFillNow: false });
+  expect(turnedOff.fields.find((f) => f.id === "fld_created_day")?.autoFillNow).toBeUndefined();
+  const toText = updateTableField(doc, "fld_created_day", { type: "text" });
+  expect(toText.fields.find((f) => f.id === "fld_created_day")?.autoFillNow).toBeUndefined();
 });

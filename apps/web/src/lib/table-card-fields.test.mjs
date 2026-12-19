@@ -483,6 +483,9 @@ describe("table view UI contracts", () => {
     expect(editor).not.toContain("text-emerald-");
     expect(recordCell).not.toContain("text-emerald-");
     expect(fieldEditor).not.toContain("text-emerald-");
+    expect(fieldEditor).toContain("isDateLikeFieldType");
+    expect(fieldEditor).toContain("structuredTable.autoFillCurrentDate");
+    expect(fieldEditor).toContain("structuredTable.autoFillCurrentTime");
     expect(editor).toContain("overflow-clip bg-transparent");
     expect(recordCell).toContain("quietEmpty");
     expect(grid).toContain("border-b border-r border-[var(--workspace-divider)]");

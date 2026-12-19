@@ -23,6 +23,7 @@ import {
   createTableId,
   getTablePageField,
   getTableViews,
+  isDateLikeFieldType,
   isSelectLikeFieldType,
   removeTableField,
   setTablePageField,
@@ -151,6 +152,7 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
   const [optionList, setOptionList] = useState<string[]>(() => field?.options ? [...field.options] : []);
   const [optionColors, setOptionColors] = useState<Record<string, TableSelectColor>>(() => ({ ...field?.optionColors }));
   const [optionDraft, setOptionDraft] = useState("");
+  const [autoFillNow, setAutoFillNow] = useState(Boolean(field?.autoFillNow));
   const [type, setType] = useState<TableFieldType | "formula">(computed ? "formula" : field?.type ?? "text");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -173,11 +175,13 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
       return;
     }
     const selectLike = isSelectLikeFieldType(type);
+    const dateLike = isDateLikeFieldType(type);
     const finalOptions = selectLike ? appendSelectOptionsFromText(optionList, optionDraft) : undefined;
     const patch = {
       name: nextName,
       type,
       ...(selectLike ? { options: finalOptions, optionColors } : {}),
+      ...(dateLike ? { autoFillNow } : {}),
     };
     if (field && computed) {
       const formulas = { ...document.computed };
@@ -245,6 +249,25 @@ export function TableFieldEditor({ document, field, commit, close }: Omit<TableF
             setOptionColors(nextColors);
           }}
         />
+      )}
+      {type !== "formula" && isDateLikeFieldType(type) && (
+        <div className="space-y-1">
+          <label className={`flex h-8 items-center justify-between gap-2 rounded-md border border-slate-200/80 px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 ${busy ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}>
+            <span className="truncate">
+              {type === "datetime" ? t("structuredTable.autoFillCurrentTime") : t("structuredTable.autoFillCurrentDate")}
+            </span>
+            <Switch
+              size="sm"
+              checked={autoFillNow}
+              disabled={busy}
+              aria-label={type === "datetime" ? t("structuredTable.autoFillCurrentTime") : t("structuredTable.autoFillCurrentDate")}
+              onCheckedChange={setAutoFillNow}
+            />
+          </label>
+          <p className="px-1 text-[11px] leading-snug text-muted-foreground">
+            {t("structuredTable.autoFillCurrentHint")}
+          </p>
+        </div>
       )}
       {type === "formula" ? (
         <InlineFormula

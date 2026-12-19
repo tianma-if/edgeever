@@ -48,6 +48,13 @@ export type TableAttachment = {
 };
 export type TableCellValue = string | number | boolean | null | string[] | TableAttachment[];
 export const isSelectLikeFieldType = (type: TableFieldType): boolean => type === "select" || type === "multiSelect";
+export const isDateLikeFieldType = (type: TableFieldType): type is "date" | "datetime" => type === "date" || type === "datetime";
+
+const formatLocalTableDate = (now: Date) =>
+  `${String(now.getFullYear()).padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+export const defaultAutoFillDateValue = (type: "date" | "datetime", now = new Date()): string =>
+  type === "datetime" ? now.toISOString() : formatLocalTableDate(now);
 
 export type TableField = {
   id: string;
@@ -57,6 +64,7 @@ export type TableField = {
   optionColors?: Record<string, TableSelectColor>;
   page?: boolean;
   trackHistory?: boolean;
+  autoFillNow?: boolean;
 };
 
 export type TableRecord = {
@@ -317,6 +325,7 @@ const parseField = (value: unknown): TableField | null => {
   const field: TableField = { id: value.id, name: cleanName(value.name, "字段"), type };
   if (typeof value.trackHistory === "boolean") field.trackHistory = value.trackHistory;
   if (type === "text" && typeof value.page === "boolean") field.page = value.page;
+  if (isDateLikeFieldType(type) && value.autoFillNow === true) field.autoFillNow = true;
   if (isSelectLikeFieldType(type)) {
     field.options = cleanOptions(value.options);
     const optionColors = cleanTableSelectOptionColors(value.optionColors, field.options);
@@ -967,6 +976,7 @@ export const addTableField = (document: TableDocument, field: TableField): Table
     delete nextField.optionColors;
   }
   if (nextField.type !== "text" || (nextField.page === true && getTablePageField(document))) delete nextField.page;
+  if (!isDateLikeFieldType(nextField.type) || nextField.autoFillNow !== true) delete nextField.autoFillNow;
   return {
     ...(field.type === "datetime" ? { ...document, schemaVersion: document.schemaVersion === TABLE_ENGINE_SCHEMA_VERSION ? TABLE_ENGINE_SCHEMA_VERSION : TABLE_LAYOUT_SCHEMA_VERSION, views: getTableViews(document) } : document),
     fields: [...document.fields, nextField],
@@ -974,7 +984,7 @@ export const addTableField = (document: TableDocument, field: TableField): Table
   };
 };
 
-export const updateTableField = (document: TableDocument, fieldId: string, patch: Partial<Pick<TableField, "name" | "type" | "options" | "optionColors">>): TableDocument => {
+export const updateTableField = (document: TableDocument, fieldId: string, patch: Partial<Pick<TableField, "name" | "type" | "options" | "optionColors" | "autoFillNow">>): TableDocument => {
   const current = document.fields.find((field) => field.id === fieldId);
   if (!current) return document;
   if (patch.type && patch.type !== current.type && calculationFields(document).has(fieldId)) {
@@ -1009,6 +1019,13 @@ export const updateTableField = (document: TableDocument, fieldId: string, patch
     delete next.optionColors;
   }
   if (next.type !== "text") delete next.page;
+  if (isDateLikeFieldType(next.type)) {
+    const nextAutoFill = patch.autoFillNow !== undefined ? patch.autoFillNow : current.autoFillNow;
+    if (nextAutoFill === true) next.autoFillNow = true;
+    else delete next.autoFillNow;
+  } else {
+    delete next.autoFillNow;
+  }
   const validSummaries = new Set(eligibleSummaryTypesForField(next));
   const updated = document.schemaVersion !== TABLE_SCHEMA_VERSION && next.type !== current.type
     ? { ...document, views: document.views.map((view) => {
@@ -1135,10 +1152,20 @@ const editTableRecord = (document: TableDocument, previous: TableRecord | null, 
 
 export const addTableRecord = (document: TableDocument, id = createTableId("rec"), initial: Record<string, unknown> = {}, context?: Partial<TableHistoryContext>): TableDocument => {
   if (document.records.length >= TABLE_RECORD_LIMIT || document.records.some(record => record.id === id)) return document;
+  const operation = recordOperationContext(context);
+  const parsedNow = new Date(operation.occurredAt);
+  const now = Number.isFinite(parsedNow.getTime()) ? parsedNow : new Date();
   const cells: Record<string, TableCellValue> = {};
-  for (const field of document.fields) cells[field.id] = Object.hasOwn(initial, field.id)
-    ? coerceDocumentCell(document, field, initial[field.id]) : emptyCell(field);
-  const { row, history } = editTableRecord(document, null, { id, cells }, recordOperationContext(context));
+  for (const field of document.fields) {
+    if (Object.hasOwn(initial, field.id)) {
+      cells[field.id] = coerceDocumentCell(document, field, initial[field.id]);
+    } else if (field.autoFillNow && isDateLikeFieldType(field.type) && !Object.hasOwn(document.computed ?? {}, field.id)) {
+      cells[field.id] = defaultAutoFillDateValue(field.type, now);
+    } else {
+      cells[field.id] = emptyCell(field);
+    }
+  }
+  const { row, history } = editTableRecord(document, null, { id, cells }, operation);
   return { ...document, records: [...document.records, row], ...(history ? { history } : {}) };
 };
 
