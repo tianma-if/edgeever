@@ -59,6 +59,13 @@ describe("share expiry controls", () => {
     expect(source).toContain("submittedCustomExpiresAt");
     expect(source).toContain("expiresAt !== submittedCustomExpiresAt");
   });
+
+  test("the custom date popover owns focus on coarse pointers so Safari keeps it open", () => {
+    const datePickerSource = readFileSync(new URL("../ui/date-picker.tsx", import.meta.url), "utf8");
+    expect(datePickerSource).toContain('window.matchMedia("(pointer: coarse)")');
+    expect(datePickerSource).toContain("useSyncExternalStore");
+    expect(datePickerSource).toContain("<Popover modal={coarsePointer}");
+  });
 });
 
 describe("share dialog expiry and views", () => {

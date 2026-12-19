@@ -643,20 +643,19 @@ button.esm-method-badge:hover { border-color: rgb(var(--blue-300-rgb)); backgrou
   .esm-bulk-count-trigger { min-height: 44px; padding: 0 4px; }
   .esm-bulk-warning-icon { display: block; }
   .esm-share-block.is-incoming .esm-bulk-action-label { display: block; font-size: 11px; line-height: 1; }
-  .esm-bulk-actions .esm-button, .esm-share-block.is-selecting .esm-selection-toggle { height: 44px; border-color: transparent; border-radius: 0; background: hsl(var(--card)); color: rgb(var(--slate-700-rgb)); }
+  .esm-bulk-actions .esm-button, .esm-share-block.is-selecting .esm-selection-toggle { position: relative; height: 44px; border: 0; border-radius: 0; background: hsl(var(--card)); color: rgb(var(--slate-700-rgb)); }
   .esm-bulk-actions .esm-button:first-child { border-radius: 8px 0 0 8px; }
-  .esm-bulk-actions .esm-button + .esm-button, .esm-share-block.is-selecting .esm-selection-toggle { border-left-color: hsl(var(--border)); }
+  .esm-bulk-actions .esm-button + .esm-button::before, .esm-share-block.is-selecting .esm-selection-toggle::before { position: absolute; top: 8px; bottom: 8px; left: 0; width: 1px; background: hsl(var(--border) / .7); content: ""; pointer-events: none; }
   .esm-share-block.is-selecting .esm-selection-toggle { border-radius: 0 8px 8px 0; }
   .esm-share-block.is-incoming .esm-bulk-actions .esm-button { width: 44px; gap: 0; padding: 0; }
   .esm-share-block.is-incoming .esm-bulk-actions .esm-button > .esm-icon:not(.esm-spin) { display: none; }
   .esm-share-block.is-incoming .esm-bulk-actions .esm-button.is-busy .esm-bulk-action-label { display: none; }
   .esm-bulk-actions .esm-button:hover:not(:disabled), .esm-share-block.is-selecting .esm-selection-toggle:hover { background: rgb(var(--slate-100-rgb)); color: rgb(var(--slate-900-rgb)); }
-  .esm-bulk-actions .esm-button.primary { border-color: transparent; background: hsl(var(--card)); color: rgb(var(--brand-green-700-rgb)); }
-  .esm-bulk-actions .esm-button.primary + .esm-button, .esm-bulk-actions .esm-button + .esm-button.primary { border-left-color: hsl(var(--border)); }
+  .esm-bulk-actions .esm-button.primary { border: 0; background: hsl(var(--card)); color: rgb(var(--brand-green-700-rgb)); }
   .esm-bulk-actions .esm-button.primary:hover:not(:disabled) { background: rgb(var(--brand-green-50-rgb)); color: rgb(var(--brand-green-700-rgb)); }
-  .esm-bulk-actions .esm-button.danger { background: hsl(var(--card)); color: rgb(var(--rose-700-rgb)); }
+  .esm-bulk-actions .esm-button.danger { border: 0; background: hsl(var(--card)); color: rgb(var(--rose-700-rgb)); }
   .esm-bulk-actions .esm-button.danger:hover:not(:disabled) { background: rgb(var(--rose-50-rgb)); color: rgb(var(--rose-700-rgb)); }
-  .esm-bulk-actions .esm-button:disabled { background: hsl(var(--card)); color: rgb(var(--slate-300-rgb)); }
+  .esm-bulk-actions .esm-button:disabled { border: 0; background: hsl(var(--card)); color: rgb(var(--slate-300-rgb)); }
   .esm-share-block.is-selecting .esm-selection-toggle { padding: 0 12px; color: rgb(var(--slate-900-rgb)); font-weight: 600; }
   .esm-bulk-actions .esm-button:focus-visible, .esm-share-block.is-selecting .esm-selection-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
   .esm-share-block.is-selecting .esm-selection-toggle .esm-icon { display: none; }
