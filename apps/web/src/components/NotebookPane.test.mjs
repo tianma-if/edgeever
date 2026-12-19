@@ -250,6 +250,19 @@ describe("NotebookTreeItem inbox delete affordance", () => {
   });
 });
 
+describe("Mobile notebook picker row menus", () => {
+  test("keeps a single open row menu and closes it on outside pointer down", () => {
+    const mobileChromeSource = readFileSync(new URL("./WorkspaceMobileChrome.tsx", import.meta.url), "utf8");
+
+    // 抽屉内的行菜单不会互相 dismiss（触发器 pointerdown 会 preventDefault），因此由抽屉统一控制开关。
+    expect(mobileChromeSource).toContain("const [actionsNotebookId, setActionsNotebookId] = useState<string | null>(null);");
+    expect(mobileChromeSource).toContain("const actionsOpen = actionsNotebookId === node.id;");
+    expect(mobileChromeSource).toContain("<DropdownMenu open={actionsOpen} onOpenChange={(open) => onActionsNotebookIdChange(open ? node.id : null)}>");
+    expect(mobileChromeSource).toContain('document.addEventListener("pointerdown", handlePointerDown, true);');
+    expect(mobileChromeSource).toContain("onActionsNotebookIdChange(null);");
+  });
+});
+
 describe("SidebarTrashShortcut", () => {
   test("keeps the empty-trash action available while already in trash view", () => {
     const trashShortcut = source.split("const SidebarTrashShortcut")[1]?.split("const SidebarSectionLabel")[0];
