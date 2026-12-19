@@ -10,6 +10,27 @@ export { PLUGIN_API_VERSION, PLUGIN_PERMISSIONS, parseExtensionManifest, type Pl
 export { THEME_API_VERSION, THEME_TOKEN_NAMES, defineTheme, resolveThemeTokens, getThemeContrastWarnings, type ThemeTokenName, type ThemeTokens, type ThemeManifest, type PluginThemeState, type ThemeContrastWarning, type ParseExtensionManifestOptions, } from "./theme";
 export { MARKETPLACE_REGISTRY_VERSION, isReservedMarketplacePluginId, parseMarketplaceRegistry, mergeCommunityMarketplace, rememberMarketplaceRevocations, type MarketplaceEntry, type MarketplaceRevocation, type MarketplaceRegistry, } from "./marketplace";
 export { normalizePluginPanelChrome, type PluginJsonValue, type PluginPanelPresentation, type PluginPanelPurpose, type PluginPanelOpenOptions, type PluginPanelActionVariant, type PluginPanelAction, type PluginPanelSelectOption, type PluginPanelToolbarItem, type PluginPanelEmptyState, type PluginPanelChrome, type PluginPanelShell, type PluginPanelMountContext, type PluginPanelCloseDecision, type PluginPanel, } from "./panel-chrome";
+export declare const PLUGIN_WINDOW_MATERIALS: readonly ["none", "glass", "mica", "sidebar", "hud"];
+export type PluginWindowMaterial = (typeof PLUGIN_WINDOW_MATERIALS)[number];
+export type PluginWindowPlatform = "darwin" | "win32" | "linux" | "web";
+export interface PluginWindowCapabilities {
+    platform: PluginWindowPlatform;
+    supportsMaterial: boolean;
+    materials: PluginWindowMaterial[];
+}
+export interface PluginWindowMaterialOptions {
+    material: PluginWindowMaterial;
+    /**
+     * When true (default for non-"none" materials), makes the native window background
+     * transparent so CSS translucent surfaces can show system vibrancy/acrylic behind them.
+     */
+    transparentBackground?: boolean;
+}
+export interface PluginWindowMaterialResult {
+    applied: boolean;
+    material: PluginWindowMaterial;
+    transparentBackground: boolean;
+}
 export declare const PLUGIN_API_ERROR_CODES: readonly ["NOTE_CONFLICT", "RESOURCE_CONFLICT", "INVALID_MARKDOWN_EDIT", "STRUCTURED_NOTE_REQUIRED", "INVALID_STRUCTURED_EDIT", "NOTE_TYPE_MISMATCH", "TABLE_DATA_CHANGES_REQUIRED", "HOST_UPGRADE_REQUIRED"];
 export type PluginApiErrorCode = (typeof PLUGIN_API_ERROR_CODES)[number];
 export interface PluginApiError extends Error {
@@ -542,6 +563,10 @@ export interface PluginContext {
         };
         theme: {
             get(): PluginThemeState;
+        };
+        window: {
+            getCapabilities(): Promise<PluginWindowCapabilities>;
+            setMaterial(options: PluginWindowMaterialOptions | null): Promise<PluginWindowMaterialResult>;
         };
         panels: {
             register(panel: PluginPanel): () => void;

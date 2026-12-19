@@ -9,6 +9,7 @@ import { createPluginCatalogAdapter } from "@/lib/plugins/plugin-catalog-sync";
 import { EdgeEverPluginHost, type RegisteredPluginPanel } from "@/lib/plugins/plugin-host";
 import { loadResolvedPluginMarketplace } from "@/lib/plugins/plugin-marketplace";
 import { createPluginScheduleAdapter } from "@/lib/plugins/plugin-schedule-adapter";
+import { createDesktopWindowMaterialAdapter } from "@/lib/plugins/plugin-window-material-adapter";
 import { hasAcknowledgedPluginTrustWarning } from "@/lib/plugins/plugin-trust";
 import { updateOfficialMarketplacePlugins } from "@/lib/plugins/plugin-updates";
 import { createPublicNetworkAdapter } from "@/lib/plugins/public-network-adapter";
@@ -56,6 +57,10 @@ export const useWorkspacePluginHost = ({
     formatError: (code, adapterId) => formatPluginLocalAgentError(code, adapterId, (key) => t(key)),
   }), [t]);
   const pluginCatalogAdapter = useMemo(() => demoMode ? undefined : createPluginCatalogAdapter(), [demoMode]);
+  const pluginWindowMaterialAdapter = useMemo(
+    () => createDesktopWindowMaterialAdapter(window.edgeeverDesktop),
+    [],
+  );
 
   const pluginHost = useMemo(() => new EdgeEverPluginHost({
     repository,
@@ -65,6 +70,7 @@ export const useWorkspacePluginHost = ({
     onNotice: (message) => setAppNoticeDialog({ title: t("plugins.noticeTitle"), description: message }),
     scheduleAdapter: pluginScheduleAdapter,
     catalogAdapter: pluginCatalogAdapter,
+    windowMaterialAdapter: pluginWindowMaterialAdapter,
     onWorkspaceChanged: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["memos"] }),
@@ -81,6 +87,7 @@ export const useWorkspacePluginHost = ({
     pluginCatalogAdapter,
     pluginPublicNetworkAdapter,
     pluginScheduleAdapter,
+    pluginWindowMaterialAdapter,
     queryClient,
     repository,
     setAppNoticeDialog,
