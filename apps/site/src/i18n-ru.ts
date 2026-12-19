@@ -270,7 +270,7 @@ export const ruSiteCopy = {
       },
       {
         title: "Миграция заметок из других сервисов",
-        summary: "Нативный импорт в один клик для Evernote, Obsidian и Joplin или перенос через ИИ-агента и MCP для Notion, flomo и Memos.",
+        summary: "Нативный импорт в один клик из Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown и CSV / XLSX, или перенос из Memos и других платформ через ИИ-агента и MCP.",
         href: "/blog/note-migration-guide",
         cta: "Читать руководство по миграции",
       },

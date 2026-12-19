@@ -270,7 +270,7 @@ export const zhTwSiteCopy = {
       },
       {
         title: "第三方筆記平滑遷入",
-        summary: "原生一鍵匯入 Evernote、Obsidian、Joplin，或透過 AI Agent (MCP) 極簡無縫遷移 Notion、flomo、Memos。",
+        summary: "原生一鍵匯入 Evernote、Obsidian、Notion、思源、flomo、Joplin、Word（.docx）、Markdown 與 CSV / XLSX，或透過 AI Agent (MCP) 協同遷移 Memos 等平台。",
         href: "/blog/note-migration-guide",
         cta: "查看遷移指南",
       },

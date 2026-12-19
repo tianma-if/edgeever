@@ -270,7 +270,7 @@ export const frSiteCopy = {
       },
       {
         title: "Migrer depuis d'autres applications de notes",
-        summary: "Import natif en un clic pour Evernote, Obsidian et Joplin, ou profitez des agents IA et de MCP pour Notion, flomo et Memos.",
+        summary: "Import natif en un clic pour Evernote, Obsidian, Notion, SiYuan, flomo, Joplin, Word (.docx), Markdown et CSV / XLSX, ou migrez Memos et plus via agents IA et MCP.",
         href: "/blog/note-migration-guide",
         cta: "Consulter le guide de migration",
       },

@@ -271,7 +271,7 @@ export const jaSiteCopy = {
       },
       {
         title: "サードパーティ製ノートの移行",
-        summary: "Evernote、Obsidian、Joplin のネイティブインポート、または AI Agent (MCP) を使用した Notion、flomo、Memos の移行。",
+        summary: "Evernote・Obsidian・Notion・SiYuan・flomo・Joplin・Word（.docx）・Markdown・CSV / XLSX をワンクリックでネイティブ移行、または AI Agent (MCP) で Memos 等を移行。",
         href: "/blog/note-migration-guide",
         cta: "移行ガイドを読む",
       },
