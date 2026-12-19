@@ -9,6 +9,7 @@ import { readEnex, type EnexNote } from "./evernote";
 import { markdownExportName } from "./markdown-export";
 import { ImportByteStore } from "./byte-store";
 import { createClientUuid } from "../client-id";
+import { createHtmlDocument, serializeHtmlDocument } from "../html";
 
 const isSiYuanAsset = (path: string) => path.split("/").includes("assets");
 
@@ -104,6 +105,26 @@ export class NoteImportSession {
           const note = { key: "", path, entryKey, notebookKey: "", title: stem(path), tags: [], resources, references };
           await this.saveNote(note);
           await this.index.put("raw", `docx:${note.key}`, contentMarkdown);
+        }
+        return this.summary();
+      }
+      if (this.format === "html") {
+        await this.sources.scan(signal, progress);
+        for await (const entry of indexItems<SourceEntry>(this.index, "entry")) {
+          signal?.throwIfAborted();
+          progress?.(entry.path);
+          try {
+            if (!/\.html?$/i.test(entry.path)) throw new Error("invalidHtml");
+            const html = await this.sources.text(entry, signal);
+            if (!html.trim()) throw new Error("invalidHtml");
+            const contentMarkdown = serializeHtmlDocument(createHtmlDocument(html));
+            const note: ImportNote = { key: "", path: entry.path, entryKey: entry.key, notebookKey: "", title: stem(entry.path), tags: [], resources: [] };
+            await this.saveNote(note);
+            await this.index.put("raw", `html:${note.key}`, contentMarkdown);
+          } catch {
+            signal?.throwIfAborted();
+            await addIssue(this.index, "invalidHtml", entry.path, "error");
+          }
         }
         return this.summary();
       }
@@ -399,7 +420,7 @@ export class NoteImportSession {
     if (this.prepared?.note.key === key) return this.prepared;
     const note = await this.index.get<ImportNote>("note", key);
     if (!note) throw new Error("missingNote");
-    if (this.format === "flomo" || this.format === "docx") {
+    if (this.format === "flomo" || this.format === "docx" || this.format === "html") {
       const contentMarkdown = await this.index.get<string>("raw", `${this.format}:${key}`);
       if (contentMarkdown === undefined) throw new Error("missingNote");
       return { note, contentMarkdown };

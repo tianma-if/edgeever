@@ -9,6 +9,9 @@
     "markdown.svg": {
       "source": "https://github.com/dcurtis/markdown-mark"
     },
+    "html.svg": {
+      "source": "custom"
+    },
     "notion.png": {
       "source": "https://www.notion.so/images/favicon.ico"
     },

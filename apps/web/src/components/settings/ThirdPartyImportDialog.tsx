@@ -49,10 +49,11 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
   const markdown = state.format === "markdown";
   const spreadsheet = state.format === "spreadsheet";
   const docx = state.format === "docx";
-  const filesOnly = spreadsheet || docx;
+  const html = state.format === "html";
+  const filesOnly = spreadsheet || docx || html;
   const needsNotebook = importsIntoNotebook(state.format);
   const allowWorkspaceRoot = !needsNotebook || (markdown && Boolean(state.keepMarkdownRoot));
-  const sourceHint = docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : undefined;
+  const sourceHint = html ? "noteImport.htmlHint" : docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : undefined;
   const canConfirmDestination = canConfirmImportDestination(state);
 
   const selectFiles = (input: HTMLInputElement, folder: boolean) => {
@@ -471,7 +472,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
             </div>
           ) : null}
 
-          {(state.phase === "finished" || (state.phase === "ready" && (docx || (summary?.errors ?? 0) > 0))) && hasIssues ? (
+          {(state.phase === "finished" || (state.phase === "ready" && (docx || html || (summary?.errors ?? 0) > 0))) && hasIssues ? (
             <details
               className={`rounded-xl border p-3 ${(summary?.errors ?? 0) > 0 ? "border-destructive/40 bg-destructive/5" : "border-amber-500/30 bg-amber-500/5"}`}
               open

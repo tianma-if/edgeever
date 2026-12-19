@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import * as m from "motion/react-m";
-import { ChevronDown, Copy, Eye, EyeOff, FileUp, MoreHorizontal, Palette, Plus, Pencil, Trash2, Share2, Globe } from "lucide-react";
+import { ChevronDown, Copy, Eye, EyeOff, FileCode2, FileUp, MoreHorizontal, Palette, Plus, Pencil, Trash2, Share2, Globe } from "lucide-react";
 import type { NotebookNode, NotebookDropPosition } from "@/lib/app-helpers";
 import {
   hasMemoDragData,
@@ -38,6 +38,7 @@ export const NotebookTreeItem = ({
   onRenameNotebook,
   onCopyNotebookId,
   onImportMarkdown,
+  onImportHtml,
   onEditNotebookAppearance,
   onToggleAllNotes,
   onDeleteNotebook,
@@ -60,6 +61,7 @@ export const NotebookTreeItem = ({
   onRenameNotebook: (notebook: Notebook) => void;
   onCopyNotebookId: (id: string) => void;
   onImportMarkdown: (notebookId: string) => void;
+  onImportHtml: (notebookId: string) => void;
   onEditNotebookAppearance: (notebook: Notebook) => void;
   onToggleAllNotes: (notebook: Notebook) => void;
   onDeleteNotebook: (notebook: Notebook) => void;
@@ -365,6 +367,18 @@ export const NotebookTreeItem = ({
                     onClick={(event) => {
                       event.stopPropagation();
                       setActionsOpen(false);
+                      onImportHtml(node.id);
+                    }}
+                  >
+                    <FileCode2 className="h-4 w-4" />
+                    {t("noteImport.htmlImport")}
+                  </button>
+                  <button
+                    className="flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-xs outline-none hover:bg-slate-100"
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setActionsOpen(false);
                       onRenameNotebook(node);
                     }}
                   >
@@ -470,6 +484,13 @@ export const NotebookTreeItem = ({
           </ContextMenuItem>
           <ContextMenuItem
             className="flex h-9 items-center gap-2 px-3 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+            onSelect={() => onImportHtml(node.id)}
+          >
+            <FileCode2 className="h-4 w-4" />
+            {t("noteImport.htmlImport")}
+          </ContextMenuItem>
+          <ContextMenuItem
+            className="flex h-9 items-center gap-2 px-3 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
             onClick={() => onRenameNotebook(node)}
           >
             <Pencil className="h-4 w-4" />
@@ -542,6 +563,7 @@ export const NotebookTreeItem = ({
               onRenameNotebook={onRenameNotebook}
               onCopyNotebookId={onCopyNotebookId}
               onImportMarkdown={onImportMarkdown}
+              onImportHtml={onImportHtml}
               onEditNotebookAppearance={onEditNotebookAppearance}
               onToggleAllNotes={onToggleAllNotes}
               onDeleteNotebook={onDeleteNotebook}

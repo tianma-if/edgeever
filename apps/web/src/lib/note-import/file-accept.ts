@@ -16,6 +16,7 @@ const IMPORT_FILE_ACCEPT: Record<ImportFormat, string> = {
   spreadsheet: ".xlsx,.csv",
   docx: ".docx",
   markdown: ".md,.markdown",
+  html: ".html,.htm",
 };
 
 const CUSTOM_EXTENSION_FORMATS = new Set<ImportFormat>(["evernote", "joplin"]);

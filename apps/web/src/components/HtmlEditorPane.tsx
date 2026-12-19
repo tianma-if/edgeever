@@ -23,8 +23,10 @@ import { RevisionHistoryDialog } from "@/components/dialogs/RevisionHistoryDialo
 import { ShareMemoDialog } from "@/components/dialogs/ShareMemoDialog";
 import { useAppearanceTheme } from "@/components/ThemeProvider";
 import { api } from "@/lib/api";
-import { getNotebookMoveOptions } from "@/lib/app-helpers";
+import { getNotebookMoveOptions, type MemoDocumentActionRequest } from "@/lib/app-helpers";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { formatHtmlRevisionSource } from "@/lib/html-revision-source";
+import { downloadHtmlNoteSource } from "@/lib/html-source-export";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn, parseTagsText } from "@/lib/utils";
@@ -55,6 +57,8 @@ type Props = {
   onPermanentDeleted?: (memoId: string) => Promise<void>;
   onSaveAsTemplate?: (memo: MemoDetail, name: string) => Promise<void>;
   onDuplicateMemo?: (memo: { id: string; title: string | null }) => void;
+  documentActionRequest?: MemoDocumentActionRequest | null;
+  onDocumentActionConsumed?: (requestId: number) => void;
 };
 
 export default function HtmlEditorPane({
@@ -74,6 +78,8 @@ export default function HtmlEditorPane({
   onPermanentDeleted,
   onSaveAsTemplate,
   onDuplicateMemo,
+  documentActionRequest,
+  onDocumentActionConsumed,
 }: Props) {
   const { t } = useTranslation();
   const { resolvedTheme } = useAppearanceTheme();
@@ -105,6 +111,7 @@ export default function HtmlEditorPane({
   const savingRef = useRef(false);
   const dirtyRef = useRef(false);
   const mountedRef = useRef(true);
+  const handledDocumentActionRef = useRef<number | null>(null);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
 dirtyRef.current = dirty;
 
@@ -285,6 +292,38 @@ saveRef.current = () => save();
       await onSaveAsTemplate(memoRef.current, trimmed);
     })();
   };
+
+  const handleExportHtmlSource = async () => {
+    try {
+      await downloadHtmlNoteSource(htmlSource, {
+        height,
+        title: title.trim() || t("common.untitledMemo"),
+        fallbackTitle: t("common.untitledMemo"),
+      });
+    } catch {
+      if (mountedRef.current) setError(t("html.exportError"));
+    }
+  };
+
+  useEffect(() => {
+    if (!documentActionRequest || documentActionRequest.memoId !== memo.id) return;
+    if (handledDocumentActionRef.current === documentActionRequest.id) return;
+    handledDocumentActionRef.current = documentActionRequest.id;
+    onDocumentActionConsumed?.(documentActionRequest.id);
+    switch (documentActionRequest.action) {
+      case "export-html":
+        void handleExportHtmlSource();
+        break;
+      case "save-as-template":
+        handleSaveAsTemplate();
+        break;
+      case "share":
+        if (!readOnly) setShareOpen(true);
+        break;
+      default:
+        break;
+    }
+  }, [documentActionRequest, memo.id, onDocumentActionConsumed, readOnly, htmlSource, height, title, editable, onSaveAsTemplate]);
 
   const isTrash = Boolean(isTrashView || memo.isDeleted);
   const isLocalMemo = isLocalMemoId(memo.id);
@@ -575,6 +614,7 @@ saveRef.current = () => save();
           memo={memo}
           repository={repository}
           currentMarkdown={memoRef.current.contentMarkdown}
+          formatContent={formatHtmlRevisionSource}
           onClose={() => setHistoryOpen(false)}
           onRestored={async (restoredMemo) => {
             setHistoryOpen(false);

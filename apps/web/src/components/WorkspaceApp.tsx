@@ -162,6 +162,7 @@ import {
 import { EditorPaneErrorBoundary, EditorRecoveryPane } from "./EditorPaneErrorBoundary";
 import { NoteInSeparateWindowPane } from "./NoteInSeparateWindowPane";
 import { isMarkdownFile, readMarkdownFile } from "@/lib/markdown-file-import";
+import { isHtmlFile, readHtmlFile } from "@/lib/html-file-import";
 import { importDesktopScreenshot, type DesktopScreenshotPayload } from "@/lib/desktop-screenshot-import";
 import { importDesktopShare, type DesktopSharePayload } from "@/lib/desktop-share-import";
 import { prefersChineseContent } from "@/lib/bilingual-content-locale";
@@ -1782,7 +1783,7 @@ export const WorkspaceApp = ({
   });
 
   const saveTemplateMutation = useMutation({
-    mutationFn: (input: { name: string; memoId: string }) => repository.createTemplate(input),
+    mutationFn: (input: { name: string; memoId: string; title: string | null; contentMarkdown: string; tags: string[] }) => repository.createTemplate(input),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["templates"] });
       setAppNoticeDialog({ title: t("templates.templateSaved"), description: t("templates.templateSaved") });
@@ -2386,7 +2387,8 @@ export const WorkspaceApp = ({
     }
 
     const [file] = files;
-    if (!isMarkdownFile(file)) {
+    const htmlFile = isHtmlFile(file);
+    if (!isMarkdownFile(file) && !htmlFile) {
       setAppNoticeDialog({
         title: t("memoList.importMarkdownFailedTitle"),
         description: t("memoList.importMarkdownUnsupported"),
@@ -2395,13 +2397,15 @@ export const WorkspaceApp = ({
     }
 
     try {
-      const payload = await readMarkdownFile(file);
+      const htmlPayload = htmlFile ? await readHtmlFile(file) : null;
+      const payload = htmlPayload ?? await readMarkdownFile(file);
       setTemplatesOpen(false);
       setMobileBottomNavActive("home");
       creatingMemoSelectionRef.current = true;
       await createMemoMutation.mutateAsync({
         notebookId: targetNotebookId,
         title: payload.title,
+        contentJson: htmlPayload?.contentJson,
         contentMarkdown: payload.contentMarkdown,
         tags: payload.tags ?? [],
       });
@@ -2414,7 +2418,13 @@ export const WorkspaceApp = ({
   };
 
   const handleSaveAsTemplate = async (memo: MemoDetail, name: string) => {
-    await saveTemplateMutation.mutateAsync({ name, memoId: memo.id });
+    await saveTemplateMutation.mutateAsync({
+      name,
+      memoId: memo.id,
+      title: memo.title,
+      contentMarkdown: memo.contentMarkdown,
+      tags: memo.tags,
+    });
   };
 
   const handleUseSavedTemplate = (template: SavedMemoTemplate) => {
@@ -3757,6 +3767,7 @@ export const WorkspaceApp = ({
                   onCreateNotebook={handleCreateNotebook}
                   onRenameNotebook={handleRenameNotebook}
                   onImportMarkdown={notebookId => noteImport.open("markdown", notebookId)}
+                  onImportHtml={notebookId => noteImport.open("html", notebookId)}
                   onEditNotebookAppearance={setAppearanceNotebook}
                   onToggleAllNotes={handleToggleAllNotes}
                   onDeleteNotebook={handleDeleteNotebook}
@@ -4251,6 +4262,10 @@ export const WorkspaceApp = ({
                           }}
                           onSaveAsTemplate={handleSaveAsTemplate}
                           onDuplicateMemo={handleDuplicateMemo}
+                          documentActionRequest={memoDocumentActionRequest}
+                          onDocumentActionConsumed={(requestId) => {
+                            setMemoDocumentActionRequest((current) => current?.id === requestId ? null : current);
+                          }}
                           onSaved={async (memo) => {
                             await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);

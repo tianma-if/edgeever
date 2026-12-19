@@ -92,6 +92,7 @@ import {
   getMemoSortOptions,
   getNotebookMoveOptions,
   resolveSelectionMoveTargetNotebookId,
+  supportsMemoDocumentAction,
   readMemoListDensityPreference,
   readCompactMemoDescriptionPreference,
   writeCompactMemoDescriptionPreference,
@@ -1784,41 +1785,51 @@ export const MemoListPane = ({
                       </DropdownMenuItem>
                     </IconTooltip>
                   )}
-                  <DropdownMenuItem
-                    className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                    onClick={() => requestContextDocumentAction("export-markdown")}
-                  >
-                    <FileDown className="h-4 w-4 text-slate-500" />
-                    {t("editor.exportMarkdown")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                    onClick={() => requestContextDocumentAction("export-html")}
-                  >
-                    <FileCode2 className="h-4 w-4 text-slate-500" />
-                    {t("editor.exportHtml")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                    onClick={() => requestContextDocumentAction("export-pdf")}
-                  >
-                    <Printer className="h-4 w-4 text-slate-500" />
-                    {t("editor.exportPdf")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                    onClick={() => requestContextDocumentAction("share-image")}
-                  >
-                    <ImageIcon className="h-4 w-4 text-slate-500" />
-                    {t("editor.imageShare.action")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
-                    onClick={() => requestContextDocumentAction("save-as-template")}
-                  >
-                    <Pencil className="h-4 w-4 text-slate-500" />
-                    {t("templates.saveAsTemplate")}
-                  </DropdownMenuItem>
+                  {supportsMemoDocumentAction(memoContextMenu.memo, "export-markdown") && (
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={() => requestContextDocumentAction("export-markdown")}
+                    >
+                      <FileDown className="h-4 w-4 text-slate-500" />
+                      {t("editor.exportMarkdown")}
+                    </DropdownMenuItem>
+                  )}
+                  {supportsMemoDocumentAction(memoContextMenu.memo, "export-html") && (
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={() => requestContextDocumentAction("export-html")}
+                    >
+                      <FileCode2 className="h-4 w-4 text-slate-500" />
+                      {t("editor.exportHtml")}
+                    </DropdownMenuItem>
+                  )}
+                  {supportsMemoDocumentAction(memoContextMenu.memo, "export-pdf") && (
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={() => requestContextDocumentAction("export-pdf")}
+                    >
+                      <Printer className="h-4 w-4 text-slate-500" />
+                      {t("editor.exportPdf")}
+                    </DropdownMenuItem>
+                  )}
+                  {supportsMemoDocumentAction(memoContextMenu.memo, "share-image") && (
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={() => requestContextDocumentAction("share-image")}
+                    >
+                      <ImageIcon className="h-4 w-4 text-slate-500" />
+                      {t("editor.imageShare.action")}
+                    </DropdownMenuItem>
+                  )}
+                  {supportsMemoDocumentAction(memoContextMenu.memo, "save-as-template") && (
+                    <DropdownMenuItem
+                      className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-slate-700 hover:bg-slate-50 cursor-pointer outline-none"
+                      onClick={() => requestContextDocumentAction("save-as-template")}
+                    >
+                      <Pencil className="h-4 w-4 text-slate-500" />
+                      {t("templates.saveAsTemplate")}
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator className="my-1 h-px bg-slate-100" />
                   <DropdownMenuItem
                     className="flex h-9 w-full items-center gap-2 px-3 text-left text-xs text-rose-700 hover:bg-rose-50 cursor-pointer outline-none"

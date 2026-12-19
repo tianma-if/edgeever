@@ -158,6 +158,14 @@ export const executeNoteImport = async (input: {
           onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
           continue;
         }
+        // HTML notes are immutable through the generic update path. The
+        // canonical envelope created above is already the complete note.
+        if (reader.format === "html") {
+          await recordCompletion(state, false);
+          notesProcessed++;
+          onProgress?.({ phase: "notes", path: note.path, completed: notesProcessed, total });
+          continue;
+        }
         if (state.uncertain && !state.intendedMarkdown) throw new Error("uncertainResource");
         // Linked notes without uploads can defer the revision read to the link update.
         const current = !linksPending || note.resources.length ? (await client.getMemo(state.memo.id)).memo : undefined;

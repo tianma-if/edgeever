@@ -22,16 +22,20 @@ const formatRevisionActor = (actor: string) => {
   return actor || "system";
 };
 
+const identityRevisionContent = (markdown: string) => markdown;
+
 export const RevisionHistoryDialog = ({
   memo,
   repository,
   currentMarkdown,
+  formatContent = identityRevisionContent,
   onClose,
   onRestored,
 }: {
   memo: MemoDetail;
   repository: EdgeEverRepository;
   currentMarkdown: string;
+  formatContent?: (markdown: string) => string;
   onClose: () => void;
   onRestored: (memo: MemoDetail) => Promise<void>;
 }) => {
@@ -49,8 +53,11 @@ export const RevisionHistoryDialog = ({
     revisions.find((revision) => revision.id === selectedRevisionId) ?? revisions[0] ?? null;
 
   const diffRows = useMemo(
-    () => buildRevisionDiffRows(selectedRevision?.contentMarkdown ?? "", currentMarkdown),
-    [currentMarkdown, selectedRevision?.contentMarkdown]
+    () => buildRevisionDiffRows(
+      formatContent(selectedRevision?.contentMarkdown ?? ""),
+      formatContent(currentMarkdown),
+    ),
+    [currentMarkdown, formatContent, selectedRevision?.contentMarkdown]
   );
 
   const diffSummary = useMemo(() => {

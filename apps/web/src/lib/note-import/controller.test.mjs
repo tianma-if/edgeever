@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
-import { NoteImportController } from "./controller";
+import { canConfirmImportDestination, NoteImportController } from "./controller";
 import { api } from "../api";
+
+test("HTML import requires a destination notebook and never uses the Markdown root option", () => {
+  const base = {
+    open: true, phase: "ready", format: "html", mappingPending: false, parentId: "",
+    destinationStatus: "ready", destinations: [{ id: "nb-html", name: "HTML" }],
+    includeUnreferencedAttachments: false, skipInvalidEvernoteAttachments: true,
+    folders: [], issues: [], results: [], resultCount: 0, keepMarkdownRoot: true,
+  };
+  expect(canConfirmImportDestination(base)).toBe(false);
+  expect(canConfirmImportDestination({ ...base, parentId: "nb-html" })).toBe(true);
+  expect(canConfirmImportDestination({ ...base, format: "markdown", parentId: "" })).toBe(true);
+  expect(canConfirmImportDestination({ ...base, parentId: "missing" })).toBe(false);
+});
 
 test("closing, reopening, switching sources or starting another drop invalidates directory reads", () => {
   const controller = new NoteImportController(null, "http://import.test", () => "Owner", async () => {});

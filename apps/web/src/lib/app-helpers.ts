@@ -61,6 +61,8 @@ export type MemoDocumentActionRequest = {
   action: MemoDocumentAction;
   printWindow?: Window | null;
 };
+export const supportsMemoDocumentAction = (memo: Pick<MemoSummary, "html">, action: MemoDocumentAction) =>
+  !memo.html || action === "share" || action === "export-html" || action === "save-as-template";
 export type MemoSelectionContextMenuState = { x: number; y: number };
 export type NotebookContextMenuState = { notebook: NotebookNode; x: number; y: number };
 export type MemoDeleteConfirmation = { kind: "single" | "bulk"; memoIds: string[]; permanent: boolean };

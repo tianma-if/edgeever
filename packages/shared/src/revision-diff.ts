@@ -9,11 +9,46 @@ export const buildRevisionDiffRows = (left: string, right: string) => {
   const rightLines = right.split("\n");
   const leftLength = leftLines.length;
   const rightLength = rightLines.length;
-  const matrix: number[][] = Array.from({ length: leftLength + 1 }, () => Array(rightLength + 1).fill(0));
+  const leftRows: RevisionDiffRow[] = [];
+  const rightRows: RevisionDiffRow[] = [];
 
-  for (let leftIndex = 1; leftIndex <= leftLength; leftIndex += 1) {
-    for (let rightIndex = 1; rightIndex <= rightLength; rightIndex += 1) {
-      matrix[leftIndex][rightIndex] = leftLines[leftIndex - 1] === rightLines[rightIndex - 1]
+  // Backtracking matches an identical trailing run greedily, so removing it
+  // preserves the exact row alignment while shrinking large HTML documents.
+  let suffix = 0;
+  const commonLength = Math.min(leftLength, rightLength);
+  while (suffix < commonLength && leftLines[leftLength - 1 - suffix] === rightLines[rightLength - 1 - suffix]) {
+    suffix += 1;
+  }
+
+  // Only trim prefix lines that occur once in each side: those pairs belong to
+  // every LCS, so the remaining matrix produces the same edit script.
+  const lastLeft = new Map<string, number>();
+  const lastRight = new Map<string, number>();
+  for (let index = 0; index < leftLength; index += 1) lastLeft.set(leftLines[index], index);
+  for (let index = 0; index < rightLength; index += 1) lastRight.set(rightLines[index], index);
+  let prefix = 0;
+  const maxPrefix = commonLength - suffix;
+  while (
+    prefix < maxPrefix
+    && leftLines[prefix] === rightLines[prefix]
+    && lastLeft.get(leftLines[prefix]) === prefix
+    && lastRight.get(rightLines[prefix]) === prefix
+  ) {
+    prefix += 1;
+  }
+
+  for (let index = 0; index < prefix; index += 1) {
+    leftRows.push({ lineNumber: index + 1, text: leftLines[index], state: "same" });
+    rightRows.push({ lineNumber: index + 1, text: rightLines[index], state: "same" });
+  }
+
+  const midLeftLength = leftLength - suffix - prefix;
+  const midRightLength = rightLength - suffix - prefix;
+  const matrix: number[][] = Array.from({ length: midLeftLength + 1 }, () => Array(midRightLength + 1).fill(0));
+
+  for (let leftIndex = 1; leftIndex <= midLeftLength; leftIndex += 1) {
+    for (let rightIndex = 1; rightIndex <= midRightLength; rightIndex += 1) {
+      matrix[leftIndex][rightIndex] = leftLines[prefix + leftIndex - 1] === rightLines[prefix + rightIndex - 1]
         ? matrix[leftIndex - 1][rightIndex - 1] + 1
         : Math.max(matrix[leftIndex - 1][rightIndex], matrix[leftIndex][rightIndex - 1]);
     }
@@ -24,28 +59,28 @@ export const buildRevisionDiffRows = (left: string, right: string) => {
     | { type: "removed"; line: string }
     | { type: "added"; line: string };
   const actions: DiffAction[] = [];
-  let leftIndex = leftLength;
-  let rightIndex = rightLength;
+  let leftIndex = midLeftLength;
+  let rightIndex = midRightLength;
 
   while (leftIndex > 0 || rightIndex > 0) {
-    if (leftIndex > 0 && rightIndex > 0 && leftLines[leftIndex - 1] === rightLines[rightIndex - 1]) {
-      actions.push({ type: "same", left: leftLines[leftIndex - 1], right: rightLines[rightIndex - 1] });
+    const leftLine = leftLines[prefix + leftIndex - 1];
+    const rightLine = rightLines[prefix + rightIndex - 1];
+    if (leftIndex > 0 && rightIndex > 0 && leftLine === rightLine) {
+      actions.push({ type: "same", left: leftLine, right: rightLine });
       leftIndex -= 1;
       rightIndex -= 1;
     } else if (rightIndex > 0 && (leftIndex === 0 || matrix[leftIndex][rightIndex - 1] >= matrix[leftIndex - 1][rightIndex])) {
-      actions.push({ type: "added", line: rightLines[rightIndex - 1] });
+      actions.push({ type: "added", line: rightLine });
       rightIndex -= 1;
     } else {
-      actions.push({ type: "removed", line: leftLines[leftIndex - 1] });
+      actions.push({ type: "removed", line: leftLine });
       leftIndex -= 1;
     }
   }
   actions.reverse();
 
-  const leftRows: RevisionDiffRow[] = [];
-  const rightRows: RevisionDiffRow[] = [];
-  let leftLineNumber = 1;
-  let rightLineNumber = 1;
+  let leftLineNumber = prefix + 1;
+  let rightLineNumber = prefix + 1;
   let actionIndex = 0;
 
   while (actionIndex < actions.length) {
@@ -78,6 +113,13 @@ export const buildRevisionDiffRows = (left: string, right: string) => {
         ? { lineNumber: rightLineNumber++, text: addedLines[index], state: "changed" }
         : { lineNumber: null, text: "", state: "empty" });
     }
+  }
+
+  for (let offset = suffix; offset > 0; offset -= 1) {
+    const leftLineIndex = leftLength - offset;
+    const rightLineIndex = rightLength - offset;
+    leftRows.push({ lineNumber: leftLineIndex + 1, text: leftLines[leftLineIndex], state: "same" });
+    rightRows.push({ lineNumber: rightLineIndex + 1, text: rightLines[rightLineIndex], state: "same" });
   }
 
   const changed = leftRows.reduce(
