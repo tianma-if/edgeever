@@ -57,6 +57,7 @@ describe("share management pagination and view reporting", () => {
     expect(cardSource).toContain('<option value="">{t("shareManagement.card.allTypes")}</option>');
     expect(cardSource).toContain('aria-label={t("shareManagement.card.searchType")}');
     expect(cardSource).toContain('patchFilters({ kind: event.target.value as ShareManagementFilters["kind"] })');
+    expect(cardSource).toContain('<ChevronDown className="esm-record-scope-chevron esm-icon esm-icon-xs" aria-hidden="true" />');
     expect(cardSource).toContain("? [activeFilters.kind]");
     expect(cardSource).toContain("activeFilters.search.trim() || activeFilters.kind || activeFilterCount > 0");
     expect(cardSource).toContain('className="esm-record-search-group"');
@@ -64,6 +65,9 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).toContain(".esm-record-filter-panel { display: flex; flex-wrap: wrap; align-items: flex-end;");
     expect(shareManagementCss).toContain(".esm-record-filter-grid { display: grid; flex: 1 1 420px;");
     expect(shareManagementCss).toContain(".esm-record-filter-actions { display: flex; flex: none; justify-content: flex-end; margin-left: auto; }");
+    expect(shareManagementCss).toContain(".esm-record-scope { position: relative;");
+    expect(shareManagementCss).toContain(".esm-record-search-group .esm-record-scope .esm-compact-select { width: auto; min-width: 0; padding: 0 30px 0 10px; -webkit-appearance: none; appearance: none;");
+    expect(shareManagementCss).toContain(".esm-record-scope .esm-record-scope-chevron { position: absolute; top: 50%; right: 8px;");
   });
 
   test("keeps the clear filters control compact beside the toolbar on narrow screens", () => {
@@ -75,6 +79,13 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).not.toContain(".esm-record-toolbar .esm-text-link { margin-left: auto; }");
     expect(shareManagementCss).toContain(".esm-record-search-group { width: auto; min-width: 0; flex: 1 1 0; }");
     expect(shareManagementCss).toContain(".esm-record-search-group .esm-record-search { min-width: 0; }");
+  });
+
+  test("normalizes the card sort select and multi-select height on touch devices", () => {
+    expect(sectionSource).toContain('<ChevronDown className="esm-card-sort-chevron esm-icon esm-icon-xs" aria-hidden="true" />');
+    expect(shareManagementCss).toContain(".esm-card-sort { position: relative;");
+    expect(shareManagementCss).toContain(".esm-card-sort .esm-compact-select { -webkit-appearance: none; appearance: none;");
+    expect(shareManagementCss).toContain(".esm-card-sort .esm-compact-select, .esm-block-tools .esm-selection-toggle { height: 44px; min-height: 44px; }");
   });
 
   test("shows the clear filters control only for filters added in the panel", () => {
@@ -163,6 +174,46 @@ describe("share management pagination and view reporting", () => {
     expect(sectionSource).toContain("revokeConfirm.request(selectedRecords)");
     expect(detailDialogSource).toContain("<ShareRevokeConfirmDialog");
     expect(detailDialogSource).toContain("revokeConfirm.request");
+  });
+
+  test("keeps bulk selection controls in the header row across wide and narrow layouts", () => {
+    const headerStart = sectionSource.indexOf('<header className="esm-block-header">');
+    const headerEnd = sectionSource.indexOf("</header>", headerStart);
+    const headerSource = sectionSource.slice(headerStart, headerEnd);
+
+    expect(headerSource).toContain('className="esm-bulk-tools"');
+    expect(headerSource).toContain('className="esm-bulk-summary"');
+    expect(headerSource).toContain('className="esm-bulk-actions"');
+    expect(sectionSource).not.toContain('className="esm-bulk-bar"');
+    expect(sectionSource).toContain("const BulkActionButton = (");
+    expect(sectionSource).toContain('className={cn("esm-button", tone, busy && "is-busy")}');
+    expect(sectionSource).toContain("aria-label={label}");
+    expect(sectionSource).toContain('label={t("shareManagement.actions.download")}');
+    expect(sectionSource).toContain('className="esm-bulk-action-label"');
+    expect(sectionSource).toContain('className="esm-bulk-count-trigger"');
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-block-header { flex-wrap: nowrap; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-card-sort { display: none; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-action-label { display: block; font-size: 11px; line-height: 1; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-actions .esm-button { width: 44px; gap: 0; padding: 0; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-actions .esm-button > .esm-icon:not(.esm-spin) { display: none; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-incoming .esm-bulk-actions .esm-button.is-busy .esm-bulk-action-label { display: none; }");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button.primary { border-color: var(--border-strong); background: hsl(var(--card)); color: rgb(var(--brand-green-700-rgb)); }");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button:disabled { border-color: hsl(var(--border)); background: hsl(var(--card)); color: rgb(var(--slate-400-rgb)); }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-block-tools { gap: 0; padding: 4px;");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button, .esm-share-block.is-selecting .esm-selection-toggle { height: 44px; border-color: transparent; border-radius: 0; background: hsl(var(--card));");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button:first-child { border-radius: 8px 0 0 8px; }");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button + .esm-button, .esm-share-block.is-selecting .esm-selection-toggle { border-left-color: hsl(var(--border)); }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-selection-toggle { border-radius: 0 8px 8px 0; }");
+    expect(shareManagementCss).toContain(".esm-bulk-actions .esm-button:disabled { background: hsl(var(--card)); color: rgb(var(--slate-300-rgb)); }");
+  });
+
+  test("integrates mobile bulk checkboxes into each card instead of adding a selection row", () => {
+    expect(sectionSource).toContain('selectedIds.has(record.id) && "is-bulk-selected"');
+    expect(shareManagementCss).toContain(".esm-share-table td.esm-select-column { position: absolute; top: 0; right: 0; width: 44px; height: 44px;");
+    expect(shareManagementCss).not.toContain("content: '选择';");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-card-toggle { display: none; }");
+    expect(shareManagementCss).toContain(".esm-share-block.is-selecting .esm-checkbox:checked");
+    expect(shareManagementCss).toContain(".esm-share-table tbody tr.is-bulk-selected");
   });
 
   test("shows record actions only for selected cards and keeps permission explanations out of the action panel", () => {

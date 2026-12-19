@@ -35,10 +35,18 @@ describe("share expiry controls", () => {
     expect(html).toContain("This link has expired. Visitors see an expiry message");
   });
 
-  test("the custom date accepts today, whose end is still in the future", () => {
+  test("the custom date reuses the shared picker and accepts today, whose end is still in the future", () => {
     const source = readFileSync(new URL("./ShareExpiryControls.tsx", import.meta.url), "utf8");
+    const datePickerSource = readFileSync(new URL("../ui/date-picker.tsx", import.meta.url), "utf8");
+    const calendarSource = readFileSync(new URL("../ui/calendar.tsx", import.meta.url), "utf8");
     expect(source).toContain("const today = toDateInputValue(new Date());");
+    expect(source).toContain("<DatePicker");
     expect(source).toContain("min={today}");
+    expect(source).toContain("invalid={missingDate}");
+    expect(source).not.toContain('type="date"');
+    expect(datePickerSource).toContain("min?: string");
+    expect(datePickerSource).toContain("minimumDate={minimumDate}");
+    expect(calendarSource).toContain("disabled={minimumDate ? { before: minimumDate } : undefined}");
   });
 
   test("a rejected date is reported", async () => {

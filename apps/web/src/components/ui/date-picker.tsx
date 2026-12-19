@@ -9,15 +9,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (day: Date) => `${String(day.getFullYear()).padStart(4, "0")}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+const parseDay = (value: string) => {
+  const parsed = new Date(`${value}T00:00:00`);
+  return Number.isFinite(parsed.getTime()) ? parsed : undefined;
+};
 
-export function DatePicker({ value, onChange, label, withTime, disabled, className, required, quietEmpty = false }: {
+export function DatePicker({ value, onChange, label, withTime, disabled, className, required, quietEmpty = false, min, invalid }: {
   value: string; onChange: (value: string) => void; label: string; withTime?: boolean;
-  disabled?: boolean; className?: string; required?: boolean; quietEmpty?: boolean;
+  disabled?: boolean; className?: string; required?: boolean; quietEmpty?: boolean; min?: string; invalid?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const parsed = new Date(withTime ? value : `${value}T00:00:00`);
   const selected = Number.isFinite(parsed.getTime()) && (withTime || dayKey(parsed) === value) ? parsed : undefined;
+  const minimumDate = min ? parseDay(min) : undefined;
   const [draft, setDraft] = useState<Date>();
   const [month, setMonth] = useState(() => new Date());
   const finish = (next: string) => {
@@ -25,6 +30,7 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
     if (next !== value) onChange(next);
   };
   const choose = (day: Date) => {
+    if (minimumDate && day < minimumDate) return;
     if (!withTime) return finish(dayKey(day));
     const next = new Date(draft ?? day);
     next.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
@@ -32,18 +38,20 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
     setMonth(next);
   };
   const display = selected && withTime ? `${dayKey(selected)} ${pad(selected.getHours())}:${pad(selected.getMinutes())}` : value;
+  const selectableDate = selected && (!minimumDate || selected >= minimumDate) ? selected : undefined;
   const isQuietEmpty = quietEmpty && !value;
   return <Popover open={open} onOpenChange={next => {
     if (next) {
-      const initial = selected ?? new Date();
+      const initial = new Date(selected ?? new Date());
+      if (minimumDate && initial < minimumDate) initial.setTime(minimumDate.getTime());
       if (!selected) initial.setSeconds(0, 0);
       setMonth(initial);
-      setDraft(withTime ? initial : selected);
+      setDraft(withTime ? initial : selectableDate);
     }
     setOpen(next);
   }}>
     <PopoverTrigger asChild>
-      <Button type="button" variant="outline" disabled={disabled} aria-label={label} data-value={value}
+      <Button type="button" variant="outline" disabled={disabled} aria-label={label} aria-invalid={invalid || undefined} data-value={value}
         className={cn("h-9 min-w-0 justify-start gap-1.5 px-2 font-normal tabular-nums", !value && "text-slate-400", className)}>
         {isQuietEmpty ? (
           <>
@@ -75,7 +83,7 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
     </PopoverTrigger>
     {required && <input type="text" className="sr-only" tabIndex={-1} aria-label={label} required value={value} onChange={() => {}} />}
     {open && <PopoverContent aria-label={label} className="w-72 max-w-[calc(100vw-1rem)]">
-      <Calendar month={month} onMonthChange={setMonth} selected={draft} onSelect={choose} />
+      <Calendar month={month} onMonthChange={setMonth} selected={draft} onSelect={choose} minimumDate={minimumDate} />
       {withTime && draft && <div className="flex items-center gap-2 border-t px-3 py-2">
         <Clock className="size-4 text-muted-foreground" />
         {(["hour", "minute"] as const).map(unit => <Select key={unit} value={pad(unit === "hour" ? draft.getHours() : draft.getMinutes())}

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { FileText, Link2, NotebookText, Paperclip, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, FileText, Link2, NotebookText, Paperclip, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
@@ -476,6 +476,7 @@ export const ShareManagementCard = ({
                   <option value="notebook">{t(SHARE_KIND_LABEL.notebook)}</option>
                   <option value="asset">{t(SHARE_KIND_LABEL.asset)}</option>
                 </select>
+                <ChevronDown className="esm-record-scope-chevron esm-icon esm-icon-xs" aria-hidden="true" />
               </label>
             )}
           </div>

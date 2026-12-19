@@ -8,8 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 
 const locales: Record<string, typeof enUS> = { zh: zhCN, "zh-TW": zhTW, ja, de, es, fr, pl, pt: ptBR, ru, vi };
 
-export function Calendar({ month, selected, onMonthChange, onSelect }: {
-  month: Date; selected?: Date; onMonthChange: (month: Date) => void; onSelect: (day: Date) => void;
+export function Calendar({ month, selected, onMonthChange, onSelect, minimumDate }: {
+  month: Date; selected?: Date; onMonthChange: (month: Date) => void; onSelect: (day: Date) => void; minimumDate?: Date;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
@@ -38,6 +38,7 @@ export function Calendar({ month, selected, onMonthChange, onSelect }: {
       <Button type="button" variant="ghost" size="icon" aria-label={t("structuredTable.views.nextMonth")} onClick={() => move(year, index + 1)}><ChevronRight /></Button>
     </div>
     <DayPicker mode="single" required hideNavigation showOutsideDays month={month} onMonthChange={onMonthChange}
+      disabled={minimumDate ? { before: minimumDate } : undefined}
       locale={locales[language] ?? locales[language.split("-")[0]!] ?? enUS} selected={selected} onSelect={onSelect}
       classNames={{ month_caption: "sr-only", month_grid: "w-full table-fixed", weekday: "h-7 text-xs font-normal text-muted-foreground",
         day: "p-0 text-center", day_button: "size-9 rounded-md text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",

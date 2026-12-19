@@ -179,6 +179,35 @@ const ActionButton = ({
   </Tip>
 );
 
+const BulkActionButton = ({
+  label,
+  tone,
+  disabled = false,
+  busy = false,
+  onClick,
+  icon,
+}: {
+  label: string;
+  tone?: "primary" | "danger";
+  disabled?: boolean;
+  busy?: boolean;
+  onClick: () => void;
+  icon: ReactNode;
+}) => (
+  <Tip content={label}>
+    <button
+      type="button"
+      className={cn("esm-button", tone, busy && "is-busy")}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {busy ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : icon}
+      <span className="esm-bulk-action-label">{label}</span>
+    </button>
+  </Tip>
+);
+
 const KindIcon = ({ kind, assetType }: Pick<ShareManagementRecord, "kind" | "assetType">) => {
   if (kind === "notebook") return <NotebookText className="esm-icon" />;
   if (kind === "note") return <FileText className="esm-icon" />;
@@ -1122,6 +1151,81 @@ export const ShareManagementSection = ({
           </span>
         </div>
         <div className="esm-block-tools">
+          {selecting ? (
+            <div className="esm-bulk-tools">
+              <div className="esm-bulk-summary" aria-live="polite">
+                {incoming && selectedRecords.length > 0 ? (
+                  <Tip content={t("shareManagement.section.bulkHint")}>
+                    <span className="esm-bulk-count-trigger" tabIndex={0}>
+                      <span className="esm-bulk-count-label">
+                        <Trans
+                          i18nKey="shareManagement.section.selectedCount"
+                          values={{ count: selectedRecords.length }}
+                          components={{ count: <span className="esm-bulk-count" /> }}
+                        />
+                      </span>
+                      <Info
+                        className="esm-icon esm-icon-xs esm-bulk-warning-icon"
+                        role="img"
+                        aria-label={t("shareManagement.section.bulkHint")}
+                      />
+                    </span>
+                  </Tip>
+                ) : (
+                  <span className="esm-bulk-count-label">
+                    <Trans
+                      i18nKey="shareManagement.section.selectedCount"
+                      values={{ count: selectedRecords.length }}
+                      components={{ count: <span className="esm-bulk-count" /> }}
+                    />
+                  </span>
+                )}
+                {incoming && selectedRecords.length > 0 ? (
+                  <span className="esm-bulk-warning">
+                    {t("shareManagement.section.bulkHint")}
+                  </span>
+                ) : null}
+              </div>
+              <div className="esm-bulk-actions">
+                {incoming ? (
+                  <>
+                    <BulkActionButton
+                      label={t("shareManagement.actions.download")}
+                      disabled={exportableSelectedRecords.length === 0 || busyAction !== null}
+                      busy={busyAction === "download"}
+                      onClick={() => void runBatch("download", exportableSelectedRecords)}
+                      icon={<Download className="esm-icon esm-icon-xs" />}
+                    />
+                    <BulkActionButton
+                      label={t("shareManagement.actions.transfer")}
+                      tone="primary"
+                      disabled={exportableSelectedRecords.length === 0 || busyAction !== null}
+                      busy={busyAction === "transfer"}
+                      onClick={() => void runBatch("transfer", exportableSelectedRecords)}
+                      icon={<Paperclip className="esm-icon esm-icon-xs" />}
+                    />
+                    <BulkActionButton
+                      label={t("shareManagement.actions.delete")}
+                      tone="danger"
+                      disabled={deletableSelectedRecords.length === 0 || busyAction !== null}
+                      busy={busyAction === "delete"}
+                      onClick={() => void runBatch("delete", deletableSelectedRecords)}
+                      icon={<Trash2 className="esm-icon esm-icon-xs" />}
+                    />
+                  </>
+                ) : (
+                  <BulkActionButton
+                    label={t("sharing.revoke")}
+                    tone="danger"
+                    disabled={selectedRecords.length === 0 || busyAction !== null}
+                    busy={busyAction === "cancel"}
+                    onClick={() => revokeConfirm.request(selectedRecords)}
+                    icon={<Ban className="esm-icon esm-icon-xs" />}
+                  />
+                )}
+              </div>
+            </div>
+          ) : null}
           <label className="esm-card-sort">
             <span className="sr-only">{t("shareManagement.section.sort")}</span>
             <select
@@ -1140,6 +1244,7 @@ export const ShareManagementSection = ({
               <option value="viewCount:desc">{t("shareManagement.section.sortViews")}</option>
               <option value="status:asc">{t("shareManagement.section.sortStatus")}</option>
             </select>
+            <ChevronDown className="esm-card-sort-chevron esm-icon esm-icon-xs" aria-hidden="true" />
           </label>
           <button
             type="button"
@@ -1152,68 +1257,6 @@ export const ShareManagementSection = ({
           </button>
         </div>
       </header>
-
-      {selecting ? (
-        <div className="esm-bulk-bar">
-          <div className="esm-bulk-summary">
-            <span>
-              <Trans
-                i18nKey="shareManagement.section.selectedCount"
-                values={{ count: selectedRecords.length }}
-                components={{ count: <span className="esm-bulk-count" /> }}
-              />
-            </span>
-            <span className="esm-bulk-warning">
-              {incoming && selectedRecords.length > 0
-                ? t("shareManagement.section.bulkHint")
-                : ""}
-            </span>
-          </div>
-          <div className="esm-bulk-actions">
-            {incoming ? (
-              <>
-                <button
-                  type="button"
-                  className="esm-button"
-                  disabled={exportableSelectedRecords.length === 0 || busyAction !== null}
-                  onClick={() => void runBatch("download", exportableSelectedRecords)}
-                >
-                  {busyAction === "download" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Download className="esm-icon esm-icon-xs" />}
-                  {t("shareManagement.actions.download")}
-                </button>
-                <button
-                  type="button"
-                  className="esm-button primary"
-                  disabled={exportableSelectedRecords.length === 0 || busyAction !== null}
-                  onClick={() => void runBatch("transfer", exportableSelectedRecords)}
-                >
-                  {busyAction === "transfer" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Paperclip className="esm-icon esm-icon-xs" />}
-                  {t("shareManagement.actions.transfer")}
-                </button>
-                <button
-                  type="button"
-                  className="esm-button danger"
-                  disabled={deletableSelectedRecords.length === 0 || busyAction !== null}
-                  onClick={() => void runBatch("delete", deletableSelectedRecords)}
-                >
-                  {busyAction === "delete" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Trash2 className="esm-icon esm-icon-xs" />}
-                  {t("shareManagement.actions.delete")}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="esm-button danger"
-                disabled={selectedRecords.length === 0 || busyAction !== null}
-                onClick={() => revokeConfirm.request(selectedRecords)}
-              >
-                {busyAction === "cancel" ? <LoaderCircle className="esm-icon esm-icon-xs esm-spin" /> : <Ban className="esm-icon esm-icon-xs" />}
-                {t("sharing.revoke")}
-              </button>
-            )}
-          </div>
-        </div>
-      ) : null}
 
       {!emptyUnfiltered ? (
         <>
@@ -1287,6 +1330,7 @@ export const ShareManagementSection = ({
                       record.status === "expired" && "is-expired",
                       hitsExpanded && "has-expanded-search-hits",
                       cardSelected && "is-card-selected",
+                      selectedIds.has(record.id) && "is-bulk-selected",
                     )}
                     onClick={cardMode ? (event) => {
                       if (selecting) return;

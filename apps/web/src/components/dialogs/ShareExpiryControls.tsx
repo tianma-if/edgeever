@@ -1,8 +1,8 @@
 import { Check, Info, LoaderCircle } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -45,7 +45,6 @@ export const ShareExpiryControls = ({
   onChange: (expiresAt: string | null) => void;
 }) => {
   const { t } = useTranslation();
-  const dateInputId = useId();
   const [customOpen, setCustomOpen] = useState(false);
   const [customDate, setCustomDate] = useState("");
   const [missingDate, setMissingDate] = useState(false);
@@ -174,18 +173,15 @@ export const ShareExpiryControls = ({
         </div>
         {customOpen ? (
           <>
-            <label htmlFor={dateInputId} className="sr-only">{t("sharing.expiryCustomLabel")}</label>
-            <Input
-              id={dateInputId}
-              type="date"
+            <DatePicker
+              label={t("sharing.expiryCustomLabel")}
               min={today}
               value={customDate}
               disabled={busy}
-              aria-label={t("sharing.expiryCustomLabel")}
-              aria-invalid={missingDate}
-              className="h-9 min-w-0 font-mono text-xs"
-              onChange={(event) => {
-                setCustomDate(event.target.value);
+              invalid={missingDate}
+              className="h-9 w-full min-w-0 font-mono text-xs"
+              onChange={(value) => {
+                setCustomDate(value);
                 setMissingDate(false);
                 setSubmittedCustomExpiresAt(null);
               }}
