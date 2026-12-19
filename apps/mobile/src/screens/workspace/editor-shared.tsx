@@ -12,7 +12,7 @@ import {
 } from "@edgeever/shared/mobile-native";
 import { ActivityIndicator, RotateCcw } from "../../components/icons";
 import { Alert, Pressable, Text } from "../../components/LocalizedText";
-import type { LocalTiptapEditorRef } from "../../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../../components/local-tiptap/types";
 import { showEdgeEverKeyboard } from "../../../modules/edgeever-keyboard";
 import { formatMobileCopy, getMobileCatalog, useMobileLocale, type MobileLocale } from "../../lib/mobile-locale";
 import type { ProtectedResourceLoadFailure } from "../../lib/mobile-protected-resources";

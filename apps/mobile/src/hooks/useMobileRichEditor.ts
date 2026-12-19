@@ -12,7 +12,7 @@ import {
   type TiptapDoc,
 } from "@edgeever/shared/mobile-native";
 import { Alert } from "../components/LocalizedText";
-import type { LocalTiptapEditorRef } from "../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
 import {
   applyMobileEditorUpload,
   cancelMobileEditorUpload,

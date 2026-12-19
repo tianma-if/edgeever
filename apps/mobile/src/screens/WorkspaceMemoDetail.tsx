@@ -5,7 +5,8 @@ import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from "react-n
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator, Pencil, X } from "../components/icons";
 import { Alert, Pressable, Text } from "../components/LocalizedText";
-import LocalTiptapEditor, { type LocalTiptapEditorRef } from "../components/LocalTiptapEditor";
+import LocalTiptapEditor from "../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
 import { MobileAiAssistantModal } from "../components/MobileAiAssistantModal";
 import { MobileResourceActions } from "../components/MobileResourceActions";
 import { MobileStructuredTableView } from "../components/MobileStructuredTableView";

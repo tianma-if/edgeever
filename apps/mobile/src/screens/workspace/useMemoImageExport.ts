@@ -10,7 +10,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Alert } from "../../components/LocalizedText";
-import type { LocalTiptapEditorRef } from "../../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../../components/local-tiptap/types";
 import { useMobileNoteImagePreferences } from "../../hooks/useMobileNoteImagePreferences";
 import { formatMobileCopy, getMobileCatalog, localizeUntitledMemoTitle, type MobileLocale } from "../../lib/mobile-locale";
 import { encodeMobileNoteImageFileUri } from "../../lib/mobile-note-image-export";

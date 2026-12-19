@@ -23,7 +23,8 @@ import { createMobileDataScope } from "../../lib/local-mirror";
 import { recordEditorStartup } from "../../lib/startup-performance";
 import { prepareUploadAsset } from "../../lib/mobile-image-upload";
 import { uploadMobileResource } from "../../lib/mobile-resource-upload";
-import LocalTiptapEditor, { type LocalTiptapEditorRef } from "../../components/LocalTiptapEditor";
+import LocalTiptapEditor from "../../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../../components/local-tiptap/types";
 import { SAFE_DOM_WEBVIEW_PROPS } from "../../lib/mobile-dom";
 import { safeDomCall } from "../../lib/safe-dom-call";
 import {

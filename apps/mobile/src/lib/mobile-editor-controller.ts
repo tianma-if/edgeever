@@ -7,7 +7,7 @@ import {
   resourceNodeToMarkdown,
   type TiptapDoc,
 } from "@edgeever/shared/mobile-native";
-import type { LocalTiptapEditorRef } from "../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../components/local-tiptap/types";
 import { safeDomCall } from "./safe-dom-call";
 
 type EditorRef = MutableRefObject<LocalTiptapEditorRef | null>;

@@ -59,7 +59,6 @@ import {
   TRANSIENT_IMAGE_UPLOAD_META,
   type EditorDoc,
   type LocalTiptapEditorProps,
-  type LocalTiptapEditorRef,
   type MermaidRendererProps,
 } from "./local-tiptap/types";
 import { useLocalTiptapAiSelection } from "./local-tiptap/use-local-tiptap-ai";
@@ -71,8 +70,6 @@ import {
   useLocalTiptapViewerGestures,
   useLocalTiptapViewportSelection,
 } from "./local-tiptap/use-local-tiptap-interactions";
-
-export type { LocalTiptapEditorRef };
 
 const ignoreSearchResult = async () => undefined;
 

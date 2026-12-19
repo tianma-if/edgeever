@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from "react";
-import type { LocalTiptapEditorRef } from "../../components/LocalTiptapEditor";
+import type { LocalTiptapEditorRef } from "../../components/local-tiptap/types";
 import { getNextMobileNoteSearchIndex } from "../../lib/mobile-note-search";
 import {
   buildMobileOutlineTree,
