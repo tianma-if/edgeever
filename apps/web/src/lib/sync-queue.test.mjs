@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
-import { markdownToDoc, serializeTableDocument } from "@edgeever/shared";
+import { TemplateCreateSchema, createHtmlDocument, markdownToDoc, serializeHtmlDocument, serializeTableDocument } from "@edgeever/shared";
 
 globalThis.indexedDB = indexedDB;
 globalThis.IDBKeyRange = IDBKeyRange;
@@ -505,5 +505,55 @@ test("replays offline appearance edits and explicit resets without dropping fiel
   } finally {
     api.updateNotebook = original;
     globalThis.navigator = previousNavigator;
+  }
+});
+
+test("syncs template.create with null description and an intact HTML envelope through the server contract", async () => {
+  const previousOnline = globalThis.navigator?.onLine;
+  if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: true });
+  const scope = createLocalDataScope("https://demo.edgeever.org", "template-user");
+  const html = "<!doctype html><html><body><h1>Template source</h1><script>const saved = true;</script></body></html>";
+  const contentMarkdown = serializeHtmlDocument(createHtmlDocument(html));
+  const original = api.createTemplate;
+  const calls = [];
+  api.createTemplate = async (payload) => {
+    calls.push(payload);
+    const parsed = TemplateCreateSchema.parse(payload);
+    return {
+      template: {
+        id: "tpl-cloud",
+        name: parsed.name,
+        description: parsed.description ?? null,
+        title: parsed.title ?? null,
+        contentMarkdown: parsed.contentMarkdown ?? "",
+        contentJson: markdownToDoc(""),
+        tags: parsed.tags ?? [],
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z",
+      },
+    };
+  };
+  try {
+    await queueLocalAction(scope, "template.create", "tpl-local", {
+      name: "Saved HTML template",
+      memoId: "memo_html",
+      title: "Saved HTML",
+      contentMarkdown,
+      tags: ["html"],
+      temporaryId: "tpl-local",
+    });
+    expect(await syncQueuedChanges({ scope })).toMatchObject({ synced: 1, failed: 0 });
+    expect(calls).toEqual([{
+      name: "Saved HTML template",
+      description: null,
+      title: "Saved HTML",
+      contentMarkdown,
+      tags: ["html"],
+    }]);
+    expect(TemplateCreateSchema.parse(calls[0])).toMatchObject({ description: null });
+    expect(await localDb.syncQueue.toArray()).toEqual([]);
+  } finally {
+    api.createTemplate = original;
+    if (globalThis.navigator) Object.defineProperty(globalThis.navigator, "onLine", { configurable: true, value: previousOnline });
   }
 });
