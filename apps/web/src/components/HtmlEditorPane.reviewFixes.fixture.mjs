@@ -11,7 +11,7 @@ const { window } = parseHTML("<html><body><div id='root'></div></body></html>");
 Object.assign(globalThis, { window, document: window.document, CustomEvent: window.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true });
 const { createRoot } = await import("react-dom/client");
 
-let source, titleInput, metadata, flush;
+let source, metadata, flush;
 let drafts, menu, historyDialog;
 mock.module("./MemoEditorHeaderActions", () => ({ MemoEditorHeaderActions: props => { menu = props.moreMenuItems; return null; } }));
 mock.module("./dialogs/RevisionHistoryDialog", () => ({ RevisionHistoryDialog: props => { historyDialog = props; return null; } }));
@@ -21,7 +21,7 @@ mock.module("./ThemeProvider", () => ({ useAppearanceTheme: () => ({ resolvedThe
 mock.module("./editor/EditorPaneChrome", () => ({ IconTooltip: ({ children }) => children }));
 mock.module("./HtmlDocumentFrame", () => ({ HtmlDocumentFrame: () => null }));
 mock.module("./HtmlSourceEditor", () => ({ HtmlSourceEditor: props => { source = props; return null; } }));
-mock.module("./MemoTitleInput", () => ({ MemoTitleInput: props => { titleInput = props; return null; } }));
+mock.module("./MemoTitleInput", () => ({ MemoTitleInput: () => null }));
 mock.module("./MemoEditorTopRowLeading", () => ({ MemoEditorFocusModeButton: () => null, MemoEditorTopRowLeading: ({ titleInput }) => titleInput }));
 mock.module("./MemoEditorMetadataRow", () => ({ MemoEditorMetadataRow: props => { metadata = props; return null; } }));
 mock.module("./dialogs/ShareMemoDialog", () => ({ ShareMemoDialog: () => null }));
