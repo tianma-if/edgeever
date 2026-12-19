@@ -1,14 +1,16 @@
 import { getMemoDisplayTitle } from "@edgeever/shared/memo-title";
+import { publicShareMarkdown } from "@edgeever/shared/public-share-markdown";
 import {
   isLegacyShareToken,
   isResolvableMemoShareSegment,
+  publicNoteRawSharePath,
   publicNoteSharePath,
 } from "@edgeever/shared/share-address";
 import { PUBLIC_PAGE_HEADERS, PUBLIC_PAGE_ROBOTS } from "@edgeever/shared/public-page-headers";
 import { isMemoShareExpired, recordMemoShareView } from "./memo-share-access";
 import type { DatabaseAdapter } from "./storage-contract";
 
-const SHARE_PAGE_PATH = /^\/share\/(?:(note)\/)?([^/]+?)(\.md)?\/?$/;
+const SHARE_PAGE_PATH = /^\/share\/(?:(note)\/)?([^/]+?)(\/raw|\.md)?\/?$/;
 
 type SharePageRow = {
   title: string | null;
@@ -27,6 +29,7 @@ type SharePageRow = {
 export type PublicMemoSharePageTarget = {
   /** The random token, or a custom address already lowercased. */
   segment: string;
+  /** True for `/raw` and the legacy `.md` content alias. */
   markdown: boolean;
 };
 
@@ -61,7 +64,7 @@ export const resolveMemoShareToken = async (db: DatabaseAdapter, value: string) 
   return row?.token ?? null;
 };
 
-/** Canonical `/share/note/...` links and legacy single-segment note links. */
+/** Canonical `/share/note/...` links, `/raw` content links, and legacy note aliases. */
 export const parsePublicMemoSharePagePath = (pathname: string): PublicMemoSharePageTarget | null => {
   let path = pathname;
   try {
@@ -72,15 +75,17 @@ export const parsePublicMemoSharePagePath = (pathname: string): PublicMemoShareP
   const match = SHARE_PAGE_PATH.exec(path);
   const segment = match?.[2] ? normalizeMemoSharePathSegment(match[2]) : null;
   if (!segment) return null;
-  return { segment, markdown: match![3] === ".md" };
+  return { segment, markdown: Boolean(match?.[3]) };
 };
 
 export const isPublicMemoSharePagePath = (pathname: string) => parsePublicMemoSharePagePath(pathname) !== null;
 
-const prefersMarkdown = (accept: string | null, markdownPath: boolean) => {
-  if (markdownPath) return true;
+const acceptsHtml = (accept: string | null) => Boolean(accept && /\btext\/html\b/i.test(accept));
+
+const prefersMarkdown = (accept: string | null, markdownPath: boolean, locked: boolean) => {
+  if (markdownPath) return !(locked && acceptsHtml(accept));
   if (!accept || !/text\/markdown/i.test(accept)) return false;
-  return !/text\/html/i.test(accept);
+  return !acceptsHtml(accept);
 };
 
 const describeNote = (markdown: string) => {
@@ -92,16 +97,6 @@ const describeNote = (markdown: string) => {
 export const PUBLIC_SHARE_MARKDOWN_NOT_FOUND = "Shared note not found\n";
 export const PUBLIC_SHARE_MARKDOWN_PASSWORD = "This shared note requires a password.\n";
 export const PUBLIC_SHARE_MARKDOWN_EXPIRED = "This shared link has expired.\n";
-
-/** Markdown body for a public note. A title already used as the first heading is kept once. */
-export const publicShareMarkdown = (title: string | null, body: string) => {
-  // The stored zh-CN default title means "untitled"; it is not a heading.
-  const heading = getMemoDisplayTitle(title, "").replace(/[\r\n]+/g, " ").trim();
-  if (!heading) return body;
-  const firstLine = body.split(/\r?\n/, 1)[0] ?? "";
-  if (firstLine.replace(/^#\s+/, "").trim() === heading) return body;
-  return body ? `# ${heading}\n\n${body}` : `# ${heading}\n`;
-};
 
 const loadShare = (db: DatabaseAdapter, token: string) => db.prepare(
   `SELECT m.title, m.id AS memo_id, ms.workspace_id, mc.content_markdown,
@@ -138,8 +133,8 @@ const injectArticle = (html: string, article: string) => {
 /**
  * The share URL is what people paste to an assistant. Browsers still receive
  * the app shell and replace `#root`. A fetch that does not run JavaScript
- * reads the note from this first response, or from the `.md` alternate.
- * Password-protected notes stay out of both representations.
+ * reads the note from this first response, or from the `/raw` or `.md` alternate.
+ * A browser opening a locked raw-content link receives the shell so it can unlock it in place.
  */
 export const renderPublicMemoSharePage = async (
   request: Request,
@@ -162,10 +157,10 @@ export const renderPublicMemoSharePage = async (
   if (row && readable && row.shared_table_revision != null && readSharedMarkdown) {
     body = await readSharedMarkdown(db, row.workspace_id, row.memo_id, row.shared_table_revision);
   }
-  const markdownUrl = `${url.origin}${publicNoteSharePath(target.segment, { markdown: true })}`;
+  const rawUrl = `${url.origin}${publicNoteRawSharePath(target.segment)}`;
   const canonical = `${url.origin}${publicNoteSharePath(target.segment)}`;
 
-  if (prefersMarkdown(request.headers.get("accept"), target.markdown)) {
+  if (prefersMarkdown(request.headers.get("accept"), target.markdown, locked)) {
     const headers = pageHeaders("text/markdown; charset=utf-8");
     if (!row) {
       return new Response(request.method === "HEAD" ? null : PUBLIC_SHARE_MARKDOWN_NOT_FOUND, { status: 404, headers });
@@ -206,7 +201,7 @@ export const renderPublicMemoSharePage = async (
 <meta name="description" content="${escapeHtml(description)}">
 <meta name="robots" content="${PUBLIC_PAGE_ROBOTS}">
 <link rel="canonical" href="${escapeHtml(canonical)}">
-${readable ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(markdownUrl)}">` : ""}
+${readable ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(rawUrl)}">` : ""}
 <meta property="og:type" content="article">
 <meta property="og:title" content="${escapeHtml(title)}">
 <meta property="og:description" content="${escapeHtml(description)}">
@@ -236,6 +231,6 @@ ${readable ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(mark
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Vary", "Accept");
   headers.set("X-Content-Type-Options", "nosniff");
-  if (readable) headers.set("Link", `<${markdownUrl}>; rel="alternate"; type="text/markdown"`);
+  if (readable) headers.set("Link", `<${rawUrl}>; rel="alternate"; type="text/markdown"`);
   return new Response(request.method === "HEAD" ? null : html, { status: 200, headers });
 };

@@ -1,5 +1,6 @@
 import {
   markdownToDoc,
+  publicNoteRawSharePath,
   publicNoteSharePath,
   type InternalSharePermission,
   type InternalShareUpdateInput,
@@ -327,7 +328,7 @@ const publicNoteRecord = async (
   canDeleteRecord: false,
   inherited: false,
   link: publicNoteSharePath(row.slug ?? row.token),
-  rawLink: publicNoteSharePath(row.slug ?? row.token, { markdown: true }),
+  rawLink: publicNoteRawSharePath(row.slug ?? row.token),
   customCode: row.slug,
   passwordProtected: Boolean(row.password_hash),
   password: row.password_hash

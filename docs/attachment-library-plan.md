@@ -41,7 +41,7 @@ Users need to be able to:
 - `resources.public_code` identifies a file inside a folder share. The database generates a random 32-character `[a-z0-9]` value by default.
 - View tracking for public and internal shares is explicit and disabled by default. Only when `trackViews=true` does the client call the dedicated `views` endpoint after content opens successfully.
 - Internal shares default to `showLocation=true`. When disabled, recipients do not see path segments above the share root in the source workspace.
-- Public notes still use `/share/note/{slug}`, while legacy single-segment `/share/{slug}` links remain readable. Therefore `/share/asset` is a valid note address and `asset` does not need to be reserved.
+- Public notes still use `/share/note/{slug}`, raw content uses the canonical `/share/note/{slug}/raw` path, and legacy `.md` links plus legacy single-segment `/share/{slug}` and `/share/{slug}/raw` links remain readable. Therefore `/share/asset` is a valid note address and `asset` does not need to be reserved.
 - Internal shares support authorization, updates, and revocation; both public and internal shares have complete lifecycles.
 - The first release requires an online connection to browse attachment folders and perform writes. Cached file content remains readable offline.
 - Deleting a folder recursively soft-deletes the entire subtree and its resources. If any active resource in the subtree is still referenced by a note, including a note in the trash, the entire deletion returns `409 resource_in_use` without partial changes.
@@ -296,7 +296,7 @@ The following is the current API contract after migration. Except for public sha
 | `POST` | `/share/asset/:code/unlock` | `{ password }` | Verifies the share password and sets an access Cookie scoped only to that share path. Returns `400 share_password_not_required` if no password is required, `403` for a wrong password, `429 share_unlock_rate_limited` after too many attempts, and `410 share_expired` when expired. |
 | `POST` | `/share/asset/:code/views` | None | Explicit view reporting. The server rechecks that the share exists, is not expired, and has a valid password Cookie. Increments atomically only when `trackViews=true`, returning `{ ok: true, tracked, viewCount?, lastViewedAt? }`. When tracking is off, returns `tracked: false`. |
 | `GET` | `/share/asset/:code/data` | `cursor`, `limit` | `limit` is clamped to 1-200 and defaults to 200. Returns `{ share: { share, target, folder, folders, resources, nextCursor } }`. The first page includes the complete folder tree under the share root and the first resource page; later cursor pages return only the next resource page using the latest folder relationships. A single-file share resource URL is `/share/asset/{code}/raw`; a folder resource URL is `/share/asset/{code}/raw/{publicCode}`. |
-| `GET` | `/share/asset/:code/raw` | None | Raw content for a single-file share. When password-protected and not unlocked, responds with `302` to the share page with `next`. |
+| `GET` | `/share/asset/:code/raw` | None | Raw content for a single-file share. When password-protected and not unlocked, responds with `302` to the share page with `next`; after unlock, the page returns to the original raw path from `next` with a full-page navigation and displays the content directly. |
 | `GET` | `/share/asset/:code/raw/:fileCode` | None | Reads raw content for a resource with the specified `resources.public_code` inside the public folder subtree. The resource must still be inside the shared subtree. |
 | `GET` | `/share/asset/:code/files/:fileCode` | None | Downloads a specified file inside the public folder subtree with an attachment `Content-Disposition`. |
 
@@ -305,7 +305,7 @@ Common behavior for public reads:
 - `/share/asset/*` returns `404` in Demo mode. All responses set `X-Robots-Tag: noindex, nofollow, noarchive`.
 - Deleted resources or share targets, revoked shares, and resources moved outside a folder share subtree return `404`.
 - Expired shares return `410 share_expired`.
-- The data and view-reporting endpoints return `403` when the password has not been unlocked. `raw` and `files` redirect to `/share/asset/{code}?next=...` when the password has not been unlocked.
+- The data and view-reporting endpoints return `403` when the password has not been unlocked. `raw` and `files` redirect to `/share/asset/{code}?next=...` when the password has not been unlocked; after unlock, return to the original path so raw content displays or the download starts directly.
 - `GET /share/asset/:code/data`, raw endpoints, and download endpoints do not increment view counts automatically.
 
 ### Internal Sharing: Owner Management and Batch Endpoints
@@ -498,7 +498,7 @@ All legacy paths below have been removed and no compatibility aliases are retain
 1. Create a share for one resource or folder with `POST /api/v1/assets/shares`; the server generates a random code.
 2. Configure password, expiry, custom address, and view-tracking behavior with `PATCH /api/v1/assets/shares/:id`.
 3. The public page reads `/share/asset/:code/data`. The first folder-share page returns the folder tree and first resource page; later pages continue with `nextCursor`.
-4. For password protection, call `/unlock` first. The server sets a Cookie scoped to that share path, and the page then loads data and raw content.
+4. For password protection, call `/unlock` first. The server sets a Cookie scoped to that share path; when the unlock entry includes `next`, return to the original raw or download path afterward, otherwise reload share data and raw content.
 5. When `trackViews` is enabled, the client calls `/share/asset/:code/views` after data or content displays successfully.
 6. Revoking a share deletes the record immediately, so public access returns `404`; expired shares return `410`.
 

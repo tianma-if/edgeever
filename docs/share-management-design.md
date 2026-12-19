@@ -220,7 +220,7 @@ Align with the existing public-sharing capabilities:
 - Randomly generate a password, accept a custom password, update it, or remove it. Existing passwords are masked by default. The eye button inside the field reveals clear text and toggles it back to masked. A generated password is revealed automatically; removing the password restores masking and disables the eye button.
 - Password changes take effect immediately, and Copy link includes the current password.
 - Place an `i` information button beside Expiry, Custom address, Access password, Raw-text link, and QR code headings. Show explanations only on hover or keyboard focus with the shadcn/ui Tooltip; do not retain explanatory paragraphs in the dialog. Native HTML `title` is forbidden.
-- Notes expose a `.md` raw-text link with copy and open actions. Text-like attachments reuse the existing raw-content link. Note or attachment types without a raw-text representation do not show this block.
+- Notes expose a `/raw` raw-text link with copy and open actions, while older `.md` links remain readable. Text-like attachments reuse the existing raw-content link. Note or attachment types without a raw-text representation do not show this block. Opening a password-protected raw link shows a password input first; after successful verification, return to the original `/raw` (or legacy `.md`) URL and display the raw content directly without routing to the login page or asking for the password again.
 - Password-free public links show the existing QR component with PNG/SVG downloads. The QR display is at least 168px so it can be scanned without downloading it. The QR section occupies its own full-width row and is no longer paired with raw text in an equal-height two-column layout. Password-protected links keep the existing behavior of hiding the QR code and use a compact notice plus an `i` tooltip to explain that the password must be removed before generating one.
 - Quick expiry choices: Permanent, 1 day, 7 days, and 30 days.
 - A date picker supports a custom date. Do not require manual text entry.
@@ -486,7 +486,7 @@ Current implementation:
 - View statistics increment only when the share enables `trackViews` and content opens successfully; list and pagination queries do not increment them.
 - Public notes, notebooks, and attachments report explicitly through `POST /api/public/shares/:token/views`, `POST /api/public/notebook-shares/:token/views`, and `POST /share/asset/:code/views`; received internal content reports through `POST /api/v1/shared-with-me/views`.
 - List, preview-read, pagination, download, `HEAD`, and resource-read endpoints do not count automatically. After content loads or displays successfully, the client reports once per open or preview. The server revalidates the session or valid password, expiry, source-content state, and recipient eligibility before atomically incrementing; a failed write never blocks viewing.
-- Direct public `.md` responses still count a successful `GET` as one view; `HEAD` does not count.
+- Direct public note raw-content responses (`/raw` and the legacy `.md` alias) still count a successful `GET` as one view; `HEAD` does not count.
 
 ### 10.2 Internal shares
 
@@ -576,7 +576,7 @@ Access statistics are reported through dedicated endpoints and are disabled by d
 - `POST /api/public/notebook-shares/:token/views`
 - `POST /share/asset/:code/views`
 
-The server revalidates identity or a valid password, expiry, source-content state, and recipient eligibility before atomically incrementing, then returns `viewCount` and `lastViewedAt`; when the share has not enabled tracking, it returns `tracked: false`. Direct public `.md` responses count only when `track_views = 1` and the request is a successful `GET`; `HEAD`, lists, preview reads, pagination, downloads, and resource reads do not count.
+The server revalidates identity or a valid password, expiry, source-content state, and recipient eligibility before atomically incrementing, then returns `viewCount` and `lastViewedAt`; when the share has not enabled tracking, it returns `tracked: false`. Direct public note raw-content responses (`/raw` and the legacy `.md` alias) count only when `track_views = 1` and the request is a successful `GET`; `HEAD`, lists, preview reads, pagination, downloads, and resource reads do not count.
 
 ### 11.2 Management
 
@@ -763,6 +763,7 @@ The following is the delivered first-phase scope. Work above the synchronous tra
 - All six list sections independently use server-side cursor pagination, server-side search and filters, server-side column sorting, first-screen totals, Load more, and failure retry; clicking a sortable header toggles direction.
 - Each section has independent search, method or permission filters, valid/expired filters, multi-selection, shared-date ranges, and bulk actions. Attachment search recursively matches descendant files in shared folders; the parent share record remains, and multiple matched files auto-expand as a collapsible child-result list. Child results support preview and, on the received side, permission-aware download/transfer, while share-level actions remain attached to the parent record.
 - Public-link management covers the current link, raw-text link, custom address, random password generation/update/removal, expiry, access tracking (disabled by default and toggleable), and QR code. Disabling tracking stops writes while preserving existing data. Passwords are masked by default; the eye toggles clear text, and clicking the password or Copy link copies the current actual password. The copied link format is `Link: ${link} Password: ${password}`.
+- Note raw-content links use the canonical `/share/note/{slug}/raw` path, while legacy `.md` links remain readable; after unlocking a password-protected note or attachment raw link, the browser returns to the original `/raw` URL and directly displays the raw content or starts the download without going through the login page.
 - Public note sharing no longer auto-creates a link when opening the dialog. It now follows notebook and attachment sharing with an explicit Create public link action; existing links enter management directly, and lookup failures retain an independent retry.
 - Internal-share management covers adding/removing recipients, unified permission, expiry, default-off View tracking, default-on Show location, and saving in a transaction. Permission and expiry sit side by side at equal height, and permission explanations use an `i` Tooltip.
 - Stopping a share immediately revokes access and removes it from the list; no separate canceled record or delete button remains. Received records support single and bulk deletion that removes only the current user's direct grants without deleting source content or another user's grants.

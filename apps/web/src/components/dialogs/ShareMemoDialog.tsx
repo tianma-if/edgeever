@@ -15,6 +15,7 @@ import { ShareRevokeConfirmDialog, useRevokeConfirm } from "./ConfirmDialogs";
 import {
   memoSharePathSegment,
   PUBLIC_NOTE_SHARE_PREFIX,
+  publicNoteRawSharePath,
   publicNoteSharePath,
   SHARE_ADDRESS_DEFAULT_LENGTH,
   type AuthSession,
@@ -40,10 +41,14 @@ import { MemoNotebookSites } from "../MemoNotebookSites";
 
 import { memoShareQueryKey } from "@/lib/memo-share-query";
 
-export const getPublicShareUrl = (segment: string) => {
-  const baseUrl = getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
-  return `${baseUrl.replace(/\/$/, "")}${publicNoteSharePath(segment)}`;
-};
+const getPublicShareBaseUrl = () =>
+  getConfiguredDesktopApiBaseUrl() || (typeof window !== "undefined" ? window.location.origin : "");
+
+export const getPublicShareUrl = (segment: string) =>
+  `${getPublicShareBaseUrl().replace(/\/$/, "")}${publicNoteSharePath(segment)}`;
+
+export const getPublicRawShareUrl = (segment: string) =>
+  `${getPublicShareBaseUrl().replace(/\/$/, "")}${publicNoteRawSharePath(segment)}`;
 
 export { memoShareQueryKey } from "@/lib/memo-share-query";
 
@@ -155,8 +160,9 @@ export const ShareMemoDialog = ({
   const share = shareQuery.data?.share ?? null;
   const revealedPassword = share?.passwordProtected ? share.password ?? "" : "";
   const hasPassword = Boolean(share?.passwordProtected && revealedPassword);
-  const shareUrl = share ? getPublicShareUrl(memoSharePathSegment(share)) : "";
-  const markdownUrl = shareUrl ? `${shareUrl}.md` : "";
+  const shareSegment = share ? memoSharePathSegment(share) : "";
+  const shareUrl = shareSegment ? getPublicShareUrl(shareSegment) : "";
+  const rawUrl = shareSegment ? getPublicRawShareUrl(shareSegment) : "";
   const isWorking = shareQuery.isLoading || createMutation.isPending || trackingMutation.isPending || passwordMutation.isPending || presentationMutation.isPending || slugMutation.isPending || expiryMutation.isPending || revokeMutation.isPending;
   const slugTaken = slugMutation.error instanceof ApiRequestError && slugMutation.error.code === "share_slug_taken";
   const expiryInvalid = expiryMutation.error instanceof ApiRequestError && expiryMutation.error.code === "share_expiry_invalid";
@@ -254,7 +260,7 @@ export const ShareMemoDialog = ({
                 />
 
                 <ShareDialogCurrentLink
-                  url={markdownUrl}
+                  url={rawUrl}
                   label={t("sharing.rawTextLinkLabel")}
                   help={t(share.passwordProtected ? "sharing.markdownPasswordProtectedHint" : "sharing.markdownHint")}
                   copyState={copyTarget === "markdown" ? copyState : "idle"}
@@ -262,8 +268,8 @@ export const ShareMemoDialog = ({
                   copiedLabel={t("sharing.copied")}
                   copyFailedLabel={t("sharing.copyFailed")}
                   copyDisabled={share.passwordProtected}
-                  onCopy={() => void copyValue("markdown", markdownUrl)}
-                  onOpen={share.passwordProtected ? undefined : () => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
+                  onCopy={() => void copyValue("markdown", rawUrl)}
+                  onOpen={share.passwordProtected ? undefined : () => window.open(rawUrl, "_blank", "noopener,noreferrer")}
                   openLabel={t("sharing.openRawText")}
                   emphasis="secondary"
                 />

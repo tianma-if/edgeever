@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { getPublicShareUrl } from "./ShareMemoDialog.tsx";
+import { getPublicRawShareUrl, getPublicShareUrl } from "./ShareMemoDialog.tsx";
 
 const source = readFileSync(new URL("./ShareMemoDialog.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -10,16 +10,18 @@ describe("ShareMemoDialog raw markdown link support", () => {
     expect(source).toContain('`${t("sharing.linkPrefix")}${shareUrl} ${t("sharing.passwordPrefix")}${revealedPassword}`');
   });
 
-  test("generates public share URLs and .md alternates", () => {
+  test("generates public share URLs, canonical /raw links, and .md compatibility", () => {
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     try {
       delete globalThis.window;
       const url = getPublicShareUrl("my-custom-note");
       expect(url).toBe("/share/note/my-custom-note");
       expect(`${url}.md`).toBe("/share/note/my-custom-note.md");
+      expect(getPublicRawShareUrl("my-custom-note")).toBe("/share/note/my-custom-note/raw");
 
       globalThis.window = { location: { origin: "https://notes.example.com" } };
       expect(getPublicShareUrl("我的笔记")).toBe(`https://notes.example.com/share/note/${encodeURIComponent("我的笔记")}`);
+      expect(getPublicRawShareUrl("我的笔记")).toBe(`https://notes.example.com/share/note/${encodeURIComponent("我的笔记")}/raw`);
     } finally {
       if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
       else delete globalThis.window;
@@ -30,8 +32,8 @@ describe("ShareMemoDialog raw markdown link support", () => {
     expect(source).toContain('t("sharing.rawTextLinkLabel")');
     expect(source).toContain('copyLabel={t("sharing.copyMarkdownLink")}');
     expect(source).toContain('openLabel={t("sharing.openRawText")}');
-    expect(source).toContain('onCopy={() => void copyValue("markdown", markdownUrl)}');
-    expect(source).toContain('window.open(markdownUrl, "_blank", "noopener,noreferrer")');
+    expect(source).toContain('onCopy={() => void copyValue("markdown", rawUrl)}');
+    expect(source).toContain('window.open(rawUrl, "_blank", "noopener,noreferrer")');
     expect(source).toContain('emphasis="secondary"');
     expect(source).toContain('help={t(share.passwordProtected ? "sharing.markdownPasswordProtectedHint" : "sharing.markdownHint")}');
   });

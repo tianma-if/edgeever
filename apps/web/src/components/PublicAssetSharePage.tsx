@@ -2,7 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Download, File, Folder, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { api, ApiRequestError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/format-bytes";
@@ -17,7 +17,6 @@ const isPasswordRequired = (error: unknown) =>
 export const PublicAssetSharePage = () => {
   const { t } = useTranslation();
   const { code = "" } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const shareQuery = useInfiniteQuery({
@@ -85,7 +84,7 @@ export const PublicAssetSharePage = () => {
         const target = new URL(next, window.location.origin);
         const allowedPrefix = `${shareBasePath}/`;
         if (target.origin === window.location.origin && target.pathname.startsWith(allowedPrefix)) {
-          navigate(`${target.pathname}${target.search}${target.hash}`, { replace: true });
+          window.location.replace(`${target.pathname}${target.search}${target.hash}`);
           return;
         }
       } catch {

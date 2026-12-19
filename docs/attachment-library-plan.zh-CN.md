@@ -41,7 +41,7 @@
 - `resources.public_code` 是文件夹分享中的单文件定位码，数据库默认生成 32 位 `[a-z0-9]` 随机值。
 - 公开分享和站内分享的访问统计均为显式上报且默认关闭。只有 `trackViews=true` 时，内容成功打开后调用专用 `views` 接口才累加次数。
 - 站内分享的 `showLocation` 默认为 `true`。关闭后，接收侧不展示来源工作区中分享根目录以上的路径。
-- 公开笔记仍使用 `/share/note/{slug}`，旧单段 `/share/{slug}` 保持可读；因此 `/share/asset` 是合法笔记地址，不需要把 `asset` 设为保留字。
+- 公开笔记仍使用 `/share/note/{slug}`，原始内容统一使用 `/share/note/{slug}/raw`；旧 `.md` 链接以及旧单段 `/share/{slug}`、`/share/{slug}/raw` 保持可读。因此 `/share/asset` 是合法笔记地址，不需要把 `asset` 设为保留字。
 - 站内分享必须支持授权、更新和撤销；公开分享和站内分享都具备完整生命周期。
 - 首版附件目录浏览和写操作要求在线；已有缓存的文件内容仍可离线读取。
 - 删除文件夹时递归软删除整个子树及其中的资源；子树内任一有效资源仍被笔记引用（包括回收站中的笔记）时，整次删除返回 `409 resource_in_use`，不产生部分删除。
@@ -295,7 +295,7 @@
 | `POST` | `/share/asset/:code/unlock` | `{ password }` | 校验分享密码并设置仅作用于该分享路径的访问 Cookie。不需要密码返回 `400 share_password_not_required`；密码错误返回 `403`；尝试过多返回 `429 share_unlock_rate_limited`；过期返回 `410 share_expired`。 |
 | `POST` | `/share/asset/:code/views` | 无 | 显式访问上报。服务端重新校验分享存在、未过期及密码 Cookie；仅 `trackViews=true` 时原子递增，返回 `{ ok: true, tracked, viewCount?, lastViewedAt? }`。未开启统计时返回 `tracked: false`。 |
 | `GET` | `/share/asset/:code/data` | `cursor`、`limit` | `limit` 限制为 1–200，默认 200。返回 `{ share: { share, target, folder, folders, resources, nextCursor } }`。首屏包含分享根目录以下完整目录树和第一页资源；后续游标页只返回下一页资源并沿用最新目录关系。单文件分享资源 URL 为 `/share/asset/{code}/raw`，文件夹内资源 URL 为 `/share/asset/{code}/raw/{publicCode}`。 |
-| `GET` | `/share/asset/:code/raw` | 无 | 单文件分享原文。受密码保护且未解锁时 `302` 跳转到分享页并附带 `next`。 |
+| `GET` | `/share/asset/:code/raw` | 无 | 单文件分享原文。受密码保护且未解锁时 `302` 跳转到分享页并附带 `next`；解锁成功后以整页导航返回 `next` 指定的原始路径并直接显示内容。 |
 | `GET` | `/share/asset/:code/raw/:fileCode` | 无 | 读取公开文件夹子树内指定 `resources.public_code` 的原文；资源必须仍在分享子树中。 |
 | `GET` | `/share/asset/:code/files/:fileCode` | 无 | 下载公开文件夹子树内指定文件，响应带附件 `Content-Disposition`。 |
 
@@ -304,7 +304,7 @@
 - `/share/asset/*` 在 Demo 模式返回 `404`；所有响应设置 `X-Robots-Tag: noindex, nofollow, noarchive`。
 - 资源或分享目标已删除、已撤销、已移出文件夹分享子树时返回 `404`。
 - 分享过期返回 `410 share_expired`。
-- 数据接口和访问上报在密码未解锁时返回 `403`；`raw` 和 `files` 在密码未解锁时跳转到 `/share/asset/{code}?next=...`。
+- 数据接口和访问上报在密码未解锁时返回 `403`；`raw` 和 `files` 在密码未解锁时跳转到 `/share/asset/{code}?next=...`，解锁成功后回到原路径，原始内容直接显示或下载直接开始。
 - `GET /share/asset/:code/data`、原文和下载接口本身不会自动累加访问次数。
 
 ### 站内分享：所有者管理与批量接口
@@ -497,7 +497,7 @@
 1. 调用 `POST /api/v1/assets/shares` 为单个资源或文件夹创建分享，服务端生成随机 code。
 2. 通过 `PATCH /api/v1/assets/shares/:id` 配置密码、有效期、自定义地址和访问统计开关。
 3. 公开页读取 `/share/asset/:code/data`；文件夹分享首屏返回目录树和第一页文件，后续通过 `nextCursor` 继续读取。
-4. 密码保护时先调用 `/unlock`，服务端设置该分享路径范围的 Cookie；页面再加载数据和原文。
+4. 密码保护时先调用 `/unlock`，服务端设置该分享路径范围的 Cookie；如果解锁入口带有 `next`，页面随后回到原原始内容或下载路径，否则加载数据和原文。
 5. 开启 `trackViews` 时，客户端在数据或内容成功展示后调用 `/share/asset/:code/views`。
 6. 撤销分享后记录立即删除，公开访问返回 `404`；过期返回 `410`。
 

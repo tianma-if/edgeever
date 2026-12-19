@@ -10,6 +10,7 @@
     "./diagram-canvas": "./src/diagram-canvas.ts",
     "./public-demo": "./src/public-demo.ts",
     "./asset-share-paths": "./src/asset-share-paths.ts",
+    "./public-share-markdown": "./src/public-share-markdown.ts",
     "./memo-title": "./src/memo-title.ts",
     "./share-slug": "./src/share-slug.ts",
     "./share-address": "./src/share-address.ts",

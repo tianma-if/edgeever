@@ -388,16 +388,16 @@ describe("internal read-only sharing (Phase 1)", () => {
     expect(records.find((record) => record.contentId === "memo_alice_root")).toMatchObject({
       passwordProtected: false,
       status: "valid",
-      rawLink: "/share/note/raw_plain_token.md",
+      rawLink: "/share/note/raw_plain_token/raw",
     });
     // The sharer keeps the entry on their own shares; the raw endpoint enforces the password itself.
     expect(records.find((record) => record.contentId === "memo_alice_child")).toMatchObject({
       passwordProtected: true,
-      rawLink: "/share/note/raw_locked_token.md",
+      rawLink: "/share/note/raw_locked_token/raw",
     });
     expect(records.find((record) => record.contentId === "memo_alice_private")).toMatchObject({
       status: "expired",
-      rawLink: "/share/note/raw_expired_token.md",
+      rawLink: "/share/note/raw_expired_token/raw",
     });
   });
 
