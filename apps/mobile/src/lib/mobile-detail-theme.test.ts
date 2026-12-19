@@ -4,14 +4,15 @@ import { NOTE_IMAGE_BACKGROUND_COLORS, NOTE_IMAGE_THEME_OPTIONS } from "@edgeeve
 import { resolveMobileThemeStyles } from "./mobile-theme-colors";
 
 // Exercise the actual native style declarations without loading React Native in Bun.
-const source = readFileSync(new URL("../screens/WorkspaceMemoDetail.tsx", import.meta.url), "utf8");
-const readStyles = (name: string) => {
+const detailSource = readFileSync(new URL("../screens/WorkspaceMemoDetail.tsx", import.meta.url), "utf8");
+const imageShareSource = readFileSync(new URL("../screens/workspace/MemoDetailImageShareModal.tsx", import.meta.url), "utf8");
+const readStyles = (source: string, name: string) => {
   const declaration = source.match(new RegExp(`const ${name} = StyleSheet.create\\((\\{[\\s\\S]*?\\n\\})\\);`));
   if (!declaration) throw new Error(`Missing ${name}`);
   return new Function("StyleSheet", `return (${declaration[1]});`)({ absoluteFill: {} });
 };
-const share = readStyles("baseImageShareStyles");
-const detail = readStyles("baseDetailLayoutStyles");
+const share = readStyles(imageShareSource, "baseImageShareStyles");
+const detail = readStyles(detailSource, "baseDetailLayoutStyles");
 
 const luminance = (hex: string) => {
   const rgb = hex.slice(1).match(/../g)!.map((channel) => {
@@ -27,7 +28,7 @@ const contrast = (foreground: string, background: string) => {
 
 describe("note detail and image share theme", () => {
   test("template names remain readable against their fixed preview backgrounds", () => {
-    const expression = source.match(/imageShareStyles.themeLabel, \{ color: (.*?) \}/)?.[1];
+    const expression = imageShareSource.match(/imageShareStyles.themeLabel, \{ color: (.*?) \}/)?.[1];
     if (!expression) throw new Error("Missing template label color");
     const labelColor = new Function("item", `return (${expression});`);
     for (const id of NOTE_IMAGE_THEME_OPTIONS) {

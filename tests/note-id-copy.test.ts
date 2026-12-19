@@ -3,11 +3,25 @@ import { readFileSync } from "node:fs";
 
 const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-const webEditorSource = readSource("../apps/web/src/components/EditorPane.tsx");
+const webEditorSource = [
+  readSource("../apps/web/src/components/EditorPane.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneHeader.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneMoreMenu.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneOverlays.tsx"),
+  readSource("../apps/web/src/components/editor/useEditorPersistence.ts"),
+].join("\n");
 const webMemoListSource = readSource("../apps/web/src/components/MemoListPane.tsx");
 const webCopyNoticeSource = readSource("../apps/web/src/components/ClipboardCopyNotice.tsx");
-const androidDetailSource = readSource("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx");
-const iosDetailSource = readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView.swift");
+const androidDetailSource = [
+  readSource("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/MemoDetailChrome.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/MemoDetailHeader.tsx"),
+].join("\n");
+const iosDetailSource = [
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView.swift"),
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView+Actions.swift"),
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView+Banners.swift"),
+].join("\n");
 
 describe("copy current note ID", () => {
   test("copies the raw memo ID from the desktop and web note menu", () => {

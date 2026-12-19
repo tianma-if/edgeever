@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
-const mainSource = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+const mainSource = ["./index.mjs", "./main-ipc-handlers.mjs"]
+  .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+  .join("\n");
 const diagnosticsRuntimeSource = readFileSync(new URL("./desktop-diagnostics-runtime.mjs", import.meta.url), "utf8");
 const shellMenuSource = readFileSync(new URL("./desktop-shell-menu.mjs", import.meta.url), "utf8");
 const controllerSource = readFileSync(new URL("./desktop-update-controller.mjs", import.meta.url), "utf8");
@@ -58,7 +60,7 @@ describe("desktop update flow", () => {
     expect(systemInfoSource).toContain('t("systemInfo.connectionSection")');
     expect(diagnosticsRuntimeSource).toContain("deviceModel: desktopDeviceModel()");
     expect(systemInfoSource).not.toContain('t("systemInfo.dataDirectory")');
-    expect(mainSource).toContain("getDataDir: () => sidecarDataDirectory(activeAccountId)");
+    expect(mainSource).toContain("getDataDir: () => sidecarAndStorage.sidecarDataDirectory(sidecarAndStorage.getActiveAccountId())");
     expect(diagnosticsRuntimeSource).toContain("dataDir: getDataDir()");
   });
 

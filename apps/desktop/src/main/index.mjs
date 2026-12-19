@@ -1,101 +1,52 @@
 import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, systemPreferences, utilityProcess } from "electron";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
-import { execFile, spawn } from "node:child_process";
-import { backgroundNodeExecutable } from "./background-node.mjs";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { BackupManager } from "./backup-manager.mjs";
-import { OffsiteBackup } from "./backup-offsite.mjs";
-import { createBackupWorkerFactory } from "./backup-worker.mjs";
-import { registerBackupIpc } from "./backup-ipc.mjs";
-import { SidecarRpcClient } from "./rpc.mjs";
-import { instanceOrigin, decodeSessionCredential, credentialForUrl, writeSessionCredential, clearInstanceSessionCookie } from "./session-credential.mjs";
-import { uploadAttachmentSnapshot } from "./attachment-upload.mjs";
-import { resourceRequestHeaders } from "./resource-request.mjs";
-import { createResourceCacheWrites, createResourceProtocolHandler, createStagedResourceProtocolHandler } from "./resource-protocol.mjs";
-import { isSafeResourceId, resourceIdFromRequest } from "./resource-url.mjs";
-import { isSupportedAssociatedFile } from "./file-association.mjs";
-import { createWeChatShareController } from "./wechat-share-import.mjs";
-import { registerMacShareExtension } from "./share-extension-registration.mjs";
-import { registerWeChatShareIpc } from "./wechat-share-ipc.mjs";
-import { registerWindowsShareMenu, shareFilePathsFromCommandLine } from "./windows-share-menu.mjs";
-import { accountDataDirectory, accountScopeKey } from "./account-scope.mjs";
-import { restrictDirectory, restrictFile } from "./file-permissions.mjs";
-import { readStagedResourceMetadata } from "./staged-resource-alias.mjs";
-import { registerStagedResourceIpc } from "./staged-resource-ipc.mjs";
-import {
-  isMountedDiskImageVolume,
-  isMountedInstallerPath,
-  mountedInstallerCandidates,
-} from "./installation-location.mjs";
-import { userDataDirectoryFromArguments } from "./user-data-directory.mjs";
-import { PRINT_PDF_OPTIONS } from "./print-pdf.mjs";
-import { createAppWindowOpenHandler, isAllowedAppNavigation, isAllowedPrintPreviewUrl, isResourceDownloadUrl } from "./window-open-policy.mjs";
-import { createPermissionRequestHandler } from "./permission-policy.mjs";
-import { showWindow } from "./window-visibility.mjs";
-import { toggleMainWindow } from "./global-shortcut.mjs";
-import { createGlobalShortcutController } from "./global-shortcut-controller.mjs";
-import { createDesktopShellMenuController } from "./desktop-shell-menu.mjs";
-import { writeFileClipboard, writeImageClipboard, writeRichClipboard, writeTextClipboard } from "./clipboard-write.mjs";
-import { registerClipboardReadIpc } from "./clipboard-read.mjs";
-import { registerAttachmentOpenIpc } from "./attachment-open.mjs";
-import { createAttachmentWritebackManager, replaceAttachmentResource, writeAttachmentFile } from "./attachment-writeback.mjs";
-import { registerAttachmentWritebackIpc } from "./attachment-writeback-ipc.mjs";
-import { resolveDesktopBilibiliShortUrl } from "./video-short-url.mjs";
-import { createScreenshotImportController } from "./screenshot-import-controller.mjs";
-import { LocalDataResetError, scheduleMacLocalDataReset } from "./local-data-reset.mjs";
-import { normalizeDesktopDiagnostic } from "./desktop-diagnostics.mjs";
-import { createDesktopDiagnosticsRuntime } from "./desktop-diagnostics-runtime.mjs";
-import { createRendererStartupGuard } from "./renderer-startup-guard.mjs";
-import { waitForChildProcessSpawn } from "./child-process-start.mjs";
-import { ScheduledTaskScheduler } from "./scheduled-task-scheduler.mjs";
-import { registerDesktopNotificationIpc } from "./desktop-notification-ipc.mjs";
-import { createDesktopConnectorExecutor, registerConnectorIpc } from "./connector-executor.mjs";
-import { desktopMenuCopy } from "./desktop-menu.mjs";
-import { desktopDialogCopy, formatDesktopCopy } from "./desktop-copy.mjs";
-import { createHeadingShortcutGuard } from "./heading-shortcut.mjs";
-import { buildEditContextMenuTemplate } from "./edit-context-menu.mjs";
-import {
-  fetchTrustedWindowsUpdate,
-  verifyDownloadedWindowsUpdate,
-} from "./windows-update-trust.mjs";
+import { readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import electronUpdater from "electron-updater";
-import { createDesktopUpdateController } from "./desktop-update-controller.mjs";
-import { createUpdateDiagnostic } from "./update-diagnostics.mjs";
-import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs";
-import { normalizeUpdateProgress } from "./update-progress.mjs";
-import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mjs";
-import { registerImageHostIpc } from "./image-host-ipc.mjs";
-import { createElectronPublicFetch, createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
-import { fetchPublicLinkPreview } from "@edgeever/public-network/link-preview";
 import { createAiDirectRuntime } from "./ai-direct.mjs";
-import { chooseTrustedAcpPath, createAcpPathStore, validateTrustedAcpPath } from "./acp-path-store.mjs";
-import { createAcpHostRuntime, registerAcpIpc } from "./acp-host.mjs";
-import { shouldQuitAfterAllWindowsClosed } from "./window-lifecycle.mjs";
-import { createNoteWindowController, isValidNoteWindowMemoId, noteWindowUrl } from "./note-windows.mjs";
-import { registerNoteWindowIpc } from "./note-window-ipc.mjs";
+import { DESKTOP_APP_SCHEME } from "./app-protocol.mjs";
+import { createDesktopConnectorExecutor } from "./connector-executor.mjs";
+import { desktopDialogCopy, formatDesktopCopy } from "./desktop-copy.mjs";
+import { createDesktopDiagnosticsRuntime } from "./desktop-diagnostics-runtime.mjs";
+import { createDesktopShellMenuController } from "./desktop-shell-menu.mjs";
+import { createDesktopUpdateController } from "./desktop-update-controller.mjs";
+import { isSupportedAssociatedFile } from "./file-association.mjs";
+import { createGlobalShortcutController } from "./global-shortcut-controller.mjs";
+import { toggleMainWindow } from "./global-shortcut.mjs";
+import { createHeadingShortcutGuard } from "./heading-shortcut.mjs";
 import {
   commandLineOpensContent,
   createLoginItemController,
   shouldStartHidden,
 } from "./login-item.mjs";
+import { registerDesktopMainIpc } from "./main-ipc-handlers.mjs";
+import {
+  applyMacDockIcon,
+  confirmMacInstallation as confirmMacInstallationHelper,
+  ejectMountedMacInstallers as ejectMountedMacInstallersHelper,
+  promptMoveFromMountedInstaller,
+} from "./main-mac-install.mjs";
+import { createSidecarAndStorageController } from "./main-sidecar-and-storage.mjs";
+import { createMainWindowsController } from "./main-windows-and-recovery.mjs";
 import { createMenuBarPreferenceController } from "./menu-bar-preference.mjs";
+import { createPermissionRequestHandler } from "./permission-policy.mjs";
+import { createElectronPublicFetch, createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
+import { ScheduledTaskScheduler } from "./scheduled-task-scheduler.mjs";
+import { createScreenshotImportController } from "./screenshot-import-controller.mjs";
+import { createUpdateDiagnostic } from "./update-diagnostics.mjs";
+import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs";
+import { normalizeUpdateProgress } from "./update-progress.mjs";
+import { userDataDirectoryFromArguments } from "./user-data-directory.mjs";
+import { shouldQuitAfterAllWindowsClosed } from "./window-lifecycle.mjs";
+import { showWindow } from "./window-visibility.mjs";
+import { registerWindowsShareMenu } from "./windows-share-menu.mjs";
+import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mjs";
 import {
-  RENDERER_HIBERNATE_PREPARE_TIMEOUT_MS,
-  createRendererHibernateController,
-  workingSetBytesFromProcessMemoryInfo,
-} from "./renderer-hibernate.mjs";
-import {
-  DESKTOP_APP_ENTRY_URL,
-  DESKTOP_APP_ORIGIN,
-  DESKTOP_APP_SCHEME,
-  createDesktopAppProtocolHandler,
-} from "./app-protocol.mjs";
-import {
-  RENDERER_STORAGE_MIGRATION_MARKER,
-  migrateRendererStorageOrigin,
-} from "./renderer-storage-migration.mjs";
+  fetchTrustedWindowsUpdate,
+  verifyDownloadedWindowsUpdate,
+} from "./windows-update-trust.mjs";
 
 const { autoUpdater } = electronUpdater;
 const headingShortcutGuard = createHeadingShortcutGuard();
@@ -115,29 +66,6 @@ if (requestedUserDataDirectory) app.setPath("userData", requestedUserDataDirecto
 
 const currentDirectory = fileURLToPath(new URL(".", import.meta.url));
 const projectRoot = join(currentDirectory, app.isPackaged ? "../../.." : "../../../..");
-/**
- * Force Dock to use our multi-resolution app icon. Bundle Info.plist is still
- * the primary source; this covers cases where Launch Services/Dock cache a
- * blank tile after overwrite installs.
- */
-const applyMacDockIcon = () => {
-  if (process.platform !== "darwin" || !app.dock) return;
-  const candidates = app.isPackaged
-    ? [join(process.resourcesPath, "icon.icns"), join(process.resourcesPath, "icon.png")]
-    : [
-        join(projectRoot, "apps/desktop/assets/icon.icns"),
-        join(projectRoot, "apps/desktop/assets/icon.png"),
-        join(projectRoot, "apps/web/public/pwa-512x512.png"),
-      ];
-  for (const iconPath of candidates) {
-    if (!existsSync(iconPath)) continue;
-    const image = nativeImage.createFromPath(iconPath);
-    if (!image.isEmpty()) {
-      app.dock.setIcon(image);
-      return;
-    }
-  }
-};
 const webUrl = process.env.EDGE_EVER_DESKTOP_WEB_URL || "http://127.0.0.1:5173";
 // A packaged desktop app is self-hosted-client software: its instance URL must
 // come from the user-facing first-run setup, never from the build environment.
@@ -145,15 +73,7 @@ const webUrl = process.env.EDGE_EVER_DESKTOP_WEB_URL || "http://127.0.0.1:5173";
 const apiBaseUrl = (!app.isPackaged && (process.env.EDGE_EVER_API_URL || process.env.EDGE_EVER_DESKTOP_WEB_URL)
   ? process.env.EDGE_EVER_API_URL || webUrl
   : "").replace(/\/$/, "");
-let configuredApiBaseUrl = apiBaseUrl;
-const packagedSidecarName = process.platform === "win32" ? "edgeever-sidecar.exe" : "edgeever-sidecar";
-const sidecarPath = process.env.EDGE_EVER_SIDECAR_PATH || (app.isPackaged
-  ? join(process.resourcesPath, "sidecar", packagedSidecarName)
-  : join(projectRoot, "crates/desktop-sidecar/target/debug", packagedSidecarName));
 
-let mainWindow;
-let sidecarProcess;
-let sidecar;
 let isQuitting = false;
 let updateState = "idle";
 let updateError = null;
@@ -163,18 +83,18 @@ let updateCheckTimer = null;
 let lastUpdateCheckAt = 0;
 let downloadedUpdateVersion = null;
 let promptedUpdateVersion = null;
-let sidecarScopeKey = "anonymous";
-let activeAccountId = null;
 let shutdownCleanupStarted = false;
 let releaseDesktopAcpSessions = async () => {};
-let sidecarRestartTimer = null;
-let sidecarRestartAttempts = 0;
-let sidecarRestartInFlight = false;
-let localDataResetScheduled = false;
-let rendererCrashDialogOpen = false;
-let rendererStartupFailureDialogOpen = false;
-let rendererStartupGuard = null;
-let rendererUnresponsiveTimer = null;
+let recoveredAfterAbnormalExit = false;
+let ipcCleanup = null;
+
+const updateCheckIntervalMs = 60 * 60 * 1_000;
+const updateCheckFocusThrottleMs = 15 * 60 * 1_000;
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+const globalShortcutPath = () => join(app.getPath("userData"), "global-shortcut.json");
+const crashMarkerPath = () => join(app.getPath("userData"), "last-session-active");
+const installationMarkerPath = () => join(app.getPath("userData"), "installation-confirmed");
+
 const desktopPublicFetch = createElectronPublicFetch({
   request: (options) => net.request(options),
   resolveProxy: (url) => session.defaultSession.resolveProxy(url),
@@ -185,14 +105,77 @@ const pluginPublicNetwork = createPluginPublicNetworkRuntime({
 const aiDirect = createAiDirectRuntime({
   fetchImpl: (url, init) => net.fetch(url, { ...init, credentials: "omit" }),
 });
-let rendererUnresponsiveDialogOpen = false;
-let recoveredAfterAbnormalExit = false;
-let usePrivateAppProtocol = false;
-let rendererOriginMigrationInProgress = false;
+
+protocol.registerSchemesAsPrivileged([{
+  scheme: DESKTOP_APP_SCHEME,
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true },
+}, {
+  scheme: "edgeever-resource",
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}, {
+  scheme: "edgeever-staged",
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+}]);
+
+const sidecarAndStorage = createSidecarAndStorageController({
+  app,
+  BrowserWindow,
+  session,
+  net,
+  protocol,
+  safeStorage,
+  projectRoot,
+  webUrl,
+  apiBaseUrl,
+  getMainWindow: () => windowsController.getMainWindow(),
+  isQuitting: () => isQuitting,
+  isShutdownCleanupStarted: () => shutdownCleanupStarted,
+  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
+});
+
+const diagnosticsRuntime = createDesktopDiagnosticsRuntime({
+  app,
+  shell,
+  getDataDir: () => sidecarAndStorage.sidecarDataDirectory(sidecarAndStorage.getActiveAccountId()),
+});
+const logPath = () => diagnosticsRuntime.logPath();
+const writeDiagnostic = (event, details = {}) => diagnosticsRuntime.writeDiagnostic(event, details);
+const desktopRuntimeSystemInfo = () => diagnosticsRuntime.runtimeSystemInfo();
+const openDesktopDiagnosticIssue = (details) => diagnosticsRuntime.openDiagnosticIssue(details);
+
+process.on("uncaughtException", (error) => { void writeDiagnostic("main.uncaught-exception", { message: error.message, stack: error.stack }); });
+process.on("unhandledRejection", (reason) => { void writeDiagnostic("main.unhandled-rejection", { message: reason instanceof Error ? reason.message : String(reason) }); });
+
+const windowsController = createMainWindowsController({
+  app,
+  BrowserWindow,
+  Menu,
+  ipcMain,
+  dialog,
+  shell,
+  clipboard,
+  globalShortcut,
+  currentDirectory,
+  webUrl,
+  headingShortcutGuard,
+  noteWindowHeadingShortcutGuards,
+  getMenuBarPreferences: () => menuBarPreferences,
+  isQuitting: () => isQuitting,
+  isUsingPrivateAppProtocol: () => sidecarAndStorage.isUsingPrivateAppProtocol(),
+  desktopRendererEntryUrl: () => sidecarAndStorage.desktopRendererEntryUrl(),
+  readWindowState: () => sidecarAndStorage.readWindowState(),
+  saveWindowState: () => sidecarAndStorage.saveWindowState(),
+  buildApplicationMenu: () => shellMenuController.buildApplicationMenu(),
+  logPath,
+  writeDiagnostic,
+  openDesktopDiagnosticIssue,
+});
+
 const pendingScheduledTaskRuns = [];
 const sendScheduledTaskRun = (task, scheduledFor) => {
+  const mainWindow = windowsController.getMainWindow();
   const payload = { task, scheduledFor: scheduledFor.toISOString() };
-  if (!mainWindow || mainWindow.isDestroyed() || !rendererReady) {
+  if (!mainWindow || mainWindow.isDestroyed() || !windowsController.isRendererReady()) {
     pendingScheduledTaskRuns.push(payload);
     return;
   }
@@ -207,8 +190,9 @@ const scheduledTaskScheduler = new ScheduledTaskScheduler({
 });
 const pendingConnectorScheduleRuns = [];
 const sendConnectorScheduleRun = (task, scheduledFor) => {
+  const mainWindow = windowsController.getMainWindow();
   const payload = { task, scheduledFor: scheduledFor.toISOString() };
-  if (!mainWindow || mainWindow.isDestroyed() || !rendererReady) {
+  if (!mainWindow || mainWindow.isDestroyed() || !windowsController.isRendererReady()) {
     pendingConnectorScheduleRuns.push(payload);
     return;
   }
@@ -222,438 +206,16 @@ const connectorScheduler = new ScheduledTaskScheduler({
   }),
 });
 const desktopConnectorExecutor = createDesktopConnectorExecutor();
-const updateCheckIntervalMs = 60 * 60 * 1_000;
-const updateCheckFocusThrottleMs = 15 * 60 * 1_000;
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
-const windowStatePath = () => join(app.getPath("userData"), "window-state.json");
-const globalShortcutPath = () => join(app.getPath("userData"), "global-shortcut.json");
-const instanceUrlPath = () => join(app.getPath("userData"), "instance-url");
-const sessionTokenPath = () => join(app.getPath("userData"), "session-token");
-const crashMarkerPath = () => join(app.getPath("userData"), "last-session-active");
-const installationMarkerPath = () => join(app.getPath("userData"), "installation-confirmed");
-let desktopSessionToken = "";
-let desktopSessionTokenOrigin = null;
-let backupManager = null;
-let backupCheckTimer = null;
-let attachmentWriteback = null;
-let attachmentWritebackTimer = null;
-let attachmentSessionActive = false;
-const backupSession = () => ({ baseUrl: configuredApiBaseUrl, token: credentialForUrl(desktopSessionToken, desktopSessionTokenOrigin, configuredApiBaseUrl), locale: app.getLocale() });
-const refreshBackupContext = () => {
-  const seed = backupSession();
-  // Startup may authenticate backups before the renderer scopes its sidecar.
-  const authenticated = backupManager?.context;
-  const accountId = activeAccountId ?? (authenticated?.baseUrl === seed.baseUrl && authenticated?.token === seed.token ? authenticated.accountId : null);
-  return backupManager?.setContext({ ...seed, accountId });
-};
-const checkBackups = async () => {
-  if (!backupManager) return;
-  await backupManager.restoreContext(backupSession(), (url, init) => net.fetch(url, init));
-  await backupManager.tick();
-};
-let instanceChangePending = false;
-const toggleWindowFromGlobalShortcut = () => toggleMainWindow({
-  window: mainWindow,
-  showWindow,
-  activateApp: process.platform === "darwin" ? () => app.show() : undefined,
-});
-const captureScreenFromGlobalShortcut = () => { void captureScreenshotToNote(); };
-const globalShortcutController = createGlobalShortcutController({
-  globalShortcut,
-  getShortcutPath: globalShortcutPath,
-  onToggleWindow: toggleWindowFromGlobalShortcut,
-  onCaptureScreenshot: captureScreenFromGlobalShortcut,
-  onRefreshTrayMenu: () => refreshTrayMenu(),
-  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
-});
-const globalShortcutState = () => globalShortcutController.state();
-const loadGlobalShortcut = () => globalShortcutController.load();
-const setGlobalShortcut = (value) => globalShortcutController.setGlobal(value);
-const setScreenshotShortcut = (value) => globalShortcutController.setScreenshot(value);
-const sidecarDataDirectory = (accountId = null) => {
-  return accountId
-    ? accountDataDirectory(app.getPath("userData"), configuredApiBaseUrl, accountId)
-    : app.getPath("userData");
-};
-const legacyDataDirectory = () => app.getPath("userData");
-const stagedResourceDirectory = () => join(sidecarDataDirectory(activeAccountId), "resource-outbox");
-const resourceCacheDirectory = () => join(sidecarDataDirectory(activeAccountId), "resource-cache");
 
-const migrateLegacyAccountData = async (accountId) => {
-  if (!accountId) return;
-  const source = legacyDataDirectory();
-  const destination = sidecarDataDirectory(accountId);
-  if (existsSync(join(destination, "edgeever.sqlite")) || !existsSync(join(source, "edgeever.sqlite"))) return;
-  await mkdir(destination, { recursive: true });
-  await restrictDirectory(destination);
-  for (const name of ["edgeever.sqlite", "edgeever.sqlite-wal", "edgeever.sqlite-shm", "backups", "resource-outbox", "resource-cache"]) {
-    const sourcePath = join(source, name);
-    if (existsSync(sourcePath)) await rename(sourcePath, join(destination, name));
+const flushPendingScheduledTaskRuns = () => {
+  const mainWindow = windowsController.getMainWindow();
+  if (!windowsController.isRendererReady() || !mainWindow || mainWindow.isDestroyed()) return;
+  while (pendingScheduledTaskRuns.length > 0) {
+    mainWindow.webContents.send("desktop:scheduled-task", pendingScheduledTaskRuns.shift());
   }
-  void writeDiagnostic("sidecar.legacy-data-migrated", { scope: accountScopeKey(configuredApiBaseUrl, accountId) });
-};
-
-protocol.registerSchemesAsPrivileged([{
-  scheme: DESKTOP_APP_SCHEME,
-  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true },
-}, {
-  scheme: "edgeever-resource",
-  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
-}, {
-  scheme: "edgeever-staged",
-  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
-}]);
-
-const diagnosticsRuntime = createDesktopDiagnosticsRuntime({
-  app,
-  shell,
-  getDataDir: () => sidecarDataDirectory(activeAccountId),
-});
-const logPath = () => diagnosticsRuntime.logPath();
-const writeDiagnostic = (event, details = {}) => diagnosticsRuntime.writeDiagnostic(event, details);
-const desktopRuntimeSystemInfo = () => diagnosticsRuntime.runtimeSystemInfo();
-const openDesktopDiagnosticIssue = (details) => diagnosticsRuntime.openDiagnosticIssue(details);
-
-const revealMainWindow = () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
-  if (mainWindow.isVisible() && !mainWindow.isMinimized()) return true;
-  if (process.platform === "darwin") app.show();
-  return showWindow(mainWindow);
-};
-
-const handleRendererProcessGone = async (details) => {
-  if (isQuitting || details.reason === "clean-exit" || rendererCrashDialogOpen) return;
-  revealMainWindow();
-  rendererCrashDialogOpen = true;
-  const copy = desktopDialogCopy(app.getLocale());
-  try {
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: "error",
-      title: copy.rendererGoneTitle,
-      message: copy.rendererGoneMessage,
-      detail: copy.rendererGoneDetail,
-      buttons: [copy.reportToGithub, copy.reload, copy.close],
-      defaultId: 1,
-      cancelId: 2,
-    });
-    if (result.response === 0) await openDesktopDiagnosticIssue({ kind: "renderer-process-gone", ...details });
-    if (result.response === 0 || result.response === 1) mainWindow?.webContents.reload();
-  } finally {
-    rendererCrashDialogOpen = false;
+  while (pendingConnectorScheduleRuns.length > 0) {
+    mainWindow.webContents.send("desktop:connector-schedule-run", pendingConnectorScheduleRuns.shift());
   }
-};
-
-const showRendererStartupFailure = async (details) => {
-  if (isQuitting || rendererStartupFailureDialogOpen || !mainWindow || mainWindow.isDestroyed()) return;
-  revealMainWindow();
-  rendererStartupFailureDialogOpen = true;
-  const copy = desktopDialogCopy(app.getLocale());
-  const reason = String(details?.message || details?.errorDescription || details?.kind || "unknown").slice(0, 1000);
-  await writeDiagnostic("renderer.startup-failed", { ...details, reason });
-  try {
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: "error",
-      title: copy.startupFailedTitle,
-      message: copy.startupFailedMessage,
-      detail: `${reason}\n\n${logPath()}`,
-      buttons: [copy.showLog, copy.reload, copy.close],
-      defaultId: 1,
-      cancelId: 2,
-    });
-    if (result.response === 0) shell.showItemInFolder(logPath());
-    if (result.response === 1 && mainWindow && !mainWindow.isDestroyed()) {
-      armRendererStartupGuard();
-      mainWindow.webContents.reload();
-    }
-  } finally {
-    rendererStartupFailureDialogOpen = false;
-  }
-};
-
-const armRendererStartupGuard = () => {
-  rendererStartupGuard?.complete();
-  rendererStartupGuard = createRendererStartupGuard({
-    onFailure: (details) => { void showRendererStartupFailure(details); },
-  });
-  rendererStartupGuard.arm();
-};
-
-const clearRendererUnresponsiveTimer = () => {
-  if (!rendererUnresponsiveTimer) return;
-  clearTimeout(rendererUnresponsiveTimer);
-  rendererUnresponsiveTimer = null;
-};
-
-const showRendererUnresponsive = async () => {
-  rendererUnresponsiveTimer = null;
-  if (isQuitting || rendererUnresponsiveDialogOpen || !mainWindow || mainWindow.isDestroyed()) return;
-  revealMainWindow();
-  rendererUnresponsiveDialogOpen = true;
-  const copy = desktopDialogCopy(app.getLocale());
-  try {
-    const result = await dialog.showMessageBox(mainWindow, {
-      type: "warning",
-      title: copy.unresponsiveTitle,
-      message: copy.unresponsiveMessage,
-      buttons: [copy.reportToGithub, copy.reload, copy.keepWaiting],
-      defaultId: 1,
-      cancelId: 2,
-    });
-    if (result.response === 0) await openDesktopDiagnosticIssue({ kind: "renderer-unresponsive" });
-    if ((result.response === 0 || result.response === 1) && mainWindow && !mainWindow.isDestroyed()) {
-      armRendererStartupGuard();
-      mainWindow.webContents.reload();
-    }
-  } finally {
-    rendererUnresponsiveDialogOpen = false;
-  }
-};
-
-const showMainStartupFailure = async (error) => {
-  const message = String(error?.message || error).slice(0, 2000);
-  await writeDiagnostic("main.startup-failed", { message, stack: error?.stack });
-  revealMainWindow();
-  const copy = desktopDialogCopy(app.getLocale());
-  const options = {
-    type: "error",
-    title: copy.cannotStartTitle,
-    message: copy.cannotStartMessage,
-    detail: `${message}\n\n${logPath()}`,
-    buttons: [copy.showLog, copy.close],
-    defaultId: 0,
-    cancelId: 1,
-  };
-  const result = mainWindow && !mainWindow.isDestroyed()
-    ? await dialog.showMessageBox(mainWindow, options)
-    : await dialog.showMessageBox(options);
-  if (result.response === 0) shell.showItemInFolder(logPath());
-  app.quit();
-};
-
-const execFileAsync = (command, argumentsList) => new Promise((resolve, reject) => {
-  execFile(command, argumentsList, { encoding: "utf8" }, (error, stdout, stderr) => {
-    if (error) {
-      error.stderr = stderr;
-      reject(error);
-      return;
-    }
-    resolve({ stdout, stderr });
-  });
-});
-
-const ejectMountedMacInstallers = async () => {
-  if (!app.isPackaged || process.platform !== "darwin" || isMountedInstallerPath(app.getAppPath())) return;
-
-  let volumeNames;
-  let diskImageInfo;
-  try {
-    const entries = await readdir("/Volumes", { withFileTypes: true });
-    volumeNames = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-    ({ stdout: diskImageInfo } = await execFileAsync("/usr/bin/hdiutil", ["info"]));
-  } catch (error) {
-    void writeDiagnostic("installation.volume-scan-failed", { message: error.message });
-    return;
-  }
-
-  for (const candidate of mountedInstallerCandidates(volumeNames)) {
-    if (!isMountedDiskImageVolume(diskImageInfo, candidate.volumePath)) continue;
-    const infoPlist = join(candidate.appPath, "Contents", "Info.plist");
-    if (!existsSync(infoPlist)) continue;
-    try {
-      const { stdout } = await execFileAsync("/usr/bin/plutil", [
-        "-extract",
-        "CFBundleIdentifier",
-        "raw",
-        "-o",
-        "-",
-        infoPlist,
-      ]);
-      if (stdout.trim() !== "org.edgeever.desktop") continue;
-      let ejectError;
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
-        try {
-          await execFileAsync("/usr/sbin/diskutil", ["eject", candidate.volumePath]);
-          ejectError = null;
-          break;
-        } catch (error) {
-          ejectError = error;
-          if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 500));
-        }
-      }
-      if (ejectError) throw ejectError;
-      void writeDiagnostic("installation.volume-ejected", { volumePath: candidate.volumePath });
-    } catch (error) {
-      void writeDiagnostic("installation.volume-eject-failed", {
-        volumePath: candidate.volumePath,
-        message: error.message,
-      });
-    }
-  }
-};
-
-process.on("uncaughtException", (error) => { void writeDiagnostic("main.uncaught-exception", { message: error.message, stack: error.stack }); });
-process.on("unhandledRejection", (reason) => { void writeDiagnostic("main.unhandled-rejection", { message: reason instanceof Error ? reason.message : String(reason) }); });
-
-const readWindowState = async () => {
-  try {
-    const state = JSON.parse(await readFile(windowStatePath(), "utf8"));
-    return { width: Number(state.width) || 1440, height: Number(state.height) || 960, x: Number.isFinite(state.x) ? state.x : undefined, y: Number.isFinite(state.y) ? state.y : undefined, isMaximized: Boolean(state.isMaximized) };
-  } catch {
-    return { width: 1440, height: 960, x: undefined, y: undefined, isMaximized: false };
-  }
-};
-
-const saveWindowState = async () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-  const bounds = mainWindow.getBounds();
-  await writeFile(windowStatePath(), JSON.stringify({ ...bounds, isMaximized: mainWindow.isMaximized() }));
-};
-
-const loadConfiguredApiBaseUrl = async () => {
-  try {
-    const stored = (await readFile(instanceUrlPath(), "utf8")).trim().replace(/\/$/, "");
-    if (stored.startsWith("http://") || stored.startsWith("https://")) configuredApiBaseUrl = stored;
-  } catch {
-    // A first-run desktop app has no configured instance yet.
-  }
-};
-
-const loadDesktopSessionToken = async () => {
-  try {
-    const encrypted = await readFile(sessionTokenPath());
-    const plaintext = safeStorage.decryptString(encrypted);
-    const credential = decodeSessionCredential(plaintext, configuredApiBaseUrl);
-    desktopSessionToken = credentialForUrl(credential.token, credential.origin, configuredApiBaseUrl);
-    desktopSessionTokenOrigin = credential.origin;
-    if (desktopSessionToken && !plaintext.startsWith("{")) {
-      await saveDesktopSessionToken(desktopSessionToken);
-    }
-  } catch {
-    // Existing installations have no main-process credential until the
-    // renderer migrates the legacy localStorage token after upgrading.
-    desktopSessionToken = "";
-    desktopSessionTokenOrigin = null;
-  }
-};
-
-let sessionCredentialWrite = Promise.resolve();
-const saveDesktopSessionToken = (value) => {
-  const operation = sessionCredentialWrite.then(() => persistDesktopSessionToken(value));
-  sessionCredentialWrite = operation.catch(() => {});
-  return operation;
-};
-
-const persistDesktopSessionToken = async (value) => {
-  const normalized = typeof value === "string" ? value.trim() : "";
-  if (normalized.length > 4096) throw new Error("Desktop session token is too long");
-  const origin = instanceOrigin(configuredApiBaseUrl);
-  // Keep the signed-in session usable when secure persistence rejects; the
-  // renderer already retains its existing fallback until storage recovers.
-  desktopSessionToken = normalized;
-  desktopSessionTokenOrigin = origin;
-  await writeSessionCredential(sessionTokenPath(), normalized, configuredApiBaseUrl, safeStorage);
-};
-
-const pendingDesktopCommands = [];
-
-const sendDesktopCommand = (command) => {
-  if (!mainWindow || mainWindow.isDestroyed() || !rendererReady) {
-    pendingDesktopCommands.push(command);
-    return;
-  }
-  mainWindow.webContents.send("desktop:command", command);
-};
-
-const importMarkdownFile = async (filePath) => {
-  if (!isSupportedAssociatedFile(filePath)) return;
-  try {
-    const content = await readFile(filePath, "utf8");
-    if (Buffer.byteLength(content, "utf8") > 8 * 1024 * 1024) {
-      void writeDiagnostic("file-import-rejected", { filePath, reason: "file-too-large" });
-      return;
-    }
-    const payload = { name: basename(filePath), content };
-    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading() || !rendererReady) {
-      pendingMarkdownImport = payload;
-      return;
-    }
-    mainWindow.webContents.send("desktop:import-markdown", payload);
-  } catch (error) {
-    void writeDiagnostic("file-import-failed", { filePath, message: error.message });
-  }
-};
-
-let pendingMarkdownImport = null;
-let rendererReady = false;
-
-const getRendererHibernateBackgroundState = () => {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    return { focused: false, visible: false, quitting: isQuitting, loading: false };
-  }
-  return {
-    focused: mainWindow.isFocused(),
-    visible: mainWindow.isVisible() && !mainWindow.isMinimized(),
-    quitting: isQuitting,
-    loading: mainWindow.webContents.isLoading(),
-  };
-};
-
-const getRendererWorkingSetBytes = async () => {
-  if (!mainWindow || mainWindow.isDestroyed()) return 0;
-  try {
-    return workingSetBytesFromProcessMemoryInfo(await mainWindow.webContents.getProcessMemoryInfo());
-  } catch {
-    return 0;
-  }
-};
-
-const prepareRendererForHibernate = () => new Promise((resolve) => {
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading()) {
-    resolve("unavailable");
-    return;
-  }
-  const timeout = setTimeout(() => {
-    ipcMain.removeListener("desktop:hibernate-prepared", onPrepared);
-    resolve("timeout");
-  }, RENDERER_HIBERNATE_PREPARE_TIMEOUT_MS);
-  const onPrepared = (event) => {
-    if (event.sender !== mainWindow?.webContents) return;
-    clearTimeout(timeout);
-    ipcMain.removeListener("desktop:hibernate-prepared", onPrepared);
-    resolve("ready");
-  };
-  ipcMain.on("desktop:hibernate-prepared", onPrepared);
-  mainWindow.webContents.send("desktop:hibernate-prepare");
-});
-
-const reloadHibernatedRenderer = () => {
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isFocused() || isQuitting) return;
-  rendererReady = false;
-  armRendererStartupGuard();
-  mainWindow.webContents.reload();
-};
-
-const rendererHibernate = createRendererHibernateController({
-  getBackgroundState: getRendererHibernateBackgroundState,
-  getMemoryBytes: getRendererWorkingSetBytes,
-  prepareRenderer: prepareRendererForHibernate,
-  reloadRenderer: reloadHibernatedRenderer,
-  onDiagnostic: (event, details) => { void writeDiagnostic(event, details); },
-});
-
-const syncRendererHibernate = () => {
-  if (isQuitting || !mainWindow || mainWindow.isDestroyed() || mainWindow.isFocused()) {
-    rendererHibernate.cancel();
-    return;
-  }
-  rendererHibernate.noteBackground();
-};
-
-const flushPendingMarkdownImport = () => {
-  if (!pendingMarkdownImport || !rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  const payload = pendingMarkdownImport;
-  pendingMarkdownImport = null;
-  mainWindow.webContents.send("desktop:import-markdown", payload);
 };
 
 const screenshotImportController = createScreenshotImportController({
@@ -664,95 +226,27 @@ const screenshotImportController = createScreenshotImportController({
   desktopCapturer,
   screen,
   currentDirectory,
-  getMainWindow: () => mainWindow,
-  isRendererReady: () => rendererReady,
+  getMainWindow: () => windowsController.getMainWindow(),
+  isRendererReady: () => windowsController.isRendererReady(),
   isQuitting: () => isQuitting,
   writeDiagnostic: (event, details) => writeDiagnostic(event, details),
 });
-const flushPendingScreenshotImport = () => screenshotImportController.flushPending();
 const captureScreenshotToNote = () => screenshotImportController.captureToNote();
 
-const flushPendingDesktopCommands = () => {
-  if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  while (pendingDesktopCommands.length > 0) {
-    mainWindow.webContents.send("desktop:command", pendingDesktopCommands.shift());
-  }
-};
-
-const flushPendingScheduledTaskRuns = () => {
-  if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  while (pendingScheduledTaskRuns.length > 0) {
-    mainWindow.webContents.send("desktop:scheduled-task", pendingScheduledTaskRuns.shift());
-  }
-  while (pendingConnectorScheduleRuns.length > 0) {
-    mainWindow.webContents.send("desktop:connector-schedule-run", pendingConnectorScheduleRuns.shift());
-  }
-};
-
-const pendingWeChatImports = [];
-let wechatShareController = null;
-
-const wechatShare = () => {
-  wechatShareController ??= createWeChatShareController({
-    downloadsPath: () => app.getPath("downloads"),
-    tempPath: () => app.getPath("temp"),
-    sendToRenderer: (payload) => {
-      if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isLoading() || !rendererReady) {
-        pendingWeChatImports.push(payload);
-        return;
-      }
-      mainWindow.webContents.send("desktop:import-wechat-chat", payload);
-    },
-    onActivity: () => {
-      if (process.platform === "darwin") app.show();
-      showWindow(mainWindow);
-    },
-    writeDiagnostic: (event, details) => { void writeDiagnostic(event, details); },
-  });
-  return wechatShareController;
-};
-
-const flushPendingWeChatImports = () => {
-  if (!rendererReady || !mainWindow || mainWindow.isDestroyed()) return;
-  while (pendingWeChatImports.length > 0) {
-    mainWindow.webContents.send("desktop:import-wechat-chat", pendingWeChatImports.shift());
-  }
-};
-
-const handleProtocolUrl = (target) => {
-  if (typeof target !== "string" || !target.startsWith("edgeever://")) return;
-  try {
-    const url = new URL(target);
-    if (url.hostname === "wechat-import" || url.hostname === "share-import") {
-      void wechatShare().importFromProtocolUrl(target);
-      return;
-    }
-    const memoMatch = url.pathname.match(/^\/memo\/([^/]+)$/);
-    if (memoMatch) sendDesktopCommand(`open-memo:${decodeURIComponent(memoMatch[1])}`);
-  } catch {
-    // Ignore malformed protocol invocations.
-  }
-};
-
-const pendingShareFiles = [];
-
-const importSharedCommandLineFiles = (commandLine) => {
-  const sharedFiles = shareFilePathsFromCommandLine(commandLine);
-  if (!protocolUrlsReady) {
-    pendingShareFiles.push(...sharedFiles);
-    return sharedFiles.length > 0;
-  }
-  for (const filePath of sharedFiles) void wechatShare().importLocalFile(filePath);
-  return sharedFiles.length > 0;
-};
-
-const handleOpenTarget = (commandLine) => {
-  const target = commandLine.find((value) => value.startsWith("edgeever://"));
-  if (target) handleProtocolUrl(target);
-  if (importSharedCommandLineFiles(commandLine)) return;
-  const associatedFile = commandLine.find((value) => !value.startsWith("-") && isSupportedAssociatedFile(value));
-  if (associatedFile) void importMarkdownFile(associatedFile);
-};
+const toggleWindowFromGlobalShortcut = () => toggleMainWindow({
+  window: windowsController.getMainWindow(),
+  showWindow,
+  activateApp: process.platform === "darwin" ? () => app.show() : undefined,
+});
+const captureScreenFromGlobalShortcut = () => { void captureScreenshotToNote(); };
+const globalShortcutController = createGlobalShortcutController({
+  globalShortcut,
+  getShortcutPath: globalShortcutPath,
+  onToggleWindow: toggleWindowFromGlobalShortcut,
+  onCaptureScreenshot: captureScreenFromGlobalShortcut,
+  onRefreshTrayMenu: () => shellMenuController.refreshTrayMenu(),
+  writeDiagnostic: (event, details) => writeDiagnostic(event, details),
+});
 
 const shellMenuController = createDesktopShellMenuController({
   app,
@@ -761,87 +255,17 @@ const shellMenuController = createDesktopShellMenuController({
   Tray,
   nativeImage,
   projectRoot,
-  isNoteWindowContents: (contents) => noteWindows.isNoteWindowContents(contents),
-  sendDesktopCommand,
+  isNoteWindowContents: (contents) => windowsController.noteWindows.isNoteWindowContents(contents),
+  sendDesktopCommand: (command) => windowsController.sendDesktopCommand(command),
   applyMenuBarPreferences: () => menuBarPreferences?.applyAll(),
   getScreenshotShortcut: () => globalShortcutController.getScreenshotShortcut(),
   isUpdateDownloaded: () => updateState === "downloaded",
   isQuitting: () => isQuitting,
-  onShowMainWindow: () => showWindow(mainWindow),
+  onShowMainWindow: () => showWindow(windowsController.getMainWindow()),
   onCaptureScreenshot: () => captureScreenshotToNote(),
   onInstallUpdate: () => installDownloadedUpdate(),
   onQuit: () => { isQuitting = true; app.quit(); },
 });
-const buildApplicationMenu = () => shellMenuController.buildApplicationMenu();
-const createTray = () => shellMenuController.createTray();
-const refreshTrayMenu = () => shellMenuController.refreshTrayMenu();
-
-const resourceCacheWrites = createResourceCacheWrites();
-const handleResourceProtocolRequest = createResourceProtocolHandler({
-  cacheWrites: resourceCacheWrites,
-  getDirectory: resourceCacheDirectory,
-  getIntegrity: resourceId => sidecar?.request("resource.integrity", { resourceId }),
-  getApiBaseUrl: () => configuredApiBaseUrl,
-  getRequestHeaders: async sourceUrl => {
-    const sessionToken = credentialForUrl(desktopSessionToken, desktopSessionTokenOrigin, sourceUrl);
-    const cookies = await session.defaultSession.cookies.get({ url: sourceUrl });
-    return resourceRequestHeaders({ cookies, sessionToken });
-  },
-  fetch: (url, init) => net.fetch(url, init),
-  onError: (resourceId, error) => writeDiagnostic("resource.cache-failed", { resourceId, message: error.message }),
-});
-
-const handleStagedResourceProtocolRequest = createStagedResourceProtocolHandler({
-  getDirectory: stagedResourceDirectory,
-  readUploadedResource: handleResourceProtocolRequest,
-  onError: (stagedId, error) => writeDiagnostic("resource.staged-read-failed", { stagedId, message: error.message }),
-});
-
-const registerResourceProtocol = () => {
-  protocol.handle("edgeever-resource", (request) => handleResourceProtocolRequest(request));
-  protocol.handle("edgeever-staged", (request) => handleStagedResourceProtocolRequest(request));
-};
-
-const registerDesktopAppProtocol = () => {
-  protocol.handle(DESKTOP_APP_SCHEME, createDesktopAppProtocolHandler({
-    webRoot: join(process.resourcesPath, "web"),
-  }));
-};
-
-const preparePackagedRendererOrigin = async () => {
-  if (!app.isPackaged || process.env.EDGE_EVER_DESKTOP_WEB_URL) return;
-  if (process.env.EDGE_EVER_FORCE_FILE_RENDERER === "1") {
-    void writeDiagnostic("renderer.app-protocol-disabled");
-    return;
-  }
-
-  const bridgePath = join(process.resourcesPath, "web/desktop-storage-bridge.html");
-  rendererOriginMigrationInProgress = true;
-  try {
-    const result = await migrateRendererStorageOrigin({
-      createWindow: () => new BrowserWindow({
-        show: false,
-        webPreferences: {
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true,
-        },
-      }),
-      legacyBridgeUrl: pathToFileURL(bridgePath).href,
-      targetBridgeUrl: `${DESKTOP_APP_ORIGIN}/desktop-storage-bridge.html`,
-      markerPath: join(app.getPath("userData"), RENDERER_STORAGE_MIGRATION_MARKER),
-    });
-    usePrivateAppProtocol = true;
-    void writeDiagnostic("renderer.origin-ready", { state: result.state, counts: result.counts });
-  } catch (error) {
-    usePrivateAppProtocol = false;
-    void writeDiagnostic("renderer.origin-migration-failed", {
-      message: String(error?.message || error).slice(0, 2000),
-    });
-  } finally {
-    rendererOriginMigrationInProgress = false;
-  }
-};
 
 const desktopUpdateStatus = () => ({
   state: updateState,
@@ -862,12 +286,16 @@ const updateNetworkDiagnostics = createUpdateNetworkDiagnostics({
 
 const recordUpdateError = (error, stage) => {
   updateError = createUpdateDiagnostic(error, {
-    stage, version: app.getVersion(), platform: process.platform, arch: process.arch,
+    stage,
+    version: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
     network: updateNetworkDiagnostics.snapshot(),
   });
 };
 
 const publishDesktopUpdateStatus = () => {
+  const mainWindow = windowsController.getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
   mainWindow.webContents.send("desktop:update-status-changed", desktopUpdateStatus());
 };
@@ -882,6 +310,7 @@ const promptForDownloadedUpdate = async (version) => {
   const promptKey = version || "unknown";
   if (isQuitting || promptedUpdateVersion === promptKey) return;
   promptedUpdateVersion = promptKey;
+  const mainWindow = windowsController.getMainWindow();
   showWindow(mainWindow);
   const copy = desktopDialogCopy(app.getLocale());
   const result = await dialog.showMessageBox(mainWindow, {
@@ -919,7 +348,8 @@ const configureAutoUpdater = () => {
     try { updateNetworkDiagnostics.observeSession(getSession(), name); }
     catch (error) {
       void writeDiagnostic("update.network-diagnostics-unavailable", {
-        session: name, code: createUpdateDiagnostic(error, { stage: "diagnostics" }).code,
+        session: name,
+        code: createUpdateDiagnostic(error, { stage: "diagnostics" }).code,
       });
     }
   }
@@ -946,7 +376,7 @@ const configureAutoUpdater = () => {
       downloadedUpdateVersion = status.version;
       updateProgress = status.progress ? normalizeUpdateProgress(status.progress) : null;
       updateError = null;
-      refreshTrayMenu();
+      shellMenuController.refreshTrayMenu();
       publishDesktopUpdateStatus();
     },
     onError: (error, stage) => {
@@ -991,403 +421,57 @@ const configureAutoUpdater = () => {
   });
 };
 
-const startSidecar = async (accountId = null) => {
-  if (!existsSync(sidecarPath)) {
-    console.warn(`[desktop] sidecar not found: ${sidecarPath}`);
-    void writeDiagnostic("sidecar.missing", { sidecarPath });
-    return null;
-  }
-
-  await migrateLegacyAccountData(accountId);
-  const migrationsPath = app.isPackaged ? join(process.resourcesPath, "migrations") : join(projectRoot, "migrations");
-  sidecarScopeKey = accountScopeKey(configuredApiBaseUrl, accountId);
-  activeAccountId = accountId;
-  const spawnedProcess = spawn(sidecarPath, ["--data-dir", sidecarDataDirectory(accountId), "--migrations-dir", migrationsPath], {
-    stdio: ["pipe", "pipe", "pipe"],
-    windowsHide: true,
-  });
-  sidecarProcess = spawnedProcess;
-  let spawnedSuccessfully = false;
-  spawnedProcess.stderr.on("data", (chunk) => {
-    const message = chunk.toString().trimEnd();
-    console.error(`[sidecar] ${message}`);
-    void writeDiagnostic("sidecar.stderr", { message });
-  });
-  spawnedProcess.on("error", (error) => {
-    void writeDiagnostic("sidecar.spawn-error", { message: error.message, code: error.code });
-    if (sidecarProcess !== spawnedProcess) return;
-    sidecarProcess = null;
-    sidecar = null;
-    if (spawnedSuccessfully && !isQuitting) scheduleSidecarRestart();
-  });
-  spawnedProcess.on("exit", (code, signal) => {
-    void writeDiagnostic("sidecar.exit", { code, signal });
-    if (sidecarProcess !== spawnedProcess || isQuitting) return;
-    sidecarProcess = null;
-    sidecar = null;
-    if (spawnedSuccessfully) scheduleSidecarRestart();
-  });
-  await waitForChildProcessSpawn(spawnedProcess);
-  spawnedSuccessfully = true;
-  if (spawnedProcess.exitCode !== null || sidecarProcess !== spawnedProcess) {
-    throw new Error(`EdgeEver sidecar exited during startup (${spawnedProcess.exitCode ?? "unknown"})`);
-  }
-  sidecar = new SidecarRpcClient(spawnedProcess);
-  return sidecar;
-};
-
-const stopSidecar = async () => {
-  const processToStop = sidecarProcess;
-  sidecar = null;
-  sidecarProcess = null;
-  if (!processToStop) return;
-  const exited = new Promise((resolve) => processToStop.once("exit", resolve));
-  processToStop.stdin.end();
-  await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 1000))]);
-  if (!processToStop.killed) processToStop.kill();
-};
-
-const scheduleSidecarRestart = () => {
-  if (isQuitting || shutdownCleanupStarted || sidecarRestartTimer || sidecarRestartInFlight) return;
-  sidecarRestartAttempts += 1;
-  const delayMs = Math.min(30_000, 500 * 2 ** Math.min(sidecarRestartAttempts - 1, 6));
-  sidecarRestartTimer = setTimeout(async () => {
-    sidecarRestartTimer = null;
-    if (isQuitting || sidecarProcess || sidecarRestartInFlight) return;
-    sidecarRestartInFlight = true;
-    try {
-      const restarted = await startSidecar(activeAccountId);
-      if (!restarted) throw new Error("EdgeEver sidecar is unavailable");
-      await restarted.waitUntilReady();
-      void writeDiagnostic("sidecar.restarted", { attempt: sidecarRestartAttempts, delayMs });
-    } catch (error) {
-      void writeDiagnostic("sidecar.restart-failed", { attempt: sidecarRestartAttempts, message: error.message });
-      await stopSidecar();
-      sidecarRestartInFlight = false;
-      scheduleSidecarRestart();
-    } finally {
-      sidecarRestartInFlight = false;
-    }
-  }, delayMs);
-};
-
-// Restores the standard browser editing menu (Cut/Copy/Paste/Paste as plain
-// text/Select all, spelling suggestions, Copy link address). Pages that call
-// preventDefault() on the DOM contextmenu event never reach this handler.
-const attachEditContextMenu = (contents) => {
-  contents.on("context-menu", (_event, params) => {
-    const template = buildEditContextMenuTemplate(params, desktopMenuCopy(app.getLocale()), {
-      replaceMisspelling: (word) => contents.replaceMisspelling(word),
-      addToDictionary: (word) => contents.session.addWordToSpellCheckerDictionary(word),
-      copyLink: (url) => clipboard.writeText(url),
-    });
-    if (!template.length) return;
-    const window = BrowserWindow.fromWebContents(contents) ?? undefined;
-    Menu.buildFromTemplate(template).popup(window ? { window } : {});
-  });
-};
-
-const desktopRendererEntryUrl = () => app.isPackaged && !process.env.EDGE_EVER_DESKTOP_WEB_URL
-  ? (usePrivateAppProtocol ? DESKTOP_APP_ENTRY_URL : pathToFileURL(join(process.resourcesPath, "web/index.html")).href)
-  : webUrl;
-
-const createWindow = async ({ show = true } = {}) => {
-  const state = await readWindowState();
-  mainWindow = new BrowserWindow({
-    width: state.width,
-    height: state.height,
-    x: state.x,
-    y: state.y,
-    minWidth: 960,
-    minHeight: 640,
-    show,
-    ...menuBarPreferences?.browserWindowOptions(),
-    webPreferences: {
-      preload: join(currentDirectory, "../preload/index.cjs"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  menuBarPreferences?.attachWindow(mainWindow);
-  rendererReady = false;
-  armRendererStartupGuard();
-  if (show && state.isMaximized) mainWindow.maximize();
-  else if (state.isMaximized) {
-    mainWindow.once("show", () => {
-      if (!mainWindow?.isDestroyed()) mainWindow.maximize();
-    });
-  }
-  mainWindow.on("resize", () => void saveWindowState());
-  mainWindow.on("move", () => void saveWindowState());
-  mainWindow.on("close", (event) => {
-    void saveWindowState();
-    if (!isQuitting) {
-      event.preventDefault();
-      mainWindow.hide();
-    }
-  });
-  attachEditContextMenu(mainWindow.webContents);
-  headingShortcutGuard.attach(mainWindow.webContents);
-  mainWindow.webContents.on("did-create-window", (childWindow) => attachEditContextMenu(childWindow.webContents));
-  mainWindow.on("hide", syncRendererHibernate);
-  mainWindow.on("hide", () => {
-    globalShortcut.setSuspended(false);
-    menuBarPreferences?.setShortcutSuspended(false);
-  });
-  mainWindow.on("show", syncRendererHibernate);
-  mainWindow.on("minimize", syncRendererHibernate);
-  mainWindow.on("restore", syncRendererHibernate);
-  mainWindow.on("blur", syncRendererHibernate);
-  mainWindow.on("focus", syncRendererHibernate);
-
-  // Install startup diagnostics before navigation. A renderer exception can
-  // happen while loadFile/loadURL is still resolving, so listeners registered
-  // afterwards miss the only useful evidence and leave users with a blank
-  // window and an empty diagnostic log.
-  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    void writeDiagnostic("renderer.load-failed", {
-      errorCode,
-      errorDescription,
-      validatedURL,
-      isMainFrame,
-    });
-    if (isMainFrame && errorCode !== -3) {
-      rendererStartupGuard?.fail({ kind: "load-failed", errorCode, errorDescription, validatedURL });
-    }
-  });
-  mainWindow.webContents.on("preload-error", (_event, preloadPath, error) => {
-    void writeDiagnostic("renderer.preload-error", {
-      preloadPath,
-      message: String(error?.message || error).slice(0, 2000),
-    });
-    rendererStartupGuard?.fail({ kind: "preload-error", message: String(error?.message || error).slice(0, 2000) });
-  });
-  mainWindow.webContents.on("did-start-loading", () => {
-    globalShortcut.setSuspended(false);
-    menuBarPreferences?.setShortcutSuspended(false);
-  });
-  mainWindow.webContents.on("console-message", (details) => {
-    if (details.level !== "error") return;
-    void writeDiagnostic("renderer.console-error", {
-      message: String(details.message || "").slice(0, 2000),
-      lineNumber: details.lineNumber,
-      sourceId: String(details.sourceId || "").slice(0, 1000),
-    });
-  });
-  mainWindow.webContents.on("did-finish-load", () => {
-    void writeDiagnostic("renderer.loaded", { url: mainWindow?.webContents.getURL() || "" });
-  });
-  mainWindow.webContents.on("render-process-gone", (_event, details) => {
-    headingShortcutGuard.reset();
-    globalShortcut.setSuspended(false);
-    menuBarPreferences?.setShortcutSuspended(false);
-    clearRendererUnresponsiveTimer();
-    void writeDiagnostic("renderer.gone", details);
-    void handleRendererProcessGone(details);
-  });
-  mainWindow.webContents.on("unresponsive", () => {
-    void writeDiagnostic("renderer.unresponsive");
-    if (!rendererUnresponsiveTimer && !rendererUnresponsiveDialogOpen) {
-      rendererUnresponsiveTimer = setTimeout(() => { void showRendererUnresponsive(); }, 5_000);
-    }
-  });
-  mainWindow.webContents.on("responsive", () => {
-    clearRendererUnresponsiveTimer();
-    void writeDiagnostic("renderer.responsive");
-  });
-
-  const rendererEntryUrl = desktopRendererEntryUrl();
-  const guardNavigation = (event, url) => {
-    if (isAllowedAppNavigation(url, rendererEntryUrl)) return;
-    event.preventDefault();
-  };
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    guardNavigation(event, url);
-    if (isResourceDownloadUrl(url)) mainWindow.webContents.downloadURL(url);
-  });
-  mainWindow.webContents.on("will-redirect", guardNavigation);
-
-  mainWindow.webContents.setWindowOpenHandler(createAppWindowOpenHandler({
-    getAppUrl: () => mainWindow.webContents.getURL(),
-    printPreloadPath: fileURLToPath(new URL("../preload/print.cjs", import.meta.url)),
-    openExternal: (url) => shell.openExternal(url),
-  }));
-
-  try {
-    if (app.isPackaged && !process.env.EDGE_EVER_DESKTOP_WEB_URL) {
-      if (usePrivateAppProtocol) await mainWindow.loadURL(DESKTOP_APP_ENTRY_URL);
-      else await mainWindow.loadFile(join(process.resourcesPath, "web/index.html"));
-    } else {
-      await mainWindow.loadURL(webUrl);
-    }
-  } catch (error) {
-    void writeDiagnostic("renderer.navigation-rejected", {
-      message: String(error?.message || error).slice(0, 2000),
-    });
-    throw error;
-  }
-  buildApplicationMenu();
-};
-
-const createNoteWindow = (memoId) => {
-  const bounds = mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null;
-  const offset = 32 * (noteWindows.list().length + 1);
-  const window = new BrowserWindow({
-    width: 860,
-    height: 760,
-    ...(bounds ? { x: bounds.x + offset, y: bounds.y + offset } : {}),
-    minWidth: 480,
-    minHeight: 400,
-    show: false,
-    ...menuBarPreferences?.browserWindowOptions(),
-    webPreferences: {
-      preload: join(currentDirectory, "../preload/index.cjs"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
-  });
-  menuBarPreferences?.attachWindow(window);
-  window.once("ready-to-show", () => showWindow(window));
-  attachEditContextMenu(window.webContents);
-  const windowHeadingShortcutGuard = createHeadingShortcutGuard();
-  windowHeadingShortcutGuard.attach(window.webContents);
-  noteWindowHeadingShortcutGuards.set(window.webContents, windowHeadingShortcutGuard);
-  const rendererEntryUrl = desktopRendererEntryUrl();
-  window.webContents.on("will-navigate", (event, url) => {
-    if (!isAllowedAppNavigation(url, rendererEntryUrl)) event.preventDefault();
-    else if (isResourceDownloadUrl(url)) window.webContents.downloadURL(url);
-  });
-  window.webContents.on("will-redirect", (event, url) => {
-    if (!isAllowedAppNavigation(url, rendererEntryUrl)) event.preventDefault();
-  });
-  window.webContents.setWindowOpenHandler(createAppWindowOpenHandler({
-    getAppUrl: () => window.webContents.getURL(),
-    printPreloadPath: fileURLToPath(new URL("../preload/print.cjs", import.meta.url)),
-    openExternal: (url) => shell.openExternal(url),
-  }));
-  // A window that cannot show its note is closed so the note returns to the
-  // main window; ERR_ABORTED (-3) only means a navigation was superseded.
-  window.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
-    void writeDiagnostic("note-window.load-failed", { errorCode, errorDescription, validatedURL, isMainFrame });
-    if (isMainFrame && errorCode !== -3) noteWindows.fail(window.webContents, "load-failed");
-  });
-  window.webContents.on("render-process-gone", (_event, details) => {
-    void writeDiagnostic("note-window.renderer-gone", details);
-    if (details?.reason !== "clean-exit") noteWindows.fail(window.webContents, "renderer-gone");
-  });
-  void window.loadURL(noteWindowUrl(rendererEntryUrl, memoId)).catch((error) => {
-    void writeDiagnostic("note-window.navigation-rejected", { message: String(error?.message || error).slice(0, 2000) });
-    if (!window.isDestroyed()) noteWindows.fail(window.webContents, "load-failed");
-  });
-  return window;
-};
-
-const noteWindows = createNoteWindowController({
-  createWindow: createNoteWindow,
-  showWindow,
-  onChange: (memoIds) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop:note-windows-changed", memoIds);
-  },
-  onFailed: (memoId, reason, { handedOff }) => {
-    void writeDiagnostic("note-window.failed", { reason, handedOff });
-    if (handedOff) sendDesktopCommand(`note-window-failed:${memoId}`);
-  },
+const ejectMountedMacInstallers = () => ejectMountedMacInstallersHelper({ app, writeDiagnostic });
+const confirmMacInstallation = () => confirmMacInstallationHelper({
+  app,
+  dialog,
+  getMainWindow: () => windowsController.getMainWindow(),
+  installationMarkerPath,
+  writeDiagnostic,
 });
 
-// Note windows run the same app code as the main window and may use its
-// renderer features; account, instance and global settings stay main-only.
-const isAppWebContents = (contents) => Boolean(contents) && (
-  contents === mainWindow?.webContents || noteWindows.isNoteWindowContents(contents)
-);
-const isAppRendererSender = (event) => isAppWebContents(event.sender) && event.senderFrame === event.sender.mainFrame;
-
-const confirmMacInstallation = async () => {
-  if (!app.isPackaged || process.platform !== "darwin" || existsSync(installationMarkerPath())) return;
-
-  const copy = desktopDialogCopy(app.getLocale());
-  await dialog.showMessageBox(mainWindow, {
-    type: "info",
-    title: copy.installedTitle,
-    message: copy.installedMessage,
-    detail: copy.installedDetail,
-    buttons: [copy.done],
-  });
-  await writeFile(installationMarkerPath(), new Date().toISOString(), { mode: 0o600 });
-  await restrictFile(installationMarkerPath());
-  void writeDiagnostic("installation.confirmed");
-};
-
 const startApplication = async () => {
-  applyMacDockIcon();
-  if (app.isPackaged && isMountedInstallerPath(app.getAppPath())) {
-    const copy = desktopDialogCopy(app.getLocale());
-    const result = await dialog.showMessageBox({
-      type: "info",
-      title: copy.installTitle,
-      message: copy.installMessage,
-      detail: copy.installDetail,
-      buttons: [copy.installAndLaunch, copy.cancel],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (result.response !== 0) {
-      app.quit();
-      return;
-    }
-    try {
-      const moved = app.moveToApplicationsFolder({
-        conflictHandler: (conflictType) => conflictType !== "existsAndRunning",
-      });
-      if (moved) return;
-    } catch (error) {
-      void writeDiagnostic("installation.move-failed", { message: error.message });
-    }
-    await dialog.showMessageBox({
-      type: "error",
-      title: copy.installFailedTitle,
-      message: copy.installFailedMessage,
-      buttons: [copy.ok],
-    });
-    app.quit();
-    return;
-  }
+  applyMacDockIcon({ app, nativeImage, projectRoot });
+  if (await promptMoveFromMountedInstaller({ app, dialog, writeDiagnostic })) return;
   if (!hasSingleInstanceLock) {
     app.quit();
     return;
   }
-  await loadConfiguredApiBaseUrl();
-  await loadDesktopSessionToken();
+  await sidecarAndStorage.loadConfiguredApiBaseUrl();
+  await sidecarAndStorage.loadDesktopSessionToken();
   app.setAsDefaultProtocolClient("edgeever");
   recoveredAfterAbnormalExit = existsSync(crashMarkerPath());
   void writeDiagnostic(recoveredAfterAbnormalExit ? "session.recovered-after-abnormal-exit" : "session.started");
   void inspectWindowsTaskbarShortcuts({
-    platform: process.platform, packaged: app.isPackaged,
-    appData: app.getPath("appData"), executable: app.getPath("exe"),
-    readdir, readShortcutLink: (path) => shell.readShortcutLink(path), existsSync,
+    platform: process.platform,
+    packaged: app.isPackaged,
+    appData: app.getPath("appData"),
+    executable: app.getPath("exe"),
+    readdir,
+    readShortcutLink: (path) => shell.readShortcutLink(path),
+    existsSync,
   }).then((result) => {
     if (result) return writeDiagnostic("windows.taskbar-shortcuts", result);
   }).catch((error) => { void writeDiagnostic("windows.taskbar-shortcuts-unavailable", { message: error.message }); });
   await writeFile(crashMarkerPath(), new Date().toISOString());
   session.defaultSession.setPermissionRequestHandler(createPermissionRequestHandler({
-    isAppWebContents,
-    getRendererUrl: desktopRendererEntryUrl,
+    isAppWebContents: windowsController.isAppWebContents,
+    getRendererUrl: sidecarAndStorage.desktopRendererEntryUrl,
     requestAudioAccess: () => (
       process.platform === "darwin" && typeof systemPreferences?.askForMediaAccess === "function"
         ? systemPreferences.askForMediaAccess("microphone")
         : Promise.resolve(true)
     ),
   }));
-  registerDesktopAppProtocol();
-  registerResourceProtocol();
-  await preparePackagedRendererOrigin();
-  const initialSidecar = await startSidecar();
+  sidecarAndStorage.registerDesktopAppProtocol();
+  sidecarAndStorage.registerResourceProtocol();
+  await sidecarAndStorage.preparePackagedRendererOrigin();
+  const initialSidecar = await sidecarAndStorage.startSidecar();
   if (!initialSidecar) throw new Error("EdgeEver sidecar is unavailable");
   await initialSidecar.waitUntilReady();
-  void writeDiagnostic("sidecar.ready", { scope: sidecarScopeKey });
-  createTray();
-  await loadGlobalShortcut();
+  void writeDiagnostic("sidecar.ready", { scope: sidecarAndStorage.getSidecarScopeKey() });
+  shellMenuController.createTray();
+  await globalShortcutController.load();
   menuBarPreferences = createMenuBarPreferenceController({
     platform: process.platform,
     preferencePath: join(app.getPath("userData"), "menu-bar.json"),
@@ -1395,7 +479,7 @@ const startApplication = async () => {
     writeFile,
     rename,
     unlink,
-    getWindows: () => [mainWindow, ...noteWindows.windows()].filter(Boolean),
+    getWindows: () => [windowsController.getMainWindow(), ...windowsController.noteWindows.windows()].filter(Boolean),
   });
   try {
     await menuBarPreferences.load();
@@ -1439,520 +523,55 @@ const startApplication = async () => {
     startHidden,
   });
 
-  ipcMain.on("desktop:local-data-reset-available-sync", (event) => {
-    event.returnValue = process.platform === "darwin" && app.isPackaged && !requestedUserDataDirectory;
-  });
-  ipcMain.handle("desktop:print-pdf", async (event) => {
-    const appUrl = mainWindow?.webContents.getURL();
-    if (!appUrl || !isAllowedPrintPreviewUrl(event.sender.getURL(), appUrl)) {
-      throw new Error("Only the note print preview can save a PDF");
-    }
-    return event.sender.printToPDF(PRINT_PDF_OPTIONS);
-  });
-  ipcMain.handle("desktop:sidecar-request", async (_event, method, params) => {
-    if (!sidecar) throw new Error("EdgeEver sidecar is unavailable");
-    const result = await sidecar.request(method, params);
-    if (method === "resource.delete" && isSafeResourceId(params?.resourceId)) {
-      const directory = resourceCacheDirectory();
-      await Promise.all([
-        unlink(join(directory, `${params.resourceId}.bin`)).catch(() => {}),
-        unlink(join(directory, `${params.resourceId}.json`)).catch(() => {}),
-      ]);
-    }
-    return result;
-  });
-  backupManager = new BackupManager({
-    userData: app.getPath("userData"), defaultDirectory: join(app.getPath("documents"), "EdgeEver Backups"), secureStorage: safeStorage,
-    offsite: new OffsiteBackup({ userData: app.getPath("userData"), secureStorage: safeStorage }),
-    workerFactory: createBackupWorkerFactory({ utilityProcess, session: session.defaultSession }),
-    version: { edgeeverVersion: app.getVersion(), buildId: app.getVersion() },
-    onChange: (status) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop:backup-status", status); },
-    onDiagnostic: (event, details) => writeDiagnostic(event, details),
-    onSuccess: () => {
-      if (Notification.isSupported()) new Notification({ title: "EdgeEver", body: desktopDialogCopy(app.getLocale()).backupComplete }).show();
-    },
-  });
-  registerBackupIpc({ ipcMain, manager: backupManager, getWindow: () => mainWindow, dialog, shell });
-  void checkBackups();
-  backupCheckTimer = setInterval(() => { void checkBackups(); }, 3600000);
-  powerMonitor.on("resume", () => { void checkBackups(); });
-  ipcMain.handle("desktop:sidecar-status", () => ({ available: Boolean(sidecar), path: sidecarPath, scope: sidecarScopeKey }));
-  ipcMain.handle("desktop:system-info", () => desktopRuntimeSystemInfo());
-  ipcMain.handle("desktop:global-shortcut", (event) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return globalShortcutState();
-  });
-  ipcMain.handle("desktop:login-item", (event) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return loginItems.current();
-  });
-  ipcMain.handle("desktop:set-login-item", (event, patch) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return loginItems.update(patch);
-  });
-  ipcMain.handle("desktop:menu-bar", (event) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return menuBarPreferences?.current() ?? null;
-  });
-  ipcMain.handle("desktop:set-menu-bar", (event, patch) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return menuBarPreferences?.update(patch) ?? null;
-  });
-  ipcMain.handle("desktop:set-global-shortcut", (event, binding) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return setGlobalShortcut(binding);
-  });
-  ipcMain.handle("desktop:set-screenshot-shortcut", (event, binding) => {
-    if (event.sender !== mainWindow?.webContents) return null;
-    return setScreenshotShortcut(binding);
-  });
-  ipcMain.handle("desktop:capture-global-shortcut", (event, capturing) => {
-    if (event.sender !== mainWindow?.webContents || typeof capturing !== "boolean") return false;
-    globalShortcut.setSuspended(capturing);
-    menuBarPreferences?.setShortcutSuspended(capturing);
-    return true;
-  });
-  ipcMain.handle("desktop:set-account-scope", async (event, accountId) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error("Account changes must come from the main frame");
-    const normalizedAccountId = typeof accountId === "string" && accountId.trim() ? accountId.trim() : null;
-    const nextScopeKey = accountScopeKey(configuredApiBaseUrl, normalizedAccountId);
-    attachmentSessionActive = false;
-    attachmentWriteback?.suspend();
-    scheduledTaskScheduler.clear();
-    if (sidecar && sidecarScopeKey === nextScopeKey) {
-      await sidecar.waitUntilReady();
-      await refreshBackupContext(); void backupManager.tick();
-      attachmentSessionActive = Boolean(normalizedAccountId);
-      return { ready: true, scope: nextScopeKey };
-    }
-    // Let open note windows save into the current account before it changes.
-    await noteWindows.closeAll();
-    if (backupManager.context?.baseUrl !== configuredApiBaseUrl || backupManager.context?.accountId !== normalizedAccountId) await backupManager.setContext(null);
-    await stopSidecar();
-    const nextSidecar = await startSidecar(normalizedAccountId);
-    if (!nextSidecar) throw new Error("EdgeEver sidecar is unavailable");
-    await nextSidecar.waitUntilReady();
-    await refreshBackupContext(); void backupManager.tick();
-    attachmentSessionActive = Boolean(normalizedAccountId);
-    return { ready: true, scope: nextScopeKey };
-  });
-  ipcMain.on("desktop:rich-text-heading-shortcut", (event, active) => {
-    // sendSync blocks the renderer until a value is returned, so always answer.
-    if (!isAppRendererSender(event)) {
-      event.returnValue = false;
-      return;
-    }
-    (noteWindowHeadingShortcutGuards.get(event.sender) ?? headingShortcutGuard).setActive(active);
-    event.returnValue = true;
-  });
-  ipcMain.on("desktop:renderer-ready", (event) => {
-    if (event.sender !== mainWindow?.webContents) return;
-    rendererReady = true;
-    flushPendingDesktopCommands();
-    flushPendingMarkdownImport();
-    flushPendingScreenshotImport();
-    flushPendingWeChatImports();
-    flushPendingScheduledTaskRuns();
-  });
-  ipcMain.on("desktop:renderer-bootstrap-ready", (event) => {
-    if (event.sender !== mainWindow?.webContents) return;
-    if (rendererStartupGuard?.complete()) void writeDiagnostic("renderer.bootstrap-ready");
-  });
-  ipcMain.on("desktop:api-base-url-sync", (event) => { event.returnValue = configuredApiBaseUrl; });
-  ipcMain.on("desktop:session-token-sync", (event) => {
-    event.returnValue = isAppRendererSender(event)
-      ? credentialForUrl(desktopSessionToken, desktopSessionTokenOrigin, configuredApiBaseUrl) : "";
-  });
-  ipcMain.on("desktop:recovered-after-abnormal-exit-sync", (event) => { event.returnValue = recoveredAfterAbnormalExit; });
-  ipcMain.handle("desktop:copy-text", (_event, value) => writeTextClipboard(clipboard, value));
-  ipcMain.handle("desktop:copy-html", (_event, input) => writeRichClipboard(clipboard, ClipboardItem, input));
-  ipcMain.handle("desktop:copy-image", (_event, bytes) => writeImageClipboard(clipboard, ClipboardItem, bytes));
-  ipcMain.handle("desktop:copy-file", (_event, bytes, filename) => writeFileClipboard(clipboard, ClipboardItem, {
-    bytes,
-    filename,
-  }, { directory: join(app.getPath("temp"), "edgeever-clipboard") }));
-  registerClipboardReadIpc(ipcMain, {
+  ipcCleanup = await registerDesktopMainIpc({
+    app,
+    ipcMain,
+    BrowserWindow,
+    Notification,
+    dialog,
+    shell,
     clipboard,
-    getMainWindow: () => mainWindow,
-    getRendererUrl: desktopRendererEntryUrl,
-  });
-  ipcMain.handle("desktop:set-session-token", async (event, value) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame || instanceChangePending) throw new Error("Session update forbidden");
-    await saveDesktopSessionToken(value);
-    await refreshBackupContext(); void backupManager.tick();
-    return { stored: Boolean(desktopSessionToken) };
-  });
-  ipcMain.handle("desktop:clear-session-token", async (event) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame || instanceChangePending) throw new Error("Session update forbidden");
-    attachmentSessionActive = false;
-    attachmentWriteback?.suspend();
-    await noteWindows.closeAll();
-    scheduledTaskScheduler.clear();
-    await backupManager.setContext(null);
-    await clearInstanceSessionCookie(session.defaultSession.cookies, configuredApiBaseUrl);
-    await saveDesktopSessionToken("");
-    return { stored: false };
-  });
-  registerImageHostIpc(ipcMain, {
-    isAppRendererSender,
-    getMainWindow: () => mainWindow,
-    isNoteWindowContents: (sender) => noteWindows.isNoteWindowContents(sender),
-    showMessageBox: (window, options) => dialog.showMessageBox(window, options),
-  });
-  ipcMain.handle("desktop:public-network-fetch", async (event, requestId, input) => {
-    if (event.sender !== mainWindow?.webContents) throw new Error("Public network requests must come from the main window");
-    return pluginPublicNetwork.fetch(requestId, input);
-  });
-  ipcMain.on("desktop:cancel-public-network-fetch", (event, requestId) => {
-    if (event.sender === mainWindow?.webContents && typeof requestId === "string") pluginPublicNetwork.cancel(requestId);
-  });
-  ipcMain.handle("desktop:resolve-video-short-url", async (event, url) => {
-    if (!isAppRendererSender(event)) throw new Error("Video short-link resolution must come from an EdgeEver window");
-    return resolveDesktopBilibiliShortUrl(url, (targetUrl, init) => net.fetch(targetUrl, { ...init, credentials: "omit" }));
-  });
-  ipcMain.handle("desktop:fetch-link-preview", async (event, url) => {
-    if (!isAppRendererSender(event)) throw new Error("Link preview requests must come from an EdgeEver window");
-    if (typeof url !== "string") throw new Error("Invalid URL");
-    return fetchPublicLinkPreview(url, desktopPublicFetch);
-  });
-  ipcMain.handle("desktop:ai-direct-open", async (event, requestId, input) => {
-    if (!isAppRendererSender(event)) throw new Error("AI provider requests must come from the main window");
-    const sender = event.sender;
-    return aiDirect.open(requestId, input, {
-      onData: (bytes) => {
-        if (sender.isDestroyed()) return;
-        sender.send("desktop:ai-direct-chunk", requestId, { type: "data", bytes });
-      },
-      onEnd: () => {
-        if (sender.isDestroyed()) return;
-        sender.send("desktop:ai-direct-chunk", requestId, { type: "end" });
-      },
-      onError: (error) => {
-        if (sender.isDestroyed()) return;
-        sender.send("desktop:ai-direct-chunk", requestId, {
-          type: "error",
-          message: error instanceof Error ? error.message : String(error),
-        });
-      },
-    });
-  });
-  ipcMain.on("desktop:ai-direct-cancel", (event, requestId) => {
-    if (isAppRendererSender(event) && typeof requestId === "string") aiDirect.cancel(requestId);
-  });
-  const acpPathStore = createAcpPathStore(join(app.getPath("userData"), "acp-adapters", "chosen-path.json"));
-  const acpRuntime = registerAcpIpc(ipcMain, createAcpHostRuntime({
-    executablePath: backgroundNodeExecutable(process.execPath),
-    mcpExecutablePath: backgroundNodeExecutable(process.execPath),
-    adapterStore: join(app.getPath("userData"), "acp-adapters"),
-    adapterFetchImpl: (url, init) => net.fetch(url, { ...init, credentials: "omit" }),
-    getAntigravityMode: async () => (await acpPathStore.getEntry()).mode,
-    onUpdateDiagnostic: (details) => { void writeDiagnostic("acp.adapter-update-failed", details); },
-    onDiagnostic: (details) => { void writeDiagnostic("acp.adapter-stderr", details); },
-    onProcessDiagnostic: ({ event, ...details }) => { void writeDiagnostic(`acp.adapter-${event}`, details); },
-    // Used only to reopen a validated CodeBuddy login page on explicit request.
-    openExternal: (url) => shell.openExternal(url),
-    mcpScriptPath: app.isPackaged
-      ? join(process.resourcesPath, "mcp-bridge", "edgeever-mcp-stdio.mjs")
-      : join(projectRoot, "scripts", "edgeever-mcp-stdio.mjs"),
-    mcpAccess: () => {
-      const baseUrl = configuredApiBaseUrl;
-      const sessionToken = credentialForUrl(desktopSessionToken, desktopSessionTokenOrigin, baseUrl);
-      const accountId = activeAccountId;
-      return {
-        baseUrl,
-        sessionToken,
-        accountId,
-        // Share the renderer's system proxy and desktop network behavior.
-        fetchImpl: (url, init) => net.fetch(url, { ...init, credentials: "omit" }),
-        onDiagnostic: (details) => { void writeDiagnostic("acp.note-access-failed", details); },
-        isCurrent: () => configuredApiBaseUrl === baseUrl && desktopSessionToken === sessionToken && activeAccountId === accountId,
-      };
-    },
-  }), {
-    allowInstall: (sender, event) => sender === mainWindow?.webContents && event?.senderFrame === sender.mainFrame,
-    adapterPathStore: acpPathStore,
-    validateAdapterPath: (filename) => validateTrustedAcpPath(filename, { excludedRoot: app.getPath("userData") }),
-    chooseAdapterPath: () => chooseTrustedAcpPath({
-      showOpenDialog: (options) => dialog.showOpenDialog(mainWindow, options),
-      title: desktopDialogCopy(app.getLocale()).chooseAcpExecutable,
-      excludedRoot: app.getPath("userData"),
-    }),
-  });
-  releaseDesktopAcpSessions = () => acpRuntime.releaseWarmSessions();
-  await acpRuntime.pruneAdapters().catch(() => {});
-  const refreshAdapters = () => { void acpRuntime.installDetected().catch(() => []).then(() => acpRuntime.updateInstalled()).catch(() => {}); };
-  const firstAdapterRefresh = setTimeout(refreshAdapters, 10_000);
-  firstAdapterRefresh.unref?.();
-  const adapterRefreshInterval = setInterval(refreshAdapters, 24 * 60 * 60 * 1000);
-  adapterRefreshInterval.unref?.();
-  ipcMain.handle("desktop:sync-scheduled-tasks", async (event, tasks) => {
-    if (event.sender !== mainWindow?.webContents) throw new Error("Scheduled tasks must come from the main window");
-    if (!Array.isArray(tasks) || tasks.length > 1_000) throw new Error("Invalid scheduled task list");
-    await scheduledTaskScheduler.reconcile(tasks);
-    return { scheduled: scheduledTaskScheduler.entries.size };
-  });
-  registerDesktopNotificationIpc(ipcMain, {
-    isAllowedSender: (event) => event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame,
-    isValidMemoId: isValidNoteWindowMemoId,
-    isSupported: () => Notification.isSupported(),
-    createNotification: (options) => new Notification(options),
-    showMainWindow: () => showWindow(mainWindow),
-    sendCommand: (command) => sendDesktopCommand(command),
-  });
-  registerConnectorIpc(ipcMain, desktopConnectorExecutor, {
-    isAllowedSender: (event) => event.sender === mainWindow?.webContents,
-    onSyncSchedules: async (tasks) => {
-      await connectorScheduler.reconcile(tasks);
-      return { scheduled: connectorScheduler.entries.size };
-    },
-  });
-  ipcMain.handle("desktop:record-renderer-error", async (event, details) => {
-    if (!isAppRendererSender(event)) throw new Error("Renderer diagnostics must come from the main window");
-    await writeDiagnostic("renderer.react-error", normalizeDesktopDiagnostic(details));
-    return { recorded: true };
-  });
-  registerNoteWindowIpc(ipcMain, {
-    getMainWindow: () => mainWindow,
-    noteWindows,
-    isAppRendererSender,
-    showMainWindow: () => showWindow(mainWindow),
-    sendDesktopCommand,
-  });
-  ipcMain.handle("desktop:open-renderer-issue", async (event, details) => {
-    if (event.sender !== mainWindow?.webContents) throw new Error("Renderer issue reports must come from the main window");
-    await openDesktopDiagnosticIssue(details);
-    return { opened: true };
-  });
-  ipcMain.handle("desktop:clear-local-data", async (event) => {
-    if (event.sender !== mainWindow?.webContents) throw new Error("Local data reset must come from the main window");
-    if (process.platform !== "darwin" || !app.isPackaged) throw new Error("Local data reset is only available in the packaged macOS app");
-    if (requestedUserDataDirectory) throw new Error("Local data reset is unavailable with a custom user-data directory");
-    if (localDataResetScheduled) return { scheduled: true };
-    await noteWindows.closeAll();
-
-    try {
-      await scheduleMacLocalDataReset({
-        appDataDirectory: app.getPath("appData"),
-        executablePath: app.getPath("exe"),
-        parentPid: process.pid,
-        userDataDirectory: app.getPath("userData"),
-      });
-    } catch (error) {
-      await writeDiagnostic("local-data-reset.schedule-failed", {
-        code: error instanceof LocalDataResetError ? error.code : "unexpected",
-        message: error instanceof Error ? error.message : String(error),
-        cause: error instanceof LocalDataResetError && error.cause instanceof Error ? error.cause.message : undefined,
-      });
-      return {
-        scheduled: false,
-        errorCode: error instanceof LocalDataResetError ? error.code : "unexpected",
-      };
-    }
-
-    // Only begin shutting down once the detached reset helper has definitely
-    // started. From this point on, exiting lets that helper remove userData and
-    // relaunch the app, so non-critical cleanup failures must not strand the
-    // application in a half-stopped state.
-    localDataResetScheduled = true;
-    isQuitting = true;
-    shutdownCleanupStarted = true;
-    const forcedExitTimer = setTimeout(() => app.exit(0), 5000);
-    forcedExitTimer.unref();
-    if (sidecarRestartTimer) {
-      clearTimeout(sidecarRestartTimer);
-      sidecarRestartTimer = null;
-    }
-    try {
-      shellMenuController.destroyTray();
-    } catch (error) {
-      void writeDiagnostic("local-data-reset.tray-cleanup-failed", {
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-    if (backupCheckTimer) clearInterval(backupCheckTimer);
-    await backupManager?.close();
-    await stopSidecar().catch((error) => writeDiagnostic("local-data-reset.sidecar-stop-failed", {
-      message: error instanceof Error ? error.message : String(error),
-    }));
-    const storageResults = await Promise.allSettled([
-      Promise.resolve().then(() => session.defaultSession.clearStorageData()),
-      Promise.resolve().then(() => session.defaultSession.clearCache()),
-    ]);
-    const storageFailure = storageResults.find((result) => result.status === "rejected");
-    if (storageFailure) {
-      void writeDiagnostic("local-data-reset.storage-cleanup-failed", {
-        message: storageFailure.reason instanceof Error ? storageFailure.reason.message : String(storageFailure.reason),
-      });
-    }
-
-    clearTimeout(forcedExitTimer);
-    setTimeout(() => app.exit(0), 50).unref();
-    return { scheduled: true };
-  });
-  ipcMain.handle("desktop:set-api-base-url", async (event, value) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) throw new Error("Instance changes must come from the main window");
-    if (instanceChangePending) throw new Error("An instance change is already in progress");
-    const normalized = typeof value === "string" ? value.trim().replace(/\/$/, "") : "";
-    if (normalized) {
-      let parsed;
-      try { parsed = new URL(normalized); } catch { throw new Error("Desktop API URL must be a valid HTTP(S) URL"); }
-      if (!instanceOrigin(parsed.href) || parsed.hash || parsed.search) throw new Error("Desktop API URL must use HTTP(S) without credentials, query, or fragment");
-    }
-    if (normalized === configuredApiBaseUrl) return configuredApiBaseUrl;
-    const previousAttachmentSession = attachmentSessionActive;
-    const previousInstanceUrl = configuredApiBaseUrl;
-    instanceChangePending = true;
-    attachmentSessionActive = false;
-    attachmentWriteback?.suspend();
-    try {
-      if (configuredApiBaseUrl && instanceOrigin(normalized) !== instanceOrigin(configuredApiBaseUrl)) {
-        const copy = desktopDialogCopy(app.getLocale());
-        const answer = await dialog.showMessageBox(mainWindow, {
-          type: "warning",
-          title: copy.switchInstanceTitle,
-          message: copy.switchInstanceMessage,
-          detail: `${configuredApiBaseUrl} → ${normalized}`,
-          buttons: [copy.cancel, copy.switchInstance], defaultId: 0, cancelId: 0,
-        });
-        if (answer.response !== 1) throw new Error("Instance change cancelled");
-        await noteWindows.closeAll();
-        await backupManager.setContext(null);
-        await saveDesktopSessionToken("");
-      }
-      // Note windows save into the current instance before it changes.
-      await noteWindows.closeAll();
-      scheduledTaskScheduler.clear();
-      await backupManager.setContext(null);
-      const temporaryInstancePath = `${instanceUrlPath()}.tmp`;
-      await writeFile(temporaryInstancePath, normalized, { mode: 0o600 });
-      await rename(temporaryInstancePath, instanceUrlPath());
-      configuredApiBaseUrl = normalized;
-      if (sidecar) {
-        await stopSidecar();
-        const nextSidecar = await startSidecar(activeAccountId);
-        if (!nextSidecar) throw new Error("EdgeEver sidecar is unavailable after changing instance");
-        await nextSidecar.waitUntilReady();
-      }
-      await refreshBackupContext(); void backupManager.tick();
-      return configuredApiBaseUrl;
-    } finally {
-      instanceChangePending = false;
-      if (configuredApiBaseUrl === previousInstanceUrl) attachmentSessionActive = previousAttachmentSession;
-    }
-  });
-  ipcMain.handle("desktop:update-status", () => desktopUpdateStatus());
-  ipcMain.handle("desktop:check-update", async () => {
-    try {
-      await checkForDesktopUpdate("manual", { force: true, throwOnError: true });
-    } catch (error) {
-      // Return structured details rather than losing them in Electron IPC errors.
-      if (!updateError) recordUpdateError(error, "check");
-    }
-    return desktopUpdateStatus();
-  });
-  ipcMain.handle("desktop:download-update", () => downloadTrustedDesktopUpdate("manual-download"));
-  ipcMain.handle("desktop:install-update", () => installDownloadedUpdate());
-  const authorizeAttachment = (event) => {
-    if (!isAppRendererSender(event) || instanceChangePending
-      || !isAllowedAppNavigation(event.senderFrame.url, desktopRendererEntryUrl())) {
-      throw new Error("Attachment request forbidden");
-    }
-  };
-  const attachmentScope = () => JSON.stringify([configuredApiBaseUrl, activeAccountId, desktopSessionToken]);
-  const requestAttachment = async (path, init, assertCurrent, progress) => {
-    assertCurrent();
-    const url = `${configuredApiBaseUrl}/api/v1${path}`;
-    const token = credentialForUrl(desktopSessionToken, desktopSessionTokenOrigin, url);
-    const cookies = await session.defaultSession.cookies.get({ url });
-    assertCurrent();
-    const headers = resourceRequestHeaders({ cookies, sessionToken: token });
-    const response = init.method === "PUT"
-      ? await uploadAttachmentSnapshot(net, url, { ...init, headers }, progress)
-      : await net.fetch(url, { ...init, headers, redirect: "error" });
-    try { assertCurrent(); } catch (error) { await response.body?.cancel(); throw error; }
-    return response;
-  };
-  attachmentWriteback = createAttachmentWritebackManager({
-    getContext: () => attachmentSessionActive && !instanceChangePending && activeAccountId
-      ? { key: attachmentScope(), directory: join(sidecarDataDirectory(activeAccountId), "opened-attachments") } : null,
-    resolveResourceId: async (url, assertCurrent) => {
-      if (url.startsWith("edgeever-resource:")) return resourceIdFromRequest(url);
-      const directory = stagedResourceDirectory();
-      const metadata = await readStagedResourceMetadata(directory, resourceIdFromRequest(url));
-      assertCurrent();
-      return isSafeResourceId(metadata.resourceId) ? metadata.resourceId : null;
-    },
-    replace: input => replaceAttachmentResource(requestAttachment, input),
-    onSaved: async ({ resource, bytes, assertCurrent }) => {
-      assertCurrent();
-      const directory = resourceCacheDirectory();
-      const currentSidecar = sidecar;
-      const bytesPath = join(directory, `${resource.id}.bin`);
-      await resourceCacheWrites.replace(bytesPath, async () => {
-        await mkdir(directory, { recursive: true, mode: 0o700 });
-        await restrictDirectory(directory);
-        assertCurrent();
-        await writeAttachmentFile(bytesPath, bytes);
-        await writeAttachmentFile(join(directory, `${resource.id}.json`), JSON.stringify({ contentType: resource.mimeType, byteSize: resource.byteSize, sha256: resource.sha256 }));
-      });
-      assertCurrent();
-      if (!currentSidecar) throw new Error("Sidecar unavailable");
-      await currentSidecar.request("resource.cache", { resource });
-      assertCurrent();
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (isAllowedAppNavigation(window.webContents.getURL(), desktopRendererEntryUrl())) {
-          window.webContents.send("desktop:attachment-resource-saved", resource);
-        }
-      }
-    },
-  });
-  registerAttachmentWritebackIpc(ipcMain, { manager: attachmentWriteback, authorize: authorizeAttachment, getScope: attachmentScope, reveal: path => shell.showItemInFolder(path) });
-  attachmentWritebackTimer = setInterval(() => {
-    void attachmentWriteback.tick().catch(error => writeDiagnostic("attachment.writeback-failed", { message: error.message }));
-  }, 2000);
-  registerAttachmentOpenIpc(ipcMain, {
-    writeback: attachmentWriteback,
-    authorize: authorizeAttachment,
-    getScope: attachmentScope,
-    getDirectory: () => join(sidecarDataDirectory(activeAccountId), "opened-attachments"),
-    readResource: async (url, signal, assertCurrent) => {
-      if (url.startsWith("edgeever-staged:")) return handleStagedResourceProtocolRequest(new Request(url, { signal }), assertCurrent);
-      return handleResourceProtocolRequest(new Request(url, { signal, cache: "reload" }), assertCurrent);
-    },
-    openPath: (path) => shell.openPath(path),
-  });
-  registerStagedResourceIpc(ipcMain, {
-    getStagedResourceDirectory: stagedResourceDirectory,
-    getResourceCacheDirectory: resourceCacheDirectory,
-    handleResourceProtocolRequest,
-  });
-  const macShareExtension = {
-    platform: process.platform,
-    packaged: app.isPackaged,
-    executablePath: process.execPath,
-    exists: existsSync,
-    execFile,
-  };
-  let macShareExtensionRegistration = Promise.resolve();
-  registerWeChatShareIpc(ipcMain, {
-    wechatShare,
-    macShareExtension,
-    getMacShareExtensionRegistration: () => macShareExtensionRegistration,
-    isAppRendererSender,
-    getMainWindow: () => mainWindow,
-    getUserDataPath: () => app.getPath("userData"),
-    openExternal: (url) => shell.openExternal(url),
-    getSystemVersion: () => process.getSystemVersion(),
+    ClipboardItem,
+    globalShortcut,
+    session,
+    net,
+    safeStorage,
+    powerMonitor,
+    utilityProcess,
+    projectRoot,
+    requestedUserDataDirectory,
+    sidecarAndStorage,
+    windowsController,
+    headingShortcutGuard,
+    noteWindowHeadingShortcutGuards,
+    desktopPublicFetch,
+    pluginPublicNetwork,
+    aiDirect,
+    scheduledTaskScheduler,
+    connectorScheduler,
+    desktopConnectorExecutor,
+    globalShortcutController,
+    screenshotImportController,
+    shellMenuController,
+    loginItems,
+    getMenuBarPreferences: () => menuBarPreferences,
+    getRecoveredAfterAbnormalExit: () => recoveredAfterAbnormalExit,
+    flushPendingScheduledTaskRuns,
+    desktopRuntimeSystemInfo,
+    openDesktopDiagnosticIssue,
+    writeDiagnostic,
+    desktopUpdateStatus,
+    checkForDesktopUpdate,
+    downloadTrustedDesktopUpdate,
+    installDownloadedUpdate,
+    recordUpdateError,
+    getUpdateError: () => updateError,
+    setQuitting: (value) => { isQuitting = value; },
+    setShutdownCleanupStarted: (value) => { shutdownCleanupStarted = value; },
+    onSetReleaseDesktopAcpSessions: (fn) => { releaseDesktopAcpSessions = fn; },
   });
 
-  macShareExtensionRegistration = registerMacShareExtension(macShareExtension).then((registered) => {
-    if (registered) void writeDiagnostic("share-extension.registered");
-  }).catch((error) => {
-    void writeDiagnostic("share-extension.register-failed", {
-      message: error instanceof Error ? error.message : String(error),
-    });
-  });
-  await createWindow({ show: !startHidden });
+  await windowsController.createWindow({ show: !startHidden });
   // Inspecting and ejecting mounted disk images invokes macOS command-line
   // tools and may take several seconds. Keep that maintenance off the
   // user-visible critical path so the first installed launch opens promptly.
@@ -1972,33 +591,25 @@ const startApplication = async () => {
     });
   });
   configureAutoUpdater();
-  handleOpenTarget(process.argv);
-  protocolUrlsReady = true;
-  while (pendingProtocolUrls.length > 0) handleProtocolUrl(pendingProtocolUrls.shift());
-  while (pendingShareFiles.length > 0) void wechatShare().importLocalFile(pendingShareFiles.shift());
+  windowsController.handleOpenTarget(process.argv);
+  windowsController.markProtocolUrlsReady();
   if (process.platform === "darwin" && app.isPackaged) {
-    void wechatShare().importPending();
-    setInterval(() => { void wechatShare().importPending(); }, 2_000).unref();
+    void windowsController.wechatShare().importPending();
+    setInterval(() => { void windowsController.wechatShare().importPending(); }, 2_000).unref();
   }
   app.on("activate", () => {
-    if (!showWindow(mainWindow)) void createWindow();
+    if (!showWindow(windowsController.getMainWindow())) void windowsController.createWindow();
     void checkForDesktopUpdate("activate");
   });
 };
 
-const pendingProtocolUrls = [];
-let protocolUrlsReady = false;
 app.on("open-url", (event, url) => {
   event.preventDefault();
-  if (!protocolUrlsReady) {
-    pendingProtocolUrls.push(url);
-    return;
-  }
-  handleProtocolUrl(url);
+  windowsController.queueOrHandleProtocolUrl(url);
 });
 
 void app.whenReady().then(startApplication).catch((error) => {
-  void showMainStartupFailure(error).catch((dialogError) => {
+  void windowsController.showMainStartupFailure(error).catch((dialogError) => {
     console.error("Failed to show the desktop startup error", dialogError);
     app.quit();
   });
@@ -2006,16 +617,18 @@ void app.whenReady().then(startApplication).catch((error) => {
 
 app.on("open-file", (event, filePath) => {
   event.preventDefault();
-  void importMarkdownFile(filePath);
+  void windowsController.importMarkdownFile(filePath);
 });
 
 app.on("second-instance", (_event, commandLine) => {
-  showWindow(mainWindow);
-  handleOpenTarget(commandLine);
+  showWindow(windowsController.getMainWindow());
+  windowsController.handleOpenTarget(commandLine);
 });
 
 app.on("window-all-closed", () => {
-  if (shouldQuitAfterAllWindowsClosed({ rendererOriginMigrationInProgress })) app.quit();
+  if (shouldQuitAfterAllWindowsClosed({ rendererOriginMigrationInProgress: sidecarAndStorage.isRendererOriginMigrationInProgress() })) {
+    app.quit();
+  }
 });
 
 app.on("before-quit", (event) => {
@@ -2027,26 +640,20 @@ app.on("before-quit", (event) => {
   screenshotImportController.cancelRegionSelection();
   globalShortcut.unregisterAll();
   scheduledTaskScheduler.clear();
-  rendererStartupGuard?.complete();
-  clearRendererUnresponsiveTimer();
-  if (sidecarRestartTimer) {
-    clearTimeout(sidecarRestartTimer);
-    sidecarRestartTimer = null;
-  }
+  windowsController.completeStartupGuard();
+  windowsController.clearRendererUnresponsiveTimer();
+  sidecarAndStorage.clearSidecarRestartTimer();
   if (updateCheckTimer) {
     clearInterval(updateCheckTimer);
     updateCheckTimer = null;
   }
   shellMenuController.destroyTray();
-  if (backupCheckTimer) clearInterval(backupCheckTimer);
-  if (attachmentWritebackTimer) clearInterval(attachmentWritebackTimer);
-  attachmentSessionActive = false;
-  attachmentWriteback?.suspend();
+  ipcCleanup?.stopBackgroundTimers();
   void (async () => {
-    await noteWindows.closeAll();
-    await backupManager?.close();
+    await windowsController.noteWindows.closeAll();
+    await ipcCleanup?.closeBackupManager();
     await releaseDesktopAcpSessions().catch(() => {});
-    await stopSidecar();
+    await sidecarAndStorage.stopSidecar();
     await unlink(crashMarkerPath()).catch(() => {});
     await writeDiagnostic("session.quit");
     app.quit();

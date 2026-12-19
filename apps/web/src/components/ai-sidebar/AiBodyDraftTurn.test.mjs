@@ -2,10 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const sidebar = read("./AiSidebar.tsx");
+const sidebar = [
+  read("./AiSidebar.tsx"),
+  read("./ai-sidebar-helpers.ts"),
+  read("./AiSidebarComposer.tsx"),
+  read("./AiSidebarConversationList.tsx"),
+].join("\n");
 const panel = read("./AiBodyDraftTurn.tsx");
 const hook = read("./useAiBodyDraft.ts");
-const editor = read("../EditorPane.tsx");
+const editor = `${read("../EditorPane.tsx")}\n${read("../editor/useEditorSelectionAi.ts")}`;
 const store = read("../../lib/ai-body-draft-store.ts");
 const mirror = read("../../lib/local-mirror.ts");
 

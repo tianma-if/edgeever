@@ -35,7 +35,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 - **笔记与结构化内容**：检索/读写 Markdown 笔记、笔记本树、标签、模板、历史版本与附件资源；并针对**思维导图/流程图/架构图、多维表格、海报、信息图**提供带乐观并发校验的专用结构化编辑 API。
 - **编辑器交互与自定义块**：读取/替换活动编辑器选区与实时文档（保留未保存草稿），注册自定义块级 `edgeever-plugin-embed` 渲染器。
-- **宿主界面扩展**：注册全局/工具栏命令、通知提示、带关键词定位的笔记跳转，以及使用宿主标准 Shell 控件（页头、搜索、标签页、空状态）的对话框/全屏自定义面板。
+- **宿主界面扩展**：注册全局/工具栏命令、通知提示、带关键词定位的笔记跳转、使用宿主标准 Shell 控件的对话框/全屏自定义面板，以及可自由编排的首页工作台卡片（Widget，支持声明式视图与自定义容器挂载）。
 - **内置 AI 与网络**：直接调用当前工作区已配置的 AI 模型生成文本或转录音视频（凭据由宿主保管，插件不接触 API Key）；支持浏览器直连请求与免凭据公开只读跨域抓取。
 - **本地持久化与桌面定时任务**：提供按插件与工作区隔离的键值存储、本地加密安全凭据、宿主自动渲染的统一设置表单，以及桌面端持久化 Cron 定时任务。
 - **无代码主题定制与外观感知**：仅凭 `manifest.json` 即可定制亮/暗双模式工作区语义配色、细粒度表面、代码块/阅读样式与排版密度；插件也可实时读取当前外观与主题令牌。
@@ -65,7 +65,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 - **必填字段**：`type: "plugin"`、`id`（反向域名格式）、`name`、`version`（SemVer）、`apiVersion: "2"`、`settingsUi: "host"`、`entry`（GitHub 分发固定 `./main.js`）。
 - **可选字段**：`description`、`author`、`locales`（BCP 47 键覆盖 `name`/`description`，最多 50 项）、`platforms`（`"web" | "desktop" | "android" | "ios"`）、`permissions`、`networkHosts`（纯主机名不含协议/端口/路径，支持 `*.example.com`）、`settings`（宿主渲染表单 Schema，最多 50 字段）。
-- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
+- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `ui:workbench` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
 - **入口生命周期**：`main.js` 默认导出 `{ activate(context), deactivate?() }`（TS 可用 `definePlugin(...)`）。`activate` 可返回清理函数；所有注册方法（命令、面板、Embed、事件）均返回 dispose 函数，停用时宿主也会自动回收。
 
 ### 2. API 命名空间速查
@@ -82,7 +82,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` 可传正文或 `noteId`；`use(templateId, notebookId)` 创建笔记 |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 单文件上限 100 MiB；`update` 需 `expectedContentHash` 乐观锁校验 |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | 实时编辑不丢失未保存草稿；`insertEmbed` **必填 `resourceId`**，可选 `previewResourceId`，`data` 上限 64 KiB，持久化为 `edgeever-plugin-embed` 块 |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `theme.get`, `panels.{register,open}` | `openNote(id, { search? })` 支持关键词定位；`theme.get()` 只读无需权限；`panels` 须声明 `purpose`（不支持自定义设置页），通过 `mount(el, { shell, requestClose, state })` 的 `shell.set()` 使用宿主 header/toolbar/empty，`beforeClose()` 可返回 `boolean` 或确认弹窗对象 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels`, `ui:workbench` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `theme.get`, `panels.{register,open}`, `workbench.{registerWidget,open}` | `openNote(id, { search? })` 支持关键词定位，`openNotebook(id)` / `openTag(tag)` 可直达指定笔记本或标签视图；`theme.get()` 只读无需权限；`panels` 须声明 `purpose`（不支持自定义设置页），通过 `mount(el, { shell, requestClose, state })` 的 `shell.set()` 使用宿主 header/toolbar/empty，`beforeClose()` 可返回 `boolean` 或确认弹窗对象；`workbench.registerWidget()` 注册首页工作台卡片（优先声明式 `render` 返回 `summary`/`stats`/`progress`/`items`/`actions`/`empty`，可选自定义 `mount(el, ctx)`，支持 `defaultSize`/`allowedSizes` 为 `compact \| wide \| full`、`chrome: "card" \| "frameless"` 无外框画布模式及 `refreshEvents` 可见时按需刷新） |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` 控制市场卡片展示，`menu?: boolean` 控制工具栏菜单展示（均默认 `true`） |
 | **`context.settings`** | *(无)* | `get`, `set`, `remove` | 仅操作当前插件的宿主托管配置；`get(key)` **不接受泛型**，返回 `Promise<string \| number \| boolean \| null>`；仅存当前设备不跨端同步 |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | 按工作区 + 插件 ID 隔离的本机轻量 KV 存储 |

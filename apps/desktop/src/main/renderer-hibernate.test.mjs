@@ -149,7 +149,9 @@ describe("desktop renderer hibernate controller", () => {
 
 describe("desktop renderer hibernate wiring", () => {
   test("reloads the existing webContents after a background persist handshake", () => {
-    const mainSource = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const mainSource = ["./index.mjs", "./main-windows-and-recovery.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preloadSource = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
 
     expect(mainSource).toContain("createRendererHibernateController");

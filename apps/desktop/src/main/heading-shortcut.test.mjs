@@ -86,7 +86,9 @@ describe("desktop heading shortcut guard", () => {
   });
 
   test("wires the guard through the desktop window and preload", () => {
-    const indexSource = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const indexSource = ["./index.mjs", "./main-windows-and-recovery.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preloadSource = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
 
     expect(indexSource).toContain('ipcMain.on("desktop:rich-text-heading-shortcut"');

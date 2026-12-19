@@ -16,7 +16,7 @@ describe("desktop note PDF", () => {
 
   test("the print window can only save its own PDF", () => {
     const preload = read("../preload/print.cjs");
-    const main = read("./index.mjs");
+    const main = `${read("./index.mjs")}\n${read("./main-ipc-handlers.mjs")}`;
     expect(preload).toContain('ipcRenderer.invoke("desktop:print-pdf")');
     expect(preload).not.toContain("edgeeverDesktop");
     expect(main).toContain('ipcMain.handle("desktop:print-pdf"');

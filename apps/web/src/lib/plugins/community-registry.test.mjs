@@ -247,8 +247,17 @@ describe("signed community registry", () => {
   });
 
   test("keeps startup official sync on the bundled registry", () => {
-    const host = readFileSync(new URL("./plugin-host.ts", import.meta.url), "utf8");
-    const workspace = readFileSync(new URL("../../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    const host = [
+      readFileSync(new URL("./plugin-host.ts", import.meta.url), "utf8"),
+      readFileSync(new URL("./plugin-host-install.ts", import.meta.url), "utf8"),
+      readFileSync(new URL("./plugin-host-helpers.ts", import.meta.url), "utf8"),
+      readFileSync(new URL("./plugin-context-data.ts", import.meta.url), "utf8"),
+      readFileSync(new URL("./plugin-context-runtime.ts", import.meta.url), "utf8"),
+    ].join("\n");
+    const workspace = [
+      readFileSync(new URL("../../components/WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../../hooks/useWorkspacePluginHost.ts", import.meta.url), "utf8"),
+    ].join("\n");
     expect(host).toContain("loadPluginMarketplace");
     expect(host).not.toContain("loadResolvedPluginMarketplace");
     expect(host).not.toContain("loadDisplayPluginMarketplace");

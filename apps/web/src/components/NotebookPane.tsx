@@ -1,25 +1,12 @@
-import { lazy, Suspense, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import * as m from "motion/react-m";
 import {
   ChevronLeft,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   Plus,
   LayoutGrid,
   LayoutList,
-  ListTodo,
-  Bell,
-  Bookmark,
-  Calendar,
-  Compass,
-  Inbox,
-  Network,
-  Puzzle,
-  Rss,
-  Sparkles,
   LayoutTemplate,
   BookPlus,
   ArrowDownWideNarrow,
@@ -27,10 +14,6 @@ import {
   Tag,
   Paperclip,
   Trash2,
-  CloudOff,
-  AlertTriangle,
-  RefreshCw,
-  CheckCircle2,
   CircleUserRound,
   Download,
   RotateCcw,
@@ -50,8 +33,6 @@ import { SidebarStarMilestoneCard } from "./SidebarStarMilestoneCard";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { NotebookTreeItem } from "./NotebookTreeItem";
 import { api, getConfiguredDesktopApiBaseUrl } from "@/lib/api";
-import { formatTransferBytes } from "@/lib/desktop-resources";
-import type { StagedUploadProgress } from "@/lib/desktop-sync";
 import { cn } from "@/lib/utils";
 import { useShowDescendantNotesPreference } from "@/lib/descendant-notes-preference";
 import type { Notebook, AuthUser, NoteCreateKind } from "@edgeever/shared";
@@ -69,469 +50,24 @@ import {
   writeNotebookTreeCollapsedIdsPreference,
   writeNotebookSortPreference,
 } from "@/lib/app-helpers";
-import type { PluginSidebarIcon } from "@edgeever/plugin-api";
 import type { EdgeEverPluginHost } from "@/lib/plugins/plugin-host";
-import { statusSettleMotion } from "@/lib/motion";
 import { ClientDownloadLinks } from "./ClientDownloadLinks";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { useDeployedUpdateNotice } from "@/hooks/useDeployedUpdateNotice";
 import { PluginToolbarMenu } from "./plugins/PluginToolbarMenu";
+import {
+  SidebarCollapseButton,
+  SidebarNavButton,
+  SidebarRailButton,
+  SidebarSectionLabel,
+  SidebarShortcutButton,
+  SidebarTrashShortcut,
+  renderPluginSidebarIcon,
+} from "./notebook-pane/SidebarPrimitives";
+import { SyncStatusBar } from "./notebook-pane/SyncStatusBar";
 
-const DesktopSyncIssuesDialog = lazy(() => import("./DesktopSyncIssuesDialog").then((module) => ({ default: module.DesktopSyncIssuesDialog })));
-
-const NOTEBOOK_SIDEBAR_ID = "edgeever-notebook-sidebar";
 const NOTEBOOK_DRAG_SCROLL_EDGE_PX = 56;
 const NOTEBOOK_DRAG_SCROLL_MAX_STEP_PX = 18;
-
-const renderPluginSidebarIcon = (icon: PluginSidebarIcon): ReactNode => {
-  switch (icon) {
-    case "list-todo":
-      return <ListTodo className="h-4 w-4" />;
-    case "calendar":
-      return <Calendar className="h-4 w-4" />;
-    case "bell":
-      return <Bell className="h-4 w-4" />;
-    case "inbox":
-      return <Inbox className="h-4 w-4" />;
-    case "sparkles":
-      return <Sparkles className="h-4 w-4" />;
-    case "bookmark":
-      return <Bookmark className="h-4 w-4" />;
-    case "compass":
-      return <Compass className="h-4 w-4" />;
-    case "rss":
-      return <Rss className="h-4 w-4" />;
-    case "network":
-      return <Network className="h-4 w-4" />;
-    default:
-      return <Puzzle className="h-4 w-4" />;
-  }
-};
-const SidebarNavButton = ({
-  active = false,
-  tone = "default",
-  icon,
-  label,
-  badge,
-  badgeTone = "default",
-  onClick,
-}: {
-  active?: boolean;
-  tone?: "default" | "warning";
-  icon: ReactNode;
-  label: string;
-  badge?: number;
-  badgeTone?: "default" | "danger";
-  onClick: () => void;
-}) => (
-  <button
-    className={cn(
-      "flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-xs font-medium leading-none transition-all duration-200",
-      tone === "warning"
-        ? "text-amber-700 hover:bg-amber-50/70 hover:text-amber-800"
-        : active
-          ? "edgeever-workspace-selection text-slate-950 font-medium"
-          : "text-slate-700 hover:bg-slate-50 hover:text-slate-950"
-    )}
-    type="button"
-    aria-current={active ? "page" : undefined}
-    onClick={onClick}
-  >
-    <span className="flex h-4 w-4 shrink-0 items-center justify-center transition-colors duration-200">{icon}</span>
-    <span className="min-w-0 flex-1 truncate">{label}</span>
-    {typeof badge === "number" && badge > 0 && (
-      <span
-        className={cn(
-          "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-          badgeTone === "danger"
-            ? "bg-rose-100 text-rose-700"
-            : "bg-slate-100 text-slate-600",
-        )}
-      >
-        {badge > 99 ? "99+" : badge}
-      </span>
-    )}
-  </button>
-);
-
-const SidebarShortcutButton = ({
-  active = false,
-  icon,
-  label,
-  onClick,
-  showTooltip = true,
-}: {
-  active?: boolean;
-  icon: ReactNode;
-  label: string;
-  onClick: () => void;
-  showTooltip?: boolean;
-}) => {
-  const button = (
-    <button
-      className={cn(
-        "flex h-8 min-w-0 w-full items-center justify-center rounded-md px-0 text-xs font-medium transition-colors duration-200",
-        active ? "edgeever-workspace-selection text-slate-950" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"
-      )}
-      type="button"
-      aria-current={active ? "page" : undefined}
-      aria-label={label}
-      onClick={onClick}
-    >
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>
-      <span className="sr-only">{label}</span>
-    </button>
-  );
-
-  return showTooltip ? (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
-    </Tooltip>
-  ) : (
-    button
-  );
-};
-
-const SidebarTrashShortcut = ({
-  active = false,
-  onOpenTrash,
-  onEmptyTrash,
-}: {
-  active?: boolean;
-  onOpenTrash: () => void;
-  onEmptyTrash: () => void;
-}) => {
-  const { t } = useTranslation();
-
-  return (
-    <div className="group relative min-w-0 [container-type:inline-size]">
-      <SidebarShortcutButton active={active} icon={<Trash2 className="h-4 w-4" />} label={t("notebookPane.trash")} onClick={onOpenTrash} showTooltip={false} />
-      <div className="pointer-events-none absolute right-0 top-full z-20 w-max pt-1 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-        <button
-          className="relative flex h-8 items-center gap-1.5 rounded-md border border-rose-200 bg-card px-2 text-xs font-medium text-rose-700 shadow-lg shadow-slate-900/10 transition-colors before:absolute before:-top-1 before:right-[calc(50cqw-4px)] before:h-2 before:w-2 before:rotate-45 before:border-l before:border-t before:border-rose-200 before:bg-card hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
-          type="button"
-          onClick={onEmptyTrash}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          {t("notebookPane.emptyTrash")}
-        </button>
-      </div>
-    </div>
-  );
-};
-
-const SidebarSectionLabel = ({
-  icon,
-  label,
-  collapsed = false,
-  collapsible = false,
-  onToggle,
-  toggleLabel,
-}: {
-  icon: ReactNode;
-  label: string;
-  collapsed?: boolean;
-  collapsible?: boolean;
-  onToggle?: () => void;
-  toggleLabel?: string;
-}) => {
-  const content = (
-    <>
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>
-      <span className="flex min-w-0 items-center gap-1">
-        <span className="truncate">{label}</span>
-        {collapsible ? (
-          <ChevronDown
-            className={cn(
-              "h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ease-out",
-              collapsed ? "-rotate-90" : "rotate-0",
-            )}
-            aria-hidden="true"
-          />
-        ) : null}
-      </span>
-    </>
-  );
-  const className = "flex h-9 min-w-0 flex-1 items-center gap-3 rounded-md px-3 text-left text-xs font-medium leading-none tracking-wide text-slate-500";
-
-  if (!collapsible || !onToggle || !toggleLabel) {
-    return <div className={className}>{content}</div>;
-  }
-
-  return (
-    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            className={cn(
-              className,
-              "transition-colors hover:bg-slate-50 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70",
-            )}
-            type="button"
-            data-notebook-section-toggle
-            aria-expanded={!collapsed}
-            aria-label={toggleLabel}
-            onClick={onToggle}
-          >
-            {content}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{toggleLabel}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-};
-
-const SidebarCollapseButton = ({
-  collapsed,
-  onToggle,
-  className,
-  tooltipSide = "bottom",
-  shortcutLabel,
-}: {
-  collapsed: boolean;
-  onToggle: () => void;
-  className?: string;
-  tooltipSide?: "top" | "right" | "bottom" | "left";
-  shortcutLabel?: string;
-}) => {
-  const { t } = useTranslation();
-  const label = t(collapsed ? "notebookPane.expandSidebar" : "notebookPane.collapseSidebar");
-  const tooltipLabel = shortcutLabel ? `${label} (${shortcutLabel})` : label;
-
-  return (
-    <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20",
-              className
-            )}
-            aria-label={label}
-            aria-expanded={!collapsed}
-            aria-controls={NOTEBOOK_SIDEBAR_ID}
-            onClick={onToggle}
-          >
-            {collapsed ? <ChevronsRight className="h-4 w-4" aria-hidden="true" /> : <ChevronsLeft className="h-4 w-4" aria-hidden="true" />}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side={tooltipSide}>{tooltipLabel}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-};
-
-const SidebarRailButton = ({
-  active = false,
-  icon,
-  label,
-  notice = false,
-  onClick,
-  disabled = false,
-}: {
-  active?: boolean;
-  icon: ReactNode;
-  label: string;
-  notice?: boolean;
-  onClick: () => void;
-  disabled?: boolean;
-}) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <button
-        type="button"
-        disabled={disabled}
-        aria-current={active ? "page" : undefined}
-        aria-label={label}
-        onClick={onClick}
-        className={cn(
-          "relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50",
-          active && "edgeever-workspace-selection text-slate-950"
-        )}
-      >
-        {icon}
-        {notice ? <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-[var(--workspace-sidebar)]" /> : null}
-      </button>
-    </TooltipTrigger>
-    <TooltipContent side="right">{label}</TooltipContent>
-  </Tooltip>
-);
-
-const getSyncStatusLabel = (summary: SyncQueueSummary, isOnline: boolean, isSyncing: boolean, t: ReturnType<typeof useTranslation>["t"]) => {
-  if (!isOnline) {
-    return summary.total > 0 ? t("notebookPane.sync.offlineWithPending", { count: summary.total }) : t("notebookPane.sync.offline");
-  }
-
-  if (isSyncing || summary.syncing > 0) {
-    return t("notebookPane.sync.syncing");
-  }
-
-  if (summary.conflict > 0) {
-    return t("notebookPane.sync.conflicts", { count: summary.conflict });
-  }
-
-  if (summary.error > 0) {
-    return t("notebookPane.sync.retry", { count: summary.error });
-  }
-
-  if (summary.pending > 0) {
-    return t("notebookPane.sync.pending", { count: summary.pending });
-  }
-
-  return t("notebookPane.sync.synced");
-};
-
-const SyncStatusBar = ({
-  summary,
-  isOnline,
-  isSyncing,
-  onSyncNow,
-  onDiscardConflicts,
-  notebooks,
-}: {
-  summary: SyncQueueSummary;
-  isOnline: boolean;
-  isSyncing: boolean;
-  onSyncNow: () => void;
-  onDiscardConflicts: () => void;
-  notebooks: Notebook[];
-}) => {
-  const { t } = useTranslation();
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const [stagedUpload, setStagedUpload] = useState<StagedUploadProgress | null>(null);
-  const [confirmedFilename, setConfirmedFilename] = useState<string | null>(null);
-
-  useEffect(() => {
-    let confirmedTimer: number | null = null;
-    const handleProgress = (event: Event) => {
-      const detail = (event as CustomEvent<StagedUploadProgress | null>).detail ?? null;
-      if (!detail) {
-        setStagedUpload(null);
-        return;
-      }
-      if (detail.phase === "confirmed") {
-        setStagedUpload(null);
-        setConfirmedFilename(detail.filename);
-        if (confirmedTimer !== null) window.clearTimeout(confirmedTimer);
-        confirmedTimer = window.setTimeout(() => {
-          setConfirmedFilename(null);
-        }, 4000);
-        return;
-      }
-      if (detail.phase === "error") {
-        setStagedUpload(null);
-        return;
-      }
-      setConfirmedFilename(null);
-      setStagedUpload(detail);
-    };
-    window.addEventListener("edgeever:staged-upload-progress", handleProgress);
-    return () => {
-      window.removeEventListener("edgeever:staged-upload-progress", handleProgress);
-      if (confirmedTimer !== null) window.clearTimeout(confirmedTimer);
-    };
-  }, []);
-
-  const hasQueuedWork = summary.total > 0;
-  const isPassiveSynced = isOnline && summary.conflict === 0 && !hasQueuedWork && !isSyncing && !stagedUpload && !confirmedFilename;
-  const baseLabel = getSyncStatusLabel(summary, isOnline, isSyncing, t);
-  const label = stagedUpload?.phase === "uploading" && stagedUpload.totalBytes > 0
-    ? t("notebookPane.sync.uploadingProgress", {
-        uploaded: formatTransferBytes(stagedUpload.uploadedBytes),
-        total: formatTransferBytes(stagedUpload.totalBytes),
-        percent: Math.min(100, Math.round((stagedUpload.uploadedBytes / stagedUpload.totalBytes) * 100)),
-      })
-    : stagedUpload?.phase === "completing"
-      ? t("notebookPane.sync.confirmingUpload")
-      : confirmedFilename && isOnline && !hasQueuedWork && !isSyncing
-        ? t("notebookPane.sync.uploadConfirmed", { filename: confirmedFilename })
-        : baseLabel;
-  const statusClassName = !isOnline
-    ? "h-7 border-slate-200 bg-slate-50 px-2.5 text-slate-600"
-    : summary.conflict > 0
-      ? "h-7 border-amber-200 bg-amber-50 px-2.5 text-amber-800"
-      : confirmedFilename && !hasQueuedWork && !isSyncing
-        ? "h-7 border-emerald-200 bg-emerald-50 px-2.5 text-emerald-700"
-        : hasQueuedWork || isSyncing || Boolean(stagedUpload)
-          ? "h-7 border-slate-200 bg-slate-50 px-2.5 text-slate-700"
-          : "h-6 border-transparent bg-transparent px-1.5 text-slate-500";
-
-  return (
-    <div
-      className={cn("flex items-center gap-1.5 rounded-md border transition-all duration-200", statusClassName)}
-      role="status"
-      aria-live="polite"
-    >
-      <m.span
-        key={label}
-        className="flex h-3.5 w-3.5 shrink-0 items-center justify-center"
-        aria-hidden="true"
-        {...statusSettleMotion}
-      >
-        {!isOnline ? (
-          <CloudOff className="h-3.5 w-3.5" />
-        ) : summary.conflict > 0 ? (
-          <AlertTriangle className="h-3.5 w-3.5" />
-        ) : hasQueuedWork || isSyncing ? (
-          <RefreshCw className={cn("h-3.5 w-3.5", isSyncing && "animate-spin")} />
-        ) : (
-          <CheckCircle2 className="h-3.5 w-3.5" />
-        )}
-      </m.span>
-      <button
-        className={cn(
-          "min-w-0 flex-1 truncate rounded-sm text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15",
-          isPassiveSynced && "hover:text-slate-800"
-        )}
-        type="button"
-        onClick={() => setDetailsOpen(true)}
-      >
-        {label}
-      </button>
-      {summary.conflict > 0 && (
-        <button
-          className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold leading-none text-amber-800 transition-colors hover:bg-card/70 disabled:opacity-50"
-          type="button"
-          disabled={!isOnline || isSyncing}
-          onClick={onDiscardConflicts}
-        >
-          {t("notebookPane.sync.discardConflicts")}
-        </button>
-      )}
-      {hasQueuedWork && (
-        <TooltipProvider delayDuration={0}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-card/70 disabled:opacity-50 transition-colors"
-                type="button"
-                aria-label={t("notebookPane.syncNow")}
-                disabled={!isOnline || isSyncing}
-                onClick={onSyncNow}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{t("notebookPane.syncNow")}</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      )}
-      {detailsOpen && (
-        <Suspense fallback={null}>
-          <DesktopSyncIssuesDialog
-            open={detailsOpen}
-            onOpenChange={setDetailsOpen}
-            notebooks={notebooks}
-            onSyncNow={onSyncNow}
-          />
-        </Suspense>
-      )}
-    </div>
-  );
-};
 
 export const NotebookPane = ({
   notebooks,
@@ -549,6 +85,8 @@ export const NotebookPane = ({
   onMoveNotebook,
   onMoveMemos,
   onBackToList,
+  isWorkbenchActive = false,
+  onOpenWorkbench,
   onOpenSharedWithMe,
   showSharedWithMe = false,
   onOpenTags,
@@ -590,6 +128,8 @@ export const NotebookPane = ({
   onMoveNotebook: (notebookId: string, targetNotebookId: string, position: NotebookDropPosition) => void;
   onMoveMemos: (memoIds: string[], targetNotebookId: string) => void;
   onBackToList: () => void;
+  isWorkbenchActive?: boolean;
+  onOpenWorkbench?: () => void;
   onOpenSharedWithMe?: () => void;
   showSharedWithMe?: boolean;
   onOpenTags: () => void;
@@ -866,8 +406,16 @@ export const NotebookPane = ({
         onDrop={stopNotebookDragAutoScroll}
       >
         <nav className="mb-1 space-y-1" aria-label={t("notebookPane.entries")}>
+          {onOpenWorkbench ? (
+            <SidebarNavButton
+              active={isWorkbenchActive}
+              icon={<LayoutGrid className="h-4 w-4" />}
+              label={t("workbench.navTitle")}
+              onClick={onOpenWorkbench}
+            />
+          ) : null}
           <SidebarNavButton
-            active={view === "notebook" && selectedNotebookId === null}
+            active={!isWorkbenchActive && view === "notebook" && selectedNotebookId === null}
             icon={<LayoutList className="h-4 w-4" />}
             label={t("notebookPane.allMemos")}
             onClick={onBackToList}
@@ -1037,8 +585,16 @@ export const NotebookPane = ({
             </div>
 
             <nav className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-1" aria-label={t("notebookPane.entries")}>
+              {onOpenWorkbench ? (
+                <SidebarRailButton
+                  active={isWorkbenchActive}
+                  icon={<LayoutGrid className="h-4 w-4" />}
+                  label={t("workbench.navTitle")}
+                  onClick={onOpenWorkbench}
+                />
+              ) : null}
               <SidebarRailButton
-                active={view === "notebook" && selectedNotebookId === null}
+                active={!isWorkbenchActive && view === "notebook" && selectedNotebookId === null}
                 icon={<LayoutList className="h-4 w-4" />}
                 label={t("notebookPane.allMemos")}
                 onClick={onBackToList}

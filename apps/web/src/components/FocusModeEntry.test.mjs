@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const editorPaneSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
-const diagramEditorPaneSource = readFileSync(new URL("./DiagramEditorPane.tsx", import.meta.url), "utf8");
+const editorPaneSource = [
+  readFileSync(new URL("./editor/EditorPaneHeader.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/EditorPaneMoreMenu.tsx", import.meta.url), "utf8"),
+].join("\n");
+const diagramEditorPaneSource = readFileSync(new URL("./diagram/DiagramEditorHeader.tsx", import.meta.url), "utf8");
 const infographicEditorPaneSource = readFileSync(new URL("./InfographicEditorPane.tsx", import.meta.url), "utf8");
 const topRowLeadingSource = readFileSync(new URL("./MemoEditorTopRowLeading.tsx", import.meta.url), "utf8");
 

@@ -133,11 +133,7 @@ describe("shouldDiscardBlankMobileNewMemo", () => {
   });
 
   test("wires blank-create discard into CreateMemoModal back & hardwareBackPress paths", () => {
-    const editorsSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
-    const createMemoSource = editorsSource.slice(
-      editorsSource.indexOf("export const CreateMemoModal ="),
-      editorsSource.indexOf("export const RichEditorModal ="),
-    );
+    const createMemoSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
 
     expect(createMemoSource).toContain("shouldDiscardBlankMobileNewMemo");
     expect(createMemoSource).toContain("onDismissRef.current()");

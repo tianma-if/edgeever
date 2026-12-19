@@ -9,6 +9,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { zhCN } from "../../../../packages/shared/src/i18n/zh-CN.ts";
 import { MemoCard } from "./MemoCard.tsx";
 
+const readMemoListPaneSource = () => [
+  readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./memo-list/MemoSelectionActionBar.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./memo-list/MemoListHeader.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./memo-list/MemoListContextMenu.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./memo-list/useMemoListEffects.ts", import.meta.url), "utf8"),
+].join("\n");
+
 const domGlobals = ["window", "document", "navigator", "HTMLElement", "IS_REACT_ACT_ENVIRONMENT", "matchMedia"];
 const originalGlobals = new Map(domGlobals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 let mountedRoot;
@@ -24,7 +32,10 @@ afterEach(async () => {
 
 describe("memo context menu", () => {
   test("opens link sharing at workspace level without requiring a text editor", () => {
-    const source = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+    const source = [
+      readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./workspace/WorkspaceSidebarAndList.tsx", import.meta.url), "utf8"),
+    ].join("\n");
     const dialogsSource = readFileSync(new URL("./WorkspaceDialogs.tsx", import.meta.url), "utf8");
     const handler = source.slice(source.indexOf("onRequestDocumentAction={(memoId:"), source.indexOf("onCopyMemoToWeChat={"));
 
@@ -38,7 +49,7 @@ describe("memo context menu", () => {
   });
 
   test("uses a Radix submenu for notebook moves so opening the picker does not close the menu", () => {
-    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const source = readMemoListPaneSource();
 
     expect(source).toContain("<DropdownMenuSub>");
     expect(source).toContain("<DropdownMenuSubTrigger");
@@ -47,7 +58,7 @@ describe("memo context menu", () => {
   });
 
   test("opens the card menu without a modal scroll lock so the list does not hitch", () => {
-    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const source = readMemoListPaneSource();
 
     expect(source).toContain("<DropdownMenu modal={false} open={true}");
     expect(source).toContain("data-[state=open]:animate-none");
@@ -57,7 +68,7 @@ describe("memo context menu", () => {
 
 describe("desktop memo list spacing", () => {
   test("reserves matching desktop scrollbar gutters on both sides", () => {
-    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const source = readMemoListPaneSource();
 
     expect(source).toContain("lg:px-2 lg:py-2 lg:pb-3 lg:[scrollbar-gutter:stable_both-edges]");
   });
@@ -65,7 +76,7 @@ describe("desktop memo list spacing", () => {
 
 describe("memo list windowing", () => {
   test("renders only virtualized memo cards instead of mapping the whole loaded list", () => {
-    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const source = readMemoListPaneSource();
 
     expect(source).toContain("useVirtualizer");
     expect(source).toContain("memoListVirtualizer.getVirtualItems()");
@@ -76,7 +87,7 @@ describe("memo list windowing", () => {
 
 describe("empty memo list creation", () => {
   test("does not forward the React click event as a memo kind", () => {
-    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const source = readMemoListPaneSource();
 
     expect(source).toContain('onClick={() => onCreateMemo()} disabled={isCreating}');
     expect(source).not.toContain('onClick={onCreateMemo} disabled={isCreating}');
@@ -85,13 +96,16 @@ describe("empty memo list creation", () => {
 
 describe("desktop bulk move", () => {
   test("keeps a user-chosen notebook instead of snapping back to the current notebook", () => {
-    const memoListSource = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
-    const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+    const memoListSource = readMemoListPaneSource();
+    const workspaceSource = [
+      readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("./workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8"),
+    ].join("\n");
 
     expect(memoListSource).toContain("resolveSelectionMoveTargetNotebookId");
     expect(memoListSource).toContain("disabled={selectedCount === 0 || !moveTargetNotebookId || isMoving || isTrashView || !canMove}");
     expect(workspaceSource).toContain("resolveSelectionMoveTargetNotebookId");
-    expect(workspaceSource).toContain("canMove={canMoveSelectedMemos}");
+    expect(workspaceSource).toContain("canMove={selectionActions.canMoveSelectedMemos}");
     expect(workspaceSource).not.toContain("setSelectionMoveTargetNotebookId(selectedNotebook.id)");
     expect(memoListSource).not.toContain("setMoveTargetNotebookId(notebook.id)");
   });
@@ -99,13 +113,13 @@ describe("desktop bulk move", () => {
 
 describe("desktop list options menu", () => {
   test("prefixes the list density trigger with the view label like filter and sort", () => {
-    const source = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const source = readMemoListPaneSource();
 
     expect(source).toContain('t("memoList.viewTitle", { label: activeListDensityLabel })');
   });
 
   test("omits redundant sidebar navigation items and only shows empty trash in trash view", () => {
-    const memoListSource = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
+    const memoListSource = readMemoListPaneSource();
     const mobileSheetsSource = readFileSync(new URL("./MemoListMobileSheets.tsx", import.meta.url), "utf8");
     const desktopMenu = memoListSource.split('aria-label={t("memoList.moreActions")}')[1]?.split("</DropdownMenuContent>")[0];
 
@@ -212,8 +226,11 @@ describe("desktop memo selection mode and modifier guard", () => {
   });
 
   test("exposes a desktop clear-selection banner and toggles the list menu item when in selection mode", () => {
-    const memoListSource = readFileSync(new URL("./MemoListPane.tsx", import.meta.url), "utf8");
-    const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+    const memoListSource = readMemoListPaneSource();
+    const workspaceSource = [
+      readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../hooks/useWorkspaceShortcutsAndBack.ts", import.meta.url), "utf8"),
+    ].join("\n");
 
     expect(memoListSource).toContain("data-memo-selection-banner");
     expect(memoListSource).toContain("onClick={onClearSelection}");

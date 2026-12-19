@@ -3,8 +3,14 @@ import { readFileSync } from "node:fs";
 
 const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-const memoListSource = readSource("../apps/web/src/components/MemoListPane.tsx");
-const workspaceSource = readSource("../apps/web/src/components/WorkspaceApp.tsx");
+const memoListSource = [
+  readSource("../apps/web/src/components/MemoListPane.tsx"),
+  readSource("../apps/web/src/components/memo-list/MemoListContextMenu.tsx"),
+].join("\n");
+const workspaceSource = [
+  readSource("../apps/web/src/components/WorkspaceApp.tsx"),
+  readSource("../apps/web/src/components/workspace/WorkspaceSidebarAndList.tsx"),
+].join("\n");
 const editorActionsSource = readSource("../apps/web/src/components/editor/useEditorDocumentActions.ts");
 
 describe("memo list WeChat copy", () => {

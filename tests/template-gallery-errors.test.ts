@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const templatesPaneSource = read("../apps/web/src/components/TemplatesPane.tsx");
-const workspaceSource = read("../apps/web/src/components/WorkspaceApp.tsx");
+const workspaceSource = [
+  read("../apps/web/src/components/WorkspaceApp.tsx"),
+  read("../apps/web/src/hooks/useWorkspaceMutations.ts"),
+].join("\n");
 
 describe("template gallery save failures", () => {
   test("shows a notice when creating a template fails", () => {

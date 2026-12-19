@@ -397,7 +397,13 @@ describe("page clip images", () => {
   });
 
   test("page and selection clips archive their images asynchronously after the note is created", () => {
-    const background = readFileSync(new URL("./src/background.ts", import.meta.url), "utf8");
+    const background = [
+      "./src/background.ts",
+      "./src/background/shared.ts",
+      "./src/background/image-archive.ts",
+      "./src/background/social-clips.ts",
+      "./src/background/page-platform-video.ts",
+    ].map((file) => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
     expect(background).toContain("archiveClipImages(settings, created.memo, contentMarkdown, page.url, tabId, null");
     expect(background).toContain("archiveClipImages(settings, created.memo, contentMarkdown, sourceUrl, tabId, frameId");
     expect(background).toContain("archiveClipImages(settings, created.memo, contentMarkdown, target.url, tabId, 0");

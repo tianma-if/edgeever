@@ -5,9 +5,17 @@ import { zhCN } from "../packages/shared/src/i18n/zh-CN";
 
 const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-const editorSource = readSource("../apps/web/src/components/EditorPane.tsx");
+const editorSource = [
+  readSource("../apps/web/src/components/EditorPane.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneHeader.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneMoreMenu.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneOverlays.tsx"),
+].join("\n");
 const editorActionsSource = readSource("../apps/web/src/components/editor/useEditorDocumentActions.ts");
-const memoListSource = readSource("../apps/web/src/components/MemoListPane.tsx");
+const memoListSource = [
+  readSource("../apps/web/src/components/MemoListPane.tsx"),
+  readSource("../apps/web/src/components/memo-list/MemoListContextMenu.tsx"),
+].join("\n");
 const shareDialogSource = readSource("../apps/web/src/components/dialogs/ShareMemoDialog.tsx");
 const publicShareSource = readSource("../apps/web/src/components/PublicSharePage.tsx");
 
@@ -15,8 +23,8 @@ describe("note sharing menu", () => {
   test("keeps sharing available while reading is locked and on the phone", () => {
     expect(editorActionsSource).toContain("if (canShareMemo) setShareOpen(true)");
     expect(editorActionsSource).not.toContain("if (!effectiveReadOnly) setShareOpen(true)");
-    expect(editorSource).toContain("canShareMemo: Boolean(memo && !readOnly)");
-    expect(editorSource).toContain("{!readOnly && (\n                  <DropdownMenuItem");
+    expect(editorSource).toContain("canShareMemo: Boolean(memo && !prefs.readOnly)");
+    expect(editorSource).toMatch(/\{!readOnly && \(\s*<DropdownMenuItem/);
     expect(editorSource).toContain('{!readOnly && editorColumnWidth >= 960 && (!mobileEditingActive || isMemoShared) && (');
     expect(editorSource).toContain("isMemoShared ? <Globe");
     expect(editorSource).toContain("aria-pressed={isMemoShared}");

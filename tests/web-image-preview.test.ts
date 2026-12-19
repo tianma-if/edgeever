@@ -5,7 +5,11 @@ const readSource = (path: string) => readFileSync(new URL(path, import.meta.url)
 
 const imageNodeSource = readSource("../apps/web/src/components/editor/ResizableImage.tsx");
 const imageViewerSource = readSource("../apps/web/src/components/editor/ImageViewer.tsx");
-const editorSource = readSource("../apps/web/src/components/EditorPane.tsx");
+const editorSource = [
+  readSource("../apps/web/src/components/EditorPane.tsx"),
+  readSource("../apps/web/src/components/editor/EditorPaneOverlays.tsx"),
+  readSource("../apps/web/src/components/editor/useEditorLinkInteractions.ts"),
+].join("\n");
 const englishSource = readSource("../packages/shared/src/i18n/en-US.ts");
 const chineseSource = readSource("../packages/shared/src/i18n/zh-CN.ts");
 
