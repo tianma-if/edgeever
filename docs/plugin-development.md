@@ -17,10 +17,10 @@ EdgeEver supports **client plugins (JavaScript)** and **no-code themes (declarat
   - [2. API Namespace Quick Reference](#2-api-namespace-quick-reference)
   - [3. Host-Rendered Settings (`settings` Schema) Rules](#3-host-rendered-settings-settings-schema-rules)
   - [4. Home Workbench Widgets (`ui.workbench`)](#4-home-workbench-widgets-uiworkbench)
-  - [Desktop Window Materials (`ui.window`)](#desktop-window-materials-uiwindow)
-  - [Reading and editing structured notes](#reading-and-editing-structured-notes)
-  - [5. Events (`PluginEventMap`)](#5-events-plugineventmap)
-  - [6. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#6-standard-error-codes-plugin_api_error_codes)
+  - [5. Desktop Window Materials (`ui.window`)](#5-desktop-window-materials-uiwindow)
+  - [6. Reading and Editing Structured Notes](#6-reading-and-editing-structured-notes)
+  - [7. Events (`PluginEventMap`)](#7-events-plugineventmap)
+  - [8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#8-standard-error-codes-plugin_api_error_codes)
 - [Themes (Theme Manifest)](#themes-theme-manifest)
   - [Manifest Rules & Mode Matching](#manifest-rules--mode-matching)
   - [Supported Tokens](#supported-tokens)
@@ -128,7 +128,7 @@ context.ui.workbench.registerWidget({
 });
 ```
 
-### Desktop Window Materials (`ui.window`)
+### 5. Desktop Window Materials (`ui.window`)
 
 Client plugins can use `context.ui.window` (no extra permission required) to enable native OS backdrop materials and an optional transparent window background on the desktop main window, pairing it with their own `styles.css` for translucent or liquid-glass themes:
 
@@ -153,7 +153,7 @@ html[data-edgeever-window-transparent="true"] {
 }
 ```
 
-### Reading and editing structured notes
+### 6. Reading and Editing Structured Notes
 
 `notes.query()` / `queryContent()` / `get()` expose `kind` (`text`, `mind-map`, `flowchart`, `architecture`, `table`, `poster`, `infographic`, `video`). Full notes include a detached `contentJson` copy while retaining the persisted payload in `contentMarkdown`.
 
@@ -164,7 +164,7 @@ html[data-edgeever-window-transparent="true"] {
 - **Infographics (`infographics`)**: `set_data`, `remove_data`, `insert_data` (1–100 ops/batch, nested key/index paths) plus `set_template` / `set_theme` (see `infographics.capabilities()`). Ordinary data edits preserve templates, theme overrides, canvas config, and chat history; validated by the AntV parser, and non-round-trippable values throw `INVALID_STRUCTURED_EDIT`.
 - **Transactional & sync safety**: Plugin writes recheck snapshots inside the local repository transaction; unresolved sync conflicts block further writes. Desktop hosts must provide the guarded native save bridge or throw `HOST_UPGRADE_REQUIRED` (no unguarded fallback). Cloud history retains the 5-minute snapshot policy. Maintainers can run `bun run test:plugin-sync` (included in `test:desktop:sidecar`, with optional `EDGE_EVER_LEGACY_SIDECAR_PATH` / `EDGE_EVER_LEGACY_MIGRATIONS_PATH` for upgrade verification).
 
-### 5. Events (`PluginEventMap`)
+### 7. Events (`PluginEventMap`)
 
 | Event | Payload | Description |
 | :--- | :--- | :--- |
@@ -179,7 +179,7 @@ html[data-edgeever-window-transparent="true"] {
 
 `note.created` includes `origin` when the current client creates a note from a template, including through `context.templates.use`. Existing handlers can continue to read `{ note }`. Plain creation, duplication, and merging leave `origin` absent. Notes that arrive through sync, including those created by external MCP or API calls, do not receive a local `note.created` event with template origin.
 
-### 6. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
+### 8. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
 
 Structured API errors carry `error.code`:
 

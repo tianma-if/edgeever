@@ -17,10 +17,10 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
   - [2. API 命名空间速查](#2-api-命名空间速查)
   - [3. 宿主托管设置（`settings` Schema）约束](#3-宿主托管设置settings-schema约束)
   - [4. 首页工作台卡片（`ui.workbench`）](#4-首页工作台卡片uiworkbench)
-  - [桌面窗口材质（`ui.window`）](#桌面窗口材质uiwindow)
-  - [5. 特殊笔记的读取与细项编辑](#5-特殊笔记的读取与细项编辑)
-  - [6. 事件清单（`PluginEventMap`）](#6-事件清单plugineventmap)
-  - [7. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#7-标准错误码plugin_api_error_codes)
+  - [5. 桌面窗口材质（`ui.window`）](#5-桌面窗口材质uiwindow)
+  - [6. 特殊笔记的读取与细项编辑](#6-特殊笔记的读取与细项编辑)
+  - [7. 事件清单（`PluginEventMap`）](#7-事件清单plugineventmap)
+  - [8. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#8-标准错误码plugin_api_error_codes)
 - [主题扩展（Theme Manifest）](#主题扩展theme-manifest)
   - [清单约束与模式匹配](#清单约束与模式匹配)
   - [支持的令牌（Tokens）](#支持的令牌tokens)
@@ -128,7 +128,7 @@ context.ui.workbench.registerWidget({
 });
 ```
 
-### 桌面窗口材质（`ui.window`）
+### 5. 桌面窗口材质（`ui.window`）
 
 客户端插件可通过 `context.ui.window`（无需额外权限）在桌面端主窗口动态启用系统原生窗口材质与可选透明底色，再配合插件自身的 `styles.css` 实现毛玻璃 / 液态玻璃风格外观：
 
@@ -153,7 +153,7 @@ html[data-edgeever-window-transparent="true"] {
 }
 ```
 
-### 5. 特殊笔记的读取与细项编辑
+### 6. 特殊笔记的读取与细项编辑
 
 `notes.query()` / `queryContent()` / `get()` 返回 `kind`（`text`、`mind-map`、`flowchart`、`architecture`、`table`、`poster`、`infographic`、`video`）；完整笔记附带只读副本 `contentJson`，持久化载荷保留在 `contentMarkdown`。
 
@@ -164,7 +164,7 @@ html[data-edgeever-window-transparent="true"] {
 - **信息图（`infographics`）**：支持 `set_data` / `remove_data` / `insert_data`（每批 1–100 项，路径为字段名与下标数组）及 `set_template` / `set_theme`（可用值见 `infographics.capabilities()`）。普通数据编辑保留模板、主题覆盖、画布和会话历史；经 AntV 解析器校验，不能无损回读的值直接抛 `INVALID_STRUCTURED_EDIT`。
 - **事务与跨端保护**：插件写入在本地仓库事务内二次校验快照；未解决同步冲突会阻塞写入。桌面端须使用原生事务保存桥，旧宿主抛 `HOST_UPGRADE_REQUIRED` 不回退。云端历史沿用 5 分钟快照策略。维护者可用 `bun run test:plugin-sync`（含于 `test:desktop:sidecar`，支持 `EDGE_EVER_LEGACY_SIDECAR_PATH` / `EDGE_EVER_LEGACY_MIGRATIONS_PATH` 验证旧数据升级）验证隔离端到端同步。
 
-### 6. 事件清单（`PluginEventMap`）
+### 7. 事件清单（`PluginEventMap`）
 
 | 事件名 | Payload | 说明 |
 | :--- | :--- | :--- |
@@ -179,7 +179,7 @@ html[data-edgeever-window-transparent="true"] {
 
 当前客户端从模板新建笔记时，`note.created` 会携带 `origin`，包括调用 `context.templates.use` 的情况。现有处理器可以继续读取 `{ note }`。普通新建、复制和合并时省略 `origin`。经同步拉取的笔记不会触发携带模板来源的本地 `note.created` 事件，包括由外部 MCP 或 API 调用创建的笔记。
 
-### 7. 标准错误码（`PLUGIN_API_ERROR_CODES`）
+### 8. 标准错误码（`PLUGIN_API_ERROR_CODES`）
 
 所有结构化 API 错误均挂载于 `error.code`：
 
