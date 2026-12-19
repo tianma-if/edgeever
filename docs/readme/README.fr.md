@@ -329,6 +329,10 @@ Le cœur logiciel d'EdgeEver et ses capacités d'auto-hébergement **resteront t
 - [Soutenir EdgeEver](../sponsor.md) — Don volontaire via WeChat Pay ou Alipay
 - [Parrains et partenaires](../partners.md) — Soutien en infrastructure, outils de développement, services ou partenariats communautaires
 
+### Conseil technique individuel payant (optionnel)
+
+Pour les signalements de bugs courants, demandes de fonctionnalités et questions générales de déploiement, veuillez d'abord utiliser [GitHub Issues](https://github.com/tianma-if/edgeever/issues). Si vous ou votre équipe avez besoin d'un **accompagnement technique dédié en 1-to-1** (architecture de déploiement privé ou en équipe, migration de données à grande échelle, intégration de workflows MCP / IA, ou conseil sur les plugins et le développement personnalisé), vous pouvez réserver une séance de conseil technique payant avec l'auteur au tarif de **500 CNY / heure** (sur rendez-vous selon disponibilité, hors livraison de développement de code sur mesure). Pour réserver, ajoutez le compte WeChat `m1245207870` (avec la mention « Technical Consulting ») ou envoyez un e-mail à [yingwaizhiying@gmail.com](mailto:yingwaizhiying@gmail.com) en précisant votre contexte et vos besoins.
+
 ## Remerciements
 
 - La conception du produit de prise de notes d'EdgeEver s'est également inspirée de l'expérience utilisateur publiquement accessible d'outils de prise de notes reconnus tels qu'[Evernote](https://evernote.com/) et [Notion](https://www.notion.com/). Les fonctionnalités associées ont été conçues et développées de manière totalement indépendante par EdgeEver.

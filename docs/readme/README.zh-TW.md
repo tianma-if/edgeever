@@ -334,6 +334,10 @@ EdgeEver 的核心產品與自行託管能力將**始終保持 AGPL-3.0 開源�
 - [支持 EdgeEver](../sponsor.zh-CN.md) —— 透過微信支付或支付寶自願贊助
 - [贊助商與合作夥伴](../partners.zh-CN.md) —— 支持基礎設施、開發工具、服務或社群合作
 
+### 付費 1v1 技術諮詢（可選）
+
+常規 Bug 回報、功能建議與通用部署問題，請優先在 [GitHub Issues](https://github.com/tianma-if/edgeever/issues) 回報。如果您或團隊需要 **1v1 專屬技術支援**（如私有化/團隊部署架構、大規模資料遷移、MCP / AI 工作流整合、外掛與二次開發指導等），可預約作者付費技術諮詢，收費標準為 **人民幣 ¥500 / 小時**（按排期預約，不含客製化程式碼開發交付）。如需預約，請加入微信 `m1245207870`（備註「技術諮詢」）或寄信至 [yingwaizhiying@gmail.com](mailto:yingwaizhiying@gmail.com) 說明背景與訴求。
+
 ## 致謝
 
 - EdgeEver 的筆記產品設計也參考了 [Evernote（印象筆記）](https://evernote.com/)、[Notion](https://www.notion.com/) 等成熟筆記工具的公開產品體驗。相關功能由 EdgeEver 獨立設計與實作。

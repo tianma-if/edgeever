@@ -326,6 +326,10 @@ EdgeEver's core software and self-hosting capabilities will **always remain free
 - [Support EdgeEver](docs/sponsor.md) — Voluntary donation via WeChat Pay or Alipay
 - [Sponsors & Partners](docs/partners.md) — Support infrastructure, developer tools, services, or community collaboration
 
+### Paid 1-on-1 Technical Consulting (Optional)
+
+For routine bug reports, feature requests, and general deployment questions, please use [GitHub Issues](https://github.com/tianma-if/edgeever/issues) first. If you or your team need **dedicated 1-on-1 technical support** (such as private/team deployment architecture, large-scale data migration, MCP / AI workflow integration, or plugin and secondary development guidance), you can book paid technical consulting with the author at **CNY 500 / hour** (by appointment, excluding custom code development delivery). To book, add WeChat `m1245207870` (with the note "Technical Consulting") or email [yingwaizhiying@gmail.com](mailto:yingwaizhiying@gmail.com) with your background and requirements.
+
 ## Acknowledgements
 
 - EdgeEver's note-taking product design was also informed by the publicly available product experiences of mature note-taking tools such as [Evernote](https://evernote.com/) and [Notion](https://www.notion.com/). The related features were independently designed and implemented by EdgeEver.

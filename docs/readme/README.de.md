@@ -327,6 +327,10 @@ Die Kernsoftware und Self-Hosting-Funktionen von EdgeEver bleiben **dauerhaft ko
 - [EdgeEver unterstützen](../sponsor.md) — Freiwillige Spende über WeChat Pay oder Alipay
 - [Sponsoren & Partner](../partners.md) — Unterstützung von Infrastruktur, Entwicklerwerkzeugen, Diensten oder Community-Kooperationen
 
+### Kostenpflichtige 1:1-Technikberatung (optional)
+
+Für reguläre Fehlerberichte, Funktionswünsche und allgemeine Fragen zur Bereitstellung nutze bitte zuerst [GitHub Issues](https://github.com/tianma-if/edgeever/issues). Wenn du oder dein Team **dedizierte 1:1-Unterstützung** benötigt (z. B. für private oder Team-Deployment-Architekturen, umfangreiche Datenmigrationen, MCP-/KI-Workflow-Integrationen sowie Beratung zu Plugins und Weiterentwicklung), kannst du eine kostenpflichtige technische Beratung beim Autor zum Tarif von **500 CNY / Stunde** buchen (nach Terminvereinbarung, ohne Auslieferung individueller Code-Entwicklung). Zur Terminvereinbarung füge WeChat `m1245207870` (mit dem Hinweis „Technical Consulting“) hinzu oder sende eine E-Mail mit deinem Hintergrund und Anliegen an [yingwaizhiying@gmail.com](mailto:yingwaizhiying@gmail.com).
+
 ## Danksagungen
 
 - Das Produktdesign der Notizfunktionen von EdgeEver wurde auch von öffentlich zugänglichen Produkterfahrungen ausgereifter Notiz-Tools wie [Evernote](https://evernote.com/) und [Notion](https://www.notion.com/) inspiriert. Die entsprechenden Funktionen wurden von EdgeEver unabhängig konzipiert und implementiert.

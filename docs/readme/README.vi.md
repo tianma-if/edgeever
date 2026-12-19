@@ -326,6 +326,10 @@ Phần lõi và khả năng tự lưu trữ của EdgeEver sẽ **luôn miễn p
 - [Hỗ trợ EdgeEver](../../docs/sponsor.md) — Ủng hộ tự nguyện qua WeChat Pay hoặc Alipay
 - [Nhà tài trợ & Đối tác](../../docs/partners.md) — Hỗ trợ hạ tầng, công cụ phát triển, dịch vụ hoặc hợp tác cộng đồng
 
+### Tư vấn kỹ thuật 1-kèm-1 có phí (tùy chọn)
+
+Đối với các báo lỗi thông thường, đề xuất tính năng và câu hỏi triển khai cơ bản, vui lòng ưu tiên gửi tại [GitHub Issues](https://github.com/tianma-if/edgeever/issues). Nếu bạn hoặc đội ngũ cần **hỗ trợ kỹ thuật chuyên biệt 1-kèm-1** (như kiến trúc triển khai riêng tư/nhóm, di chuyển dữ liệu quy mô lớn, tích hợp quy trình MCP / AI, hoặc hướng dẫn phát triển plugin và tùy biến mã nguồn), bạn có thể đặt lịch tư vấn kỹ thuật có phí với tác giả với mức phí **500 CNY / giờ** (đặt lịch theo thời gian trống, không bao gồm bàn giao phát triển mã nguồn theo yêu cầu). Để đặt lịch, vui lòng thêm WeChat `m1245207870` (ghi chú "Technical Consulting") hoặc gửi email tới [yingwaizhiying@gmail.com](mailto:yingwaizhiying@gmail.com) nêu rõ bối cảnh và nhu cầu của bạn.
+
 ## Lời cảm ơn
 
 - Thiết kế sản phẩm ghi chú của EdgeEver có tham khảo trải nghiệm sản phẩm công khai của các công cụ ghi chú trưởng thành như [Evernote](https://evernote.com/) và [Notion](https://www.notion.com/). Các tính năng liên quan được EdgeEver thiết kế và triển khai độc lập.

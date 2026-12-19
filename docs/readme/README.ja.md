@@ -327,6 +327,10 @@ EdgeEver のコア製品とセルフホスト機能は**今後もずっと AGPL-
 - [EdgeEver を支援する](../sponsor.md) — WeChat Pay または Alipay による自发的な寄付
 - [スポンサーとパートナー](../partners.md) — インフラ、開発ツール、サービス、コミュニティ連携の支援
 
+### 有料 1 対 1 技術コンサルティング（任意）
+
+通常の不具合報告、機能要望、一般的な導入に関する質問は、まず [GitHub Issues](https://github.com/tianma-if/edgeever/issues) へご投稿ください。個人またはチームで **1 対 1 の専任技術サポート**（プライベート／チーム向けデプロイ設計、大規模データ移行、MCP / AI ワークフロー連携、プラグイン開発や二次開発の相談など）が必要な場合は、作者による有料技術コンサルティングを **500人民元（CNY）/ 時間** にてご予約いただけます（スケジュール調整制・カスタムコードの開発納品は含みません）。ご予約の際は、WeChat `m1245207870`（備考欄に「技術相談」または「Technical Consulting」と記載）を追加するか、背景とご要望を添えて [yingwaizhiying@gmail.com](mailto:yingwaizhiying@gmail.com) までメールでお問い合わせください。
+
 ## 謝辞
 
 - ノート製品の設計は、[Evernote](https://evernote.com/) や [Notion](https://www.notion.com/) など成熟したノートツールの公開されている製品体験も参考にしています。関連機能は EdgeEver が独自に設計し、実装しています。
