@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+test("preserves drafts through navigation, id remapping, late saves and retries", () => {
+  const fixture = fileURLToPath(new URL("./HtmlEditorPane.fixture.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [fixture], { encoding: "utf8", timeout: 20_000 });
+  if (result.status !== 0) throw result.error ?? new Error(result.stderr || result.stdout);
+}, 25_000);
 
 const source = readFileSync(new URL("./HtmlEditorPane.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const focusStart = source.indexOf("{desktopFocusMode ? (");
@@ -50,15 +58,15 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     expect(source).not.toContain("if (desktopFocusMode) setHtmlSource");
     expect(source).toContain('const sourceMode = !desktopFocusMode && mode === "source";');
     expect(source).toContain("{sourceMode ? (");
-    expect(source).toContain('const [htmlSource, setHtmlSource] = useState(initialDocument?.html ?? "");');
-    expect(source).toContain("onChange={(value) => { setHtmlSource(value); markDirty(); }}");
+    expect(source).toContain('onChange={(htmlSource) => edit({ htmlSource })}');
     expect(source).toContain("document = createHtmlDocument(htmlSource, height);");
   });
 
   test("keeps existing save shortcuts, beforeunload warning, and guarded persistence", () => {
     expect(source).toContain('if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s")');
-    expect(source).toContain("window.addEventListener(\"beforeunload\", warn)");
-    expect(source).toContain('if (!dirty || readOnly) return undefined;');
+    const drafts = readFileSync(new URL("../hooks/useHtmlDrafts.ts", import.meta.url), "utf8");
+    expect(drafts).toContain('window.addEventListener("beforeunload", warn)');
+    expect(drafts).toContain("if (!drafts.size) return;");
     expect(source).toContain("if (readOnly || savingRef.current || !ready || !sessionRef.current) return false;");
     expect(source).toContain("contentMarkdown: serializeHtmlDocument(document),");
     expect(source).toContain("allowDestructiveOverwrite: true,");
@@ -70,7 +78,7 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     expect(source).toContain("min={HTML_DOCUMENT_MIN_HEIGHT}");
     expect(source).toContain("max={HTML_DOCUMENT_MAX_HEIGHT}");
     expect(source).toContain("aria-label={t(\"html.height\")}");
-    expect(source).toContain("if (next !== height) { setHeight(next); markDirty(); }");
+    expect(source).toContain("if (next !== height) edit({ height: next });");
     expect(source).not.toContain("Preview height");
     expect(source).not.toContain("预览高度");
   });

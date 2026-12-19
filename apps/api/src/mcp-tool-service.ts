@@ -822,7 +822,8 @@ export const callMcpTool = async (
       }
       const contentMarkdown = serializeHtmlDocument(document);
       const result = await updateMemoRecord(c.env.storage.db, auth.workspaceId, memoId, {
-        expectedRevision,
+        // Even a title-only request carries the source from the read above.
+        expectedRevision: expectedRevision ?? memo.revision,
         title,
         contentMarkdown,
         contentJson: markdownToDoc(htmlFallbackMarkdown(document)),

@@ -1,4 +1,5 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Clock3, History, RotateCcw, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -60,18 +61,21 @@ export const RevisionHistoryDialog = ({
     [currentMarkdown, formatContent, selectedRevision?.contentMarkdown]
   );
 
-  const diffSummary = useMemo(() => {
-    let changed = 0;
-    const len = diffRows.leftRows.length;
-    for (let index = 0; index < len; index += 1) {
-      const left = diffRows.leftRows[index];
-      const right = diffRows.rightRows[index];
-      if (left.state !== "same" || right.state !== "same") {
-        changed += 1;
-      }
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtual = diffRows.leftRows.length > 500;
+  const rows = useVirtualizer({
+    count: diffRows.leftRows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 29,
+    overscan: 10,
+    enabled: virtual,
+  });
+  useEffect(() => {
+    if (virtual) {
+      rows.measure();
+      rows.scrollToOffset(0);
     }
-    return { changed };
-  }, [diffRows]);
+  }, [diffRows, rows, virtual]);
 
   const restoreMutation = useMutation({
     mutationFn: (revisionId: string) => repository.restoreMemoRevision(memo.id, revisionId),
@@ -111,11 +115,11 @@ export const RevisionHistoryDialog = ({
               {selectedRevision && (
                 <span className={cn(
                   "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border transition-colors",
-                  diffSummary.changed > 0
+                  diffRows.changed > 0
                     ? "bg-amber-50/80 text-amber-800 border-amber-200/40"
                     : "bg-slate-50 text-slate-600 border-slate-200/50"
                 )}>
-                  {t("revisions.changedLines", { count: diffSummary.changed })}
+                  {t("revisions.changedLines", { count: diffRows.changed })}
                 </span>
               )}
             </div>
@@ -192,13 +196,16 @@ export const RevisionHistoryDialog = ({
               </div>
 
               {/* Unified Scroll Container */}
-              <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/20">
+              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-slate-50/20">
                 {diffRows.leftRows.length > 0 ? (
-                  <div className="divide-y divide-slate-100/50">
-                    {diffRows.leftRows.map((leftRow, idx) => {
+                  <div className="relative divide-y divide-slate-100/50" style={virtual ? { height: rows.getTotalSize() } : undefined}>
+                    {(virtual ? rows.getVirtualItems() : diffRows.leftRows.map((_, index) => ({ index, start: 0 }))).map(({ index: idx, start }) => {
+                      const leftRow = diffRows.leftRows[idx];
                       const rightRow = diffRows.rightRows[idx];
                       return (
-                        <div key={idx} className="grid grid-cols-2 divide-x divide-slate-200/80">
+                        <div key={idx} data-index={idx} ref={virtual ? rows.measureElement : undefined}
+                          style={virtual ? { position: "absolute", top: 0, width: "100%", transform: `translateY(${start}px)` } : undefined}
+                          className="grid grid-cols-2 divide-x divide-slate-200/80">
                           {/* Left Cell (History) */}
                           <div
                             className={cn(

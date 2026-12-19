@@ -99,7 +99,7 @@ describe("HTML revision history source display", () => {
     const restore = editor.slice(restoreStart, editor.indexOf("/>", restoreStart));
     expect(restoreStart).toBeGreaterThan(-1);
     expect(restore).toContain("const next = parseHtmlDocument(restoredMemo.contentMarkdown);");
-    expect(restore).toContain("setHtmlSource(next.html);");
+    expect(restore).toContain("setFields({ base: restoredMemo, htmlSource: next.html, height: next.height,");
     expect(restore).toContain("await onSaved(restoredMemo);");
   });
 });

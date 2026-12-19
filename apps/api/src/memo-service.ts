@@ -1714,7 +1714,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
   let contentJson =
     input.contentJson !== undefined
       ? input.contentJson
-      : input.contentMarkdown !== undefined
+      : input.contentMarkdown !== undefined && !hasHtmlDocumentMarker(contentMarkdown)
         ? markdownToDoc(contentMarkdown)
         : currentContentJson;
   let contentText = hasDocumentUpdate ? docToText(contentJson) : current.content_text;
@@ -1988,8 +1988,10 @@ export const updateMemoRecord = retryAtTableCutover(async (
     statements.push(...await rowPageWrites(db, workspaceId, id, effectiveTable,
       syncedRows, deleted, actor, actorLabel, updatedAt));
   }
-  const guardedTableMutation = !!current.row_table_id || sharedRevision !== null || current.shared_table_revision != null || !!currentTable || !!nextTable;
-  if (guardedTableMutation) {
+  // Recheck inside the atomic batch in case another edit landed after the initial read.
+  const guardRevision = currentIsHtml || !!current.row_table_id || sharedRevision !== null
+    || current.shared_table_revision != null || !!currentTable || !!nextTable;
+  if (guardRevision) {
     statements.unshift(db.prepare(
       `INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
         SELECT 1 FROM memos m JOIN memo_contents c ON c.memo_id = m.id
@@ -2031,7 +2033,7 @@ export const updateMemoRecord = retryAtTableCutover(async (
     if (error instanceof AppError && error.code === "revision_conflict") {
       return { error: error.code, message: error.message, status: error.status };
     }
-    if (guardedTableMutation) {
+    if (guardRevision) {
       const latest = await db.prepare(`SELECT revision FROM memo_contents WHERE memo_id = ?`).bind(id).first<number>("revision");
       if (latest !== current.revision) return { error: "revision_conflict", message: "Memo was updated elsewhere. Reload before saving.", status: 409 };
     }

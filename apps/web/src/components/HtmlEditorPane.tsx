@@ -28,11 +28,14 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatHtmlRevisionSource } from "@/lib/html-revision-source";
 import { downloadHtmlNoteSource } from "@/lib/html-source-export";
 import { isLocalMemoId } from "@/lib/local-mirror";
+import { advanceStructuredMemoSyncBase } from "@/lib/structured-memo-sync";
+import { MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn, parseTagsText } from "@/lib/utils";
 import { createLocalEditSession, requiresLocalEditSession } from "./editor/editor-pane-helpers";
 import { IconTooltip } from "./editor/EditorPaneChrome";
 import { HtmlDocumentFrame } from "./HtmlDocumentFrame";
+import type { HtmlDraft } from "@/hooks/useHtmlDrafts";
 import { HtmlSourceEditor } from "./HtmlSourceEditor";
 import { MEMO_EDITOR_METADATA_ROW_CLASS_NAME, MEMO_EDITOR_TOP_ROW_CLASS_NAME } from "./MemoEditorChromeDensity";
 import { MemoEditorHeaderActions } from "./MemoEditorHeaderActions";
@@ -41,6 +44,7 @@ import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "./MemoEditor
 import { MemoTitleInput } from "./MemoTitleInput";
 
 type Props = {
+  drafts: Map<string, HtmlDraft>;
   memo: MemoDetail;
   notebooks: Notebook[];
   repository: EdgeEverRepository;
@@ -62,6 +66,7 @@ type Props = {
 };
 
 export default function HtmlEditorPane({
+  drafts,
   memo,
   notebooks,
   repository,
@@ -86,19 +91,24 @@ export default function HtmlEditorPane({
   const initialDocument = useMemo(() => parseHtmlDocument(memo.contentMarkdown), [memo.contentMarkdown]);
   const editable = !readOnly && Boolean(initialDocument);
   const notebookOptions = useMemo(() => getNotebookMoveOptions(notebooks), [notebooks]);
-  const [htmlSource, setHtmlSource] = useState(initialDocument?.html ?? "");
-  const [height, setHeight] = useState(initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT);
-  const [heightInput, setHeightInput] = useState(String(initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT));
+  const [initialDraft] = useState(() => editable ? drafts.get(memo.id) : undefined);
+  const [fields, setFields] = useState<HtmlDraft>(() => initialDraft ?? {
+    base: memo,
+    htmlSource: initialDocument?.html ?? "",
+    height: initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT,
+    title: memo.title ?? "",
+    tagsText: memo.tags.join(", "),
+  });
+  const { htmlSource, height, title, tagsText } = fields;
+  const [heightInput, setHeightInput] = useState(String(height));
   const [rendered, setRendered] = useState(() => ({
     html: initialDocument?.html ?? "",
     height: initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT,
   }));
-  const [title, setTitle] = useState(memo.title ?? "");
-  const [tagsText, setTagsText] = useState(memo.tags.join(", "));
-  const [mode, setMode] = useState<"preview" | "source">("preview");
+  const [mode, setMode] = useState<"preview" | "source">(initialDraft ? "source" : "preview");
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(Boolean(initialDraft));
   const [error, setError] = useState<string | null>(null);
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
   const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
@@ -109,16 +119,22 @@ export default function HtmlEditorPane({
   const memoRef = useRef(memo);
   const sessionRef = useRef<MemoEditSession | null>(null);
   const savingRef = useRef(false);
-  const dirtyRef = useRef(false);
+  const dirtyRef = useRef(dirty);
   const mountedRef = useRef(true);
   const handledDocumentActionRef = useRef<number | null>(null);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
-dirtyRef.current = dirty;
 
   useEffect(() => {
     mountedRef.current = true;
+    const handleMemoSyncAcknowledged = (event: Event) => {
+      const receipt = (event as CustomEvent<MemoDetail>).detail;
+      if (!receipt) return;
+      memoRef.current = advanceStructuredMemoSyncBase(memoRef.current, receipt);
+    };
+    window.addEventListener(MEMO_SYNC_ACKNOWLEDGED_EVENT, handleMemoSyncAcknowledged);
     return () => {
       mountedRef.current = false;
+      window.removeEventListener(MEMO_SYNC_ACKNOWLEDGED_EVENT, handleMemoSyncAcknowledged);
       if (memoIdCopyTimerRef.current !== null) {
         window.clearTimeout(memoIdCopyTimerRef.current);
         memoIdCopyTimerRef.current = null;
@@ -126,7 +142,10 @@ dirtyRef.current = dirty;
     };
   }, []);
 
-  const markDirty = () => {
+  const edit = (change: Partial<HtmlDraft>) => {
+    const draft = { ...(drafts.get(memo.id) ?? fields), ...change };
+    drafts.set(memo.id, draft);
+    setFields(draft);
     dirtyRef.current = true;
     setDirty(true);
     setError(null);
@@ -138,10 +157,7 @@ dirtyRef.current = dirty;
     const next = parseHtmlDocument(memo.contentMarkdown);
     if (!next) return;
     memoRef.current = memo;
-    setTitle(memo.title ?? "");
-    setTagsText(memo.tags.join(", "));
-    setHtmlSource(next.html);
-    setHeight(next.height);
+    setFields({ base: memo, htmlSource: next.html, height: next.height, title: memo.title ?? "", tagsText: memo.tags.join(", ") });
     setHeightInput(String(next.height));
     setRendered({ html: next.html, height: next.height });
   }, [memo.id, memo.revision, memo.contentMarkdown, memo.title, memo.tags]);
@@ -174,6 +190,9 @@ dirtyRef.current = dirty;
       if (options?.switchToPreview !== false) setMode("preview");
       return true;
     }
+    const pending = drafts.get(memo.id);
+    if (!pending) return false;
+    const { htmlSource, height, title, tagsText } = pending;
     let document: HtmlDocument;
     try {
       document = createHtmlDocument(htmlSource, height);
@@ -181,7 +200,12 @@ dirtyRef.current = dirty;
       setError(t("html.invalidHtml"));
       return false;
     }
-    const currentMemo = memoRef.current;
+    // A draft restored after navigation can predate a sync from another client.
+    const { base } = pending;
+    const changedElsewhere = base.contentMarkdown !== memo.contentMarkdown
+      || base.title !== memo.title || JSON.stringify(base.tags) !== JSON.stringify(memo.tags);
+    if (changedElsewhere && !window.confirm(t("aiAssistant.sidebar.draft.noteChanged"))) return false;
+    const currentMemo = changedElsewhere ? memo : memoRef.current;
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -198,16 +222,21 @@ dirtyRef.current = dirty;
       });
       const savedMemo = { ...result.memo, id: currentMemo.id };
       memoRef.current = savedMemo;
-      dirtyRef.current = false;
-      if (mountedRef.current) {
-        setDirty(false);
-        setRendered({ html: document.html, height: document.height });
-        setHeightInput(String(document.height));
-        setTitle(savedMemo.title ?? "");
-        setTagsText(savedMemo.tags.join(", "));
-        if (options?.switchToPreview !== false) setMode("preview");
-      }
       await onSaved(savedMemo);
+      if (mountedRef.current) setRendered({ html: document.html, height: document.height });
+      // Each edit replaces the draft object, even during cache refresh. Only
+      // acknowledge the exact snapshot written by this request.
+      const latest = drafts.get(currentMemo.id);
+      if (latest && latest !== pending && latest.base === pending.base) {
+        drafts.set(currentMemo.id, { ...latest, base: savedMemo });
+      }
+      if (!mountedRef.current || latest !== pending) return false;
+      drafts.delete(currentMemo.id);
+      dirtyRef.current = false;
+      setDirty(false);
+      setHeightInput(String(document.height));
+      setFields({ ...pending, base: savedMemo, title: savedMemo.title ?? "", tagsText: savedMemo.tags.join(", ") });
+      if (options?.switchToPreview !== false) setMode("preview");
       return true;
     } catch (caught) {
       if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("html.saveError"));
@@ -217,20 +246,13 @@ dirtyRef.current = dirty;
       if (mountedRef.current) setSaving(false);
     }
   };
-saveRef.current = () => save();
+  saveRef.current = () => save();
 
   useEffect(() => {
     if (!onRegisterPendingSave) return;
     onRegisterPendingSave(() => saveRef.current());
     return () => onRegisterPendingSave(null);
   }, [onRegisterPendingSave]);
-
-  useEffect(() => {
-    if (!dirty || readOnly) return undefined;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, readOnly]);
 
   useEffect(() => {
     if (desktopFocusMode) setMode("preview");
@@ -335,7 +357,7 @@ saveRef.current = () => save();
         {t(isLocalMemo ? "editor.copyNoteIdAfterSync" : "editor.copyNoteId")}
       </DropdownMenuItem>
       {!readOnly && (
-        <DropdownMenuItem onClick={() => setHistoryOpen(true)}>
+        <DropdownMenuItem disabled={saving} onClick={() => setHistoryOpen(true)}>
           <History className="h-4 w-4 text-slate-500" />
           {t("editor.versionHistory")}
         </DropdownMenuItem>
@@ -471,7 +493,7 @@ saveRef.current = () => save();
               titleInput={
                 <MemoTitleInput
                   value={title}
-                  onValueChange={(value) => { setTitle(value); markDirty(); }}
+                  onValueChange={(title) => edit({ title })}
                   readOnly={!editable}
                   placeholder={t("html.name")}
                   ariaLabel={t("html.title")}
@@ -490,7 +512,7 @@ saveRef.current = () => save();
               tagsText={tagsText}
               title={title}
               onMobileNotebookPickerOpenChange={setMobileNotebookPickerOpen}
-              onTagsChange={(value) => { setTagsText(value); markDirty(); }}
+              onTagsChange={(tagsText) => edit({ tagsText })}
               onNotebookChange={handleNotebookChange}
             />
           </div>
@@ -564,7 +586,7 @@ saveRef.current = () => save();
                 setHeightInput(raw);
                 const next = Number(raw);
                 if (raw.trim() === "" || !Number.isInteger(next) || next < HTML_DOCUMENT_MIN_HEIGHT || next > HTML_DOCUMENT_MAX_HEIGHT) return;
-                if (next !== height) { setHeight(next); markDirty(); }
+                if (next !== height) edit({ height: next });
               }}
               onBlur={() => {
                 const next = Number(heightInput);
@@ -572,9 +594,8 @@ saveRef.current = () => save();
                   setHeightInput(String(height));
                   return;
                 }
-                setHeight(next);
                 setHeightInput(String(next));
-                if (next !== height) markDirty();
+                if (next !== height) edit({ height: next });
               }}
             />
             <span aria-hidden="true">px</span>
@@ -591,7 +612,7 @@ saveRef.current = () => save();
           <div className="mx-auto h-full min-h-[360px] w-full max-w-6xl">
             <HtmlSourceEditor
               value={htmlSource}
-              onChange={(value) => { setHtmlSource(value); markDirty(); }}
+              onChange={(htmlSource) => edit({ htmlSource })}
               readOnly={!editable}
               dark={resolvedTheme === "dark"}
               ariaLabel={t("html.sourceLabel")}
@@ -620,15 +641,13 @@ saveRef.current = () => save();
             setHistoryOpen(false);
             const next = parseHtmlDocument(restoredMemo.contentMarkdown);
             memoRef.current = restoredMemo;
+            drafts.delete(restoredMemo.id);
             dirtyRef.current = false;
             if (mountedRef.current) {
               setDirty(false);
               setError(null);
-              setTitle(restoredMemo.title ?? "");
-              setTagsText(restoredMemo.tags.join(", "));
               if (next) {
-                setHtmlSource(next.html);
-                setHeight(next.height);
+                setFields({ base: restoredMemo, htmlSource: next.html, height: next.height, title: restoredMemo.title ?? "", tagsText: restoredMemo.tags.join(", ") });
                 setHeightInput(String(next.height));
                 setRendered({ html: next.html, height: next.height });
               }

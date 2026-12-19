@@ -4,6 +4,10 @@ export type RevisionDiffRow = {
   state: "same" | "changed" | "empty";
 };
 
+// Keep exact LCS alignment for ordinary revisions. For large rewrites compare
+// the unmatched lines by position, preserving both sources and line numbers.
+const MAX_DIFF_CELLS = 2_000_000;
+
 export const buildRevisionDiffRows = (left: string, right: string) => {
   const leftLines = left.split("\n");
   const rightLines = right.split("\n");
@@ -44,13 +48,35 @@ export const buildRevisionDiffRows = (left: string, right: string) => {
 
   const midLeftLength = leftLength - suffix - prefix;
   const midRightLength = rightLength - suffix - prefix;
-  const matrix: number[][] = Array.from({ length: midLeftLength + 1 }, () => Array(midRightLength + 1).fill(0));
+  if ((midLeftLength + 1) * (midRightLength + 1) > MAX_DIFF_CELLS) {
+    const middle = Math.max(midLeftLength, midRightLength);
+    let changed = 0;
+    for (let offset = 0; offset < middle + suffix; offset++) {
+      const trailing = offset >= middle;
+      const l = trailing ? leftLength - suffix + offset - middle : prefix + offset;
+      const r = trailing ? rightLength - suffix + offset - middle : prefix + offset;
+      const hasLeft = trailing || offset < midLeftLength;
+      const hasRight = trailing || offset < midRightLength;
+      const same = hasLeft && hasRight && leftLines[l] === rightLines[r];
+      if (!same) changed++;
+      leftRows.push(hasLeft
+        ? { lineNumber: l + 1, text: leftLines[l], state: same ? "same" : "changed" }
+        : { lineNumber: null, text: "", state: "empty" });
+      rightRows.push(hasRight
+        ? { lineNumber: r + 1, text: rightLines[r], state: same ? "same" : "changed" }
+        : { lineNumber: null, text: "", state: "empty" });
+    }
+    return { changed, leftRows, rightRows };
+  }
+  const stride = midRightLength + 1;
+  const matrix = new Uint32Array((midLeftLength + 1) * stride);
 
   for (let leftIndex = 1; leftIndex <= midLeftLength; leftIndex += 1) {
     for (let rightIndex = 1; rightIndex <= midRightLength; rightIndex += 1) {
-      matrix[leftIndex][rightIndex] = leftLines[prefix + leftIndex - 1] === rightLines[prefix + rightIndex - 1]
-        ? matrix[leftIndex - 1][rightIndex - 1] + 1
-        : Math.max(matrix[leftIndex - 1][rightIndex], matrix[leftIndex][rightIndex - 1]);
+      const cell = leftIndex * stride + rightIndex;
+      matrix[cell] = leftLines[prefix + leftIndex - 1] === rightLines[prefix + rightIndex - 1]
+        ? matrix[cell - stride - 1] + 1
+        : Math.max(matrix[cell - stride], matrix[cell - 1]);
     }
   }
 
@@ -63,13 +89,14 @@ export const buildRevisionDiffRows = (left: string, right: string) => {
   let rightIndex = midRightLength;
 
   while (leftIndex > 0 || rightIndex > 0) {
+    const cell = leftIndex * stride + rightIndex;
     const leftLine = leftLines[prefix + leftIndex - 1];
     const rightLine = rightLines[prefix + rightIndex - 1];
     if (leftIndex > 0 && rightIndex > 0 && leftLine === rightLine) {
       actions.push({ type: "same", left: leftLine, right: rightLine });
       leftIndex -= 1;
       rightIndex -= 1;
-    } else if (rightIndex > 0 && (leftIndex === 0 || matrix[leftIndex][rightIndex - 1] >= matrix[leftIndex - 1][rightIndex])) {
+    } else if (rightIndex > 0 && (leftIndex === 0 || matrix[cell - 1] >= matrix[cell - stride])) {
       actions.push({ type: "added", line: rightLine });
       rightIndex -= 1;
     } else {

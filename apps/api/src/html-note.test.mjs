@@ -22,7 +22,15 @@ class SqliteD1PreparedStatement {
   }
   bind(...bindings) { return new SqliteD1PreparedStatement(this.db, this.sql, bindings); }
   async all() { return { results: this.db.query(this.sql).all(...this.bindings), success: true, meta: {} }; }
-  async first() { return this.db.query(this.sql).get(...this.bindings) ?? null; }
+  async first(column) {
+    const row = this.db.query(this.sql).get(...this.bindings);
+    if (row?.content_markdown && this.db.afterMemoRead) {
+      const edit = this.db.afterMemoRead;
+      delete this.db.afterMemoRead;
+      await edit();
+    }
+    return (column ? row?.[column] : row) ?? null;
+  }
   async run() {
     const result = this.db.query(this.sql).run(...this.bindings);
     return { success: true, meta: { changes: result.changes } };
@@ -67,6 +75,29 @@ const setup = (options = {}) => {
 };
 
 describe("HTML note MCP flow and write guards", () => {
+  for (const stage of ["after read", "before batch"]) {
+    test(`rejects stale title-only edits without expectedRevision (${stage})`, async () => {
+      const { call, context, sqlite } = setup();
+      const { memo } = await call("create_html_note", { notebookId: "nb_html", title: "Original", html: "<p>A</p>" });
+      const editSource = () => call("update_html_note", { memoId: memo.id, html: "<p>B</p>", expectedRevision: 0 });
+      if (stage === "after read") {
+        sqlite.afterMemoRead = editSource;
+      } else {
+        const db = context.env.storage.db;
+        const batch = db.batch.bind(db);
+        db.batch = async (statements) => {
+          db.batch = batch;
+          await editSource();
+          return batch(statements);
+        };
+      }
+      await expect(call("update_html_note", { memoId: memo.id, title: "Stale" }))
+        .rejects.toMatchObject({ code: "revision_conflict", status: 409 });
+      expect(await call("get_html_note", { memoId: memo.id }))
+        .toMatchObject({ html: "<p>B</p>", memo: { title: "Original", revision: 1 } });
+    });
+  }
+
   test("creates, lists, searches, reads, and updates a real sandboxed HTML note", async () => {
     const { sqlite, auth, context, call } = setup();
     const html = [

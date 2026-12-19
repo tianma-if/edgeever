@@ -69,6 +69,20 @@ describe("buildRevisionDiffRows", () => {
     ]);
   });
 
+  test("bounds large repeated HTML revisions and keeps the complete sources aligned at the tail", () => {
+    const repeated = "<p>item</p>\n".repeat(10_000);
+    const left = repeated + "old\n</body>";
+    const right = repeated + "new\nextra\n</body>";
+    const { leftRows, rightRows, changed } = buildRevisionDiffRows(left, right);
+    expect(changed).toBe(2);
+    expect(leftRows[10_001].state).toBe("empty");
+    expect(rightRows[10_001]).toEqual({ lineNumber: 10_002, text: "extra", state: "changed" });
+    expect(leftRows.at(-1)).toEqual({ lineNumber: 10_002, text: "</body>", state: "same" });
+    expect(leftRows.filter(row => row.lineNumber).map(row => row.text).join("\n")).toBe(left);
+    expect(rightRows.map(row => row.text).join("\n")).toBe(right);
+    expect(buildRevisionDiffRows(right, left).leftRows).toEqual(rightRows);
+  });
+
   test("matches the full-matrix alignment for repeated lines", () => {
     const legacy = (leftText, rightText) => {
       const leftLines = leftText.split("\n");

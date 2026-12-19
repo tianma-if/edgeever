@@ -139,6 +139,7 @@ import { clearDemoNoteProse } from "@/lib/note-prose-local";
 import { DEFAULT_NOTE_PROSE_STYLE_PREFERENCES, writeNoteProseStylePreference } from "@/lib/note-prose-style-preference";
 import { applyEditorBodyFontPreference, writeEditorBodyFontPreference } from "@/lib/editor-body-font";
 import { useWorkspacePreferences } from "@/hooks/useWorkspacePreferences";
+import { useHtmlDrafts } from "@/hooks/useHtmlDrafts";
 import { useWorkspaceSelection } from "@/hooks/useWorkspaceSelection";
 import { useMemoLinkNavigation } from "@/hooks/useMemoLinkNavigation";
 import { useMemoSelectionReconciliation } from "@/hooks/useMemoSelectionReconciliation";
@@ -312,6 +313,7 @@ export const WorkspaceApp = ({
   const [notebookNameDialog, setNotebookNameDialog] = useState<NotebookNameDialogState | null>(null);
   const [notebookDeleteConfirmation, setNotebookDeleteConfirmation] = useState<Notebook | null>(null);
   const [appNoticeDialog, setAppNoticeDialog] = useState<AppNoticeDialogState | null>(null);
+  const htmlDrafts = useHtmlDrafts(localDataScope);
   const pendingEditorSaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const registerPendingEditorSave = useCallback((save: (() => Promise<boolean>) | null) => {
     pendingEditorSaveRef.current = save;
@@ -2053,6 +2055,14 @@ export const WorkspaceApp = ({
   const selectedDiagram = parseDiagramDocument(selectedMemo?.contentMarkdown);
   const selectedTableNote = hasTableDocumentMarker(selectedMemo?.contentMarkdown);
   const selectedHtmlNote = hasHtmlDocumentMarker(selectedMemo?.contentMarkdown);
+  const saveHtmlBeforeSwitch = useCallback((nextId: string) => {
+    const save = pendingEditorSaveRef.current;
+    if (!save || !selectedHtmlNote || !selectedMemo || selectedMemo.id === nextId
+      || memoView === "trash" || memoView === "shared" || selectedMemo.isDeleted
+      || !htmlDrafts.has(selectedMemo.id)) return null;
+    // A later route change may have already replaced the editor while saving.
+    return save().then(saved => saved && pendingEditorSaveRef.current === save);
+  }, [htmlDrafts, memoView, selectedHtmlNote, selectedMemo]);
   const {
     selectedMemoDetached,
     noteWindowsAvailable,
@@ -2864,7 +2874,12 @@ export const WorkspaceApp = ({
     handleMobileSearch();
   }, [clearMemoSelection, clearPendingMemoSelection, handleMobileSearch, markUserUrlNavigation, setSelectedNotebookId]);
 
-  const handleOpenQuickSwitcherMemo = useCallback((memo: MemoSummary) => {
+  const handleOpenQuickSwitcherMemo = useCallback(async (memo: MemoSummary) => {
+    const pending = saveHtmlBeforeSwitch(memo.id);
+    if (pending && !await pending) {
+      setQuickSwitcherOpen(false);
+      return;
+    }
     focusDetachedMemo(memo.id);
     pendingQuickSwitcherMemoIdRef.current = memo.id;
     setQuickSwitcherOpen(false);
@@ -2881,7 +2896,7 @@ export const WorkspaceApp = ({
     setCreatedMemoEditId(null);
     setSelectedMemoId(memo.id);
     setActivePane("editor");
-  }, [clearMemoSelection, clearPendingCreatedMemo, focusDetachedMemo, markUserUrlNavigation, setSelectedMemoId, setSelectedNotebookId]);
+  }, [clearMemoSelection, clearPendingCreatedMemo, focusDetachedMemo, markUserUrlNavigation, saveHtmlBeforeSwitch, setSelectedMemoId, setSelectedNotebookId]);
 
   const handleOpenPluginNote = useCallback((memoId: string, notebookId: string, options?: { search?: string; heading?: string | null }) => {
     focusDetachedMemo(memoId);
@@ -3930,7 +3945,9 @@ export const WorkspaceApp = ({
               }}
               onBackFromTrash={() => handleSelectAllMemos(false)}
               onClearTag={() => handleSelectAllMemos(false)}
-              onOpenMemo={(memoId) => {
+              onOpenMemo={async (memoId) => {
+                const pending = saveHtmlBeforeSwitch(memoId);
+                if (pending && !await pending) return;
                 focusDetachedMemo(memoId);
                 clearPendingMemoSelection();
                 markUserUrlNavigation();
@@ -3960,10 +3977,15 @@ export const WorkspaceApp = ({
               onEmptyTrash={handleEmptyTrash}
               onRestoreMemo={handleRestoreMemoFromList}
               onMoveMemo={handleMoveMemoFromList}
-              onRequestDocumentAction={(memoId: string, action: MemoDocumentAction, printWindow?: Window | null) => {
+              onRequestDocumentAction={async (memoId: string, action: MemoDocumentAction, printWindow?: Window | null) => {
                 // Link sharing only needs the note ID, regardless of its editor type.
                 if (action === "share") {
                   setListShareMemoId(memoId);
+                  return;
+                }
+                const pending = saveHtmlBeforeSwitch(memoId);
+                if (pending && !await pending) {
+                  printWindow?.close();
                   return;
                 }
                 clearPendingMemoSelection();
@@ -4236,7 +4258,8 @@ export const WorkspaceApp = ({
                         />
                       ) : selectedMemo && selectedHtmlNote ? (
                         <HtmlEditorPane
-                          key={selectedMemo.id}
+                          key={`${localDataScope}:${memoView}:${selectedMemo.id}`}
+                          drafts={htmlDrafts}
                           memo={selectedMemo}
                           notebooks={notebooks}
                           repository={repository}
