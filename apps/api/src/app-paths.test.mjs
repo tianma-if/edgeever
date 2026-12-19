@@ -7,8 +7,8 @@ describe("EdgeEver app paths", () => {
     for (const pathname of [
       "/api/v1/memos",
       "/api/v1/assets/shares",
-      "/api/v1/assets/files/res_123/grants",
-      "/api/v1/assets/received/folders/rf_123/items",
+      "/api/v1/assets/files/res_123/internal-shares",
+      "/api/v1/shared-with-me/assets/folders/rf_123/items",
       "/share/asset/abcdefgh/data",
       "/share/asset/abcdefgh/unlock",
       "/share/asset/abcdefgh/views",

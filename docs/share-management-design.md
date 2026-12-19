@@ -2,21 +2,21 @@
 
 [简体中文](share-management-design.zh-CN.md)
 
-Updated: 2026-12-15. Status: first implementation complete and under acceptance.
+Updated: 2026-12-19. Status: first implementation complete and accepted.
 
-This document consolidates the product requirements and implementation plan for public links, internal sharing, share management, received records, previews, downloads, and transfers. The production page and interactions are now implemented from the sample; migration, API, authorization, and browser verification results are recorded in section 16.
+This document consolidates the product requirements, interaction rules, and acceptance results for public links, internal sharing, share management, received records, previews, downloads, and transfers. Migration, API, authorization, and browser verification results are recorded in section 16. The attachment domain model, complete API contract, migration details, and route mapping are maintained in [Workspace Attachment Library Implementation Plan](attachment-library-plan.md); this document keeps only the route summary needed to explain interaction and permissions instead of duplicating the full API tables.
 
 Implementation gaps, TODOs, and statements that an API is not yet available belong only in the design document and implementation plan; they must never be rendered in user-facing pages. The UI should communicate only the actual permission, expiry, status, unavailability reason, and consequences of destructive actions.
 
 ## 1. Background and goals
 
-Sharing is currently distributed across notes, notebooks, attachments, and Settings:
+Before this redesign, sharing was distributed across notes, notebooks, attachments, and Settings:
 
-- Public links exist for notes, notebooks, and attachments, but capabilities differ. Notes and attachments support expiry; notebooks do not yet have expiry or view statistics.
-- Internal sharing can grant notes, notebooks, and attachments to individual users, but only with read-only access. It has no expiry, access status, or centralized management.
-- Received notes, notebooks, and attachments already exist in separate entry points, and attachments use a standalone dialog. The information architecture is duplicated.
-- Received notes and notebooks cannot be downloaded or transferred. Existing note duplication only works within the current workspace.
-- The current “read-only” and “download allowed” wording conflicts semantically. Editing mode and export permission must be separated.
+- Public links existed for notes, notebooks, and attachments, but capabilities differed: notes and attachments supported expiry, while notebooks had neither expiry nor view statistics.
+- Internal sharing could grant individual notes, notebooks, and attachments, but only with read-only access and without expiry, access status, or centralized management.
+- Received notes, notebooks, and attachments already existed in separate entry points, while attachments used a standalone dialog and duplicated the information architecture.
+- Received notes and notebooks could not be downloaded or transferred, and existing note duplication only worked within the current workspace.
+- The original “read-only” and “download allowed” wording conflicted semantically, so editing mode and export permission had to be separated.
 
 Goals:
 
@@ -126,7 +126,7 @@ Actions:
 - Preview checks the recipient-facing read-only experience.
 - Copy link is a direct row action for public links. Internal shares keep the same button position but render it disabled to keep all four action slots strictly aligned.
 - Manage opens the unified management dialog.
-- Stop sharing is a visible row-level destructive action and is not hidden in a More menu. Bulk stop sharing remains available.
+- Stop sharing is a visible row-level destructive action and is not hidden in a More menu. Bulk stop sharing remains available. Outgoing records do not offer a separate Delete record action because stopping a share already revokes access and removes the row.
 - Open link remains available from the Public link badge. Copy link is available both as a row shortcut and in the management dialog.
 - Do not show both “Edit share settings” and a duplicate “Manage share”.
 - Share records do not show Download or Transfer.
@@ -152,7 +152,7 @@ Share details is a visible row-level action and is not hidden in a More menu. Re
 
 ### 3.4 Removing records and authorization
 
-- In outgoing records, Stop sharing deletes the public share or the current internal share group. Access is invalidated and the row disappears immediately, so outgoing records do not expose a separate Delete record action. Only users with management access to the source workspace may execute it.
+- In outgoing records, Stop sharing deletes the public share or the current internal share group. Access is invalidated and the row disappears immediately, so outgoing records do not expose a separate Delete record action. Only the share creator may cancel or update a share; requests from another creator return `403`.
 - Removing a recipient in an outgoing internal share deletes only that recipient's grant.
 - Delete record deletes the current user's grant for that direct internal share. The source and other recipients are unaffected.
 - The incoming delete endpoint must derive the user ID from the current session and may delete only a direct grant whose `target_user_id` matches the current user. Client-supplied identity, another user's grant, and source-content deletion are not accepted.
@@ -224,7 +224,7 @@ Align with the existing public-sharing capabilities:
 - Password-free public links show the existing QR component with PNG/SVG downloads. The QR display is at least 168px so it can be scanned without downloading it. The QR section occupies its own full-width row and is no longer paired with raw text in an equal-height two-column layout. Password-protected links keep the existing behavior of hiding the QR code and use a compact notice plus an `i` tooltip to explain that the password must be removed before generating one.
 - Quick expiry choices: Permanent, 1 day, 7 days, and 30 days.
 - A date picker supports a custom date. Do not require manual text entry.
-- Show view count and last access time.
+- View tracking is disabled by default and can be toggled in the management dialog. When enabled, show view count and last access time; when disabled, stop writing and preserve existing data while displaying an explicit untracked state.
 - Show access statistics as a single `Label: value` line; do not place the label and value on separate lines.
 - Never silently rotate link tokens or random addresses. Only change a distributed URL after an explicit rebuild/reset confirmation.
 - Use this fixed order: current link, raw-text link when present, custom address, access password, expiry, access summary, then QR code. The raw-text link uses the same full-width link row as the current link, while the QR code uses an independent full-width compact settings block.
@@ -236,7 +236,8 @@ Align with the existing public-sharing capabilities:
 - Place permission and expiry side by side in two equal-width regions: Unified permission on the left and Expiry on the right. Stack them on mobile.
 - Apply one permission to the entire share. Do not support mixed permissions. Expiry follows the public-link rules.
 - Keep the Unified permission and Expiry controls at the same height. Do not show persistent helper copy below the permission control; explain each permission through a Tooltip on hover and keyboard focus.
-- Show recipient count, total view count, and last access time.
+- Provide View tracking and Show location settings: view tracking is disabled by default, stops writing when disabled, and preserves existing data; Show location is enabled by default, and disabling it makes recipient paths, breadcrumbs, and search results start at the shared root while search remains available.
+- Show recipient count; when view tracking is enabled, also show total view count and last access time, and otherwise show the untracked state.
 - Save all recipient, permission, and expiry changes in one transaction to avoid partial success.
 
 Public-link and internal-share dialogs use the same section headings, control heights, spacing, footer layout, and destructive-action placement. Internal shares do not render empty fields that apply only to public links.
@@ -372,75 +373,46 @@ The attachment list in the dialog must keep parity with the Received records Att
 
 ### 8.2 Note download
 
-Existing reusable capabilities:
+Current implementation:
 
-- `apps/web/src/lib/note-markdown-export.ts` creates a single `.md` file but does not include attachments.
-- `apps/web/src/lib/markdown-export.ts` exports notes under notebook paths and writes managed attachments into `<note>.assets/`, while rewriting body resource URLs to relative paths.
-- `packages/shared/src/backup-markdown.ts` provides safe filenames, unique names, notebook paths, front matter, and resource URL replacement.
-
-Recommended behavior:
-
-- Note without managed attachments: download a single `<title>.md`.
-- Note with managed attachments: download a ZIP containing at least:
-  - `<notebook path>/<title>.md`
-  - `<notebook path>/<title>.assets/<attachment filename>`
-- External URLs remain external and are not downloaded.
-- Reuse the existing Markdown semantics rather than implementing another body converter.
+- A single note without application-managed attachments downloads directly as `<title>.md`.
+- A single note with application-managed attachments downloads as a ZIP containing `<title>.md` and `<title>.assets/<attachment filename>`, with resource URLs in the Markdown body rewritten to relative paths.
+- Safe filenames, duplicate numbering within a directory, path sanitization, and resource URL rewriting reuse `packages/shared/src/backup-markdown.ts`; missing 404 resources are skipped, while other errors stop the download.
+- External URLs remain external and third-party resources are not downloaded. Markdown content comes directly from the share preview body, with no separate converter.
 
 ### 8.3 Notebook download
 
-Notebook download is recursive:
+Notebook download is currently a browser-side recursive export:
 
-- Resolve the shared root notebook and its descendants.
-- Page descendants and resources by a stable cursor.
-- Reuse `buildNotebookExportPaths` to preserve hierarchy.
-- Export each note as Markdown and its attachments into the matching `.assets/` directory.
-- When multiple notes reference one attachment, include it once per archive with a stable path.
-- Do not export shares, revisions, Trash, pin state, or access records.
-
-Recommended ZIP layout follows the existing Markdown export:
-
-```text
-Product Research/
-  Competitive Analysis.md
-  Competitive Analysis.assets/
-    Interviews.pdf
-    Screenshot.png
-  User Interviews/
-    Interview Guide.md
-```
+- Read the shared notebook and all descendant notes through `listSharedWithMeMemos` with stable cursor pagination, without repeating a full scan for each note.
+- Use the sanitized shared root name as the archive root. Generate each note path from its notebook name and title, appending a number for duplicate directories or note names.
+- Export each note as Markdown, write attachments into the matching `.assets/` directory, and rewrite them to relative paths.
+- Do not currently deduplicate copies of the same attachment across notes by resource ID; attachment filenames are deduplicated only within their respective directories.
+- Do not export shares, revision history, Trash, pin state, or access records by default.
 
 ### 8.4 Attachment download
 
-Reuse the attachment page's existing code:
+Current implementation:
 
-- `apps/web/src/lib/asset-download.ts`
-  - `downloadAssetFile`
-  - `createAssetArchive`
-  - `downloadAssetArchive`
-- Single files download directly.
-- Folders and multi-selection produce a ZIP.
-- Name conflicts use the existing unique-name rules.
-- Replace only the data source and authorization layer for shares; do not duplicate the archive writer.
+- `apps/web/src/components/settings/share-management-actions.ts` reuses the attachment-download archive filename helper and download trigger.
+- A single file downloads directly; a folder, partial selection, or multi-selection produces a ZIP, with folder archives preserving the shared root name and descendant structure.
+- Attachment name conflicts follow the existing unique-filename rules and do not overwrite existing paths.
+- Expiry and download permission are revalidated through the share-scoped endpoint before download and on every resource read.
 
 ### 8.5 Bulk download
 
-- Bulk download within one section produces one ZIP.
-- Notes and notebooks share the Markdown ZIP layout.
-- Attachments reuse the attachment archive layout.
-- Folder and notebook partial selection is resolved to final descendants by the server.
-- Duplicate resources are de-duplicated by resource ID within one archive.
+- Bulk download produces one ZIP; a single note without attachments and a single attachment file still download directly.
+- Notes and notebooks use the Markdown plus `.assets/` archive structure; attachments keep the attachment library's folder archive structure.
+- Currently, only attachment folders support “Select part”; during download the client builds the archive from the shared directory tree, and during transfer the server resolves and validates the same selection.
+- Archives avoid conflicts within a directory through unique filenames and do not claim to merge identical resource bytes across notes or directories.
 
 ### 8.6 Large files and memory
 
-The current Web Markdown exporter buffers a ZIP in memory with `fflate` and enforces a 128 MiB limit. Notebook downloads may exceed it.
+Current implementation and future optimization:
 
-Recommendation:
-
-- Keep the existing Markdown generation and path rewriting.
-- Extract a ZIP output adapter.
-- Prefer the existing streaming `@zip.js/zip.js` capability for share downloads so the entire ZIP does not remain in memory.
-- If the first phase keeps buffered output, disclose the limit before starting and fail explicitly when it is exceeded. Never omit attachments and still report a successful archive.
+- Share download uses `@zip.js/zip.js` with `ZipWriter(new BlobWriter(...))` to buffer and generate the ZIP in browser memory, then triggers the download; streaming archive generation has not yet been implemented.
+- Any non-404 error during ZIP generation stops the entire download, does not report success, and does not present an incomplete archive as a complete result.
+- Streaming writes and large-file limits are future optimizations. Until implemented, keep the synchronous buffered approach and do not claim in documentation or UI that archive output is streamed to disk.
 
 ## 9. Transfer design
 
@@ -448,130 +420,89 @@ Recommendation:
 
 - Transfer performs a deep copy and does not create a cross-workspace reference.
 - The recipient receives new note/notebook, resource, and attachment-folder records.
-- The copy remains usable after the original share is revoked or expires.
-- The target workspace comes from the current session and cannot be supplied by the client.
-- Source access is reauthorized through the share. Owner-only endpoints must not be reused directly.
-- Name conflicts use unique names. Never overwrite existing data.
+- A completed transfer remains usable even if the source share is later revoked or expires.
+- The target workspace comes only from the current session and cannot be specified by the client.
+- Source access must be reauthorized through the share; owner-workspace-only endpoints must not be called directly.
+- Name conflicts in files or notebooks generate unique names automatically; existing data must never be overwritten.
 
 ### 9.2 Note transfer
 
-Extract the reusable core from `apps/api/src/memo-duplicate-service.ts`:
+The current implementation reuses the `duplicateMemoRecord` deep-copy core in `apps/api/src/memo-duplicate-service.ts`:
 
-- Copy title, content JSON, Markdown, plain text, tags, and structured-table content.
-- Do not copy source shares, revisions, forms, pin state, or conflict state.
-- Copy resource bytes and create new resource records and object keys.
-- Create new `memo_resource_references` and rewrite resource IDs in content.
-- Rebuild attachment IDs referenced by structured tables.
-
-Differences from the current note duplication flow:
-
-- Source and destination can be different workspaces.
-- Source access comes from an internal-share grant rather than source workspace membership.
-- Destination attachment folders must be selected or created; source workspace `folder_id` values cannot be reused.
-
-The transfer dialog includes:
-
-- Destination notebook.
-- Destination attachment folder.
-- Name-conflict behavior.
-- Attachment count, total size, and limit information.
+- Copy the title, content JSON, Markdown, plain text, tags, structured-table content, and resources referenced by images, attachments, and structured tables.
+- Do not copy the source note's shares, revision history, forms, pin state, or conflict state.
+- Write resource bytes to new object keys in the target workspace, create new resource records and `memo_resource_references`, and rewrite resource IDs in the body, tables, and charts.
+- Source access uses share authorization and expiry validation; the target workspace comes from the current session.
+- The transfer dialog includes the target notebook (required), target attachment folder (optional, defaults to the workspace root, and can create child folders), name-conflict notice, and the current batch-limit explanation.
 
 ### 9.3 Notebook transfer
 
-Full recursive notebook copying does not exist and must be added.
+The current implementation recursively transfers the shared root and descendant notebooks:
 
-Steps:
-
-1. Validate an active share with download permission.
-2. Read the shared notebook tree, descendant notes, and resources using cursor pagination. Do not rescan the whole tree once per note.
-3. Create the new root notebook and descendants under the selected destination parent.
-4. Create notes parent-first.
-5. Copy resources for each note and rewrite references.
-6. Preserve notebook ordering, icon, colors, and text styling.
-7. Publish only after all content is ready. On failure, remove hidden staging records and new objects.
-
-The transfer dialog includes:
-
-- Destination parent notebook, or Root.
-- Destination attachment folder.
-- Estimated note count, attachment count, and total size.
+1. Validate that the share is active and permits download, and aggregate note count, resource count, and total bytes before writing.
+2. Read the shared notebook tree and descendant notes, preserving notebook names, icons, colors, and ordering.
+3. Create the shared root and descendant notebooks under the target notebook; the UI requires selecting a target notebook for both note and notebook transfers.
+4. Call the same deep-copy core for each note and copy resources into the selected target attachment folder; that folder is optional and defaults to the workspace root.
+5. Number name conflicts automatically and never overwrite existing notebooks or files.
 
 ### 9.4 Attachment transfer
 
-- Single file: copy one new attachment record and object.
-- Folder: recursively create destination folders and copy files.
-- Batch: copy in selection order and add suffixes for name conflicts.
-- Copy only active, authorized resources.
+- A single file is copied as a new attachment record and object.
+- A folder recursively preserves its shared root and descendant structure under the target attachment folder; for partial transfer, the server copies only selected nodes and required ancestor folders according to include/exclude IDs.
+- Batch attachments are copied in record order, with suffixes added for name conflicts; every resource must still be active and permit download.
+- The dialog provides a target attachment folder (defaults to the root and can create child folders) and explains name conflicts and limits.
 
-The attachment transfer dialog includes:
+### 9.5 Attachment ownership rules
 
-- Destination attachment folder.
-- Whether to preserve the original folder hierarchy.
-- Name-conflict behavior.
+- Attachments transferred by notes and notebooks go into the selected target attachment folder, or the workspace root when omitted; source workspace folder IDs are never reused.
+- Attachment-folder transfer preserves the shared root name and descendant hierarchy under the target attachment folder.
+- The transfer dialog allows creating a target directory and does not require an additional “Preserve hierarchy” checkbox.
 
-### 9.5 Attachment ownership recommendation
+### 9.6 Deduplication and failure handling
 
-Avoid scattering received attachments directly into the root:
+- Transfers do not perform global SHA-256 deduplication across records or over time; attachment name conflicts receive automatic numbering.
+- If object writes or a database batch fail while copying a single note, already written objects are cleaned up so unreferenced objects or visible partial results are not left behind; different records in one batch are not merged into a cross-record transaction.
+- Before copying starts, one request validates all limits together: at most 100 notes, 100 files, and 64 MiB; exceeding a limit returns `413 transfer_too_large` without starting the copy.
+- Current synchronous transfers do not provide idempotency keys, job progress, or background recovery.
 
-- Note transfer should let the user choose or create a destination attachment folder.
-- Notebook transfer preserves relative attachment-folder structure under the selected destination folder.
-- Folder transfer preserves its root folder and descendants.
+### 9.7 Future asynchronous transfer design (not implemented)
 
-The final default folder structure is pending.
+Transfers are currently synchronous Worker requests; there are no `share_transfer_jobs`, `share_transfer_items`, job-query endpoints, or idempotency keys. If recoverable jobs are needed later for work above the synchronous limits, add a job model that:
 
-### 9.6 Deduplication and transactions
+- Stores the initiator, target workspace, source selection, destination, status, progress, error, and timestamps.
+- Persists source-to-destination mappings to support resumability and failure compensation.
+- Lets the client poll or receive events for progress, and uses an idempotency key to prevent duplicate copies from repeated submissions.
 
-- De-duplicate by source resource ID within one transfer so multiple notes copy a shared resource only once.
-- Do not add global SHA-256 deduplication in the first phase; it complicates object lifetime and reference counting.
-- Database changes and object writes need compensating cleanup. A failed transfer must not expose a partial result.
-- Small notes can use one transaction and the existing 20-file/64-MiB limit.
-- Large notes, notebooks, or attachment folders should use an asynchronous transfer job with progress, status, idempotency keys, and failure details.
+## 10. Data model and migration
 
-### 9.7 Large jobs
-
-Use a resumable transfer-job model rather than copying a large notebook in one Worker request:
-
-- `share_transfer_jobs`: initiator, destination workspace, target type, status, progress, error, timestamps.
-- `share_transfer_items`: source item, target item, copied-resource mapping, processing state.
-- The client polls the job or consumes an existing event mechanism for progress.
-- An idempotency key prevents duplicate copies when the user double-clicks or retries the same selection and destination.
-
-## 10. Data model and migration proposal
-
-The latest migration before share management is `0124_attachment_library.sql`. Implementation adds higher-numbered migrations and must not edit old migrations.
+The attachment library builds on `0124_attachment_library.sql`. Share management has landed `0125_share_management.sql`, `0126_share_management_queries.sql`, and `0127_share_privacy_and_tracking.sql`; migrations that have already run are never modified. See [Workspace Attachment Library Implementation Plan](attachment-library-plan.md) for the complete schema and migration details.
 
 ### 10.1 Public shares
 
-Already available:
+Current implementation:
 
-- `memo_shares`: `expires_at`, `view_count`, `last_viewed_at`.
-- `asset_shares`: `expires_at`, `view_count`, `last_viewed_at`.
-
-Required:
-
-- Add `expires_at`, `view_count`, and `last_viewed_at` to `notebook_shares`.
-- Add indexes for `(workspace_id, updated_at DESC)` and expiry checks.
-- Increment access statistics only when content is successfully opened, not on list requests.
+- `memo_shares`, `notebook_shares`, and `asset_shares` all have `expires_at`, `view_count`, and `last_viewed_at`; `notebook_shares` and the query indexes are added by `0125_share_management.sql` and `0126_share_management_queries.sql`.
+- All three public-share tables gain `track_views` from `0127_share_privacy_and_tracking.sql`, with a default of `0`, meaning view tracking is disabled by default.
+- View statistics increment only when the share enables `trackViews` and content opens successfully; list and pagination queries do not increment them.
 - Public notes, notebooks, and attachments report explicitly through `POST /api/public/shares/:token/views`, `POST /api/public/notebook-shares/:token/views`, and `POST /share/asset/:code/views`; received internal content reports through `POST /api/v1/shared-with-me/views`.
-- List, preview-read, pagination, download, `HEAD`, and resource-read endpoints do not increment counters automatically. After content successfully loads or appears, the client reports once per open or preview. The server revalidates the session or valid password, expiry, source-content state, and recipient eligibility before atomically incrementing; a failed count write never blocks viewing.
-- Direct public `.md` responses continue to count successful `GET` requests as one view and never count `HEAD`.
+- List, preview-read, pagination, download, `HEAD`, and resource-read endpoints do not count automatically. After content loads or displays successfully, the client reports once per open or preview. The server revalidates the session or valid password, expiry, source-content state, and recipient eligibility before atomically incrementing; a failed write never blocks viewing.
+- Direct public `.md` responses still count a successful `GET` as one view; `HEAD` does not count.
 
 ### 10.2 Internal shares
 
-Current tables:
+The current three tables are:
 
 - `internal_memo_shares`
 - `internal_notebook_shares`
 - `internal_asset_shares`
 
-Required:
+Current implementation:
 
-- Expand the `permission` constraint from `read` to `read | download`.
-- Add `expires_at`, where `NULL` means permanent.
-- Add `view_count` and `last_viewed_at`.
-- Migrate historical rows to `permission = 'read'`, `expires_at = NULL`, and zero counters.
+- `internal_memo_shares`, `internal_notebook_shares`, and `internal_asset_shares` support `permission` values `read | download`, and include `expires_at` (`NULL` means permanent), `view_count`, and `last_viewed_at`.
+- All three internal-share tables include `track_views` (default `0`) and `show_location` (default `1`); when location display is disabled, recipient paths start at the shared root.
+- Historical data migrates to `permission = 'read'`, `expires_at = NULL`, and zero counters; creators missing from old records continue to follow the historical compatibility rule.
 
-SQLite cannot modify a `CHECK` constraint in place. Rebuild all three tables in a safe order while preserving existing foreign keys, unique indexes, and record IDs.
+Because SQLite cannot modify a `CHECK` constraint in place, the three tables must be rebuilt in a safe order; migrations must preserve existing foreign keys, unique indexes, and record IDs.
 
 ### 10.3 Unified management read model
 
@@ -582,39 +513,38 @@ No materialized summary table is added. Share Management requests each direction
 - Share records → Attachments: `asset_shares` plus `internal_asset_shares` grouped by resource/folder.
 - Received records: direct internal-share reads with expiry, permission, and access information; notebook grants are not expanded into received note records.
 
-An internal-share row is grouped by content and method, with recipients returned as a child collection. The six sections do not block one another, and per-page read volume does not grow with total record count.
+An internal-share list groups one record by content and sharing method, with recipients returned as a child collection. The six sections do not block one another, and per-page read volume does not grow with total record count.
 
 ### 10.4 Effective permission resolution
 
-A note can be shared directly or only be accessible through an ancestor notebook:
+A note may be shared directly or accessed only through an ancestor notebook:
 
-- The received Notes section lists only directly shared notes. Notes accessible only through an ancestor notebook are not expanded into independent note records and are browsed through their notebook received record.
-- The record is active if any access path is active.
-- Download/transfer is allowed if any active path permits it.
-- A direct share can provide more precise sharer and shared-at display data, while permission is the union of all active paths.
-- For expiry display, prefer the direct share; otherwise choose the ancestor grant that provides the longest active access.
-- Resolve all decisions in SQL/service code. The client consumes `canPreview`, `canDownload`, `canTransfer`, and `expired` only.
+- The received Notes section lists only directly shared notes. Notes reachable only through an ancestor notebook are not expanded into independent note records and are browsed through their notebook received record.
+- A record is active when at least one active access path exists.
+- Download and transfer are allowed when at least one active path permits them.
+- A direct share can provide more precise sharer and shared-at display data, while access permission remains the union of all active paths.
+- When displaying expiry, prefer the direct share; without one, choose the ancestor share that provides the longest active access.
+- All decisions run in SQL or server code; the client consumes only `canPreview`, `canDownload`, `canTransfer`, and `expired`.
 
 ### 10.5 Sending, receiving, and record removal
 
-- Public shares and internal shares are not merged into one table. Public shares have no user recipient; an internal-share row represents one direct grant from one content object to one recipient.
-- Outgoing internal records aggregate `internal_*_shares` by source workspace. Received records query the same tables by `target_user_id`. Both views share the authorization facts but use different APIs and permission checks.
-- When the sharer stops an internal share group, delete all recipient grants for that content. Removing one recipient deletes only that recipient's row.
-- When a recipient chooses Delete record, delete the current user's direct grant row. Do not delete the source content or affect any other recipient.
-- This operates directly on the existing `internal_*_shares` grant row and does not require a new record-deletion table. Permission inheritance continues to resolve through the ancestor notebook grant instead of being copied into a recipient-owned table.
+- Public shares and internal shares are not merged into one table. Public shares have no user recipient; one internal-share row represents one direct grant from one content object to one recipient.
+- Outgoing internal queries aggregate `internal_*_shares` by source workspace; received records query the same tables by `target_user_id`. Both views share authorization facts but use different APIs and permission checks.
+- When a sharer cancels an entire internal-share group, delete all recipient grants for that content; removing one recipient deletes only that recipient's row.
+- When a recipient deletes a record, delete their own direct grant row. Do not delete source content or affect other recipients.
+- Deletion operates directly on the existing `internal_*_shares` grant rows and requires no new record-deletion table; permission inheritance continues to resolve through ancestor notebook grants instead of being copied into recipient-owned tables.
 - Do not add hide-only fields to received records. Re-receiving requires a new grant from the sharer.
-- A note made accessible through an ancestor notebook grant is not copied into a recipient-owned table or expanded into an independent received note record. Users access it through the source notebook received record, and the delete confirmation states that subnotebooks are removed and shared access to all notes under them ends.
-- Stopping a public link invalidates it immediately. No recipient-side deletion record is needed.
+- Notes inherited through an ancestor notebook grant are not copied into recipient-owned tables and are not expanded into independent received note records; users access them through the source notebook received record, and the delete confirmation explains that child notebooks are removed and shared access to all notes within them ends.
+- Stopping a public link invalidates it immediately, without storing deletion records for recipients.
 
-## 11. API proposal
+## 11. API contract summary
 
-Names may change during implementation, but the responsibility boundaries should remain.
+The following is the final route summary directly relevant to product interaction. Complete request fields, error codes, and route-migration mappings are maintained in [Workspace Attachment Library Implementation Plan](attachment-library-plan.md); this document does not duplicate the full API tables.
 
 ### 11.1 Unified lists
 
-- `GET /api/v1/share-management/counts`: returns outgoing and incoming counts for notes, notebooks, and attachments for tab and section badges.
-- `GET /api/v1/share-management/:direction/:kind`: `direction` is `outgoing` or `incoming`; `kind` is `note`, `notebook`, or `asset`.
-- The legacy aggregate `GET /api/v1/share-management` remains for compatibility and is no longer used by Share Management.
+- `GET /api/v1/shares/counts`: returns totals for notes, notebooks, and attachments in both share records and received records for tab and section counts.
+- `GET /api/v1/shares/:direction/:kind`: `direction` is `outgoing` or `incoming`; `kind` is `note`, `notebook`, or `asset`.
 
 Parameters:
 
@@ -634,222 +564,227 @@ Response:
 - `totalCount`: total matching records on the first request; subsequent requests with a cursor return `null` to avoid recounting on every page.
 - `nextCursor`: cursor for the next page, or `null` when no more records exist.
 - Each record includes server-computed `status`, `expired`, `canPreview`, `canDownload`, and `canTransfer`.
-- Public records include link, password state, and access statistics.
-- Internal records include recipients, unified permission, and access statistics.
+- Public links return link, password state, and access statistics.
+- Internal shares return recipients, unified permission, and access statistics.
 
 #### Explicit view reporting
 
-List and content-read endpoints never increment view statistics automatically. After content loads or appears successfully, the client reports once per open or preview:
+Access statistics are reported through dedicated endpoints and are disabled by default. Only when the share enables `trackViews` does the client report once per open or preview after content loads or displays successfully:
 
 - `POST /api/v1/shared-with-me/views` with `{ "kind": "note|notebook|asset", "shareId": "..." }`
 - `POST /api/public/shares/:token/views`
 - `POST /api/public/notebook-shares/:token/views`
 - `POST /share/asset/:code/views`
 
-The server revalidates identity or a valid password, expiry, source-content state, and recipient eligibility before atomically incrementing, then returns `viewCount` and `lastViewedAt`. Direct public `.md` responses still count successful `GET` requests; `HEAD`, list, preview-read, pagination, download, and resource-read requests do not count.
+The server revalidates identity or a valid password, expiry, source-content state, and recipient eligibility before atomically incrementing, then returns `viewCount` and `lastViewedAt`; when the share has not enabled tracking, it returns `tracked: false`. Direct public `.md` responses count only when `track_views = 1` and the request is a successful `GET`; `HEAD`, lists, preview reads, pagination, downloads, and resource reads do not count.
 
 ### 11.2 Management
 
-- Public notes, notebooks, and attachments continue to use their existing resource-specific public-share APIs; the unified UI adapts them.
-- Add or unify an internal-share update endpoint that accepts the recipient set, permission, and expiry together.
-- Recipient add/remove, permission, and expiry changes must commit in one transaction.
-- Audit all changes.
+- Public notes, notebooks, and attachments continue to use their respective resource-specific public-share management APIs; the unified UI adapts them.
+- Existing upstream internal-share and recipient routes remain unchanged: `GET /api/v1/internal-shares/recipients`, `/api/v1/memos/:id/internal-shares`, and `/api/v1/notebooks/:id/internal-shares`.
+- Attachment internal-share owner routes are `/api/v1/assets/files/:id/internal-shares` and `/api/v1/assets/folders/:id/internal-shares`; `GET` queries, `POST` grants, and `DELETE .../:userId` revokes.
+- Batch internal grant and revoke use `POST /api/v1/shares/internal/grant` and `POST /api/v1/shares/internal/revoke`; target types are `memo | notebook | resource | folder`, with 1-100 items per request.
+- Unified internal-share updates use `PATCH /api/v1/shares/outgoing/:kind/:contentId?method=internal`, replacing the recipient set and updating unified permission, expiry, view tracking, and location display in a transaction.
+- Single-share cancellation uses `DELETE /api/v1/shares/outgoing/:kind/:contentId?method=public|internal`; bulk cancellation uses `POST /api/v1/shares/outgoing/cancel`.
+- Only the share creator may cancel a share or update an internal share; requests from another creator return `403`. All changes write audit logs.
 
 ### 11.3 Received-content reads
 
-Extend existing endpoints or add share-scoped endpoints for:
+Received-content reads use these final routes:
 
-- Single-note detail and resources.
-- Notebook subtree and paged notes.
-- Single-resource download.
-- Folder child pagination.
+- Note list and detail: `GET /api/v1/shared-with-me/memos`, `GET /api/v1/shared-with-me/memos/:id`.
+- Shared notebook list: `GET /api/v1/shared-with-me/notebooks`.
+- Received attachment list, folder entries, and folder search: `GET /api/v1/shared-with-me/assets`, `GET /api/v1/shared-with-me/assets/folders/:id/items`, and `GET /api/v1/shared-with-me/assets/folders/:id/search`.
+- Unified read-only preview: `GET /api/v1/shares/:direction/:kind/:contentId`; `method` and `shareId` can bind the exact record.
+- Resource metadata and content: `GET /api/v1/shares/:direction/:kind/:contentId/resources/:resourceId` and `GET /api/v1/shares/:direction/:kind/:contentId/resources/:resourceId/content`; the content endpoint supports `Range` and requires download permission when `download=1`.
 
-Resource blob authorization must verify:
+The resource-content endpoint must verify all of the following:
 
 - The current user is a recipient.
-- The share is active.
+- The share has not expired.
 - The resource belongs to the share scope.
-- The operation's required permission.
+- The permission required by the operation is present.
 
 ### 11.4 Transfer
 
-- `POST /api/v1/shared-with-me/transfers`
-- The request contains source type, source IDs/subtree, destination notebook or attachment folder, and idempotency key.
-- Small jobs return `201` with the created objects.
-- Large jobs return `202` with a job ID.
-- A status endpoint returns state, progress, results, and recoverable errors.
+- `POST /api/v1/shares/transfers` is synchronous and returns `{ transferred, notes, notebooks, assets }`.
+- The request body is `{ records, targetNotebookId?, targetFolderId? }`; `records` contains 1-100 entries, each with `{ kind, contentId, shareId, assetSelection? }`.
+- A single transfer contains at most 100 notes, 100 files, and 64 MiB; exceeding a limit returns `413 transfer_too_large` without starting the copy.
+- Note transfer requires `targetNotebookId`; notebook transfer may omit it (the copy becomes a root notebook), while the UI requires selecting a target notebook for both; attachment `targetFolderId` is optional and defaults to the workspace root.
+- There is currently no `201` small-job response, `202` large-job response, job ID, job-query endpoint, or idempotency key; asynchronous behavior is only a future option described in 9.7.
 
 ### 11.5 Delete received record
 
-- `DELETE /api/v1/share-management/incoming/:type/:shareId`
-- The server derives the recipient user ID from the current session and deletes only a direct grant whose `target_user_id` matches the current user.
-- Deleting an ancestor notebook grant returns the affected scope in the response. After confirmation the client refreshes the related Notes and Notebooks sections.
-- Received records support bulk deletion of multiple direct grants in selection mode. The client reuses this endpoint per record, and the server still validates `target_user_id` independently for each request; partial failures are summarized and the list refreshes.
-- Public links, another user's grant, hide-only records, and source-content deletion never use this endpoint.
+- `DELETE /api/v1/shares/incoming/:kind/:shareId`
+- The server derives the recipient user ID from the current session and may delete only a direct grant whose `target_user_id` matches the current user.
+- A successful call returns only `{ ok: true }` and does not return the affected scope. Deleting an ancestor notebook grant immediately removes shared access from child notebooks and notes inherited through them, and the client refreshes the related sections.
+- Received records support bulk deletion of multiple direct grants in selection mode. The client reuses this endpoint for each record; the server independently validates `target_user_id` on every call, summarizes partial failures, and refreshes the list.
+- When no matching direct grant exists, return `404`. Public links, another user's grants, hide-only records, and source-content deletion never use this endpoint.
 
 ## 12. Existing code reuse map
 
-| Capability | Existing code | Treatment |
+| Capability | Relevant code | Current implementation |
 | --- | --- | --- |
-| Single-note Markdown file | `apps/web/src/lib/note-markdown-export.ts` | Reuse when there are no attachments |
-| Batch Markdown + attachment ZIP | `apps/web/src/lib/markdown-export.ts` | Add a share-scoped source and reuse |
-| Markdown paths, filenames, and link rewriting | `packages/shared/src/backup-markdown.ts` | Reuse directly |
-| Attachment file/folder/batch download | `apps/web/src/lib/asset-download.ts` | Add a share-scoped source and reuse |
-| Streaming ZIP | `packages/shared/src/backup-archive.ts` | Reuse the general ZIP approach or extract an adapter; do not reuse the backup format |
-| Note copy and attachment deep copy | `apps/api/src/memo-duplicate-service.ts` | Extract a shared same-/cross-workspace core |
-| Shared-resource authorization | `apps/api/src/internal-share-service.ts` | Add expiry, permission, and access statistics |
-| Resource blob authorization | `apps/api/src/resource-routes.ts` | Reuse shared-resource lookup and add permission/expiry checks |
-| Note read-only body | `apps/web/src/components/PublicSharePage.tsx` | Extract the public-share article renderer for received previews |
-| Notebook read-only directory and body | `apps/web/src/components/PublicNotebookSite.tsx`, `PublicNotebookSharePage.tsx` | Reuse the directory, breadcrumbs, and note-reading structure with a share-scoped data source |
-| Image/PDF/text attachment preview | `AssetLightbox`, `PdfViewer`, `AssetTextEditor` | Extract an `AssetPreviewDialog` with a forced read-only scope |
-| Current share-management UI | `apps/web/src/components/settings/ShareManagementCard.tsx` and sibling components | Rebuild into the unified tabs |
-| Attachment-page “Shared with me” dialog | `apps/web/src/components/settings/ShareManagementCard.tsx` (`assetListOnly`) | Reuse the Received Attachments section directly; do not maintain separate query, filter, or preview components |
-| Public-share controls | `ShareMemoDialog`, `ShareNotebookDialog`, `AssetShareDialog`, `ShareExpiryControls` | Extract shared expiry, password, and link controls |
-| Raw text and QR code | `ShareMemoDialog` `.md` link, `AssetShareDialog` raw-content link, `ShareQrCode` | Move into the unified public-link management dialog |
+| Single-note Markdown and note ZIP | `apps/web/src/components/settings/share-management-actions.ts` | Downloads `.md` directly without attachments; with attachments, uses `ZipWriter` to build a ZIP and rewrite relative links |
+| Recursive notebook Markdown ZIP | `share-management-actions.ts`, `GET /api/v1/shared-with-me/memos` | Reads all shared notes by cursor and writes them into the archive by owning notebook |
+| Markdown paths, filenames, and link rewriting | `packages/shared/src/backup-markdown.ts` | Reuses safe paths, unique filenames, and resource URL replacement directly |
+| Attachment file/folder/bulk download | `share-management-actions.ts`, `apps/web/src/lib/asset-download.ts` | Reuses archive filename and download trigger utilities and reads content through share scope |
+| ZIP archive output | `@zip.js/zip.js` | Currently buffers in browser memory with `BlobWriter`; streaming output remains a future optimization |
+| Note and attachment deep copy | `apps/api/src/memo-duplicate-service.ts` | `duplicateMemoRecord` supports same-/cross-workspace copies, a target resource folder, and object compensation cleanup |
+| Shared reads and access authorization | `internal-share-service.ts`, `share-management-service.ts` | Validates expiry, permission, view tracking, and location display |
+| Shared resource blob authorization | `share-management-routes.ts`, `share-management-service.ts` | Validates share scope, recipient, expiry, and download permission, with `Range` support |
+| Read-only note body | `PublicSharePage.tsx` | Reuses the public-share article reader structure for received previews |
+| Read-only notebook directory and body | `PublicNotebookSite.tsx`, `PublicNotebookSharePage.tsx` | Reuses directory, breadcrumb, and note-reading structure with a share-scoped data source |
+| Attachment image/PDF/text preview | `AssetLightbox`, `PdfViewer`, `AssetTextEditor` | Reuses existing previews under a forced read-only scope |
+| Share-management UI | `ShareManagementCard.tsx` and sibling components | Rebuilt as unified two-tab UI; the attachment-page “Shared with me” dialog reuses the received attachments section |
+| Public-share management controls | `ShareMemoDialog`, `ShareNotebookDialog`, `AssetShareDialog`, `ShareExpiryControls` | Reuses and unifies expiry, password, link, view-tracking, and QR controls |
 
 ## 13. Security, performance, and failure handling
 
-- All share authorization uses the current session user and workspace. Never accept client-supplied sharer/recipient identity.
-- Outgoing Stop sharing must revalidate source-workspace and content-management authority on the server. Incoming Delete record must verify that `target_user_id` equals the current session user. Never authorize either operation from a client-supplied user ID, row direction, or button state; return 404 for cross-user requests so record existence is not disclosed.
-- A list response's `expired` value is not authorization. Content, blob, and transfer requests re-query the database.
-- Prevent ID enumeration and cross-workspace access: source content must be in the active share scope, and the destination must be writable.
-- Revalidate still-running large jobs after share revocation. Completed deep copies remain with the recipient.
-- Recipient add/remove and permission updates use transactions.
-- Lists use stable cursors and indexes. Do not rescan all share records on every page.
-- Note and notebook export uses paged reads and enforces limits on attachment bytes, file count, and concurrency.
-- Clean up written objects when transfer fails. Never publish partially copied visible data.
-- Access-stat write failures must not block preview, but should be logged.
-- Expired records remain visible, but content, attachment bytes, and downloadable URLs must not be returned.
+- All share authorization must use the current session user and workspace and never accept a client-supplied sharer or recipient identity.
+- Share-record cancellation and internal-share updates must verify on the server that the current session is the share creator; non-creator requests return `403`. Received-record deletion must verify that `target_user_id` equals the current session user and must not rely on client-supplied user IDs, record direction, or button state; a missing direct grant returns `404`.
+- The `expired` value in a list response is never authorization; content, resource blobs, and transfer requests all re-query the database.
+- Prevent ID guessing and cross-workspace access: source content must be within an active share scope and target objects must be writable.
+- Transfers are currently synchronous and revalidate the share, permission, and limits before copying; completed deep copies remain after later cancellation or expiry, and there are no background jobs that require mid-run revalidation.
+- Batch recipient additions, removals, and permission updates use transactions.
+- Lists use stable cursors and indexes; do not repeat full scans of share records on every page.
+- Note and notebook exports read shared notes page by page and read each resource into the archive individually; the ZIP itself is still buffered in browser memory with `BlobWriter`.
+- If object writes or a database batch fail during a single-note deep copy, clean up written objects; records in one batch are not merged into a cross-record transaction.
+- View tracking is disabled by default and writes only when a share enables `trackViews`; a failed write must not block preview but must be logged. When `showLocation=false`, return only paths starting at the shared root.
+- Expired shares remain visible as records, but must not return bodies, attachment bytes, or downloadable URLs.
 
 ## 14. Implemented phases
 
-The following is the delivered first-phase scope. Transfers above the synchronous limits fail explicitly without creating partial visible data; no asynchronous background job is introduced in this phase.
+The following is the delivered first-phase scope. Work above the synchronous transfer limits fails explicitly without creating partially visible data; no asynchronous background jobs are introduced.
 
-### Phase 1: Data and authorization
+### Phase 1: Data and authorization foundation
 
-- Add a hardening migration for internal permission, expiry, and access statistics, plus notebook public-share expiry and access statistics.
-- Extend shared-content and resource-blob authorization.
+- Add hardening migrations for internal permission, expiry, and view tracking, plus notebook public-share expiry and view tracking.
+- Extend shared-content read authorization and resource-blob authorization.
 - Define server-side `status`, `canPreview`, `canDownload`, and `canTransfer`.
 - Add API, migration, and cross-workspace authorization tests.
 
 ### Phase 2: Unified share-management page
 
 - Rebuild Personal Center → Share management with Share records / Received records tabs.
-- Add three content sections, independent search, status/method/permission filters, a shared-date range picker in every section, selection, and responsive layout.
-- Add the unified management dialog with expiry, recipient, password, custom-address, raw-text, and QR controls. Put internal permission and expiry side by side.
-- Make Stop sharing and Share details visible row actions.
-- Open the attachment-page “Shared with me” view in a floating dialog that reuses the Received Attachments section without navigating to Share Management.
+- Add three content sections, independent search and filters, a shared-date range picker in every section, selection, and responsive layout.
+- Add a unified management dialog covering expiry, recipients, passwords, raw-text links, and QR codes; place internal permission and expiry in one row.
+- Make Stop sharing and Share details direct row actions.
+- Open the attachment-page “Shared with me” dialog in place and reuse the received attachments section without navigating to Share Management.
 
 ### Phase 3: Read-only preview
 
-- Add read-only previews for notes, notebooks, attachments, and folders.
-- Disable copy, download, transfer, in-product print, and context-menu paths for View only.
-- Keep expired records visible while blocking access.
+- Extract a unified `SharedContentPreviewDialog`; attachments reuse existing preview components, notes reuse the public article renderer, and notebooks reuse the public directory reading structure.
+- In View only, disable copy, download, transfer, printing entry points, and context-menu actions.
+- Keep expired rows visible while disabling access.
 
 ### Phase 4: Download
 
-- Attachment file, folder, and bulk download.
+- Attachment file, folder, and bulk downloads.
 - Single-note Markdown/ZIP download.
 - Recursive notebook Markdown ZIP download.
-- Add the share-scoped export source and clear large-file limits.
+- Extract a share-scoped export data source; it currently buffers ZIPs with `@zip.js/zip.js`, while streaming output remains a future optimization.
 
 ### Phase 5: Transfer
 
 - Extract the cross-workspace note-copy core.
-- Add single-note transfer.
-- Add attachment file, folder, and bulk transfer.
-- Add recursive notebook transfer.
-- Add asynchronous jobs, idempotency, and recovery for large jobs.
+- Single-note transfer.
+- Attachment file, folder, and bulk transfer.
+- Recursive notebook transfer.
+- Enforce synchronous limits of 100 notes, 100 files, and 64 MiB, validating the whole batch before copying; no asynchronous jobs, idempotency, or recovery were introduced in the first phase.
 
 ## 15. Test plan
 
 ### 15.1 Unit tests
 
-- Expiry boundary: permanent, end of local day, expired, timezone normalization.
-- Permission matrix: View only, Can download and transfer, expired.
-- Direct shares and inherited notebook shares resolve as a permission union.
+- Expiry boundaries: permanent, end of day, expired, and timezone normalization.
+- Permission matrix: View only, Download and transfer, and expired.
+- Permission union between direct shares and inherited notebook shares.
 - Notebook shares do not expand their notes into received note records; directly shared notes still appear in the Notes section.
 - Dates always format as `yyyy/MM/dd`.
-- Filenames, paths, duplicates, and Windows reserved names.
-- Recursive attachment-search paths start at the shared root and never expose ancestor folders from the sharer's workspace; case handling, `%`, `_`, and the folder-depth guard are correct.
+- Filename, path, duplicate, and Windows reserved-name handling.
+- Recursive attachment-search paths start at the shared root and never expose ancestor directories in the sharer's workspace; case handling, `%`, `_`, and the folder-depth guard behave correctly.
 - Markdown resource URL rewriting and attachment paths.
 
 ### 15.2 API tests
 
 - Recipients can see only records they can access.
-- View only cannot invoke download or transfer APIs.
-- Expired shares reject note bodies, blobs, folder children, and transfers.
-- Revoked shares fail immediately.
-- Revoking a share removes its outgoing record; no separately deletable canceled record remains.
-- Adding/removing recipients and changing permission/expiry are transactional.
+- View only cannot call download or transfer APIs.
+- After expiry, bodies, blobs, folder children, and transfers are all rejected.
+- Revoking a share invalidates access immediately.
+- Revoking a share removes the corresponding record from Share records; no separately deletable canceled record remains.
+- Only the share creator may cancel a share, update an internal share, or bulk-cancel shares; requests from another creator return `403`.
+- Adding/removing recipients and updating permission/expiry are transactional.
 - Recipients can delete only their own direct grant and cannot delete source content or another user's grant.
+- Deleting an ancestor notebook grant removes its child notebooks from received records and revokes access to every note under them.
 - Cross-workspace IDOR, forged source workspace, and forged destination workspace are rejected.
-- Large jobs are idempotent and do not create duplicate copies.
-- Received attachment search finds descendant files at any depth under a shared folder and returns the file name, shared root, and relative path while honoring permission and cursor pagination.
+- View tracking defaults to off and location display defaults to on; disabling location display removes ancestor directories above the shared root from recipient paths.
+- A synchronous transfer exceeding 100 notes, 100 files, or 64 MiB fails for the whole batch before copying and creates no copy; asynchronous job idempotency is outside the first-phase scope.
+- Received attachment search finds descendant files at any depth under a shared folder and returns file name, shared root, and relative path while honoring share permission and cursor pagination.
 - Outgoing attachment search uses the same recursive semantics, returns only files the sharer may manage, and does not duplicate share records.
-- Aggregating multiple recipients in outgoing share records keeps one share-root record and deduplicates concurrent recursive search hits for the same resource by resource ID.
+- Aggregating multiple recipients in outgoing share records preserves one share-root record, and concurrent recursive search hits for the same resource are deduplicated by resource ID.
 
 ### 15.3 Export and transfer tests
 
-- Note without attachments produces `.md`.
-- Note with attachments produces ZIP with relative links.
-- Duplicate attachment names in a batch archive are made unique.
-- Notebook export preserves hierarchy, ordering, empty notebooks, and duplicate notebook names.
-- Structured tables, images, attachments, and external URLs export correctly.
+- A single note without attachments outputs `.md`.
+- A single note with attachments outputs a ZIP with relative links preserved.
+- Duplicate attachment names in multi-note archives are automatically deduplicated.
+- Recursive notebook export preserves hierarchy, ordering, empty notebooks, and duplicate notebook names.
+- Structured-table notes, images, attachments, and external URLs export correctly.
 - Revoking the source share after transfer leaves a complete usable copy.
-- An object-write failure leaves no visible partial copy.
-- Missing destination notebook/folder permission is rejected.
+- A resource-object write failure leaves no visible partial result.
+- Insufficient destination notebook/folder permission is rejected.
 
 ### 15.4 UI and accessibility
 
 - No page-level horizontal overflow at 320, 390, 768, 1024, and 1440px.
-- Selection, indeterminate state, Select all, leaving selection mode, and section isolation.
-- Every content section can independently filter by shared-date range.
+- Multi-selection, indeterminate state, Select all, leaving selection mode, and cross-section isolation.
+- Every content section independently filters by shared-date range.
 - Tooltips are visible on hover and keyboard focus and do not wrap.
-- Passwords in outgoing records are masked by default. The eye button toggles clear text with mouse and keyboard activation. Received records never return the password.
-- Copying a public link uses `Link: ... Password: ...` on one line and omits an empty password segment.
-- Stop sharing, Share details, and incoming Delete record are visible row actions rather than More-menu items; outgoing records do not show Delete record.
+- Passwords in share records are masked by default; the eye button toggles clear text and masking with mouse and keyboard activation. Received records never return passwords.
+- Copying a public link uses `Link: ... Password: ...`; when no password exists, no empty password segment is appended.
+- Cancel sharing, share details, and received-record deletion are visible row actions rather than More-menu items; share records do not show a Delete record action.
 - Notes, notebooks, attachments, and folders enter the correct read-only preview implementation.
-- Folder previews drill into child folders without leaving the shared root; files return to their containing folder, and search never matches descendants recursively.
-- Attachment-section search finds descendant files at any depth: a single hit shows its file name and relative path inside the parent row, while multiple hits keep the parent row and auto-expand a collapsible child result list with preview plus permission-aware Download and Transfer on the received side; share-level actions always remain on the parent row.
-- Opening a file from search results or folder preview makes Return to folder restore that file's containing folder; clearing the query restores normal share metadata without changing the parent row height.
-- Current-folder search still matches only the current level; entering a child folder or returning to a parent clears the search and shows only that level's items.
-- Expired records remain visible; disabled actions explain why.
-- View-only preview cannot be copied through in-product entry points.
-- User-facing pages and dialogs never show development notes such as “not yet available,” “API pending,” or “under construction.”
+- Folder preview drills into child folders and breadcrumbs never leave the shared root; opening a file returns to its containing folder, and search does not recursively match descendants.
+- Attachment-section search finds descendant files at any depth: a single hit shows its file name and relative path within the parent record; multiple hits keep the parent record and auto-expand a collapsible child-result list. Child results support preview, and received-side Download and Transfer follow the parent share's permission, while share-level actions always remain on the parent record.
+- Opening a file from a search hit or folder preview makes “Return to folder” restore that file's containing folder; clearing the search restores normal share-record metadata without changing the parent row height.
+- Current-folder search still matches only the current level; entering a child folder or returning to a parent clears the search and displays only that level's results.
+- Expired records remain visible, with disabled actions and an explanation.
+- View-only preview cannot be copied through in-product copy entry points.
+- User-facing pages and dialogs must not show development notes such as “pending,” “API incomplete,” or “under construction.”
 - Light/dark contrast, focus styling, and reduced motion.
 
 ## 16. Delivered result and acceptance
 
 ### 16.1 Delivered scope
 
-- Added `0125_share_management.sql` for internal-share permission, expiry, and access statistics, plus public-notebook expiry and access statistics. Historical internal shares migrate to View only. Added `0126_share_management_queries.sql` for pagination, sorting, and received-side query indexes. Added `0127_share_privacy_and_tracking.sql` for opt-in access tracking and source-location visibility.
-- Personal Center → Share management is rebuilt with Share records / Received records tabs and Notes, Notebooks, Attachments sections. The page uses an immersive wide content area: compact tables at 1440px and the sample card layout at 1024px and below.
-- All six list sections independently use server-side cursor pagination, search and filters, column sorting, first-page totals, Load more, and error retry; clicking a sortable header toggles direction.
-- Each section owns search, method or permission filters, status filters, selection, shared-date range filters, and bulk actions. Attachment search recursively matches descendants of shared folders while always keeping the parent share record row; multiple matched files auto-expand as a collapsible child result list with preview and permission-aware Download and Transfer on the received side, while share-level actions remain on the parent row.
-- Public-link management covers the current link, raw-text link, custom address, password generation/update/removal, expiry, access statistics, and QR code. Passwords are masked by default; the eye toggles clear text, and clicking the password or Copy link copies the current secret. Copied links use `Link: ${link} Password: ${password}`.
-- Public note sharing no longer auto-creates a link when the dialog opens. It now uses an explicit Create public link action consistent with notebook and attachment sharing; existing links enter management directly, and lookup failures retain an independent retry.
-- Internal-share management covers adding/removing recipients, unified permission, expiry, and transactional saving. Permission and expiry are equal-height peers, and permission explanations use the `i` Tooltip.
-- Stopping an outgoing share immediately revokes access and removes the row; canceled records and a second delete action are not retained. Received records support single and bulk deletion, and both remove only the current user's direct grants without deleting source content or another user's grant.
-- Notes, notebooks, attachments, and folders have read-only previews. Notes reuse the Markdown reader; notebooks reuse directory and note-reading structure; attachments reuse existing image, PDF, text, audio, and video previews. Folders support drilling, back navigation, current-folder search, and 40-item Load more pages.
-- View only disables in-product copy, download, transfer, PDF download/new-window controls, and common copy shortcuts. Received records never expose public-link passwords. Expired records remain visible while preview, download, and transfer are disabled.
-- Received downloads support single-note Markdown, note-with-attachments ZIP, recursive notebook Markdown ZIP, and attachment file/folder/bulk ZIP. Notebook export pages through every shared note rather than the 200-note preview limit, and duplicate filenames are made unique across the entire archive.
-- Received transfers support notes, notebooks, attachment files, folders, and partial folder content. Transfers create independent copies in the recipient workspace; one task is limited to 100 notes, 100 attachment files, and the existing deep-copy byte limit.
-- Every cancel, recipient update, download, transfer, and received-record delete derives the user and workspace from the current session and revalidates share status, permission, and source/destination scope on the server. Requests whose ownership cannot be proven return 404.
+- Added `0125_share_management.sql` for internal-share permission, expiry, and view tracking, plus public notebook-share expiry and view tracking; historical internal shares migrate to View only. Added `0126_share_management_queries.sql` for pagination, sorting, and recipient-side query indexes. Added `0127_share_privacy_and_tracking.sql` to add opt-in `track_views` to public and internal shares and default-on `show_location` to internal shares.
+- Personal Center → Share management is rebuilt with Share records / Received records tabs and Notes, Notebooks, and Attachments sections in each tab. The page uses an immersive wide content area: a compact table at 1440px and the sample card layout at 1024px and below.
+- All six list sections independently use server-side cursor pagination, server-side search and filters, server-side column sorting, first-screen totals, Load more, and failure retry; clicking a sortable header toggles direction.
+- Each section has independent search, method or permission filters, valid/expired filters, multi-selection, shared-date ranges, and bulk actions. Attachment search recursively matches descendant files in shared folders; the parent share record remains, and multiple matched files auto-expand as a collapsible child-result list. Child results support preview and, on the received side, permission-aware download/transfer, while share-level actions remain attached to the parent record.
+- Public-link management covers the current link, raw-text link, custom address, random password generation/update/removal, expiry, access tracking (disabled by default and toggleable), and QR code. Disabling tracking stops writes while preserving existing data. Passwords are masked by default; the eye toggles clear text, and clicking the password or Copy link copies the current actual password. The copied link format is `Link: ${link} Password: ${password}`.
+- Public note sharing no longer auto-creates a link when opening the dialog. It now follows notebook and attachment sharing with an explicit Create public link action; existing links enter management directly, and lookup failures retain an independent retry.
+- Internal-share management covers adding/removing recipients, unified permission, expiry, default-off View tracking, default-on Show location, and saving in a transaction. Permission and expiry sit side by side at equal height, and permission explanations use an `i` Tooltip.
+- Stopping a share immediately revokes access and removes it from the list; no separate canceled record or delete button remains. Received records support single and bulk deletion that removes only the current user's direct grants without deleting source content or another user's grants.
+- Notes, notebooks, attachments, and folders all support read-only previews. Notes reuse the Markdown reader; notebooks reuse directory and note-reading structure; attachments reuse existing image, PDF, text, audio, and video previews. Folders support drill-down, Back, current-folder search, and 40-item Load more pages.
+- View only disables in-product copy, download, transfer, PDF download/new-window controls, and common copy shortcuts. Received records never return public-link passwords. Expired records remain visible while preview, download, and transfer are all disabled.
+- Received downloads support single-note Markdown, note-with-attachments ZIP, recursive notebook Markdown ZIP, and attachment file/folder/bulk ZIP. Notebook export pages through every shared note rather than being limited by the 200-note preview limit; duplicate note filenames across pages are automatically numbered within their directories.
+- Received transfers support notes, notebooks, attachment files, and folders, including partial folder contents. Transfers synchronously create independent copies in the recipient workspace; one request is limited to 100 notes, 100 files, and 64 MiB and validates the batch before copying.
+- Every cancel, recipient update, download, transfer, and received-record delete endpoint derives the user and workspace from the current session and revalidates share status, permissions, and source/target scope on the server. Non-creator share cancellation or updates return `403`; a missing or non-owned direct received grant returns `404`.
 
 ### 16.2 First-phase boundaries
 
 - View-only-with-download, mixed permissions, and preview editing are not supported.
-- Unsupported preview formats under View only show metadata only, without download or new-window controls.
-- Large jobs do not enter an asynchronous queue; exceeding the synchronous limits fails the whole task without changing destination data.
-- Password-protected public links keep the QR code hidden and explain that the password must be removed first.
-- The same content appears as two rows when both a public link and an internal share exist, with independent attributes and status.
-- Lists read 20 rows per page by default; viewing all matching records requires loading additional pages instead of returning the complete result set at once.
+- File types without an online preview show metadata only under View only, with no download or new-window entry.
+- Current downloads use `BlobWriter` to buffer ZIPs in browser memory and do not yet stream output; transfers are synchronous requests that reject the whole batch before copying when over limits, with no background jobs, progress, or idempotency keys.
+- Password-protected public links continue to hide the QR code and explain that the password must be removed first.
+- When the same content has both a public link and an internal share, it appears as two rows so their attributes and status can be managed independently.
+- Lists read 20 rows per page by default; viewing all matching records requires Load more rather than returning the complete result set at once.
 
 ### 16.3 Verification
 
-- `bun run typecheck`, `bun run typecheck:mobile`, `bun run build:web`, and `git diff --check` pass.
-- All 371 tests in the share and client-contract targeted regression pass (2906 assertions), covering server pagination/filtering/sorting, explicit public and internal view reporting, public note/notebook/attachment sharing, internal authorization, recursive attachment search, download permissions, partial-folder transfer, received-record delete ownership, and frontend entry behavior.
-- Initial browser acceptance checked 1440, 1024, 768, and 390px with no page-level horizontal overflow; 1440px matches the sample table structure and small screens use the sample card layout.
-- Initial browser acceptance covered password masking/clear/copy, public-link copy format, disabled internal Copy link, equal font sizes for current and raw-text links, equal-height internal permission/expiry controls, and View-only PDF preview exposing neither download nor new-window controls.
-- Initial local acceptance used the isolated `.wrangler/visual-share-state-20261215`. The pre-existing `.wrangler/state` has inconsistent migration state, was not used for that validation, and was neither cleaned nor overwritten.
+- `bun run typecheck`, `bun run typecheck:mobile`, `bun run build:web`, and `git diff --check` all pass.
+- The targeted share and client-contract regression passed 371 tests (2906 assertions), covering server pagination/filtering/sorting, explicit public and internal view reporting, public note/notebook/attachment sharing, internal-share authorization, recursive attachment search, download permissions, partial-folder transfer, received-record delete identity checks, and frontend entry behavior.
+- Initial browser acceptance at 1440, 1024, 768, and 390px verified no page-level horizontal scrolling; the 1440px table matches the sample structure and small screens reflow as cards.
+- Initial browser acceptance covered password masking/clear text/copy, public-link copy format, disabled internal Copy link, matching font sizes for current and raw-text links, equal-height internal permission and expiry controls, and View-only PDF previews exposing no download or new-window controls.
+- Initial local temporary acceptance used the isolated `.wrangler/visual-share-state-20261215`. The pre-existing `.wrangler/state` has inconsistent migration state, was not used for that acceptance, and was neither cleaned nor overwritten.

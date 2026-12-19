@@ -1,4 +1,4 @@
-import { InternalShareBatchSchema, InternalShareCreateSchema, SharedWithMeViewSchema } from "@edgeever/shared";
+import { InternalShareCreateSchema, InternalShareGrantSchema, InternalShareRevokeSchema, SharedWithMeViewSchema } from "@edgeever/shared";
 import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv } from "./api-context";
@@ -47,7 +47,7 @@ const handleServiceError = (c: AppContext, error: unknown) => {
 };
 
 export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
-  app.get("/api/v1/share/recipients", async (c) => {
+  app.get("/api/v1/internal-shares/recipients", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const recipients = await listInternalShareRecipients(
@@ -197,8 +197,8 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
   });
 
   app.post(
-    "/api/v1/internal-shares/batch",
-    zValidator("json", InternalShareBatchSchema),
+    "/api/v1/shares/internal/grant",
+    zValidator("json", InternalShareGrantSchema),
     async (c) => {
       const user = requireAuthenticatedUserId(c);
       if (user instanceof Response) return user;
@@ -207,7 +207,35 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
           c.env.storage.db,
           getWorkspaceId(c),
           user.userId,
-          c.req.valid("json"),
+          {
+            ...c.req.valid("json"),
+            action: "grant" as const,
+          },
+          getAuditActor(c),
+        );
+        c.header("Cache-Control", "private, no-store");
+        return c.json(result);
+      } catch (error) {
+        return handleServiceError(c, error);
+      }
+    },
+  );
+
+  app.post(
+    "/api/v1/shares/internal/revoke",
+    zValidator("json", InternalShareRevokeSchema),
+    async (c) => {
+      const user = requireAuthenticatedUserId(c);
+      if (user instanceof Response) return user;
+      try {
+        const result = await batchInternalShares(
+          c.env.storage.db,
+          getWorkspaceId(c),
+          user.userId,
+          {
+            ...c.req.valid("json"),
+            action: "revoke" as const,
+          },
           getAuditActor(c),
         );
         c.header("Cache-Control", "private, no-store");
@@ -279,9 +307,9 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     });
   };
 
-  registerInternalAssetShareRoutes("/api/v1/assets/files/:id/grants", "resource");
-  registerInternalAssetShareRoutes("/api/v1/assets/folders/:id/grants", "folder");
-  app.get("/api/v1/assets/received", async (c) => {
+  registerInternalAssetShareRoutes("/api/v1/assets/files/:id/internal-shares", "resource");
+  registerInternalAssetShareRoutes("/api/v1/assets/folders/:id/internal-shares", "folder");
+  app.get("/api/v1/shared-with-me/assets", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const limitParam = c.req.query("limit");
@@ -310,7 +338,7 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
     return c.json(result);
   });
 
-  app.get("/api/v1/assets/received/folders/:id/items", async (c) => {
+  app.get("/api/v1/shared-with-me/assets/folders/:id/items", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const categoryParam = c.req.query("category");
@@ -336,7 +364,7 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
       return handleServiceError(c, error);
     }
   });
-  app.get("/api/v1/assets/received/folders/:id/search-hits", async (c) => {
+  app.get("/api/v1/shared-with-me/assets/folders/:id/search", async (c) => {
     const user = requireAuthenticatedUserId(c);
     if (user instanceof Response) return user;
     const limitParam = c.req.query("limit");

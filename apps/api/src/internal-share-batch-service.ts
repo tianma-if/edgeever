@@ -1,8 +1,9 @@
 import type {
-  InternalShareBatchInput,
   InternalShareBatchResponse,
   InternalShareBatchTarget,
+  InternalShareGrantInput,
   InternalSharePermission,
+  InternalShareRevokeInput,
 } from "@edgeever/shared";
 import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
@@ -60,19 +61,23 @@ const batchTargetMeta = (kind: InternalShareBatchTarget["kind"]) => {
   } as const;
 };
 
+type BatchInternalSharesInput =
+  | (InternalShareGrantInput & { action: "grant" })
+  | (InternalShareRevokeInput & { action: "revoke" });
+
 export const batchInternalShares = async (
   db: DatabaseAdapter,
   workspaceId: string,
   currentUserId: string,
-  input: InternalShareBatchInput,
+  input: BatchInternalSharesInput,
   actor: AuditActor,
 ): Promise<InternalShareBatchResponse> => {
   const targets = [...new Map(input.targets.map((target) => [batchTargetKey(target), target])).values()];
-  if (targets.length === 0) return { action: input.action, changed: 0, skipped: 0, results: [] };
+  if (targets.length === 0) return { changed: 0, skipped: 0, results: [] };
   const recipient = input.action === "grant"
     ? await resolveInternalShareRecipient(db, currentUserId, workspaceId, input)
     : await db.prepare("SELECT id FROM users WHERE id = ? AND is_disabled = 0")
-      .bind(input.userId ?? "").first<{ id: string }>();
+      .bind(input.userId).first<{ id: string }>();
   if (!recipient) throw new AppError("not_found", "Target user not found or disabled", 404);
 
   const rows = await db.prepare(
@@ -133,9 +138,9 @@ export const batchInternalShares = async (
   }
 
   const expiresAt = input.action === "grant" ? normalizeInternalShareExpiry(input.expiresAt) : null;
-  const permission = input.permission ?? "read";
-  const trackViews = input.trackViews ?? false;
-  const showLocation = input.showLocation ?? true;
+  const permission = input.action === "grant" ? input.permission ?? "read" : "read";
+  const trackViews = input.action === "grant" ? input.trackViews ?? false : false;
+  const showLocation = input.action === "grant" ? input.showLocation ?? true : true;
   const now = isoNow();
   const statements: ReturnType<DatabaseAdapter["prepare"]>[] = [];
   const results: InternalShareBatchResponse["results"] = [];
@@ -248,7 +253,6 @@ export const batchInternalShares = async (
   if (statements.length > 0) await db.batch(statements);
   const changed = results.filter((item) => item.status === "granted" || item.status === "revoked").length;
   return {
-    action: input.action,
     changed,
     skipped: results.length - changed,
     results,

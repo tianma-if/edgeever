@@ -68,7 +68,7 @@ export const createAssetLibraryEndpoints = (
       if (options.query?.trim()) search.set("query", options.query.trim());
       if (options.limit) search.set("limit", String(options.limit));
       return request<AssetSearchHitsResponse>(
-        `/api/v1/assets/folders/${encodeURIComponent(folderId)}/search-hits${search.size ? `?${search}` : ""}`,
+        `/api/v1/assets/folders/${encodeURIComponent(folderId)}/search${search.size ? `?${search}` : ""}`,
         { signal: options.signal },
       );
     },

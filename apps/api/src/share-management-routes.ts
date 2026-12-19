@@ -26,7 +26,6 @@ import {
   deleteIncomingShareRecord,
   getShareManagementCounts,
   getShareManagementPreview,
-  listShareManagement,
   listShareManagementSection,
   resolveShareManagementResource,
   updateOutgoingInternalShare,
@@ -97,15 +96,7 @@ const handleError = (c: AppContext, error: unknown) => {
 };
 
 export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
-  app.get("/api/v1/share-management", async (c) => {
-    const user = requireUserContext(c);
-    if (user instanceof Response) return user;
-    const data = await listShareManagement(c, user.userId, getWorkspaceId(c), c.req.query("q"));
-    c.header("Cache-Control", "private, no-store");
-    return c.json(data);
-  });
-
-  app.get("/api/v1/share-management/counts", async (c) => {
+  app.get("/api/v1/shares/counts", async (c) => {
     const user = requireUserContext(c);
     if (user instanceof Response) return user;
     try {
@@ -117,7 +108,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
     }
   });
 
-  app.get("/api/v1/share-management/:direction/:kind", async (c) => {
+  app.get("/api/v1/shares/:direction/:kind", async (c) => {
     const user = requireUserContext(c);
     if (user instanceof Response) return user;
     const direction = c.req.param("direction");
@@ -162,7 +153,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
     }
   });
 
-  app.get("/api/v1/share-management/preview/:direction/:kind/:contentId", async (c) => {
+  app.get("/api/v1/shares/:direction/:kind/:contentId", async (c) => {
     const user = requireUserContext(c);
     if (user instanceof Response) return user;
     const direction = c.req.param("direction");
@@ -189,7 +180,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
   });
 
   app.get(
-    "/api/v1/share-management/resources/:direction/:kind/:contentId/:resourceId",
+    "/api/v1/shares/:direction/:kind/:contentId/resources/:resourceId",
     async (c) => {
       const user = requireUserContext(c);
       if (user instanceof Response) return user;
@@ -227,7 +218,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
   );
 
   app.get(
-    "/api/v1/share-management/resource-bytes/:direction/:kind/:contentId/:resourceId",
+    "/api/v1/shares/:direction/:kind/:contentId/resources/:resourceId/content",
     async (c) => {
       const user = requireUserContext(c);
       if (user instanceof Response) return user;
@@ -280,7 +271,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
   );
 
   app.post(
-    "/api/v1/share-management/transfers",
+    "/api/v1/shares/transfers",
     zValidator("json", ShareManagementTransferSchema),
     async (c) => {
       const user = requireUserContext(c);
@@ -301,7 +292,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
   );
 
   app.post(
-    "/api/v1/share-management/outgoing/batch-cancel",
+    "/api/v1/shares/outgoing/cancel",
     zValidator("json", ShareManagementBatchCancelSchema),
     async (c) => {
       const user = requireUserContext(c);
@@ -321,7 +312,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
     },
   );
 
-  app.delete("/api/v1/share-management/outgoing/:kind/:contentId", async (c) => {
+  app.delete("/api/v1/shares/outgoing/:kind/:contentId", async (c) => {
     const user = requireUserContext(c);
     if (user instanceof Response) return user;
     const kind = parseKind(c.req.param("kind"));
@@ -347,9 +338,12 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
   });
 
   app.patch(
-    "/api/v1/share-management/outgoing/internal/:kind/:contentId",
+    "/api/v1/shares/outgoing/:kind/:contentId",
     zValidator("json", InternalShareUpdateSchema),
     async (c) => {
+      if (c.req.query("method") !== "internal") {
+        return badRequest(c, "method must be internal.");
+      }
       const user = requireUserContext(c);
       if (user instanceof Response) return user;
       const kind = parseKind(c.req.param("kind"));
@@ -372,7 +366,7 @@ export const registerShareManagementRoutes = (app: Hono<AppEnv>) => {
     },
   );
 
-  app.delete("/api/v1/share-management/incoming/:kind/:shareId", async (c) => {
+  app.delete("/api/v1/shares/incoming/:kind/:shareId", async (c) => {
     const user = requireUserContext(c);
     if (user instanceof Response) return user;
     const kind = parseKind(c.req.param("kind"));

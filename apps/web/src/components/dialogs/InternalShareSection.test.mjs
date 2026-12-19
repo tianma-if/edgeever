@@ -66,14 +66,16 @@ describe("Internal share UI integration", () => {
     expect(assetDialogSource).toContain("className={`w-full ${SHARE_DIALOG_PRIMARY_BUTTON_CLASS_NAME}`}");
   });
 
-  test("shared internal sharing reuses one batch endpoint and can edit existing shares", () => {
+  test("shared internal sharing uses dedicated grant and revoke batch endpoints", () => {
     expect(assetDialogSource).toContain("<BulkInternalShareSection");
     expect(assetDialogSource).not.toContain("assets.share.batchTargetLabel");
     expect(bulkInternalShareSource).toContain("<InternalShareTargetsPanel");
     expect(bulkInternalShareSource).toContain("<BulkAssetSharePreview");
     expect(sectionSource).toContain("export const InternalShareTargetsPanel");
     expect(sectionSource).toContain("listTargetShares");
-    expect(sectionSource).toContain("api.batchInternalShares");
+    expect(sectionSource).toContain("api.grantInternalShares");
+    expect(sectionSource).toContain("api.revokeInternalShares");
+    expect(sectionSource).not.toContain("api.batchInternalShares");
     expect(sectionSource).toContain("targets: input.targets.map(toBatchTarget)");
     expect(sectionSource).toContain("Promise.all");
     expect(sectionSource).toContain("partiallyShared");

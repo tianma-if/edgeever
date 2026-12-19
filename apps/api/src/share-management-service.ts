@@ -12,7 +12,6 @@ import {
   type ShareManagementOwner,
   type ShareManagementRecord,
   type ShareManagementRecipient,
-  type ShareManagementResponse,
   type ShareManagementSearchHit,
   type ShareManagementSection,
   type ShareManagementSectionQuery,
@@ -1175,34 +1174,6 @@ export const recordSharedWithMeView = async (
     lastViewedAt: updated.last_viewed_at ?? now,
   };
 };
-export const listShareManagement = async (
-  context: AppContext,
-  userId: string,
-  workspaceId: string,
-  assetQuery?: string,
-): Promise<ShareManagementResponse> => {
-  const query: ShareManagementSectionQuery = { q: assetQuery?.trim() || undefined };
-  const [
-    outgoingNotes,
-    outgoingNotebooks,
-    outgoingAssets,
-    incomingNotes,
-    incomingNotebooks,
-    incomingAssets,
-  ] = await Promise.all([
-    listShareManagementSection(context, userId, workspaceId, "outgoing", "note", query),
-    listShareManagementSection(context, userId, workspaceId, "outgoing", "notebook", query),
-    listShareManagementSection(context, userId, workspaceId, "outgoing", "asset", query),
-    listShareManagementSection(context, userId, workspaceId, "incoming", "note", query),
-    listShareManagementSection(context, userId, workspaceId, "incoming", "notebook", query),
-    listShareManagementSection(context, userId, workspaceId, "incoming", "asset", query),
-  ]);
-  return {
-    outgoing: { notes: outgoingNotes, notebooks: outgoingNotebooks, assets: outgoingAssets },
-    incoming: { notes: incomingNotes, notebooks: incomingNotebooks, assets: incomingAssets },
-  };
-};
-
 const notebookNotes = async (db: DatabaseAdapter, notebookId: string) => db.prepare(
   `WITH RECURSIVE tree(id, parent_id, workspace_id, depth) AS (
      SELECT id, parent_id, workspace_id, 0

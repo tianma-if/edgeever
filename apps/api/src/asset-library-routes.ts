@@ -140,7 +140,7 @@ export const registerAssetLibraryRoutes = (
     }
   });
 
-  app.get("/api/v1/assets/folders/:id/search-hits", async (context) => {
+  app.get("/api/v1/assets/folders/:id/search", async (context) => {
     const denied = requireScopes(context, "read:resources");
     if (denied) return denied;
     const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 50), 1, 100);

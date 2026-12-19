@@ -128,8 +128,7 @@ export const InternalShareTargetsPanel = ({
       expiresAt: string | null;
       trackViews: boolean;
       showLocation: boolean;
-    }) => api.batchInternalShares({
-      action: "grant",
+    }) => api.grantInternalShares({
       targets: input.targets.map(toBatchTarget),
       userId: input.userId,
       permission: input.permission,
@@ -149,8 +148,7 @@ export const InternalShareTargetsPanel = ({
 
   const revokeMutation = useMutation({
     mutationFn: (input: { userId: string; targets: InternalShareTarget[] }) =>
-      api.batchInternalShares({
-        action: "revoke",
+      api.revokeInternalShares({
         targets: input.targets.map(toBatchTarget),
         userId: input.userId,
       }),

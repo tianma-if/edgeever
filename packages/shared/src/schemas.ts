@@ -771,8 +771,7 @@ export const InternalShareBatchTargetSchema = z.object({
   targetId: z.string().trim().min(1).max(256),
 });
 
-export const InternalShareBatchSchema = z.object({
-  action: z.enum(["grant", "revoke"]),
+export const InternalShareGrantSchema = z.object({
   targets: z.array(InternalShareBatchTargetSchema).min(1).max(100),
   userId: z.string().trim().min(1).max(128).optional(),
   username: z.string().trim().min(1).max(128).optional(),
@@ -780,13 +779,13 @@ export const InternalShareBatchSchema = z.object({
   expiresAt: z.string().datetime({ offset: true }).nullable().optional(),
   trackViews: z.boolean().optional().default(false),
   showLocation: z.boolean().optional().default(true),
-}).superRefine((input, context) => {
-  if (input.action === "grant" && !input.userId && !input.username) {
-    context.addIssue({ code: "custom", path: ["userId"], message: "Either userId or username is required." });
-  }
-  if (input.action === "revoke" && !input.userId) {
-    context.addIssue({ code: "custom", path: ["userId"], message: "userId is required to revoke a share." });
-  }
+}).refine((input) => Boolean(input.userId || input.username), {
+  message: "Either userId or username is required.",
+});
+
+export const InternalShareRevokeSchema = z.object({
+  targets: z.array(InternalShareBatchTargetSchema).min(1).max(100),
+  userId: z.string().trim().min(1).max(128),
 });
 
 export const ShareManagementTransferSchema = z.object({
@@ -954,7 +953,6 @@ export type MemoShareUpdateInput = z.infer<typeof MemoShareUpdateSchema>;
 export type MemoShareCreateInput = z.infer<typeof MemoShareCreateSchema>;
 export type NotebookShareCreateInput = z.infer<typeof NotebookShareCreateSchema>;
 export type InternalShareCreateInput = z.input<typeof InternalShareCreateSchema>;
-export type InternalShareBatchInputSchema = z.input<typeof InternalShareBatchSchema>;
 export type PublicShareUnlockInput = z.infer<typeof PublicShareUnlockSchema>;
 export type TableFormUpdateInput = z.infer<typeof TableFormUpdateSchema>;
 export type PublicTableFormSubmissionInput = z.infer<typeof PublicTableFormSubmissionSchema>;

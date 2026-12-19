@@ -102,19 +102,6 @@ export type ShareManagementSection = {
   nextCursor: string | null;
 };
 
-export type ShareManagementResponse = {
-  outgoing: {
-    notes: ShareManagementSection;
-    notebooks: ShareManagementSection;
-    assets: ShareManagementSection;
-  };
-  incoming: {
-    notes: ShareManagementSection;
-    notebooks: ShareManagementSection;
-    assets: ShareManagementSection;
-  };
-};
-
 export type ShareManagementCounts = {
   outgoing: {
     notes: number;
@@ -158,8 +145,7 @@ export type InternalShareBatchTarget = {
   targetId: string;
 };
 
-export type InternalShareBatchInput = {
-  action: "grant" | "revoke";
+export type InternalShareGrantInput = {
   targets: InternalShareBatchTarget[];
   userId?: string;
   username?: string;
@@ -169,13 +155,17 @@ export type InternalShareBatchInput = {
   showLocation?: boolean;
 };
 
+export type InternalShareRevokeInput = {
+  targets: InternalShareBatchTarget[];
+  userId: string;
+};
+
 export type InternalShareBatchResultItem = InternalShareBatchTarget & {
   status: "granted" | "revoked" | "skipped" | "missing";
   targetKey: string;
 };
 
 export type InternalShareBatchResponse = {
-  action: "grant" | "revoke";
   changed: number;
   skipped: number;
   results: InternalShareBatchResultItem[];
