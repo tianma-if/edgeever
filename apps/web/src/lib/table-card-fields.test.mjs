@@ -436,7 +436,11 @@ describe("table view UI contracts", () => {
 
     expect(grid).toContain("const TABLE_LEAD_WIDTH = 60;");
     expect(grid).toContain("const TABLE_ACTION_WIDTH = 40;");
-    expect(grid).not.toContain("min-w-full table-fixed");
+    expect(grid).toContain("min-w-full table-fixed");
+    expect(grid).toContain('<col data-table-trailing-col="" />');
+    expect(grid).not.toContain("<col style={{ width: TABLE_ACTION_WIDTH }} />");
+    expect(grid).toContain('<div className="flex w-10 items-center justify-center">');
+    expect(grid).toContain('<div className="w-10">');
     expect(grid).toContain("<TableRowContextMenu");
     expect(grid).toContain("<TableRowDetailTrigger onOpenDetail={rowActions.onOpenDetail} />");
   });
