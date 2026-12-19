@@ -20,6 +20,7 @@ import {
   deleteResourceEntry,
   getResourceFolderBreadcrumb,
   listAssetLibrary,
+  listFolderSearchHits,
   listResourceFolderItems,
   listResourceFolderTree,
   moveAssetEntries,
@@ -134,6 +135,27 @@ export const registerAssetLibraryRoutes = (
         },
       );
       return context.json(result);
+    } catch (error) {
+      return appErrorResponse(context, error);
+    }
+  });
+
+  app.get("/api/v1/assets/folders/:id/search-hits", async (context) => {
+    const denied = requireScopes(context, "read:resources");
+    if (denied) return denied;
+    const limit = dependencies.clampNumber(Number(context.req.query("limit") ?? 50), 1, 100);
+    try {
+      const hits = await listFolderSearchHits(
+        context.env.storage.db,
+        getWorkspaceId(context),
+        context.req.param("id"),
+        await resolveRequestResourceAccess(context),
+        {
+          query: context.req.query("query") ?? null,
+          limit,
+        },
+      );
+      return context.json({ hits });
     } catch (error) {
       return appErrorResponse(context, error);
     }

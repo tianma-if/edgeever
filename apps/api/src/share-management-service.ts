@@ -23,7 +23,7 @@ import type { AppContext, Bindings } from "./api-context";
 import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { auditStatement } from "./audit";
-import { getResourceFolderBreadcrumbs } from "./asset-library-service";
+import { getResourceFolderBreadcrumbs, listAssetFolderSearchHits } from "./asset-library-service";
 import { createId, isoNow } from "./entity-utils";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
 import {
@@ -149,17 +149,6 @@ type InternalShareGroup = {
   shares: InternalShareRow[];
 };
 
-type AssetSearchHitRow = {
-  root_key: string;
-  root_folder_id: string;
-  target_type: "resource" | "folder";
-  target_id: string;
-  parent_folder_id: string | null;
-  name: string | null;
-  mime_type: string | null;
-  byte_size: number | null;
-};
-
 const ownerFromRow = (row: ShareOwnerRow): ShareManagementOwner | null => row.owner_id
   ? {
       id: row.owner_id,
@@ -168,7 +157,6 @@ const ownerFromRow = (row: ShareOwnerRow): ShareManagementOwner | null => row.ow
     }
   : null;
 
-const MAX_ASSET_FOLDER_DEPTH = 64;
 const MAX_ASSET_SEARCH_HITS = 50;
 const MAX_ASSET_SEARCH_HITS_TOTAL = 500;
 const MAX_BREADCRUMB_BATCH = 80;
@@ -206,99 +194,6 @@ const loadFolderBreadcrumbs = async (
     for (const [id, path] of batchPaths) paths.set(id, path);
   }
   return paths;
-};
-
-const listAssetFolderSearchHits = async (
-  db: DatabaseAdapter,
-  input: {
-    query: string;
-    roots: Array<{ key: string; workspaceId: string; folderId: string }>;
-  },
-): Promise<Map<string, ShareManagementSearchHit[]>> => {
-  const query = input.query.trim().toLocaleLowerCase();
-  const roots = input.roots.filter((root) => root.folderId);
-  if (!query || roots.length === 0) return new Map();
-  const result = await db.prepare(
-    `WITH RECURSIVE
-       roots(root_key, workspace_id, folder_id) AS (
-         SELECT json_extract(value, '$.key'),
-                json_extract(value, '$.workspaceId'),
-                json_extract(value, '$.folderId')
-         FROM json_each(?)
-       ),
-       folder_tree(root_key, workspace_id, root_folder_id, folder_id, depth) AS (
-         SELECT roots.root_key, roots.workspace_id, roots.folder_id, roots.folder_id, 0
-         FROM roots
-         INNER JOIN resource_folders f
-           ON f.id = roots.folder_id AND f.workspace_id = roots.workspace_id AND f.deleted_at IS NULL
-         UNION ALL
-         SELECT tree.root_key, tree.workspace_id, tree.root_folder_id, child.id, tree.depth + 1
-         FROM folder_tree tree
-         INNER JOIN resource_folders child
-           ON child.parent_id = tree.folder_id AND child.workspace_id = tree.workspace_id
-         WHERE child.deleted_at IS NULL AND tree.depth < ${MAX_ASSET_FOLDER_DEPTH}
-       ),
-       matches AS (
-         SELECT tree.root_key, tree.root_folder_id, 'resource' AS target_type,
-                r.id AS target_id, r.folder_id AS parent_folder_id,
-                r.filename AS name, r.mime_type, r.byte_size, r.name_key
-         FROM folder_tree tree
-         INNER JOIN resources r
-           ON r.workspace_id = tree.workspace_id
-          AND r.folder_id = tree.folder_id
-          AND r.is_deleted = 0
-         WHERE instr(lower(COALESCE(r.filename, '')), ?) > 0
-         UNION ALL
-         SELECT tree.root_key, tree.root_folder_id, 'folder' AS target_type,
-                f.id AS target_id, f.parent_id AS parent_folder_id,
-                f.name AS name, NULL AS mime_type, NULL AS byte_size, f.name_key
-         FROM folder_tree tree
-         INNER JOIN resource_folders f
-           ON f.id = tree.folder_id
-          AND f.workspace_id = tree.workspace_id
-         WHERE tree.depth > 0
-           AND f.deleted_at IS NULL
-           AND instr(lower(COALESCE(f.name, '')), ?) > 0
-       ),
-       ranked AS (
-         SELECT matches.*,
-                ROW_NUMBER() OVER (
-                  PARTITION BY matches.root_key
-                  ORDER BY matches.name_key ASC, matches.target_id ASC
-                ) AS hit_rank
-         FROM matches
-       )
-     SELECT root_key, root_folder_id, target_type, target_id, parent_folder_id, name, mime_type, byte_size
-     FROM ranked
-     WHERE hit_rank <= ${MAX_ASSET_SEARCH_HITS}
-     ORDER BY root_key ASC, hit_rank ASC
-     LIMIT ${MAX_ASSET_SEARCH_HITS_TOTAL}`,
-  ).bind(JSON.stringify(roots), query, query).all<AssetSearchHitRow>();
-  const paths = await loadFolderBreadcrumbs(db, result.results.map((row) => row.parent_folder_id));
-  const grouped = new Map<string, ShareManagementSearchHit[]>();
-  for (const row of result.results) {
-    const path = row.parent_folder_id ? paths.get(row.parent_folder_id) ?? [] : [];
-    const rootIndex = path.findIndex((item) => item.id === row.root_folder_id);
-    const relativeFolders = (rootIndex >= 0 ? path.slice(rootIndex + 1) : path).map((item) => item.name);
-    const isFolder = row.target_type === "folder";
-    const title = row.name || row.target_id;
-    const hits = grouped.get(row.root_key) ?? [];
-    if (hits.length >= MAX_ASSET_SEARCH_HITS) continue;
-    hits.push({
-      id: row.target_id,
-      targetType: row.target_type,
-      resourceId: isFolder ? null : row.target_id,
-      title,
-      folderId: row.parent_folder_id,
-      relativePath: [...relativeFolders, title].join(" / "),
-      folderPath: relativeFolders.join(" / "),
-      mimeType: isFolder ? null : row.mime_type,
-      byteSize: isFolder ? null : row.byte_size,
-      assetType: isFolder ? "folder" : assetType({ mimeType: row.mime_type, filename: row.name }),
-    });
-    grouped.set(row.root_key, hits);
-  }
-  return grouped;
 };
 
 const dedupeAssetSearchHits = (hits: ShareManagementSearchHit[]): ShareManagementSearchHit[] => {
@@ -1077,6 +972,8 @@ const hydrateSectionRecords = async (
   const hits = await listAssetFolderSearchHits(context.env.storage.db, {
     query: searchQuery,
     roots,
+    limitPerRoot: MAX_ASSET_SEARCH_HITS,
+    limitTotal: MAX_ASSET_SEARCH_HITS_TOTAL,
   });
   return records.map((record) => {
     const searchHits = dedupeAssetSearchHits(hits.get(record.id) ?? []);

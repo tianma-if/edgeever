@@ -223,6 +223,19 @@ export const ShareManagementPreviewDialog = ({
     retry: false,
   });
 
+  const folderSearchTerm = folderSearch.trim();
+  // Searching covers the whole subtree of the previewed folder, so hits replace
+  // the plain listing while a term is active.
+  const folderHitsQuery = useQuery({
+    queryKey: ["share-management-folder-hits", direction, folderId, record?.shareId, folderSearchTerm],
+    queryFn: () => direction === "incoming"
+      ? api.listSharedWithMeAssetFolderSearchHits(folderId!, { query: folderSearchTerm, limit: 50 })
+      : api.listAssetFolderSearchHits(folderId!, { query: folderSearchTerm, limit: 50 }),
+    enabled: open && record?.kind === "asset" && record.assetType === "folder" && Boolean(folderId) && folderSearchTerm.length > 0,
+    retry: false,
+  });
+  const folderHits = folderSearchTerm ? folderHitsQuery.data?.hits ?? [] : [];
+
   const incomingViewKey = direction === "incoming" && record
     ? `${record.kind}:${record.shareId}:${record.contentId}`
     : "";
@@ -526,7 +539,52 @@ export const ShareManagementPreviewDialog = ({
                   </label>
                 </div>
                 <div className="esm-preview-folder-list">
-                  {folderQuery.isPending ? (
+                  {folderSearchTerm ? (
+                    folderHitsQuery.isPending ? (
+                      <div className="flex h-40 items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>
+                    ) : folderHitsQuery.isError ? (
+                      <div className="esm-preview-folder-empty">{sharePreviewErrorMessage(folderHitsQuery.error, t)}</div>
+                    ) : folderHits.length === 0 ? (
+                      <div className="esm-preview-folder-empty">{t("shareManagement.preview.folderSearchEmpty")}</div>
+                    ) : (
+                      <>
+                        {folderHits.map((hit) => (
+                          <button
+                            key={`${hit.targetType}:${hit.id}`}
+                            type="button"
+                            className="esm-preview-folder-row"
+                            aria-label={t(hit.targetType === "folder"
+                              ? "shareManagement.section.openFolderHitAria"
+                              : "shareManagement.section.previewFolderHitAria", { path: hit.relativePath })}
+                            onClick={() => {
+                              setFolderSearch("");
+                              if (hit.targetType === "folder") {
+                                setFolderId(hit.id);
+                                return;
+                              }
+                              if (!hit.resourceId) return;
+                              if (hit.folderId) setFolderId(hit.folderId);
+                              setPreviewResource({
+                                id: hit.resourceId,
+                                filename: hit.title,
+                                mimeType: hit.mimeType,
+                                byteSize: hit.byteSize,
+                              });
+                            }}
+                          >
+                            {hit.targetType === "folder"
+                              ? <Folder className="esm-icon esm-icon-xs esm-preview-folder-icon" />
+                              : <AssetTypeIcon assetType={hit.assetType} />}
+                            <span className="esm-preview-folder-name">{hit.title}</span>
+                            {hit.folderPath ? <span className="esm-preview-folder-meta">{hit.folderPath}</span> : null}
+                            {hit.targetType === "folder"
+                              ? <ChevronRight className="esm-icon esm-icon-xs" />
+                              : <Eye className="esm-icon esm-icon-xs" />}
+                          </button>
+                        ))}
+                      </>
+                    )
+                  ) : folderQuery.isPending ? (
                     <div className="flex h-40 items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /></div>
                   ) : (
                     <>
@@ -560,7 +618,7 @@ export const ShareManagementPreviewDialog = ({
                     </>
                   )}
                 </div>
-                {visibleFolders.length > 0 || visibleResources.length > 0 ? (
+                {!folderSearchTerm && (visibleFolders.length > 0 || visibleResources.length > 0) ? (
                   <div className="esm-preview-folder-pagination">
                     <span>{t("shareManagement.preview.showingFiles", { count: visibleResources.length })}</span>
                     {folderQuery.hasNextPage ? (

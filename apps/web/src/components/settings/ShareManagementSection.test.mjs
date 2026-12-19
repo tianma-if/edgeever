@@ -89,6 +89,13 @@ describe("share management pagination and view reporting", () => {
     expect(shareManagementCss).not.toContain(".esm-content-search-hit > .esm-content-search-chevron { margin-left: auto;");
   });
 
+  test("aligns folder navigation with the transfer action column", () => {
+    expect(sectionSource).toContain('label={t("shareManagement.section.openFolderHitAria", { path: hit.relativePath })}');
+    expect(sectionSource).toContain("onClick={() => onPreview(hit)}");
+    expect(sectionSource).toContain('<ChevronRight className="esm-icon esm-icon-xs" />');
+    expect(sectionSource).not.toContain('<ChevronRight className="esm-search-hit-preview esm-icon esm-icon-xs"');
+  });
+
   test("keeps folder previews inside the shared folder and lists matched folders", () => {
     expect(previewSource).toContain("const shareRootIndex = breadcrumb.findIndex((item) => item.id === record.folderId);");
     expect(previewSource).toContain("const navigableBreadcrumb = shareRootIndex >= 0 ? breadcrumb.slice(shareRootIndex) : [];");

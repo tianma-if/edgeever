@@ -1,4 +1,5 @@
 import type {
+  AssetSearchHitsResponse,
   ResourceContent,
   ResourceFolder,
   ResourceFolderBreadcrumbItem,
@@ -32,6 +33,9 @@ export const createAssetLibraryEndpoints = (
       return request<ResourceLibraryResponse>(`/api/v1/assets${search.size ? `?${search}` : ""}`);
     },
 
+    getResource: (resourceId: string) =>
+      request<ResourceResponse>(`/api/v1/resources/${encodeURIComponent(resourceId)}/detail`),
+
     listResourceFolderTree: () => request<{ folders: ResourceFolderTreeItem[] }>("/api/v1/assets/tree"),
 
     getResourceFolderBreadcrumb: (folderId: string) =>
@@ -52,6 +56,20 @@ export const createAssetLibraryEndpoints = (
       if (options.limit) search.set("limit", String(options.limit));
       return request<ResourceFolderItemsResponse>(
         `/api/v1/assets/folders/${encodeURIComponent(folderId)}/items${search.size ? `?${search}` : ""}`,
+      );
+    },
+
+    listAssetFolderSearchHits: (folderId: string, options: {
+      query?: string | null;
+      limit?: number;
+      signal?: AbortSignal;
+    } = {}) => {
+      const search = new URLSearchParams();
+      if (options.query?.trim()) search.set("query", options.query.trim());
+      if (options.limit) search.set("limit", String(options.limit));
+      return request<AssetSearchHitsResponse>(
+        `/api/v1/assets/folders/${encodeURIComponent(folderId)}/search-hits${search.size ? `?${search}` : ""}`,
+        { signal: options.signal },
       );
     },
 

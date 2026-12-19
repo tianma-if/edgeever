@@ -7,6 +7,7 @@ import {
   grantAssetInternalShare,
   listAssetInternalShares,
   listSharedWithMeAssetFolderItems,
+  listSharedWithMeAssetFolderSearchHits,
   listSharedWithMeAssets,
   revokeAssetInternalShare,
 } from "./asset-internal-share-service";
@@ -328,6 +329,25 @@ export const registerInternalShareRoutes = (app: Hono<AppEnv>) => {
         cursor: c.req.query("cursor") || undefined,
         limit: Number.isFinite(limit) ? limit : undefined,
         includeRecursiveCounts: c.req.query("includeRecursiveCounts") === "1",
+      });
+      c.header("Cache-Control", "private, no-store");
+      return c.json(result);
+    } catch (error) {
+      return handleServiceError(c, error);
+    }
+  });
+  app.get("/api/v1/assets/received/folders/:id/search-hits", async (c) => {
+    const user = requireAuthenticatedUserId(c);
+    if (user instanceof Response) return user;
+    const limitParam = c.req.query("limit");
+    const limit = limitParam !== undefined ? Number(limitParam) : undefined;
+    try {
+      const result = await listSharedWithMeAssetFolderSearchHits(c.env.storage.db, {
+        userId: user.userId,
+        viewerWorkspaceId: getWorkspaceId(c),
+        folderId: String(c.req.param("id") ?? ""),
+        query: c.req.query("query") || undefined,
+        limit: Number.isFinite(limit) ? limit : undefined,
       });
       c.header("Cache-Control", "private, no-store");
       return c.json(result);

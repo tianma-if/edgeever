@@ -387,13 +387,20 @@ export const listResourcesForMemo = async (
   return rows.results.map(mapResource);
 };
 
-const INTERNAL_WHITEBOARD_RESOURCE_FILTER = `AND NOT (
+export const INTERNAL_WHITEBOARD_RESOURCE_FILTER = `NOT (
   instr(COALESCE(mc.content_markdown, ''), '<!-- edgeever-whiteboard-v1:') > 0
   AND COALESCE(r.filename, '') IN (?, ?)
 ) AND NOT (
   instr(COALESCE(mc.content_json, ''), '"${EMBEDDED_CANVAS_NODE_TYPE}"') > 0
   AND COALESCE(r.filename, '') IN (?, ?)
 )`;
+
+export const INTERNAL_WHITEBOARD_RESOURCE_BINDS = [
+  WHITEBOARD_SCENE_FILENAME,
+  WHITEBOARD_PREVIEW_FILENAME,
+  EMBEDDED_CANVAS_SCENE_FILENAME,
+  EMBEDDED_CANVAS_PREVIEW_FILENAME,
+] as const;
 
 export const listWorkspaceResources = async (
   database: DatabaseAdapter,
@@ -416,12 +423,6 @@ export const listWorkspaceResources = async (
     : [];
   const accessFilter = `${notebookFilter} ${folderFilter}`;
   const accessBinds = [...notebookBinds, ...folderBinds];
-  const internalResourceBinds = [
-    WHITEBOARD_SCENE_FILENAME,
-    WHITEBOARD_PREVIEW_FILENAME,
-    EMBEDDED_CANVAS_SCENE_FILENAME,
-    EMBEDDED_CANVAS_PREVIEW_FILENAME,
-  ];
   const [rows, stats] = await Promise.all([
     database.prepare(
       `SELECT r.id, r.public_code, r.workspace_id, r.folder_id, r.memo_id, r.original_memo_id, r.bucket_name,
@@ -432,10 +433,10 @@ export const listWorkspaceResources = async (
        FROM resources r
        LEFT JOIN memos m ON m.id = r.memo_id
        LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}
+       WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} AND ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}
        ORDER BY r.created_at DESC
        LIMIT ?`,
-    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds, limit).all<ResourceListRow>(),
+    ).bind(workspaceId, ...accessBinds, ...INTERNAL_WHITEBOARD_RESOURCE_BINDS, limit).all<ResourceListRow>(),
     database.prepare(
       `SELECT COUNT(*) AS total_count,
               COALESCE(SUM(r.byte_size), 0) AS total_bytes,
@@ -446,8 +447,8 @@ export const listWorkspaceResources = async (
        FROM resources r
        LEFT JOIN memos m ON m.id = r.memo_id
        LEFT JOIN memo_contents mc ON mc.memo_id = m.id
-       WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}`,
-    ).bind(workspaceId, ...accessBinds, ...internalResourceBinds).first<ResourceStatsRow>(),
+       WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter} AND ${INTERNAL_WHITEBOARD_RESOURCE_FILTER}`,
+    ).bind(workspaceId, ...accessBinds, ...INTERNAL_WHITEBOARD_RESOURCE_BINDS).first<ResourceStatsRow>(),
   ]);
 
   return {

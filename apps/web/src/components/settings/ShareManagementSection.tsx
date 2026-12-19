@@ -620,12 +620,21 @@ const SearchHitList = ({
                 <span className="esm-search-hit-name">{hit.title}</span>
                 <span className="dot" aria-hidden="true">·</span>
                 <span className="esm-search-hit-path">{hit.folderPath || t("shareManagement.section.sharedRoot")}</span>
-                {isFolder
-                  ? <ChevronRight className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />
-                  : <Eye className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />}
+                {!isFolder
+                  ? <Eye className="esm-search-hit-preview esm-icon esm-icon-xs" aria-hidden="true" />
+                  : null}
               </button>
             </Tip>
-            {!isFolder && canExport && (onDownload || onTransfer) ? (
+            {isFolder ? (
+              <div className="esm-search-hit-actions">
+                <ActionButton
+                  label={t("shareManagement.section.openFolderHitAria", { path: hit.relativePath })}
+                  onClick={() => onPreview(hit)}
+                >
+                  <ChevronRight className="esm-icon esm-icon-xs" />
+                </ActionButton>
+              </div>
+            ) : canExport && (onDownload || onTransfer) ? (
               <div className="esm-search-hit-actions">
                 {onDownload ? (
                   <ActionButton label={t("shareManagement.actions.download")} onClick={() => void onDownload(hit).catch(() => undefined)}>

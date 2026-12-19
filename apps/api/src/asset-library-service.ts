@@ -8,6 +8,8 @@ import {
   resourceNameKey,
   validateAssetName,
   type AssetCategory,
+  type AssetSearchHit,
+  type AssetSearchHitAssetType,
   type Resource,
   type ResourceFolder,
   type ResourceFolderBreadcrumbItem,
@@ -22,6 +24,8 @@ import { createId, isoNow } from "./entity-utils";
 import { sha256Bytes } from "./hash-utils";
 import { getAuditActor, getWorkspaceId, hasScopes } from "./request-auth";
 import {
+  INTERNAL_WHITEBOARD_RESOURCE_BINDS,
+  INTERNAL_WHITEBOARD_RESOURCE_FILTER,
   createAttachmentResource,
   getResourceRow,
   listUsedAssetNameKeys,
@@ -186,8 +190,8 @@ const listResourcesInternal = async (
   access: ResourceAccess,
   filters: ResourceListFilters,
 ) => {
-  const where = ["r.workspace_id = ?", "r.is_deleted = 0"];
-  const binds: Array<string | number> = [workspaceId];
+  const where = ["r.workspace_id = ?", "r.is_deleted = 0", INTERNAL_WHITEBOARD_RESOURCE_FILTER];
+  const binds: Array<string | number> = [workspaceId, ...INTERNAL_WHITEBOARD_RESOURCE_BINDS];
   if (access.restricted) {
     const ids = access.readableFolderIds;
     if (ids.length === 0) {
@@ -223,6 +227,7 @@ const listResourcesInternal = async (
             m.is_deleted AS memo_is_deleted
      FROM resources r
      LEFT JOIN memos m ON m.id = r.memo_id
+     LEFT JOIN memo_contents mc ON mc.memo_id = m.id
      WHERE ${where.join(" AND ")}
      ORDER BY r.created_at DESC, r.id DESC
      LIMIT ?`,
@@ -240,7 +245,7 @@ const getSummary = async (
   workspaceId: string,
   access: ResourceAccess,
 ) => {
-  const binds: string[] = [workspaceId];
+  const binds: Array<string | number> = [workspaceId, ...INTERNAL_WHITEBOARD_RESOURCE_BINDS];
   let accessFilter = "";
   if (access.restricted) {
     if (access.readableFolderIds.length === 0) {
@@ -257,7 +262,9 @@ const getSummary = async (
             COALESCE(SUM(CASE WHEN r.asset_category = 'document' THEN 1 ELSE 0 END), 0) AS document_count,
             COALESCE(SUM(CASE WHEN r.asset_category = 'other' THEN 1 ELSE 0 END), 0) AS other_count
      FROM resources r
-     WHERE r.workspace_id = ? AND r.is_deleted = 0 ${accessFilter}`,
+     LEFT JOIN memos m ON m.id = r.memo_id
+     LEFT JOIN memo_contents mc ON mc.memo_id = m.id
+     WHERE r.workspace_id = ? AND r.is_deleted = 0 AND ${INTERNAL_WHITEBOARD_RESOURCE_FILTER} ${accessFilter}`,
   ).bind(...binds).first<ResourceStatsRow>();
   return mapResourceStorageSummary(row);
 };
@@ -302,6 +309,209 @@ export const listResourceFolderItems = async (
     resources: page.resources,
     nextCursor: page.nextCursor,
   };
+};
+
+const MAX_ASSET_SEARCH_HITS_PER_ROOT = 50;
+const MAX_ASSET_SEARCH_HITS_TOTAL = 500;
+const MAX_ASSET_SEARCH_FOLDER_DEPTH = 64;
+const MAX_ASSET_SEARCH_BREADCRUMB_BATCH = 80;
+
+export type AssetSearchHitRoot = { key: string; workspaceId: string; folderId: string };
+
+type AssetSearchHitRow = {
+  root_key: string;
+  root_folder_id: string;
+  target_type: "resource" | "folder";
+  target_id: string;
+  parent_folder_id: string | null;
+  name: string | null;
+  mime_type: string | null;
+  byte_size: number | null;
+};
+
+const assetSearchHitType = (input: {
+  mimeType: string | null;
+  filename: string | null;
+}): AssetSearchHitAssetType => {
+  const mime = input.mimeType?.toLowerCase() ?? "";
+  const name = input.filename?.toLowerCase() ?? "";
+  if (mime.startsWith("image/")) return "image";
+  if (mime === "application/pdf" || name.endsWith(".pdf")) return "pdf";
+  if (mime.startsWith("text/") || /\.(?:md|txt|csv|json|xml|html?)$/.test(name)) return "text";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  return "file";
+};
+
+const loadAssetSearchBreadcrumbs = async (
+  database: DatabaseAdapter,
+  folderIds: Array<string | null | undefined>,
+): Promise<Map<string, ResourceFolderBreadcrumbItem[]>> => {
+  const ids = [...new Set(folderIds.filter((value): value is string => Boolean(value)))];
+  const paths = new Map<string, ResourceFolderBreadcrumbItem[]>();
+  for (let index = 0; index < ids.length; index += MAX_ASSET_SEARCH_BREADCRUMB_BATCH) {
+    const batch = ids.slice(index, index + MAX_ASSET_SEARCH_BREADCRUMB_BATCH);
+    const batchPaths = await getResourceFolderBreadcrumbs(database, batch);
+    for (const [id, path] of batchPaths) paths.set(id, path);
+  }
+  return paths;
+};
+
+/**
+ * Searches files and folders below the given roots. Hits only carry paths below
+ * their root, so a shared folder never leaks the folders above it.
+ */
+export const listAssetFolderSearchHits = async (
+  database: DatabaseAdapter,
+  input: {
+    query: string;
+    roots: AssetSearchHitRoot[];
+    matchMemoTitle?: boolean;
+    readableFolderIds?: string[] | null;
+    limitPerRoot?: number;
+    limitTotal?: number;
+  },
+): Promise<Map<string, AssetSearchHit[]>> => {
+  const query = input.query.trim().toLocaleLowerCase();
+  const roots = input.roots.filter((root) => root.folderId);
+  if (!query || roots.length === 0) return new Map();
+  const limitPerRoot = Math.min(
+    Math.max(Math.trunc(input.limitPerRoot ?? MAX_ASSET_SEARCH_HITS_PER_ROOT), 1),
+    MAX_ASSET_SEARCH_HITS_TOTAL,
+  );
+  const limitTotal = Math.min(
+    Math.max(Math.trunc(input.limitTotal ?? MAX_ASSET_SEARCH_HITS_TOTAL), limitPerRoot),
+    MAX_ASSET_SEARCH_HITS_TOTAL,
+  );
+  const readable = input.readableFolderIds ?? null;
+  const readableFilter = readable ? "IN (SELECT value FROM json_each(?))" : null;
+
+  const binds: string[] = [JSON.stringify(roots), query];
+  if (readableFilter) binds.push(JSON.stringify(readable));
+  if (input.matchMemoTitle) binds.push(query);
+  binds.push(query);
+  if (readableFilter) binds.push(JSON.stringify(readable));
+
+  const result = await database.prepare(
+    `WITH RECURSIVE
+       roots(root_key, workspace_id, folder_id) AS (
+         SELECT json_extract(value, '$.key'),
+                json_extract(value, '$.workspaceId'),
+                json_extract(value, '$.folderId')
+         FROM json_each(?)
+       ),
+       folder_tree(root_key, workspace_id, root_folder_id, folder_id, depth) AS (
+         SELECT roots.root_key, roots.workspace_id, roots.folder_id, roots.folder_id, 0
+         FROM roots
+         INNER JOIN resource_folders f
+           ON f.id = roots.folder_id AND f.workspace_id = roots.workspace_id AND f.deleted_at IS NULL
+         UNION ALL
+         SELECT tree.root_key, tree.workspace_id, tree.root_folder_id, child.id, tree.depth + 1
+         FROM folder_tree tree
+         INNER JOIN resource_folders child
+           ON child.parent_id = tree.folder_id AND child.workspace_id = tree.workspace_id
+         WHERE child.deleted_at IS NULL AND tree.depth < ${MAX_ASSET_SEARCH_FOLDER_DEPTH}
+       ),
+       folder_matches AS (
+         SELECT tree.root_key, tree.root_folder_id, tree.folder_id,
+                'folder' AS target_type, f.id AS target_id, f.parent_id AS parent_folder_id,
+                f.name AS name, NULL AS mime_type, NULL AS byte_size, f.name_key
+         FROM folder_tree tree
+         INNER JOIN resource_folders f
+           ON f.id = tree.folder_id
+          AND f.workspace_id = tree.workspace_id
+         WHERE tree.depth > 0
+           AND f.deleted_at IS NULL
+           AND instr(lower(COALESCE(f.name, '')), ?) > 0
+           ${readableFilter ? `AND f.id ${readableFilter}` : ""}
+       ),
+       matches AS (
+         SELECT tree.root_key, tree.root_folder_id, 'resource' AS target_type,
+                r.id AS target_id, r.folder_id AS parent_folder_id,
+                r.filename AS name, r.mime_type, r.byte_size, r.name_key
+         FROM folder_tree tree
+         INNER JOIN resources r
+           ON r.workspace_id = tree.workspace_id
+          AND r.folder_id = tree.folder_id
+          AND r.is_deleted = 0
+         ${input.matchMemoTitle ? "LEFT JOIN memos m ON m.id = r.memo_id" : ""}
+         WHERE (${input.matchMemoTitle
+           ? "instr(lower(COALESCE(r.filename, '')), ?) > 0 OR instr(lower(COALESCE(m.title, '')), ?) > 0"
+           : "instr(lower(COALESCE(r.filename, '')), ?) > 0"})
+           ${readableFilter ? `AND r.folder_id ${readableFilter}` : ""}
+         UNION ALL
+         SELECT folder_matches.root_key, folder_matches.root_folder_id, folder_matches.target_type,
+                folder_matches.target_id, folder_matches.parent_folder_id,
+                folder_matches.name, folder_matches.mime_type, folder_matches.byte_size,
+                folder_matches.name_key
+         FROM folder_matches
+       ),
+       ranked AS (
+         SELECT matches.*,
+                ROW_NUMBER() OVER (
+                  PARTITION BY matches.root_key
+                  ORDER BY matches.name_key ASC, matches.target_id ASC
+                ) AS hit_rank
+         FROM matches
+       )
+     SELECT root_key, root_folder_id, target_type, target_id, parent_folder_id, name, mime_type, byte_size
+     FROM ranked
+     WHERE hit_rank <= ${limitPerRoot}
+     ORDER BY root_key ASC, hit_rank ASC
+     LIMIT ${limitTotal}`,
+  ).bind(...binds).all<AssetSearchHitRow>();
+
+  const paths = await loadAssetSearchBreadcrumbs(database, result.results.map((row) => row.parent_folder_id));
+  const grouped = new Map<string, AssetSearchHit[]>();
+  for (const row of result.results) {
+    const path = row.parent_folder_id ? paths.get(row.parent_folder_id) ?? [] : [];
+    const rootIndex = path.findIndex((item) => item.id === row.root_folder_id);
+    // A path that does not contain the root must not fall back to the full
+    // breadcrumb, or ancestors above the searched folder would leak.
+    const relativeFolders = rootIndex >= 0 ? path.slice(rootIndex + 1).map((item) => item.name) : [];
+    const isFolder = row.target_type === "folder";
+    const title = row.name || row.target_id;
+    const hits = grouped.get(row.root_key) ?? [];
+    if (hits.length >= limitPerRoot) continue;
+    hits.push({
+      id: row.target_id,
+      targetType: row.target_type,
+      resourceId: isFolder ? null : row.target_id,
+      title,
+      folderId: row.parent_folder_id,
+      relativePath: [...relativeFolders, title].join(" / "),
+      folderPath: relativeFolders.join(" / "),
+      mimeType: isFolder ? null : row.mime_type,
+      byteSize: isFolder ? null : row.byte_size,
+      assetType: isFolder ? "folder" : assetSearchHitType({ mimeType: row.mime_type, filename: row.name }),
+    });
+    grouped.set(row.root_key, hits);
+  }
+  return grouped;
+};
+
+export const listFolderSearchHits = async (
+  database: DatabaseAdapter,
+  workspaceId: string,
+  folderId: string,
+  access: ResourceAccess,
+  input: { query?: string | null; limit?: number },
+): Promise<AssetSearchHit[]> => {
+  const folder = await requireFolder(database, workspaceId, folderId);
+  if (!canBrowseResourceFolder(access, folder.id)) {
+    assertResourceFolderAccess(access, "read", folder.id, "search this folder");
+  }
+  const query = input.query?.trim() ?? "";
+  if (!query) return [];
+  const hits = await listAssetFolderSearchHits(database, {
+    query,
+    roots: [{ key: "root", workspaceId, folderId: folder.id }],
+    // Attachment search has always matched source note titles as well.
+    matchMemoTitle: true,
+    readableFolderIds: access.restricted ? access.readableFolderIds : null,
+    limitPerRoot: input.limit,
+  });
+  return hits.get("root") ?? [];
 };
 
 const assertNameAvailable = async (

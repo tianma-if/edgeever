@@ -384,9 +384,14 @@ export const createDesktopRepository = (): EdgeEverRepository => ({
   },
   listResourceFolderTree: () => api.listResourceFolderTree(),
   getResourceFolderBreadcrumb: (folderId) => api.getResourceFolderBreadcrumb(folderId),
+  getResource: async (resourceId) => {
+    const result = await api.getResource(resourceId);
+    return { resource: { ...result.resource, url: toDesktopResourceUrl(result.resource.url) } };
+  },
   listResourceFolderItems: async (folderId, options) => resolveResourceUrls(
     await api.listResourceFolderItems(folderId, options),
   ),
+  listAssetFolderSearchHits: (folderId, options) => api.listAssetFolderSearchHits(folderId, options),
   listAssetLibrary: async (options) => resolveResourceUrls(await api.listAssetLibrary(options)),
   createResourceFolder: (input) => api.createResourceFolder(input),
   renameResourceFolder: (folderId, name) => api.renameResourceFolder(folderId, name),

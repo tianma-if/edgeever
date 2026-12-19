@@ -427,72 +427,15 @@ describe("resource route contracts", () => {
     expect(reads).toBe(0);
   });
 
-  test("deletes object bytes before marking the resource deleted", async () => {
-    const events = [];
-    const environment = createEnvironment();
-    environment.storage.resources = {
-      delete: async (key) => { events.push(`object:${key}`); },
-    };
-    environment.storage.db.batch = async () => { events.push("database"); return []; };
-    let includeDeleted = false;
-    const response = await createApp(
-      { ...agentAuth, scopes: ["write:resources"] },
-      async (_database, _workspaceId, _resourceId, requestedIncludeDeleted) => {
-        includeDeleted = requestedIncludeDeleted;
-        return { ...resourceRow, storage_config_id: null, is_deleted: 0 };
-      },
-    ).request(
+  test("requires write:resources to delete a resource", async () => {
+    const response = await createApp(agentAuth).request(
       "/api/v1/resources/res_1",
       { method: "DELETE" },
-      environment,
+      createEnvironment(),
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
-    expect(includeDeleted).toBe(true);
-    expect(events).toEqual(["object:resource-key", "database"]);
-  });
-
-  test("leaves the database active when object deletion fails so the request can be retried", async () => {
-    const environment = createEnvironment();
-    let batches = 0;
-    environment.storage.resources = {
-      delete: async () => { throw new Error("storage unavailable"); },
-    };
-    environment.storage.db.batch = async () => { batches += 1; return []; };
-    const response = await createApp(
-      { ...agentAuth, scopes: ["write:resources"] },
-      async () => ({ ...resourceRow, storage_config_id: null, is_deleted: 0 }),
-    ).request(
-      "/api/v1/resources/res_1",
-      { method: "DELETE" },
-      environment,
-    );
-
-    expect(response.status).toBe(500);
-    expect(batches).toBe(0);
-  });
-
-  test("retries object cleanup for an already deleted resource without duplicating its audit event", async () => {
-    const environment = createEnvironment();
-    let deletes = 0;
-    let batches = 0;
-    environment.storage.resources = {
-      delete: async () => { deletes += 1; },
-    };
-    environment.storage.db.batch = async () => { batches += 1; return []; };
-    const response = await createApp(
-      { ...agentAuth, scopes: ["write:resources"] },
-      async () => ({ ...resourceRow, storage_config_id: null, is_deleted: 1 }),
-    ).request(
-      "/api/v1/resources/res_1",
-      { method: "DELETE" },
-      environment,
-    );
-
-    expect(response.status).toBe(200);
-    expect(deletes).toBe(1);
-    expect(batches).toBe(0);
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("forbidden");
   });
 });
 
@@ -610,6 +553,82 @@ describe("resource metadata notebook access", () => {
   });
 });
 
+describe("resource detail route", () => {
+  const detailResourceRow = {
+    ...resourceRow,
+    public_code: "res_public_1",
+    workspace_id: "ws_1",
+    folder_id: "rf_root_ws_1",
+    asset_category: "document",
+    name_key: "report.pdf",
+    revision: 1,
+    is_deleted: 0,
+  };
+
+  test("returns an owned resource without reading object storage", async () => {
+    const environment = createEnvironment();
+    environment.storage.resources = { get: () => { throw new Error("Object storage must not be read"); } };
+    const app = createApp(agentAuth, async (_database, workspaceId, resourceId) => (
+      workspaceId === "ws_1" && resourceId === "res_1" ? detailResourceRow : null
+    ));
+
+    const response = await app.request("/api/v1/resources/res_1/detail", {}, environment);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({
+      resource: {
+        id: "res_1",
+        workspaceId: "ws_1",
+        folderId: "rf_root_ws_1",
+        filename: "report.pdf",
+        url: "/api/v1/resources/res_1/blob",
+      },
+    });
+  });
+
+  test("requires the resource read scope before looking up the row", async () => {
+    const response = await createApp(
+      { ...agentAuth, scopes: [] },
+      () => { throw new Error("Unauthorized database lookup"); },
+    ).request("/api/v1/resources/res_1/detail", {}, createEnvironment());
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("forbidden");
+  });
+
+  test("does not reveal a resource from another workspace", async () => {
+    const response = await createApp(
+      { ...agentAuth, workspaceId: "ws_other" },
+      async (_database, workspaceId) => workspaceId === "ws_1" ? detailResourceRow : null,
+    ).request("/api/v1/resources/res_1/detail", {}, createEnvironment());
+
+    expect(response.status).toBe(404);
+    expect((await response.json()).error.code).toBe("resource_not_found");
+  });
+
+  test("enforces attachment folder access", async () => {
+    const response = await createApp(
+      { ...agentAuth, resourceAccess: [], resourceAccessLevel: "read" },
+      async () => detailResourceRow,
+    ).request("/api/v1/resources/res_1/detail", {}, createEnvironment());
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("resource_access_denied");
+  });
+
+  test("enforces the owning notebook access", async () => {
+    const environment = notebookEnvironment({ memoNotebookId: "nb_blocked", grantedIds: ["nb_allowed"] });
+    const response = await createApp(
+      restrictedAuth([notebookGrant("nb_allowed")]),
+      async () => detailResourceRow,
+    ).request("/api/v1/resources/res_1/detail", {}, environment);
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).error.code).toBe("notebook_access_denied");
+  });
+});
+
 describe("self-hosted HTTP range and validator headers", () => {
   test("serves 200, 206, and HEAD over Bun.serve with Content-Length, ETag, Last-Modified, and no chunked encoding", async () => {
     const directory = await mkdtemp(join(tmpdir(), "edgeever-948-test-"));
@@ -628,7 +647,16 @@ describe("self-hosted HTTP range and validator headers", () => {
       await storage.resources.put("video/sample.mp4", payload);
       database.run("INSERT INTO notebooks (id, workspace_id, name, created_at, updated_at) VALUES ('nb_1', 'ws_default', 'NB', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
       database.run("INSERT INTO memos (id, workspace_id, notebook_id, title, created_at, updated_at) VALUES ('memo_1', 'ws_default', 'nb_1', 'Video', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')");
-      database.run("INSERT INTO resources (id, memo_id, kind, mime_type, filename, byte_size, object_key, created_at) VALUES ('res_video', 'memo_1', 'attachment', 'video/mp4', 'sample.mp4', 16384, 'video/sample.mp4', '2026-01-01T00:00:00Z')");
+      database.run(
+        `INSERT INTO resources (
+           id, workspace_id, folder_id, memo_id, kind, asset_category, mime_type,
+           filename, name_key, byte_size, object_key, created_at
+         ) VALUES (
+           'res_video', 'ws_default', 'rf_root_ws_default', 'memo_1', 'attachment', 'other',
+           'video/mp4', 'sample.mp4', 'sample.mp4', 16384, 'video/sample.mp4',
+           '2026-01-01T00:00:00Z'
+         )`,
+      );
 
       const environment = {
         storage,
@@ -791,10 +819,19 @@ describe("self-hosted HTTP range and validator headers", () => {
 
       const putRes = async (id, memoId, filename, mimeType, kind, createdAt) => {
         const key = `workspaces/ws_default/memos/${memoId}/${id}`;
+        const folderId = `rf_${id}`;
+        database.run(
+          "INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key) VALUES (?, 'ws_default', 'rf_root_ws_default', ?, lower(?))",
+          [folderId, id, id],
+        );
         await storage.resources.put(key, new TextEncoder().encode("payload"));
         database.run(
-          "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, created_at, updated_at) VALUES (?, ?, 'builtin', ?, 'builtin', ?, ?, ?, 7, ?, ?)",
-          [id, memoId, key, kind, mimeType, filename, createdAt, createdAt],
+          `INSERT INTO resources (
+             id, workspace_id, folder_id, memo_id, bucket_name, object_key,
+             storage_config_id, kind, asset_category, mime_type, filename,
+             name_key, byte_size, created_at, updated_at
+           ) VALUES (?, 'ws_default', ?, ?, 'builtin', ?, 'builtin', ?, ?, ?, ?, ?, 7, ?, ?)`,
+          [id, folderId, memoId, key, kind, kind === "image" ? "image" : "other", mimeType, filename, filename.toLowerCase(), createdAt, createdAt],
         );
       };
 
@@ -814,7 +851,7 @@ describe("self-hosted HTTP range and validator headers", () => {
       expect(listResponse.status).toBe(200);
       const listBody = await listResponse.json();
       expect(listBody.resources.map((item) => item.id)).toEqual(["res_user_excalidraw"]);
-      expect(listBody.summary).toEqual({ totalCount: 1, totalBytes: 7, imageCount: 0, attachmentCount: 1 });
+      expect(listBody.summary).toEqual({ totalCount: 1, totalBytes: 7, imageCount: 0, attachmentCount: 1, documentCount: 0, otherCount: 1 });
 
       // 2. Updating whiteboard within revision snapshot throttle (at 00:11:05Z < 5min after rev_1? Wait: rev_1 was 00:00:00Z so use updatedAt 00:02:00Z or update rev_1 to 00:10:00Z)
       database.run("UPDATE memo_revisions SET created_at = '2026-01-01T00:10:00Z' WHERE id = 'rev_1'");
@@ -911,10 +948,19 @@ describe("self-hosted HTTP range and validator headers", () => {
 
       const putRes = async (id, filename, mimeType, kind, createdAt) => {
         const key = `workspaces/ws_default/memos/memo_ec/${id}`;
+        const folderId = `rf_${id}`;
+        database.run(
+          "INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key) VALUES (?, 'ws_default', 'rf_root_ws_default', ?, lower(?))",
+          [folderId, id, id],
+        );
         await storage.resources.put(key, new TextEncoder().encode("payload"));
         database.run(
-          "INSERT INTO resources (id, memo_id, bucket_name, object_key, storage_config_id, kind, mime_type, filename, byte_size, created_at, updated_at) VALUES (?, 'memo_ec', 'builtin', ?, 'builtin', ?, ?, ?, 7, ?, ?)",
-          [id, key, kind, mimeType, filename, createdAt, createdAt],
+          `INSERT INTO resources (
+             id, workspace_id, folder_id, memo_id, bucket_name, object_key,
+             storage_config_id, kind, asset_category, mime_type, filename,
+             name_key, byte_size, created_at, updated_at
+           ) VALUES (?, 'ws_default', ?, 'memo_ec', 'builtin', ?, 'builtin', ?, ?, ?, ?, ?, 7, ?, ?)`,
+          [id, folderId, key, kind, kind === "image" ? "image" : "other", mimeType, filename, filename.toLowerCase(), createdAt, createdAt],
         );
       };
 

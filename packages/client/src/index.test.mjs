@@ -8,6 +8,24 @@ const jsonResponse = (body, init = {}) => new Response(JSON.stringify(body), {
 });
 
 describe("EdgeEver client HTTP contract", () => {
+  test("loads one resource by its encoded id", async () => {
+    const calls = [];
+    const client = createEdgeEverClient({
+      baseUrl: "https://notes.example",
+      token: "test-token",
+      fetch: async (input, init) => {
+        calls.push({ url: String(input), auth: new Headers(init?.headers).get("Authorization") });
+        return jsonResponse({ resource: { id: "res/1" } });
+      },
+    });
+
+    expect(await client.getResource("res/1")).toEqual({ resource: { id: "res/1" } });
+    expect(calls).toEqual([{
+      url: "https://notes.example/api/v1/resources/res%2F1/detail",
+      auth: "Bearer test-token",
+    }]);
+  });
+
   test("sends optional export cursors without changing legacy offset requests", async () => {
     const calls = [];
     const client = createEdgeEverClient({ baseUrl: "https://notes.example", fetch: async input => { calls.push(new URL(input)); return jsonResponse({}); } });

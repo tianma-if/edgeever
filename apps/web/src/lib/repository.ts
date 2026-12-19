@@ -1,5 +1,6 @@
 import type { NotebookUpdateInput } from "@edgeever/shared";
 import type {
+  AssetSearchHitsResponse,
   AssetShare,
   ManagedAssetShare,
   ResourceContent,
@@ -98,6 +99,7 @@ export type EdgeEverRepository = {
   uploadMemoResource(memoId: string, file: File, options?: ResourceUploadProgressOptions): Promise<{ resource: Resource }>;
   uploadFolderResource(folderId: string, file: File, options?: ResourceUploadProgressOptions): Promise<{ resource: Resource }>;
   readResource(resourceId: string): Promise<Blob>;
+  getResource(resourceId: string): Promise<{ resource: Resource }>;
   updateResource(resourceId: string, file: File, expectedContentHash: string): Promise<{ resource: Resource }>;
   listResources(): Promise<{ resources: ResourceListItem[]; summary: ResourceStorageSummary }>;
   listResourceFolderTree(): Promise<{ folders: ResourceFolderTreeItem[] }>;
@@ -108,6 +110,10 @@ export type EdgeEverRepository = {
     cursor?: string | null;
     limit?: number;
   }): Promise<ResourceFolderItemsResponse>;
+  listAssetFolderSearchHits(folderId: string, options?: {
+    query?: string | null;
+    limit?: number;
+  }): Promise<AssetSearchHitsResponse>;
   listAssetLibrary(options?: {
     category?: "image" | "document" | "other" | null;
     folderId?: string | null;
@@ -531,6 +537,14 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
   listResourceFolderItems: async (folderId, options) => {
     if (isOffline()) throw new Error("Attachment folder navigation requires a connection.");
     return api.listResourceFolderItems(folderId, options);
+  },
+  getResource: async (resourceId) => {
+    if (isOffline()) throw new Error("Attachment preview requires a connection.");
+    return api.getResource(resourceId);
+  },
+  listAssetFolderSearchHits: async (folderId, options) => {
+    if (isOffline()) throw new Error("Attachment search requires a connection.");
+    return api.listAssetFolderSearchHits(folderId, options);
   },
   listAssetLibrary: async (options) => {
     if (isOffline()) throw new Error("Attachment category browsing requires a connection.");

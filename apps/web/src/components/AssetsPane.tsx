@@ -3,7 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { useTranslation } from "react-i18next";
 import {
   AlertCircle, AlertTriangle, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, FilePlus2,
-  Folder, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
+  Folder, FolderOpen, FolderPlus, Grid, HardDrive, List, Loader2, MoveRight, Paperclip, PencilLine,
   RotateCcw, Search, Share2, SlidersHorizontal, TextCursorInput, Trash2, Upload, Users, X,
 } from "lucide-react";
 import {
@@ -50,6 +50,7 @@ type LayoutMode = "grid" | "list";
 
 const ASSETS_LAYOUT_STORAGE_KEY = "assets_layout_mode";
 const ASSETS_NARROW_VIEWPORT_QUERY = "(max-width: 1023px)";
+const ASSET_SEARCH_HIT_LIMIT = 50;
 
 const readStoredLayoutMode = (): LayoutMode | null => {
   try {
@@ -111,6 +112,182 @@ const getUploadErrorMessage = (error: unknown) => {
 const toResourceListItem = (resource: Resource): ResourceListItem => ({
   ...resource, memoTitle: null, memoExcerpt: null, memoDeleted: false,
 });
+
+type AssetSearchFolderItem = { id: string; name: string };
+
+const joinAssetSearchPath = (parentPath: string, name: string) =>
+  parentPath ? `${parentPath} / ${name}` : name;
+
+const AssetSearchRow = ({
+  title,
+  parentPath,
+  depth,
+  icon,
+  primaryLabel,
+  enterFolderLabel,
+  expanded,
+  busy = false,
+  onPrimary,
+  onEnterFolder,
+}: {
+  title: string;
+  parentPath: string;
+  depth: number;
+  icon: ReactNode;
+  primaryLabel: string;
+  enterFolderLabel: string;
+  expanded?: boolean;
+  busy?: boolean;
+  onPrimary: () => void;
+  onEnterFolder?: () => void;
+}) => (
+  <div
+    className="flex min-h-14 items-center gap-1 py-2 pr-3 transition-colors hover:bg-slate-50"
+    style={{ paddingLeft: `${12 + Math.min(depth, 8) * 20}px` }}
+  >
+    <button
+      type="button"
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+      aria-label={primaryLabel}
+      aria-busy={busy || undefined}
+      aria-expanded={expanded}
+      onClick={onPrimary}
+    >
+      {icon}
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate text-sm font-medium text-slate-800">{title}</span>
+          {busy ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-400" aria-hidden="true" /> : null}
+        </span>
+        <span className="block truncate text-xs text-slate-400">{parentPath}</span>
+      </span>
+    </button>
+    {onEnterFolder ? (
+      <ButtonTooltip title={enterFolderLabel}>
+        <button
+          type="button"
+          className="edgeever-touch-hit relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+          aria-label={enterFolderLabel}
+          onClick={onEnterFolder}
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </ButtonTooltip>
+    ) : null}
+  </div>
+);
+
+const AssetSearchFolderRow = ({
+  folder,
+  parentPath,
+  relativePath,
+  depth,
+  repository,
+  openingResourceId,
+  onOpenFolder,
+  onOpenResource,
+}: {
+  folder: AssetSearchFolderItem;
+  parentPath: string;
+  relativePath?: string;
+  depth: number;
+  repository: EdgeEverRepository;
+  openingResourceId: string | null;
+  onOpenFolder: (folderId: string) => void;
+  onOpenResource: (resource: ResourceListItem, scope: ResourceListItem[]) => void;
+}) => {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const childrenQuery = useInfiniteQuery({
+    queryKey: ["asset-search-folder-children", folder.id],
+    queryFn: ({ pageParam }) => repository.listResourceFolderItems(folder.id, {
+      cursor: pageParam as string | null,
+      limit: 60,
+    }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    enabled: expanded,
+    retry: false,
+  });
+  const childFolders = childrenQuery.data?.pages.flatMap((page) => page.folders) ?? [];
+  const childResources = childrenQuery.data?.pages.flatMap((page) => page.resources) ?? [];
+  const folderPath = joinAssetSearchPath(parentPath, folder.name);
+  const rowPath = relativePath ?? folderPath;
+  const indent = { paddingLeft: `${12 + Math.min(depth + 1, 8) * 20}px` };
+
+  return (
+    <>
+      <AssetSearchRow
+        title={folder.name}
+        parentPath={parentPath}
+        depth={depth}
+        icon={expanded
+          ? <FolderOpen className="h-8 w-8 shrink-0 text-amber-500" aria-hidden="true" />
+          : <Folder className="h-8 w-8 shrink-0 text-amber-500" aria-hidden="true" />}
+        primaryLabel={t(expanded ? "assets.searchHitCollapseFolderAria" : "assets.searchHitExpandFolderAria", { path: rowPath })}
+        enterFolderLabel={t("assets.searchHitEnterFolderAria", { path: rowPath })}
+        expanded={expanded}
+        onPrimary={() => setExpanded((value) => !value)}
+        onEnterFolder={() => onOpenFolder(folder.id)}
+      />
+      {expanded ? (
+        childrenQuery.isPending ? (
+          <div className="flex min-h-12 items-center gap-2 py-2 pr-3 text-xs text-slate-500" style={indent} role="status">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            {t("assets.loading")}
+          </div>
+        ) : childrenQuery.isError ? (
+          <div className="flex min-h-12 items-center gap-3 py-2 pr-3 text-xs text-slate-500" style={indent} role="alert">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+            <span>{t("assets.loadFailed")}</span>
+            <Button size="sm" variant="outline" onClick={() => void childrenQuery.refetch()}>{t("common.retry")}</Button>
+          </div>
+        ) : childFolders.length === 0 && childResources.length === 0 ? (
+          <div className="flex min-h-12 items-center py-2 pr-3 text-xs text-slate-400" style={indent}>
+            {t("assets.searchHitFolderEmpty")}
+          </div>
+        ) : (
+          <>
+            {childFolders.map((child) => (
+              <AssetSearchFolderRow
+                key={`folder:${child.id}`}
+                folder={child}
+                parentPath={folderPath}
+                depth={depth + 1}
+                repository={repository}
+                openingResourceId={openingResourceId}
+                onOpenFolder={onOpenFolder}
+                onOpenResource={onOpenResource}
+              />
+            ))}
+            {childResources.map((resource) => (
+              <AssetSearchRow
+                key={`resource:${resource.id}`}
+                title={resource.filename || resource.id}
+                parentPath={folderPath}
+                depth={depth + 1}
+                icon={<AttachmentFileIcon mimeType={resource.mimeType} filename={resource.filename} />}
+                primaryLabel={t("assets.searchHitPreviewFileAria", { path: joinAssetSearchPath(folderPath, resource.filename || resource.id) })}
+                enterFolderLabel={t("assets.searchHitEnterFileFolderAria", { path: resource.filename || resource.id })}
+                busy={openingResourceId === resource.id}
+                onPrimary={() => onOpenResource(resource, childResources)}
+                onEnterFolder={() => onOpenFolder(resource.folderId)}
+              />
+            ))}
+            {childrenQuery.hasNextPage ? (
+              <div className="flex py-2 pr-3" style={indent}>
+                <Button size="sm" variant="outline" disabled={childrenQuery.isFetchingNextPage} onClick={() => void childrenQuery.fetchNextPage()}>
+                  {childrenQuery.isFetchingNextPage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  {t("assets.loadMore")}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )
+      ) : null}
+    </>
+  );
+};
 
 const AssetNameDialog = ({ title, description, initialName, submitLabel, busy, error, onCancel, onSubmit }: {
   title: string; description: string; initialName: string; submitLabel: string; busy: boolean;
@@ -866,7 +1043,9 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [textDocument, setTextDocument] = useState<TextDocumentState | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxResources, setLightboxResources] = useState<ResourceListItem[]>([]);
   const [pdfPreview, setPdfPreview] = useState<ResourceListItem | null>(null);
+  const [pdfPreviewResources, setPdfPreviewResources] = useState<ResourceListItem[]>([]);
   const [feedback, setFeedback] = useState<{ tone: "info" | "error"; message: string } | null>(null);
   const [uploadItems, setUploadItems] = useState<AssetUploadItem[]>([]);
   const [uploadBatchFolderId, setUploadBatchFolderId] = useState<string | null>(null);
@@ -937,6 +1116,19 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     enabled: tab !== "all",
     retry: false,
   });
+
+  // Attachment search covers the whole current folder subtree, so hits replace
+  // the plain listing while a search term is active.
+  const searching = tab === "all" && deferredSearch.length > 0;
+  const hitsQuery = useQuery({
+    queryKey: ["asset-folder-search-hits", currentFolderId, deferredSearch],
+    queryFn: () => repository.listAssetFolderSearchHits(currentFolderId!, {
+      query: deferredSearch, limit: ASSET_SEARCH_HIT_LIMIT,
+    }),
+    enabled: searching && Boolean(currentFolderId),
+    retry: false,
+  });
+  const searchHits = searching ? hitsQuery.data?.hits ?? [] : [];
 
   const firstFolderPage = folderQuery.data?.pages[0];
   const currentFolders = tab === "all" ? firstFolderPage?.folders ?? [] : [];
@@ -1144,19 +1336,19 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     setUploadBatchFolderId(null);
   };
 
-  const imageResources = useMemo(() => resources.filter((resource) => resource.kind === "image"), [resources]);
-  const pdfResources = useMemo(
-    () => resources.filter((resource) => isPdfAttachment(resource.mimeType, resource.filename)),
-    [resources],
-  );
-
-  const openResource = (resource: ResourceListItem) => {
+  const openResource = (resource: ResourceListItem, scope: ResourceListItem[] = resources) => {
+    const previewScope = scope.some((item) => item.id === resource.id) ? scope : [resource];
     if (resource.kind === "image") {
-      const index = imageResources.findIndex((item) => item.id === resource.id);
-      if (index >= 0) setLightboxIndex(index);
+      const images = previewScope.filter((item) => item.kind === "image");
+      const index = images.findIndex((item) => item.id === resource.id);
+      if (index >= 0) {
+        setLightboxResources(images);
+        setLightboxIndex(index);
+      }
       return;
     }
     if (isPdfAttachment(resource.mimeType, resource.filename)) {
+      setPdfPreviewResources(previewScope.filter((item) => isPdfAttachment(item.mimeType, item.filename)));
       setPdfPreview(resource);
       return;
     }
@@ -1167,13 +1359,30 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     window.open(resource.url, "_blank", "noopener,noreferrer");
   };
 
+  const searchResourceMutation = useMutation({
+    mutationFn: (resourceId: string) => repository.getResource(resourceId),
+    onSuccess: ({ resource }) => {
+      const item = toResourceListItem(resource);
+      openResource(item, [item]);
+    },
+    onError: () => setFeedback({ tone: "error", message: t("assets.searchHitOpenFailed") }),
+  });
+  const openingSearchResourceId = searchResourceMutation.isPending ? searchResourceMutation.variables : null;
+
+  const openSearchFolder = (folderId: string | null) => {
+    if (!folderId) return;
+    setTab("all");
+    setSearch("");
+    setCurrentFolderId(folderId);
+  };
+
   const showAdjacentPdf = useCallback((direction: -1 | 1) => {
     setPdfPreview((current) => {
-      if (!current || pdfResources.length === 0) return current;
-      const index = pdfResources.findIndex((resource) => resource.id === current.id);
-      return pdfResources[(Math.max(0, index) + direction + pdfResources.length) % pdfResources.length] ?? current;
+      if (!current || pdfPreviewResources.length === 0) return current;
+      const index = pdfPreviewResources.findIndex((resource) => resource.id === current.id);
+      return pdfPreviewResources[(Math.max(0, index) + direction + pdfPreviewResources.length) % pdfPreviewResources.length] ?? current;
     });
-  }, [pdfResources]);
+  }, [pdfPreviewResources]);
 
   const openFolder = (folderId: string) => {
     setTab("all");
@@ -1482,7 +1691,62 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
 
       <main className="flex-1 overflow-y-auto bg-workspace-canvas px-4 py-5 sm:px-6">
         <div className="assets-content mx-auto w-full max-w-6xl">
-          {treeQuery.isLoading || activeLoading ? (
+          {searching ? (
+            hitsQuery.isPending ? (
+              <div className="flex min-h-80 flex-col items-center justify-center text-slate-400" role="status">
+                <Loader2 className="h-7 w-7 animate-spin" /><span className="mt-2 text-xs">{t("assets.loading")}</span>
+              </div>
+            ) : hitsQuery.isError ? (
+              <div className="flex min-h-80 flex-col items-center justify-center gap-3 text-center">
+                <AlertCircle className="h-8 w-8 text-rose-400" />
+                <p className="text-sm font-medium text-slate-700">{t("assets.loadFailed")}</p>
+                <Button size="sm" variant="outline" onClick={() => void hitsQuery.refetch()}>{t("common.retry")}</Button>
+              </div>
+            ) : searchHits.length === 0 ? (
+              <div className="flex min-h-80 flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-200 bg-card px-6 py-20 text-center">
+                <Paperclip className="h-9 w-9 text-slate-300" />
+                <p className="mt-3 text-sm font-semibold text-slate-600">{t("assets.noMatches")}</p>
+                <p className="mt-1 max-w-md text-xs leading-5 text-slate-400">{t("assets.noMatchesDescription")}</p>
+              </div>
+            ) : (
+              <div>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>{t("assets.searchHitsCount", { count: searchHits.length })}</span>
+                  {searchHits.length >= ASSET_SEARCH_HIT_LIMIT ? (
+                    <span>{t("assets.searchHitsTruncated", { count: ASSET_SEARCH_HIT_LIMIT })}</span>
+                  ) : null}
+                </div>
+                <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-card">
+                  {searchHits.map((hit) => hit.targetType === "folder" ? (
+                    <AssetSearchFolderRow
+                      key={`folder:${hit.id}`}
+                      folder={{ id: hit.id, name: hit.title }}
+                      parentPath={hit.folderPath || t("assets.searchHitCurrentFolder")}
+                      relativePath={hit.relativePath}
+                      depth={0}
+                      repository={repository}
+                      openingResourceId={openingSearchResourceId}
+                      onOpenFolder={openSearchFolder}
+                      onOpenResource={openResource}
+                    />
+                  ) : (
+                    <AssetSearchRow
+                      key={`resource:${hit.id}`}
+                      title={hit.title}
+                      parentPath={hit.folderPath || t("assets.searchHitCurrentFolder")}
+                      depth={0}
+                      icon={<AttachmentFileIcon mimeType={hit.mimeType} filename={hit.title} />}
+                      primaryLabel={t("assets.searchHitPreviewFileAria", { path: hit.relativePath })}
+                      enterFolderLabel={t("assets.searchHitEnterFileFolderAria", { path: hit.relativePath })}
+                      busy={openingSearchResourceId === hit.resourceId}
+                      onPrimary={() => hit.resourceId && searchResourceMutation.mutate(hit.resourceId)}
+                      onEnterFolder={hit.folderId ? () => openSearchFolder(hit.folderId) : undefined}
+                    />
+                  ))}
+                </div>
+              </div>
+            )
+          ) : treeQuery.isLoading || activeLoading ? (
             <div className="flex min-h-80 flex-col items-center justify-center text-slate-400" role="status">
               <Loader2 className="h-7 w-7 animate-spin" /><span className="mt-2 text-xs">{t("assets.loading")}</span>
             </div>
@@ -1530,7 +1794,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
               ))}
             </div>
           )}
-          {hasNextPage ? (
+          {!searching && hasNextPage ? (
             <div className="mt-5 flex justify-center">
               <Button size="sm" variant="outline" disabled={fetchingNextPage} onClick={() => void (tab === "all" ? folderQuery.fetchNextPage() : libraryQuery.fetchNextPage())}>
                 {fetchingNextPage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}{t("assets.loadMore")}
@@ -1632,15 +1896,15 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
       ) : null}
       {lightboxIndex !== null ? (
         <Suspense fallback={<DeferredToolLoading />}>
-          <AssetLightbox index={lightboxIndex} slides={imageResources.map((resource) => ({ src: resource.url, alt: resource.filename || "", title: resource.filename || "" }))} open close={() => setLightboxIndex(null)} />
+          <AssetLightbox index={lightboxIndex} slides={lightboxResources.map((resource) => ({ src: resource.url, alt: resource.filename || "", title: resource.filename || "" }))} open close={() => setLightboxIndex(null)} />
         </Suspense>
       ) : null}
       {pdfPreview ? (
         <Suspense fallback={<DeferredToolLoading />}>
           <PdfViewer key={pdfPreview.id} url={pdfPreview.url} label={pdfPreview.filename || pdfPreview.id} filename={pdfPreview.filename || undefined}
             byteSize={pdfPreview.byteSize} fullscreen onRequestClose={() => setPdfPreview(null)}
-            onPrevious={pdfResources.length > 1 ? () => showAdjacentPdf(-1) : undefined}
-            onNext={pdfResources.length > 1 ? () => showAdjacentPdf(1) : undefined} />
+            onPrevious={pdfPreviewResources.length > 1 ? () => showAdjacentPdf(-1) : undefined}
+            onNext={pdfPreviewResources.length > 1 ? () => showAdjacentPdf(1) : undefined} />
         </Suspense>
       ) : null}
     </div>

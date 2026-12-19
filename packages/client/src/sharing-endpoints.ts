@@ -1,4 +1,5 @@
 import type {
+  AssetSearchHitsResponse,
   AssetShare,
   InternalAssetShare,
   InternalMemoShare,
@@ -211,6 +212,19 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
       if (options.includeRecursiveCounts) search.set("includeRecursiveCounts", "1");
       return request<ResourceFolderItemsResponse>(
         `/api/v1/assets/received/folders/${encodeURIComponent(folderId)}/items${search.size ? `?${search}` : ""}`,
+        { signal: options.signal },
+      );
+    },
+    listSharedWithMeAssetFolderSearchHits: (folderId: string, options: {
+      query?: string | null;
+      limit?: number;
+      signal?: AbortSignal;
+    } = {}) => {
+      const search = new URLSearchParams();
+      if (options.query?.trim()) search.set("query", options.query.trim());
+      if (options.limit) search.set("limit", String(options.limit));
+      return request<AssetSearchHitsResponse>(
+        `/api/v1/assets/received/folders/${encodeURIComponent(folderId)}/search-hits${search.size ? `?${search}` : ""}`,
         { signal: options.signal },
       );
     },

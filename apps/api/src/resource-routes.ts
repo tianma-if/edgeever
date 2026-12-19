@@ -710,4 +710,36 @@ export const registerResourceRoutes = (
     }
     return context.json({ ok: true });
   });
+
+  app.get("/api/v1/resources/:id/detail", async (context) => {
+    const denied = requireScopes(context, "read:resources");
+    if (denied) return denied;
+    const resource = await dependencies.getResourceRow(
+      context.env.storage.db,
+      getWorkspaceId(context),
+      context.req.param("id"),
+    );
+    if (!resource) return apiError(context, "resource_not_found", "Resource not found", 404);
+    try {
+      assertResourceFolderAccess(
+        await resolveRequestResourceAccess(context),
+        "read",
+        resource.folder_id,
+        "read this resource",
+      );
+      if (resource.memo_id) {
+        await assertResourceMemoAccess(
+          context,
+          resource.memo_id,
+          "read",
+          await resolveRequestNotebookAccess(context),
+          "read this resource",
+        );
+      }
+    } catch (error) {
+      return appErrorResponse(context, error);
+    }
+    context.header("Cache-Control", "no-store");
+    return context.json({ resource: mapResource(resource) });
+  });
 };

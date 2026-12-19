@@ -1,4 +1,5 @@
 import type { InternalSharePermission } from "./types";
+import type { AssetSearchHit, AssetSearchHitAssetType } from "./asset-search";
 
 export type ShareManagementMethod = "public" | "internal";
 export type ShareManagementKind = "note" | "notebook" | "asset";
@@ -14,14 +15,7 @@ export type ShareManagementSortBy =
   | "status"
   | "viewCount";
 export type ShareManagementSortDirection = "asc" | "desc";
-export type ShareManagementAssetType =
-  | "folder"
-  | "image"
-  | "pdf"
-  | "text"
-  | "audio"
-  | "video"
-  | "file";
+export type ShareManagementAssetType = AssetSearchHitAssetType;
 
 export type ShareManagementOwner = {
   id: string;
@@ -36,18 +30,7 @@ export type ShareManagementRecipient = ShareManagementOwner & {
   status: ShareManagementStatus;
 };
 
-export type ShareManagementSearchHit = {
-  id: string;
-  targetType: "resource" | "folder";
-  resourceId: string | null;
-  title: string;
-  folderId: string | null;
-  relativePath: string;
-  folderPath: string;
-  mimeType: string | null;
-  byteSize: number | null;
-  assetType: ShareManagementAssetType;
-};
+export type ShareManagementSearchHit = AssetSearchHit;
 
 export type ShareManagementRecord = {
   id: string;

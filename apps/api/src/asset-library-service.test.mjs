@@ -12,6 +12,7 @@ import {
   deleteResourceFolder,
   deleteResourceEntry,
   listAssetLibrary,
+  listAssetFolderSearchHits,
   moveAssetEntries,
   readEditableResourceContent,
   renameResource,
@@ -81,6 +82,70 @@ const createFixture = () => {
 };
 
 describe("attachment library service", () => {
+  test("returns matching folders and their matching descendants independently", async () => {
+    const { context } = createFixture();
+    const matched = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "anyone",
+    });
+    const nested = await createResourceFolder(context(), {
+      parentId: matched.id,
+      name: "anything",
+    });
+    await createTextResource(context(), {
+      folderId: matched.id,
+      filename: "any.py",
+      bytes: new TextEncoder().encode("direct child"),
+    });
+    await createTextResource(context(), {
+      folderId: nested.id,
+      filename: "any-deep.py",
+      bytes: new TextEncoder().encode("nested child"),
+    });
+
+    const database = context().env.storage.db;
+    const roots = [{ key: "root", workspaceId: "ws_assets", folderId: "rf_root_ws_assets" }];
+    await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "anytime.txt",
+      bytes: new TextEncoder().encode("outside"),
+    });
+    const hits = (await listAssetFolderSearchHits(database, { query: "any", roots })).get("root") ?? [];
+    expect(hits.map((hit) => `${hit.targetType}:${hit.title}`).sort()).toEqual([
+      "resource:any-deep.py",
+      "resource:any.py",
+      "folder:anyone",
+      "folder:anything",
+      "resource:anytime.txt",
+    ].sort());
+    expect(hits).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        targetType: "folder",
+        id: matched.id,
+        relativePath: "anyone",
+        folderPath: "",
+      }),
+      expect.objectContaining({
+        targetType: "resource",
+        title: "any.py",
+        relativePath: "anyone / any.py",
+        folderPath: "anyone",
+      }),
+      expect.objectContaining({
+        targetType: "folder",
+        id: nested.id,
+        relativePath: "anyone / anything",
+        folderPath: "anyone",
+      }),
+      expect.objectContaining({
+        targetType: "resource",
+        title: "any-deep.py",
+        relativePath: "anyone / anything / any-deep.py",
+        folderPath: "anyone / anything",
+      }),
+    ]));
+  });
+
   test("creates empty and filled text files and enforces optimistic concurrency", async () => {
     const { context, sqlite } = createFixture();
     const rootId = "rf_root_ws_assets";
@@ -209,6 +274,87 @@ describe("attachment library service", () => {
     await deleteResourceFolder(context(), folder.id);
 
     expect(sqlite.query("SELECT id FROM internal_asset_shares ORDER BY id").all()).toEqual([]);
+  });
+
+  test("marks a resource deleted before cleaning up its object", async () => {
+    const { context, sqlite, storage } = createFixture();
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "cleanup.txt",
+      bytes: new TextEncoder().encode("cleanup"),
+    });
+    const { object_key: objectKey } = sqlite.query(
+      "SELECT object_key FROM resources WHERE id = ?",
+    ).get(resource.id);
+    const originalDelete = storage.resources.delete.bind(storage.resources);
+    let stateDuringCleanup;
+    storage.resources.delete = async (keys) => {
+      stateDuringCleanup = sqlite.query(
+        "SELECT is_deleted, deleted_at FROM resources WHERE id = ?",
+      ).get(resource.id);
+      await originalDelete(keys);
+    };
+
+    await deleteResourceEntry(context(), resource.id);
+
+    expect(stateDuringCleanup).toEqual({
+      is_deleted: 1,
+      deleted_at: expect.any(String),
+    });
+    expect(await storage.resources.get(objectKey)).toBeNull();
+  });
+
+  test("keeps the row deleted when best-effort object cleanup fails", async () => {
+    const { context, sqlite, storage } = createFixture();
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "orphan.txt",
+      bytes: new TextEncoder().encode("orphan"),
+    });
+    storage.resources.delete = async () => {
+      throw new Error("storage unavailable");
+    };
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      await expect(deleteResourceEntry(context(), resource.id)).resolves.toBeUndefined();
+    } finally {
+      console.error = originalError;
+    }
+
+    expect(sqlite.query(
+      "SELECT is_deleted FROM resources WHERE id = ?",
+    ).get(resource.id)).toEqual({ is_deleted: 1 });
+  });
+
+  test("does not delete the object or audit again for an already deleted resource", async () => {
+    const { context, sqlite, storage } = createFixture();
+    const resource = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "idempotent.txt",
+      bytes: new TextEncoder().encode("idempotent"),
+    });
+    let objectDeletes = 0;
+    let batches = 0;
+    const originalDelete = storage.resources.delete.bind(storage.resources);
+    const originalBatch = storage.db.batch.bind(storage.db);
+    storage.resources.delete = async (keys) => {
+      objectDeletes += 1;
+      await originalDelete(keys);
+    };
+    storage.db.batch = async (statements) => {
+      batches += 1;
+      return originalBatch(statements);
+    };
+
+    await deleteResourceEntry(context(), resource.id);
+    await deleteResourceEntry(context(), resource.id);
+
+    expect(objectDeletes).toBe(1);
+    expect(batches).toBe(1);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM audit_events WHERE entity_id = ? AND action = 'resource.delete'",
+    ).get(resource.id)).toEqual({ count: 1 });
   });
 
   test("does not reveal referenced note metadata to write-only API tokens", async () => {
