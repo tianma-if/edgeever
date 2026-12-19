@@ -207,7 +207,7 @@ pub(crate) fn move_memos(database: &Connection, params: &Value) -> Result<Value,
         .and_then(Value::as_array)
         .ok_or_else(|| "Missing memoIds array".to_owned())?;
     if memo_ids.is_empty() {
-        return Ok(json!({ "ok": true, "moved": 0 }));
+        return Ok(json!({ "ok": true, "moved": 0, "movedMemoIds": [] }));
     }
     let exists: bool = database
         .query_row(
@@ -222,15 +222,18 @@ pub(crate) fn move_memos(database: &Connection, params: &Value) -> Result<Value,
     let tx = database
         .unchecked_transaction()
         .map_err(|e| e.to_string())?;
-    let mut moved = 0;
+    let mut moved_ids = Vec::new();
     for memo_id in memo_ids {
         if let Some(id) = memo_id.as_str() {
-            moved += tx.execute("UPDATE memos SET notebook_id = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), updated_by = 'desktop' WHERE id = ?2 AND is_deleted = 0", rusqlite::params![notebook_id, id]).map_err(|e| e.to_string())?;
+            let count = tx.execute("UPDATE memos SET notebook_id = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), updated_by = 'desktop' WHERE id = ?2 AND is_deleted = 0", rusqlite::params![notebook_id, id]).map_err(|e| e.to_string())?;
+            if count > 0 {
+                moved_ids.push(id);
+            }
         }
     }
+    enqueue_change(&tx, "memo.move", &notebook_id, params)?;
     tx.commit().map_err(|e| e.to_string())?;
-    enqueue_change(database, "memo.move", &notebook_id, params)?;
-    Ok(json!({ "ok": true, "moved": moved }))
+    Ok(json!({ "ok": true, "moved": moved_ids.len(), "movedMemoIds": moved_ids }))
 }
 
 pub(crate) fn delete_memos(database: &Connection, params: &Value) -> Result<Value, String> {
@@ -282,14 +285,14 @@ pub(crate) fn empty_trash(database: &Connection) -> Result<Value, String> {
     let deleted = tx
         .execute("DELETE FROM memos WHERE is_deleted = 1", [])
         .map_err(|e| e.to_string())?;
-    tx.commit().map_err(|e| e.to_string())?;
     enqueue_change(
-        database,
+        &tx,
         "memo.emptyTrash",
         "trash",
         &json!({ "memoIds": memo_ids }),
     )?;
-    Ok(json!({ "ok": true, "deleted": deleted }))
+    tx.commit().map_err(|e| e.to_string())?;
+    Ok(json!({ "ok": true, "deleted": deleted, "deletedMemoIds": memo_ids }))
 }
 
 pub(crate) fn pin_memos(database: &Connection, params: &Value) -> Result<Value, String> {

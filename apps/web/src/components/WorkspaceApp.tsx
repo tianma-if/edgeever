@@ -1684,8 +1684,7 @@ export const WorkspaceApp = ({
         && !await pendingEditorSaveRef.current()) {
         throw new Error("Could not save the open note before deleting its notebook");
       }
-      await repository.trashNotebook(notebookId);
-      return notebookIds;
+      return htmlDrafts.trashNotebook(repository, notebookId, notebookIds);
     },
     onSuccess: async (deletedNotebookIds) => {
       const activeMemo = memoQuery.data?.memo ?? memos.find((memo) => memo.id === selectedMemoId);
@@ -1962,6 +1961,7 @@ export const WorkspaceApp = ({
   const { deleteMemosMutation, deleteMemoMutation, emptyTrashMutation } = useWorkspaceMemoRemoval({
     activePane,
     clearMemoSelection,
+    htmlDrafts,
     memos,
     queryClient,
     repository,
@@ -4289,8 +4289,9 @@ export const WorkspaceApp = ({
                           onDocumentActionConsumed={(requestId) => {
                             setMemoDocumentActionRequest((current) => current?.id === requestId ? null : current);
                           }}
-                          onSaved={async (memo) => {
-                            await putLocalMemo(localDataScope, memo);
+                          onSaved={async (memo, options) => {
+                            // A second full-row write could undo a concurrent move or ID remap.
+                            if (!options?.persisted) await putLocalMemo(localDataScope, memo);
                             cacheMemoDetail(queryClient, memo, memoView);
                             updateMemoSummaryInLists(queryClient, memoToSummary(memo));
                             await Promise.all([

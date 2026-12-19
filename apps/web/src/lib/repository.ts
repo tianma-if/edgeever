@@ -1,4 +1,4 @@
-import type { NotebookUpdateInput } from "@edgeever/shared";
+import { hasHtmlDocumentMarker, type NotebookUpdateInput } from "@edgeever/shared";
 import { assertLocalMemoSnapshot } from "./local-memo-guard";
 import { localizeDefaultMemoTemplate } from "@edgeever/shared/memo-template-seeds";
 import { getBrowserTimeZone, markdownToDoc, renderTemplateTitle, type MemoDetail, type MemoRevision, type MemoTemplate, type Notebook, type Resource, type ResourceListItem, type ResourceStorageSummary, type TagSummary, type TiptapDoc } from "@edgeever/shared";
@@ -94,9 +94,9 @@ export type EdgeEverRepository = {
   listTags(): Promise<{ tags: TagSummary[] }>;
   renameTag(tag: string, name: string): Promise<{ ok: true; updated: number }>;
   deleteTag(tag: string): Promise<{ ok: true; updated: number }>;
-  moveMemos(input: { memoIds: string[]; notebookId: string }): Promise<{ ok: true; moved: number }>;
+  moveMemos(input: { memoIds: string[]; notebookId: string }): Promise<{ ok: true; moved: number; movedMemoIds: string[] }>;
   deleteMemos(input: { memoIds: string[]; permanent?: boolean }): Promise<{ ok: true; deleted: number }>;
-  emptyTrash(): Promise<{ ok: true; deleted: number }>;
+  emptyTrash(): Promise<{ ok: true; deleted: number; deletedMemoIds: string[] }>;
   pinMemos(input: { memoIds: string[]; isPinned: boolean }): Promise<{ ok: true; updated: number }>;
   mergeMemos(input: { memoIds: string[]; notebookId?: string; title?: string }): Promise<{ memo: MemoDetail }>;
   /**
@@ -507,10 +507,13 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     return { ok: true as const, updated };
   },
   moveMemos: async (input) => {
-    const moved = await applyLocalMemoMove(scope, input.memoIds, input.notebookId);
-    await queueLocalAction(scope, "memo.moveBatch", input.memoIds.join(","), input);
+    const movedMemoIds = await localDb.transaction("rw", [localDb.memos, localDb.syncQueue], async () => {
+      const ids = await applyLocalMemoMove(scope, input.memoIds, input.notebookId);
+      await queueLocalAction(scope, "memo.moveBatch", input.memoIds.join(","), input);
+      return ids;
+    });
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
-    return { ok: true as const, moved };
+    return { ok: true as const, moved: movedMemoIds.length, movedMemoIds };
   },
   deleteMemos: async (input) => {
     const deleted = await applyLocalMemoDeleteBatch(scope, input.memoIds, input.permanent);
@@ -519,13 +522,13 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
     return { ok: true as const, deleted };
   },
   emptyTrash: async () => {
-    const memoIds = (await localDb.memos.where("scope").equals(scope).toArray())
-      .filter((memo) => memo.isDeleted)
-      .map((memo) => memo.id);
-    const deleted = await applyLocalEmptyTrash(scope);
-    await queueLocalAction(scope, "memo.emptyTrash", "trash", { memoIds });
+    const deletedMemoIds = await localDb.transaction("rw", [localDb.memos, localDb.syncQueue], async () => {
+      const memoIds = await applyLocalEmptyTrash(scope);
+      await queueLocalAction(scope, "memo.emptyTrash", "trash", { memoIds });
+      return memoIds;
+    });
     window.dispatchEvent(new CustomEvent("edgeever:sync-queue-changed"));
-    return { ok: true as const, deleted };
+    return { ok: true as const, deleted: deletedMemoIds.length, deletedMemoIds };
   },
   pinMemos: async ({ memoIds, isPinned }) => {
     const updated = await applyLocalMemoPin(scope, memoIds, isPinned);
@@ -756,7 +759,11 @@ export const createWebRepository = (scope: string): EdgeEverRepository => {
           const queued = await localDb.syncQueue.get(`memo.update:${memo.id}`);
           assertLocalMemoSnapshot(current, memo, queued?.status === "conflict");
         }
-        const nextMemo = await putLocalMemoUpdate(scope, memo, payload);
+        // A move can commit while the HTML editor is still waiting to write.
+        // Saving source must not move the row back to its previous notebook.
+        const stored = hasHtmlDocumentMarker(payload.contentMarkdown) ? await getLocalMemo(scope, memo.id) : null;
+        const base = stored && stored.notebookId !== memo.notebookId ? { ...memo, notebookId: stored.notebookId } : memo;
+        const nextMemo = await putLocalMemoUpdate(scope, base, payload);
         await putMemoUpdateQueueItem(payload, scope);
         return nextMemo;
       })

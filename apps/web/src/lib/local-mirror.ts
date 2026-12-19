@@ -912,8 +912,14 @@ export const applyLocalTagRename = async (scope: string, tag: string, name: stri
 export const applyLocalTagDelete = async (scope: string, tag: string) =>
   applyLocalTagRename(scope, tag, "");
 
-export const applyLocalMemoMove = (scope: string, memoIds: string[], notebookId: string) =>
-  updateLocalMemos(scope, memoIds, (memo) => ({ ...memo, notebookId, updatedAt: new Date().toISOString() }));
+export const applyLocalMemoMove = async (scope: string, memoIds: string[], notebookId: string) => {
+  const movedMemoIds: string[] = [];
+  await updateLocalMemos(scope, memoIds, (memo) => {
+    movedMemoIds.push(memo.id);
+    return { ...memo, notebookId, updatedAt: new Date().toISOString() };
+  });
+  return movedMemoIds;
+};
 
 export const applyLocalMemoPin = (scope: string, memoIds: string[], isPinned: boolean) =>
   updateLocalMemos(scope, memoIds, (memo) => ({ ...memo, isPinned, updatedAt: new Date().toISOString() }));
@@ -923,10 +929,12 @@ export const applyLocalMemoDeleteBatch = async (scope: string, memoIds: string[]
   return updateLocalMemos(scope, memoIds, (memo) => ({ ...memo, isDeleted: true, deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }));
 };
 
-export const applyLocalEmptyTrash = async (scope: string) => {
-  const deletedIds = (await localDb.memos.where("scope").equals(scope).toArray()).filter((memo) => memo.isDeleted).map((memo) => memo.id);
-  return updateLocalMemos(scope, deletedIds, () => null);
-};
+export const applyLocalEmptyTrash = (scope: string) =>
+  localDb.transaction("rw", localDb.memos, async () => {
+    const keys = await localDb.memos.where("scope").equals(scope).filter((memo) => memo.isDeleted).primaryKeys();
+    await localDb.memos.bulkDelete(keys);
+    return keys.map(([, id]) => id);
+  });
 
 export const mergeLocalMemos = async (scope: string, input: { memoIds: string[]; notebookId?: string; title?: string }) => {
   const sources = (await Promise.all(input.memoIds.map((memoId) => getLocalMemo(scope, memoId)))).filter((memo): memo is MemoDetail => Boolean(memo));

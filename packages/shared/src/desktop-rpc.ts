@@ -125,9 +125,9 @@ export type DesktopRpcResponses = {
   "tag.list": { tags: import("./types").TagSummary[] };
   "tag.rename": { ok: true; updated: number };
   "tag.delete": { ok: true; updated: number };
-  "memo.moveBatch": { ok: true; moved: number };
+  "memo.moveBatch": { ok: true; moved: number; movedMemoIds: string[] };
   "memo.deleteBatch": { ok: true; deleted: number };
-  "memo.emptyTrash": { ok: true; deleted: number };
+  "memo.emptyTrash": { ok: true; deleted: number; deletedMemoIds: string[] };
   "memo.pinBatch": { ok: true; updated: number };
   "memo.merge": { memo: MemoDetail };
   "memo.list": { memos: MemoSummary[]; totalCount?: number; nextCursor: string | null };

@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import type { MemoSummary } from "@edgeever/shared";
 import type { AppNoticeDialogState, Pane } from "@/lib/app-helpers";
 import type { EdgeEverRepository } from "@/lib/repository";
+import { deleteHtmlDraftsForMemos, type HtmlDraft } from "@/hooks/useHtmlDrafts";
 import {
   applyMemoRemovalToCache,
   clearTrashMemoLists,
@@ -29,6 +30,7 @@ type EmptyTrashOptimisticContext = TrashClearCacheSnapshot & {
 type UseWorkspaceMemoRemovalOptions = {
   activePane: Pane;
   clearMemoSelection: () => void;
+  htmlDrafts: Map<string, HtmlDraft>;
   memos: MemoSummary[];
   queryClient: QueryClient;
   repository: Pick<EdgeEverRepository, "deleteMemos" | "deleteMemo" | "emptyTrash">;
@@ -43,6 +45,7 @@ type UseWorkspaceMemoRemovalOptions = {
 export const useWorkspaceMemoRemoval = ({
   activePane,
   clearMemoSelection,
+  htmlDrafts,
   memos,
   queryClient,
   repository,
@@ -75,6 +78,9 @@ export const useWorkspaceMemoRemoval = ({
       applyMemoRemovalToCache(queryClient, deletedMemoIds);
 
       return { ...cacheSnapshot, previousActivePane: activePane, previousSelectedMemoId: selectedMemoId };
+    },
+    onSuccess: (_data, variables) => {
+      deleteHtmlDraftsForMemos(htmlDrafts, variables.memoIds);
     },
     onError: (_error, _variables, context) => {
       if (context) restoreMemoRemovalCache(queryClient, context);
@@ -122,6 +128,9 @@ export const useWorkspaceMemoRemoval = ({
       applyMemoRemovalToCache(queryClient, deletedMemoIds);
 
       return { ...cacheSnapshot, previousActivePane: activePane, previousSelectedMemoId: selectedMemoId };
+    },
+    onSuccess: (_data, variables) => {
+      deleteHtmlDraftsForMemos(htmlDrafts, [variables.memoId]);
     },
     onError: (_error, _variables, context) => {
       if (context) restoreMemoRemovalCache(queryClient, context);
@@ -181,7 +190,9 @@ export const useWorkspaceMemoRemoval = ({
         description: t("workspaceDialogs.emptyTrashFailedDescription"),
       });
     },
-    onSuccess: () => {
+    onSuccess: ({ deletedMemoIds }) => {
+      // Search caches can be stale and paginated. Only trust this deletion's receipt.
+      deleteHtmlDraftsForMemos(htmlDrafts, deletedMemoIds ?? []);
       // The trash detail queries are no longer valid after a successful
       // permanent delete. Remove them before invalidating the remaining
       // active queries so an editor cannot briefly observe a 404 detail.

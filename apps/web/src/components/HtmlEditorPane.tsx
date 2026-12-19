@@ -1,13 +1,15 @@
 import { ArrowLeft, Code2, Copy, CopyPlus, Eye, History, LoaderCircle, Minimize2, Pencil, RotateCcw, Save, Share2, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DEFAULT_MEMO_TITLE,
   HTML_DOCUMENT_DEFAULT_HEIGHT,
   HTML_DOCUMENT_MAX_HEIGHT,
   HTML_DOCUMENT_MIN_HEIGHT,
   createHtmlDocument,
   htmlFallbackMarkdown,
   markdownToDoc,
+  normalizeTags,
   parseHtmlDocument,
   serializeHtmlDocument,
   type HtmlDocument,
@@ -28,14 +30,14 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatHtmlRevisionSource } from "@/lib/html-revision-source";
 import { downloadHtmlNoteSource } from "@/lib/html-source-export";
 import { isLocalMemoId } from "@/lib/local-mirror";
-import { advanceStructuredMemoSyncBase } from "@/lib/structured-memo-sync";
-import { MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
+import { advanceStructuredMemoSyncBase, retainNewerStructuredMemoSyncBase } from "@/lib/structured-memo-sync";
+import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT } from "@/lib/sync-events";
 import type { EdgeEverRepository } from "@/lib/repository";
 import { cn, parseTagsText } from "@/lib/utils";
 import { createLocalEditSession, requiresLocalEditSession } from "./editor/editor-pane-helpers";
 import { IconTooltip } from "./editor/EditorPaneChrome";
 import { HtmlDocumentFrame } from "./HtmlDocumentFrame";
-import type { HtmlDraft } from "@/hooks/useHtmlDrafts";
+import type { HtmlDraft, HtmlDrafts } from "@/hooks/useHtmlDrafts";
 import { HtmlSourceEditor } from "./HtmlSourceEditor";
 import { MEMO_EDITOR_METADATA_ROW_CLASS_NAME, MEMO_EDITOR_TOP_ROW_CLASS_NAME } from "./MemoEditorChromeDensity";
 import { MemoEditorHeaderActions } from "./MemoEditorHeaderActions";
@@ -44,7 +46,7 @@ import { MemoEditorFocusModeButton, MemoEditorTopRowLeading } from "./MemoEditor
 import { MemoTitleInput } from "./MemoTitleInput";
 
 type Props = {
-  drafts: Map<string, HtmlDraft>;
+  drafts: HtmlDrafts;
   memo: MemoDetail;
   notebooks: Notebook[];
   repository: EdgeEverRepository;
@@ -55,7 +57,7 @@ type Props = {
   onOpenExecutionCenter?: () => void;
   onToggleDesktopFocusMode?: () => void;
   onRegisterPendingSave?: (save: (() => Promise<boolean>) | null) => void;
-  onSaved: (memo: MemoDetail) => Promise<void>;
+  onSaved: (memo: MemoDetail, options?: { persisted: boolean }) => Promise<void>;
   onDeleted?: (memoId: string) => Promise<void>;
   onRestored?: (memoId: string) => Promise<void>;
   onPermanentDeleted?: (memoId: string) => Promise<void>;
@@ -64,6 +66,16 @@ type Props = {
   documentActionRequest?: MemoDocumentActionRequest | null;
   onDocumentActionConsumed?: (requestId: number) => void;
 };
+
+const compareMemoTitle = (title: string | null | undefined) => {
+  const trimmed = title?.trim() ?? "";
+  return trimmed && trimmed !== DEFAULT_MEMO_TITLE ? trimmed : "";
+};
+
+const draftBaseMatchesMemo = (base: HtmlDraft["base"], memo: MemoDetail) =>
+  base.contentMarkdown === memo.contentMarkdown
+  && compareMemoTitle(base.title) === compareMemoTitle(memo.title)
+  && JSON.stringify(normalizeTags(base.tags)) === JSON.stringify(normalizeTags(memo.tags));
 
 export default function HtmlEditorPane({
   drafts,
@@ -106,8 +118,9 @@ export default function HtmlEditorPane({
     height: initialDocument?.height ?? HTML_DOCUMENT_DEFAULT_HEIGHT,
   }));
   const [mode, setMode] = useState<"preview" | "source">(initialDraft ? "source" : "preview");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(() => drafts.isSaving(memo.id));
   const [ready, setReady] = useState(false);
+  const [sessionFailed, setSessionFailed] = useState(false);
   const [dirty, setDirty] = useState(Boolean(initialDraft));
   const [error, setError] = useState<string | null>(null);
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
@@ -118,22 +131,72 @@ export default function HtmlEditorPane({
   const memoIdCopyTimerRef = useRef<number | null>(null);
   const memoRef = useRef(memo);
   const sessionRef = useRef<MemoEditSession | null>(null);
-  const savingRef = useRef(false);
+  const sessionRequestRef = useRef<{
+    key: string;
+    requestId: number;
+    promise: Promise<MemoEditSession | null>;
+  } | null>(null);
+  const sessionRequestIdRef = useRef(0);
+  const savingRef = useRef(saving);
+  const incomingMemoRef = useRef(memo);
   const dirtyRef = useRef(dirty);
   const mountedRef = useRef(true);
   const handledDocumentActionRef = useRef<number | null>(null);
   const saveRef = useRef<() => Promise<boolean>>(async () => false);
 
+  useLayoutEffect(() => { incomingMemoRef.current = memo; }, [memo]);
+  useLayoutEffect(() => drafts.subscribe((event) => {
+    const current = memoRef.current;
+    if (event.type === "move") {
+      if (event.memoIds ? !event.memoIds.has(current.id) : current.notebookId !== event.from) return;
+      memoRef.current = { ...current, notebookId: event.notebookId };
+      setFields(previous => ({ ...previous, base: { ...previous.base, notebookId: event.notebookId } }));
+      return;
+    }
+    if (event.type === "saving") {
+      if (current.id !== event.id) return;
+      savingRef.current = event.saving;
+      setSaving(event.saving);
+      return;
+    }
+    if (current.id !== event.memo.id || readOnly) return;
+    const saved = retainNewerStructuredMemoSyncBase(event.memo, current);
+    memoRef.current = saved;
+    const next = parseHtmlDocument(saved.contentMarkdown);
+    if (!next) return;
+    setRendered({ html: next.html, height: next.height });
+    if (!event.clean) return;
+    dirtyRef.current = false;
+    setDirty(false);
+    setHeightInput(String(next.height));
+    setFields({ base: saved, htmlSource: next.html, height: next.height, title: saved.title ?? "", tagsText: saved.tags.join(", ") });
+    if (event.preview) setMode("preview");
+  }), [drafts, readOnly]);
+
   useEffect(() => {
     mountedRef.current = true;
+    const handleMemoIdRemapped = (event: Event) => {
+      const mappings = (event as CustomEvent<ReadonlyMap<string, string>>).detail;
+      if (!(mappings instanceof Map)) return;
+      const nextId = mappings.get(memoRef.current.id);
+      if (!nextId) return;
+      memoRef.current = { ...memoRef.current, id: nextId };
+      if (sessionRef.current) {
+        sessionRef.current = { ...sessionRef.current, id: `local-edit:${nextId}`, memoId: nextId };
+      }
+    };
     const handleMemoSyncAcknowledged = (event: Event) => {
       const receipt = (event as CustomEvent<MemoDetail>).detail;
       if (!receipt) return;
       memoRef.current = advanceStructuredMemoSyncBase(memoRef.current, receipt);
     };
+    window.addEventListener(MEMO_ID_REMAPPED_EVENT, handleMemoIdRemapped);
     window.addEventListener(MEMO_SYNC_ACKNOWLEDGED_EVENT, handleMemoSyncAcknowledged);
     return () => {
       mountedRef.current = false;
+      sessionRequestIdRef.current += 1;
+      sessionRequestRef.current = null;
+      window.removeEventListener(MEMO_ID_REMAPPED_EVENT, handleMemoIdRemapped);
       window.removeEventListener(MEMO_SYNC_ACKNOWLEDGED_EVENT, handleMemoSyncAcknowledged);
       if (memoIdCopyTimerRef.current !== null) {
         window.clearTimeout(memoIdCopyTimerRef.current);
@@ -143,8 +206,9 @@ export default function HtmlEditorPane({
   }, []);
 
   const edit = (change: Partial<HtmlDraft>) => {
-    const draft = { ...(drafts.get(memo.id) ?? fields), ...change };
-    drafts.set(memo.id, draft);
+    const draftId = memoRef.current.id;
+    const draft = { ...(drafts.get(draftId) ?? fields), ...change };
+    drafts.set(draftId, draft);
     setFields(draft);
     dirtyRef.current = true;
     setDirty(true);
@@ -160,38 +224,87 @@ export default function HtmlEditorPane({
     setFields({ base: memo, htmlSource: next.html, height: next.height, title: memo.title ?? "", tagsText: memo.tags.join(", ") });
     setHeightInput(String(next.height));
     setRendered({ html: next.html, height: next.height });
-  }, [memo.id, memo.revision, memo.contentMarkdown, memo.title, memo.tags]);
+  }, [memo.id, memo.notebookId, memo.revision, memo.contentHash, memo.contentMarkdown, memo.title, memo.tags]);
+
+  const requestEditSession = useCallback((): Promise<MemoEditSession | null> => {
+    if (readOnly) return Promise.resolve(null);
+    const currentMemo = memoRef.current;
+    if (requiresLocalEditSession(currentMemo)) {
+      const local = createLocalEditSession(currentMemo);
+      sessionRef.current = local;
+      setReady(true);
+      setSessionFailed(false);
+      return Promise.resolve(local);
+    }
+    const key = `${currentMemo.id}:${currentMemo.revision}:${currentMemo.contentHash}`;
+    const pending = sessionRequestRef.current;
+    if (pending && pending.key === key) return pending.promise;
+    const requestId = ++sessionRequestIdRef.current;
+    setSessionFailed(false);
+    const promise = api.createMemoEditSession(currentMemo.id).then(({ editSession }) => {
+      if (!mountedRef.current || sessionRequestIdRef.current !== requestId) return null;
+      sessionRef.current = editSession;
+      setReady(true);
+      setError(null);
+      return editSession;
+    }).catch(() => {
+      if (mountedRef.current && sessionRequestIdRef.current === requestId) {
+        sessionRef.current = null;
+        setReady(false);
+        setSessionFailed(true);
+        setError(t("html.sessionError"));
+      }
+      return null;
+    }).finally(() => {
+      if (sessionRequestRef.current?.requestId === requestId) sessionRequestRef.current = null;
+    });
+    sessionRequestRef.current = { key, requestId, promise };
+    return promise;
+  }, [readOnly, t]);
 
   useEffect(() => {
     if (readOnly) {
       sessionRef.current = null;
       setReady(false);
+      setSessionFailed(false);
       return;
     }
-    let cancelled = false;
     const currentMemo = memoRef.current;
     if (requiresLocalEditSession(currentMemo)) {
-      sessionRef.current = createLocalEditSession(currentMemo);
-      setReady(true);
-      return () => { cancelled = true; sessionRef.current = null; };
+      void requestEditSession();
+      return () => { sessionRef.current = null; };
     }
     setReady(false);
-    void api.createMemoEditSession(currentMemo.id).then(({ editSession }) => {
-      if (!cancelled) { sessionRef.current = editSession; setReady(true); }
-    }).catch(() => {
-      if (!cancelled) { sessionRef.current = null; setError(t("html.sessionError")); }
-    });
-    return () => { cancelled = true; sessionRef.current = null; };
-  }, [memo.id, memo.revision, memo.contentHash, readOnly, t]);
+    void requestEditSession();
+    return () => {
+      sessionRequestIdRef.current += 1;
+      sessionRequestRef.current = null;
+      sessionRef.current = null;
+    };
+  }, [memo.id, memo.revision, memo.contentHash, readOnly, t, requestEditSession]);
 
   const save = async (options?: { switchToPreview?: boolean }): Promise<boolean> => {
-    if (readOnly || savingRef.current || !ready || !sessionRef.current) return false;
+    if (readOnly || savingRef.current) return false;
     if (!dirtyRef.current) {
+      if (!sessionRef.current) return false;
       if (options?.switchToPreview !== false) setMode("preview");
       return true;
     }
-    const pending = drafts.get(memo.id);
+    const pending = drafts.get(memoRef.current.id);
     if (!pending) return false;
+    let session = sessionRef.current;
+    if (!session) {
+      const before = memoRef.current;
+      session = await requestEditSession();
+      if (!session || savingRef.current) return false;
+      // History restore can keep the same revision/hash. The exact draft
+      // and the editor's base must both still belong to this request.
+      const incoming = incomingMemoRef.current;
+      if (!mountedRef.current || sessionRef.current !== session || memoRef.current !== before
+        || drafts.get(before.id) !== pending || incoming.revision !== memo.revision
+        || incoming.contentHash !== memo.contentHash || !draftBaseMatchesMemo(memo, incoming)) return false;
+    }
+    const editSessionId = session.id;
     const { htmlSource, height, title, tagsText } = pending;
     let document: HtmlDocument;
     try {
@@ -201,49 +314,37 @@ export default function HtmlEditorPane({
       return false;
     }
     // A draft restored after navigation can predate a sync from another client.
-    const { base } = pending;
-    const changedElsewhere = base.contentMarkdown !== memo.contentMarkdown
-      || base.title !== memo.title || JSON.stringify(base.tags) !== JSON.stringify(memo.tags);
+    // Compare in the server's normalized form: an empty or default title and
+    // duplicate/blank tags are the same memo after a round trip.
+    const changedElsewhere = !draftBaseMatchesMemo(pending.base, memo);
     if (changedElsewhere && !window.confirm(t("aiAssistant.sidebar.draft.noteChanged"))) return false;
-    const currentMemo = changedElsewhere ? memo : memoRef.current;
-    savingRef.current = true;
-    setSaving(true);
+    const currentMemo = changedElsewhere
+      ? { ...memo, id: memoRef.current.id, notebookId: memoRef.current.notebookId }
+      : memoRef.current;
+    const write = drafts.beginSave(currentMemo, pending);
+    if (!write) return false;
     setError(null);
     try {
       const result = await repository.updateMemo(currentMemo, {
         expectedRevision: currentMemo.revision,
         expectedContentHash: currentMemo.contentHash,
-        editSessionId: sessionRef.current.id,
+        editSessionId,
         title,
         contentJson: markdownToDoc(htmlFallbackMarkdown(document)),
         contentMarkdown: serializeHtmlDocument(document),
         tags: parseTagsText(tagsText),
         allowDestructiveOverwrite: true,
       });
-      const savedMemo = { ...result.memo, id: currentMemo.id };
-      memoRef.current = savedMemo;
-      await onSaved(savedMemo);
-      if (mountedRef.current) setRendered({ html: document.html, height: document.height });
-      // Each edit replaces the draft object, even during cache refresh. Only
-      // acknowledge the exact snapshot written by this request.
-      const latest = drafts.get(currentMemo.id);
-      if (latest && latest !== pending && latest.base === pending.base) {
-        drafts.set(currentMemo.id, { ...latest, base: savedMemo });
-      }
-      if (!mountedRef.current || latest !== pending) return false;
-      drafts.delete(currentMemo.id);
-      dirtyRef.current = false;
-      setDirty(false);
-      setHeightInput(String(document.height));
-      setFields({ ...pending, base: savedMemo, title: savedMemo.title ?? "", tagsText: savedMemo.tags.join(", ") });
-      if (options?.switchToPreview !== false) setMode("preview");
-      return true;
+      const savedMemo = drafts.acceptResult(write, result.memo);
+      if (!savedMemo) return false;
+      await onSaved(savedMemo, { persisted: true });
+      const clean = drafts.finishSave(write, options?.switchToPreview !== false);
+      return mountedRef.current && clean;
     } catch (caught) {
       if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("html.saveError"));
       return false;
     } finally {
-      savingRef.current = false;
-      if (mountedRef.current) setSaving(false);
+      drafts.endSave(write);
     }
   };
   saveRef.current = () => save();
@@ -279,10 +380,13 @@ export default function HtmlEditorPane({
     void (async () => {
       if (dirtyRef.current && !(await save({ switchToPreview: false }))) return;
       const currentMemo = memoRef.current;
-      await repository.moveMemos({ memoIds: [currentMemo.id], notebookId });
-      const { memo: movedMemo } = await repository.getMemo(currentMemo.id);
-      memoRef.current = movedMemo;
-      await onSaved(movedMemo);
+      const { moved } = await repository.moveMemos({ memoIds: [currentMemo.id], notebookId });
+      if (!moved) return;
+      const { memo: movedMemo } = await repository.getMemo(memoRef.current.id);
+      const current = memoRef.current;
+      if (current.id !== movedMemo.id || current.notebookId !== notebookId) return;
+      memoRef.current = retainNewerStructuredMemoSyncBase({ ...movedMemo, notebookId }, current);
+      await onSaved(memoRef.current, { persisted: true });
     })().catch((caught) => {
       if (mountedRef.current) setError(caught instanceof Error ? caught.message : t("html.saveError"));
     }).finally(() => {
@@ -524,7 +628,7 @@ export default function HtmlEditorPane({
                 size="icon"
                 className="h-8 w-8"
                 aria-label={t("html.save")}
-                disabled={!editable || saving || !ready || !dirty}
+                disabled={!editable || saving || !dirty || (!ready && !sessionFailed)}
                 onClick={() => { void saveRef.current(); }}
               >
                 {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

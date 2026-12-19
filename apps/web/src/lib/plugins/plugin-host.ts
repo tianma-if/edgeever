@@ -1265,7 +1265,7 @@ export class EdgeEverPluginHost {
     if (event.type === "resource.created") return this.emit(event.type, { resource: toPluginResource(event.resource) });
     if (event.type === "resource.updated") return this.emit(event.type, { resource: toPluginResource(event.resource) });
     if (event.type === "resource.deleted") return this.emit(event.type, { resourceId: event.resourceId });
-    this.emit("workspace.synced", { bootstrapped: event.bootstrapped, changed: event.changed });
+    if (event.type === "workspace.synced") this.emit("workspace.synced", { bootstrapped: event.bootstrapped, changed: event.changed });
   };
 
   private requireExtension(extensionId: string) {

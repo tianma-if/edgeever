@@ -989,6 +989,27 @@ mod tests {
     }
 
     #[test]
+    fn move_receipt_only_contains_rows_that_moved() {
+        let database = Connection::open_in_memory().unwrap();
+        database
+            .execute_batch(
+                "CREATE TABLE notebooks (id TEXT, is_deleted INTEGER);
+                 CREATE TABLE memos (id TEXT, notebook_id TEXT, is_deleted INTEGER, updated_at TEXT, updated_by TEXT);
+                 CREATE TABLE _edgeever_sidecar_outbox (kind TEXT, entity_id TEXT, payload_json TEXT);
+                 INSERT INTO notebooks VALUES ('target', 0);
+                 INSERT INTO memos VALUES ('active', 'old', 0, '', ''), ('trash', 'old', 1, '', '');",
+            )
+            .unwrap();
+        let result = memo::move_memos(
+            &database,
+            &json!({ "memoIds": ["active", "trash", "missing"], "notebookId": "target" }),
+        )
+        .unwrap();
+        assert_eq!(result["movedMemoIds"], json!(["active"]));
+        assert_eq!(result["moved"], 1);
+    }
+
+    #[test]
     fn offline_notebook_trash_saves_subtree_to_trash_and_persists_outbox_across_reopen() {
         let unique = format!(
             "edgeever-sidecar-trash-test-{}-{}",
@@ -1081,6 +1102,20 @@ mod tests {
             .filter_map(Value::as_str)
             .collect();
         assert_eq!(trash_ids, vec!["nb_child", "nb_parent"]);
+        reopened
+            .execute_batch(
+                "CREATE TEMP TRIGGER fail_queue BEFORE INSERT ON _edgeever_sidecar_outbox
+                 BEGIN SELECT RAISE(ABORT, 'queue unavailable'); END;",
+            )
+            .unwrap();
+        assert!(memo::empty_trash(&reopened)
+            .unwrap_err()
+            .contains("queue unavailable"));
+        reopened.execute_batch("DROP TRIGGER fail_queue").unwrap();
+        let removed = memo::empty_trash(&reopened).unwrap();
+        assert_eq!(removed["deletedMemoIds"], json!(["memo_1"]));
+        let repeated = memo::empty_trash(&reopened).unwrap();
+        assert_eq!(repeated["deletedMemoIds"], json!([]));
 
         drop(reopened);
         let _ = std::fs::remove_dir_all(&root);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { IDBKeyRange, indexedDB } from "fake-indexeddb";
+import { createHtmlDocument, serializeHtmlDocument } from "@edgeever/shared";
 
 globalThis.indexedDB = indexedDB;
 globalThis.IDBKeyRange = IDBKeyRange;
@@ -57,14 +58,28 @@ describe("web repository offline boundaries", () => {
     const active = await createLocalMemo(scope, { notebookId: "nb-1" });
     await putLocalMemo(scope, { ...trashed, isDeleted: true });
     try {
-      expect(await createWebRepository(scope).emptyTrash()).toEqual({ ok: true, deleted: 1 });
+      expect(await createWebRepository(scope).emptyTrash()).toEqual({ ok: true, deleted: 1, deletedMemoIds: [trashed.id] });
       await putLocalMemo(scope, { ...active, isDeleted: true });
-      expect(await createWebRepository(scope).emptyTrash()).toEqual({ ok: true, deleted: 1 });
+      expect(await createWebRepository(scope).emptyTrash()).toEqual({ ok: true, deleted: 1, deletedMemoIds: [active.id] });
       const action = await localDb.syncQueue.get(`action:${scope}:memo.emptyTrash:trash`);
       expect(action?.payload).toEqual({ memoIds: [trashed.id, active.id] });
       expect(await localDb.memos.get([scope, active.id])).toBeUndefined();
     } finally {
       restoreWindow();
+    }
+  });
+
+  test("empty trash rolls back the delete when queueing fails", async () => {
+    const scope = "trash-rollback";
+    const note = await createLocalMemo(scope, { notebookId: "nb" });
+    await putLocalMemo(scope, { ...note, isDeleted: true });
+    const fail = () => { throw new Error("queue unavailable"); };
+    localDb.syncQueue.hook("creating", fail);
+    try {
+      await expect(createWebRepository(scope).emptyTrash()).rejects.toThrow("queue unavailable");
+      expect((await getLocalMemo(scope, note.id))?.isDeleted).toBe(true);
+    } finally {
+      localDb.syncQueue.hook("creating").unsubscribe(fail);
     }
   });
 
@@ -151,6 +166,26 @@ describe("web repository offline boundaries", () => {
       expect(await localDb.syncQueue.get(`memo.update:${memo.id}`)).toBeDefined();
       expect(deferredEvents).toBe(1);
       expect(immediateEvents).toBe(0);
+    } finally {
+      restoreWindow();
+    }
+  });
+
+  test("an HTML save queued with a pre-move snapshot keeps the committed notebook", async () => {
+    const restoreWindow = installTestWindow();
+    try {
+      const scope = "html-move";
+      const memo = await createLocalMemo(scope, { notebookId: "old" });
+      const repository = createWebRepository(scope);
+      const moved = await repository.moveMemos({ memoIds: [memo.id, "missing"], notebookId: "new" });
+      expect(moved.movedMemoIds).toEqual([memo.id]);
+      const { memo: saved } = await repository.updateMemo(memo, {
+        expectedRevision: memo.revision, expectedContentHash: memo.contentHash,
+        editSessionId: "local-edit", title: "", tags: [], contentJson: memo.contentJson,
+        contentMarkdown: serializeHtmlDocument(createHtmlDocument("<p>new</p>")),
+      });
+      expect(saved.notebookId).toBe("new");
+      expect((await getLocalMemo(scope, memo.id)).notebookId).toBe("new");
     } finally {
       restoreWindow();
     }
@@ -1271,7 +1306,9 @@ describe("web repository tags and batch note actions", () => {
     const entityId = memoIds.join(",");
     try {
       const repository = createWebRepository(SCOPE);
-      expect(await repository.moveMemos({ memoIds, notebookId: "nb-2" })).toEqual({ ok: true, moved: 2 });
+      const moved = await repository.moveMemos({ memoIds, notebookId: "nb-2" });
+      expect(moved).toMatchObject({ ok: true, moved: 2 });
+      expect(new Set(moved.movedMemoIds)).toEqual(new Set(memoIds));
       expect((await queuedAction("memo.moveBatch", entityId))?.payload).toEqual({ memoIds, notebookId: "nb-2" });
       expect(await repository.pinMemos({ memoIds, isPinned: true })).toEqual({ ok: true, updated: 2 });
       expect((await queuedAction("memo.pinBatch", entityId))?.payload).toEqual({ memoIds, isPinned: true });

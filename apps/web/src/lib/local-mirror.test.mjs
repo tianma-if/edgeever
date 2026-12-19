@@ -349,7 +349,7 @@ describe("local mirror", () => {
     const first = await createLocalMemo(scope, { notebookId: "inbox", tags: ["old"] });
     const second = await createLocalMemo(scope, { notebookId: "inbox" });
     expect(await applyLocalTagRename(scope, "old", "new")).toBe(1);
-    expect(await applyLocalMemoMove(scope, [first.id, second.id], "archive")).toBe(2);
+    expect(new Set(await applyLocalMemoMove(scope, [first.id, second.id], "archive"))).toEqual(new Set([first.id, second.id]));
     expect(await applyLocalMemoPin(scope, [first.id], true)).toBe(1);
     expect((await getLocalMemo(scope, first.id))?.tags).toEqual(["new"]);
     expect((await getLocalMemo(scope, first.id))?.notebookId).toBe("archive");
@@ -362,9 +362,9 @@ describe("local mirror", () => {
     const trashedMemo = await createLocalMemo(scope, { notebookId: "inbox", title: "Delete me" });
     expect(await applyLocalMemoDeleteBatch(scope, [trashedMemo.id])).toBe(1);
     expect((await getLocalMemo(scope, trashedMemo.id))?.isDeleted).toBe(true);
-    expect(await applyLocalEmptyTrash(scope)).toBe(1);
+    expect(await applyLocalEmptyTrash(scope)).toEqual([trashedMemo.id]);
     expect(await getLocalMemo(scope, trashedMemo.id)).toBeNull();
-    expect(await applyLocalEmptyTrash(scope)).toBe(0);
+    expect(await applyLocalEmptyTrash(scope)).toEqual([]);
     expect((await getLocalMemo(scope, activeMemo.id))?.title).toBe("Keep me");
   });
 
@@ -372,7 +372,7 @@ describe("local mirror", () => {
     const scope = createLocalDataScope("https://demo.edgeever.org", "user-1");
     const memo = await createLocalMemo(scope, { notebookId: "inbox", title: "Keep me", tags: ["old"] });
 
-    expect(await applyLocalMemoMove(scope, [], "archive")).toBe(0);
+    expect(await applyLocalMemoMove(scope, [], "archive")).toEqual([]);
     expect(await applyLocalMemoPin(scope, [], true)).toBe(0);
     expect(await applyLocalMemoDeleteBatch(scope, [])).toBe(0);
     expect(await applyLocalMemoDeleteBatch(scope, [], true)).toBe(0);

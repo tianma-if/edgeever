@@ -9,6 +9,12 @@ test("preserves drafts through navigation, id remapping, late saves and retries"
   if (result.status !== 0) throw result.error ?? new Error(result.stderr || result.stdout);
 }, 25_000);
 
+test("clears saved drafts after unmount, survives remap and ack races, and retries failed edit sessions", () => {
+  const fixture = fileURLToPath(new URL("./HtmlEditorPane.reviewFixes.fixture.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [fixture], { encoding: "utf8", timeout: 30_000 });
+  if (result.status !== 0) throw result.error ?? new Error(result.stderr || result.stdout);
+}, 35_000);
+
 const source = readFileSync(new URL("./HtmlEditorPane.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const focusStart = source.indexOf("{desktopFocusMode ? (");
 const focusEnd = source.indexOf("\n      ) : (\n", focusStart);
@@ -67,7 +73,9 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     const drafts = readFileSync(new URL("../hooks/useHtmlDrafts.ts", import.meta.url), "utf8");
     expect(drafts).toContain('window.addEventListener("beforeunload", warn)');
     expect(drafts).toContain("if (!drafts.size) return;");
-    expect(source).toContain("if (readOnly || savingRef.current || !ready || !sessionRef.current) return false;");
+    expect(source).toContain("if (readOnly || savingRef.current) return false;");
+    expect(source).toContain("session = await requestEditSession();");
+    expect(source).toContain("if (!session || savingRef.current) return false;");
     expect(source).toContain("contentMarkdown: serializeHtmlDocument(document),");
     expect(source).toContain("allowDestructiveOverwrite: true,");
     expect(source).toContain('if (options?.switchToPreview !== false) setMode("preview");');

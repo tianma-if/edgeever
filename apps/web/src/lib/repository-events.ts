@@ -4,8 +4,9 @@ import type { EdgeEverRepository } from "@/lib/repository";
 
 export type RepositoryMutationEvent =
   | { type: "note.created"; note: MemoDetail; origin?: PluginEventMap["note.created"]["origin"] }
-  | { type: "note.updated"; note: MemoDetail }
+  | { type: "note.updated"; note: MemoDetail; restored?: boolean }
   | { type: "note.deleted"; noteId: string }
+  | { type: "notes.moved"; memoIds: string[]; notebookId: string }
   | { type: "tag.changed"; previousName?: string; name?: string; deleted?: boolean }
   | { type: "template.created"; template: MemoTemplate }
   | { type: "template.updated"; template: MemoTemplate }
@@ -50,9 +51,15 @@ export const withRepositoryMutationEvents = (repository: EdgeEverRepository, sco
     notifyRepositoryMutation(scope, { type: "note.deleted", noteId });
     return result;
   },
+  async moveMemos(input) {
+    const result = await repository.moveMemos(input);
+    const memoIds = result.movedMemoIds ?? (result.moved === input.memoIds.length ? input.memoIds : []);
+    if (memoIds.length) notifyRepositoryMutation(scope, { type: "notes.moved", memoIds, notebookId: input.notebookId });
+    return result;
+  },
   async restoreMemo(noteId) {
     const result = await repository.restoreMemo(noteId);
-    notifyRepositoryMutation(scope, { type: "note.updated", note: result.memo });
+    notifyRepositoryMutation(scope, { type: "note.updated", note: result.memo, restored: true });
     return result;
   },
   async restoreMemoRevision(noteId, revisionId) {
