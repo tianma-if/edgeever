@@ -2777,7 +2777,7 @@ export const ru = {
       document: "Документы",
       other: "Другое",
     },
-    searchPlaceholder: "Поиск по именам вложений или исходным заметкам...",
+    searchPlaceholder: "Поиск файлов или папок",
     gridView: "Сетка",
     listView: "Список",
     unnamedMemo: "Без названия",

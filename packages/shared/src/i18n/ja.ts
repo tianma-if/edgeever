@@ -2766,7 +2766,7 @@ export const ja = {
       document: "ドキュメント",
       other: "その他",
     },
-    searchPlaceholder: "添付名または出典ノートを検索...",
+    searchPlaceholder: "ファイルまたはフォルダを検索",
     gridView: "グリッド表示",
     listView: "リスト表示",
     unnamedMemo: "無題のノート",

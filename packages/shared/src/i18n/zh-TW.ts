@@ -2777,7 +2777,7 @@ export const zhTW = {
       document: "文件",
       other: "其他",
     },
-    searchPlaceholder: "搜尋附件名或來源筆記...",
+    searchPlaceholder: "搜尋檔案或資料夾",
     gridView: "網格檢視",
     listView: "列表檢視",
     unnamedMemo: "未命名筆記",

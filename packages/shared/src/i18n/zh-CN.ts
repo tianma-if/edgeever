@@ -2777,7 +2777,7 @@ export const zhCN = {
       document: "文档",
       other: "其他",
     },
-    searchPlaceholder: "搜索附件名或来源笔记...",
+    searchPlaceholder: "搜索文件或文件夹",
     gridView: "网格视图",
     listView: "列表视图",
     unnamedMemo: "未命名笔记",

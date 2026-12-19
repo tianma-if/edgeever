@@ -2766,7 +2766,7 @@ export const pl = {
       document: "Dokumenty",
       other: "Inne",
     },
-    searchPlaceholder: "Szukaj po nazwie załącznika lub notatce źródłowej...",
+    searchPlaceholder: "Szukaj plików lub folderów",
     gridView: "Widok siatki",
     listView: "Widok listy",
     unnamedMemo: "Notatka bez tytułu",

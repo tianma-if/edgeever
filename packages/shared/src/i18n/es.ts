@@ -2965,7 +2965,7 @@ export const es = {
       "document": "Documentos",
       "other": "Otros"
     },
-    "searchPlaceholder": "Buscar por nombre de adjunto o nota de origen...",
+    "searchPlaceholder": "Buscar archivos o carpetas",
     "gridView": "Vista en cuadrícula",
     "listView": "Vista en lista",
     "unnamedMemo": "Nota sin título",
