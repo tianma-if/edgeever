@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02E1C9F2AD60459CEA75E805 /* StructuredTableLayouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8DF8843841C164E41F33EFC /* StructuredTableLayouts.swift */; };
 		039594C5BEE4844FBB131C7F /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6F510BF90B418266F363EBD /* APIClient.swift */; };
 		03BBE4F5CA3A9A11364274F8 /* AiModelCapabilityDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BFA3F0F11B9B7770A0848DB /* AiModelCapabilityDetector.swift */; };
 		04790ABC8C0EAE9E14F8C660 /* TotpDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16830440EB74571AB5981EF2 /* TotpDecodingTests.swift */; };
@@ -84,6 +85,7 @@
 		9578453ECE2ABC7FEC7864BA /* StructuredTableView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8A44BDBD2BCC659A38C5EDE /* StructuredTableView.swift */; };
 		98010B5978B98C1F8D073C02 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BF956A8F1A951AA5547675AD /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		98AD355434C120CD051B8B2E /* WeChatShareInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39372CB1A1422DC84E4B0AE6 /* WeChatShareInbox.swift */; };
+		9A165E02D8CBF9146FE9C3C0 /* StructuredTableDocument+Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CDA8BFDD79D6ED7E49FD5F3 /* StructuredTableDocument+Views.swift */; };
 		9A6C5C2E7A226CCEFD4BBB1A /* MemoDetailView+ImageExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 005AD292A6E47DAF9A1B4811 /* MemoDetailView+ImageExport.swift */; };
 		9CBE3E1196B24C4DDFC7CD0A /* DraftRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA3D6EDCC2D76EEC0E51DD26 /* DraftRepository.swift */; };
 		9E4FDBABD9E888630FA98159 /* AiModelCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083BB6298DAB1730A6D0AAB6 /* AiModelCapabilities.swift */; };
@@ -188,6 +190,7 @@
 		2829CE5DF5C15ACF41CC17DA /* EditFabButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditFabButton.swift; sourceTree = "<group>"; };
 		2A8662720DE42695E29F5741 /* URL+Normalize.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "URL+Normalize.swift"; sourceTree = "<group>"; };
 		2C60D2E8D916F446D933753E /* wechat-chat-transcript.cjs */ = {isa = PBXFileReference; path = "wechat-chat-transcript.cjs"; sourceTree = "<group>"; };
+		2CDA8BFDD79D6ED7E49FD5F3 /* StructuredTableDocument+Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StructuredTableDocument+Views.swift"; sourceTree = "<group>"; };
 		2D78B33F7B6D7E017F63E455 /* font-picker.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "font-picker.html"; sourceTree = "<group>"; };
 		328A2DAC7E7DC89F4782B5FB /* RevisionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisionsView.swift; sourceTree = "<group>"; };
 		34A3C0399C910B150A02D06E /* ResourceCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResourceCache.swift; sourceTree = "<group>"; };
@@ -250,6 +253,7 @@
 		B30C95F4EABCD08555D97C6B /* NotesListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesListView.swift; sourceTree = "<group>"; };
 		B764DCC25F46D0C8D725294A /* iOSLocaleCatalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = iOSLocaleCatalog.json; sourceTree = "<group>"; };
 		B812AD3502D649CE7B84DEBE /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		B8DF8843841C164E41F33EFC /* StructuredTableLayouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StructuredTableLayouts.swift; sourceTree = "<group>"; };
 		B9CEA2902CDE0D7C4137D173 /* EdgeEverApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeEverApp.swift; sourceTree = "<group>"; };
 		BA6E24432E3A724DB34CFEB5 /* AccountPasswordPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountPasswordPanel.swift; sourceTree = "<group>"; };
 		BA70A07864C5ADF3A318A0A0 /* MemoEditView+Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MemoEditView+Persistence.swift"; sourceTree = "<group>"; };
@@ -563,6 +567,8 @@
 				B1D94BB61519CA2A345D99C1 /* SettingsView.swift */,
 				F2F588D12FA8E0C62BCEC2CB /* SettingsView+SystemInfo.swift */,
 				5310B86558C130C475ACF1CE /* StructuredTableDocument.swift */,
+				2CDA8BFDD79D6ED7E49FD5F3 /* StructuredTableDocument+Views.swift */,
+				B8DF8843841C164E41F33EFC /* StructuredTableLayouts.swift */,
 				A8A44BDBD2BCC659A38C5EDE /* StructuredTableView.swift */,
 				501296D671EE3A384E13BE62 /* TagsManagementView.swift */,
 				9BA3D6859C4C6D9F65435671 /* TemplatePickerSheet.swift */,
@@ -909,7 +915,9 @@
 				CD2208CE1B339F6261EADCB2 /* SettingsView+SystemInfo.swift in Sources */,
 				8430B1EDE6CA87A0C922E484 /* SettingsView.swift in Sources */,
 				2581F6050C02A4A36340CC0D /* ShareHandoffStore.swift in Sources */,
+				9A165E02D8CBF9146FE9C3C0 /* StructuredTableDocument+Views.swift in Sources */,
 				AE91555DEB2E7F0C2BCB12C5 /* StructuredTableDocument.swift in Sources */,
+				02E1C9F2AD60459CEA75E805 /* StructuredTableLayouts.swift in Sources */,
 				9578453ECE2ABC7FEC7864BA /* StructuredTableView.swift in Sources */,
 				35AAF7A2B1B4D5EE38F8518C /* SyncEngine.swift in Sources */,
 				2E185C3C27DA3A729F2734B4 /* SyncOutboxRepository.swift in Sources */,
@@ -1022,7 +1030,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.67.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1111,7 +1118,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.67.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

@@ -1,28 +1,5 @@
 import SwiftUI
 
-private func badgeColorPair(for name: String?) -> (bg: Color, fg: Color) {
-    switch name {
-    case "blue": return (Color.blue.opacity(0.14), Color.blue)
-    case "rose": return (Color.red.opacity(0.14), Color.red)
-    case "purple": return (Color.purple.opacity(0.14), Color.purple)
-    case "amber": return (Color.yellow.opacity(0.20), Color.orange)
-    case "orange": return (Color.orange.opacity(0.16), Color.orange)
-    case "green": return (Color.green.opacity(0.15), Color.green)
-    case "teal": return (Color.teal.opacity(0.15), Color.teal)
-    case "pink": return (Color.pink.opacity(0.14), Color.pink)
-    default: return (Color.secondary.opacity(0.14), Color.secondary)
-    }
-}
-
-private func resolveOptionColorName(field: StructuredTableField, option: String) -> String {
-    if let explicit = field.optionColors[option] { return explicit }
-    let palette = ["blue", "green", "amber", "purple", "teal", "orange", "rose", "pink", "gray"]
-    if let idx = field.options.firstIndex(of: option) {
-        return palette[idx % palette.count]
-    }
-    return "gray"
-}
-
 struct StructuredTableView: View {
     @Environment(AppEnvironment.self) private var env
 
@@ -33,174 +10,114 @@ struct StructuredTableView: View {
     let onCommitServerOps: ([StructuredTableOperationPayload]) async -> Void
 
     @State private var searchQuery = ""
+    @State private var searchOpen = false
     @State private var selectedViewId: String?
+    @State private var displayModeOverrides: [String: StructuredTableDisplayMode] = [:]
     @State private var editorRecordId: String?
+    @State private var editorPrefill: [String: JSONValue] = [:]
     @State private var isCreatingNew = false
     @State private var showSheet = false
 
+    private var activeView: StructuredTableViewInfo {
+        document.views.first(where: { $0.id == selectedViewId }) ?? document.views[0]
+    }
+
+    private var activeDisplayMode: StructuredTableDisplayMode {
+        displayModeOverrides[activeView.id] ?? activeView.defaultDisplayMode
+    }
+
     private var visibleRecords: [StructuredTableRecord] {
-        document.filteredRecords(searchQuery: searchQuery)
+        document.records(for: activeView, searchQuery: searchQuery)
     }
 
-    private var titleField: StructuredTableField? {
-        document.titleField()
-    }
-
-    private var checkboxField: StructuredTableField? {
-        document.checkboxField()
-    }
-
-    private var summaryFields: [StructuredTableField] {
-        let excludeIds = Set([titleField?.id, checkboxField?.id].compactMap { $0 })
-        return document.fields.filter { !excludeIds.contains($0.id) }
+    private var groupedSections: [StructuredTableRecordSection]? {
+        document.groupedSections(for: activeView, records: visibleRecords)
     }
 
     private var recordLimitReached: Bool {
         document.records.count >= StructuredTableDocument.recordLimit
     }
 
+    private var fabFill: Color { Color(light: 0x27272A, dark: 0xE2E8F0) }
+    private var fabForeground: Color { Color(light: 0xFFFFFF, dark: 0x0F172A) }
+
     var body: some View {
-        VStack(spacing: 0) {
-            if document.views.count > 1 {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(document.views) { view in
-                            let active = (selectedViewId ?? document.views.first?.id) == view.id
-                            Button {
-                                selectedViewId = view.id
-                            } label: {
-                                Text(view.name.isEmpty
-                                     ? env.preferences.t("默认视图", en: "Default", pl: "Domyślny")
-                                     : view.name)
-                                    .font(.system(size: 13, weight: active ? .semibold : .medium))
-                                    .foregroundStyle(active ? Color.white : AppTheme.title)
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(active ? Color.accentColor : AppTheme.card)
-                                    .clipShape(Capsule())
-                                    .overlay(
-                                        Capsule().stroke(active ? Color.clear : AppTheme.border, lineWidth: 1)
-                                    )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                }
-            }
+        ZStack(alignment: .bottomTrailing) {
+            VStack(spacing: 0) {
+                compactTopBar
 
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 13))
+                if searchOpen || !searchQuery.isEmpty {
+                    searchBar
+                }
+
+                if document.requiresServerExecution {
+                    HStack(spacing: 6) {
+                        Image(systemName: "bolt.horizontal.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AppTheme.secondary)
+                        Text(env.preferences.t(
+                            "含公式、自动化或活动历史的表格将在联网时由服务端安全写入。",
+                            en: "Tables with formulas, automations, or history save online via the server.",
+                            pl: "Tabele z formułami lub historią zapisują zmiany online przez serwer."
+                        ))
+                        .font(.system(size: 11))
                         .foregroundStyle(AppTheme.secondary)
-                    TextField(
-                        env.preferences.t("搜索记录…", en: "Search records…", pl: "Szukaj rekordów…"),
-                        text: $searchQuery
-                    )
-                    .font(.system(size: 14))
-                    .textFieldStyle(.plain)
-                    if !searchQuery.isEmpty {
-                        Button {
-                            searchQuery = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 14))
-                                .foregroundStyle(AppTheme.secondary)
-                        }
-                        .buttonStyle(.plain)
+                        Spacer()
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(AppTheme.card)
                 }
-                .padding(.horizontal, 10)
-                .frame(height: 36)
-                .background(AppTheme.searchFill)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
 
-                Text(visibleRecords.count == document.records.count
-                     ? "\(document.records.count)"
-                     : "\(visibleRecords.count)/\(document.records.count)")
-                    .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(AppTheme.secondary)
-
-                if !readOnly {
-                    Button {
-                        editorRecordId = nil
-                        isCreatingNew = true
-                        showSheet = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            if isSaving {
-                                ProgressView().controlSize(.mini).tint(.white)
-                            } else {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 13, weight: .semibold))
-                            }
-                            Text(env.preferences.t("新增", en: "Add", pl: "Dodaj"))
-                                .font(.system(size: 13, weight: .semibold))
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 11)
-                        .frame(height: 36)
-                        .background(Color.accentColor)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(recordLimitReached || isSaving)
-                }
+                dataViewport
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .background(AppTheme.background)
 
-            if document.requiresServerExecution {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.horizontal.circle")
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.secondary)
-                    Text(env.preferences.t(
-                        "含公式、自动化或活动历史的表格将在联网时由服务端安全写入。",
-                        en: "Tables with formulas, automations, or history save online via the server.",
-                        pl: "Tabele z formułami lub historią zapisują zmiany online przez serwer."
-                    ))
-                    .font(.system(size: 11))
-                    .foregroundStyle(AppTheme.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 6)
-            }
-
-            if visibleRecords.isEmpty {
-                VStack(spacing: 8) {
-                    Spacer()
-                    Text(searchQuery.isEmpty
-                         ? env.preferences.t("暂无记录", en: "No records yet", pl: "Brak rekordów")
-                         : env.preferences.t("没有匹配的记录", en: "No matching records", pl: "Brak pasujących rekordów"))
-                        .font(.system(size: 14))
-                        .foregroundStyle(AppTheme.secondary)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(visibleRecords) { record in
-                            recordCard(record)
+            if !readOnly && !recordLimitReached {
+                Button {
+                    editorRecordId = nil
+                    editorPrefill = [:]
+                    isCreatingNew = true
+                    showSheet = true
+                } label: {
+                    Group {
+                        if isSaving {
+                            ProgressView().controlSize(.small).tint(fabForeground)
+                        } else {
+                            Image(systemName: "plus")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(fabForeground)
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
+                    .frame(width: 48, height: 48)
+                    .background(fabFill)
+                    .clipShape(Circle())
+                    .shadow(color: Color.black.opacity(0.18), radius: 8, x: 0, y: 3)
                 }
+                .buttonStyle(.plain)
+                .disabled(isSaving)
+                .padding(.trailing, 16)
+                .padding(.bottom, 20)
             }
         }
-        .background(AppTheme.background)
         .sheet(isPresented: $showSheet) {
-            let record = isCreatingNew ? nil : document.records.first(where: { $0.id == editorRecordId })
+            let currentRecord = isCreatingNew ? nil : document.records.first(where: { $0.id == editorRecordId })
+            let visibleIndex = isCreatingNew ? nil : visibleRecords.firstIndex(where: { $0.id == editorRecordId })
             StructuredTableRecordEditorSheet(
                 document: document,
-                record: record,
+                orderedFields: document.orderedModalFields(for: activeView),
+                record: currentRecord,
+                initialValues: isCreatingNew ? editorPrefill : [:],
+                recordIndex: visibleIndex,
+                recordTotal: visibleRecords.count,
                 readOnly: readOnly,
                 canDuplicate: !recordLimitReached,
+                onNavigateRecord: visibleIndex == nil ? nil : { delta in
+                    guard let idx = visibleIndex else { return }
+                    let nextIdx = idx + delta
+                    guard visibleRecords.indices.contains(nextIdx) else { return }
+                    editorRecordId = visibleRecords[nextIdx].id
+                },
                 onSave: { cells, recordId in
                     await saveRecord(cells: cells, recordId: recordId)
                 },
@@ -215,118 +132,254 @@ struct StructuredTableView: View {
         }
     }
 
-    @ViewBuilder
-    private func recordCard(_ record: StructuredTableRecord) -> some View {
-        let titleText: String = {
-            guard let field = titleField else {
-                return env.preferences.t("未命名记录", en: "Untitled", pl: "Bez tytułu")
-            }
-            let text = document.displayString(for: field, value: record.cells[field.id])
-            return text.isEmpty ? env.preferences.t("未命名记录", en: "Untitled", pl: "Bez tytułu") : text
-        }()
-
-        Button {
-            editorRecordId = record.id
-            isCreatingNew = false
-            showSheet = true
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 8) {
-                    if let cb = checkboxField {
-                        let checked: Bool = {
-                            if case .bool(let flag) = record.cells[cb.id] { return flag }
-                            return false
-                        }()
+    private var compactTopBar: some View {
+        HStack(spacing: 8) {
+            if document.views.count > 1 {
+                Menu {
+                    ForEach(document.views) { view in
                         Button {
-                            Task {
-                                await saveRecord(cells: [cb.id: .bool(!checked)], recordId: record.id)
-                            }
+                            selectedViewId = view.id
                         } label: {
-                            Image(systemName: checked ? "checkmark.square.fill" : "square")
-                                .font(.system(size: 18))
-                                .foregroundStyle(checked ? Color.accentColor : AppTheme.secondary)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(readOnly || isSaving)
-                    }
-                    Text(titleText)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(AppTheme.title)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(AppTheme.secondary.opacity(0.6))
-                }
-
-                let metaItems = summaryFields.prefix(6).compactMap { field -> (StructuredTableField, JSONValue)? in
-                    guard let val = record.cells[field.id] else { return nil }
-                    let rendered = document.displayString(for: field, value: val)
-                    return rendered.isEmpty ? nil : (field, val)
-                }
-                if !metaItems.isEmpty {
-                    VStack(alignment: .leading, spacing: 5) {
-                        ForEach(metaItems, id: \.0.id) { field, val in
-                            if field.type == .select, case .string(let option) = val, !option.isEmpty {
-                                let pair = badgeColorPair(for: resolveOptionColorName(field: field, option: option))
-                                HStack(spacing: 6) {
-                                    Text(field.name)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(AppTheme.secondary)
-                                    Text(option)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(pair.fg)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 2)
-                                        .background(pair.bg)
-                                        .clipShape(Capsule())
-                                }
-                            } else if field.type == .multiSelect {
-                                let tags = document.multiSelectValues(for: field.id, in: record)
-                                if !tags.isEmpty {
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 5) {
-                                            Text(field.name)
-                                                .font(.system(size: 11))
-                                                .foregroundStyle(AppTheme.secondary)
-                                            ForEach(tags, id: \.self) { tag in
-                                                let pair = badgeColorPair(for: resolveOptionColorName(field: field, option: tag))
-                                                Text(tag)
-                                                    .font(.system(size: 12, weight: .medium))
-                                                    .foregroundStyle(pair.fg)
-                                                    .padding(.horizontal, 8)
-                                                    .padding(.vertical, 2)
-                                                    .background(pair.bg)
-                                                    .clipShape(Capsule())
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                HStack(spacing: 6) {
-                                    Text(field.name)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(AppTheme.secondary)
-                                    Text(document.displayString(for: field, value: val))
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(AppTheme.body)
-                                        .lineLimit(1)
-                                }
-                            }
+                            Label(
+                                viewDisplayName(view),
+                                systemImage: view.id == activeView.id ? "checkmark" : iconName(for: view.layout)
+                            )
                         }
                     }
+                } label: {
+                    viewTriggerLabel(showChevron: true)
                 }
+                .buttonStyle(.plain)
+            } else {
+                viewTriggerLabel(showChevron: false)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppTheme.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12).stroke(AppTheme.border, lineWidth: 1)
-            )
+
+            Spacer(minLength: 4)
+
+            Button {
+                cycleDisplayMode()
+            } label: {
+                Image(systemName: nextModeIconName)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(AppTheme.title)
+                    .frame(width: 30, height: 30)
+                    .background(AppTheme.searchFill)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                if searchOpen {
+                    searchQuery = ""
+                    searchOpen = false
+                } else {
+                    searchOpen = true
+                }
+            } label: {
+                let active = searchOpen || !searchQuery.isEmpty
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(active ? fabForeground : AppTheme.title)
+                    .frame(width: 30, height: 30)
+                    .background(active ? fabFill : AppTheme.searchFill)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .background(AppTheme.card)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(AppTheme.border).frame(height: 0.5)
+        }
+    }
+
+    private func viewTriggerLabel(showChevron: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: iconName(for: activeDisplayMode))
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(AppTheme.title)
+            Text(viewDisplayName(activeView))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppTheme.title)
+                .lineLimit(1)
+            Text(visibleRecords.count == document.records.count
+                 ? "\(document.records.count)"
+                 : "\(visibleRecords.count)/\(document.records.count)")
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(AppTheme.secondary)
+            if showChevron {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(AppTheme.secondary)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(AppTheme.searchFill)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13))
+                .foregroundStyle(AppTheme.secondary)
+            TextField(
+                env.preferences.t("搜索记录…", en: "Search records…", pl: "Szukaj rekordów…"),
+                text: $searchQuery
+            )
+            .font(.system(size: 14))
+            .textFieldStyle(.plain)
+            if !searchQuery.isEmpty {
+                Button {
+                    searchQuery = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(AppTheme.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(AppTheme.searchFill)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(AppTheme.card)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(AppTheme.border).frame(height: 0.5)
+        }
+    }
+
+    @ViewBuilder
+    private var dataViewport: some View {
+        if visibleRecords.isEmpty && activeDisplayMode != .board {
+            VStack(spacing: 8) {
+                Spacer()
+                Text(searchQuery.isEmpty && activeView.filters.isEmpty
+                     ? env.preferences.t("暂无记录", en: "No records yet", pl: "Brak rekordów")
+                     : env.preferences.t("没有匹配的记录", en: "No matching records", pl: "Brak pasujących rekordów"))
+                    .font(.system(size: 14))
+                    .foregroundStyle(AppTheme.secondary)
+                Spacer()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            switch activeDisplayMode {
+            case .board:
+                StructuredTableBoardView(
+                    document: document,
+                    view: activeView,
+                    records: visibleRecords,
+                    readOnly: readOnly,
+                    recordLimitReached: recordLimitReached,
+                    onSelectRecord: openRecord,
+                    onAddInLane: { prefill in
+                        editorRecordId = nil
+                        editorPrefill = prefill
+                        isCreatingNew = true
+                        showSheet = true
+                    }
+                )
+            case .gallery:
+                StructuredTableGalleryView(
+                    document: document,
+                    view: activeView,
+                    records: visibleRecords,
+                    onSelectRecord: openRecord
+                )
+            case .list:
+                StructuredTableCompactListView(
+                    document: document,
+                    view: activeView,
+                    records: visibleRecords,
+                    sections: groupedSections,
+                    readOnly: readOnly,
+                    isSaving: isSaving,
+                    onSelectRecord: openRecord,
+                    onToggleCheckbox: toggleCheckbox
+                )
+            case .grid:
+                StructuredTableGridView(
+                    document: document,
+                    view: activeView,
+                    records: visibleRecords,
+                    sections: groupedSections,
+                    readOnly: readOnly,
+                    isSaving: isSaving,
+                    onSelectRecord: openRecord,
+                    onToggleCheckbox: toggleCheckbox
+                )
+            }
+        }
+    }
+
+    private func openRecord(_ recordId: String) {
+        editorRecordId = recordId
+        editorPrefill = [:]
+        isCreatingNew = false
+        showSheet = true
+    }
+
+    private func toggleCheckbox(_ record: StructuredTableRecord, _ field: StructuredTableField) {
+        guard !readOnly && !isSaving && !field.isFormula else { return }
+        let checked: Bool = {
+            if case .bool(let flag) = record.cells[field.id] { return flag }
+            return false
+        }()
+        Task {
+            await saveRecord(cells: [field.id: .bool(!checked)], recordId: record.id)
+        }
+    }
+
+    private var modeCycle: [StructuredTableDisplayMode] {
+        let def = activeView.defaultDisplayMode
+        if def == .board || def == .gallery {
+            return [def, .grid, .list]
+        }
+        return [.grid, .list]
+    }
+
+    private var nextModeIconName: String {
+        let cycle = modeCycle
+        let idx = cycle.firstIndex(of: activeDisplayMode) ?? 0
+        let next = cycle[(idx + 1) % cycle.count]
+        return iconName(for: next)
+    }
+
+    private func cycleDisplayMode() {
+        let cycle = modeCycle
+        let idx = cycle.firstIndex(of: activeDisplayMode) ?? 0
+        displayModeOverrides[activeView.id] = cycle[(idx + 1) % cycle.count]
+    }
+
+    private func viewDisplayName(_ view: StructuredTableViewInfo) -> String {
+        view.name.isEmpty
+            ? env.preferences.t("默认视图", en: "Default", pl: "Domyślny")
+            : view.name
+    }
+
+    private func iconName(for mode: StructuredTableDisplayMode) -> String {
+        switch mode {
+        case .grid: return "tablecells"
+        case .list: return "list.bullet"
+        case .board: return "rectangle.split.3x1"
+        case .gallery: return "square.grid.2x2"
+        }
+    }
+
+    private func iconName(for layout: StructuredTableViewLayout) -> String {
+        switch layout {
+        case .board: return "rectangle.split.3x1"
+        case .gallery: return "square.grid.2x2"
+        case .list: return "list.bullet"
+        case .calendar: return "calendar"
+        case .chart: return "chart.bar"
+        case .grid: return "tablecells"
+        }
     }
 
     private func saveRecord(cells: [String: JSONValue], recordId: String?) async {
@@ -374,9 +427,14 @@ struct StructuredTableRecordEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let document: StructuredTableDocument
+    let orderedFields: [StructuredTableField]
     let record: StructuredTableRecord?
+    let initialValues: [String: JSONValue]
+    let recordIndex: Int?
+    let recordTotal: Int
     let readOnly: Bool
     let canDuplicate: Bool
+    let onNavigateRecord: ((Int) -> Void)?
     let onSave: ([String: JSONValue], String?) async -> Void
     let onDuplicate: (String) async -> Void
     let onDelete: (String) async -> Void
@@ -384,13 +442,26 @@ struct StructuredTableRecordEditorSheet: View {
     @State private var textDrafts: [String: String] = [:]
     @State private var boolDrafts: [String: Bool] = [:]
     @State private var multiDrafts: [String: [String]] = [:]
+    @State private var isDirty = false
+    @State private var pendingNavigationDelta: Int?
+    @State private var confirmDiscard = false
     @State private var confirmDelete = false
     @State private var saving = false
+
+    private var canGoPrev: Bool {
+        guard record != nil, onNavigateRecord != nil, let idx = recordIndex else { return false }
+        return idx > 0
+    }
+
+    private var canGoNext: Bool {
+        guard record != nil, onNavigateRecord != nil, let idx = recordIndex else { return false }
+        return idx < recordTotal - 1
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                ForEach(document.fields) { field in
+                ForEach(orderedFields) { field in
                     Section {
                         fieldEditor(field)
                     } header: {
@@ -424,14 +495,40 @@ struct StructuredTableRecordEditorSheet: View {
                     }
                 }
             }
-            .navigationTitle(record == nil
-                             ? env.preferences.t("新增记录", en: "Add record", pl: "Dodaj rekord")
-                             : env.preferences.t("记录详情", en: "Record details", pl: "Szczegóły rekordu"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(env.preferences.t("取消", en: "Cancel", pl: "Anuluj")) {
                         dismiss()
+                    }
+                }
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 1) {
+                        Text(record == nil
+                             ? env.preferences.t("新增记录", en: "Add record", pl: "Dodaj rekord")
+                             : env.preferences.t("记录详情", en: "Record details", pl: "Szczegóły rekordu"))
+                            .font(.system(size: 15, weight: .semibold))
+                        if record != nil, let idx = recordIndex, recordTotal > 1 {
+                            HStack(spacing: 10) {
+                                Button {
+                                    requestNavigate(-1)
+                                } label: {
+                                    Image(systemName: "chevron.left")
+                                        .font(.system(size: 11, weight: .semibold))
+                                }
+                                .disabled(!canGoPrev || saving)
+                                Text("\(idx + 1) / \(recordTotal)")
+                                    .font(.system(size: 11).monospacedDigit())
+                                    .foregroundStyle(AppTheme.secondary)
+                                Button {
+                                    requestNavigate(1)
+                                } label: {
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                }
+                                .disabled(!canGoNext || saving)
+                            }
+                        }
                     }
                 }
                 if !readOnly {
@@ -440,6 +537,7 @@ struct StructuredTableRecordEditorSheet: View {
                             Task {
                                 saving = true
                                 await onSave(buildCellsPayload(), record?.id)
+                                isDirty = false
                                 saving = false
                                 dismiss()
                             }
@@ -465,9 +563,39 @@ struct StructuredTableRecordEditorSheet: View {
             } message: {
                 Text(env.preferences.t("确定删除这条记录吗？", en: "Delete this record?", pl: "Usunąć ten rekord?"))
             }
+            .alert(
+                env.preferences.t("放弃未保存修改？", en: "Discard unsaved changes?", pl: "Odrzucić niezapisane zmiany?"),
+                isPresented: $confirmDiscard
+            ) {
+                Button(env.preferences.t("取消", en: "Cancel", pl: "Anuluj"), role: .cancel) {
+                    pendingNavigationDelta = nil
+                }
+                Button(env.preferences.t("放弃", en: "Discard", pl: "Odrzuć"), role: .destructive) {
+                    if let delta = pendingNavigationDelta {
+                        isDirty = false
+                        pendingNavigationDelta = nil
+                        onNavigateRecord?(delta)
+                    }
+                }
+            } message: {
+                Text(env.preferences.t("当前记录有未保存的编辑内容。", en: "This record has unsaved edits.", pl: "Ten rekord ma niezapisane zmiany."))
+            }
             .onAppear {
                 hydrateDrafts()
             }
+            .onChange(of: record?.id) { _, _ in
+                hydrateDrafts()
+            }
+        }
+    }
+
+    private func requestNavigate(_ delta: Int) {
+        guard !saving else { return }
+        if isDirty {
+            pendingNavigationDelta = delta
+            confirmDiscard = true
+        } else {
+            onNavigateRecord?(delta)
         }
     }
 
@@ -490,7 +618,10 @@ struct StructuredTableRecordEditorSheet: View {
                     field.name,
                     isOn: Binding(
                         get: { boolDrafts[field.id] ?? false },
-                        set: { boolDrafts[field.id] = $0 }
+                        set: {
+                            boolDrafts[field.id] = $0
+                            isDirty = true
+                        }
                     )
                 )
                 .disabled(readOnly)
@@ -499,7 +630,10 @@ struct StructuredTableRecordEditorSheet: View {
                     field.name,
                     selection: Binding(
                         get: { textDrafts[field.id] ?? "" },
-                        set: { textDrafts[field.id] = $0 }
+                        set: {
+                            textDrafts[field.id] = $0
+                            isDirty = true
+                        }
                     )
                 ) {
                     Text("—").tag("")
@@ -529,20 +663,14 @@ struct StructuredTableRecordEditorSheet: View {
                                 current.append(option)
                             }
                             multiDrafts[field.id] = current
+                            isDirty = true
                         } label: {
                             HStack {
-                                let pair = badgeColorPair(for: resolveOptionColorName(field: field, option: option))
-                                Text(option)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(pair.fg)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(pair.bg)
-                                    .clipShape(Capsule())
+                                StructuredTableOptionPill(field: field, option: option)
                                 Spacer()
                                 if isOn {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Color.accentColor)
+                                        .foregroundStyle(AppTheme.title)
                                 }
                             }
                         }
@@ -554,7 +682,10 @@ struct StructuredTableRecordEditorSheet: View {
                     "0",
                     text: Binding(
                         get: { textDrafts[field.id] ?? "" },
-                        set: { textDrafts[field.id] = $0 }
+                        set: {
+                            textDrafts[field.id] = $0
+                            isDirty = true
+                        }
                     )
                 )
                 .keyboardType(.decimalPad)
@@ -565,7 +696,10 @@ struct StructuredTableRecordEditorSheet: View {
                         field.type == .date ? "YYYY-MM-DD" : "YYYY-MM-DDTHH:mm:ssZ",
                         text: Binding(
                             get: { textDrafts[field.id] ?? "" },
-                            set: { textDrafts[field.id] = $0 }
+                            set: {
+                                textDrafts[field.id] = $0
+                                isDirty = true
+                            }
                         )
                     )
                     .autocorrectionDisabled()
@@ -576,6 +710,7 @@ struct StructuredTableRecordEditorSheet: View {
                                ? env.preferences.t("今天", en: "Today", pl: "Dziś")
                                : env.preferences.t("此刻", en: "Now", pl: "Teraz")) {
                             textDrafts[field.id] = field.type == .date ? todayDateString() : ISO8601DateFormatter().string(from: Date())
+                            isDirty = true
                         }
                         .font(.system(size: 13, weight: .medium))
                     }
@@ -587,7 +722,10 @@ struct StructuredTableRecordEditorSheet: View {
                         "https://",
                         text: Binding(
                             get: { textDrafts[field.id] ?? "" },
-                            set: { textDrafts[field.id] = $0 }
+                            set: {
+                                textDrafts[field.id] = $0
+                                isDirty = true
+                            }
                         )
                     )
                     .keyboardType(.URL)
@@ -607,7 +745,10 @@ struct StructuredTableRecordEditorSheet: View {
                     field.name,
                     text: Binding(
                         get: { textDrafts[field.id] ?? "" },
-                        set: { textDrafts[field.id] = $0 }
+                        set: {
+                            textDrafts[field.id] = $0
+                            isDirty = true
+                        }
                     ),
                     axis: .vertical
                 )
@@ -619,17 +760,24 @@ struct StructuredTableRecordEditorSheet: View {
 
     private func hydrateDrafts() {
         for field in document.fields where !field.isFormula {
-            let val = record?.cells[field.id]
+            let val = record?.cells[field.id] ?? initialValues[field.id]
             switch field.type {
             case .checkbox:
                 if case .bool(let flag) = val { boolDrafts[field.id] = flag }
                 else { boolDrafts[field.id] = false }
             case .multiSelect:
-                multiDrafts[field.id] = record.map { document.multiSelectValues(for: field.id, in: $0) } ?? []
+                if let record {
+                    multiDrafts[field.id] = document.multiSelectValues(for: field.id, in: record)
+                } else if case .array(let items) = val {
+                    multiDrafts[field.id] = items.compactMap { if case .string(let s) = $0 { return s }; return nil }
+                } else {
+                    multiDrafts[field.id] = []
+                }
             default:
                 textDrafts[field.id] = document.displayString(for: field, value: val)
             }
         }
+        isDirty = false
     }
 
     private func buildCellsPayload() -> [String: JSONValue] {
