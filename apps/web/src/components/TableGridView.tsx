@@ -315,7 +315,7 @@ export function TableGridView({
   return (
     <table
       ref={tableRef}
-      className="min-w-full table-fixed border-separate border-spacing-0"
+      className="table-fixed border-separate border-spacing-0"
       style={{ width: fieldWidths.reduce((sum, width) => sum + width, leadWidth + TABLE_ACTION_WIDTH) }}
       data-row-height={rowHeight}
       aria-rowcount={rows.length + 1 + (ghostRow ? 1 : 0)}
