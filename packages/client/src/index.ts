@@ -109,6 +109,10 @@ import type {
   AiGenerateInput,
   InfographicAgentEvent,
   InfographicAgentRequest,
+  AiDecisionModelSettings,
+  AiDecisionModelSettingsUpdateInput,
+  AiNotebookClassificationInput,
+  AiPreparedDecisionModel,
   AiTagSuggestionsRequestInput,
   SyncBootstrapResponse,
   SyncChange,
@@ -136,6 +140,12 @@ export type EdgeEverClientOptions = {
   allowAiServerFallback?: boolean;
   /** Used only for the model provider request; defaults to `fetch`. */
   providerFetch?: typeof fetch;
+  localDecisionModel?: {
+    (action: "prepare"): Promise<AiPreparedDecisionModel>;
+    (action: "get" | "save" | "delete", input?: AiDecisionModelSettingsUpdateInput): Promise<
+      Omit<AiDecisionModelSettings, "provider" | "baseUrl" | "modelId"> & Partial<AiDecisionModelSettings>
+    >;
+  };
   /**
    * Reads the public models.dev catalogue when a model service reports no limits (#652);
    * defaults to the global `fetch`, and `null` turns the fallback off.
@@ -489,6 +499,27 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
     if (prepared == null) throw directAiUnavailable();
     throwIfAborted(args.signal);
     return args.run(prepared);
+  };
+
+  const localDecision = options.localDecisionModel;
+  const localSettings = async (action: "get" | "save" | "delete", input?: AiDecisionModelSettingsUpdateInput) => {
+    const { AI_DECISION_MODEL_PROVIDER_PRESETS, AiDecisionModelSettingsUpdateSchema } = await import("@edgeever/shared");
+    const { id, baseUrl, modelId } = AI_DECISION_MODEL_PROVIDER_PRESETS.typesafe;
+    const saved = await localDecision!(action, input && AiDecisionModelSettingsUpdateSchema.parse(input));
+    return { provider: id, baseUrl, modelId, ...saved };
+  };
+
+  const prepareDecisionModel = async (signal?: AbortSignal): Promise<AiPreparedDecisionModel> => {
+    const { parsePreparedDecisionModel } = await import("./decision-model-direct");
+    const prepared = parsePreparedDecisionModel(localDecision ? await localDecision("prepare").catch(error => {
+      const code = String(error).includes("decision_model_not_configured")
+        ? "decision_model_not_configured" : "decision_model_credentials_unavailable";
+      throw new ApiRequestError("Desktop decision model unavailable.", 409, code);
+    }) : await request("/api/v1/ai/decision-model/prepare", {
+      method: "POST", body: "{}", signal,
+    }));
+    if (!prepared) throw new ApiRequestError("Invalid decision model configuration.", 502, "decision_model_prepare_invalid");
+    return prepared;
   };
 
   const pluginCapabilities = createPluginCapabilities(request, requestPluginPublic);
@@ -897,6 +928,37 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
           return { suggestions: suggestionsFromDirectText(text, prepared) };
         },
       }),
+
+    getDecisionModelSettings: () => localDecision ? localSettings("get") : request<AiDecisionModelSettings>("/api/v1/ai/decision-model/settings"),
+
+    deleteDecisionModelSettings: () => localDecision ? localSettings("delete") :
+      request<AiDecisionModelSettings>("/api/v1/ai/decision-model/settings", { method: "DELETE" }),
+
+    updateDecisionModelSettings: (payload: AiDecisionModelSettingsUpdateInput) =>
+      localDecision ? localSettings("save", payload) : request<AiDecisionModelSettings>("/api/v1/ai/decision-model/settings", {
+        method: "PUT", body: JSON.stringify(payload),
+      }),
+
+    testDecisionModelSettings: async (signal?: AbortSignal) => {
+      signal ??= AbortSignal.timeout(20_000);
+      const prepared = await prepareDecisionModel(signal);
+      const { testDecisionModelConnectionDirect } = await import("./decision-model-direct");
+      return testDecisionModelConnectionDirect(prepared, { fetch: providerFetch(), signal });
+    },
+
+    classifyNotebookWithDecisionModel: (input: AiNotebookClassificationInput, signal?: AbortSignal) => {
+      const requestSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(60_000)])
+        : AbortSignal.timeout(60_000);
+      return runDirectAi({
+        signal: requestSignal,
+        prepare: () => prepareDecisionModel(requestSignal),
+        run: async (prepared) => {
+          const { classifyNotebookWithDecisionModelDirect } = await import("./decision-model-direct");
+          return classifyNotebookWithDecisionModelDirect(prepared, input, { fetch: providerFetch(), signal: requestSignal });
+        },
+      });
+    },
 
     listCompanionMemories: () => request<{ memories: CompanionMemory[] }>("/api/v1/companion/memories"),
     getCompanionDiscoverySettings: () => request<{ settings: CompanionDiscoverySettings }>("/api/v1/companion/discovery/settings"),

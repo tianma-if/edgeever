@@ -1725,6 +1725,11 @@ export const es = {
     "demoDisabled": "El almacenamiento de objetos no se puede modificar en la instancia de demostración."
   },
   "aiModel": {
+    "decisionTitle": "Modelo de decisión",
+    "decisionLocal": "Solo se guarda en este dispositivo para la cuenta actual.",
+    "decisionHint": "La clasificación envía la nota, las etiquetas y las rutas de los cuadernos al servicio. Guarda antes de probar.",
+    "decisionDelete": "¿Eliminar la configuración y la clave?",
+    "decisionDemoDisabled": "La configuración del modelo de decisión no se puede cambiar en el modo de demostración.",
     "title": "Servicios de modelos de IA",
     "provider": "Protocolo de API",
     "providers": {
@@ -3221,6 +3226,21 @@ export const es = {
       "uploadConfirmed": "Subida confirmada"
     },
     "notebookFallback": "Cuaderno",
+    "notebookClassifier": {
+      "title": "Clasificar en cuaderno",
+      "classifying": "Clasificando…",
+      "success": "Clasificado en {{name}}",
+      "unchanged": "Ya está en el mejor cuaderno: {{name}}",
+      "failed": "La clasificación inteligente falló.",
+      "configure": "Configura primero un modelo de decisión.",
+      "credentialsRejected": "Clave rechazada.",
+      "rateLimited": "Demasiadas solicitudes. Inténtalo más tarde.",
+      "credentialsUnavailable": "Las credenciales de IA no están disponibles. Revisa la configuración del modelo.",
+      "noNotebooks": "No hay cuadernos aptos para clasificar.",
+      "tooManyNotebooks": "Hay demasiados cuadernos para la clasificación con IA.",
+      "invalidResponse": "La IA devolvió una clasificación que no se pudo entender.",
+      "networkFailed": "No se pudo conectar con el proveedor de IA. Revisa la red y el modelo.",
+    },
     "saveAndBack": "Guardar y volver a la lista",
     "backToList": "Volver a la lista",
     "previousMemo": "Nota anterior",

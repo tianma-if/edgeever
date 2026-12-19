@@ -69,6 +69,7 @@ import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mj
 import { registerImageHostIpc } from "./image-host-ipc.mjs";
 import { createElectronPublicFetch, createPluginPublicNetworkRuntime } from "./plugin-public-network.mjs";
 import { fetchPublicLinkPreview } from "@edgeever/public-network/link-preview";
+import { localDecisionModel } from "./decision-model.mjs";
 import { createAiDirectRuntime } from "./ai-direct.mjs";
 import { chooseTrustedAcpPath, createAcpPathStore, validateTrustedAcpPath } from "./acp-path-store.mjs";
 import { createAcpHostRuntime, registerAcpIpc } from "./acp-host.mjs";
@@ -1614,6 +1615,30 @@ const startApplication = async () => {
     if (!isAppRendererSender(event)) throw new Error("Link preview requests must come from an EdgeEver window");
     if (typeof url !== "string") throw new Error("Invalid URL");
     return fetchPublicLinkPreview(url, desktopPublicFetch);
+  });
+  ipcMain.handle("desktop:decision-model", async (event, action, input) => {
+    const accountId = activeAccountId;
+    const baseUrl = configuredApiBaseUrl;
+    const token = desktopSessionToken;
+    const scope = accountScopeKey(baseUrl, accountId);
+    const assertCurrent = () => {
+      if (!isAppRendererSender(event) || instanceChangePending || !accountId || !baseUrl
+        || activeAccountId !== accountId || configuredApiBaseUrl !== baseUrl
+        || sidecarScopeKey !== scope || token !== desktopSessionToken) throw new Error("Account changed");
+    };
+    assertCurrent();
+    // The renderer can request a sidecar scope. Verify the identity before
+    // releasing credentials or allowing a write, even for cached sessions.
+    if (action !== "get") {
+      const url = baseUrl + "/api/v1/auth/session";
+      const sessionToken = credentialForUrl(token, desktopSessionTokenOrigin, url);
+      const headers = sessionToken ? { Authorization: "Bearer " + sessionToken } : {};
+      const response = await net.fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(8000) });
+      const auth = response.ok && await response.json();
+      assertCurrent();
+      if (!auth?.authenticated || auth.demoMode || auth.user?.id !== accountId) throw new Error("Account verification failed");
+    }
+    return localDecisionModel({ directory: sidecarDataDirectory(accountId), scope, storage: safeStorage, assertCurrent }, action, input);
   });
   ipcMain.handle("desktop:ai-direct-open", async (event, requestId, input) => {
     if (!isAppRendererSender(event)) throw new Error("AI provider requests must come from the main window");
