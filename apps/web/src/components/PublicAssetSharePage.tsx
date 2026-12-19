@@ -119,8 +119,8 @@ export const PublicAssetSharePage = () => {
       <main className="flex min-h-[100dvh] items-center justify-center bg-slate-50 px-5">
         <section className="w-full max-w-lg rounded-lg border border-slate-200 bg-card p-8 text-center shadow-sm">
           <LockKeyhole className="mx-auto h-9 w-9 text-slate-500" />
-          <h1 className="mt-4 text-xl font-semibold text-slate-900">{t(expired ? "sharing.expiredTitle" : "assets.public.unavailableTitle")}</h1>
-          <p className="mt-2 text-sm text-slate-500">{t(expired ? "sharing.expiredDescription" : "assets.public.unavailableDescription")}</p>
+          <h1 className="mt-4 text-xl font-semibold text-slate-900">{t(expired ? "sharing.publicExpired" : "assets.public.unavailableTitle")}</h1>
+          <p className="mt-2 text-sm text-slate-500">{t(expired ? "sharing.publicExpiredHint" : "assets.public.unavailableDescription")}</p>
         </section>
       </main>
     );

@@ -91,6 +91,24 @@ describe("optional English catalog", () => {
   });
 });
 
+describe("public share expired catalog", () => {
+  test("asset share expiry uses a localized notice in every catalog", async () => {
+    const publicAssetShareSource = readFileSync(
+      new URL("../components/PublicAssetSharePage.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(publicAssetShareSource).toContain('t(expired ? "sharing.publicExpired" : "assets.public.unavailableTitle")');
+    expect(publicAssetShareSource).toContain('t(expired ? "sharing.publicExpiredHint" : "assets.public.unavailableDescription")');
+
+    for (const locale of ["zh-CN", "zh-TW", "en-US", "ja", "pl", "ru", "es", "de", "fr"]) {
+      const module = await import(new URL(`./resources/${locale}.ts`, import.meta.url).href);
+      const catalog = Object.values(module)[0];
+      expect(catalog.sharing?.publicExpired, locale).toBeTruthy();
+      expect(catalog.sharing?.publicExpiredHint, locale).toBeTruthy();
+    }
+  });
+});
+
 describe("structuredTable catalog single source", () => {
   test("does not duplicate structuredTable overrides in web resource files", () => {
     for (const locale of ["zh-CN", "zh-TW", "en-US", "ja", "pl", "ru", "es", "de", "fr"]) {
