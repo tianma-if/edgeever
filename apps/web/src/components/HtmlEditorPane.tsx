@@ -569,7 +569,7 @@ export default function HtmlEditorPane({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="pointer-events-auto h-9 w-9 rounded-full bg-slate-900/85 text-white shadow-md ring-1 ring-white/30 backdrop-blur-sm hover:bg-slate-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="pointer-events-auto h-9 w-9 rounded-full bg-slate-900/85 text-white shadow-md ring-1 ring-white/30 backdrop-blur-sm hover:bg-slate-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
                 aria-label={t("editor.exitFocusMode")}
                 onClick={onToggleDesktopFocusMode}
               >
