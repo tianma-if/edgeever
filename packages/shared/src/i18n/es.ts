@@ -3057,7 +3057,7 @@ export const es = {
     "renameFolderDescription": "Los archivos y carpetas de una misma carpeta deben tener nombres únicos.",
     "renameSucceeded": "Nombre actualizado.",
     "deleteFolderTitle": "Eliminar carpeta",
-    "deleteFolderDescription": "Solo se pueden eliminar carpetas vacías.",
+    "deleteFolderDescription": "La carpeta y todo su contenido se eliminarán de forma permanente. Si algún archivo sigue vinculado a una nota, elimina primero el vínculo.",
     "globalCategory": {
       "image": "Todas las imágenes del espacio de trabajo",
       "document": "Todos los documentos del espacio de trabajo",

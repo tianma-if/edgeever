@@ -2869,7 +2869,7 @@ export const ru = {
     renameFolderDescription: "Файлы и папки в одной папке должны иметь уникальные имена.",
     renameSucceeded: "Имя обновлено.",
     deleteFolderTitle: "Удалить папку",
-    deleteFolderDescription: "Можно удалять только пустые папки.",
+    deleteFolderDescription: "Папка и всё её содержимое будут удалены без возможности восстановления. Если файл всё ещё связан с заметкой, сначала удалите связь.",
     globalCategory: {
       image: "Все изображения в рабочей области",
       document: "Все документы в рабочей области",

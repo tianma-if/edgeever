@@ -2844,7 +2844,7 @@ export const enUS = {
     renameFolderDescription: "Files and folders in the same folder must have unique names.",
     renameSucceeded: "Name updated.",
     deleteFolderTitle: "Delete folder",
-    deleteFolderDescription: "Only empty folders can be deleted.",
+    deleteFolderDescription: "The folder and everything inside it will be permanently deleted. If any file is still linked to a note, remove the link first.",
     globalCategory: {
       image: "Images across the workspace",
       document: "Documents across the workspace",

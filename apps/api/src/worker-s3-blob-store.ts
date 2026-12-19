@@ -11,6 +11,8 @@ export type WorkerS3Config = {
   objectPrefix: string;
 };
 
+const S3_DELETE_CONCURRENCY = 8;
+
 const encodePath = (value: string) => value.split("/").filter(Boolean).map(encodeURIComponent).join("/");
 
 const fullObjectKey = (prefix: string, objectKey: string) =>
@@ -157,10 +159,35 @@ export const createWorkerS3BlobStore = (config: WorkerS3Config): BlobStoreAdapte
     resumeMultipartUpload,
 
     async delete(objectKeys) {
-      for (const objectKey of Array.isArray(objectKeys) ? objectKeys : [objectKeys]) {
+      const keys = Array.isArray(objectKeys) ? objectKeys : [objectKeys];
+      const deleteKey = async (objectKey: string) => {
         const response = await client.fetch(createObjectUrl(config, objectKey).toString(), { method: "DELETE" });
         if (!response.ok && response.status !== 404) throw await responseError("Object deletion", response);
+      };
+      if (keys.length <= S3_DELETE_CONCURRENCY) {
+        for (const objectKey of keys) await deleteKey(objectKey);
+        return;
       }
+
+      let nextIndex = 0;
+      let failure: unknown;
+      let failed = false;
+      await Promise.all(Array.from(
+        { length: Math.min(S3_DELETE_CONCURRENCY, keys.length) },
+        async () => {
+          while (!failed && nextIndex < keys.length) {
+            const objectKey = keys[nextIndex];
+            nextIndex += 1;
+            try {
+              await deleteKey(objectKey);
+            } catch (error) {
+              failed = true;
+              failure = error;
+            }
+          }
+        },
+      ));
+      if (failed) throw failure;
     },
   };
 };

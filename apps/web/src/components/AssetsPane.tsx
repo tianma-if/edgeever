@@ -21,7 +21,6 @@ import { ButtonTooltip } from "@/components/ui/button-tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatBytes } from "@/lib/format-bytes";
-import { isKnownEmptyFolderDeleteError } from "@/lib/asset-errors";
 import { buildAssetArchiveFilename, buildSelectionArchiveFilename, downloadAssetArchive, downloadAssetFile } from "@/lib/asset-download";
 import {
   createAssetUploadItems,
@@ -1438,11 +1437,9 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
   const singleDeleteErrorIsReference = isResourceInUseError(deleteMutation.error);
   const singleDeleteError = !deleteMutation.error
     ? null
-    : isKnownEmptyFolderDeleteError(deleteMutation.error)
-      ? null
-      : singleDeleteErrorIsReference
-        ? t("assets.deleteBlockedDescription")
-        : t("assets.deleteFailed");
+    : singleDeleteErrorIsReference
+      ? t("assets.deleteBlockedDescription")
+      : t("assets.deleteFailed");
   const closeSingleDelete = () => {
     deleteMutation.reset();
     setDeleteTarget(null);

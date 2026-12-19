@@ -3057,7 +3057,7 @@ export const fr = {
     renameFolderDescription: "Les fichiers et dossiers d'un même dossier doivent avoir des noms uniques.",
     renameSucceeded: "Nom mis à jour.",
     deleteFolderTitle: "Supprimer le dossier",
-    deleteFolderDescription: "Seuls les dossiers vides peuvent être supprimés.",
+    deleteFolderDescription: "Le dossier et tout son contenu seront définitivement supprimés. Si un fichier est encore lié à une note, supprimez d'abord ce lien.",
     globalCategory: {
       image: "Toutes les images de l'espace de travail",
       document: "Tous les documents de l'espace de travail",

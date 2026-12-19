@@ -2858,7 +2858,7 @@ export const pl = {
     renameFolderDescription: "Pliki i foldery w tym samym folderze muszą mieć unikalne nazwy.",
     renameSucceeded: "Nazwa została zaktualizowana.",
     deleteFolderTitle: "Usuń folder",
-    deleteFolderDescription: "Można usuwać tylko puste foldery.",
+    deleteFolderDescription: "Folder i cała jego zawartość zostaną trwale usunięte. Jeśli plik jest nadal powiązany z notatką, najpierw usuń powiązanie.",
     globalCategory: {
       image: "Wszystkie obrazy w obszarze roboczym",
       document: "Wszystkie dokumenty w obszarze roboczym",

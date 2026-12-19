@@ -357,6 +357,218 @@ describe("attachment library service", () => {
     ).get(resource.id)).toEqual({ count: 1 });
   });
 
+  test("recursively deletes folders and cleans nested objects and shares", async () => {
+    const { context, sqlite, storage } = createFixture();
+    sqlite.query("INSERT INTO users (id, username, password_hash) VALUES ('usr_owner', 'owner', 'unused')").run();
+    sqlite.query("INSERT INTO users (id, username, password_hash) VALUES ('usr_viewer', 'viewer', 'unused')").run();
+    const folder = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "Archive",
+    });
+    const child = await createResourceFolder(context(), { parentId: folder.id, name: "2026" });
+    const leaf = await createResourceFolder(context(), { parentId: child.id, name: "Reports" });
+    const nested = await createTextResource(context(), {
+      folderId: leaf.id,
+      filename: "nested.txt",
+      bytes: new TextEncoder().encode("nested"),
+    });
+    const sibling = await createTextResource(context(), {
+      folderId: folder.id,
+      filename: "sibling.txt",
+      bytes: new TextEncoder().encode("sibling"),
+    });
+    const outside = await createTextResource(context(), {
+      folderId: "rf_root_ws_assets",
+      filename: "outside.txt",
+      bytes: new TextEncoder().encode("outside"),
+    });
+    const objectKey = sqlite.query("SELECT object_key FROM resources WHERE id = ?").get(nested.id).object_key;
+    expect(await storage.resources.get(objectKey)).not.toBeNull();
+
+    sqlite.query(
+      `INSERT INTO asset_shares (id, workspace_id, folder_id, token, public_code)
+       VALUES ('share_folder', 'ws_assets', ?, 'token-folder', 'foldercode')`,
+    ).run(folder.id);
+    sqlite.query(
+      `INSERT INTO asset_shares (id, workspace_id, resource_id, token, public_code)
+       VALUES ('share_resource', 'ws_assets', ?, 'token-resource', 'resourcecode')`,
+    ).run(nested.id);
+    sqlite.query(
+      `INSERT INTO internal_asset_shares (id, workspace_id, folder_id, target_user_id, created_by)
+       VALUES ('internal_folder', 'ws_assets', ?, 'usr_viewer', 'usr_owner')`,
+    ).run(leaf.id);
+    sqlite.query(
+      `INSERT INTO internal_asset_shares (id, workspace_id, resource_id, target_user_id, created_by)
+       VALUES ('internal_resource', 'ws_assets', ?, 'usr_viewer', 'usr_owner')`,
+    ).run(nested.id);
+
+    await deleteResourceFolder(context(), folder.id);
+
+    expect(sqlite.query(
+      `SELECT COUNT(*) AS count FROM resource_folders
+       WHERE id IN (?, ?, ?) AND deleted_at IS NOT NULL`,
+    ).get(folder.id, child.id, leaf.id)).toEqual({ count: 3 });
+    const resources = sqlite.query(
+      `SELECT id, is_deleted FROM resources
+       WHERE id IN (?, ?, ?) ORDER BY id`,
+    ).all(nested.id, sibling.id, outside.id);
+    expect(resources).toEqual([
+      { id: outside.id, is_deleted: 0 },
+      { id: sibling.id, is_deleted: 1 },
+      { id: nested.id, is_deleted: 1 },
+    ].sort((left, right) => left.id.localeCompare(right.id)));
+    expect(sqlite.query("SELECT id FROM asset_shares ORDER BY id").all()).toEqual([]);
+    expect(sqlite.query("SELECT id FROM internal_asset_shares ORDER BY id").all()).toEqual([]);
+    expect(await storage.resources.get(objectKey)).toBeNull();
+  });
+
+  test("keeps the whole folder tree when a nested file is referenced", async () => {
+    const { context, sqlite } = createFixture();
+    const folder = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "Referenced tree",
+    });
+    const child = await createResourceFolder(context(), { parentId: folder.id, name: "Deep" });
+    const nested = await createTextResource(context(), {
+      folderId: child.id,
+      filename: "linked.txt",
+      bytes: new TextEncoder().encode("linked"),
+    });
+    const unreferenced = await createTextResource(context(), {
+      folderId: child.id,
+      filename: "free.txt",
+      bytes: new TextEncoder().encode("free"),
+    });
+    sqlite.query(
+      "INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES (?, 'ws_assets', 'nb_assets', ?)",
+    ).run("memo_nested_reference", "Nested reference");
+    sqlite.query(
+      "INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, ?)",
+    ).run("memo_nested_reference", nested.id);
+
+    await expect(deleteResourceFolder(context(), folder.id)).rejects.toMatchObject({
+      code: "resource_in_use",
+      status: 409,
+      details: {
+        resourceId: nested.id,
+        memoReferences: [{
+          id: "memo_nested_reference",
+          title: "Nested reference",
+          notebookId: "nb_assets",
+        }],
+      },
+    });
+
+    expect(sqlite.query(
+      `SELECT COUNT(*) AS count FROM resource_folders
+       WHERE id IN (?, ?) AND deleted_at IS NULL`,
+    ).get(folder.id, child.id)).toEqual({ count: 2 });
+    expect(sqlite.query(
+      `SELECT COUNT(*) AS count FROM resources
+       WHERE id IN (?, ?) AND is_deleted = 0`,
+    ).get(nested.id, unreferenced.id)).toEqual({ count: 2 });
+  });
+
+  test("rechecks note references inside the folder deletion batch", async () => {
+    const { context, sqlite, storage } = createFixture();
+    const folder = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "Racing tree",
+    });
+    const resource = await createTextResource(context(), {
+      folderId: folder.id,
+      filename: "racing.txt",
+      bytes: new TextEncoder().encode("racing"),
+    });
+    sqlite.query(
+      "INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES (?, 'ws_assets', 'nb_assets', ?)",
+    ).run("memo_racing_reference", "Racing reference");
+
+    const originalDatabase = storage.db;
+    let injected = false;
+    storage.db = {
+      prepare: originalDatabase.prepare.bind(originalDatabase),
+      batch: async (statements) => {
+        if (!injected) {
+          injected = true;
+          sqlite.query(
+            "INSERT INTO memo_resource_references (memo_id, resource_id) VALUES (?, ?)",
+          ).run("memo_racing_reference", resource.id);
+        }
+        return originalDatabase.batch(statements);
+      },
+    };
+
+    await expect(deleteResourceFolder(context(), folder.id)).rejects.toMatchObject({
+      code: "resource_in_use",
+      status: 409,
+      details: { resourceId: resource.id },
+    });
+    expect(injected).toBe(true);
+    expect(sqlite.query("SELECT deleted_at FROM resource_folders WHERE id = ?").get(folder.id))
+      .toEqual({ deleted_at: null });
+    expect(sqlite.query("SELECT is_deleted FROM resources WHERE id = ?").get(resource.id))
+      .toEqual({ is_deleted: 0 });
+  });
+
+  test("deletes a deep and wide folder tree in one set-based batch", async () => {
+    const { context, sqlite } = createFixture();
+    const root = await createResourceFolder(context(), {
+      parentId: "rf_root_ws_assets",
+      name: "Bulk tree",
+    });
+    const insertFolder = sqlite.query(
+      `INSERT INTO resource_folders (id, workspace_id, parent_id, name, name_key)
+       VALUES (?, 'ws_assets', ?, ?, ?)`,
+    );
+    const insertResource = sqlite.query(
+      `INSERT INTO resources (
+         id, workspace_id, folder_id, object_key, kind, asset_category, filename, name_key
+       ) VALUES (?, 'ws_assets', ?, ?, 'attachment', 'document', ?, ?)`,
+    );
+
+    sqlite.transaction(() => {
+      let parentId = root.id;
+      for (let depth = 0; depth < 120; depth += 1) {
+        const folderId = `rf_bulk_chain_${depth}`;
+        const name = `chain-${depth}.txt`;
+        insertFolder.run(folderId, parentId, `chain-${depth}`, `chain-${depth}`);
+        insertResource.run(`res_bulk_chain_${depth}`, folderId, `bulk/chain/${depth}`, name, name);
+        parentId = folderId;
+      }
+      for (let width = 0; width < 180; width += 1) {
+        const folderId = `rf_bulk_wide_${width}`;
+        insertFolder.run(folderId, root.id, `wide-${width}`, `wide-${width}`);
+        for (let index = 0; index < 2; index += 1) {
+          const name = `wide-${width}-${index}.txt`;
+          insertResource.run(
+            `res_bulk_wide_${width}_${index}`,
+            folderId,
+            `bulk/wide/${width}/${index}`,
+            name,
+            name,
+          );
+        }
+      }
+    })();
+
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM resource_folders WHERE id LIKE 'rf_bulk_%' AND deleted_at IS NULL",
+    ).get()).toEqual({ count: 300 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM resources WHERE id LIKE 'res_bulk_%' AND is_deleted = 0",
+    ).get()).toEqual({ count: 480 });
+
+    await deleteResourceFolder(context(), root.id);
+
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM resource_folders WHERE id LIKE 'rf_bulk_%' AND deleted_at IS NULL",
+    ).get()).toEqual({ count: 0 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM resources WHERE id LIKE 'res_bulk_%' AND is_deleted = 0",
+    ).get()).toEqual({ count: 0 });
+  });
+
   test("does not reveal referenced note metadata to write-only API tokens", async () => {
     const { context, sqlite, userAuth } = createFixture();
     const resource = await createTextResource(context(), {

@@ -2858,7 +2858,7 @@ export const ja = {
     renameFolderDescription: "同じフォルダー内のファイルとフォルダーには一意の名前が必要です。",
     renameSucceeded: "名前を更新しました。",
     deleteFolderTitle: "フォルダーを削除",
-    deleteFolderDescription: "削除できるのは空のフォルダーだけです。",
+    deleteFolderDescription: "フォルダーとその中のすべてのファイルおよびサブフォルダーが完全に削除されます。ノートに関連付けられたファイルがある場合は、先にリンクを解除してください。",
     globalCategory: {
       image: "ワークスペース内のすべての画像",
       document: "ワークスペース内のすべてのドキュメント",

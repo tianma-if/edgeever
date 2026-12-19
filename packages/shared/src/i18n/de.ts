@@ -3057,7 +3057,7 @@ export const de = {
     "renameFolderDescription": "Dateien und Ordner im selben Ordner müssen eindeutige Namen haben.",
     "renameSucceeded": "Name aktualisiert.",
     "deleteFolderTitle": "Ordner löschen",
-    "deleteFolderDescription": "Es können nur leere Ordner gelöscht werden.",
+    "deleteFolderDescription": "Der Ordner und sein gesamter Inhalt werden dauerhaft gelöscht. Wenn eine Datei noch mit einer Notiz verknüpft ist, entfernen Sie zuerst die Verknüpfung.",
     "globalCategory": {
       "image": "Alle Bilder im Arbeitsbereich",
       "document": "Alle Dokumente im Arbeitsbereich",

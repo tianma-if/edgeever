@@ -2869,7 +2869,7 @@ export const zhTW = {
     renameFolderDescription: "同一目錄中的檔案和資料夾不能同名。",
     renameSucceeded: "名稱已更新。",
     deleteFolderTitle: "刪除資料夾",
-    deleteFolderDescription: "只能刪除空資料夾。",
+    deleteFolderDescription: "資料夾及其中的全部檔案和子資料夾都會被永久刪除。若其中有檔案仍與筆記關聯，請先解除關聯。",
     globalCategory: {
       image: "工作區全部圖片",
       document: "工作區全部文件",

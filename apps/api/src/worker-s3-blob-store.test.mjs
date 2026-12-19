@@ -103,4 +103,34 @@ describe("Worker S3-compatible blob store", () => {
     expect(upload.uploadId).toBe("provider-1");
     expect(requests.map((request) => request.method)).toEqual(["POST", "PUT", "POST"]);
   });
+
+  test("deletes large S3 batches with bounded concurrency", async () => {
+    let active = 0;
+    let deleted = 0;
+    let maxActive = 0;
+    globalThis.fetch = async (request) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      deleted += 1;
+      expect(request.method).toBe("DELETE");
+      return new Response(null, { status: 204 });
+    };
+    const store = createWorkerS3BlobStore({
+      endpoint: "https://objects.example.com",
+      region: "us-east-1",
+      bucket: "edgeever",
+      accessKeyId: "access-key",
+      secretAccessKey: "secret-key",
+      forcePathStyle: true,
+      objectPrefix: "notes",
+    });
+
+    await store.delete(Array.from({ length: 24 }, (_, index) => `large-${index}.txt`));
+
+    expect(deleted).toBe(24);
+    expect(maxActive).toBeGreaterThan(1);
+    expect(maxActive).toBeLessThanOrEqual(8);
+  });
 });

@@ -2869,7 +2869,7 @@ export const zhCN = {
     renameFolderDescription: "同一目录中的文件和文件夹不能重名。",
     renameSucceeded: "名称已更新。",
     deleteFolderTitle: "删除文件夹",
-    deleteFolderDescription: "只能删除空文件夹。",
+    deleteFolderDescription: "文件夹及其中的全部文件和子文件夹都会被永久删除。若其中有文件仍与笔记关联，请先解除关联。",
     globalCategory: {
       image: "工作区全部图片",
       document: "工作区全部文档",

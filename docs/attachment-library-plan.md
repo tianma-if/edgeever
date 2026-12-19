@@ -44,7 +44,8 @@ Users need to be able to:
 - Public notes still use `/share/note/{slug}`, while legacy single-segment `/share/{slug}` links remain readable. Therefore `/share/asset` is a valid note address and `asset` does not need to be reserved.
 - Internal shares support authorization, updates, and revocation; both public and internal shares have complete lifecycles.
 - The first release requires an online connection to browse attachment folders and perform writes. Cached file content remains readable offline.
-- The first release only allows deleting empty folders to avoid implicit recursive deletion.
+- Deleting a folder recursively soft-deletes the entire subtree and its resources. If any active resource in the subtree is still referenced by a note, including a note in the trash, the entire deletion returns `409 resource_in_use` without partial changes.
+- Folder deletion remains a synchronous request using a set-based recursive CTE and bounded-concurrency object cleanup; it does not introduce background jobs, progress queries, or idempotency keys.
 - Share management does not add a materialized summary table. Lists aggregate the public-share and internal-share tables at query time by direction and content type.
 
 ## Current Implementation Facts
@@ -53,6 +54,7 @@ Users need to be able to:
 - Each workspace has one hidden root folder `rf_root_<workspaceId>`. Directory listing, search, and moves all use `resource_folders`.
 - The attachment library API, public attachment sharing, internal attachment sharing, Shared with Me attachment views, and `/api/v1/shares/...` share management API are implemented.
 - Attachment pages and folder search use server-side pagination. The folder-items endpoint returns direct children, while `/search` recursively searches descendants of the current folder and returns relative paths.
+- Folder deletion is synchronous: a set-based recursive CTE performs reference validation, resource and folder soft deletion, and share cleanup in one database batch. After success, objects from resources deleted with the current `deleted_at` are cleaned up, with at most 8 concurrent external S3 delete requests.
 - Attachment category tabs query `image`, `document`, and `other` resources directly in the workspace. Categories are resolved and persisted on write instead of relying on the frontend.
 - Both the note editor and the attachment text editor use CodeMirror. Language packages load on demand, and Markdown preview is limited to content within 1 MiB.
 - Attachment access by API Token is subject to both the `read:resources` / `write:resources` scope and a folder allowlist. `NULL` means the entire workspace, `[]` means no access, and a non-empty array means the listed folders and their descendants.
@@ -98,7 +100,9 @@ Add `resource_folders`:
 
 Each workspace has one hidden root folder. The root folder cannot be moved, renamed, or deleted, and it does not appear in normal lists.
 
-Folders and resources share one parent-folder namespace. Database partial unique indexes and triggers together prevent cross-table duplicate names between files and folders. Before deleting a folder, the server checks direct child folders and active resources, allows deleting only empty folders, and synchronously removes the folder's public and internal shares.
+Folders and resources share one parent-folder namespace. Database partial unique indexes and triggers together prevent cross-table duplicate names between files and folders. Deleting a folder recursively soft-deletes the entire subtree and its resources and synchronously removes public and internal shares for folders and resources in that subtree.
+
+Reference validation and the writes run in the same database batch: if any active resource in the subtree is still referenced by a note, including a note in the trash, the whole batch is a no-op and returns `409 resource_in_use`, covering a reference added after an earlier check. After a successful delete, resources deleted with the current `deleted_at` are selected and their stored objects are removed on a best-effort basis. A cleanup failure is logged and leaves orphan objects for later garbage collection; it never restores resources that are already unreachable.
 
 ### Note References
 
@@ -260,7 +264,7 @@ The following is the current API contract after migration. Except for public sha
 | `GET` | `/api/v1/assets/folders/:id/breadcrumb` | None | Returns `{ breadcrumb }` from the root folder to the current folder. |
 | `POST` | `/api/v1/assets/folders` | `{ name, parentId }` | Creates a folder and returns `201 { folder }`. A cross-file/folder name collision in the same directory returns `409` with `suggestedName`. |
 | `PATCH` | `/api/v1/assets/folders/:id` | `{ name }` | Renames a folder. The root folder returns `400 resource_root_immutable`, and conflicts return `409`. |
-| `DELETE` | `/api/v1/assets/folders/:id` | None | Only allows deleting empty folders and returns `{ ok: true }`. If child folders or active resources remain, returns `409 resource_folder_not_empty`. Deletion synchronously removes the folder's public and internal shares. |
+| `DELETE` | `/api/v1/assets/folders/:id` | None | Recursively soft-deletes the folder, all descendant folders, and their resources, and returns `{ ok: true }`. If any resource in the subtree is still referenced by a note, returns `409 resource_in_use` without partial deletion; reference validation and writes run in the same database batch. On success, removes public and internal shares in the subtree and makes a best-effort attempt to delete object content. |
 
 ### Attachment Library: Resources, Moves, and Online Editing
 
@@ -454,7 +458,7 @@ All legacy paths below have been removed and no compatibility aliases are retain
 - `400`: invalid parameter types, enums, date ranges, cursors, empty selections, or move requests.
 - `403`: missing scope, folder ACL denial, action by a non-creator, locked password, missing download/transfer permission, or Demo mode restriction.
 - `404`: missing resource, folder, share, or incoming authorization, or an object the current user is not allowed to know exists.
-- `409`: name conflict, folder cycle, non-empty folder deletion, resource referenced by notes, concurrent content conflict, duplicate share address, or missing source object.
+- `409`: name conflict, folder cycle, resource referenced by notes (including a resource hit while deleting a folder), concurrent content conflict, duplicate share address, or missing source object.
 - `410`: expired share.
 - `413`: upload or text-editing limit exceeded, or transfer batch exceeded.
 - `415`: file type not supported for online text editing, binary content, or non-UTF-8 text.
@@ -485,8 +489,9 @@ All legacy paths below have been removed and no compatibility aliases are retain
 2. Target name conflicts are automatically numbered. Moving a folder into itself or a descendant returns `409 resource_folder_cycle`.
 3. A manual rename first checks the shared file/folder namespace in the same directory. A conflict returns `409` with `suggestedName`.
 4. After a successful rename, resource labels in related notes are updated through the reference table. A note revision CAS conflict never overwrites concurrent edits.
-5. Before deleting a resource, the server checks all `memo_resource_references`. Any reference, including one from a trashed note, returns `409 resource_in_use`.
-6. Unreferenced resources are soft-deleted, public and internal shares are removed, and object content cleanup is attempted on a best-effort basis. Cleanup failure leaves only orphan objects for later garbage collection, never a visible resource row whose content is already gone.
+5. When deleting a folder, the server uses a set-based recursive CTE to perform reference validation, resource soft deletion, share cleanup, and folder soft deletion in one database batch. If any resource is still referenced by a note, the whole batch has no effect and returns `409 resource_in_use`; it does not traverse nodes one by one or produce partial deletion.
+6. Before deleting a single resource, the server checks all `memo_resource_references`. Any reference, including one from a trashed note, returns `409 resource_in_use`.
+7. When deleting a single unreferenced resource, soft-delete it and remove public and internal shares first, then make a best-effort attempt to delete object content. Cleanup failure leaves only orphan objects for later garbage collection, never a visible resource row whose content is already gone.
 
 ### Public Sharing
 
@@ -630,6 +635,8 @@ Public folder-share reads use cursor pagination:
 - Ordinary attachment uploads reject empty files, while creating and saving zero-byte text files succeeds.
 - A 20 MiB text file is editable; files over 20 MiB return `413`; binary or non-UTF-8 content returns `415`; stale ETags return `409`.
 - Multiple notes referencing one attachment display the same name after rename. Referenced resources cannot be deleted directly, including when a referencing note is in the trash.
+- Deleting a folder recursively soft-deletes all descendant folders and resources, removes their public and internal shares, and attempts object cleanup; if any resource in the subtree is still referenced by a note, including a trashed note, the whole delete returns `409 resource_in_use` without partial deletion. Conditional writes in the same batch also cover a reference added after the check.
+- Deep or wide folder trees use set-based recursive CTE statements and bounded-concurrency object deletion instead of per-node queries or unbounded concurrent requests.
 - Backup and Markdown export do not omit live resources whose source note was moved to the trash.
 - Folder sharing can access only resources in its subtree. Moving resources into or out of the subtree takes effect on subsequent reads immediately.
 - Public-share password, expiry, cookie, rate-limit, Demo mode, revocation, and `X-Robots-Tag` behavior are correct.
@@ -660,5 +667,6 @@ Rollback strategy:
 Unverified:
 
 - D1 query plans for directory trees, categories, recursive search, and share-management queries under representative data volumes.
+- Actual latency and platform request-timeout limits for deleting very large or very deep folder trees in one synchronous request.
 - Rename synchronization cost when one resource is referenced by many notes.
 - Peak memory use and failure-compensation cleanup when transferring very large shared folders.

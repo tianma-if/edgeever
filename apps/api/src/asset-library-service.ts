@@ -43,7 +43,7 @@ import {
   type ResourceAccess,
 } from "./token-resource-access";
 import type { DatabaseAdapter } from "./storage-contract";
-import { resolveObjectStorage } from "./object-storage";
+import { deleteStoredObjects, resolveObjectStorage } from "./object-storage";
 import { synchronizeRenamedResourceLabels } from "./resource-reference-service";
 
 type ResourceFolderRow = {
@@ -634,6 +634,60 @@ export const renameResourceFolder = async (
   return mapResourceFolder(await requireFolder(database, workspaceId, folderId));
 };
 
+const resourceInUseError = async (
+  context: AppContext,
+  database: DatabaseAdapter,
+  workspaceId: string,
+  resourceId: string,
+) => {
+  const references = await database.prepare(
+    `SELECT m.id, m.title, m.notebook_id, m.updated_at, m.is_deleted
+     FROM memo_resource_references ref
+     INNER JOIN memos m ON m.id = ref.memo_id
+     WHERE ref.resource_id = ? AND m.workspace_id = ?
+     ORDER BY m.updated_at DESC, m.id`,
+  ).bind(resourceId, workspaceId).all<{
+    id: string;
+    title: string | null;
+    notebook_id: string;
+    updated_at: string;
+    is_deleted: number;
+  }>();
+  if (references.results.length === 0) return null;
+
+  const auth = context.get("auth");
+  const activeReferences = references.results.filter((memo) => memo.is_deleted === 0);
+  const canRevealMemoReferences =
+    auth.kind === "user"
+    || (auth.notebookAccess == null && hasScopes(auth, ["read:memos"]));
+  return new AppError(
+    "resource_in_use",
+    `This file is referenced by ${references.results.length} note(s).`,
+    409,
+    {
+      resourceId,
+      memoReferenceCount: references.results.length,
+      ...(canRevealMemoReferences && activeReferences.length > 0 ? {
+        memoReferences: activeReferences.map((memo) => ({
+          id: memo.id,
+          title: memo.title,
+          notebookId: memo.notebook_id,
+        })),
+      } : {}),
+    },
+  );
+};
+
+const activeResourceFolderSubtreeCte = `WITH RECURSIVE subtree(id) AS (
+  SELECT id FROM resource_folders
+  WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL
+  UNION ALL
+  SELECT child.id
+  FROM resource_folders child
+  INNER JOIN subtree parent ON child.parent_id = parent.id
+  WHERE child.workspace_id = ? AND child.deleted_at IS NULL
+)`;
+
 export const deleteResourceFolder = async (context: AppContext, folderId: string) => {
   const database = context.env.storage.db;
   const workspaceId = getWorkspaceId(context);
@@ -642,28 +696,158 @@ export const deleteResourceFolder = async (context: AppContext, folderId: string
   const access = await resolveResourceAccess(database, workspaceId,
     context.get("auth").resourceAccess, context.get("auth").resourceAccessLevel);
   assertResourceFolderAccess(access, "write", folder.id, "delete this folder");
-  const [child, resource] = await Promise.all([
-    database.prepare(
-      `SELECT id FROM resource_folders WHERE workspace_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1`,
-    ).bind(workspaceId, folderId).first<{ id: string }>(),
-    database.prepare(
-      `SELECT id FROM resources WHERE workspace_id = ? AND folder_id = ? AND is_deleted = 0 LIMIT 1`,
-    ).bind(workspaceId, folderId).first<{ id: string }>(),
-  ]);
-  if (child || resource) {
-    throw new AppError("resource_folder_not_empty", "Only empty folders can be deleted.", 409);
-  }
+
   const now = isoNow();
-  await database.batch([
+  const actor = getAuditActor(context);
+  const results = await database.batch([
     database.prepare(
-      `UPDATE resource_folders SET deleted_at = ?, updated_at = ?, revision = revision + 1
-       WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL`,
-    ).bind(now, now, folderId, workspaceId),
-    database.prepare("DELETE FROM asset_shares WHERE folder_id = ? AND workspace_id = ?").bind(folderId, workspaceId),
-    database.prepare("DELETE FROM internal_asset_shares WHERE folder_id = ? AND workspace_id = ?").bind(folderId, workspaceId),
-    auditStatement(database, getAuditActor(context).actorType, getAuditActor(context).actorId,
-      "resource_folder.delete", "resource_folder", folderId, { name: folder.name }),
+      `${activeResourceFolderSubtreeCte}
+       UPDATE resources
+       SET is_deleted = 1, deleted_at = ?, updated_at = ?, revision = revision + 1
+       WHERE workspace_id = ? AND is_deleted = 0
+         AND folder_id IN (SELECT id FROM subtree)
+         AND NOT EXISTS (
+           SELECT 1
+           FROM resources blocked_resource
+           INNER JOIN memo_resource_references ref ON ref.resource_id = blocked_resource.id
+           INNER JOIN memos blocked_memo ON blocked_memo.id = ref.memo_id
+           WHERE blocked_resource.workspace_id = ?
+             AND blocked_memo.workspace_id = blocked_resource.workspace_id
+             AND blocked_resource.is_deleted = 0
+             AND blocked_resource.folder_id IN (SELECT id FROM subtree)
+         )`,
+    ).bind(folderId, workspaceId, workspaceId, now, now, workspaceId, workspaceId),
+    database.prepare(
+      `${activeResourceFolderSubtreeCte}
+       DELETE FROM asset_shares
+       WHERE workspace_id = ?
+         AND (
+           folder_id IN (SELECT id FROM subtree)
+           OR resource_id IN (
+             SELECT resource.id FROM resources resource
+             WHERE resource.workspace_id = ?
+               AND resource.folder_id IN (SELECT id FROM subtree)
+           )
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM resources active_resource
+           WHERE active_resource.workspace_id = ?
+             AND active_resource.is_deleted = 0
+             AND active_resource.folder_id IN (SELECT id FROM subtree)
+         )`,
+    ).bind(folderId, workspaceId, workspaceId, workspaceId, workspaceId, workspaceId),
+    database.prepare(
+      `${activeResourceFolderSubtreeCte}
+       DELETE FROM internal_asset_shares
+       WHERE workspace_id = ?
+         AND (
+           folder_id IN (SELECT id FROM subtree)
+           OR resource_id IN (
+             SELECT resource.id FROM resources resource
+             WHERE resource.workspace_id = ?
+               AND resource.folder_id IN (SELECT id FROM subtree)
+           )
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM resources active_resource
+           WHERE active_resource.workspace_id = ?
+             AND active_resource.is_deleted = 0
+             AND active_resource.folder_id IN (SELECT id FROM subtree)
+         )`,
+    ).bind(folderId, workspaceId, workspaceId, workspaceId, workspaceId, workspaceId),
+    database.prepare(
+      `${activeResourceFolderSubtreeCte}
+       UPDATE resource_folders
+       SET deleted_at = ?, updated_at = ?, revision = revision + 1
+       WHERE workspace_id = ? AND deleted_at IS NULL
+         AND id IN (SELECT id FROM subtree)
+         AND NOT EXISTS (
+           SELECT 1 FROM resources active_resource
+           WHERE active_resource.workspace_id = ?
+             AND active_resource.is_deleted = 0
+             AND active_resource.folder_id IN (SELECT id FROM subtree)
+         )`,
+    ).bind(folderId, workspaceId, workspaceId, now, now, workspaceId, workspaceId),
+    database.prepare(
+      `INSERT INTO audit_events (
+         id, actor_type, actor_id, action, entity_type, entity_id, metadata_json, created_at
+       )
+       SELECT ?, ?, ?, 'resource_folder.delete', 'resource_folder', ?, ?, ?
+       WHERE EXISTS (
+         SELECT 1 FROM resource_folders
+         WHERE id = ? AND workspace_id = ? AND deleted_at = ?
+       )`,
+    ).bind(
+      createId("audit"),
+      actor.actorType,
+      actor.actorId,
+      folderId,
+      JSON.stringify({ name: folder.name }),
+      now,
+      folderId,
+      workspaceId,
+      now,
+    ),
   ]);
+
+  if (Number(results[3]?.meta.changes ?? 0) === 0) {
+    const blocked = await database.prepare(
+      `${activeResourceFolderSubtreeCte}
+       SELECT resource.id
+       FROM resources resource
+       INNER JOIN memo_resource_references ref ON ref.resource_id = resource.id
+       INNER JOIN memos memo ON memo.id = ref.memo_id
+       WHERE resource.workspace_id = ?
+         AND memo.workspace_id = resource.workspace_id
+         AND resource.is_deleted = 0
+         AND resource.folder_id IN (SELECT id FROM subtree)
+       LIMIT 1`,
+    ).bind(folderId, workspaceId, workspaceId, workspaceId).first<{ id: string }>();
+    if (blocked) {
+      const error = await resourceInUseError(context, database, workspaceId, blocked.id);
+      if (error) throw error;
+      throw new AppError(
+        "resource_in_use",
+        "This file is referenced by a note.",
+        409,
+        { resourceId: blocked.id },
+      );
+    }
+    if (await getResourceFolderRow(database, workspaceId, folderId)) {
+      throw new AppError("resource_conflict", "Attachment folder changed during deletion.", 409);
+    }
+    return;
+  }
+
+  const deletedResources = await database.prepare(
+    `WITH RECURSIVE subtree(id) AS (
+       SELECT id FROM resource_folders
+       WHERE id = ? AND workspace_id = ?
+       UNION ALL
+       SELECT child.id
+       FROM resource_folders child
+       INNER JOIN subtree parent ON child.parent_id = parent.id
+       WHERE child.workspace_id = ?
+     )
+     SELECT resource.id, resource.object_key, resource.storage_config_id
+     FROM resources resource
+     INNER JOIN subtree ON subtree.id = resource.folder_id
+     WHERE resource.workspace_id = ?
+       AND resource.is_deleted = 1
+       AND resource.deleted_at = ?`,
+  ).bind(folderId, workspaceId, workspaceId, workspaceId, now)
+    .all<{ id: string; object_key: string; storage_config_id: string }>();
+  if (deletedResources.results.length > 0) {
+    // The rows are already unreachable, so a storage cleanup failure never
+    // leaves a visible attachment whose bytes are missing. Log it for follow-up.
+    await deleteStoredObjects(context.env, deletedResources.results).catch((error) => {
+      console.error("EdgeEver failed to delete attachment folder resource objects", {
+        folderId,
+        resourceCount: deletedResources.results.length,
+        error,
+      });
+    });
+  }
 };
 
 export const renameResource = async (
@@ -714,42 +898,8 @@ export const deleteResourceEntry = async (context: AppContext, resourceId: strin
   const access = await resolveResourceAccess(database, workspaceId,
     context.get("auth").resourceAccess, context.get("auth").resourceAccessLevel);
   assertResourceFolderAccess(access, "write", resource.folder_id, "delete this resource");
-  const references = await database.prepare(
-    `SELECT m.id, m.title, m.notebook_id, m.updated_at, m.is_deleted
-     FROM memo_resource_references ref
-     INNER JOIN memos m ON m.id = ref.memo_id
-     WHERE ref.resource_id = ? AND m.workspace_id = ?
-     ORDER BY m.updated_at DESC, m.id`,
-  ).bind(resourceId, workspaceId).all<{
-    id: string;
-    title: string | null;
-    notebook_id: string;
-    updated_at: string;
-    is_deleted: number;
-  }>();
-  if (references.results.length > 0) {
-    const auth = context.get("auth");
-    const activeReferences = references.results.filter((memo) => memo.is_deleted === 0);
-    const canRevealMemoReferences =
-      auth.kind === "user"
-      || (auth.notebookAccess == null && hasScopes(auth, ["read:memos"]));
-    throw new AppError(
-      "resource_in_use",
-      `This file is referenced by ${references.results.length} note(s).`,
-      409,
-      {
-        resourceId,
-        memoReferenceCount: references.results.length,
-        ...(canRevealMemoReferences && activeReferences.length > 0 ? {
-          memoReferences: activeReferences.map((memo) => ({
-            id: memo.id,
-            title: memo.title,
-            notebookId: memo.notebook_id,
-          })),
-        } : {}),
-      },
-    );
-  }
+  const error = await resourceInUseError(context, database, workspaceId, resourceId);
+  if (error) throw error;
   const now = isoNow();
   await database.batch([
     database.prepare(
