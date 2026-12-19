@@ -81,15 +81,20 @@ const createFixture = () => {
 };
 
 describe("attachment library service", () => {
-  test("creates non-empty text files and enforces optimistic concurrency", async () => {
+  test("creates empty and filled text files and enforces optimistic concurrency", async () => {
     const { context, sqlite } = createFixture();
     const rootId = "rf_root_ws_assets";
     const folder = await createResourceFolder(context(), { parentId: rootId, name: "Notes" });
-    await expect(createTextResource(context(), {
+    const blank = await createTextResource(context(), {
       folderId: folder.id,
       filename: "empty.txt",
       bytes: new Uint8Array(),
-    })).rejects.toMatchObject({ code: "editable_text_empty" });
+    });
+    expect(blank.byteSize).toBe(0);
+    const openedBlank = await readEditableResourceContent(context(), blank.id);
+    expect(openedBlank.text).toBe("");
+    expect(openedBlank.byteSize).toBe(0);
+    expect(openedBlank.etag).toBeTruthy();
 
     const resource = await createTextResource(context(), {
       folderId: folder.id,
@@ -113,13 +118,14 @@ describe("attachment library service", () => {
       opened.etag,
       new TextEncoder().encode("stale"),
     )).rejects.toMatchObject({ code: "resource_conflict" });
-    await expect(saveEditableResourceContent(
+    const cleared = await saveEditableResourceContent(
       context(),
       resource.id,
       saved.sha256,
       new Uint8Array(),
-    )).rejects.toMatchObject({ code: "editable_text_empty" });
-    expect(sqlite.query("SELECT byte_size FROM resources WHERE id = ?").get(resource.id)).toEqual({ byte_size: 6 });
+    );
+    expect(cleared.byteSize).toBe(0);
+    expect(sqlite.query("SELECT byte_size FROM resources WHERE id = ?").get(resource.id)).toEqual({ byte_size: 0 });
   });
 
   test("reports every referencing note before deleting a library resource", async () => {

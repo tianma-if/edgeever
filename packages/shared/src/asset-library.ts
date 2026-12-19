@@ -207,9 +207,9 @@ export type DecodedEditableText = {
 
 export class EditableTextError extends Error {
   constructor(
-    public readonly code: "editable_text_empty" | "editable_text_too_large" | "editable_text_binary",
+    public readonly code: "editable_text_too_large" | "editable_text_binary",
     message: string,
-    public readonly status: 400 | 413 | 415,
+    public readonly status: 413 | 415,
   ) {
     super(message);
     this.name = "EditableTextError";
@@ -221,9 +221,6 @@ export const decodeEditableText = (
   filename: string | null | undefined,
   mimeType?: string | null,
 ): DecodedEditableText => {
-  if (bytes.byteLength === 0) {
-    throw new EditableTextError("editable_text_empty", "Editable text cannot be empty.", 400);
-  }
   if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) {
     throw new EditableTextError("editable_text_too_large", "Editable text cannot exceed 20 MiB.", 413);
   }
@@ -236,9 +233,6 @@ export const decodeEditableText = (
     text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
     throw new EditableTextError("editable_text_binary", "Editable text must use UTF-8 encoding.", 415);
-  }
-  if (!text.trim()) {
-    throw new EditableTextError("editable_text_empty", "Editable text cannot be empty.", 400);
   }
   return {
     text,

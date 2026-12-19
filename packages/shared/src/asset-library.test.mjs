@@ -62,13 +62,22 @@ describe("asset library contracts", () => {
     expect(resolveCodeLanguage("README.md", "text/markdown")).toBe("markdown");
   });
 
-  test("decodes non-empty UTF-8 text and rejects binary or oversized bodies", () => {
+  test("decodes UTF-8 text, keeps empty files, and rejects binary or oversized bodies", () => {
     expect(decodeEditableText(encoder.encode("hello\nworld"), "a.txt")).toEqual({
       text: "hello\nworld",
       language: "text",
       byteSize: 11,
     });
-    expect(() => decodeEditableText(new Uint8Array(), "empty.txt")).toThrow("empty");
+    expect(decodeEditableText(new Uint8Array(), "empty.txt")).toEqual({
+      text: "",
+      language: "text",
+      byteSize: 0,
+    });
+    expect(decodeEditableText(encoder.encode("   \n"), "blank.txt")).toEqual({
+      text: "   \n",
+      language: "text",
+      byteSize: 4,
+    });
     expect(() => decodeEditableText(new Uint8Array([0x61, 0x00, 0x62]), "binary.txt")).toThrow("Binary");
     expect(() => decodeEditableText(new Uint8Array([0xff]), "invalid.txt")).toThrow("UTF-8");
 

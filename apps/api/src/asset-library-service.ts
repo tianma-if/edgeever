@@ -698,6 +698,7 @@ export const saveEditableResourceContent = async (
     mimeType: current.mime_type || "text/plain",
     bytes,
     actor: getAuditActor(context),
+    allowEmptyContent: true,
   });
 };
 
@@ -719,5 +720,6 @@ export const createTextResource = async (
     mimeType: "text/plain",
     bytes: input.bytes,
     actor: getAuditActor(context),
+    allowEmptyContent: true,
   });
 };
