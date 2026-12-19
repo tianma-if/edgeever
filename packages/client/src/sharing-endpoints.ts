@@ -1,8 +1,10 @@
 import type {
+  AssetShare,
   InternalAssetShare,
   InternalMemoShare,
   InternalNotebookShare,
   InternalShareRecipient,
+  ManagedAssetShare,
   MemoNotebookSite,
   MemoShare,
   NotebookShare,
@@ -11,6 +13,7 @@ import type {
   NotebookSiteMemoPreview,
   NotebookSiteSearchResult,
   NotebookSiteUpdate,
+  PublicAssetShare,
   PublicMemoShare,
   PublicNotebookShare,
   PublicTableForm,
@@ -175,6 +178,47 @@ export const createSharingEndpoints = (transport: ReturnType<typeof createReques
 
     revokeMemoShare: (memoId: string) =>
       request<{ ok: true }>(`/api/v1/memos/${encodeURIComponent(memoId)}/share`, { method: "DELETE" }),
+
+    listAssetShares: (offset = 0, limit = 50) =>
+      request<{ shares: ManagedAssetShare[]; nextOffset: number | null }>(
+        `/api/v1/asset-shares?offset=${offset}&limit=${limit}`,
+      ),
+
+    getAssetShare: (shareId: string) =>
+      request<{ share: AssetShare }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`),
+
+    createAssetShare: (input: { resourceId?: string; folderId?: string }) =>
+      request<{ share: AssetShare }>("/api/v1/asset-shares", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+
+    updateAssetShare: (shareId: string, input: {
+      passwordProtected?: boolean;
+      password?: string;
+      slug?: string | null;
+      expiresAt?: string | null;
+    }) => request<{ share: AssetShare }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+
+    revokeAssetShare: (shareId: string) =>
+      request<{ ok: true }>(`/api/v1/asset-shares/${encodeURIComponent(shareId)}`, { method: "DELETE" }),
+
+    getPublicAssetShare: (token: string, cursor?: string | null, limit = 200) => {
+      const search = new URLSearchParams({ limit: String(limit) });
+      if (cursor) search.set("cursor", cursor);
+      return request<{ share: PublicAssetShare }>(
+        `/api/public/asset-shares/${encodeURIComponent(token)}?${search}`,
+      );
+    },
+
+    unlockPublicAssetShare: (token: string, password: string) =>
+      request<{ ok: true }>(`/api/public/asset-shares/${encodeURIComponent(token)}/unlock`, {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
 
     getTableForm: (memoId: string) =>
       request<{ form: TableFormSettings | null }>(`/api/v1/memos/${encodeURIComponent(memoId)}/form`),

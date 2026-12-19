@@ -31,7 +31,7 @@ import {
   listSharedWithMeAssetFolderItems,
   listSharedWithMeAssets,
   revokeAssetInternalShare,
-} from "./internal-share-service.ts";
+} from "./asset-internal-share-service.ts";
 
 const cleanups = [];
 

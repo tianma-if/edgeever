@@ -3,10 +3,11 @@ import { zValidator } from "@hono/zod-validator";
 import type { Context, Hono } from "hono";
 import type { AppContext, AppEnv, AuditActor } from "./api-context";
 import { AppError } from "./app-error";
+import { getSharedWithMeAssetResourceRow } from "./asset-internal-share-service";
 import { parseByteRange, rangeNotSatisfiable } from "./byte-range";
 import { apiError, badRequest, notFound } from "./http-errors";
 import { resolveObjectStorage } from "./object-storage";
-import { getSharedWithMeAssetResourceRow, getSharedWithMeResourceRow } from "./internal-share-service";
+import { getSharedWithMeResourceRow } from "./internal-share-service";
 import { getPendingResourceBlobRow } from "./pending-resource-service";
 import {
   SUPPORTED_IMAGE_MIME_TYPES,

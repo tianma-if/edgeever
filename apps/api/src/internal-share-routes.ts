@@ -3,22 +3,24 @@ import { zValidator } from "@hono/zod-validator";
 import type { Hono } from "hono";
 import type { AppContext, AppEnv } from "./api-context";
 import { AppError } from "./app-error";
+import {
+  grantAssetInternalShare,
+  listAssetInternalShares,
+  listSharedWithMeAssetFolderItems,
+  listSharedWithMeAssets,
+  revokeAssetInternalShare,
+} from "./asset-internal-share-service";
 import { apiError, badRequest, notFound } from "./http-errors";
 import {
   getSharedWithMeMemoDetail,
   getSharedWithMeSummary,
-  grantAssetInternalShare,
   grantMemoInternalShare,
   grantNotebookInternalShare,
-  listAssetInternalShares,
   listInternalShareRecipients,
   listMemoInternalShares,
   listNotebookInternalShares,
-  listSharedWithMeAssetFolderItems,
-  listSharedWithMeAssets,
   listSharedWithMeMemos,
   listSharedWithMeNotebooks,
-  revokeAssetInternalShare,
   revokeMemoInternalShare,
   revokeNotebookInternalShare,
 } from "./internal-share-service";
