@@ -103,12 +103,12 @@ Problem:
 
 - Every group repeated a four-row filter block, pushing the first record below the fold on mobile; empty groups still rendered filters and a large empty state.
 - Cards expanded default empty values such as "no password set, not enabled, not counted, not recorded".
-- `share-management.css` switched to cards with a container query but enlarged buttons with `@media (max-width: 720px)`, producing card layout with desktop-sized icons at `1024/768`.
+- Card switching used a container query while button enlargement used `@media (max-width: 720px)`, producing card layout with desktop-sized icons at `1024/768`.
 
 Final implementation:
 
 - Filter state moved up to `ShareManagementCard.tsx`: search (280ms debounce), kind scope and a filter panel (method or permission, status, date range), stored per direction, with an active count and "clear filters"; groups keep only sorting and multi-select.
-- `ShareManagementSection.tsx` extracts `buildRecordActions`; desktop row actions and the card action bar render the same array, and card mode is driven by `@container esm-share-block` so layout and button size share one source.
+- `ShareManagementSection.tsx` extracts `buildRecordActions`; desktop row actions and the card action bar render the same array, and card mode is driven by a container query so layout and button size share one source.
 - Cards expand an equal-width action bar on click or keyboard and collapse on outside pointer down; multi-select hides the per-card action bar.
 - Row-level expansion only applies in card mode: `use-share-block-card-mode.ts` decides card mode once, and outside card mode rows neither expand on click nor enter the keyboard focus order.
 - An unfiltered empty result renders the empty state (`emptyUnfiltered`), while filtered and error states render their own notices instead of sharing one empty block.
@@ -192,7 +192,8 @@ Final implementation:
 ## Changes beyond the original audit
 
 - Read-only poster rendering: `public-share-body.ts` detects the poster marker and strips marker text; the new `ReadOnlyPoster` prefers the stored preview image (reusing `api.getResourceBlob` and `toDesktopResourceUrl`), renders in the browser when it is missing, and falls back to Markdown on failure.
-- Dark theme: `theme-tokens.css` adjusts switch tokens; `button.tsx` exports dark brand class names for reuse; `share-management.css` adds `.dark` variables, control sizing and dialog animation fixes; `ui-palette.test.mjs` is updated accordingly.
+- Dark theme: `theme-tokens.css` adjusts switch tokens; `button.tsx` exports dark brand class names for reuse; share management control sizing and dialog animation are adjusted alongside, with theme variables supplied by `theme-tokens.css`; `ui-palette.test.mjs` is updated accordingly.
+- Share management surfaces read the shared theme tokens: secondary link boxes and disabled buttons no longer stand out against the panel in dark mode, and disabled/hover fills use the `--card` / `--muted` surfaces; `ui-palette.test.mjs` covers the new tokens.
 - Revoke confirmation: new `ShareRevokeConfirmDialog`, with all five entry points sharing `useRevokeConfirm` so the confirm dialog and request state exist once.
 - Transfer pre-checks: `share-management-transfer-service.ts` verifies that source objects exist before transferring, covering notes, notebooks, assets, folders and single resources; the folder query fetches `MAX_SHARE_TRANSFER_RESOURCES + 1` rows to detect over-limit batches, existence checks run in fixed-concurrency chunks, and a missing object returns 409 `shared_resource_missing`.
 - Inline subfolder creation in both the asset move dialog and the transfer dialog, sharing `useCreateSubfolder`.
@@ -235,7 +236,7 @@ Final implementation:
 - Notebook drawer and workspace shell: `apps/web/src/components/WorkspaceMobileChrome.tsx`, `NotebookTreeItem.tsx`, `WorkspaceApp.tsx`, `SettingsPane.tsx`, `EditorPaneErrorBoundary.tsx`, `apps/web/src/lib/notebook-actions.ts`
 - Assets: `apps/web/src/components/AssetsPane.tsx`, `assets/assets-pane.css`, `assets/AssetFolderTreeSelect.tsx`, `assets/AssetPickerDialog.tsx`, `apps/web/src/lib/use-create-subfolder.ts`
 - Share dialogs: `apps/web/src/components/dialogs/ShareDialogFrame.tsx`, `ShareMemoDialog.tsx`, `ShareNotebookDialog.tsx`, `AssetShareDialog.tsx`, `ConfirmDialogs.tsx`, `share-dialog-layout.ts`
-- Share management and preview: `apps/web/src/components/settings/ShareManagementCard.tsx`, `ShareManagementSection.tsx`, `ShareManagementDetailDialog.tsx`, `ShareManagementPreviewDialog.tsx`, `ShareManagementTransferDialog.tsx`, `use-share-block-card-mode.ts`, `share-management-actions.ts`, `share-management-utils.ts`, `share-management.css`
+- Share management and preview: `apps/web/src/components/settings/ShareManagementCard.tsx`, `ShareManagementSection.tsx`, `ShareManagementDetailDialog.tsx`, `ShareManagementPreviewDialog.tsx`, `ShareManagementTransferDialog.tsx`, `use-share-block-card-mode.ts`, `share-management-actions.ts`, `share-management-utils.ts`
 - Read-only rendering: `apps/web/src/components/ReadOnlyNoteBody.tsx`, `ReadOnlyX6Diagram.tsx`, `ReadOnlyPoster.tsx`, `AssetMarkdownPreview.tsx`, `AssetTextPreview.tsx`, `AssetTextEditor.tsx`, `asset-markdown-preview.css`, `apps/web/src/lib/public-share-body.ts`
 - Server and contracts: `apps/api/src/share-management-routes.ts`, `share-management-service.ts`, `share-management-transfer-service.ts`, `packages/client/src/index.ts`, `packages/shared/src/diagram-reader.ts`
 - Theme and i18n: `apps/web/src/styles/globals/theme-tokens.css`, `apps/web/src/styles/globals/diagram-reader.css`, `apps/web/src/components/ui/button.tsx`, `apps/web/src/lib/ui-palette.test.mjs`, `packages/shared/src/i18n/*`, `packages/shared/src/i18n/share-management/*`

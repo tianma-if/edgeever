@@ -15,7 +15,7 @@ const workspaceRightPaneSource = readFileSync(new URL("../workspace/WorkspaceRig
 const previewSource = readFileSync(new URL("./ShareManagementPreviewDialog.tsx", import.meta.url), "utf8");
 const detailDialogSource = readFileSync(new URL("./ShareManagementDetailDialog.tsx", import.meta.url), "utf8");
 const internalShareSettingsSource = readFileSync(new URL("../dialogs/InternalShareSettings.tsx", import.meta.url), "utf8");
-const shareManagementCss = readFileSync(new URL("./share-management.css", import.meta.url), "utf8");
+const shareManagementCss = readFileSync(new URL("../../styles/share-management.css", import.meta.url), "utf8");
 const hookSource = readFileSync(new URL("../../hooks/useRecordPublicShareView.ts", import.meta.url), "utf8");
 const publicNoteSource = readFileSync(new URL("../PublicSharePage.tsx", import.meta.url), "utf8");
 const publicNotebookSource = readFileSync(new URL("../PublicNotebookSharePage.tsx", import.meta.url), "utf8");
@@ -177,8 +177,10 @@ describe("share management pagination and view reporting", () => {
   });
 
   test("keeps management dialog controls readable and unclipped across themes and narrow screens", () => {
-    expect(shareManagementCss).toContain("background: var(--esm-panel);");
-    expect(shareManagementCss).toContain("--slate-800-rgb: 54 60 68;");
+    expect(shareManagementCss).toContain("background: hsl(var(--card));");
+    // The stylesheet reads the shared theme instead of carrying its own token copy.
+    expect(shareManagementCss).not.toContain("--esm-");
+    expect(shareManagementCss).not.toContain("--slate-800-rgb:");
     expect(shareManagementCss).toContain(".esm-manage-sync-row { flex-wrap: wrap; align-items: stretch; }");
     expect(shareManagementCss).toContain(".esm-manage-sync-actions { width: 100%; }");
   });

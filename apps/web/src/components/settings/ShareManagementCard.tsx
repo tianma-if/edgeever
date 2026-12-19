@@ -36,7 +36,6 @@ import {
   shareRecordContentId,
   shareTransferErrorMessage,
 } from "./share-management-utils";
-import "./share-management.css";
 
 type Direction = "outgoing" | "incoming";
 

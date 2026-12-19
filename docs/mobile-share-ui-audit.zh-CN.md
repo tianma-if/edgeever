@@ -103,12 +103,12 @@
 
 - 每个分组重复整套四行筛选器，移动端把第一条记录推到首屏以下；空分组也渲染筛选器和大型空态。
 - 卡片展开"未设置密码、未启用、未统计、未记录"等默认空状态。
-- `share-management.css` 用容器查询切换卡片，却用 `@media (max-width: 720px)` 放大按钮，`1024/768` 下出现卡片布局配桌面小图标。
+- 卡片切换用容器查询，按钮放大却用 `@media (max-width: 720px)`，`1024/768` 下出现卡片布局配桌面小图标。
 
 最终实现：
 
 - 筛选状态提升到 `ShareManagementCard.tsx`：搜索（280ms 防抖）+ 类型范围 + 筛选面板（分享方式或权限、状态、起止日期），按方向分别保存，显示已选数量与"清除筛选"；分组内只保留排序与多选。
-- `ShareManagementSection.tsx` 抽出 `buildRecordActions`，桌面行操作与卡片操作栏共用同一数组；卡片模式由 `@container esm-share-block` 驱动，按钮尺寸与布局同源。
+- `ShareManagementSection.tsx` 抽出 `buildRecordActions`，桌面行操作与卡片操作栏共用同一数组；卡片模式由容器查询驱动，按钮尺寸与布局同源。
 - 卡片支持点击与键盘展开等宽操作栏，外部点击收起；多选模式隐藏单卡操作栏。
 - 行级展开交互只在卡片模式生效：卡片模式由 `use-share-block-card-mode.ts` 统一判定，非卡片模式不参与点击展开，也不进入键盘焦点序列。
 - 未筛选且无记录时渲染空态说明（`emptyUnfiltered`），筛选态与错误态各自渲染对应提示，不再混用同一块空态。
@@ -192,7 +192,8 @@
 ## 超出初版审计范围的改动
 
 - 海报只读渲染：`public-share-body.ts` 识别 poster marker 并剥离标记文本，新增 `ReadOnlyPoster` 优先显示已保存预览图（复用 `api.getResourceBlob` 与 `toDesktopResourceUrl`），缺失时在浏览器端渲染，失败回退 Markdown。
-- 暗色主题：`theme-tokens.css` 调整开关 token；`button.tsx` 导出暗色品牌类名供多处复用；`share-management.css` 增加 `.dark` 变量、控件尺寸与对话框动画修正；`ui-palette.test.mjs` 同步。
+- 暗色主题：`theme-tokens.css` 调整开关 token；`button.tsx` 导出暗色品牌类名供多处复用；分享管理控件尺寸与对话框动画同步调整，主题变量统一由 `theme-tokens.css` 提供；`ui-palette.test.mjs` 同步。
+- 分享管理界面统一读取共享主题 token：深色下次要链接框与禁用按钮不再比面板更突出，禁用与悬停态填充使用 `--card` / `--muted` 语义面；`ui-palette.test.mjs` 增加对应断言。
 - 撤销二次确认：新增 `ShareRevokeConfirmDialog`，5 个入口共用 `useRevokeConfirm`，确认弹窗与请求状态只维护一份。
 - 转存前置校验：`share-management-transfer-service.ts` 在转存前校验源对象是否存在，覆盖笔记、笔记本、附件、文件夹与单资源；文件夹按 `MAX_SHARE_TRANSFER_RESOURCES + 1` 取行以判定超限，源对象存在性按固定并发分批检查，缺失时返回 409 `shared_resource_missing`。
 - 新建子文件夹：附件移动对话框与转存对话框均支持内联创建，并共用 `useCreateSubfolder`。
@@ -235,7 +236,7 @@
 - 笔记本抽屉与工作区外壳：`apps/web/src/components/WorkspaceMobileChrome.tsx`、`NotebookTreeItem.tsx`、`WorkspaceApp.tsx`、`SettingsPane.tsx`、`EditorPaneErrorBoundary.tsx`、`apps/web/src/lib/notebook-actions.ts`
 - 附件：`apps/web/src/components/AssetsPane.tsx`、`assets/assets-pane.css`、`assets/AssetFolderTreeSelect.tsx`、`assets/AssetPickerDialog.tsx`、`apps/web/src/lib/use-create-subfolder.ts`
 - 分享弹窗：`apps/web/src/components/dialogs/ShareDialogFrame.tsx`、`ShareMemoDialog.tsx`、`ShareNotebookDialog.tsx`、`AssetShareDialog.tsx`、`ConfirmDialogs.tsx`、`share-dialog-layout.ts`
-- 分享管理与预览：`apps/web/src/components/settings/ShareManagementCard.tsx`、`ShareManagementSection.tsx`、`ShareManagementDetailDialog.tsx`、`ShareManagementPreviewDialog.tsx`、`ShareManagementTransferDialog.tsx`、`use-share-block-card-mode.ts`、`share-management-actions.ts`、`share-management-utils.ts`、`share-management.css`
+- 分享管理与预览：`apps/web/src/components/settings/ShareManagementCard.tsx`、`ShareManagementSection.tsx`、`ShareManagementDetailDialog.tsx`、`ShareManagementPreviewDialog.tsx`、`ShareManagementTransferDialog.tsx`、`use-share-block-card-mode.ts`、`share-management-actions.ts`、`share-management-utils.ts`
 - 只读渲染：`apps/web/src/components/ReadOnlyNoteBody.tsx`、`ReadOnlyX6Diagram.tsx`、`ReadOnlyPoster.tsx`、`AssetMarkdownPreview.tsx`、`AssetTextPreview.tsx`、`AssetTextEditor.tsx`、`asset-markdown-preview.css`、`apps/web/src/lib/public-share-body.ts`
 - 服务端与契约：`apps/api/src/share-management-routes.ts`、`share-management-service.ts`、`share-management-transfer-service.ts`、`packages/client/src/index.ts`、`packages/shared/src/diagram-reader.ts`
 - 主题与 i18n：`apps/web/src/styles/globals/theme-tokens.css`、`apps/web/src/styles/globals/diagram-reader.css`、`apps/web/src/components/ui/button.tsx`、`apps/web/src/lib/ui-palette.test.mjs`、`packages/shared/src/i18n/*`、`packages/shared/src/i18n/share-management/*`

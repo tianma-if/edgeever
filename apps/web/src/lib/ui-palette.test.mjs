@@ -131,4 +131,28 @@ describe("application color system", () => {
     expect(contrastRatio("#a3a3a3", "#222325")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#a0a0a0", "#222325")).toBeGreaterThanOrEqual(4.5);
   });
+
+  test("keeps share-management surfaces on the shared theme tokens", () => {
+    const shareManagementCss = readFileSync(new URL("../styles/share-management.css", import.meta.url), "utf8");
+
+    // The feature stylesheet must not carry a second palette or shadow the app tokens.
+    expect(shareManagementCss).not.toContain("--esm-");
+    expect(shareManagementCss).not.toContain("--slate-50-rgb:");
+    expect(globals).toContain("--border-strong: #cbd5e1;");
+    expect(globals).toContain("--border-strong: #45474a;");
+    expect(globals).toContain("--action-primary-bg: hsl(var(--primary));");
+    expect(globals).toContain("--action-primary-bg: var(--brand-button);");
+    expect(globals).toContain("--action-primary-fg: hsl(var(--primary-foreground));");
+    expect(globals).toContain("--action-primary-fg: var(--brand-button-fg);");
+    expect(globals).toContain("--row-hover: #fbfdff;");
+    expect(globals).toContain("--row-hover: #1b1c1e;");
+    expect(globals).toContain("--focus-ring: rgb(100 116 139 / .18);");
+    expect(globals).toContain("--focus-ring: rgb(148 163 184 / .28);");
+    expect(globals).toContain("--shadow-rgb: 15 23 42;");
+    expect(globals).toContain("--shadow-rgb: 0 0 0;");
+    expect(globals).toContain("--blue-700-rgb: 29 78 216;");
+    expect(globals).toContain("--blue-700-rgb: 147 197 253;");
+    expect(globals).toContain("--rose-300-rgb: 253 164 175;");
+    expect(globals).toContain("--rose-300-rgb: 159 18 57;");
+  });
 });

@@ -420,6 +420,30 @@
     --input: 0 0% 88%;
     --ring: 213 12% 24%;
 
+    /* Surfaces, states, and accents the base palette does not cover. Share management and other
+       dense surfaces read these instead of carrying their own theme copy. */
+    --border-strong: #cbd5e1;
+    --action-primary-bg: hsl(var(--primary));
+    --action-primary-bg-hover: rgb(var(--slate-700-rgb));
+    --action-primary-fg: hsl(var(--primary-foreground));
+    --blue-50-rgb: 239 246 255;
+    --blue-100-rgb: 219 234 254;
+    --blue-300-rgb: 147 197 253;
+    --blue-700-rgb: 29 78 216;
+    --blue-800-rgb: 30 64 175;
+    --rose-300-rgb: 253 164 175;
+    --media-backdrop: #0f172a;
+    --row-hover: #fbfdff;
+    --row-expired: #fffdfd;
+    --row-expired-hover: #fffafa;
+    --chip: rgb(255 255 255 / .2);
+    --focus-ring: rgb(100 116 139 / .18);
+    --shadow-rgb: 15 23 42;
+    --avatar-one-bg: #eef2ff;
+    --avatar-one-fg: #4338ca;
+    --avatar-two-bg: #ecfeff;
+    --avatar-two-fg: #0e7490;
+
     --radius: 0.5rem;
   }
 }
@@ -528,6 +552,28 @@
   --brand-green-800-rgb: 159 229 204;
   --brand-green-900-rgb: 202 242 225;
   --brand-green-950-rgb: 232 249 241;
+
+  --border-strong: #45474a;
+  --action-primary-bg: var(--brand-button);
+  --action-primary-bg-hover: var(--brand-button-hover);
+  --action-primary-fg: var(--brand-button-fg);
+  --blue-50-rgb: 16 33 63;
+  --blue-100-rgb: 23 49 94;
+  --blue-300-rgb: 47 95 179;
+  --blue-700-rgb: 147 197 253;
+  --blue-800-rgb: 191 219 254;
+  --rose-300-rgb: 159 18 57;
+  --media-backdrop: #050506;
+  --row-hover: #1b1c1e;
+  --row-expired: #1f1718;
+  --row-expired-hover: #241a1b;
+  --chip: rgb(255 255 255 / .12);
+  --focus-ring: rgb(148 163 184 / .28);
+  --shadow-rgb: 0 0 0;
+  --avatar-one-bg: #1e1b4b;
+  --avatar-one-fg: #a5b4fc;
+  --avatar-two-bg: #083344;
+  --avatar-two-fg: #67e8f9;
 }
 
 html,

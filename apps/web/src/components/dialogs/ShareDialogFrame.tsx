@@ -274,7 +274,7 @@ export const ShareDialogCurrentLink = ({
           "flex min-h-11 items-center gap-2 rounded-md border px-2.5 transition-[border-color,box-shadow,background-color] focus-within:border-[var(--brand-green-border)] focus-within:ring-[3px] focus-within:ring-[var(--brand-green-soft)]",
           emphasis === "primary"
             ? "border-slate-200 bg-card hover:border-[var(--brand-green-border)]"
-            : "border-slate-200/80 bg-slate-50/70 hover:border-slate-300 hover:bg-card",
+            : "border-slate-200/80 bg-card hover:border-slate-300",
         )}
       >
         <Link2

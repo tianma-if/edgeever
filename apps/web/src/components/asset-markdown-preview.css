@@ -1,5 +1,5 @@
-/* The table scroll hint also renders in generic previews that never load the share-management
-   stylesheet, so it carries its own light/dark values instead of relying on the `--esm-*` ramp. */
+/* The table scroll hint also renders in generic previews that may not load the app theme,
+   so it carries its own light/dark values instead of relying on shared theme tokens. */
 .asset-table-scroll-hint {
   --table-scroll-hint-border: #e2e8f0;
   --table-scroll-hint-background: rgb(255 255 255 / .94);
