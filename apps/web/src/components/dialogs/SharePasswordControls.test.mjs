@@ -30,4 +30,10 @@ describe("SharePasswordControls password editing", () => {
     expect(source).toContain('t("sharing.passwordRuleTooShort"');
     expect(source).toContain('t("sharing.passwordRuleTooLong")');
   });
+
+  test("treats an untouched draft as the live password instead of asking for a save", () => {
+    expect(source).toContain("const unchanged = draft === password;");
+    expect(source).toContain("const canSave = valid && !busy && !saving && !unchanged;");
+    expect(source).toContain("saved || (unchanged && draft.length > 0)");
+  });
 });

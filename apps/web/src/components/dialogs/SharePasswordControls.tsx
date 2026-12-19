@@ -49,9 +49,12 @@ export const SharePasswordControls = ({
   const tooShort = !invalidChars && !tooLong && draft.length > 0 && draft.length < SHARE_PASSWORD_MIN_LENGTH;
   const unsafe = invalidChars || tooLong;
   const valid = isValidSharePassword(draft);
-  const canSave = valid && !busy && !saving && draft !== password;
+  // Enabling the switch already applies a server-generated password, so an untouched draft is
+  // the live password and has nothing left to save.
+  const unchanged = draft === password;
+  const canSave = valid && !busy && !saving && !unchanged;
 
-  const hint = saved
+  const hint = saved || (unchanged && draft.length > 0)
     ? { text: t("sharing.passwordSaved"), tone: "ok" as const }
     : draft.length === 0
       ? { text: t(password ? "sharing.passwordRuleHint" : "sharing.passwordUnavailableHint"), tone: "muted" as const }
