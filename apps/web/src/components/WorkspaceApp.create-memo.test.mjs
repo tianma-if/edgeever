@@ -2,10 +2,21 @@ import { describe, expect, test } from "bun:test";
 import { MutationObserver, QueryClient, onlineManager } from "@tanstack/react-query";
 import { readFileSync } from "node:fs";
 
-const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8");
+const workspaceSource = [
+  readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../hooks/useWorkspaceQueries.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../hooks/useWorkspaceMutations.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("../hooks/useWorkspaceRuntimeEffects.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./workspace/WorkspaceSidebarAndList.tsx", import.meta.url), "utf8"),
+].join("\n");
 const notebookListOptions = workspaceSource.match(/const notebooksQueryOptions = \{([\s\S]*?)\};/)?.[1];
 const notebookListNetworkMode = notebookListOptions?.match(/networkMode:\s*"([^"]+)"/)?.[1];
-const editorSource = readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8");
+const editorSource = [
+  readFileSync(new URL("./EditorPane.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/useEditorTiptapInstance.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/useEditorPersistence.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./editor/useEditorHydration.ts", import.meta.url), "utf8"),
+].join("\n");
 const searchControllerSource = readFileSync(new URL("./editor/useEditorNoteSearchController.ts", import.meta.url), "utf8");
 const queuedSyncSource = readFileSync(new URL("../hooks/useWorkspaceQueuedSync.ts", import.meta.url), "utf8");
 const desktopSyncSource = readFileSync(new URL("../lib/desktop-sync.ts", import.meta.url), "utf8");
@@ -73,10 +84,12 @@ describe("desktop create-note wiring", () => {
   });
 
   test("shows a content-area overlay while a WeChat chat import is pending or running", () => {
-    expect(workspaceSource).toContain('data-testid="wechat-import-overlay"');
-    expect(workspaceSource).toContain("wechatImportOverlayActive");
-    expect(workspaceSource).toContain('t("memoList.importWeChatInProgress")');
-    expect(workspaceSource).toContain('t("memoList.importWeChatInProgressHint")');
+    const rightPaneSource = readFileSync(new URL("./workspace/WorkspaceRightPane.tsx", import.meta.url), "utf8");
+    const combinedWorkspaceSource = `${workspaceSource}\n${rightPaneSource}`;
+    expect(combinedWorkspaceSource).toContain('data-testid="wechat-import-overlay"');
+    expect(combinedWorkspaceSource).toContain("wechatImportOverlayActive");
+    expect(combinedWorkspaceSource).toContain('t("memoList.importWeChatInProgress")');
+    expect(combinedWorkspaceSource).toContain('t("memoList.importWeChatInProgressHint")');
   });
 
   test("remaps a newly selected notebook before creating notes in it", () => {
@@ -103,7 +116,7 @@ describe("desktop create-note wiring", () => {
 
   test("prefetches memo detail when a list card is pressed", () => {
     expect(workspaceSource).toContain("prefetchMemoDetail");
-    expect(workspaceSource).toContain("onPrefetchMemo={prefetchMemoDetail}");
+    expect(workspaceSource).toContain("onPrefetchMemo={queries.prefetchMemoDetail}");
     expect(workspaceSource).toContain("queryClient.prefetchQuery");
   });
 

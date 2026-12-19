@@ -41,6 +41,7 @@ export type ChartAxisScale = {
 
 const DEFAULT_GROUP_FIELD_PRIORITY: readonly TableFieldType[] = [
   "select",
+  "multiSelect",
   "date",
   "datetime",
   "checkbox",
@@ -230,15 +231,51 @@ export function buildTableChartData({
 
   const isDateField = groupField.type === "date" || groupField.type === "datetime";
   const dateGranularity: TableChartDateGranularity = layout.dateGranularity ?? "month";
-  const selectOptions = groupField.type === "select" ? (groupField.options ?? []) : [];
+  const isSelectLike = groupField.type === "select" || groupField.type === "multiSelect";
+  const selectOptions = isSelectLike ? (groupField.options ?? []) : [];
   const selectOptionOrder = new Map(selectOptions.map((option, index) => [option, index]));
-  const selectOptionColors =
-    groupField.type === "select"
-      ? resolveTableSelectOptionColors(selectOptions, groupField.optionColors)
-      : null;
+  const selectOptionColors = isSelectLike
+    ? resolveTableSelectOptionColors(selectOptions, groupField.optionColors)
+    : null;
 
   const grouped = new Map<string, InternalBucket>();
   let seenCounter = 0;
+
+  const addSample = (
+    key: string,
+    label: string,
+    sample: number,
+    meta: {
+      isEmpty: boolean;
+      optionIndex?: number;
+      dateKey?: string;
+      numericValue?: number;
+      checkboxValue?: boolean;
+      rawSelectValue?: string;
+    },
+  ) => {
+    let bucket = grouped.get(key);
+    if (!bucket) {
+      bucket = {
+        key,
+        label,
+        count: 0,
+        sum: 0,
+        value: 0,
+        isEmpty: meta.isEmpty,
+        isOther: false,
+        firstSeen: seenCounter++,
+        optionIndex: meta.optionIndex,
+        dateKey: meta.dateKey,
+        numericValue: meta.numericValue,
+        checkboxValue: meta.checkboxValue,
+        rawSelectValue: meta.rawSelectValue,
+      };
+      grouped.set(key, bucket);
+    }
+    bucket.count += 1;
+    bucket.sum += sample;
+  };
 
   for (const record of records) {
     let sample = 1;
@@ -251,6 +288,24 @@ export function buildTableChartData({
     }
 
     const rawGroup = record.cells[groupField.id];
+    if (groupField.type === "multiSelect") {
+      const tags = Array.isArray(rawGroup)
+        ? [...new Set(rawGroup.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).map((item) => item.trim()))]
+        : [];
+      if (tags.length === 0) {
+        addSample("empty", labels.empty, sample, { isEmpty: true });
+      } else {
+        for (const tag of tags) {
+          addSample(`v:${tag}`, tag, sample, {
+            isEmpty: false,
+            rawSelectValue: tag,
+            optionIndex: selectOptionOrder.get(tag),
+          });
+        }
+      }
+      continue;
+    }
+
     let key: string;
     let label: string;
     let isEmpty = false;
@@ -316,27 +371,14 @@ export function buildTableChartData({
       }
     }
 
-    let bucket = grouped.get(key);
-    if (!bucket) {
-      bucket = {
-        key,
-        label,
-        count: 0,
-        sum: 0,
-        value: 0,
-        isEmpty,
-        isOther: false,
-        firstSeen: seenCounter++,
-        optionIndex,
-        dateKey,
-        numericValue,
-        checkboxValue,
-        rawSelectValue,
-      };
-      grouped.set(key, bucket);
-    }
-    bucket.count += 1;
-    bucket.sum += sample;
+    addSample(key, label, sample, {
+      isEmpty,
+      optionIndex,
+      dateKey,
+      numericValue,
+      checkboxValue,
+      rawSelectValue,
+    });
   }
 
   if (grouped.size === 0) {

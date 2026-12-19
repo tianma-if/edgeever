@@ -15,12 +15,17 @@ import {
   screenshotNoteTitle,
 } from "./screenshot-capture.mjs";
 
-const mainSource = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+const mainSource = ["./index.mjs", "./main-ipc-handlers.mjs"]
+  .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+  .join("\n");
 const screenshotControllerSource = readFileSync(new URL("./screenshot-import-controller.mjs", import.meta.url), "utf8");
 const shortcutControllerSource = readFileSync(new URL("./global-shortcut-controller.mjs", import.meta.url), "utf8");
 const shellMenuSource = readFileSync(new URL("./desktop-shell-menu.mjs", import.meta.url), "utf8");
 const preloadSource = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
-const workspaceSource = readFileSync(new URL("../../../web/src/components/WorkspaceApp.tsx", import.meta.url), "utf8");
+const workspaceSource = [
+  "../../../web/src/components/WorkspaceApp.tsx",
+  "../../../web/src/hooks/useWorkspaceDesktopImports.ts",
+].map((file) => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
 
 describe("screenshot capture helpers", () => {
   test("opens the macOS interactive region selector and writes a png", () => {

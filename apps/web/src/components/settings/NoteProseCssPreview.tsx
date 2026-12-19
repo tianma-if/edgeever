@@ -6,7 +6,7 @@ import { NOTE_PROSE_CSS_PREVIEW_DARK_CLASS, previewNoteProseCss } from "@/lib/cs
 const previewBaseCss = `
 :host { display: block; }
 .edgeever-editor {
-  background: #f8fafb;
+  background: #fcfcfd;
   color: #27272a;
 }
 .${NOTE_PROSE_CSS_PREVIEW_DARK_CLASS} .edgeever-editor {

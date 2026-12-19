@@ -1,6 +1,7 @@
 import { TablePropertyHistoryStore } from "./table-property-history";
 import { SharedTableMigration } from "./table-storage-migration";
-import { isTableFunction, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, parseTableHistory, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
+import { createTableId, isTableFunction, markdownToDoc, parseTableDocument, parseTableHistory, serializeTableDocument, TABLE_ENGINE_SCHEMA_VERSION, TABLE_HISTORY_MUTATION_LIMIT, TABLE_LAYOUT_SCHEMA_VERSION, TABLE_RECORD_LIMIT, tableFallbackMarkdown, type TableDocument, type TableHistory, type TableRecord, type TableRowReceipt } from "@edgeever/shared";
+import { applyMcpTableOperations } from "./mcp-table-tools";
 import { AppError } from "./app-error";
 import { isoNow } from "./entity-utils";
 import { sha256 } from "./hash-utils";
@@ -10,7 +11,7 @@ import { z } from "zod";
 import type { AppContext, AppEnv } from "./api-context";
 import { notFound } from "./http-errors";
 import { rowPageTitle } from "./table-row-pages";
-import { applySharedMemoRecords, createMemoRecord, getMemoDetail, readPageRow, getSharedMemoWriteState } from "./memo-service";
+import { applySharedMemoRecords, createMemoRecord, getMemoDetail, getSharedMemoWriteState, getTableMemoSource, readPageRow, updateMemoRecord } from "./memo-service";
 import { getActorLabel, getAuditActor, getWorkspaceId, requireOwner, requireUser, requireScopes } from "./request-auth";
 import { SharedTableStore, tableConflict } from "./shared-table-store";
 import {
@@ -57,6 +58,24 @@ const mutationSchema = z.object({
 }).refine((input) => input.puts.length + input.deletes.length > 0 || !!input.history);
 
 const available = z.number().int().nonnegative();
+const tableOpsSchema = z.object({
+  expectedRevision: z.number().int().nonnegative(),
+  operations: z.array(z.discriminatedUnion("op", [
+    z.object({ op: z.literal("add_record"), recordId: idSchema.optional(), cells: z.record(z.string(), z.unknown()).default({}) }),
+    z.object({ op: z.literal("update_record"), recordId: idSchema, cells: z.record(z.string(), z.unknown()) }),
+    z.object({ op: z.literal("remove_record"), recordId: idSchema }),
+  ])).min(1).max(50),
+});
+
+const parseTagsJson = (value: string | null | undefined): string[] => {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+};
 const operationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("estimate"), cursor: z.object({ memoId: z.string(), copiedRecords: available }).optional() }),
   z.object({ action: z.literal("start"), backupConfirmed: z.literal(true) }),
@@ -288,6 +307,39 @@ export const registerSharedTableRoutes = (app: Hono<AppEnv>) => {
       if (replay) return c.json({ receipt: replay });
       throw error;
     }
+  });
+
+  app.post("/api/v1/memos/:id/table/operations", zValidator("json", tableOpsSchema), async (c) => {
+    const denied = requireScopes(c, "read:memos", "write:memos");
+    if (denied) return denied;
+    const db = c.env.storage.db;
+    const workspaceId = getWorkspaceId(c);
+    const memoId = c.req.param("id");
+    const input = c.req.valid("json");
+    const memo = await getTableMemoSource(db, workspaceId, memoId);
+    if (!memo) return notFound(c, "Table memo not found");
+    assertNotebookAccess(await resolveRequestNotebookAccess(c), "write", memo.notebookId, "edit this table");
+    const document = parseTableDocument(memo.contentMarkdown);
+    if (!document) throw new AppError("not_table", "Memo is not a structured table", 400);
+    if (memo.revision !== input.expectedRevision) {
+      throw new AppError("revision_conflict", "The table changed before your edit could be saved", 409);
+    }
+    const normalizedOps = input.operations.map((op) =>
+      op.op === "add_record"
+        ? { op: "add_record" as const, recordId: op.recordId ?? createTableId("rec"), cells: op.cells }
+        : op.op === "remove_record"
+          ? { op: "remove_record" as const, recordId: op.recordId }
+          : { op: "update_record" as const, recordId: op.recordId, cells: op.cells },
+    );
+    const { document: next } = await applyMcpTableOperations(db, memoId, document, normalizedOps);
+    const result = await updateMemoRecord(db, workspaceId, memoId, {
+      expectedRevision: input.expectedRevision,
+      contentMarkdown: serializeTableDocument(next),
+      contentJson: markdownToDoc(tableFallbackMarkdown(next)),
+      tags: parseTagsJson(memo.tags_json),
+    }, getAuditActor(c), getActorLabel(c));
+    if (!("memo" in result)) throw new AppError(result.error, result.message, result.status ?? 409);
+    return c.json({ memo: result.memo });
   });
 
 };

@@ -94,7 +94,9 @@ describe("writeImageClipboard", () => {
   });
 
   test("desktop image copy is wired through the main process", () => {
-    const main = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const main = ["./index.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preload = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
     expect(main).toContain('ipcMain.handle("desktop:copy-image"');
     expect(preload).toContain('ipcRenderer.invoke("desktop:copy-image"');
@@ -199,7 +201,9 @@ describe("writeFileClipboard", () => {
   });
 
   test("desktop file copy is wired through the main process", () => {
-    const main = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const main = ["./index.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preload = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
     expect(main).toContain('ipcMain.handle("desktop:copy-file"');
     expect(preload).toContain('ipcRenderer.invoke("desktop:copy-file"');

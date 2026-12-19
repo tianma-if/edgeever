@@ -71,17 +71,17 @@ test("gallery, list, chart views, shared card properties, and row-note navigatio
     await expect(galleryCard).toBeVisible();
     await expect(galleryCard.getByText("林青")).toBeVisible();
 
-    // Hide "负责人" via 属性 popover and verify it disappears on Gallery cards, then re-show it.
-    await page.getByRole("button", { name: "属性", exact: true }).click();
-    await page.getByRole("button", { name: "隐藏「负责人」" }).click();
+    // Hide "负责人" via 字段配置 popover and verify it disappears on Gallery cards, then re-show it.
+    await page.getByRole("button", { name: "字段配置", exact: true }).click();
+    await page.getByRole("switch", { name: "隐藏「负责人」" }).click();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "属性" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "字段配置" })).toBeHidden();
     await expect(galleryCard.getByText("林青")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "属性", exact: true }).click();
-    await page.getByRole("button", { name: "显示「负责人」" }).click();
+    await page.getByRole("button", { name: "字段配置", exact: true }).click();
+    await page.getByRole("switch", { name: "显示「负责人」" }).click();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "属性" })).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "字段配置" })).toBeHidden();
     await expect(galleryCard.getByText("林青")).toBeVisible();
 
     // Update gallery card size and cover setting.

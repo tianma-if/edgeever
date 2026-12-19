@@ -211,7 +211,10 @@ test("desktop AI transport sends multipart audio bytes directly to the speech pr
 
 test("desktop preload and main process expose the AI provider stream pair", async () => {
   const [main, preload] = await Promise.all([
-    Bun.file(new URL("./index.mjs", import.meta.url)).text(),
+    Promise.all([
+      Bun.file(new URL("./index.mjs", import.meta.url)).text(),
+      Bun.file(new URL("./main-ipc-handlers.mjs", import.meta.url)).text(),
+    ]).then((parts) => parts.join("\n")),
     Bun.file(new URL("../preload/index.cjs", import.meta.url)).text(),
   ]);
   expect(main).toContain('ipcMain.handle("desktop:ai-direct-open"');

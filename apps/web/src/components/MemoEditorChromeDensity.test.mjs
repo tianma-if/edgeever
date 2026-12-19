@@ -62,7 +62,7 @@ describe("title row width", () => {
     expect(css).toContain('[data-metadata-density="compact"]');
     expect(css).toContain(".edgeever-editor-notebook-select");
     expect(css).toContain(".edgeever-editor-tag-picker");
-    for (const file of ["EditorPane.tsx", "DiagramEditorPane.tsx", "InfographicEditorPane.tsx"]) {
+    for (const file of ["editor/EditorPaneHeader.tsx", "diagram/DiagramEditorHeader.tsx", "InfographicEditorPane.tsx"]) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
       expect(source).toContain("rowClassName={MEMO_EDITOR_METADATA_ROW_CLASS_NAME}");
       const topRowLeading = source.slice(

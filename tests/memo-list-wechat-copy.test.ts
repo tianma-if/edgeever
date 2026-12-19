@@ -3,8 +3,14 @@ import { readFileSync } from "node:fs";
 
 const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-const memoListSource = readSource("../apps/web/src/components/MemoListPane.tsx");
-const workspaceSource = readSource("../apps/web/src/components/WorkspaceApp.tsx");
+const memoListSource = [
+  readSource("../apps/web/src/components/MemoListPane.tsx"),
+  readSource("../apps/web/src/components/memo-list/MemoListContextMenu.tsx"),
+].join("\n");
+const workspaceSource = [
+  readSource("../apps/web/src/components/WorkspaceApp.tsx"),
+  readSource("../apps/web/src/components/workspace/WorkspaceSidebarAndList.tsx"),
+].join("\n");
 const editorActionsSource = readSource("../apps/web/src/components/editor/useEditorDocumentActions.ts");
 
 describe("memo list WeChat copy", () => {
@@ -19,7 +25,7 @@ describe("memo list WeChat copy", () => {
 
   test("copies the open text note through the editor and other notes from saved markdown", () => {
     expect(workspaceSource).toContain('action: "copy-wechat"');
-    expect(workspaceSource).toContain("copyMarkdownToWeChat(memo.contentMarkdown)");
+    expect(workspaceSource).toContain("copyMarkdownToWeChat(hasHtmlDocumentMarker(memo.contentMarkdown) ? stripHtmlDocumentMarker(memo.contentMarkdown) : memo.contentMarkdown)");
     expect(workspaceSource).toContain("return \"editor\"");
     expect(editorActionsSource).toContain("copyWeChat: () => void handleCopyToWeChat()");
   });

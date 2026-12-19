@@ -5,18 +5,41 @@ import { enUS } from "../packages/shared/src/i18n/en-US";
 const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 const androidAssistantSource = readSource("../apps/mobile/src/components/MobileAiAssistantModal.tsx");
-const androidEditorSource = readSource("../apps/mobile/src/components/LocalTiptapEditor.tsx");
-const androidDetailSource = readSource("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx");
+const androidEditorSource = [
+  readSource("../apps/mobile/src/components/LocalTiptapEditor.tsx"),
+  readSource("../apps/mobile/src/components/local-tiptap/use-local-tiptap-ai.ts"),
+  readSource("../apps/mobile/src/components/local-tiptap/selection-ai-panel.tsx"),
+].join("\n");
+const androidDetailSource = [
+  readSource("../apps/mobile/src/screens/WorkspaceMemoDetail.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/MemoDetailChrome.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/MemoDetailHeader.tsx"),
+].join("\n");
 const androidWorkspaceSource = [
   readSource("../apps/mobile/src/screens/WorkspaceScreen.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/useWorkspaceNavigation.ts"),
+  readSource("../apps/mobile/src/screens/workspace/useWorkspaceMutations.ts"),
+  readSource("../apps/mobile/src/screens/workspace/WorkspaceChromeModals.tsx"),
   readSource("../apps/mobile/src/screens/WorkspaceEditors.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/RichEditorModal.tsx"),
+  readSource("../apps/mobile/src/screens/workspace/editor-shared.tsx"),
   readSource("../apps/mobile/src/screens/WorkspacePickers.tsx"),
 ].join("\n");
 const androidSessionSource = readSource("../apps/mobile/src/lib/session.tsx");
 const iosAssistantSource = readSource("../apps/ios/EdgeEver/Features/Workspace/AiAssistantSheet.swift");
-const iosDetailSource = readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView.swift");
-const iosEditorSource = readSource("../apps/ios/EdgeEver/Features/Workspace/MemoEditView.swift");
-const iosApiSource = readSource("../apps/ios/EdgeEver/Data/Network/APIClient.swift");
+const iosDetailSource = [
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView.swift"),
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView+Actions.swift"),
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoDetailView+Banners.swift"),
+].join("\n");
+const iosEditorSource = [
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoEditView.swift"),
+  readSource("../apps/ios/EdgeEver/Features/Workspace/MemoEditView+MediaAndAI.swift"),
+].join("\n");
+const iosApiSource = [
+  readSource("../apps/ios/EdgeEver/Data/Network/APIClient.swift"),
+  readSource("../apps/ios/EdgeEver/Data/Network/APIClient+AI.swift"),
+].join("\n");
 
 describe("native mobile AI note assistant", () => {
   test("exposes all five first-version actions on Android and iOS", () => {
@@ -70,7 +93,7 @@ describe("native mobile AI note assistant", () => {
   test("keeps AI output as a draft until append or replace is confirmed", () => {
     expect(androidAssistantSource).toContain('apply("append")');
     expect(androidAssistantSource).toContain('apply("replace")');
-    expect(androidWorkspaceSource).toContain("localUpdateMemoMutation.mutateAsync");
+    expect(androidWorkspaceSource).toContain("localUpdateMemoMutateAsync");
     expect(androidWorkspaceSource).toContain("contentJson: markdownToDoc(contentMarkdown)");
 
     expect(iosAssistantSource).toContain("apply(.append)");

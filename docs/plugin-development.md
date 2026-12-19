@@ -16,9 +16,10 @@ EdgeEver supports **client plugins (JavaScript)** and **no-code themes (declarat
   - [1. Plugin Manifest (`manifest.json`) & Entry](#1-plugin-manifest-manifestjson--entry)
   - [2. API Namespace Quick Reference](#2-api-namespace-quick-reference)
   - [3. Host-Rendered Settings (`settings` Schema) Rules](#3-host-rendered-settings-settings-schema-rules)
+  - [4. Home Workbench Widgets (`ui.workbench`)](#4-home-workbench-widgets-uiworkbench)
   - [Reading and editing structured notes](#reading-and-editing-structured-notes)
-  - [4. Events (`PluginEventMap`)](#4-events-plugineventmap)
-  - [5. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#5-standard-error-codes-plugin_api_error_codes)
+  - [5. Events (`PluginEventMap`)](#5-events-plugineventmap)
+  - [6. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#6-standard-error-codes-plugin_api_error_codes)
 - [Themes (Theme Manifest)](#themes-theme-manifest)
   - [Manifest Rules & Mode Matching](#manifest-rules--mode-matching)
   - [Supported Tokens](#supported-tokens)
@@ -35,7 +36,7 @@ What EdgeEver extensions can do:
 
 - **Notes & Structured Content**: Query and edit Markdown notes, notebook trees, tags, templates, revision history, and file/image resources; perform optimistic, batch-validated edits on **diagrams (mind-map / flowchart / architecture), tables, posters, and infographics**.
 - **Editor Interaction & Custom Embeds**: Read/replace active editor selections and live documents without discarding unsaved drafts, and register custom block-level `edgeever-plugin-embed` renderers.
-- **Host UI Extensions**: Register global/toolbar commands, notices, search-targeted note navigation, and dialog/fullscreen panels powered by host-rendered shell chrome (header, search, tabs, select, empty state).
+- **Host UI Extensions**: Register global/toolbar commands, notices, search-targeted note navigation, dialog/fullscreen panels powered by host-rendered shell chrome, and customizable Home Workbench widgets (declarative views or custom DOM mounts).
 - **Built-in AI & Network**: Call the workspace's configured AI models for text generation and audio/video transcription without touching user API keys; run direct browser requests or credential-free public cross-origin GET/HEAD fetches.
 - **Local Persistence & Desktop Schedules**: Store workspace- and plugin-scoped KV data and encrypted secrets locally, declare host-rendered settings forms, and run persistent desktop cron schedules while EdgeEver is open.
 - **No-Code Themes & Theme Awareness**: Customize light/dark workspace semantics, granular surfaces, code blocks, reading styles, and layout density via a single `manifest.json`; plugins can also inspect live host appearance and theme tokens.
@@ -44,7 +45,7 @@ What EdgeEver extensions can do:
 
 ## Plugin Contract & API Reference
 
-Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts) and [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts)). Below are the project-specific contracts, limits, and non-obvious behaviors.
+Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts), [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts), and [workbench.ts](../packages/plugin-api/src/workbench.ts)). Below are the project-specific contracts, limits, and non-obvious behaviors.
 
 ### 1. Plugin Manifest (`manifest.json`) & Entry
 
@@ -65,8 +66,8 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 
 - **Required**: `type: "plugin"`, `id` (reverse-domain), `name`, `version` (SemVer), `apiVersion: "2"`, `settingsUi: "host"`, `entry` (`./main.js` for GitHub releases).
 - **Optional**: `description`, `author`, `locales` (BCP 47 keys overriding `name`/`description`, max 50), `platforms` (`"web" | "desktop" | "android" | "ios"`), `permissions`, `networkHosts` (bare hostnames without scheme/port/path; supports `*.example.com`), `settings` (host-rendered schema, max 50 fields).
-- **Available permissions (disclosure)**: `notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`.
-- **Lifecycle**: `main.js` default-exports `{ activate(context), deactivate?() }` (TypeScript helper: `definePlugin(...)`). `activate` may return a cleanup function; all registrations (commands, panels, embeds, events) return disposers and are also auto-cleaned on deactivation.
+- **Available permissions (disclosure)**: `notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `ui:workbench` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`.
+- **Lifecycle**: `main.js` default-exports `{ activate(context), deactivate?() }` (TypeScript helper: `definePlugin(...)`). `activate` may return a cleanup function; all registrations (commands, panels, workbench widgets, embeds, events) return disposers and are also auto-cleaned on deactivation.
 
 ### 2. API Namespace Quick Reference
 
@@ -82,7 +83,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` takes content or `noteId`; `use(templateId, notebookId)` creates a note |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 100 MiB file limit; `update` requires `expectedContentHash` |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | Live edits preserve unsaved drafts; `insertEmbed` **requires `resourceId`**, optional `previewResourceId`, `data` max 64 KiB, serialized as `edgeever-plugin-embed` |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `theme.get`, `panels.{register,open}` | `openNote(id, { search? })` reveals match; `theme.get()` is read-only (no permission); `panels` require `purpose` (custom settings pages unsupported), use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels`, `ui:workbench` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `theme.get`, `panels.{register,open}`, `workbench.{registerWidget,open}` | `openNote(id, { search? })` reveals match and `openNotebook(id)` / `openTag(tag)` jump directly to a notebook or tag view; `theme.get()` is read-only (no permission); `panels` require `purpose` (custom settings pages unsupported), use `shell.set()` for host header/toolbar/empty, `beforeClose()` returns `boolean` or confirm dialog spec; `workbench.registerWidget()` registers Home Workbench cards (prefer declarative `render` returning `summary`/`stats`/`progress`/`items`/`actions`/`empty`, optional custom `mount(el, ctx)`, `defaultSize`/`allowedSizes` of `compact \| wide \| full`, `chrome: "card" \| "frameless"` for frameless portal canvases, and visibility-scoped `refreshEvents`) |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` (marketplace card), `menu?: boolean` (toolbar menu); both default `true` |
 | **`context.settings`** | *(None)* | `get`, `set`, `remove` | Current plugin's host-rendered settings; `get(key)` takes **no type parameter** and returns `Promise<string \| number \| boolean \| null>`; device-local (not synced) |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | Device-local KV store isolated per workspace + plugin ID |
@@ -98,6 +99,34 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 - Any field may specify `locales` (overriding `label`, `description`, `placeholder`, and `select` option labels) and a read-only `list: { title?, actionLabel?, items }` (1–100 items shown in a host popover beside the field).
 - Host owns all layout and styling; custom HTML/CSS properties are stripped.
 
+### 4. Home Workbench Widgets (`ui.workbench`)
+
+Plugins declaring `ui:workbench` can register Home Workbench cards via `context.ui.workbench.registerWidget(widget)` and navigate to `/workbench` with `context.ui.workbench.open()`. EdgeEver owns grid ordering, visibility toggles, card widths, per-card error boundaries, and automatic cleanup on deactivation.
+
+- **Metadata**: `id` (`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`, unique per plugin), `title` (≤ 80 chars), optional `description` (≤ 200 chars), `icon` (host allowlist, defaults to `"layout-grid"`), `defaultSize` / `allowedSizes` (`"compact" | "wide" | "full"`, mapping to 4 / 8 / 12 columns), `chrome` (`"card"` default host card frame; `"frameless"` renders directly on the canvas with host controls revealed in the top-right on hover/focus), and `defaultEnabled` (defaults to `true`).
+- **Declarative rendering (preferred, `render`)**: `render({ size, signal })` returns a `PluginWorkbenchWidgetView` normalized and rendered by the host under the active light/dark theme: `summary` (≤ 320 chars), `stats` (max 6), `progress` (max 4, clamped to `[0, max]`), `items` (max 20; clicking `noteId` opens that note directly, or `actionId` invokes `onAction(actionId, itemId)`), `actions` (max 4), and `empty`.
+- **Custom DOM mount (`mount`)**: For charts or full-canvas portals (commonly paired with `defaultSize: "full"` and `chrome: "frameless"`). `mount(container, { size, signal, setHeaderActions, requestRefresh })` may return a disposer; EdgeEver aborts `signal` and runs cleanup on unmount, resize, refresh, or plugin deactivation.
+- **Visibility-scoped refresh**: Declaring `refreshEvents` (e.g., `["note.created", "note.updated"]`) triggers a debounced refresh only while the workbench is open and the widget is visible.
+- **Navigation helpers**: Combine with `ui:navigation` methods `context.ui.openNote(noteId, { search? })`, `context.ui.openNotebook(notebookId)`, and `context.ui.openTag(tag)` (strips leading `#`) to jump straight from a card into a note, notebook list, or tag view.
+
+```ts
+context.ui.workbench.registerWidget({
+  id: "ops-overview",
+  title: "Ops Overview",
+  icon: "activity",
+  defaultSize: "wide",
+  chrome: "card",
+  refreshEvents: ["note.updated"],
+  async render() {
+    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
+    return {
+      stats: [{ label: "Recent", value: String(notes.length) }],
+      items: notes.map((n) => ({ id: n.id, title: n.title || "Untitled", noteId: n.id })),
+    };
+  },
+});
+```
+
 ### Reading and editing structured notes
 
 `notes.query()` / `queryContent()` / `get()` expose `kind` (`text`, `mind-map`, `flowchart`, `architecture`, `table`, `poster`, `infographic`, `whiteboard`, `html`, `video`). Full notes include a detached `contentJson` copy while retaining the persisted payload in `contentMarkdown`.
@@ -110,7 +139,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 - **HTML notes (`html`)**: detected as their own kind and protected from generic Markdown updates (`STRUCTURED_NOTE_REQUIRED`). This release provides no plugin HTML editing namespace; update metadata through `notes.update()` and edit source with MCP `get_html_note` / `update_html_note`. The Web renders it only in a restricted sandbox; native clients show a placeholder and cannot edit it as rich text.
 - **Transactional & sync safety**: Plugin writes recheck snapshots inside the local repository transaction; unresolved sync conflicts block further writes. Desktop hosts must provide the guarded native save bridge or throw `HOST_UPGRADE_REQUIRED` (no unguarded fallback). Cloud history retains the 5-minute snapshot policy. Maintainers can run `bun run test:plugin-sync` (included in `test:desktop:sidecar`, with optional `EDGE_EVER_LEGACY_SIDECAR_PATH` / `EDGE_EVER_LEGACY_MIGRATIONS_PATH` for upgrade verification).
 
-### 4. Events (`PluginEventMap`)
+### 5. Events (`PluginEventMap`)
 
 | Event | Payload | Description |
 | :--- | :--- | :--- |
@@ -125,7 +154,7 @@ Authoritative TypeScript types live in `@edgeever/plugin-api` ([packages/plugin-
 
 `note.created` includes `origin` when the current client creates a note from a template, including through `context.templates.use`. Existing handlers can continue to read `{ note }`. Plain creation, duplication, and merging leave `origin` absent. Notes that arrive through sync, including those created by external MCP or API calls, do not receive a local `note.created` event with template origin.
 
-### 5. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
+### 6. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)
 
 Structured API errors carry `error.code`:
 

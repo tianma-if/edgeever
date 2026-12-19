@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 
 describe("desktop abnormal-exit recovery", () => {
   test("exposes the previous abnormal session to the renderer before workspace startup", () => {
-    const mainSource = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const mainSource = ["./index.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preloadSource = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
 
     expect(mainSource).toContain("recoveredAfterAbnormalExit = existsSync(crashMarkerPath())");

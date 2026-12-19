@@ -60,4 +60,29 @@ describe("infographic sidebar note links", () => {
     expect(markup).toContain(">文档</button>");
     expect(markup).not.toContain('href="https://example.com/docs"');
   });
+
+  test("renders safely when window.edgeeverDesktop is defined without localStorage", async () => {
+    const previousWindow = globalThis.window;
+    globalThis.window = { edgeeverDesktop: { isAvailable: true, listAcpAdapters: async () => [] } };
+    try {
+      const i18n = createInstance();
+      await i18n.init({ lng: "zh-CN", resources: { "zh-CN": { translation: zhCN } } });
+      const markup = renderToStaticMarkup(createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(
+          I18nextProvider,
+          { i18n },
+          createElement(InfographicSidebarSession, {
+            session,
+            onOpenNote() {},
+          }),
+        ),
+      ));
+      expect(markup).toContain("演进里程碑");
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
+  });
 });

@@ -51,8 +51,13 @@ test("row pages share a title and properties, retain a separate body and follow 
     await page.getByPlaceholder("搜索笔记").fill(memo.title);
     await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
     await grid.getByRole("button", { name: "编辑字段 Task" }).click();
-    await page.getByRole("button", { name: "设为笔记入口" }).click();
+    const pageEntrySwitch = page.getByRole("switch", { name: "行笔记入口" });
+    await expect(pageEntrySwitch).not.toBeChecked();
+    await pageEntrySwitch.click();
+    await expect(pageEntrySwitch).toBeChecked();
     await expect.poll(async () => parseTableDocument((await read(path)).contentMarkdown)?.fields[0].page).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(pageEntrySwitch).toHaveCount(0);
     expect(await list()).toHaveLength(1);
     await expect(grid.locator("tr[data-record-id]").first()).toHaveAttribute("data-record-id", "two");
     await grid.getByText(longTitle).click();
@@ -96,9 +101,10 @@ test("row pages share a title and properties, retain a separate body and follow 
     await expect(tableLink).toBeVisible();
     await expect(card).toHaveCount(0);
     await openTable();
+    await grid.getByRole("button", { name: "编辑字段 Task" }).click();
     for (const enabled of [false, true]) {
-      await grid.getByRole("button", { name: "编辑字段 Task" }).click();
-      await page.getByRole("button", { name: enabled ? "设为笔记入口" : "取消笔记入口" }).click();
+      await pageEntrySwitch.click();
+      await expect(pageEntrySwitch).toBeChecked({ checked: enabled });
       await expect.poll(async () => Boolean(parseTableDocument((await read(path)).contentMarkdown)?.fields[0].page)).toBe(enabled);
       await expect(card).toHaveCount(enabled ? 0 : 1);
       await expect(row).toContainText("Confirm agenda");
@@ -107,6 +113,8 @@ test("row pages share a title and properties, retain a separate body and follow 
       expect(saved.contentText).toContain(secret);
       expect(saved.rowPage.tableId).toBe(memo.id);
     }
+    await page.keyboard.press("Escape");
+    await expect(pageEntrySwitch).toHaveCount(0);
     await row.getByText("Confirm agenda").click();
     await expect(tableLink).toBeVisible();
     await toggle();
@@ -121,12 +129,13 @@ test("row pages share a title and properties, retain a separate body and follow 
     await page.getByText("Finished", { exact: true }).click();
     await expect(grid.locator("tr[data-record-id]")).toHaveCount(1);
     await row.getByRole("button", { name: "编辑行标题" }).click();
-    await row.getByRole("textbox", { name: "Task" }).fill(longTitle);
-    await row.getByRole("textbox", { name: "Task" }).press("Enter");
+    const taskEditor = page.locator('[data-table-cell-editor][data-field-id="name"]').getByRole("textbox", { name: "Task" });
+    await taskEditor.fill(longTitle);
+    await taskEditor.press("Enter");
     await expect(page.getByText("请将标题缩短至 160 个字符以内再打开笔记。")).toBeVisible();
     expect((await read(notePath)).title).toBe("Confirm agenda");
-    await row.getByRole("textbox", { name: "Task" }).fill("Publish agenda");
-    await row.getByRole("textbox", { name: "Task" }).press("Enter");
+    await taskEditor.fill("Publish agenda");
+    await taskEditor.press("Enter");
     await row.getByRole("button", { name: "Due", exact: true }).click();
     await page.locator('[data-day="2026-12-20"] button').click();
     await expect.poll(async () => (await rows())[0].cells.due).toBe("2026-12-20");
@@ -195,7 +204,8 @@ test("row pages share a title and properties, retain a separate body and follow 
     await expect(body).toContainText(secret);
     expect(await list()).toHaveLength(2);
     await openTable();
-    await row.getByRole("button", { name: "删除这条记录" }).click();
+    await row.getByRole("button", { name: "更多行操作" }).click();
+    await page.getByRole("menuitem", { name: "删除这条记录" }).click();
     await expect.poll(async () => (await rows()).length).toBe(1);
     const detached = await read(notePath);
     expect(detached.rowPage).toBeUndefined();
@@ -228,9 +238,15 @@ test("blank row titles open the same note after per-view column and height chang
       contentJson: markdownToDoc(tableFallbackMarkdown(table)),
     } })).json();
     await page.goto("/notes/" + memo.id);
-    const headers = page.locator(".edgeever-workspace-editor thead th");
+    await page.getByRole("button", { name: "编辑字段 Owner" }).click();
+    const ownerPageSwitch = page.getByRole("switch", { name: "行笔记入口" });
+    await expect(ownerPageSwitch).not.toBeChecked();
+    await expect(page.getByText("当前入口为「Task」，开启后将切换至此列")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(ownerPageSwitch).toHaveCount(0);
+    const headers = page.locator(".edgeever-workspace-editor thead th[data-field-id]");
     const row = page.locator('tr[data-record-id="blank"]');
-    const link = row.locator("button .grid-cell-text.underline");
+    const link = row.locator("button[data-row-page-link] .grid-cell-text");
     const source = page.getByTestId("row-table-link");
     let noteId: string | undefined;
     for (const [view, height, px] of [["Planning", "高", 88], ["Delivery", "中等", 64]] as const) {

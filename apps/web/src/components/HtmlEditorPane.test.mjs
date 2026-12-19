@@ -107,7 +107,7 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
   });
 
   test("wires a populated header more menu with shared dialogs and read-only/trash guards", () => {
-    const workspaceSource = readFileSync(new URL("./WorkspaceApp.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const workspaceSource = readFileSync(new URL("./workspace/WorkspaceEditorSurface.tsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const htmlPaneInWorkspace = workspaceSource.slice(
       workspaceSource.indexOf("<HtmlEditorPane"),
       workspaceSource.indexOf("<InfographicEditorPane"),
@@ -135,8 +135,8 @@ describe("HtmlEditorPane focus-mode full-screen preview", () => {
     expect(htmlPaneInWorkspace).toContain("onDeleted=");
     expect(htmlPaneInWorkspace).toContain("onPermanentDeleted=");
     expect(htmlPaneInWorkspace).toContain("onRestored=");
-    expect(htmlPaneInWorkspace).toContain("onSaveAsTemplate={handleSaveAsTemplate}");
-    expect(htmlPaneInWorkspace).toContain("onDuplicateMemo={handleDuplicateMemo}");
+    expect(htmlPaneInWorkspace).toContain("onSaveAsTemplate={onSaveAsTemplate}");
+    expect(htmlPaneInWorkspace).toContain("onDuplicateMemo={onDuplicateMemo}");
   });
 });
 

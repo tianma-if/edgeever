@@ -183,7 +183,10 @@ describe("copy pipeline wiring", () => {
   });
 
   test("keeps paper layout styles available without applying them in the editor", () => {
-    const editorPane = readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8");
+    const editorPane = [
+      readFileSync(new URL("../components/EditorPane.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../components/editor/EditorPaneCanvas.tsx", import.meta.url), "utf8"),
+    ].join("\n");
     const css = readFileSync(new URL("../styles/publish-layout.css", import.meta.url), "utf8");
     const vars = publishEditorCssVars("letter", "dawn");
 

@@ -105,7 +105,10 @@ test("electron public fetch allows TUN fake-ip and configured proxies while bloc
 
 test("desktop preload and main process expose the local transport pair", async () => {
   const [main, preload] = await Promise.all([
-    Bun.file(new URL("./index.mjs", import.meta.url)).text(),
+    Promise.all([
+      Bun.file(new URL("./index.mjs", import.meta.url)).text(),
+      Bun.file(new URL("./main-ipc-handlers.mjs", import.meta.url)).text(),
+    ]).then((parts) => parts.join("\n")),
     Bun.file(new URL("../preload/index.cjs", import.meta.url)).text(),
   ]);
   expect(main).toContain("createElectronPublicFetch(");

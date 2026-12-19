@@ -202,7 +202,7 @@ for (const { version, offlineUpgrade, name } of [
       await page.getByRole("button", { name: "撤销上次记录修改" }).click();
       await expect(stamp).toHaveAttribute("data-value", "");
     }
-    await page.getByRole("button", { name: "自动化" }).click();
+    await page.getByRole("button", { name: /^自动化/ }).click();
     await dialog.getByRole("button", { name: "应用" }).click();
     await expect(dialog).toBeHidden();
     const unchanged = await (await page.request.get(`/api/v1/memos/${memo.id}`)).json();
@@ -245,11 +245,11 @@ for (const { version, offlineUpgrade, name } of [
     }
     await dialog.getByRole("button", { name: "应用" }).click();
     await expect(dialog).toBeHidden();
-    await page.getByRole("button", { name: "自动化", exact: true }).click();
+    await page.getByRole("button", { name: /^自动化/ }).click();
     await dialog.getByRole("button", { name: "新增规则" }).click();
     await expect(dialog.getByLabel("触发条件")).toContainText("状态");
     await expect(dialog.getByLabel("变为")).toContainText("已完成");
-    await expect(dialog.getByLabel("设置属性")).toContainText("完成时间");
+    await expect(dialog.getByLabel("设置字段值")).toContainText("完成时间");
     await dialog.getByRole("button", { name: "高级编辑" }).click();
     await expect(dialog.getByLabel("表达式").last()).toContainText("触发时间");
     await dialog.getByRole("button", { name: "应用" }).click();
@@ -329,7 +329,7 @@ for (const { version, offlineUpgrade, name } of [
       await timestamp.scrollIntoViewIfNeeded();
       await expect(timestamp).toBeInViewport({ ratio: 1 });
       await expect(timestamp).not.toHaveAttribute("data-value", "");
-      await expect(page.getByRole("button", { name: "自动化" })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: "更多表操作", exact: true })).toBeInViewport({ ratio: 1 });
       await switchView("交付看板");
     }
     expect(await savedCells()).toEqual(saved);

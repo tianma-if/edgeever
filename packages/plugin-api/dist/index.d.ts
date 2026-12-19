@@ -1,192 +1,19 @@
 import type { PluginNoteKind, PluginContentDocument, PluginDiagramGraph, PluginDiagramEditInput, PluginTableDocument, PluginTableEditInput, PluginPosterDocument, PluginPosterEditInput, PluginInfographicDocument, PluginInfographicEditInput } from "./structured-notes";
+import type { PluginWorkbenchWidget } from "./workbench";
+import type { PluginSettingValue } from "./manifest";
+import type { PluginThemeState } from "./theme";
+import type { PluginJsonValue, PluginPanel, PluginPanelActionVariant, PluginPanelOpenOptions } from "./panel-chrome";
 export * from "./structured-notes";
-export declare const PLUGIN_API_VERSION: "2";
-export declare const THEME_API_VERSION: "1";
-export declare const PLUGIN_PERMISSIONS: readonly ["notes:read", "notes:write", "notes:delete", "metadata:read", "metadata:write", "resources:read", "resources:write", "templates:read", "templates:write", "network", "network:public", "ai:generate", "storage", "secrets", "schedules", "editor:read", "editor:write", "ui:commands", "ui:navigation", "ui:notices", "ui:panels", "ui:embeds"];
-export type PluginPermission = (typeof PLUGIN_PERMISSIONS)[number];
-export type ExtensionPlatform = "web" | "desktop" | "android" | "ios";
-export interface LocalizedExtensionMetadata {
-    name?: string;
-    description?: string;
-}
-export type ExtensionLocales = Record<string, LocalizedExtensionMetadata>;
-export interface PluginManifest {
-    type: "plugin";
-    id: string;
-    name: string;
-    version: string;
-    apiVersion: typeof PLUGIN_API_VERSION;
-    /** Plugins must delegate ordinary persistent configuration to EdgeEver. */
-    settingsUi: "host";
-    description?: string;
-    /** Localized marketplace and manager copy keyed by a BCP 47 language tag. */
-    locales?: ExtensionLocales;
-    author?: string;
-    entry: string;
-    platforms?: ExtensionPlatform[];
-    permissions: PluginPermission[];
-    networkHosts?: string[];
-    settings?: PluginSettingsSchema;
-}
-export interface PluginSettingListItem {
-    title: string;
-    description?: string;
-}
-export interface PluginSettingList {
-    title?: string;
-    actionLabel?: string;
-    items: PluginSettingListItem[];
-}
-/**
- * Declarative setting metadata. EdgeEver owns the layout, controls, validation,
- * state feedback, and responsive behavior; plugins cannot supply presentation code or styles.
- */
-interface PluginSettingBase {
-    key: string;
-    label: string;
-    description?: string;
-    locales?: Record<string, {
-        label?: string;
-        description?: string;
-        placeholder?: string;
-        options?: Record<string, string>;
-    }>;
-    required?: boolean;
-    /** Host-rendered read-only items, opened from a small entry next to the field. */
-    list?: PluginSettingList;
-}
-export type PluginSettingField = (PluginSettingBase & {
-    type: "text";
-    default?: string;
-    placeholder?: string;
-}) | (PluginSettingBase & {
-    type: "secret";
-    placeholder?: string;
-}) | (PluginSettingBase & {
-    type: "number";
-    default?: number;
-    min?: number;
-    max?: number;
-    step?: number;
-}) | (PluginSettingBase & {
-    type: "boolean";
-    default?: boolean;
-}) | (PluginSettingBase & {
-    type: "select";
-    default?: string;
-    options: Array<{
-        value: string;
-        label: string;
-    }>;
-});
-export interface PluginSettingsSchema {
-    /** Host-rendered fields in display order. Arbitrary UI markup and styling are intentionally unsupported. */
-    fields: PluginSettingField[];
-}
-export type PluginSettingValue = string | number | boolean;
+export * from "./workbench";
+export type { ExtensionPlatform, LocalizedExtensionMetadata, ExtensionLocales, } from "./extension-common";
+export { PLUGIN_API_VERSION, PLUGIN_PERMISSIONS, parseExtensionManifest, type PluginPermission, type PluginManifest, type PluginSettingListItem, type PluginSettingList, type PluginSettingField, type PluginSettingsSchema, type PluginSettingValue, type ExtensionManifest, } from "./manifest";
+export { THEME_API_VERSION, THEME_TOKEN_NAMES, defineTheme, resolveThemeTokens, getThemeContrastWarnings, type ThemeTokenName, type ThemeTokens, type ThemeManifest, type PluginThemeState, type ThemeContrastWarning, type ParseExtensionManifestOptions, } from "./theme";
+export { MARKETPLACE_REGISTRY_VERSION, isReservedMarketplacePluginId, parseMarketplaceRegistry, mergeCommunityMarketplace, rememberMarketplaceRevocations, type MarketplaceEntry, type MarketplaceRevocation, type MarketplaceRegistry, } from "./marketplace";
+export { normalizePluginPanelChrome, type PluginJsonValue, type PluginPanelPresentation, type PluginPanelPurpose, type PluginPanelOpenOptions, type PluginPanelActionVariant, type PluginPanelAction, type PluginPanelSelectOption, type PluginPanelToolbarItem, type PluginPanelEmptyState, type PluginPanelChrome, type PluginPanelShell, type PluginPanelMountContext, type PluginPanelCloseDecision, type PluginPanel, } from "./panel-chrome";
 export declare const PLUGIN_API_ERROR_CODES: readonly ["NOTE_CONFLICT", "RESOURCE_CONFLICT", "INVALID_MARKDOWN_EDIT", "STRUCTURED_NOTE_REQUIRED", "INVALID_STRUCTURED_EDIT", "NOTE_TYPE_MISMATCH", "TABLE_DATA_CHANGES_REQUIRED", "HOST_UPGRADE_REQUIRED"];
 export type PluginApiErrorCode = (typeof PLUGIN_API_ERROR_CODES)[number];
 export interface PluginApiError extends Error {
     code: PluginApiErrorCode;
-}
-export declare const THEME_TOKEN_NAMES: readonly ["color.background", "color.surface", "color.surfaceMuted", "color.sidebar", "color.memoList", "color.editorBackground", "color.selection", "color.hover", "color.text", "color.textMuted", "color.border", "color.accent", "color.accentForeground", "color.success", "color.warning", "color.danger", "color.link", "color.codeBlockBackground", "color.codeBlockText", "color.codeBlockBorder", "color.inlineCodeBackground", "color.inlineCodeText", "color.blockquoteBackground", "color.blockquoteText", "font.body", "font.mono", "font.size", "lineHeight.body", "radius.medium", "density.scale", "editor.contentWidth", "editor.codeBlockHighlight"];
-export type ThemeTokenName = (typeof THEME_TOKEN_NAMES)[number];
-export type ThemeTokens = Partial<Record<ThemeTokenName, string>>;
-export interface ThemeManifest {
-    type: "theme";
-    id: string;
-    name: string;
-    version: string;
-    themeApiVersion: typeof THEME_API_VERSION;
-    description?: string;
-    /** Localized marketplace and manager copy keyed by a BCP 47 language tag. */
-    locales?: ExtensionLocales;
-    author?: string;
-    platforms?: ExtensionPlatform[];
-    modes: Array<"light" | "dark">;
-    /** Optional tokens shared across supported modes. Mode-specific tokens override common values. */
-    common?: ThemeTokens;
-    light?: ThemeTokens;
-    dark?: ThemeTokens;
-}
-export interface PluginThemeState {
-    appearance: "light" | "dark";
-    activeThemeId: string | null;
-    /** False when the active theme does not declare support for the current appearance mode. */
-    applied: boolean;
-    tokens: ThemeTokens;
-}
-export interface ThemeContrastWarning {
-    pair: "text-on-background" | "text-on-surface" | "textMuted-on-surface" | "accentForeground-on-accent" | "codeBlockText-on-codeBlockBackground" | "inlineCodeText-on-inlineCodeBackground" | "blockquoteText-on-blockquoteBackground" | "link-on-editorBackground";
-    foregroundToken: ThemeTokenName;
-    backgroundToken: ThemeTokenName;
-    ratio: number;
-    minimum: number;
-}
-export interface ParseExtensionManifestOptions {
-    /**
-     * When true, unknown theme token keys throw an error (useful for marketplace submission checks).
-     * Defaults to false so clients gracefully ignore newer optional theme tokens.
-     */
-    strictThemeTokens?: boolean;
-    /** Optional callback receiving non-fatal normalization warnings (e.g. ignored unknown tokens). */
-    onWarning?: (warning: string) => void;
-}
-export type ExtensionManifest = PluginManifest | ThemeManifest;
-export declare const MARKETPLACE_REGISTRY_VERSION: "1";
-export interface MarketplaceEntry {
-    id: string;
-    name: string;
-    description: string;
-    locales?: ExtensionLocales;
-    author: string;
-    publisher?: "edgeever";
-    category: string;
-    repositoryUrl: string;
-    distribution: {
-        type: "github";
-        repositoryUrl: string;
-    } | {
-        type: "manifest";
-        manifestUrl: string;
-    };
-    verification: {
-        version: string;
-        checksums?: {
-            manifestJson?: string;
-            mainJs?: string;
-            stylesCss?: string;
-        };
-    };
-    /** SPDX license identifier recorded when a community plugin was admitted. */
-    licenseSpdx?: string;
-    /** 40-character commit recorded for a community plugin release. */
-    sourceRevision?: string;
-    /** Plugin API version this community entry was admitted against. */
-    apiVersion?: string;
-    /** Theme API version this community entry was admitted against. */
-    themeApiVersion?: string;
-    /** Capability snapshot used to detect a later permission expansion. */
-    admitted?: {
-        permissions: string[];
-        networkHosts: string[];
-    };
-    /**
-     * Set only by the client after a signed community registry is merged.
-     * Remote files cannot claim this field.
-     */
-    listing?: "community";
-}
-export interface MarketplaceRevocation {
-    id: string;
-    reason: string;
-    revokedAt: string;
-}
-export interface MarketplaceRegistry {
-    registryVersion: typeof MARKETPLACE_REGISTRY_VERSION;
-    updatedAt: string;
-    entries: MarketplaceEntry[];
-    revocations?: MarketplaceRevocation[];
 }
 export interface PluginNoteSummary {
     kind: PluginNoteKind;
@@ -400,83 +227,6 @@ export interface PluginOpenNoteOptions {
     /** Opens in-note search and reveals the first exact text match. */
     search?: string;
 }
-export type PluginJsonValue = null | boolean | number | string | PluginJsonValue[] | {
-    [key: string]: PluginJsonValue;
-};
-export type PluginPanelPresentation = "dialog" | "fullscreen";
-export type PluginPanelPurpose = "workflow" | "dashboard" | "preview" | "onboarding";
-export interface PluginPanelOpenOptions {
-    state?: PluginJsonValue;
-}
-export type PluginPanelActionVariant = "default" | "primary" | "ghost";
-export interface PluginPanelAction {
-    id: string;
-    label: string;
-    variant?: PluginPanelActionVariant;
-    disabled?: boolean;
-}
-export interface PluginPanelSelectOption {
-    value: string;
-    label: string;
-}
-export type PluginPanelToolbarItem = {
-    type: "search";
-    key: string;
-    placeholder?: string;
-    value?: string;
-} | {
-    type: "tabs";
-    key: string;
-    value?: string;
-    options: PluginPanelSelectOption[];
-} | {
-    type: "select";
-    key: string;
-    label?: string;
-    value?: string;
-    options: PluginPanelSelectOption[];
-} | {
-    type: "button";
-    key: string;
-    label: string;
-    variant?: PluginPanelActionVariant;
-    disabled?: boolean;
-};
-export interface PluginPanelEmptyState {
-    title: string;
-    description?: string;
-    action?: PluginPanelAction;
-}
-/**
- * Host-rendered panel chrome. Plugins describe intent; EdgeEver owns layout and controls.
- * Callbacks stay in-memory and are not serialized with panel open state.
- */
-export interface PluginPanelChrome {
-    header?: {
-        title?: string;
-        /** Pass `null` to hide the host's default panel description. */
-        description?: string | null;
-        actions?: PluginPanelAction[];
-    };
-    toolbar?: PluginPanelToolbarItem[];
-    empty?: PluginPanelEmptyState | null;
-    onAction?: (id: string) => void;
-    onChange?: (key: string, value: string) => void;
-}
-export interface PluginPanelShell {
-    set(chrome: PluginPanelChrome): void;
-}
-export interface PluginPanelMountContext {
-    state: PluginJsonValue | null;
-    requestClose(): Promise<void>;
-    /** Host-rendered header, toolbar, and empty state. `set` is a no-op when the host has no chrome adapter. */
-    shell: PluginPanelShell;
-}
-export type PluginPanelCloseDecision = boolean | {
-    title: string;
-    message: string;
-    confirmLabel?: string;
-};
 export interface PluginEmbedInput {
     type: string;
     resourceId: string;
@@ -494,15 +244,6 @@ export interface PluginEmbedInstance extends PluginEmbedInput {
 export interface PluginEmbedRenderer {
     type: string;
     mount(container: HTMLElement, embed: PluginEmbedInstance): void | (() => void) | Promise<void | (() => void)>;
-}
-export interface PluginPanel {
-    id: string;
-    title: string;
-    /** Business purpose of this panel. Custom settings pages are intentionally unsupported. */
-    purpose: PluginPanelPurpose;
-    presentation?: PluginPanelPresentation;
-    mount(container: HTMLElement, context: PluginPanelMountContext): void | (() => void) | Promise<void | (() => void)>;
-    beforeClose?(): PluginPanelCloseDecision | Promise<PluginPanelCloseDecision>;
 }
 export declare const PLUGIN_SIDEBAR_ICONS: readonly ["list-todo", "calendar", "bell", "inbox", "sparkles", "bookmark", "compass", "puzzle", "rss", "network"];
 export type PluginSidebarIcon = (typeof PLUGIN_SIDEBAR_ICONS)[number];
@@ -789,6 +530,8 @@ export interface PluginContext {
     ui: {
         showNotice(message: string): void;
         openNote(noteId: string, options?: PluginOpenNoteOptions): Promise<void>;
+        openNotebook(notebookId: string): Promise<void>;
+        openTag(tag: string): Promise<void>;
         sidebar: {
             registerItem(item: PluginSidebarItemInput): PluginSidebarItemHandle;
         };
@@ -804,6 +547,10 @@ export interface PluginContext {
             register(panel: PluginPanel): () => void;
             open(panelId: string, options?: PluginPanelOpenOptions): Promise<void>;
         };
+        workbench: {
+            registerWidget(widget: PluginWorkbenchWidget): () => void;
+            open(): Promise<void>;
+        };
     };
 }
 export interface EdgeEverPlugin {
@@ -811,19 +558,3 @@ export interface EdgeEverPlugin {
     deactivate?(): void | Promise<void>;
 }
 export declare const definePlugin: <T extends EdgeEverPlugin>(plugin: T) => T;
-export declare const defineTheme: <T extends ThemeManifest>(theme: T) => T;
-/** Strips unknown fields and clamps sizes so host chrome rendering stays bounded. */
-export declare const normalizePluginPanelChrome: (value: PluginPanelChrome | null | undefined) => PluginPanelChrome;
-export declare const resolveThemeTokens: (theme: Pick<ThemeManifest, "modes" | "common" | "light" | "dark">, appearance: "light" | "dark") => ThemeTokens | null;
-export declare const getThemeContrastWarnings: (tokens: ThemeTokens) => ThemeContrastWarning[];
-export declare const parseExtensionManifest: (value: unknown, options?: ParseExtensionManifestOptions) => ExtensionManifest;
-export declare const isReservedMarketplacePluginId: (id: string) => boolean;
-export declare const parseMarketplaceRegistry: (value: unknown) => MarketplaceRegistry;
-/**
- * Overlay a signed community registry onto the bundled official list.
- * Official entries, their repository URLs, and `publisher: "edgeever"` stay
- * on the bundled list. A signature does not make a remote entry official.
- */
-export declare const mergeCommunityMarketplace: (bundled: MarketplaceRegistry, community: MarketplaceRegistry | null, revokedIds: ReadonlySet<string>) => MarketplaceRegistry;
-/** Revocation ids only grow. A later record may replace the reason, never remove the id. */
-export declare const rememberMarketplaceRevocations: (existing: readonly MarketplaceRevocation[], incoming: readonly MarketplaceRevocation[]) => MarketplaceRevocation[];

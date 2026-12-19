@@ -97,6 +97,21 @@ export function TableRecordCardFields({
             return <SelectOptionBadge key={field.id} value={formatted} field={field} className="max-w-40" />;
           }
 
+          if (field.type === "multiSelect" && Array.isArray(value)) {
+            const tags = value.filter((item): item is string => typeof item === "string" && Boolean(item));
+            if (tags.length === 0) return null;
+            return (
+              <div key={field.id} className="flex flex-wrap items-center gap-1">
+                {tags.slice(0, 4).map((tag) => (
+                  <SelectOptionBadge key={tag} value={tag} field={field} className="max-w-36" />
+                ))}
+                {tags.length > 4 && (
+                  <span className="text-[11px] tabular-nums text-muted-foreground">+{tags.length - 4}</span>
+                )}
+              </div>
+            );
+          }
+
           if (field.type === "checkbox") {
             return (
               <span
@@ -199,6 +214,22 @@ export function TableRecordCardFields({
             <div key={field.id} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
               <span className="max-w-full truncate text-[11px] text-muted-foreground">{field.name}</span>
               <SelectOptionBadge value={formatted} field={field} />
+            </div>
+          );
+        }
+
+        if (field.type === "multiSelect" && Array.isArray(value)) {
+          const tags = value.filter((item): item is string => typeof item === "string" && Boolean(item));
+          if (tags.length === 0) return null;
+          return (
+            <div key={field.id} className="flex min-w-0 flex-wrap items-center gap-1 text-xs">
+              <span className="max-w-full truncate text-[11px] text-muted-foreground">{field.name}</span>
+              {tags.slice(0, 5).map((tag) => (
+                <SelectOptionBadge key={tag} value={tag} field={field} />
+              ))}
+              {tags.length > 5 && (
+                <span className="text-[11px] tabular-nums text-muted-foreground">+{tags.length - 5}</span>
+              )}
             </div>
           );
         }

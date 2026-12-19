@@ -10,9 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (day: Date) => `${String(day.getFullYear()).padStart(4, "0")}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 
-export function DatePicker({ value, onChange, label, withTime, disabled, className, required }: {
+export function DatePicker({ value, onChange, label, withTime, disabled, className, required, quietEmpty = false }: {
   value: string; onChange: (value: string) => void; label: string; withTime?: boolean;
-  disabled?: boolean; className?: string; required?: boolean;
+  disabled?: boolean; className?: string; required?: boolean; quietEmpty?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -32,6 +32,7 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
     setMonth(next);
   };
   const display = selected && withTime ? `${dayKey(selected)} ${pad(selected.getHours())}:${pad(selected.getMinutes())}` : value;
+  const isQuietEmpty = quietEmpty && !value;
   return <Popover open={open} onOpenChange={next => {
     if (next) {
       const initial = selected ?? new Date();
@@ -43,8 +44,33 @@ export function DatePicker({ value, onChange, label, withTime, disabled, classNa
   }}>
     <PopoverTrigger asChild>
       <Button type="button" variant="outline" disabled={disabled} aria-label={label} data-value={value}
-        className={cn("h-9 min-w-0 justify-start gap-2 px-2 font-normal tabular-nums", !value && "text-muted-foreground", className)}>
-        <CalendarDays className="size-3.5 shrink-0" /><span className="truncate">{display || t("datePicker.choose")}</span>
+        className={cn("h-9 min-w-0 justify-start gap-1.5 px-2 font-normal tabular-nums", !value && "text-slate-400", className)}>
+        {isQuietEmpty ? (
+          <>
+            {!open && (
+              <span
+                aria-hidden="true"
+                className="text-slate-300 dark:text-slate-400/40 md:group-hover/cell:hidden md:group-focus-within/cell:hidden"
+              >
+                —
+              </span>
+            )}
+            <span
+              className={cn(
+                "min-w-0 items-center gap-1.5 text-xs text-slate-400",
+                open ? "inline-flex" : "inline-flex md:hidden md:group-hover/cell:inline-flex md:group-focus-within/cell:inline-flex",
+              )}
+            >
+              <CalendarDays className="size-3.5 shrink-0 text-slate-400/80" aria-hidden="true" />
+              <span className="truncate">{t("datePicker.choose")}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <CalendarDays className="size-3.5 shrink-0 text-slate-400/80" aria-hidden="true" />
+            <span className="truncate">{display || t("datePicker.choose")}</span>
+          </>
+        )}
       </Button>
     </PopoverTrigger>
     {required && <input type="text" className="sr-only" tabIndex={-1} aria-label={label} required value={value} onChange={() => {}} />}

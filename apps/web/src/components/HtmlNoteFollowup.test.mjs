@@ -24,24 +24,24 @@ describe("HTML note context menu actions", () => {
   });
 
   test("gates the list context menu entries and keeps HTML export wired", () => {
-    const source = read("./MemoListPane.tsx");
+    const source = read("./memo-list/MemoListContextMenu.tsx");
     const start = source.indexOf("data-memo-actions-menu");
     const menu = source.slice(start, source.indexOf("</DropdownMenuContent>", start));
     expect(start).toBeGreaterThan(-1);
 
     for (const action of ["export-markdown", "export-html", "export-pdf", "share-image", "save-as-template"]) {
       expect(menu).toContain(`{supportsMemoDocumentAction(memoContextMenu.memo, "${action}") && (`);
-      expect(menu.split(`requestContextDocumentAction("${action}")`).length - 1).toBe(1);
+      expect(menu.split(`onRequestDocumentAction("${action}")`).length - 1).toBe(1);
     }
-    expect(menu).toContain('requestContextDocumentAction("export-html")');
-    expect(menu).toContain('requestContextDocumentAction("save-as-template")');
+    expect(menu).toContain('onRequestDocumentAction("export-html")');
+    expect(menu).toContain('onRequestDocumentAction("save-as-template")');
     expect(menu).toContain("!memoContextMenu.memo.html &&");
-    expect(menu).toContain('requestContextDocumentAction("share")');
+    expect(menu).toContain('onRequestDocumentAction("share")');
   });
 
   test("HTML editor consumes list document action requests and exports the current source", () => {
     const source = read("./HtmlEditorPane.tsx");
-    const workspace = read("./WorkspaceApp.tsx");
+    const workspace = read("./workspace/WorkspaceEditorSurface.tsx");
     expect(source).toContain('import { downloadHtmlNoteSource } from "@/lib/html-source-export";');
     expect(source).toContain("documentActionRequest?: MemoDocumentActionRequest | null;");
     expect(source).toContain("onDocumentActionConsumed?: (requestId: number) => void;");
@@ -67,7 +67,7 @@ describe("HTML note context menu actions", () => {
   });
 
   test("saving an HTML note as a template forwards its stored content", () => {
-    const workspace = read("./WorkspaceApp.tsx");
+    const workspace = read("../hooks/useWorkspaceMutations.ts");
     const start = workspace.indexOf("const handleSaveAsTemplate = async (memo: MemoDetail, name: string) => {");
     const handler = workspace.slice(start, workspace.indexOf("const handleUseSavedTemplate", start));
     expect(start).toBeGreaterThan(-1);
@@ -127,7 +127,7 @@ describe("HTML import entry points", () => {
   test("adds Import HTML beside Import Markdown in both notebook menus and wires the notebook destination", () => {
     const tree = read("./NotebookTreeItem.tsx");
     const pane = read("./NotebookPane.tsx");
-    const workspace = read("./WorkspaceApp.tsx");
+    const workspace = read("./workspace/WorkspaceSidebarAndList.tsx");
     expect(tree).toContain("onImportHtml: (notebookId: string) => void;");
     expect(tree.split("onImportHtml={onImportHtml}").length - 1).toBeGreaterThan(0);
     expect(tree.split("onImportHtml(node.id)").length - 1).toBeGreaterThan(0);
@@ -136,14 +136,14 @@ describe("HTML import entry points", () => {
     expect(tree).toContain('t("noteImport.markdownImport")');
     expect(pane).toContain("onImportHtml: (notebookId: string) => void;");
     expect(pane).toContain("onImportHtml={onImportHtml}");
-    expect(workspace).toContain('onImportHtml={notebookId => noteImport.open("html", notebookId)}');
-    expect(workspace).toContain('onImportMarkdown={notebookId => noteImport.open("markdown", notebookId)}');
+    expect(workspace).toContain('onImportHtml={(notebookId) => runtime.noteImport.open("html", notebookId)}');
+    expect(workspace).toContain('onImportMarkdown={(notebookId) => runtime.noteImport.open("markdown", notebookId)}');
   });
 
   test("single-file list drop accepts Markdown and HTML without changing the Markdown path", () => {
-    const workspace = read("./WorkspaceApp.tsx");
+    const workspace = read("../hooks/useWorkspaceDesktopImports.ts");
     const handlerStart = workspace.indexOf("const handleImportMarkdownFiles = async");
-    const handler = workspace.slice(handlerStart, workspace.indexOf("const handleSaveAsTemplate", handlerStart));
+    const handler = workspace.slice(handlerStart, workspace.indexOf("  useEffect(() => {", handlerStart));
     expect(handlerStart).toBeGreaterThan(-1);
     expect(workspace).toContain('import { isHtmlFile, readHtmlFile } from "@/lib/html-file-import";');
     expect(handler).toContain("const [file] = files;");
@@ -151,7 +151,7 @@ describe("HTML import entry points", () => {
     expect(handler).toContain("if (!isMarkdownFile(file) && !htmlFile) {");
     expect(handler).toContain("const htmlPayload = htmlFile ? await readHtmlFile(file) : null;");
     expect(handler).toContain("const payload = htmlPayload ?? await readMarkdownFile(file);");
-    expect(handler).toContain("await createMemoMutation.mutateAsync({");
+    expect(handler).toContain("await createMemoMutateAsync({");
     expect(handler).toContain("title: payload.title,");
     expect(handler).toContain("contentJson: htmlPayload?.contentJson,");
     expect(handler).toContain("contentMarkdown: payload.contentMarkdown,");

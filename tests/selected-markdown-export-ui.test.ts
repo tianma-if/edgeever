@@ -5,9 +5,15 @@ const readSource = (path: string) => readFileSync(new URL(path, import.meta.url)
 
 describe("selected Markdown ZIP export UI", () => {
   test("exposes Markdown ZIP export in desktop and mobile bulk actions", () => {
-    const memoListSource = readSource("../apps/web/src/components/MemoListPane.tsx");
+    const memoListSource = [
+      readSource("../apps/web/src/components/MemoListPane.tsx"),
+      readSource("../apps/web/src/components/memo-list/MemoSelectionActionBar.tsx"),
+    ].join("\n");
     const mobileSheetSource = readSource("../apps/web/src/components/MemoListMobileSheets.tsx");
-    const workspaceSource = readSource("../apps/web/src/components/WorkspaceApp.tsx");
+    const workspaceSource = [
+      readSource("../apps/web/src/components/WorkspaceApp.tsx"),
+      readSource("../apps/web/src/hooks/useWorkspaceSelectionActions.ts"),
+    ].join("\n");
 
     expect(memoListSource).toContain('t("workspace.selection.export")');
     expect(memoListSource).toContain("onExportSelectedMemos()");
@@ -20,7 +26,10 @@ describe("selected Markdown ZIP export UI", () => {
   });
 
   test("shows the desktop bulk action card even when a diagram note is open", () => {
-    const workspaceSource = readSource("../apps/web/src/components/WorkspaceApp.tsx");
+    const workspaceSource = [
+      readSource("../apps/web/src/components/workspace/WorkspaceRightPane.tsx"),
+      readSource("../apps/web/src/components/workspace/WorkspaceEditorSurface.tsx"),
+    ].join("\n");
     const selectionOverride = workspaceSource.indexOf("memoSelectionModeActive ? (");
     const diagramPane = workspaceSource.indexOf("<DiagramEditorPane");
 

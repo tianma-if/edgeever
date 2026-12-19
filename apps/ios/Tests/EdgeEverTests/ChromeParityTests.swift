@@ -90,7 +90,12 @@ final class ChromeParityTests: XCTestCase {
     // MARK: - Structural source parity (read shipped Swift files)
 
     func testMemoEditViewUsesCreateChromeNotFormToolbar() throws {
-        let src = try readShippedSource("Features/Workspace/MemoEditView.swift")
+        let src = try readShippedSources([
+            "Features/Workspace/MemoEditView.swift",
+            "Features/Workspace/MemoEditView+Persistence.swift",
+            "Features/Workspace/MemoEditView+MediaAndAI.swift",
+            "Features/Workspace/MemoEditPickers.swift",
+        ])
         // Must implement Android create shell roles
         XCTAssertTrue(src.contains("CreateMemoChrome.header") || src.contains("createMemoHeader"), src)
         XCTAssertTrue(src.contains("CreateMemoChrome.back"), "missing back chrome")
@@ -125,7 +130,11 @@ final class ChromeParityTests: XCTestCase {
     }
 
     func testRegularCreateNeverRestoresOrPersistsPreviousCreateContent() throws {
-        let src = try readShippedSource("Features/Workspace/MemoEditView.swift")
+        let src = try readShippedSources([
+            "Features/Workspace/MemoEditView.swift",
+            "Features/Workspace/MemoEditView+Persistence.swift",
+            "Features/Workspace/MemoEditView+MediaAndAI.swift",
+        ])
 
         XCTAssertFalse(
             src.contains("env.drafts.read(scope: scope, key: DraftRepository.newKey)"),
@@ -142,7 +151,10 @@ final class ChromeParityTests: XCTestCase {
     }
 
     func testMemoEditViewAutoPersistsNonEmptyCreatesAndFlushesOnBackground() throws {
-        let src = try readShippedSource("Features/Workspace/MemoEditView.swift")
+        let src = try readShippedSources([
+            "Features/Workspace/MemoEditView.swift",
+            "Features/Workspace/MemoEditView+Persistence.swift",
+        ])
 
         XCTAssertTrue(src.contains("@Environment(\\.scenePhase)"), "editor must observe scenePhase")
         XCTAssertTrue(src.contains("willResignActiveNotification"), "editor must flush immediately on resignActive")
@@ -156,7 +168,12 @@ final class ChromeParityTests: XCTestCase {
     }
 
     func testMemoDetailViewUsesDetailChromeAndEditFab() throws {
-        let src = try readShippedSource("Features/Workspace/MemoDetailView.swift")
+        let src = try readShippedSources([
+            "Features/Workspace/MemoDetailView.swift",
+            "Features/Workspace/MemoDetailView+Actions.swift",
+            "Features/Workspace/MemoDetailView+Banners.swift",
+            "Features/Workspace/MemoDetailView+ImageExport.swift",
+        ])
         XCTAssertTrue(src.contains("DetailMemoChrome.header") || src.contains("detailHeader"), src)
         XCTAssertTrue(src.contains("DetailMemoChrome.syncStatus"), "missing sync chip")
         XCTAssertTrue(src.contains("DetailMemoChrome.share"), "missing share action")
@@ -181,7 +198,11 @@ final class ChromeParityTests: XCTestCase {
     }
 
     func testWorkspaceIncludesAndroidBatchAndWebClipActions() throws {
-        let view = try readShippedSource("Features/Workspace/WorkspaceView.swift")
+        let view = try readShippedSources([
+            "Features/Workspace/WorkspaceView.swift",
+            "Features/Workspace/WorkspaceView+ShareImport.swift",
+            "Features/Workspace/WorkspaceSelectionSheets.swift",
+        ])
         let store = try readShippedSource("Features/Workspace/WorkspaceStore.swift")
         XCTAssertTrue(view.contains("SelectionMoreSheet"))
         XCTAssertTrue(view.contains("全选当前列表"))
@@ -309,7 +330,10 @@ final class ChromeParityTests: XCTestCase {
     }
 
     func testMemoEditorOffersCameraAndLibrarySources() throws {
-        let source = try readShippedSource("Features/Workspace/MemoEditView.swift")
+        let source = try readShippedSources([
+            "Features/Workspace/MemoEditView.swift",
+            "Features/Workspace/MemoEditView+MediaAndAI.swift",
+        ])
         XCTAssertTrue(source.contains("showImageSourcePicker = true"))
         XCTAssertTrue(source.contains("SystemCameraPicker"))
         XCTAssertTrue(source.contains("SystemImagePicker"))
@@ -318,7 +342,10 @@ final class ChromeParityTests: XCTestCase {
     }
 
     func testWorkspaceConsumesPendingShareOnForegroundAndDismissals() throws {
-        let workspace = try readShippedSource("Features/Workspace/WorkspaceView.swift")
+        let workspace = try readShippedSources([
+            "Features/Workspace/WorkspaceView.swift",
+            "Features/Workspace/WorkspaceView+ShareImport.swift",
+        ])
         XCTAssertTrue(workspace.contains("if phase == .active { consumeIncomingContent() }"))
         XCTAssertTrue(workspace.contains("consumeIncomingContent()"))
         XCTAssertTrue(workspace.contains("ShareHandoffStore.canConsumeIncomingShare("))
@@ -342,6 +369,10 @@ final class ChromeParityTests: XCTestCase {
         let iosRoot = testsDir.deletingLastPathComponent().deletingLastPathComponent()
         let url = iosRoot.appendingPathComponent("EdgeEver").appendingPathComponent(relativeUnderEdgeEver)
         return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    private func readShippedSources(_ relativePaths: [String]) throws -> String {
+        try relativePaths.map(readShippedSource).joined(separator: "\n")
     }
 
     private func readIOSFile(_ relativeUnderIOS: String) throws -> String {

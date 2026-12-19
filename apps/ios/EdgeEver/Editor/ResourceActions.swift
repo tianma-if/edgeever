@@ -10,12 +10,33 @@ struct ResourceTarget: Equatable, Hashable, Identifiable {
     var href: String
     var filename: String
     var resourceId: String
+    var mimeType: String? = nil
 
     var id: String { "\(kind.rawValue):\(resourceId)" }
 
     enum Kind: String, Equatable {
         case image
         case attachment
+    }
+
+    private static let videoExtensions: Set<String> = [
+        "mp4", "mov", "m4v", "webm", "ogv", "3gp", "mkv", "avi"
+    ]
+
+    var isVideo: Bool {
+        guard kind == .attachment else { return false }
+        let normalizedMime = (mimeType ?? "")
+            .split(separator: ";", maxSplits: 1)
+            .first?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        if normalizedMime.hasPrefix("video/") {
+            return true
+        }
+        let ext = (filename as NSString).pathExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return Self.videoExtensions.contains(ext)
     }
 
     /// Extract resource id from `/api/v1/resources/:id/blob` — matches shared `getResourceIdFromUrl`.
@@ -48,11 +69,15 @@ struct ResourceTarget: Equatable, Hashable, Identifiable {
             }
             return "/api/v1/resources/\(id)/blob"
         }()
+        let rawMime = (obj["mimeType"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let mimeType = rawMime?.isEmpty == false ? rawMime : nil
         return ResourceTarget(
             kind: kind,
             href: blobHref,
             filename: cleanName.isEmpty ? (kind == .image ? "image-\(id)" : id) : cleanName,
-            resourceId: id
+            resourceId: id,
+            mimeType: mimeType
         )
     }
 
@@ -98,6 +123,7 @@ struct ResourceActionSheet: View {
     let target: ResourceTarget
     /// When false, rename/delete are disabled (local-only / deleted memo).
     var canMutate: Bool = true
+    var onPlayVideo: ((ResourceTarget) -> Void)? = nil
     var onContentChanged: (() -> Void)?
 
     @State private var mode: Mode = .actions
@@ -301,6 +327,17 @@ struct ResourceActionSheet: View {
     private var actionsBody: some View {
         VStack(spacing: 2) {
             if target.kind == .attachment {
+                if target.isVideo, let onPlayVideo {
+                    actionRow(
+                        systemImage: "play.circle",
+                        label: env.preferences.t("播放视频", en: "Play video", pl: "Odtwórz wideo"),
+                        danger: false,
+                        disabled: false
+                    ) {
+                        dismiss()
+                        onPlayVideo(target)
+                    }
+                }
                 actionRow(
                     systemImage: "eye",
                     label: env.preferences.t("预览", en: "Preview", pl: "Podgląd"),

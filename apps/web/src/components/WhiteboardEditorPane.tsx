@@ -3,56 +3,36 @@ import {
   Excalidraw,
   MainMenu,
   exportToBlob,
-  exportToSvg,
   getNonDeletedElements,
   loadFromBlob,
   serializeAsJSON,
 } from "@excalidraw/excalidraw";
 import {
   createWhiteboardDocument,
-  normalizeWhiteboardTexts,
   parseWhiteboardDocument,
   type MemoDetail,
   type MemoEditSession,
   type Notebook,
   type WhiteboardDocument,
 } from "@edgeever/shared";
-import {
-  ArrowLeft,
-  ChevronDown,
-  Copy,
-  Download,
-  LoaderCircle,
-  RefreshCw,
-  Save,
-  Upload,
-} from "lucide-react";
-import {
-  type ComponentProps,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { LoaderCircle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useAppearanceTheme } from "@/components/ThemeProvider";
 import { api } from "@/lib/api";
 import { getNotebookMoveOptions } from "@/lib/app-helpers";
-import { copyImageBlobToClipboard } from "@/lib/clipboard";
-import { downloadBlob } from "@/lib/infographic-image-export";
 import { isLocalMemoId } from "@/lib/local-mirror";
 import type { EdgeEverRepository } from "@/lib/repository";
-import { advanceStructuredMemoSyncBase, retainNewerStructuredMemoSyncBase } from "@/lib/structured-memo-sync";
-import { MEMO_ID_REMAPPED_EVENT, MEMO_SYNC_ACKNOWLEDGED_EVENT, notifySyncQueueChanged } from "@/lib/sync-events";
+import {
+  advanceStructuredMemoSyncBase,
+  retainNewerStructuredMemoSyncBase,
+} from "@/lib/structured-memo-sync";
+import {
+  MEMO_ID_REMAPPED_EVENT,
+  MEMO_SYNC_ACKNOWLEDGED_EVENT,
+  notifySyncQueueChanged,
+} from "@/lib/sync-events";
 import { parseTagsText } from "@/lib/utils";
 import {
   classifyWhiteboardUpdate,
@@ -70,83 +50,19 @@ import {
   createLocalEditSession,
   requiresLocalEditSession,
 } from "./editor/editor-pane-helpers";
-import { IconTooltip } from "./editor/EditorPaneChrome";
+import { useWhiteboardImportExport } from "./whiteboard/useWhiteboardImportExport";
+import { WhiteboardEditorHeader } from "./whiteboard/WhiteboardEditorHeader";
 import {
-  MEMO_EDITOR_METADATA_ROW_CLASS_NAME,
-  MEMO_EDITOR_TOP_ROW_CLASS_NAME,
-} from "./MemoEditorChromeDensity";
-import { MemoEditorHeaderActions } from "./MemoEditorHeaderActions";
-import { MemoEditorMetadataRow } from "./MemoEditorMetadataRow";
-import {
-  MemoEditorFocusModeButton,
-  MemoEditorTopRowLeading,
-} from "./MemoEditorTopRowLeading";
-import { MemoTitleInput } from "./MemoTitleInput";
-
-type ExcalidrawComponentProps = ComponentProps<typeof Excalidraw>;
-type ExcalidrawChangeHandler = NonNullable<ExcalidrawComponentProps["onChange"]>;
-type ExcalidrawElements = Parameters<ExcalidrawChangeHandler>[0];
-type ExcalidrawAppState = Parameters<ExcalidrawChangeHandler>[1];
-type ExcalidrawFiles = Parameters<ExcalidrawChangeHandler>[2];
-type ExcalidrawApi = Parameters<NonNullable<ExcalidrawComponentProps["excalidrawAPI"]>>[0];
-type ExcalidrawInitialData = Awaited<
-  Exclude<ExcalidrawComponentProps["initialData"], (() => unknown) | undefined>
->;
-
-const EXCALIDRAW_LANG_MAP: Record<string, string> = {
-  "zh-CN": "zh-CN",
-  "zh-TW": "zh-TW",
-  "en-US": "en",
-  en: "en",
-  ja: "ja-JP",
-  pl: "pl-PL",
-  ru: "ru-RU",
-  es: "es-ES",
-  de: "de-DE",
-  fr: "fr-FR",
-};
-
-const resolveExcalidrawLangCode = (language: string) =>
-  EXCALIDRAW_LANG_MAP[language] ?? EXCALIDRAW_LANG_MAP[language.split("-")[0] ?? ""] ?? "en";
-
-const computeSceneFingerprint = (
-  elements: ExcalidrawElements,
-  appState: Partial<ExcalidrawAppState>,
-  files: ExcalidrawFiles,
-) => {
-  const nonDeleted = getNonDeletedElements(elements);
-  const elementsDigest = elements
-    .map((element) => `${element.id}:${element.version}:${element.versionNonce ?? ""}:${element.isDeleted ? 1 : 0}`)
-    .join("|");
-  const fileIds = Object.keys(files)
-    .sort()
-    .map((id) => `${id}:${files[id]?.dataURL?.length ?? 0}`)
-    .join(",");
-  return `${nonDeleted.length}:${appState.viewBackgroundColor ?? ""}:${fileIds}:${elementsDigest}`;
-};
-
-const safeLocalStorage = () => {
-  try {
-    return typeof window !== "undefined" ? window.localStorage : null;
-  } catch {
-    return null;
-  }
-};
-
-const DRAFT_UNSAVED_FINGERPRINT = "__draft_unsaved__";
-
-const extractWhiteboardTexts = (elements: ExcalidrawElements): string[] => {
-  const texts: string[] = [];
-  for (const element of getNonDeletedElements(elements)) {
-    if (element.type === "text" && typeof element.text === "string" && element.text.trim()) {
-      texts.push(element.text);
-    }
-  }
-  return normalizeWhiteboardTexts(texts);
-};
-
-const sanitizeFilename = (title: string, fallback: string) =>
-  title.trim().replace(/[\\/:*?"<>|]/g, "_") || fallback;
+  computeSceneFingerprint,
+  DRAFT_UNSAVED_FINGERPRINT,
+  extractWhiteboardTexts,
+  resolveExcalidrawLangCode,
+  safeLocalStorage,
+  type ExcalidrawApi,
+  type ExcalidrawChangeHandler,
+  type ExcalidrawInitialData,
+  type WhiteboardSceneSnapshot,
+} from "./whiteboard/whiteboard-scene-helpers";
 
 type Props = {
   memo: MemoDetail;
@@ -195,7 +111,6 @@ export default function WhiteboardEditorPane({
   const [error, setError] = useState<string | null>(null);
   const [conflictMemo, setConflictMemo] = useState<MemoDetail | null>(null);
   const [toast, setToast] = useState("");
-  const [exporting, setExporting] = useState(false);
   const [mobileNotebookPickerOpen, setMobileNotebookPickerOpen] = useState(false);
   const [notebookUpdatePending, setNotebookUpdatePending] = useState(false);
 
@@ -212,12 +127,7 @@ export default function WhiteboardEditorPane({
   const remapWaitersRef = useRef<Array<(memoId: string) => void>>([]);
   const savedFingerprintRef = useRef<string | null>(null);
   const lastSavedSceneJsonRef = useRef<string | null>(null);
-  const latestSceneRef = useRef<{
-    elements: ExcalidrawElements;
-    appState: ExcalidrawAppState;
-    files: ExcalidrawFiles;
-    fingerprint: string;
-  } | null>(null);
+  const latestSceneRef = useRef<WhiteboardSceneSnapshot | null>(null);
   const documentRef = useRef(document);
   documentRef.current = document;
   const titleRef = useRef(title);
@@ -252,7 +162,7 @@ export default function WhiteboardEditorPane({
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const getCurrentScene = useCallback(() => {
+  const getCurrentScene = useCallback((): WhiteboardSceneSnapshot | null => {
     const instance = excalidrawApiRef.current;
     if (instance) {
       const elements = instance.getSceneElements();
@@ -844,127 +754,24 @@ export default function WhiteboardEditorPane({
     [],
   );
 
-  const handleExportPng = async () => {
-    const scene = getCurrentScene();
-    const nonDeleted = scene ? getNonDeletedElements(scene.elements) : [];
-    if (!scene || nonDeleted.length === 0) {
-      setError(t("whiteboard.emptyCanvas"));
-      return;
-    }
-    setExporting(true);
-    setError(null);
-    try {
-      const blob = await exportToBlob({
-        elements: nonDeleted,
-        appState: {
-          ...scene.appState,
-          exportWithDarkMode: excalidrawTheme === "dark",
-          exportBackground: true,
-        },
-        files: scene.files,
-        mimeType: "image/png",
-      });
-      downloadBlob(blob, `${sanitizeFilename(title, "whiteboard")}.png`);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("whiteboard.error"));
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleExportSvg = async () => {
-    const scene = getCurrentScene();
-    const nonDeleted = scene ? getNonDeletedElements(scene.elements) : [];
-    if (!scene || nonDeleted.length === 0) {
-      setError(t("whiteboard.emptyCanvas"));
-      return;
-    }
-    setExporting(true);
-    setError(null);
-    try {
-      const svg = await exportToSvg({
-        elements: nonDeleted,
-        appState: {
-          ...scene.appState,
-          exportWithDarkMode: excalidrawTheme === "dark",
-          exportBackground: true,
-        },
-        files: scene.files,
-      });
-      const serialized = new XMLSerializer().serializeToString(svg);
-      downloadBlob(
-        new Blob([serialized], { type: "image/svg+xml;charset=utf-8" }),
-        `${sanitizeFilename(title, "whiteboard")}.svg`,
-      );
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("whiteboard.error"));
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleExportExcalidrawFile = () => {
-    const scene = getCurrentScene();
-    if (!scene) return;
-    const json = serializeAsJSON(scene.elements, scene.appState, scene.files, "local");
-    downloadBlob(
-      new Blob([json], { type: "application/vnd.excalidraw+json" }),
-      `${sanitizeFilename(title, "whiteboard")}.excalidraw`,
-    );
-  };
-
-  const handleCopyImage = async () => {
-    const scene = getCurrentScene();
-    const nonDeleted = scene ? getNonDeletedElements(scene.elements) : [];
-    if (!scene || nonDeleted.length === 0) {
-      setError(t("whiteboard.emptyCanvas"));
-      return;
-    }
-    setExporting(true);
-    setError(null);
-    try {
-      const blob = await exportToBlob({
-        elements: nonDeleted,
-        appState: {
-          ...scene.appState,
-          exportWithDarkMode: excalidrawTheme === "dark",
-          exportBackground: true,
-        },
-        files: scene.files,
-        mimeType: "image/png",
-      });
-      if (!(await copyImageBlobToClipboard(blob))) {
-        throw new Error(t("whiteboard.copyFailed"));
-      }
-      setToast(t("whiteboard.copied"));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("whiteboard.copyFailed"));
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const handleImportFile = async (file: File) => {
-    if (!editable) return;
-    setError(null);
-    try {
-      const loaded = await loadFromBlob(file, null, null);
-      const instance = excalidrawApiRef.current;
-      if (instance) {
-        if (loaded.files && Object.keys(loaded.files).length > 0) {
-          instance.addFiles(Object.values(loaded.files));
-        }
-        instance.updateScene({
-          elements: loaded.elements,
-          appState: loaded.appState,
-        });
-        instance.scrollToContent(loaded.elements, { fitToContent: true });
-      }
-      setSceneDirty(true);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t("whiteboard.loadError"));
-    }
-  };
+  const {
+    exporting,
+    handleExportPng,
+    handleExportSvg,
+    handleExportExcalidrawFile,
+    handleCopyImage,
+    handleImportFile,
+  } = useWhiteboardImportExport({
+    editable,
+    title,
+    excalidrawTheme,
+    excalidrawApiRef,
+    getCurrentScene,
+    setSceneDirty,
+    setError,
+    setToast,
+    t,
+  });
 
   const handleReloadFromConflict = () => {
     const nextMemo = conflictMemo ?? currentMemoRef.current;
@@ -981,236 +788,79 @@ export default function WhiteboardEditorPane({
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-card" data-whiteboard-workbench>
-      <header className="shrink-0 border-b border-slate-200 bg-card">
-        <div className={MEMO_EDITOR_TOP_ROW_CLASS_NAME}>
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-4 sm:flex-nowrap">
-            <MemoEditorTopRowLeading
-              mobileBackButton={
-                <IconTooltip label={t("whiteboard.back")}>
-                  <Button
-                    className="lg:hidden"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("whiteboard.back")}
-                    onClick={() => {
-                      void (async () => {
-                        if (!dirty || (await saveRef.current({ flushSync: true }))) onBackToList();
-                      })();
-                    }}
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </Button>
-                </IconTooltip>
-              }
-              titleInput={
-                <MemoTitleInput
-                  value={title}
-                  onValueChange={(value) => {
-                    if (errorRef.current) setError(null);
-                    setTitle(value);
-                  }}
-                  readOnly={!editable}
-                  placeholder={t("whiteboard.name")}
-                  ariaLabel={t("whiteboard.title")}
-                />
-              }
-            />
-            <MemoEditorMetadataRow
-              rowClassName={MEMO_EDITOR_METADATA_ROW_CLASS_NAME}
-              contentMarkdown={memo.contentMarkdown}
-              disabled={!editable}
-              mobileNotebookPickerOpen={mobileNotebookPickerOpen}
-              notebookOptions={notebookOptions}
-              notebookUpdatePending={notebookUpdatePending || saving}
-              repository={repository}
-              selectedNotebookId={currentMemoRef.current.notebookId}
-              tagsText={tagsText}
-              title={title}
-              onMobileNotebookPickerOpenChange={setMobileNotebookPickerOpen}
-              onTagsChange={(value) => {
-                if (errorRef.current) setError(null);
-                setTagsText(value);
-              }}
-              onNotebookChange={(notebookId) => {
-                if (
-                  !editable ||
-                  notebookUpdatePending ||
-                  notebookId === currentMemoRef.current.notebookId
-                ) {
-                  return;
-                }
-                setNotebookUpdatePending(true);
-                void (async () => {
-                  if (!(await saveRef.current({ flushSync: true }))) return;
-                  const targetMemoId = currentMemoRef.current.id;
-                  await repository.moveMemos({ memoIds: [targetMemoId], notebookId });
-                  const result = await repository.getMemo(targetMemoId);
-                  currentMemoRef.current = result.memo;
-                  await onSaved(result.memo);
-                })()
-                  .catch((caught) =>
-                    setError(caught instanceof Error ? caught.message : t("whiteboard.error")),
-                  )
-                  .finally(() => {
-                    setNotebookUpdatePending(false);
-                    setMobileNotebookPickerOpen(false);
-                  });
-              }}
-            />
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1 pr-2">
-            {toast ? (
-              <span role="status" className="hidden text-xs text-emerald-600 md:inline-flex">
-                {toast}
-              </span>
-            ) : (
-              <span role="status" className="hidden text-xs text-slate-500 sm:inline-flex">
-                {t(
-                  readOnly
-                    ? "whiteboard.readOnly"
-                    : saving
-                      ? "whiteboard.saving"
-                      : dirty
-                        ? "whiteboard.unsaved"
-                        : "whiteboard.saved",
-                )}
-              </span>
-            )}
-            <IconTooltip label={t("whiteboard.save")}>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label={t("whiteboard.save")}
-                disabled={!editable || saving || !dirty}
-                onClick={() => {
-                  void saveRef.current({ flushSync: true });
-                }}
-              >
-                {saving ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-              </Button>
-            </IconTooltip>
-            <IconTooltip label={t("whiteboard.copyImage")}>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label={t("whiteboard.copyImage")}
-                disabled={sceneLoading || exporting || !initialDoc}
-                onClick={() => {
-                  void handleCopyImage();
-                }}
-              >
-                <Copy className="h-4 w-4" />
-              </Button>
-            </IconTooltip>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1 px-2.5 text-xs"
-                  disabled={sceneLoading || exporting || !initialDoc}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{t("whiteboard.exportPng")}</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onSelect={() => void handleExportPng()}>
-                  <Download className="mr-2 h-4 w-4" />
-                  {t("whiteboard.exportPng")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleExportSvg()}>
-                  <Download className="mr-2 h-4 w-4" />
-                  {t("whiteboard.exportSvg")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={handleExportExcalidrawFile}>
-                  <Download className="mr-2 h-4 w-4" />
-                  {t("whiteboard.exportFile")}
-                </DropdownMenuItem>
-                {editable && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
-                      <Upload className="mr-2 h-4 w-4" />
-                      {t("whiteboard.importFile")}
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {onToggleDesktopFocusMode && (
-              <MemoEditorFocusModeButton
-                desktopFocusMode={desktopFocusMode}
-                onToggleDesktopFocusMode={onToggleDesktopFocusMode}
-              />
-            )}
-            {onOpenExecutionCenter && (
-              <MemoEditorHeaderActions
-                onOpenExecutionCenter={onOpenExecutionCenter}
-                moreMenuItems={
-                  <>
-                    <DropdownMenuItem
-                      disabled={sceneLoading || exporting || !initialDoc}
-                      onSelect={() => void handleExportPng()}
-                    >
-                      {t("whiteboard.exportPng")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={sceneLoading || exporting || !initialDoc}
-                      onSelect={() => void handleExportSvg()}
-                    >
-                      {t("whiteboard.exportSvg")}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={sceneLoading || !initialDoc}
-                      onSelect={handleExportExcalidrawFile}
-                    >
-                      {t("whiteboard.exportFile")}
-                    </DropdownMenuItem>
-                  </>
-                }
-              />
-            )}
-          </div>
-        </div>
-
-        {(error || conflictMemo || !initialDoc) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-amber-50/70 px-4 py-1.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-            <span>{error ?? (conflictMemo ? t("whiteboard.conflict") : t("whiteboard.loadError"))}</span>
-            <div className="flex items-center gap-2">
-              {conflictMemo && (
-                <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={handleReloadFromConflict}>
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  {t("whiteboard.reload")}
-                </Button>
-              )}
-              {!initialDoc && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs"
-                  onClick={() =>
-                    downloadBlob(
-                      new Blob([memo.contentMarkdown], { type: "text/markdown" }),
-                      "whiteboard-source.md",
-                    )
-                  }
-                >
-                  {t("whiteboard.downloadSource")}
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
+      <WhiteboardEditorHeader
+        memo={memo}
+        selectedNotebookId={currentMemoRef.current.notebookId}
+        initialDoc={initialDoc}
+        editable={editable}
+        readOnly={readOnly}
+        title={title}
+        tagsText={tagsText}
+        saving={saving}
+        dirty={dirty}
+        toast={toast}
+        error={error}
+        conflictMemo={conflictMemo}
+        sceneLoading={sceneLoading}
+        exporting={exporting}
+        repository={repository}
+        notebookOptions={notebookOptions}
+        mobileNotebookPickerOpen={mobileNotebookPickerOpen}
+        notebookUpdatePending={notebookUpdatePending}
+        desktopFocusMode={desktopFocusMode}
+        onMobileNotebookPickerOpenChange={setMobileNotebookPickerOpen}
+        onTitleChange={(value) => {
+          if (errorRef.current) setError(null);
+          setTitle(value);
+        }}
+        onTagsChange={(value) => {
+          if (errorRef.current) setError(null);
+          setTagsText(value);
+        }}
+        onNotebookChange={(notebookId) => {
+          if (
+            !editable ||
+            notebookUpdatePending ||
+            notebookId === currentMemoRef.current.notebookId
+          ) {
+            return;
+          }
+          setNotebookUpdatePending(true);
+          void (async () => {
+            if (!(await saveRef.current({ flushSync: true }))) return;
+            const targetMemoId = currentMemoRef.current.id;
+            await repository.moveMemos({ memoIds: [targetMemoId], notebookId });
+            const result = await repository.getMemo(targetMemoId);
+            currentMemoRef.current = result.memo;
+            await onSaved(result.memo);
+          })()
+            .catch((caught) =>
+              setError(caught instanceof Error ? caught.message : t("whiteboard.error")),
+            )
+            .finally(() => {
+              setNotebookUpdatePending(false);
+              setMobileNotebookPickerOpen(false);
+            });
+        }}
+        onBack={() => {
+          void (async () => {
+            if (!dirty || (await saveRef.current({ flushSync: true }))) onBackToList();
+          })();
+        }}
+        onSave={() => {
+          void saveRef.current({ flushSync: true });
+        }}
+        onCopyImage={() => {
+          void handleCopyImage();
+        }}
+        onExportPng={() => void handleExportPng()}
+        onExportSvg={() => void handleExportSvg()}
+        onExportFile={handleExportExcalidrawFile}
+        onRequestImportFile={() => fileInputRef.current?.click()}
+        onReloadFromConflict={handleReloadFromConflict}
+        onToggleDesktopFocusMode={onToggleDesktopFocusMode}
+        onOpenExecutionCenter={onOpenExecutionCenter}
+      />
 
       <input
         ref={fileInputRef}

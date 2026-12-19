@@ -131,12 +131,8 @@ describe("mobile editor controller", () => {
   });
 
   test("persists materialized create-note uploads immediately instead of marking AsyncStorage drafts as saved", () => {
-    const editorsSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
+    const createMemoSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
     const screenSource = readFileSync(new URL("../screens/WorkspaceScreen.tsx", import.meta.url), "utf8");
-    const createMemoSource = editorsSource.slice(
-      editorsSource.indexOf("export const CreateMemoModal ="),
-      editorsSource.indexOf("export const RichEditorModal ="),
-    );
 
     expect(screenSource).toContain("updateMutation={localUpdateMemoMutation}");
     expect(createMemoSource).toContain("await persistUploadedResources([entry])");
@@ -147,17 +143,11 @@ describe("mobile editor controller", () => {
   });
 
   test("auto-persists non-empty new notes and flushes local-first on background across mobile editors", () => {
-    const editorsSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
+    const createMemoSource = readFileSync(new URL("../screens/WorkspaceEditors.tsx", import.meta.url), "utf8");
+    const richEditorModalSource = readFileSync(new URL("../screens/workspace/RichEditorModal.tsx", import.meta.url), "utf8");
     const richEditorHookSource = readFileSync(new URL("../hooks/useMobileRichEditor.ts", import.meta.url), "utf8");
     const screenSource = readFileSync(new URL("../screens/WorkspaceScreen.tsx", import.meta.url), "utf8");
     const tiptapSource = readFileSync(new URL("../components/LocalTiptapEditor.tsx", import.meta.url), "utf8");
-    const createMemoSource = editorsSource.slice(
-      editorsSource.indexOf("export const CreateMemoModal ="),
-      editorsSource.indexOf("export const RichEditorModal ="),
-    );
-    const richEditorModalSource = editorsSource.slice(
-      editorsSource.indexOf("export const RichEditorModal ="),
-    );
 
     // CreateMemoModal: auto-creates local memo on autosave and background without writing legacy new draft.
     expect(createMemoSource).toContain("saveMaterializedMemo({ allowCreateLocal: true })");

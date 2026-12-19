@@ -3,25 +3,28 @@ import { readFileSync } from "node:fs";
 import { computePosition } from "@floating-ui/react-dom";
 import {
   canInspectTableCellReadOnly,
-  clampTableCellTextareaHeight,
+  clampTableCellEditorHeight,
   isExpandableTableEditField,
   isSingleLineExpandedField,
   normalizeExpandedCellInput,
   resolveTableCellTextareaKeyAction,
+  TABLE_CELL_EDITOR_BORDER_Y,
+  TABLE_CELL_EDITOR_MAX_HEIGHT,
+  TABLE_CELL_EDITOR_MIN_HEIGHT,
+  TABLE_CELL_EDITOR_VIEWPORT_PADDING,
   TABLE_CELL_POPOVER_MAX_WIDTH,
-  TABLE_CELL_POPOVER_TEXTAREA_MAX_HEIGHT,
-  TABLE_CELL_POPOVER_TEXTAREA_MIN_HEIGHT,
   TABLE_CELL_POPOVER_VIEWPORT_PADDING,
+  tableCellEditorPosition,
   tableCellPopoverPosition,
 } from "./table-cell-popover.ts";
 
 const popoverSize = { width: 416, height: 196 };
 const defaultViewport = { x: 0, y: 0, width: 1280, height: 768 };
 
-const positionPopover = (reference, viewport = defaultViewport, size = popoverSize) => {
+const positionFloating = (config, reference, viewport = defaultViewport, size = popoverSize) => {
   const floating = { style: {} };
   return computePosition({}, floating, {
-    ...tableCellPopoverPosition,
+    ...config,
     platform: {
       getElementRects: () => ({ reference, floating: { x: 0, y: 0, ...size } }),
       getClippingRect: () => viewport,
@@ -35,35 +38,59 @@ const positionPopover = (reference, viewport = defaultViewport, size = popoverSi
 };
 
 describe("table cell popover positioning", () => {
-  test("anchors directly over a normal cell in the table grid", async () => {
+  test("anchors read-only viewer card over a normal cell in the table grid", async () => {
     const cell = { x: 320, y: 180, width: 160, height: 32 };
-    const result = await positionPopover(cell);
+    const result = await positionFloating(tableCellPopoverPosition, cell);
     expect(result.y).toBe(cell.y);
     expect(result.x).toBe(cell.x - 4);
     expect(result.x).toBeGreaterThanOrEqual(TABLE_CELL_POPOVER_VIEWPORT_PADDING);
     expect(result.x + popoverSize.width).toBeLessThanOrEqual(defaultViewport.width - TABLE_CELL_POPOVER_VIEWPORT_PADDING);
   });
 
-  test("shifts inside the viewport for cells near the right edge", async () => {
+  test("shifts read-only viewer card inside the viewport for cells near the right edge", async () => {
     const cell = { x: 1100, y: 180, width: 160, height: 32 };
-    const result = await positionPopover(cell);
+    const result = await positionFloating(tableCellPopoverPosition, cell);
     expect(result.x).toBeGreaterThanOrEqual(TABLE_CELL_POPOVER_VIEWPORT_PADDING);
     expect(result.x + popoverSize.width).toBeLessThanOrEqual(defaultViewport.width - TABLE_CELL_POPOVER_VIEWPORT_PADDING);
   });
 
-  test("flips upward and stays inside the viewport for cells near the bottom edge", async () => {
+  test("flips read-only viewer card upward for cells near the bottom edge", async () => {
     const cell = { x: 320, y: 710, width: 160, height: 32 };
-    const result = await positionPopover(cell);
+    const result = await positionFloating(tableCellPopoverPosition, cell);
     expect(result.y).toBeGreaterThanOrEqual(TABLE_CELL_POPOVER_VIEWPORT_PADDING);
     expect(result.y + popoverSize.height).toBeLessThanOrEqual(defaultViewport.height - TABLE_CELL_POPOVER_VIEWPORT_PADDING);
   });
 
-  test("caps maxWidth within available space on narrow viewports", async () => {
+  test("caps read-only viewer maxWidth within available space on narrow viewports", async () => {
     const narrowViewport = { x: 0, y: 0, width: 360, height: 640 };
     const cell = { x: 16, y: 140, width: 160, height: 32 };
-    const result = await positionPopover(cell, narrowViewport, { width: 320, height: 180 });
+    const result = await positionFloating(tableCellPopoverPosition, cell, narrowViewport, { width: 320, height: 180 });
     expect(Number.parseInt(result.floatingStyle.maxWidth, 10)).toBeLessThanOrEqual(TABLE_CELL_POPOVER_MAX_WIDTH);
     expect(Number.parseInt(result.floatingStyle.maxWidth, 10)).toBeLessThanOrEqual(narrowViewport.width - TABLE_CELL_POPOVER_VIEWPORT_PADDING);
+  });
+
+  test("anchors seamless cell editor flush with its cell width and top-left corner", async () => {
+    const cell = { x: 320, y: 180, width: 220, height: 40 };
+    const result = await positionFloating(tableCellEditorPosition, cell, defaultViewport, { width: 220, height: 40 });
+    expect(result.x).toBe(cell.x);
+    expect(result.y).toBe(cell.y);
+    expect(result.floatingStyle.width).toBe("220px");
+  });
+
+  test("expands seamless cell editor upward from cell bottom when near viewport bottom", async () => {
+    const cell = { x: 320, y: 710, width: 220, height: 40 };
+    const expandedSize = { width: 220, height: 140 };
+    const result = await positionFloating(tableCellEditorPosition, cell, defaultViewport, expandedSize);
+    expect(result.x).toBe(cell.x);
+    expect(result.y + expandedSize.height).toBe(cell.y + cell.height);
+    expect(result.y).toBeGreaterThanOrEqual(TABLE_CELL_EDITOR_VIEWPORT_PADDING);
+  });
+
+  test("caps seamless cell editor width when cell extends past narrow viewport", async () => {
+    const narrowViewport = { x: 0, y: 0, width: 320, height: 640 };
+    const cell = { x: 20, y: 140, width: 360, height: 40 };
+    const result = await positionFloating(tableCellEditorPosition, cell, narrowViewport, { width: 300, height: 40 });
+    expect(Number.parseInt(result.floatingStyle.width, 10)).toBeLessThanOrEqual(narrowViewport.width - TABLE_CELL_EDITOR_VIEWPORT_PADDING);
   });
 });
 
@@ -106,23 +133,52 @@ describe("table cell popover keyboard and sizing helpers", () => {
     expect(resolveTableCellTextareaKeyAction({ key: "Escape", isComposing: true }, false)).toBe("none");
   });
 
-  test("normalizes single-line pasted newlines and clamps textarea height", () => {
+  test("normalizes single-line pasted newlines and sizes editor height to cell and content bounds", () => {
     expect(normalizeExpandedCellInput("line 1\r\nline 2\nline 3", true)).toBe("line 1 line 2 line 3");
     expect(normalizeExpandedCellInput("line 1\nline 2", false)).toBe("line 1\nline 2");
-    expect(clampTableCellTextareaHeight(24)).toBe(TABLE_CELL_POPOVER_TEXTAREA_MIN_HEIGHT);
-    expect(clampTableCellTextareaHeight(160)).toBe(160);
-    expect(clampTableCellTextareaHeight(600)).toBe(TABLE_CELL_POPOVER_TEXTAREA_MAX_HEIGHT);
+    expect(clampTableCellEditorHeight(24, 40, 900)).toEqual({
+      height: 40 - TABLE_CELL_EDITOR_BORDER_Y,
+      overflows: false,
+      expanded: false,
+    });
+    expect(clampTableCellEditorHeight(36, 88, 900)).toEqual({
+      height: 88 - TABLE_CELL_EDITOR_BORDER_Y,
+      overflows: false,
+      expanded: false,
+    });
+    expect(clampTableCellEditorHeight(140, 40, 900)).toEqual({
+      height: 140,
+      overflows: false,
+      expanded: true,
+    });
+    expect(clampTableCellEditorHeight(600, 40, 900)).toEqual({
+      height: TABLE_CELL_EDITOR_MAX_HEIGHT,
+      overflows: true,
+      expanded: true,
+    });
+    expect(clampTableCellEditorHeight(400, 420, 320)).toEqual({
+      height: 320 - TABLE_CELL_EDITOR_VIEWPORT_PADDING * 2 - TABLE_CELL_EDITOR_BORDER_Y,
+      overflows: true,
+      expanded: false,
+    });
+    expect(clampTableCellEditorHeight(10, 0, 900)).toEqual({
+      height: TABLE_CELL_EDITOR_MIN_HEIGHT,
+      overflows: false,
+      expanded: false,
+    });
   });
 });
 
 describe("TableEditorPane and TableCellPopover contracts", () => {
-  const tableEditorSource = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+  const tablePersistenceSource = readFileSync(new URL("../components/useTablePersistence.ts", import.meta.url), "utf8");
+  const tableRecordCellSource = readFileSync(new URL("../components/TableRecordCell.tsx", import.meta.url), "utf8");
+  const tableGridSource = readFileSync(new URL("../components/TableGridView.tsx", import.meta.url), "utf8");
   const popoverSource = readFileSync(new URL("../components/TableCellPopover.tsx", import.meta.url), "utf8");
 
   test("preserves virtualizer mounting for inspected rows and avoids dirty writes on unchanged commits", () => {
-    expect(tableEditorSource).toContain("if (inspectingIndex !== undefined) indices.add(inspectingIndex);");
-    expect(tableEditorSource).toContain("if (currentText !== null && value === currentText)");
-    expect(tableEditorSource).toContain("disabled={readOnly && !canInspectReadOnly}");
+    expect(tableGridSource).toContain("if (inspectingIndex !== undefined) indices.add(inspectingIndex);");
+    expect(tablePersistenceSource).toContain("if (currentText !== null && value === currentText)");
+    expect(tableRecordCellSource).toContain("disabled={readOnly && !canInspectReadOnly}");
   });
 
   test("uses shadcn Tooltip instead of native HTML title attributes", () => {

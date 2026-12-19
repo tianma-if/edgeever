@@ -265,7 +265,9 @@ describe("desktop menu bar auto-hide preference", () => {
 
 describe("desktop menu bar auto-hide wiring", () => {
   test("main, preload, settings item, shortcuts, and preferences share menu bar wiring", () => {
-    const main = readFileSync(new URL("./index.mjs", import.meta.url), "utf8");
+    const main = ["./index.mjs", "./main-windows-and-recovery.mjs", "./main-ipc-handlers.mjs"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
     const preload = readFileSync(new URL("../preload/index.cjs", import.meta.url), "utf8");
     const settings = readFileSync(new URL("../../../web/src/components/settings/MenuBarSettingsItem.tsx", import.meta.url), "utf8");
     const shortcuts = readFileSync(new URL("../../../web/src/components/settings/ShortcutSettingsItem.tsx", import.meta.url), "utf8");

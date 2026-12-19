@@ -7,14 +7,14 @@ import {
   type LegacyTableDocument,
 } from "@edgeever/shared";
 
-test("clicking a long text cell expands a floating popover for reading, copying, multiline editing, and read-only viewing", async ({ page }) => {
+test("clicking a text cell opens a seamless in-place floating editor that grows vertically on overflow, while read-only mode keeps the viewer popover", async ({ page }) => {
   test.setTimeout(90_000);
   const { notebooks } = await (await page.request.get("/api/v1/notebooks")).json();
-  const longTitle = "实测11款模型1.3万条真实长文本任务：多维表格单击展开完整内容验证标题，确保不会再被160px列宽截断";
+  const longTitle = "实测11款模型1.3万条真实长文本任务：多维表格单击在原位无缝展开完整内容验证标题，确保长内容会自动向下扩展而无需弹出厚重对话框";
   const longMultilineBody = [
     "以后别再迷信「AI 自动写爆款」这种话术了。",
     "真正跑通工作流的关键，是把选题库、原文链接、评分标准和候选正文放进多维表格里随时查看完整内容。",
-    "第三行用来验证多行内容在展开浮层中能够完整阅读并支持继续换行编辑。",
+    "第三行用来验证多行内容在原位浮层中能够完整阅读并支持继续换行编辑。",
   ].join("\n");
   const longUrl = "https://example.com/articles/2026/12/multi-dimensional-table-long-cell-viewer?utm_source=edgeever&ref=long-query-param";
 
@@ -57,6 +57,7 @@ test("clicking a long text cell expands a floating popover for reading, copying,
     await page.locator(`[data-memo-id="${memo.id}"] button`).first().click();
 
     const grid = page.locator(".edgeever-workspace-editor table");
+    const titleCell = grid.locator('tr[data-record-id="rec_1"] td[data-field-id="title"]');
     const titleButton = grid.getByRole("button", { name: longTitle, exact: true });
     await expect(titleButton).toBeVisible();
 
@@ -65,40 +66,38 @@ test("clicking a long text cell expands a floating popover for reading, copying,
       if (request.method() === "PATCH" && new URL(request.url()).pathname === path) writes.push(request.url());
     });
 
-    // 1. Single-click truncated cell opens expanded floating popover wider than the 160px column.
-    const cellBox = await titleButton.boundingBox();
-    expect(cellBox).not.toBeNull();
+    // 1. Single-click truncated cell opens a seamless in-place floating editor flush with cell width and growing vertically without dialog chrome.
     await titleButton.click();
 
-    const dialog = page.getByRole("dialog", { name: "热点标题", exact: true });
-    const textarea = dialog.getByRole("textbox", { name: "热点标题", exact: true });
-    await expect(dialog).toBeVisible();
+    const editor = page.locator('[data-table-cell-editor][data-field-id="title"]');
+    const textarea = editor.getByRole("textbox", { name: "热点标题", exact: true });
+    await expect(editor).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "热点标题", exact: true })).toHaveCount(0);
     await expect(textarea).toBeFocused();
     await expect(textarea).toHaveValue(longTitle);
 
-    const dialogBox = await dialog.boundingBox();
-    expect(dialogBox).not.toBeNull();
-    expect(dialogBox!.width).toBeGreaterThan((cellBox?.width ?? 160) + 120);
+    const cellBox = await titleCell.boundingBox();
+    const editorBox = await editor.boundingBox();
+    expect(cellBox).not.toBeNull();
+    expect(editorBox).not.toBeNull();
+    expect(Math.abs(editorBox!.x - cellBox!.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(editorBox!.y - cellBox!.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(editorBox!.width - cellBox!.width)).toBeLessThanOrEqual(2);
+    expect(editorBox!.height).toBeGreaterThan(cellBox!.height);
 
     // Clicking outside without changes closes cleanly and triggers zero PATCH saves.
     await page.locator(".edgeever-workspace-editor").click({ position: { x: 20, y: 20 } });
-    await expect(dialog).toHaveCount(0);
+    await expect(editor).toHaveCount(0);
     await page.waitForTimeout(400);
     expect(writes).toHaveLength(0);
 
-    // 2. Multiline text cell displays full content and supports Shift+Enter newline + Enter commit.
+    // 2. Multiline text cell displays full content in-place and supports Shift+Enter newline + Enter commit.
     const bodyButton = grid.getByRole("button", { name: longMultilineBody.replace(/\n/g, " "), exact: true });
     await bodyButton.click();
 
-    const bodyDialog = page.getByRole("dialog", { name: "候选推文正文", exact: true });
-    const bodyTextarea = bodyDialog.getByRole("textbox", { name: "候选推文正文", exact: true });
+    const bodyEditor = page.locator('[data-table-cell-editor][data-field-id="body"]');
+    const bodyTextarea = bodyEditor.getByRole("textbox", { name: "候选推文正文", exact: true });
     await expect(bodyTextarea).toHaveValue(longMultilineBody);
-
-    // Copy button inside popover stays open and shows copied feedback without triggering blur-commit.
-    const copyButton = bodyDialog.getByRole("button", { name: "复制内容", exact: true });
-    await copyButton.click();
-    await expect(bodyDialog.getByRole("button", { name: "已复制", exact: true })).toBeVisible();
-    await expect(bodyDialog).toBeVisible();
 
     await bodyTextarea.focus();
     await bodyTextarea.press("Shift+Enter");
@@ -108,12 +107,12 @@ test("clicking a long text cell expands a floating popover for reading, copying,
       && new URL(response.url()).pathname === path);
     await bodyTextarea.press("Enter");
     expect((await saved).status()).toBe(200);
-    await expect(bodyDialog).toHaveCount(0);
+    await expect(bodyEditor).toHaveCount(0);
 
     const updatedDoc = parseTableDocument((await (await page.request.get(path)).json()).memo.contentMarkdown)!;
     expect(updatedDoc.records[0]?.cells.body).toBe(`${longMultilineBody}\n第四行补充内容`);
 
-    // 3. Read-only mode (in Trash) still allows single-click viewing of full truncated text.
+    // 3. Read-only mode (in Trash) still allows single-click viewing and copying of full truncated text.
     const memoItem = page.locator(`[data-memo-id="${memo.id}"] button`).first();
     await memoItem.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除笔记" }).click();
@@ -130,6 +129,10 @@ test("clicking a long text cell expands a floating popover for reading, copying,
     await expect(readOnlyDialog).toBeVisible();
     await expect(readOnlyDialog).toContainText(longTitle);
     await expect(readOnlyDialog.getByRole("textbox")).toHaveCount(0);
+    const copyButton = readOnlyDialog.getByRole("button", { name: "复制内容", exact: true });
+    await copyButton.click();
+    await expect(readOnlyDialog.getByRole("button", { name: "已复制", exact: true })).toBeVisible();
+    await expect(readOnlyDialog).toBeVisible();
     await readOnlyDialog.getByRole("button", { name: "关闭", exact: true }).click();
     await expect(readOnlyDialog).toHaveCount(0);
   } finally {

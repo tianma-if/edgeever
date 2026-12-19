@@ -16,9 +16,10 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
   - [1. 插件清单（`manifest.json`）与入口](#1-插件清单manifestjson与入口)
   - [2. API 命名空间速查](#2-api-命名空间速查)
   - [3. 宿主托管设置（`settings` Schema）约束](#3-宿主托管设置settings-schema约束)
-  - [4. 特殊笔记的读取与细项编辑](#4-特殊笔记的读取与细项编辑)
-  - [5. 事件清单（`PluginEventMap`）](#5-事件清单plugineventmap)
-  - [6. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#6-标准错误码plugin_api_error_codes)
+  - [4. 首页工作台卡片（`ui.workbench`）](#4-首页工作台卡片uiworkbench)
+  - [5. 特殊笔记的读取与细项编辑](#5-特殊笔记的读取与细项编辑)
+  - [6. 事件清单（`PluginEventMap`）](#6-事件清单plugineventmap)
+  - [7. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#7-标准错误码plugin_api_error_codes)
 - [主题扩展（Theme Manifest）](#主题扩展theme-manifest)
   - [清单约束与模式匹配](#清单约束与模式匹配)
   - [支持的令牌（Tokens）](#支持的令牌tokens)
@@ -35,7 +36,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 - **笔记与结构化内容**：检索/读写 Markdown 笔记、笔记本树、标签、模板、历史版本与附件资源；并针对**思维导图/流程图/架构图、多维表格、海报、信息图**提供带乐观并发校验的专用结构化编辑 API。
 - **编辑器交互与自定义块**：读取/替换活动编辑器选区与实时文档（保留未保存草稿），注册自定义块级 `edgeever-plugin-embed` 渲染器。
-- **宿主界面扩展**：注册全局/工具栏命令、通知提示、带关键词定位的笔记跳转，以及使用宿主标准 Shell 控件（页头、搜索、标签页、空状态）的对话框/全屏自定义面板。
+- **宿主界面扩展**：注册全局/工具栏命令、通知提示、带关键词定位的笔记跳转、使用宿主标准 Shell 控件的对话框/全屏自定义面板，以及可自由编排的首页工作台卡片（Widget，支持声明式视图与自定义容器挂载）。
 - **内置 AI 与网络**：直接调用当前工作区已配置的 AI 模型生成文本或转录音视频（凭据由宿主保管，插件不接触 API Key）；支持浏览器直连请求与免凭据公开只读跨域抓取。
 - **本地持久化与桌面定时任务**：提供按插件与工作区隔离的键值存储、本地加密安全凭据、宿主自动渲染的统一设置表单，以及桌面端持久化 Cron 定时任务。
 - **无代码主题定制与外观感知**：仅凭 `manifest.json` 即可定制亮/暗双模式工作区语义配色、细粒度表面、代码块/阅读样式与排版密度；插件也可实时读取当前外观与主题令牌。
@@ -44,7 +45,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 ## 插件规范与 API 速查
 
-完整 TypeScript 类型定义以 `@edgeever/plugin-api`（[packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts) 与 [structured-notes.ts](../packages/plugin-api/src/structured-notes.ts)）为准，以下只列核心契约与项目特有边界。
+完整 TypeScript 类型定义以 `@edgeever/plugin-api`（[packages/plugin-api/src/index.ts](../packages/plugin-api/src/index.ts)、[structured-notes.ts](../packages/plugin-api/src/structured-notes.ts) 与 [workbench.ts](../packages/plugin-api/src/workbench.ts)）为准，以下只列核心契约与项目特有边界。
 
 ### 1. 插件清单（`manifest.json`）与入口
 
@@ -65,8 +66,8 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 - **必填字段**：`type: "plugin"`、`id`（反向域名格式）、`name`、`version`（SemVer）、`apiVersion: "2"`、`settingsUi: "host"`、`entry`（GitHub 分发固定 `./main.js`）。
 - **可选字段**：`description`、`author`、`locales`（BCP 47 键覆盖 `name`/`description`，最多 50 项）、`platforms`（`"web" | "desktop" | "android" | "ios"`）、`permissions`、`networkHosts`（纯主机名不含协议/端口/路径，支持 `*.example.com`）、`settings`（宿主渲染表单 Schema，最多 50 字段）。
-- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
-- **入口生命周期**：`main.js` 默认导出 `{ activate(context), deactivate?() }`（TS 可用 `definePlugin(...)`）。`activate` 可返回清理函数；所有注册方法（命令、面板、Embed、事件）均返回 dispose 函数，停用时宿主也会自动回收。
+- **可用权限标识（披露用）**：`notes:read` `notes:write` `notes:delete` `metadata:read` `metadata:write` `resources:read` `resources:write` `templates:read` `templates:write` `editor:read` `editor:write` `ui:commands` `ui:navigation` `ui:notices` `ui:panels` `ui:embeds` `ui:workbench` `storage` `secrets` `network` `network:public` `schedules` `ai:generate`。
+- **入口生命周期**：`main.js` 默认导出 `{ activate(context), deactivate?() }`（TS 可用 `definePlugin(...)`）。`activate` 可返回清理函数；所有注册方法（命令、面板、工作台卡片、Embed、事件）均返回 dispose 函数，停用时宿主也会自动回收。
 
 ### 2. API 命名空间速查
 
@@ -82,7 +83,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 | **`context.templates`** | `templates:read/write` | `list`, `create`, `update`, `delete`, `use` | `create` 可传正文或 `noteId`；`use(templateId, notebookId)` 创建笔记 |
 | **`context.resources`** | `resources:read/write` | `list`, `read`, `upload`, `update`, `rename`, `delete` | 单文件上限 100 MiB；`update` 需 `expectedContentHash` 乐观锁校验 |
 | **`context.editor`** | `editor:read/write`, `ui:embeds` | `getSelection`, `replaceSelection`, `insertAtCursor`, `getDocument`, `editMarkdown`, `insertEmbed`, `embeds.register` | 实时编辑不丢失未保存草稿；`insertEmbed` **必填 `resourceId`**，可选 `previewResourceId`，`data` 上限 64 KiB，持久化为 `edgeever-plugin-embed` 块 |
-| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels` | `showNotice`, `openNote`, `theme.get`, `panels.{register,open}` | `openNote(id, { search? })` 支持关键词定位；`theme.get()` 只读无需权限；`panels` 须声明 `purpose`（不支持自定义设置页），通过 `mount(el, { shell, requestClose, state })` 的 `shell.set()` 使用宿主 header/toolbar/empty，`beforeClose()` 可返回 `boolean` 或确认弹窗对象 |
+| **`context.ui`** | `ui:notices`, `ui:navigation`, `ui:panels`, `ui:workbench` | `showNotice`, `openNote`, `openNotebook`, `openTag`, `theme.get`, `panels.{register,open}`, `workbench.{registerWidget,open}` | `openNote(id, { search? })` 支持关键词定位，`openNotebook(id)` / `openTag(tag)` 可直达指定笔记本或标签视图；`theme.get()` 只读无需权限；`panels` 须声明 `purpose`（不支持自定义设置页），通过 `mount(el, { shell, requestClose, state })` 的 `shell.set()` 使用宿主 header/toolbar/empty，`beforeClose()` 可返回 `boolean` 或确认弹窗对象；`workbench.registerWidget()` 注册首页工作台卡片（优先声明式 `render` 返回 `summary`/`stats`/`progress`/`items`/`actions`/`empty`，可选自定义 `mount(el, ctx)`，支持 `defaultSize`/`allowedSizes` 为 `compact \| wide \| full`、`chrome: "card" \| "frameless"` 无外框画布模式及 `refreshEvents` 可见时按需刷新） |
 | **`context.commands`** | `ui:commands` | `register` | `listed?: boolean` 控制市场卡片展示，`menu?: boolean` 控制工具栏菜单展示（均默认 `true`） |
 | **`context.settings`** | *(无)* | `get`, `set`, `remove` | 仅操作当前插件的宿主托管配置；`get(key)` **不接受泛型**，返回 `Promise<string \| number \| boolean \| null>`；仅存当前设备不跨端同步 |
 | **`context.storage`** | `storage` | `get<T>`, `set`, `remove` | 按工作区 + 插件 ID 隔离的本机轻量 KV 存储 |
@@ -98,7 +99,35 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 - 任意字段支持 `locales`（覆盖 `label`/`description`/`placeholder`/选项文案）与只读 `list: { title?, actionLabel?, items }`（1–100 项，宿主在字段旁弹窗展示）。
 - 宿主全权控制布局与样式，会剥离任意自定义 HTML/CSS 属性。
 
-### 4. 特殊笔记的读取与细项编辑
+### 4. 首页工作台卡片（`ui.workbench`）
+
+插件声明 `ui:workbench` 后，可通过 `context.ui.workbench.registerWidget(widget)` 向宿主「首页工作台」（`/workbench`）注册卡片，也可通过 `context.ui.workbench.open()` 跳转至工作台；卡片由宿主统一管理排序、显隐、宽度、错误边界隔离与停用回收。
+
+- **基本元数据**：`id`（`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`，插件内唯一）、`title`（≤ 80 字符）、可选 `description`（≤ 200 字符）、`icon`（内置白名单，默认 `"layout-grid"`）、`defaultSize` / `allowedSizes`（`"compact" | "wide" | "full"`，对应 12 列网格的 4 / 8 / 12 列）、`chrome`（`"card"` 默认宿主卡片框；`"frameless"` 无外框直铺画布，宿主操作菜单悬停/聚焦时浮现于右上角）、`defaultEnabled`（默认 `true`）。
+- **声明式渲染（推荐，`render`）**：`render({ size, signal })` 返回 `PluginWorkbenchWidgetView`，宿主自动按当前亮/暗主题与炭灰规范渲染并做上限清洗：`summary`（≤ 320 字符）、`stats`（最多 6 项）、`progress`（最多 4 项，自动钳制在 `[0, max]`）、`items`（最多 20 项，支持填 `noteId` 点击直达笔记，或填 `actionId` 触发 `onAction(actionId, itemId)`）、`actions`（最多 4 项）、`empty`。
+- **自定义容器挂载（`mount`）**：用于图表或整页门户画布（常配合 `defaultSize: "full"` 与 `chrome: "frameless"`）。`mount(container, { size, signal, setHeaderActions, requestRefresh })` 可返回清理函数；卡片卸载、切宽度、刷新或插件停用时宿主自动中止 `signal` 并执行清理。
+- **可见时按需刷新**：配置 `refreshEvents`（如 `["note.created", "note.updated"]`）后，宿主仅在工作台处于打开且卡片可见时去抖刷新，避免后台无谓扫描。
+- **联动导航**：搭配 `ui:navigation` 下的 `context.ui.openNote(noteId, { search? })`、`context.ui.openNotebook(notebookId)` 与 `context.ui.openTag(tag)`（自动剥离前导 `#`），卡片内点击可直接切入笔记、笔记本或标签筛选视图。
+
+```ts
+context.ui.workbench.registerWidget({
+  id: "ops-overview",
+  title: "运维概览",
+  icon: "activity",
+  defaultSize: "wide",
+  chrome: "card",
+  refreshEvents: ["note.updated"],
+  async render() {
+    const { notes } = await context.notes.query({ limit: 5, sort: "updated-desc" });
+    return {
+      stats: [{ label: "近期笔记", value: String(notes.length) }],
+      items: notes.map((n) => ({ id: n.id, title: n.title || "无标题", noteId: n.id })),
+    };
+  },
+});
+```
+
+### 5. 特殊笔记的读取与细项编辑
 
 `notes.query()` / `queryContent()` / `get()` 返回 `kind`（`text`、`mind-map`、`flowchart`、`architecture`、`table`、`poster`、`infographic`、`whiteboard`、`html`、`video`）；完整笔记附带只读副本 `contentJson`，持久化载荷保留在 `contentMarkdown`。
 
@@ -110,7 +139,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 - **HTML 笔记（`html`）**：按独立类型识别，并拒绝普通 Markdown 更新（`STRUCTURED_NOTE_REQUIRED`）。本版本不提供插件专用 HTML 编辑命名空间；元数据通过 `notes.update()` 修改，源码使用 MCP `get_html_note` / `update_html_note` 编辑。Web 只在受限沙箱中渲染，原生端显示占位提示且不能当作富文本编辑。
 - **事务与跨端保护**：插件写入在本地仓库事务内二次校验快照；未解决同步冲突会阻塞写入。桌面端须使用原生事务保存桥，旧宿主抛 `HOST_UPGRADE_REQUIRED` 不回退。云端历史沿用 5 分钟快照策略。维护者可用 `bun run test:plugin-sync`（含于 `test:desktop:sidecar`，支持 `EDGE_EVER_LEGACY_SIDECAR_PATH` / `EDGE_EVER_LEGACY_MIGRATIONS_PATH` 验证旧数据升级）验证隔离端到端同步。
 
-### 5. 事件清单（`PluginEventMap`）
+### 6. 事件清单（`PluginEventMap`）
 
 | 事件名 | Payload | 说明 |
 | :--- | :--- | :--- |
@@ -125,7 +154,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 
 当前客户端从模板新建笔记时，`note.created` 会携带 `origin`，包括调用 `context.templates.use` 的情况。现有处理器可以继续读取 `{ note }`。普通新建、复制和合并时省略 `origin`。经同步拉取的笔记不会触发携带模板来源的本地 `note.created` 事件，包括由外部 MCP 或 API 调用创建的笔记。
 
-### 6. 标准错误码（`PLUGIN_API_ERROR_CODES`）
+### 7. 标准错误码（`PLUGIN_API_ERROR_CODES`）
 
 所有结构化 API 错误均挂载于 `error.code`：
 

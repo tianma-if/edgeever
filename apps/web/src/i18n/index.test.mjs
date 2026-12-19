@@ -90,3 +90,12 @@ describe("optional English catalog", () => {
     }
   });
 });
+
+describe("structuredTable catalog single source", () => {
+  test("does not duplicate structuredTable overrides in web resource files", () => {
+    for (const locale of ["zh-CN", "zh-TW", "en-US", "ja", "pl", "ru", "es", "de", "fr"]) {
+      const resourceSource = readFileSync(new URL(`./resources/${locale}.ts`, import.meta.url), "utf8");
+      expect(resourceSource, locale).not.toMatch(/^\s*(?:"structuredTable"|structuredTable)\s*:/m);
+    }
+  });
+});

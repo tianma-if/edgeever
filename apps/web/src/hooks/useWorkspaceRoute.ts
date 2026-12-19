@@ -11,6 +11,7 @@ import {
   WORKSPACE_SETTINGS_PATH,
   WORKSPACE_TAGS_PATH,
   WORKSPACE_TEMPLATES_PATH,
+  WORKSPACE_WORKBENCH_PATH,
   type WorkspaceEditorLocation,
   type WorkspaceRouteState,
 } from "@/lib/workspace-url";
@@ -26,6 +27,7 @@ export {
   WORKSPACE_SETTINGS_PATH,
   WORKSPACE_TAGS_PATH,
   WORKSPACE_TEMPLATES_PATH,
+  WORKSPACE_WORKBENCH_PATH,
   type WorkspaceEditorLocation,
   type WorkspaceRouteState,
 };

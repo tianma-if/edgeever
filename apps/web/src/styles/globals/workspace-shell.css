@@ -85,6 +85,8 @@ html[data-edgeever-extension-theme] body {
 }
 
 .edgeever-workspace-sidebar {
+  /* The sidebar is the darkest pane; scope a deeper selection so active rows read as clearly as in the memo list. */
+  --workspace-selection: var(--workspace-sidebar-selection);
   border-color: var(--workspace-divider);
   background: var(--workspace-sidebar);
 }

@@ -184,7 +184,10 @@ describe("plugin update checks", () => {
 
 describe("official plugin auto-update workspace notice", () => {
   test("updates silently without interrupting the workspace", () => {
-    const workspace = readFileSync(new URL("../../components/WorkspaceApp.tsx", import.meta.url), "utf8");
+    const workspace = [
+      readFileSync(new URL("../../components/WorkspaceApp.tsx", import.meta.url), "utf8"),
+      readFileSync(new URL("../../hooks/useWorkspacePluginHost.ts", import.meta.url), "utf8"),
+    ].join("\n");
     expect(workspace).toContain("updateOfficialMarketplacePlugins");
     expect(workspace).not.toContain("officialAutoUpdated");
     expect(workspace).not.toContain("result.updated.length");

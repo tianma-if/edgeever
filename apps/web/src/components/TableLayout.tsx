@@ -1,4 +1,4 @@
-import { TableSelect, TableOption } from "./TableSelect";
+import { TableSingleSelect } from "./TableOptionPicker";
 import { SelectOptionBadge } from "./SelectOptionBadge";
 import { RowNoteOpenButton, TableRecordCardFields } from "./TableRecordCardFields";
 import { DatePicker } from "./ui/date-picker";
@@ -29,7 +29,9 @@ export function TableLayout({
   records,
   readOnly,
   onMove,
+  onCreateOption,
   onAddRecordInLane,
+  onOpenRecord,
   onOpenPage,
   openingRecordId,
 }: {
@@ -40,7 +42,9 @@ export function TableLayout({
   readOnly: boolean;
   onActivity: (id: string) => void;
   onMove: (id: string, value: string) => void;
+  onCreateOption?: (fieldId: string, option: string) => void;
   onAddRecordInLane?: (value: string) => void;
+  onOpenRecord?: (recordId: string) => void;
   onOpenPage?: (recordId: string) => void;
   openingRecordId?: string | null;
 }) {
@@ -90,7 +94,7 @@ export function TableLayout({
   const empty = t(board ? "structuredTable.views.unassigned" : "structuredTable.views.unscheduled");
   const lane = (value: string, label: string, style: string) => {
     const items = groups.get(value) ?? [];
-    return <section key={value} aria-label={board ? label : value || empty} className={`${style} ${target === value ? "bg-accent ring-2 ring-inset ring-ring" : ""}`}
+    return <section key={value} aria-label={board ? label : value || empty} className={`${style} ${target === value ? "bg-workspace-selection/70 ring-1 ring-inset ring-slate-400" : ""}`}
       onDragOver={event => {
         if (!dragging || readOnly) return;
         event.preventDefault();
@@ -104,9 +108,21 @@ export function TableLayout({
         setTarget(null);
         setDragging(null);
       }}>
-      <h3 className="flex items-center justify-between gap-2 p-2 text-xs font-medium">
+      <h3 className="group/lane flex items-center justify-between gap-2 p-2 text-xs font-medium">
         {board && value ? <SelectOptionBadge value={value} field={field} /> : <span className="break-all text-muted-foreground">{label}</span>}
-        {board && <span className="text-muted-foreground">{items.length}</span>}
+        <div className="flex items-center gap-1">
+          {!board && value && !readOnly && onAddRecordInLane && (
+            <button
+              type="button"
+              aria-label={t("structuredTable.views.boardAddInLane")}
+              onClick={() => onAddRecordInLane(value)}
+              className="inline-flex size-5 items-center justify-center rounded text-muted-foreground opacity-60 transition-opacity hover:bg-muted hover:text-foreground md:opacity-0 md:group-hover/lane:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          {board && <span className="text-muted-foreground">{items.length}</span>}
+        </div>
       </h3>
       {items.map(record => {
         const rawName = title ? formatCardFieldValue(title, record.cells[title.id] ?? null, formatLabels) : "";
@@ -114,10 +130,11 @@ export function TableLayout({
         return <article key={record.id} draggable={!readOnly}
           onDragStart={event => { event.dataTransfer.effectAllowed = "move"; setDragging(record); }}
           onDragEnd={() => { setDragging(null); setTarget(null); }}
-          className={`mb-1.5 grid gap-2 rounded-md border bg-card p-2 text-card-foreground ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}>
+          onClick={() => onOpenRecord?.(record.id)}
+          className={`mb-1.5 grid gap-2 rounded-md border border-slate-200 bg-card p-2.5 text-card-foreground transition-colors hover:border-slate-300 ${onOpenRecord ? "cursor-pointer" : ""} ${readOnly ? "" : "active:cursor-grabbing"}`}>
           <div className="flex items-start justify-between gap-1">
             <span className="min-w-0 flex-1 break-words text-sm font-medium">{name}</span>
-            <div className="flex shrink-0 items-center gap-0.5">
+            <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
               {title?.page && onOpenPage && !readOnly && (
                 <RowNoteOpenButton
                   disabled={Boolean(openingRecordId)}
@@ -132,22 +149,29 @@ export function TableLayout({
           {summaryFields.length > 0 && (
             <TableRecordCardFields variant="card" fields={summaryFields} record={record} />
           )}
-          {!readOnly && (board ? <TableSelect aria-label={`${name} · ${field.name}`} className="w-full min-w-0 bg-transparent text-xs text-muted-foreground"
-            value={value} onValueChange={next => onMove(record.id, next)}>
-            {options.map(option => (
-              <TableOption key={option} value={option}>
-                {option ? <SelectOptionBadge value={option} field={field} /> : <span className="text-muted-foreground">{empty}</span>}
-              </TableOption>
-            ))}
-          </TableSelect> : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
-            onChange={next => onMove(record.id, next)} />)}
+          {!readOnly && <div onClick={(event) => event.stopPropagation()}>
+            {board ? (
+              <TableSingleSelect
+                field={field}
+                value={value}
+                ariaLabel={`${name} · ${field.name}`}
+                placeholder={empty}
+                chevron="always"
+                extraOptions={options.filter(Boolean)}
+                className="min-h-7 w-full min-w-0 border-border/70 bg-transparent px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted/40"
+                onChange={(next) => onMove(record.id, next)}
+                onCreateOption={onCreateOption ? (option) => onCreateOption(field.id, option) : undefined}
+              />
+            ) : <DatePicker label={`${name} · ${field.name}`} className="h-7 w-full border-transparent bg-transparent px-1 text-xs shadow-none" value={value}
+              onChange={next => onMove(record.id, next)} />}
+          </div>}
         </article>;
       })}
       {board && !readOnly && onAddRecordInLane && (
         <button
           type="button"
           onClick={() => onAddRecordInLane(value)}
-          className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-xs text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/15 dark:hover:bg-slate-200/40"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           <span>{t("structuredTable.views.boardAddInLane")}</span>
@@ -157,12 +181,12 @@ export function TableLayout({
   };
   if (board) return <div className="flex min-h-full flex-col">
     {!readOnly && (
-      <div className="border-b border-border/60 bg-muted/20 px-4 py-1.5 text-xs text-muted-foreground">
+      <div className="border-b border-[var(--workspace-memo-divider)] bg-transparent px-4 py-1.5 text-xs text-slate-500">
         {t("structuredTable.views.boardHint", { field: field.name })}
       </div>
     )}
-    <div className="flex min-h-full flex-1 gap-3 p-3">
-      {options.map(value => lane(value, value || empty, "w-64 shrink-0 rounded-lg bg-muted/50 px-2 pb-3"))}
+    <div className="flex min-h-full flex-1 gap-3 p-3 sm:px-4">
+      {options.map(value => lane(value, value || empty, "w-64 shrink-0 rounded-lg border border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/85 px-2 pb-2.5"))}
     </div>
   </div>;
 
@@ -171,31 +195,36 @@ export function TableLayout({
   const offset = (new Date(year, index, 1).getDay() + 6) % 7;
   const weeks = Math.ceil((offset + new Date(year, index + 1, 0).getDate()) / 7);
   const today = dayKey(new Date());
-  return <div className="p-3">
+  return <div className="p-3 sm:px-4">
     <div className="mb-2 flex flex-wrap items-center gap-2">
-      <strong className="text-sm">{month.toLocaleDateString(i18n.language, { year: "numeric", month: "long" })}</strong>
+      <strong className="text-sm font-semibold text-slate-900">{month.toLocaleDateString(i18n.language, { year: "numeric", month: "long" })}</strong>
       {!readOnly && (
-        <span className="mr-auto text-xs text-muted-foreground">
+        <span className="mr-auto text-xs text-slate-500">
           {t("structuredTable.views.calendarHint", { field: field.name })}
         </span>
       )}
       {readOnly && <span className="mr-auto" />}
-      <Button size="icon" variant="ghost" aria-label={t("structuredTable.views.previousMonth")} onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeft /></Button>
-      <Button size="sm" variant="outline" onClick={() => setMonth(new Date())}>{t("structuredTable.views.today")}</Button>
-      <Button size="icon" variant="ghost" aria-label={t("structuredTable.views.nextMonth")} onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRight /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label={t("structuredTable.views.previousMonth")} onClick={() => setMonth(new Date(year, index - 1, 1))}><ChevronLeft className="size-4" /></Button>
+      <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => setMonth(new Date())}>{t("structuredTable.views.today")}</Button>
+      <Button size="icon-sm" variant="ghost" aria-label={t("structuredTable.views.nextMonth")} onClick={() => setMonth(new Date(year, index + 1, 1))}><ChevronRight className="size-4" /></Button>
     </div>
-    <div className="overflow-x-auto" role="region" aria-label={t("structuredTable.views.calendar")}>
-    <div className="grid min-w-[980px] grid-cols-7 border-l border-t">
-      {Array.from({ length: 7 }, (_, i) => <div key={i} className="border-b border-r py-2 text-center text-xs text-muted-foreground">
+    <div className="overflow-x-auto rounded-lg border border-[var(--workspace-divider)]" role="region" aria-label={t("structuredTable.views.calendar")}>
+    <div className="grid min-w-[980px] grid-cols-7">
+      {Array.from({ length: 7 }, (_, i) => <div key={i} className="border-b border-r border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/85 py-1.5 text-center text-xs font-medium text-slate-500 last:border-r-0">
         {new Date(year, index, 1 - offset + i).toLocaleDateString(i18n.language, { weekday: "short" })}
       </div>)}
       {Array.from({ length: weeks * 7 }, (_, i) => {
         const date = new Date(year, index, 1 - offset + i);
         const key = dayKey(date);
-        return lane(key, String(date.getDate()), `min-h-28 border-b border-r px-1 ${key === today ? "bg-primary/10" : date.getMonth() !== index ? "bg-muted/50 text-muted-foreground" : ""}`);
+        const isLastCol = i % 7 === 6;
+        return lane(
+          key,
+          String(date.getDate()),
+          `min-h-28 border-b border-[var(--workspace-memo-divider)] px-1 ${isLastCol ? "" : "border-r border-r-[var(--workspace-memo-divider)]"} ${key === today ? "bg-workspace-selection/55" : date.getMonth() !== index ? "bg-[var(--workspace-memo-list)]/55 text-slate-400" : ""}`,
+        );
       })}
     </div>
     </div>
-    {lane("", empty, "mt-3 min-h-16 rounded-md border border-dashed px-2")}
+    {lane("", empty, "mt-3 min-h-16 rounded-lg border border-dashed border-[var(--workspace-divider)] bg-[var(--workspace-memo-list)]/50 px-2")}
   </div>;
 }

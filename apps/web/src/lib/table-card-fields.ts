@@ -79,11 +79,12 @@ export function findFirstCardCoverImage(
   if (!field || field.type !== "attachment") return null;
   const value = record.cells[coverFieldId];
   if (!Array.isArray(value)) return null;
-  return value.find((attachment) => isImageTableAttachment(attachment)) ?? null;
+  return value.find((attachment): attachment is TableAttachment => typeof attachment !== "string" && isImageTableAttachment(attachment)) ?? null;
 }
 
 export function isCardCellEmpty(field: TableField, value: TableCellValue): boolean {
   if (field.type === "attachment") return !Array.isArray(value) || value.length === 0;
+  if (field.type === "multiSelect") return !Array.isArray(value) || value.length === 0;
   if (field.type === "checkbox") return value !== true;
   if (field.type === "number") {
     if (typeof value === "number") return !Number.isFinite(value);
@@ -125,8 +126,12 @@ export function formatCardFieldValue(
   if (field.type === "date" || field.type === "url") {
     return String(value).trim();
   }
+  if (field.type === "multiSelect") {
+    if (!Array.isArray(value) || value.length === 0) return "";
+    return value.filter((item): item is string => typeof item === "string" && Boolean(item.trim())).join(", ");
+  }
   if (Array.isArray(value)) {
-    return value.map((item) => item.filename).filter(Boolean).join(", ");
+    return value.map((item) => (typeof item === "string" ? item : item.filename)).filter(Boolean).join(", ");
   }
   return String(value).replace(/\s+/g, " ").trim();
 }

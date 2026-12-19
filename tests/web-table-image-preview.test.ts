@@ -4,22 +4,31 @@ import { readFileSync } from "node:fs";
 const readSource = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("table image attachment actions", () => {
-  test("opens an image from its thumbnail and keeps copy and download on hover", () => {
-    const source = readSource("../apps/web/src/components/TableEditorPane.tsx");
+  test("previews an image in a lightbox modal from its thumbnail and keeps copy and download on hover", () => {
+    const source = readSource("../apps/web/src/components/TableAttachmentCell.tsx");
     expect(source).toContain("const isImageAttachment = (item: TableAttachment) => item.mimeType.toLowerCase().startsWith(\"image/\");");
-    expect(source).toContain('target="_blank"');
+    expect(source).toContain("ImageViewer");
+    expect(source).toContain("TableImagePreview");
+    expect(source).toContain("cursor-zoom-in");
     expect(source).toContain('t("structuredTable.openAttachment"');
     expect(source).toContain("group-hover/attachment:flex group-focus-within/attachment:flex");
     expect(source).toContain("copyImageUrlToClipboard");
     expect(source).toContain('t("structuredTable.copyImage")');
     expect(source).toContain('t("structuredTable.downloadAttachment"');
-    expect(source).not.toContain("ImageViewer");
     expect(source).not.toContain("openInNewWindow");
+  });
+
+  test("previews image attachments in a lightbox modal from the record detail drawer without dismissing the drawer", () => {
+    const source = readSource("../apps/web/src/components/TableRecordDetailDialog.tsx");
+    expect(source).toContain("TableImagePreview");
+    expect(source).toContain("onPreviewImage");
+    expect(source).toContain("onPointerDownOutside");
+    expect(source).toContain("onEscapeKeyDown");
   });
 
   test("names the image actions in every locale", () => {
     for (const locale of ["zh-CN", "en-US", "ja"]) {
-      const source = readSource(`../packages/shared/src/i18n/${locale}.ts`);
+      const source = readSource(`../packages/shared/src/i18n/structured-table/${locale}.ts`);
       expect(source).toContain("openAttachment:");
       expect(source).toContain("copyImage:");
       expect(source).toContain("imageCopied:");

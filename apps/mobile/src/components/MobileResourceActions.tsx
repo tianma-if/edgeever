@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Download, ExternalLink, FileText, MoreHorizontal, Pencil, Share2, Trash2, X } from "./icons";
+import { ActivityIndicator, Download, ExternalLink, FileText, MoreHorizontal, Pencil, PlayCircle, Share2, Trash2, X } from "./icons";
 import { Alert, Pressable, Text, TextInput } from "./LocalizedText";
 import {
   formatMobileAttachmentCacheSize,
@@ -13,6 +13,7 @@ import {
   type MobileResourceTarget,
   type MobileResourceTransferHooks,
 } from "../lib/mobile-attachments";
+import { isVideoMobileResourceTarget } from "../lib/mobile-video";
 import { useMobileLocale, getMobileCatalog } from "../lib/mobile-locale";
 import { useMobileTheme } from "../lib/mobile-theme";
 
@@ -22,6 +23,7 @@ type MobileResourceActionsProps = {
   onDelete?: (target: MobileResourceTarget) => Promise<void>;
   onDownload: (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => Promise<void>;
   onOpenWith: (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => Promise<void>;
+  onPlay?: (target: MobileResourceTarget) => void;
   onRename?: (target: MobileResourceTarget, filename: string) => Promise<void>;
   onSaveAs: (target: MobileResourceTarget, hooks?: MobileResourceTransferHooks) => Promise<void>;
   target: MobileResourceTarget | null;
@@ -36,6 +38,7 @@ const copy = {
     attachmentDeleteConfirm: "附件会从存储空间和当前笔记中永久删除，此操作无法撤销。",
     attachmentDeleteTitle: "删除附件",
     // Opens the file directly via Android ACTION_VIEW (or iOS preview/share sheet).
+    play: "播放视频",
     openWith: "用其他应用打开",
     openWithFailed: "无法打开",
     openWithFailedMessage: "无法调用外部应用打开该文件，请尝试「分享」或「下载」。",
@@ -67,6 +70,7 @@ const copy = {
     attachmentDeleteConfirm: "The attachment will be permanently removed from storage and this note. This cannot be undone.",
     attachmentDeleteTitle: "Delete attachment",
     // Opens the file directly via Android ACTION_VIEW (or iOS preview/share sheet).
+    play: "Play video",
     openWith: "Open with",
     openWithFailed: "Unable to open",
     openWithFailedMessage: "Could not open this file with an external app. Try Share or Download.",
@@ -97,6 +101,7 @@ const copy = {
     delete: "削除",
     attachmentDeleteConfirm: "添付は保存領域とこのノートから完全に削除され、元に戻せません。",
     attachmentDeleteTitle: "添付を削除",
+    play: "動画を再生",
     openWith: "他のアプリで開く",
     openWithFailed: "開けません",
     openWithFailedMessage: "外部アプリでこのファイルを開けませんでした。「共有」または「ダウンロード」をお試しください。",
@@ -125,6 +130,7 @@ const copy = {
     delete: "Usuń",
     attachmentDeleteConfirm: "Załącznik zostanie trwale usunięty z magazynu i z tej notatki. Tej operacji nie można cofnąć.",
     attachmentDeleteTitle: "Usuń załącznik",
+    play: "Odtwórz wideo",
     openWith: "Otwórz w innej aplikacji",
     openWithFailed: "Nie można otworzyć",
     openWithFailedMessage: "Nie udało się otworzyć pliku w zewnętrznej aplikacji. Spróbuj opcji Udostępnij lub Pobierz.",
@@ -153,6 +159,7 @@ const copy = {
     delete: "Удалить",
     attachmentDeleteConfirm: "Вложение будет безвозвратно удалено из хранилища и этой заметки. Это действие нельзя отменить.",
     attachmentDeleteTitle: "Удалить вложение",
+    play: "Воспроизвести видео",
     openWith: "Открыть в другом приложении",
     openWithFailed: "Не удалось открыть",
     openWithFailedMessage: "Не удалось открыть файл во внешнем приложении. Попробуйте «Поделиться» или «Скачать».",
@@ -181,6 +188,7 @@ const copy = {
     delete: "刪除",
     attachmentDeleteConfirm: "附件會從儲存空間和當前筆記中永久刪除，此操作無法撤銷。",
     attachmentDeleteTitle: "刪除附件",
+    play: "播放影片",
     openWith: "用其他應用程式開啟",
     openWithFailed: "無法開啟",
     openWithFailedMessage: "無法呼叫外部應用程式開啟此檔案，請嘗試「分享」或「下載」。",
@@ -209,6 +217,7 @@ const copy = {
     delete: "Eliminar",
     attachmentDeleteConfirm: "El archivo adjunto se eliminará permanentemente del almacenamiento y de esta nota. Esta acción no se puede deshacer.",
     attachmentDeleteTitle: "Eliminar archivo adjunto",
+    play: "Reproducir vídeo",
     openWith: "Abrir con otra aplicación",
     openWithFailed: "No se puede abrir",
     openWithFailedMessage: "No se pudo abrir este archivo con una aplicación externa. Prueba Compartir o Descargar.",
@@ -237,6 +246,7 @@ const copy = {
     delete: "Löschen",
     attachmentDeleteConfirm: "Der Anhang wird dauerhaft aus dem Speicher und dieser Notiz entfernt. Dies kann nicht rückgängig gemacht werden.",
     attachmentDeleteTitle: "Anhang löschen",
+    play: "Video abspielen",
     openWith: "Mit anderer App öffnen",
     openWithFailed: "Öffnen fehlgeschlagen",
     openWithFailedMessage: "Diese Datei konnte nicht mit einer externen App geöffnet werden. Versuchen Sie „Teilen“ oder „Herunterladen“.",
@@ -265,6 +275,7 @@ const copy = {
     delete: "Supprimer",
     attachmentDeleteConfirm: "La pièce jointe sera définitivement supprimée de l'espace de stockage et de cette note. Cette action est irréversible.",
     attachmentDeleteTitle: "Supprimer la pièce jointe",
+    play: "Lire la vidéo",
     openWith: "Ouvrir avec une autre application",
     openWithFailed: "Impossible d'ouvrir",
     openWithFailedMessage: "Impossible d'ouvrir ce fichier avec une application externe. Essayez Partager ou Télécharger.",
@@ -349,6 +360,7 @@ export const MobileResourceActions = ({
   onDelete,
   onDownload,
   onOpenWith,
+  onPlay,
   onRename,
   onSaveAs,
   target,
@@ -518,6 +530,18 @@ export const MobileResourceActions = ({
 
           {mode === "actions" ? (
             <View style={styles.actions}>
+              {onPlay && isVideoMobileResourceTarget(target) ? (
+                <ResourceActionRow
+                  icon={<PlayCircle color="#0f172a" size={19} />}
+                  label={labels.play}
+                  onPress={() => {
+                    const current = target;
+                    onClose();
+                    onPlay(current);
+                  }}
+                  pending={pending}
+                />
+              ) : null}
               <ResourceActionRow
                 icon={<ExternalLink color="#0f172a" size={19} />}
                 label={labels.openWith}

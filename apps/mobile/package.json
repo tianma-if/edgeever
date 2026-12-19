@@ -58,6 +58,7 @@
     "expo-sqlite": "~57.0.4",
     "expo-status-bar": "57.0.1",
     "expo-updates": "~57.0.25",
+    "expo-video": "~57.0.5",
     "html-to-image": "^1.11.13",
     "katex": "0.18.2",
     "mermaid": "11.16.1",

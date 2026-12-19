@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolveSafeTableUrl } from "./table-url.ts";
 
-const tableEditorPaneSource = readFileSync(new URL("../components/TableEditorPane.tsx", import.meta.url), "utf8");
+const tableRecordCellSource = readFileSync(new URL("../components/TableRecordCell.tsx", import.meta.url), "utf8");
 const windowOpenPolicySource = readFileSync(new URL("../../../desktop/src/main/window-open-policy.mjs", import.meta.url), "utf8");
 
 describe("resolveSafeTableUrl", () => {
@@ -26,18 +26,18 @@ describe("resolveSafeTableUrl", () => {
   });
 });
 
-describe("TableEditorPane URL cell interaction contracts", () => {
+describe("TableRecordCell URL cell interaction contracts", () => {
   test("separates opening safe URLs in a new tab/external browser from editing the cell", () => {
-    expect(tableEditorPaneSource).toContain("resolveSafeTableUrl(text)");
-    expect(tableEditorPaneSource).toContain('target="_blank"');
-    expect(tableEditorPaneSource).toContain('rel="noopener noreferrer"');
-    expect(tableEditorPaneSource).toContain("structuredTable.openUrl");
-    expect(tableEditorPaneSource).toContain("text-foreground underline decoration-foreground/40");
-    expect(tableEditorPaneSource).toContain('<TooltipContent className="max-w-xs break-all">{t("structuredTable.openUrl", { url: safeUrl })}</TooltipContent>');
-    expect(tableEditorPaneSource).toContain("structuredTable.editUrl");
-    expect(tableEditorPaneSource).toContain("group-focus-within/url-cell:opacity-100");
-    expect(tableEditorPaneSource).not.toMatch(/<a[^>]*\stitle=/);
-    expect(tableEditorPaneSource).not.toMatch(/<Button[^>]*\stitle=/);
+    expect(tableRecordCellSource).toContain("resolveSafeTableUrl(text)");
+    expect(tableRecordCellSource).toContain('target="_blank"');
+    expect(tableRecordCellSource).toContain('rel="noopener noreferrer"');
+    expect(tableRecordCellSource).toContain("structuredTable.openUrl");
+    expect(tableRecordCellSource).toContain("text-foreground underline decoration-foreground/40");
+    expect(tableRecordCellSource).toContain('<TooltipContent className="max-w-xs break-all">{t("structuredTable.openUrl", { url: safeUrl })}</TooltipContent>');
+    expect(tableRecordCellSource).toContain("structuredTable.editUrl");
+    expect(tableRecordCellSource).toContain("group-focus-within/url-cell:opacity-100");
+    expect(tableRecordCellSource).not.toMatch(/<a[^>]*\stitle=/);
+    expect(tableRecordCellSource).not.toMatch(/<Button[^>]*\stitle=/);
   });
 
   test("desktop main process routes http/https window-open links to external browser", () => {

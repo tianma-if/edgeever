@@ -1,0 +1,8 @@
+{
+  "maxLines": 1000,
+  "graceLines": 50,
+  "files": {
+    "apps/web/src/components/ai-elements/prompt-input.tsx": 1414,
+    "scripts/publish-web-clipper.mjs": 1009
+  }
+}
