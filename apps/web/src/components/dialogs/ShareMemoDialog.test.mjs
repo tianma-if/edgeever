@@ -28,13 +28,12 @@ describe("ShareMemoDialog raw markdown link support", () => {
 
   test("renders the raw text link row with copy and open controls in the link row", () => {
     expect(source).toContain('t("sharing.rawTextLinkLabel")');
-    expect(source).toContain('help={t("sharing.markdownHint")}');
     expect(source).toContain('copyLabel={t("sharing.copyMarkdownLink")}');
     expect(source).toContain('openLabel={t("sharing.openRawText")}');
     expect(source).toContain('onCopy={() => void copyValue("markdown", markdownUrl)}');
-    expect(source).toContain('onOpen={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}');
+    expect(source).toContain('window.open(markdownUrl, "_blank", "noopener,noreferrer")');
     expect(source).toContain('emphasis="secondary"');
-    expect(source).toContain("{share.passwordProtected ? null : (");
+    expect(source).toContain('help={t(share.passwordProtected ? "sharing.markdownPasswordProtectedHint" : "sharing.markdownHint")}');
   });
 
   test("keeps the footer for dialog-level revoke with confirmation", () => {
@@ -44,9 +43,15 @@ describe("ShareMemoDialog raw markdown link support", () => {
     expect(source).toContain("<ShareRevokeConfirmDialog");
   });
 
-  test("hides the raw text row when password protection is active", () => {
-    expect(source).not.toContain("markdownPasswordProtectedHint");
-    expect(source).toContain("{share.passwordProtected ? null : (");
+  test("keeps the raw text row visible but unavailable under password protection", () => {
+    expect(source).toContain('t(share.passwordProtected ? "sharing.markdownPasswordProtectedHint" : "sharing.markdownHint")');
+    expect(source).toContain("copyDisabled={share.passwordProtected}");
+    expect(source).toContain("onOpen={share.passwordProtected ? undefined :");
     expect(source).not.toContain("{!share.passwordProtected ? (");
+  });
+
+  test("hides the QR code when password protection is active", () => {
+    expect(source).toContain("{share.passwordProtected ? null : (");
+    expect(source).toContain("<ShareQrCode");
   });
 });

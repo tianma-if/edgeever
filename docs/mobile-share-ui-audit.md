@@ -93,7 +93,7 @@ Final implementation:
 
 - `ShareDialogCurrentLink` in `ShareDialogFrame.tsx` gained `onOpen` / `openLabel` / `emphasis`: the URL is selectable text, low-emphasis copy and open icons are always visible at the row end, and a successful copy is confirmed inline.
 - The footers of all three creation dialogs (memo, notebook, asset) now only keep "revoke sharing", wired to `ShareRevokeConfirmDialog`.
-- Raw link entries stay on the sharer's side: the asset creation dialog always shows the raw content entry for a single-file resource, while the memo creation dialog hides its raw Markdown link once a password is set; the raw route itself enforces password protection and expiry (403 / 410).
+- Raw link entries stay on the sharer's side: the asset creation dialog always shows the raw content entry for a single-file resource, and the memo creation dialog keeps the upstream default of showing the raw text link row under password protection with copy disabled and no open entry; the raw route itself enforces password protection and expiry (403 / 410).
 - Asset raw links now cover any single-file resource and are labelled "view raw text / view raw file" by type.
 - `ShareDialogFrame` uses `useInRouterContext`, so "view all" degrades to a plain anchor outside a router context.
 
@@ -219,7 +219,7 @@ Final implementation:
 
 - URL text is selectable and does not open by default.
 - Copy/open icons are always visible on desktop and mobile; hover only enhances visuals.
-- The current link is primary; the raw link is structurally identical but one level lower. The share detail dialog and the asset creation dialog always show it to the sharer, and the server decides whether the request succeeds.
+- The current link is primary; the raw link is structurally identical but one level lower. The share detail dialog and the asset creation dialog always show it to the sharer, and the server decides whether the request succeeds; the memo creation dialog keeps the row under password protection but disables copy and hides the open entry.
 - Footers carry dialog-level actions only, never link-level open actions.
 
 ### Previews

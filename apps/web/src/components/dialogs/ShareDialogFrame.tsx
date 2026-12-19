@@ -219,6 +219,7 @@ export const ShareDialogCurrentLink = ({
   copyLabel,
   copyFailedLabel,
   copiedLabel,
+  copyDisabled = false,
   onOpen,
   openLabel,
   emphasis = "primary",
@@ -231,6 +232,7 @@ export const ShareDialogCurrentLink = ({
   copyLabel: string;
   copyFailedLabel: string;
   copiedLabel: string;
+  copyDisabled?: boolean;
   onOpen?: () => void;
   openLabel?: string;
   emphasis?: "primary" | "secondary";
@@ -307,6 +309,7 @@ export const ShareDialogCurrentLink = ({
                 size="icon-sm"
                 className="edgeever-coarse-target h-8 w-8 text-slate-500 hover:text-slate-900"
                 aria-label={tooltipLabel}
+                disabled={copyDisabled}
                 onClick={onCopy}
               >
                 {copyState === "copied"

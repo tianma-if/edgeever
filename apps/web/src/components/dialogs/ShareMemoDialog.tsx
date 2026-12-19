@@ -253,21 +253,20 @@ export const ShareMemoDialog = ({
                   openLabel={t("sharing.open")}
                 />
 
-                {share.passwordProtected ? null : (
-                  <ShareDialogCurrentLink
-                    url={markdownUrl}
-                    label={t("sharing.rawTextLinkLabel")}
-                    help={t("sharing.markdownHint")}
-                    copyState={copyTarget === "markdown" ? copyState : "idle"}
-                    copyLabel={t("sharing.copyMarkdownLink")}
-                    copiedLabel={t("sharing.copied")}
-                    copyFailedLabel={t("sharing.copyFailed")}
-                    onCopy={() => void copyValue("markdown", markdownUrl)}
-                    onOpen={() => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
-                    openLabel={t("sharing.openRawText")}
-                    emphasis="secondary"
-                  />
-                )}
+                <ShareDialogCurrentLink
+                  url={markdownUrl}
+                  label={t("sharing.rawTextLinkLabel")}
+                  help={t(share.passwordProtected ? "sharing.markdownPasswordProtectedHint" : "sharing.markdownHint")}
+                  copyState={copyTarget === "markdown" ? copyState : "idle"}
+                  copyLabel={t("sharing.copyMarkdownLink")}
+                  copiedLabel={t("sharing.copied")}
+                  copyFailedLabel={t("sharing.copyFailed")}
+                  copyDisabled={share.passwordProtected}
+                  onCopy={() => void copyValue("markdown", markdownUrl)}
+                  onOpen={share.passwordProtected ? undefined : () => window.open(markdownUrl, "_blank", "noopener,noreferrer")}
+                  openLabel={t("sharing.openRawText")}
+                  emphasis="secondary"
+                />
               </ShareDialogCard>
 
               <ShareDialogCard
