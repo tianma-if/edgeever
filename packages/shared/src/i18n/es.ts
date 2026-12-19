@@ -3016,11 +3016,9 @@ export const es = {
     "newText": {
       "action": "Nuevo archivo de texto",
       "title": "Nuevo archivo de texto",
-      "description": "Crear un archivo de texto UTF-8 no vacío de hasta {{size}}.",
+      "description": "Crear un archivo de texto en la carpeta actual.",
       "defaultName": "sin-titulo.txt",
-      "content": "Contenido",
-      "create": "Crear archivo",
-      "nonEmpty": "Introduce contenido no vacío antes de crear el archivo."
+      "create": "Crear archivo"
     },
     "upload": "Subir archivos",
     "uploading": "Subiendo {{filename}} ({{percent}} %)",
@@ -3068,7 +3066,6 @@ export const es = {
       "loadFailed": "No se pudo cargar este archivo de texto.",
       "saveFailed": "No se pudo guardar este archivo de texto.",
       "tooLarge": "Los archivos de texto de más de 20 MiB no se pueden editar.",
-      "empty": "Los archivos vacíos no se pueden guardar.",
       "saved": "Guardado",
       "unsaved": "Cambios sin guardar",
       "limit": "Límite de edición de texto: {{size}}",

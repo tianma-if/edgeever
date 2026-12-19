@@ -284,10 +284,6 @@ export const AssetTextEditor = ({
     if (!view || savingRef.current || modeRef.current !== "edit") return;
     const snapshot = view.state.doc;
     const value = snapshot.toString();
-    if (value.length === 0) {
-      setSaveError(translateRef.current("assets.editor.empty"));
-      return;
-    }
     const bytes = new TextEncoder().encode(value);
     if (bytes.byteLength > MAX_EDITABLE_TEXT_BYTES) {
       setSaveError(translateRef.current("assets.editor.tooLarge"));

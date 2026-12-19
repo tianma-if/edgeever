@@ -127,7 +127,7 @@ const AssetNameDialog = ({ title, description, initialName, submitLabel, busy, e
   }, []);
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="max-w-md gap-0 overflow-hidden p-0" aria-describedby={undefined}>
+      <DialogContent className="max-w-md gap-0 overflow-hidden p-0" aria-describedby={undefined} showCloseButton={false}>
         <form onSubmit={(event) => { event.preventDefault(); if (trimmed && !busy) onSubmit(trimmed); }}>
           <DialogHeader className="border-b border-slate-200 px-5 py-4 text-left">
             <DialogTitle>{title}</DialogTitle><DialogDescription>{description}</DialogDescription>
@@ -137,9 +137,9 @@ const AssetNameDialog = ({ title, description, initialName, submitLabel, busy, e
             <Input id="asset-entry-name" ref={inputRef} value={name} maxLength={160} disabled={busy} className="mt-2 h-10 text-sm" onChange={(event) => setName(event.target.value)} />
             {error ? <p className="mt-2 text-xs leading-5 text-rose-600" role="alert">{error}</p> : null}
           </div>
-          <DialogFooter className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
-            <Button type="submit" variant="solid" disabled={!trimmed || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{busy ? t("common.saving") : submitLabel}</Button>
+          <DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 sm:space-x-0">
+            <Button type="button" variant="outline" className="flex-1 sm:flex-none" disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
+            <Button type="submit" variant="solid" className="flex-1 sm:flex-none" disabled={!trimmed || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{busy ? t("common.saving") : submitLabel}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -713,62 +713,33 @@ const ResourceDeleteBlockedDialog = ({
 
 const NewTextDialog = ({ busy, error, onCancel, onSubmit }: {
   busy: boolean; error: string | null; onCancel: () => void;
-  onSubmit: (input: { filename: string; content: string }) => void;
+  onSubmit: (filename: string) => void;
 }) => {
   const { t } = useTranslation();
   const [filename, setFilename] = useState(() => t("assets.newText.defaultName"));
-  const [content, setContent] = useState("");
-  const [contentBytes, setContentBytes] = useState(0);
-  useEffect(() => {
-    if (!content) {
-      setContentBytes(0);
-      return;
-    }
-    if (content.length > MAX_EDITABLE_TEXT_BYTES) {
-      setContentBytes(MAX_EDITABLE_TEXT_BYTES + 1);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setContentBytes(new TextEncoder().encode(content).byteLength);
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [content]);
-  const invalid = !filename.trim() || content.length === 0 || contentBytes > MAX_EDITABLE_TEXT_BYTES;
+  const invalid = !filename.trim();
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-      <DialogContent className="max-w-3xl gap-0 overflow-hidden p-0" aria-describedby={undefined}>
+      <DialogContent className="max-w-lg gap-0 overflow-hidden p-0" aria-describedby={undefined} showCloseButton={false}>
         <form onSubmit={(event) => {
           event.preventDefault();
-          if (busy || !filename.trim() || content.length === 0) return;
-          const exactBytes = new TextEncoder().encode(content).byteLength;
-          if (exactBytes > MAX_EDITABLE_TEXT_BYTES) {
-            setContentBytes(exactBytes);
-            return;
-          }
-          onSubmit({ filename: filename.trim(), content });
+          if (busy || invalid) return;
+          onSubmit(filename.trim());
         }}>
           <DialogHeader className="border-b border-slate-200 px-5 py-4 text-left">
             <DialogTitle>{t("assets.newText.title")}</DialogTitle>
-            <DialogDescription>{t("assets.newText.description", { size: formatBytes(MAX_EDITABLE_TEXT_BYTES) })}</DialogDescription>
+            <DialogDescription>{t("assets.newText.description")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3 px-5 py-4">
             <div>
               <label htmlFor="new-asset-text-name" className="text-xs font-medium text-slate-700">{t("assets.nameLabel")}</label>
               <Input id="new-asset-text-name" value={filename} maxLength={160} disabled={busy} autoFocus className="mt-2 h-10 text-sm" onChange={(event) => setFilename(event.target.value)} />
             </div>
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="new-asset-text-content" className="text-xs font-medium text-slate-700">{t("assets.newText.content")}</label>
-                <span className={cn("text-xs", contentBytes > MAX_EDITABLE_TEXT_BYTES ? "text-rose-600" : "text-slate-400")}>{formatBytes(contentBytes)} / {formatBytes(MAX_EDITABLE_TEXT_BYTES)}</span>
-              </div>
-              <textarea id="new-asset-text-content" value={content} disabled={busy} spellCheck={false} className="mt-2 min-h-72 w-full resize-y rounded-lg border border-slate-200 bg-card px-3 py-2 font-mono text-[13px] leading-6 text-slate-900 outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-400/30" onChange={(event) => setContent(event.target.value)} />
-            </div>
-            {content.length === 0 ? <p className="text-xs text-slate-500">{t("assets.newText.nonEmpty")}</p> : null}
             {error ? <p className="text-xs leading-5 text-rose-600" role="alert">{error}</p> : null}
           </div>
-          <DialogFooter className="border-t border-slate-100 bg-slate-50/60 px-5 py-3">
-            <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
-            <Button type="submit" variant="solid" disabled={invalid || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}{busy ? t("common.saving") : t("assets.newText.create")}</Button>
+          <DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 sm:space-x-0">
+            <Button type="button" variant="outline" className="flex-1 sm:flex-none" disabled={busy} onClick={onCancel}>{t("common.cancel")}</Button>
+            <Button type="submit" variant="solid" className="flex-1 sm:flex-none" disabled={invalid || busy}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}{busy ? t("common.saving") : t("assets.newText.create")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -1030,8 +1001,8 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
     mutationFn: ({ parentId, name }: { parentId: string; name: string }) => repository.createResourceFolder({ name, parentId }),
   });
   const createTextMutation = useMutation({
-    mutationFn: (input: { filename: string; content: string }) => repository.createTextResource({
-      folderId: currentFolderId!, filename: input.filename, content: input.content,
+    mutationFn: (input: { filename: string }) => repository.createTextResource({
+      folderId: currentFolderId!, filename: input.filename, content: "",
     }),
     onSuccess: async ({ resource }) => {
       setNewTextOpen(false);
@@ -1577,7 +1548,7 @@ export const AssetsPane = ({ onClose, repository, onOpenExecutionCenter, notePro
           onSubmit={(name) => nameMutation.mutate({ dialog: nameDialog, name })} />
       ) : null}
       {newTextOpen ? <NewTextDialog busy={createTextMutation.isPending} error={createTextMutation.error instanceof Error ? createTextMutation.error.message : null}
-        onCancel={() => { createTextMutation.reset(); setNewTextOpen(false); }} onSubmit={(input) => createTextMutation.mutate(input)} /> : null}
+        onCancel={() => { createTextMutation.reset(); setNewTextOpen(false); }} onSubmit={(filename) => createTextMutation.mutate({ filename })} /> : null}
       {moveEntries ? <MoveEntriesDialog folders={folderTree} selectedEntries={moveEntries} busy={moveMutation.isPending}
         error={moveMutation.error instanceof Error ? moveMutation.error.message : null}
         onCancel={() => { moveMutation.reset(); setMoveEntries(null); }} onMove={(targetFolderId) => moveMutation.mutate(targetFolderId)}

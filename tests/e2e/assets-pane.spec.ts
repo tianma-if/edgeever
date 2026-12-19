@@ -438,7 +438,6 @@ test("creates nested folders, edits and renames a text file, then serves its sha
     await page.getByRole("button", { name: "新建文本", exact: true }).click();
     dialog = page.getByRole("dialog", { name: "新建文本文件" });
     await dialog.getByLabel("名称", { exact: true }).fill(filename);
-    await dialog.getByLabel("内容", { exact: true }).fill("const version = 1;\n");
     const createResourceResponsePromise = page.waitForResponse((response) => (
       response.request().method() === "POST"
       && /\/api\/v1\/assets\/folders\/[^/]+\/text$/.test(new URL(response.url()).pathname)

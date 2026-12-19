@@ -3016,11 +3016,9 @@ export const fr = {
     newText: {
       action: "Nouveau fichier texte",
       title: "Nouveau fichier texte",
-      description: "Créer un fichier texte UTF-8 non vide de {{size}} maximum.",
+      description: "Créer un fichier texte dans le dossier actuel.",
       defaultName: "sans-titre.txt",
-      content: "Contenu",
-      create: "Créer le fichier",
-      nonEmpty: "Saisissez un contenu non vide avant de créer le fichier."
+      create: "Créer le fichier"
     },
     upload: "Importer des fichiers",
     uploading: "Import de {{filename}} ({{percent}} %)",
@@ -3068,7 +3066,6 @@ export const fr = {
       loadFailed: "Impossible de charger ce fichier texte.",
       saveFailed: "Impossible d'enregistrer ce fichier texte.",
       tooLarge: "Les fichiers texte de plus de 20 MiB ne peuvent pas être modifiés.",
-      empty: "Les fichiers vides ne peuvent pas être enregistrés.",
       saved: "Enregistré",
       unsaved: "Modifications non enregistrées",
       limit: "Limite d'édition du texte : {{size}}",

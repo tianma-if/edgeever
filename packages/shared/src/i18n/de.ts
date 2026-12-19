@@ -3016,11 +3016,9 @@ export const de = {
     "newText": {
       "action": "Neue Textdatei",
       "title": "Neue Textdatei",
-      "description": "Eine nicht leere UTF-8-Textdatei mit bis zu {{size}} erstellen.",
+      "description": "Eine Textdatei im aktuellen Ordner erstellen.",
       "defaultName": "unbenannt.txt",
-      "content": "Inhalt",
-      "create": "Datei erstellen",
-      "nonEmpty": "Geben Sie vor dem Erstellen der Datei einen nicht leeren Text ein."
+      "create": "Datei erstellen"
     },
     "upload": "Dateien hochladen",
     "uploading": "{{filename}} wird hochgeladen ({{percent}} %)",
@@ -3068,7 +3066,6 @@ export const de = {
       "loadFailed": "Diese Textdatei konnte nicht geladen werden.",
       "saveFailed": "Diese Textdatei konnte nicht gespeichert werden.",
       "tooLarge": "Textdateien über 20 MiB können nicht bearbeitet werden.",
-      "empty": "Leere Dateien können nicht gespeichert werden.",
       "saved": "Gespeichert",
       "unsaved": "Nicht gespeicherte Änderungen",
       "limit": "Limit für Textbearbeitung: {{size}}",
