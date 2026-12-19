@@ -70,6 +70,7 @@ export const registerDesktopMainIpc = async ({
   shellMenuController,
   loginItems,
   getMenuBarPreferences,
+  windowMaterialController,
   getRecoveredAfterAbnormalExit,
   flushPendingScheduledTaskRuns,
   desktopRuntimeSystemInfo,
@@ -197,6 +198,16 @@ export const registerDesktopMainIpc = async ({
   ipcMain.handle("desktop:set-menu-bar", (event, patch) => {
     if (event.sender !== getMainWindow()?.webContents) return null;
     return getMenuBarPreferences()?.update(patch) ?? null;
+  });
+  ipcMain.handle("desktop:window-material-capabilities", (event) => {
+    if (event.sender !== getMainWindow()?.webContents) return null;
+    return windowMaterialController?.capabilities() ?? null;
+  });
+  ipcMain.handle("desktop:set-window-material", (event, options) => {
+    if (event.sender !== getMainWindow()?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      return { applied: false, material: "none", transparentBackground: false };
+    }
+    return windowMaterialController?.apply(options) ?? { applied: false, material: "none", transparentBackground: false };
   });
   ipcMain.handle("desktop:set-global-shortcut", (event, binding) => {
     if (event.sender !== getMainWindow()?.webContents) return null;

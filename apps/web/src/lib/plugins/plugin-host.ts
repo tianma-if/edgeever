@@ -19,6 +19,7 @@ import {
   type PluginWorkbenchWidgetRenderContext,
   type ThemeManifest,
 } from "@edgeever/plugin-api";
+import { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
 import {
   WorkbenchWidgetRegistry,
   type PluginWorkbenchAdapter,
@@ -141,6 +142,7 @@ export class EdgeEverPluginHost {
   private readonly editorActions = new Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>();
   private readonly inlineFieldActions = new Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>();
   private readonly workbenchWidgets = new WorkbenchWidgetRegistry();
+  private readonly windowMaterialRegistry: PluginWindowMaterialRegistry;
   private readonly hostEventListeners = new Set<(event: keyof PluginEventMap) => void>();
   private readonly eventListeners = new Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>();
   private extensions = readInstalledExtensions();
@@ -195,6 +197,7 @@ export class EdgeEverPluginHost {
     this.registryStorage = options.communityRegistryStorage ?? communityRegistryStorage();
     this.scheduleAdapter = options.scheduleAdapter;
     this.catalogAdapter = options.catalogAdapter;
+    this.windowMaterialRegistry = new PluginWindowMaterialRegistry(options.windowMaterialAdapter);
     this.refreshSnapshot();
   }
 
@@ -716,6 +719,7 @@ export class EdgeEverPluginHost {
       this.repositoryEventDisposer?.();
       this.repositoryEventDisposer = null;
       for (const pluginId of new Set([...this.activePlugins.keys(), ...this.activatingPlugins.keys()])) await this.deactivatePlugin(pluginId);
+      await this.windowMaterialRegistry.dispose(this.currentThemeState.appearance);
     });
   }
 
@@ -803,6 +807,7 @@ export class EdgeEverPluginHost {
       this.setExtensionError(pluginId, null);
     } catch (error) {
       for (const dispose of disposers.reverse()) dispose();
+      await this.windowMaterialRegistry.clearForPlugin(pluginId, this.currentThemeState.appearance);
       const message = getErrorMessage(error);
       this.extensions = this.extensions.map((item) => item.manifest.id === pluginId ? { ...item, enabled: false, error: message } : item);
       this.persist();
@@ -826,6 +831,7 @@ export class EdgeEverPluginHost {
     }
     this.workbenchWidgets.disposeForPlugin(pluginId);
     this.notificationAdapter?.dismissForPlugin?.(pluginId);
+    await this.windowMaterialRegistry.clearForPlugin(pluginId, this.currentThemeState.appearance);
     for (const mountedMap of [this.mountedPanels, this.mountedEmbeds]) {
       for (const [key, disposers] of Array.from(mountedMap)) {
         if (!key.startsWith(`${pluginId}:`)) continue;
@@ -886,6 +892,7 @@ export class EdgeEverPluginHost {
         editorActions: this.editorActions,
         inlineFieldActions: this.inlineFieldActions,
         workbenchWidgets: this.workbenchWidgets,
+        windowMaterialRegistry: this.windowMaterialRegistry,
         eventListeners: this.eventListeners,
         refreshSnapshot: () => this.refreshSnapshot(),
       }),
@@ -918,8 +925,12 @@ export class EdgeEverPluginHost {
       : undefined;
     const theme = extension ? (extension.manifest as ThemeManifest) : null;
     const nextState = applyExtensionThemeToRoot(document.documentElement, theme);
+    const previousAppearance = this.currentThemeState.appearance;
     const changed = !themeStatesEqual(this.currentThemeState, nextState);
     this.currentThemeState = nextState;
+    if (previousAppearance !== nextState.appearance) {
+      void this.windowMaterialRegistry.syncAppearance(nextState.appearance);
+    }
     if (changed) {
       this.refreshSnapshot();
       this.emit("theme.changed", this.getThemeState());

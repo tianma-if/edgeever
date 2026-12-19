@@ -34,7 +34,7 @@ describe("official Mermaid theme variables", () => {
     const dark = MERMAID_THEME_PALETTES["zinc-dark"];
     const lightVariables = getOfficialMermaidThemeVariables(light);
 
-    expect(light.bg).toBe("#f8fafb");
+    expect(light.bg).toBe("#fcfcfd");
     expect(light.fg).toBe("#27272A");
     expect(light.muted).toBe("#3f3f46");
     expect(light.line).toBe("#52525b");

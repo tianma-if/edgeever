@@ -90,6 +90,12 @@ Die öffentliche Demo wird täglich um 03:00 Uhr morgens (Peking-Zeit, UTC+8) au
 
 Ein All-in-One-Arbeitsbereich, der Inspiration, tiefgründiges Erstellen und Wissensaufbau nahtlos verbindet (👉 **[Entdecke 20 Schritt-für-Schritt-Praxisbeispiele mit Screenshots](../best-practices.md)**):
 
+<p align="center">
+  <img src="../../assets/readme/edgeever-table-hero-en.png" alt="EdgeEver Vorschau der mehrdimensionalen Tabelle" width="800" />
+  <br />
+  <sub><em>Direkt mit der nativen mehrdimensionalen Tabelle von EdgeEver erstellt: 6 Ansichten (Tabelle, Galerie, Board, Liste, Kalender, Diagramm), Formeln &amp; Automatisierungen, Zeilennotizen und öffentliche Formulare ohne Login — ideal für Projekttracking, Redaktionspläne, CRM und persönliche Datenbanken.</em></sub>
+</p>
+
 | Modul | Kernfunktionen & Möglichkeiten |
 | :--- | :--- |
 | **Schreiben, Ordnen & Suchen** | • **Immersiver Dual-Mode-Editor**: Anpassbarer 3-Spalten-Arbeitsbereich, Seitenbreiten-Presets & Zoom im Fokusmodus sowie Mehrfenster-Notizbearbeitung am Desktop; sofortiges Umschalten zwischen WYSIWYG und Markdown, integrierte Vorlagengalerie, mathematische & chemische Formeln, einklappbare Codeblöcke, Verbinden/Teilen von Tabellenzellen sowie direktes Einfügen von Excel-/WPS-Tabellen, Regex-Suchen & -Ersetzen, gespeicherte Gliederungsfaltung und Versionshistorie<br>• **Eingebettete Rich-Media-Blöcke & individuelle Typografie**: Excalidraw-Whiteboard-Blöcke, externe Lesezeichenkarten, interne Notiz-Referenzkarten mit Überschriftenankern & Gültigkeitsprüfung sowie Bilibili-/YouTube-/Direktvideo-Wiedergabe direkt in Notizen einbetten; Cover, Kapitelnavigation, Farbpaletten, Polaroid-Rahmen und Abstände pro Notizbuch oder Notiz anpassen<br>• **Unbegrenzte Hierarchie & intelligente Suche**: Beliebig tiefe Ordnerbäume, Tags, Standard-Startnotizbuch, kontospezifisches Ausblenden von Notizbüchern unter „Alle Notizen“, Drag-and-Drop-Sortierung, stapelweises Zusammenführen/Verschieben und Workspace-URL-Sync, kombiniert mit chinesischer Wortsegmentierung, fehlertoleranter Volltextsuche auf Server und Offline-Spiegeln samt Verlaufsfiltern<br>• **Große Anhänge & natives Bearbeiten mit Rückspeichern**: Inline-Vorschau für PDF & Word, native In-App-Videowiedergabe auf Mobilgeräten samt QuickLook / Öffnen in externen Apps, stapelweises Bereinigen von Anhängen und automatisches Rückspeichern beim Bearbeiten in nativen Desktop-Apps; intelligente Client-Bildkomprimierung (erhält die Schärfe langer Screenshots) und wiederaufnehmbare 5-MiB-Multipart-Uploads bis 1 GiB |

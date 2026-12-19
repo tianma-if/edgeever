@@ -18,6 +18,7 @@ import { createClientUuid } from "@/lib/client-id";
 import type { EdgeEverRepository } from "@/lib/repository";
 import type { PluginSecretStorage } from "@/lib/plugins/plugin-secret-store";
 import { assertPluginMarkdownNote, structuredApiError } from "./structured-note-api";
+import type { PluginWindowMaterialRegistry } from "./plugin-window-material-adapter";
 import {
   normalizePluginOpenTag,
   resolvePluginOpenNotebookId,
@@ -79,6 +80,7 @@ export interface PluginRuntimeContextDeps {
   editorActions: Map<string, RegisteredPluginEditorAction & { run: () => void | Promise<void> }>;
   inlineFieldActions: Map<string, { pluginId: string; id: string; keys: Set<string>; onClick: (info: PluginInlineFieldClickInfo) => void | Promise<void> }>;
   workbenchWidgets: WorkbenchWidgetRegistry;
+  windowMaterialRegistry: PluginWindowMaterialRegistry;
   eventListeners: Map<keyof PluginEventMap, Set<{ pluginId: string; listener: (payload: never) => void }>>;
   refreshSnapshot: () => void;
 }
@@ -116,6 +118,7 @@ export const createPluginRuntimeContext = (
     editorActions,
     inlineFieldActions,
     workbenchWidgets,
+    windowMaterialRegistry,
     eventListeners,
     refreshSnapshot,
   } = deps;
@@ -588,6 +591,13 @@ export const createPluginRuntimeContext = (
       },
       theme: {
         get: () => getThemeState(),
+      },
+      window: {
+        getCapabilities: () => windowMaterialRegistry.getCapabilities(),
+        setMaterial: async (options) => {
+          lifetime.signal.throwIfAborted();
+          return windowMaterialRegistry.setForPlugin(manifest.id, options, getThemeState().appearance);
+        },
       },
       panels: {
         register: (panel) => {

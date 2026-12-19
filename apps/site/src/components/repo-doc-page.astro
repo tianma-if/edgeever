@@ -1,0 +1,34 @@
+---
+import { getEntry } from "astro:content";
+import type { MarkdownHeading } from "astro";
+import DocLayout from "@/layouts/DocLayout.astro";
+import type { RepoDocId } from "@/utils/repo-docs";
+
+interface Props {
+  docId: RepoDocId;
+}
+
+const { docId } = Astro.props;
+const entry = await getEntry("repo_docs", docId);
+if (!entry || !entry.rendered) {
+  throw new Error(`Missing repo_docs entry: ${docId}`);
+}
+
+const headings = ((entry.rendered.metadata?.headings as MarkdownHeading[] | undefined) ?? []);
+---
+
+<DocLayout
+  locale={entry.data.locale}
+  title={entry.data.title}
+  description={entry.data.description}
+  eyebrow={entry.data.eyebrow}
+  sitePath={entry.data.sitePath}
+  rawPath={entry.data.rawPath}
+  sourceUrl={entry.data.sourceUrl}
+  repoFile={entry.data.repoFile}
+  relatedDocPath={entry.data.relatedDocPath}
+  relatedDocLabel={entry.data.relatedDocLabel}
+  showAiPrompt={entry.data.showAiPrompt}
+  html={entry.rendered.html}
+  headings={headings}
+/>

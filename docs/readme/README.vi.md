@@ -89,6 +89,12 @@ Bản demo công khai được đặt lại hằng ngày vào lúc 3:00 sáng (g
 
 Không gian làm việc tất cả trong một kết nối liền mạch từ ghi nhận cảm hứng, sáng tạo chuyên sâu đến tích lũy tri thức (👉 **[Khám phá 20 hướng dẫn trực quan kèm ảnh chụp màn hình](../../docs/best-practices.md)**):
 
+<p align="center">
+  <img src="../../assets/readme/edgeever-table-hero-en.png" alt="Xem trước bảng đa chiều của EdgeEver" width="800" />
+  <br />
+  <sub><em>Được tạo trực tiếp bằng bảng đa chiều gốc của EdgeEver: 6 chế độ xem (Bảng, Thư viện, Kanban, Danh sách, Lịch, Biểu đồ), công thức &amp; tự động hóa, ghi chú từng dòng và biểu mẫu công khai không cần đăng nhập — sẵn sàng cho quản lý dự án, lịch nội dung và cơ sở dữ liệu cá nhân.</em></sub>
+</p>
+
 | Nhóm tính năng | Khả năng & Tính năng cốt lõi |
 | :--- | :--- |
 | **Viết lách, Tổ chức & Tìm kiếm** | • **Trình soạn thảo hai chế độ trực quan**: Không gian 3 khung tùy chỉnh, tùy chọn độ rộng trang & thu phóng ở chế độ tập trung và mở nhiều cửa sổ trên máy tính; chuyển đổi tức thì giữa WYSIWYG và Markdown, thư viện mẫu, công thức toán học & hóa học, khối mã có thể thu gọn, gộp/tách ô bảng & dán trực tiếp bảng Excel/WPS, tìm & thay thế regex, ghi nhớ thu gọn mục lục và lịch sử chỉnh sửa<br>• **Khối đa phương tiện nhúng & Tùy biến trình bày**: Nhúng trực tiếp khối bảng trắng Excalidraw, thẻ đánh dấu liên kết ngoài, thẻ tham chiếu ghi chú nội bộ kèm neo tiêu đề & kiểm tra hợp lệ và phát video Bilibili / YouTube / liên kết trực tiếp ngay trong ghi chú; tùy chỉnh ảnh bìa, điều hướng chương, bảng màu, khung Polaroid và giãn dòng theo sổ tay hoặc ghi chú<br>• **Cây thư mục vô hạn & Tìm kiếm thông minh**: Cây thư mục không giới hạn, thẻ, sổ tay mặc định khi mở, ẩn sổ tay khỏi «Tất cả ghi chú» theo từng tài khoản, kéo thả sắp xếp, gộp/di chuyển hàng loạt và đồng bộ URL không gian làm việc, kết hợp tách từ tiếng Trung, tìm kiếm toàn văn trên máy chủ và bản sao ngoại tuyến cùng bộ lọc lịch sử<br>• **Quản lý tệp đính kèm lớn & Ghi ngược tự động**: Xem trước PDF và Word ngay trong ghi chú, phát video gốc ngay trong ứng dụng di động kèm QuickLook / mở bằng ứng dụng ngoài, dọn dẹp tệp đính kèm hàng loạt và tự động lưu ngược khi chỉnh sửa bằng ứng dụng máy tính gốc; nén ảnh thông minh phía client (giữ độ nét ảnh chụp dài) và tải lên phân mảnh 5 MiB có thể tiếp tục lên tới 1 GiB |

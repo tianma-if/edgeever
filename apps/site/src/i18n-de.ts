@@ -24,6 +24,7 @@ export const deSiteCopy = {
     notionMigration: "Von Notion migrieren",
     flomoMigration: "Von Flomo migrieren",
     bestPractices: "Praxisbeispiele",
+    pluginDocs: "Plugin-API-Doku",
     advancedPlay: "KI-Agenten Workflows",
     blog: "Blog",
     backToBlog: "Zurück zum Blog",

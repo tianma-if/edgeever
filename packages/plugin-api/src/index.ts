@@ -81,6 +81,38 @@ export {
   type PluginPanel,
 } from "./panel-chrome";
 
+export const PLUGIN_WINDOW_MATERIALS = [
+  "none",
+  "glass",
+  "mica",
+  "sidebar",
+  "hud",
+] as const;
+export type PluginWindowMaterial = (typeof PLUGIN_WINDOW_MATERIALS)[number];
+
+export type PluginWindowPlatform = "darwin" | "win32" | "linux" | "web";
+
+export interface PluginWindowCapabilities {
+  platform: PluginWindowPlatform;
+  supportsMaterial: boolean;
+  materials: PluginWindowMaterial[];
+}
+
+export interface PluginWindowMaterialOptions {
+  material: PluginWindowMaterial;
+  /**
+   * When true (default for non-"none" materials), makes the native window background
+   * transparent so CSS translucent surfaces can show system vibrancy/acrylic behind them.
+   */
+  transparentBackground?: boolean;
+}
+
+export interface PluginWindowMaterialResult {
+  applied: boolean;
+  material: PluginWindowMaterial;
+  transparentBackground: boolean;
+}
+
 export const PLUGIN_API_ERROR_CODES = [
   "NOTE_CONFLICT",
   "RESOURCE_CONFLICT",
@@ -539,6 +571,10 @@ export interface PluginContext {
     };
     theme: {
       get(): PluginThemeState;
+    };
+    window: {
+      getCapabilities(): Promise<PluginWindowCapabilities>;
+      setMaterial(options: PluginWindowMaterialOptions | null): Promise<PluginWindowMaterialResult>;
     };
     panels: {
       register(panel: PluginPanel): () => void;

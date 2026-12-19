@@ -551,6 +551,11 @@ body {
   overscroll-behavior-y: auto;
 }
 
+html[data-edgeever-window-transparent="true"],
+html[data-edgeever-window-transparent="true"] body {
+  background: transparent;
+}
+
 ::selection {
   background-color: rgb(var(--brand-green-rgb) / 0.18);
   color: inherit;

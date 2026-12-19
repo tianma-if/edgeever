@@ -168,6 +168,12 @@ interface EdgeEverDesktopBridge {
     autoHideMenuBar?: boolean;
     toggleShortcut?: import("@/lib/app-helpers").ShortcutBinding;
   }): Promise<DesktopMenuBarState | null>;
+  windowMaterialCapabilities?(): Promise<import("@edgeever/plugin-api").PluginWindowCapabilities | null>;
+  setWindowMaterial?(options: {
+    material: import("@edgeever/plugin-api").PluginWindowMaterial;
+    transparentBackground?: boolean;
+    appearance?: "light" | "dark";
+  } | null): Promise<import("@edgeever/plugin-api").PluginWindowMaterialResult>;
   captureGlobalShortcut(capturing: boolean): Promise<boolean>;
   setAccountScope(accountId: string | null): Promise<{ ready: true; scope: string }>;
   updateStatus(): Promise<DesktopUpdateStatus>;

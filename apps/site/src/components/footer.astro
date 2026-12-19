@@ -1,4 +1,5 @@
 ---
+import { getCanonicalContentPath } from "@/data/seo";
 import { getLocalizedPath, getSiteLocale, siteCopy, type SiteLocale } from "@/i18n";
 
 const locale = getSiteLocale(Astro.url.pathname);
@@ -135,6 +136,7 @@ const linkClass = "text-sm text-ink-muted hover:text-brand-text transition-color
             <li><a href={getLocalizedPath(locale, "/blog/ai-agent-deploy-cloudflare")} class={linkClass}>{copy.cloudflareDeploy}</a></li>
             <li><a href={getLocalizedPath(locale, "/docker-deploy")} class={linkClass}>{copy.dockerDeploy}</a></li>
             <li><a href={getLocalizedPath(locale, "/blog/note-migration-guide")} class={linkClass}>{copy.noteMigration}</a></li>
+            <li><a href={getCanonicalContentPath(locale, "/docs/plugins")} class={linkClass}>{copy.pluginDocs}</a></li>
             <li><a href={getLocalizedPath(locale, "/self-hosted-evernote-alternative")} class={linkClass}>{copy.selfHostedAlternative}</a></li>
             <li><a href={getLocalizedPath(locale, "/blog")} class={linkClass}>{copy.blog}</a></li>
           </ul>

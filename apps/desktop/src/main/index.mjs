@@ -1,7 +1,8 @@
-import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, systemPreferences, utilityProcess } from "electron";
+import { app, autoUpdater as nativeAutoUpdater, Notification, BrowserWindow, Menu, Tray, globalShortcut, nativeImage, nativeTheme, ipcMain, session, net, protocol, shell, dialog, safeStorage, clipboard, ClipboardItem, powerMonitor, desktopCapturer, screen, systemPreferences, utilityProcess } from "electron";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { release as osRelease } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import electronUpdater from "electron-updater";
@@ -40,6 +41,7 @@ import { createUpdateNetworkDiagnostics } from "./update-network-diagnostics.mjs
 import { normalizeUpdateProgress } from "./update-progress.mjs";
 import { userDataDirectoryFromArguments } from "./user-data-directory.mjs";
 import { shouldQuitAfterAllWindowsClosed } from "./window-lifecycle.mjs";
+import { createWindowMaterialController } from "./window-material.mjs";
 import { showWindow } from "./window-visibility.mjs";
 import { registerWindowsShareMenu } from "./windows-share-menu.mjs";
 import { inspectWindowsTaskbarShortcuts } from "./windows-taskbar-diagnostics.mjs";
@@ -146,6 +148,14 @@ const openDesktopDiagnosticIssue = (details) => diagnosticsRuntime.openDiagnosti
 process.on("uncaughtException", (error) => { void writeDiagnostic("main.uncaught-exception", { message: error.message, stack: error.stack }); });
 process.on("unhandledRejection", (reason) => { void writeDiagnostic("main.unhandled-rejection", { message: reason instanceof Error ? reason.message : String(reason) }); });
 
+const windowMaterialController = createWindowMaterialController({
+  platform: process.platform,
+  osRelease: osRelease(),
+  nativeTheme,
+  getMainWindow: () => windowsController.getMainWindow(),
+  writeDiagnostic,
+});
+
 const windowsController = createMainWindowsController({
   app,
   BrowserWindow,
@@ -160,6 +170,7 @@ const windowsController = createMainWindowsController({
   headingShortcutGuard,
   noteWindowHeadingShortcutGuards,
   getMenuBarPreferences: () => menuBarPreferences,
+  windowMaterialController,
   isQuitting: () => isQuitting,
   isUsingPrivateAppProtocol: () => sidecarAndStorage.isUsingPrivateAppProtocol(),
   desktopRendererEntryUrl: () => sidecarAndStorage.desktopRendererEntryUrl(),
@@ -555,6 +566,7 @@ const startApplication = async () => {
     shellMenuController,
     loginItems,
     getMenuBarPreferences: () => menuBarPreferences,
+    windowMaterialController,
     getRecoveredAfterAbnormalExit: () => recoveredAfterAbnormalExit,
     flushPendingScheduledTaskRuns,
     desktopRuntimeSystemInfo,

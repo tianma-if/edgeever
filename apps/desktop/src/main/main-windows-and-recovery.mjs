@@ -33,6 +33,7 @@ export const createMainWindowsController = ({
   headingShortcutGuard,
   noteWindowHeadingShortcutGuards,
   getMenuBarPreferences,
+  windowMaterialController,
   isQuitting,
   isUsingPrivateAppProtocol,
   desktopRendererEntryUrl,
@@ -518,6 +519,7 @@ export const createMainWindowsController = ({
     mainWindow.webContents.on("did-start-loading", () => {
       globalShortcut.setSuspended(false);
       getMenuBarPreferences()?.setShortcutSuspended(false);
+      windowMaterialController?.reset(mainWindow);
     });
     mainWindow.webContents.on("console-message", (details) => {
       if (details.level !== "error") return;
@@ -534,6 +536,7 @@ export const createMainWindowsController = ({
       headingShortcutGuard.reset();
       globalShortcut.setSuspended(false);
       getMenuBarPreferences()?.setShortcutSuspended(false);
+      windowMaterialController?.reset(mainWindow);
       clearRendererUnresponsiveTimer();
       void writeDiagnostic("renderer.gone", details);
       void handleRendererProcessGone(details);

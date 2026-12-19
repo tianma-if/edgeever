@@ -24,6 +24,7 @@ export const ruSiteCopy = {
     notionMigration: "Миграция из Notion",
     flomoMigration: "Миграция из Flomo",
     bestPractices: "Примеры и демонстрация",
+    pluginDocs: "Документация API плагинов",
     advancedPlay: "Сценарии с ИИ-агентами",
     blog: "Блог",
     backToBlog: "Назад в блог",
