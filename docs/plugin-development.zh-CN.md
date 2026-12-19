@@ -17,6 +17,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
   - [2. API 命名空间速查](#2-api-命名空间速查)
   - [3. 宿主托管设置（`settings` Schema）约束](#3-宿主托管设置settings-schema约束)
   - [4. 首页工作台卡片（`ui.workbench`）](#4-首页工作台卡片uiworkbench)
+  - [桌面窗口材质（`ui.window`）](#桌面窗口材质uiwindow)
   - [5. 特殊笔记的读取与细项编辑](#5-特殊笔记的读取与细项编辑)
   - [6. 事件清单（`PluginEventMap`）](#6-事件清单plugineventmap)
   - [7. 标准错误码（`PLUGIN_API_ERROR_CODES`）](#7-标准错误码plugin_api_error_codes)
@@ -39,7 +40,7 @@ EdgeEver 支持 **客户端插件（JavaScript）** 与 **无代码主题扩展�
 - **宿主界面扩展**：注册全局/工具栏命令、通知提示、带关键词定位的笔记跳转、使用宿主标准 Shell 控件的对话框/全屏自定义面板，以及可自由编排的首页工作台卡片（Widget，支持声明式视图与自定义容器挂载）。
 - **内置 AI 与网络**：直接调用当前工作区已配置的 AI 模型生成文本或转录音视频（凭据由宿主保管，插件不接触 API Key）；支持浏览器直连请求与免凭据公开只读跨域抓取。
 - **本地持久化与桌面定时任务**：提供按插件与工作区隔离的键值存储、本地加密安全凭据、宿主自动渲染的统一设置表单，以及桌面端持久化 Cron 定时任务。
-- **无代码主题定制与外观感知**：仅凭 `manifest.json` 即可定制亮/暗双模式工作区语义配色、细粒度表面、代码块/阅读样式与排版密度；插件也可实时读取当前外观与主题令牌。
+- **无代码主题定制与外观感知**：仅凭 `manifest.json` 即可定制亮/暗双模式工作区语义配色、细粒度表面、代码块/阅读样式与排版密度；插件也可实时读取当前外观与主题令牌，并在桌面端请求原生窗口材质与透明底色。
 
 ---
 
@@ -125,6 +126,31 @@ context.ui.workbench.registerWidget({
     };
   },
 });
+```
+
+### 桌面窗口材质（`ui.window`）
+
+客户端插件可通过 `context.ui.window`（无需额外权限）在桌面端主窗口动态启用系统原生窗口材质与可选透明底色，再配合插件自身的 `styles.css` 实现毛玻璃 / 液态玻璃风格外观：
+
+- **能力探测与降级**：先调用 `await context.ui.window.getCapabilities()` 读取 `{ platform, supportsMaterial, materials }`。仅 macOS 与 Windows 11 22H2+（build ≥ 22621）支持；Web、Linux 与 Windows 10 自动返回 `supportsMaterial: false` 且 `setMaterial()` 返回 `{ applied: false, material: "none", transparentBackground: false }`，插件可据此回退到应用内纯 CSS 渐变/模糊。
+- **语义材质映射**：支持 `"none"`、`"glass"`（macOS `under-window` / Windows `acrylic`）、`"mica"`（macOS `window` / Windows `mica`）、`"sidebar"`（macOS `sidebar` / Windows `tabbed`）、`"hud"`（macOS `hud` / Windows `acrylic`）。传 `null` 或 `"none"` 恢复默认不透明窗口。
+- **透明底色与根属性联动**：非 `"none"` 材质默认 `transparentBackground: true`（桌面窗口底色设为 `#00000000`）。成功应用时，宿主在 `<html>` 上设置 `data-edgeever-window-material="<material>"`，并在透明底色开启时设置 `data-edgeever-window-transparent="true"`（同时将 `html`、`body` 背景设为 `transparent`），并自动同步系统明暗外观（`nativeTheme.themeSource`）。
+- **生命周期与边界**：宿主按插件维度栈式托管所有权；插件停用、卸载、激活失败或页面重载/崩溃时自动回退到上一个插件的材质或恢复不透明窗口。当前仅作用于桌面端主窗口（不修改系统标题栏样式，独立笔记窗口不运行 JS 插件故保持不透明）。
+
+```ts
+const caps = await context.ui.window.getCapabilities();
+if (caps.supportsMaterial) {
+  await context.ui.window.setMaterial({ material: "glass", transparentBackground: true });
+}
+```
+
+```css
+/* styles.css：仅在桌面原生透明材质生效时让工作区面板透底 */
+html[data-edgeever-window-transparent="true"] {
+  --workspace-sidebar: rgb(255 255 255 / 0.45);
+  --workspace-memo-list: rgb(255 255 255 / 0.58);
+  --workspace-editor: rgb(255 255 255 / 0.72);
+}
 ```
 
 ### 5. 特殊笔记的读取与细项编辑

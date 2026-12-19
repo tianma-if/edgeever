@@ -111,4 +111,15 @@ const unsubscribe = context.events.on("theme.changed", ({ appearance, activeThem
 });
 ```
 
+Desktop appearance plugins can request native window backdrop materials (macOS `vibrancy` and Windows 11 22H2+ `backgroundMaterial`) with optional transparent window backgrounds through `context.ui.window` (no extra permission required; automatically resets to opaque on deactivation and degrades to `supportsMaterial: false` on Web, Linux, and Windows 10):
+
+```ts
+const caps = await context.ui.window.getCapabilities();
+if (caps.supportsMaterial) {
+  await context.ui.window.setMaterial({ material: "glass" }); // "none" | "glass" | "mica" | "sidebar" | "hud"
+}
+```
+
+When applied, EdgeEver sets `data-edgeever-window-material` and `data-edgeever-window-transparent="true"` on `<html>` (making `html` and `body` transparent so plugin `styles.css` can render translucent surfaces over the native backdrop).
+
 See the full [Plugin Development Guide](../../docs/plugin-development.md) ([简体中文](../../docs/plugin-development.zh-CN.md)) for all namespaces, events, error codes, and theme tokens.

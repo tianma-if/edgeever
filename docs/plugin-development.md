@@ -17,6 +17,7 @@ EdgeEver supports **client plugins (JavaScript)** and **no-code themes (declarat
   - [2. API Namespace Quick Reference](#2-api-namespace-quick-reference)
   - [3. Host-Rendered Settings (`settings` Schema) Rules](#3-host-rendered-settings-settings-schema-rules)
   - [4. Home Workbench Widgets (`ui.workbench`)](#4-home-workbench-widgets-uiworkbench)
+  - [Desktop Window Materials (`ui.window`)](#desktop-window-materials-uiwindow)
   - [Reading and editing structured notes](#reading-and-editing-structured-notes)
   - [5. Events (`PluginEventMap`)](#5-events-plugineventmap)
   - [6. Standard Error Codes (`PLUGIN_API_ERROR_CODES`)](#6-standard-error-codes-plugin_api_error_codes)
@@ -39,7 +40,7 @@ What EdgeEver extensions can do:
 - **Host UI Extensions**: Register global/toolbar commands, notices, search-targeted note navigation, dialog/fullscreen panels powered by host-rendered shell chrome, and customizable Home Workbench widgets (declarative views or custom DOM mounts).
 - **Built-in AI & Network**: Call the workspace's configured AI models for text generation and audio/video transcription without touching user API keys; run direct browser requests or credential-free public cross-origin GET/HEAD fetches.
 - **Local Persistence & Desktop Schedules**: Store workspace- and plugin-scoped KV data and encrypted secrets locally, declare host-rendered settings forms, and run persistent desktop cron schedules while EdgeEver is open.
-- **No-Code Themes & Theme Awareness**: Customize light/dark workspace semantics, granular surfaces, code blocks, reading styles, and layout density via a single `manifest.json`; plugins can also inspect live host appearance and theme tokens.
+- **No-Code Themes & Theme Awareness**: Customize light/dark workspace semantics, granular surfaces, code blocks, reading styles, and layout density via a single `manifest.json`; plugins can also inspect live host appearance/theme tokens and request native desktop window backdrop materials.
 
 ---
 
@@ -125,6 +126,31 @@ context.ui.workbench.registerWidget({
     };
   },
 });
+```
+
+### Desktop Window Materials (`ui.window`)
+
+Client plugins can use `context.ui.window` (no extra permission required) to enable native OS backdrop materials and an optional transparent window background on the desktop main window, pairing it with their own `styles.css` for translucent or liquid-glass themes:
+
+- **Capability detection & fallback**: Call `await context.ui.window.getCapabilities()` to inspect `{ platform, supportsMaterial, materials }`. Native materials are supported on macOS and Windows 11 22H2+ (build ≥ 22621); Web, Linux, and Windows 10 return `supportsMaterial: false` and `setMaterial()` resolves to `{ applied: false, material: "none", transparentBackground: false }`, allowing plugins to fall back to in-app CSS gradients/blur.
+- **Semantic presets**: Supports `"none"`, `"glass"` (macOS `under-window` / Windows `acrylic`), `"mica"` (macOS `window` / Windows `mica`), `"sidebar"` (macOS `sidebar` / Windows `tabbed`), and `"hud"` (macOS `hud` / Windows `acrylic`). Pass `null` or `"none"` to restore the default opaque window.
+- **Transparent background & CSS hooks**: Non-`"none"` materials default to `transparentBackground: true` (setting the native window background to `#00000000`). When applied, EdgeEver sets `data-edgeever-window-material="<material>"` and `data-edgeever-window-transparent="true"` on `<html>` (switching `html` and `body` backgrounds to `transparent`) and keeps Electron's `nativeTheme.themeSource` synced with the active light/dark mode.
+- **Lifecycle & scope**: The host tracks ownership per plugin in a stack and automatically falls back or resets to an opaque window on plugin deactivation, failed activation, uninstall, or renderer reload/crash. Applies to the desktop main window only (system title bar style is unchanged; pop-out note windows do not run JS plugins and stay opaque).
+
+```ts
+const caps = await context.ui.window.getCapabilities();
+if (caps.supportsMaterial) {
+  await context.ui.window.setMaterial({ material: "glass", transparentBackground: true });
+}
+```
+
+```css
+/* styles.css: switch workspace surfaces to translucent layers when native material is active */
+html[data-edgeever-window-transparent="true"] {
+  --workspace-sidebar: rgb(255 255 255 / 0.45);
+  --workspace-memo-list: rgb(255 255 255 / 0.58);
+  --workspace-editor: rgb(255 255 255 / 0.72);
+}
 ```
 
 ### Reading and editing structured notes
