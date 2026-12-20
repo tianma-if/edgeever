@@ -1,10 +1,10 @@
 export const plSiteTagline =
-  "Natywna dla AI aplikacja do notatek oraz alternatywa dla Evernote/Obsidian z błyskawiczną synchronizacją i natywnym MCP. Bezpłatnie na Cloudflare lub self-hosted przez Docker.";
+  "Natywna dla AI aplikacja do notatek oraz alternatywa dla Notion/Obsidian/Evernote z błyskawiczną synchronizacją i natywnym MCP. Bezpłatnie na Cloudflare lub self-hosted przez Docker.";
 
 export const plSiteCopy = {
   layout: {
     defaultDescription:
-      "EdgeEver to otwartoźródłowa, natywnie wspierająca AI baza wiedzy i nowoczesna przestrzeń do notatek. Klasyczny układ trzech paneli (drzewo katalogów · lista notatek · edytor) na macOS, Windows, Linux, iOS, Android i w Web Clipper, z natywną współpracą z lokalnymi agentami ACP, paskiem bocznym towarzysza i notatkami z diagramami. Działa w darmowym planie Cloudflare albo w Dockerze.",
+      "EdgeEver to otwartoźródłowa, natywnie wspierająca AI baza wiedzy i nowoczesna przestrzeń do notatek — alternatywa dla Notion, Obsidian i Evernote. Klasyczny układ trzech paneli (drzewo katalogów · lista notatek · edytor) na macOS, Windows, Linux, iOS, Android i w Web Clipper, z wielowymiarowymi tabelami, natywną współpracą z lokalnymi agentami ACP, paskiem bocznym towarzysza i notatkami z diagramami. Działa w darmowym planie Cloudflare albo w Dockerze.",
     defaultTitle: `EdgeEver - ${plSiteTagline}`,
     imageAlt: "Zrzut ekranu aplikacji do notatek EdgeEver",
     ogLocale: "pl_PL",
