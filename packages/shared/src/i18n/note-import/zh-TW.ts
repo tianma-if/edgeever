@@ -65,6 +65,7 @@ export const noteImportZhTW = {
     "duplicatePath": "歸檔包含重複路徑，無法確定應使用哪個檔案。",
     "symlink": "不能匯入符號連結或特殊檔案。",
     "invalidProperties": "無法解析筆記屬性。",
+    "skippedInvalidProperties": "該檔案的 YAML Frontmatter 無法解析，已略過匯入。",
     "conflictingTimes": "時間屬性存在衝突，請修正後重試。",
     "invalidTime": "原時間無效或缺少時區，原始值保留在來源文字中。",
     "missingTimes": "來源未提供完整時間，缺失欄位將使用匯入時刻。",

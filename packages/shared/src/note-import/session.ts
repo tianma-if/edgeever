@@ -158,7 +158,13 @@ export class NoteImportSession {
             // Markdown in a SiYuan assets directory is read only as an attachment.
             if (this.format === "siyuan" && isSiYuanAsset(entry.path)) continue;
             const markdown = await this.sources.text(entry, signal);
-            const meta = await readMarkdownMetadata(markdown, stem(entry.path), this.index, entry.path, this.format);
+            const meta = await readMarkdownMetadata(markdown, stem(entry.path), this.index, entry.path, this.format, {
+              skipInvalidProperties: this.skipInvalidAttachments,
+            });
+            if ("skipped" in meta) {
+              await this.index.put("alias", `note:${entry.key}`, true);
+              continue;
+            }
             const note: ImportNote = { key: "", path: entry.path, entryKey: entry.key, notebookKey: await this.notebook(dirname(entry.path)), resources: [], ...meta };
             await this.saveNote(note);
           }
@@ -177,7 +183,13 @@ export class NoteImportSession {
           if (!/\.(?:md|markdown)$/i.test(entry.path)) continue;
           if (await this.index.get("alias", `raw:${entry.key}`) || await this.isRawPayload(entry)) continue;
           const markdown = await this.sources.text(entry, signal);
-          const meta = await readMarkdownMetadata(markdown, stem(entry.path), this.index, entry.path, this.format);
+          const meta = await readMarkdownMetadata(markdown, stem(entry.path), this.index, entry.path, this.format, {
+            skipInvalidProperties: this.skipInvalidAttachments,
+          });
+          if ("skipped" in meta) {
+            await this.index.put("alias", `note:${entry.key}`, true);
+            continue;
+          }
           await this.saveNote({ key: "", path: entry.path, entryKey: entry.key, notebookKey: await this.notebook(dirname(entry.path)), resources: [], ...meta });
         }
       }

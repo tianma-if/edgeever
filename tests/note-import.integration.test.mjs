@@ -1617,4 +1617,35 @@ describe("real desktop-app exports", () => {
     expect(inboxNotebooks.every(nb => nb.slug !== "inbox")).toBe(true);
     await session.close(); db.close();
   });
+
+  test("markdown and obsidian imports skip files with invalid frontmatter and report offending lines", async () => {
+    const { client, db } = await target();
+    const badTemplate = "---\ntitle:\ndate: {{date}}\nupdated: {{date}}\nstatus: draft\ntags: []\n---\n\nTemplate body";
+    const files = [
+      { path: "Templates/Daily.md", file: new File([badTemplate], "Daily.md") },
+      { path: "Notes/Valid.md", file: new File(["---\ntitle: Valid Note\ntags: [ok]\n---\n\nValid body"], "Valid.md") },
+    ];
+    for (const format of ["markdown", "obsidian"]) {
+      const session = new NoteImportSession(format, files, new MemoryImportIndex(), crypto.randomUUID(), format === "markdown" ? { markdownRootName: "Vault" } : undefined);
+      const summary = await session.scan();
+      expect(summary).toMatchObject({ errors: 0, warnings: 1, notes: 1 });
+      const issues = await session.index.page("issue");
+      expect(issues).toMatchObject([{
+        severity: "warning",
+        code: "skippedInvalidProperties",
+        path: "Templates/Daily.md",
+      }]);
+      expect(issues[0].detail).toContain('line 2 ("date: {{date}}")');
+      expect(issues[0].detail).toContain('line 3 ("updated: {{date}}")');
+      expect(await executeNoteImport({ reader: session, index: session.index, client, convertEnml: convertImportEnml })).toMatchObject({ completed: 1, failed: 0 });
+      await session.close();
+    }
+
+    const strict = new NoteImportSession("obsidian", files, new MemoryImportIndex(), crypto.randomUUID(), { skipInvalidEvernoteAttachments: false });
+    expect(await strict.scan()).toMatchObject({ errors: 1, notes: 2 });
+    expect((await strict.index.page("issue"))[0]).toMatchObject({ severity: "error", code: "invalidProperties", path: "Templates/Daily.md" });
+    await expect(executeNoteImport({ reader: strict, index: strict.index, client, convertEnml: convertImportEnml })).rejects.toThrow("preflightErrors");
+    await strict.close();
+    db.close();
+  });
 });

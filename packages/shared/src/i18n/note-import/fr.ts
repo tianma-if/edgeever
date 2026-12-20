@@ -65,6 +65,7 @@ export const noteImportFr = {
     "duplicatePath": "L'archive contient des chemins en double.",
     "symlink": "Les liens symboliques et fichiers spéciaux ne peuvent pas être importés.",
     "invalidProperties": "Impossible d'analyser les propriétés de la note.",
+    "skippedInvalidProperties": "Ce fichier a été ignoré car son en-tête YAML frontmatter n'a pas pu être analysé.",
     "conflictingTimes": "Deux propriétés indiquent des dates différentes.",
     "invalidTime": "La date d'origine est invalide ou n'a pas de fuseau horaire ; elle est conservée en texte brut.",
     "missingTimes": "Les horodatages d'origine sont manquants ; la date d'importation sera utilisée pour les champs manquants.",

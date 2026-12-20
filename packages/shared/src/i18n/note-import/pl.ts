@@ -65,6 +65,7 @@ export const noteImportPl = {
     "duplicatePath": "Archiwum zawiera powtórzone ścieżki.",
     "symlink": "Nie można importować dowiązań ani plików specjalnych.",
     "invalidProperties": "Nie można odczytać właściwości notatki.",
+    "skippedInvalidProperties": "Pominięto ten plik, ponieważ nie udało się przeanalizować jego nagłówka YAML frontmatter.",
     "conflictingTimes": "Właściwości określają sprzeczne daty.",
     "invalidTime": "Data jest nieprawidłowa lub nie ma strefy czasowej; zachowano oryginalny tekst.",
     "missingTimes": "Brak dat źródłowych; brakujące pola otrzymają czas importu.",

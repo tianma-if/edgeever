@@ -65,6 +65,7 @@ export const noteImportDe = {
     "duplicatePath": "Das Archiv enthält doppelte Pfade.",
     "symlink": "Symbolische Links und spezielle Dateien können nicht importiert werden.",
     "invalidProperties": "Die Notizeigenschaften können nicht analysiert werden.",
+    "skippedInvalidProperties": "Diese Datei wurde übersprungen, da ihr YAML-Frontmatter nicht geparst werden konnte.",
     "conflictingTimes": "Zwei Eigenschaften geben unterschiedliche Zeitpunkte an.",
     "invalidTime": "Die ursprüngliche Zeitangabe ist ungültig oder enthält keine Zeitzone; sie wird als Quelltext beibehalten.",
     "missingTimes": "Ursprüngliche Zeitstempel fehlen; für fehlende Felder wird der Importzeitpunkt verwendet.",

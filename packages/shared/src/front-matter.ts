@@ -6,12 +6,26 @@ export const FRONT_MATTER_LANGUAGE = "edgeever-frontmatter";
 const MAX_PROPERTY_SOURCE_LENGTH = 64 * 1024;
 type NotePropertiesParseOptions = { maxSourceLength?: number };
 
+const formatYamlIssue = (
+  source: string,
+  issue: { message: string; pos?: [number, number]; linePos?: Array<{ line: number; col: number }> },
+) => {
+  const offset = typeof issue.pos?.[0] === "number" ? issue.pos[0] : undefined;
+  const line = issue.linePos?.[0]?.line ?? (offset !== undefined ? source.slice(0, offset).split(/\r?\n/).length : undefined);
+  if (line === undefined) return issue.message;
+  const lineText = source.split(/\r?\n/)[line - 1]?.trim();
+  if (!lineText) return `line ${line}: ${issue.message}`;
+  const snippet = lineText.length > 120 ? `${lineText.slice(0, 117)}...` : lineText;
+  return `line ${line} (${JSON.stringify(snippet)}): ${issue.message}`;
+};
+
 export const parseNoteProperties = (source: string, options: NotePropertiesParseOptions = {}) => {
   try {
     if (source.length > (options.maxSourceLength ?? MAX_PROPERTY_SOURCE_LENGTH)) throw new Error("Properties exceed 64 KiB.");
     const document = parseDocument(source, { stringKeys: true, prettyErrors: false });
     if (document.errors.length || document.warnings.length) {
-      throw new Error([...document.errors, ...document.warnings].map((error) => error.message).join("\n"));
+      const details = [...new Set([...document.errors, ...document.warnings].map((error) => formatYamlIssue(source, error)))];
+      throw new Error(details.join("\n"));
     }
     if (document.contents !== null && !isMap(document.contents)) throw new Error("Properties must be a YAML mapping.");
     const values = document.toJS({ maxAliasCount: 50 }) as Record<string, unknown> | null;
