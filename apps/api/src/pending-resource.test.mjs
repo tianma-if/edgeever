@@ -574,4 +574,41 @@ describe("pending resource upload requests", () => {
       server.stop(true);
     }
   });
+
+  test("upgrades http uploadUrl to https when behind an HTTPS reverse proxy without trusting forwarded hosts", async () => {
+    const { fetchApp } = await createInstance();
+    const callAt = async (url, extraHeaders = {}) => {
+      const response = await fetchApp(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${MCP_TOKEN}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...extraHeaders,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 99,
+          method: "tools/call",
+          params: {
+            name: "create_resource_upload_url",
+            arguments: { kind: "image", mimeType: "image/png", byteSize: PNG.byteLength, filename: "pixel.png" },
+          },
+        }),
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()).result.structuredContent;
+    };
+
+    const viaXfp = await callAt("http://notes.example.com/mcp", { "X-Forwarded-Proto": "https" });
+    expect(viaXfp.uploadUrl).toBe("https://notes.example.com/api/public/resource-uploads");
+
+    const viaForwarded = await callAt("http://notes.example.com/mcp", {
+      Forwarded: 'for=203.0.113.1;proto=https;host="evil.example.com"',
+    });
+    expect(viaForwarded.uploadUrl).toBe("https://notes.example.com/api/public/resource-uploads");
+
+    const neverDowngrade = await callAt("https://notes.example.com/mcp", { "X-Forwarded-Proto": "http" });
+    expect(neverDowngrade.uploadUrl).toBe("https://notes.example.com/api/public/resource-uploads");
+  });
 });
