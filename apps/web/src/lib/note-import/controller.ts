@@ -1,10 +1,12 @@
 import type { Notebook } from "@edgeever/shared";
-import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportFormat, type ImportIssue, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
+import type { TolariaDuplicatePreview } from "@edgeever/client";
+import { importsIntoNotebook, IMPORT_DESTINATION_RESULT_KEY, type ImportFile, type ImportFormat, type ImportIssue, type ImportNote, type ImportNotebook, type ImportNoteResult, type ImportRunResult, type ImportSummary } from "@edgeever/shared/note-import/types";
 import type { ImportProgress } from "./execute";
 import type { BrowserImportReader } from "./browser-reader";
 import { api, createNoteImportClient } from "../api";
 import { createClientUuid } from "../client-id";
 import { isMarkdownFile } from "../markdown-file-import";
+import { stableImportId, tolariaResumeIdentity } from "./resume";
 
 import type { SheetChange, SpreadsheetSummary } from "./spreadsheet-session";
 
@@ -19,6 +21,11 @@ export type NoteImportSnapshot = {
   folders: ImportNotebook[]; issues: ImportIssue[]; results: ImportNoteResult[];
   destinations: Notebook[]; destinationStatus: "loading" | "ready" | "error";
   resultCount: number; outcome?: ImportRunResult;
+  tolariaPreview?: { existingExternalIds: string[]; remainingNotes: number; remainingResources: number };
+  duplicateCleanup?: "loading" | "ready" | "running" | "done" | "error";
+  duplicates?: TolariaDuplicatePreview;
+  duplicateTrashed?: number;
+  duplicateError?: string;
 };
 
 export const canConfirmImportDestination = (state: NoteImportSnapshot) => {
@@ -128,6 +135,8 @@ export class NoteImportController {
     const isCurrent = () => this.active && generation === this.generation;
     this.update({
       phase: "scanning", mappingPending: false, error: undefined, summary: undefined, folders: [], issues: [], results: [], outcome: undefined, scanningPath: "",
+      tolariaPreview: undefined,
+      duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined,
       parentId: parentId ?? (importsIntoNotebook(this.snapshot.format) ? this.defaultParentId : ""),
       markdownFolderName: markdown ? markdownFolderName : undefined, keepMarkdownRoot: markdown && keepMarkdownRoot,
     });
@@ -137,14 +146,52 @@ export class NoteImportController {
       this.reader = undefined;
       const [{ BrowserImportReader }, { BrowserImportIndex }] = await Promise.all([import("./browser-reader"), import("./browser-index")]);
       if (!this.active || generation !== this.generation) return;
-      const id = createClientUuid();
+      const resumeIdentity = tolariaResumeIdentity(files, markdownFolderName);
+      const id = this.snapshot.format === "tolaria"
+        ? await stableImportId(resumeIdentity || `tolaria:v1:${files.map(file => file.path).sort()[0] ?? "unknown"}`)
+        : createClientUuid();
       const reader = new BrowserImportReader(id, this.snapshot.format, new BrowserImportIndex(id), path => { if (isCurrent()) this.update({ scanningPath: path }); });
       this.reader = reader;
       try {
         const summary = await reader.scan(files, options);
         if (!isCurrent()) return;
+        let tolariaPreview: NoteImportSnapshot["tolariaPreview"];
+        if (this.snapshot.format === "tolaria") {
+          const previewNotes: ImportNote[] = [];
+          for (let offset = 0; ;) {
+            const page = await reader.index.page<ImportNote>("note", offset, 500);
+            if (!page.length) break;
+            previewNotes.push(...page);
+            offset += page.length;
+          }
+          try {
+            const notes = previewNotes.map(note => ({
+              externalId: note.externalId ?? note.key, title: note.title, updatedAt: note.updatedAt ?? null,
+              resourceCount: note.resources.length,
+            }));
+            const existing = new Set<string>();
+            // The API accepts at most 5,000 notes per preview. Large vaults are
+            // sent in bounded chunks so identity checking never becomes a 4xx.
+            for (let offset = 0; offset < notes.length; offset += 5000) {
+              const preview = await api.previewTolariaImport({
+                importId: id,
+                notes: notes.slice(offset, offset + 5000),
+              });
+              preview.existingExternalIds.forEach(externalId => existing.add(externalId));
+            }
+            let remainingNotes = 0, remainingResources = 0;
+            for (const note of previewNotes) {
+              if (existing.has(note.externalId ?? note.key)) continue;
+              remainingNotes += 1;
+              remainingResources += note.resources.length;
+            }
+            tolariaPreview = { existingExternalIds: [...existing], remainingNotes, remainingResources };
+          } catch {
+            // Offline preflight keeps scan totals; import still rechecks identity.
+          }
+        }
         const [folders, issues] = await Promise.all([reader.index.page<ImportNotebook>("notebook", 0, 30), reader.index.page<ImportIssue>("issue", 0, 20)]);
-        if (isCurrent()) this.update({ phase: "ready", summary, folders, issues });
+        if (isCurrent()) this.update({ phase: "ready", summary, folders, issues, tolariaPreview });
       } catch (error) {
         if (!isCurrent()) return;
         this.update({ phase: "idle", error: error instanceof Error && error.name === "AbortError" ? undefined : String(error instanceof Error ? error.message : error) });
@@ -190,7 +237,10 @@ export class NoteImportController {
         const outcome = await executeNoteImport({
           reader, index: reader.index,
           client: createNoteImportClient(abort.signal, this.accountId, isCurrent),
-          parentId: this.snapshot.parentId || null, signal: abort.signal, convertEnml: convertImportEnml,
+          parentId: this.snapshot.parentId || null, signal: abort.signal,
+          existingExternalIds: this.snapshot.tolariaPreview?.existingExternalIds,
+          concurrency: this.snapshot.format === "tolaria" || this.snapshot.format === "obsidian" ? 4 : 1,
+          convertEnml: convertImportEnml,
           pauseSync: window.edgeeverDesktop?.isAvailable ? async () => (await import("../desktop-sync")).pauseDesktopSyncForImport() : undefined,
           refresh: async () => { if (isCurrent()) await this.refresh(); },
           onProgress: progress => { if (isCurrent()) this.update({ progress }); },
@@ -213,6 +263,49 @@ export class NoteImportController {
         if (isCurrent()) this.update({ phase: "finished", error: code, results, resultCount });
       }
     })();
+  };
+  checkTolariaDuplicates = async () => {
+    if (!this.active) return;
+    const generation = this.generation;
+    const isCurrent = () => this.active && generation === this.generation;
+    this.update({ duplicateCleanup: "loading", duplicateError: undefined, duplicates: undefined, duplicateTrashed: undefined });
+    try {
+      const duplicates = await api.getTolariaDuplicates();
+      if (isCurrent()) this.update({ duplicates, duplicateCleanup: "ready" });
+    } catch (error) {
+      if (isCurrent()) this.update({
+        duplicateCleanup: "error",
+        duplicateError: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  trashTolariaDuplicates = async () => {
+    const duplicates = this.snapshot.duplicates;
+    if (!duplicates?.total || this.snapshot.duplicateCleanup === "running") return;
+    const generation = this.generation;
+    const isCurrent = () => this.active && generation === this.generation;
+    const memoIds = duplicates.groups.flatMap(group => group.duplicates.map(memo => memo.memoId));
+    this.update({ duplicateCleanup: "running", duplicateError: undefined });
+    try {
+      // The cleanup endpoint accepts at most 1,000 IDs per call.
+      let trashed = 0;
+      for (let offset = 0; offset < memoIds.length; offset += 1000) {
+        const result = await api.trashTolariaDuplicates(memoIds.slice(offset, offset + 1000));
+        trashed += result.trashed;
+      }
+      if (!isCurrent()) return;
+      this.update({ duplicateCleanup: "done", duplicateTrashed: trashed, duplicates: undefined });
+      try { await this.refresh(); } catch { /* The trash write is already complete. */ }
+    } catch (error) {
+      if (isCurrent()) this.update({
+        duplicateCleanup: "error",
+        duplicateError: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+  cancelTolariaDuplicateCleanup = () => {
+    if (this.snapshot.duplicateCleanup === "running") return;
+    this.update({ duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined });
   };
   cancel = () => {
     this.abort?.abort(); this.reader?.abort();
@@ -243,7 +336,7 @@ export class NoteImportController {
     await this.reader?.close(); this.reader = undefined;
     this.generation++;
     this.files = [];
-    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "" });
+    this.update({ phase: "idle", open: true, skipInvalidEvernoteAttachments: true, summary: undefined, error: undefined, outcome: undefined, progress: undefined, results: [], issues: [], folders: [], parentId: "", tolariaPreview: undefined, duplicateCleanup: undefined, duplicates: undefined, duplicateTrashed: undefined, duplicateError: undefined });
   };
   dispose = () => {
     this.files = [];

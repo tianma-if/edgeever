@@ -52,7 +52,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
   const filesOnly = spreadsheet || docx;
   const needsNotebook = importsIntoNotebook(state.format);
   const allowWorkspaceRoot = !needsNotebook || (markdown && Boolean(state.keepMarkdownRoot));
-  const sourceHint = docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : undefined;
+  const sourceHint = docx ? "noteImport.docxHint" : spreadsheet ? "spreadsheetImport.hint" : markdown ? "noteImport.markdownHint" : state.format === "tolaria" ? "noteImport.tolariaHint" : undefined;
   const canConfirmDestination = canConfirmImportDestination(state);
 
   const selectFiles = (input: HTMLInputElement, folder: boolean) => {
@@ -178,6 +178,32 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
     return parent ? `${destinationPath(parent)} / ${notebook.name}` : notebook.name;
   };
   const destination = destinationsById.get(state.parentId);
+  const existingFolders = new Map<string, string>();
+  if (state.format === "tolaria") {
+    for (const notebook of [...state.destinations].sort((a, b) => b.memoCount - a.memoCount || a.createdAt.localeCompare(b.createdAt))) {
+      const key = `${notebook.parentId ?? ""}\0${notebook.name}`;
+      if (!existingFolders.has(key)) existingFolders.set(key, notebook.id);
+    }
+  }
+  const folderTargets = new Map<string, { id: string | null; isNew: boolean }>();
+  const resolveFolderTarget = (key: string): { id: string | null; isNew: boolean } => {
+    const existing = folderTargets.get(key);
+    if (existing) return existing;
+    const folder = foldersByKey.get(key);
+    if (!folder) return { id: `new:${key}`, isNew: true };
+    const parent = folder.parentKey ? resolveFolderTarget(folder.parentKey) : { id: state.parentId || null, isNew: false };
+    const existingId = parent.isNew ? undefined : existingFolders.get(`${parent.id ?? ""}\0${folder.name}`);
+    const target = existingId ? { id: existingId, isNew: false } : { id: `new:${key}`, isNew: true };
+    folderTargets.set(key, target);
+    return target;
+  };
+  const remainingFolders = state.format === "tolaria" ? state.folders.filter(folder => resolveFolderTarget(folder.key).isNew) : state.folders;
+  const showingRemaining = state.format === "tolaria" && state.phase === "ready" && Boolean(state.tolariaPreview);
+  const progressCounts = state.phase === "running" || state.phase === "finished" ? state.progress?.counts : undefined;
+  const outcomeNotes = state.format === "tolaria" && state.tolariaPreview ? state.tolariaPreview.remainingNotes : summary?.notes ?? 0;
+  const notebookCount = state.format === "tolaria" && state.phase === "ready" ? remainingFolders.length : summary?.notebooks ?? 0;
+  const noteCount = showingRemaining ? state.tolariaPreview!.remainingNotes : summary?.notes ?? 0;
+  const resourceCount = showingRemaining ? state.tolariaPreview!.remainingResources : summary?.resources ?? 0;
   const selectedParentId = needsNotebook ? destination?.id : state.parentId;
   const destinationValue = selectedParentId || (!state.parentId && allowWorkspaceRoot ? "__root" : "");
   const markdownDestination = [
@@ -336,14 +362,27 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
           ) : null}
 
           {summary && !spreadsheet ? (
-            <dl className="grid grid-cols-3 gap-3 rounded-xl border border-border/60 bg-muted/30 p-4 text-center">
-              {([ ["notebooks", summary.notebooks], ["notes", summary.notes], ["resources", summary.resources] ] as const).map(([label, count]) => (
-                <div key={label} className="space-y-1">
-                  <dd className="text-2xl font-semibold tracking-tight tabular-nums text-foreground">{count.toLocaleString()}</dd>
-                  <dt className="text-xs text-muted-foreground">{t(`noteImport.${label}`)}</dt>
-                </div>
-              ))}
-            </dl>
+            <div className="space-y-2">
+              <dl className="grid grid-cols-3 gap-3 rounded-xl border border-border/60 bg-muted/30 p-4 text-center">
+                {([ ["notebooks", notebookCount], ["notes", noteCount], ["resources", resourceCount] ] as const).map(([label, count]) => {
+                  const progressCount = progressCounts?.[label];
+                  return (
+                    <div key={label} className="space-y-1">
+                      <dd className={`${progressCount ? "text-xl" : "text-2xl"} font-semibold tracking-tight tabular-nums text-foreground`}>
+                        {progressCount ? `${progressCount.completed.toLocaleString()} / ${progressCount.total.toLocaleString()}` : count.toLocaleString()}
+                      </dd>
+                      <dt className="text-xs text-muted-foreground">{t(`noteImport.${label}`)}</dt>
+                    </div>
+                  );
+                })}
+              </dl>
+              {progressCounts ? (
+                <p className="text-right text-[11px] text-muted-foreground">{t("noteImport.importedOfTotal")}</p>
+              ) : null}
+              {state.format === "tolaria" && state.phase === "ready" ? (
+                <p className="text-xs text-muted-foreground">{t("noteImport.remainingImportHint")}</p>
+              ) : null}
+            </div>
           ) : null}
 
           {state.phase === "ready" ? (
@@ -376,7 +415,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                   <p role="status" className="text-xs text-muted-foreground">{errorText("missingParent")}</p>
                 )}
               </div>
-              {state.format === "obsidian" && (
+              {(state.format === "obsidian" || state.format === "tolaria") && (
                 <div className="flex items-center justify-between gap-3">
                   <label className="text-xs font-medium" htmlFor="import-unreferenced-attachments">{t("noteImport.unreferencedAttachments")}</label>
                   <Switch id="import-unreferenced-attachments" checked={state.includeUnreferencedAttachments} disabled={busy} onCheckedChange={controller.setIncludeUnreferencedAttachments} />
@@ -402,8 +441,11 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-muted-foreground">{t("noteImport.folderPreview")}</span>
                 <div className="max-h-48 overflow-y-auto rounded-lg border border-border/70 bg-card p-3">
+                  {remainingFolders.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t("noteImport.noNewNotebooks")}</p>
+                  ) : (
                   <ul className="space-y-1.5 text-sm" aria-label={t("noteImport.folderPreview")}>
-                    {state.folders.map(folder => (
+                    {remainingFolders.map(folder => (
                       <li
                         key={folder.key}
                         className="flex items-center gap-2 break-all text-xs text-foreground/90"
@@ -414,6 +456,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                       </li>
                     ))}
                   </ul>
+                  )}
                   {summary && state.folders.length < summary.notebooks ? (
                     <Button variant="ghost" size="sm" className="mt-2 text-xs" onClick={() => void controller.more("notebook")}>
                       {t("noteImport.more")}
@@ -448,7 +491,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
           {state.outcome ? (
             <div className="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-4" role="status">
               <p className="flex items-center gap-2 text-sm font-medium">
-                {state.outcome.completed === summary?.notes && !hasWarningsOrErrors ? (
+                {state.outcome.completed === outcomeNotes && !hasWarningsOrErrors ? (
                   <CheckCircle2 className="size-4 text-emerald-600" />
                 ) : (
                   <TriangleAlert className="size-4 text-amber-600" />
@@ -456,10 +499,10 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                 {t(
                   state.outcome.cancelled
                     ? "noteImport.cancelled"
-                    : state.outcome.completed === summary?.notes
+                    : state.outcome.completed === outcomeNotes
                       ? "noteImport.complete"
                       : "noteImport.incomplete",
-                  { completed: state.outcome.completed, total: summary?.notes ?? 0 }
+                  { completed: state.outcome.completed, total: outcomeNotes }
                 )}
               </p>
               {state.outcome.syncPending ? <p className="text-xs text-amber-700">{t("noteImport.syncPending")}</p> : null}
@@ -467,6 +510,53 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                 <p className="break-all text-xs text-destructive">
                   {failure.path} · {errorText(failure.uncertain ? "uncertainResource" : failure.message)}
                 </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {state.format === "tolaria" && state.phase === "finished" ? (
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-xs" role="status">
+              {state.duplicateCleanup === undefined ? (
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-muted-foreground">{t("noteImport.cleanupDuplicatesHint")}</p>
+                  <Button size="sm" variant="outline" className="shrink-0" onClick={() => void controller.checkTolariaDuplicates()}>
+                    {t("noteImport.cleanupDuplicates")}
+                  </Button>
+                </div>
+              ) : null}
+              {state.duplicateCleanup === "loading" || state.duplicateCleanup === "running" ? (
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                  {t(state.duplicateCleanup === "loading" ? "noteImport.checkingDuplicates" : "noteImport.cleaningDuplicates")}
+                </p>
+              ) : null}
+              {state.duplicateCleanup === "ready" ? (
+                <div className="space-y-2">
+                  <p className="font-medium text-foreground">{t("noteImport.duplicateSummary", { groups: state.duplicates?.groups.length ?? 0, count: state.duplicates?.total ?? 0 })}</p>
+                  {state.duplicates?.groups.length ? (
+                    <ul className="max-h-28 space-y-1 overflow-y-auto text-muted-foreground">
+                      {state.duplicates.groups.slice(0, 8).map((group, index) => (
+                        <li key={`${group.title}-${group.sourceUpdatedAt ?? ""}-${index}`} className="truncate">
+                          {group.title || t("noteImport.duplicateUntitled")} · {group.duplicates.length}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-muted-foreground">{t("noteImport.noDuplicates")}</p>}
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={controller.cancelTolariaDuplicateCleanup}>{t("noteImport.cancelCleanup")}</Button>
+                    {state.duplicates?.total ? (
+                      <Button size="sm" variant="outline" onClick={() => void controller.trashTolariaDuplicates()}>
+                        {t("noteImport.moveDuplicatesToTrash")}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+              {state.duplicateCleanup === "done" ? (
+                <p className="font-medium text-foreground">{t("noteImport.duplicatesTrashed", { count: state.duplicateTrashed ?? 0 })}</p>
+              ) : null}
+              {state.duplicateCleanup === "error" ? (
+                <p className="text-destructive">{state.duplicateError || t("noteImport.duplicateCleanupFailed")}</p>
               ) : null}
             </div>
           ) : null}

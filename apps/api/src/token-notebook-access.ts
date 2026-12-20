@@ -192,17 +192,17 @@ export const resolveNotebookAccess = async (
 /** SQL fragment for memo rows: true when the memo's notebook is accessible. */
 export const memoNotebookAccessSql = (
   memoNotebookColumn: string,
-  access: NotebookAccess,
+  access: NotebookAccess | null,
   kind: "read" | "write",
 ) => {
-  if (!access.restricted) return "1 = 1";
+  if (!access?.restricted) return "1 = 1";
   const notebookIds = kind === "read" ? access.readableNotebookIds : access.writableNotebookIds;
   return notebookInListSql(memoNotebookColumn, notebookIds);
 };
 
 /** Bind values for the readable/writable SQL fragments, in fragment order. */
-export const notebookAccessBinds = (access: NotebookAccess, kind: "read" | "write"): string[] => {
-  if (!access.restricted) return [];
+export const notebookAccessBinds = (access: NotebookAccess | null, kind: "read" | "write"): string[] => {
+  if (!access?.restricted) return [];
   const notebookIds = kind === "read" ? access.readableNotebookIds : access.writableNotebookIds;
   return notebookIds.length === 0 ? [] : [notebookIdsBind(notebookIds)];
 };

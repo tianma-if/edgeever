@@ -11,6 +11,16 @@ import { ImportByteStore } from "./byte-store";
 import { createClientUuid } from "../client-id";
 
 const isSiYuanAsset = (path: string) => path.split("/").includes("assets");
+const isVaultFormat = (format: ImportFormat) => format === "obsidian" || format === "tolaria";
+const isTolariaAttachmentMarkdown = (path: string) => path.split("/").slice(0, -1).includes("attachments");
+// Keep a stable import identity per Tolaria path so reselecting the same vault
+// resumes existing notes instead of creating another copy.
+const stablePathExternalId = (path: string) => {
+  if (path.length <= 512) return path;
+  let hash = 2166136261;
+  for (let index = 0; index < path.length; index += 1) hash = Math.imul(hash ^ path.charCodeAt(index), 16777619);
+  return `path:${(hash >>> 0).toString(16).padStart(8, "0")}:${path.slice(-450)}`;
+};
 
 type RawItem = { key: string; entryKey: string; title: string; props: Record<string, string> };
 const readRaw = (text: string) => {
@@ -53,7 +63,7 @@ export class NoteImportSession {
       }
       return path;
     }
-    path ||= this.format === "obsidian" ? "Obsidian" : "Joplin";
+    path ||= this.format === "obsidian" ? "Obsidian" : this.format === "tolaria" ? "Tolaria" : "Joplin";
     let current = "";
     for (const name of path.split("/")) {
       const parent = current;
@@ -68,6 +78,7 @@ export class NoteImportSession {
   }
   private async saveNote(note: ImportNote) {
     note.key = `note-${String(this.nextNote++).padStart(12, "0")}`;
+    if (this.format === "tolaria" && !note.externalId) note.externalId = stablePathExternalId(note.path);
     await prepareImportNote(this.index, note);
     await this.index.put("note", note.key, note);
     await this.index.put("alias", `note:${note.entryKey}`, note.key);
@@ -155,8 +166,9 @@ export class NoteImportSession {
           if (this.format === "joplin") {
             if (!await this.rawBinaryId(entry)) await this.indexRaw(entry, signal);
           } else {
-            // Markdown in a SiYuan assets directory is read only as an attachment.
+            // Markdown in a SiYuan assets directory or a Tolaria attachments folder is an attachment, not a note.
             if (this.format === "siyuan" && isSiYuanAsset(entry.path)) continue;
+            if (this.format === "tolaria" && isTolariaAttachmentMarkdown(entry.path)) continue;
             const markdown = await this.sources.text(entry, signal);
             const meta = await readMarkdownMetadata(markdown, stem(entry.path), this.index, entry.path, this.format);
             const note: ImportNote = { key: "", path: entry.path, entryKey: entry.key, notebookKey: await this.notebook(dirname(entry.path)), resources: [], ...meta };
@@ -216,7 +228,7 @@ export class NoteImportSession {
           await this.index.put("note", note.key, note);
         }
       }
-      if ((this.format === "obsidian" && this.options.includeUnreferencedAttachments !== false) || this.format === "notion") {
+      if ((isVaultFormat(this.format) && this.options.includeUnreferencedAttachments !== false) || this.format === "notion") {
         for await (const entry of indexItems<SourceEntry>(this.index, "entry")) {
           signal?.throwIfAborted();
           // Import recognizable user documents/media, never hidden/config/cache files.
@@ -350,10 +362,11 @@ export class NoteImportSession {
       if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href)) throw new Error("outsideRoot");
       const relative = normalPath(href.startsWith("/") ? href.slice(1) : [dirname(note.entryKey), href].filter(Boolean).join("/"));
       const explicitRelative = /^\.\.?\//.test(href);
-      const source = this.format === "obsidian" ? await this.index.get<SourceEntry>("entry", note.entryKey) : undefined;
+      const vault = isVaultFormat(this.format);
+      const source = vault ? await this.index.get<SourceEntry>("entry", note.entryKey) : undefined;
       const prefix = source ? this.sources.archiveRoot(source) : "";
-      const root = !explicitRelative && (ref.wiki || this.format === "obsidian") ? normalPath([prefix, href.replace(/^\//, "")].filter(Boolean).join("/")) : undefined;
-      const rootFirst = this.format === "obsidian" && !explicitRelative && href.includes("/");
+      const root = !explicitRelative && (ref.wiki || vault) ? normalPath([prefix, href.replace(/^\//, "")].filter(Boolean).join("/")) : undefined;
+      const rootFirst = vault && !explicitRelative && href.includes("/");
       let entry = await this.index.get<SourceEntry>("entry", rootFirst ? root! : relative);
       if (!entry && root) entry = await this.index.get<SourceEntry>("entry", rootFirst ? relative : root);
       if (!entry && this.format === "siyuan" && href.startsWith("assets/")) {
@@ -392,7 +405,20 @@ export class NoteImportSession {
         return;
       }
       return { key: entry.key, entryKey: entry.key, filename: basename(entry.path), mimeType: mimeFromName(entry.path), byteSize: entry.size };
-    } catch { await addIssue(this.index, "outsideRoot", note.path, "error", ref.href); }
+    } catch {
+      // Tolaria vaults imported from desktop apps can retain broken absolute
+      // paths from the old machine. Preserve them as inert text with a warning
+      // instead of blocking the whole vault; traversal stays a hard error.
+      let rawHref = ref.href.trim();
+      if (!ref.wiki) {
+        try { rawHref = decodeURIComponent(rawHref.replace(/%(?![0-9a-f]{2})/ig, "%25")); } catch { /* Keep the raw value. */ }
+      }
+      if (this.format === "tolaria" && /^(?:file:|\/?[a-z]:|[\\/]{2})/i.test(rawHref)) {
+        await addIssue(this.index, "missingAttachment", note.path, "warning", ref.href);
+      } else {
+        await addIssue(this.index, "outsideRoot", note.path, "error", ref.href);
+      }
+    }
   }
   async readNote(key: string, signal?: AbortSignal): Promise<ImportDocument> {
     signal?.throwIfAborted();
@@ -430,8 +456,9 @@ export class NoteImportSession {
     }
     let text = await this.sources.text(entry, signal);
     const localImagesOnly = this.format === "markdown";
+    const tolariaSheet = this.format === "tolaria" && /^---[ \t]*\r?\n[\s\S]*?^_display:[ \t]*["']?sheet["']?[ \t]*$/m.test(text);
     const mediaTag = localImagesOnly ? /<img(?=[\s/>])/i : /<(?:img|audio|video|source)\b/i;
-    if ((localImagesOnly || this.format === "notion" || this.format === "siyuan") && mediaTag.test(text)) {
+    if ((localImagesOnly || this.format === "notion" || this.format === "siyuan" || (this.format === "tolaria" && !tolariaSheet)) && mediaTag.test(text)) {
       const { normalizeExportMedia } = await import("./markdown-export-html");
       text = normalizeExportMedia(text, localImagesOnly ? "local-images" : "all");
     }

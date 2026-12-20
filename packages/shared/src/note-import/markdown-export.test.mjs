@@ -101,6 +101,46 @@ for (const format of ["notion", "siyuan"]) {
   });
 }
 
+test("Tolaria uses the first H1, then frontmatter title, then humanized filename", async () => {
+  const { session, summary } = await scan("tolaria", {
+    "h1.md": '---\ntitle: Frontmatter\ntags: [one]\n---\n\n# **Real** `Title`\n',
+    "frontmatter.md": '---\ntitle: From frontmatter\n---\n\nNo heading',
+    "filename-note.md": "Body without title",
+    "code.md": "```md\n# Example\n```",
+    "indented.md": "    # Example",
+    "attachments/hidden.md": "# Not a note",
+  });
+  expect(summary).toMatchObject({ notes: 5, errors: 0 });
+  const notes = await session.index.page("note");
+  expect(notes.map(note => note.title).sort()).toEqual(["Code", "Filename Note", "From frontmatter", "Indented", "Real Title"]);
+  expect(notes.find(note => note.title === "Real Title").tags).toEqual(["one"]);
+  await session.close();
+});
+
+test("Tolaria preserves obsolete absolute local media paths as warnings while traversal still blocks", async () => {
+  const { session, summary } = await scan("tolaria", {
+    "legacy.md": '![old](/C:/Users/old/Joplin/app.asar/assets/a.png)\n\n[file](file:///C:/old/b.pdf)\n\n[outside](../secret.txt)',
+  });
+  expect(summary).toMatchObject({ notes: 1, errors: 1, warnings: 2 });
+  expect((await session.index.page("issue")).map(issue => `${issue.code}:${issue.severity}`).sort()).toEqual([
+    "missingAttachment:warning", "missingAttachment:warning", "outsideRoot:error",
+  ]);
+  const [note] = await session.index.page("note");
+  const { contentMarkdown } = await session.readNote(note.key);
+  expect(contentMarkdown).toContain("/C:/Users/old/Joplin/app.asar/assets/a.png");
+  expect(contentMarkdown).toContain("file:///C:/old/b.pdf");
+  await session.close();
+});
+
+test("Tolaria keeps sheet CSV bodies without rewriting media-like content", async () => {
+  const { session } = await scan("tolaria", {
+    "sheet.md": '---\ntype: Note\n_display: sheet\ntitle: Metrics\n---\nName,Value\nA,<img src="x.png">',
+  });
+  const [note] = await session.index.page("note");
+  expect((await session.readNote(note.key)).contentMarkdown).toContain('A,<img src="x.png">');
+  await session.close();
+});
+
 for (const wrapper of [
   '<div><img src="assets/p.png"></div>',
   '<div data-label="a > b"><div><img src="assets/p.png"></div></div>',
