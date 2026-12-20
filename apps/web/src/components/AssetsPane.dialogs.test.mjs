@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const assetsPaneSource = readFileSync(new URL("./AssetsPane.tsx", import.meta.url), "utf8");
+const assetsPanePartsSource = readFileSync(new URL("./AssetsPaneParts.tsx", import.meta.url), "utf8");
 const editorSource = readFileSync(new URL("./AssetTextEditor.tsx", import.meta.url), "utf8");
-const newTextDialogSource = assetsPaneSource.split("const NewTextDialog")[1]?.split("const MoveEntriesDialog")[0] ?? "";
-const nameDialogSource = assetsPaneSource.split("const AssetNameDialog")[1]?.split("type AssetEntryAction")[0] ?? "";
+const newTextDialogSource = assetsPanePartsSource.split("const NewTextDialog")[1]?.split("const MoveEntriesDialog")[0] ?? "";
+const nameDialogSource = assetsPanePartsSource.split("const AssetNameDialog")[1]?.split("type AssetEntryAction")[0] ?? "";
 
 const singleRowFooter = 'className="flex flex-row items-center justify-end gap-2';
 

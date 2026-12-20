@@ -25,7 +25,7 @@ import {
   tableSnapshotEntry,
   type ArchiveDigestFactory,
 } from "./backup-archive-reader";
-export { EdgeEverZipImportError };
+export { EdgeEverZipImportError, streamZipEntries };
 export type { ArchiveDigestFactory, EdgeEverZipImportErrorCode } from "./backup-archive-reader";
 const strToU8 = (value: string) => new TextEncoder().encode(value);
 const strFromU8 = (value: Uint8Array) => new TextDecoder().decode(value);

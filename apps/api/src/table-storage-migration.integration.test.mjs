@@ -148,9 +148,8 @@ test("v4 property history survives legacy migration, atomic edits, cleanup and h
   try {
     // This is an actual 0118 database upgraded with the new additive migration.
     expect(sqlite.query("SELECT name FROM sqlite_master WHERE name='ee_table_property_history'").get()).toBeNull();
-    sqlite.exec(readFileSync("migrations/0119_table_property_history.sql", "utf8"));
-    sqlite.exec(readFileSync("migrations/0121_table_history_deletion_cycles.sql", "utf8"));
-    sqlite.exec(readFileSync("migrations/0122_table_history_restorations.sql", "utf8"));
+    for (const file of migrationFiles().filter((file) => file >= "migrations/0119"))
+      sqlite.exec(readFileSync(file, "utf8"));
     let table = setTableHistoryTracking({ ...tables[1], fields: [{ id: "state", name: "State", type: "text" }], records: [] }, "state", true);
     table = addTableRecord(table, "task", { state: "new" }, { occurredAt: "2026-12-15T09:00Z", operationId: "create" });
     table = updateTableCell(table, "task", "state", "working", { occurredAt: "2026-12-15T10:00Z", operationId: "work" });
@@ -1729,7 +1728,8 @@ test("0116 upgrades active tables, opens a row once and restores the same note t
       await migration.activate();
     }
     const before = await getMemoDetail(source.db, workspace, id);
-    source.sqlite.exec(readFileSync("migrations/0116_table_row_pages.sql", "utf8"));
+    for (const file of migrationFiles().filter((file) => file >= "migrations/0116"))
+      source.sqlite.exec(readFileSync(file, "utf8"));
     source.sqlite.close();
     Object.assign(source, source.open());
     const { db, sqlite } = source;

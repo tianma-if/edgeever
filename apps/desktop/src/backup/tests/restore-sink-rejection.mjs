@@ -18,8 +18,12 @@ const archive = {
 };
 const failure = Object.assign(new Error("Target storage unavailable"), { status: 503, code: "object_storage_unavailable" });
 await restoreEdgeEverZip({
-  archive, notebooks: [], prompts: [],
-  memos: [{ resources: [{ id: "resource-1", archivePath: "resource.bin", byteSize: 14 }] }],
+  archive, notebooks: [{ id: "notebook-1", parentId: null }], prompts: [],
+  memos: [{
+    memo: { id: "memo-1", notebookId: "notebook-1" },
+    revisions: [],
+    resources: [{ id: "resource-1", memoId: "memo-1", archivePath: "resource.bin", byteSize: 14 }],
+  }],
   manifest: { counts: { resources: 1 } },
 }, {
   restoreNotebooks: async () => {}, restoreMemos: async () => {}, restorePrompts: async () => {},

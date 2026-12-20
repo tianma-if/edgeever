@@ -243,6 +243,10 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
         const start = (partNumber - 1) * upload.partSize;
         const end = Math.min(start + upload.partSize, source.byteSize);
         const chunk = await source.readPart(start, end);
+        // Bun 1.3.x may serialize a File-backed Blob slice as the entire File.
+        const body = chunk instanceof Blob
+          ? new Uint8Array(await chunk.arrayBuffer())
+          : chunk;
         let attempt = 0;
         while (true) {
           try {
@@ -251,7 +255,7 @@ export const createResourceTransfer = ({ send, request, throwRequestError }: Ret
               {
                 method: "PUT",
                 headers: { "Content-Type": "application/octet-stream" },
-                body: chunk,
+                body,
               },
             );
             uploadedPartNumbers.add(partNumber);

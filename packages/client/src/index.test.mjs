@@ -336,7 +336,7 @@ describe("EdgeEver client HTTP contract", () => {
         }
         if (path.includes("/parts/")) {
           const partNumber = Number(path.split("/").at(-1));
-          return jsonResponse({ part: { partNumber, byteSize: init.body.size } });
+          return jsonResponse({ part: { partNumber, byteSize: init.body.byteLength } });
         }
         return jsonResponse({ resource: { id: "res_1", url: "/api/v1/resources/res_1/blob" } }, { status: 201 });
       },
@@ -352,8 +352,9 @@ describe("EdgeEver client HTTP contract", () => {
       "/api/v1/resource-uploads/upload_1/parts/3",
       "/api/v1/resource-uploads/upload_1/complete",
     ]);
-    expect(await calls[1].body.slice(0, 10).text()).toBe("abcdefghij");
-    expect(calls.slice(1, 4).map((call) => call.body.size)).toEqual([
+    expect(calls.slice(1, 4).every((call) => call.body instanceof Uint8Array)).toBe(true);
+    expect(new TextDecoder().decode(calls[1].body.slice(0, 10))).toBe("abcdefghij");
+    expect(calls.slice(1, 4).map((call) => call.body.byteLength)).toEqual([
       2 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024 + 1,
     ]);
   });
@@ -634,7 +635,7 @@ describe("EdgeEver client HTTP contract", () => {
           }, { status: 201 });
         }
         if (method === "PUT") {
-          return jsonResponse({ part: { partNumber: Number(path.split("/").at(-1)), byteSize: init.body.size } });
+          return jsonResponse({ part: { partNumber: Number(path.split("/").at(-1)), byteSize: init.body.byteLength } });
         }
         if (method === "POST" && path.endsWith("/complete")) {
           return jsonResponse({ resource }, { status: 201 });
@@ -720,8 +721,9 @@ describe("EdgeEver client HTTP contract", () => {
           }, { status: 201 });
         }
         if (path.includes("/parts/")) {
-          bodies.push(await init.body.text());
-          return jsonResponse({ part: { partNumber: Number(path.split("/").at(-1)), byteSize: init.body.size } });
+          expect(init.body).toBeInstanceOf(Uint8Array);
+          bodies.push(new TextDecoder().decode(init.body));
+          return jsonResponse({ part: { partNumber: Number(path.split("/").at(-1)), byteSize: init.body.byteLength } });
         }
         return jsonResponse({ resource: { id: "res_staged" } }, { status: 201 });
       },

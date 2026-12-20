@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { globSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { basename } from "node:path";
 import { Hono } from "hono";
 import { createSelfHostedStorageAdapter } from "./self-hosted-storage-adapter.ts";
 import { registerPublicPublishImageRoutes, registerPublishImageRoutes } from "./publish-image-routes.ts";
@@ -16,20 +17,27 @@ afterEach(async () => {
 });
 const fixture = async ({ legacyPublication = false } = {}) => {
   const sqlite = new Database(":memory:");
-  // Start from the previous schema with real private resources, then upgrade.
-  for (const path of globSync("migrations/*.sql").sort()) {
-    if (path < "migrations/0094") sqlite.exec(readFileSync(path, "utf8"));
-  }
+  // Start from the previous schema with real private resources, then upgrade to
+  // the current schema so route dependencies match production migrations.
+  const migrations = globSync("migrations/*.sql")
+    .map((path) => ({ path, name: basename(path) }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const applyMigrations = (predicate) => {
+    for (const migration of migrations.filter(({ name }) => predicate(name))) {
+      sqlite.exec(readFileSync(migration.path, "utf8"));
+    }
+  };
+  applyMigrations((name) => name < "0094_");
   sqlite.exec(`INSERT INTO workspaces (id, name, is_personal) VALUES ('ws_publish', 'Publish', 1), ('ws_other', 'Other', 1);
     INSERT INTO notebooks (id, workspace_id, name) VALUES ('nb_publish', 'ws_publish', 'Private');
     INSERT INTO memos (id, workspace_id, notebook_id, title) VALUES ('memo_private', 'ws_publish', 'nb_publish', 'Private');
     INSERT INTO resources (id, memo_id, object_key, kind, mime_type) VALUES ('res_private', 'memo_private', 'private/image.png', 'image', 'image/png');`);
-  sqlite.exec(readFileSync("migrations/0094_publish_images.sql", "utf8"));
+  applyMigrations((name) => name.startsWith("0094_"));
   if (legacyPublication) sqlite.query(`INSERT INTO publish_images
     (token, workspace_id, sha256, object_key, storage_config_id, mime_type, byte_size, created_at)
     VALUES (?, 'ws_publish', 'legacy-hash', 'legacy/published.png', 'builtin', 'image/png', ?, '2026-11-15')`)
     .run('L'.repeat(43), png.byteLength);
-  sqlite.exec(readFileSync("migrations/0095_publish_animated_images.sql", "utf8"));
+  applyMigrations((name) => name >= "0095_");
   const directory = await mkdtemp(`${tmpdir()}/edgeever-publish-`);
   fixtures.push({ sqlite, directory });
   const storage = createSelfHostedStorageAdapter(sqlite, directory);
