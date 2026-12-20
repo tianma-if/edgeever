@@ -51,13 +51,16 @@ there is no resolved Issue. PR numbers are rejected. Do not list merely related
 or partially implemented Issues; the script never infers closure from arbitrary
 `#number` mentions.
 
-`--dry-run` validates and displays the targets. The tracking Issue and release
-checkpoint retain the mapping, and Release notes automatically link these Issues.
-Resume a Draft with the same declarations. After all blocking post-publication
-desktop, Android, and GHCR audits pass, the script backlinks the Release in the
-selected language, then closes each still-open target. Already-closed Issues get
-a backlink while retaining their closure reason. Non-blocking iOS delivery and
-Demo deployment jobs do not gate this follow-up.
+`--dry-run` validates and displays the targets, and warns about any still-open
+`awaiting-release` Issues not listed in `--change-issue` (reminder only,
+non-blocking). The tracking Issue and release checkpoint retain the mapping, and
+Release notes automatically link these Issues. Resume a Draft with the same
+declarations. After all blocking post-publication desktop, Android, and GHCR
+audits pass, the script backlinks the Release in the selected language, closes
+each still-open target, and removes any `awaiting-release` label from finished
+Issues. Already-closed Issues get a backlink and label cleanup while retaining
+their closure reason. Non-blocking iOS delivery and Demo deployment jobs do not
+gate this follow-up.
 
 A failed backlink prevents that Issue from closing; other targets still proceed.
 Partial failures retain the published Release and leave the tracking Issue open,

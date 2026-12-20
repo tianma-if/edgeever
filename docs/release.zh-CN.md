@@ -48,11 +48,7 @@ bun run release -- \
 没有已解决 Issue 时必须显式传入 `--change-issue none`。PR 编号不能用作关闭目标；
 仅相关或部分实现的 Issue 不应列入。脚本不会从任意 `#编号` 推断关闭目标。
 
-`--dry-run` 会核查并显示目标。映射保存在跟踪 Issue 和发布检查点中，Release
-说明自动关联这些 Issue；续跑 Draft 必须使用相同的声明。发布后的桌面、Android
-和 GHCR 阻塞审计全部通过后，脚本先按声明语言回链 Release，再关闭仍处于打开
-状态的目标 Issue。已关闭的 Issue 只补回链，保留原关闭原因。iOS 商店交付与 Demo
-部署等非阻塞任务不影响此收尾条件。
+`--dry-run` 会核查并显示目标，并提示当前仍打开、带 `awaiting-release` 标签但未列入 `--change-issue` 的候选 Issue（仅提醒不阻塞）。映射保存在跟踪 Issue 和发布检查点中，Release 说明自动关联这些 Issue；续跑 Draft 必须使用相同的声明。发布后的桌面、Android 和 GHCR 阻塞审计全部通过后，脚本先按声明语言回链 Release，再关闭仍处于打开状态的目标 Issue，并移除已收尾 Issue 上的 `awaiting-release` 标签。已关闭的 Issue 只补回链并清理该标签，保留原关闭原因。iOS 商店交付与 Demo 部署等非阻塞任务不影响此收尾条件。
 
 回链失败时不会关闭对应 Issue；其他目标仍会继续处理。部分失败会保留正式
 Release 和未关闭的跟踪 Issue，并输出独立续跑命令：

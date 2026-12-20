@@ -1,3 +1,9 @@
+export const AWAITING_RELEASE_LABEL = "awaiting-release";
+
+const hasLabel = (issue, targetName) =>
+  Array.isArray(issue?.labels) &&
+  issue.labels.some((label) => (typeof label === "string" ? label : label?.name) === targetName);
+
 /** Every change must explicitly declare resolved issues, or opt out with `none`. */
 export const parseChangeIssues = (values, changeCount) => {
   if (values.length !== changeCount) {
@@ -31,6 +37,14 @@ export const validateResolvedIssues = (issues, getIssue) => {
   }
 };
 
+export const findUnlistedAwaitingReleaseIssues = (resolvedIssues, listOpenIssuesByLabel) => {
+  const listed = new Set(resolvedIssues.map((issue) => issue.number));
+  return listOpenIssuesByLabel(AWAITING_RELEASE_LABEL)
+    .filter((issue) => issue && !issue.pull_request && Number.isSafeInteger(issue.number) && !listed.has(issue.number))
+    .map((issue) => ({ number: issue.number, title: issue.title ?? "" }))
+    .sort((a, b) => a.number - b.number);
+};
+
 export const issueReleaseComment = ({ tag, url, language }) => {
   const marker = `<!-- edgeever-release-issue:${tag} -->`;
   return `${marker}\n${language === "zh"
@@ -53,7 +67,11 @@ export const finishResolvedIssues = ({ release, auditedSha, issues, client }) =>
         client.comment(issue.number, body);
       }
       // Never close without a successful backlink; preserve already-closed reasons.
-      if (client.getIssue(issue.number).state === "open") client.close(issue.number);
+      const current = client.getIssue(issue.number);
+      if (current.state === "open") client.close(issue.number);
+      if (hasLabel(current, AWAITING_RELEASE_LABEL) && typeof client.removeLabel === "function") {
+        client.removeLabel(issue.number, AWAITING_RELEASE_LABEL);
+      }
     } catch (error) {
       failures.push(`#${issue.number}: ${error.message}`);
     }

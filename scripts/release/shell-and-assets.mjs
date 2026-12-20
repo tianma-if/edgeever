@@ -163,8 +163,17 @@ export const assertReleasePreconditions = ({ repository, previousTag }) => {
 export const issueClient = (repository) => ({
   getIssue: (number) => ghJson(["api", `repos/${repository}/issues/${number}`]),
   listComments: (number) => ghJson(["api", "--paginate", "--slurp", `repos/${repository}/issues/${number}/comments?per_page=100`]).flat(),
+  listOpenIssuesByLabel: (label) =>
+    ghJson(["api", "--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=${encodeURIComponent(label)}&per_page=100`]).flat(),
   comment: (number, body) => run("gh", ["api", "--method", "POST", `repos/${repository}/issues/${number}/comments`, "--raw-field", `body=${body}`], { capture: true }),
   close: (number, reason = "completed") => run("gh", ["api", "--method", "PATCH", `repos/${repository}/issues/${number}`, "--raw-field", "state=closed", "--raw-field", `state_reason=${reason}`], { capture: true }),
+  removeLabel: (number, label) => {
+    try {
+      run("gh", ["api", "--method", "DELETE", `repos/${repository}/issues/${number}/labels/${encodeURIComponent(label)}`], { capture: true });
+    } catch (error) {
+      if (!String(error?.message ?? "").includes("404")) throw error;
+    }
+  },
 });
 
 export const reusedAssetMatches = (previousAssets, currentAssets, name) => {

@@ -2,7 +2,11 @@ import {
   resolveAppStoreReleaseNotes,
 } from "./app-store-release-notes.mjs";
 import { planNativeRelease } from "./plan-native-release.mjs";
-import { finishResolvedIssues, validateResolvedIssues } from "./release-issues.mjs";
+import {
+  findUnlistedAwaitingReleaseIssues,
+  finishResolvedIssues,
+  validateResolvedIssues,
+} from "./release-issues.mjs";
 import { assertWindowsUpdateSigningKey } from "./sign-windows-update-manifest.mjs";
 import {
   RELEASE_VALIDATIONS,
@@ -183,8 +187,25 @@ const releaseMain = async (options) => {
     ignoredCommits: options.ignoredCommits,
   });
   printReleaseCoverageAudit({ audit: commitCoverageAudit, changesEn: options.changesEn });
-  validateResolvedIssues(options.resolvedIssues, issueClient(options.repository).getIssue);
+  const releaseIssueClient = issueClient(options.repository);
+  validateResolvedIssues(options.resolvedIssues, releaseIssueClient.getIssue);
   console.log(`[release] resolved Issues: ${JSON.stringify(options.resolvedIssues)}`);
+  try {
+    const unlistedAwaitingRelease = findUnlistedAwaitingReleaseIssues(
+      options.resolvedIssues,
+      releaseIssueClient.listOpenIssuesByLabel,
+    );
+    if (unlistedAwaitingRelease.length > 0) {
+      const summary = unlistedAwaitingRelease
+        .map((issue) => `#${issue.number}${issue.title ? ` (${issue.title})` : ""}`)
+        .join(", ");
+      console.warn(
+        `[release] warning: open awaiting-release Issues not listed in --change-issue: ${summary}`,
+      );
+    }
+  } catch (error) {
+    console.warn(`[release] warning: unable to check open awaiting-release Issues: ${error.message}`);
+  }
   const desktopPlan = planNativeRelease("desktop", changedFiles);
   const mobilePlan = planNativeRelease("mobile", changedFiles);
   const iosPlan = planNativeRelease("ios", changedFiles);
