@@ -26,6 +26,7 @@ import {
   sanitizeFailureDetail,
   spawnAcpChild,
 } from "./acp-host.mjs";
+import { WORKSPACE_TOOL_INSTRUCTIONS } from "./acp-process-protocol.mjs";
 import { applyConfigValuesPreview } from "./acp-config-options.mjs";
 import { ACP_OPEN_DIALOG_PROPERTIES, chooseTrustedAcpPath, createAcpPathStore } from "./acp-path-store.mjs";
 import { prepareWorkBuddyAuth } from "./workbuddy-auth.mjs";
@@ -1057,6 +1058,15 @@ describe("ACP prompt blocks", () => {
     expect(serialized).not.toContain("file:");
     expect(serialized).not.toContain("resource_link");
     expect(allowed.rejectedAttachments).toEqual([]);
+  });
+
+  test("guides ACP agents on reading note attachments, multimodal autonomy, and temporary file cleanup", () => {
+    expect(WORKSPACE_TOOL_INSTRUCTIONS).toContain("list_memo_resources");
+    expect(WORKSPACE_TOOL_INSTRUCTIONS).toContain("read_resource");
+    expect(WORKSPACE_TOOL_INSTRUCTIONS).toContain("create_resource_download_url");
+    expect(WORKSPACE_TOOL_INSTRUCTIONS).toContain("without requiring a separate EdgeEver speech-transcription configuration");
+    expect(WORKSPACE_TOOL_INSTRUCTIONS).toContain("system temp directory or an isolated temporary directory");
+    expect(WORKSPACE_TOOL_INSTRUCTIONS).toContain("cite attachment filenames");
   });
 });
 
