@@ -6,6 +6,7 @@ import { fetch as expoFetch } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MISSING_MOBILE_SESSION_MESSAGE } from "./login-error";
+import { writeMobileLastInstanceUrl } from "./preferences";
 
 const SESSION_KEY = "edgeever.mobile.session";
 const DEVICE_ID_KEY = "edgeever.mobile.device-id";
@@ -80,7 +81,11 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
           return;
         }
 
-        setSession(JSON.parse(value) as MobileSession);
+        const restored = JSON.parse(value) as MobileSession;
+        setSession(restored);
+        if (restored.baseUrl) {
+          void writeMobileLastInstanceUrl(restored.baseUrl);
+        }
       })
       .finally(() => {
         if (mounted) {
@@ -137,6 +142,7 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
       user: authSession.user,
       ...(authSession.mfaRebindRequired ? { mfaRebindRequired: true } : {}),
     });
+    void writeMobileLastInstanceUrl(baseUrl);
   }, [persistSession, queryClient]);
 
   const signIn = useCallback(async (input: { baseUrl: string; username: string; password: string; locale?: string }) => {
