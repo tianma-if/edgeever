@@ -1,9 +1,26 @@
-import { DEFAULT_MEMO_TITLE, getTablePageField, MemoCreateSchema, type TableDocument, type TableRecord } from "@edgeever/shared";
+import {
+  DEFAULT_MEMO_TITLE,
+  getTablePageField,
+  MemoCreateSchema,
+  parseTableDocument,
+  type MemoDetail,
+  type TableDocument,
+  type TableRecord,
+} from "@edgeever/shared";
 import type { AuditActor } from "./api-context";
 import { AppError } from "./app-error";
 import { segmentSearchText } from "./memo-search-index";
+import { tableConflict } from "./shared-table-store";
 import type { DatabaseAdapter, PreparedStatementAdapter } from "./storage-contract";
-import { assertNotebookAccess, parseNotebookAccessJson, parseNotebookAccessLevel, resolveNotebookAccess } from "./token-notebook-access";
+import {
+  assertNotebookAccess,
+  memoNotebookAccessSql,
+  notebookAccessBinds,
+  parseNotebookAccessJson,
+  parseNotebookAccessLevel,
+  resolveNotebookAccess,
+  type NotebookAccess,
+} from "./token-notebook-access";
 
 export const assertRowPageWrite = async (db: DatabaseAdapter, workspace: string, actor: AuditActor, notebooks: Set<string>) => {
   if (actor.actorType !== "agent" || !notebooks.size) return;
@@ -53,4 +70,129 @@ export const rowPageWrites = async (
   }
   await assertRowPageWrite(db, workspace, actor, notebooks);
   return writes;
+};
+
+export const listActiveRowPageMemoIds = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  tableId: string,
+  recordIds: string[],
+  notebookAccess: NotebookAccess,
+): Promise<Map<string, string>> => {
+  const uniqueIds = [...new Set(recordIds)];
+  if (!uniqueIds.length) return new Map();
+  const rows = await db.prepare(
+    `SELECT m.id, m.row_record_id
+     FROM memos m
+     JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+     WHERE m.workspace_id = ? AND m.row_table_id = ?
+       AND m.row_record_id IN (SELECT value FROM json_each(?))
+       AND m.is_deleted = 0 AND n.is_deleted = 0
+       AND ${memoNotebookAccessSql("m.notebook_id", notebookAccess, "read")}`,
+  ).bind(workspaceId, tableId, JSON.stringify(uniqueIds), ...notebookAccessBinds(notebookAccess, "read"))
+    .all<{ id: string; row_record_id: string }>();
+  return new Map(rows.results.map((row) => [row.row_record_id, row.id]));
+};
+
+export type OpenTableRowPageDependencies = {
+  createMemoRecord: typeof import("./memo-service").createMemoRecord;
+  getMemoDetail: (
+    database: DatabaseAdapter,
+    workspaceId: string,
+    memoId: string,
+    includeDeleted?: boolean,
+  ) => Promise<MemoDetail | null>;
+  getSharedMemoWriteState: typeof import("./memo-service").getSharedMemoWriteState;
+  readPageRow: typeof import("./memo-service").readPageRow;
+};
+
+export const openTableRowPage = async (
+  db: DatabaseAdapter,
+  workspaceId: string,
+  tableId: string,
+  recordId: string,
+  access: NotebookAccess,
+  actor: AuditActor,
+  actorLabel: string,
+  dependencies: OpenTableRowPageDependencies,
+): Promise<{ memo: MemoDetail; created: boolean }> => {
+  const { createMemoRecord, getMemoDetail, getSharedMemoWriteState, readPageRow } = dependencies;
+  const row = await readPageRow(db, workspaceId, tableId, recordId);
+  if (!row) {
+    const shared = await getSharedMemoWriteState(db, workspaceId, tableId);
+    if (shared) {
+      assertNotebookAccess(access, "write", shared.notebook_id, "open a table row");
+      const header = JSON.parse(shared.header_json) as TableDocument;
+      if (!getTablePageField(header)) {
+        throw new AppError(
+          "row_page_not_enabled",
+          "Row memos are not enabled on this table. Enable a text column with update_table_schema (set_page_field) first.",
+          404,
+        );
+      }
+      throw new AppError("not_found", "Table row not found", 404);
+    }
+    const tableMemo = await getMemoDetail(db, workspaceId, tableId);
+    if (!tableMemo) throw new AppError("not_found", "Table memo not found", 404);
+    assertNotebookAccess(access, "write", tableMemo.notebookId, "open a table row");
+    const document = parseTableDocument(tableMemo.contentMarkdown);
+    if (!document) throw new AppError("not_table", "Memo is not a structured table", 400);
+    if (!getTablePageField(document)) {
+      throw new AppError(
+        "row_page_not_enabled",
+        "Row memos are not enabled on this table. Enable a text column with update_table_schema (set_page_field) first.",
+        404,
+      );
+    }
+    throw new AppError("not_found", "Table row not found", 404);
+  }
+
+  assertNotebookAccess(access, "write", row.notebookId, "open a table row");
+
+  const linked = async () => {
+    const page = await db.prepare(
+      `SELECT m.id, m.notebook_id, m.is_deleted, n.is_deleted AS notebook_deleted
+       FROM memos m JOIN notebooks n ON n.id = m.notebook_id AND n.workspace_id = m.workspace_id
+       WHERE m.workspace_id = ? AND m.row_table_id = ? AND m.row_record_id = ?`,
+    ).bind(workspaceId, tableId, recordId)
+      .first<{ id: string; notebook_id: string; is_deleted: number; notebook_deleted: number }>();
+    if (!page) return null;
+    assertNotebookAccess(access, "read", page.notebook_id, "read the linked note");
+    if (page.is_deleted || page.notebook_deleted) {
+      throw new AppError("row_page_trashed", "Restore the note from trash to reopen it.", 409);
+    }
+    const memo = await getMemoDetail(db, workspaceId, page.id);
+    if (!memo) throw new AppError("not_found", "Note not found", 404);
+    return memo;
+  };
+
+  const existing = await linked();
+  if (existing) return { memo: existing, created: false };
+
+  const title = rowPageTitle(row.record.cells[row.pageField.id]);
+  try {
+    const memo = await createMemoRecord(
+      db,
+      workspaceId,
+      { notebookId: row.notebookId, title },
+      actor,
+      actorLabel,
+      (id) => [
+        db.prepare(
+          `INSERT INTO ee_table_assertion SELECT 0 WHERE NOT EXISTS (
+            SELECT 1 FROM memos m JOIN memo_contents mc ON mc.memo_id = m.id
+            WHERE m.workspace_id = ? AND m.id = ? AND m.notebook_id = ? AND m.is_deleted = 0 AND mc.revision = ?)`,
+        ).bind(workspaceId, tableId, row.notebookId, row.revision),
+        db.prepare("UPDATE memos SET row_table_id = ?, row_record_id = ? WHERE workspace_id = ? AND id = ?")
+          .bind(tableId, recordId, workspaceId, id),
+      ],
+    );
+    return { memo, created: true };
+  } catch (error) {
+    const winner = await linked();
+    if (winner) return { memo: winner, created: false };
+    const latest = await readPageRow(db, workspaceId, tableId, recordId);
+    if (!latest || latest.revision !== row.revision || latest.notebookId !== row.notebookId) throw tableConflict();
+    throw error;
+  }
 };

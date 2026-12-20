@@ -189,6 +189,10 @@ describe("MCP HTTP routes", () => {
       expect.objectContaining({ name: "delete_table_record" }),
       expect.objectContaining({ name: "create_table_memo" }),
       expect.objectContaining({ name: "update_table_schema" }),
+      expect.objectContaining({
+        name: "open_table_row_memo",
+        annotations: expect.objectContaining({ readOnlyHint: false, destructiveHint: false, idempotentHint: true }),
+      }),
     ]));
   });
 
