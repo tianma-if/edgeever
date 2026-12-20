@@ -26,7 +26,7 @@
       },
       "infoPlist": {
         "UIRequiresFullScreen": true,
-        "NSMicrophoneUsageDescription": "EdgeEver only uses the microphone if web content inside a note explicitly requests it.",
+        "NSMicrophoneUsageDescription": "Allow EdgeEver to access your microphone to record audio notes.",
         "NSCameraUsageDescription": "Allow EdgeEver to use your camera to take photos and insert them into your notes."
       }
     },
@@ -46,8 +46,16 @@
         "expo-image-picker",
         {
           "cameraPermission": "Allow EdgeEver to take photos and insert them into your notes.",
-          "microphonePermission": false,
+          "microphonePermission": "Allow EdgeEver to access your microphone to record audio notes.",
           "photosPermission": "Allow EdgeEver to choose photos to insert into your notes."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow EdgeEver to access your microphone to record audio notes.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
         }
       ],
       [

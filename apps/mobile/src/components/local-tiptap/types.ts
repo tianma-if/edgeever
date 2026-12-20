@@ -66,6 +66,7 @@ export type LocalTiptapEditorProps = {
   tapToEdit?: boolean;
   onChange?: (content: EditorDoc) => Promise<void>;
   onPickImage?: () => Promise<void>;
+  onRecordAudio?: () => Promise<void>;
   onAiRequest?: (requestJson: string) => Promise<void>;
   onAiCancel?: (requestId: string) => Promise<void>;
   visualDiagramJson?: string;

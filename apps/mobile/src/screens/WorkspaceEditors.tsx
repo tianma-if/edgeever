@@ -41,6 +41,7 @@ import { useMobileTheme } from "../lib/mobile-theme";
 import { createMemoSeedHasContent, type MobileCreateMemoSeed } from "../lib/mobile-templates";
 import { createMobileDraftWriteBarrier } from "../lib/mobile-draft-write-barrier";
 import { collectClipRehostImageUrls } from "../lib/mobile-wechat-clip-images";
+import { useMobileAudioRecorder } from "../hooks/useMobileAudioRecorder";
 import { useMobileEditorResourceActions } from "../hooks/useMobileEditorResourceActions";
 import { useMobileEditorUploadAsset } from "../hooks/useMobileEditorUploadAsset";
 import { useMobileSelectionAi } from "../hooks/useMobileSelectionAi";
@@ -142,6 +143,7 @@ export const CreateMemoModal = ({
   const [videoTarget, setVideoTarget] = useState<MobileResourceTarget | null>(null);
   const editorStartup = useMobileEditorStartupGuard({ active: draftLoaded && Boolean(baseUrl), ready: editorReady });
   const { pickUploadAssets, uploadSourcePicker } = useMobileEditorUploadAsset();
+  const { recordAudioAsset, audioRecorderModal } = useMobileAudioRecorder();
   const targetNotebookId = notebookId || fallbackNotebookId;
   const selectedNotebookName = notebooks.find((notebook) => notebook.id === targetNotebookId)?.name ?? "选择笔记本";
   const titleRef = useRef(title);
@@ -570,6 +572,12 @@ export const CreateMemoModal = ({
     }
   };
 
+  const recordAndUploadAudio = async () => {
+    const asset = await recordAudioAsset();
+    if (!asset) return;
+    await uploadImageAsset(asset);
+  };
+
   useEffect(() => {
     if (!editorReady || sharedImagesHandledRef.current || initialSharedImages.length === 0) {
       return;
@@ -854,6 +862,7 @@ export const CreateMemoModal = ({
       onResourcePress={selectResource}
       onLoadResource={loadEditorResource}
       onPickImage={pickAndUploadImage}
+      onRecordAudio={recordAndUploadAudio}
       onReady={async (elapsedMs) => {
         setEditorReady(true);
         recordEditorStartup(elapsedMs);
@@ -936,7 +945,12 @@ export const CreateMemoModal = ({
         templatePickerOpen={templatePickerOpen}
         title={title}
         token={session?.token}
-        uploadSourcePicker={uploadSourcePicker}
+        uploadSourcePicker={
+          <>
+            {uploadSourcePicker}
+            {audioRecorderModal}
+          </>
+        }
         videoTarget={videoTarget}
       />
     </SafeAreaView>
