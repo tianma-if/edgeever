@@ -1,7 +1,6 @@
 import type {
   AiDecisionModelSettings,
   AiDecisionModelSettingsUpdateInput,
-  AiNotebookClassificationInput,
   AiPreparedDecisionModel,
   AiProvider,
   AiTranscriptionStandard,
