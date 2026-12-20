@@ -553,7 +553,7 @@ export const ThirdPartyImportDialog = ({ controller, onOpenMemo }: { controller:
                 </div>
               ) : null}
               {state.duplicateCleanup === "done" ? (
-                <p className="font-medium text-emerald-700">{t("noteImport.duplicatesTrashed", { count: state.duplicateTrashed ?? 0 })}</p>
+                <p className="font-medium text-foreground">{t("noteImport.duplicatesTrashed", { count: state.duplicateTrashed ?? 0 })}</p>
               ) : null}
               {state.duplicateCleanup === "error" ? (
                 <p className="text-destructive">{state.duplicateError || t("noteImport.duplicateCleanupFailed")}</p>

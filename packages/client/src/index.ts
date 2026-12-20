@@ -489,6 +489,7 @@ export const createEdgeEverClient = (options: EdgeEverClientOptions = {}) => {
       method: "POST",
       body: JSON.stringify({ confirm: true, memoIds }),
     }),
+
     createMemo: (payload: {
       notebookId: string;
       title?: string;
